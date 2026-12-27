@@ -173,3 +173,91 @@ A run must retain which adoption levels it used (for example "A0 + A4 + A5
 lifecycle", or all six). The diagnostic model needs it to tell "not used by
 this run" from "not retained"; it must not be inferred from which fields are
 present. See `E-wm-causal-harness-and-adoption.md` section 10.
+
+## S1 survey of existing Clojure (read-only, futon2 b4acd2675, Lean 8e1feb1b27; 2026-12-27)
+
+This merges the three S1 surveys without changing their dispositions. It remains
+subject to the rule above: nothing is removed on this list alone; every RETRACT is
+a later reviewed owner packet whose reader list is checked at that time.
+
+| Namespace/function | File:line | Disposition | One-line reason | Readers (file:line) | Source |
+|---|---|---|---|---|---|
+| `action.clj` | `generic/src/futon2/aif/generic/action.clj:1` | KEEP | G reaches actions only through policy posterior; no mission objects. | none in `src`; tests only | S1a |
+| `belief.clj` | `generic/src/futon2/aif/generic/belief.clj:1` | KEEP | Numeric recursion uses an integer bound, not token balance or lifecycle fuel. | `lifecycle_claim_update.clj:34-39,134-180` | S1a |
+| `carry.clj` | `generic/src/futon2/aif/generic/carry.clj:1` | KEEP | Confirms `cAfter -> cBefore`; external record identity/hash remains A08/A12 work. | none in `src`; tests only | S1a |
+| `efe.clj` | `generic/src/futon2/aif/generic/efe.clj:1` | KEEP | G is computed separately for each policy; no mission value or comparison. | none in `src`; tests only | S1a |
+| `free_energy.clj` | `generic/src/futon2/aif/generic/free_energy.clj:1` | KEEP | Fuel is an enclosure/recursion numeric limit. | none in `src`; tests only | S1a |
+| `logcert.clj` | `generic/src/futon2/aif/generic/logcert.clj:1` | KEEP | Fuel bounds series, bisection and certificate recursion. | none in `src`; tests only | S1a |
+| `model/enumerate-policies` | `generic/src/futon2/aif/generic/model.clj:22` | DECISION | Decide whether this is downstream of incomplete cascade search or a forbidden precomputed policy set. | none in `src`; tests only | S1a |
+| `model` remainder | `generic/src/futon2/aif/generic/model.clj:1` | KEEP | C is normalized from counts and fixed across one trial. | `lifecycle_observation_index.clj:4,19-42`; `lifecycle_lower_model_input.clj:12` | S1a |
+| `posterior.clj` | `generic/src/futon2/aif/generic/posterior.clj:1` | KEEP | Every vector position is a policy; no mission comparison. | none in `src`; tests only | S1a |
+| `precise_diagnostics.clj` | `generic/src/futon2/aif/generic/precise_diagnostics.clj:1` | KEEP | Absence of a production reader is not removal authority. | none in `src`; tests only | S1a |
+| `precise_record.clj` | `generic/src/futon2/aif/generic/precise_record.clj:1` | KEEP | This is the aligned checker named by the ledger. | `lifecycle_precise_admission.clj:1-25,84-118` | S1a |
+| `precision.clj` | `generic/src/futon2/aif/generic/precision.clj:1` | KEEP | Fuel bounds numerical certification/search, not tokens or construction. | none in `src`; tests only | S1a |
+| `record_values.clj` | `generic/src/futon2/aif/generic/record_values.clj:1` | KEEP | F/G/E entries are policy indexed; no mission ranking. | none in `src`; tests only | S1a |
+| `rollout_record.clj` | `generic/src/futon2/aif/generic/rollout_record.clj:1` | KEEP | Residuals are numerical errors, not lifecycle holes. | none in `src`; tests only | S1a |
+| `run_record/stopping-statistic` | `generic/src/futon2/aif/generic/run_record.clj:43` | DECISION | Decide numeric trial stopping versus forbidden completion-in-advance. | none in `src`; tests only | S1a |
+| `run_record` remainder | `generic/src/futon2/aif/generic/run_record.clj:1` | KEEP | Confirms learned C; residual fields are numeric check distances. | none in `src`; tests only | S1a |
+| `shell/convert.clj` | `generic/src/futon2/aif/generic/shell/convert.clj:1` | KEEP | Explicit exact-ratio boundary; no silent core coercion. | none in `src`; tests only | S1a |
+| `transcendental.clj` | `generic/src/futon2/aif/generic/transcendental.clj:1` | KEEP | Fuel controls enclosure recursion/precision. | none in `src`; tests only | S1a |
+| `trial/stop-test-flow` | `generic/src/futon2/aif/generic/trial.clj:128-259` | DECISION | Numeric termination may stay but must not encode mission completion at IDENTIFY. | `lifecycle_lower_start.clj:3,14-47` | S1a |
+| `trial` remainder | `generic/src/futon2/aif/generic/trial.clj:1` | KEEP | `:trial-complete` is temporal engine state; numeric step fuel stays. | `lifecycle_lower_start.clj:3,14-47`; `lifecycle_lower_model_input.clj:12` | S1a |
+| `lifecycle-answer-ledger/fold-answer-ledger` | `src/futon2/aif/wm/lifecycle_answer_ledger.clj:2-24,192-204,297-313` | CHANGE | Behavior remains; cited-place/outcome vocabulary changes after Lean. | internal click-record read at `:26` | S1b |
+| `lifecycle-claim-update/recompute-claim-belief` | `src/futon2/aif/wm/lifecycle_claim_update.clj:1-24,136-232` | CHANGE | Computation stays; cited-place keys and refusals follow Lean. | none external | S1b |
+| `lifecycle-click-record/decode-held-click` | `src/futon2/aif/wm/lifecycle_click_record.clj:95-161,166-193` | CHANGE | Legacy cited-place and assignment fields remain. | `lifecycle_receipt_cell.clj:21`; `lifecycle_enacted_action.clj:4`; `lifecycle_answer_ledger.clj:26` | S1b |
+| `lifecycle-enacted-action/validate-selected-action` | `src/futon2/aif/wm/lifecycle_enacted_action.clj:25-70` | KEEP | Matches action/enactment correspondence. | none external | S1b |
+| `lifecycle-lower-model-input/lower-model-input` | `src/futon2/aif/wm/lifecycle_lower_model_input.clj:114-260` | KEEP | Preference storage is C; no mission ranking by G. | `lifecycle_lower_start.clj:4`; `lifecycle_observation_index.clj:5` | S1b |
+| `lifecycle-lower-start/lower-start` | `src/futon2/aif/wm/lifecycle_lower_start.clj:14-43` | KEEP | Fuel is the generic numeric limit, not token balance. | none | S1b |
+| `lifecycle-observation-index/held-click-received` | `src/futon2/aif/wm/lifecycle_observation_index.clj:19-61` | KEEP | Observation/instrument projection matches the locked slice. | none external | S1b |
+| `lifecycle-precise-admission/admit-precise-record` | `src/futon2/aif/wm/lifecycle_precise_admission.clj:84-128` | KEEP | Required independent numeric checker; remains unwired. | none | S1b |
+| `lifecycle-reading-snapshot/validate,retain!,read-back` | `src/futon2/aif/wm/lifecycle_reading_snapshot.clj:84-155,247-318` | KEEP | Reads exact pinned `prose-to-hole/2`; old registry schema is gone. | none | S1b |
+| `lifecycle-receipt-cell/held-click-observation-cell` | `src/futon2/aif/wm/lifecycle_receipt_cell.clj:26-58` | KEEP | Projects observed value and measured cost only. | `lifecycle_observation_index.clj:6` | S1b |
+| `lifecycle-record-gate/admit-recorded-action` | `src/futon2/aif/wm/lifecycle_record_gate.clj:45-83` | KEEP | Prepared checker; no incompatible intake or token rule. | none | S1b |
+| `lifecycle-stack/derive-lower-handoff` | `src/futon2/aif/wm/lifecycle_stack.clj:50-143` | CHANGE | Handoff stays; candidate cited-place waits for Lean and A09 authority. | none external | S1b |
+| `lifecycle-step-measurement/measure-step` | `src/futon2/aif/wm/lifecycle_step_measurement.clj:44-72` | KEEP | Measures cost; no allowance, debit, exhaustion or token fuel. | none | S1b |
+| `action-identity` public identity functions | `src/futon2/aif/action_identity.clj:9-65` | KEEP | Shared identity infrastructure. | `lifecycle_stack.clj:45`; `cascade_selection.clj:25`; `full_loop_runner.clj:96`; more | S1b |
+| `load-identity` public provenance functions | `src/futon2/aif/load_identity.clj:11-18,122-198` | KEEP | Shared load/source-composition provenance. | `action_identity.clj:3`; `full_loop_runner.clj:10`; `target_reading_registry.clj:11`; more | S1b |
+| `prose-hole-admission` public functions | `src/futon2/aif/prose_hole_admission.clj:46-285` | RETRACT | Predeclared completion and separate admission ledger conflict with the settled specification. | `mission_registry.clj:25,866,874` | S1b |
+| `target-reading-registry` public functions | `src/futon2/aif/target_reading_registry.clj:16-17,179-252` | RETRACT | Old registry/store is superseded for aligned intake. | `family_selection.clj:235-240`; `cascade_decision.clj:1013`; `selected_target_reading.clj:14,572`; more | S1b |
+| `mission-reading` public functions | `src/futon2/aif/mission_reading.clj:53-117,247-455` | RETRACT | Asks for completion criteria and publishes into the old interpretation store. | `flight_runner.clj:758-811`; `flight.clj:73-115`; `flight_driver.clj:175`; `c2_question.clj:23` | S1b |
+| `selected-reading/default-library-root` | `src/futon2/aif/selected_reading.clj:1-20` | KEEP | Pattern-library location only; not mission intake. | `wm/cascade_decision.clj:1475` | S1b |
+| `selected-target-reading` selection/options | `src/futon2/aif/selected_target_reading.clj:218-259,605-620` | CHANGE | Must consume pinned snapshot authority instead of old registry state. | `full_loop_runtime.clj:1428-1431`; `full_loop_runner.clj:1594,1913-1921`; more | S1b |
+| `selected-target-reading/repair-need!,repair!` | `src/futon2/aif/selected_target_reading.clj:300-599` | DECISION | Whether every selected mission receives a fresh model-made reading is undecided. | `full_loop_runtime.clj:1431`; `full_loop_runner.clj:114` | S1b |
+| `mission-hole-wants` public functions | `src/futon2/aif/mission_hole_wants.clj:90-216,291-313` | RETRACT | Checkbox rows are not authority for the aligned lifecycle route. | `mission_registry.clj:24,334`; `full_loop_runner.clj:111,3295,3756-3762`; more | S1b |
+| `want-recruitment-reading` public functions | `src/futon2/aif/want_recruitment_reading.clj:35-95,345-480` | RETRACT | Model reader over checkbox rows writes recruitment records. | `want_execution.clj:13` | S1b |
+| `want-recruitment-publish/publish!` | `src/futon2/aif/want_recruitment_publish.clj:41-76` | RETRACT | Remaining producer of old registry records. | `want_execution.clj:12`; registry call at `:69` | S1b |
+| `outer-select/policy-posterior-choice` | `src/futon2/aif/outer_select.clj:728-835` | CHANGE | G compares policies; C is fixed within a trial and learned across trials. | `outer_select.clj:1149` | S1c |
+| `outer-select/select` | `src/futon2/aif/outer_select.clj:852-1208` | CHANGE | Missions are never ranked against each other by G. | `full_loop_runtime.clj:83,2097` | S1c |
+| `selection-canonical-g/epoch-step` | `src/futon2/aif/selection_canonical_g.clj:387-538` | CHANGE | Each evaluated G is exact; C means preference only. | same file `:614,625` | S1c |
+| `selection-canonical-g/score` | `src/futon2/aif/selection_canonical_g.clj:541-640` | CHANGE | G compares policies; C is learned; want is retired. | `outer_select.clj:672`; `task_a_replay.clj:149` | S1c |
+| `cascade-construction-policy/evaluate-family` | `src/futon2/aif/cascade_construction_policy.clj:30-43` | CHANGE | Useful inner evaluation, not the incomplete-search contract. | same file `:70,203` | S1c |
+| `cascade-construction-policy/construct` | `src/futon2/aif/cascade_construction_policy.clj:194-265` | CHANGE | Bound is not settled fuel search; no best-within-fuel receipt. | same file `:355,360` | S1c |
+| `cascade-construction-policy/construct-with-observations` | `src/futon2/aif/cascade_construction_policy.clj:344-407` | CHANGE | Separate observation budget; benefit-realised semantics remain open. | `want_execution.clj:559` | S1c |
+| `cascade-coapply-g/beta-novelty` | `src/futon2/aif/cascade_coapply_g.clj:14-21` | CHANGE | Approximation lacks exact evaluated-G correspondence. | same file `:45,53`; `want_execution.clj:28` | S1c |
+| `cascade-coapply-g/compare-at-horizon` | `src/futon2/aif/cascade_coapply_g.clj:118-198` | CHANGE | Reusable shape; fixed old C and approximate novelty. | `selection_canonical_g.clj:380,584`; `wm/family_canonical_g.clj:106,163` | S1c |
+| `policy/select-action-cascades` | `src/futon2/aif/policy.clj:399-620` | KEEP | Directly serves A3 policy selection. | `cascade_efe_sut.clj:142`; `cascade_observation_route.clj:29`; `wm/cascade_decision.clj:354`; `wm/family_selection.clj:532` | S1c |
+| `wm-layer-trial/retain-task-selection` | `src/futon2/aif/wm_layer_trial.clj:24-81` | CHANGE | Receipt is useful; producer is the old A1 adapter. | `full_loop_runtime.clj:159` | S1c |
+| `wm-layer-trial/retain-task-epoch-selection` | `src/futon2/aif/wm_layer_trial.clj:83-122` | CHANGE | Same old A1 provenance. | `full_loop_runtime.clj:2362` | S1c |
+| `wm-layer-trial/retain-planning-selection` | `src/futon2/aif/wm_layer_trial.clj:124-197` | HISTORY | Close to A2 receipt, but no reader or fuel-search claim. | none found | S1c |
+| `wm-layer-trial/produce` | `src/futon2/aif/wm_layer_trial.clj:199-244` | CHANGE | Posterior-max conflicts with A2 lowest-G-found law. | `full_loop_runner.clj:3123`; `wm/action_construction.clj` | S1c |
+| `wm-profile/assemble-from-layer-trials!` | `src/futon2/aif/wm_profile.clj:80-112` | KEEP | Directly serves three-layer topology. | none found | S1c |
+| `wm-profile/check` | `src/futon2/aif/wm_profile.clj:114-143` | KEEP | Checks topology, joins, generation and pins. | `kinds/runtime.clj:66`; `wm/aligned_carrier.clj:28,73` | S1c |
+| `wm.aligned-carrier/produce!` | `src/futon2/aif/wm/aligned_carrier.clj:51-69` | CHANGE | Source inventory lacks settled reading authority. | `full_loop_runtime.clj:134,151` | S1c |
+| `first-model-carrier/adapt` | `src/futon2/aif/first_model_carrier.clj:79-159` | DECISION | Benefit-realised observation timing remains open. | `kinds/observe.clj:35`; helper readers | S1c |
+| `machine-slow-state-carrier/project-transition` | `src/futon2/aif/machine_slow_state_carrier.clj:325-432` | HISTORY | Not established as C learner or aligned carrier. | `machine_slow_feedback_provenance.clj:9` | S1c |
+| `full-loop-runtime` selection sites | `src/futon2/aif/full_loop_runtime.clj:79-83,2097,2362` | CHANGE | Old A1 production wiring. | internal live path | S1c |
+| `full-loop-runner/produce-want-planning-trial!` | `src/futon2/aif/full_loop_runner.clj:3091-3143` | RETRACT | Want is retired; wrong construction law. | same file `:4049` | S1c |
+| `full-loop-runner/construct-selected-action :cascade-candidate` | `src/futon2/aif/full_loop_runner.clj:4416-4459` | CHANGE | Execution seam is reusable only after hole/new-construction projection. | dispatch `:4624`; `selected_mission_contract.clj:69` | S1c |
+| `full-loop-runner/construct-selected-action :want-cascade` | `src/futon2/aif/full_loop_runner.clj:4592-4609` | RETRACT | Superseded want route. | dispatch `:4624` | S1c |
+
+The TSV counts agree with the reports (order: KEEP / CHANGE / RETRACT /
+HISTORY / DECISION): S1a **17 / 0 / 0 / 0 / 3** (20 rows); S1b
+**12 / 5 / 6 / 0 / 1** (24 rows); S1c **3 / 15 / 2 / 2 / 1** (23 rows).
+No function receives conflicting dispositions across the three reports, so no
+merged row needed promotion to DECISION. Total merged rows: **67**.
+
+Sources:
+
+- S1a: `~/storage/codex-57/S1a/REPORT.md` and `SURVEY.tsv`
+- S1b: `~/storage/codex-54/S1b-lifecycle-survey/REPORT.md` and `survey.tsv`
+- S1c: `~/storage/codex-47/S1c-old-runner-survey/REPORT.md` and `survey.tsv`
