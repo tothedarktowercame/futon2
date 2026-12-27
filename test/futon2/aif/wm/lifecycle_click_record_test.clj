@@ -183,6 +183,15 @@
     (is (not= :exhausted-no-trial (:reason result))
         "removed token exhaustion has no dedicated lifecycle refusal")))
 
+(deftest historical-token-exhaustion-is-not-a-lifecycle-outcome
+  (let [result (rehashed-result
+                (assoc return-packet :outcome {:tag :fuel-exhausted})
+                return-expected)]
+    (is (= [:refused :absent-lifecycle-evidence :boundary-identities-or-state]
+           [(:status result) (:reason result) (get-in result [:detail :problem])]))
+    (is (not= :exhausted-no-trial (:reason result))
+        "the historical tag must not recover its removed token refusal")))
+
 (deftest refuses-unknown-schema
   (expect-rehashed-refusal :unknown-schema (assoc attempt-packet :schema :wm.lifecycle/held-click-v2)
                            attempt-expected))
