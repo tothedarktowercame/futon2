@@ -1,11 +1,11 @@
 {:schema/id :wm/hazel-lean-crosswalk-v2
- :snapshot/id "2026-12-23-934c682279-cb12644c38-07e1e9fedc"
+ :snapshot/id "2026-12-27-8e1feb1b27-cb12644c38-d8ba169c82"
  :lean {:repo "/home/joe/code/mathlib4"
-        :revision "934c6822794404e08aad04f1901595f67e1cf626"}
+        :revision "8e1feb1b27193d5f8788f38452a1e6bd6bf7d03c"}
  :hazel-engine {:repo "/home/joe/hazel"
                 :revision "cb12644c389fce22569473e1c34a1191f58febe2"}
  :hazel-rooms {:repo "/home/joe/code/futon2"
-               :revision "07e1e9fedc52986df712da00a268cdd85b72bb30"
+               :revision "d8ba169c82436d224486f9a7de4b7e3327b732cd"
                :root "holes/types/wm"}
  :entries
  [{:id :carrier
@@ -86,18 +86,20 @@
   ;; Signed lifecycle fixture projections. Live-export evidence is manifest-only.
   {:id :lifecycle-click
    :hazel {:path "wm-lifecycle-click-v1.hz"
-           :sha256 "bfcb993006b6b5e37704f13034305f786d7cd24e7bfde7d364b2581012fcae85"}
+           :sha256 "44ad30ba085ca7a6de321b74b3f30ef68cd493e0560711b329ec3b98579f500f"}
    :lean [{:path "DarkTower/WarMachine/LifecycleClickModelD.lean"
            :declarations ["ModelClaimBeliefTransitionD" "ModelAdapterConsistentD"]}
           {:path "DarkTower/WarMachine/LifecycleClickLevel.lean"
            :declarations ["ClickRun" "ClickRun.record_rcv_zero" "ClickRun.record_rcv_one"]}
           {:path "DarkTower/WarMachine/LifecycleTurn.lean"
-           :declarations ["BoundaryValid" "OperatorReturnValid"]}
+           :declarations ["StepCostValid" "BoundaryValid" "ObservedObligations"
+                          "OperatorReturnValid"]}
           {:path "DarkTower/WarMachine/LifecycleClickModel.lean"
            :declarations ["RuledClauses"]}]
-   :preserves "A finite handed-prior and attempt/return/exhaustion case table including distinct author/judge and fuel refusal."
+   :preserves "A finite handed-prior update and attempt/return case table including distinct author/judge, positive observed-attempt step cost, phase-return, and request behavior."
    :reductions ["Illustrates data shape and small marginal calculations, not provenance validation or an operating click; keep real guard/dispatch proof in manifest."
-                "The Bayes example uses a supplied identity transition and rational receipt likelihoods, not the full lifecycle trial."]}
+                "The Bayes example uses a supplied identity transition and rational receipt likelihoods, not the full lifecycle trial."
+                "The room treats positive step cost as supplied fixture data and does not model StepCostValid's author/judge/instrument cost decomposition."]}
   {:id :lifecycle-raw-learning
    :hazel {:path "wm-lifecycle-raw-learning-v1.hz"
            :sha256 "f6446b8a7297d2aef7498e392bfc3b02b297ce84a5648d893e27b331177ea18c"}
