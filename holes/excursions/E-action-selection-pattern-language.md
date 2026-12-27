@@ -141,3 +141,59 @@ machine runs:
 4. Apply AS-1 to AS-7 once: enabled units, runs, predicted verdicts, G per
    run with a stated C, choice, one step, re-read.
 5. Note every place a number or rule had to be made up. Those are the gaps.
+
+## 5. Prior note I had not read when drafting sections 1 to 4
+
+`holes/labs/wm-contract/DESIGN-reading-actions-from-cascades-2026-12-16.md`
+(codex-23, design-only, "canonical action dispatch stays red" until its
+examples and four decisions are reviewed). It already states:
+- a **cascade reader**: (situation, selected fitted cascade, observations,
+  history) -> finite proposed enactable units with receipts; the reader
+  proposes, the action trial selects;
+- four sources of proposals: the empty unit; enabled singletons; a group of
+  enabled units only with a witness that they can be enacted together; a
+  search suggestion admitted by the same checker;
+- worked examples E1 chain, E2 diamond, E3 SET/FLIP, E4 critic and repair;
+- a proposed rule: apply one selected unit, then observe again.
+
+Corrections to section 2 from it:
+- AS-1 is wrong as written for groups. "Enabled" does not imply "can be done
+  together": SET and FLIP are both enabled, share a write scope, and give
+  different results in different orders (E3). A group is a candidate only
+  with a witness. Singletons and the empty unit stand.
+- AS-6's "take one unit, read again" is that note's proposed re-observation
+  rule, still awaiting Joe's ruling there (its decision 4).
+- AS-8's bound is its decision 2 (a proposal budget), also open.
+
+## 6. First zip, by hand: the patterns of section 2 run over the diamond (E2)
+
+Strategic cascade (from E2; its nodes are library patterns,
+`meta/fill-meta-policy-slots`, `meta/injury-routes-to-self-heal`,
+`meta/minimise-g-over-filled-meta-policies`, after an observe step):
+
+    observe -> { fill , injury } -> minimise
+
+This is design work on an existing worked example, not a run of the machine
+and not a live mission.
+
+| Build state (holes) | Pattern applied | What is read off |
+|---|---|---|
+| nothing filled | AS-1 | enabled: observe. Candidates: `[]`, `[observe]` |
+| | AS-2 | runs to the horizon: observe, fill, injury, minimise; observe, injury, fill, minimise; observe, {fill, injury}, minimise (last only if fill and injury have a together-witness); and the empty run |
+| | AS-3 | each step predicts a judge's verdict on that step's hole with the instrument's reliability, and a cost |
+| | AS-4 | G per run. `REPORT-diamond-four-numbers-2026-10-05.md` has G for four arrangements of these patterns; I have not re-read its values |
+| | AS-5 | minimise has zero weight now: its needs are not produced |
+| | AS-6 | choose; enact `[observe]` only; take the verdict |
+| observe filled | AS-1 | enabled: fill, injury. Candidates: `[]`, `[fill]`, `[injury]`, and `[fill injury]` only with a witness |
+| observe's predicted result not seen | AS-7 | the discrepancy is itself the observation (E4); no silent retry; hand back |
+
+What the zip shows:
+- The reading recovers Alexander's order without stating it: the step that
+  establishes context comes first because the others need what it yields.
+- Quick and articulated actions are both present as candidates: a singleton
+  is the quick one, a witnessed group or a longer run the articulated one.
+  Which wins is decided by G in the circumstances (cost and ambiguity), not
+  by a rule about action kinds.
+- Made up or missing in this walk: the together-witness for `[fill injury]`;
+  C; the instrument reliabilities; the horizon. Those are the inputs a real
+  walk on a live mission has to supply.
