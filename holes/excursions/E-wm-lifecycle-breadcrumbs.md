@@ -1097,3 +1097,34 @@ value.
 
 L3, L4 and L5 are closed on the Lean side. L6 is next and is to be specified
 with Joe (real run, "all of the above", DiagramProver harness).
+
+## Vocabulary settled with Joe, 2026-12-27 (interactive; recorded by claude-67)
+
+Each line was put to Joe and accepted or corrected by him; quotations are his.
+
+- **Want: retired.** "Breadcrumbs were supposed to replace wants." Calling wants preferences
+  "is confusing because C is already a description of preferences".
+- **Preference: C only.** "the preference would be to observe beneficial outcomes being realised".
+- **Breadcrumbs:** "a progressive typing of the construction, from a vaguely stated informal hole
+  up to a clear statement of what is to be built in VERIFY". Not one per phase. No completion
+  criteria at IDENTIFY: "The breadcrumbs are there to avoid a list of pre-computed 'wants' and
+  sneaking them back in as completion criteria in IDENTIFY is of no use to me." (Joe: this
+  description "now passes muster".)
+- **Completion:** nothing precomputed. The statement of what is to be built comes out of the
+  breadcrumbs at VERIFY; INSTANTIATE is checked against it.
+- **Benefit link:** every mission is linked to an expected, potential or putative benefit; "it is
+  not the same as completion criteria".
+- **Right-action semantics:** "precomputed and gives an idea of what is to be constructed. But
+  again, it is not a completion criterion."
+- **Benefit realised:** a later observation, if ever. Open: "when and how we check whether the
+  benefits were actually realised". Joe accepted as reasonable: the right-action benefit-and-harm
+  lens already names the observation that would witness a benefit, and the check is a future of
+  the same kind as the operator's answer (his 2026-12-23 "delayed credit").
+- **Direction, not yet a build instruction:** "maybe we do need the deferred by-benefit reading
+  and weighting, i.e. just completing missions is indeed kind of boring relative to high-benefit
+  capability-enhancing missions"; "the futures in which the benefits are probed should come into
+  play, and ... this can bring the war machine more into alignment with nomad science as a
+  concept". In the Lean today the upper level prefers "mission delivered", yes or no
+  (`LOCK-A0-A3.md:916`, `:992` record benefit weighting as a path not taken).
+- Still unsettled on this day: the two uses of "residual", who resolves a hole, and which reading
+  the build consumes.
