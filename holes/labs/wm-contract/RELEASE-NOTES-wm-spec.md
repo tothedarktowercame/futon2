@@ -8,8 +8,8 @@ named. Where a claim about the theory has no pinned source, the entry says
 
 Baseline: the specification as published in `wm-lean-supplement.html`
 (generated 2026-12-16 from mathlib4 `96d6e91d78`, 2026-12-13).
-Current: mathlib4 branch `darktower`, `cc7fe39220` (2026-12-28), not locked;
-entries 10 to 15 were added 2026-12-28 and cover the commits after `934c682279`
+Current: mathlib4 branch `darktower`, `cc7fe39220` (2026-12-27), not locked;
+entries 10 to 15 were added 2026-12-27 and cover the commits after `934c682279`
 (the pin stamped on the page built 2026-12-23).
 
 Vocabulary since 2026-12-27 (Joe; `../../excursions/E-wm-lifecycle-breadcrumbs.md`,
