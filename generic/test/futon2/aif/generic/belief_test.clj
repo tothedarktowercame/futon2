@@ -15,6 +15,16 @@
    :E {:policies [[0 0] [0 1] [1 0] [1 1]] :weights [1 1 1 1]}
    :beta-prior 1 :horizon 2})
 
+(deftest observation-index-guards-malformed-model
+  (let [valid (belief/belief-under arithmetic-model [0 0]
+                                  [(model/received :said 0)] 0)
+        malformed (belief/belief-under (assoc arithmetic-model
+                                               :observations '(:o0 :o1))
+                                      [0 0] [(model/received :said 0)] 0)]
+    (is (vector? valid))
+    (is (= {:status :refused :reason :unknown-observation :value 0}
+           malformed))))
+
 (deftest predicted-state-multiplies-by-transition
   ;; [3/4 1/4] pushed through [[4/5 1/5] [1/10 9/10]] = [5/8 3/8].
   ;; Lean: row1_predictedState, mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e).

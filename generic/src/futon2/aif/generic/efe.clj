@@ -13,10 +13,18 @@
    :method :atanh-series-range-reduced :fuel fuel :convergence :exact})
 
 (defn- bounded-result [fuel interval]
-  (let [error (/ (- (:hi interval) (:lo interval)) 2)]
-    {:top false :lo (:lo interval) :hi (:hi interval) :error-bound error
-     :method :atanh-series-range-reduced :fuel fuel
-     :convergence (if (zero? error) :exact :bounded)}))
+  (let [lo (:lo interval)
+        hi (:hi interval)]
+    (if (number? lo)
+      (if (number? hi)
+        (let [error (/ (- hi lo) 2)]
+          {:top false :lo lo :hi hi :error-bound error
+           :method :atanh-series-range-reduced :fuel fuel
+           :convergence (if (zero? error) :exact :bounded)})
+        (throw (ex-info "Interval endpoints must be numeric"
+                        {:reason :invalid-interval :value interval})))
+      (throw (ex-info "Interval endpoints must be numeric"
+                      {:reason :invalid-interval :value interval})))))
 
 (defn- top-result [fuel]
   {:top true :method :atanh-series-range-reduced :fuel fuel})

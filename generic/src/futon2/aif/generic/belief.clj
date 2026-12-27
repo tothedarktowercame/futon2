@@ -91,9 +91,12 @@
   (mapv (fn [i] (mapv (fn [j] (if (= i j) 1 0)) (range n))) (range n)))
 
 (defn- observation-index [model received]
-  (let [value (:value received)]
-    (when (and (int? value) (>= value 0) (< value (count (:observations model))))
-      value)))
+  (let [observations (:observations model)]
+    (if (vector? observations)
+    (let [value (:value received)]
+      (when (and (int? value) (>= value 0) (< value (count observations)))
+        value))
+      nil)))
 
 (defn- belief-with-fuel
   [fuel model policy observations step p]

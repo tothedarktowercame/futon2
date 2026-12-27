@@ -23,7 +23,21 @@
 
 (defn- add-intervals [left right]
   {:pre [(map? left) (map? right)] :post [(map? %)]}
-  {:lo (+ (:lo left) (:lo right)) :hi (+ (:hi left) (:hi right))})
+  (let [left-lo (:lo left) left-hi (:hi left)
+        right-lo (:lo right) right-hi (:hi right)]
+    (if (number? left-lo)
+      (if (number? left-hi)
+        (if (number? right-lo)
+          (if (number? right-hi)
+            {:lo (+ left-lo right-lo) :hi (+ left-hi right-hi)}
+            (throw (ex-info "Interval endpoints must be numeric"
+                            {:reason :invalid-interval :left left :right right})))
+          (throw (ex-info "Interval endpoints must be numeric"
+                          {:reason :invalid-interval :left left :right right})))
+        (throw (ex-info "Interval endpoints must be numeric"
+                        {:reason :invalid-interval :left left :right right})))
+      (throw (ex-info "Interval endpoints must be numeric"
+                      {:reason :invalid-interval :left left :right right})))))
 
 (defn- top? [value]
   {:pre [(map? value)] :post [(boolean? %)]}
@@ -292,7 +306,8 @@
             [] (vec (range (count fs))))))
 
 (defn- policy-action [policy t]
-  {:pre [(vector? policy) (pos? (count policy)) (int? t) (>= t 0)]
+  {:pre [(vector? policy) (every? int? policy)
+         (pos? (count policy)) (int? t) (>= t 0)]
    :post [(int? %)]}
   (get policy (min t (dec (count policy)))))
 
@@ -498,17 +513,31 @@
 
 (defn- initial-sign-excluded? [direction enclosure]
   {:pre [(keyword? direction) (map? enclosure)] :post [(boolean? %)]}
-  (cond
-    (= direction :up) (pos? (:lo enclosure))
-    (= direction :down) (neg? (:hi enclosure))
-    :else false))
+  (let [lo (:lo enclosure) hi (:hi enclosure)]
+    (if (number? lo)
+      (if (number? hi)
+        (cond
+          (= direction :up) (pos? lo)
+          (= direction :down) (neg? hi)
+          :else false)
+        (throw (ex-info "Enclosure endpoints must be numeric"
+                        {:reason :invalid-enclosure :value enclosure})))
+      (throw (ex-info "Enclosure endpoints must be numeric"
+                      {:reason :invalid-enclosure :value enclosure})))))
 
 (defn- opposite-point-sign? [direction point-error]
   {:pre [(keyword? direction) (map? point-error)] :post [(boolean? %)]}
-  (cond
-    (= direction :up) (neg? (:hi point-error))
-    (= direction :down) (pos? (:lo point-error))
-    :else false))
+  (let [lo (:lo point-error) hi (:hi point-error)]
+    (if (number? lo)
+      (if (number? hi)
+        (cond
+          (= direction :up) (neg? hi)
+          (= direction :down) (pos? lo)
+          :else false)
+        (throw (ex-info "Point-error endpoints must be numeric"
+                        {:reason :invalid-point-error :value point-error})))
+      (throw (ex-info "Point-error endpoints must be numeric"
+                      {:reason :invalid-point-error :value point-error})))))
 
 (defn- bounded-bracket
   [delta-beta direction near far point-error certify-far cells steps]
