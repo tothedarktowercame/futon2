@@ -8,7 +8,15 @@ named. Where a claim about the theory has no pinned source, the entry says
 
 Baseline: the specification as published in `wm-lean-supplement.html`
 (generated 2026-12-16 from mathlib4 `96d6e91d78`, 2026-12-13).
-Current: mathlib4 branch `darktower`, `0a66f0f145` (2026-12-23), not yet locked.
+Current: mathlib4 branch `darktower`, `cc7fe39220` (2026-12-28), not locked;
+entries 10 to 15 were added 2026-12-28 and cover the commits after `934c682279`
+(the pin stamped on the page built 2026-12-23).
+
+Vocabulary since 2026-12-27 (Joe; `../../excursions/E-wm-lifecycle-breadcrumbs.md`,
+sections of that date): "want" is retired; "preference" means C only; the
+object a click works on is a **hole** (untyped, typed, filled), and the word
+"residual" in entries 1 to 9 below should be read as "hole"; fuel bounds
+recursion and build-out, not tokens. Entries 1 to 9 are left as written.
 
 Sources: `refs/dacosta2020.txt`, `refs/smith2022.txt` (this directory);
 SPM `spm_MDP_VB_X.m`; decisions in `LOCK-A0-A3.md` and
@@ -211,6 +219,127 @@ changed; whether the old form is recovered as a case of the new one.
   They do not show agreement at the cap, closeness to the ideal run, or
   acceptance of any live record. The exact count checks at tolerance 0 and the
   action certificates were not made at that tolerance and stand as they were.
+
+## 10. No token balance in the lifecycle
+
+- **Earlier:** the lifecycle state carried a token balance; a click debited
+  its cost and could end as "fuel exhausted".
+- **Theory:** nothing in the sources read gives the agent an allowance of
+  this kind. Joe, 2026-12-27: fuel "was related to recursion, not related to
+  tokens"; measuring and shrinking token use is wanted, a cap fixed before a
+  run is not.
+- **Change:** the balance field, its debit rule and the exhausted outcome are
+  removed (`8e1feb1b27`, 38 deletions, listed in
+  `~/storage/openai-26/F1-token-balance/REPORT.md`). A click's measured step
+  cost stays, and an observing click must have positive cost.
+- **Old form recovered?** No; it is withdrawn.
+
+## 11. A hole has three states, and a completion claim enters only by typing
+
+- **Earlier:** a click attempted a "residual" that already carried its claim.
+- **Theory:** not from the active-inference sources; this is the War
+  Machine's reading of a mission as a construction that is typed
+  progressively (Joe, 2026-12-27: breadcrumbs are "a progressive typing of
+  the construction, from a vaguely stated informal hole up to a clear
+  statement of what is to be built").
+- **Change:** `LifecycleHoleTypes.lean`, `LifecycleHole.lean`: a hole is
+  untyped, typed with a statement, or filled with that statement. The
+  lifecycle state carries holes (`1d0fe8546f`); a fill attempt is a valid
+  click only on a typed hole (`untyped_hole_attempt_not_boundaryValid`); a
+  successful fill marks that hole filled and changes no other. The claim a
+  fill is judged against is the statement the hole was typed with
+  (`fillClaimComesFromTyping`). Names: residual -> hole across the lifecycle
+  files (`0705ca7bff`).
+- **Old form recovered?** Yes, for clicks on typed holes: `existingFillFits`
+  (a valid click under the earlier rules, with distinct hole ids, is a valid
+  fill click here).
+
+## 12. Typing a hole is a click on the same trial, with its own belief
+
+- **Earlier:** no typing step.
+- **Theory:** the typing judgement is a binary claim ("the proposed statement
+  is adequate") observed through an instrument with a reliability, updated by
+  Bayes' rule, as in entry 1 (`refs/smith2022.txt:101-106`). Two beliefs
+  about one hole are two hidden-state factors (`refs/smith2022.txt:106`);
+  this pair is the War Machine's.
+- **Change:** `b59da15cca`: a lifecycle action `typeHole`, which in the trial
+  model is the existing `attempt` (the trial's sizes and numbers are
+  unchanged); a typing belief held separately from the fill belief
+  (`typing_outcome_claimBelief_unchanged`,
+  `fill_outcome_typingBelief_unchanged`); outcomes untyped -> typed, or
+  typing observed and not resolved; typing a hole that is not untyped is
+  refused (`unavailable_hole_typing_not_boundaryValid`).
+- **Old form recovered?** The fill click is unchanged except that it must
+  name a fill attempt.
+- **Open:** the proposed statement is handed in. It is to come from the
+  construction level (entries 13 and 14).
+
+## 13. Three levels as a deep temporal model, with the policy prior handed down
+
+- **Earlier:** `ActiveInferenceProfile.lean`: the upper level's selected
+  *action* picked the lower process (`SelectThenAct`), and a witness function
+  turned the lower run into one certain upper observation.
+- **Theory:** "a state at the higher level corresponds to a trial of
+  observation epochs at the lower level … one computes the variational free
+  energy at the higher levels by treating the lower levels as outcomes"
+  (`refs/dacosta2020.txt:1296-1301`); descending messages are empirical
+  priors, including over policies (`refs/hesp2021.txt:258-262`;
+  `spm_MDP_VB_X.m:638`, `E = linkE·O`). Literature check:
+  `~/storage/codex-29/D-LIT/REPORT.md` (C1, C2 variant; Joe 2026-12-27:
+  restate as the deep temporal models do).
+- **Change:** `ActiveInferenceProfileDeep.lean` (`d93980451d`, `0651ba4ba4`,
+  `44ed770a8e`): the construction level's outcome is a hand-over (a situation
+  and a cascade). It goes down twice: as the action level's starting state
+  (`situationLink`) and as its policy prior (`cascadeHabitLink`), whose
+  support is exactly the policies some positively predicted hand-over
+  generates (`cascadeHabitLink_positiveSupport`,
+  `cascadeHabitLink_unsupported_zero`). Every pattern in a selected step
+  belongs to a positively predicted cascade (`selectedOccurrenceSupported`).
+  `ActiveInferenceProfileDeepRun.lean` (`2171116b7b`, `84d80dbab0`): a run of
+  the three levels in which an action trial follows every construction step
+  and its estimate is passed up before the next (the plan stays open; Joe
+  2026-12-27), with learned counts carried and the number of action runs
+  counted from the record.
+- **Old form recovered?** In the certain case:
+  `certain_recovers_unitEnactment` (a point prediction gives the earlier
+  coupling `IsUnitEnactmentOf`); `toDeepRunOfHabitEq` (when the handed-down
+  prior is the lower level's own habit the run is an ordinary `DeepRun`).
+  There is no equivalence with `SelectThenAct` in general.
+- **Ours, not from the sources:** exact zero support outside the generated
+  policies; the cascade as the thing handed over.
+
+## 14. Construction ends by hand-over or by reaching its bound
+
+- **Earlier:** `CascadeBuild.lean` admits only move sequences that hand over;
+  a sequence that does not has zero weight.
+- **Theory:** structure learning stops when the model stops growing
+  (`refs/friston2023ssl.txt:99-101`), commits at an odds threshold
+  (`refs/friston2025reasoning.txt:600-606`), and may fix an upper bound on
+  structure in advance (`refs/smith2020structure.txt:664-668`). Literature
+  check for construction as a trial: `~/storage/codex-29/D-C11/REPORT.md`
+  (variant; affirmed by Joe 2026-12-27).
+- **Change:** `CascadeBuildTermination.lean` (`cc7fe39220`): a typed outcome,
+  handed over or bound reached, exact and disjoint; at the bound the partial
+  work is kept (`resultOf_boundReached_built`).
+  `buildHabit_weight_of_boundReached` records that the current habit cannot
+  produce the second outcome.
+- **Old form recovered?** Nothing existing is changed.
+- **Ours:** treating the bound as its own outcome.
+- **Open:** a move as a comparison of the cascade without and with the
+  addition; hand-over licensed by evidence; the habit change that lets a
+  sequence reach the bound; the lower level run after every construction
+  step.
+
+## 15. Rounding at the seam between trials
+
+- **Earlier:** counts carried from one trial to the next were exactly equal.
+- **Change:** `3cff7a8571`, `b4d475130f`, `6666f9b43e` (`QCarriesRounded`):
+  the carried counts may be rounded at the seam, each entry by less than a
+  stated power of two; within a trial the record stays exact. The exact carry
+  is the case of no rounding.
+- **Not re-read for this entry;** written from the packet summaries of
+  2026-12-23 to 2026-12-26. Source not pinned (an implementation bound, not a
+  claim about the theory).
 
 ## On proving each version adapts the last
 
