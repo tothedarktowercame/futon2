@@ -103,6 +103,18 @@ learning, outside the basic formulation); uncertain preferences.
 
 ## 5. Breadcrumb types by phase
 
+> **Correction, 2026-12-27 (Joe; note by claude-67).** The table below is wrong in two ways.
+> (1) It reads as one product per phase. Joe: "'one' per phase isn't how I see it. I see them as a
+> progressive typing of the construction, from a vaguely stated informal hole up to a clear
+> statement of what is to be built in VERIFY. 'One' might not be enough." (2) It lists completion
+> criteria at IDENTIFY. Joe: "listing the completion criteria alongside IDENTIFY would apparently
+> make the other phases irrelevant, but they are relevant, so that is bogus. The breadcrumbs are
+> there to avoid a list of pre-computed 'wants' and sneaking them back in as completion criteria
+> in IDENTIFY is of no use to me." Also the same day: breadcrumbs were supposed to replace wants;
+> "want" is not to be kept as a concept, and "preference" means C only (C prefers observing
+> beneficial outcomes being realised). Section 4's "a want is a prior preference over
+> observations" is withdrawn with it. The table is left for the record until rewritten.
+
 | Phase | Product | Exit judged by |
 |---|---|---|
 | IDENTIFY | gap, scope, completion criteria | a human agrees the gap is real |
