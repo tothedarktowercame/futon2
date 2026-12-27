@@ -70,6 +70,22 @@
     (is (not (re-find #"(?i)fuel" room)) "the lifecycle room has no token-fuel state or branch")
     (is (not (re-find #"(?i)exhausted" room)) "the removed lifecycle outcome has no room case")
     (is (not (re-find #"fuel|exhaust" preserves)) "the crosswalk preserves no removed balance/outcome")
+    ;; Structural pins (review finding, codex-26): a renamed balance such as
+    ;; `token_balance` with a `budget-return` branch must also fail.
+    (let [click-def (second (re-find #"(?s)(let click = fun .*?)\nin\n" room))
+          calls (map second (re-seq #"click\(\((.*?)\)\)" room))]
+      (is (some? click-def) "the room defines click")
+      (is (str/starts-with? (or click-def "")
+                            "let click = fun (phase, action, author, judge, step_cost) ->")
+          "click takes exactly phase, action, author, judge and step cost")
+      (is (= #{"phase-return" "request" "observed" "refused"}
+             (set (map second (re-seq #"(?:then|else) \"([a-z-]+)\"" (or click-def "")))))
+          "click returns exactly the four F1 outcomes; no extra return branch")
+      (is (seq calls) "the room applies click")
+      (is (every? #(= 5 (count (str/split % #","))) calls)
+          "every click application supplies exactly five arguments")
+      (is (not (re-find #"(?i)balance|budget|allowance|debit|remaining" room))
+          "no token-account state under another name"))
     (is (= "8e1feb1b27193d5f8788f38452a1e6bd6bf7d03c"
            (get-in manifest [:lean :revision])))))
 
