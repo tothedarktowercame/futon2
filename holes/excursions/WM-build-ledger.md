@@ -10,6 +10,10 @@ Authority: excursion plan §79; click-path swap design and addendum (P2/P3/P5/P6
 
 **Standing merge authority (Joe, 2026-12-24; relay `invoke-1798073789412-77153-f1cdd9f6`):** openai-22 may merge WM build packets to futon2 `main` after a closed independent first review and a distinct second sign-off at the exact pin, without per-packet permission. Integrate only allowlisted files, run targeted checks on the merge tip, and update the ledger and checkpoint. This does not authorize any live change; state rollback before proposing one. The online run and all clicks remain Joe's.
 
+Core / not-core designation withdrawn 2026-12-27 (premise core = A0 rejected by Joe); awaiting Joe's statement of the core.
+
+**Extension dispatch hold (2026-12-27, `invoke-1798340383811-78413-83147529`).** No new dispatch on any extension row until A0 is demonstrated on real input. Existing jobs may finish; a completed offline suite is evidence that A0 is standalone, not a real-input demonstration or permission to start a new extension job. No new A09, A07 beyond measurement, A10a, A11 residual-store or A12 served-reader dispatch.
+
 | ID | Acceptance edge | Status and minimum evidence |
 |---|---|---|
 | B01 | BUILD-1: held-click boundary | **Merged** `233135fdc`, accepted `4564f61b8`; byte/site authority plus typed read/refusal. |
