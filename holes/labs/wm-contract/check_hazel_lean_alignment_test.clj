@@ -61,6 +61,18 @@
 (def v2-path (str (fs/path contract-dir "hazel-lean-crosswalk-v2.edn")))
 (def all-pins {:lean true :hazel-engine true :hazel-rooms true})
 
+(deftest lifecycle-click-room-matches-f1-token-balance-removal
+  (let [manifest (edn/read-string (slurp v2-path))
+        entry (first (filter #(= :lifecycle-click (:id %)) (:entries manifest)))
+        room (slurp (str (fs/path contract-dir ".." ".." "types" "wm"
+                                 (get-in entry [:hazel :path]))))
+        preserves (str/lower-case (:preserves entry))]
+    (is (not (re-find #"(?i)fuel" room)) "the lifecycle room has no token-fuel state or branch")
+    (is (not (re-find #"(?i)exhausted" room)) "the removed lifecycle outcome has no room case")
+    (is (not (re-find #"fuel|exhaust" preserves)) "the crosswalk preserves no removed balance/outcome")
+    (is (= "8e1feb1b27193d5f8788f38452a1e6bd6bf7d03c"
+           (get-in manifest [:lean :revision])))))
+
 (defn check-v2-fixture [dir manifest]
   (let [fixture (str (fs/path dir "crosswalk.edn"))]
     (spit fixture (pr-str manifest))
@@ -81,8 +93,8 @@
         (is (true? (:revision-pins? report)))
         (is (= all-pins (:revision-pins report)))
         (is (= {} (:pin-errors report)))
-        (is (= 7 (count (:entries report))))
-        (is (= 36 (count (mapcat :declarations (:entries report)))))
+        (is (= 15 (count (:entries report))))
+        (is (= 93 (count (mapcat :declarations (:entries report)))))
         (doseq [kind (keys all-pins)
                 :let [revision (get-in manifest [kind :revision])]]
           (is (str/includes? (slurp html) revision))
