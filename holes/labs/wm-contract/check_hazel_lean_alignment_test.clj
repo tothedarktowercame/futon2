@@ -118,6 +118,13 @@
           "the high-positive-cost fixture is asserted observed")
       (is (not (re-find #"(?i)balance|budget|allowance|debit|remaining" room))
           "no token-account state under another name"))
+    ;; codex-26 second re-review: a gate inside `stream` left click untouched.
+    ;; Pin the reviewed room bytes here too, so a room edit needs a visible test
+    ;; change as well as a crosswalk change.
+    (is (= "54a0509bf6026ea6521fae76c5d011f7a0188f7ab106615fc1481c225f8435b0"
+           ((ns-resolve 'check-hazel-lean-alignment 'sha256-bytes) (.getBytes ^String room "UTF-8"))
+           (get-in entry [:hazel :sha256]))
+        "room bytes are the reviewed F1 room")
     (is (= "8e1feb1b27193d5f8788f38452a1e6bd6bf7d03c"
            (get-in manifest [:lean :revision])))))
 
