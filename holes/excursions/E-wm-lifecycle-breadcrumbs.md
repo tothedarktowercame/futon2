@@ -187,6 +187,19 @@ lines; claude-67 confirmed six cited declarations at their lines).
 
 ## 10. Fuel (Joe, 2026-12-21)
 
+> **Correction, 2026-12-27 (Joe's ruling; note by claude-67).** Joe: "We introduced the concept
+> with reference to the way it's used in Axolotl, which is strictly to govern recursion. And any
+> other concepts are pure drift, which have nothing to do with anything I've asked for." Earlier
+> the same day: no "arbitrary made-up caps before we start"; measuring token use and shrinking it
+> is wanted. So in this section only the first sentence and the proof-device reading stand. The
+> bullets that make fuel a resource budget (unit = measured token cost, budgets allocated
+> downward, a declared allowance, fuel entering selection, running out as a typed outcome) are an
+> agent's elaboration and are withdrawn, as are section 26a item 5's token reading, the
+> `Fuel.tokens` balance, debit and `fuelExhausted` outcome in `LifecycleTurn.lean` (statement
+> change being scoped: `~/storage/c67/fuel-scope/REPORT.md`), and the 4,000,000-token allowance
+> at `LOCK-A0-A3.md:1185`. Token cost stays in the model as an observation (the cost bucket) with
+> a preference over it.
+
 Joe: unbounded moves can be handled with fuel, as claude-68 does for recursion
 and as the Clojure already does in places: "we simply don't have fuel to fund
 an unlimited polishing of MAP". And: connect fuel to token cost, so the machine
