@@ -8,11 +8,10 @@ let update = fun (hn, hp, fnp, fp) ->
 in
 let (before, after) = update((257, 2, 257, 2)) in
 let before_cell_only = (257, 518) in
-let click = fun (phase, fuel, action, author, judge) ->
+let click = fun (phase, action, author, judge, step_cost) ->
   if phase != "verify" then "phase-return"
-  else if fuel <= 0 then "fuel-return"
   else if action == "return" then "request"
-  else if action == "attempt" && author != judge then "observed"
+  else if action == "attempt" && author != judge && step_cost > 0 then "observed"
   else "refused"
 in
 let stream = fun outcome ->
@@ -20,13 +19,13 @@ let stream = fun outcome ->
   else if outcome == "request" then Some(("nothing", "said-none", 1))
   else None
 in
-let attempt = stream(click(("verify", 1, "attempt", "author", "judge"))) in
-let request = stream(click(("verify", 1, "return", "", ""))) in
-let exhausted = stream(click(("verify", 0, "attempt", "author", "judge"))) in
-let same_judge = stream(click(("verify", 1, "attempt", "author", "author"))) in
-let other_phase = stream(click(("count", 1, "attempt", "author", "judge"))) in
+let attempt = stream(click(("verify", "attempt", "author", "judge", 1))) in
+let request = stream(click(("verify", "return", "", "", 0))) in
+let nonpositive_cost = stream(click(("verify", "attempt", "author", "judge", 0))) in
+let same_judge = stream(click(("verify", "attempt", "author", "author", 1))) in
+let other_phase = stream(click(("count", "attempt", "author", "judge", 1))) in
 (before, after,
  (before == (259, 518) && after == (777, 1036), before != before_cell_only,
   attempt == Some(("nothing", "said-observed", 1)),
   request == Some(("nothing", "said-none", 1)),
-  exhausted == None, same_judge == None, other_phase == None))
+  nonpositive_cost == None, same_judge == None, other_phase == None))
