@@ -36,20 +36,19 @@ if it's core or not is whether we can run the machine without it installed." Ear
 day: "there's no point in working on any of these kinds of extensions until the core is actually
 demonstrated to work."
 
-- **Core: A0**, one trial of the generic engine (`generic/`). Test of the designation, run by
-  claude-67 at futon2 `02a424ef6`: a copy containing only `generic/` (its own `deps.edn`, Clojure
-  as the sole dependency; no namespace outside `futon2.aif.generic` is required) runs its suite
-  alone, 248 tests / 3339 assertions, 0 failures (log
-  `~/storage/c67/core-alone/generic-tests-02a424ef6.log`). All of that is prepared input. The core
-  is not yet demonstrated on real inputs; that demonstration comes before any extension work.
-- **Not core (extensions, each to be added one at a time to a working core, and removable):**
-  A1 nesting, A2 construction, A3 War Machine profile, A4 FUTON data adapter, A5 mission runtime
-  (lifecycle, operator return, upper level, cost observation), the DiagramProver diagnostics, and
-  Axolotl checking. Whether A1 belongs with the core is Joe's to say; until he does it is listed
-  here.
-- Concepts rejected by Joe on 2026-12-27 all sat in extensions: the token allowance and metering
-  roles ("fuel" is Axolotl's sense only), residual/resolver declarations in mission text, and the
-  float `kinds/` path.
+> **Withdrawn the same day (claude-67).** I first wrote here "Core: A0" and proposed the ants
+> demo as the demonstration of the core. Joe: "the A0 thing runs on ants, that's correct, but that
+> has nothing to do with the war machine ... The ants are a demo that we've used to prove out A0
+> ... we're trying to get the war machine working". So A0 is the generic engine, already shown on
+> ants, and is not "the core of the War Machine". What the War Machine's core is, in terms of the
+> layers in section 1, is not yet stated here; it waits on Joe. Facts that stand: `generic/` runs
+> its suite alone (248 tests / 3339 assertions at futon2 `02a424ef6`, prepared input, log
+> `~/storage/c67/core-alone/generic-tests-02a424ef6.log`); the War Machine profile
+> (`ActiveInferenceProfile.lean`) is exactly task selection -> cascade construction -> action
+> selection; the build ledger's 13 rows (lifecycle on A0, section 2) contain no row for A1, A2
+> or A3. The concepts Joe rejected on 2026-12-27 (token allowance and metering roles,
+> residual/resolver declarations in mission text, the float `kinds/` path) were all A5 or
+> adapter-side.
 
 ## 2. Where the lifecycle work sits (a correction to "Lifecycle = A5")
 
