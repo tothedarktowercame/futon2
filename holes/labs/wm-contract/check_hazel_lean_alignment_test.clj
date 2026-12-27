@@ -81,6 +81,13 @@
       (is (= #{"phase-return" "request" "observed" "refused"}
              (set (map second (re-seq #"(?:then|else) \"([a-z-]+)\"" (or click-def "")))))
           "click returns exactly the four F1 outcomes; no extra return branch")
+      ;; Lean F1 (LifecycleTurn.lean:244-248) asks only 0 < stepTokenCost on an
+      ;; observed outcome: no cap. codex-28's `step_cost > 10 -> refused` must fail.
+      (let [body (str/replace-first (or click-def "") #"^[^\n]*\n" "")]
+        (is (= 1 (count (re-seq #"step_cost" body)))
+            "click body uses step cost once (no alias, reversed or second test)")
+        (is (re-find #"&& step_cost > 0 then \"observed\"" body)
+            "that one use is step_cost > 0 on the observed attempt"))
       (is (seq calls) "the room applies click")
       (is (every? #(= 5 (count (str/split % #","))) calls)
           "every click application supplies exactly five arguments")
