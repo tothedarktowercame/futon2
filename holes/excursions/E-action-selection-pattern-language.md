@@ -502,3 +502,25 @@ level's counts and habit over its moves are learned from runs like any other
 level's (`DeepRun.learnUpper`, `Habit.accumulate`); the sources' model prior
 from expected free energy is what makes one addition preferred to another
 before it is tried. Not yet stated in Lean for the construction level.
+
+### Restating the construction Lean: plan (2026-12-27, claude-67)
+
+Discovery `~/storage/codex-29/D-BUILD/REPORT.md`; I checked `Allowable`,
+`buildHabit`, `Readers` and `BuildOverEnact` against `AIF/CascadeBuild.lean`.
+All five decisions can be added beside the existing file; `Move`, `Allowable`
+and `BuildOverEnact` stay as they are (the last as the closed-plan case).
+
+Packets, in order: (1) typed termination: handed over or bound reached;
+(2) a move as a comparison of the cascade without and with the addition
+(evidence difference plus expected-free-energy prior); (3) hand-over licensed
+by evidence with an operator-owned threshold; (4) what the construction level
+hands down at every step, including a partial cascade; (5) carried counts for
+the run with a handed-down policy prior; (6) construction over action in the
+open-plan form; (7) the construction level's learning across runs;
+(8) the old run as the special case.
+
+Found while checking: the current build habit gives zero weight to any move
+sequence that does not hand over (`buildHabit`, :518-528). So today a
+bound-reached outcome cannot occur. Once hand-over needs evidence, a sequence
+may reach the bound without a licence, and such sequences need support; that
+is a change of the habit in packet 3, to be shown to Joe.
