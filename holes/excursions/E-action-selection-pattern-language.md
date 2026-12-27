@@ -271,3 +271,20 @@ So:
     is never counted in both.
   - C12: read `refs/sajid2021.txt` (Sajid and Tigas, learned reward-free
     preferences) before the row is settled.
+
+### C11 leads (web search 2026-12-27; found, not read; none held in refs/)
+
+- Smith, Schwartenbeck, Parr, Friston (2020), "An active inference approach
+  to modeling structure learning: concept learning as an example case",
+  Front. Comput. Neurosci. 14:41, doi 10.3389/fncom.2020.00041. From the
+  search summary: structure learning as expansion (new hidden states engaged
+  when observations do not fit, within a fixed upper bound of spare slots)
+  paired with Bayesian model reduction.
+- Friston et al. (2023), "Supervised structure learning", arXiv 2311.10300.
+  From the search summary: model structure is selected as data are taken in,
+  with priors on the selection of models based on expected free energy.
+- "Active inference and artificial reasoning", arXiv 2512.21129, and the
+  "active selection" of model structures it builds on (Friston et al. 2024,
+  2025; titles not found yet).
+- Champion et al., "Branching Time Active Inference", arXiv 2111.11107: the
+  generative model is expanded during tree search (bears on C7 as well).
