@@ -88,6 +88,15 @@
             "click body uses step cost once (no alias, reversed or second test)")
         (is (re-find #"&& step_cost > 0 then \"observed\"" body)
             "that one use is step_cost > 0 on the observed attempt"))
+      ;; codex-26 re-review: pin the whole decision, whitespace-normalised, so no
+      ;; branch can be added through an existing argument.
+      (is (= (str "let click = fun (phase, action, author, judge, step_cost) -> "
+                  "if phase != \"verify\" then \"phase-return\" "
+                  "else if action == \"return\" then \"request\" "
+                  "else if action == \"attempt\" && author != judge && step_cost > 0 "
+                  "then \"observed\" else \"refused\"")
+             (str/replace (str/trim (or click-def "")) #"\s+" " "))
+          "click is exactly the F1 decision: phase, return, attempt with distinct judge and positive cost")
       (is (seq calls) "the room applies click")
       (is (every? #(= 5 (count (str/split % #","))) calls)
           "every click application supplies exactly five arguments")
