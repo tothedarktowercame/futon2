@@ -325,10 +325,29 @@ changed; whether the old form is recovered as a case of the new one.
   produce the second outcome.
 - **Old form recovered?** Nothing existing is changed.
 - **Ours:** treating the bound as its own outcome.
-- **Open:** a move as a comparison of the cascade without and with the
-  addition; hand-over licensed by evidence; the habit change that lets a
-  sequence reach the bound; the lower level run after every construction
-  step.
+- **Added the same day:** `CascadeBuildEvidence.lean` (`f017eed623`): adding
+  a pattern is a comparison of the cascade without and with it; the belief
+  that the pattern fits after a judge's verdict is prior odds plus the
+  verdict's evidence (`fitPosterior_eq_logistic`), with a structural prior
+  from expected free energy (`structuralPosteriorLogOdds_eq`, form of
+  `refs/friston2023ssl.txt:444-448`); it is the lifecycle's typing update
+  (`CascadeBuildEvidenceLifecycle.lean`, `fitPosterior_eq_bayesClaim`).
+  `CascadeBuildLicence.lean` (`efe9804645`): hand-over is licensed when the
+  evidence for what is built passes a threshold owned by the operator, or no
+  fresh addition improves (an untried addition is compared on its prior and
+  the expected-free-energy difference); the licensed habit gives weight to a
+  tidy sequence that reaches the bound and none to an unlicensed hand-over
+  (`licensedHabit_weight_of_tidy_boundReached`,
+  `licensedHabit_weight_of_handsOver_unlicensed`), and agrees with the
+  earlier habit when the licence always holds
+  (`licensedHabit_eq_buildHabit_of_handsOver`).
+- **Assumed:** verdicts on different patterns are independent given whether
+  each fits (the sum in `builtLogOdds`).
+- **Ours:** the operator-owned threshold; a judge's verdict where the sources
+  compute evidence; patterns and joinings as the structural vocabulary.
+- **Open:** evidence for a joining (the model has none); the two expected
+  free energies in the comparison are inputs; the lower level run after every
+  construction step.
 
 ## 15. Rounding at the seam between trials
 
