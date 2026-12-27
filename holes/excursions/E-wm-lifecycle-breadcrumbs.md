@@ -1142,3 +1142,37 @@ Each line was put to Joe and accepted or corrected by him; quotations are his.
   find a different cascade, so a record should say the choice is the best found within the fuel
   given. Also Joe: "C can itself change as long as we allow learned" C; C is fixed within a trial
   and moves with learning across trials.
+
+## Changes that follow from the settled vocabulary (Joe: "please make the changes as outlined or delegate them to claude-71", 2026-12-27)
+
+Joe: "some changes would be conceptual, not just terminological". Sorting accepted by him as the
+outline. Measure: `holes/labs/wm-contract/vocabulary_check.py` (909 retired-term uses on the
+aligned route at the start; the count is the surface, items 1 to 7 are the work).
+
+Conceptual, with owner:
+1. **The states of a hole** (claude-67, Lean). The lifecycle Lean models one stage only: an item
+   is "this claim has a passing executable witness or a recorded mismatch" and the click's hidden
+   state is whether the claim holds. That is a typed hole waiting to be filled. The typing itself
+   (informal hole, through MAP, DERIVE, ARGUE, to a clear statement at VERIFY) has no model.
+2. **No completion stated in advance** (claude-71, build; claude-67, Lean). No intake or
+   selection step may require a completion definition. The 37 uses in `LifecycleClickReader.lean`
+   are the encoded exclusions of historical run `512e33df` and stay as history.
+3. **"Want" as a carrier of meaning** (claude-67). `LifecycleCheckboxSpecialCase.lean` (21 uses)
+   and two other lifecycle files state things in terms of wants; restate in terms of breadcrumbs
+   and C, or mark as a statement about the old rule.
+4. **What C prefers** (claude-67, Lean; direction from Joe, not yet a build instruction). From
+   "mission delivered" toward benefits, with benefit realised as a later observation.
+5. **Fuel** (claude-67). It governs the cascade search; the contract for stopping that search is
+   named in `ActiveInferenceProfile.lean` and not written. The token balance is gone from the
+   lifecycle Lean (mathlib4 `8e1feb1b27`, not yet reviewed by claude-67).
+6. **Who decides that a hole goes to the operator** (Joe; unsettled). The `Resolver` removal
+   stays on hold.
+7. **Which reading intake consumes** (claude-71, build). The design names the pinned
+   prose-to-hole record; the merged snapshot writer `cde89f324` reads the old runner's
+   `wm-target-readings` store.
+Also for claude-71: DiagramProver is to help learned C "not get stuck on dumb stuff" (Joe), so
+the run record must keep C before and after each click and the records must be chained.
+
+Terminological, after the conceptual items: "residual" to "hole" where it only names the cited
+place a click works on (Lean, adapters, ledger, lock note, paper plan); a label for the engine's
+numeric limit that is not confused with the search bound.
