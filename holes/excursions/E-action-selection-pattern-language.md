@@ -353,3 +353,54 @@ construction move. "Certain hand-over, then act" is that model with one
 construction step. `cascade-construction/run-it-on-a-real-case` and
 `CascadeBuild.Readers.ran` already make "the result of running what was
 built" an observation of the construction level.
+
+### Stopping and the lifecycle's exit criteria (2026-12-27)
+
+Joe: "I like the open plan model … the stopping condition is related to the
+type-theoretic filling of holes, right? So if you fill the hole, then clearly
+you're done or … maybe this is where we go back to the narrative per mission
+life cycle phase and to think about what actually the criteria are for
+clearing those different kind of levels of each mission … maybe each level of
+the mission can have a different topology for its playthrough, but it still
+has a clear exit condition and that means for that we could just read
+mission lifecycle.md".
+
+Decided: the open-plan model (construction has several steps; an action run
+follows each and its result comes back before the next construction move).
+
+Exit criteria as written in `futon4/holes/mission-lifecycle.md`:
+
+| Phase | Exit criterion (verbatim, line) | Who can tell |
+|---|---|---|
+| HEAD | "The operator recognises the `HEAD` as faithful to the mission's live shape, and the carried-forward tensions are named well enough that IDENTIFY can proceed" (:45) | the operator |
+| IDENTIFY | "A human has read the proposal and agrees the gap is real and the scope is right." (:68) | a human |
+| MAP | "Every MAP question has a concrete answer. The 'ready vs missing' table is complete." (:151) | checkable against the document |
+| DERIVE | "Someone could implement the mission from the DERIVE section alone, without needing to ask clarifying questions." (:191) | an independent reader |
+| ARGUE | "The design feels *inevitable* given the constraints … someone outside the project can understand what it does and why from the plain-language argument alone." (:229) | an independent reader |
+| VERIFY | "The design has been checked against available structural constraints. Any risks that can't be verified statically have been spiked. DERIVE revisions (if any) are recorded." (:269) | checks and spikes |
+| INSTANTIATE | "Every completion criterion has a concrete demonstration. A new person (human or agent) could reproduce the demo from the mission doc without help." (:304) | demonstrations; an independent reader |
+| DOCUMENT | "Someone browsing the docbook can discover what this mission built without knowing the mission exists." (:331) | an independent reader |
+
+The document also fixes how an exit verdict is recorded in the mission file:
+`**<PHASE> exit: Met.**` / `Not met.` / `Not started.` (:373-384).
+
+Live count, 2026-12-27: of 386 `M-*.md` files under `~/code/futon*/holes`, 8
+carry at least one verdict line in that form. So recorded exit verdicts cannot
+today be the machine's source for where a mission stands.
+
+Reading (mine, not Joe's words):
+- Two stopping conditions at two layers. An action run ends when its step has
+  been judged (the hole is filled, or the verdict did not resolve it) or with
+  the hand-back. A phase ends when its exit criterion is judged met.
+- Each exit criterion is itself a claim an independent judge can give a
+  verdict on, so it fits the click's existing observation model (a judge's
+  verdict with a reliability); HEAD and IDENTIFY name a human as the judge,
+  which is the existing return to the operator.
+- In hole terms: MAP's exit is "the situation is established"; DERIVE's is
+  "every hole has a statement someone could build from" (typed); VERIFY's is
+  "the statements have been checked"; INSTANTIATE's is "every statement has a
+  demonstration" (filled). IDENTIFY's exit does not mention completion
+  criteria, which matches Joe's rule that none are set at IDENTIFY.
+- "A different topology per phase": the number of construction steps and how
+  long an action run lasts may differ by phase; the exit criterion is what is
+  common.
