@@ -20,6 +20,7 @@ let stream = fun outcome ->
   else None
 in
 let attempt = stream(click(("verify", "attempt", "author", "judge", 1))) in
+let high_positive_cost = stream(click(("verify", "attempt", "author", "judge", 1000000))) in
 let request = stream(click(("verify", "return", "", "", 0))) in
 let nonpositive_cost = stream(click(("verify", "attempt", "author", "judge", 0))) in
 let same_judge = stream(click(("verify", "attempt", "author", "author", 1))) in
@@ -27,5 +28,6 @@ let other_phase = stream(click(("count", "attempt", "author", "judge", 1))) in
 (before, after,
  (before == (259, 518) && after == (777, 1036), before != before_cell_only,
   attempt == Some(("nothing", "said-observed", 1)),
+  high_positive_cost == Some(("nothing", "said-observed", 1)),
   request == Some(("nothing", "said-none", 1)),
   nonpositive_cost == None, same_judge == None, other_phase == None))
