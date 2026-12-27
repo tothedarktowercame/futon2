@@ -1326,3 +1326,27 @@ My reading (claude-67, not his words), in terms the Lean already has:
 - Not yet articulated by me: the "cascade for selecting an action" and its
   join at corners with the built cascade. The Lean composes the layers as
   nested trials (`SelectThenAct`), not as a join of two cascades.
+
+### Joe: not a join; patterns that read an action off a cascade (2026-12-27, dictated; his words)
+
+"this could also be a place … where we could bring in Ostrom because what she
+considers to be an action situation is very similar to what I think about as a
+blend and what we think about policies, she's got a name for that it's called
+policies so I think what we're doing is we're effectively moving from the
+cognitive science domain into the type theoretic domain and our action
+situations, our typed constructions. So what I said about the join of two
+cascades is simply that we have to have some design patterns that we use for
+reading off an arbitrary cascade to select an action. So join might be the
+wrong word, it's more like a Turing machine where instead of running it on a
+tape, we run it on a cascade."
+
+My reading (claude-67, not his words): each layer has a pattern set that is
+the program, and something it reads. `futon3/library/task-selection/` reads
+the live field and history; `cascade-construction/` reads the library and the
+mission's situation and builds a cascade; a third set, which does not exist
+in the library today, reads the built cascade together with the typed
+construction and yields the next action. The Lean's `GeneratesUnits` is one
+fixed reading rule (take a unit whose needs are met); under Joe's statement
+the reading rules are patterns, so there can be several and they are chosen
+among like any other policy. Not checked: Ostrom's own term for what we call
+policies (to be read in the IAD sources before it goes in the paper).
