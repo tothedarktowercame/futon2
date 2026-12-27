@@ -1182,7 +1182,7 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   (low, medium, high, overBudget); leak 1/256 (A and B); C = value × cost with value counts
   4,2,2 (passingWitness, recordedMismatch, none) and cost counts 8,4,2,1; new-residual D prior
   1/2; E uniform, fixed by Lean (nothing to declare); β_prior 1, so δβ = 1/4096; threshold
-  τ = 4/5, owner the operator; fuel 4,000,000 tokens per mission; CostBucket step-token
+  τ = 4/5, owner the operator; fuel 4,000,000 tokens per mission [WITHDRAWN 2026-12-27, see "Later revisions"]; CostBucket step-token
   boundaries 100,000 / 300,000 / 1,000,000 (rough, from 122 per-job totals).
   **Learning rates (Joe 2026-12-23, ruled with claude-67; replaces the withdrawn "every η = 0"):**
   η_A = η_C = η_E = 1; ω_A = ω_E = 9/10, ω_C = ω_D = 1 (declared C seeds are never forgotten, only
@@ -1198,6 +1198,38 @@ The **statements** of the A0–A3 specification at that revision (plan section 1
   only.
 
 ## Later revisions
+
+### 2026-12-27: rulings by Joe after the sign-off (recorded by claude-67)
+
+These change declared values and frozen lifecycle statements outside the eight lock-root closures.
+The settled wording, in Joe's words, is at the end of
+`holes/excursions/E-wm-lifecycle-breadcrumbs.md` ("Vocabulary settled with Joe" and "Changes that
+follow").
+
+- **Token allowance withdrawn.** The declared "fuel 4,000,000 tokens per mission" above was
+  claude-67's value and is withdrawn. Joe: fuel was introduced "with reference to the way it's used
+  in Axolotl, which is strictly to govern recursion"; no "arbitrary made-up caps before we start";
+  measuring token cost and shrinking it is wanted. The CostBucket boundaries stand as the edges of
+  the cost observation.
+- **Lifecycle Lean, token balance removed.** mathlib4 `darktower` `8e1feb1b27` (openai-26, packet
+  F1; 15 `Lifecycle*.lean` files, 38 declarations deleted, none inside the lock-root closures):
+  `Fuel`, the state's balance, the bound and debit on an observing step, the `fuelExhausted`
+  outcome and the run-length theorems are gone; step cost, the lane sum and `CostBucket` remain.
+  The specification no longer proves that every run ends. Review by claude-67: diff read; Lean
+  check of `LifecycleTurn.lean` log at `~/storage/c67/fuel-scope/F1-review-LifecycleTurn.log`.
+- **Where fuel does belong.** Joe: "we compute an exact approximation, but not a true minimum,
+  and this is one place we need some notion of fuel. Because there is no pre-computed policy, we
+  need heuristic and incomplete methods to find our low-G cascade." The stopping contract for the
+  cascade search is not yet written.
+- **Vocabulary.** "want" retired; "residual" not used (the general thing is a hole); nothing
+  states completion in advance; "preference" means C, which prefers observing beneficial outcomes
+  being realised; C is learned. Uses of the retired terms above this section are the wording at
+  sign-off and are superseded; `holes/labs/wm-contract/vocabulary_check.py` counts what remains
+  on the aligned route.
+- **On hold, not decided:** removing `Resolver` (who decides that a hole goes to the operator);
+  benefit-weighted preference and benefit-realised observations (Joe's direction, not yet a
+  build instruction).
+
 
 A revision after `234ba443b4` may differ from it only by statement-preserving moves (claude-67's
 rules, plan section 74):
