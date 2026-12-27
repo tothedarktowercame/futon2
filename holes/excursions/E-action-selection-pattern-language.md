@@ -288,3 +288,26 @@ So:
   2025; titles not found yet).
 - Champion et al., "Branching Time Active Inference", arXiv 2111.11107: the
   generative model is expanded during tree search (bears on C7 as well).
+
+### C1 restatement: what the Lean has and the design choice made (2026-12-27, claude-67)
+
+Discovery `~/storage/codex-29/D-DEEP/REPORT.md` (I checked `Level.stack`,
+`Upper`, `DeepRun.yields_of_certain` and `HabitLink` against the source):
+- Stacking to any finite depth exists (`AIF/Levels.lean`: `Level`, `Upper`,
+  `Level.stack`, `Level.tower`); `DeepRun` itself is two levels.
+- There is no full equivalence between `SelectThenAct` and `DeepRun`, only a
+  special-case construction and a theorem for the certain case
+  (`DeepRun.yields_of_certain`).
+- A `Link` passes down only the lower level's starting belief; the lower
+  habit E is unchanged. So "the cascade restricts the lower policies" cannot
+  travel through the link alone.
+- `HabitLink` (`AIF/DeepLink.lean:329`, after `spm_MDP_VB_X.m:638`,
+  `E = linkE·O`) is the sources' way of handing a policy prior down; it
+  exists in Lean but is not wired into `DeepRun`.
+
+Choice (mine, for Joe's review with the statements): the construction level's
+outcome names the handed-over cascade and its situation; that outcome goes
+down twice, as the action level's starting state and, through a `HabitLink`,
+as its policy prior. Statements-only packet P-DEEP-1 (codex-64), new file
+`DarkTower/WarMachine/ActiveInferenceProfileDeep.lean`; the construction
+level's own moves are left abstract (C11 open).
