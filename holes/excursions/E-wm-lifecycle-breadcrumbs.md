@@ -1176,3 +1176,38 @@ the run record must keep C before and after each click and the records must be c
 Terminological, after the conceptual items: "residual" to "hole" where it only names the cited
 place a click works on (Lean, adapters, ledger, lock note, paper plan); a label for the engine's
 numeric limit that is not confused with the search bound.
+
+### Under test before being finalized: three rules against endless or blocked splitting (Joe, 2026-12-27)
+
+Joe: "Axolotl has blocked on too many splits and I think we'll see similar things showing up here
+if we're not careful. Either we split indefinitely which isn't great or we say oh we're going to
+limit the number of splits and then we block on that." And: "Let's add them ... to the design for
+the war machine and test it in Axolotl so we don't lose track of what we're doing ... as something
+that's being tested before being finalized."
+
+Evidence from the Axolotl queue (counted by claude-67 from its database, 2026-12-27 13:30Z, 102
+items): 50 discoveries, of which 27 split, 10 were refused a split at the depth limit of 2 and sat
+held, 12 held otherwise; 33 implementations, of which 15 were accepted, 11 split again, 5 held.
+Of 35 lines of work that began with a discovery, 9 reached an accepted fix.
+
+Rules, stated for holes; status of each is PROPOSED, UNDER TEST IN AXOLOTL, not part of the
+specification:
+1. **A split must itself be a typing step.** Breaking a hole into parts counts only if an
+   independent judge accepts the breakdown as a more definite statement than before, so every
+   split banks a breadcrumb. (Section 4 already says a split with no new evidence changes no
+   belief and registers as nothing.) Axolotl form: a split child must name the gain it lands by
+   itself.
+2. **Bank the partial.** If part of a hole can be filled now, fill it and leave the rest as a new
+   hole. Axolotl form: an implementation that closes some of its forecast rows lands those and
+   lists the rest as follow-ups.
+3. **Running out is an action, not a block.** When the search bound is reached the machine takes
+   the best available action: fill what is typed, or return to the operator with a specific
+   question and the evidence. Axolotl form: an item that reaches the limit raises a question
+   instead of sitting held.
+The measure for the test: the share of lines of work that reach an accepted fix (9 of 35 before),
+and the number of items held at the limit with no question raised (10 before). Also from the
+same discussion: depth is the wrong thing to limit; the effort spent searching before a choice is
+what is bounded, and the choice among split, fill and return is made by G.
+Joe has also accepted as reasonable, for the states of a hole: typing is judged by an independent
+seat in the way a fill is, and completion enters only at the fill, against the statement the
+typing produced.
