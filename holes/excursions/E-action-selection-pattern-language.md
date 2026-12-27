@@ -524,3 +524,16 @@ sequence that does not hand over (`buildHabit`, :518-528). So today a
 bound-reached outcome cannot occur. Once hand-over needs evidence, a sequence
 may reach the bound without a licence, and such sequences need support; that
 is a change of the habit in packet 3, to be shown to Joe.
+
+### Decisions, 2026-12-28 (Joe: "I'm happy to follow your recommendations on these questions")
+
+- The hand-back to the operator is an action inside the model with its own
+  stated consequences (what is observed after it, its cost, how C values it),
+  not a boundary outside the action space (choice 8).
+- Hand-over of a built cascade is licensed by evidence: odds past a threshold
+  owned by the operator, or no addition improves; the construction habit gives
+  support to sequences that reach the bound without a licence; an untried
+  addition is compared on its prior and the expected-free-energy difference.
+- The plan of what this round of Lean is for is kept in
+  `p4ng/plop-2026-budget.md` (section dated 2026-12-28), by sub-function; no
+  separate tracker. The supplement page is revised when the Lean has settled.
