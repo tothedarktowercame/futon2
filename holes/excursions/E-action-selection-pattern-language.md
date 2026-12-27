@@ -197,3 +197,34 @@ What the zip shows:
 - Made up or missing in this walk: the together-witness for `[fill injury]`;
   C; the instrument reliabilities; the horizon. Those are the inputs a real
   walk on a live mission has to supply.
+
+## 7. Literature check of the layered choices (2026-12-27)
+
+Joe: "we have to make sure that we haven't deviated too much from what the
+literature says is allowed to do in any given layer so that's worth checking
+before we finalize these choices."
+
+Report: `~/storage/codex-29/D-LIT/REPORT.md` (codex-29; local sources under
+`holes/labs/wm-contract/refs/` only). No choice conflicts with the held
+sources. I opened the quoted passages for C1 (`dacosta2020.txt:1289-1301`),
+C2 (`hesp2021.txt:258,262`), C6 (`smith2022.txt:290`) and C7
+(`dacosta2020.txt:737-742`); they read as quoted.
+
+| Choice | Verdict | Difference from the sources, and what brings it into line |
+|---|---|---|
+| C1 three nested trials | variant | sources: an upper *state* conditions the lower model and the lower run is the upper outcome. Ours: an upper *action* selects the lower model. Fix: state the selection as an upper control state with an explicit conditional lower model, and show the witness is a likelihood for the upper observation |
+| C2 upper choice restricts lower policies | variant | conditional lower priors are standard; zero weight is a limiting case. Fix: declare a normalised conditional prior over lower policies whose support is the generated ones, not a filter applied afterwards |
+| C3 order makes the policy | standard | |
+| C4 group enacted together | variant | joint actions are standard (Maisto 2022); the witness is ours. Fix: each admitted group is one control value with its own transition; the witness must suffice for it |
+| C5 one step, observe, replan | standard | |
+| C6 sampled from the posterior | variant | standard, but the action's probability is the summed posterior of all policies that start with it; "infinite risk" should be zero support |
+| C7 bounded search | variant | sources prune by an Occam window on G, not a count. Fix: record the rule and the searched set; say best among searched |
+| C8 empty unit always offered | variant | wait/no-report actions appear in examples but are not required. Fix: give the hand-back its own transition, observation and preference, or treat it as a boundary outside the action space |
+| C9 judge verdict and threshold | variant | Bayes with a reliability is standard; the operator's threshold is a stopping rule, not part of inference |
+| C10 separate typing and fill beliefs | extension | factorised hidden states are standard; this pair is ours. State their joint model so one verdict is not counted twice |
+| C11 construction as a trial | extension | nearest: Bayesian model reduction and structure learning (Friston 2018), which reduce a fitted full model; ours builds up by moves. Source wanted: active structure learning / model expansion |
+| C12 learned C | variant | Smith 2022 allows concentration updates for C; the report did not use `sajid2021.txt`, which is about learned (reward-free) preferences and should be read for this row |
+| C13 risk + ambiguity + novelty | standard | keep signs; state information gain and parameter novelty are different terms |
+
+Not decided here: C1 and C11 are design questions for Joe (report, last
+section).
