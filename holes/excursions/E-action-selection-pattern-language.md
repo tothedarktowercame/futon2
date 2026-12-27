@@ -228,3 +228,46 @@ C2 (`hesp2021.txt:258,262`), C6 (`smith2022.txt:290`) and C7
 
 Not decided here: C1 and C11 are design questions for Joe (report, last
 section).
+
+## 8. Joe's decisions on the literature check (2026-12-27)
+
+"let's restate the layering in the way the deep temporal models do for choice
+one and as for choice 11, it sounds like we need to do some more research but
+with the other ones I'm happy with your suggestions. So let's get those sorted
+out before we come back to choice 11 and look at it in detail."
+
+So:
+- **C1, decided:** the three layers are restated as a deep temporal model: the
+  upper level's state conditions the lower model's start, and what the lower
+  run estimates is passed up as the upper outcome. The Lean already has this
+  form for two levels (`AIF/DeepLink.lean`, `AIF/DeepTrial.lean` `DeepRun`,
+  sources Da Costa 2020 A.4 and Friston et al. 2017 deep temporal models) and
+  states `SelectThenAct` as its special case (one-to-one link, certain
+  outcome). `ActiveInferenceProfile.lean` is built on `SelectThenAct` and no
+  `WarMachine` module imports `DeepTrial`; that is the change to make.
+- **C11, open:** research first (a source on building model structure up, not
+  only reducing it), then discussed in detail.
+- **Others, accepted as suggested.** Changes to section 2 that follow:
+  - AS-5 (C2): the restriction to generated runs is a prior over the lower
+    level's policies conditioned on the level above, with support exactly the
+    generated runs; not a filter applied after scoring.
+  - AS-6 (C6): the probability of a first step is the summed posterior of
+    every run that starts with it (`Trial.actionMass`, `AIF/Turn.lean:478`);
+    a run that cannot be taken has zero support, not "infinite risk". Note:
+    Friston et al. 2017 take the action with most posterior mass
+    (`Trial.Selects`, `Turn.lean:485`); Smith et al. 2022 sample. Both are in
+    the sources; which the machine does in live use is still decision 3 of
+    the 12-16 reader note.
+  - AS-8 (C7): the bound is the sources' pruning rule: stop scoring a run
+    once its G is far above the best so far (Occam window,
+    `dacosta2020.txt:737-742`); record the window, the runs scored and the
+    runs dropped; the result is the best among those scored.
+  - AS-7 (C8): the hand-back needs its own stated consequences (what is
+    observed after it, at what cost, how C values it) or is a boundary
+    outside the action space. Not yet chosen.
+  - C9: the operator's threshold is recorded as a stopping rule with its
+    owner, separate from the belief update.
+  - C10: the typing and fill beliefs need a stated joint model so one verdict
+    is never counted in both.
+  - C12: read `refs/sajid2021.txt` (Sajid and Tigas, learned reward-free
+    preferences) before the row is settled.
