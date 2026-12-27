@@ -471,3 +471,34 @@ Differences that remain ours:
 6. Lean gap against the open-plan decision: `BuildOverEnact`
    (`CascadeBuild.lean:790`) runs the level below once, after hand-over; it
    does not run after each construction move.
+
+### Choice 11 decided (Joe, 2026-12-27, dictated)
+
+"choice 11, I affirm we want it and the more we can use those papers to help
+make sense of what goes on with the already existing cascade construction
+patterns the better, how they're used and what those patterns actually amount
+to … how also we learn how to construct new cascades hopefully better over
+time is one of the main motivating ideas behind this whole project so we're
+not just constructing same old, same old, boring cascades, but learning, like
+you talked about with structure learning, how they work. And that's again
+where some of this causal reasoning can come into play."
+
+The existing construction patterns read against the sources (my reading;
+pattern names from `futon3/library/cascade-construction/README.md`):
+
+| Construction pattern | In the sources' terms |
+|---|---|
+| read-what-exists-first | start from the parent model: what is already in place before any addition is proposed |
+| mine-patterns-from-incidents, borrow-a-sibling-cascade | where candidate additions come from (an observation the current structure does not explain; a structure that worked on a neighbouring problem) |
+| add-a-pattern-when-an-item-fits-no-class | bottom-up expansion: add a component when a new observation needs a novel explanation (friston2023ssl:444-448; smith2020structure) |
+| choose-the-grain-where-state-lives, order-by-what-each-step-needs | no counterpart found: these fix what the added component's states are and what depends on what (our joinings) |
+| run-it-on-a-real-case | take in a new exemplar and compare the structures on it (friston2023ssl:186-190) |
+| separate-construction-from-meaning-review | no counterpart: an independent reviewer as a second observation channel |
+| lift-when-three-align | nearest: model reduction, merging components that the evidence does not distinguish (friston2018bmr; smith2020structure) |
+| hand-over-when-acting-is-worth-more | commitment: stop adding when no addition improves, or the odds pass a threshold (friston2023ssl:99-101; friston2025reasoning:600-606) |
+
+Learning to construct better over time, in the same terms: the construction
+level's counts and habit over its moves are learned from runs like any other
+level's (`DeepRun.learnUpper`, `Habit.accumulate`); the sources' model prior
+from expected free energy is what makes one addition preferred to another
+before it is tried. Not yet stated in Lean for the construction level.
