@@ -73,7 +73,10 @@
     ;; Structural pins (review finding, codex-26): a renamed balance such as
     ;; `token_balance` with a `budget-return` branch must also fail.
     (let [click-def (second (re-find #"(?s)(let click = fun .*?)\nin\n" room))
-          calls (map second (re-seq #"click\(\((.*?)\)\)" room))]
+          calls (map second (re-seq #"click\(\((.*?)\)\)" room))
+          direct-fixtures
+          (map (fn [[_ name args]] [name args])
+               (re-seq #"(?m)^let ([a-z_]+) = stream\(click\(\((.*?)\)\)\) in$" room))]
       (is (some? click-def) "the room defines click")
       (is (str/starts-with? (or click-def "")
                             "let click = fun (phase, action, author, judge, step_cost) ->")
@@ -98,8 +101,21 @@
              (str/replace (str/trim (or click-def "")) #"\s+" " "))
           "click is exactly the F1 decision: phase, return, attempt with distinct judge and positive cost")
       (is (seq calls) "the room applies click")
+      (is (= (count calls) (count direct-fixtures))
+          "every click use is a direct stream(click((...))) fixture binding; no wrapper gates it")
       (is (every? #(= 5 (count (str/split % #","))) calls)
           "every click application supplies exactly five arguments")
+      (is (some (fn [[name args]]
+                  (and (= "high_positive_cost" name)
+                       (re-matches #"\"verify\", \"attempt\", \"author\", \"judge\", ([0-9]+)" args)
+                       (<= 1000000
+                           (parse-long (second (re-find #"([0-9]+)$" args))))))
+                direct-fixtures)
+          "a direct high-positive-cost attempt fixture exercises a cost of at least 1000000")
+      (is (re-find
+           #"(?s)high_positive_cost == Some\(\(\"nothing\", \"said-observed\", 1\)\)"
+           room)
+          "the high-positive-cost fixture is asserted observed")
       (is (not (re-find #"(?i)balance|budget|allowance|debit|remaining" room))
           "no token-account state under another name"))
     (is (= "8e1feb1b27193d5f8788f38452a1e6bd6bf7d03c"
