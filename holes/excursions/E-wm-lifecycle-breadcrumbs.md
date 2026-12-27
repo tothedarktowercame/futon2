@@ -1236,9 +1236,22 @@ Built on that (Lean packet H3-4, mathlib4 `darktower`, base `1d0fe8546f`):
   fill claim, so neither is reset or inherited;
 - outcomes untyped -> typed (resolved) and typing observed (not resolved).
 
-Left to one side, not decided:
-- how the choice of which hole to work on, and of what to propose or attempt,
-  is constructed (the same gap for typing and for fills);
-- the alignment Joe names between select-then-enact and type-then-fill. My
-  reading, not his words: the typed statement says what the selected action is
-  to produce, and the fill is its enactment judged against that statement.
+Correction, same day (Joe): construction is not left to one side. "We can't
+really leave to one side how the machine constructs the choice of which hole
+to work on and what to propose or attempt because that's the fundamental part
+of action selection, just like the machine has to construct a cascade in order
+to choose which mission to tackle in the first so-called outer phase; it has
+to be able to read that cascade and propose an action from that cascade in the
+inner action selection phase."
+
+The Lean already states this as a ruling: `ActiveInferenceProfile.lean` (task
+selection -> cascade construction -> action selection; `no_task_to_action`
+rejects a direct bypass). The lifecycle click imports none of it
+(E-wm-causal-harness-and-adoption.md section 2, line 64), so as specified it
+is the bypass: its selected action, and H3-4's typing proposal, are handed in.
+I read Joe's "three-phase model" as the three hole states; it is this profile.
+
+Open, to be designed with Joe before further Lean: the join of the lifecycle
+click to the profile. My reading, not his words: layer 2 (construction)
+produces the typed statement of a hole, layer 3 (action) the fill attempt.
+Discovery D-A3 (codex-29) reports what each profile field needs.
