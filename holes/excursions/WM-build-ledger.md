@@ -40,6 +40,8 @@ Joe’s next focus and click precondition, relayed by claude-71 `invoke-17983189
 
 Each new build behavior is exact-pinned, test-only red then source-only green, with two independent exact-pin reviews. A14 remains Joe-only.
 
+**A0 engine hygiene (not a build edge).** A0-PRE r2 exact `ab9eaca4385bafa5208011b313dde3f5127daca6` accepted by claude-71 and codex-47 (`invoke-1798339190640-78369-18561079`), merged `4e9f70942483d3e4348d5186267b4b3e852b030c` (12 `generic/` paths). Standalone merge-tip generic suite 263 tests / 3368 assertions, zero failures/errors; lint/diff clean. Optional Lean-source citation/inventory comparisons did not run in the isolated archive; no Lean execution or live change. The Axolotl target signal reported by the owner is 1/13 (`belief/observation-index`), separate from WM 6/13; no WM edge credit.
+
 ## v1 → v2 scope change: first real example goes online
 
 Joe, 2026-12-24 (relay `invoke-1798070966416-77059-0f30dbae`): “build-2 can merge. we can run it online when it is ready, no need to build an offline suite. we can always roll back any live changes we don't like”. Retire v1 A13, the standalone offline real-input dry run; its evidence goal (a genuine, checked WM run) moves into the existing operator-owned **A14**, not a new row. All other IDs and edges remain unchanged. The former 14-edge score was 4 accepted / 3 merged. Removing the unaccepted A13 and separately merging accepted B02 yields **4 accepted / 4 merged of 13**. The dedicated inventory job was cancelled; retain any evidence already found without continuing that dry-run search.
