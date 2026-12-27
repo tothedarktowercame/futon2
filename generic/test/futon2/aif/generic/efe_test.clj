@@ -5,6 +5,17 @@
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.transcendental :as transcendental]))
 
+(defn- ex-reason [thunk]
+  (try (thunk) nil
+       (catch clojure.lang.ExceptionInfo error (:reason (ex-data error)))
+       (catch Throwable _ :wrong-exception)))
+
+(deftest bounded-result-guards-nonnumeric-endpoints
+  (let [bounded-result (var-get (ns-resolve 'futon2.aif.generic.efe 'bounded-result))]
+    (is (= [0 2] ((juxt :lo :hi) (bounded-result 4 {:lo 0 :hi 2}))))
+    (is (= :invalid-interval
+           (ex-reason #(bounded-result 4 {:lo "0" :hi 2}))))))
+
 (def identity-model
   {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0]
    :A [[1 0] [0 1]] :B [[[1 0] [0 1]]] :D [1/2 1/2]

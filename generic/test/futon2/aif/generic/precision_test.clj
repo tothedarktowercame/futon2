@@ -8,6 +8,42 @@
             [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.transcendental :as transcendental]))
 
+(defn- ex-reason [thunk]
+  (try (thunk) nil
+       (catch clojure.lang.ExceptionInfo error (:reason (ex-data error)))
+       (catch Throwable _ :wrong-exception)))
+
+(defn- assertion-message [thunk]
+  (try (thunk) nil
+       (catch AssertionError error (.getMessage error))
+       (catch Throwable _ nil)))
+
+(deftest add-intervals-guards-nonnumeric-endpoints
+  (let [add-intervals (var-get (ns-resolve 'futon2.aif.generic.precision 'add-intervals))]
+    (is (= {:lo 4 :hi 6} (add-intervals {:lo 1 :hi 2} {:lo 3 :hi 4})))
+    (is (= :invalid-interval
+           (ex-reason #(add-intervals {:lo "1" :hi 2} {:lo 3 :hi 4}))))))
+
+(deftest initial-sign-excluded-guards-nonnumeric-enclosure
+  (let [initial-sign-excluded?
+        (var-get (ns-resolve 'futon2.aif.generic.precision 'initial-sign-excluded?))]
+    (is (true? (initial-sign-excluded? :up {:lo 1 :hi 2})))
+    (is (= :invalid-enclosure
+           (ex-reason #(initial-sign-excluded? :up {:lo "1" :hi 2}))))))
+
+(deftest opposite-point-sign-guards-nonnumeric-error
+  (let [opposite-point-sign?
+        (var-get (ns-resolve 'futon2.aif.generic.precision 'opposite-point-sign?))]
+    (is (true? (opposite-point-sign? :up {:lo -2 :hi -1})))
+    (is (= :invalid-point-error
+           (ex-reason #(opposite-point-sign? :up {:lo -2 :hi "-1"}))))))
+
+(deftest policy-action-requires-integer-action-indices
+  (let [policy-action (var-get (ns-resolve 'futon2.aif.generic.precision 'policy-action))]
+    (is (= 1 (policy-action [0 1] 1)))
+    (is (re-find #"every\? int\? policy"
+                 (or (assertion-message #(policy-action [0 :bad] 1)) "")))))
+
 (defn- exact [value]
   {:top false :lo value :hi value :error-bound 0 :convergence :exact})
 
