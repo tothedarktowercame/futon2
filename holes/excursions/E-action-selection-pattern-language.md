@@ -404,3 +404,23 @@ Reading (mine, not Joe's words):
 - "A different topology per phase": the number of construction steps and how
   long an action run lasts may differ by phase; the exit criterion is what is
   common.
+
+### Joe: Alexander's three scales and growth in both directions (2026-12-27, dictated)
+
+"another reference here could be Towns, Regions and construction, or whatever
+the three levels are of a pattern language … there's nothing that says that
+you have to fully finalize your region before you can build a house; actually
+houses grow up organically around regions and regions grow up around houses."
+
+Notes (claude-67; from memory of *A Pattern Language* (1977), not re-read):
+its three parts are Towns, Buildings and Construction. The Towns part says its
+patterns cannot be designed or built in one stroke and come about through
+piecemeal growth in which each individual act helps to create the larger
+patterns. To be checked against the text before use in the paper.
+
+Fit with the open-plan model: in the deep form the upper level acts on a
+prediction, not a finished plan, even at its first step, and revises its
+belief from what the lower level passes up at every step. That is "regions
+grow up around houses". Naming hazard: Alexander's "Construction" is the
+smallest scale (how a building is made); our "construction" layer is the
+middle one (building the cascade).
