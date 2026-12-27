@@ -1211,3 +1211,34 @@ what is bounded, and the choice among split, fill and return is made by G.
 Joe has also accepted as reasonable, for the states of a hole: typing is judged by an independent
 seat in the way a fill is, and completion enters only at the fill, against the statement the
 typing produced.
+
+## Typing a hole uses the existing one-step trial (2026-12-27; recorded by claude-67)
+
+Joe asked for a case, from what the current trial does, on whether typing is a
+separate phase. The fill trial (`LifecycleTurnModel.lean`) is one step with two
+actions, attempt or return to the operator, over one binary claim probed by an
+instrument; it forgets which hole it concerns. The approved hole-state
+statements (`LifecycleHole.lean`) map "the proposed statement is adequate or
+inadequate" onto the same holds/fails truth, the same two verdict values and
+the same Bayes update. So typing is the existing "attempt" asked about a
+different claim, not a new phase and not a third trial action.
+
+Joe, 2026-12-27: "let's get the three-phase model actually working, and … if
+we've got to leave anything to one side in order for it to work, we will, but
+… selecting an action and then enacting it feels to me quite akin to the typed
+model that we've been talking about and so if we can align those steps, that
+will reduce the complexity and increase the chances of the whole thing working
+end to end."
+
+Built on that (Lean packet H3-4, mathlib4 `darktower`, base `1d0fe8546f`):
+- a lifecycle action `typeHole`, projected onto the trial's `attempt`;
+- a belief about the typing claim held separately from the belief about the
+  fill claim, so neither is reset or inherited;
+- outcomes untyped -> typed (resolved) and typing observed (not resolved).
+
+Left to one side, not decided:
+- how the choice of which hole to work on, and of what to propose or attempt,
+  is constructed (the same gap for typing and for fills);
+- the alignment Joe names between select-then-enact and type-then-fill. My
+  reading, not his words: the typed statement says what the selected action is
+  to produce, and the fill is its enactment judged against that statement.
