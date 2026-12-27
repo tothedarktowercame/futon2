@@ -1133,3 +1133,12 @@ Each line was put to Joe and accepted or corrected by him; quotations are his.
   "value-missing" are to be renamed with it (working names: untyped hole, typed hole).
 - Still unsettled on this day: who decides that a hole goes to the operator, and which reading
   the build consumes.
+- **G, the minimum, and fuel (Joe, later the same day).** "missions are never ranked against each
+  other by G"; G compares policies. "we compute an exact approximation, but not a true minimum,
+  and this is one place we need some notion of fuel. Because there is no pre-computed policy, we
+  need heuristic and incomplete methods to find our low-G cascade." So each G that is evaluated is
+  exact, the cascade chosen is the lowest found by an incomplete search, and fuel governs that
+  search's recursion. Note by claude-67: unlike a recursion with a measure, more fuel here can
+  find a different cascade, so a record should say the choice is the best found within the fuel
+  given. Also Joe: "C can itself change as long as we allow learned" C; C is fixed within a trial
+  and moves with learning across trials.
