@@ -424,3 +424,50 @@ belief from what the lower level passes up at every step. That is "regions
 grow up around houses". Naming hazard: Alexander's "Construction" is the
 smallest scale (how a building is made); our "construction" layer is the
 middle one (building the cascade).
+
+## 9. Choice 11 after the new sources (2026-12-27)
+
+Choice 11: building the cascade is itself an active-inference trial (moves:
+add a fitted pattern, add a joining, hand over; observations: a fit verdict,
+the result of running what was built, a review; `AIF/CascadeBuild.lean`).
+
+Report `~/storage/codex-29/D-C11/REPORT.md` (codex-29), on
+`refs/friston2023ssl.txt`, `refs/smith2020structure.txt`,
+`refs/friston2025reasoning.txt`. Verdict: **variant** (was "extension"). I
+opened `friston2023ssl.txt:49-54, 95-101, 444-448`,
+`friston2025reasoning.txt:600-606`, `smith2020structure.txt:664-668` and
+`CascadeBuild.lean:790-800`; they read as quoted.
+
+What the sources say:
+- Selecting model structure is treated as an action: "we generalise the
+  notion of action to include selection, not just of training data, but of
+  the generative models that best explain those data … three levels of belief
+  updating … inference, learning and selection" (friston2023ssl:50-54).
+- Structure is built up as well as cut down: candidates are "the original or
+  parent model", "an additional state", "an additional path" or "a new
+  factor", scored by free energy "under suitable model priors … repeated for
+  successive epochs of data, until the model stops growing" (:95-101); the
+  model prior comes from the difference in expected free energy (:444-448).
+- Stopping: growth ends when nothing new needs explaining; commitment to one
+  model at a posterior-odds threshold (friston2025reasoning:600-606); Smith
+  2020 fixes an upper bound on structure in advance (:664-668).
+
+Differences that remain ours:
+1. Our moves add patterns and joinings; theirs add states, paths, factors.
+   Joinings (which patterns depend on which) have no counterpart.
+2. They score a parent against an augmented model by evidence plus an
+   expected-free-energy prior; our construction trial has a generic G over
+   moves. To align: each move is a comparison of the cascade without and with
+   the addition.
+3. They place structure selection on a slower timescale above inference and
+   learning; we place it as the middle layer. Defensible ("selection … as an
+   action") but the placement is ours.
+4. Observations: "run it on a real case" matches; a fit verdict is their
+   evidence comparison given to us as a judge's verdict with a reliability;
+   independent review has no counterpart.
+5. Hand-over should be licensed by the evidence (odds past a threshold, or no
+   addition improves), not only by the built thing being admissible; and
+   running out of fuel is a separate outcome, never a hand-over.
+6. Lean gap against the open-plan decision: `BuildOverEnact`
+   (`CascadeBuild.lean:790`) runs the level below once, after hand-over; it
+   does not run after each construction move.
