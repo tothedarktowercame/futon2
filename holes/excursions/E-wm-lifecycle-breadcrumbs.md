@@ -1126,5 +1126,10 @@ Each line was put to Joe and accepted or corrected by him; quotations are his.
   play, and ... this can bring the war machine more into alignment with nomad science as a
   concept". In the Lean today the upper level prefers "mission delivered", yes or no
   (`LOCK-A0-A3.md:916`, `:992` record benefit weighting as a path not taken).
-- Still unsettled on this day: the two uses of "residual", who resolves a hole, and which reading
+- **Residual: not used at all.** Joe: "I suggest we simply do not use the term residual at all."
+  The general thing (what a reading finds, what a click works on, what a breadcrumb leaves over)
+  is a **hole**: untyped, typed, or filled. What goes back to the operator has no settled name yet
+  (claude-67's working name: operator question). The reading's labels "want-unknown" and
+  "value-missing" are to be renamed with it (working names: untyped hole, typed hole).
+- Still unsettled on this day: who decides that a hole goes to the operator, and which reading
   the build consumes.
