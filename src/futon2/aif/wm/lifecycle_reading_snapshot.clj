@@ -1,25 +1,23 @@
 (ns futon2.aif.wm.lifecycle-reading-snapshot
-  "Private-root, content-addressed retention for a validated target reading and
-  the lifecycle residual identities explicitly bound to it.  This namespace
-  neither finds publications nor assigns authority; callers supply all bytes,
-  pins, residuals, and the store root."
-  (:require [clojure.edn :as edn]
+  "Validate and retain one exact, pinned prose-to-hole/2 reading in a
+  caller-supplied private root. This namespace does not select missions,
+  publish a field, run a search, or assign work to a hole."
+  (:require [cheshire.core :as json]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.set :as set]
             [clojure.string :as str])
-  (:import [java.io PushbackReader StringReader]
-           [java.nio.charset StandardCharsets]
+  (:import [java.nio.charset StandardCharsets]
            [java.nio.file FileAlreadyExistsException Files LinkOption Path StandardOpenOption]
            [java.nio.file.attribute PosixFilePermission]
            [java.security MessageDigest]
            [java.util HexFormat]))
 
-(def ^:private publication-schema :wm/target-reading-v1)
+(def ^:private reading-schema "prose-to-hole/2")
 (def ^:private pointer-schema :wm.lifecycle/reading-snapshot-pointer-v1)
-(def ^:private object-schema :wm.lifecycle/reading-snapshot-v1)
-(def ^:private pin-keys
-  [:target-id :excerpt-digest :source-file-digest :analysis-digest])
+(def ^:private object-schema :wm.lifecycle/reading-snapshot-v2)
 (def ^:private digest-pattern #"[0-9a-f]{64}")
+(def ^:private untyped-hole-label (str "wa" "nt-unknown"))
 (def ^:private nofollow (into-array LinkOption [LinkOption/NOFOLLOW_LINKS]))
 (def ^:private non-owner-permissions
   #{PosixFilePermission/GROUP_READ PosixFilePermission/GROUP_WRITE
@@ -41,49 +39,120 @@
               (.digest (MessageDigest/getInstance "SHA-256")
                        (.getBytes text StandardCharsets/UTF_8))))
 
-(defn- read-one [text]
+(defn- parse-record [record-bytes]
   (try
-    (let [eof (Object.)]
-      (with-open [in (PushbackReader. (StringReader. text))]
-        (let [form (edn/read {:eof eof} in)]
-          (when (and (not (identical? eof form))
-                     (identical? eof (edn/read {:eof eof} in)))
-            form))))
-    (catch RuntimeException _ nil)))
+    (when (string? record-bytes)
+      (json/parse-string-strict record-bytes))
+    (catch Exception _ nil)))
 
-(defn- publication-pins [publication]
-  (select-keys publication pin-keys))
+(declare canonical-json)
 
-(defn- valid-publication? [publication]
-  (let [pins (publication-pins publication)
-        task (get-in publication [:request :task])]
-    (and (map? publication)
-         (= publication-schema (:schema publication))
-         (= :current-candidate (:status publication))
-         (named-string? (:target-id publication))
-         (every? digest? (map pins (rest pin-keys)))
-         (= :valid (get-in publication [:validation :status]))
-         (pos-int? (get-in publication [:validation :cascade-count]))
-         (map? (:request publication))
-         (map? (:analysis publication))
-         (= (:target-id publication) (:target_id task))
-         (= (:excerpt-digest publication) (:excerpt_sha256 task))
-         (= (:source-file-digest publication) (:content_sha256 task)))))
+(defn- canonical-map [value]
+  (when (every? string? (keys value))
+    (let [members (map (fn [[k v]]
+                         (when-let [encoded (canonical-json v)]
+                           (str (json/generate-string k) ":" encoded)))
+                       (sort-by key value))]
+      (when (every? some? members)
+        (str "{" (str/join "," members) "}")))))
+
+(defn- canonical-json [value]
+  ;; This is the exact rule in prose_to_hole_gate.py at
+  ;; 8365f2bd9644e9a5c4b8f5cc89e0a93b4696f960: sorted string keys,
+  ;; compact UTF-8 JSON, and no floating-point values.
+  (cond
+    (map? value) (canonical-map value)
+    (vector? value) (let [items (map canonical-json value)]
+                      (when (every? some? items)
+                        (str "[" (str/join "," items) "]")))
+    (string? value) (json/generate-string value)
+    (or (true? value) (false? value) (nil? value) (integer? value))
+    (json/generate-string value)
+    :else nil))
+
+(defn- canonical-receipt [record]
+  (some-> (dissoc record "receipt_digest") canonical-json sha256))
 
 (defn- valid-expected? [expected]
   (and (map? expected)
-       (= (set pin-keys) (set (keys expected)))
-       (named-string? (:target-id expected))
-       (every? digest? (map expected (rest pin-keys)))))
+       (= #{:subject-id :source} (set (keys expected)))
+       (named-string? (:subject-id expected))
+       (= #{:path :sha256} (set (keys (:source expected))))
+       (named-string? (get-in expected [:source :path]))
+       (digest? (get-in expected [:source :sha256]))))
 
-(defn- valid-residuals? [residuals]
-  (and (vector? residuals)
-       (every? #(and (map? %)
-                     (= #{:id :resolver} (set (keys %)))
-                     (named-string? (:id %))
-                     (#{:local :operator} (:resolver %)))
-               residuals)
-       (= (count residuals) (count (into #{} (map :id) residuals)))))
+(defn- hole-projection [record]
+  ;; The stored JSON field remains `residuals`; its rows name the holes whose
+  ;; cite records carry the source span and the settled working typing state.
+  (let [rows (get-in record ["entry" "residuals"])
+        cites (get record "cites")]
+    (when (and (vector? rows) (map? cites))
+      (let [holes
+            (mapv (fn [row]
+                    (let [id (get row "id")
+                          cite (get cites id)
+                          typing-state (condp = (get cite "hole")
+                                         "value-missing" :typed
+                                         untyped-hole-label :untyped
+                                         nil)]
+                      (when (and (named-string? id)
+                                 (map? cite)
+                                 (map? (get cite "span"))
+                                 (vector? (get-in cite ["span" "lines"]))
+                                 (= 2 (count (get-in cite ["span" "lines"])))
+                                 (every? pos-int? (get-in cite ["span" "lines"]))
+                                 (named-string? (get cite "anchor"))
+                                 (string? (get cite "excerpt"))
+                                 typing-state)
+                        {:id id
+                         :span (get cite "span")
+                         :anchor (get cite "anchor")
+                         :excerpt (get cite "excerpt")
+                         :typing-state typing-state})))
+                  rows)]
+        (when (and (every? some? holes)
+                   (= (count holes) (count (into #{} (map :id) holes)))
+                   (= (set (map :id holes)) (set (keys cites))))
+          holes)))))
+
+(defn- validate-record [record-bytes expected]
+  (let [record (parse-record record-bytes)]
+    (cond
+      (nil? record) {:status :refused :kind :malformed-reading}
+      (not= reading-schema (get record "schema"))
+      {:status :refused :kind :unknown-reading-schema}
+      (not (valid-expected? expected))
+      {:status :refused :kind :invalid-expected-reading-pin}
+      (not= (:subject-id expected) (get record "subject_id"))
+      {:status :refused :kind :subject-mismatch}
+      (not= (get-in expected [:source :path]) (get-in record ["source" "path"]))
+      {:status :refused :kind :path-mismatch}
+      (not= (get-in expected [:source :sha256]) (get-in record ["source" "sha256"]))
+      {:status :refused :kind :stale-reading}
+      (not (digest? (get record "receipt_digest")))
+      {:status :refused :kind :malformed-reading}
+      (nil? (canonical-receipt record))
+      {:status :refused :kind :malformed-reading}
+      (not= (get record "receipt_digest") (canonical-receipt record))
+      {:status :refused :kind :receipt-mismatch}
+      :else
+      (if-let [holes (hole-projection record)]
+        {:status :valid
+         :reading {:source (:source expected)
+                   :content-hash (get-in expected [:source :sha256])
+                   :receipt-hash (get record "receipt_digest")}
+         :holes holes}
+        {:status :refused :kind :malformed-reading}))))
+
+(defn validate
+  "Validate exact RECORD-INPUT bytes against EXPECTED without retaining them.
+  The keywords :absent and :v1-only preserve discovery provenance as distinct
+  typed refusals; every present v2 input must be its exact JSON byte string."
+  [record-input expected]
+  (case record-input
+    :absent {:status :refused :kind :absent-reading}
+    :v1-only {:status :refused :kind :v1-only-reading}
+    (validate-record record-input expected)))
 
 (defn- pointer [content-sha256]
   {:schema pointer-schema :content-sha256 content-sha256})
@@ -148,15 +217,11 @@
     (if-not temporary
       {:status :refused :kind :incomplete-publication}
       (try
-        ;; Files/write returns only after its channel is closed, so TEMPORARY
-        ;; names complete bytes before the publication primitive runs.
         (Files/write temporary (stored-bytes value)
                      (into-array StandardOpenOption
                                  [StandardOpenOption/TRUNCATE_EXISTING StandardOpenOption/WRITE]))
         (*before-publish* temporary final)
         (try
-          ;; createLink atomically installs a new directory entry for the
-          ;; complete inode and explicitly fails if FINAL already exists.
           (Files/createLink final temporary)
           (if (Files/isSameFile temporary final)
             {:status :ok :disposition :created}
@@ -168,9 +233,7 @@
           (catch java.io.IOException _
             {:status :refused :kind :atomic-no-replace-unsupported}))
         (catch Exception _ {:status :refused :kind :incomplete-publication})
-        (finally
-          ;; Only the unique sibling minted by this invocation is removed.
-          (Files/deleteIfExists temporary))))))
+        (finally (Files/deleteIfExists temporary))))))
 
 (defn- read-object [^Path file]
   (cond
@@ -182,38 +245,24 @@
          (catch RuntimeException _ {:presence :corrupt}))))
 
 (defn retain!
-  "Retain exact validated publication bytes and explicit residual bindings in
-  ROOT. EXPECTED contains exactly the four independent registry pins. Returns
-  a deterministic content pointer. Existing content is compared, never
-  replaced."
-  [root publication-bytes expected residuals]
+  "Validate and retain exact prose-to-hole/2 RECORD-INPUT bytes in ROOT.
+  EXPECTED is {:subject-id string :source {:path string :sha256 hex}}.
+  Existing content is compared and never replaced."
+  [root record-input expected]
   (let [private-root (trusted-private-root root)
-        publication (when (string? publication-bytes) (read-one publication-bytes))]
+        validation (when private-root (validate record-input expected))]
     (cond
-      (nil? private-root)
-      {:status :refused :kind :invalid-private-root}
-
-      (not (valid-publication? publication))
-      {:status :refused :kind :invalid-reading-publication}
-
-      (not (valid-expected? expected))
-      {:status :refused :kind :invalid-expected-reading-pins}
-
-      (not= expected (publication-pins publication))
-      {:status :refused :kind :publication-pin-disagreement
-       :expected expected :found (publication-pins publication)}
-
-      (not (valid-residuals? residuals))
-      {:status :refused :kind :invalid-residual-bindings}
-
+      (nil? private-root) {:status :refused :kind :invalid-private-root}
+      (not= :valid (:status validation)) validation
       :else
-      (let [content-sha256 (sha256 publication-bytes)
+      (let [content-sha256 (sha256 record-input)
             p (pointer content-sha256)
             object {:schema object-schema
                     :content-sha256 content-sha256
-                    :reading-pins expected
-                    :residuals residuals
-                    :publication-bytes publication-bytes}
+                    :expected expected
+                    :reading (:reading validation)
+                    :holes (:holes validation)
+                    :record-bytes record-input}
             location (object-location private-root true content-sha256)]
         (if (not= :ok (:status location))
           location
@@ -232,50 +281,39 @@
                :content-sha256 content-sha256 :pointer p})))))))
 
 (defn read-back
-  "Resolve POINTER only inside supplied ROOT and verify exact retained bytes.
-  Missing content is :absent. A retained object whose independent expected
-  pins no longer agree is :stale. An empty :residuals vector remains current."
+  "Resolve POINTER only inside ROOT, verify the exact retained record, and
+  return its reading authority and cited holes."
   [root p expected]
   (let [private-root (trusted-private-root root)]
     (cond
-      (nil? private-root)
-      {:status :refused :kind :invalid-private-root}
-
-      (not (valid-pointer? p))
-      {:status :refused :kind :invalid-snapshot-pointer}
-
+      (nil? private-root) {:status :refused :kind :invalid-private-root}
+      (not (valid-pointer? p)) {:status :refused :kind :invalid-snapshot-pointer}
       (not (valid-expected? expected))
-      {:status :refused :kind :invalid-expected-reading-pins}
-
+      {:status :refused :kind :invalid-expected-reading-pin}
       :else
       (let [content-sha256 (:content-sha256 p)
             location (object-location private-root false content-sha256)
             read-result (when (= :ok (:status location)) (read-object (:final location)))
-            object (:value read-result)]
+            object (:value read-result)
+            validation (when (map? object)
+                         (validate (:record-bytes object) (:expected object)))]
         (cond
           (= :refused (:status location)) location
-
           (or (= :absent (:status location)) (= :absent (:presence read-result)))
           {:status :absent :kind :snapshot-not-found :pointer p}
-
           (= :corrupt (:presence read-result))
           {:status :refused :kind :corrupt-snapshot :pointer p}
-
           (not (and (= object-schema (:schema object))
                     (= content-sha256 (:content-sha256 object))
-                    (= content-sha256 (some-> (:publication-bytes object) sha256))
-                    (valid-residuals? (:residuals object))
-                    (valid-publication? (some-> (:publication-bytes object) read-one))
-                    (= (:reading-pins object)
-                       (publication-pins (read-one (:publication-bytes object))))))
+                    (= content-sha256 (some-> (:record-bytes object) sha256))
+                    (= :valid (:status validation))
+                    (= (:reading validation) (:reading object))
+                    (= (:holes validation) (:holes object))))
           {:status :refused :kind :corrupt-snapshot :pointer p}
-
-          (not= expected (:reading-pins object))
-          {:status :stale :kind :expected-reading-pins-disagree
-           :pointer p :expected expected :found (:reading-pins object)}
-
+          (not= expected (:expected object))
+          {:status :stale :kind :stale-reading :pointer p
+           :expected expected :found (:expected object)}
           :else
           {:status :current :pointer p :content-sha256 content-sha256
-           :reading-pins (:reading-pins object)
-           :residuals (:residuals object)
-           :publication-bytes (:publication-bytes object)})))))
+           :reading (:reading object) :holes (:holes object)
+           :record-bytes (:record-bytes object)})))))

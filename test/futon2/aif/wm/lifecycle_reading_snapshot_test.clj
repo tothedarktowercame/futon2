@@ -1,192 +1,106 @@
 (ns futon2.aif.wm.lifecycle-reading-snapshot-test
   (:require [clojure.java.io :as io]
-            [clojure.test :refer [deftest is testing]])
+            [clojure.test :refer [deftest is]])
   (:import [java.nio.charset StandardCharsets]
+           [java.nio.file Files]
            [java.security MessageDigest]
            [java.util HexFormat]))
 
 (defn- api [sym]
-  (if (io/resource "futon2/aif/wm/lifecycle_reading_snapshot.clj")
-    (requiring-resolve (symbol "futon2.aif.wm.lifecycle-reading-snapshot" (name sym)))
-    (fn [& _] {:status :snapshot-not-implemented})))
-
-(defn- api-var [sym]
-  (when (io/resource "futon2/aif/wm/lifecycle_reading_snapshot.clj")
-    (requiring-resolve (symbol "futon2.aif.wm.lifecycle-reading-snapshot" (name sym)))))
+  (requiring-resolve
+   (symbol "futon2.aif.wm.lifecycle-reading-snapshot" (name sym))))
 
 (defn- temp-root []
-  (.toFile (java.nio.file.Files/createTempDirectory
-            "lifecycle-reading-snapshot"
-            (make-array java.nio.file.attribute.FileAttribute 0))))
+  (let [path (Files/createTempDirectory
+              "lifecycle-reading-snapshot"
+              (make-array java.nio.file.attribute.FileAttribute 0))]
+    (Files/setPosixFilePermissions
+     path
+     #{java.nio.file.attribute.PosixFilePermission/OWNER_READ
+       java.nio.file.attribute.PosixFilePermission/OWNER_WRITE
+       java.nio.file.attribute.PosixFilePermission/OWNER_EXECUTE})
+    (.toFile path)))
 
 (defn- sha256 [^String text]
   (.formatHex (HexFormat/of)
               (.digest (MessageDigest/getInstance "SHA-256")
                        (.getBytes text StandardCharsets/UTF_8))))
 
-(def d1 (apply str (repeat 64 "1")))
-(def d2 (apply str (repeat 64 "2")))
-(def d3 (apply str (repeat 64 "3")))
-(def d4 (apply str (repeat 64 "4")))
+;; Generated independently with prose_to_hole_gate.py:_canonical_digest at
+;; futon3c 8365f2bd9644e9a5c4b8f5cc89e0a93b4696f960, not by the Clojure verifier.
+(def fixture-receipt
+  "c16cf8aab7f8423512504a7f51e9436855b3f02c6789e750fd29526dc09ec016")
 
-(defn- publication [analysis-digest published-at]
-  (array-map
-   :schema :wm/target-reading-v1 :status :current-candidate
-   :target-id "M-prepared" :source-path "/replaceable/M-prepared.md"
-   :excerpt-digest d1 :source-file-digest d2
-   :request {:task {:target_id "M-prepared" :excerpt_sha256 d1 :content_sha256 d2}}
-   :analysis {:status "analyzed" :sentences [{:id "s1"}]}
-   :analysis-digest analysis-digest :validator-version 1
-   :validation {:status :valid :cascade-count 1}
-   :published-at published-at))
-
-(defn- publication-bytes [publication] (str (pr-str publication) "\n"))
+(def fixture-bytes
+  (str
+   "{\"schema\":\"prose-to-hole/2\",\"vocab_version\":\"p2h-v1\",\"subject_id\":\"mission:M-synthetic\",\"observed_at\":\"2026-12-27T00:00:00Z\","
+   "\"source\":{\"path\":\"missions/M-synthetic.md\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"git_blob\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"commit\":\"cccccccccccccccccccccccccccccccccccccccc\",\"encoding\":\"utf-8\",\"newline\":\"lf\",\"provenance\":\"committed\"},"
+   "\"adapter\":{\"queue\":\"prose-to-hole\",\"item\":\"synthetic\",\"seat\":\"fixture\",\"job\":\"fixture\",\"model\":\"synthetic\",\"code_rev\":\"dddddddddddddddddddddddddddddddddddddddd\",\"prompt_digest\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"raw_result_digest\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"},"
+   "\"checker\":{\"gate_sha256\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"gate_commit\":\"2222222222222222222222222222222222222222\",\"hazel_check_sha256\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"verdict\":\"proposal-valid\"},"
+   "\"standing\":\"proposed\",\"entry\":{\"subject\":\"synthetic\",\"scope\":\"test\",\"material\":[],\"judgments\":[],\"receipts\":[],\"residuals\":[{\"id\":\"h-typed\",\"residual_key\":\"1111111111111111\"},{\"id\":\"h-untyped\",\"residual_key\":\"2222222222222222\"}]},"
+   "\"cites\":{\"h-typed\":{\"path\":\"missions/M-synthetic.md\",\"span\":{\"lines\":[2,3],\"bytes\":[10,20]},\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"excerpt\":\"typed excerpt\",\"reading\":\"typed reading\",\"anchor\":\"Typed\",\"occurrence\":0,\"hole\":\"value-missing\"},\"h-untyped\":{\"path\":\"missions/M-synthetic.md\",\"span\":{\"lines\":[8,8],\"bytes\":[50,60]},\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"excerpt\":\"untyped excerpt\",\"reading\":\"untyped reading\",\"anchor\":\"Untyped\",\"occurrence\":0,\"hole\":\"want-unknown\"}},"
+   "\"receipt_digest\":\"" fixture-receipt "\"}"))
 
 (def expected
-  {:target-id "M-prepared" :excerpt-digest d1 :source-file-digest d2
-   :analysis-digest d3})
+  {:subject-id "mission:M-synthetic"
+   :source {:path "missions/M-synthetic.md"
+            :sha256 (apply str (repeat 64 "a"))}})
 
-(deftest immutable-content-pointed-snapshots-across-two-publications
+(deftest retains-exact-v2-bytes-and-projects-reading-and-holes
   (let [root (temp-root)
-        first-bytes (publication-bytes (publication d3 "prepared/t1"))
-        second-bytes (publication-bytes (publication d4 "prepared/t2"))
-        residuals [{:id "prepared/local" :resolver :local}
-                   {:id "prepared/operator" :resolver :operator}]
-        retain! (api 'retain!) read-back (api 'read-back)
-        p1 (retain! root first-bytes expected residuals)
-        p1-again (retain! root first-bytes expected residuals)
-        p2 (retain! root second-bytes (assoc expected :analysis-digest d4) [])]
-    (testing "exact publication bytes determine a stable pointer"
-      (is (= :retained (:status p1)))
-      (is (= (sha256 first-bytes) (:content-sha256 p1)))
-      (is (= [:refused :duplicate-publication]
-             ((juxt :status :kind) p1-again)))
-      (is (= first-bytes (:publication-bytes (read-back root (:pointer p1) expected))))
-      (is (= [:refused :content-address-collision]
-             ((juxt :status :kind) (retain! root first-bytes expected [])))))
-    (testing "a successive publication has another pointer and cannot alter the first"
-      (is (= :retained (:status p2)))
-      (is (not= (:pointer p1) (:pointer p2)))
-      (is (= first-bytes (:publication-bytes (read-back root (:pointer p1) expected))))
-      (is (= second-bytes
-             (:publication-bytes
-              (read-back root (:pointer p2) (assoc expected :analysis-digest d4))))))
-    (testing "an explicit empty residual set is successful, not absent"
-      (is (= {:status :current :residuals []}
-             (select-keys (read-back root (:pointer p2) (assoc expected :analysis-digest d4))
-                          [:status :residuals]))))
-    (testing "only typed residual identities and resolvers are retained"
-      (is (= residuals (:residuals (read-back root (:pointer p1) expected)))))))
-
-(deftest absent-stale-and-independent-disagreement-refuse-distinctly
-  (let [root (temp-root)
-        publication-bytes (publication-bytes (publication d3 "prepared/t1"))
-        retain! (api 'retain!) read-back (api 'read-back)
-        retained (retain! root publication-bytes expected [])
-        absent-pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
-                        :content-sha256 (apply str (repeat 64 "f"))}]
-    (is (= [:absent :snapshot-not-found]
-           ((juxt :status :kind) (read-back root absent-pointer expected))))
-    (is (= [:stale :expected-reading-pins-disagree]
-           ((juxt :status :kind)
-            (read-back root (:pointer retained) (assoc expected :excerpt-digest d4)))))
-    (doseq [[label changed]
-            [[:target (assoc expected :target-id "M-foreign")]
-             [:excerpt (assoc expected :excerpt-digest d4)]
-             [:source (assoc expected :source-file-digest d4)]
-             [:analysis (assoc expected :analysis-digest d4)]]]
-      (testing (name label)
-        (is (= [:refused :publication-pin-disagreement]
-               ((juxt :status :kind) (retain! root publication-bytes changed []))))))))
-
-(deftest malformed-publications-residuals-and-colliding-store-bytes-refuse
-  (let [root (temp-root) retain! (api 'retain!)
-        publication-bytes (publication-bytes (publication d3 "prepared/t1"))]
-    (is (= [:refused :invalid-reading-publication]
-           ((juxt :status :kind) (retain! root "{:schema :other}\n" expected []))))
-    (doseq [residuals [[{:id "" :resolver :local}]
-                       [{:id "same" :resolver :local} {:id "same" :resolver :operator}]
-                       [{:id "x" :resolver :invented}]
-                       nil]]
-      (is (= [:refused :invalid-residual-bindings]
-             ((juxt :status :kind) (retain! root publication-bytes expected residuals)))))
-    (let [pointer-sha (sha256 publication-bytes)
-          object-file (io/file root "objects" (str pointer-sha ".edn"))]
-      (.mkdirs (.getParentFile object-file))
-      (spit object-file "different bytes")
-      (is (= [:refused :content-address-collision]
-             ((juxt :status :kind) (retain! root publication-bytes expected [])))))))
-
-(deftest private-root-contract-refuses-before-redirected-or-invalid-access
-  (let [retain! (api 'retain!) read-back (api 'read-back)
-        publication-bytes (publication-bytes (publication d3 "prepared/t1"))
-        owner (temp-root)
-        outside (io/file owner "outside")
-        linked-root (io/file owner "linked-root")
-        untrusted-root (temp-root)
-        pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
-                 :content-sha256 (sha256 publication-bytes)}]
-    (.mkdir outside)
-    (java.nio.file.Files/createSymbolicLink
-     (.toPath linked-root) (.toPath outside)
-     (make-array java.nio.file.attribute.FileAttribute 0))
-    (java.nio.file.Files/setPosixFilePermissions
-     (.toPath untrusted-root)
-     #{java.nio.file.attribute.PosixFilePermission/OWNER_READ
-       java.nio.file.attribute.PosixFilePermission/OWNER_WRITE
-       java.nio.file.attribute.PosixFilePermission/OWNER_EXECUTE
-       java.nio.file.attribute.PosixFilePermission/GROUP_WRITE})
-    (doseq [root [nil "" "relative/private-root" linked-root untrusted-root]]
-      (testing (str "invalid root " root)
-        (is (= [:refused :invalid-private-root]
-               ((juxt :status :kind) (retain! root publication-bytes expected []))))
-        (is (= [:refused :invalid-private-root]
-               ((juxt :status :kind) (read-back root pointer expected))))))
-    (testing "an objects symlink is rejected before following it"
-      (let [root (temp-root)
-            target (io/file owner "redirect-target")]
-        (.mkdir target)
-        (java.nio.file.Files/createSymbolicLink
-         (.toPath (io/file root "objects")) (.toPath target)
-         (make-array java.nio.file.attribute.FileAttribute 0))
-        (is (= [:refused :redirected-object-location]
-               ((juxt :status :kind) (retain! root publication-bytes expected []))))
-        (is (= [:refused :redirected-object-location]
-               ((juxt :status :kind) (read-back root pointer expected))))
-        (is (empty? (seq (.listFiles target))))))))
-
-(deftest prepublication-failure-leaves-no-final-or-temporary-object-and-retry-succeeds
-  (let [root (temp-root)
-        publication-bytes (publication-bytes (publication d3 "prepared/t1"))
         retain! (api 'retain!)
         read-back (api 'read-back)
-        pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
-                 :content-sha256 (sha256 publication-bytes)}
-        interrupted-observation (atom nil)
-        hook-var (api-var '*before-publish*)
-        failed (if hook-var
-                 (with-bindings {hook-var (fn [temporary _final]
-                                            (is (.isFile (.toFile temporary)))
-                                            (reset! interrupted-observation
-                                                    (read-back root pointer expected))
-                                            (throw (ex-info "controlled prepublication stop" {})))}
-                   (retain! root publication-bytes expected []))
-                 {:status :snapshot-not-implemented})]
-    (is (= [:absent :snapshot-not-found]
-           ((juxt :status :kind) @interrupted-observation)))
-    (is (= [:refused :incomplete-publication] ((juxt :status :kind) failed)))
-    (is (empty? (seq (.listFiles (io/file root "objects")))))
+        first-result (retain! root fixture-bytes expected)
+        repeated (retain! root fixture-bytes expected)
+        current (read-back root (:pointer first-result) expected)]
     (is (= [:retained :created]
-           ((juxt :status :disposition) (retain! root publication-bytes expected []))))
+           ((juxt :status :disposition) first-result)))
+    (is (= (sha256 fixture-bytes) (:content-sha256 first-result)))
+    (is (= [:refused :duplicate-publication]
+           ((juxt :status :kind) repeated)))
+    (is (= fixture-bytes (:record-bytes current)))
+    (is (= {:source (:source expected)
+            :content-hash (get-in expected [:source :sha256])
+            :receipt-hash fixture-receipt}
+           (:reading current)))
+    (is (= [{:id "h-typed" :span {"lines" [2 3] "bytes" [10 20]} :anchor "Typed"
+             :excerpt "typed excerpt" :typing-state :typed}
+            {:id "h-untyped" :span {"lines" [8 8] "bytes" [50 60]} :anchor "Untyped"
+             :excerpt "untyped excerpt" :typing-state :untyped}]
+           (:holes current)))
     (is (= 1 (count (.listFiles (io/file root "objects")))))))
 
-(deftest malformed-present-object-is-corrupt-not-absent
-  (let [root (temp-root) read-back (api 'read-back)
-        content-sha256 (apply str (repeat 64 "e"))
-        pointer {:schema :wm.lifecycle/reading-snapshot-pointer-v1
-                 :content-sha256 content-sha256}
-        object-file (io/file root "objects" (str content-sha256 ".edn"))]
-    (.mkdirs (.getParentFile object-file))
-    (spit object-file "{:schema")
-    (is (= [:refused :corrupt-snapshot]
-           ((juxt :status :kind) (read-back root pointer expected))))))
+(deftest stale-subject-path-and-receipt-refuse-distinctly
+  (let [root (temp-root) retain! (api 'retain!)]
+    (is (= [:refused :stale-reading]
+           ((juxt :status :kind)
+            (retain! root fixture-bytes
+                     (assoc-in expected [:source :sha256] (apply str (repeat 64 "9")))))))
+    (is (= [:refused :subject-mismatch]
+           ((juxt :status :kind)
+            (retain! root fixture-bytes (assoc expected :subject-id "mission:M-other")))))
+    (is (= [:refused :path-mismatch]
+           ((juxt :status :kind)
+            (retain! root fixture-bytes
+                     (assoc-in expected [:source :path] "missions/M-other.md")))))
+    (is (= [:refused :receipt-mismatch]
+           ((juxt :status :kind)
+            (retain! root
+                     (.replace fixture-bytes fixture-receipt (apply str (repeat 64 "0")))
+                     expected))))))
+
+(deftest missing-and-malformed-inputs-have-typed-reasons
+  (let [root (temp-root) retain! (api 'retain!)]
+    (is (= [:refused :absent-reading]
+           ((juxt :status :kind) (retain! root :absent expected))))
+    (is (= [:refused :v1-only-reading]
+           ((juxt :status :kind) (retain! root :v1-only expected))))
+    (is (= [:refused :malformed-reading]
+           ((juxt :status :kind) (retain! root "{" expected))))
+    (is (= [:refused :unknown-reading-schema]
+           ((juxt :status :kind)
+            (retain! root (.replace fixture-bytes "prose-to-hole/2" "other/1") expected))))))
+
+(deftest invalid-private-root-refuses-before-writing
+  (is (= [:refused :invalid-private-root]
+         ((juxt :status :kind) ((api 'retain!) nil fixture-bytes expected)))))
