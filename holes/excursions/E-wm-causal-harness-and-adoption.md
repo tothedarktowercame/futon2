@@ -25,6 +25,32 @@ lifecycle build steps keep **L0 to L6**.
 | A4 FUTON data adapter | `LiveField`, `SelectionGrounding`, R15, R20, `Requirements` |
 | A5 mission runtime | `Lifecycle*` modules and records |
 
+### 1a. Core and extensions (Joe, 2026-12-27)
+
+Joe: "all of this dancing around definitions and concepts would be made much more clear if we
+defined what the core of the machine is and considered anything that wasn't the core to be an
+extension, and worked on them one by one relative to a well-defined, well-working machine. I
+think that's pretty much what we did with the A0/A1 levels, and anything else that's not core
+needs to be partitioned off and made clearly designated as not core. One of the key ways to know
+if it's core or not is whether we can run the machine without it installed." Earlier the same
+day: "there's no point in working on any of these kinds of extensions until the core is actually
+demonstrated to work."
+
+- **Core: A0**, one trial of the generic engine (`generic/`). Test of the designation, run by
+  claude-67 at futon2 `02a424ef6`: a copy containing only `generic/` (its own `deps.edn`, Clojure
+  as the sole dependency; no namespace outside `futon2.aif.generic` is required) runs its suite
+  alone, 248 tests / 3339 assertions, 0 failures (log
+  `~/storage/c67/core-alone/generic-tests-02a424ef6.log`). All of that is prepared input. The core
+  is not yet demonstrated on real inputs; that demonstration comes before any extension work.
+- **Not core (extensions, each to be added one at a time to a working core, and removable):**
+  A1 nesting, A2 construction, A3 War Machine profile, A4 FUTON data adapter, A5 mission runtime
+  (lifecycle, operator return, upper level, cost observation), the DiagramProver diagnostics, and
+  Axolotl checking. Whether A1 belongs with the core is Joe's to say; until he does it is listed
+  here.
+- Concepts rejected by Joe on 2026-12-27 all sat in extensions: the token allowance and metering
+  roles ("fuel" is Axolotl's sense only), residual/resolver declarations in mission text, and the
+  float `kinds/` path.
+
 ## 2. Where the lifecycle work sits (a correction to "Lifecycle = A5")
 
 The lifecycle Lean is not one level. Read by what each file imports:
