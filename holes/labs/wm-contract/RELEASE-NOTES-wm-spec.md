@@ -441,8 +441,12 @@ changed; whether the old form is recovered as a case of the new one.
 - **In Lean so far:** `Level.ofTrialLast` (`AIF/LastStateLevel.lean`,
   mathlib4 `2f075a647d`): the action trial as a level whose upward estimate
   is the last state; every other field agrees with `Level.ofTrial`, and the
-  generic `DeepRunOver` record accepts it unchanged.
-- **Open:** the stopped-run version (in progress); the plan state that holds
+  generic `DeepRunOver` record accepts it unchanged. `Level.ofStoppingTrialLast`
+  (`AIF/StoppedLastStateLevel.lean`, `40a64afc36`) is the same for a run that
+  stops early: it passes up the estimate, at the stopping step, of the state
+  at that step; it equals the full-run last estimate when the run reached its
+  planned length.
+- **Open:** the plan state that holds
   the situation as an inferred hidden state; the open build run using both;
   positivity of the last estimate under the leak. The stopping test still
   reads the first-state estimate, which is constant in the profile; whether
