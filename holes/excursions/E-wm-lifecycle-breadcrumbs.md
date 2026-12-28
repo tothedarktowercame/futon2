@@ -1390,3 +1390,48 @@ modelled on the per-turn retrieval and occurrence reading that already runs on
 operator turns (survey: ~/storage/codex-64/D-FIT/REPORT.md); and the Lean E2
 example now takes the return to the operator to be the empty unit, as the
 table's layer-3 row has it (mathlib4 340fc61dbd).
+
+### Where the specification stands (claude-67, 2026-12-28; Joe: "say what we intend to do and get that wrapped up")
+
+Joe, 2026-12-28: "from the point of view of this lean specification I think
+it's more important to say what we intend to do and get that wrapped up so that
+we can then get on with building our aligned Clojure … if we need to change the
+specification later, we can do that too; it's just mostly important that we're
+building relative to some specification."
+
+**Stated in Lean** (mathlib4 `darktower`; list with file:line in
+`~/storage/codex-64/D-LEAN-FINAL/REPORT.md` section 4):
+- the one-step lifecycle click: state, actions (type a hole, attempt a fill,
+  return to the operator), observation, validity conditions, learned counts;
+- the plan level and the action level as two nested trials: the plan keeps a
+  start, a predicted finish and a partly built cascade; it hands the start
+  down, the action level runs and passes up its last state estimate, and the
+  plan reads that as evidence about where the action run ended;
+- the habit handed to the action level supports only units the predicted
+  cascade generates; a return to the operator is the empty unit;
+- three ways an action run ends (test met, planned length reached, returned),
+  each with an example inside a situated run (plan step E2);
+- learning carried from one action run to the next.
+
+**Intended, not stated in Lean.** The Clojure is built to these sentences; each
+is open to correction by the worked example
+(`futon0/holes/missions/M-mission-bookkeeping.md`):
+1. A mission carries two records that grow together: breadcrumbs (holes,
+   untyped, typed, filled) and a cascade (fitted patterns). Neither is derived
+   from the other.
+2. A fitted pattern is a library pattern plus the passages of the mission that
+   play its IF, HOWEVER, BECAUSE and THEN, quoted word for word, with a verdict
+   from a reader that did not propose it. It covers a region of the mission,
+   not one hole.
+3. Fitting is done by search over the library followed by that reader, as
+   already runs on operator turns; it is Clojure, outside Lean.
+4. The plan level's moves add fitted patterns to the cascade; typing a hole is
+   a plan-level judgment recorded in the breadcrumbs; filling a hole is an
+   action-level unit.
+5. A mission may be taken up at any phase: the start is whatever its two
+   records already hold, which may be one paragraph.
+6. The task level (which mission, which hole) sits above the plan level; in
+   Lean it exists for the older hand-over only.
+
+**Not decided:** what ties a fitted pattern to particular breadcrumb steps;
+how the plan level predicts where a set of units leads; evidence for joinings.
