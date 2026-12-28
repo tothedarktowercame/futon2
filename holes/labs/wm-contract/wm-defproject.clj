@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T03:10Z"
+  {:updated "2026-12-28T03:14Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -49,7 +49,7 @@ shows that each step did what its Lean statement says."
     {:id :S7 :is "predicted snapshot and habit support restated for that run" :status :done :at "b337446163 WarMachine/SituatedBuildRunModel.lean"}
     {:id :S8 :is "action step counts carried over to that run" :status :done :at "f6cc93695c WarMachine/SituatedBuildRun.lean"}
     {:id :T1 :is "an action run that stops early on a test of its last state" :status :done :at "e85fb553c5 AIF/StoppedReading.lean"}
-    {:id :E1 :is "such a run exists for a small model" :status :running :who "codex-29, codex-64" :note "four units (~/storage/codex-29/D-E1/REPORT.md): 1 step-0 prediction is a distribution (done eddb09ab23); 2 stop-at-zero constructors (done 24e86151fa); 3 the fixture settles, plan level and action level separately (running); 4 assemble. Both runs stop at step 0, so this shows the record can be inhabited and nothing more"}
+    {:id :E1 :is "such a run exists for a small model" :status :running :who "codex-29, codex-64" :note "four units (~/storage/codex-29/D-E1/REPORT.md): 1 step-0 prediction is a distribution (done eddb09ab23); 2 stop-at-zero constructors (done 24e86151fa); 3 the fixture settles: plan level (done 3390908a65), action level (running); 4 assemble. Both runs stop at step 0, so this shows the record can be inhabited and nothing more"}
     {:id :E1b :is "a run with two plan steps, where the second prediction uses what the first action run passed up" :status :todo :note "added 2026-12-28 from the E1 discovery; two units; the first evidence that the finish reading does anything"}
     {:id :E2 :is "an example of each of the four ways an action run ends" :status :held :until :E1}]
    :not-in-this-plan
