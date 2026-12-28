@@ -472,6 +472,16 @@ changed; whether the old form is recovered as a case of the new one.
   puts 10/13 on that finish and 1/13 on each other, for every plan turn
   (`stepOne_start_mass_of_point_message`). Pieces `bf4a07b841`, `bcc8a9ce60`,
   `2d6a6b706b`, `7dc9e0446e`, `2bcf905f11`.
+- **An action run that reaches its planned length (E2, part):** `4286e551b6`
+  (`WarMachine/SituatedActionLengthOne.lean`) and `b23cee7a12`
+  (`WarMachine/SituatedBuildRunActionLengthOne.lean`): a situated run whose
+  action run has a constantly false test and ends at its length of one step,
+  so one action is enacted (`run_actionStepCount`) and the vector passed up
+  is the estimate after it, which sums to 1 (`run_passedState_zero_sum`).
+  Which action is enacted is not determined. The plan level there stops at
+  step 0, so no later plan step reads that vector. The records name three
+  endings for an action run (returned, test met, length reached); inside the
+  situated run, returned has no example yet.
 - **Open:** the plan run of E1b ends on its length of one turn, not on a
   stop test, and both its action runs stop at step 0, so the vectors passed
   up are estimates from before any action is enacted. The 10/13 and 1/13
