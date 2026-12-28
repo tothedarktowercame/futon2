@@ -458,8 +458,13 @@ changed; whether the old form is recovered as a case of the new one.
   where two starts give different habits `1b4a13435a`; run record and step
   bounds `f6cc93695c`; the record specialised to the model, with predicted
   snapshot and habit support `b337446163`.
-- **Open:** no run of the new record is shown to exist yet (discovery in
-  progress). The plan level's prediction of the finish is a supplied
+- **A run exists (E1):** `80c2556f32` (`WarMachine/SituatedBuildRunExists.lean`)
+  builds one for a small fixture, with no run or settled temperature
+  assumed; pieces `eddb09ab23`, `24e86151fa`, `3390908a65`, `834602c1ed`.
+  Both levels stop at step 0 and both stop tests always hold, so it shows
+  the record can be inhabited and nothing more.
+- **Open:** no run yet reads the passed-up evidence (a run with two plan
+  steps, in progress). The plan level's prediction of the finish is a supplied
   parameter; the uniform one in the fixtures is not the model. A stopped
   action run that also ends on a return to the operator is not written for
   the last-state test.
