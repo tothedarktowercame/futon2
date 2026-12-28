@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T02:57Z"
+  {:updated "2026-12-28T02:58Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -45,9 +45,9 @@ shows that each step did what its Lean statement says."
     {:id :S4 :is "the join: hand down the start; read what is passed up as evidence about the finish, with a leak" :status :done :at "cd93a84e25 AIF/SituatedBuildJoin.lean"}
     {:id :S5 :is "the habit handed down depends on each outcome's start" :status :done :at "57006f5b5a WarMachine/CascadeBuildSituatedHabit.lean" :note "proved in general; its fixture's squares have no preconditions, so no example yet where the start changes the habit: that is S5b"}
     {:id :S5b :is "an example where two starts with the same partial cascade give different habits" :status :running :who codex-29 :note "added 2026-12-28 on review of S5; does not block S7"}
-    {:id :S6 :is "the open build run over S3, S4 and T1" :status :running :who codex-64 :note "a new run record beside the existing one: the generic record hands down a belief only, not a habit (~/storage/codex-64/D-S56/REPORT.md)"}
-    {:id :S7 :is "predicted snapshot and habit support restated for that run" :status :todo}
-    {:id :S8 :is "action step counts carried over to that run" :status :running :who codex-64 :note "in the same packet as S6"}
+    {:id :S6 :is "the open build run over S3, S4 and T1" :status :done :at "f6cc93695c WarMachine/SituatedBuildRun.lean" :note "a new run record beside the existing one: the generic record hands down a belief only, not a habit (~/storage/codex-64/D-S56/REPORT.md)"}
+    {:id :S7 :is "predicted snapshot and habit support restated for that run" :status :running :who codex-64}
+    {:id :S8 :is "action step counts carried over to that run" :status :done :at "f6cc93695c WarMachine/SituatedBuildRun.lean"}
     {:id :T1 :is "an action run that stops early on a test of its last state" :status :done :at "e85fb553c5 AIF/StoppedReading.lean"}
     {:id :E1 :is "such a run exists for a small model" :status :held :until :S7}
     {:id :E2 :is "an example of each of the four ways an action run ends" :status :held :until :E1}]
