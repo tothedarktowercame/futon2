@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T03:42Z"
+  {:updated "2026-12-28T03:50Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -50,8 +50,8 @@ shows that each step did what its Lean statement says."
     {:id :S8 :is "action step counts carried over to that run" :status :done :at "f6cc93695c WarMachine/SituatedBuildRun.lean"}
     {:id :T1 :is "an action run that stops early on a test of its last state" :status :done :at "e85fb553c5 AIF/StoppedReading.lean"}
     {:id :E1 :is "such a run exists for a small model" :status :done :at "80c2556f32 WarMachine/SituatedBuildRunExists.lean" :note "both levels stop at step 0 and both stop tests always hold, so this shows the record can be inhabited and nothing more"}
-    {:id :E1b :is "a run with one plan turn, where the second prediction uses what the first action run passed up" :status :running :who "codex-29, codex-64" :note "added 2026-12-28 from the E1 discovery. Done: the passed-up estimate sums to 1 (bf4a07b841). Six units (~/storage/codex-64/D-E1b-6/REPORT.md): 1 and 2 a later prediction is a distribution, in general and for the fixture (done bcc8a9ce60); 3 the action level settles for learned counts (done 2d6a6b706b); 4 the plan level takes one turn (done 7dc9e0446e); 5 assemble the run: two action runs, one plan turn (done 813d9668bf); 6 show the prediction changes with the passed-up vector, 10/13 against 1/13 (part done 2bcf905f11: the evidence is 13/40 and the updated belief is proved; the step-1 start figures are running). The plan run ends because it reaches its length of one turn, not because a stop test comes true"}
-    {:id :E2 :is "an example of each of the four ways an action run ends" :status :todo :note "after E1b"}]
+    {:id :E1b :is "a run with one plan turn, where the second prediction uses what the first action run passed up" :status :done :at "813d9668bf WarMachine/SituatedBuildRunOneStep.lean; dae4cd4d43 WarMachine/SituatedEvidenceSensitivity.lean" :note "the run has two action runs and one plan turn; its step-1 prediction is the model's prediction from the first passed-up vector. For a passed-up vector that names one finish, the start handed down next is 10/13 on that finish and 1/13 on each other, whatever the plan turn. Limits: the plan run ends on its length of one turn, not on a stop test; both action runs stop at step 0; the figures are for point vectors, not for the vector this run passes up. Pieces: bf4a07b841, bcc8a9ce60, 2d6a6b706b, 7dc9e0446e, 2bcf905f11"}
+    {:id :E2 :is "an example of each of the four ways an action run ends" :status :running :who "codex-64" :note "discovery first: which endings the records distinguish, which already have an example, and the shortest route to each missing one. The count of four is to be checked against the records, which name three for an action run"}]
    :not-in-this-plan
    ["the plan level's own prediction of where a set of units leads: S1 takes it as a parameter; the mixture over generated policies is not defined"
     "a return to the operator chosen inside the profile: its habit always supports doing nothing, so the return must win on preference"

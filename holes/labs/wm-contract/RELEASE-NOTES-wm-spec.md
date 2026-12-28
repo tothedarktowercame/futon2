@@ -463,8 +463,20 @@ changed; whether the old form is recovered as a case of the new one.
   assumed; pieces `eddb09ab23`, `24e86151fa`, `3390908a65`, `834602c1ed`.
   Both levels stop at step 0 and both stop tests always hold, so it shows
   the record can be inhabited and nothing more.
-- **Open:** no run yet reads the passed-up evidence (a run with two plan
-  steps, in progress). The plan level's prediction of the finish is a supplied
+- **A run that reads the evidence (E1b):** `813d9668bf`
+  (`WarMachine/SituatedBuildRunOneStep.lean`) builds a run with one plan turn
+  and two action runs, nothing assumed; its step-1 prediction is the model's
+  prediction from the first passed-up vector (`run_predicted_one`).
+  `dae4cd4d43` (`WarMachine/SituatedEvidenceSensitivity.lean`) proves that
+  for a passed-up vector naming one finish, the start handed down at step 1
+  puts 10/13 on that finish and 1/13 on each other, for every plan turn
+  (`stepOne_start_mass_of_point_message`). Pieces `bf4a07b841`, `bcc8a9ce60`,
+  `2d6a6b706b`, `7dc9e0446e`, `2bcf905f11`.
+- **Open:** the plan run of E1b ends on its length of one turn, not on a
+  stop test, and both its action runs stop at step 0, so the vectors passed
+  up are estimates from before any action is enacted. The 10/13 and 1/13
+  figures are for point vectors; no figure is proved for the vector the run
+  itself passes up. The plan level's prediction of the finish is a supplied
   parameter; the uniform one in the fixtures is not the model. A stopped
   action run that also ends on a return to the operator is not written for
   the last-state test.
