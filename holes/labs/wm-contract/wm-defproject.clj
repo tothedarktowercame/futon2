@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T03:29Z"
+  {:updated "2026-12-28T03:31Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -50,7 +50,7 @@ shows that each step did what its Lean statement says."
     {:id :S8 :is "action step counts carried over to that run" :status :done :at "f6cc93695c WarMachine/SituatedBuildRun.lean"}
     {:id :T1 :is "an action run that stops early on a test of its last state" :status :done :at "e85fb553c5 AIF/StoppedReading.lean"}
     {:id :E1 :is "such a run exists for a small model" :status :done :at "80c2556f32 WarMachine/SituatedBuildRunExists.lean" :note "both levels stop at step 0 and both stop tests always hold, so this shows the record can be inhabited and nothing more"}
-    {:id :E1b :is "a run with two plan steps, where the second prediction uses what the first action run passed up" :status :running :who "codex-64" :note "added 2026-12-28 from the E1 discovery; two units: the passed-up estimate sums to 1 (done bf4a07b841); discovery for the two-step run (running); the first evidence that the finish reading does anything"}
+    {:id :E1b :is "a run with one plan turn, where the second prediction uses what the first action run passed up" :status :running :who "codex-29, codex-64" :note "added 2026-12-28 from the E1 discovery. Done: the passed-up estimate sums to 1 (bf4a07b841). Six units left (~/storage/codex-64/D-E1b-6/REPORT.md): 1 a later prediction is a distribution (running); 2 the same for the fixture; 3 the action level settles for learned counts (running); 4 the plan level takes one turn; 5 assemble; 6 show the prediction changes with the passed-up vector (10/13 against 1/13). The plan run ends because it reaches its length of one turn, not because a stop test comes true"}
     {:id :E2 :is "an example of each of the four ways an action run ends" :status :todo :note "after E1b"}]
    :not-in-this-plan
    ["the plan level's own prediction of where a set of units leads: S1 takes it as a parameter; the mixture over generated policies is not defined"
