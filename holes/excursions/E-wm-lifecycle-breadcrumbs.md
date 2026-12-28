@@ -1350,3 +1350,43 @@ fixed reading rule (take a unit whose needs are met); under Joe's statement
 the reading rules are patterns, so there can be several and they are chosen
 among like any other policy. Not checked: Ostrom's own term for what we call
 policies (to be read in the IAD sources before it goes in the paper).
+
+### Joe: the typed construction specifies, the cascade explains; they grow side by side (2026-12-28, dictated; his words)
+
+On the two kinds of start: "one is … a mission or a ticket or an excursion
+[that has] just been written down, so it's at the identify stage, so we've got
+one loosely stated gap and we've got to make sense of it; the other is that
+we're taking on a mission that's actually been worked through to a reasonable
+extent … we don't have a full solution and we're meant to jump in and take
+over … building a big elaborate plan and saying, okay, we're going to work on
+this big, elaborate plan from the very top down is quite different from
+saying, okay, well, we've just got an identified hole, we're going to have to
+build a quite small plan and then build up a big construction on the way, but
+ultimately to achieve the same work, so you've got to square those two
+different types of scenarios with each other and make a plan that
+accommodates both."
+
+Then: "you could even imagine saying that the typed construction is like the
+specification, and the design pattern cascade is built along the way
+effectively as documentation … if we were to start from an identify, there's
+not that much data there, it's just a paragraph or two … we can write [the
+plan that reflects the paragraph into some design patterns], but that doesn't
+necessarily mean that's the end of the writing about design patterns as we go.
+Because in this case I'd imagine the cascade being built up piece by piece as
+we walk through the mission alongside the typed construction and not
+replacing it, because they're not doing the same thing: the design patterns
+are giving an explanation, whereas … the breadcrumbs are giving a
+specification rather than an explanation, which is a different thing."
+
+What this puts in question (claude-67): the table row above that says the
+typed statement of a hole is "read from the handed-over cascade", and my
+earlier reading that a pattern's THEN corner is the hole. Under Joe's
+statement the breadcrumbs and the cascade are two records that grow together
+and neither is derived from the other. Not yet settled: what ties a piece of
+the cascade to a step in the breadcrumbs. Asked of Joe 2026-12-28.
+
+Also from 2026-12-28: fitting library patterns to a mission is Clojure work,
+modelled on the per-turn retrieval and occurrence reading that already runs on
+operator turns (survey: ~/storage/codex-64/D-FIT/REPORT.md); and the Lean E2
+example now takes the return to the operator to be the empty unit, as the
+table's layer-3 row has it (mathlib4 340fc61dbd).
