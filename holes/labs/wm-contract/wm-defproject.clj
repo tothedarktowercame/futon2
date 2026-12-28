@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T02:50Z"
+  {:updated "2026-12-28T02:43Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -47,7 +47,7 @@ shows that each step did what its Lean statement says."
     {:id :S6 :is "the open build run over S3, S4 and T1" :status :todo}
     {:id :S7 :is "predicted snapshot and habit support restated for that run" :status :todo}
     {:id :S8 :is "action step counts carried over to that run" :status :todo}
-    {:id :T1 :is "an action run that stops early on a test of its last state" :status :running :who codex-64}
+    {:id :T1 :is "an action run that stops early on a test of its last state" :status :done :at "e85fb553c5 AIF/StoppedReading.lean"}
     {:id :E1 :is "such a run exists for a small model" :status :held :until :S7}
     {:id :E2 :is "an example of each of the four ways an action run ends" :status :held :until :E1}]
    :not-in-this-plan
