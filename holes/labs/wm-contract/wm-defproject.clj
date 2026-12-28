@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T02:43Z"
+  {:updated "2026-12-28T02:45Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -40,11 +40,11 @@ shows that each step did what its Lean statement says."
    [{:id :L1 :is "action level passes up its last state" :status :done :at "2f075a647d AIF/LastStateLevel.lean"}
     {:id :L2 :is "the same for an action run that stops early" :status :done :at "40a64afc36 AIF/StoppedLastStateLevel.lean"}
     {:id :S1 :is "plan state (start, finish, partial cascade), the prediction parameter, the transition" :status :done :at "681a07e7ea AIF/CascadeBuildSituatedState.lean"}
-    {:id :S2 :is "outcome and likelihood that show the start and the partial cascade, not the finish" :status :running :who codex-29}
-    {:id :S3 :is "the plan-level model built from S1 and S2" :status :todo}
-    {:id :S4 :is "the join: hand down the start; read what is passed up as evidence about the finish, with a leak" :status :todo}
+    {:id :S2 :is "outcome and likelihood that show the start and the partial cascade, not the finish" :status :done :at "72d046a4b7 AIF/CascadeBuildSituatedOutcome.lean"}
+    {:id :S3 :is "the plan-level model built from S1 and S2" :status :running :who codex-29}
+    {:id :S4 :is "the join: hand down the start; read what is passed up as evidence about the finish, with a leak" :status :running :who codex-64}
     {:id :S5 :is "the habit handed down depends on each outcome's start" :status :todo}
-    {:id :S6 :is "the open build run over S3, S4 and T1" :status :todo}
+    {:id :S6 :is "the open build run over S3, S4 and T1" :status :todo :needs "a check of how the habit is handed down in the run record it uses"}
     {:id :S7 :is "predicted snapshot and habit support restated for that run" :status :todo}
     {:id :S8 :is "action step counts carried over to that run" :status :todo}
     {:id :T1 :is "an action run that stops early on a test of its last state" :status :done :at "e85fb553c5 AIF/StoppedReading.lean"}
