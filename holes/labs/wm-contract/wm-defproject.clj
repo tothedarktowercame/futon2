@@ -27,7 +27,7 @@ shows that each step did what its Lean statement says."
   ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
   ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
   :now
-  {:updated "2026-12-28T14:15Z"
+  {:updated "2026-12-28T14:18Z"
    :goal "the plan level learns where each action run ended, and the next action run starts there"
    :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
                     "2026-12-28: the plan level infers its new situation from that estimate"
@@ -56,7 +56,8 @@ shows that each step did what its Lean statement says."
    ["the plan level's own prediction of where a set of units leads: S1 takes it as a parameter; the mixture over generated policies is not defined"
     "a return to the operator chosen inside the profile: its habit always supports doing nothing, so the return must win on preference"
     "the lifecycle click as an instance of the three-level profile"
-    "the supplement page, the Hazel rooms and the Clojure, which follow the Lean once it settles"]
+    "the supplement page, the Hazel rooms and the Clojure, which follow the Lean once it settles"
+                      "fitting library patterns to a mission's reading (Joe 2026-12-28: Clojure, not Lean; futon3a is the prototype; modelled on per-turn pattern retrieval with the agent's ruling; not to be forgotten). Survey of what exists: ~/storage/codex-64/D-FIT/REPORT.md"]
    :after-this-plan [:lifecycle-click-as-profile-instance :joining-evidence :two-G-values :mission-level :lock-revision]}
 
   ;; --- 1. What Joe asked for on 2026-12-04, before anything else was added. ----------
