@@ -421,6 +421,36 @@ changed; whether the old form is recovered as a case of the new one.
   declaration list; the proofs were reviewed at the packets (P-DEEP-6 to
   P-DEEP-8), not re-read.
 
+## 17. The action level passes up its last state, not its first
+
+- **Decided:** Joe, 2026-12-28: the action level passes up its estimate of
+  the last state of its run, and the plan level infers its new situation from
+  that estimate (it is not carried over as a value from the enacted action).
+- **Why:** in the profile the action run starts at a point mass on the
+  handed-over situation, and that situation does not depend on the plan
+  state. The first-state estimate is therefore always that situation
+  (`TrialRun.lower_stateEstimate_zero_of_descend_zero`,
+  `AIF/StateEstimateSupport.lean`, mathlib4 `566a2bb49a`), and the plan level
+  learns nothing from an action run.
+- **Literature:** Friston et al. 2018 have the upper level set the lower
+  level's initial state and the lower level supply evidence "for the current
+  state at the level above" (`refs/friston2018deep.pdf.txt:411`; also `:178`,
+  `:847`). There the first-state posterior is informative because the lower
+  initial state depends on the upper state. Passing up the last state is the
+  War Machine's variation.
+- **In Lean so far:** `Level.ofTrialLast` (`AIF/LastStateLevel.lean`,
+  mathlib4 `2f075a647d`): the action trial as a level whose upward estimate
+  is the last state; every other field agrees with `Level.ofTrial`, and the
+  generic `DeepRunOver` record accepts it unchanged.
+- **Open:** the stopped-run version (in progress); the plan state that holds
+  the situation as an inferred hidden state; the open build run using both;
+  positivity of the last estimate under the leak. The stopping test still
+  reads the first-state estimate, which is constant in the profile; whether
+  it should read the last state is not decided. The run-existence results
+  are held until the open build run is restated.
+- **Read for this entry:** `LastStateLevel.lean` in full; the report
+  `~/storage/codex-29/D-UP/REPORT.md`.
+
 ## On proving each version adapts the last
 
 Joe's stricter proposal is that a later specification should come with a
