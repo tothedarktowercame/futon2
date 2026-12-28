@@ -22,6 +22,41 @@ shows that each step did what its Lean statement says."
          :run-time      :checked-against-lean
          :unbacked-code :removed-from-the-click-path}
 
+  ;; --- 0. The plan being followed now (Joe 2026-12-28: "stick to that plan and help me
+  ;; follow it via notes in our latest defproject").  Kept by claude-67.  One line per
+  ;; step; a step is :done only with a mathlib4 darktower sha that claude-67 has read.
+  ;; Detail and reasons: RELEASE-NOTES-wm-spec.md entry 17; design reports under :design.
+  :now
+  {:updated "2026-12-28T02:50Z"
+   :goal "the plan level learns where each action run ended, and the next action run starts there"
+   :decided-by-joe ["2026-12-28: the action level passes up its last state estimate, not its first"
+                    "2026-12-28: the plan level infers its new situation from that estimate"
+                    "2026-12-28: plan state holds a start and a finish situation beside the partial cascade"
+                    "2026-12-28: the test that stops an action run early reads the last state too"]
+   :not-from-the-literature "Friston 2018 passes up the first-state estimate (refs/friston2018deep.pdf.txt:411, :847); the last-state message and the start/finish pair are the War Machine's own"
+   :rule-for-steps "one new Lean file per step; no existing Lean file is edited; each new record ships a two-element instance"
+   :design ["~/storage/codex-29/D-UP/REPORT.md" "~/storage/codex-29/D-SIT/REPORT.md"]
+   :steps
+   [{:id :L1 :is "action level passes up its last state" :status :done :at "2f075a647d AIF/LastStateLevel.lean"}
+    {:id :L2 :is "the same for an action run that stops early" :status :done :at "40a64afc36 AIF/StoppedLastStateLevel.lean"}
+    {:id :S1 :is "plan state (start, finish, partial cascade), the prediction parameter, the transition" :status :done :at "681a07e7ea AIF/CascadeBuildSituatedState.lean"}
+    {:id :S2 :is "outcome and likelihood that show the start and the partial cascade, not the finish" :status :running :who codex-29}
+    {:id :S3 :is "the plan-level model built from S1 and S2" :status :todo}
+    {:id :S4 :is "the join: hand down the start; read what is passed up as evidence about the finish, with a leak" :status :todo}
+    {:id :S5 :is "the habit handed down depends on each outcome's start" :status :todo}
+    {:id :S6 :is "the open build run over S3, S4 and T1" :status :todo}
+    {:id :S7 :is "predicted snapshot and habit support restated for that run" :status :todo}
+    {:id :S8 :is "action step counts carried over to that run" :status :todo}
+    {:id :T1 :is "an action run that stops early on a test of its last state" :status :running :who codex-64}
+    {:id :E1 :is "such a run exists for a small model" :status :held :until :S7}
+    {:id :E2 :is "an example of each of the four ways an action run ends" :status :held :until :E1}]
+   :not-in-this-plan
+   ["the plan level's own prediction of where a set of units leads: S1 takes it as a parameter; the mixture over generated policies is not defined"
+    "a return to the operator chosen inside the profile: its habit always supports doing nothing, so the return must win on preference"
+    "the lifecycle click as an instance of the three-level profile"
+    "the supplement page, the Hazel rooms and the Clojure, which follow the Lean once it settles"]
+   :after-this-plan [:lifecycle-click-as-profile-instance :joining-evidence :two-G-values :mission-level :lock-revision]}
+
   ;; --- 1. What Joe asked for on 2026-12-04, before anything else was added. ----------
   ;; Source: E-final-plop-before-next-click.md, "Must be done first", items 1-10.
   ;; "cascades should be processed the way that we described that in this session".
