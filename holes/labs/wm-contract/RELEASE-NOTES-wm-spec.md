@@ -403,8 +403,20 @@ changed; whether the old form is recovered as a case of the new one.
   after doing nothing. Its action run has length 1 and its preference is
   uniform, so it shows the obligations can be met together; it does not show
   a run ending early, or a preference that favours or disfavours the return.
-- **Open:** no run is shown that ends on a return before its planned length;
-  when the operator's answer arrives is stated, not scheduled.
+- **Early return (2026-12-28):** `ReturnEarlyExample.earlyReturnRun`
+  (mathlib4 `bda9ab6948`) is a run of planned length 2 that stops at step 1
+  because its first turn enacted the return; its ending is classified
+  `returned`. Every turn the trial can yield at step 0 takes the return
+  (`softYields_zero_action`), by the support lemmas in `AIF/HabitSupport`
+  (`cbfbd9f345`). This is a standalone trial, not the War Machine profile:
+  its habit supports one return-first policy, and its likelihood and
+  transition are uniform. It shows that the stopping record can be met by a
+  return, and nothing about when the War Machine would choose one.
+- **Open:** a return chosen inside the profile. The profile's habit always
+  supports the all-empty policy (`AIF/Construction.lean:450-460`), so there
+  the return has to win on preference; that needs G evaluated for the
+  generated policies and is not started. When the operator's answer arrives
+  is stated, not scheduled.
 - **Read for this entry:** the module text of the two files and the
   declaration list; the proofs were reviewed at the packets (P-DEEP-6 to
   P-DEEP-8), not re-read.
