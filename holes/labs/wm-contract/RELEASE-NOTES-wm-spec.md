@@ -360,6 +360,48 @@ changed; whether the old form is recovered as a case of the new one.
   2026-12-23 to 2026-12-26. Source not pinned (an implementation bound, not a
   claim about the theory).
 
+## 16. Handing a question back to the operator is an action inside the model
+
+- **Earlier:** a return to the operator was a boundary outside the trial: the
+  lifecycle recorded a request, and no action in the model produced it.
+- **Theory:** the sources end a deep-temporal run on an uncertainty test
+  (`refs/friston2018deep.pdf.txt:318-324`) and allow several kinds of outcome
+  at one level (`refs/dacosta2020.txt:1273-1282`, `refs/smith2022.txt:206`).
+  None of them has an action that ends the run by asking someone.
+- **Change (2026-12-27, Joe's decision that hand-back is an action in the
+  model):** `ReturnStopping.lean` and `ActiveInferenceProfileDeepReturn.lean`
+  (`26a8eed03f`, `4b2e074aae`, `49f697e6de`). The return is one fitted
+  occurrence whose square asks the operator; its singleton is an ordinary
+  unit, so it has a transition, a predicted observation, a cost and a
+  preference like any other (`ReturnOccurrenceSemantics`). An action run ends
+  when its test holds or when the return is enacted, and no turn follows a
+  return (`ReturnStopped.no_turn_after_return`). The three endings (returned,
+  settled, planned length reached) are exclusive and cover every run
+  (`deepActionEnding_exhaustive`, `deepActionEnding_pairwise_disjoint`). The
+  operator's answer is a second, optional kind of outcome at the plan level:
+  with no answer it adds no likelihood factor
+  (`operatorAnswerLikelihood_none`), with one it multiplies in its own factor
+  (`operatorAnswerLikelihood_some`), and it adds no action steps
+  (`operatorAnswerReceipt_totalSteps`). Learning carries through a returned
+  run exactly as through a test-stopped one
+  (`Concentrations.learnFromReturnStopped_ofStopped`), and the action-step
+  bound `(T2 + 1) * T1` is unchanged (`actionStepCount_le_horizons`). The
+  lifecycle's request record is built from a returned run
+  (`ActiveInferenceProfileDeepReturnLifecycle.lean`, `deepReturnRequest_valid`).
+- **Old form recovered?** A run in which no action is a return is the earlier
+  test-stopped run (`ReturnStopped.ofStopped`, `toStoppedFalse`).
+- **Ours:** the return action, ending the run on it (Joe 2026-12-23), and
+  the operator as the second observer. Two encodings were set aside: the
+  empty unit (it already means "do nothing this step") and an extra element
+  in the action type (it would change the policy type under the proved
+  support theorems).
+- **Open:** `ReturnOccurrenceSemantics` has no concrete instance yet, and no
+  run is shown that ends on a return before its planned length; when the
+  operator's answer arrives is stated, not scheduled.
+- **Read for this entry:** the module text of the two files and the
+  declaration list; the proofs were reviewed at the packets (P-DEEP-6 to
+  P-DEEP-8), not re-read.
+
 ## On proving each version adapts the last
 
 Joe's stricter proposal is that a later specification should come with a
