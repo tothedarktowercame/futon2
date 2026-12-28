@@ -446,14 +446,27 @@ changed; whether the old form is recovered as a case of the new one.
   stops early: it passes up the estimate, at the stopping step, of the state
   at that step; it equals the full-run last estimate when the run reached its
   planned length.
-- **Open:** the plan state that holds
-  the situation as an inferred hidden state; the open build run using both;
-  positivity of the last estimate under the leak. The stopping test still
-  reads the first-state estimate, which is constant in the profile; whether
-  it should read the last state is not decided. The run-existence results
-  are held until the open build run is restated.
-- **Read for this entry:** `LastStateLevel.lean` in full; the report
-  `~/storage/codex-29/D-UP/REPORT.md`.
+- **Start/finish plan state (Joe, 2026-12-28):** the plan state holds the
+  start situation handed down, the finish the plan level expects, and the
+  partial cascade. What the action run passes up is evidence about the
+  finish, read with a positive leak; the finish becomes the next start. The
+  early-stop test reads the same last-state estimate that is passed up. All
+  of this is the War Machine's own. In Lean (mathlib4, one new file each):
+  state and transition `681a07e7ea`; outcome and likelihood `72d046a4b7`;
+  model `005e55ba51`; join `cd93a84e25`; last-state stop test `e85fb553c5`;
+  habit handed down from each outcome's start `57006f5b5a`, with an example
+  where two starts give different habits `1b4a13435a`; run record and step
+  bounds `f6cc93695c`; the record specialised to the model, with predicted
+  snapshot and habit support `b337446163`.
+- **Open:** no run of the new record is shown to exist yet (discovery in
+  progress). The plan level's prediction of the finish is a supplied
+  parameter; the uniform one in the fixtures is not the model. A stopped
+  action run that also ends on a return to the operator is not written for
+  the last-state test.
+- **Read for this entry:** each file named above in full, except the
+  shorter proofs of `StoppedLastStateLevel.lean`; the reports
+  `~/storage/codex-29/D-UP/REPORT.md`, `D-SIT/REPORT.md` and
+  `~/storage/codex-64/D-S56/REPORT.md`.
 
 ## On proving each version adapts the last
 
