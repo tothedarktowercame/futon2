@@ -480,16 +480,39 @@ changed; whether the old form is recovered as a case of the new one.
   is the estimate after it, which sums to 1 (`run_passedState_zero_sum`).
   Which action is enacted is not determined. The plan level there stops at
   step 0, so no later plan step reads that vector. The records name three
-  endings for an action run (returned, test met, length reached); inside the
-  situated run, returned has no example yet.
+  endings for an action run (returned, test met, length reached).
+- **An action run that returns (E2):** `6fbd4cc331`
+  (`WarMachine/SituatedReturnBuildRunReturned.lean`): a situated run with one
+  plan step and two action runs, both ending `returned`
+  (`reachedRunZero_ending`, `reachedRunOne_ending`), two action steps in all
+  (`run_actionStepCount`). The plan run goes on after the first return, which
+  is the rule that a return ends only the action run, shown in an instance.
+  The second action run is over the counts learned from the first
+  (`c2f20bf0d9`, `WarMachine/SituatedReturnActionRunCounts.lean`: the run
+  exists for any count table whose likelihood counts do not depend on the
+  state, and learning at rate 0 keeps a table in that class).
+  The return is the empty unit, as the design has it
+  (`E-wm-lifecycle-breadcrumbs.md:1276`); it is always generated, so for every
+  plan prediction it is handed weight exactly 2 against at most 1
+  (`340fc61dbd`), and with equal step-0 scores every turn enacts it
+  (`9d6dbedfdd`, with `WarMachine/SelectsOfEqualScores.lean`). An earlier
+  attempt modelled the return as an ordinary unit; `82f5937c64` is the
+  counterexample (a unit whose result the start already holds is not
+  enabled), and those files stay as lemmas. Limits: the return wins by the
+  handed habit only; the plan fixture supports a single move (`506698dbe1`);
+  the learning rate is 0; the operator's answer between the two action runs
+  is not modelled.
 - **Open:** the plan run of E1b ends on its length of one turn, not on a
   stop test, and both its action runs stop at step 0, so the vectors passed
   up are estimates from before any action is enacted. The 10/13 and 1/13
   figures are for point vectors; no figure is proved for the vector the run
   itself passes up. The plan level's prediction of the finish is a supplied
-  parameter; the uniform one in the fixtures is not the model. A stopped
-  action run that also ends on a return to the operator is not written for
-  the last-state test.
+  parameter; the uniform one in the fixtures is not the model. Plan step E2
+  closes the Lean plan (Joe, 2026-12-28); what is intended and not stated in
+  Lean is listed at the end of `E-wm-lifecycle-breadcrumbs.md`.
+- **Read for the E2 additions:** the headers and every statement of the
+  files named there, and the generic lemma file in full; not every proof
+  line.
 - **Read for this entry:** each file named above in full, except the
   shorter proofs of `StoppedLastStateLevel.lean`; the reports
   `~/storage/codex-29/D-UP/REPORT.md`, `D-SIT/REPORT.md` and
