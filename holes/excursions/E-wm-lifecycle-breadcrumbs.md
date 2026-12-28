@@ -1432,6 +1432,10 @@ is open to correction by the worked example
    records already hold, which may be one paragraph.
 6. The task level (which mission, which hole) sits above the plan level; in
    Lean it exists for the older hand-over only.
+   Joe, 2026-12-28: this is not part of the mission apparatus; "that's
+   something that we deal with through the outer loop when we select a
+   mission; we're not typically jumping between missions." Sentences 1 to 5
+   are built by `futon0/holes/missions/M-mission-apparatus.md`.
 
 **Not decided:** what ties a fitted pattern to particular breadcrumb steps;
 how the plan level predicts where a set of units leads; evidence for joinings.
