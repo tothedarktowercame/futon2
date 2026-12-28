@@ -395,9 +395,16 @@ changed; whether the old form is recovered as a case of the new one.
   empty unit (it already means "do nothing this step") and an extra element
   in the action type (it would change the policy type under the proved
   support theorems).
-- **Open:** `ReturnOccurrenceSemantics` has no concrete instance yet, and no
-  run is shown that ends on a return before its planned length; when the
-  operator's answer arrives is stated, not scheduled.
+- **Instance (2026-12-28):** `ReturnOccurrenceSemantics` has a concrete
+  instance, `ActiveInferenceProfileDeepReturnInstance.returnSemantics`
+  (mathlib4 `34a9539148`): situations over `Bool`, two units, three
+  observations, leak 1. At the empty situation the cost-bearing observation
+  has probability 11/25 after the return, 9/25 after the attempt and 9/25
+  after doing nothing. Its action run has length 1 and its preference is
+  uniform, so it shows the obligations can be met together; it does not show
+  a run ending early, or a preference that favours or disfavours the return.
+- **Open:** no run is shown that ends on a return before its planned length;
+  when the operator's answer arrives is stated, not scheduled.
 - **Read for this entry:** the module text of the two files and the
   declaration list; the proofs were reviewed at the packets (P-DEEP-6 to
   P-DEEP-8), not re-read.
