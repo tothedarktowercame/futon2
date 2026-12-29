@@ -85,6 +85,8 @@
 
   ;; Signed lifecycle fixture projections. Live-export evidence is manifest-only.
   {:id :lifecycle-preference
+   :superseded-by :lifecycle-hole-choice
+   :merge-sha "fec9e193fb779bc77343665c4ee97d75a6d4bfc7"
    :hazel {:path "wm-lifecycle-preference-v1.hz"
            :sha256 "5e1026dbfd4f05c808f77f4b8d3613039235c91f82a4090ffc5222d36ef413b3"}
    :lean [{:path "DarkTower/WarMachine/LifecycleCountSlice.lean"
@@ -233,6 +235,8 @@
    :preserves "futon2.aif.wm.lifecycle-hole-table/read-hole-table checks same-table Needs references. The futon2.aif.wm.lifecycle-hole-context vars filled?, names?, waiting-on? and waiting? compute the four predicates on those rows."
    :reductions ["The room uses the nine apparatus rows projected to ID, scope, filled typing and optional needs. It compares waiting before and after filling A1 and exercises a set-aside dependency."]}
   {:id :lifecycle-hole-belief
+   :superseded-by :lifecycle-hole-choice
+   :merge-sha "fec9e193fb779bc77343665c4ee97d75a6d4bfc7"
    :hazel {:path "wm-lifecycle-hole-belief-v1.hz"
            :sha256 "1398a92246fdbe8d2123d5f68af325f3fb222268491a0f71770294fb51b5e613"}
    :lean [{:path "DarkTower/WarMachine/LifecycleClickModelD.lean"
