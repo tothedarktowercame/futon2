@@ -7,6 +7,7 @@
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-context :as context]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
+            [futon2.aif.wm.lifecycle-hole-fit-lines :as fit]
             [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-table :as p1])
@@ -226,6 +227,12 @@
         (reader table pin record receipt))
       pair)))
 
+(defn- fit-check [table bytes entries parsed]
+  (let [result (fit/fit-status table bytes (filterv #(= :fit (:kind %)) entries) parsed)]
+    (if (or (= :fit (:status result)) (#{:judged-no :already-held} (:reason result)))
+      result
+      (assoc result :status :refused))))
+
 (defn- publish-line! [file original table text parsed line expected-rows record-text]
   (let [hole-id (:hole-id parsed)
         passing? (= :passing-witness (get-in parsed [:fields :value]))
@@ -242,7 +249,18 @@
           (not= (inc (count (lines/read-lines table text))) (count entries))
           (refusal :verification-failed)
           (not= (logical-rows expected-rows) (logical-rows (:holes next))) (refusal :verification-failed)
-          :else (assoc (publish! file original (utf8 final-text) (:holes next)) :line line))))))
+          :else
+          (let [bytes (utf8 final-text)
+                ;; A new line can itself duplicate a citation. Check the exact
+                ;; candidate bytes before rename. publish! verifies their hash
+                ;; and P1 rows on reread before this status can be returned.
+                status (when (= :fit (:kind parsed)) (fit-check next bytes entries parsed))]
+            (if (= :refused (:status status))
+              status
+              (let [written (assoc (publish! file original bytes (:holes next)) :line line)]
+                (if (and status (= :ok (:status written)))
+                  (assoc written :fit-status (fit-check (:table written) bytes entries parsed))
+                  written)))))))))
 
 (defn append-line!
   "Append one K23 line. Attempt pins carry :hole-id for breadcrumb placement.
@@ -263,6 +281,7 @@
          (not= (:reading pin) (:reading table)) (refusal :file-changed)
          (= :refused (:status table)) table
          (= :refused (:status parsed)) parsed
+         (= :fit (:kind parsed)) (refusal :requires-write-fit)
          (= :refused (:status entries)) entries
          (and (seq entries) (neg? (compare at (get-in (last entries) [:fields :at]))))
          (refusal :out-of-order)
@@ -272,6 +291,78 @@
            (if (= :ok (:status checked))
              (publish-line! file original table text parsed line expected-rows record-text)
              checked)))))))
+
+(defn- blob [repo {:keys [commit path]}]
+  (let [result (git repo "show" (str commit ":" path) :out-enc :bytes)]
+    (when (zero? (:exit result)) (:out result))))
+
+(defn- span-error [^bytes pinned {:keys [start end sha256] :as span}]
+  (cond
+    (or (> end (alength pinned))
+        (not= sha256 (identity/sha256 (Arrays/copyOfRange pinned (int start) (int end)))))
+    (refusal :span-digest-mismatch)
+    (not (fit/resolve-span pinned span)) (refusal :span-not-unique-at-pin)))
+
+(defn- pin-error [repo relative head parsed]
+  (let [pin (get-in parsed [:fields :pin])
+        commit (:commit pin)]
+    (if-not (zero? (:exit (git repo "merge-base" "--is-ancestor" commit head)))
+      (refusal :pin-not-ancestor)
+      (let [pinned (blob repo (assoc pin :path relative))]
+        (if (or (nil? pinned) (not= (:content-sha256 pin) (identity/sha256 pinned)))
+          (refusal :pin-sha-mismatch)
+          (some (fn [{:keys [span] :as citation}]
+                  (when-let [error (span-error pinned span)]
+                    (merge error citation)))
+                (fit/citations parsed)))))))
+
+(defn- pattern-error [library pattern]
+  (let [bytes (blob library pattern)]
+    (cond
+      (nil? bytes) (refusal :pattern-not-found)
+      (not= (:content-sha256 pattern) (identity/sha256 bytes)) (refusal :pattern-sha-mismatch))))
+
+(defn- prepare-fit! [repo-dir path library line hole-id]
+  (let [reading (committed-reading repo-dir path)]
+    (if (= :refused (:status reading))
+      reading
+      (let [{:keys [repo file relative]} (location repo-dir path)
+            original (Files/readAllBytes file)
+            text (String. original StandardCharsets/UTF_8)
+            table (p1/read-hole-table {:path (str path) :text text})
+            entries (lines/read-lines table text)
+            parsed (assoc (lines/parse-fit-line line) :hole-id hole-id :path (str path))
+            fields (:fields parsed)]
+        (cond
+          (not= (get-in reading [:reading :content-sha256]) (identity/sha256 original)) (refusal :file-changed)
+          (= :refused (:status table)) table
+          (= :refused (:status entries)) entries
+          (and (seq entries) (neg? (compare (:at fields) (get-in (last entries) [:fields :at]))))
+          (refusal :out-of-order)
+          :else
+          (or (pin-error repo relative (:commit reading) parsed)
+              (pattern-error library (:pattern fields))
+              ;; The candidate's own resolving citations also enter stated.
+              (let [status (fit-check table original (conj entries parsed) parsed)]
+                (if (= :refused (:status status))
+                  status
+                  (publish-line! file original table text parsed line (:holes table) nil)))))))))
+
+(defn write-fit!
+  "Append one Fit record and commit only the mission. The fit map is K23's
+  parsed fields plus :hole-id. A negative judgment is a record. A failed
+  commit leaves the write in place and is reported under :commit."
+  ([repo-dir path record]
+   (write-fit! repo-dir path record "/home/joe/code/futon3"))
+  ([repo-dir path {:keys [hole-id at] :as record} library]
+   (locking write-lock
+     (let [line (lines/render-fit (dissoc record :hole-id))
+           written (if (string? line) (prepare-fit! repo-dir path library line hole-id) line)]
+       (if (= :ok (:status written))
+         (assoc written :commit
+                (commit-mission-file! repo-dir path (str "WM fit " hole-id " at " at)
+                                      (get-in written [:table :reading :content-sha256])))
+         written)))))
 
 (defn- write-plan [table pin record checked record-text]
   (let [seen (:observation checked)

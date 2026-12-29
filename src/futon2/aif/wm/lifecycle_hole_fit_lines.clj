@@ -20,7 +20,7 @@
            [java.security MessageDigest]
            [java.util Arrays HexFormat]))
 
-(defn- resolve-span
+(defn resolve-span
   "Find the only current run with the recorded length and SHA-256.
   The old offset carries no information about the current position."
   [^bytes bytes {:keys [start end sha256]}]
@@ -58,7 +58,7 @@
 (defn- overlaps? [[s e] [ws we]]
   (and (< s we) (< ws e)))
 
-(defn- citations [line]
+(defn citations [line]
   (for [corner [:if :however :because]
         span (get-in line [:fields corner])]
     {:corner corner :span span}))

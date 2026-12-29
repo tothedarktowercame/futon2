@@ -364,6 +364,18 @@
    :reductions ["The supplied job states come from futon3c 7e3512cd5b221dbbce06f960122d61650a75ee0e src/futon3c/transport/http.clj:394–426,2193,2927–2953,8171–8179. The terminal vocabulary is done, succeeded, failed, error, timeout, cancelled and deduped. Only failed, error, timeout and cancelled are failures. Accepted is an event on a queued job. Delivering still awaits delivery."
                 "The lifecycle-hole-counts add-count and learned functions fold one point into the selected column in memory. Counts are not stored. The initial no-verdict count 1/8 becomes 9/8 out of 25/2, giving 9/100. The room uses eighths."
                 "The choice reads the floored count table. The belief update uses the instrument likelihood. In discrepancy the passing cell at q = 3/4 is 4/23 versus (22/23)(3/16), 1/184 apart. The common no-verdict factor cancels by agrees. A zero cost mass is refused before flooring."]}
+  {:id :lifecycle-hole-fit-writer
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecyclePatternInput.lean"
+           :declarations ["FittedPattern.reading"]}
+          {:path "DarkTower/AIF/HoleSquareFit.lean"
+           :declarations ["Context.cite" "HoleFit"]}
+          {:path "DarkTower/AIF/HoleJointFit.lean"
+           :declarations ["JointFit"]}]
+   :preserves "lifecycle-hole-lines/render-fit and lifecycle-write-back/write-fit! record the pinned reading, cited spans and three judgments under the hole. The single writer replaces the file atomically, verifies P1 and commits only that path. A negative judgment remains a record."
+   :reductions ["Only the writer checks history at the pin, including the pattern blob and exact unique byte ranges. Readers use current bytes. The writer also checks current resolution and the proposed bytes before publication."
+                "Judgment reasons live in Agency job records whose retention is unchecked. The line keeps the answers and job ids."
+                "No Hazel room. The scratch Git tests check actual blobs, atomic replacement and the resulting commit. A projection of the record would add no independent check."]}
   {:id :lifecycle-write-back
    :hazel {:path "wm-lifecycle-write-back-v1.hz"
            :sha256 "d4e15a5dcf2add104ee4f7770761057887349bcbe365c6cd7e4e00e9f52fa2e9"}

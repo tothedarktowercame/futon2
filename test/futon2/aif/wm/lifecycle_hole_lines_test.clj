@@ -173,6 +173,23 @@
                                 "\n\n### The first choice"))
         (str/replace-first "## Cascade" (str "## Step returns\n" (render-case :return) "\n\n## Cascade")))))
 
+(deftest fit-rendering-round-trip
+  (let [sha (apply str (repeat 64 "a"))
+        span {:start 5 :end 17 :sha256 sha}
+        judgment {:answer :yes :job-id "job:1"}
+        fields {:at at :pattern {:path "library/example.flexiarg" :commit commit :content-sha256 sha}
+                :if [span (assoc span :start 18 :end 21)] :however [span] :because [span]
+                :fitter "worker" :judge "reader" :tension judgment :ground judgment
+                :result (assoc judgment :answer :no) :pin {:commit commit :content-sha256 sha}}
+        line (lines/render-fit fields)]
+    (is (= {:kind :fit :fields fields} (lines/parse-fit-line line)))
+    (is (str/starts-with? line (str "Fit: at=" at " pattern=library/example.flexiarg@")))
+    (doseq [[key value reason] [[:however [] :empty-however] [:judge "a b" :invalid-field-value]
+                                [:fitter "a=b" :invalid-field-value] [:at "bad" :invalid-at]]]
+      (is (= reason (:reason (lines/render-fit (assoc fields key value))))))
+    (doseq [path ["a@b" "a#b"]]
+      (is (= :invalid-pattern (:reason (lines/render-fit (assoc-in fields [:pattern :path] path))))))))
+
 (deftest fit-lines-share-the-file-order-with-receipts
   (let [text (appended-text)
         with-fit (str/replace-first text "### The first choice"
