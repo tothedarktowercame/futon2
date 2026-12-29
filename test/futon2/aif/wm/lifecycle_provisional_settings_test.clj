@@ -72,18 +72,44 @@
         (is (empty? reserved))
         (is (nil? (:hole result)))))))
 
-(deftest live-ambiguity-and-refusal
-  (let [result (provisional/mission-step (mission "M-mission-bookkeeping.md"))]
-    (prn :bookkeeping result)
-    (is (= {:status :refused :reason :no-hole-belief :hole-id "B2"} result)))
-  (let [path (mission "M-mission-apparatus.md")
-        attempts (filterv #(= :attempt (:slice %)) (:admissible (p4/hole-actions path)))
+(defn- table-text [& blocks]
+  (p1/read-hole-table {:path "unit" :text (apply str "## Breadcrumbs\n" blocks)}))
+
+(defn- typed-block [id belief]
+  (str "### Breadcrumb " id " — typed — claim " id "\n"
+       "Resolver: agent reader\nScope: in scope\nStatement: claim " id "\n"
+       (when belief (str "Belief: " belief "\n"))))
+
+(deftest literal-refusals
+  (is (= {:status :refused :reason :no-hole-belief :hole-id "H"}
+         (provisional/mission-step (table-text (typed-block "H" nil)))))
+  (is (= {:status :refused :reason :multiple-attempts :hole-ids ["H" "K"]}
+         (provisional/mission-step (table-text (typed-block "H" "1/4") (typed-block "K" "3/4"))))))
+
+(defn- interval? [{:keys [lo hi]}]
+  (and (number? lo) (number? hi) (<= 0 lo hi 1)))
+
+(defn- check-live-step [path]
+  (let [table (p1/read-hole-file path)
         result (provisional/mission-step path)]
-    (prn :apparatus result)
-    (is (< 1 (count attempts)))
-    (is (= {:status :refused :reason :multiple-attempts :hole-ids (mapv :hole-id attempts)}
-           result)))
-  (let [path (mission "M-benefit-probing.md")
-        refusal (p1/read-hole-file path)]
-    (is (= :refused (:status refusal)))
-    (is (= refusal (provisional/mission-step path)))))
+    (prn :live-step path (get-in table [:reading :content-sha256]) result)
+    (is (keyword? (:status result)))
+    (case (:status result)
+      :selected (do (is (keyword? (:action result)))
+                    (is (string? (get-in result [:hole :hole-id])))
+                    (is (seq (:posterior result)))
+                    (is (every? interval? (vals (:posterior result)))))
+      :refused (do (is (keyword? (:reason result)))
+                   (when (contains? result :hole-id) (is (string? (:hole-id result))))
+                   (when (contains? result :hole-ids)
+                     (let [ids (:hole-ids result)]
+                       (is (vector? ids))
+                       (is (every? string? ids))
+                       (is (apply distinct? ids))
+                       (is (<= 2 (count ids)))))
+                   (when (= :refused (:status table)) (is (= table result))))
+      (is false (str "unknown status " (:status result))))))
+
+(deftest live-steps-have-the-result-shape
+  (doseq [name ["M-mission-bookkeeping.md" "M-mission-apparatus.md" "M-benefit-probing.md"]]
+    (check-live-step (mission name))))
