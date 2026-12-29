@@ -249,6 +249,17 @@
            :declarations ["step"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-counts vars count-model, expected-novelty and observe derive the one-step model, conditional novelty and point update from supplied counts."
    :reductions ["The room compares the supplied A and B counts, exact novelty fractions and floating-point risk gaps. The example is independent of Candidates and AttemptModel. At equal scales the generic engine currently reports overlapping masses because its G signatures distinguish the two rollout vectors."]}
+  {:id :lifecycle-hole-chain
+   :hazel {:path "wm-lifecycle-hole-chain-v1.hz"
+           :sha256 "63d429591baa50ffa76045c0dc914f214994b509fe5e52abd9a878930a303078"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
+           :declarations ["EnactionOK" "identity" "unchanged" "phases"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
+           :declarations ["DispatchOK" "ReceiptOK" "FillByDispatch" "no_fill"]}
+          {:path "DarkTower/WarMachine/LifecycleTurn.lean"
+           :declarations ["ClickReceived.payload" "bayesClaim" "ClaimBeliefTransition"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars snapshot, continue-chain! and enact! retain one decision and its checked receipt across the fill, trial finish and claim calculation."
+   :reductions ["The room displays four supplied cases with a prior of one half and reliability nine tenths. A negative index or numerator marks an absent receipt or claim. The Clojure chain retains the actual engine record or refusal. The plan return has no ruled step-one payload."]}
   {:id :lifecycle-hole-enaction
    :hazel {:path "wm-lifecycle-hole-enaction-v1.hz"
            :sha256 "d76bc2a8e056cf3e8022602d23883a8b5199e45aac2f755b33e9d5facdf2529f"}

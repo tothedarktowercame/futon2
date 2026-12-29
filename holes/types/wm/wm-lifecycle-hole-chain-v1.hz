@@ -1,0 +1,13 @@
+# One supplied A9 decision, the checked outcome index, the fill,
+  the finish result and the exact claim numerator over ten. #
+type Result = (String, Int, Bool, String, String, Int) in
+let chain : (String, Int) -> Result = fun (unit, index) ->
+  if unit == "return" then
+    (unit, -1, false, "returned", "return-step-unruled", -1)
+  else
+    let pass = index == 0 || index == 1 in
+    let finish = if index == 1 then "all-policy-weights-zero" else "finished" in
+    (unit, index, pass, if pass then "passing-witness" else "recorded-mismatch",
+     finish, if pass then 9 else 1)
+in
+(chain("A9", 0), chain("A9", 6), chain("return", -1), chain("A9", 1))
