@@ -335,12 +335,12 @@ shows that each step did what its Lean statement says."
      {:id :B6 :layer "2" :squares "13" :builds "learning over squares" :demo "counts before and after" :status :sketch}
      {:id :B9 :layer "2" :squares "all" :builds "layer 2 stepped on the apparatus mission" :demo "the stepped run" :status :sketch}
      {:id :C1 :layer "1" :squares "2" :builds "discovery only: the reasons 189 of 377 missions are refused by the registry; the count exists" :demo "the count with reasons" :status :sketch :kind :discovery}
-     {:id :C2a :layer "1" :squares "3" :builds "ways of selecting, carried over from the older runner" :demo "the candidates" :status :sketch}
+     {:id :C2a :layer "1" :squares "3" :builds "the candidates are the missions the live field admits (SelectionMissionNeeds.lean: in scope, every unstated need has a supplier); the older runner's ways of selecting are not kept (Joe 2026-12-22, quoted in LifecycleUpper.lean)" :demo "the candidates, with how many live missions are admitted and which" :status :sketch :revised "2026-12-29T18:36Z claude-67, after claude-75 asked; was: ways of selecting, carried over from the older runner"}
      {:id :C2b :layer "1" :squares "4" :builds "the benefit reading as the preference (apparatus A7)" :demo "the preference for the live field" :status :sketch}
-     {:id :C2c :layer "1" :squares "5" :builds "habit over ways of selecting" :demo "the counts" :status :sketch}
+     {:id :C2c :layer "1" :squares "5" :builds "habit over missions" :demo "the counts" :status :sketch :revised "2026-12-29T18:36Z claude-67; was: habit over ways of selecting"}
      {:id :C2d :layer "1" :squares "6" :builds "selection settings: temperature and rates, one provisional place" :demo "the settings read by C3b" :status :sketch}
      {:id :C3a :layer "1" :squares "1" :builds "the selection model" :demo "the model for the live field" :status :sketch}
-     {:id :C3b :layer "1" :squares "7 8 9" :builds "the selection trial" :demo "G per way of selecting" :status :sketch}
+     {:id :C3b :layer "1" :squares "7 8 9" :builds "the selection trial (SelectionBenefitScore, SelectionMissionScore, SelectionMissionChoice: posterior over missions by the same rule as layers 2 and 3)" :demo "G per mission" :status :sketch :revised "2026-12-29T18:36Z claude-67; was: G per way of selecting"}
      {:id :C3c :layer "1" :squares "10 11" :builds "the action and its hand-down: the mission hole table" :demo "a mission selected with its reason" :status :sketch}
      {:id :C4 :layer "1" :squares "12 13" :builds "join and learning" :demo "counts before and after" :status :sketch}
      {:id :D1 :layer "all" :squares "wires" :builds "one entry point with named phases; debugger stops show each square's value beside the Lean's" :demo "the entry point run on the apparatus mission" :status :sketch}
