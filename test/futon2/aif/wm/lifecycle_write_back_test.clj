@@ -4,8 +4,12 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.lifecycle-exits :as exits]
             [futon2.aif.wm.lifecycle-hole-context :as context]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
+            [futon2.aif.wm.lifecycle-hole-fit-lines :as fit]
+            [futon2.aif.wm.lifecycle-hole-lines :as lines]
+            [futon2.aif.wm.lifecycle-hole-quotes :as quotes]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-write-back :as write])
   (:import [java.nio.charset StandardCharsets]
@@ -30,11 +34,13 @@
 (use-fixtures :once
   (fn [run]
     (let [before (live-hashes)
-          head (git live-dir "rev-parse" "HEAD")]
+          head (git live-dir "rev-parse" "HEAD")
+          library-head (git "/home/joe/code/futon3" "rev-parse" "HEAD")]
       (is (= 28 (count before)))
       (try (run)
            (finally (is (= before (live-hashes)) "Live mission bytes unchanged")
-                    (is (= head (git live-dir "rev-parse" "HEAD"))))))))
+                    (is (= head (git live-dir "rev-parse" "HEAD")))
+                    (is (= library-head (git "/home/joe/code/futon3" "rev-parse" "HEAD"))))))))
 
 (def fixture-path (io/resource "fixtures/wm-p1/M-mission-apparatus.md"))
 (def stamped "2026-12-29T15:00Z independent replay passed")
@@ -59,24 +65,27 @@
         (f (str file))
         (finally (Files/deleteIfExists file))))))
 
-(defn with-repo [text f]
+(defn- with-file-repo [filename text f]
   (let [root (.toRealPath (.toPath (io/file (System/getenv "K6_TEST_ROOT"))) (make-array LinkOption 0))]
     (when-not (.startsWith root (Path/of "/tmp" (make-array String 0)))
       (throw (ex-info "Git fixtures must be under /tmp" {})))
     (let [repo (Files/createTempDirectory root "mission-" (make-array FileAttribute 0))
-          path (.resolve repo "apparatus.md")]
+          path (.resolve repo filename)]
       (try
         (git repo "init" "-q")
         (git repo "config" "user.name" "WM fixture")
         (git repo "config" "user.email" "wm@example.invalid")
         (spit (str path) text :encoding "UTF-8")
         (spit (str (.resolve repo "other.md")) "original\n")
-        (git repo "add" "--" "apparatus.md" "other.md")
-        (git repo "commit" "-qm" "Fixture" "--" "apparatus.md" "other.md")
+        (git repo "add" "--" filename "other.md")
+        (git repo "commit" "-qm" "Fixture" "--" filename "other.md")
         (f (str path))
         (finally
           (doseq [file (reverse (file-seq (.toFile repo)))]
             (Files/deleteIfExists (.toPath file))))))))
+
+(defn with-repo [text f]
+  (with-file-repo "apparatus.md" text f))
 
 (defn fixture-text []
   (let [text (slurp fixture-path :encoding "UTF-8")]
@@ -264,3 +273,132 @@
           (is (= :verification-failed
                  (:reason (write/write-fill! path pin handed record observation stamped)))))
         (is (Arrays/equals before (contents path)))))))
+
+(defn- citation [text quote]
+  (let [bytes (.getBytes ^String text StandardCharsets/UTF_8)
+        {:keys [start end]} (quotes/resolve-quote bytes quote)]
+    {:start start :end end :sha256 (identity/sha256 (Arrays/copyOfRange bytes start end))}))
+
+(defn- pinned-file [path]
+  {:commit (str/trim (git (.getParent (io/file path)) "rev-parse" "HEAD"))
+   :content-sha256 (identity/sha256 (contents path))})
+
+(defn- with-fit-repos [text f]
+  (with-file-repo "example.flexiarg" "IF: example\nHOWEVER: a gap\nTHEN: a test\nBECAUSE: evidence\n"
+    (fn [pattern]
+      (with-repo text
+        (fn [path]
+          (let [library (.getParent (io/file pattern))
+                record {:hole-id "A9" :at "2026-12-29T16:31Z" :pin (pinned-file path)
+                        :pattern (assoc (pinned-file pattern) :path "example.flexiarg")
+                        :if [(citation text "### The gap")]
+                        :however [(citation text "### What HOWEVER is for")]
+                        :because [(citation text "### The six features")]
+                        :fitter "worker" :judge "reader"
+                        :tension {:answer :yes :job-id "job:1"}
+                        :ground {:answer :yes :job-id "job:2"}
+                        :result {:answer :yes :job-id "job:3"}}]
+            (f (.getParent (io/file path)) path record library)))))))
+
+(defn- refused-fit! [repo path record library reason]
+  (let [before (contents path)
+        head (git repo "rev-parse" "HEAD")
+        result (write/write-fit! repo path record library)]
+    (is (= [:refused reason] ((juxt :status :reason) result)) (str reason))
+    (is (Arrays/equals before (contents path)) (str reason))
+    (is (= head (git repo "rev-parse" "HEAD")) (str reason))))
+
+(deftest fit-append-and-commit
+  (let [text (fixture-text)]
+    (with-fit-repos text
+      (fn [repo path record library]
+        (doseq [[input expectation] [[record {:status :fit}]
+                                     [(assoc-in record [:ground :answer] :no)
+                                      {:status :not-fit :reason :judged-no :judgments [:ground]}]]]
+          (let [before (slurp path :encoding "UTF-8")
+                table (p1/read-hole-file path)
+                calls (atom 0)
+                replace! write/replace-bytes!
+                result (with-redefs [write/replace-bytes! (fn [& args]
+                                                           (swap! calls inc)
+                                                           (apply replace! args))]
+                         (write/write-fit! repo path input library))
+                after (slurp path :encoding "UTF-8")
+                current (p1/read-hole-file path)
+                entries (lines/read-lines current after)
+                entry (last entries)]
+            (is (= :ok (:status result)) (str (:reason result)))
+            (is (= 1 @calls))
+            (is (= expectation (:fit-status result)
+                   (fit/fit-status current (contents path) entries entry)))
+            (is (= "A9" (:hole-id entry)))
+            (is (= (dissoc input :hole-id) (:fields entry)))
+            (is (= (str/replace-first before "\n\n### The first choice"
+                                      (str "\n" (:line result) "\n\n### The first choice")) after))
+            (is (= (mapv #(dissoc % :span) (:holes table))
+                   (mapv #(dissoc % :span) (:holes current))))
+            (is (= (exits/section-verdicts before) (exits/section-verdicts after)))
+            (is (= "WM fit A9 at 2026-12-29T16:31Z" (str/trim (git repo "log" "-1" "--format=%s"))))
+            (is (= (:commit result) {:status :ok :commit (str/trim (git repo "rev-parse" "HEAD"))}))
+            (is (= "" (git repo "status" "--porcelain")))))
+        (refused-fit! repo path (assoc record :at "2026-12-29T16:30Z") library :out-of-order)))))
+
+(defn- flip-digit [sha]
+  (str (if (= \0 (first sha)) "1" "0") (subs sha 1)))
+
+(deftest invalid-fit-inputs
+  (let [text (fixture-text)]
+    (with-fit-repos text
+      (fn [repo path record library]
+        (doseq [[change reason] [[(assoc record :hole-id "A0") :unknown-hole]
+                                 [(assoc record :hole-id "A2") :no-statement]
+                                 [(assoc record :judge "worker") :same-seat]
+                                 [(assoc record :however []) :empty-however]
+                                 [(assoc record :judge "a b") :invalid-field-value]
+                                 [(assoc record :fitter "a=b") :invalid-field-value]
+                                 [(assoc record :at "bad") :invalid-at]
+                                 [(assoc-in record [:pattern :path] "bad#path") :invalid-pattern]
+                                 [(assoc-in record [:pattern :path] "bad@path") :invalid-pattern]
+                                 [(assoc-in record [:pattern :path] "absent.flexiarg") :pattern-not-found]
+                                 [(update-in record [:pattern :content-sha256] flip-digit) :pattern-sha-mismatch]
+                                 [(update-in record [:pin :content-sha256] flip-digit) :pin-sha-mismatch]
+                                 [(assoc-in record [:pin :commit] (get-in record [:pattern :commit])) :pin-not-ancestor]
+                                 [(update-in record [:if 0 :sha256] flip-digit) :span-digest-mismatch]
+                                 [(assoc-in record [:if 0 :end] 999999) :span-digest-mismatch]
+                                 [(assoc record :if [(citation text "Statement: one command takes")]) :cites-own-want]]]
+          (refused-fit! repo path change library reason))
+        (refused-fit! library path record library :not-in-repo)
+        (spit path (str text "dirty") :encoding "UTF-8")
+        (refused-fit! repo path record library :uncommitted-mission-file)))))
+
+(deftest duplicate-at-pin
+  (let [original (fixture-text)
+        text (str original "\nunique marker\nunique marker\n")]
+    (with-fit-repos text
+      (fn [repo path record library]
+        ;; The citation is unique today, but was duplicated in the pinned blob.
+        (let [current (str original "\nunique marker\n")]
+          (spit path current :encoding "UTF-8")
+          (git repo "commit" "-qm" "Remove duplicate" "--" "apparatus.md")
+          (refused-fit! repo path (assoc record :if [(citation current "unique marker")])
+                        library :span-not-unique-at-pin))))))
+
+(deftest older-fit-pin
+  (let [text (fixture-text)]
+    (with-fit-repos text
+      (fn [repo path record library]
+        (spit path (str "π moved\n" text) :encoding "UTF-8")
+        (git repo "commit" "-qm" "Move the citation" "--" "apparatus.md")
+        (let [result (write/write-fit! repo path record library)]
+          (is (= :fit (get-in result [:fit-status :status])))
+          (is (= (dissoc record :hole-id) (some-> (:line result) lines/parse-fit-line :fields))))
+        (spit path (str/replace-first (slurp path :encoding "UTF-8") "### The gap" "### Edited gap")
+              :encoding "UTF-8")
+        (git repo "commit" "-qm" "Edit the citation" "--" "apparatus.md")
+        (refused-fit! repo path record library :stale-span)))))
+
+(deftest appended-line-must-not-duplicate-a-span
+  (let [text (str "worker\n" (fixture-text))]
+    (with-fit-repos text
+      (fn [repo path record library]
+        (refused-fit! repo path (assoc record :if [(citation text "worker")]) library :stale-span)))))

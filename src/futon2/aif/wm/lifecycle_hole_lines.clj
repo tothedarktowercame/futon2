@@ -189,6 +189,36 @@
       parsed
       (refusal :wrong-line-kind))))
 
+(defn- render-span [{:keys [start end sha256]}]
+  (str start "-" end "#" sha256))
+
+(defn render-fit
+  "Render K23 Fit fields in wire order. The hole id comes from placement.
+  Require a lossless round trip through the reader before returning text."
+  [{:keys [pattern pin] :as fields}]
+  (let [[label order] (forms :fit)
+        values (assoc fields
+                      :pattern (str (:path pattern) "@" (:commit pattern) "#" (:content-sha256 pattern))
+                      :pin (str (:commit pin) ":" (:content-sha256 pin)))
+        wire (fn [key]
+               (case key
+                 (:if :however :because) (str/join "," (map render-span (key fields)))
+                 (:tension :ground :result)
+                 (let [{:keys [answer job-id]} (key fields)]
+                   (str (when (keyword? answer) (name answer)) ":" job-id))
+                 (key values)))
+        parts (mapv wire order)]
+    (cond
+      (empty? (:however fields)) (refusal :empty-however)
+      (not (every? field-value? parts)) (refusal :invalid-field-value)
+      :else
+      (let [line (str/join " " (cons label (map #(str (name %1) "=" %2) order parts)))
+            parsed (parse-fit-line line)]
+        (cond
+          (= :refused (:status parsed)) parsed
+          (= fields (:fields parsed)) line
+          :else (refusal :invalid-fit-fields))))))
+
 (defn- observation-fields [{:keys [value evidence instrument artifact-revision]}]
   (let [{:keys [modality revision code-hash reliability]} instrument]
     {:value (name value)
