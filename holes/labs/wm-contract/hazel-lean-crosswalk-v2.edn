@@ -320,6 +320,31 @@
    :preserves "futon2.aif.wm.plan-habit enumerates move sequences, checks freshness, hand-over and the supplied good predicate, and keeps each allowable policy's base weight. Other policies get zero."
    :reductions ["Pure supplied catalogues, horizon, predicate and base weights. There is no live catalogue or settings input here. The runtime refuses an all-zero habit because settlement requires positive support."
                 "No Hazel room. The Clojure tests exhaust the finite example and check the full policy and weight tables directly."]}
+  {:id :plan-habit-descent
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/Construction.lean"
+           :declarations ["DoubleSquare.needs" "DoubleSquare.guard_applied_iff" "cascadeOrder"
+                          "actionsNow" "actionsNow_unordered" "unitYield" "unitNeed"
+                          "unitAvailable" "GeneratesUnits" "generatesUnits_empty" "generatedUnitHabit"]}
+          {:path "DarkTower/AIF/Cascade/CoApplicationKernel.lean" :declarations ["enabledFrontier"]}
+          {:path "DarkTower/AIF/Cascade/ContainmentOrder.lean" :declarations ["containmentOrder"]}
+          {:path "DarkTower/AIF/DeepLink.lean" :declarations ["HabitLink" "HabitLink.descend" "HabitLink.descend_point"]}
+          {:path "DarkTower/WarMachine/ActiveInferenceProfileDeep.lean"
+           :declarations ["HandedOver" "cascadeHabitLink"]}
+          {:path "DarkTower/WarMachine/ActiveInferenceProfileDeepOver.lean"
+           :declarations ["cascadeHabitLinkOver" "cascadeHabitLinkOver_positiveSupport"]}
+          {:path "DarkTower/WarMachine/CascadeBuildSituatedHabit.lean"
+           :declarations ["situatedHanded" "situatedCascadeHabitLink" "situatedCascadeHabitLink_positiveSupport"
+                          "situatedCascadeHabitLink_point" "situatedCascadeHabitLink_start_matters"]}
+          {:path "DarkTower/WarMachine/CascadeBuildSituatedHabitWitness.lean"
+           :declarations ["goodHabit_policy_pos" "badHabit_policy_zero" "situatedHabit_differs_by_start"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleStartHand.lean"
+           :declarations ["ownStart" "fields"]}]
+   :preserves "futon2.aif.wm.plan-habit-descent checks the four GeneratesUnits clauses and sums generated-unit-habit weights against supplied outcome mass without normalization."
+   :reductions ["Pure supplied squares, base habit and outcome masses. Omitted :spoiled-by denotes an empty spoiler set. Each proposed unit is its own actionsNow domain. All guards must hold, so the absence of a direct containment edge is equivalent to the absence of a Reach path."
+                "The three-argument descent takes T1 from the common policy length. An explicit T1 also checks that length against a caller's horizon. Zero support is reported with the weights."
+                "Only the habit descends here. The action-start belief is separate. LifecycleHoleStartHand.lean:7–11,27–32 at c65ff03f66 gives the own-start reading, provisional from claude-67 and awaiting Joe's ruling."
+                "No Hazel room. The Clojure tests compare the complete witness rows, exact mixed weights and frontier cases directly."]}
   {:id :plan-settings
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/SituatedPlanSeparation.lean"
