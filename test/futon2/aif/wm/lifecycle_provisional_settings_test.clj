@@ -24,20 +24,24 @@
     (is (= #{[:attempt] [:return-to-operator]} (set policies)))
     (is (= (zipmap policies boxes) (:posterior result)))
     (is (every? (fn [{:keys [lo hi]}] (<= 0 lo hi 1)) boxes))
-    (is (= selected (:action result)))
-    (if (= :attempt selected)
-      (is (= {:status :selected :action selected :posterior (zipmap policies boxes)
-              :hole (first targets)} result))
-      (do (is (= :multiple-reserved-holes (:reason result)))
-          (is (= (mapv :hole-id targets) (:hole-ids result)))
-          (is (nil? (:hole result)))))))
+    (is (= :attempt selected))
+    (is (= {:status :selected :action selected :posterior (zipmap policies boxes)
+            :hole (first targets)} result))))
 
 (deftest a-single-setting-changes-the-live-posterior
   (let [path (mission "M-mission-bookkeeping.md")
         original (provisional/mission-step path)
-        changed (update-in provisional/settings [:binding :declaration :counts :e [:attempt]] inc)]
+        counts (get-in provisional/settings [:binding :declaration :counts])
+        changed (assoc-in provisional/settings [:binding :declaration :counts :e [:return-to-operator]]
+                          (apply + (vals (:preference counts))))
+        reserved (filterv #(= :return-to-operator (:slice %)) (:admissible (p4/hole-actions path)))]
     (with-redefs [provisional/settings changed]
-      (is (not= (:posterior original) (:posterior (provisional/mission-step path)))))))
+      (let [result (provisional/mission-step path)]
+        (is (not= (:posterior original) (:posterior result)))
+        (is (= :return-to-operator (:action result)))
+        (is (= [:refused :multiple-reserved-holes (mapv :hole-id reserved)]
+               ((juxt :status :reason :hole-ids) result)))
+        (is (nil? (:hole result)))))))
 
 (deftest live-ambiguity-and-refusal
   (let [path (mission "M-mission-apparatus.md")
