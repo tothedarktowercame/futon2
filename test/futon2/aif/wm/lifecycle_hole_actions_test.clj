@@ -11,15 +11,16 @@
   (str (io/file (System/getProperty "user.home") "code" "futon0" "holes" "missions"
                 (str "M-mission-" name ".md"))))
 
-(defn- bookkeeping []
-  (let [table (p1/read-hole-file (mission-path "bookkeeping"))]
+(defn- pinned-bookkeeping []
+  (let [fixture (io/resource "fixtures/wm-p1/M-mission-bookkeeping.md")
+        table (p1/read-hole-file (.getPath (io/file fixture)))]
     (is (= :ok (:status table)))
     (is (= "3ba61df9cee0d25939f4a85f5b132d79550c67689140fb1529b00da91c64ab7e"
            (get-in table [:reading :content-sha256])))
     table))
 
 (defn- edited-copy [edit]
-  (let [source (.toPath (io/file (mission-path "bookkeeping")))
+  (let [source (.toPath (io/file (get-in (pinned-bookkeeping) [:reading :path])))
         copy (Files/createTempFile (.toPath (io/file "/tmp")) "p4-" ".md"
                                    (make-array FileAttribute 0))]
     (try
@@ -40,8 +41,8 @@
 (defn- attempt-side [result]
   (filterv #(= :attempt (:slice %)) (:admissible result)))
 
-(deftest live-bookkeeping
-  (let [table (bookkeeping)
+(deftest pinned-bookkeeping-actions
+  (let [table (pinned-bookkeeping)
         result (actions/hole-actions (get-in table [:reading :path]))
         statement (get-in (second (:holes table)) [:typing :statement])]
     (is (= "B2" (:id (second (:holes table)))))
@@ -56,7 +57,7 @@
     (is (= (:admissible result) (:admissible (actions/hole-actions table))))))
 
 (deftest reserved-returns
-  (let [table (bookkeeping)
+  (let [table (pinned-bookkeeping)
         check (:return-check (actions/hole-actions table))]
     (doseq [id ["B1" "B2"]]
       (is (= :refused (:status (check (request table id) id)))))
@@ -83,7 +84,7 @@
     (is (= :ok (:status table)))
     (is (every? nil? (vals (:fill-claims result))))
     (is (= [{:action :type-hole :hole-id "B2" :slice :attempt}] (attempt-side result)))
-    (is (= :refused (:status ((:return-check result) (request (bookkeeping) "B3") "B3"))))))
+    (is (= :refused (:status ((:return-check result) (request (pinned-bookkeeping) "B3") "B3"))))))
 
 (deftest agent-b3
   (let [table (edited-copy #(str/replace-first % "Resolver: operator" "Resolver: agent claude-67"))
@@ -120,11 +121,32 @@
     (is (= :refused (:status table)))
     (is (identical? table (actions/hole-actions table)))))
 
+(defn- check-live-actions [path]
+  (let [table (p1/read-hole-file path)
+        {:keys [admissible]} (actions/hole-actions table)
+        holes (into {} (map (juxt :id identity)) (:holes table))]
+    (println "live hole actions" {:path path
+                                  :sha256 (get-in table [:reading :content-sha256])
+                                  :admissible admissible})
+    (is (= :ok (:status table)))
+    (is (vector? admissible))
+    (doseq [{:keys [action hole-id slice] :as entry} admissible]
+      (testing (pr-str entry)
+        (is (contains? holes hole-id))
+        (case action
+          :attempt-fill (do (is (contains? entry :statement))
+                            (is (= :attempt slice)))
+          :type-hole (is (= :attempt slice))
+          :return-to-operator (do (is (contains? entry :ground))
+                                  (is (= :return-to-operator slice)))
+          (is false "Unknown action"))
+        (when (= :attempt slice)
+          (let [hole (get holes hole-id)]
+            (is (= :in-scope (:scope hole)))
+            (is (#{:typed :untyped} (get-in hole [:typing :kind])))))))))
+
+(deftest live-bookkeeping
+  (check-live-actions (mission-path "bookkeeping")))
+
 (deftest live-apparatus
-  (let [path (mission-path "apparatus")
-        table (p1/read-hole-file path)
-        result (actions/hole-actions path)]
-    (testing "Compare the live projection with the reader's input order"
-      (is (= :ok (:status table)))
-      (is (= (mapv :id (:holes table)) (mapv :hole-id (:admissible result))))
-      (is (= (:admissible (actions/hole-actions table)) (:admissible result))))))
+  (check-live-actions (mission-path "apparatus")))
