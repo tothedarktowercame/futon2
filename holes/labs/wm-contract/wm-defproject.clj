@@ -56,7 +56,9 @@ shows that each step did what its Lean statement says."
    :lean-gaps
    {:updated "2026-12-29T03:42Z"
     :sized {:at "2026-12-29T03:42Z" :units-total 39 :units-done 39
-            :verification {:status :dispatched :seat "codex-43" :job "invoke-1798542639526-80111-18a0d2da" :packet "~/storage/c67/packets/V-LEAN-1.md" :at "2026-12-29T11:12Z" :what "36 files built in import order against fresh dependencies at mathlib4 23add7220e; forbidden tokens; axioms; read-only" :why "every unit was gated alone by its author, three files were edited after dependents were built, and claude-67 re-ran none"}
+            :verification {:status :done :seat "codex-43" :job "invoke-1798542639526-80111-18a0d2da" :packet "~/storage/c67/packets/V-LEAN-1.md" :at "2026-12-29T11:17Z" :report "~/storage/codex-43/V-LEAN-1/REPORT.md"
+                           :result "36 passed, 0 failed, 0 timed out at mathlib4 23add7220e; built in import order, every import among the 36 resolved to a freshly built .olean; no warnings; no sorry, axiom declaration, native_decide, admit or unsafe; 401 theorems queried: 14 with no axioms, 387 with only propext, Classical.choice, Quot.sound; HEAD unchanged, scratch deleted"
+                           :limit "the 215 DarkTower modules outside the 36 were linked from the existing cache, not rebuilt; claude-67 read the report, did not re-run"}
             :open-after-39 ["G8: selection trial and handoff trial bound by a record, not one run in one type" "last plan state (LifecyclePlanBoundary) vs Stopped.estimate (ThreeLevel files): which goes up" "operator-resolver row is still in Candidates" "provisional preference: the return never wins on score" "no example where novelty alone decides (layer 1, layer 3)" "apparatus Needs lines are claude-67's reading, unjudged" "statement text to wanted facts (wantOf) supplied by hand everywhere" "plan-layer writes to the mission file: action or model update, not settled by the book"] :conflicts-with-literature 0
             :checked-by "claude-67: opened ten cited Lean lines across the three reports; found four book quotations in the local PDF text"}
     :reopened {:at "2026-12-29T03:22Z"
