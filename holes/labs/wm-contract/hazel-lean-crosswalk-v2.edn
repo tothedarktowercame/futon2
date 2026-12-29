@@ -668,6 +668,15 @@
                 "No Hazel room. The Clojure tests check id conservation, digest disagreement, edge identity and a single graph read directly."
                 "Live at futon0 31bd280f: 377 ids, 171 admitted, 180 refused, 17 unread, 7 stored-differs, 2 missing-source; K36 gives 121 selectable, 0 with a P1 table, so 0 missions can be worked. Apparatus is admitted and then refused :no-benefit-row; bookkeeping is refused :stored-differs (stale store row, see :mission-field)."
                 "D1a calls none of the direct-task entry, hand-placed flights or the older outer selection. The D1 phases mission-choice and mission-ascent have nothing built and are recorded as absent."]}
+  {:id :entry-field-stop
+   :hazel nil
+   :lean nil
+   :preserves "futon2.aif.wm.entry-field-stepped/field-step reads the field once. An attached debugger armed at [:after :field] holds the original result, including a refusal. The step's continue! accepts only continue or abort."
+   :reductions ["No Lean unit for this debugger stop. The held value uses :entry-field and its LiveField coverage, SelectionGrounding.FieldFact and fieldConsidered, LifecycleUpper.NeedsWork and CandidatesAreLive, SelectionMissionNeeds.MissionRow and Selectable, and LifecyclePlanBoundary.delivered declarations."
+                "DebuggerAbortVerdict.lean:90-104,182-186 concerns the older runner's abort classification. EngineeringTripwires.lean:226-234 concerns tripwires. Neither specifies the field stop."
+                "A test JVM shows the mechanism and certifies nothing about the live machine. Only the serving JVM certifies (futon2 CLAUDE.md rule 4). No Hazel room. The tests check object identity, read count and restart delivery directly."
+                "Detached at futon0 31bd280f38a97105d9ac6cca0445f37c84592540: 377 ids, 171 admitted, 180 refused, 17 unread, 7 stored-differs, 2 missing-source. K36 gives 121 selectable, 0 with P1. Apparatus reaches :no-benefit-row and bookkeeping :stored-differs."
+                "Mission-choice and mission-ascent are absent phases. The field step uses only the K64 intake and debugger."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
