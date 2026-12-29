@@ -677,6 +677,14 @@
                 "A test JVM shows the mechanism and certifies nothing about the live machine. Only the serving JVM certifies (futon2 CLAUDE.md rule 4). No Hazel room. The tests check object identity, read count and restart delivery directly."
                 "Detached at futon0 31bd280f38a97105d9ac6cca0445f37c84592540: 377 ids, 171 admitted, 180 refused, 17 unread, 7 stored-differs, 2 missing-source. K36 gives 121 selectable, 0 with P1. Apparatus reaches :no-benefit-row and bookkeeping :stored-differs."
                 "Mission-choice and mission-ascent are absent phases. The field step uses only the K64 intake and debugger. The serving click does not call it: the ordinary click chooses missions through the older outer selection (20 of 20 recent runs, K66 ~/storage/c75/K66/REPORT.md), and wiring D1 into the click waits on Joe and on C2b-C4."]}
+  {:id :cell-comparison
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
+           :declarations ["UpperObservation" "delivered" "outcomeOf" "NeedsWork" "CandidatesAreLive"]}]
+   :preserves "futon2.aif.wm.cell-comparison projects the retained field at layer 1 square 2, turn 0. compare-cell displays the runtime value and Lean citation. A value requires matching revision and input digest. Exact values use equality and enclosures use inclusive containment."
+   :reductions ["Only the field cell is projected. The law in lean-cells is pinned to mathlib4 ad0db87b0a81d36b83c578d71cacb6b9a52071f5. The crosswalk snapshot predates the residual-to-hole rename. The runtime tags and counts do not supply a focused UpperObservation or a proof of CandidatesAreLive."
+                "K64 supplies the field pins. The caller supplies the observed futon0 SHA on a projection copy. No numerical Lean value is stated for these inputs. At futon0 31bd280f38a97105d9ac6cca0445f37c84592540 the detached field gave 377 ids, 171 admitted, 121 selectable, 0 with P1. Live stops with a Lean value on the same input: 0."
+                "Mission-choice and mission-ascent are absent phases. A test JVM certifies nothing about the live machine (futon2 CLAUDE.md rule 4). No Hazel room. Direct tests check the digest, revision, equality, bounds and absence."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
