@@ -536,7 +536,12 @@ shows that each step did what its Lean statement says."
      {:id :C4 :layer "1" :squares "12 13" :builds "join and learning" :demo "counts before and after" :status :sketch}
      {:id :D1 :layer "all" :squares "wires" :builds "one entry point with named phases; debugger stops show each square's value beside the Lean's" :demo "the entry point run on the apparatus mission" :status :sketch}
      {:id :D2 :layer "all" :squares "all" :builds "three layers in one run: select, build, fill A1" :demo "the run and the mission file it changed" :status :sketch}
-     {:id :D3 :layer "all" :squares "A9" :builds "the phase advance when a phase's holes are filled (apparatus A9)" :demo "an exit line written by the run" :status :sketch}]}
+     {:id :D3 :layer "all" :squares "A9" :builds "the exit step (LifecycleExitStep): a stage advances on an outside judgment of the exact bid for the first open stage; a fill does not advance anything; statements on every in-scope row from VERIFY on, filled rows and a cited demo per criterion at INSTANTIATE" :demo "the pure step on the Lean examples; an exit line written by a run only when a live stage can be judged" :status :sketch
+      :discovery {:packet "K68 (claude-75)" :report "~/storage/c75/K68/REPORT.md" :read "2026-12-29 23:44Z claude-67, from claude-75's bell; report not re-read by me"
+                  :live "futon0 31bd280f: 0 advances due among 171 admitted; all 171 undetermined (170 have no breadcrumb table; apparatus's status and exit lines are not in the form the reader takes); nothing writes an exit line; the click reaches none of the aligned readers"
+                  :reworded "the earlier text said the phase advances when its holes are filled; the Lean does not say that"
+                  :next "K69: pure exit-step with typed refusals per ExitStep clause, value tests on the Lean examples, no writer"
+                  :owed-by-claude-67 "A9 hole text against ExitStep: judge exclusions and worker list; evidence (criteria covered by claims, cited scope and benefit, demo per criterion); output is the verdict list with the status line derived; Not met against invalid input"}}]}
    :open-plan
    {:written "2026-12-29T02:51Z"
     :joe "2026-12-29: 'the open plan itself probably needs to have its own alignment layers which aren't strictly pinned to any one of these other dimensions because the open plan is what allows the different dimensions to interoperate with each other'; and the pace at which cascades are constructed is not worked out"
