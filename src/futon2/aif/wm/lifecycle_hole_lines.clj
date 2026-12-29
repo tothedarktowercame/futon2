@@ -9,9 +9,9 @@
 
 (def ^:private forms
   {:observation ["Observation:" [:at :value :author :judge :above :evidence :instrument
-                                 :reliability :artifact :tokens :pin :handed]]
+                                 :reliability :artifact :tokens :pin :handed :unit]]
    :return ["Return:" [:at :above :tokens :pin :handed]]
-   :no-verdict ["NoVerdict:" [:at :author :judge :above :job :tokens :pin :handed]]
+   :no-verdict ["NoVerdict:" [:at :author :judge :above :job :tokens :pin :handed :unit]]
    :fit ["Fit:" [:at :pattern :if :however :because :fitter :judge :tension :ground :result :pin]]})
 
 (defn- refusal [reason]
@@ -135,11 +135,22 @@
       {:job-id (subs text 0 split) :state (subs text (inc split))}
       (refusal :invalid-job))))
 
+(defn- unit-error [kind {:keys [handed owners unit] :as fields} hole-id]
+  (let [required? (and (not= kind :return) (seq owners))]
+    (cond
+      (and required? (not (contains? fields :unit))) :missing-unit
+      (and (not required?) (contains? fields :unit)) :unexpected-unit
+      (and required? (not (and (contains? owners unit) (pos? (get handed #{unit} 0)))))
+      :unit-not-handed
+      (and required? hole-id (not= hole-id (get owners unit))) :unit-wrong-hole)))
+
 (defn- decode [kind fields]
   (let [{:keys [at above author judge pin handed tokens]} fields
         pin (parse-pin pin)
         handed (parse-handed handed)
         tokens (parse-tokens kind tokens)
+        indexed (merge handed (select-keys fields [:unit]))
+        problem (unit-error kind indexed nil)
         details (case kind
                   :observation (parse-observation fields)
                   :no-verdict (parse-job (:job fields))
@@ -149,9 +160,10 @@
       (nil? pin) (refusal :invalid-pin)
       (nil? tokens) (refusal :invalid-tokens)
       (:reason handed) handed
+      problem (refusal problem)
       (:reason details) details
       :else {:kind kind
-             :fields (merge {:at at :above above :tokens tokens :pin pin} handed
+             :fields (merge {:at at :above above :tokens tokens :pin pin} indexed
                             (when-not (= :return kind) {:author author :judge judge})
                             details)})))
 
@@ -195,10 +207,12 @@
         order (second (forms kind))
         pairs (mapv #(str/split % #"=" 2) parts)
         names (mapv first pairs)
-        expected (mapv name order)]
+        expected (mapv name (if (and (= :unit (last order)) (not (some #{"unit"} names)))
+                              (pop order) order))]
     (cond
       (nil? kind) (refusal :unknown-line-kind)
       (not= (count names) (count (set names))) (refusal :duplicate-field)
+      (and (= kind :return) (some #{"unit"} names)) (refusal :unexpected-unit)
       (and (= kind :fit) (some #(= ["however" ""] %) pairs)) (refusal :empty-however)
       (some #(not (field-value? (second %))) pairs) (refusal :invalid-field-value)
       (some #(not (contains? (set expected) %)) names) (refusal :unknown-field)
@@ -254,16 +268,26 @@
      :artifact artifact-revision}))
 
 (defn- encode [kind receipt record pin commit at handed]
-  (let [[label order] (forms kind)
+  (let [[label fields-order] (forms kind)
+        indexed? (and (not= kind :return) (str/includes? handed "@"))
+        order (if (and (not indexed?) (= :unit (last fields-order)))
+                (pop fields-order) fields-order)
+        unit (when (and (set? (:unit record)) (= 1 (count (:unit record))))
+               (first (:unit record)))
+        problem (when indexed?
+                  (unit-error kind {:handed (:handed record) :owners (:owner pin) :unit unit}
+                              (:hole-id receipt)))
         fields (merge {:at at :above (:above record) :handed handed
                        :tokens (render-tokens kind (:tokens receipt))
                        :pin (str commit ":" (get-in pin [:reading :content-sha256]))}
+                      (when indexed? {:unit unit})
                       (select-keys receipt [:author :judge])
                       (case kind
                         :observation (observation-fields receipt)
                         :no-verdict {:job (str (:job-id receipt) ":" (:state receipt))}
                         :return {}))]
     (cond
+      problem (refusal problem)
       (not (every? field-value? (map fields order))) (refusal :invalid-field-value)
       (not (parse-pin (:pin fields))) (refusal :invalid-pin)
       (and (= kind :observation)
@@ -290,8 +314,13 @@
       (:reason handed) handed
       (not (observation/checked? checked)) (refusal :unchecked-observation)
       (not= kind actual-kind) (refusal :wrong-line-kind)
-      (not= dispatch record) (refusal :dispatch-mismatch)
-      :else (encode kind (or (:observation checked) (:receipt checked)) record pin commit at handed))))
+      :else
+      (let [wire (encode kind (or (:observation checked) (:receipt checked))
+                         record pin commit at handed)]
+        (cond
+          (:reason wire) wire
+          (not= dispatch record) (refusal :dispatch-mismatch)
+          :else wire)))))
 
 (defn- heading [text section ids]
   (cond
@@ -334,18 +363,19 @@
 
 (defn line->inputs
   "Replay a placed line at its dispatch pin. The pair is [dispatch receipt].
-  For indexed entries, check the recorded owners against the supplied K53
-  catalogue when available. Without a catalogue only the written hole ids
-  can be checked against P1. The 8df64375 format leaves two positive squares
-  under the enacted hole ambiguous."
+  Indexed entries require the pinned K53 catalogue and an explicit enacted
+  square on attempts. Bare lines retain the breadcrumb id as their unit."
   ([parsed pinned-text] (line->inputs parsed pinned-text nil))
   ([{:keys [kind fields hole-id path] :as parsed} pinned-text catalogue]
    (let [{:keys [pin handed owners above author judge]} fields
          table (p1/read-hole-table {:path path :text pinned-text})
          ids (set (map :id (:holes table)))
          owner (or owners (zipmap ids ids))
-         matches (when hole-id (keep (fn [[id hole]] (when (= hole-id hole) id)) owners))
-         unit (if (= kind :return) #{} #{(or (first matches) hole-id)})]
+         problem (unit-error kind fields hole-id)
+         unit (cond
+                (= kind :return) #{}
+                owners #{(:unit fields)}
+                :else #{hole-id})]
      (cond
        (= :refused (:status parsed)) parsed
        (= kind :fit) (refusal :wrong-line-kind)
@@ -353,20 +383,21 @@
        (not= (:content-sha256 pin) (get-in table [:reading :content-sha256])) (refusal :pin-mismatch)
        (and (not= kind :return) (nil? hole-id)) (refusal :outside-breadcrumb)
        (and (= kind :return) hole-id) (refusal :outside-step-returns)
+       problem (refusal problem)
        (or (and hole-id (not (contains? ids hole-id)))
            (some #(not (contains? ids (owner %))) (mapcat identity (keys handed))))
        (refusal :unknown-hole)
+       (and owners (not (map? (:owners catalogue)))) (refusal :missing-catalogue)
        (and owners (get-in catalogue [:pin :sha256])
             (not= (:content-sha256 pin) (get-in catalogue [:pin :sha256])))
        (refusal :pin-mismatch)
-       (and owners catalogue
+       (and owners
             (some (fn [[id hole]] (not= hole (get-in catalogue [:owners id]))) owners))
        (refusal :owner-mismatch)
-       (next matches) (refusal :ambiguous-enacted-unit)
        :else
        (let [record {:unit unit :selected unit :worker author :judge judge :above above
                      :recipient (if (= kind :return) :plan [:worker author]) :handed handed}
-             receipt (cond-> (dissoc fields :at :above :handed :owners :pin)
+             receipt (cond-> (dissoc fields :at :above :handed :owners :unit :pin)
                        hole-id (assoc :hole-id hole-id))]
          (with-meta [record receipt]
            {:table table :pin {:reading (:reading table) :owner owner}

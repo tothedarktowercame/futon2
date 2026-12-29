@@ -113,14 +113,18 @@
 (def square-owners {"s1" "A4" "s2" "A4"})
 (def square-habit {#{"s2"} 1/4 #{} 1/4 #{"s1"} 1/2})
 
-(defn square-line [kind weights]
+(defn square-inputs [kind weights]
   (let [{:keys [table pin receipt]} (inputs kind)
         pin (assoc pin :owner square-owners)
-        unit (if (= kind :return) #{} #{"s1"})
+        unit (if (= kind :return) #{} #{"s2"})
         record (assoc (dispatch/dispatch table pin weights unit "plan") :handed weights)
         receipt (cond-> receipt (seq unit) (assoc :hole-id "A4"))
         checked ((readers kind) table pin record receipt)]
-    (lines/render kind checked record commit at)))
+    {:record record :receipt receipt :checked checked
+     :wire (lines/render kind checked record commit at)}))
+
+(defn square-line [kind weights]
+  (:wire (square-inputs kind weights)))
 
 (defn replay-square [kind wire]
   (let [placed (assoc (lines/parse-line wire) :path path
@@ -155,24 +159,74 @@
   (is (= :invalid-handed (:reason (#'lines/parse-handed "A4@s1:extra:1"))))
   (is (= :invalid-handed (:reason (#'lines/parse-handed "A4@s1@extra:1")))))
 
+(deftest explicit-square-round-trip
+  (doseq [kind [:observation :no-verdict]]
+    (doseq [weights [square-habit (dissoc square-habit #{"s1"})]]
+      (let [{:keys [wire record receipt checked]} (square-inputs kind weights)
+            pair (replay-square kind wire)
+            [replayed payload] (when (vector? pair) pair)
+            {:keys [table pin]} (meta pair)]
+        (is (str/ends-with? wire "return:1/4 unit=s2"))
+        (is (= "s2" (get-in (lines/parse-line wire) [:fields :unit])))
+        (is (= record replayed))
+        (is (= weights (:handed replayed)))
+        (is (= #{"s2"} (:unit replayed) (:selected replayed)))
+        (is (= receipt payload))
+        (is (= (select-keys square-owners (mapcat identity (keys weights))) (:owner pin)))
+        (is (= checked ((readers kind) table pin replayed payload)))))))
+
+(deftest single-square-still-requires-unit
+  (doseq [kind [:observation :no-verdict]]
+    (let [wire (square-line kind (dissoc square-habit #{"s1"}))
+          missing (str/replace wire " unit=s2" "")
+          placed (assoc (lines/parse-line wire) :hole-id "A4" :path path)]
+      (is (= :missing-unit (:reason (lines/parse-line missing))))
+      (is (= :missing-unit
+             (:reason (lines/line->inputs (update placed :fields dissoc :unit)
+                                          (fixture/example-text) {:owners square-owners})))))))
+
+(deftest return-and-bare-forbid-unit
+  (doseq [wire [(square-line :return square-habit) (render-case :return)
+                (render-case :observation) (render-case :no-verdict)]]
+    (is (= :unexpected-unit (:reason (lines/parse-line (str wire " unit=s2")))))))
+
 (deftest replay-checks-square-owner-and-placement
   (doseq [kind [:observation :no-verdict]]
-    (let [wire (square-line kind (assoc square-habit #{"s2"} 0))
-          [record receipt :as pair] (replay-square kind wire)
-          {:keys [table pin]} (meta pair)]
-      (is (= #{"s1"} (:unit record) (:selected record)))
-      (is (= {"s1" "A4"} (:owner pin)))
-      (is (= :ok (:status ((readers kind) table pin record receipt))))
-      (is (= :ambiguous-enacted-unit
-             (:reason (replay-square kind (square-line kind square-habit)))))
-      (is (= :owner-mismatch
-             (:reason (replay-square kind (str/replace wire "A4@s1" "A9@s1")))))
+    (let [wire (square-line kind square-habit)
+          placed (assoc (lines/parse-line wire) :hole-id "A4" :path path)
+          replay #(replay-square kind (str/replace wire %1 %2))]
+      (is (= :unit-not-handed (:reason (replay "unit=s2" "unit=s3"))))
+      (is (= :unit-wrong-hole (:reason (replay "A4@s2" "A9@s2"))))
+      (is (= :unit-wrong-hole (:reason (replay "A4@" "A9@"))))
+      (is (= :owner-mismatch (:reason (replay "A4@s1" "A9@s1"))))
+      (is (= :unknown-hole (:reason (replay "A4@s1" "A99@s1"))))
+      (is (= :field-order (:reason (replay #"handed=(\S+) unit=s2" "unit=s2 handed=$1"))))
       (is (= :pin-mismatch
-             (:reason (lines/line->inputs (assoc (lines/parse-line wire) :hole-id "A4" :path path)
-                                          (fixture/example-text)
-                                          {:pin {:sha256 "different"} :owners square-owners}))))
-      (is (= :unknown-hole
-             (:reason (replay-square kind (str/replace wire "A4@s1" "A99@s1"))))))))
+             (:reason (lines/line->inputs placed (fixture/example-text)
+                                          {:pin {:sha256 "different"} :owners square-owners})))))))
+
+(deftest indexed-replay-requires-catalogue
+  (doseq [kind [:observation :no-verdict :return]]
+    (let [wire (square-line kind square-habit)
+          placed (assoc (lines/parse-line wire) :path path
+                        :hole-id (when-not (= kind :return) "A4"))]
+      (is (= :missing-catalogue (:reason (lines/line->inputs placed (fixture/example-text)))))
+      (is (= :missing-catalogue (:reason (lines/line->inputs placed (fixture/example-text) {})))))))
+
+(deftest render-checks-the-enacted-square
+  (let [{:keys [record checked]} (square-inputs :observation square-habit)
+        render #(lines/render :observation checked % commit at)
+        {:keys [table pin]} (inputs :observation)
+        pin (assoc pin :owner (assoc square-owners "s3" "A9"))
+        both (assoc-in record [:handed #{"s3"}] 1/4)
+        bound (observation/read-observation table pin both (:observation checked))]
+    (is (= :unit-not-handed (:reason (render (assoc record :unit #{"s3"})))))
+    (is (= :unit-not-handed (:reason (render (assoc record :unit #{"s1" "s2"})))))
+    (is (= :unit-not-handed (:reason (render (update record :handed dissoc #{"s2"})))))
+    (is (= :dispatch-mismatch (:reason (render (assoc record :unit #{"s1"})))))
+    (is (= :ok (:status bound)))
+    (is (= :unit-wrong-hole
+           (:reason (lines/render :observation bound (assoc both :unit #{"s3"}) commit at))))))
 
 (defn refusals []
   (let [{:keys [checked dispatch text table pin receipt]} (inputs :observation)
