@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-hole-step
-  "Continue the active K3 trial with a checked K10 observation or return."
+  "Continue the active K3 trial with a checked K10 receipt."
   (:require [futon2.aif.generic.trial :as trial]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
@@ -11,7 +11,8 @@
   refusal. The engine's first tied index is its own action projection.
   Keep both results in memory. Their source metadata binds the checked
   dispatch to the choice and is lost on an ordinary EDN round trip.
-  A plan return supplies the no-verdict cell at its measured cost."
+  A plan return or a failed attempt supplies the no-verdict cell at its
+  measured cost. The dispatch still has to match the selected unit."
   [decision checked]
   (let [chosen (::choice/source (meta decision))
         read-from (::observation/source (meta checked))

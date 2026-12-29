@@ -1,10 +1,11 @@
 (ns futon2.aif.wm.lifecycle-hole-enaction
-  "One selected unit, one dispatch and a supplied observation. The only
+  "One selected unit, one dispatch and a supplied receipt. The only
   write is K6's passing fill. The upward message is data for the caller."
   (:require [futon2.aif.lifecycle-exits :as exits]
             [futon2.aif.wm.lifecycle-claim-belief :as claim]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
+            [futon2.aif.wm.lifecycle-hole-counts :as counts]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-step :as step]
@@ -66,10 +67,7 @@
            :recorded-mismatch (= after before)
            false))))
 
-(defn enaction-ok?
-  "Check the selected unit against the trial, the dispatch and receipt,
-  unchanged exits, and the message and effect of this observation."
-  [{:keys [choice dispatch seen before after up]}]
+(defn- picked-dispatch? [choice dispatch before after]
   (let [{:keys [pin handed unit]} choice
         picked (when-not (provisional/cost-mass-error (:cost-mass provisional/settings))
                  (choice/mission-step before pin handed))]
@@ -79,13 +77,34 @@
          (= unit (:unit picked))
          (= unit (:selected dispatch))
          (dispatch/dispatch-ok? before pin handed dispatch)
-         (dispatch/receipt-ok? dispatch seen)
-         (= (:exits before) (:exits after))
-         (if (nil? seen)
-           (and (= #{} (:unit dispatch))
-                (= after before)
-                (= up {:kind :returned}))
-           (observed-ok? choice dispatch seen before after up)))))
+         (= (:exits before) (:exits after)))))
+
+(defn enaction-ok?
+  "Check a judged attempt or plan return against the selected unit."
+  [{:keys [choice dispatch seen before after up]}]
+  (and (picked-dispatch? choice dispatch before after)
+       (dispatch/receipt-ok? dispatch seen)
+       (if (nil? seen)
+         (and (= #{} (:unit dispatch))
+              (= after before)
+              (= up {:kind :returned}))
+         (observed-ok? choice dispatch seen before after up))))
+
+(defn no-verdict-ok?
+  "Check LifecycleHoleNoVerdict.NoVerdictOK on the logical record. The
+  job receipt is checked separately. When present it supplies Lean's k."
+  [{:keys [choice dispatch seen before after up checked]}]
+  (and (picked-dispatch? choice dispatch before after)
+       (seq (:unit dispatch))
+       (nil? seen)
+       (= after before)
+       (dispatch/assigned? before (:pin choice) dispatch)
+       (let [row (candidates/target before (:pin choice) (first (:unit dispatch)))
+             id (:id row)
+             cost (if checked (second (:cell checked)) (:cost up))]
+         (and (= id (get-in choice [:models (:unit choice) :hole]))
+              (some? (observation/cell-index [nil cost]))
+              (= up {:kind :no-verdict :hole id :cost cost})))))
 
 (defn- current-decision? [before pin handed decision]
   (let [source (::choice/source (meta decision))]
@@ -105,15 +124,30 @@
 (defn- written-beliefs [table]
   (into {} (keep (fn [{:keys [id belief]}] (when (some? belief) [id belief])) (:holes table))))
 
+(defn- learned-counts [snapshot decision checked]
+  (let [{:keys [cost-mass start-strength start-floor]} provisional/settings
+        priors (written-beliefs snapshot)
+        columns (into {} (for [{:keys [hole]} (vals (:models decision))
+                               :let [seed (if hole
+                                            (counts/seed-attempt (priors hole) cost-mass)
+                                            (counts/seed-return cost-mass))]]
+                           [hole (counts/start-column start-strength start-floor seed)]))]
+    (counts/learned columns (:hole-id checked) (:index checked))))
+
 (defn- finish-chain [chain pin handed]
   (let [{:keys [snapshot decision dispatch checked write]} chain
         seen (:observation checked)
         after (if write (assoc (:table write) :exits (:exits snapshot)) snapshot)
-        up (if seen (verdict (:hole-id seen) (:value seen)) {:kind :returned})
+        failed-hole (:hole-id checked)
+        up (cond
+             seen (verdict (:hole-id seen) (:value seen))
+             failed-hole {:kind :no-verdict :hole failed-hole :cost (second (:cell checked))}
+             :else {:kind :returned})
         effect {:choice (assoc decision :pin pin :handed handed)
                 :dispatch dispatch :before snapshot :after after :seen seen :up up}
-        result (merge chain effect)]
-    (if (enaction-ok? effect)
+        result (merge chain effect)
+        valid? (if failed-hole (no-verdict-ok? result) (enaction-ok? effect))]
+    (if valid?
       (let [outcome (step/observe-and-finish decision checked)
             finished (if (:record outcome)
                        (assoc result :finish (:record outcome) :enacted (:enacted outcome))
@@ -121,14 +155,16 @@
         (if seen
           (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
             (assoc finished :claim (claim/claim-posterior (:belief row) checked)))
-          (assoc finished :claim (claim/claim-unchanged (written-beliefs snapshot) checked))))
+          (cond-> (assoc finished :claim (claim/claim-unchanged (written-beliefs snapshot) checked))
+            failed-hole (assoc :counts (learned-counts snapshot decision checked)))))
       (assoc result :status :refused :reason :invalid-enaction))))
 
 (defn continue-chain!
   "Continue the supplied K3 decision and K5 dispatch from one snapshot.
   Keep the checked receipt, write result and later refusals together. Only
   K6 writes. A later refusal never retries or reverses a committed fill.
-  A plan return takes a token receipt and leaves the Lean :seen field nil."
+  A plan return or a failed attempt leaves :seen nil. Only a failed attempt
+  returns updated in-memory columns keyed by hole id, with nil for return."
   [before pin handed decision record receipt record-text]
   (let [chain {:snapshot before :decision decision :dispatch record
                :checked nil :write nil :up nil :finish nil}]
@@ -143,7 +179,11 @@
       (and (nil? receipt) (seq (:unit record)))
       (assoc chain :status :refused :reason :invalid-enaction)
       :else
-      (let [reader (if (empty? (:unit record)) observation/read-return observation/read-observation)
+      (let [reader (cond
+                     (empty? (:unit record)) observation/read-return
+                     (or (contains? receipt :job-id) (contains? receipt :state))
+                     observation/read-no-verdict
+                     :else observation/read-observation)
             checked (reader before pin (assoc record :handed handed) receipt)
             observed (:observation checked)
             written (when (= :passing-witness (:value observed))
@@ -157,7 +197,7 @@
 
 (defn enact!
   "Use the P1 beliefs and K3 settings. A passing observation alone calls
-  write-fill!. For a mismatch or return the before reading is also after.
+  write-fill!. For a mismatch, failed attempt or return the reading is unchanged.
   The supplied record text is used only for a fill. Supply measured tokens
   alone for a return."
   ([path pin handed above receipt record-text]

@@ -48,6 +48,16 @@
   (let [total (reduce + counts)]
     (mapv #(/ % total) counts)))
 
+(defn add-count
+  "Add one fully attributed observation to a single likelihood column."
+  [column index]
+  (update column index inc))
+
+(defn learned
+  "Increment only the dispatched column in a supplied map of columns."
+  [columns unit index]
+  (update columns unit add-count index))
+
 (defn count-model
   "Build the generic horizon-one model from a[outcome][state],
   b[unit][state][next-state], d[state] and e[unit]. The constant preference
