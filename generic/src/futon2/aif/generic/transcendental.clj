@@ -224,7 +224,9 @@
 (defn add-interval
   "Add two rational intervals."
   [a b]
-  {:pre [(map? a) (map? b)]
+  {:pre [(map? a) (map? b)
+         (every? exact-rational? [(:lo a) (:hi a) (:lo b) (:hi b)])
+         (<= (:lo a) (:hi a)) (<= (:lo b) (:hi b))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
   (let [a-lo (:lo a) a-hi (:hi a) b-lo (:lo b) b-hi (:hi b)]
     (if (number? a-lo)
@@ -453,7 +455,8 @@
   "Bound entropy of a Fin n-indexed exact rational distribution."
   [fuel probabilities]
   {:pre [(int? fuel) (>= fuel 0) (vector? probabilities)
-         (every? exact-rational? probabilities) (= 1 (reduce + 0 probabilities))]
+         (every? exact-rational? probabilities) (every? #(>= % 0) probabilities)
+         (= 1 (reduce + 0 probabilities))]
    :post [(map? %) (number? (:lo %)) (number? (:hi %)) (<= (:lo %) (:hi %))]}
   (let [result (sum-entropy fuel probabilities)
         error (/ (- (:hi result) (:lo result)) 2)]
@@ -469,6 +472,8 @@
                                     (negate-interval (ln-interval fuel c))))))
 
 (defn- kl-top? [q c]
+  {:pre [(vector? q) (vector? c) (seq q) (= (count q) (count c))
+         (every? number? q) (every? number? c)]}
   (reduce (fn [top? index]
             (or top? (and (pos? (get q index)) (zero? (get c index)))))
           false (vec (range (count q)))))

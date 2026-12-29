@@ -25,6 +25,19 @@
     (is (= {:status :refused :reason :unknown-observation :value 0}
            malformed))))
 
+(deftest predicted-state-requires-distributions
+  (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
+                        (belief/predicted-state [[2]] [1])))
+  (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
+                        (belief/predicted-state [[2 -1] [0 1]] [1 0])))
+  (is (thrown-with-msg? AssertionError #"distribution\? p"
+                        (belief/predicted-state [[1]] [2])))
+  (is (thrown-with-msg? AssertionError #"distribution\? p"
+                        (belief/predicted-state [[1 0] [0 1]] [-1 2])))
+  (is (thrown-with-msg? AssertionError #"count B-u"
+                        (belief/predicted-state [[1] [1]] [1])))
+  (is (= [1/3 2/3] (belief/predicted-state [[1/3 2/3] [1 0]] [1 0]))))
+
 (deftest predicted-state-multiplies-by-transition
   ;; [3/4 1/4] pushed through [[4/5 1/5] [1/10 9/10]] = [5/8 3/8].
   ;; Lean: row1_predictedState, mathlib4 DarkTower/WarMachine/GenericFixtures.lean (darktower 776272e79e).
