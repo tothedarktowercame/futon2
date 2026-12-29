@@ -20,6 +20,9 @@
   move only hand-over can be allowable. Both readers use the three
   verdicts in plan_observation.clj:30.
   Plan fuel is provisionally T2 steps (claude-67, 2026-12-29).
+  The provisional first-state uncertainty bound 1/8 (claude-67,
+  2026-12-29) is a trial value without a derived justification.
+  Delta-beta remains the precision certificate tolerance.
   The plan leak determines softEndKernel (SituatedPlanSeparation.lean:54).
   E0 is uniform over the policies build-habit allows, with equal base
   weights over the full menu before masking. d is uniform over hidden
@@ -41,6 +44,7 @@
             :delta-beta 1/1000
             :T2 2
             :plan-fuel 2
+            :stop-bound 1/8
             :T1 1
             :leak 1/10
             :readers {:fit reader :review reader}}
@@ -62,11 +66,12 @@
 
 (defn plan-settings-error
   "Check the plan map before any flooring. Return nil or the refusal reason."
-  [{:keys [beta2-prior delta-beta T2 T1 plan-fuel leak readers]}]
+  [{:keys [beta2-prior delta-beta T2 T1 plan-fuel stop-bound leak readers]}]
   (let [exact? #(or (integer? %) (ratio? %))
         verdicts #{:fits :does-not :could-not-say}]
     (cond
       (not (and (pos-int? T2) (pos-int? T1) (pos-int? plan-fuel)
+                (ratio? stop-bound) (< 0 stop-bound 1)
                 (every? exact? [beta2-prior delta-beta leak])
                 (pos? beta2-prior) (pos? delta-beta) (<= 0 leak) (< leak 1)
                 (map? readers) (every? #(contains? readers %) [:fit :review])))

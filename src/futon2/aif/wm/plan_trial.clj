@@ -1,0 +1,138 @@
+(ns futon2.aif.wm.plan-trial
+  "SituatedBuildRunModel.situatedOpenBuildTrial on supplied facts and squares."
+  (:require [clojure.set :as set]
+            [futon2.aif.generic.model :as generic]
+            [futon2.aif.generic.trial :as trial]
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
+            [futon2.aif.wm.plan-generated-end :as generated]
+            [futon2.aif.wm.plan-habit :as habit]
+            [futon2.aif.wm.plan-observation :as observation]
+            [futon2.aif.wm.plan-preference :as preference]
+            [futon2.aif.wm.plan-situated-model :as situated]))
+
+(defn point-message-likelihood
+  "The point-message column of softEndKernel (SituatedBuildJoin.lean:22–26,
+  SituatedPlanSeparation.lean:53–54, SoftPerception.softLikelihood_point).
+  The plan leak is the only parameter. The full product contains every finish."
+  [states finish leak]
+  (cond
+    (not (and (set? finish) (some #(= finish (:finish %)) states)))
+    {:status :refused :reason :invalid-finish}
+    (not (and (or (integer? leak) (ratio? leak)) (<= 0 leak) (< leak 1)))
+    {:status :refused :reason :invalid-leak}
+    :else (mapv #(if (= finish (:finish %)) 1 leak) states)))
+
+(defn- reachable [edges id]
+  (loop [pending (seq (edges id)) seen #{}]
+    (if-let [next-id (first pending)]
+      (if (contains? seen next-id)
+        (recur (next pending) seen)
+        (recur (into (rest pending) (edges next-id)) (conj seen next-id)))
+      seen)))
+
+(defn- good? [squares start selected joinings]
+  ;; Construction.lean:256–290, SituatedPlanSeparation.lean:17.
+  ;; The default horizon permits at most one square before hand-over.
+  (let [yields #(get-in squares [% :yields])
+        needs #(get-in squares [% :needs])
+        edges (into {} (for [a selected]
+                         [a (set (for [b selected
+                                       :when (and (not= a b)
+                                                  (seq (set/intersection (yields a) (needs b))))]
+                                   b))]))
+        undirected (reduce-kv (fn [graph a targets]
+                                (reduce #(update %1 %2 conj a) graph targets))
+                              edges edges)]
+    (and (empty? joinings)
+         (every? (fn [a]
+                   (and (every? #(or (= a %) (empty? (set/intersection (yields a) (yields %))))
+                                selected)
+                        (not (contains? (reachable edges a) a))
+                        (set/subset? (needs a)
+                                     (reduce set/union start (map yields (disj selected a))))
+                        (= selected (conj (reachable undirected a) a))))
+                 selected))))
+
+(defn- built [policy]
+  (select-keys (reduce #(observation/step %2 %1) observation/partial-start policy)
+               [:squares :joinings]))
+
+(defn- start-trial [model facts squares sigma0 plan finishes]
+  (let [{:keys [T2 beta2-prior delta-beta stop-bound]} plan
+        ids (vec (keys squares))
+        menu (habit/policies ids #{} T2)
+        weights (habit/build-habit ids #{} T2 (partial good? squares sigma0)
+                                   (provisional/uniform-e0 menu))
+        c (preference/canonical-plan facts (:outcomes model))]
+    (cond
+      (= :refused (:status weights)) weights
+      (= :refused (:status c)) c
+      :else
+      (let [input (assoc model
+                         :C (vec (repeat (inc T2) (mapv c (:outcomes model))))
+                         :preference-extension :repeat-last
+                         :E {:policies (generic/enumerate-policies (:actions model) T2)
+                             :weights (mapv weights menu)}
+                         :horizon T2 :beta-prior beta2-prior :delta-beta delta-beta
+                         :stop-test {:statistic :first-state-uncertainty :bound stop-bound})
+            state (trial/begin input)]
+        (if (= :ok (:status state))
+          (assoc state :menu menu :plan plan :finishes finishes)
+          state)))))
+
+(defn plan-trial
+  "Build A, B and D from the full situated product with generated Q,
+  canonical C, masked E2 and the engine's zero novelty default
+  (SituatedBuildRunModel.lean:27–70). Facts are the complete wanted set.
+  Supply the plan settings or the enclosing settings map. The initial
+  empty build has finish sigma0 with certainty. An explicit :finishes
+  vector supplies the point messages in order, including step zero."
+  [{:keys [facts squares sigma0 capacity settings finishes]}]
+  (let [plan (get settings :plan settings)
+        error (provisional/plan-settings-error plan)]
+    (cond
+      (= :refused (:status facts)) facts
+      error {:status :refused :reason error}
+      :else
+      (let [model (situated/model
+                   {:facts facts :squares squares :sigma0 sigma0 :capacity capacity
+                    :readers (:readers plan)
+                    :q #(generated/end-row squares %1 %2 (:T1 plan))})]
+        (if (= :refused (:status model))
+          model
+          (start-trial model facts squares sigma0 plan (or finishes [sigma0])))))))
+
+(defn- scores [{:keys [menu G F action posterior-enclosure test-values phase] :as state}]
+  (let [posterior (:posterior posterior-enclosure)]
+    (assoc action
+           :G (zipmap menu G) :F (zipmap menu F)
+           :posterior (zipmap menu posterior)
+           :built (zipmap menu (map built menu))
+           :phase phase :stop (:stop state) :test-values test-values
+           :trial state)))
+
+(defn plan-choice
+  "Score the supplied point messages (SituatedPlanScores.lean:15–58).
+  The engine selects an action index. Scores and built pairs are keyed
+  by whole move sequences. No action is enacted or handed down here.
+  Plan fuel counts received steps separately from the numerical enclosure
+  budget. Never fabricate a later observation when the prefix runs out."
+  [trial]
+  (let [{:keys [plan-fuel leak]} (:plan trial)]
+    (loop [state trial remaining plan-fuel]
+      (cond
+        (not= :ok (:status state)) state
+        (= :stopped-by-test (:phase state)) (scores state)
+        (or (zero? remaining) (= :stopped-at-horizon (:phase state)))
+        {:status :refused :reason :plan-fuel-exhausted :trial state}
+        (>= (:t state) (count (:finishes state)))
+        {:status :refused :reason :missing-plan-evidence :trial state}
+        :else
+        (let [finish (get (:finishes state) (:t state))
+              likelihood (point-message-likelihood (get-in state [:model :states]) finish leak)]
+          (if (= :refused (:status likelihood))
+            likelihood
+            (let [result (trial/step 8 state (generic/received :soft likelihood))]
+              (if (= :ok (:status result))
+                (recur (:state result) (dec remaining))
+                result))))))))

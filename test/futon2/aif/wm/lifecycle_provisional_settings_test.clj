@@ -16,10 +16,12 @@
         reader {:fits 1/3 :does-not 1/3 :could-not-say 1/3}]
     (is (nil? (provisional/plan-settings-error plan)))
     (is (= "uniform over the three verdict values" (:readers source)))
+    ;; B2d predates the separate stop ruling.
+    (is (= (get source :stop-bound 1/8) (:stop-bound plan)))
     (is (= (assoc (select-keys source [:beta2-prior :delta-beta :T2 :T1 :leak])
                   :plan-fuel (:T2 source)
                   :readers {:fit reader :review reader})
-           plan))))
+           (dissoc plan :stop-bound)))))
 
 (deftest plan-bounds-and-required-keys
   (let [plan (:plan provisional/settings)]
@@ -28,6 +30,8 @@
       (is (= :invalid-plan-settings (provisional/plan-settings-error (dissoc plan k)))))
     (doseq [[path value] [[[:T2] 0] [[:T1] -1] [[:T2] 3/2] [[:T1] 1.0]
                           [[:plan-fuel] 0] [[:plan-fuel] -1] [[:plan-fuel] 1/2] [[:plan-fuel] 2.0]
+                          [[:stop-bound] 0] [[:stop-bound] 1] [[:stop-bound] 1.5]
+                          [[:stop-bound] -1/8] [[:stop-bound] 9/8] [[:stop-bound] 0.125]
                           [[:beta2-prior] 0] [[:beta2-prior] 1.0]
                           [[:delta-beta] -1/1000] [[:delta-beta] 0]
                           [[:leak] -1/10] [[:leak] 1] [[:leak] 0.1]
