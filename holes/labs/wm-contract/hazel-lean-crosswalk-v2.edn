@@ -198,6 +198,19 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-observation
+   :hazel {:path "wm-lifecycle-hole-observation-v1.hz"
+           :sha256 "a0e8a6c60aaa42e9b2822d8c8694f2656cc0c35a778f18d8476f9293ba841e4b"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
+           :declarations ["Reliability" "Instrument" "ObservationValue" "CostBucket"
+                          "EvidenceProvenance" "HoleObservation" "JudgeIndependent"
+                          "ClickReceived.payload"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
+           :declarations ["DispatchOK" "Assigned" "ReceiptOK"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
+           :declarations ["EnactionOK" "identity"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation and cell-index bind a supplied observation to the assigned hole and independent judge, then project its value and cost in K4 order. The enaction checks use the same reader."
+   :reductions ["The room uses a supplied A9 assignment and rational reliability as a numerator and denominator. The Clojure reader requires nonblank instrument fields, artifact revision and evidence receipt. Cost is supplied. No token conversion or Agency lookup is performed."]}
   {:id :lifecycle-hole-novelty
    :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
            :sha256 "e1181767ee926fad26ef1d5673a2019da816083e1886ee6a8d030247f46c55b4"}

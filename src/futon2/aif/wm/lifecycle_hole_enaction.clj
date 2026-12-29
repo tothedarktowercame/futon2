@@ -5,6 +5,7 @@
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
+            [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-write-back :as write]))
 
@@ -35,12 +36,17 @@
 (defn- verdict [id value]
   {:kind :verdict :hole-id id :value value})
 
+(defn- checked-observation [table decision record seen]
+  (observation/read-observation table (:pin decision)
+                                (assoc record :handed (:handed decision)) seen))
+
 (defn- observed-ok? [decision record seen before after up]
   (let [{:keys [pin handed unit]} decision
         row (candidates/target before pin (first (:unit record)))
         id (:id row)
         value (:value seen)]
-    (and (dispatch/assigned? before pin record)
+    (and (= :ok (:status (checked-observation before decision record seen)))
+         (dispatch/assigned? before pin record)
          (= id (get-in decision [:models unit :hole]))
          (= id (:hole-id seen))
          (= up (verdict id value))
@@ -89,11 +95,16 @@
      (if-not (:dispatch selection)
        selection
        (let [record (:dispatch selection)
-             up (if seen (verdict (:hole-id seen) (:value seen)) {:kind :returned})
-             enaction (assoc selection :seen seen :before before :up up)]
-         (if (= :passing-witness (:value seen))
-           (let [result (write/write-fill! path pin handed record seen record-text)]
-             (if (= :ok (:status result))
-               (checked (assoc enaction :after (snapshot path)))
-               result))
-           (checked (assoc enaction :after before))))))))
+             receipt (when (some? seen)
+                       (checked-observation before (:choice selection) record seen))]
+         (if (= :refused (:status receipt))
+           receipt
+           (let [observed (:observation receipt)
+                 up (if observed (verdict (:hole-id observed) (:value observed)) {:kind :returned})
+                 enaction (assoc selection :seen observed :before before :up up)]
+             (if (= :passing-witness (:value observed))
+               (let [result (write/write-fill! path pin handed record observed record-text)]
+                 (if (= :ok (:status result))
+                   (checked (assoc enaction :after (snapshot path)))
+                   result))
+               (checked (assoc enaction :after before))))))))))
