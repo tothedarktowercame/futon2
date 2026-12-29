@@ -211,6 +211,17 @@
            :declarations ["EnactionOK" "identity"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation and cell-index bind a supplied observation to the assigned hole and independent judge, then project its value and cost in K4 order. The enaction checks use the same reader."
    :reductions ["The room uses a supplied A9 assignment and rational reliability as a numerator and denominator. The Clojure reader requires nonblank instrument fields, artifact revision and evidence receipt. Cost is supplied. No token conversion or Agency lookup is performed."]}
+  {:id :lifecycle-claim-belief
+   :hazel {:path "wm-lifecycle-claim-belief-v1.hz"
+           :sha256 "50a8713e397da2ed9c82f5115686d7b342cf14ff597106127ab84ff71738a1fe"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
+           :declarations ["instrumentLikelihood" "bayesClaim" "ClaimBeliefsBounded"
+                          "ClaimBeliefTransition" "Breadcrumb.Valid" "Examples.instrument" "Examples.obs"]}
+          {:path "DarkTower/WarMachine/LifecycleTurnPerception.lean"
+           :declarations ["attempt_posterior_cost_independent" "return_posterior_claim"
+                          "adapter_transition_agrees" "Numeric.passingWitness_posterior"]}]
+   :preserves "The futon2.aif.wm.lifecycle-claim-belief vars claim-posterior and claim-transition? update the observed claim from its instrument and verdict, require positive evidence and preserve every other belief."
+   :reductions ["The room uses integer numerator and denominator pairs for supplied examples. Clojure uses the two-state exact belief kernel and a checked observation. Neither writes a Belief line."]}
   {:id :lifecycle-hole-step
    :hazel {:path "wm-lifecycle-hole-step-v1.hz"
            :sha256 "4cdae5757a531d83554f61b00c3339c3b041e3365749264d9c33339b3eee4aa0"}
