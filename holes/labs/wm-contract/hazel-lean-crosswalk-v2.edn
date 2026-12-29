@@ -444,6 +444,20 @@
    :reductions ["The caller evaluates the product of K(s,ω) raised to ξ(ω) before entry. The engine requires an exact nonnegative vector, one value per state. For a point message this is a K column."
                 "The soft record checks are a runtime extension. The hard Received record soundness claim does not cover this extension. No observation count is attributed to a soft message."
                 "No Hazel room. The generic tests compare the exact posterior and F and G enclosures at two steps and check replay against altered likelihoods."]}
+  {:id :plan-squares
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/CascadeFixedSupport.lean" :declarations ["Fixed" "frozen"]}
+          {:path "DarkTower/AIF/CascadeFixedFrontier.lean" :declarations ["Example.missing"]}
+          {:path "DarkTower/WarMachine/SituatedFixedBuildHabit.lean"
+           :declarations ["cascadeAgreement" "habitAgreement" "ownPair" "Example.different"]}
+          {:path "DarkTower/WarMachine/SituatedFixedExample.lean" :declarations ["control"]}
+          {:path "DarkTower/WarMachine/SituatedFixedScores.lean"
+           :declarations ["normalized" "normalizedComparison"]}]
+   :preserves "One catalogue per current file pin. K25 context projected onto in-scope Statement digests gives sigma0. Every counting Fit line contributes a square in file order. Fixed requires each omitted citation held, no spoilers and no yield outside V. Missing context can change the enabled frontier and the habit."
+   :reductions ["V is SHA-256 plus byte length of each in-scope Statement. No wanted fact is dropped, so SituatedFixedExample.control does not arise. The caller supplies the current commit with the P1 table. The file hash and raw Fit line hashes are computed from the current bytes."
+                "ownPair uses exact generated ends and common readers, hidden prior, base habit, temperature and horizons. normalizedComparison preserves F and posterior with a policy-independent shift from reduced G to full G for embedded hard observations. K52 reports reduced G on soft finish messages. The cited comparison does not establish a soft-message theorem."
+                "G15 reviewed by claude-67, third-seat verification pending. inEffect 1 makes cascadeStep deterministic. J empty and T2 2 allow one square or none. B4 still owes the next message after step 0 from the lower run."
+                "No Hazel room. The byte-level tests check identities, K25 classification, conservation and equality of the resulting trial on supplied inputs."]}
   {:id :plan-trial
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/SituatedBuildRunModel.lean"
