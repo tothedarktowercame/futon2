@@ -7,6 +7,7 @@
             [futon2.aif.wm.lifecycle-hole-counts :as counts]
             [futon2.aif.wm.lifecycle-hole-enaction :as enaction]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
+            [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-return-test :as returns]
             [futon2.aif.wm.lifecycle-hole-step :as step]
@@ -27,7 +28,7 @@
          :job-id "fixture-job" :state state))
 
 (defn with-attempt [habit f]
-  (copies/with-copy (fixture/example-text)
+  (copies/with-repo (fixture/example-text)
     (fn [path]
       (let [table (enaction/snapshot path)
             pin (fixture/pin-for path)
@@ -137,9 +138,10 @@
             before (Files/readAllBytes path)
             result (enaction/continue-chain! table pin fixture/nine decision (dissoc record :handed)
                                              (receipt "cancelled" total) nil)]
-        (is (Arrays/equals before (Files/readAllBytes path)))
+        (is (not (Arrays/equals before (Files/readAllBytes path))))
         (is (identical? decision (:decision result)))
-        (is (nil? (:write result)))
+        (is (= :ok (get-in result [:write :status]) (get-in result [:commit :status])))
+        (is (= [:no-verdict] (mapv :kind (lines/read-lines (:after result) (slurp (str path))))))
         result))))
 
 (deftest accepted-retained-and-exclusive
@@ -152,7 +154,8 @@
       (is (false? (enaction/enaction-ok? result)))
       (is (false? (enaction/enaction-ok? (assoc result :up {:kind :returned}))))
       (is (nil? (:seen result)))
-      (is (= before after))
+      (is (= (mapv #(dissoc % :span) (:holes before)) (mapv #(dissoc % :span) rows)))
+      (is (= (:exits before) (:exits after)))
       (is (not (context/filled? (nth rows 8))))
       (is (context/waiting-on? rows (nth rows 6) "A9"))
       (is (= {:kind :no-verdict :hole "A9" :cost bucket} up))
@@ -181,7 +184,7 @@
           (is (= (update-in (columns) ["A9" 9] inc) (:counts result))))))))
 
 (deftest rejected-jobs-never-write
-  (copies/with-copy (fixture/example-text)
+  (copies/with-repo (fixture/example-text)
     (fn [path]
       (doseq [[state reason] [["running" :job-not-final] ["done" :not-a-no-verdict]
                               ["unknown" :unknown-job-state]]]

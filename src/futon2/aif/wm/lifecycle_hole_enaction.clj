@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.lifecycle-hole-enaction
   "One selected unit, one dispatch and a supplied receipt. The only
-  write is K6's passing fill. The upward message is data for the caller."
-  (:require [futon2.aif.lifecycle-exits :as exits]
+  writer is K6. The upward message is data for the caller."
+  (:require [clojure.java.io :as io]
+            [futon2.aif.lifecycle-exits :as exits]
             [futon2.aif.wm.lifecycle-claim-belief :as claim]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
@@ -26,15 +27,22 @@
   "Read-only K3/K5 path. Keep the original decision and its source metadata."
   [table pin handed above judge]
   (let [problem (provisional/cost-mass-error (:cost-mass provisional/settings))
-        decision (if problem
-                   {:status :refused :reason problem}
-                   (choice/mission-step table pin handed))]
+        path (get-in table [:reading :path])
+        committed (when (and (= :ok (:status table)) (not problem))
+                    (write/committed-reading (.getParentFile (.getAbsoluteFile (io/file path))) path))
+        decision (cond
+                   problem {:status :refused :reason problem}
+                   (= :refused (:status table)) table
+                   (= :refused (:status committed)) committed
+                   (not= (:reading table) (:reading committed)) {:status :refused :reason :file-changed}
+                   :else (choice/mission-step table pin handed))]
     (if (= :selected (:status decision))
       (let [record (dispatch/dispatch table pin handed decision above judge)]
         (if (= :refused (:status record))
           record
-          {:decision decision :choice (assoc decision :pin pin :handed handed)
-           :dispatch record}))
+          {:decision (vary-meta decision assoc ::dispatch-commit (:commit committed))
+           :choice (assoc decision :pin pin :handed handed)
+           :dispatch (assoc record :commit (:commit committed))}))
       decision)))
 
 (defn- logical-rows [table]
@@ -44,6 +52,13 @@
 
 (defn- verdict [id value]
   {:kind :verdict :hole-id id :value value})
+
+(defn- same-snapshot? [before after]
+  ;; Receipt lines change the reading and byte spans. The Lean snapshot
+  ;; contains the logical rows and exits under the same mission path.
+  (and (= (get-in before [:reading :path]) (get-in after [:reading :path]))
+       (= (logical-rows before) (logical-rows after))
+       (= (:exits before) (:exits after))))
 
 (defn- checked-observation [table decision record seen]
   (observation/read-observation table (:pin decision)
@@ -64,7 +79,7 @@
            (write/fill-by-dispatch? (assoc before :holes (logical-rows before))
                                     pin handed record seen (dissoc row :span)
                                     (logical-rows after))
-           :recorded-mismatch (= after before)
+           :recorded-mismatch (same-snapshot? before after)
            false))))
 
 (defn- picked-dispatch? [choice dispatch before after]
@@ -86,7 +101,7 @@
        (dispatch/receipt-ok? dispatch seen)
        (if (nil? seen)
          (and (= #{} (:unit dispatch))
-              (= after before)
+              (same-snapshot? before after)
               (= up {:kind :returned}))
          (observed-ok? choice dispatch seen before after up))))
 
@@ -97,7 +112,7 @@
   (and (picked-dispatch? choice dispatch before after)
        (seq (:unit dispatch))
        (nil? seen)
-       (= after before)
+       (same-snapshot? before after)
        (dispatch/assigned? before (:pin choice) dispatch)
        (let [row (candidates/target before (:pin choice) (first (:unit dispatch)))
              id (:id row)
@@ -162,16 +177,20 @@
 (defn continue-chain!
   "Continue the supplied K3 decision and K5 dispatch from one snapshot.
   Keep the checked receipt, write result and later refusals together. Only
-  K6 writes. A later refusal never retries or reverses a committed fill.
+  K6 writes. A later refusal never retries or reverses a published step.
   A plan return or a failed attempt leaves :seen nil. Only a failed attempt
   returns updated in-memory columns keyed by hole id, with nil for return."
-  [before pin handed decision record receipt record-text]
+  ([before pin handed decision record receipt record-text]
+   (continue-chain! before pin handed decision record receipt record-text (write/utc-minute)))
+  ([before pin handed decision record receipt record-text at]
   (let [chain {:snapshot before :decision decision :dispatch record
-               :checked nil :write nil :up nil :finish nil}]
+               :checked nil :write nil :commit nil :up nil :finish nil}]
     (cond
       (= :refused (:status decision)) (merge chain decision)
       (= :refused (:status record)) (merge chain record)
-      (not (current-decision? before pin handed decision))
+      (or (not (current-decision? before pin handed decision))
+          (nil? (:commit record))
+          (not= (:commit record) (::dispatch-commit (meta decision))))
       (assoc chain :status :refused :reason :stale-decision)
       (not (and (= (:unit decision) (:selected record))
                 (dispatch/dispatch-ok? before pin handed record)))
@@ -184,27 +203,27 @@
                      (or (contains? receipt :job-id) (contains? receipt :state))
                      observation/read-no-verdict
                      :else observation/read-observation)
-            checked (reader before pin (assoc record :handed handed) receipt)
-            observed (:observation checked)
-            written (when (= :passing-witness (:value observed))
-                      (write/write-fill! (get-in before [:reading :path])
-                                         pin handed record observed record-text))
-            result (assoc chain :checked checked :write written)]
+            bound (assoc record :handed handed)
+            checked (reader before pin bound receipt)
+            result (assoc chain :checked checked)]
         (cond
           (= :refused (:status checked)) (merge result checked)
-          (= :refused (:status written)) (merge result written)
-          :else (finish-chain result pin handed))))))
+          :else
+          (let [{:keys [write commit] :as outcome} (write/write-step! before pin bound checked record-text at)
+                result (merge result outcome)]
+            (cond
+              (= :refused (:status write)) (merge result (select-keys write [:status :reason]))
+              (= :refused (:status commit)) (merge result (select-keys commit [:status :reason]))
+              :else (finish-chain result pin handed)))))))))
 
 (defn enact!
-  "Use the P1 beliefs and K3 settings. A passing observation alone calls
-  write-fill!. For a mismatch, failed attempt or return the reading is unchanged.
-  The supplied record text is used only for a fill. Supply measured tokens
-  alone for a return."
+  "Require a committed P1 reading before selection. Each checked step is
+  written and committed by K6. Only a passing observation adds a fill."
   ([path pin handed above receipt record-text]
    (enact! path pin handed above nil receipt record-text))
   ([path pin handed above judge receipt record-text]
    (let [before (snapshot path)
          selection (select-dispatch before pin handed above judge)]
      (if-let [record (:dispatch selection)]
-       (continue-chain! before pin handed (:decision selection) record receipt record-text)
+       (continue-chain! before pin handed (:decision selection) record receipt record-text (write/utc-minute))
        selection))))

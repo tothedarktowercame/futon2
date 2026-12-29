@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.lifecycle-write-back-test
   (:require [clojure.java.io :as io]
+            [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.load-identity :as identity]
@@ -14,6 +15,12 @@
 
 (def live-dir (io/file "/home/joe/code/futon0/holes/missions"))
 
+(defn git [repo & args]
+  (let [result (apply shell/sh "git" "-C" (str repo) args)]
+    (if (zero? (:exit result))
+      (:out result)
+      (throw (ex-info "Git command failed" (assoc result :args args))))))
+
 (defn- live-hashes []
   (into (sorted-map)
         (for [file (.listFiles live-dir)
@@ -22,16 +29,21 @@
 
 (use-fixtures :once
   (fn [run]
-    (let [before (live-hashes)]
-      (is (seq before))
+    (let [before (live-hashes)
+          head (git live-dir "rev-parse" "HEAD")]
+      (is (= 28 (count before)))
       (try (run)
-           (finally (is (= before (live-hashes)) "Live mission bytes unchanged"))))))
+           (finally (is (= before (live-hashes)) "Live mission bytes unchanged")
+                    (is (= head (git live-dir "rev-parse" "HEAD"))))))))
 
 (def fixture-path (io/resource "fixtures/wm-p1/M-mission-apparatus.md"))
 (def stamped "2026-12-29T15:00Z independent replay passed")
 (def handed {#{:one} 1 #{:two} 1 #{:nine} 1})
 (def observation {:hole-id "A1" :author "claude-67" :judge "plan"
-                  :evidence :independent-replay :value :passing-witness})
+                  :evidence {:tag :independent-replay :receipt "fixture"}
+                  :instrument {:modality "replay" :revision "r1" :code-hash "code" :reliability 9/10}
+                  :artifact-revision "r1" :tokens {:author 0 :judge 0 :instrument 0}
+                  :value :passing-witness})
 
 (defn- contents [path]
   (Files/readAllBytes (Path/of path (make-array String 0))))
@@ -46,6 +58,25 @@
         (Files/writeString file text StandardCharsets/UTF_8 (make-array java.nio.file.OpenOption 0))
         (f (str file))
         (finally (Files/deleteIfExists file))))))
+
+(defn with-repo [text f]
+  (let [root (.toRealPath (.toPath (io/file (System/getenv "K6_TEST_ROOT"))) (make-array LinkOption 0))]
+    (when-not (.startsWith root (Path/of "/tmp" (make-array String 0)))
+      (throw (ex-info "Git fixtures must be under /tmp" {})))
+    (let [repo (Files/createTempDirectory root "mission-" (make-array FileAttribute 0))
+          path (.resolve repo "apparatus.md")]
+      (try
+        (git repo "init" "-q")
+        (git repo "config" "user.name" "WM fixture")
+        (git repo "config" "user.email" "wm@example.invalid")
+        (spit (str path) text :encoding "UTF-8")
+        (spit (str (.resolve repo "other.md")) "original\n")
+        (git repo "add" "--" "apparatus.md" "other.md")
+        (git repo "commit" "-qm" "Fixture" "--" "apparatus.md" "other.md")
+        (f (str path))
+        (finally
+          (doseq [file (reverse (file-seq (.toFile repo)))]
+            (Files/deleteIfExists (.toPath file))))))))
 
 (defn fixture-text []
   (let [text (slurp fixture-path :encoding "UTF-8")]
@@ -94,23 +125,25 @@
 
 (deftest exact-bytes-and-reread
   (let [text (fixture-text)]
-    (with-copy text
+    (with-repo text
       (fn [path]
         (let [{:keys [table pin record]} (inputs path)
               rows (:holes table)
               start (get-in rows [0 :span :start-byte])
               end (get-in rows [0 :span :end-byte])
               original (contents path)
+              result (write/write-fill! path pin handed record observation stamped)
               expected (-> text
                            (str/replace-first "### Breadcrumb A1 — typed —" "### Breadcrumb A1 — filled —")
-                           (str/replace-first "\n\n### Breadcrumb A2" (str "\nRecord: " stamped "\n\n### Breadcrumb A2")))
-              result (write/write-fill! path pin handed record observation stamped)
+                           (str/replace-first "\n\n### Breadcrumb A2"
+                                              (str "\nRecord: " stamped "\n" (:line result) "\n\n### Breadcrumb A2")))
               actual (contents path)
               delta (- (alength actual) (alength original))
               after (:holes (:table result))]
           (is (= :ok (:status result)))
           (is (= (:table result) (p1/read-hole-file path)))
-          (is (= expected (write/fill-text text table "A1" stamped)))
+          (is (= (str/replace expected (str "\n" (:line result)) "") (write/fill-text text table "A1" stamped)))
+          (is (= :ok (get-in result [:commit :status])))
           (is (Arrays/equals (.getBytes expected StandardCharsets/UTF_8) actual))
           (is (Arrays/equals (Arrays/copyOfRange original 0 (int start))
                              (Arrays/copyOfRange actual 0 (int start))))
@@ -218,7 +251,7 @@
           (refused! path pin record observation line reason))))))
 
 (deftest failed-reread-restores-original-bytes
-  (with-copy (fixture-text)
+  (with-repo (fixture-text)
     (fn [path]
       (let [{:keys [pin record]} (inputs path)
             read-file p1/read-hole-file

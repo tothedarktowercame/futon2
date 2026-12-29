@@ -7,6 +7,7 @@
             [futon2.aif.wm.lifecycle-hole-context :as context]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-enaction :as e]
+            [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-write-back :as write]
             [futon2.aif.wm.lifecycle-write-back-test :as fixture])
@@ -61,7 +62,7 @@
    :owner {:one "A1" :two "A2" :three "A3" :four "A4" :five "A5" :nine "A9"}})
 
 (defn run-example [habit seen]
-  (fixture/with-copy (example-text)
+  (fixture/with-repo (example-text)
     (fn [path]
       (let [pin (pin-for path)
             before (bytes-of path)
@@ -70,7 +71,9 @@
         (is (= (identity/sha256 before) (get-in result [:before :reading :content-sha256])))
         (is (= (identity/sha256 after) (get-in result [:after :reading :content-sha256])))
         (is (= (p1/read-hole-file path) (dissoc (:after result) :exits)))
-        (is (= (= :passing-witness (:value seen)) (not (Arrays/equals before after))))
+        (is (not (Arrays/equals before after)))
+        (is (= :ok (get-in result [:commit :status])))
+        (is (= 1 (count (lines/read-lines (:after result) (slurp path)))))
         (is (e/enaction-ok? result))
         result))))
 
@@ -100,12 +103,13 @@
     (is (= #{} (get-in returned [:dispatch :unit])))
     (is (= :plan (get-in returned [:dispatch :recipient])))
     (doseq [result [failure returned]]
-      (is (= (:before result) (:after result)))
+      (is (= (mapv #(dissoc % :span) (get-in result [:before :holes]))
+             (mapv #(dissoc % :span) (get-in result [:after :holes]))))
       (is (= (:exits (:before result)) (:exits (:after result)))))))
 
 (deftest written-phase-verdict-is-preserved
   (let [text (str/replace-first (example-text) "**MAP exit:**" "**MAP exit: Met.**")]
-    (fixture/with-copy text
+    (fixture/with-repo text
       (fn [path]
         (let [result (e/enact! path (pin-for path) nine "plan" passing fixture/stamped)]
           (is (e/enaction-ok? result))
@@ -157,7 +161,7 @@
     result))
 
 (deftest refused-inputs-preserve-bytes
-  (fixture/with-copy (example-text)
+  (fixture/with-repo (example-text)
     (fn [path]
       (doseq [[label habit above seen line reason]
               [[:wrong-hole nine "plan" (assoc passing :hole-id "A4") fixture/stamped :wrong-hole]
@@ -172,6 +176,6 @@
                [:missing-date nine "plan" passing "bad" :missing-date-stamp]]]
         (testing (name label)
           (is (= reason (:reason (refusal path habit above seen line))))))))
-  (fixture/with-copy (post-text)
+  (fixture/with-repo (post-text)
     (fn [path]
       (is (= :wrong-hole (:reason (refusal path both "plan" passing fixture/stamped)))))))
