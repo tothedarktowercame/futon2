@@ -29,17 +29,18 @@ shows that each step did what its Lean statement says."
   ;; must do to work a hole of a live mission file without Joe.  Missions:
   ;; futon0/holes/missions/M-mission-apparatus.md (A1..A9), M-mission-bookkeeping.md (B1..B4).
   :build-list
-  {:updated "2026-12-29T02:08Z"
+  {:updated "2026-12-29T02:20Z"
    :decided-by-joe ["2026-12-29: set the numeric starting values provisionally and run; fix it if it returns to him too often"
                     "2026-12-29: apparatus holes are not deferred to later missions; every future mission needs them, they are part of the specification. Only old missions (A5) may be deferred"]
    :items
    [{:id 1 :is "read a mission's holes from its file" :status :done :at "futon2 6897bc2fd lifecycle_hole_table.clj" :live "2 of 375 mission files"}
     {:id 2 :is "which moves are allowed on each hole" :status :in-review :at "futon2 branch p4-hole-actions 621fd9cc0; agrees with mathlib4 1465e598ff"}
-    {:id 3 :is "compute attempt or return from settings" :status :running :at "futon2 branch p3-provisional-step, codex-62" :note "one provisional settings def"}
+    {:id 3 :is "compute attempt or return from settings" :status :in-review :at "futon2 branch p3-provisional-step becdd61f7; attempt 0.68 on B2" :note "one provisional settings def"}
     {:id 4 :is "choose which hole when several are open" :status :designed-not-built
-     :design "claude-67 2026-12-29 02:08Z, from E-wm-lifecycle-breadcrumbs.md:228-229,541-556,1428-1434 and apparatus hole A4. It is the plan level's choice of which unit to hand down. Candidates: every allowed move of item 2 on every hole in scope. A hole is not a candidate for a fill while a hole it needs is unfilled. Each candidate is scored by the item-3 calculation with that hole's own belief and cost band. One choice is made over all candidates and recorded with every candidate's score and one sentence of reason. Ties: the hole that more other holes need, then file order. A return to the operator on one hole does not stop work on the others."
-     :needs-first ["a Needs line per hole in the breadcrumb form (which holes it needs)" "each hole's belief kept in its record in the mission file" "the hole reader to read both"]
-     :not-in-lean "the two-action slice scores one hole; choosing among holes is not stated in Lean. The Lean plan is closed; no Lean is added without Joe's word"}
+     :joe "2026-12-29 ~02:16Z: it is not a matter of describing holes in the abstract; it has to be hooked up with the active inference methodology, which means G over cascades also for action selection and enaction"
+     :design "claude-67 2026-12-29 02:20Z, replacing the 02:08Z design, whose tie rule (the hole most others need) was a hand rule outside the model. Each move on a hole is a unit of the plan level, a DoubleSquare (mathlib4 AIF/Construction.lean:140): IF = the hole's Needs and its present state, THEN = the hole typed or filled, BECAUSE and HOWEVER = from the pattern fitted to the hole's region. The situation is the set of facts 'hole h is typed', 'hole h is filled'. The plan level builds a cascade of these squares with the moves addSquare, addJoining, handOver (AIF/CascadeBuild.lean:137) and G is computed over cascades; what is handed down is a habit over the units whose IF holds at the start (WarMachine/CascadeBuildSituatedHabit.lean:77). The action level enacts one unit (attempt or return, item 3) and passes up its last state estimate; the plan level reads that as evidence about which facts now hold. Which hole goes first is then a consequence: a cascade that fills A4 must contain the square that fills A1."
+     :needs-first ["a Needs line per hole (apparatus mission has them, futon0 42b84e1b)" "a function from the hole table to the squares" "a preference over the situation facts (holes filled)" "the plan-level engine, item 9"]
+     :not-checked "that the lifecycle hole records meet every field the situated run requires; the hole table gives IF and THEN, the other two corners need fitted patterns (items 10-12)"}
     {:id 5 :is "carry out the move: work to a seat and a check by a different seat, or a question to Joe" :status :absent}
     {:id 6 :is "write the result back: hole marked filled in the file; counts updated" :status :absent}
     {:id 7 :is "type an untyped hole (write its statement)" :status :designed-not-built :hole "A4 typed, futon0 9eb42f03"}
