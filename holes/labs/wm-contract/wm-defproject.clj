@@ -143,7 +143,15 @@ shows that each step did what its Lean statement says."
       :unit-4 {:status :dispatched :seat "codex-20" :job "invoke-1798541824970-80094-b72d5e9d" :packet "~/storage/c67/packets/P-G6-4.md" :decisions "shared posterior rule; handed habit; normalised provisional preference; novelty held equal across candidates (count law intended for layer 3, no counts supplied): claude-67, provisional"}
       :unit-5 {:status :dispatched :seat "codex-41" :job "invoke-1798541934991-80097-7f864c9d" :packet "~/storage/c67/packets/P-G6-5.md"
                :ruling {:by "Joe" :at "2026-12-29T10:58Z" :words "yes to your resolver line; the reading from the book also suggests that the other seat would ideally be aligned with one layer above, where that is possible... our usual author is not reviewer pattern approximates that, i think."
-                        :reading "worker = the hole's Resolver seat; judge outside the work, preferably the seat holding the layer above (the plan-layer seat that handed the hole down); when that seat is the worker, any other seat (author is not reviewer)"}}}
+                        :reading "worker = the hole's Resolver seat; judge outside the work, preferably the seat holding the layer above (the plan-layer seat that handed the hole down); when that seat is the worker, any other seat (author is not reviewer)"}}
+      :cast-per-layer {:status :proposed-not-minted :at "2026-12-29T11:00Z"
+                       :joe "all fine. this suggests adding roles beyond wm-author, wm-reviwer, so that roles can specialise per layer"
+                       :existing "futon3c wm/cast_registry.clj default-specs: wm-author, wm-reviewer, wm-repair-reviewer (click cast only; Joe 2026-09-22)"
+                       :proposal [{:role "wm-mission" :layer 1 :holds "selects the mission (SelectionMissionChoice); takes a mission on into MAP (the takeMap judgment of LifecycleExitBid); judges the plan layer's phase-exit bids"}
+                                  {:role "wm-plan" :layer 2 :holds "fits patterns, proposes hole statements, hands holes down as a prior (start belief and habit); judges fills from layer 3 (FromAbove in LifecycleHoleDispatch)"}
+                                  {:role "wm-author" :layer 3 :holds "works the hole it is Resolver for; returns go up to wm-plan"}
+                                  {:role "wm-reviewer" :layer "any" :holds "judges where the layer above is itself the worker or proposer, and at layer 1, which has no layer above (author is not reviewer)"}]
+                       :note "claude-67's proposal from Joe's suggestion; names and split not ruled; minting is a futon3c change and waits for the Clojure hold to lift"}}
      {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."
       :class "EASY" :units 2 :order 0 :status :done :literature "NOT FOUND (our own record keeping)"
       :unit-1 {:status :done :sha "8de06e5c2b" :file "DarkTower/WarMachine/LifecycleHoleRows.lean" :by "codex-41" :read-by "claude-67: one file, 102 lines; A1 A5 A9 values match the mission file; no rule reads needs"}
