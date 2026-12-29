@@ -196,6 +196,17 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-candidates
+   :hazel {:path "wm-lifecycle-hole-candidates-v1.hz"
+           :sha256 "eee09b45a6b732d791da9616edffe9a8474ffd28b0d0ad9b0cd7a5df00c64bed"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleCandidates.lean"
+           :declarations ["Pinned" "Workable" "Target" "Candidates" "HandedMismatch"
+                          "return_candidate" "grouped_refused" "zero_excluded" "reserved_unworkable"
+                          "Examples.workable" "Examples.both" "Examples.concentrated"
+                          "Examples.waiting_refused" "Examples.wrong_pin" "Examples.grouped_mismatch"
+                          "Examples.controls"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-candidates vars workable?, target, candidates and handed-mismatch? check the pinned owner, the empty unit and positive singleton units."
+   :reductions ["The owner map and handed habit are supplied. The room uses the apparatus fixture and a shared reading token. It does not derive weights from layer 2. Grouped units await an ownership rule."]}
   {:id :lifecycle-hole-context
    :hazel {:path "wm-lifecycle-hole-context-v1.hz"
            :sha256 "537e47e60718dd836cabe7fccdc47941bf34bb1eb1c40f9bf88fc84c28d8074e"}
