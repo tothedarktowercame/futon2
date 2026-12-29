@@ -71,8 +71,8 @@ shows that each step did what its Lean statement says."
     :squares-are "the numbered rows of wip/aif-three-layers.html"
     :rows
     [
-     {:id :A1 :layer "3" :squares "4 5 6" :builds "settings: preference puts a passing check at low cost first (the provisional numbers rate a mismatch at high cost higher)" :demo "the same step on B2 with the corrected numbers" :status :sketch}
-     {:id :A2 :layer "3" :squares "1 7" :builds "the hole enters the calculation: its own belief, read from its record" :demo "two holes with different beliefs give different posteriors" :status :sketch}
+     {:id :A1 :layer "3" :squares "4 5 6" :builds "settings: preference puts a passing check at low cost first (the provisional numbers rate a mismatch at high cost higher)" :demo "the same step on B2 with the corrected numbers" :status :dispatched :job "invoke-1798511667287-79911-34b4a0a0" :seat "codex-62" :base "p3-provisional-step becdd61f7"}
+     {:id :A2 :layer "3" :squares "1 7" :builds "the hole enters the calculation: its own belief, read from its record" :demo "two holes with different beliefs give different posteriors" :status :dispatched :job "invoke-1798511668307-79912-60f0cbf2" :seat "codex-33" :base "p3-provisional-step becdd61f7"}
      {:id :A3 :layer "3" :squares "10" :builds "enaction: an attempt sends the work to one seat and the check to another; a return puts one question" :demo "a job id and a verdict from a second seat, on B2" :status :sketch}
      {:id :A4 :layer "3" :squares "2" :builds "observation: the verdict and the measured token cost become the click record" :demo "the record for the B2 attempt" :status :sketch}
      {:id :A5 :layer "3" :squares "12" :builds "write back: belief updated from the verdict; the hole's heading and record changed in the mission file" :demo "the mission file diff" :status :sketch}
