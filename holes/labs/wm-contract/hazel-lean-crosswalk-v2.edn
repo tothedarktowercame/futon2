@@ -259,7 +259,7 @@
            :declarations ["startColumn" "floored" "floorTotal" "floorForecast" "floorPositive"
                           "starting" "seeded" "firstForecast" "noneForecast" "observed" "learned"
                           "oneStep" "observedCount" "unchanged" "otherColumns"]}]
-   :preserves "The futon2.aif.wm.lifecycle-hole-counts vars count-model, expected-novelty and observe derive the one-step model, conditional novelty and point update from supplied counts. The separate seed-attempt, seed-return, start-column and column-forecast functions build K3 likelihood columns."
+   :preserves "LifecycleHoleNovelty uses a unit-state trial. The count-model, expected-novelty and observe examples belong to tests and the Hazel room only. K3 trial-input uses cell states, identity A and zero novelty. Ambiguity is zero, so G at choice equals risk. The seed-attempt, seed-return, start-column and column-forecast functions build its likelihood columns."
    :reductions ["The room compares the supplied A and B counts, exact novelty fractions and floating-point risk gaps. The novelty example is independent of Candidates and AttemptModel. At equal scales the generic engine currently reports overlapping masses because its G signatures distinguish the two rollout vectors."
                 "The separate starting-column example uses eighths and shows the single pass/medium update. Clojure start-column combines Lean startColumn and floored."]}
   {:id :lifecycle-hole-stepped
@@ -341,6 +341,20 @@
    :preserves "futon2.aif.wm.plan-habit enumerates move sequences, checks freshness, hand-over and the supplied good predicate, and keeps each allowable policy's base weight. Other policies get zero."
    :reductions ["Pure supplied catalogues, horizon, predicate and base weights. There is no live catalogue or settings input here. The runtime refuses an all-zero habit because settlement requires positive support."
                 "No Hazel room. The Clojure tests exhaust the finite example and check the full policy and weight tables directly."]}
+  {:id :plan-ascent
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleAscent.lean"
+           :declarations ["holeUp" "returnUp" "laws" "pointUp" "holeJoin" "joinLaws"
+                          "seenUp" "returnedUp" "noVerdictUp" "nine" "splitMessage"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleAscentSupport.lean"
+           :declarations ["cellTrial" "supported" "fullSupport" "pass"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleAscentNothing.lean"
+           :declarations ["nothing" "first" "read" "posterior" "total" "estimate"
+                          "runtime" "numbers" "exampleUp" "ruledOut" "control"]}]
+   :preserves "Use the checked cell as the point after positive forecasts, positive habit support and nothing at zero. Pass adds the enacted square's want to the pinned start. Mismatch, no-verdict and return preserve the start. Check the finish against K53 held facts from the committed after bytes. Include turn zero in the plan's finish vector."
+   :reductions ["V-LEAN-5 verified LifecycleHoleAscent and LifecycleHoleAscentSupport. Its supported theorem uses hard evidence at zero. V-LEAN-6 verified LifecycleHoleAscentNothing for nothing at zero. Its posterior uses the prior temperature. The readouts concern a message stream. There is no stopped run, StoppedReadingDeepRunWithHabit witness for the hole trial or lower carry statement here."
+                "G17 item 5 and ANS-19/20/21 are claude-67's rulings pending Joe. The runtime refuses mixed estimates. The caller supplies committed bytes because P1 retains the reading hash but omits cited text. K6 indexed receipt replay currently requires a catalogue that the writer does not supply."
+                "No Hazel room. The executable checks exercise the kept K3 trial, checked receipts, point messages and byte-based context."]}
   {:id :plan-prediction
    :hazel nil
    :lean [{:path "DarkTower/AIF/DeepTrial.lean"
