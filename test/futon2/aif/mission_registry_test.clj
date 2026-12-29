@@ -353,6 +353,20 @@
     (is (= :inactive (get by-id "M-archived-compound"))
         "ARCHIVED-LEGACY classifies :inactive (prefix match catches compounds)")))
 
+(deftest gate-label-requires-a-colon
+  (let [bookkeeping ["  (observe, propose, execute, validate, classify, integrate, commit,"
+                     "  gate-review, completed), not the lifecycle's phases. It does have what Joe"]
+        explicit "**Gate:** operator-acceptance — HEAD must be recognised as faithful before"]
+    (is (empty? (mr/operator-gate-lines bookkeeping)))
+    (is (= [explicit] (mr/operator-gate-lines (conj bookkeeping explicit))))
+    (doseq [label ["Gate:" "**Gate:**" "**Gate**:" "- Gate:" "## Gate:"]]
+      (let [line (str label " awaiting Joe's decision")]
+        (is (= [line] (mr/operator-gate-lines [line])))))
+    (doseq [line ["Gateway: Joe must decide" "gates: decision pending"
+                  "gate-review completed by Joe" "Gate record: Joe approved"
+                  "Gate P6 — Joe's approval" "Gate awaiting Joe" "Gate: ordinary work"]]
+      (is (empty? (mr/operator-gate-lines [line])) line))))
+
 (deftest only-explicit-operator-gates-are-not-selectable
   (write-primary-mission! "futon7/holes/M-awaiting-joe.md"
                           (str "**Status:** OPEN — awaiting Joe verbatims\n"

@@ -293,6 +293,12 @@
                           "Examples.return_changed"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars select-dispatch, enaction-ok? and enact! join the selected unit, forecast, assignment, observation, row effect and upward message with unchanged exits."
    :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. No Agency delivery, next plan turn or count update is modelled."]}
+  {:id :mission-operator-gate
+   :hazel nil
+   :lean nil
+   :preserves "futon2.aif.mission-registry/operator-gate-lines requires an explicit Gate: label and an operator keyword. Mission and ticket readers share this rule."
+   :reductions ["The label syntax is a runtime reading of the mission or ticket file. No Lean declaration defines it."
+                "No Hazel room. The Clojure tests exercise the shared reader on literal Markdown lines and the mission and ticket loaders. A separate display adds no independent check."]}
   {:id :lifecycle-hole-lines
    :hazel nil
    :lean nil
