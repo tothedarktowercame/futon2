@@ -451,3 +451,10 @@ So the generic engine is 22% checked (84/384); 300 generic rows are not.
 - Integrate gc17082ee (codex-83) fast-forwarded master to `7a4f5713a1c85c307bcbac37c299d1ad431a9913`, merging record-point (ga5a93123) and novelty (g7a3e5cbe). Census at Futon2 c9d7c7ff4: full 816/6898, WM 22/88, generic 86/384 (from 84), zero regressions or defects. Files `futon2-*-c9d7c7ff4-17b5a71.tsv`. Receipt: `~/storage/codex-83/gc17082ee/gates.md`.
 - Fix g435dd872 attempt 2 (codex-84, first-refusal posterior.clj:41) returned outcome fix, commit `4f4785ad542064be42c046e4ee23701f885e68e1` on base ce4867957; its probe rose 4 to 5 checked of 16. It is not reviewed; like g05fd6e00 it waits for a resumed queue.
 - No job is now running in the queue. The resume point is master 7a4f5713a and the c9d7c7ff4-17b5a71 census.
+
+### Checkpoint addendum, 2026-12-29: AX-26 merged (int? on possible BigInt refused)
+
+- AX-26 (author codex-80; reviews codex-79 on AX-26 and AX-26c; merge codex-78) merged to master `fc627c3efcc6518aadeac0fdf92f2222af6db12e`. It refuses `int?` and fixed-width operations on values that may be BigInt, where the JVM and the model disagree.
+- Census at Futon2 c9d7c7ff4, files `futon2-*-c9d7c7ff4-2c5885b.tsv`: full 816→813/6898, WM 22/88, generic 86→79/384. Ten rows moved checked→refused: eight `:gap/int-class`, and `transcendental.clj:61 signed-power-of-two` and `:126 rounding-unit` as `:gap/calls-refused`, which refuse only through `power-of-two`. 0 refused→checked, 0 defects, 0 roster omissions. These rows were checked unsoundly before; the lower count is the true one.
+- Not started: a fixed-width rule for `quot`/`mod` results, which would recover `power-of-two`, its two callers and `depth-gcd`.
+- The resume point is now master fc627c3 and the c9d7c7ff4-2c5885b census. Report: `~/storage/codex-78/AX-26-merge/REPORT.md`.
