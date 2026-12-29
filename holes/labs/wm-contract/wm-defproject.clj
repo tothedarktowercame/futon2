@@ -285,6 +285,13 @@ shows that each step did what its Lean statement says."
                :declarations ["ownStart" "install" "handed" "fields" "asHanded" "reindexed" "trialEquality" "scoreUnchangedByStart" "exampleHand" "fixedStart" "control"]
                :says "with the own-start join (descend P q = q) the installed hole trial keeps its initial belief and takes the descended habit; per-policy G is the forecast risk as before; a lawful other join changes the start"
                :not-shown "that own-start is the right join (claude-67's reading, not ruled by Joe); the hole trial is the fixed A4/A9 example index; that plan and step read the same pin is a runtime check"}}
+     {:id "G15" :layer "2" :gap "A live plan trial over every cited passage is too large to enumerate. claude-67 ruled (2026-12-29, not ruled by Joe) that the model's facts at a pin are the Statement facts of in-scope rows, other cited passages being checked held at the pin and left out. No Lean statement says this leaves the choice unchanged."
+      :class "DESIGN" :units 8 :status :in-progress
+      :discovery {:report "~/storage/codex-33/D-G15-1/REPORT.md" :by "codex-33" :says "F under point evidence equal, policy posterior equal, each G shifted by (H - t) log(Zfull/Zred); seven statements open at discovery" :limits "cited passage outside the fact set must be held at the pin or the square is refused; no further cut of the fact set; one trial at one pin"}
+      :unit-1 {:sha "99497bedee" :file "DarkTower/AIF/CascadeFixedSupport.lean" :by "codex-33" :read-by "claude-67 2026-12-29T19:59Z, whole file; seat ran the single-file gate and eight axiom checks, not re-run"
+               :declarations ["lift" "reduce" "Fixed" "frozen" "rolloutFrozen" "endFrozen" "Example.fixed" "Example.held" "Example.absent" "Example.witnesses"]
+               :says "every finish with positive mass has the same fixed facts as the start: one cascade step, a rollout from a point start, the generated-habit mixture; example with the fixed fact held and with it absent"
+               :not-shown "equality of probabilities with the reduced model (units 2 to 8)"}}
      {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
       :status :done :by "claude-67 2026-12-29T03:24Z"
       :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
