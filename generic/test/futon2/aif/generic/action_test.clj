@@ -118,3 +118,20 @@
     (is (nil? (:reason second-step)))
     (is (map? (get-in second-step [:state :action])))
     (is (map? (get-in second-step [:state :posterior-enclosure])))))
+
+(deftest tie-certificate-compares-multisets-of-supported-policies
+  (let [overlap {:status :indeterminate :reason :action-masses-overlap
+                 :candidates [0 1]}
+        ;; The two actions have the same supported policies in opposite order.
+        ;; Index 3 has zero support and contributes nothing.
+        signatures {0 [0 1 2] 1 [0 1 2] 2 [1 0 1]
+                    4 [1 0 1] 5 [0 1 2] 6 [0 1 2]}
+        ps [[0 0] [0 1] [0 2] [0 3] [1 0] [1 1] [1 2] [1 3]]
+        certify #(action/certify-tie overlap ps 0 %)]
+    (is (= {:status :selected-tied :actions [0 1]
+            :witness :certified-equal-signatures}
+           (certify signatures)))
+    (is (= overlap (certify (dissoc signatures 6))) "Multiplicity matters")
+    (is (= overlap (certify (assoc signatures 4 [0 0 1]))) "F class matters")
+    (is (= overlap (certify (assoc signatures 4 [1 1 1]))) "G class matters")
+    (is (= overlap (certify (assoc signatures 4 [1 0 2]))) "Habit matters")))
