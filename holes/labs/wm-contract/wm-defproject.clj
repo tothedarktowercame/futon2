@@ -54,8 +54,8 @@ shows that each step did what its Lean statement says."
     {:id 14 :is "the benefit probe after delivery" :status :open :hole "A8" :note "Joe 2026-12-28 made probing a separate mission (M-benefit-probing); what each mission must itself record is to be settled"}
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
-   {:updated "2026-12-29T03:45Z"
-    :sized {:at "2026-12-29T03:45Z" :units-total 37 :units-done 2 :conflicts-with-literature 0
+   {:updated "2026-12-29T03:42Z"
+    :sized {:at "2026-12-29T03:42Z" :units-total 37 :units-done 2 :conflicts-with-literature 0
             :checked-by "claude-67: opened ten cited Lean lines across the three reports; found four book quotations in the local PDF text"}
     :reopened {:at "2026-12-29T03:22Z"
                :joe "it does seem that we have to reopen the lean layer now ... the first thing to do is see which of them is actually easy and maybe just do the easy ones if we can and anything else make sure that ... it's not contradicting the active inference literature ... all three layers are meant to have the same G over cascade reading so if that's something that needs to be further firmed up in any one of the layers we should be able to refer to the other ones ... those ones in some cases maybe can be dealt with by examples"
