@@ -1,0 +1,21 @@
+# Exact claim probabilities as numerator and denominator.
+  A zero denominator marks impossible evidence and produces no posterior. #
+type Fraction = (Int, Int) in
+let update : (Fraction, Fraction, Bool) -> (String, Fraction) =
+  fun ((q, d), (r, n), pass) ->
+    let yes = q * (if pass then r else n - r) in
+    let no = (d - q) * (if pass then n - r else r) in
+    let evidence = yes + no in
+    if evidence == 0 then ("impossible-observation", (0, 0))
+    else ("ok", (yes, evidence))
+in
+let prior = (1, 2) in
+let instrument = (9, 10) in
+let pass = update(prior, instrument, true) in
+let mismatch = update(prior, instrument, false) in
+let (_, (p, t)) = pass in
+let (_, (m, u)) = mismatch in
+let before = [("A4", prior), ("A9", prior)] in
+let after = map(before, fun (id, q) -> (id, if id == "A9" then (p, t) else q)) in
+(pass, mismatch, p * 10 == t * 9, m * 10 == u,
+ update((1, 1), (1, 1), false), update((0, 1), (1, 1), true), after)
