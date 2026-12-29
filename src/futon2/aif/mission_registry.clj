@@ -65,7 +65,7 @@
   #"(?i)^\s*(?:[-*]\s*)?(?:#+\s*)?(?:\*\*)?Status:?(?:\*\*)?\s*:?\s*(.+)$")
 
 (def ^:private gate-line-pattern
-  #"(?i)^\s*(?:[-*]\s*)?(?:#+\s*)?(?:\*\*)?Gate:?(?:\*\*)?\s*:?\s*(.+)$")
+  #"(?i)^\s*(?:[-*]\s*)?(?:#+\s*)?(?:\*\*)?Gate\b(?::(?:\*\*)?|\*\*:)\s*(.+)$")
 
 (def ^:private operator-gate-pattern
   "The operator-keyword test an explicit Gate line must pass to gate the
