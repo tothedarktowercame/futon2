@@ -306,6 +306,27 @@
    :reductions ["Coverage is checked against the supplied readings. No Giraffe publication, publication digest, selection or exclusion judgment is checked here. A stored-only id lacks a source in the supplied scan."
                 "The optional P1 reading is a runtime intake rule. A matching pin and at least one unfilled breadcrumb supply work for an inconclusive contract. Lean takes admitted and stateOf from intake and checks candidate coverage using NeedsWork. The runtime count uses P1 typing and does not infer a belief threshold or candidate set."
                 "No Hazel room. The Clojure checks compare the input and output ids, P1 readings and exact SHA-256 pins directly. A display of the same tags adds no independent check."]}
+  {:id :plan-generated-end
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/CascadeBuildGeneratedEnd.lean"
+           :declarations ["mixEnd" "GeneratedEnd" "mixEnd_generated"]}
+          {:path "DarkTower/AIF/CascadeBuildGeneratedEndCompare.lean"
+           :declarations ["generatedWeights" "generatedWeights_sum" "generatedWeights_support" "habitEnd"
+                          "habitEnd_generated" "CertainSquare.sq" "CertainSquare.built" "CertainSquare.model"
+                          "CertainSquare.prediction" "CertainSquare.noop" "CertainSquare.fire"
+                          "CertainSquare.weights" "CertainSquare.rows"]}
+          {:path "DarkTower/AIF/Construction.lean"
+           :declarations ["DoubleSquare.applied" "memberPattern" "cascadeOrder" "actionsNow" "cascadeStep"
+                          "GeneratesUnits" "generatesUnits_empty" "squareModel" "generatedUnitHabit"]}
+          {:path "DarkTower/AIF/Cascade/CoApplicationKernel.lean" :declarations ["enabledFrontier" "coApplyKernel"]}
+          {:path "DarkTower/AIF/Cascade/CascadeOrder.lean" :declarations ["Reach"]}
+          {:path "DarkTower/AIF/Cascade/ContainmentOrder.lean" :declarations ["containmentOrder"]}
+          {:path "DarkTower/AIF/Cascade/CascadeTransition.lean" :declarations ["guard"]}
+          {:path "DarkTower/AIF/PolicyRollout.lean" :declarations ["ForwardModel" "rolloutState" "policySeq"]}]
+   :preserves "futon2.aif.wm.plan-generated-end computes enabled-frontier, cascade-step-row, generated-weights and end-row on supplied squares. Theta is DoubleSquare.inEffect. The point-start squareModel applies cascadeStep to each policy unit."
+   :reductions ["Pure supplied squares, partial, start and horizon. UniformFixture is not read. The menu includes every sequence of subsets of the partial. Outside policies have zero weight by membership. Sparse rows omit zero masses."
+                "The generic rollout uses a state space closed under unions of supported yields with the start. All omitted states have zero mass. Reach includes paths through unguarded members."
+                "No Hazel room. The Clojure checks compare exact rows, including stochastic failure and coincident finishes."]}
   {:id :plan-habit
    :hazel nil
    :lean [{:path "DarkTower/AIF/CascadeBuild.lean"
