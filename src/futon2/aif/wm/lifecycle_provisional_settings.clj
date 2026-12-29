@@ -5,7 +5,8 @@
 
 (def settings
   "PROVISIONAL — Joe, 2026-12-29:
-  “I think we could set any of these settings, whatever, and then we run it in the harness with the debugger on and if it comes back to me all the time and says, oh, there's not enough detail, well, we'll have to fix it ... rather than trying to preempt this thing by figuring out what the best values are let's see if we can get it to run at all.”"
+  “I think we could set any of these settings, whatever, and then we run it in the harness with the debugger on and if it comes back to me all the time and says, oh, there's not enough detail, well, we'll have to fix it ... rather than trying to preempt this thing by figuring out what the best values are let's see if we can get it to run at all.”
+  The numbers remain provisional: at each cost a passing witness ranks above a recorded mismatch and no verdict, and within each verdict lower cost ranks higher."
   (let [states [[:holds :probed] [:holds :not-probed]
                 [:fails :probed] [:fails :not-probed]]
         observations [[:passing-witness :low] [nil :over-budget]
@@ -30,7 +31,12 @@
                       :attempt-cost {:low 2 :medium 3 :high 5 :over-budget 7}
                       :return-cost {:low 1 :medium 2 :high 3 :over-budget 4}
                       :leak 1/10
-                      :preference (zipmap observations [5 1 9 2 7 12 6 3 10 8 4 11])
+                      :preference
+                      (let [cost-rank {:low 4 :medium 3 :high 2 :over-budget 1}
+                            verdict-rank {nil 0 :recorded-mismatch 1 :passing-witness 2}]
+                        (into {} (for [[verdict cost :as observation] observations]
+                                   [observation (+ (* (count cost-rank) (verdict-rank verdict))
+                                                   (cost-rank cost))])))
                       :d (zipmap states (repeat 1))
                       :e (zipmap (mapv vector actions) (repeat 1))})}}))
 

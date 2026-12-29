@@ -1,0 +1,22 @@
+# Rows are passing witness, recorded mismatch, and no verdict.
+  Columns are low, medium, high, and over-budget. C uses exact (numerator, denominator) pairs. #
+let width = 4 in
+let row = fun rank ->
+  let base = rank * width in
+  (base + width, base + width - 1, base + width - 2, base + 1)
+in
+let passing = row(2) in
+let mismatch = row(1) in
+let absent = row(0) in
+let sum = fun (a, b, c, d) -> a + b + c + d in
+let total = sum(passing) + sum(mismatch) + sum(absent) in
+let normalise = fun (a, b, c, d) ->
+  ((a, total), (b, total), (c, total), (d, total))
+in
+let cheaper_first = fun (a, b, c, d) -> a > b && b > c && c > d && d > 0 in
+let above = fun ((a, b, c, d), (e, f, g, h)) -> a > e && b > f && c > g && d > h in
+let verdict_order = above((passing, absent)) && above((passing, mismatch)) in
+let cost_order = cheaper_first(passing) && cheaper_first(mismatch) && cheaper_first(absent) in
+let counts = (passing, mismatch, absent) in
+let c = (normalise(passing), normalise(mismatch), normalise(absent)) in
+(counts, c, verdict_order, cost_order, above((mismatch, absent)))

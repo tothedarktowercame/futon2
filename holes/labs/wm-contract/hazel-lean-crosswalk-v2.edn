@@ -84,6 +84,20 @@
                 "the refinement heuristic and evidence provenance remain runtime obligations"]}
 
   ;; Signed lifecycle fixture projections. Live-export evidence is manifest-only.
+  {:id :lifecycle-preference
+   :hazel {:path "wm-lifecycle-preference-v1.hz"
+           :sha256 "5e1026dbfd4f05c808f77f4b8d3613039235c91f82a4090ffc5222d36ef413b3"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleCountSlice.lean"
+           :declarations ["SliceCounts" "SliceCounts.preference" "SliceCounts.preference_pos"
+                          "concentrations"]}
+          {:path "DarkTower/AIF/TrialLearning.lean"
+           :declarations ["Concentrations.preference"]}
+          {:path "DarkTower/WarMachine/LifecycleCountSliceStart.lean"
+           :declarations ["preferenceKernel" "stepRisk_eq_cascadeRisk"]}]
+   :preserves "Positive counts for all verdict and cost pairs, exact count over total mass, and the provisional strict verdict and cost comparisons."
+   :reductions ["The room derives the provisional ranks in verdict rows and displays C as integer numerator and denominator pairs."
+                "The ordering is a provisional setting. Lean requires positivity and supplies the preference kernel used by step risk."
+                "The room checks the kernel inputs and comparisons. The live trial computes risk, G and the policy posterior."]}
   {:id :lifecycle-click
    :hazel {:path "wm-lifecycle-click-v1.hz"
            :sha256 "54a0509bf6026ea6521fae76c5d011f7a0188f7ab106615fc1481c225f8435b0"}
