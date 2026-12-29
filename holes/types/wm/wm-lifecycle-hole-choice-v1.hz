@@ -1,0 +1,33 @@
+# Supplied post-A1 fixture. Order is passing, mismatch, absent,
+  each at low, medium, high and over-budget. Beta is one. #
+let pref = map([4.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0], fun x -> x /. 15.0) in
+let returning = [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0] in
+let attempt = fun q -> [q,0.0,0.0,0.0,0.0,0.0,1.0 -. q,0.0,0.0,0.0,0.0,0.0] in
+let model = fun (unit, weight, q) ->
+  case unit
+  | [] => Some(("", returning))
+  | id :: [] => if weight >. 0.0 && (id == "A4" || id == "A9") then Some((id, attempt(q))) else None
+  | _ => None
+  end
+in
+let risk = fun prediction ->
+  fold_left(zip(prediction, pref), fun (total, (p, c)) ->
+    if p >. 0.0 then total +. p *. log(p /. c) else total, 0.0)
+in
+let pick = fun (a, b, ratio) ->
+  let weights = [("return", exp(0.0 -. risk(returning))),
+                 ("A4", exp(0.0 -. risk(attempt(a)))),
+                 ("A9", ratio *. exp(0.0 -. risk(attempt(b))))] in
+  let best = fold_left(weights, fun (m, (_, w)) -> if w >. m then w else m, 0.0) in
+  map(filter(weights, fun (_, w) -> w >=. best), fun (id, _) -> id)
+in
+let high = 3.0 /. 4.0 in
+let low = 1.0 /. 4.0 in
+let g4 = risk(attempt(high)) in
+let g9 = risk(attempt(low)) in
+let gr = risk(returning) in
+let ratio = exp(g9 -. g4) +. 1.0 in
+((g4, g9, gr), g4 <. g9 && g9 <. gr,
+ pick((high, low, 1.0)), pick((low, high, 1.0)), pick((high, high, 1.0)),
+ pick((high, low, ratio)), pick((high, low, 0.0)),
+ model((["A4", "A9"], 1.0, high)), model((["A9"], 0.0, low)))

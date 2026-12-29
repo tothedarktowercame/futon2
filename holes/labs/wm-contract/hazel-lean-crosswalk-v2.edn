@@ -196,6 +196,19 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-choice
+   :hazel {:path "wm-lifecycle-hole-choice-v1.hz"
+           :sha256 "5a7f4658dae9d91b48b51a555320b5c44ec6cf7fca6c43bed63ebb7668421550"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleAttemptModel.lean"
+           :declarations ["provisionalPreference" "Claim" "AttemptModel" "attempt" "returning"
+                          "model" "Example.fourModel" "Example.nineModel" "Example.returnModel"
+                          "Example.grouped" "Example.laws" "Example.distinct" "Example.aliasLaw"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleChoice.lean"
+           :declarations ["pref" "risk" "score" "weight" "trial" "exactG" "G" "attemptG"
+                          "returnG" "order" "beatsReturn" "W" "pick" "excluded"
+                          "chosen" "swapped" "tied" "biased"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-choice vars model, risk, weight and choice use the owner's belief, the twelve-cell preference and the generic one-step trial. The empty unit returns to the plan."
+   :reductions ["The room uses supplied claims and habit on the post-A1 fixture, with fixed verdict costs, zero novelty and beta one. Its floating-point comparison of the three weights illustrates the examples. The Clojure trial uses rational enclosures and certified ties."]}
   {:id :lifecycle-hole-candidates
    :hazel {:path "wm-lifecycle-hole-candidates-v1.hz"
            :sha256 "eee09b45a6b732d791da9616edffe9a8474ffd28b0d0ad9b0cd7a5df00c64bed"}
