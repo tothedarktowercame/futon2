@@ -306,6 +306,21 @@
    :reductions ["Coverage is checked against the supplied readings. No Giraffe publication, publication digest, selection or exclusion judgment is checked here. A stored-only id lacks a source in the supplied scan."
                 "The optional P1 reading is a runtime intake rule. A matching pin and at least one unfilled breadcrumb supply work for an inconclusive contract. Lean takes admitted and stateOf from intake and checks candidate coverage using NeedsWork. The runtime count uses P1 typing and does not infer a belief threshold or candidate set."
                 "No Hazel room. The Clojure checks compare the input and output ids, P1 readings and exact SHA-256 pins directly. A display of the same tags adds no independent check."]}
+  {:id :plan-observation
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/CascadeBuild.lean"
+           :declarations ["Move" "Phase" "Partial" "start" "step" "step_addSquare"
+                          "step_addJoining" "step_handOver" "step_of_not_building"
+                          "Hidden" "BuildState" "Verdict" "Readers" "noneDueMass"
+                          "dueMass" "Readers.fitA" "Readers.reviewA"]}
+          {:path "DarkTower/AIF/CascadeBuildSituatedOutcome.lean"
+           :declarations ["SituatedSnapshot" "SituatedOpenOutcome" "Readers.situatedOpenA"
+                          "Readers.situatedOpenA_snapshot_of_pos" "Readers.situatedOpenA_sum"
+                          "Readers.situatedOpenA_finish_irrelevant" "Readers.situatedReadersFixture"]}]
+   :preserves "futon2.aif.wm.plan-observation constructs the partial build and checks which verdicts are due. The likelihood multiplies snapshot equality by the two verdict masses. The finish stays latent."
+   :reductions ["Pure supplied inputs. The caller provides the start, partial build, verdicts and state-dependent reader distributions. There is no live plan turn record."
+                "The constructor refuses a missing or unexpected verdict when its timing gives zero mass. Could-not-say is a present verdict."
+                "No Hazel room. The Clojure tests check the transition sequences, exact likelihoods and zero-mass cases directly. A second display of the same values adds no check."]}
   {:id :mission-candidates
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/SelectionMissionNeeds.lean"
