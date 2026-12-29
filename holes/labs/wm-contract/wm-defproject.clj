@@ -29,17 +29,20 @@ shows that each step did what its Lean statement says."
   ;; must do to work a hole of a live mission file without Joe.  Missions:
   ;; futon0/holes/missions/M-mission-apparatus.md (A1..A9), M-mission-bookkeeping.md (B1..B4).
   :build-list
-  {:updated "2026-12-29T01:52Z"
+  {:updated "2026-12-29T02:08Z"
    :decided-by-joe ["2026-12-29: set the numeric starting values provisionally and run; fix it if it returns to him too often"
                     "2026-12-29: apparatus holes are not deferred to later missions; every future mission needs them, they are part of the specification. Only old missions (A5) may be deferred"]
    :items
    [{:id 1 :is "read a mission's holes from its file" :status :done :at "futon2 6897bc2fd lifecycle_hole_table.clj" :live "2 of 375 mission files"}
     {:id 2 :is "which moves are allowed on each hole" :status :in-review :at "futon2 branch p4-hole-actions 621fd9cc0; agrees with mathlib4 1465e598ff"}
     {:id 3 :is "compute attempt or return from settings" :status :running :at "futon2 branch p3-provisional-step, codex-62" :note "one provisional settings def"}
-    {:id 4 :is "choose which hole when several are open" :status :not-designed :note "the Lean two-action model forgets the hole id"}
+    {:id 4 :is "choose which hole when several are open" :status :designed-not-built
+     :design "claude-67 2026-12-29 02:08Z, from E-wm-lifecycle-breadcrumbs.md:228-229,541-556,1428-1434 and apparatus hole A4. It is the plan level's choice of which unit to hand down. Candidates: every allowed move of item 2 on every hole in scope. A hole is not a candidate for a fill while a hole it needs is unfilled. Each candidate is scored by the item-3 calculation with that hole's own belief and cost band. One choice is made over all candidates and recorded with every candidate's score and one sentence of reason. Ties: the hole that more other holes need, then file order. A return to the operator on one hole does not stop work on the others."
+     :needs-first ["a Needs line per hole in the breadcrumb form (which holes it needs)" "each hole's belief kept in its record in the mission file" "the hole reader to read both"]
+     :not-in-lean "the two-action slice scores one hole; choosing among holes is not stated in Lean. The Lean plan is closed; no Lean is added without Joe's word"}
     {:id 5 :is "carry out the move: work to a seat and a check by a different seat, or a question to Joe" :status :absent}
     {:id 6 :is "write the result back: hole marked filled in the file; counts updated" :status :absent}
-    {:id 7 :is "type an untyped hole (write its statement)" :status :not-designed :hole "A4"}
+    {:id 7 :is "type an untyped hole (write its statement)" :status :designed-not-built :hole "A4 typed, futon0 9eb42f03"}
     {:id 8 :is "one entry point running these as named phases under the debugger" :status :absent :note "debugger.clj is wired only to the old full-loop runner"}
     {:id 9 :is "levels above one hole (plan, mission)" :status :lean-done-clojure-in-progress :who "claude-71, Axolotl"}
     {:id 10 :is "the mission's pattern record: where it is stored, and the quote check run on a mission section" :status :open :hole "A1 typed, A2"}
@@ -47,7 +50,7 @@ shows that each step did what its Lean statement says."
     {:id 12 :is "no pattern fits: record the gap, write a new pattern from the data" :status :open :hole "A6"}
     {:id 13 :is "holding zone: no mission starts before its benefit reading" :status :open :hole "A7"}
     {:id 14 :is "the benefit probe after delivery" :status :open :hole "A8" :note "Joe 2026-12-28 made probing a separate mission (M-benefit-probing); what each mission must itself record is to be settled"}
-    {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :open :hole "A9"}]
+    {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :deferred [{:hole "A5" :is "old part-worked missions" :by "Joe 2026-12-29"}]}
 
   ;; --- 0. The plan being followed now (Joe 2026-12-28: "stick to that plan and help me
