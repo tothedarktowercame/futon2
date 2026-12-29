@@ -70,10 +70,14 @@ shows that each step did what its Lean statement says."
     :not-required "Axolotl verification of the generic engine"
     :squares-are "the numbered rows of wip/aif-three-layers.html"
     :range-limit "until B4 hands one hole down, layer 3 runs only on missions with exactly one eligible attempt: 1 of 28 today (bookkeeping B2)"
+    :ledger "every cell of the 13 x 3 table has a row except layer 3 square 11 (nothing sits below the action layer); ledger at ~/storage/c67/wm-cell-ledger.md and on wip/aif-three-layers.html"
     :revised "2026-12-29 after claude-71 read the rows (splits A3, A5, B3, B8, C2, C3; added A0, A4b; B7 moved to layer 3 as A3c; C1 is a discovery)"
     :known-gap "lifecycle_hole_actions ignores Scope: a set-aside hole resolved by an agent would still be offered (claude-67 reading the diff 4545ae894)"
     :rows
     [
+     {:id :P1 :layer "3" :squares "1" :builds "read a mission file into its holes" :demo "2 of 28 mission files read" :status :done :at "futon2 6897bc2fd"}
+     {:id :P4 :layer "3" :squares "3" :builds "which moves are allowed on each hole" :demo "one attempt on B2; agrees with mathlib4 1465e598ff" :status :done :at "futon2 8fc65b0ca"}
+     {:id :P3 :layer "3" :squares "8 9" :builds "G, posterior and selection for attempt or return, on the generic engine" :demo "B2: attempt selected" :status :done :at "futon2 968d544d4"}
      {:id :A0 :layer "3" :squares "wires" :builds "the lifecycle step runs under debugger.clj with a named stop; later rows show their result as a stop" :demo "one stop on the B2 step showing G and the posterior" :status :sketch}
      {:id :A1 :layer "3" :squares "4 5 6" :builds "settings: preference puts a passing check at low cost first (the provisional numbers rate a mismatch at high cost higher)" :demo "the same step on B2 with the corrected numbers" :status :dispatched :job "invoke-1798511667287-79911-34b4a0a0" :seat "codex-62" :base "p3-provisional-step becdd61f7"}
      {:id :A2 :layer "3" :squares "1 7" :builds "the hole enters the calculation: its own belief, read from its record" :demo "two holes with different beliefs give different posteriors" :status :dispatched :job "invoke-1798511668307-79912-60f0cbf2" :seat "codex-33" :base "p3-provisional-step becdd61f7"}
@@ -88,6 +92,9 @@ shows that each step did what its Lean statement says."
      {:id :A7 :layer "3" :squares "all" :builds "layer 3 stepped on B2 under the debugger, one stop per square" :demo "the stepped run, kept with input shas" :status :sketch}
      {:id :B1 :layer "2" :squares "1 3" :builds "hole moves as squares: IF from Needs and state, THEN from the statement" :demo "the squares of the apparatus mission" :status :sketch}
      {:id :B2 :layer "2" :squares "4" :builds "preference over holes filled and phases exited" :demo "the preference for the apparatus mission" :status :sketch}
+     {:id :B2b :layer "2" :squares "2" :builds "the plan observation: the start, the cascade so far, a fit verdict and a review verdict (AIF/CascadeBuildSituatedOutcome.lean:21)" :demo "the observation for the apparatus mission" :status :sketch}
+     {:id :B2c :layer "2" :squares "5" :builds "the plan habit over policies, and what is handed down from it" :demo "the habit for two starts" :status :sketch}
+     {:id :B2d :layer "2" :squares "6" :builds "plan-level settings: temperature and rates, one provisional place; Lean has no example of these" :demo "the settings read by B3a" :status :sketch}
      {:id :B8a :layer "2" :squares "unit" :builds "where a mission pattern record is stored, and the quote check on a mission section (apparatus A1, A2)" :demo "one fitted pattern in the apparatus mission, quotes checked" :status :sketch}
      {:id :B8b :layer "2" :squares "unit" :builds "who judges a fit (apparatus A3)" :demo "a verdict from a judge that did not propose the fit" :status :sketch}
      {:id :B8c :layer "2" :squares "unit" :builds "no pattern fits: the gap recorded and a new pattern written (apparatus A6)" :demo "one recorded gap" :status :sketch}
@@ -101,6 +108,7 @@ shows that each step did what its Lean statement says."
      {:id :C2a :layer "1" :squares "3" :builds "ways of selecting, carried over from the older runner" :demo "the candidates" :status :sketch}
      {:id :C2b :layer "1" :squares "4" :builds "the benefit reading as the preference (apparatus A7)" :demo "the preference for the live field" :status :sketch}
      {:id :C2c :layer "1" :squares "5" :builds "habit over ways of selecting" :demo "the counts" :status :sketch}
+     {:id :C2d :layer "1" :squares "6" :builds "selection settings: temperature and rates, one provisional place" :demo "the settings read by C3b" :status :sketch}
      {:id :C3a :layer "1" :squares "1" :builds "the selection model" :demo "the model for the live field" :status :sketch}
      {:id :C3b :layer "1" :squares "7 8 9" :builds "the selection trial" :demo "G per way of selecting" :status :sketch}
      {:id :C3c :layer "1" :squares "10 11" :builds "the action and its hand-down: the mission hole table" :demo "a mission selected with its reason" :status :sketch}
