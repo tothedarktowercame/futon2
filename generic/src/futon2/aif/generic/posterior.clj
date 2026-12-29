@@ -111,7 +111,12 @@
 
 (defn- first-finite-shift [e-weights exponents]
   {:pre [(vector? e-weights) (vector? exponents)
-         (= (count e-weights) (count exponents))]
+         (= (count e-weights) (count exponents))
+         (every? exact-rational? e-weights)
+         (every? map? exponents)
+         (every? #(or (= true (:top %))
+                      (and (exact-rational? (:lo %)) (exact-rational? (:hi %))))
+                 exponents)]
    :post [(or (nil? %) (and (number? %) (exact-rational? %)))]}
   (reduce (fn [shift index]
             (if (some? shift)

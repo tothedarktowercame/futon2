@@ -214,3 +214,15 @@
         one (normalize weights 1)]
     (is (= [1/8 2/5] [(:lo zero) (:hi zero)]))
     (is (= [3/5 7/8] [(:lo one) (:hi one)]))))
+
+(deftest shift-requires-exact-weights-and-exponent-boxes
+  (is (thrown-with-msg? AssertionError #"exact-rational\? e-weights"
+                        (#'posterior/first-finite-shift [nil] [{}])))
+  (doseq [exponent [1 nil]]
+    (is (thrown-with-msg? AssertionError #"every\? map\? exponents"
+                          (#'posterior/first-finite-shift [1] [exponent]))))
+  (doseq [box [{:lo "bad"} {} {:lo 0 :hi 1.0} {:lo 0.0 :hi 1}]]
+    (is (thrown-with-msg? AssertionError #"exact-rational\? \(:lo"
+                          (#'posterior/first-finite-shift [1] [box]))))
+  (is (nil? (#'posterior/first-finite-shift [1] [{:top true}])))
+  (is (= 1/2 (#'posterior/first-finite-shift [1] [{:lo 1/2 :hi 1}]))))

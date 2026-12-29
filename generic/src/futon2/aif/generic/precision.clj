@@ -129,8 +129,8 @@
                        :error-bound (/ (- (:hi result) (:lo result)) 2)})))))
 
 (defn- record-exponent-box [a b f g]
-  {:pre [(number? a) (number? b) (pos? a) (<= a b)
-         (or (nil? f) (number? f)) (number? g)]
+  {:pre [(exact-rational? a) (exact-rational? b) (pos? a) (<= a b)
+         (or (nil? f) (exact-rational? f)) (exact-rational? g)]
    :post [(or (nil? %) (map? %))]}
   (when (some? f)
     (let [scaled (transcendental/signed-product {:lo (/ 1 b) :hi (/ 1 a)}
@@ -140,7 +140,9 @@
 (declare initial-sign-excluded?)
 
 (defn- first-finite-lower [boxes]
-  {:pre [(vector? boxes)] :post [(number? %)]}
+  {:pre [(vector? boxes) (some some? boxes)
+         (every? #(or (nil? %) (number? (:lo %))) boxes)]
+   :post [(number? %)]}
   (reduce (fn [found box]
             (if (some? found) found (if (some? box) (:lo box) nil)))
           nil boxes))
@@ -172,7 +174,9 @@
      {:weights []} indices)))
 
 (defn- exponent-arguments [shift boxes]
-  {:pre [(number? shift) (vector? boxes)] :post [(vector? %)]}
+  {:pre [(number? shift) (vector? boxes)
+         (every? #(or (nil? %) (and (number? (:lo %)) (number? (:hi %)))) boxes)]
+   :post [(vector? %)]}
   (reduce (fn [arguments box]
             (if (nil? box)
               arguments
@@ -298,7 +302,12 @@
   (and (pos? e) (not (top? f)) (not (top? g))))
 
 (defn- eligible-indices [model fs gs]
-  {:pre [(map? model) (vector? fs) (vector? gs)] :post [(vector? %)]}
+  {:pre [(map? model) (vector? fs) (vector? gs)
+         (vector? (get-in model [:E :weights]))
+         (= (count fs) (count gs) (count (get-in model [:E :weights])))
+         (every? number? (get-in model [:E :weights]))
+         (every? map? fs) (every? map? gs)]
+   :post [(vector? %)]}
   (let [weights (get-in model [:E :weights])]
     (reduce (fn [result index]
               (if (finite-policy? (get weights index) (get fs index) (get gs index))
@@ -427,7 +436,12 @@
   ;; Trial.policyPrior_eq_zero_of_freeEnergy_eq_top). The converse
   ;; (G=top -> F=top under C>0) is NOT proved; the two supports coincide on
   ;; records because zero C entries are refused (rollout_record.clj:82).
-  {:pre [(map? model) (vector? fs)] :post [(vector? %)]}
+  {:pre [(map? model) (vector? fs)
+         (vector? (get-in model [:E :weights]))
+         (= (count fs) (count (get-in model [:E :weights])))
+         (every? number? (get-in model [:E :weights]))
+         (every? map? fs)]
+   :post [(vector? %)]}
   (let [weights (get-in model [:E :weights])]
     (reduce (fn [result index]
               (if (and (pos? (get weights index)) (not (top? (get fs index))))
@@ -540,7 +554,7 @@
   transcendental outputs and exponential inputs; an exact midpoint is
   neither, so it is not rounded (codex-23 re-review R1 item 2)."
   [a b]
-  {:pre [(number? a) (number? b) (< a b)]
+  {:pre [(exact-rational? a) (exact-rational? b) (< a b)]
    :post [(number? %) (< a % b)]}
   (/ (+ a b) 2))
 

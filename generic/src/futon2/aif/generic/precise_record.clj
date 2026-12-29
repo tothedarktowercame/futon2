@@ -52,6 +52,7 @@
       (and (not= :refused (:status result)) (:clear result)))))
 
 (defn- walk-end [beta0 up cells]
+  {:pre [(sequential? cells)]}
   (reduce (fn [_endpoint cell] (if up (:b cell) (:a cell))) beta0 cells))
 
 (defn- walk-bracket [step walk]
@@ -61,6 +62,7 @@
       [(get-in walk [:far :b]) endpoint])))
 
 (defn- chain-valid? [beta0 up cells]
+  {:pre [(sequential? cells)]}
   (:valid
    (reduce (fn [result cell]
              (if (not (:valid result))

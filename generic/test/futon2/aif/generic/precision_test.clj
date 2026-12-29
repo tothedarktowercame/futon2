@@ -520,6 +520,53 @@
            (select-keys (get-in error [:prior :posterior 3]) [:lo :hi])))
     (is (= (:beta-bracket without) (:beta-bracket result)))))
 
+(deftest record-exponent-box-requires-exact-inputs
+  (doseq [args [[1.0 2.0 0 1] [1.0 2 0 1] [1 2.0 0 1] [1 2 0 1.0] [1 2 0.5 1]]]
+    (is (thrown-with-msg? AssertionError #"exact-rational\? [abfg]\)"
+                          (apply #'precision/record-exponent-box args))))
+  (is (= {:lo -1 :hi -1/2} (#'precision/record-exponent-box 1 2 0 1)))
+  (is (nil? (#'precision/record-exponent-box 1 2 nil 1))))
+
+(deftest first-finite-lower-requires-a-numeric-bound
+  (is (thrown-with-msg? AssertionError #"some some\? boxes"
+                        (#'precision/first-finite-lower [])))
+  (is (thrown-with-msg? AssertionError #"number\? \(:lo"
+                        (#'precision/first-finite-lower [nil {}])))
+  (is (= 0 (#'precision/first-finite-lower [nil {:lo 0} {:lo 3}]))))
+
+(deftest support-requires-aligned-policy-vectors
+  (let [model {:E {:weights [1]}}]
+    (is (thrown-with-msg? AssertionError #"every\? map\? fs"
+                          (#'precision/prior-support model [0])))
+    (is (thrown-with-msg? AssertionError #"count gs"
+                          (#'precision/eligible-indices model [{}] [])))
+    (is (thrown-with-msg? AssertionError #"every\? map\? fs"
+                          (#'precision/eligible-indices model [0] [{}])))
+    (is (thrown-with-msg? AssertionError #"every\? map\? gs"
+                          (#'precision/eligible-indices model [{}] [0])))
+    (doseq [weights ['(1) [] [nil]]]
+      (let [bad {:E {:weights weights}}]
+        (is (thrown-with-msg? AssertionError #"weights"
+                              (#'precision/prior-support bad [{}])))
+        (is (thrown-with-msg? AssertionError #"weights"
+                              (#'precision/eligible-indices bad [{}] [{}])))))
+    (is (= [0] (#'precision/prior-support model [{}])))
+    (is (= [0] (#'precision/eligible-indices model [{}] [{}])))
+    (is (= [] (#'precision/eligible-indices model [{}] [{:top true}])))))
+
+(deftest exponent-arguments-require-both-endpoints
+  (doseq [box [{} {:lo 0} {:hi 2}]]
+    (is (thrown-with-msg? AssertionError #"number\? \(:lo"
+                          (#'precision/exponent-arguments 1 [box]))))
+  (is (= [-1 1] (#'precision/exponent-arguments 1 [nil {:lo 0 :hi 2}]))))
+
+(deftest midpoint-requires-exact-endpoints
+  (is (thrown-with-msg? AssertionError #"exact-rational\? a"
+                        (#'precision/exact-midpoint 1.0 (Math/nextUp 1.0))))
+  (is (thrown-with-msg? AssertionError #"exact-rational\? b"
+                        (#'precision/exact-midpoint 1 2.0)))
+  (is (= 3/2 (#'precision/exact-midpoint 1 2))))
+
 (deftest f-top-class-with-proportional-g-row-keeps-exact-route
   ;; F-top policies 2 and 3 are outside Live; the remaining single F class
   ;; has one policy in each G class, so its one-row W has rank one.
