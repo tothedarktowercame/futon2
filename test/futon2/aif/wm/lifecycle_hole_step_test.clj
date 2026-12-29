@@ -11,7 +11,8 @@
 (deftest supported-cells-continue-the-exact-trial
   (copies/with-dispatch
     (fn [table pin dispatch]
-      (doseq [[seen index] [[fixture/passing 0] [fixture/mismatch 6]]]
+      (doseq [[seen index] [[fixture/passing 0] [fixture/mismatch 6]
+                            [(assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)) 1]]]
         (testing (str (:value seen) " at " (:tokens seen))
           (let [checked (observation/read-observation table pin dispatch seen)
                 fuel (:fuel provisional/settings)
@@ -38,6 +39,7 @@
                 (is (identical? active (:trial decision)))
                 (is (identical? active continued))
                 (is (= index (:index checked)))
+                (is (pos? (get-in decision [:models (:unit decision) :predicted index])))
                 (is (= said next-input))
                 (is (identical? stopped finish-input))
                 (is (identical? (:record result) record))
@@ -62,22 +64,6 @@
           (is (= 11 (:index checked)))
           (is (= {:kind :said :value (:index checked)} (get-in result [:rcv 1])))
           (is (= 1 (get-in result [:step 1 :stateEstimate (:index checked)]))))))))
-
-(deftest zero-support-is-the-engines-refusal
-  (copies/with-dispatch
-    (fn [table pin dispatch]
-      (let [decision (choice/choice table pin (:handed dispatch))
-            checked (observation/read-observation table pin dispatch
-                                                  (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))
-            index (:index checked)
-            stepped (trial/step (:fuel provisional/settings) (:trial decision)
-                                {:kind :said :value index})
-            refusal (trial/finish (:state stepped))]
-        (is (= 1 index))
-        (is (zero? (get-in decision [:models (:unit decision) :predicted index])))
-        (is (= :ok (:status stepped)))
-        (is (= {:status :refused :reason :all-policy-weights-zero} refusal))
-        (is (= refusal (step/observe-and-finish decision checked)))))))
 
 (deftest requires-a-single-attempt-and-a-checked-observation
   (copies/with-dispatch

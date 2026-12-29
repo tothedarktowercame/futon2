@@ -225,7 +225,7 @@
    :reductions ["The room uses integer numerator and denominator pairs for supplied examples. Clojure uses the two-state exact belief kernel and a checked observation. Neither writes a Belief line."]}
   {:id :lifecycle-hole-step
    :hazel {:path "wm-lifecycle-hole-step-v1.hz"
-           :sha256 "4cdae5757a531d83554f61b00c3339c3b041e3365749264d9c33339b3eee4aa0"}
+           :sha256 "1d37e972307ab983187eca8e22ad6010afaf9fc1c39e9b890ffb5d33cd7350e0"}
    :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
            :declarations ["ClickReceived.payload"]}
           {:path "DarkTower/WarMachine/LifecycleTurnPerception.lean"
@@ -236,11 +236,11 @@
           {:path "DarkTower/WarMachine/LifecycleHoleChoice.lean"
            :declarations ["trial" "forecast"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-choice choice retains the active trial. The lifecycle-hole-step observe-and-finish feeds the checked payload index to that trial and returns its record or refusal."
-   :reductions ["The room displays the supplied A9 forecast and its outcome estimates. The generic engine computes the Clojure records. The turn perception claim uses a separate instrument model. A plan return has no ruled second receipt."
+   :reductions ["The room displays the floored A9 forecast and its outcome estimates, including pass at medium cost. The generic engine computes the Clojure records. The turn perception claim uses a separate instrument model. A plan return has no ruled second receipt."
                 "In a certified tie the engine record's :action is the engine's first tied index and is not the enacted unit. The WM decision's :unit and K12's :enacted give the enacted unit. The engine record is retained unchanged under :record. Per DarkTower/AIF/Turn.lean:35,63–71,167 the executed action reaches the trial only through the observation."]}
   {:id :lifecycle-hole-novelty
    :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
-           :sha256 "e1181767ee926fad26ef1d5673a2019da816083e1886ee6a8d030247f46c55b4"}
+           :sha256 "a2ed591c0643f8c5a056d5e472da3ca17510b09010b93efa18b84a3ab9aceedf"}
    :lean [{:path "DarkTower/WarMachine/LifecycleHoleNovelty.lean"
            :declarations ["counts" "law" "roll" "mean" "novelty" "ambiguity" "predict"
                           "risk" "exactG" "same" "learning" "chosen" "tie" "reversed"
@@ -248,9 +248,14 @@
           {:path "DarkTower/AIF/TrialLearning.lean"
            :declarations ["Concentrations.model" "Concentrations.trial_novelty"]}
           {:path "DarkTower/AIF/DirichletLearning.lean"
-           :declarations ["step"]}]
-   :preserves "The futon2.aif.wm.lifecycle-hole-counts vars count-model, expected-novelty and observe derive the one-step model, conditional novelty and point update from supplied counts."
-   :reductions ["The room compares the supplied A and B counts, exact novelty fractions and floating-point risk gaps. The example is independent of Candidates and AttemptModel. At equal scales the generic engine currently reports overlapping masses because its G signatures distinguish the two rollout vectors."]}
+           :declarations ["step"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleStartCounts.lean"
+           :declarations ["startColumn" "floored" "floorTotal" "floorForecast" "floorPositive"
+                          "starting" "seeded" "firstForecast" "noneForecast" "observed" "learned"
+                          "oneStep" "observedCount" "unchanged" "otherColumns"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-counts vars count-model, expected-novelty and observe derive the one-step model, conditional novelty and point update from supplied counts. The separate seed-attempt, seed-return, start-column and column-forecast functions build K3 likelihood columns."
+   :reductions ["The room compares the supplied A and B counts, exact novelty fractions and floating-point risk gaps. The novelty example is independent of Candidates and AttemptModel. At equal scales the generic engine currently reports overlapping masses because its G signatures distinguish the two rollout vectors."
+                "The separate starting-column example uses eighths and shows the single pass/medium update. Clojure start-column combines Lean startColumn and floored."]}
   {:id :lifecycle-hole-stepped
    :hazel {:path "wm-lifecycle-hole-stepped-v1.hz"
            :sha256 "33ca31543ecb8cb9abb4d382a05c4c78bb13bdd982c47962575d42bb0fd59791"}
@@ -259,7 +264,7 @@
    :reductions ["There is no Lean unit for the debugger. The room projects the local stop and receipt count. The test JVM demonstrates the mechanism. Only the serving JVM certifies."]}
   {:id :lifecycle-hole-chain
    :hazel {:path "wm-lifecycle-hole-chain-v1.hz"
-           :sha256 "63d429591baa50ffa76045c0dc914f214994b509fe5e52abd9a878930a303078"}
+           :sha256 "1bf272706f57935e7483cc72378940f98075ddf43d5a08b5f96a6242697def95"}
    :lean [{:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
            :declarations ["EnactionOK" "identity" "unchanged" "phases"]}
           {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
@@ -310,7 +315,7 @@
    :reductions ["The room uses supplied post-A1 targets, positive habit support, seat identities and prepared observations. Ties require a separate selection rule. Agency delivery, onward hand-off and write-back are outside this check."]}
   {:id :lifecycle-hole-choice
    :hazel {:path "wm-lifecycle-hole-choice-v1.hz"
-           :sha256 "7ab53e412e5bb5b72d2e02a97c87f1cead8a06fe9f4d87108ca53077c11dd55f"}
+           :sha256 "fb37f680bc3cfaf4d3e5aaf987d0c9efc7ba298942d8b5fe873495759d1ba67a"}
    :lean [{:path "DarkTower/WarMachine/LifecycleHoleAttemptModel.lean"
            :declarations ["provisionalPreference" "Claim" "AttemptModel" "attempt" "returning"
                           "model" "Example.fourModel" "Example.nineModel" "Example.returnModel"
@@ -318,9 +323,17 @@
           {:path "DarkTower/WarMachine/LifecycleHoleChoice.lean"
            :declarations ["pref" "risk" "score" "weight" "trial" "exactG" "G" "attemptG"
                           "returnG" "order" "beatsReturn" "W" "pick" "excluded"
-                          "chosen" "swapped" "tied" "biased"]}]
+                          "chosen" "swapped" "tied" "biased"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleAttemptCost.lean"
+           :declarations ["CostMass" "attemptWith" "returningWith" "uniform" "values" "ordered"
+                          "attemptSupport" "returnSupport" "mediumPassing"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleStartCounts.lean"
+           :declarations ["startColumn" "floored" "floorTotal" "floorForecast" "floorPositive"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleStartRisk.lean"
+           :declarations ["source" "counts" "law" "forecast" "cells" "noVerdict" "values" "gap" "ordered"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-choice vars model, risk, weight and choice use the owner's belief, the twelve-cell preference and the generic one-step trial. The empty unit returns to the plan."
-   :reductions ["The room uses supplied claims and habit on the post-A1 fixture, with fixed verdict costs, zero novelty and beta one. Its floating-point comparison of the three weights illustrates the examples. The Clojure trial uses rational enclosures and certified ties."
+   :reductions ["Forecast read from floored start counts: (strength*p + eps)/(strength + 12 eps), strength 10, eps 1/8, uniform cost 1/4 (claude-67 2026-12-29, provisional, K4 settings). The floor is prior weight 4 eps/(strength + 12 eps) (~4.3%) that an attempt ends with no verdict or a return meets a verdict cell."
+                "The room uses supplied claims and habit on the post-A1 fixture, zero novelty and beta one. Its floating-point comparison of the three weights illustrates the examples. The Clojure trial uses rational enclosures and certified ties and refuses endpoint beliefs."
                 "Lean permits any picked unit; runtime fixes file order; this is a convention and carries no preference. The habit is the place where a real preference between tied holes belongs."
                 "Only :selected-tied uses :file-order, with attempts before return. The decision retains :tied and the chosen :unit. An uncertified overlap stays :indeterminate and cannot be enacted."
                 "In a certified tie the engine record's :action is the engine's first tied index and is not the enacted unit. The WM decision's :unit and K12's :enacted give the enacted unit. Per DarkTower/AIF/Turn.lean:35,63–71,167 the executed action reaches the trial only through the observation."]}

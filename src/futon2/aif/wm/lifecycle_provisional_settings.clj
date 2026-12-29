@@ -6,12 +6,17 @@
   “I think we could set any of these settings, whatever, and then we run it in the harness with the debugger on and if it comes back to me all the time and says, oh, there's not enough detail, well, we'll have to fix it ... rather than trying to preempt this thing by figuring out what the best values are let's see if we can get it to run at all.”
   The passing witness at low cost has count four. Every other cell has count one.
   claude-67, 2026-12-29, set the provisional inclusive token ceilings for
-  low, medium and high. A total above the high ceiling is over budget."
+  low, medium and high. A total above the high ceiling is over budget.
+  claude-67, 2026-12-29, also set the provisional uniform cost mass of 1/4
+  per bucket, starting strength 10 and per-cell floor 1/8."
   (let [observations (vec (for [verdict [:passing-witness :recorded-mismatch nil]
                                 cost [:low :medium :high :over-budget]]
                             [verdict cost]))]
     {:observations observations
      :cost-thresholds {:low 50000 :medium 200000 :high 1000000}
+     :cost-mass {:low 1/4 :medium 1/4 :high 1/4 :over-budget 1/4}
+     :start-strength 10
+     :start-floor 1/8
      :preference (mapv #(if (= % [:passing-witness :low]) 4 1) observations)
      :beta 1
      :fuel 20

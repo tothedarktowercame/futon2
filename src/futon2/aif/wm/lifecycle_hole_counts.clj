@@ -1,7 +1,7 @@
 (ns futon2.aif.wm.lifecycle-hole-counts
-  "Standalone one-step count trial for return, A and B. Counts are supplied
-  in Lean order. An observation here is one fully attributed outcome and
-  state, independent of the stopped-run learning protocol."
+  "Starting likelihood columns for hole choice and the separate supplied
+  count trial for return, A and B. An observation here is one fully attributed
+  outcome and state, independent of the stopped-run learning protocol."
   (:require [futon2.aif.generic.model :as model]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
@@ -13,9 +13,32 @@
 (defn- count-row? [n xs]
   (and (vector? xs) (= n (count xs)) (every? positive-count? xs)))
 
-(defn- normalize [xs]
-  (let [total (reduce + xs)]
-    (mapv #(/ % total) xs)))
+(defn seed-attempt
+  "Distribute the claim and its complement over costs in K4 order."
+  [q cost-mass]
+  (mapv (fn [[verdict cost]]
+          (case verdict
+            :passing-witness (* q (cost-mass cost))
+            :recorded-mismatch (* (- 1 q) (cost-mass cost))
+            nil 0))
+        (:observations provisional/settings)))
+
+(defn seed-return
+  "Distribute the no-verdict mass over costs in K4 order."
+  [cost-mass]
+  (mapv (fn [[verdict cost]] (if (nil? verdict) (cost-mass cost) 0))
+        (:observations provisional/settings)))
+
+(defn start-column
+  "Scale the seed and add the floor to every cell, including zero cells."
+  [strength eps seed]
+  (mapv #(+ (* strength %) eps) seed))
+
+(defn column-forecast
+  "Normalize the counts of one likelihood column."
+  [counts]
+  (let [total (reduce + counts)]
+    (mapv #(/ % total) counts)))
 
 (defn count-model
   "Build the generic horizon-one model from a[outcome][state],
@@ -36,8 +59,8 @@
         (model/make-model
          {:states units :actions units :observations observations
           :A (mapv (fn [s] (mapv #(/ (get % s) (get totals s)) a)) (range n))
-          :B (mapv #(mapv normalize %) b)
-          :D (normalize d)
+          :B (mapv #(mapv column-forecast %) b)
+          :D (column-forecast d)
           :E {:policies (model/enumerate-policies units 1) :weights e}
           :C [pref pref] :preference-extension :repeat-last
           :horizon 1 :beta-prior beta :delta-beta delta-beta
