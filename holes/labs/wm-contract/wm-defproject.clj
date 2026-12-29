@@ -55,7 +55,7 @@ shows that each step did what its Lean statement says."
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
    {:updated "2026-12-29T03:42Z"
-    :sized {:at "2026-12-29T03:42Z" :units-total 39 :units-done 32 :conflicts-with-literature 0
+    :sized {:at "2026-12-29T03:42Z" :units-total 39 :units-done 33 :conflicts-with-literature 0
             :checked-by "claude-67: opened ten cited Lean lines across the three reports; found four book quotations in the local PDF text"}
     :reopened {:at "2026-12-29T03:22Z"
                :joe "it does seem that we have to reopen the lean layer now ... the first thing to do is see which of them is actually easy and maybe just do the easy ones if we can and anything else make sure that ... it's not contradicting the active inference literature ... all three layers are meant to have the same G over cascade reading so if that's something that needs to be further firmed up in any one of the layers we should be able to refer to the other ones ... those ones in some cases maybe can be dealt with by examples"
@@ -134,7 +134,10 @@ shows that each step did what its Lean statement says."
                      "p. 148, Figure 7.12 caption: the higher level's outcomes are not directly observed; they form empirical priors for the lower level"]
               :reading "the plan layer hands down a prior (start belief and habit over units), not a command; the action layer selects by habit times exp(-G) over the handed support plus the return; a return is the ascending message to the plan layer, never routed to a person; only the action layer acts"
               :beyond-the-book "plan-layer moves write records to the mission file (add a pattern, type a hole); the book treats higher levels as not acting on the world; whether those writes are actions or changes to the agent's own model is not settled by the book"}
-      :unit-1 {:status :dispatched :seat "codex-41" :job "invoke-1798541341608-80088-ba898bbc" :packet "~/storage/c67/packets/P-G6-1.md" :what "candidates: units in the handed habit's support owned by a workable hole, plus the return"}}
+      :unit-1 {:status :done :sha "d1cab6d3d8" :file "DarkTower/WarMachine/LifecycleHoleCandidates.lean" :by "codex-41" :job "invoke-1798541341608-80088-ba898bbc"
+               :read-by "claude-67 (statements read, proofs not): Pinned (reading + owner map from units to hole ids); Workable = in scope, typed, not waiting; Candidates = the empty unit (return) or a singleton unit with positive handed habit whose owner is the unique workable row on the pinned reading; HandedMismatch = positive handed habit on a non-candidate; unique_target, excluded, zero_excluded, return_candidate, grouped_refused; nine rows after A1 filled: habit on A4 and A9 gives exactly return, A4, A9; habit on A9 alone gives return and A9; mismatch for A2 (untyped), A5 (set aside), A3 (waiting), A1 (filled), a grouped unit, a different pin, and A9 before A1 is filled"
+               :not-shown "owner map and handed habit supplied; how layer 2's cascade yields the habit not re-derived; grouped units refused pending an ownership rule; no scores, preferences, posterior, dispatch or upward message; not re-run by claude-67"}
+      :unit-2 {:status :dispatched :seat "codex-20" :job "invoke-1798541580047-80089-f197bce6" :packet "~/storage/c67/packets/P-G6-2.md" :note "sized units 2 and 3 merged: provisional preference in one place; one attempt model per candidate keeping hole identity"}}
      {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."
       :class "EASY" :units 2 :order 0 :status :done :literature "NOT FOUND (our own record keeping)"
       :unit-1 {:status :done :sha "8de06e5c2b" :file "DarkTower/WarMachine/LifecycleHoleRows.lean" :by "codex-41" :read-by "claude-67: one file, 102 lines; A1 A5 A9 values match the mission file; no rule reads needs"}
