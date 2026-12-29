@@ -1,0 +1,41 @@
+# Apparatus rows projected to id, scope, typing, statement and needs.
+  Supplied dispatch and receipt checks are inputs. Exit verdicts are fixed. #
+type Row = (String, Bool, String, String, [String]) in
+let filled : Row -> Bool = fun (_, scope, typing, _, _) -> scope && typing == "filled" in
+let waiting : ([Row], Row) -> Bool = fun (rows, (_, _, _, _, needs)) ->
+  let step : (Bool, Row) -> Bool = fun (blocked, r) ->
+    let (id, _, _, _, _) = r in
+    blocked || (!filled(r) && fold_left(needs, fun (b, x) -> b || x == id, false))
+  in fold_left(rows, step, false)
+in
+let fill : Row -> Row = fun (id, scope, typing, statement, needs) ->
+  (id, scope, if typing == "typed" then "filled" else typing, statement, needs)
+in
+let writeFill : ([Row], Row, [Row]) -> Bool = fun (rows, row, next) ->
+  let (id, scope, typing, _, _) = row in
+  let same : Row -> Bool = fun r -> let (key, _, _, _, _) = r in key == id in
+  scope && typing == "typed" && !waiting((rows, row)) &&
+  filter(rows, same) == [row] && next == map(rows, fun r -> if r == row then fill(r) else r)
+in
+let fillWrite : ([Row], Row, [Row], [String], [String]) -> Bool = fun (rows, row, next, oldExits, newExits) ->
+  writeFill((rows, row, next)) && oldExits == newExits
+in
+let a1 : Row = ("A1", true, "typed", "claim A1", []) in
+let a5 : Row = ("A5", false, "untyped", "", []) in
+let a9 : Row = ("A9", true, "typed", "claim A9", ["A1"]) in
+let rows : [Row] = [a1, ("A2", true, "untyped", "", ["A1"]), ("A3", true, "untyped", "", ["A2"]),
+  ("A4", true, "typed", "claim A4", ["A1"]), a5, ("A6", true, "untyped", "", ["A2", "A3"]),
+  ("A7", true, "untyped", "", ["A9"]), ("A8", false, "untyped", "", ["A7"]), a9] in
+let next : [Row] = map(rows, fun r -> if r == a1 then fill(r) else r) in
+let exits = ["met", "met", "not-started"] in
+let allowed = fillWrite((rows, a1, next, exits, exits)) in
+let byDispatch = fun (ok, assigned, receipt, hole, value) ->
+  allowed && ok && assigned && receipt && hole == "A1" && value == "passing-witness"
+in
+(allowed, fillWrite(([a1, a5, a9], a1, [fill(a1), a5, a9], exits, exits)),
+ map(next, fun r -> waiting((next, r))),
+ !fillWrite((rows, a1, next, exits, ["met", "met", "met"])),
+ !writeFill((rows, a9, next)), !writeFill((a1 :: rows, a1, fill(a1) :: next)),
+ byDispatch((true, true, true, "A1", "passing-witness")),
+ !byDispatch((true, true, true, "A9", "passing-witness")),
+ !byDispatch((true, true, true, "A1", "recorded-mismatch")))

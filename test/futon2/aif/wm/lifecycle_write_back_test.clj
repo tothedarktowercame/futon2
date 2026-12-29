@@ -1,0 +1,233 @@
+(ns futon2.aif.wm.lifecycle-write-back-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [futon2.aif.load-identity :as identity]
+            [futon2.aif.wm.lifecycle-hole-context :as context]
+            [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
+            [futon2.aif.wm.lifecycle-write-back :as write])
+  (:import [java.nio.charset StandardCharsets]
+           [java.nio.file Files LinkOption Path]
+           [java.nio.file.attribute FileAttribute]
+           [java.util Arrays]))
+
+(def live-dir (io/file "/home/joe/code/futon0/holes/missions"))
+
+(defn- live-hashes []
+  (into (sorted-map)
+        (for [file (.listFiles live-dir)
+              :when (and (.isFile file) (str/ends-with? (.getName file) ".md"))]
+          [(.getName file) (identity/sha256 (Files/readAllBytes (.toPath file)))])))
+
+(use-fixtures :once
+  (fn [run]
+    (let [before (live-hashes)]
+      (is (seq before))
+      (try (run)
+           (finally (is (= before (live-hashes)) "Live mission bytes unchanged"))))))
+
+(def fixture-path (io/resource "fixtures/wm-p1/M-mission-apparatus.md"))
+(def stamped "2026-12-29T15:00Z independent replay passed")
+(def handed {#{:one} 1 #{:two} 1 #{:nine} 1})
+(def observation {:hole-id "A1" :author "claude-67" :judge "plan"
+                  :evidence :independent-replay :value :passing-witness})
+
+(defn- contents [path]
+  (Files/readAllBytes (Path/of path (make-array String 0))))
+
+(defn with-copy [text f]
+  (let [root (io/file (or (System/getenv "K6_TEST_ROOT") (System/getProperty "java.io.tmpdir")))
+        dir (.toRealPath (.toPath root) (make-array LinkOption 0))]
+    (when (.startsWith dir (.toPath (io/file "/home/joe/code/futon0")))
+      (throw (ex-info "Temporary files must be outside futon0" {})))
+    (let [file (Files/createTempFile dir "apparatus-" ".md" (make-array FileAttribute 0))]
+      (try
+        (Files/writeString file text StandardCharsets/UTF_8 (make-array java.nio.file.OpenOption 0))
+        (f (str file))
+        (finally (Files/deleteIfExists file))))))
+
+(defn fixture-text []
+  (let [text (slurp fixture-path :encoding "UTF-8")]
+    (is (= "b995a10f9dcbf06a32f78ced897834408b437ac823b9912ca74611d7a230afc7"
+           (identity/sha256 (.getBytes text StandardCharsets/UTF_8))))
+    text))
+
+(defn inputs [path]
+  (let [table (p1/read-hole-file path)
+        pin {:reading (:reading table)
+             :owner {:one "A1" :two "A2" :three "A3" :four "A4" :five "A5" :nine "A9"}}]
+    {:table table :pin pin :record (dispatch/dispatch table pin handed #{:one} "plan")}))
+
+(defn- expected-fill [rows]
+  (assoc-in rows [0 :typing :kind] :filled))
+
+(defn- waiting [rows]
+  (set (map :id (filter #(context/waiting? rows %) rows))))
+
+(deftest three-and-nine-fill
+  (with-copy (fixture-text)
+    (fn [path]
+      (let [{:keys [table pin record]} (inputs path)
+            rows (:holes table)
+            three (mapv rows [0 4 8])
+            next (expected-fill rows)
+            a1 (first rows)]
+        (is (write/write-fill? three a1 (expected-fill three)))
+        (is (write/write-fill? rows a1 next))
+        (is (write/fill-by-dispatch? table pin handed record observation a1 next))
+        (is (= #{"A9"} (waiting three)))
+        (is (= #{} (waiting (expected-fill three))))
+        (is (= #{"A3" "A6" "A7" "A8"} (waiting next)))
+        (is (= #{"A1" "A2" "A4" "A9"}
+               (set (map :id (remove #(context/waiting? next %)
+                                     (filter #(= :in-scope (:scope %)) next))))))
+        (is (not (write/write-fill? rows a1 (assoc-in next [1 :scope] :set-aside))))
+        (is (not (write/write-fill? rows a1 (assoc-in next [0 :typing :statement] "other"))))
+        (is (not (write/write-fill? rows a1 (vec (reverse next)))))
+        (is (not (write/write-fill? rows (assoc a1 :name "absent") rows)))
+        (is (not (write/write-fill? rows (first next) next)))
+        (is (not (write/fill-by-dispatch? table pin handed record nil a1 next)))
+        (is (not (write/fill-by-dispatch? table pin handed
+                                          (dispatch/dispatch table pin handed #{} "plan")
+                                          observation a1 next)))))))
+
+(deftest exact-bytes-and-reread
+  (let [text (fixture-text)]
+    (with-copy text
+      (fn [path]
+        (let [{:keys [table pin record]} (inputs path)
+              rows (:holes table)
+              start (get-in rows [0 :span :start-byte])
+              end (get-in rows [0 :span :end-byte])
+              original (contents path)
+              expected (-> text
+                           (str/replace-first "### Breadcrumb A1 — typed —" "### Breadcrumb A1 — filled —")
+                           (str/replace-first "\n\n### Breadcrumb A2" (str "\nRecord: " stamped "\n\n### Breadcrumb A2")))
+              result (write/write-fill! path pin handed record observation stamped)
+              actual (contents path)
+              delta (- (alength actual) (alength original))
+              after (:holes (:table result))]
+          (is (= :ok (:status result)))
+          (is (= (:table result) (p1/read-hole-file path)))
+          (is (= expected (write/fill-text text table "A1" stamped)))
+          (is (Arrays/equals (.getBytes expected StandardCharsets/UTF_8) actual))
+          (is (Arrays/equals (Arrays/copyOfRange original 0 (int start))
+                             (Arrays/copyOfRange actual 0 (int start))))
+          (is (Arrays/equals (Arrays/copyOfRange original (int end) (alength original))
+                             (Arrays/copyOfRange actual (int (+ end delta)) (alength actual))))
+          (is (= (mapv #(dissoc % :span) (expected-fill rows)) (mapv #(dissoc % :span) after)))
+          (is (= #{"A3" "A6" "A7" "A8"} (waiting after)))
+          (is (= :file-changed (:reason (write/write-fill! path pin handed record observation stamped))))
+          (is (Arrays/equals actual (contents path))))))))
+
+(def synthetic
+  (str "## DERIVE\nExit: unchanged\n## Breadcrumbs\n"
+       "### Breadcrumb A1 — typed — typed in a name\n"
+       "Resolver: agent claude-67\nScope: in scope\nStatement: typed in the body\n"
+       "Record: earlier"))
+
+(deftest byte-spans-keep-line-endings-and-exits
+  (doseq [eol ["\n" "\r\n" "\r"] suffix ["" "\n\n## MAP\nExit: unchanged\n"]]
+    (let [text (str/replace (str "π — " synthetic suffix) "\n" eol)
+          table (p1/read-hole-table {:path "fixture" :text text})
+          expected (-> text
+                       (str/replace-first " — typed — " " — filled — ")
+                       (str/replace-first "Record: earlier" (str "Record: earlier" eol "Record: " stamped)))]
+      (is (= expected (write/fill-text text table "A1" stamped)))
+      (is (= :file-changed (:reason (write/fill-text (str text "new") table "A1" stamped)))))))
+
+(defn- refused! [path pin record obs line reason]
+  (let [before (contents path)]
+    (is (= reason (:reason (write/write-fill! path pin handed record obs line))))
+    (is (Arrays/equals before (contents path)) "Refusal leaves the file unchanged")))
+
+(deftest ineligible-rows-and-duplicate-ids
+  (let [text (fixture-text)]
+    (doseq [[label edited index] [[:set-aside (str/replace-first text "Scope: in scope" "Scope: set aside") 0]
+                                  [:untyped (str/replace-first text "### Breadcrumb A1 — typed" "### Breadcrumb A1 — filled") 1]
+                                  [:waiting text 8]]]
+      (testing (name label)
+        (with-copy edited
+          (fn [path]
+            (let [{:keys [table pin]} (inputs path)
+                  rows (:holes table)
+                  row (nth rows index)
+                  unit #{(case index 0 :one 1 :two 8 :nine)}
+                  record {:selected unit :unit unit :above "plan" :worker "claude-67"
+                          :judge "plan" :recipient [:worker "claude-67"]}
+                  proposed (assoc-in rows [index :typing :kind] :filled)]
+              (is (not (write/write-fill? rows row proposed)))
+              (is (not (dispatch/dispatch-ok? table pin handed record)))
+              (refused! path pin record (assoc observation :hole-id (:id row))
+                        stamped :not-fill-by-dispatch))))))
+    (with-copy (str/replace-first text "### Breadcrumb A2" "### Breadcrumb A1")
+      (fn [path]
+        (let [pin {:reading {:path path :content-sha256 (identity/sha256 (contents path))}}]
+          (refused! path pin nil observation stamped :duplicate-id))))
+    (let [rows (:holes (p1/read-hole-table {:path "fixture" :text text}))
+          duplicate (conj rows (assoc (first rows) :name "other"))]
+      (is (not (write/write-fill? duplicate (first rows) (expected-fill duplicate)))))))
+
+(deftest assigned-row-must-be-the-one-filled
+  (with-copy (fixture-text)
+    (fn [path]
+      (let [{:keys [table pin]} (inputs path)
+            post (update table :holes expected-fill)
+            rows (:holes post)
+            habit {#{:four} 1 #{:nine} 1}
+            four (dispatch/dispatch post pin habit #{:four} "plan")
+            nine (nth rows 8)
+            next (assoc-in rows [8 :typing :kind] :filled)
+            obs (assoc observation :hole-id "A9")]
+        (is (write/write-fill? rows nine next))
+        (is (dispatch/dispatch-ok? post pin habit four))
+        (is (dispatch/receipt-ok? four obs))
+        (is (not (write/fill-by-dispatch? post pin habit four obs nine next)))))))
+
+(deftest wrong-dispatch-or-observation
+  (with-copy (fixture-text)
+    (fn [path]
+      (let [{:keys [table pin record]} (inputs path)
+            rows (:holes table)
+            valid? #(write/fill-by-dispatch? table pin handed %1 %2 (first rows) (expected-fill rows))]
+        (doseq [[label d obs] [[:wrong-worker (assoc record :worker "other") observation]
+                               [:wrong-selection (assoc record :selected #{:nine}) observation]
+                               [:self-judgment record (assoc observation :author "plan")]
+                               [:absent record nil]
+                               [:wrong-hole record (assoc observation :hole-id "A9")]
+                               [:mismatch record (assoc observation :value :recorded-mismatch)]]]
+          (testing (name label)
+            (is (not (valid? d obs)))
+            (refused! path pin d obs stamped :not-fill-by-dispatch)))))))
+
+(deftest edited-since-read
+  (with-copy synthetic
+    (fn [path]
+      (let [{:keys [pin record]} (inputs path)]
+        (spit path (str synthetic "\nNew information") :encoding "UTF-8")
+        (refused! path pin record observation stamped :file-changed)))))
+
+(deftest invalid-records
+  (with-copy synthetic
+    (fn [path]
+      (let [{:keys [pin record]} (inputs path)]
+        (doseq [[line reason] [[(str stamped "\nExit: changed") :multiline-record]
+                              [(str stamped "\rExtra") :multiline-record]
+                              ["" :empty-record] ["no date" :missing-date-stamp]]]
+          (refused! path pin record observation line reason))))))
+
+(deftest failed-reread-restores-original-bytes
+  (with-copy (fixture-text)
+    (fn [path]
+      (let [{:keys [pin record]} (inputs path)
+            read-file p1/read-hole-file
+            before (contents path)]
+        (with-redefs [p1/read-hole-file
+                      (fn [file]
+                        (let [actual (read-file file)]
+                          (is (= :filled (get-in actual [:holes 0 :typing :kind])))
+                          (assoc-in actual [:holes 1 :name] "unexpected")))]
+          (is (= :verification-failed
+                 (:reason (write/write-fill! path pin handed record observation stamped)))))
+        (is (Arrays/equals before (contents path)))))))
