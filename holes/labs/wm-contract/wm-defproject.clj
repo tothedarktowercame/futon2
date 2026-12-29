@@ -291,7 +291,11 @@ shows that each step did what its Lean statement says."
       :unit-1 {:sha "99497bedee" :file "DarkTower/AIF/CascadeFixedSupport.lean" :by "codex-33" :read-by "claude-67 2026-12-29T19:59Z, whole file; seat ran the single-file gate and eight axiom checks, not re-run"
                :declarations ["lift" "reduce" "Fixed" "frozen" "rolloutFrozen" "endFrozen" "Example.fixed" "Example.held" "Example.absent" "Example.witnesses"]
                :says "every finish with positive mass has the same fixed facts as the start: one cascade step, a rollout from a point start, the generated-habit mixture; example with the fixed fact held and with it absent"
-               :not-shown "equality of probabilities with the reduced model (units 2 to 8)"}}
+               :not-shown "equality of probabilities with the reduced model (units 2 to 8)"}
+      :unit-2 {:sha "b2d6aa17ec" :file "DarkTower/AIF/CascadeFixedFrontier.lean" :by "codex-33" :read-by "claude-67 2026-12-29T20:02Z, every statement and the example, not each proof body; seat ran the single-file gate and ten axiom checks, not re-run"
+               :declarations ["guardAgreement" "orderAgreement" "reachAgreement" "frontier" "stepRow" "Example.reduced" "Example.enabled" "Example.certain" "Example.missing"]
+               :says "with every fixed need held and all yields among the kept facts, guards, order, reach, the enabled frontier and the one-step probabilities agree between the full squares and the reduced ones; with the fixed fact absent the full frontier is empty and the reduced one is not"
+               :not-shown "rollout, generated habit, end prediction and trial equality (units 3 to 8)"}}
      {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
       :status :done :by "claude-67 2026-12-29T03:24Z"
       :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
