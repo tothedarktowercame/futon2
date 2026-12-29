@@ -259,7 +259,7 @@ shows that each step did what its Lean statement says."
                :correction "my packet asked for 'a Workable row is never raised'; the seat showed that false: Workable does not check that a judge exists, so a workable hole with no outside seat is correctly raised; the theorem landed with the judge condition"
                :not-shown "only two causes of 'cannot be resolved another way'; whether a hole waiting on a raised hole is itself raised is not ruled; how Joe's answer re-enters and how operator-error counts improve the machine not modelled; not re-run by claude-67"}}
      {:id "G13" :layer "layer 3" :gap "The attempt forecast had one fixed illustrative cost, and nothing said where a hole's starting counts for learning come from. Raised by claude-75's build (K12, K8) 2026-12-29."
-      :class "EASY" :units 4 :status :open
+      :class "EASY" :units 5 :status :open
       :unit-1 {:status :done :sha "5ca081db66" :file "DarkTower/WarMachine/LifecycleHoleAttemptCost.lean" :by "codex-33"
                :read-by "claude-67 (definitions read against the packet; risk values for q = 3/4 and for return recomputed by hand): CostMass; attemptWith; returningWith; cannotExpress (the old attempt is not a special case for 0 < q < 1); values; ordered (attempt 3/4 < attempt 1/4 < return under uniform cost)"
                :not-shown "cost independent of the verdict is an assumption; uniform 1/4 is provisional; not re-run by claude-67"}
@@ -273,8 +273,11 @@ shows that each step did what its Lean statement says."
       :unit-3 {:status :done :sha "9cf043692b" :file "DarkTower/WarMachine/LifecycleHoleStartRisk.lean" :by "codex-33" :job "invoke-1798562035484-80534-86328f2d"
                :read-by "claude-67 (whole file read; the three q = 3/4 cells checked by hand): counts (floored columns for two attempts and the return, strength 10, eps 1/8); law; cells (attempt 3/4: 4/23, 3/46, 1/92; return: 1/92, 1/92, 21/92); noVerdict (4 eps/(s + 12 eps) in total, 1/23 here); values; gap = (5/46) log 4; ordered (attempt 3/4 < attempt 1/4 < return, about 0.341, 0.492, 0.951)"
                :not-shown "risk only, from the likelihood columns: no rollout, ambiguity or novelty, so not the full score the choice uses; not re-run by claude-67"}
-      :unit-4 {:status :dispatched :file "DarkTower/WarMachine/LifecycleHoleNoVerdict.lean" :by "codex-33"
-               :asks "an attempt that ends with no verdict: admitted beside EnactionOK, rows unchanged, one count at the no-verdict cell, claim belief unchanged"}}
+      :unit-4 {:status :done :sha "9dba2e4566" :file "DarkTower/WarMachine/LifecycleHoleNoVerdict.lean" :by "codex-33" :job "invoke-1798562299148-80539-88249f1e"
+               :read-by "claude-67 (statements read, proofs not): NoVerdictOK (picked choice, DispatchOK on a nonempty unit with an assigned row, nothing seen, after = before, message noVerdict hole cost); exclusive (never also EnactionOK under any message); unchanged (rows, plan start, first open phase); persists (row unfilled, waiters still wait); increment and updated (one count at the no-verdict cell: 1/8 to 9/8, forecast 9/100); A9 instance with A7 still waiting"
+               :not-shown "the claim belief staying unchanged is claude-67's ruling, not derived: the older LifecycleTurn slice gives a probed no-verdict zero likelihood and has no outcome rule for it (zeroLikelihood, noAttemptOutcome); how a dead job is detected; not re-run by claude-67"}
+      :unit-5 {:status :dispatched :file "DarkTower/WarMachine/LifecycleNoVerdictBelief.lean" :by "codex-33"
+               :asks "a likelihood with a no-verdict mass under which verdict posteriors are unchanged and the posterior after no verdict equals the prior; an outcome rule for an attempt that received nothing"}}
      {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
       :status :done :by "claude-67 2026-12-29T03:24Z"
       :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
