@@ -55,7 +55,7 @@ shows that each step did what its Lean statement says."
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
    {:updated "2026-12-29T03:42Z"
-    :sized {:at "2026-12-29T03:42Z" :units-total 38 :units-done 25 :conflicts-with-literature 0
+    :sized {:at "2026-12-29T03:42Z" :units-total 38 :units-done 26 :conflicts-with-literature 0
             :checked-by "claude-67: opened ten cited Lean lines across the three reports; found four book quotations in the local PDF text"}
     :reopened {:at "2026-12-29T03:22Z"
                :joe "it does seem that we have to reopen the lean layer now ... the first thing to do is see which of them is actually easy and maybe just do the easy ones if we can and anything else make sure that ... it's not contradicting the active inference literature ... all three layers are meant to have the same G over cascade reading so if that's something that needs to be further firmed up in any one of the layers we should be able to refer to the other ones ... those ones in some cases maybe can be dealt with by examples"
@@ -73,7 +73,10 @@ shows that each step did what its Lean statement says."
       :class "DESIGN" :units 4 :order 8 :literature "CONSISTENT (Parr 2022 p.151 context-sensitive priors; no benefit scale or mission rule in the book)" :reuse "layer 3: LifecycleCountSliceStart.lean:164,225 score to posterior; SituatedReturnDominance.lean:79; existing SelectionR1.lean:69-97 has the benefit changing the predicted ending" :design-choice "does a benefit change the predicted ending (as SelectionR1 does) or the value of delivery; winner by minimum G or by posterior action mass" :report "~/storage/codex-20/D-GAP-A/REPORT.md"
       :basis {:ending "benefit changes the predicted ending, as SelectionR1.lean (Joe 2026-11-25: if I'm going to select something, it will be because it could make these sentences true)"
               :rule "same choice rule as layers 2 and 3 (Joe 2026-12-29: all three layers are meant to have the same G over cascade reading); told to Joe 2026-12-29, open to his correction"}
-      :unit-1 {:status :dispatched :seat "codex-20" :job "invoke-1798539863202-80065-f3933870" :packet "~/storage/c67/packets/P-G1-1.md"}}
+      :unit-1 {:status :done :sha "c7a25c7972" :file "DarkTower/WarMachine/SelectionBenefitScore.lean" :by "codex-20" :job "invoke-1798539863202-80065-f3933870"
+               :read-by "claude-67 (statements read, proofs not): benefitCandidate/benefitScore = initialR1 q and observedClassR1 through cascadeGrainG; mass one; predicted ending q on the pick's class and 1-q on unrelated; a pick that cannot begin is notYetEvaluated for every q; on the ready one-step pick score = riskTwo q (11/23) (1/23) - 1/4; q=1 equals selectionG (unlinked); B17 q=1/7 gives a finite score; q=1 scores strictly below q=0; only risk differs, ambiguity 0, novelty 1/4"
+               :not-shown "one pick, one linked benefit, horizon one; reading supplied; no choice between missions; riskTwo is not monotone in q, so the order between two intermediate readings is not given by the q=1/q=0 result; not re-run by claude-67"}
+      :unit-2 {:status :dispatched :seat "codex-20" :job "invoke-1798540302496-80067-eb35c89f" :packet "~/storage/c67/packets/P-G1-2.md"}}
      {:id "G2" :layer "1" :gap "Squares 7 and 9 have only the general rule; no declaration at this layer."
       :class "EASY" :units 1 :order 1 :literature "NOT FOUND (model design is left to the designer, p.116)" :reuse "layer 3: LifecycleCountSliceStart.lean:43,46,185; layer 2: SituatedFixtureSettlesUpper.lean:90" :report "~/storage/codex-20/D-GAP-A/REPORT.md"
       :status :done
