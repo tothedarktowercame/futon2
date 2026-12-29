@@ -445,3 +445,9 @@ So the generic engine is 22% checked (84/384); 300 generic rows are not.
   error set target_cores 0.
 - Operator record: `~/storage/c67/axolotl-ppq-operator-log.md` (STATUS line
   and dated entries) and `~/storage/c67/axolotl-ppq-operator-handoff.md`.
+
+### Checkpoint addendum, 2026-12-29 03:1xZ: the two in-flight jobs landed
+
+- Integrate gc17082ee (codex-83) fast-forwarded master to `7a4f5713a1c85c307bcbac37c299d1ad431a9913`, merging record-point (ga5a93123) and novelty (g7a3e5cbe). Census at Futon2 c9d7c7ff4: full 816/6898, WM 22/88, generic 86/384 (from 84), zero regressions or defects. Files `futon2-*-c9d7c7ff4-17b5a71.tsv`. Receipt: `~/storage/codex-83/gc17082ee/gates.md`.
+- Fix g435dd872 attempt 2 (codex-84, first-refusal posterior.clj:41) returned outcome fix, commit `4f4785ad542064be42c046e4ee23701f885e68e1` on base ce4867957; its probe rose 4 to 5 checked of 16. It is not reviewed; like g05fd6e00 it waits for a resumed queue.
+- No job is now running in the queue. The resume point is master 7a4f5713a and the c9d7c7ff4-17b5a71 census.
