@@ -56,9 +56,12 @@
 (defn read-observation
   "Read a returned observation under a K5 dispatch extended with :handed.
   Cost is supplied. The empty unit has no observation, even though K4
-  includes no-verdict cells in the model's support."
+  includes no-verdict cells in the model's support. Successful reads retain
+  the source in metadata so a later step can check the same table and pin."
   [table pin record observation]
   (if-let [reason (observation-error table pin record observation)]
     {:status :refused :reason reason}
     (let [cell [(:value observation) (:cost observation)]]
-      {:status :ok :observation observation :cell cell :index (cell-index cell)})))
+      (with-meta
+        {:status :ok :observation observation :cell cell :index (cell-index cell)}
+        {::source {:table table :pin pin :dispatch record}}))))

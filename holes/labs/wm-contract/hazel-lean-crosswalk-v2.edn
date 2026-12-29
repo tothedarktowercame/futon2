@@ -211,6 +211,20 @@
            :declarations ["EnactionOK" "identity"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation and cell-index bind a supplied observation to the assigned hole and independent judge, then project its value and cost in K4 order. The enaction checks use the same reader."
    :reductions ["The room uses a supplied A9 assignment and rational reliability as a numerator and denominator. The Clojure reader requires nonblank instrument fields, artifact revision and evidence receipt. Cost is supplied. No token conversion or Agency lookup is performed."]}
+  {:id :lifecycle-hole-step
+   :hazel {:path "wm-lifecycle-hole-step-v1.hz"
+           :sha256 "4cdae5757a531d83554f61b00c3339c3b041e3365749264d9c33339b3eee4aa0"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
+           :declarations ["ClickReceived.payload"]}
+          {:path "DarkTower/WarMachine/LifecycleTurnPerception.lean"
+           :declarations ["attempt_posterior_cost_independent" "return_posterior_claim"
+                          "impossible_none_after_attempt" "impossible_value_after_return"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleAttemptModel.lean"
+           :declarations ["attempt" "returning" "model"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleChoice.lean"
+           :declarations ["trial" "forecast"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-choice choice retains the active trial. The lifecycle-hole-step observe-and-finish feeds the checked payload index to that trial and returns its record or refusal."
+   :reductions ["The room displays the supplied A9 forecast and its outcome estimates. The generic engine computes the Clojure records. The turn perception claim uses a separate instrument model. A plan return has no ruled second receipt."]}
   {:id :lifecycle-hole-novelty
    :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
            :sha256 "e1181767ee926fad26ef1d5673a2019da816083e1886ee6a8d030247f46c55b4"}
