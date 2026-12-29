@@ -523,7 +523,11 @@
 
 (deftest indeterminate-engine-action-emits-no-record
   (let [received (model/received :said 0)
-        before (trial/begin symmetric-action-model)
+        ;; Equal habits are a certified tie since K3a (b99b97bc2). One
+        ;; habit raised by 2^-50, below the 32-bit rounding, keeps the
+        ;; masses overlapping and leaves the tie uncertified.
+        before (trial/begin (assoc-in symmetric-action-model [:E :weights]
+                                      [1 1 1 (+ 1 1/1125899906842624)]))
         state (:state (trial/step 8 before received))
         engine (:action state)
         result (rollout/assemble-step 8 (:model state)
