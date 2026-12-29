@@ -1,0 +1,21 @@
+# K12. The supplied A9 forecast supports two cells. The active trial
+  already has a step zero receipt. A plan return has no step one payload. #
+type Cell = (String, String) in
+let costs = ["low", "medium", "high", "over-budget"] in
+let cells : [Cell] =
+  map(costs, fun c -> ("pass", c)) @ map(costs, fun c -> ("mismatch", c)) @ map(costs, fun c -> ("none", c))
+in
+let index : Cell -> Int = fun cell ->
+  let step : ((Int, Int), Cell) -> (Int, Int) = fun ((n, found), x) ->
+    (n + 1, if x == cell then n else found)
+  in let (_, result) = fold_left(cells, step, (0, -1)) in result
+in
+let supported : Cell -> Bool = fun c -> c == ("pass", "low") || c == ("mismatch", "high") in
+let finish : Cell -> (Int, String, [Int]) = fun c ->
+  let i = index(c) in
+  if supported(c) then
+    (i, "finished", map(cells, fun x -> if x == c then 1 else 0))
+  else (i, "all-policy-weights-zero", [])
+in
+(["nothing", "said"], finish(("pass", "low")), finish(("mismatch", "high")),
+ finish(("pass", "medium")), "return-step-unruled")

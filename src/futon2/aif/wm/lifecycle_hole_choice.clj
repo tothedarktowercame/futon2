@@ -77,7 +77,8 @@
 (defn choice
   "Run the generic horizon-one trial. A missing claim refuses the unit and
   the choice rather than silently dropping a positive handed weight. Zero
-  weight units outside Candidates have zero mass and no model."
+  weight units outside Candidates have zero mass and no model. Keep the
+  exact active state and bind the decision to its inputs for step one."
   [table pin handed]
   (let [offered (candidates/candidates table pin handed)
         units (vec offered)
@@ -90,14 +91,19 @@
                      (trial/step (:fuel provisional/settings) started {:kind :nothing})
                      started)]
         (if (= :ok (:status result))
-          (let [{:keys [action G precision]} (:state result)
+          (let [{:keys [action G precision] :as active} (:state result)
+                selected (decision units action)
                 zero-masses (into {} (for [[unit w] handed :when (zero? w)]
                                        [unit {:lo 0 :hi 0}]))]
-            (assoc (decision units action)
-                   :models models
-                   :risks (zipmap units G)
-                   :masses (into zero-masses (zipmap units (:masses action)))
-                   :beta-bracket (:beta-bracket precision)))
+            (with-meta
+              (assoc selected
+                     :trial active
+                     :models models
+                     :risks (zipmap units G)
+                     :masses (into zero-masses (zipmap units (:masses action)))
+                     :beta-bracket (:beta-bracket precision))
+              {::source {:table table :pin pin :handed handed
+                         :unit (:unit selected) :trial active}}))
           result)))))
 
 (defn mission-step
