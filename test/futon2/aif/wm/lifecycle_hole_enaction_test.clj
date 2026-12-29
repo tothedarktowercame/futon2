@@ -8,6 +8,7 @@
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-enaction :as e]
             [futon2.aif.wm.lifecycle-hole-lines :as lines]
+            [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-write-back :as write]
             [futon2.aif.wm.lifecycle-write-back-test :as fixture])
@@ -76,6 +77,68 @@
         (is (= 1 (count (lines/read-lines (:after result) (slurp path)))))
         (is (e/enaction-ok? result))
         result))))
+
+(def indexed-receipts
+  [[:observation passing]
+   [:observation mismatch]
+   [:no-verdict (assoc return-receipt :hole-id "A9" :author "claude-67" :judge "plan"
+                       :job-id "invoke:fixture:1" :state "timeout")]])
+
+(deftest indexed-chain-commits-and-replays
+  (doseq [[kind receipt] indexed-receipts]
+    (fixture/with-indexed-repo
+      (fn [repo path catalogue]
+        (let [before (e/snapshot path)
+              pin {:reading (:reading before) :owner (:owners catalogue)}
+              unit #{(first (:order catalogue))}
+              habit {unit 1 #{} 1}
+              {:keys [decision dispatch]} (e/select-dispatch before pin habit "plan" nil)
+              at "2026-12-29T16:32Z"
+              args [before pin habit decision dispatch receipt fixture/stamped at]
+              original (bytes-of path)
+              head (str/trim (fixture/git repo "rev-parse" "HEAD"))
+              refused (apply e/continue-chain! args)]
+          (is (= :missing-catalogue (:reason refused)))
+          (is (nil? (:commit refused)))
+          (is (Arrays/equals original (bytes-of path)))
+          (is (= head (str/trim (fixture/git repo "rev-parse" "HEAD"))))
+          (let [result (apply e/continue-chain! (conj args catalogue))
+                commit (get-in result [:commit :commit])
+                pinned (fixture/git repo "show" (str head ":apparatus.md"))
+                published (fixture/git repo "show" "HEAD:apparatus.md")
+                entries (lines/read-lines (p1/read-hole-file path) published)
+                entry (last entries)
+                pair (lines/line->inputs entry pinned catalogue)
+                [record replay] pair
+                {:keys [table pin]} (meta pair)
+                reader (if (= kind :observation) observation/read-observation observation/read-no-verdict)
+                pass? (= :passing-witness (:value receipt))]
+            (is (= :ok (get-in result [:commit :status])))
+            (is (= head (:commit dispatch) (get-in entry [:fields :pin :commit])))
+            (is (= commit (str/trim (fixture/git repo "rev-parse" "HEAD"))))
+            (is (= "apparatus.md" (str/trim (fixture/git repo "diff" "--name-only" head "HEAD"))))
+            (is (= "" (fixture/git repo "status" "--porcelain")))
+            (is (= published (slurp path :encoding "UTF-8")))
+            (is (= [:fit kind] (mapv :kind entries)))
+            (is (= "A9" (:hole-id entry)))
+            (is (= unit (:enacted result) (:unit record)))
+            (is (= (first unit) (get-in entry [:fields :unit])))
+            (is (= habit (:handed record)))
+            (is (= (:checked result) (reader table pin record replay)))
+            (is (= (if pass? :filled :typed) (get-in result [:after :holes 1 :typing :kind])))
+            (is (= (if pass? 1 0) (count (re-seq #"(?m)^Record:" published))))
+            (is (= (if pass? (write/fill-text pinned (dissoc before :exits) "A9" fixture/stamped)
+                       pinned)
+                   (str/replace published (str "\n" (get-in result [:write :line])) "")))))))))
+
+(deftest indexed-enact-forwards-catalogue
+  (fixture/with-indexed-repo
+    (fn [_ path catalogue]
+      (let [pin {:reading (:reading (p1/read-hole-file path)) :owner (:owners catalogue)}
+            habit {#{(first (:order catalogue))} 1}
+            result (e/enact! path pin habit "plan" nil mismatch nil catalogue)]
+        (is (= :ok (get-in result [:commit :status])))
+        (is (= :recorded-mismatch (get-in result [:up :value])))))))
 
 (deftest accepted-and-effects
   (let [{:keys [choice dispatch before after up]} (run-example nine passing)

@@ -215,8 +215,8 @@
 (defn- logical-rows [rows]
   (mapv #(dissoc % :span) rows))
 
-(defn- recheck [parsed text]
-  (let [pair (lines/line->inputs parsed text)]
+(defn- recheck [parsed text catalogue]
+  (let [pair (lines/line->inputs parsed text catalogue)]
     (if (vector? pair)
       (let [[record receipt] pair
             {:keys [table pin]} (meta pair)
@@ -264,11 +264,14 @@
 
 (defn append-line!
   "Append one K23 line. Attempt pins carry :hole-id for breadcrumb placement.
-  A passing line needs the record text and the expected filled rows. All
-  edits are prepared in memory before the one compare-and-rename."
+  A passing line needs the record text and the expected filled rows.
+  Supply the pinned K53 catalogue for indexed entries. All edits are
+  prepared in memory before the one compare-and-rename."
   ([path pin line expected-rows]
    (append-line! path pin line expected-rows nil))
   ([path pin line expected-rows record-text]
+   (append-line! path pin line expected-rows record-text nil))
+  ([path pin line expected-rows record-text catalogue]
    (locking write-lock
      (let [file (absolute path)
            original (Files/readAllBytes file)
@@ -287,7 +290,7 @@
          (refusal :out-of-order)
          (not= (:commit pin) (get-in parsed [:fields :pin :commit])) (refusal :pin-mismatch)
          :else
-         (let [checked (recheck parsed text)]
+         (let [checked (recheck parsed text catalogue)]
            (if (= :ok (:status checked))
              (publish-line! file original table text parsed line expected-rows record-text)
              checked)))))))
@@ -381,8 +384,10 @@
 (defn write-step!
   "Write and commit a checked step. Return the write and commit results
   separately so a failed commit cannot cause a retry or a second rename."
-  [table pin record checked record-text at]
-  (locking write-lock
+  ([table pin record checked record-text at]
+   (write-step! table pin record checked record-text at nil))
+  ([table pin record checked record-text at catalogue]
+   (locking write-lock
     (let [path (get-in table [:reading :path])
           repo (str (.getParent (absolute path)))
           {:keys [kind id rows] :as plan} (write-plan table pin record checked record-text)
@@ -391,12 +396,13 @@
           written (cond
                     (= :refused (:status plan)) plan
                     (not (string? line)) line
-                    :else (append-line! path (assoc pin :hole-id id :commit commit) line rows record-text))]
+                    :else (append-line! path (assoc pin :hole-id id :commit commit)
+                                        line rows record-text catalogue))]
       (if (= :ok (:status written))
         {:write written
          :commit (commit-mission-file! repo path (str "WM step " (or id "return") " " (name kind) " at " at)
                                        (get-in written [:table :reading :content-sha256]))}
-        {:write written :commit nil}))))
+        {:write written :commit nil})))))
 
 (defn write-fill!
   "Direct K6 entry for a passing dispatch. Read the full observation and

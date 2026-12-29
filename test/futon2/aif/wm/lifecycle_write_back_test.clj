@@ -11,7 +11,10 @@
             [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.lifecycle-hole-quotes :as quotes]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
-            [futon2.aif.wm.lifecycle-write-back :as write])
+            [futon2.aif.wm.lifecycle-hole-observation :as reader]
+            [futon2.aif.wm.lifecycle-provisional-settings :as settings]
+            [futon2.aif.wm.lifecycle-write-back :as write]
+            [futon2.aif.wm.plan-squares :as squares])
   (:import [java.nio.charset StandardCharsets]
            [java.nio.file Files LinkOption Path]
            [java.nio.file.attribute FileAttribute]
@@ -299,6 +302,49 @@
                         :ground {:answer :yes :job-id "job:2"}
                         :result {:answer :yes :job-id "job:3"}}]
             (f (.getParent (io/file path)) path record library)))))))
+
+(defn with-indexed-repo [f]
+  (let [text (str "### The gap\n### What HOWEVER is for\n### The six features\n\n"
+                  "## Breadcrumbs\n"
+                  "### Breadcrumb A1 — filled — first\n"
+                  "Resolver: agent claude-67\nScope: in scope\nStatement: First fact\nNeeds: none\n\n"
+                  "### Breadcrumb A9 — typed — ninth\n"
+                  "Resolver: agent claude-67\nScope: in scope\nStatement: Ninth fact\n"
+                  "Needs: A1\nBelief: 1/2\n\n### End\n")]
+    (with-fit-repos text
+      (fn [repo path record library]
+        (let [fit (write/write-fit! repo path record library)
+              table (assoc (p1/read-hole-file path) :commit (get-in fit [:commit :commit]))
+              entries (lines/read-lines table (slurp path :encoding "UTF-8"))
+              catalogue (squares/catalogue table (contents path) entries settings/settings)]
+          (is (= :fit (get-in fit [:fit-status :status])))
+          (is (= :ok (:status catalogue)))
+          (is (= ["A9"] (vec (vals (:owners catalogue)))))
+          (f repo path catalogue))))))
+
+(deftest indexed-writer-checks-dispatch-catalogue
+  (with-indexed-repo
+    (fn [repo path catalogue]
+      (let [table (p1/read-hole-file path)
+            pin {:reading (:reading table) :owner (:owners catalogue)}
+            square (first (:order catalogue))
+            unit #{square}
+            habit {unit 1}
+            record (assoc (dispatch/dispatch table pin habit unit "plan")
+                          :handed habit :commit (get-in catalogue [:pin :commit]))
+            receipt (assoc observation :hole-id "A9" :value :recorded-mismatch)
+            checked (reader/read-observation table pin record receipt)
+            before (contents path)
+            head (git repo "rev-parse" "HEAD")]
+        (is (= :ok (:status checked)))
+        (doseq [[input reason] [[(assoc-in catalogue [:pin :sha256] (apply str (repeat 64 "0")))
+                                 :pin-mismatch]
+                                [(assoc-in catalogue [:owners square] "A1") :owner-mismatch]]]
+          (let [result (write/write-step! table pin record checked nil "2026-12-29T16:32Z" input)]
+            (is (= {:status :refused :reason reason} (:write result)))
+            (is (nil? (:commit result)))
+            (is (Arrays/equals before (contents path)))
+            (is (= head (git repo "rev-parse" "HEAD")))))))))
 
 (defn- refused-fit! [repo path record library reason]
   (let [before (contents path)
