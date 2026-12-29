@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-hole-observation
-  "Check a supplied HoleObservation or plan return against a dispatch and project its cell.
+  "Check a supplied observation, no-verdict receipt or plan return against a dispatch.
   The caller supplies the original handed habit on the dispatch record."
   (:require [clojure.string :as str]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
@@ -48,16 +48,18 @@
       (not (and (or (integer? reliability) (ratio? reliability))
                 (< 1/2 reliability) (<= reliability 1))) :invalid-reliability)))
 
-(defn- receipt-error [receipt cost return?]
+(defn- receipt-error [receipt cost kind]
   (cond
     (contains? receipt :cost) :supplied-cost
-    (and return? (seq (dissoc receipt :tokens))) :return-has-verdict-fields
+    (and (= kind :return) (seq (dissoc receipt :tokens))) :return-has-verdict-fields
+    (and (= kind :no-verdict) (some #(contains? receipt %) [:value :evidence :instrument]))
+    :no-verdict-has-verdict-fields
     (nil? cost) :invalid-tokens
     :else (provisional/cost-mass-error (:cost-mass provisional/settings))))
 
 (defn- observation-error [table pin record observation cost]
   (let [{:keys [hole-id author judge evidence instrument value artifact-revision]} observation
-        problem (when (map? observation) (receipt-error observation cost false))
+        problem (when (map? observation) (receipt-error observation cost :observation))
         instrument-problem (instrument-error instrument)]
     (cond
       (not (map? observation)) :invalid-observation
@@ -99,7 +101,7 @@
   judgment or instrument. Zero measured tokens is a low-cost receipt."
   [table pin record receipt]
   (let [cost (cost-class (:tokens receipt))
-        problem (when (map? receipt) (receipt-error receipt cost true))
+        problem (when (map? receipt) (receipt-error receipt cost :return))
         reason (cond
                  (nil? (:handed record)) :no-handed-habit
                  (and (set? (:unit record)) (seq (:unit record))) :not-a-return
@@ -111,12 +113,47 @@
       {:status :refused :reason reason}
       (checked-cell table pin record :receipt receipt [nil cost]))))
 
+(defn- job-error [job-id state]
+  ;; futon3c.transport.http public job states. Accepted is the queued event.
+  (cond
+    (not (named? job-id)) :invalid-job-id
+    (#{"failed" "error" "timeout" "cancelled"} state) nil
+    (#{"done" "succeeded" "deduped"} state) :not-a-no-verdict
+    (#{"queued" "accepted" "activating" "running" "overrun" "delivered" "delivering"} state)
+    :job-not-final
+    :else :unknown-job-state))
+
+(defn read-no-verdict
+  "Check the supplied public job id and state for a dispatched attempt.
+  A final failure supplies a cost cell and a hole, with no judged observation."
+  [table pin record receipt]
+  (let [{:keys [hole-id author judge job-id state tokens]} receipt
+        cost (cost-class tokens)
+        problem (when (map? receipt) (receipt-error receipt cost :no-verdict))
+        reason (cond
+                 (nil? (:handed record)) :no-handed-habit
+                 (not (valid-dispatch? table pin record)) :invalid-dispatch
+                 (empty? (:unit record)) :not-an-attempt
+                 (not (map? receipt)) :invalid-tokens
+                 problem problem
+                 (not= hole-id (:id (candidates/target table pin (first (:unit record))))) :wrong-hole
+                 (not= author (:worker record)) :wrong-author
+                 (not= judge (:judge record)) :wrong-judge
+                 (nil? (cell-index [nil cost])) :invalid-cost
+                 :else (job-error job-id state))]
+    (if reason
+      {:status :refused :reason reason}
+      (assoc (checked-cell table pin record :receipt receipt [nil cost]) :hole-id hole-id))))
+
 (defn checked?
   "Re-read the original input under its source and compare the entire cell."
   [checked]
   (let [{:keys [table pin dispatch] :as source} (::source (meta checked))]
     (and (= :ok (:status checked))
          source
-         (= checked (if (contains? checked :receipt)
+         (= checked (cond
+                      (contains? checked :observation)
+                      (read-observation table pin dispatch (:observation checked))
+                      (= #{} (:unit dispatch))
                       (read-return table pin dispatch (:receipt checked))
-                      (read-observation table pin dispatch (:observation checked)))))))
+                      :else (read-no-verdict table pin dispatch (:receipt checked)))))))

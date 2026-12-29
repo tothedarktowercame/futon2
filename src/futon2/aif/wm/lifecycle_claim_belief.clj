@@ -31,8 +31,8 @@
           {:status :refused :reason :impossible-observation :hole-id hole-id})))))
 
 (defn claim-unchanged
-  "Return the written priors unchanged for a checked plan return. The
-  positive cost likelihood is the same under both truths and cancels."
+  "Preserve written priors on a checked plan return or a failed attempt.
+  The positive no-verdict likelihood is the same under both truths."
   [priors checked]
   (cond
     (= :refused (:status checked)) checked
@@ -44,7 +44,7 @@
 
 (defn claim-transition?
   "Check ClaimBeliefTransition on bounded maps of written beliefs. The
-  observed id must have a prior. A return preserves every entry."
+  observed id must have a prior. A no-verdict cell preserves every entry."
   [before after checked]
   (if (contains? checked :receipt)
     (let [result (claim-unchanged before checked)]

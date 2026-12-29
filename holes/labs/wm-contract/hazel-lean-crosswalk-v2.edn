@@ -224,11 +224,11 @@
           {:path "DarkTower/WarMachine/LifecycleNoVerdictBelief.lean"
            :declarations ["adapterLikelihoodNV" "agrees" "verdict" "NoVerdictObligations"
                           "disjoint" "discrepancy" "impossibleCell"]}]
-   :preserves "The futon2.aif.wm.lifecycle-claim-belief vars claim-posterior, claim-unchanged and claim-transition? update the observed claim from its instrument and verdict or preserve every prior on a checked plan return."
+   :preserves "The futon2.aif.wm.lifecycle-claim-belief vars claim-posterior, claim-unchanged and claim-transition? update the observed claim from its instrument and verdict or preserve every prior on a checked plan return or failed attempt."
    :reductions ["The room uses integer numerator and denominator pairs for supplied examples. Clojure uses the two-state exact belief kernel and a checked observation. Neither writes a Belief line."
                 "The instrument likelihood with no-verdict mass nu and the floored count table differ. In discrepancy the passing cell at q = 3/4 is 4/23 versus (22/23)(3/16), 1/184 apart. Choice reads the count table. Belief reads the instrument likelihood. The common factor involving nu cancels in verdict, so nu never enters Clojure. The return likelihood is independent of truth, giving the prior by agrees."
                 "In impossibleCell zero cost mass gives zero evidence for a probed no-verdict cell. The same zero-evidence problem applies to a return with zero return cost mass. K4 requires all four masses positive and summing to one and refuses a zero class with :impossible-cost-cell before flooring."
-                "NoVerdictObligations and disjoint concern a dispatched attempt with no verdict. This packet implements only the empty-unit return."]}
+                "NoVerdictObligations and disjoint concern a dispatched attempt with no verdict. See :lifecycle-hole-no-verdict for the failed attempt."]}
   {:id :lifecycle-hole-step
    :hazel {:path "wm-lifecycle-hole-step-v1.hz"
            :sha256 "58974353f3687b4526f60d9336dd4efc147c04add6a16d327182abcbcc060da6"}
@@ -292,6 +292,23 @@
                           "Examples.return_changed"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars select-dispatch, enaction-ok? and enact! join the selected unit, forecast, assignment, observation, row effect and upward message with unchanged exits."
    :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. No Agency delivery, next plan turn or count update is modelled."]}
+  {:id :lifecycle-hole-no-verdict
+   :hazel {:path "wm-lifecycle-hole-no-verdict-v1.hz"
+           :sha256 "29f4259b470a23930965afad0a097d7206673c14e34181e959e9e29f11670391"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleNoVerdict.lean"
+           :declarations ["Up.noVerdict" "Record" "NoVerdictOK" "exclusive" "unchanged"
+                          "rowBeliefs" "persists" "learned" "increment" "updated" "attributed"
+                          "Example.step" "Example.accepted" "Example.retained"
+                          "Example.nineForecast" "Example.refused"]}
+          {:path "DarkTower/WarMachine/LifecycleNoVerdictBelief.lean"
+           :declarations ["agrees" "verdict" "NoVerdictObligations" "disjoint"
+                          "discrepancy" "impossibleCell"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleStartRisk.lean"
+           :declarations ["source" "counts" "cells"]}]
+   :preserves "The lifecycle-hole-observation read-no-verdict checks the dispatched hole and supplied job receipt. The lifecycle-hole-enaction no-verdict-ok? and continue-chain! preserve rows and waits, finish the kept trial through lifecycle-hole-step, and return a no-verdict message. The lifecycle-claim-belief claim-unchanged preserves every prior by agrees."
+   :reductions ["The supplied job states come from futon3c 7e3512cd5b221dbbce06f960122d61650a75ee0e src/futon3c/transport/http.clj:394–426,2193,2927–2953,8171–8179. The terminal vocabulary is done, succeeded, failed, error, timeout, cancelled and deduped. Only failed, error, timeout and cancelled are failures. Accepted is an event on a queued job. Delivering still awaits delivery."
+                "The lifecycle-hole-counts add-count and learned functions fold one point into the selected column in memory. Counts are not stored. The initial no-verdict count 1/8 becomes 9/8 out of 25/2, giving 9/100. The room uses eighths."
+                "The choice reads the floored count table. The belief update uses the instrument likelihood. In discrepancy the passing cell at q = 3/4 is 4/23 versus (22/23)(3/16), 1/184 apart. The common no-verdict factor cancels by agrees. A zero cost mass is refused before flooring."]}
   {:id :lifecycle-write-back
    :hazel {:path "wm-lifecycle-write-back-v1.hz"
            :sha256 "d4e15a5dcf2add104ee4f7770761057887349bcbe365c6cd7e4e00e9f52fa2e9"}

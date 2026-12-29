@@ -1,0 +1,26 @@
+# Supplied failed A9 attempt. Columns are in eighths and the last
+  four cells are no verdict. A4 and return keep their starting counts. #
+let states = ["failed","error","timeout","cancelled","done","succeeded","deduped",
+              "queued","accepted","activating","running","overrun","delivered","delivering","unknown"] in
+let classify = fun state ->
+  if state == "failed" || state == "error" || state == "timeout" || state == "cancelled" then "ok"
+  else if state == "done" || state == "succeeded" || state == "deduped" then "not-a-no-verdict"
+  else if state == "queued" || state == "accepted" || state == "activating" ||
+          state == "running" || state == "overrun" || state == "delivered" ||
+          state == "delivering" then "job-not-final" else "unknown-job-state"
+in
+let cells = [0,1,2,3,4,5,6,7,8,9,10,11] in
+let a9 = map(cells, fun i -> if i < 4 then 6 else if i < 8 then 16 else 1) in
+let a4 = map(cells, fun i -> if i < 4 then 16 else if i < 8 then 6 else 1) in
+let returning = map(cells, fun i -> if i < 8 then 1 else 21) in
+let total = fun xs -> fold_left(xs, fun (s, x) -> s + x, 0) in
+let step = fun (tokens, bucket, index) ->
+  let updated = map(zip(cells, a9), fun (i, x) -> if i == index then x + 8 else x) in
+  let estimate = map(cells, fun i -> if i == index then 1 else 0) in
+  (tokens, ("no-verdict", "A9", bucket), index, estimate,
+   (updated, total(updated), (9, total(updated))))
+in
+let priors = [("A4", 3, 4), ("A9", 1, 4)] in
+(map(states, fun s -> (s, classify(s))), (a4, a9, returning),
+ map([(0,"low",8),(60000,"medium",9),(300000,"high",10),(2000000,"over-budget",11)], step),
+ (priors, priors), ("A7", "waits-on", "A9"))
