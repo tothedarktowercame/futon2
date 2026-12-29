@@ -198,6 +198,19 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-dispatch
+   :hazel {:path "wm-lifecycle-hole-dispatch-v1.hz"
+           :sha256 "35b26ae9cbe20a7369401ff61e0be8aa925e592f3edf01e9e20f0144c26ef315"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
+           :declarations ["Destination" "Dispatch" "FromAbove" "Outside" "Assigned"
+                          "DispatchOK" "ReceiptOK" "preferred" "dispatchable" "independent"
+                          "same_seat" "Examples.from_plan" "Examples.third_seat"
+                          "Examples.self_refused" "Examples.wrong_worker" "Examples.changed_unit"
+                          "Examples.reserved_refused" "Examples.return_only"]}
+          {:path "DarkTower/WarMachine/LifecycleTurn.lean"
+           :declarations ["HoleObservation" "JudgeIndependent"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-dispatch vars dispatch, outside?, from-above?, assigned?, dispatch-ok? and receipt-ok? check a single selected unit, its resolver, independent judge, destination and optional observation."
+   :reductions ["The room uses supplied post-A1 targets, positive habit support, seat identities and prepared observations. Ties require a separate selection rule. Agency delivery, onward hand-off and write-back are outside this check."]}
   {:id :lifecycle-hole-choice
    :hazel {:path "wm-lifecycle-hole-choice-v1.hz"
            :sha256 "5a7f4658dae9d91b48b51a555320b5c44ec6cf7fca6c43bed63ebb7668421550"}

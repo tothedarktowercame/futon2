@@ -1,0 +1,47 @@
+# Supplied post-A1 targets. Empty above means no plan seat.
+  The operator reservation has no agent identity. #
+type UnitSet = [String] in
+type Seat = + None + Some(String) in
+type Destination = + Plan + Worker(String) in
+type Dispatch = (UnitSet, UnitSet, String, Seat, Seat, Destination) in
+type Observation = (String, String, String, String, String) in
+type Seen = + Nothing + Observed(Observation) in
+let outside = fun (w, j) -> j != "" && j != w in
+let fromAbove : Dispatch -> Bool = fun (_, _, above, _, judge, _) ->
+  case judge | Some(j) => j == above | None => false end
+in
+let target : String -> Seat = fun i ->
+  if i == "four" || i == "nine" then Some("claude-67") else None
+in
+let valid : ([String], Dispatch) -> Bool = fun (positive, (selected, unit, _, worker, judge, recipient)) ->
+  selected == unit && (case (unit, worker, judge, recipient)
+    | ([], None, None, Plan) => true
+    | (i :: [], Some(w), Some(j), Worker(seat)) =>
+      fold_left(positive, fun (found, x) -> found || x == i, false) &&
+      target(i) == Some(w) && w != "" && seat == w && outside((w, j))
+    | _ => false
+    end)
+in
+let receipt : (Dispatch, Seen) -> Bool = fun ((_, unit, _, worker, judge, _), seen) ->
+  case seen
+  | Nothing => true
+  | Observed((_, author, reviewer, evidence, _)) =>
+    unit != [] && worker == Some(author) && judge == Some(reviewer) &&
+    author != reviewer && evidence != "author-assertion"
+  end
+in
+let nine = ["nine"] in
+let agent = Some("claude-67") in
+let work = Worker("claude-67") in
+let plan = (nine, nine, "plan", agent, Some("plan"), work) in
+let third = (nine, nine, "claude-67", agent, Some("reader"), work) in
+let returning = ([], [], "plan", None, None, Plan) in
+let passing = Observed(("A9", "claude-67", "plan", "independent-replay", "passing-witness")) in
+(valid((nine, plan)), fromAbove(plan), valid((nine, third)), !fromAbove(third),
+ !valid((nine, (nine, nine, "plan", agent, agent, work))),
+ !valid((nine, (nine, nine, "plan", Some("other"), Some("plan"), Worker("other")))),
+ !valid((["four", "nine"], (nine, ["four"], "plan", agent, Some("plan"), work))),
+ !valid((["reserved"], (["reserved"], ["reserved"], "plan", agent, Some("plan"), work))),
+ valid((nine, returning)), receipt((returning, Nothing)), !receipt((returning, passing)),
+ receipt((plan, passing)),
+ !receipt((plan, Observed(("A9", "claude-67", "plan", "author-assertion", "passing-witness")))))
