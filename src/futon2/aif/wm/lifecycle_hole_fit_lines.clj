@@ -68,7 +68,10 @@
 (defn- not-fit [reason]
   {:status :not-fit :reason reason})
 
-(defn- context-of [rows bytes fits resolve]
+(defn context-of
+  "Whole-file K25 context. Supply the P1 rows, current bytes, all parsed
+  Fit lines and a span resolver for those bytes."
+  [rows bytes fits resolve]
   ;; A resolved citation remains a fact even when its record is rejected.
   ;; Keep the first citation if several records name the same current run.
   (let [stated (for [entry fits
