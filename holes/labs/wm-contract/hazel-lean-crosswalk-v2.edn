@@ -306,6 +306,18 @@
    :reductions ["Coverage is checked against the supplied readings. No Giraffe publication, publication digest, selection or exclusion judgment is checked here. A stored-only id lacks a source in the supplied scan."
                 "The optional P1 reading is a runtime intake rule. A matching pin and at least one unfilled breadcrumb supply work for an inconclusive contract. Lean takes admitted and stateOf from intake and checks candidate coverage using NeedsWork. The runtime count uses P1 typing and does not infer a belief threshold or candidate set."
                 "No Hazel room. The Clojure checks compare the input and output ids, P1 readings and exact SHA-256 pins directly. A display of the same tags adds no independent check."]}
+  {:id :mission-candidates
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/SelectionMissionNeeds.lean"
+           :declarations ["MissionRow" "Available" "WaitingOn" "MissionWaiting" "Selectable"
+                          "Example.start" "Example.after" "Example.candidates"
+                          "Example.alreadyAvailable" "Example.cycleBlocked" "Example.uncovered"]}
+          {:path "DarkTower/WarMachine/LifecyclePlanBoundary.lean"
+           :declarations ["missing" "report" "delivered"]}]
+   :preserves "futon2.aif.wm.mission-candidates checks stated or delivered availability, returns the waiting benefits and selects in-scope undelivered rows with no waits."
+   :reductions ["The five readings are provisional under claude-67's 2026-12-29 defproject C2a :mission-grain-reading, pending Joe's ruling. Admission supplies scope. An absent :mission/needs list supplies no needs. P1 filled typing stands for realised in-scope wants. Without a table delivery is false."
+                "Only a single R1 benefit with an edge path supplies a link. The mission SHA-256 and the graph edge SHA-256s are read together. No link record is pinned to mission bytes."
+                "No Hazel room. The Clojure tests compare the Lean example sets directly and exercise the P1 reader. A second display of the same sets adds no check."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
