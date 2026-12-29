@@ -1,0 +1,18 @@
+# A local after-result stop. The two permitted restarts share the retained
+  result. A refusal stays a refusal. Only the serving JVM certifies. #
+type Result = (String, Int) in
+let stop : (Bool, Bool, String, String) -> Result =
+  fun (attached, armed, value, restart) ->
+    if attached && armed then
+      if restart == "continue" then (value, 1)
+      else if restart == "abort" then ("aborted", 1)
+      else ("invalid-restart", 0)
+    else (value, 0)
+in
+(stop(false, true, "selected", "continue"),
+ stop(true, false, "selected", "continue"),
+ stop(true, true, "selected", "continue"),
+ stop(true, true, "no-handed-habit", "continue"),
+ stop(true, true, "selected", "abort"),
+ stop(true, true, "selected", "retry"),
+ stop(true, true, "selected", "use-value"))

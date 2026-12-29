@@ -249,6 +249,12 @@
            :declarations ["step"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-counts vars count-model, expected-novelty and observe derive the one-step model, conditional novelty and point update from supplied counts."
    :reductions ["The room compares the supplied A and B counts, exact novelty fractions and floating-point risk gaps. The example is independent of Candidates and AttemptModel. At equal scales the generic engine currently reports overlapping masses because its G signatures distinguish the two rollout vectors."]}
+  {:id :lifecycle-hole-stepped
+   :hazel {:path "wm-lifecycle-hole-stepped-v1.hz"
+           :sha256 "33ca31543ecb8cb9abb4d382a05c4c78bb13bdd982c47962575d42bb0fd59791"}
+   :lean nil
+   :preserves "The futon2.aif.wm.lifecycle-hole-stepped vars mission-step and continue! retain the computed result at the armed after-stop and allow continue or abort."
+   :reductions ["There is no Lean unit for the debugger. The room projects the local stop and receipt count. The test JVM demonstrates the mechanism. Only the serving JVM certifies."]}
   {:id :lifecycle-hole-chain
    :hazel {:path "wm-lifecycle-hole-chain-v1.hz"
            :sha256 "63d429591baa50ffa76045c0dc914f214994b509fe5e52abd9a878930a303078"}
