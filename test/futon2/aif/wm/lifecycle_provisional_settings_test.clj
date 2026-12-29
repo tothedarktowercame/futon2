@@ -20,6 +20,16 @@
     (is (= [10 1/8] ((juxt :start-strength :start-floor) provisional/settings)))
     (is (= [1 20 1/4096] [beta fuel delta-beta]))))
 
+(deftest cost-mass-must-be-positive-and-normalized
+  (let [mass (:cost-mass provisional/settings)]
+    (is (nil? (provisional/cost-mass-error mass)))
+    (doseq [bucket (keys mass)]
+      (is (= :impossible-cost-cell (provisional/cost-mass-error (assoc mass bucket 0)))))
+    (doseq [invalid [nil (dissoc mass :high) (assoc mass :other 1/4)
+                     (assoc mass :low 1/2) (assoc mass :low -1/4 :high 3/4)
+                     (assoc mass :low 0.25)]]
+      (is (= :invalid-cost-mass (provisional/cost-mass-error invalid))))))
+
 (deftest mission-step-reads-the-pinned-table-and-requires-a-habit
   (let [path (.getPath (io/file (io/resource "fixtures/wm-p1/M-mission-apparatus.md")))
         table (p1/read-hole-file path)

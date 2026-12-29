@@ -1,5 +1,5 @@
 # K12. The floored A9 forecast supports all twelve cells. The active trial
-  already has a step zero receipt. A plan return has no step one payload. #
+  already has a step zero receipt. A plan return supplies none at its measured cost. #
 type Cell = (String, String) in
 let costs = ["low", "medium", "high", "over-budget"] in
 let cells : [Cell] =
@@ -17,5 +17,11 @@ let finish : Cell -> (Int, String, [Int]) = fun c ->
     (i, "finished", map(cells, fun x -> if x == c then 1 else 0))
   else (i, "unknown-cell", [])
 in
+let returning = map(cells, fun (v, _) -> (if v == "none" then 21 else 1, 92)) in
+let cost = fun n ->
+  if n <= 50000 then "low" else if n <= 200000 then "medium"
+  else if n <= 1000000 then "high" else "over-budget"
+in
 (forecast, ["nothing", "said"], finish(("pass", "low")), finish(("mismatch", "high")),
- finish(("pass", "medium")), "return-step-unruled")
+ finish(("pass", "medium")), returning,
+ map([0,60000,300000,2000000], fun n -> (n, finish(("none", cost(n))))))

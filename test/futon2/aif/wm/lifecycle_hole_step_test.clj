@@ -76,7 +76,8 @@
         (is (= :selected (:status tied)))
         (is (= :stale-decision (:reason (step/observe-and-finish tied checked))))
         (is (= :return (:action returning)))
-        (is (= :return-step-unruled (:reason (step/observe-and-finish returning nil))))
+        (is (= :unchecked-observation (:reason (step/observe-and-finish returning nil))))
+        (is (= :stale-decision (:reason (step/observe-and-finish returning checked))))
         (doseq [ambiguous [{:status :selected-tied :units (:tied tied)} {:status :indeterminate}]]
           (is (= :no-single-selection (:reason (step/observe-and-finish ambiguous checked)))))
         (is (= :invalid-instrument (:reason refused)))

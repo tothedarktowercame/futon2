@@ -1,12 +1,13 @@
-# One supplied A9 decision, the checked outcome index, the fill,
-  the finish result and the exact claim numerator over ten. #
+# Supplied A9 and return decisions. The last field is the claim numerator
+  over ten. A return preserves the half prior and leaves all other claims alone. #
 type Result = (String, Int, Bool, String, String, Int) in
 let chain : (String, Int) -> Result = fun (unit, index) ->
   if unit == "return" then
-    (unit, -1, false, "returned", "return-step-unruled", -1)
+    (unit, index, false, "returned", "finished", 5)
   else
     let pass = index == 0 || index == 1 in
     (unit, index, pass, if pass then "passing-witness" else "recorded-mismatch",
      "finished", if pass then 9 else 1)
 in
-(chain("A9", 0), chain("A9", 6), chain("return", -1), chain("A9", 1))
+(chain("A9", 0), chain("A9", 6), chain("A9", 1),
+ map([8,9,10,11], fun i -> chain("return", i)))

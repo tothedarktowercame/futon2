@@ -13,9 +13,16 @@
 (defn- count-row? [n xs]
   (and (vector? xs) (= n (count xs)) (every? positive-count? xs)))
 
+(defn- check-cost-mass! [mass]
+  ;; The seed API returns vectors. Reject invalid inputs before arithmetic
+  ;; even when a caller bypasses the enaction entry point.
+  (when-let [reason (provisional/cost-mass-error mass)]
+    (throw (ex-info "Invalid cost mass for a likelihood column" {:status :refused :reason reason}))))
+
 (defn seed-attempt
   "Distribute the claim and its complement over costs in K4 order."
   [q cost-mass]
+  (check-cost-mass! cost-mass)
   (mapv (fn [[verdict cost]]
           (case verdict
             :passing-witness (* q (cost-mass cost))
@@ -26,6 +33,7 @@
 (defn seed-return
   "Distribute the no-verdict mass over costs in K4 order."
   [cost-mass]
+  (check-cost-mass! cost-mass)
   (mapv (fn [[verdict cost]] (if (nil? verdict) (cost-mass cost) 0))
         (:observations provisional/settings)))
 
