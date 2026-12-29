@@ -6,6 +6,14 @@
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
+(defn- classify-total [total]
+  (let [{:keys [low medium high]} (:cost-thresholds provisional/settings)]
+    (cond
+      (<= total low) :low
+      (<= total medium) :medium
+      (<= total high) :high
+      :else :over-budget)))
+
 (defn cost-class
   "Classify the measured author, judge and instrument totals using K4's
   inclusive ceilings. Missing or invalid measurements have no class."
@@ -13,13 +21,14 @@
   (when (and (map? tokens)
              (= #{:author :judge :instrument} (set (keys tokens)))
              (every? #(and (integer? %) (not (neg? %))) (vals tokens)))
-    (let [{:keys [low medium high]} (:cost-thresholds provisional/settings)
-          total (+' (:author tokens) (:judge tokens) (:instrument tokens))]
-      (cond
-        (<= total low) :low
-        (<= total medium) :medium
-        (<= total high) :high
-        :else :over-budget))))
+    (classify-total (+' (:author tokens) (:judge tokens) (:instrument tokens)))))
+
+(defn- return-cost [tokens]
+  (if (and (map? tokens) (= #{:total} (set (keys tokens))))
+    (let [total (:total tokens)]
+      (when (and (integer? total) (not (neg? total)))
+        (classify-total total)))
+    (cost-class tokens)))
 
 (defn cell-index
   "Index a verdict/cost pair in K4 order, including the no-verdict cells."
@@ -98,9 +107,10 @@
 
 (defn read-return
   "Read the empty unit's own measured tokens. A return has no hole, worker,
-  judgment or instrument. Zero measured tokens is a low-cost receipt."
+  judgment or instrument. Accept a measured total from a Return line or
+  the three in-memory totals. Zero measured tokens is a low-cost receipt."
   [table pin record receipt]
-  (let [cost (cost-class (:tokens receipt))
+  (let [cost (return-cost (:tokens receipt))
         problem (when (map? receipt) (receipt-error receipt cost :return))
         reason (cond
                  (nil? (:handed record)) :no-handed-habit
