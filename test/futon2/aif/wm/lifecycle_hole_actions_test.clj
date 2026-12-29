@@ -93,6 +93,19 @@
            (mapv (juxt :action :hole-id) (attempt-side result))))
     (is (= :refused (:status ((:return-check result) (request table "B3") "B3"))))))
 
+(deftest operator-filled-b1
+  (let [table (edited-copy #(str/replace-first % "Resolver: agent claude-67"
+                                               "Resolver: operator"))
+        result (actions/hole-actions table)]
+    (is (= :ok (:status table)))
+    (is (= :filled (get-in table [:holes 0 :typing :kind])))
+    (is (nil? (get-in result [:fill-claims "B1"])))
+    (is (not-any? #(= "B1" (:hole-id %)) (attempt-side result)))
+    (is (= [{:action :return-to-operator :hole-id "B1" :ground :operator-reserved
+             :slice :return-to-operator}]
+           (filterv #(= "B1" (:hole-id %)) (:admissible result))))
+    (is (= :valid ((:return-check result) (request table "B1") "B1")))))
+
 (deftest operator-typed-b2
   (let [table (edited-copy #(str/replace-first % #"(### Breadcrumb B2[\s\S]*?Resolver: )agent \S+"
                                                "$1operator"))
