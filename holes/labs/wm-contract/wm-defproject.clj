@@ -116,6 +116,12 @@ shows that each step did what its Lean statement says."
      {:id :D1 :layer "all" :squares "wires" :builds "one entry point with named phases; debugger stops show each square's value beside the Lean's" :demo "the entry point run on the apparatus mission" :status :sketch}
      {:id :D2 :layer "all" :squares "all" :builds "three layers in one run: select, build, fill A1" :demo "the run and the mission file it changed" :status :sketch}
      {:id :D3 :layer "all" :squares "A9" :builds "the phase advance when a phase's holes are filled (apparatus A9)" :demo "an exit line written by the run" :status :sketch}]}
+   :open-plan
+   {:written "2026-12-29T02:51Z"
+    :joe "2026-12-29: 'the open plan itself probably needs to have its own alignment layers which aren't strictly pinned to any one of these other dimensions because the open plan is what allows the different dimensions to interoperate with each other'; and the pace at which cascades are constructed is not worked out"
+    :rows-on "wip/aif-three-layers.html, section 'The open plan': O1 hole record, O2 pattern record, O3 records to particulars, O4 and O5 hand-downs, O6 and O7 pass-ups, O8 pace, O9 write-back and phase advance"
+    :unsettled ["O3: what the plan level's particulars are for a mission; nothing in Lean says" "O2: the form of the pattern record" "O8: the pace; my reading of the Lean is one plan turn per ended action run"]
+    :packets-touching ["P1" "B1" "B3b" "B4" "B5" "A5b" "C3c" "C4" "D3"]}
    :deferred [{:hole "A5" :is "old part-worked missions" :by "Joe 2026-12-29"}]}
 
   ;; --- 0. The plan being followed now (Joe 2026-12-28: "stick to that plan and help me
