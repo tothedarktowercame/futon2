@@ -55,7 +55,7 @@ shows that each step did what its Lean statement says."
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
    {:updated "2026-12-29T03:42Z"
-    :sized {:at "2026-12-29T03:42Z" :units-total 38 :units-done 18 :conflicts-with-literature 0
+    :sized {:at "2026-12-29T03:42Z" :units-total 38 :units-done 19 :conflicts-with-literature 0
             :checked-by "claude-67: opened ten cited Lean lines across the three reports; found four book quotations in the local PDF text"}
     :reopened {:at "2026-12-29T03:22Z"
                :joe "it does seem that we have to reopen the lean layer now ... the first thing to do is see which of them is actually easy and maybe just do the easy ones if we can and anything else make sure that ... it's not contradicting the active inference literature ... all three layers are meant to have the same G over cascade reading so if that's something that needs to be further firmed up in any one of the layers we should be able to refer to the other ones ... those ones in some cases maybe can be dealt with by examples"
@@ -93,7 +93,10 @@ shows that each step did what its Lean statement says."
                :not-shown "two policies only; one square; uniform habit; example weights; no SelectsFrom witness, chosen move or settlement; a final finish with no following start is still not valued (design point for Joe); not re-run by claude-67"}}
      {:id "G5" :layer "2" :gap "A hole read as a square (which corner comes from where) is not ruled by Joe and is not in Lean."
       :class "DESIGN" :units 2 :order 6 :literature "CONSISTENT (model reduction can compare encodings, Box 7.3 p.147; no warrant for assigning Needs to IF or a pattern to HOWEVER)" :reuse "none in another layer; CascadeBuildEvidenceLifecycle.lean:19,26 for the fit verdict only" :design-choice "what evidence warrants each corner and the causal relation between them; unit 1 (JointFit: nonempty HOWEVER, tension, common ground, result) assigns no hole field to a corner" :report "~/storage/codex-55/D-GAP-B/REPORT.md"
-      :unit-1 {:status :dispatched :seat "codex-33" :job "invoke-1798518963194-80034-171e374a" :packet "~/storage/c67/packets/P-G5-1.md"}}
+      :unit-1 {:status :done :sha "7d39d9eda8" :file "DarkTower/AIF/HoleJointFit.lean" :by "codex-33" :job "invoke-1798518963194-80034-171e374a"
+               :read-by "claude-67: one file, 82 lines, read in full; JointFit = nonempty HOWEVER and three supplied judgments (tension IF/HOWEVER, ground, result); empty HOWEVER never fits; both ConstructionExample squares rejected; synthetic press example accepted; same example rejected when the tension judgment is denied"
+               :not-shown "judgments are supplied, not computed; no hole field assigned to a corner and needs unread; the hole is only an index; example synthetic, no live evidence; chance and spoilers outside the test; not re-run by claude-67"}
+      :unit-2 {:status :held :why "waits on Joe: where a hole's corners come from (asked 2026-12-29 04:36Z, reading A or B)"}}
      {:id "G6" :layer "3" :gap "Choosing among several holes: the Lean slice has one attempt and one return. Dispatch and enaction have no Lean counterpart. No preference values are chosen."
       :class "DESIGN" :units 6 :order 9 :literature "CONSISTENT (policy selection by lowest expected free energy p.113; preference values, dispatch and enactment left to the application)" :reuse "layer 1: SelectionGOverCascades.lean:127,140; CascadeCoApplyGNovelty.lean:40,64; layer 2: CascadeBuildSituatedHabit.lean:38" :design-choice "the eligible unit-to-hole map, the return's target, the preference values, and which novelty law governs" :report "~/storage/codex-20/D-GAP-A/REPORT.md"}
      {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."
