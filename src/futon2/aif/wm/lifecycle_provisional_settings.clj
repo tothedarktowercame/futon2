@@ -1,0 +1,69 @@
+(ns futon2.aif.wm.lifecycle-provisional-settings
+  "One computed lifecycle step and its projection onto eligible holes."
+  (:require [futon2.aif.wm.lifecycle-hole-actions :as p4]
+            [futon2.aif.wm.lifecycle-lower-start :as lower]))
+
+(def settings
+  "PROVISIONAL — Joe, 2026-12-29:
+  “I think we could set any of these settings, whatever, and then we run it in the harness with the debugger on and if it comes back to me all the time and says, oh, there's not enough detail, well, we'll have to fix it ... rather than trying to preempt this thing by figuring out what the best values are let's see if we can get it to run at all.”"
+  (let [states [[:holds :probed] [:holds :not-probed]
+                [:fails :probed] [:fails :not-probed]]
+        observations [[:passing-witness :low] [nil :over-budget]
+                      [:recorded-mismatch :medium] [nil :low]
+                      [:passing-witness :high] [:recorded-mismatch :over-budget]
+                      [:passing-witness :medium] [nil :high]
+                      [:recorded-mismatch :low] [:passing-witness :over-budget]
+                      [nil :medium] [:recorded-mismatch :high]]
+        actions [:attempt :return-to-operator]
+        authority {:order {:states states :observations observations :actions actions}
+                   :handed-prior 1/2}]
+    {:fuel 20
+     :binding
+     {:authority authority
+      :declaration
+      (assoc authority
+             :beta-prior 1
+             :rates {:eta-a 1 :eta-c 1 :eta-e 1
+                     :omega-a 1 :omega-c 1 :omega-d 1 :omega-e 1}
+             :counts {:instrument {:holds {:passing-witness 3 :recorded-mismatch 1}
+                                   :fails {:passing-witness 1 :recorded-mismatch 2}}
+                      :attempt-cost {:low 2 :medium 3 :high 5 :over-budget 7}
+                      :return-cost {:low 1 :medium 2 :high 3 :over-budget 4}
+                      :leak 1/10
+                      :preference (zipmap observations [5 1 9 2 7 12 6 3 10 8 4 11])
+                      :d (zipmap states (repeat 1))
+                      :e (zipmap (mapv vector actions) (repeat 1))})}}))
+
+(defn- project [result targets missing multiple]
+  (case (count targets)
+    0 (assoc result :status :refused :reason missing)
+    1 (assoc result :hole (first targets))
+    (assoc result :status :refused :reason multiple :hole-ids (mapv :hole-id targets))))
+
+(defn- compute-step [by-slice]
+  (let [{:keys [binding fuel]} settings
+        {:keys [status decision model-input result] :as trace}
+        (lower/lower-start binding {:kind :nothing} fuel)]
+    (if (= :selected status)
+      (let [state (:state result)
+            actions (:actions model-input)
+            policies (mapv #(mapv actions %) (:policies state))
+            posterior (zipmap policies (get-in state [:posterior-enclosure :posterior]))
+            action (actions (:action decision))]
+        (project {:status status :posterior posterior :action action}
+                 (by-slice action) :no-reserved-hole :multiple-reserved-holes))
+      trace)))
+
+(defn mission-step
+  "Read a mission through P1 and P4. A singleton attempt supplies the claim.
+  Return stock policy intervals keyed by action sequences, the selected slice
+  action and its eligible hole. Keep the decision when projection is ambiguous."
+  [path]
+  (let [{:keys [admissible] :as eligibility} (p4/hole-actions path)]
+    (if (= :refused (:status eligibility))
+      eligibility
+      (let [by-slice (group-by :slice admissible)
+            attempts (:attempt by-slice)]
+        (if (= 1 (count attempts))
+          (compute-step by-slice)
+          (project {} attempts :no-attempt :multiple-attempts))))))
