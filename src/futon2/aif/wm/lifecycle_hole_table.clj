@@ -36,12 +36,21 @@
     (= "Scope: in scope" text) :in-scope
     (re-matches #"Scope: set aside(?:\s+\S.*)?" (or text "")) :set-aside))
 
+(defn- belief-value [text]
+  (when-let [[_ p q] (re-matches #"Belief: (-?[0-9]+)(?:/([0-9]+))?" text)]
+    (cond
+      (nil? q) (bigint p)
+      (pos? (bigint q)) (/ (bigint p) (bigint q)))))
+
 (defn- read-block [[heading & body :as block] seen]
   (let [{:keys [line text start-byte]} heading
         [_ id state name] (re-matches #"### Breadcrumb (\S+) — (\S+) — (\S.*)" text)
         resolvers (labelled body "Resolver")
         scopes (labelled body "Scope")
         statements (labelled body "Statement")
+        beliefs (labelled body "Belief")
+        belief-text (:text (first beliefs))
+        belief (when belief-text (belief-value belief-text))
         r (resolver (:text (first resolvers)))
         s (scope (:text (first scopes)))
         statement (second (re-matches #"Statement: (\S.*)" (or (:text (first statements)) "")))]
@@ -58,10 +67,14 @@
       (and (not= state "untyped") (empty? statements)) (refusal :missing-statement line)
       (and (seq statements) (or (nil? statement) (next statements)))
       (refusal :malformed-statement (:line (first statements)))
+      (next beliefs) (refusal :duplicate-belief (:line (first beliefs)))
+      (and (seq beliefs) (nil? belief)) (refusal :malformed-belief (:line (first beliefs)))
+      (and belief (not (<= 0 belief 1))) (refusal :belief-out-of-range (:line (first beliefs)))
       :else
-      {:id id :name name :resolver r :scope s
-       :typing (cond-> {:kind (keyword state)} statement (assoc :statement statement))
-       :span {:start-byte start-byte :end-byte (:end-byte (last block))}})))
+      (cond-> {:id id :name name :resolver r :scope s
+               :typing (cond-> {:kind (keyword state)} statement (assoc :statement statement))
+               :span {:start-byte start-byte :end-byte (:end-byte (last block))}}
+        belief (assoc :belief belief)))))
 
 (defn read-hole-table
   "Return the complete table or the first refusal. Missing fields cite the
