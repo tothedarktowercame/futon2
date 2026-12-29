@@ -73,7 +73,10 @@ shows that each step did what its Lean statement says."
      {:id "G4" :layer "2" :gap "Squares 4 7 8 9 have only the general rule; the one example sets every preference to 1 and novelty to 0. The predicted finish is a supplied parameter (CascadeBuildSituatedState.lean:50)."}
      {:id "G5" :layer "2" :gap "A hole read as a square (which corner comes from where) is not ruled by Joe and is not in Lean."}
      {:id "G6" :layer "3" :gap "Choosing among several holes: the Lean slice has one attempt and one return. Dispatch and enaction have no Lean counterpart. No preference values are chosen."}
-     {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."}
+     {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."
+      :class "EASY" :units 2 :literature "NOT FOUND (our own record keeping)"
+      :unit-1 {:status :done :sha "8de06e5c2b" :file "DarkTower/WarMachine/LifecycleHoleRows.lean" :by "codex-41" :read-by "claude-67: one file, 102 lines; A1 A5 A9 values match the mission file; no rule reads needs"}
+      :unit-2 {:status :dispatched :what "StrictStep and CanWork, without needs"}}
      {:id "G8" :layer "joins" :gap "The situated run is two-level. The three-level record uses the older first-state boundary (D-LEAN-FINAL). No run joins all three layers."}
      {:id "G9" :layer "open plan" :gap "Rows O1 to O9 (what the layers share, and the pace of plan turns) have no Lean."}
      {:id "G10" :layer "exits" :gap "Joe 2026-12-29: work leads to a bid to exit; the judgment is a separate act from outside the work. Lean checks supplied evidence and has neither."}
