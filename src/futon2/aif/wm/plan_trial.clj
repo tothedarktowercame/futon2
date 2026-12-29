@@ -139,8 +139,18 @@
            :phase phase :stop (:stop state) :test-values test-values
            :trial state)))
 
+(defn score-step
+  "Read one supplied finish on the kept trial. Return the engine step result."
+  [state]
+  (let [finish (get (:finishes state) (:t state))
+        likelihood (point-message-likelihood (get-in state [:model :states]) finish
+                                             (get-in state [:plan :leak]))]
+    (if (= :refused (:status likelihood))
+      likelihood
+      (trial/step 8 state (generic/received :soft likelihood)))))
+
 (defn- score-prefix [trial]
-  (let [{:keys [plan-fuel leak]} (:plan trial)]
+  (let [{:keys [plan-fuel]} (:plan trial)]
     (loop [state trial remaining plan-fuel]
       (cond
         (not= :ok (:status state)) state
@@ -150,14 +160,10 @@
         (>= (:t state) (count (:finishes state)))
         {:status :refused :reason :missing-plan-evidence :trial state}
         :else
-        (let [finish (get (:finishes state) (:t state))
-              likelihood (point-message-likelihood (get-in state [:model :states]) finish leak)]
-          (if (= :refused (:status likelihood))
-            likelihood
-            (let [result (trial/step 8 state (generic/received :soft likelihood))]
-              (if (= :ok (:status result))
-                (recur (:state result) (dec remaining))
-                result))))))))
+        (let [result (score-step state)]
+          (if (= :ok (:status result))
+            (recur (:state result) (dec remaining))
+            result))))))
 
 (defn plan-choice
   "Score supplied point messages (SituatedPlanScores.lean:15–58). Keep
