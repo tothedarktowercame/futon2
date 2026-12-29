@@ -63,6 +63,37 @@ shows that each step did what its Lean statement says."
      {:id :P-d :is "the three layers in one run on one live mission (apparatus mission, the unit 'fill A1')" :shows "the run, and the mission file changed by it"}]
     :alignment "as before: the Hazel room and crosswalk per square (wm-lifecycle-click-v1.hz is the one that exists for this path); Lean is the authority, Clojure conforms"
     :order "the survey decides where each layer starts; nothing is rebuilt that the survey finds working on live data"}
+   :packets
+   {:written "2026-12-29T02:32Z"
+    :joe "2026-12-29: 'in effect there is no aligned engine, so all of this needs work'; 'break this down into build packets or at least the sketch of build packets'; done with Hazel: 'point out what is the specification in Lean and indicate what, if any, Clojure exists'; 'hand this whole thing to Codex and have it work through it end to end ... with demos appearing and validation appearing as we go'; 'we may have to leave out the Axolotl stuff'"
+    :each-packet-carries ["the Lean declarations it implements" "a Hazel room and crosswalk entry (hazel-lean-crosswalk-v2.edn form)" "the Clojure, with what exists today from ~/storage/c71/GUIDE-1/cells.md" "a test comparing Clojure and Lean values on the same input" "its live count" "the demo named in the row, kept under ~/storage"]
+    :not-required "Axolotl verification of the generic engine"
+    :squares-are "the numbered rows of wip/aif-three-layers.html"
+    :rows
+    [
+     {:id :A1 :layer "3" :squares "4 5 6" :builds "settings: preference puts a passing check at low cost first (the provisional numbers rate a mismatch at high cost higher)" :demo "the same step on B2 with the corrected numbers" :status :sketch}
+     {:id :A2 :layer "3" :squares "1 7" :builds "the hole enters the calculation: its own belief, read from its record" :demo "two holes with different beliefs give different posteriors" :status :sketch}
+     {:id :A3 :layer "3" :squares "10" :builds "enaction: an attempt sends the work to one seat and the check to another; a return puts one question" :demo "a job id and a verdict from a second seat, on B2" :status :sketch}
+     {:id :A4 :layer "3" :squares "2" :builds "observation: the verdict and the measured token cost become the click record" :demo "the record for the B2 attempt" :status :sketch}
+     {:id :A5 :layer "3" :squares "12" :builds "write back: belief updated from the verdict; the hole's heading and record changed in the mission file" :demo "the mission file diff" :status :sketch}
+     {:id :A6 :layer "3" :squares "13" :builds "learning: counts for the check's reliability and the costs updated and kept" :demo "counts before and after" :status :sketch}
+     {:id :A7 :layer "3" :squares "all" :builds "layer 3 stepped on B2 under the debugger, one stop per square" :demo "the stepped run, kept with input shas" :status :sketch}
+     {:id :B1 :layer "2" :squares "1 3" :builds "hole moves as squares: IF from Needs and state, THEN from the statement" :demo "the squares of the apparatus mission" :status :sketch}
+     {:id :B2 :layer "2" :squares "4" :builds "preference over holes filled and phases exited" :demo "the preference for the apparatus mission" :status :sketch}
+     {:id :B3 :layer "2" :squares "7 8 9" :builds "the plan-level trial over cascades of those squares, on the generic engine" :demo "G per cascade; fill A1 first" :status :sketch}
+     {:id :B4 :layer "2" :squares "10 11" :builds "action and hand-down: add a square or hand over one unit with the start" :demo "the unit handed down" :status :sketch}
+     {:id :B5 :layer "2" :squares "12" :builds "join: layer 3's last estimate read as evidence that the hole is filled" :demo "the belief after one fill" :status :sketch}
+     {:id :B6 :layer "2" :squares "13" :builds "learning over squares" :demo "counts before and after" :status :sketch}
+     {:id :B7 :layer "2" :squares "unit" :builds "the move that gives a hole its statement: proposal, verdict from another seat (apparatus A4)" :demo "A2 given a statement" :status :sketch}
+     {:id :B8 :layer "2" :squares "unit" :builds "fitted patterns supply BECAUSE and HOWEVER (apparatus A1, A2, A3, A6)" :demo "one hole square with four corners" :status :sketch}
+     {:id :B9 :layer "2" :squares "all" :builds "layer 2 stepped on the apparatus mission" :demo "the stepped run" :status :sketch}
+     {:id :C1 :layer "1" :squares "2" :builds "observation of the live mission field; why 189 of 377 are refused" :demo "the count with reasons" :status :sketch}
+     {:id :C2 :layer "1" :squares "3 4 5" :builds "ways of selecting, the benefit reading as preference (apparatus A7), habit: carried over from the older runner" :demo "the candidates and their preferences" :status :sketch}
+     {:id :C3 :layer "1" :squares "1 7 8 9 10 11" :builds "the selection trial on the generic engine; hand-down is the mission's hole table" :demo "a mission selected with its reason" :status :sketch}
+     {:id :C4 :layer "1" :squares "12 13" :builds "join and learning" :demo "counts before and after" :status :sketch}
+     {:id :D1 :layer "all" :squares "wires" :builds "one entry point with named phases; debugger stops show each square's value beside the Lean's" :demo "the entry point run on the apparatus mission" :status :sketch}
+     {:id :D2 :layer "all" :squares "all" :builds "three layers in one run: select, build, fill A1" :demo "the run and the mission file it changed" :status :sketch}
+     {:id :D3 :layer "all" :squares "A9" :builds "the phase advance when a phase's holes are filled (apparatus A9)" :demo "an exit line written by the run" :status :sketch}]}
    :deferred [{:hole "A5" :is "old part-worked missions" :by "Joe 2026-12-29"}]}
 
   ;; --- 0. The plan being followed now (Joe 2026-12-28: "stick to that plan and help me
