@@ -24,7 +24,7 @@
   "Read-only K3/K5 path. Keep the original decision and its source metadata."
   [table pin handed above judge]
   (let [decision (choice/mission-step table pin handed)]
-    (if (#{:selected :selected-tied} (:status decision))
+    (if (= :selected (:status decision))
       (let [record (dispatch/dispatch table pin handed decision above judge)]
         (if (= :refused (:status record))
           record
@@ -106,7 +106,10 @@
                 :dispatch dispatch :before snapshot :after after :seen seen :up up}
         result (merge chain effect)]
     (if (enaction-ok? effect)
-      (let [finished (assoc result :finish (step/observe-and-finish decision checked))]
+      (let [outcome (step/observe-and-finish decision checked)
+            finished (if (:record outcome)
+                       (assoc result :finish (:record outcome) :enacted (:enacted outcome))
+                       (assoc result :finish outcome))]
         (if seen
           (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
             (assoc finished :claim (claim/claim-posterior (:belief row) checked)))

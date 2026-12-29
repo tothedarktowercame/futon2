@@ -235,7 +235,8 @@
           {:path "DarkTower/WarMachine/LifecycleHoleChoice.lean"
            :declarations ["trial" "forecast"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-choice choice retains the active trial. The lifecycle-hole-step observe-and-finish feeds the checked payload index to that trial and returns its record or refusal."
-   :reductions ["The room displays the supplied A9 forecast and its outcome estimates. The generic engine computes the Clojure records. The turn perception claim uses a separate instrument model. A plan return has no ruled second receipt."]}
+   :reductions ["The room displays the supplied A9 forecast and its outcome estimates. The generic engine computes the Clojure records. The turn perception claim uses a separate instrument model. A plan return has no ruled second receipt."
+                "In a certified tie the engine record's :action is the engine's first tied index and is not the enacted unit. The WM decision's :unit and K12's :enacted give the enacted unit. The engine record is retained unchanged under :record. Per DarkTower/AIF/Turn.lean:35,63–71,167 the executed action reaches the trial only through the observation."]}
   {:id :lifecycle-hole-novelty
    :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
            :sha256 "e1181767ee926fad26ef1d5673a2019da816083e1886ee6a8d030247f46c55b4"}
@@ -308,7 +309,7 @@
    :reductions ["The room uses supplied post-A1 targets, positive habit support, seat identities and prepared observations. Ties require a separate selection rule. Agency delivery, onward hand-off and write-back are outside this check."]}
   {:id :lifecycle-hole-choice
    :hazel {:path "wm-lifecycle-hole-choice-v1.hz"
-           :sha256 "5a7f4658dae9d91b48b51a555320b5c44ec6cf7fca6c43bed63ebb7668421550"}
+           :sha256 "7ab53e412e5bb5b72d2e02a97c87f1cead8a06fe9f4d87108ca53077c11dd55f"}
    :lean [{:path "DarkTower/WarMachine/LifecycleHoleAttemptModel.lean"
            :declarations ["provisionalPreference" "Claim" "AttemptModel" "attempt" "returning"
                           "model" "Example.fourModel" "Example.nineModel" "Example.returnModel"
@@ -318,7 +319,10 @@
                           "returnG" "order" "beatsReturn" "W" "pick" "excluded"
                           "chosen" "swapped" "tied" "biased"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-choice vars model, risk, weight and choice use the owner's belief, the twelve-cell preference and the generic one-step trial. The empty unit returns to the plan."
-   :reductions ["The room uses supplied claims and habit on the post-A1 fixture, with fixed verdict costs, zero novelty and beta one. Its floating-point comparison of the three weights illustrates the examples. The Clojure trial uses rational enclosures and certified ties."]}
+   :reductions ["The room uses supplied claims and habit on the post-A1 fixture, with fixed verdict costs, zero novelty and beta one. Its floating-point comparison of the three weights illustrates the examples. The Clojure trial uses rational enclosures and certified ties."
+                "Lean permits any picked unit; runtime fixes file order; this is a convention and carries no preference. The habit is the place where a real preference between tied holes belongs."
+                "Only :selected-tied uses :file-order, with attempts before return. The decision retains :tied and the chosen :unit. An uncertified overlap stays :indeterminate and cannot be enacted."
+                "In a certified tie the engine record's :action is the engine's first tied index and is not the enacted unit. The WM decision's :unit and K12's :enacted give the enacted unit. Per DarkTower/AIF/Turn.lean:35,63–71,167 the executed action reaches the trial only through the observation."]}
   {:id :lifecycle-hole-candidates
    :hazel {:path "wm-lifecycle-hole-candidates-v1.hz"
            :sha256 "eee09b45a6b732d791da9616edffe9a8474ffd28b0d0ad9b0cd7a5df00c64bed"}

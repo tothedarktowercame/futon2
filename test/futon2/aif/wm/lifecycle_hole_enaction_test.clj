@@ -167,4 +167,4 @@
           (is (= reason (:reason (refusal path habit above seen line))))))))
   (fixture/with-copy (post-text)
     (fn [path]
-      (is (= :tied-selection (:reason (refusal path both "plan" passing fixture/stamped)))))))
+      (is (= :wrong-hole (:reason (refusal path both "plan" passing fixture/stamped)))))))

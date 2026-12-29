@@ -66,19 +66,30 @@
      :novelty (vec (repeat n (vec (repeat n 0))))
      :horizon 1 :beta-prior beta :delta-beta delta-beta}))
 
-(defn- decision [units {:keys [status action actions candidates witness reason]}]
+(defn- selected [unit witness]
+  {:status :selected :witness witness :unit unit
+   :action (if (empty? unit) :return :attempt)})
+
+(defn- decision [table models units {:keys [status action actions candidates witness reason]}]
   (case status
-    :selected (let [unit (units action)]
-                {:status status :witness witness :unit unit
-                 :action (if (empty? unit) :return :attempt)})
-    :selected-tied {:status status :witness witness :units (mapv units actions)}
+    :selected (selected (units action) witness)
+    :selected-tied
+    (let [tied (mapv units actions)
+          order (zipmap (map :id (:holes table)) (range))
+          ;; The empty unit follows all breadcrumb rows. Keep engine order
+          ;; between aliases of the same hole.
+          rank #(get order (get-in models [% :hole]) (count order))
+          unit (first (sort-by rank tied))]
+      (assoc (selected unit witness) :tied tied :tie-rule :file-order))
     :indeterminate {:status status :reason reason :candidates (mapv units candidates)}))
 
 (defn choice
   "Run the generic horizon-one trial. A missing claim refuses the unit and
   the choice rather than silently dropping a positive handed weight. Zero
   weight units outside Candidates have zero mass and no model. Keep the
-  exact active state and bind the decision to its inputs for step one."
+  exact active state and bind the decision to its inputs for step one.
+  A certified tie keeps all leaders and chooses the first attempt in
+  breadcrumb order. An indeterminate overlap stays indeterminate."
   [table pin handed]
   (let [offered (candidates/candidates table pin handed)
         units (vec offered)
@@ -92,7 +103,7 @@
                      started)]
         (if (= :ok (:status result))
           (let [{:keys [action G precision] :as active} (:state result)
-                selected (decision units action)
+                selected (decision table models units action)
                 zero-masses (into {} (for [[unit w] handed :when (zero? w)]
                                        [unit {:lo 0 :hi 0}]))]
             (with-meta

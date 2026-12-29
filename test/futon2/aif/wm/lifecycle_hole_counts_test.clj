@@ -4,7 +4,9 @@
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.transcendental :as trans]
             [futon2.aif.generic.trial :as trial]
+            [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-counts :as counts]
+            [futon2.aif.wm.lifecycle-hole-step :as step]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
 (def pass [:passing-witness :low])
@@ -109,6 +111,12 @@
   (let [m (counts/count-model (supplied false 10))
         state (run-step m)
         [return a b] (:G state)]
+    (let [selection (:action state)
+          decision (#'choice/decision nil nil [#{} #{:A} #{:B}] selection)]
+      (is (= :indeterminate (:status selection) (:status decision)))
+      (is (= :action-masses-overlap (:reason decision)))
+      (is (not-any? #(contains? decision %) [:unit :tied :tie-rule]))
+      (is (= :no-single-selection (:reason (step/observe-and-finish decision nil)))))
     (is (= a b))
     (is (< (:hi a) (:lo return)))
     (is (not= (belief/rollout-state m [1] 1) (belief/rollout-state m [2] 1)))

@@ -22,12 +22,23 @@ let pick = fun (a, b, ratio) ->
   map(filter(weights, fun (_, w) -> w >=. best), fun (id, _) -> id)
 in
 let high = 3.0 /. 4.0 in
+let fileOrder = fun (rows, tied) ->
+  let ordered = filter(rows @ ["return"], fun id ->
+    fold_left(tied, fun (found, unit) -> found || unit == id, false))
+  in case ordered
+     | first :: _ => Some(first)
+     | [] => None
+     end
+in
+let tied = pick((high, high, 1.0)) in
 let low = 1.0 /. 4.0 in
 let g4 = risk(attempt(high)) in
 let g9 = risk(attempt(low)) in
 let gr = risk(returning) in
 let ratio = exp(g9 -. g4) +. 1.0 in
 ((g4, g9, gr), g4 <. g9 && g9 <. gr,
- pick((high, low, 1.0)), pick((low, high, 1.0)), pick((high, high, 1.0)),
+ pick((high, low, 1.0)), pick((low, high, 1.0)), tied,
+ fileOrder((["A4", "A9"], tied)), fileOrder((["A9", "A4"], tied)),
+ fileOrder((["A4", "A9"], ["return", "A9"])),
  pick((high, low, ratio)), pick((high, low, 0.0)),
  model((["A4", "A9"], 1.0, high)), model((["A9"], 0.0, low)))

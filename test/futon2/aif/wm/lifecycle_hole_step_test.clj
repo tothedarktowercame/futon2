@@ -28,7 +28,7 @@
                                            (reset! finished [state result])
                                            result))]
               (let [decision (choice/choice table pin (:handed dispatch))
-                    record (step/observe-and-finish decision checked)
+                    {:keys [record enacted]} (step/observe-and-finish decision checked)
                     [[_ first-input active] [continued next-input stopped]] @calls
                     [finish-input result] @finished
                     said {:kind :said :value index}]
@@ -41,6 +41,7 @@
                 (is (= said next-input))
                 (is (identical? stopped finish-input))
                 (is (identical? (:record result) record))
+                (is (= (:unit decision) enacted))
                 (is (= :valid (get-in result [:verdict :run])))
                 (is (= 1 (:stop record)))
                 (is (= [first-input said] (:rcv record)))
@@ -57,7 +58,7 @@
                                                   #(vec (reverse %)))]
         (let [decision (choice/choice table pin (:handed dispatch))
               checked (observation/read-observation table pin dispatch fixture/passing)
-              result (step/observe-and-finish decision checked)]
+              result (:record (step/observe-and-finish decision checked))]
           (is (= 11 (:index checked)))
           (is (= {:kind :said :value (:index checked)} (get-in result [:rcv 1])))
           (is (= 1 (get-in result [:step 1 :stateEstimate (:index checked)]))))))))
@@ -86,10 +87,11 @@
             returning (choice/choice table pin fixture/only-return)
             checked (observation/read-observation table pin dispatch fixture/passing)
             refused (observation/read-observation table pin dispatch (dissoc fixture/passing :instrument))]
-        (is (= :selected-tied (:status tied)))
+        (is (= :selected (:status tied)))
+        (is (= :stale-decision (:reason (step/observe-and-finish tied checked))))
         (is (= :return (:action returning)))
         (is (= :return-step-unruled (:reason (step/observe-and-finish returning nil))))
-        (doseq [ambiguous [tied {:status :indeterminate}]]
+        (doseq [ambiguous [{:status :selected-tied :units (:tied tied)} {:status :indeterminate}]]
           (is (= :no-single-selection (:reason (step/observe-and-finish ambiguous checked)))))
         (is (= :invalid-instrument (:reason refused)))
         (is (identical? refused (step/observe-and-finish decision refused)))
