@@ -417,6 +417,27 @@
    :reductions ["Pure supplied inputs. The caller provides the start, partial build, verdicts and state-dependent reader distributions. There is no live plan turn record."
                 "The constructor refuses a missing or unexpected verdict when its timing gives zero mass. Could-not-say is a present verdict."
                 "No Hazel room. The Clojure tests check the transition sequences, exact likelihoods and zero-mass cases directly. A second display of the same values adds no check."]}
+  {:id :plan-situated-model
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/CascadeBuild.lean"
+           :declarations ["Partial" "Phase" "start" "step" "BuildState" "Hidden" "Verdict"
+                          "Readers" "Readers.fitA" "Readers.reviewA"]}
+          {:path "DarkTower/AIF/CascadeBuildSituatedState.lean"
+           :declarations ["SituatedBuildState" "EndPrediction" "situatedBuildKernel"
+                          "situatedBuildKernel_rowsum" "situatedBuildKernel_start"]}
+          {:path "DarkTower/AIF/CascadeBuildSituatedOutcome.lean"
+           :declarations ["SituatedSnapshot" "SituatedOpenOutcome" "Readers.situatedOpenA"
+                          "Readers.situatedOpenA_snapshot_of_pos" "Readers.situatedOpenA_sum"
+                          "Readers.situatedOpenA_finish_irrelevant"]}
+          {:path "DarkTower/AIF/CascadeBuildSituatedModel.lean"
+           :declarations ["Readers.situatedOpenModel" "Readers.situatedOpenModel_q₀_start"
+                          "Readers.situatedOpenModel_B" "Readers.situatedOpenModel_A"
+                          "Readers.situatedOpenModelFixture"]}]
+   :preserves "futon2.aif.wm.plan-situated-model constructs A[state][outcome], B[move][source][destination] and D on supplied inputs. The old finish is the new start for Q at the stepped partial."
+   :reductions ["Pure supplied facts, squares, start, prediction and constant reader distributions. X Unit, J empty, uniform fit bits and full products are provisional (claude-67, 2026-12-29, pending Joe). Refuse over the explicit state capacity before allocation."
+                "The one :in-effect setting is 1. This makes cascadeStep deterministic, leaving only fit bits uncertain in Hidden. A mixture over policies and the verdict readers can still be stochastic. Lean gives no link between inEffect and the layer-3 passing probability."
+                "The test uses the S3 fixture's 1/8 hidden mass for its named q0 values. The Unit model has 1/4 per hidden assignment with two squares. UniformFixture is confined to the test."
+                "No Hazel room. The Clojure checks enumerate the full products and sum every indexed row."]}
   {:id :mission-candidates
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/SelectionMissionNeeds.lean"
