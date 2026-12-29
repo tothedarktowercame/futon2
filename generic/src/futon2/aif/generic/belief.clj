@@ -12,11 +12,20 @@
   The latter definitions are generic arithmetic despite their source path;
   this namespace gives them no domain-specific meaning.")
 
+(defn- distribution? [xs n]
+  (and (vector? xs) (= n (count xs))
+       (every? #(and (number? %) (>= % 0)) xs)
+       (= 1 (reduce + 0 xs))))
+
 (defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.predictedState"} predicted-state
   "Push a Fin n-indexed rational belief through a Fin n by Fin n transition;
-  ratios represent ℚ embedded in the Lean ℝ."
+  ratios represent ℚ embedded in the Lean ℝ. B-u stores each stochastic
+  column by source state, so B-u[s][s-prime] = P(s-prime | s, u)."
   [B-u p]
-  {:pre [(vector? B-u) (vector? p) (every? number? p)]
+  {:pre [(vector? B-u) (vector? p) (every? number? p)
+         (distribution? p (count p))
+         (= (count B-u) (count p))
+         (every? #(distribution? % (count p)) B-u)]
    :post [(vector? %) (= (count p) (count %)) (= 1 (reduce + 0 %))]}
   (mapv (fn [s-prime]
           (reduce + 0 (map-indexed (fn [s mass] (* mass (get-in B-u [s s-prime]))) p)))

@@ -18,8 +18,29 @@
 
 (deftest add-interval-guards-nonnumeric-endpoints
   (is (= {:lo 4 :hi 6} (add-interval* {:lo 1 :hi 2} {:lo 3 :hi 4})))
-  (is (= :invalid-interval
-         (ex-reason #(add-interval* {:lo "1" :hi 2} {:lo 3 :hi 4})))))
+  (is (thrown-with-msg? AssertionError #"exact-rational\?"
+                        (add-interval* {:lo "1" :hi 2} {:lo 3 :hi 4}))))
+
+(deftest add-interval-requires-ordered-operands
+  (let [point {:lo 0 :hi 0} reversed {:lo 2 :hi 1}]
+    (is (thrown-with-msg? AssertionError #":lo a" (t/add-interval reversed point)))
+    (is (thrown-with-msg? AssertionError #":lo b" (t/add-interval point reversed)))
+    (is (= point (t/add-interval point point)))
+    (is (= {:lo 1/3 :hi 2/3} (t/add-interval point {:lo 1/3 :hi 2/3})))))
+
+(deftest entropy-requires-nonnegative-mass
+  (is (thrown-with-msg? AssertionError #"every\?.*probabilities" (t/entropy 0 [-1 2])))
+  (is (= [0 0] ((juxt :lo :hi) (t/entropy 0 [1 0])))))
+
+(deftest kl-top-requires-matched-numeric-vectors
+  (is (thrown-with-msg? AssertionError #"vector\? q" (#'t/kl-top? '(1) [0])))
+  (is (thrown-with-msg? AssertionError #"vector\? c" (#'t/kl-top? [1] '(0))))
+  (is (thrown-with-msg? AssertionError #"count q.*count c" (#'t/kl-top? [1] [])))
+  (is (thrown-with-msg? AssertionError #"seq q" (#'t/kl-top? [] [])))
+  (is (thrown-with-msg? AssertionError #"number\? q" (#'t/kl-top? ["1"] [0])))
+  (is (thrown-with-msg? AssertionError #"number\? c" (#'t/kl-top? [1] [nil])))
+  (is (true? (#'t/kl-top? [1] [0])))
+  (is (false? (#'t/kl-top? [0 1] [0 1]))))
 
 (deftest scale-interval-guards-nonnumeric-endpoints
   (is (= {:lo 2 :hi 4} (scale-interval* 2 {:lo 1 :hi 2})))

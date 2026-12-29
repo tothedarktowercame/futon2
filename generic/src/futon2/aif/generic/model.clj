@@ -39,7 +39,8 @@
 (defn ^{:spec/lean "DarkTower.AIF.Preference"} preference-at
   "Return C at natural step TAU under the declared :repeat-last reduction."
   [model tau]
-  {:pre [(map? model) (int? tau) (>= tau 0)]
+  {:pre [(map? model) (int? tau) (>= tau 0)
+         (vector? (:C model)) (every? vector? (:C model))]
    :post [(or (nil? %) (vector? %))]}
   (when (and (= :repeat-last (:preference-extension model))
              (integer? tau) (not (neg? tau)) (seq (:C model)))

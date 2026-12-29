@@ -87,7 +87,8 @@
          (= (count lik) (count prior) (count q))
          (every? number? lik) (every? number? prior) (every? number? q)
          (every? exact-rational? lik) (every? exact-rational? prior)
-         (every? exact-rational? q)]
+         (every? exact-rational? q)
+         (every? #(>= % 0) q) (every? #(>= % 0) prior) (every? #(>= % 0) lik)]
    :post [(map? %)]}
   (if (zero-joint-on-support? lik prior q)
     (top-result fuel)

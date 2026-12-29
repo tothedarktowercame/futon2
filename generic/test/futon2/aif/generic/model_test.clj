@@ -4,6 +4,14 @@
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]))
 
+(deftest preference-at-requires-vector-rows
+  (let [model {:preference-extension :repeat-last}]
+    (is (thrown-with-msg? AssertionError #"every\? vector\?" (model/preference-at (assoc model :C [7]) 0)))
+    (doseq [c [3 "abc"]]
+      (is (thrown-with-msg? AssertionError #"vector\? \(:C model\)" (model/preference-at (assoc model :C c) 0))))
+    (is (= [0 1] (model/preference-at (assoc model :C [[1 0] [0 1]]) 3)))
+    (is (nil? (model/preference-at (assoc model :C []) 0)))))
+
 (def valid-model
   {:states [:cold :warm]
    :observations [:dark :light]

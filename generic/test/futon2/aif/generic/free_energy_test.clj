@@ -102,6 +102,15 @@
             (is (= (pr-str expected) (pr-str (free-energy/variational-free-energy fuel lik prior q))))
             (is (= (mapv (fn [x] [fuel (class x) x]) expected-xs) @calls))))))))
 
+(deftest variational-free-energy-requires-nonnegative-inputs
+  (is (thrown-with-msg? AssertionError #"every\?.* q\)"
+                        (free-energy/variational-free-energy 0 [1] [1] [-1])))
+  (is (thrown-with-msg? AssertionError #"every\?.* prior\)"
+                        (free-energy/variational-free-energy 0 [1] [-1] [1])))
+  (is (thrown-with-msg? AssertionError #"every\?.* lik\)"
+                        (free-energy/variational-free-energy 0 [-1] [1] [1])))
+  (is (= [false 0 0] ((juxt :top :lo :hi) (free-energy/variational-free-energy 0 [1] [1] [1])))))
+
 (deftest positive-posterior-on-zero-joint-is-top
   (is (= true (:top (free-energy/variational-free-energy
                      20 [1 0] [1/2 1/2] [1/2 1/2]))))
