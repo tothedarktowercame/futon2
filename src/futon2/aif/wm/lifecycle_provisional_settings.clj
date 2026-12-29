@@ -13,6 +13,8 @@
   (claude-67). Fit lines supply neither field.
   The plan preference weights are provisional (claude-67, 2026-12-29,
   B2). The higher weight applies when the visible start holds every want.
+  The provisional E1 base weight is 1 for every one-step hole policy,
+  including return (claude-67, 2026-12-29, G17 :rulings-for-K54).
 
   The plan settings are provisional (claude-67, 2026-12-29, B2d).
   T2 = 2 gives the two supported policies of SituatedPlanSeparation
@@ -40,6 +42,7 @@
      :spoiled-by #{}
      :in-effect 1
      :plan-preference {:high 2 :low 1}
+     :E1 1
      :plan {:beta2-prior 1
             :delta-beta 1/1000
             :T2 2
