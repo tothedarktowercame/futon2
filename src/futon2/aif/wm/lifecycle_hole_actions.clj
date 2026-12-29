@@ -21,10 +21,10 @@
 (defn- admissible-action [{:keys [id resolver typing]}]
   (let [kind (:kind typing)]
     (cond
-      (= :filled kind) nil
       (= :operator (:kind resolver))
       {:action :return-to-operator :hole-id id :ground :operator-reserved
        :slice :return-to-operator}
+      (= :filled kind) nil
       (= :typed kind)
       {:action :attempt-fill :hole-id id :statement (:statement typing) :slice :attempt}
       (= :untyped kind)
