@@ -172,7 +172,7 @@
   "Explicit version of the mission status/gate classification rules. Change
    this value whenever those rules change; its digest is retained with every
    derived mission record so unchanged source files are reclassified."
-  "mission-classifier-v3-source-contract-census")
+  "mission-classifier-v4-explicit-gate-label")
 
 (def mission-classifier-sha256
   (sha256-text mission-classifier-version))
