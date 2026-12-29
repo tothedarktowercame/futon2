@@ -292,6 +292,14 @@
                           "Examples.return_changed"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars select-dispatch, enaction-ok? and enact! join the selected unit, forecast, assignment, observation, row effect and upward message with unchanged exits."
    :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. No Agency delivery, next plan turn or count update is modelled."]}
+  {:id :lifecycle-hole-lines
+   :hazel nil
+   :lean nil
+   :preserves "The futon2.aif.wm.lifecycle-hole-lines vars render, parse-line, read-lines and line->inputs round-trip checked Observation, Return and NoVerdict receipts with their handed dispatch and pinned bytes."
+   :reductions ["The line syntax comes from futon0 holes/missions/M-mission-apparatus.md at c0e2b14865f1be65400c1d7796fecefa373e50e6, lines 721–775. There is no Lean syntax unit. The K10 readers check the content against LifecycleTurn.HoleObservation, LifecycleTurn.ClickReceived and LifecycleHoleNoVerdict.Record as cited in the observation, step and no-verdict entries."
+                "The caller supplies pinned text. Replay checks its SHA-256 and uses hole ids as indices. Rendering resolves symbolic indices through the checked pin. The line carries positive weights only. The caller verifies the commit and supplies the corresponding bytes."
+                "Return lines carry one measured total. K10 read-return accepts {:total n} and uses the same K4 thresholds as the split totals. Observations and failed attempts still require author, judge and instrument counts."
+                "There is no Hazel room. The Clojure tests directly exercise UTF-8 P1 readings, the dispatch binding and all three K10 readers. A separate display of the strings would add no check."]}
   {:id :lifecycle-hole-no-verdict
    :hazel {:path "wm-lifecycle-hole-no-verdict-v1.hz"
            :sha256 "29f4259b470a23930965afad0a097d7206673c14e34181e959e9e29f11670391"}
