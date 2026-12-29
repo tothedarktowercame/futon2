@@ -450,6 +450,14 @@
    :reductions ["The caller evaluates the product of K(s,ω) raised to ξ(ω) before entry. The engine requires an exact nonnegative vector, one value per state. For a point message this is a K column."
                 "The soft record checks are a runtime extension. The hard Received record soundness claim does not cover this extension. No observation count is attributed to a soft message."
                 "No Hazel room. The generic tests compare the exact posterior and F and G enclosures at two steps and check replay against altered likelihoods."]}
+  {:id :plan-pin
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleStartHand.lean"
+           :declarations ["ownStart" "install" "handed" "fields" "trialEquality"]}]
+   :preserves "ANS-13 keeps the lower trial's own prior and changes its habit. The plan retains the catalogue pin across scoring, including refusals."
+   :reductions ["Pin equality is a runtime check from claude-67, not a Lean statement. Compare path, file SHA-256 and owners. A new commit with identical bytes is allowed. K6 supplies the committed reading. An independently supplied current owner map is checked when present."
+                "The pin after a successful lower write remains open (claude-67 question 1). The check is pure and has no dispatch caller yet."
+                "No Hazel room. The Clojure checks compare the complete pin with the committed reading and exercise each mismatch."]}
   {:id :plan-squares
    :hazel nil
    :lean [{:path "DarkTower/AIF/CascadeFixedSupport.lean" :declarations ["Fixed" "frozen"]}

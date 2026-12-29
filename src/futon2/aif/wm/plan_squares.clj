@@ -58,7 +58,8 @@
         ordered (sorted-map-by #(compare [(positions %1) %1] [(positions %2) %2]))
         squares (into ordered (map (juxt :id :square)) accepted)
         rejected (filterv :status entries)
-        domain (set (vals facts))]
+        domain (set (vals facts))
+        owners (update-vals squares :owner)]
     (if (not= (count order) (count squares))
       (let [counts (frequencies order)]
         {:status :refused :reason :duplicate-fit-id :pin pin
@@ -66,9 +67,9 @@
       (do
         (assert (= (count entries) (+ (count squares) (count rejected))))
         (assert (every? #(set/subset? (:yields %) domain) (vals squares)))
-        {:status :ok :pin pin :facts domain
+        {:status :ok :pin (assoc pin :owners owners) :facts domain
          :sigma0 (into #{} (keep facts) held)
-         :squares squares :order order :owners (update-vals squares :owner)
+         :squares squares :order order :owners owners
          :not-squares rejected}))))
 
 (defn catalogue
@@ -84,7 +85,8 @@
   [table ^bytes bytes fits settings]
   (let [wanted (preference/wanted-set table bytes)
         sha (identity/sha256 bytes)
-        pin (cond-> {:sha256 sha} (:commit table) (assoc :commit (:commit table)))]
+        reading (:reading table)
+        pin {:commit (:commit table) :path (:path reading) :sha256 sha :reading reading}]
     (cond
       (= :refused (:status wanted)) wanted
       (= :refused (:status fits)) fits

@@ -10,6 +10,32 @@
             [futon2.aif.wm.plan-preference :as preference]
             [futon2.aif.wm.plan-situated-model :as situated]))
 
+(defn pin-check
+  "Compare the plan pin with K6 committed-reading. A different commit
+  may contain identical mission bytes. K6 supplies only the reading and
+  commit. Owners are determined by those bytes. When the caller supplies
+  a current catalogue's :owners, check that map independently as well."
+  [plan-pin current]
+  (let [reading (:reading current)
+        differs (cond-> []
+                  (or (nil? (:path plan-pin))
+                      (not= (:path plan-pin) (:path reading)))
+                  (conj :path)
+                  (or (nil? (:sha256 plan-pin))
+                      (not= (:sha256 plan-pin) (:content-sha256 reading)))
+                  (conj :sha256)
+                  (or (not (map? (:owners plan-pin)))
+                      (and (contains? current :owners)
+                           (not= (:owners plan-pin) (:owners current))))
+                  (conj :owners)
+                  (or (nil? (:commit plan-pin)) (nil? (:commit current)))
+                  (conj :commit))]
+    (if (seq differs)
+      {:status :refused :reason :plan-pin-mismatch
+       :plan plan-pin :current current :differs differs}
+      (cond-> {:status :ok}
+        (not= (:commit plan-pin) (:commit current)) (assoc :same-bytes-new-commit true)))))
+
 (defn point-message-likelihood
   "The point-message column of softEndKernel (SituatedBuildJoin.lean:22–26,
   SituatedPlanSeparation.lean:53–54, SoftPerception.softLikelihood_point).
@@ -87,20 +113,22 @@
   Supply the plan settings or the enclosing settings map. The initial
   empty build has finish sigma0 with certainty. An explicit :finishes
   vector supplies the point messages in order, including step zero."
-  [{:keys [facts squares sigma0 capacity settings finishes]}]
+  [{:keys [facts squares sigma0 capacity settings finishes pin] :as catalogue}]
   (let [plan (get settings :plan settings)
-        error (provisional/plan-settings-error plan)]
-    (cond
-      (= :refused (:status facts)) facts
-      error {:status :refused :reason error}
-      :else
-      (let [model (situated/model
-                   {:facts facts :squares squares :sigma0 sigma0 :capacity capacity
-                    :readers (:readers plan)
-                    :q #(generated/end-row squares %1 %2 (:T1 plan))})]
-        (if (= :refused (:status model))
-          model
-          (start-trial model facts squares sigma0 plan (or finishes [sigma0])))))))
+        error (provisional/plan-settings-error plan)
+        result (cond
+                 (= :refused (:status catalogue)) catalogue
+                 (= :refused (:status facts)) facts
+                 error {:status :refused :reason error}
+                 :else
+                 (let [model (situated/model
+                              {:facts facts :squares squares :sigma0 sigma0 :capacity capacity
+                               :readers (:readers plan)
+                               :q #(generated/end-row squares %1 %2 (:T1 plan))})]
+                   (if (= :refused (:status model))
+                     model
+                     (start-trial model facts squares sigma0 plan (or finishes [sigma0])))))]
+    (cond-> result pin (assoc :pin pin))))
 
 (defn- scores [{:keys [menu G F action posterior-enclosure test-values phase] :as state}]
   (let [posterior (:posterior posterior-enclosure)]
@@ -111,13 +139,7 @@
            :phase phase :stop (:stop state) :test-values test-values
            :trial state)))
 
-(defn plan-choice
-  "Score the supplied point messages (SituatedPlanScores.lean:15–58).
-  The engine selects an action index. Scores and built pairs are keyed
-  by whole move sequences. No action is enacted or handed down here.
-  Plan fuel counts received steps separately from the numerical enclosure
-  budget. Never fabricate a later observation when the prefix runs out."
-  [trial]
+(defn- score-prefix [trial]
   (let [{:keys [plan-fuel leak]} (:plan trial)]
     (loop [state trial remaining plan-fuel]
       (cond
@@ -136,3 +158,13 @@
               (if (= :ok (:status result))
                 (recur (:state result) (dec remaining))
                 result))))))))
+
+(defn plan-choice
+  "Score supplied point messages (SituatedPlanScores.lean:15–58). Keep
+  the catalogue pin on the result, including refusals. The engine selects
+  an action index. Scores and built pairs are keyed by move sequence.
+  Plan fuel counts received steps separately from the enclosure budget.
+  No action is enacted or handed down here."
+  [trial]
+  (let [result (score-prefix trial)]
+    (cond-> result (:pin trial) (assoc :pin (:pin trial)))))
