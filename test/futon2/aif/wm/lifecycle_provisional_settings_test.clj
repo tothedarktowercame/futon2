@@ -93,26 +93,27 @@
 
 (deftest mission-step-reads-the-pinned-table-and-requires-a-habit
   (let [path (.getPath (io/file (io/resource "fixtures/wm-p1/M-mission-apparatus.md")))
-        table (p1/read-hole-file path)
+        table (choice/read-before path (slurp path :encoding "UTF-8"))
+        columns (:columns (choice/replay table nil))
         pin {:reading (:reading table) :owner {:one "A1"}}
         handed {#{} 1 #{:one} 1}
-        result (choice/mission-step path pin handed)]
+        result (choice/mission-step path pin handed columns)]
     (is (= :ok (:status table)))
-    (is (= result (choice/mission-step table pin handed)))
+    (is (= result (choice/mission-step table pin handed columns)))
     (is (= :selected (:status result)))
     (is (= #{:one} (:unit result)))
     (is (= "A1" (get-in result [:models #{:one} :hole])))
     (is (= {:status :refused :reason :no-handed-habit}
-           (choice/mission-step path pin nil)
-           (choice/mission-step table nil nil)))
-    (is (= :invalid-e (:reason (choice/mission-step table pin {}))))
-    (is (= :return (:action (choice/mission-step table pin {#{} 1}))))))
+           (choice/mission-step path pin nil columns)
+           (choice/mission-step table nil nil columns)))
+    (is (= :invalid-e (:reason (choice/mission-step table pin {} columns))))
+    (is (= :return (:action (choice/mission-step table pin {#{} 1} columns))))))
 
 (deftest mission-step-preserves-reader-refusals
   (let [refusal (p1/read-hole-table {:path "fixture" :text "No breadcrumbs"})]
     (is (= :missing-breadcrumbs (:reason refusal)))
-    (is (= refusal (choice/mission-step refusal nil nil)
-           (choice/mission-step refusal nil {#{} 1})))))
+    (is (= refusal (choice/mission-step refusal nil nil nil)
+           (choice/mission-step refusal nil {#{} 1} nil)))))
 
 (deftest retired-paths-are-absent
   (doseq [resource ["futon2/aif/wm/lifecycle_hole_actions.clj"

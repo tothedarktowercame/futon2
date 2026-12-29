@@ -20,7 +20,7 @@
   (copies/with-dispatch
     (fn [table pin attempt]
       (let [habit fixture/only-return
-            decision (choice/choice table pin habit)
+            decision (choice/choice table pin habit (:columns (choice/replay table nil)))
             record (assoc (dispatch/dispatch table pin habit decision "plan") :handed habit)]
         (f table pin attempt decision record)))))
 
@@ -78,7 +78,7 @@
         (is (= :return-has-verdict-fields
                (:reason (observation/read-return table pin record (assoc (receipt 0) field nil))))))
       (let [checked (observation/read-return table pin record (receipt 60000))
-            attempted (choice/choice table pin fixture/nine)
+            attempted (choice/choice table pin fixture/nine (:columns (choice/replay table nil)))
             judged (observation/read-observation table pin attempt fixture/passing)]
         (is (= :return-has-no-observation
                (:reason (observation/read-observation table pin record fixture/passing))))
@@ -124,7 +124,7 @@
           (is (= refusal (observation/read-observation table pin attempt fixture/passing)))
           (is (= refusal (step/observe-and-finish decision checked)))
           (is (= refusal (enaction/select-dispatch table pin fixture/only-return "plan" nil)))
-          (is (= refusal (try (choice/choice table pin fixture/only-return)
+          (is (= refusal (try (choice/choice table pin fixture/only-return (:columns decision))
                               (catch clojure.lang.ExceptionInfo e (ex-data e)))))
-          (is (= refusal (try (choice/attempt {:id "A4" :belief 3/4})
+          (is (= refusal (try (choice/attempt {:id "A4" :belief 3/4} (get-in decision [:columns #{"A4"}]))
                               (catch clojure.lang.ExceptionInfo e (ex-data e))))))))))

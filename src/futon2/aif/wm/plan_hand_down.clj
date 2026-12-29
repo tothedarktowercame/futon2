@@ -72,5 +72,8 @@
   [catalogue table outcome-mass settings]
   (let [{:keys [status handed pin] :as result} (hand-down catalogue table outcome-mass settings)]
     (if (= :ok status)
-      (assoc (choice/choice table pin handed) :handed handed)
+      (let [replay (choice/replay table catalogue)]
+        (if (= :ok (:status replay))
+          (assoc (choice/choice table pin handed (:columns replay)) :handed handed)
+          replay))
       result)))

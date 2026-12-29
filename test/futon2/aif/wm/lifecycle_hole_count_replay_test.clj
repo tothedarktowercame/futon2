@@ -47,7 +47,7 @@
            result))
     (doseq [[unit column] (:columns result)]
       (is (= 23/2 (reduce + column)))
-      (is (= (:predicted (choice/model table pin codec/habit unit))
+      (is (= (:predicted (choice/model table pin codec/habit unit (:columns result)))
              (counts/column-forecast column))))))
 
 (deftest passing-count-once

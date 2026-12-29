@@ -21,18 +21,26 @@
   "Compute the actual K4 result once. An armed, attached stop holds the
   original object, including a refusal. Continue returns that object.
   Abort ends the step. The caller owns the run id and its dwell ledger."
-  [run-id ledger path-or-table pin handed]
-  (let [result (choice/mission-step path-or-table pin handed)]
-    (if (and (debugger/attached?) (debugger/breakpoint-armed? breakpoint))
-      (let [restart (debugger/await-restart!
-                     {:run-id run-id :phase :mission-step
-                      :debugger-dwell-ledger ledger
-                      :debugger-has-stop-value? true :debugger-stop-value result}
-                     (ex-info "After mission-step" {:kind :wm/phase-breakpoint
-                                                    :phase :mission-step}))]
-        (case (:action restart)
-          :continue (:value restart)
-          :abort {:status :aborted :reason :operator-abort :run-id run-id}
-          (throw (ex-info "Unsupported mission-step restart"
-                          {:kind :mission-step/invalid-restart :run-id run-id}))))
-      result)))
+  ([run-id ledger path-or-table pin handed]
+   (mission-step run-id ledger path-or-table pin handed nil))
+  ([run-id ledger path-or-table pin handed catalogue]
+   (let [table (if (string? path-or-table)
+                 (choice/read-before path-or-table (slurp path-or-table :encoding "UTF-8"))
+                 path-or-table)
+         replay (choice/replay table catalogue)
+         result (if (= :refused (:status replay))
+                  (choice/mission-step replay pin handed nil)
+                  (choice/mission-step table pin handed (:columns replay)))]
+     (if (and (debugger/attached?) (debugger/breakpoint-armed? breakpoint))
+       (let [restart (debugger/await-restart!
+                      {:run-id run-id :phase :mission-step
+                       :debugger-dwell-ledger ledger
+                       :debugger-has-stop-value? true :debugger-stop-value result}
+                      (ex-info "After mission-step" {:kind :wm/phase-breakpoint
+                                                     :phase :mission-step}))]
+         (case (:action restart)
+           :continue (:value restart)
+           :abort {:status :aborted :reason :operator-abort :run-id run-id}
+           (throw (ex-info "Unsupported mission-step restart"
+                           {:kind :mission-step/invalid-restart :run-id run-id}))))
+       result))))

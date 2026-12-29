@@ -153,7 +153,8 @@
           blob (when commit (git repo "show" (str commit ":" relative) :out-enc :bytes))
           bytes (Files/readAllBytes file)]
       (if (and (zero? (:exit blob -1)) (Arrays/equals bytes ^bytes (:out blob)))
-        {:commit commit :reading {:path (str path) :content-sha256 (identity/sha256 bytes)}}
+        (with-meta {:commit commit :reading {:path (str path) :content-sha256 (identity/sha256 bytes)}}
+          {::text (String. bytes StandardCharsets/UTF_8)})
         (refusal :uncommitted-mission-file)))
     (refusal :not-in-repo)))
 

@@ -120,6 +120,13 @@
             (is (= "" (fixture/git repo "status" "--porcelain")))
             (is (= published (slurp path :encoding "UTF-8")))
             (is (= [:fit kind] (mapv :kind entries)))
+            (let [after (:after result)
+                  next-pin (assoc pin :reading (:reading after))
+                  next-step (e/select-dispatch after next-pin habit "plan" nil catalogue)]
+              (is (= :missing-catalogue
+                     (:reason (e/select-dispatch after next-pin habit "plan" nil))))
+              (is (= (:counts result) (update-keys (get-in next-step [:decision :columns]) first)))
+              (is (= 25/2 (reduce + (get-in next-step [:decision :columns #{"A9"}])))))
             (is (= "A9" (:hole-id entry)))
             (is (= unit (:enacted result) (:unit record)))
             (is (= (first unit) (get-in entry [:fields :unit])))
@@ -168,7 +175,8 @@
     (doseq [result [failure returned]]
       (is (= (mapv #(dissoc % :span) (get-in result [:before :holes]))
              (mapv #(dissoc % :span) (get-in result [:after :holes]))))
-      (is (= (:exits (:before result)) (:exits (:after result)))))))
+      (is (= (:exits (:before result)) (:exits (:after result))))
+      (is (= (:counts result) (update-keys (:columns (choice/replay (:after result) nil)) first))))))
 
 (deftest written-phase-verdict-is-preserved
   (let [text (str/replace-first (example-text) "**MAP exit:**" "**MAP exit: Met.**")]
@@ -197,7 +205,7 @@
         returned (run-example only-return return-receipt)
         alias-pin (assoc-in (get-in failed [:choice :pin]) [:owner :alias] "A9")
         habit (assoc nine #{:alias} 1/2)
-        picked (choice/mission-step (:before failed) alias-pin habit)
+        picked (choice/mission-step (:before failed) alias-pin habit (get-in failed [:choice :columns]))
         other (dispatch/dispatch (:before failed) alias-pin habit #{:alias} "plan")
         different-unit (assoc failed :choice (assoc picked :pin alias-pin :handed habit)
                               :dispatch other)]

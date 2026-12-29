@@ -4,7 +4,8 @@
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]))
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
+            [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]))
 
 (defn fixture []
   (let [path (.getPath (io/file (io/resource "fixtures/wm-p1/M-mission-apparatus.md")))
@@ -107,13 +108,16 @@
     (is (not (dispatch/receipt-ok? nine-plan (assoc observation :evidence :author-assertion))))))
 
 (deftest selection-must-be-single
-  (let [{:keys [post pin]} (fixture)
-        selected (choice/mission-step post pin habit)
-        tied (choice/mission-step post pin both)
+  (let [{:keys [pin]} (fixture)
+        table (choice/read-before "fixture.md" (fixture/post-text))
+        pin (assoc pin :reading (:reading table))
+        columns (:columns (choice/replay table nil))
+        selected (choice/mission-step table pin habit columns)
+        tied (choice/mission-step table pin both columns)
         refusal {:status :refused :reason :tied-selection}]
     (is (= :selected (:status selected)))
-    (is (= nine-plan (dispatch/dispatch post pin habit selected "plan")))
+    (is (= nine-plan (dispatch/dispatch table pin habit selected "plan")))
     (is (= :selected (:status tied)))
-    (is (= #{:four} (:unit (dispatch/dispatch post pin both tied "plan"))))
-    (is (= refusal (dispatch/dispatch post pin both {:units (:tied tied)} "plan")
-           (dispatch/dispatch post pin both (:tied tied) "plan")))))
+    (is (= #{:four} (:unit (dispatch/dispatch table pin both tied "plan"))))
+    (is (= refusal (dispatch/dispatch table pin both {:units (:tied tied)} "plan")
+           (dispatch/dispatch table pin both (:tied tied) "plan")))))

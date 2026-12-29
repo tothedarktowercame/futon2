@@ -163,7 +163,7 @@
       (is (= #{:nine} (:enacted result)))
       (is (= 1 (get-in result [:finish :step 1 :stateEstimate index])))
       (is (= {:status :ok :prior priors :posterior priors} claim))
-      (is (= (update-in (dissoc (columns) "A4") ["A9" index] inc) counts))
+      (is (= (update-in (columns) ["A9" index] inc) counts))
       (is (= 9/100 (get (counts/column-forecast (counts "A9")) index)))
       (doseq [bad [(assoc result :seen fixture/passing)
                    (assoc-in result [:after :holes 8 :typing :kind] :filled)

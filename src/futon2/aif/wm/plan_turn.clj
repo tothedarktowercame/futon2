@@ -56,7 +56,7 @@
 (defn- enact [kept catalogue before down inputs repo path]
   (let [{:keys [handed pin]} down
         {:keys [above judge receipt record-text at]} inputs
-        selection (enaction/select-dispatch before pin handed (or above "plan") judge)]
+        selection (enaction/select-dispatch before pin handed (or above "plan") judge catalogue)]
     (if-let [record (:dispatch selection)]
       (let [lower (enaction/continue-chain! before pin handed (:decision selection) record
                                             receipt record-text (or at (write/utc-minute)) catalogue)]
@@ -88,12 +88,16 @@
       (let [check (check-pin kept catalogue before-table current)]
         (if (= :refused (:status check))
           check
-          (let [down (prediction/turn-hand-down catalogue before-table kept t provisional/settings)
+          (let [before-table (choice/with-before-text before-table (::write/text (meta current)))
+                down (prediction/turn-hand-down catalogue before-table kept t provisional/settings)
                 handed (:handed down)]
             (cond
               (= :refused (:status down)) down
               (and (zero? t) (every? zero? (vals (dissoc handed #{}))))
-              (let [decision (choice/choice before-table (:pin down) handed)]
+              (let [replay (choice/replay before-table catalogue)
+                    decision (if (= :ok (:status replay))
+                               (choice/choice before-table (:pin down) handed (:columns replay))
+                               replay)]
                 (if (= :selected (:status decision))
                   (advance kept (assoc (:pin catalogue) :commit (:commit current))
                            {:status :stopped-at-zero :written nil} (:sigma0 catalogue))
