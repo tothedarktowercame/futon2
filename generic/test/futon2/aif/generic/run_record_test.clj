@@ -225,7 +225,11 @@
 
 (deftest indeterminate-step-prevents-a-run-record
   (let [received (model/received :said 0)
-        state (:state (trial/step 8 (trial/begin fixture/symmetric-action-model) received))
+        ;; Equal habits are a certified tie since K3a (b99b97bc2), and a 1/4096
+        ;; difference is resolved at step fuel 8; 2^-50 overlaps uncertified.
+        input (assoc-in fixture/symmetric-action-model [:E :weights]
+                        [1 1 1 (+ 1 1/1125899906842624)])
+        state (:state (trial/step 8 (trial/begin input) received))
         result (trial/finish state)]
     (is (= :indeterminate (:status result)))
     (is (= :action-masses-overlap (:reason result)))
