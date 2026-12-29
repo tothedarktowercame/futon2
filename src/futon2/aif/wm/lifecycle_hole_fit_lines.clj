@@ -12,8 +12,10 @@
   Under claude-75's reading, confirmed by claude-67 (2026-12-29), stated is the union of
   uniquely resolved citations across the file, including negative judgments
   and same-seat records. Only exact current byte ranges identify facts.
-  Spoilers and inEffect are outside this check."
-  (:require [futon2.aif.wm.lifecycle-hole-context :as context])
+  Spoilers and inEffect come from provisional settings."
+  (:require [futon2.aif.wm.hole-fit :as fit]
+            [futon2.aif.wm.lifecycle-hole-context :as context]
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional])
   (:import [java.nio.charset StandardCharsets]
            [java.security MessageDigest]
            [java.util Arrays HexFormat]))
@@ -64,19 +66,50 @@
 (defn- not-fit [reason]
   {:status :not-fit :reason reason})
 
+(defn- context-of [rows bytes fits resolve]
+  ;; A resolved citation remains a fact even when its record is rejected.
+  ;; Keep the first citation if several records name the same current run.
+  (let [stated (for [entry fits
+                     {:keys [span]} (citations entry)
+                     :let [fact (resolve span)]
+                     :when fact]
+                 [fact (str (:path entry) ":" (get-in entry [:fields :pin :content-sha256])
+                            ":" (:start span) "-" (:end span))])
+        filled (for [row rows :when (context/filled? row)]
+                 [(statement-span bytes row) (:id row)])
+        cite (into {} (reverse (concat stated filled)))]
+    {:holds (set (keys cite)) :cite cite}))
+
+(defn- fit-square [fields want resolve]
+  (let [corner #(into #{} (map resolve) (fields %))]
+    (assoc (select-keys provisional/settings [:spoiled-by :in-effect])
+           :if (corner :if) :however (corner :however) :because (corner :because)
+           :then want)))
+
+(defn- judgments [fields]
+  (into {} (for [key [:tension :ground :result]]
+             [key (constantly (= :yes (get-in fields [key :answer])))])))
+
+(defn- line-status [result row]
+  (let [failed (:failed result)
+        denied (filterv #{:tension :ground :result} failed)]
+    (cond
+      (seq denied) (assoc (not-fit :judged-no) :judgments denied)
+      (some #{:want-not-held} failed)
+      (assoc (not-fit :already-held) :source (if (context/filled? row) :filled :cited))
+      :else result)))
+
 (defn fit-status
   "Check one parsed Fit line with all the file's parsed Fit lines supplied.
   The table and bytes must be from the same current reading. The context
   includes each resolving input even if its own record does not count."
   [table bytes fits line]
   (let [row (first (filter #(= (:id %) (:hole-id line)) (:holes table)))
-        fields (:fields line)
-        denied (filterv #(= :no (get-in fields [% :answer])) [:tension :ground :result])]
+        fields (:fields line)]
     (cond
       (nil? row) (not-fit :unknown-hole)
       (nil? (get-in row [:typing :statement])) (not-fit :no-statement)
       (= (:fitter fields) (:judge fields)) (not-fit :same-seat)
-      (seq denied) (assoc (not-fit :judged-no) :judgments denied)
       :else
       (let [resolve (memoize #(resolve-span bytes %))
             stale (first (remove #(resolve (:span %)) (citations line)))
@@ -88,7 +121,8 @@
           ;; input is refused, even when the spans are not equal.
           (some #(overlaps? (resolve (:span %)) want) (citations line))
           (not-fit :cites-own-want)
-          (context/filled? row) (assoc (not-fit :already-held) :source :filled)
-          (some #(= want (resolve (:span %))) (mapcat citations fits))
-          (assoc (not-fit :already-held) :source :cited)
-          :else {:status :fit})))))
+          :else
+          (let [ctx (context-of (:holes table) bytes fits resolve)
+                wanted #{want}
+                square (fit-square fields wanted resolve)]
+            (line-status (fit/hole-fit ctx wanted square (judgments fields) row) row)))))))
