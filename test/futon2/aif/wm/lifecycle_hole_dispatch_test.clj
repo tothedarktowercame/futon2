@@ -113,6 +113,7 @@
         refusal {:status :refused :reason :tied-selection}]
     (is (= :selected (:status selected)))
     (is (= nine-plan (dispatch/dispatch post pin habit selected "plan")))
-    (is (= :selected-tied (:status tied)))
-    (is (= refusal (dispatch/dispatch post pin both tied "plan")
-           (dispatch/dispatch post pin both (:units tied) "plan")))))
+    (is (= :selected (:status tied)))
+    (is (= #{:four} (:unit (dispatch/dispatch post pin both tied "plan"))))
+    (is (= refusal (dispatch/dispatch post pin both {:units (:tied tied)} "plan")
+           (dispatch/dispatch post pin both (:tied tied) "plan")))))

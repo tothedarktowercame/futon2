@@ -1,6 +1,6 @@
 (ns futon2.aif.wm.lifecycle-hole-dispatch
-  "Pure dispatch records for one selected K2 unit. A K3 tie has no selected
-  unit and is refused as :tied-selection. There is no tie-breaking rule here.
+  "Pure dispatch records for one selected K2 unit. K3 resolves certified ties.
+  A raw sequence or :units input is refused as :tied-selection.
   FillByDispatch also requires LifecycleWriteBack.WriteFill and a matching
   passing observation. Those checks belong to write-back."
   (:require [futon2.aif.wm.lifecycle-hole-candidates :as candidates]))
@@ -40,7 +40,8 @@
 (defn dispatch
   "Build a dispatch from a single unit or a K3 selection result. An empty
   above identity means no plan seat is available. Prefer an independent
-  above seat, then the supplied judge. A tie (:units) is refused."
+  above seat, then the supplied judge. Use the single K3 unit even when
+  the decision also carries :tied."
   ([table pin handed selected above]
    (dispatch table pin handed selected above nil))
   ([table pin handed selected above judge]

@@ -1,11 +1,15 @@
 (ns futon2.aif.wm.lifecycle-hole-choice-test
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.action :as action]
             [futon2.aif.generic.transcendental :as trans]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
+            [futon2.aif.wm.lifecycle-hole-enaction-test :as examples]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
-            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
+            [futon2.aif.wm.lifecycle-write-back-test :as copies]))
 
 (defn fixture [claims]
   (let [path (.getPath (io/file (io/resource "fixtures/wm-p1/M-mission-apparatus.md")))
@@ -96,6 +100,7 @@
       (let [{:keys [post pin]} (fixture claims)
             result (choice/choice post pin handed)]
         (is (= :selected (:status result)))
+        (is (not-any? #(contains? result %) [:tied :tie-rule]))
         (is (= winner (:unit result)))
         (is (= (if (empty? winner) :return :attempt) (:action result)))
         (is (= [1 1] (:beta-bracket result)))
@@ -106,13 +111,48 @@
           (let [w #(choice/weight (:fuel provisional/settings) (:beta provisional/settings) handed % (get-in result [:risks %]))]
             (is (< (:hi (w #{:four})) (:lo (w #{:nine}))))))))))
 
+(defn tied-text []
+  (str/replace (examples/post-text) #"(?s)(### Breadcrumb A[49] — .*?Belief: )1/2" "$13/4"))
+
+(defn swapped-text []
+  (str/replace-first (tied-text)
+                     #"(?s)(### Breadcrumb A4 — .*?)(### Breadcrumb A5 — .*?)(### Breadcrumb A9 — .*?)(?=### The first choice)"
+                     "$3$2$1"))
+
 (deftest tied-attempts-are-both-maximal
-  (let [{:keys [post pin]} (fixture {"A4" 3/4 "A9" 3/4})
-        result (choice/choice post pin equal)]
-    (is (= :selected-tied (:status result)))
-    (is (= :certified-equal-signatures (:witness result)))
-    (is (= #{#{:four} #{:nine}} (set (:units result))))
-    (is (< (get-in result [:masses #{} :hi]) (get-in result [:masses #{:four} :lo])))))
+  (doseq [[text winner] [[(tied-text) #{:four}] [(swapped-text) #{:nine}]]]
+    (copies/with-copy text
+      (fn [path]
+        (let [table (p1/read-hole-file path)
+              result (choice/choice table (examples/pin-for path) equal)
+              active (:trial result)
+              units (get-in active [:model :actions])]
+          (is (= :selected (:status result)))
+          (is (= :attempt (:action result)))
+          (is (= winner (:unit result) (:unit (::choice/source (meta result)))))
+          (is (= :file-order (:tie-rule result)))
+          (is (= :certified-equal-signatures (:witness result)))
+          (is (= #{#{:four} #{:nine}} (set (:tied result))))
+          (is (= (mapv units (get-in active [:action :actions])) (:tied result)))
+          (is (= (zipmap units (:G active)) (:risks result)))
+          (is (= (zipmap units (get-in active [:action :masses])) (:masses result)))
+          (is (< (get-in result [:masses #{} :hi]) (get-in result [:masses #{:four} :lo]))))))))
+
+(deftest attempt-precedes-return-only-on-a-certified-tie
+  (let [{:keys [post pin]} (fixture {"A4" 0})
+        units [#{} #{:four}]
+        handed (zipmap units [1 1])
+        result (choice/choice post pin handed)
+        certificate (action/select-action (vec (repeat 2 {:lo 1/2 :hi 1/2})))
+        projected (#'choice/decision post (:models result) units certificate)]
+    ;; Equal risk at q = 0 leaves different G signatures and overlapping boxes.
+    (is (= :indeterminate (:status result)))
+    (is (= :action-masses-overlap (:reason result)))
+    (is (not-any? #(contains? result %) [:unit :tied :tie-rule]))
+    (is (= :exact-equal-masses (:witness certificate)))
+    (is (= #{:four} (:unit projected)))
+    (is (= units (:tied projected)))
+    (is (= :file-order (:tie-rule projected)))))
 
 (deftest written-belief-is-the-only-claim
   (let [{:keys [post pin]} (fixture {})

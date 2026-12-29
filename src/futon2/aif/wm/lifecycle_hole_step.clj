@@ -6,7 +6,9 @@
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
 (defn observe-and-finish
-  "Step the original trial once and return the engine record or refusal.
+  "Step the original trial once. Return the unchanged engine record under
+  :record and the WM decision's unit under :enacted, or pass through a
+  refusal. The engine's first tied index is its own action projection.
   Keep both results in memory. Their source metadata binds the checked
   dispatch to the choice and is lost on an ordinary EDN round trip.
   A plan return has no ruled step-one payload."
@@ -38,5 +40,7 @@
                              {:kind :said :value (:index checked)})]
         (if (= :ok (:status step))
           (let [finished (trial/finish (:state step))]
-            (get finished :record finished))
+            (if-let [record (:record finished)]
+              {:enacted (:unit decision) :record record}
+              finished))
           step)))))
