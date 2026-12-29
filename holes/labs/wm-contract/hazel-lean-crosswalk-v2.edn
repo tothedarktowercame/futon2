@@ -428,9 +428,15 @@
                           "Trial.Stopped.estimate" "StoppedRun" "TrialRun.toStopped"
                           "TrialRun.toStopped_estimate"]}
           {:path "DarkTower/AIF/Smoothing.lean"
-           :declarations ["Smoothing.evidence" "Smoothing.smoothed"]}]
+           :declarations ["Smoothing.evidence" "Smoothing.smoothed"]}
+          {:path "DarkTower/AIF/StopWhenSettled.lean"
+           :declarations ["settledWithin" "settledWithin_point" "unsettled_half"
+                          "settledWithin_mono" "stop_zero_of_point" "StopExample.firstA"
+                          "StopExample.tests" "StopExample.runA" "StopExample.runB"
+                          "StopExample.stops" "StopExample.K50"]}]
    :preserves "At each prefix n, :first-state-uncertainty takes one minus the largest mass at tau = 0 after smoothing through n and mixing with the policy posterior at n. A policy with zero evidence contributes zero. Replay checks each prefix, the first crossing and the horizon exception."
-   :reductions ["The bound is supplied by the caller. The plan predicate awaits the owner's ruling. The runtime selector leaves :estimate-uncertainty on the current state."
+   :reductions ["The bound is supplied by the caller. The runtime selector leaves :estimate-uncertainty on the current state."
+                "StopWhenSettled.StopExample.K50 states the K50 two-state case: current-state estimate (1, 0), first-state estimate (1/2, 1/2), test fails. settledWithin d b (some entry within d of 1) equals 1 - max <= d on a finite nonempty type; the max form is not stated in Lean. mathlib4 5fee39a9da, reviewed by claude-67, third-seat verification pending."
                 "No Hazel room. The generic tests compare prefix estimates against exact path sums and check altered stopping records."]}
   {:id :generic-soft-evidence
    :hazel nil
@@ -475,10 +481,15 @@
           {:path "DarkTower/AIF/SoftPerception.lean"
            :declarations ["softLikelihood" "softLikelihood_point" "Trial.softBeliefUnder"]}
           {:path "DarkTower/AIF/Stopping.lean"
-           :declarations ["Trial.softStateEstimateUpTo" "Trial.Stopped"]}]
+           :declarations ["Trial.softStateEstimateUpTo" "Trial.Stopped"]}
+          {:path "DarkTower/AIF/StopWhenSettled.lean"
+           :declarations ["settledWithin" "settledWithin_point" "unsettled_half"
+                          "settledWithin_mono" "stop_zero_of_point" "StopExample.firstA"
+                          "StopExample.tests" "StopExample.runA" "StopExample.runB"
+                          "StopExample.stops" "StopExample.K50"]}]
    :preserves "Pure trial with generated Q, the full outcome preference, masked E2 and zero novelty. A point on the observed finish gives the K column from :leak per SituatedPlanSeparation.lean:54. G, F and posterior are keyed by move sequence with built attributed separately."
-   :reductions ["Provisional settings and predicate from claude-67, 2026-12-29, pending Joe. The bound 1/8 on first-state uncertainty is a runtime ruling with no Lean statement. Delta-beta is the precision tolerance."
-                "V uses in-scope Statement digests per claude-67 and ~/storage/codex-33/D-G15-1/REPORT.md, a runtime reading. J is empty. At T2 = 2 a plan can hand over one square or none. No enactment or hand-down."
+   :reductions ["Provisional settings from claude-67, 2026-12-29, pending Joe. The stop predicate is StopWhenSettled.settledWithin on the first-state estimate (mathlib4 5fee39a9da); a point start stops at 0 (stop_zero_of_point, StopExample.runB). Limits: StopExample.runA has horizon 1, so no Lean example ends a run strictly before the horizon; no situated plan trial is run under the test in Lean; the bound 1/8 (:plan :stop-bound) is claude-67's provisional number, not ruled by Joe. Delta-beta is the precision tolerance."
+                "V uses in-scope Statement digests (G15: SituatedFixedBuildHabit.ownPair, SituatedFixedScores.normalizedComparison; see :plan-squares for the soft-message limit). J is empty. At T2 = 2 a plan can hand over one square or none. No enactment or hand-down."
                 "No Hazel room. The tests exercise the engine's exact likelihood, F enclosure, policy support, G ranking and stopping."]}
   {:id :plan-situated-model
    :hazel nil
