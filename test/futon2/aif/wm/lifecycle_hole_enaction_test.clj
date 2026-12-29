@@ -32,13 +32,18 @@
 (def nine {#{:nine} 1})
 (def only-return {#{} 1})
 (def both (assoc nine #{:four} 1))
+(def tokens-by-cost
+  {:low {:author 30000 :judge 15000 :instrument 5000}
+   :medium {:author 50001 :judge 0 :instrument 0}
+   :high {:author 200001 :judge 0 :instrument 0}
+   :over-budget {:author 1000001 :judge 0 :instrument 0}})
 (def passing {:hole-id "A9" :author "claude-67" :judge "plan"
               :instrument {:modality "replay" :revision "instrument-v1"
                            :code-hash "fixture-code" :reliability 9/10}
-              :artifact-revision "fixture-revision" :cost :low
+              :artifact-revision "fixture-revision" :tokens (:low tokens-by-cost)
               :evidence {:tag :independent-replay :receipt "proof"}
               :value :passing-witness})
-(def mismatch (assoc passing :value :recorded-mismatch :cost :high))
+(def mismatch (assoc passing :value :recorded-mismatch :tokens (:high tokens-by-cost)))
 
 (defn post-text []
   (str/replace-first (fixture/fixture-text) "### Breadcrumb A1 — typed —"

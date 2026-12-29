@@ -200,7 +200,7 @@
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
   {:id :lifecycle-hole-observation
    :hazel {:path "wm-lifecycle-hole-observation-v1.hz"
-           :sha256 "a0e8a6c60aaa42e9b2822d8c8694f2656cc0c35a778f18d8476f9293ba841e4b"}
+           :sha256 "8b912336deb73d45de5513ddbef79b276c8465e901429aca7ba54f739eb281f2"}
    :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
            :declarations ["Reliability" "Instrument" "ObservationValue" "CostBucket"
                           "EvidenceProvenance" "HoleObservation" "JudgeIndependent"
@@ -209,8 +209,9 @@
            :declarations ["DispatchOK" "Assigned" "ReceiptOK"]}
           {:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
            :declarations ["EnactionOK" "identity"]}]
-   :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation and cell-index bind a supplied observation to the assigned hole and independent judge, then project its value and cost in K4 order. The enaction checks use the same reader."
-   :reductions ["The room uses a supplied A9 assignment and rational reliability as a numerator and denominator. The Clojure reader requires nonblank instrument fields, artifact revision and evidence receipt. Cost is supplied. No token conversion or Agency lookup is performed."]}
+   :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation, cost-class and cell-index bind a supplied observation to the assigned hole and independent judge, then project its value and cost in K4 order. The enaction checks use the same reader."
+   :reductions ["The room uses a supplied A9 assignment and rational reliability as a numerator and denominator. The Clojure reader requires nonblank instrument fields, artifact revision and evidence receipt."
+                "Cost class read from author+judge+instrument tokens by provisional thresholds in K4 settings (claude-67, 2026-12-29); no Lean rule; Lean takes the bucket as observed. Raw totals retained."]}
   {:id :lifecycle-claim-belief
    :hazel {:path "wm-lifecycle-claim-belief-v1.hz"
            :sha256 "50a8713e397da2ed9c82f5115686d7b342cf14ff597106127ab84ff71738a1fe"}

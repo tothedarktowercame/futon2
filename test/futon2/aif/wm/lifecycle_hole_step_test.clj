@@ -12,7 +12,7 @@
   (copies/with-dispatch
     (fn [table pin dispatch]
       (doseq [[seen index] [[fixture/passing 0] [fixture/mismatch 6]]]
-        (testing (str (:value seen) " at " (:cost seen))
+        (testing (str (:value seen) " at " (:tokens seen))
           (let [checked (observation/read-observation table pin dispatch seen)
                 fuel (:fuel provisional/settings)
                 engine-step trial/step
@@ -68,7 +68,7 @@
     (fn [table pin dispatch]
       (let [decision (choice/choice table pin (:handed dispatch))
             checked (observation/read-observation table pin dispatch
-                                                  (assoc fixture/passing :cost :medium))
+                                                  (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))
             index (:index checked)
             stepped (trial/step (:fuel provisional/settings) (:trial decision)
                                 {:kind :said :value index})
