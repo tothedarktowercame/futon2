@@ -198,6 +198,19 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-novelty
+   :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
+           :sha256 "e1181767ee926fad26ef1d5673a2019da816083e1886ee6a8d030247f46c55b4"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleNovelty.lean"
+           :declarations ["counts" "law" "roll" "mean" "novelty" "ambiguity" "predict"
+                          "risk" "exactG" "same" "learning" "chosen" "tie" "reversed"
+                          "updated" "learned"]}
+          {:path "DarkTower/AIF/TrialLearning.lean"
+           :declarations ["Concentrations.model" "Concentrations.trial_novelty"]}
+          {:path "DarkTower/AIF/DirichletLearning.lean"
+           :declarations ["step"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-counts vars count-model, expected-novelty and observe derive the one-step model, conditional novelty and point update from supplied counts."
+   :reductions ["The room compares the supplied A and B counts, exact novelty fractions and floating-point risk gaps. The example is independent of Candidates and AttemptModel. At equal scales the generic engine currently reports overlapping masses because its G signatures distinguish the two rollout vectors."]}
   {:id :lifecycle-hole-enaction
    :hazel {:path "wm-lifecycle-hole-enaction-v1.hz"
            :sha256 "d76bc2a8e056cf3e8022602d23883a8b5199e45aac2f755b33e9d5facdf2529f"}
