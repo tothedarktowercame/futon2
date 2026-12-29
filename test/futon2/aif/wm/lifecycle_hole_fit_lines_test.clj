@@ -53,7 +53,7 @@
 
 (defn cited-example [other]
   (let [text (fixture/example-text)
-        statement (re-find #"(?m)^Statement: one command takes a mission file.*" text)
+        statement (second (re-find #"(?m)^Statement: (one command takes a mission file.*)" text))
         cite (str/replace (fit-line text) #"because=\S+" (str "because=" (span text statement)))]
     (append-under (example) "A4" (other cite))))
 
@@ -171,3 +171,16 @@
           (is (= (exits/section-verdicts text) (exits/section-verdicts after)))
           (is (= [{:status :fit}] (statuses after)))
           (is (= "" (copies/git (.getParent (java.io.File. path)) "status" "--porcelain"))))))))
+
+(deftest statement-span-and-own-want-overlap
+  (let [text (fixture/example-text)
+        statement (second (re-find #"(?m)^Statement: (one command takes a mission file.*)" text))
+        part (subs statement 0 12)
+        own (str/replace (fit-line text) #"because=\S+" (str "because=" (span text (str "Statement: " part))))
+        own-text (append-under text "A9" own)
+        labelled (str/replace (fit-line text) #"because=\S+" (str "because=" (span text (str "Statement: " statement))))
+        labelled-text (append-under (example) "A4" labelled)]
+    (testing "an own input overlapping the want is refused, though not equal"
+      (is (= {:status :not-fit :reason :cites-own-want} (first (statuses own-text)))))
+    (testing "the label is outside the Statement fact"
+      (is (= {:status :fit} (last (statuses labelled-text)))))))

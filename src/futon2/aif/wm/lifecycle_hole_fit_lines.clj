@@ -9,7 +9,7 @@
   and want not already held. LifecycleHoleContext.contextOf and held add
   the wants of in-scope Filled rows to the stated facts.
 
-  Under claude-75's reading pending confirmation, stated is the union of
+  Under claude-75's reading, confirmed by claude-67 (2026-12-29), stated is the union of
   uniquely resolved citations across the file, including negative judgments
   and same-seat records. Only exact current byte ranges identify facts.
   Spoilers and inEffect are outside this check."
@@ -46,10 +46,15 @@
   ;; block. The line's terminating newline is outside the fact.
   (let [{:keys [start-byte end-byte]} (:span row)
         block (String. bytes (int start-byte) (int (- end-byte start-byte)) StandardCharsets/UTF_8)
-        matcher (re-matcher #"(?m)^Statement: [^\r\n]+" block)]
+        matcher (re-matcher #"(?m)^Statement: ([^\r\n]+)" block)]
+    ;; The fact is the text after the label (claude-67, 2026-12-29): the
+    ;; label and the newline are outside it. The Fit writer must agree.
     (when (.find matcher)
-      (let [start (+ start-byte (alength (.getBytes (subs block 0 (.start matcher)) StandardCharsets/UTF_8)))]
-        [start (+ start (alength (.getBytes (.group matcher) StandardCharsets/UTF_8)))]))))
+      (let [start (+ start-byte (alength (.getBytes (subs block 0 (.start matcher 1)) StandardCharsets/UTF_8)))]
+        [start (+ start (alength (.getBytes (.group matcher 1) StandardCharsets/UTF_8)))]))))
+
+(defn- overlaps? [[s e] [ws we]]
+  (and (< s we) (< ws e)))
 
 (defn- citations [line]
   (for [corner [:if :however :because]
@@ -79,6 +84,10 @@
         (cond
           stale (merge (not-fit :stale-span) stale)
           (nil? want) (not-fit :no-statement)
+          ;; claude-67: a line citing any part of its own hole's want as an
+          ;; input is refused, even when the spans are not equal.
+          (some #(overlaps? (resolve (:span %)) want) (citations line))
+          (not-fit :cites-own-want)
           (context/filled? row) (assoc (not-fit :already-held) :source :filled)
           (some #(= want (resolve (:span %))) (mapcat citations fits))
           (assoc (not-fit :already-held) :source :cited)
