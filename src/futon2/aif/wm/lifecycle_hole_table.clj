@@ -42,12 +42,18 @@
       (nil? q) (bigint p)
       (pos? (bigint q)) (/ (bigint p) (bigint q)))))
 
+(defn- needs-value [text]
+  (when-let [[_ ids] (re-matches #"Needs: ([^,\s]+(?:,\s*[^,\s]+)*)" text)]
+    (if (= "none" ids) [] (str/split ids #",\s*"))))
+
 (defn- read-block [[heading & body :as block] seen]
   (let [{:keys [line text start-byte]} heading
         [_ id state name] (re-matches #"### Breadcrumb (\S+) — (\S+) — (\S.*)" text)
         resolvers (labelled body "Resolver")
         scopes (labelled body "Scope")
         statements (labelled body "Statement")
+        needs-lines (labelled body "Needs")
+        needs (when-let [line (first needs-lines)] (needs-value (:text line)))
         beliefs (labelled body "Belief")
         belief-text (:text (first beliefs))
         belief (when belief-text (belief-value belief-text))
@@ -67,14 +73,24 @@
       (and (not= state "untyped") (empty? statements)) (refusal :missing-statement line)
       (and (seq statements) (or (nil? statement) (next statements)))
       (refusal :malformed-statement (:line (first statements)))
+      (next needs-lines) (refusal :duplicate-needs (:line (first needs-lines)))
+      (and (seq needs-lines) (nil? needs)) (refusal :malformed-needs (:line (first needs-lines)))
       (next beliefs) (refusal :duplicate-belief (:line (first beliefs)))
       (and (seq beliefs) (nil? belief)) (refusal :malformed-belief (:line (first beliefs)))
       (and belief (not (<= 0 belief 1))) (refusal :belief-out-of-range (:line (first beliefs)))
       :else
       (cond-> {:id id :name name :resolver r :scope s
+               :needs needs :needs-line (:line (first needs-lines))
                :typing (cond-> {:kind (keyword state)} statement (assoc :statement statement))
                :span {:start-byte start-byte :end-byte (:end-byte (last block))}}
         belief (assoc :belief belief)))))
+
+(defn- unknown-need [holes ids]
+  ;; Check the complete table so forward references and cycles are allowed.
+  (some (fn [{:keys [needs needs-line]}]
+          (when-let [id (first (remove ids needs))]
+            (assoc (refusal :unknown-need needs-line) :id id)))
+        holes))
 
 (defn read-hole-table
   "Return the complete table or the first refusal. Missing fields cite the
@@ -96,12 +112,13 @@
               (recur (next remaining) seen holes))
             (if (empty? holes)
               (refusal :missing-breadcrumb-headings (:line (first section)))
-              {:status :ok
-               :reading {:path path
-                         :content-sha256 (.formatHex (HexFormat/of)
-                                                     (.digest (MessageDigest/getInstance "SHA-256")
-                                                              (utf8 text)))}
-               :holes holes})))))))
+              (or (unknown-need holes seen)
+                  {:status :ok
+                   :reading {:path path
+                             :content-sha256 (.formatHex (HexFormat/of)
+                                                         (.digest (MessageDigest/getInstance "SHA-256")
+                                                                  (utf8 text)))}
+                   :holes (mapv #(dissoc % :needs-line) holes)}))))))))
 
 (defn read-hole-file [path]
   (read-hole-table {:path path

@@ -12,6 +12,25 @@
 (defn- read-text [text]
   (table/read-hole-table {:path "fixture.md" :text text}))
 
+(deftest needs-preserve-absence-and-file-order
+  (let [text (str "## Breadcrumbs\n"
+                  "### Breadcrumb A — untyped — first\nResolver: agent reader\nScope: in scope\n"
+                  "Needs: C, B, C\n"
+                  "### Breadcrumb B — untyped — second\nResolver: operator\nScope: set aside\n"
+                  "Needs: none\n"
+                  "### Breadcrumb C — untyped — third\nResolver: agent reader\nScope: in scope\n")
+        {:keys [status holes]} (read-text text)]
+    (is (= :ok status))
+    (is (every? #(contains? % :needs) holes))
+    (is (= [["C" "B" "C"] [] nil] (mapv :needs holes)))
+    (is (= :ok (:status (read-text (str/replace text "Needs: none" "Needs: A")))))
+    (is (= {:status :refused :reason :unknown-need :line 5 :id "X"}
+           (read-text (str/replace text "C, B, C" "C, X, B"))))
+    (is (= {:status :refused :reason :malformed-needs :line 5}
+           (read-text (str/replace text "C, B, C" "C,"))))
+    (is (= {:status :refused :reason :duplicate-needs :line 5}
+           (read-text (str/replace text "C, B, C" "C\nNeeds: B"))))))
+
 (deftest optional-exact-belief
   (let [header (str "## Breadcrumbs\n### Breadcrumb H — typed — claim\n"
                     "Resolver: agent reader\nScope: in scope\nStatement: claim\n")

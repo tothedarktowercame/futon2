@@ -1,0 +1,40 @@
+# Rows carry (id, in scope, filled typing, optional needs).
+  A1 through A9 are in LifecycleHoleContextTable.table order. #
+type Needs = + None + Some([String]) in
+type Row = (String, Bool, Bool, Needs) in
+let filled : Row -> Bool = fun (_, scope, typing, _) -> scope && typing in
+let names : (Row, String) -> Bool = fun ((_, _, _, needs), id) ->
+  case needs
+  | None => false
+  | Some(ids) => fold_left(ids, fun (found, x) -> found || x == id, false)
+  end
+in
+let waiting_on : ([Row], Row, String) -> Bool = fun (rows, row, id) ->
+  let matches = fun (found, target) ->
+    let (key, _, _, _) = target in
+    found || (key == id && !filled(target))
+  in names((row, id)) && fold_left(rows, matches, false)
+in
+let waiting : ([Row], Row) -> Bool = fun (rows, row) ->
+  let blocked = fun (found, target) ->
+    let (key, _, _, _) = target in
+    found || waiting_on((rows, row, key))
+  in fold_left(rows, blocked, false)
+in
+let table : Bool -> [Row] = fun done ->
+  [("A1", true, done, Some([])), ("A2", true, false, Some(["A1"])),
+   ("A3", true, false, Some(["A2"])), ("A4", true, false, Some(["A1"])),
+   ("A5", false, false, Some([])), ("A6", true, false, Some(["A2", "A3"])),
+   ("A7", true, false, Some(["A9"])), ("A8", false, false, Some(["A7"])),
+   ("A9", true, false, Some(["A1"]))]
+in
+let before = table(false) in
+let after = table(true) in
+let a9 : Row = ("A9", true, false, Some(["A1"])) in
+let aside : Row = ("X", false, true, Some([])) in
+let dependent : Row = ("Y", true, false, Some(["X"])) in
+let absent : Row = ("Z", true, false, None) in
+let waits = fun rows -> map(rows, fun row -> waiting((rows, row))) in
+(waits(before), waits(after), waiting_on((before, a9, "A1")),
+ !waiting_on((after, a9, "A1")), waiting(([aside, dependent], dependent)),
+ !filled(aside), !names((absent, "X")), !names((aside, "X")))
