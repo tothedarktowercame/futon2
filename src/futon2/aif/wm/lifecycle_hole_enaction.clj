@@ -2,14 +2,18 @@
   "One selected unit, one dispatch and a supplied observation. The only
   write is K6's passing fill. The upward message is data for the caller."
   (:require [futon2.aif.lifecycle-exits :as exits]
+            [futon2.aif.wm.lifecycle-claim-belief :as claim]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
+            [futon2.aif.wm.lifecycle-hole-step :as step]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-write-back :as write]))
 
-(defn- snapshot [path]
+(defn snapshot
+  "Read the P1 table and phase exits together for a single selection."
+  [path]
   (let [text (slurp path :encoding "UTF-8")
         table (p1/read-hole-table {:path (str path) :text text})]
     (if (= :ok (:status table))
@@ -17,15 +21,15 @@
       table)))
 
 (defn select-dispatch
-  "Read-only K3/K5 path. Keep the pin and handed habit with the decision
-  so EnactionOK can replay the choice against the original reading."
+  "Read-only K3/K5 path. Keep the original decision and its source metadata."
   [table pin handed above judge]
   (let [decision (choice/mission-step table pin handed)]
     (if (#{:selected :selected-tied} (:status decision))
       (let [record (dispatch/dispatch table pin handed decision above judge)]
         (if (= :refused (:status record))
           record
-          {:choice (assoc decision :pin pin :handed handed) :dispatch record}))
+          {:decision decision :choice (assoc decision :pin pin :handed handed)
+           :dispatch record}))
       decision)))
 
 (defn- logical-rows [table]
@@ -78,10 +82,66 @@
                 (= up {:kind :returned}))
            (observed-ok? choice dispatch seen before after up)))))
 
-(defn- checked [enaction]
-  (if (enaction-ok? enaction)
-    enaction
-    {:status :refused :reason :invalid-enaction}))
+(defn- current-decision? [before pin handed decision]
+  (let [source (::choice/source (meta decision))]
+    (and (= :ok (:status before))
+         (vector? (:exits before))
+         (= :selected (:status decision))
+         (= (:reading before) (:reading pin))
+         (= before (:table source))
+         (= pin (:pin source))
+         (= handed (:handed source))
+         (= (:unit decision) (:unit source))
+         (= (get-in decision [:models (:unit decision) :hole])
+            (when-let [index (first (:unit decision))]
+              (:id (candidates/target before pin index))))
+         (identical? (:trial decision) (:trial source)))))
+
+(defn- finish-chain [chain pin handed]
+  (let [{:keys [snapshot decision dispatch checked write]} chain
+        seen (:observation checked)
+        after (if write (assoc (:table write) :exits (:exits snapshot)) snapshot)
+        up (if seen (verdict (:hole-id seen) (:value seen)) {:kind :returned})
+        effect {:choice (assoc decision :pin pin :handed handed)
+                :dispatch dispatch :before snapshot :after after :seen seen :up up}
+        result (merge chain effect)]
+    (if (enaction-ok? effect)
+      (let [finished (assoc result :finish (step/observe-and-finish decision checked))]
+        (if seen
+          (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
+            (assoc finished :claim (claim/claim-posterior (:belief row) checked)))
+          finished))
+      (assoc result :status :refused :reason :invalid-enaction))))
+
+(defn continue-chain!
+  "Continue the supplied K3 decision and K5 dispatch from one snapshot.
+  Keep the checked receipt, write result and later refusals together. Only
+  K6 writes. A later refusal never retries or reverses a committed fill."
+  [before pin handed decision record seen record-text]
+  (let [chain {:snapshot before :decision decision :dispatch record
+               :checked nil :write nil :up nil :finish nil}]
+    (cond
+      (= :refused (:status decision)) (merge chain decision)
+      (= :refused (:status record)) (merge chain record)
+      (not (current-decision? before pin handed decision))
+      (assoc chain :status :refused :reason :stale-decision)
+      (not (and (= (:unit decision) (:selected record))
+                (dispatch/dispatch-ok? before pin handed record)))
+      (assoc chain :status :refused :reason :invalid-dispatch)
+      (and (nil? seen) (seq (:unit record)))
+      (assoc chain :status :refused :reason :invalid-enaction)
+      :else
+      (let [checked (when seen
+                      (observation/read-observation before pin (assoc record :handed handed) seen))
+            observed (:observation checked)
+            written (when (= :passing-witness (:value observed))
+                      (write/write-fill! (get-in before [:reading :path])
+                                         pin handed record observed record-text))
+            result (assoc chain :checked checked :write written)]
+        (cond
+          (= :refused (:status checked)) (merge result checked)
+          (= :refused (:status written)) (merge result written)
+          :else (finish-chain result pin handed))))))
 
 (defn enact!
   "Use the P1 beliefs and K3 settings. A passing observation alone calls
@@ -92,19 +152,6 @@
   ([path pin handed above judge seen record-text]
    (let [before (snapshot path)
          selection (select-dispatch before pin handed above judge)]
-     (if-not (:dispatch selection)
-       selection
-       (let [record (:dispatch selection)
-             receipt (when (some? seen)
-                       (checked-observation before (:choice selection) record seen))]
-         (if (= :refused (:status receipt))
-           receipt
-           (let [observed (:observation receipt)
-                 up (if observed (verdict (:hole-id observed) (:value observed)) {:kind :returned})
-                 enaction (assoc selection :seen observed :before before :up up)]
-             (if (= :passing-witness (:value observed))
-               (let [result (write/write-fill! path pin handed record observed record-text)]
-                 (if (= :ok (:status result))
-                   (checked (assoc enaction :after (snapshot path)))
-                   result))
-               (checked (assoc enaction :after before))))))))))
+     (if-let [record (:dispatch selection)]
+       (continue-chain! before pin handed (:decision selection) record seen record-text)
+       selection))))
