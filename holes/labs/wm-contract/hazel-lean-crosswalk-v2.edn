@@ -341,6 +341,20 @@
    :preserves "futon2.aif.wm.plan-habit enumerates move sequences, checks freshness, hand-over and the supplied good predicate, and keeps each allowable policy's base weight. Other policies get zero."
    :reductions ["Pure supplied catalogues, horizon, predicate and base weights. There is no live catalogue or settings input here. The runtime refuses an all-zero habit because settlement requires positive support."
                 "No Hazel room. The Clojure tests exhaust the finite example and check the full policy and weight tables directly."]}
+  {:id :plan-hand-down
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleStartHand.lean"
+           :declarations ["ownStart" "install" "handed" "fields" "asHanded" "reindexed"
+                          "trialEquality" "scoreUnchangedByStart" "link" "point"
+                          "exampleHand" "fixedStart" "control"]}
+          {:path "DarkTower/AIF/DeepLink.lean" :declarations ["HabitLink.descend"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleCandidates.lean"
+           :declarations ["HandedMismatch" "Candidates" "return_candidate" "grouped_refused"]}
+          {:path "DarkTower/AIF/PrecisionExists.lean" :declarations ["Trial.exists_settledFrom"]}]
+   :preserves "One-step reindexing unwraps [u] to u, preserves exact weights and keeps the lower trial's own prior. Claims come from P1 rows. Positive mismatches refuse before selection."
+   :reductions ["G17 :rulings-for-K54, claude-67 2026-12-29, provisional and pending Joe. E1 is 1 over the empty unit and each singleton square. No normalization. The proof of trialEquality uses the fixed A4/A9 example index. Its biased link is a separate supplied example."
+                "The caller supplies P. The plan pin check is runtime. Empty support refuses because the positive-habit hypothesis of exists_settledFrom is unavailable. The Lean does not prescribe that refusal."
+                "No Hazel room. The Clojure tests check exact weights, unchanged prior identity, candidate support and mismatch records."]}
   {:id :plan-habit-descent
    :hazel nil
    :lean [{:path "DarkTower/AIF/Construction.lean"
