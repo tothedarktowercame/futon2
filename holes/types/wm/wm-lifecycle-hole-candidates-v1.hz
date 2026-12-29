@@ -1,0 +1,62 @@
+# Supplied owner and habit. Rows carry ID, in-scope, typed, filled,
+  agent name option and needs. The fixture shares one reading. #
+type Agent = + None + Some(String) in
+type Row = (String, Bool, Bool, Bool, Agent, [String]) in
+type Index = + One + Two + Three + Four + Five + Nine in
+type UnitSet = [Index] in
+let filled : Row -> Bool = fun (_, scope, _, done, _, _) -> scope && done in
+let waiting : ([Row], Row) -> Bool = fun (rows, (_, _, _, _, _, needs)) ->
+  let blocked = fun (seen, target) ->
+    let (id, _, _, _, _, _) = target in
+    seen || (!filled(target) && fold_left(needs, fun (b, x) -> b || x == id, false))
+  in fold_left(rows, blocked, false)
+in
+let workable : ([Row], Row) -> Bool = fun (rows, row) ->
+  let (_, scope, typed, _, agent, _) = row in
+  let named = case agent
+    | None => false
+    | Some(name) => name != ""
+    end
+  in scope && typed && !waiting((rows, row)) && named
+in
+let owner : Index -> String = fun i -> case i
+  | One => "A1" | Two => "A2" | Three => "A3"
+  | Four => "A4" | Five => "A5" | Nine => "A9"
+  end
+in
+let target : ([Row], String, String, Index) -> Bool = fun (rows, reading, pin, i) ->
+  let matches = fun (row) -> let (id, _, _, _, _, _) = row in id == owner(i) in
+  reading == pin && (case filter(rows, matches)
+  | r :: [] => workable((rows, r))
+  | _ => false
+  end)
+in
+let candidate : ([Row], String, UnitSet, Int) -> Bool = fun (rows, pin, unit, weight) ->
+  case unit
+  | [] => true
+  | i :: [] => weight > 0 && target((rows, "k", pin, i))
+  | _ => false
+  end
+in
+let mismatch : ([Row], String, UnitSet, Int) -> Bool = fun (rows, pin, unit, weight) ->
+  weight > 0 && !candidate((rows, pin, unit, weight))
+in
+let table : Bool -> [Row] = fun done ->
+  let a = Some("claude-67") in
+  [("A1", true, !done, done, a, []), ("A2", true, false, false, a, ["A1"]),
+   ("A3", true, false, false, a, ["A2"]), ("A4", true, true, false, a, ["A1"]),
+   ("A5", false, false, false, None, []), ("A6", true, false, false, a, ["A2", "A3"]),
+   ("A7", true, false, false, a, ["A9"]), ("A8", false, false, false, None, ["A7"]),
+   ("A9", true, true, false, a, ["A1"])]
+in
+let before = table(false) in
+let post = table(true) in
+let offered : [(UnitSet, Int)] -> [UnitSet] = fun habit ->
+  let accepts = fun (u, w) -> u != [] && candidate((post, "k", u, w)) in
+  [] :: map(filter(habit, accepts), fun (u, _) -> u)
+in
+let controls = map([Two, Five, Three, One], fun i -> mismatch((post, "k", [i], 1))) in
+(offered([([Four], 1), ([Nine], 1)]), offered([([Nine], 1)]),
+ candidate((post, "k", [], 0)), !candidate((post, "k", [Four], 0)),
+ mismatch((before, "k", [Nine], 1)), mismatch((post, "l", [Four], 1)),
+ mismatch((post, "k", [Four, Nine], 1)), controls)
