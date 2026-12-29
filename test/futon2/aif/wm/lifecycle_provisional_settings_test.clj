@@ -65,7 +65,7 @@
                :hi 139466322185293895906647/441697777088951189583191,}]
            (mapv #(select-keys % [:lo :hi]) boxes)))
     (is (= [1 1] (get-in state [:precision :beta-bracket])))
-    (is (= "B2" (get-in result [:hole :hole-id])))
+    (is (= 1 (count targets)))
     (is (= (zipmap policies boxes) (:posterior result)))
     (is (every? (fn [{:keys [lo hi]}] (<= 0 lo hi 1)) boxes))
     (is (= :attempt selected))
