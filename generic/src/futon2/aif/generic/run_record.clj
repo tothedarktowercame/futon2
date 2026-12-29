@@ -6,6 +6,8 @@
   finite Lean indices and exact Clojure ratios embed Q into R. The stopping
   statistic is deliberately adapter-selected: :estimate-uncertainty is
   1-max_s stateEstimate(s), analogous to the task adapter's 1-P(completed).
+  :first-state-uncertainty takes the same maximum on the first state
+  smoothed through the current prefix (Stopping.lean:134-160,380-405).
   Count-sourced trials also compute QLearn's exact after-counts from the
   stored received values, smoothed estimates, and stop posterior. Smoothing
   before the stop is Lean's declared trust boundary (RunRecord.lean:150-160):
@@ -40,16 +42,6 @@
                             (conj {:part :QPreference}))
         errors (vec (concat model-errors preference-errors))]
     {:valid (empty? errors) :errors errors :delta 0}))
-
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QTest"} stopping-statistic
-  "Return the caller-selected exact stopping statistic. The generic engine
-  supplies :estimate-uncertainty = 1-max stateEstimate; adapters choose its
-  meaning and bound rather than the AIF kernel inventing a task statistic."
-  [statistic step]
-  {:pre [(keyword? statistic) (map? step)] :post [(or (map? %) (exact-rational? %))]}
-  (if (= :estimate-uncertainty statistic)
-    (- 1 (reduce max (:stateEstimate step)))
-    {:status :refused :reason :unknown-stop-statistic :statistic statistic}))
 
 (defn- backward-one [model policy filtered next-prior next-smoothed t]
   (let [action-index (get policy t)
@@ -93,9 +85,10 @@
       (smooth-backward stop model policy steps policy-index
                        (assoc (vec (repeat (inc stop) nil)) stop at-stop)))))
 
-(defn- smoothed-run [model steps stop]
-  (let [policies (:policy (get steps stop))
-        posterior (:posterior (get steps stop))
+(defn- smoothed-run [steps stop]
+  (let [model (get steps stop)
+        policies (:policy model)
+        posterior (:posterior model)
         by-policy (mapv (fn [policy-index]
                           (policy-smoothed model (get policies policy-index)
                                            steps stop policy-index))
@@ -112,8 +105,32 @@
                             (+ mass (* (get posterior policy-index)
                                        (get-in smoothed [t state]))))))
                     0 (range (count policies))))
-          (range (count (:states model))))))
+          (range (count (:D model))))))
      (range (inc stop)))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QTest"} stopping-statistic
+  "Return 1 minus the largest state mass. For :estimate-uncertainty use
+  the current estimate. For :first-state-uncertainty use the estimate at
+  tau = 0 through this step only (Trial.softStateEstimateUpTo). Earlier
+  steps supply filters and predictions, the current step supplies the
+  policy posterior. The caller chooses the statistic and bound."
+  ([statistic step]
+   (stopping-statistic statistic step []))
+  ([statistic step previous]
+   {:pre [(keyword? statistic) (map? step) (vector? previous)]
+    :post [(or (map? %) (exact-rational? %))]}
+   (case statistic
+     :estimate-uncertainty (- 1 (reduce max (:stateEstimate step)))
+     :first-state-uncertainty
+     (if (= (:step step) (count previous))
+       (- 1 (reduce max (first (smoothed-run (conj previous step) (:step step)))))
+       {:status :refused :reason :missing-step-prefix})
+     {:status :refused :reason :unknown-stop-statistic :statistic statistic})))
+
+(defn- stopping-values [statistic steps]
+  (mapv (fn [t]
+          (stopping-statistic statistic (get steps t) (subvec steps 0 t)))
+        (range (count steps))))
 
 (defn- learning-missing []
   {:status :missing :reason :learning-not-implemented})
@@ -275,8 +292,8 @@
                 statistic (if (nil? (:stop-test state)) :estimate-uncertainty
                               (get-in state [:stop-test :statistic]))
                 bound (if (nil? (:stop-test state)) -1 (get-in state [:stop-test :bound]))
-                values (mapv (fn [step] (stopping-statistic statistic step)) steps)
-                smoothed (smoothed-run model steps stop)
+                values (stopping-values statistic steps)
+                smoothed (smoothed-run steps stop)
                 parts-by-step (mapv (fn [step]
                                       (assoc (:delta-parts step) :rollout (:delta-rollout step)))
                                     steps)
@@ -623,13 +640,15 @@
                       (> stop-residual delta)
                       (conj {:part :smoothed_stop :t t}))))
                 [] (range (inc stop)))
+        expected-values (stopping-values (:testStatistic record) present-steps)
+        crossings (if (= :first-state-uncertainty (:testStatistic record))
+                    expected-values (:testValue record))
         earlier-met? (some (fn [t]
-                             (<= (get-in record [:testValue t]) (:testBound record)))
+                             (<= (get crossings t) (:testBound record)))
                            (range stop))
         statistic-errors
         (reduce (fn [result t]
-                  (let [expected (stopping-statistic
-                                  (:testStatistic record) (get-in record [:step t]))]
+                  (let [expected (get expected-values t)]
                     (if (= expected (get-in record [:testValue t])) result
                         (conj result {:part :test_value :t t}))))
                 [] (range (inc stop)))
@@ -643,7 +662,7 @@
                         (conj {:part :handed_D}))
         test-errors (cond-> []
                       (and (< stop horizon)
-                           (> (get-in record [:testValue stop]) (:testBound record)))
+                           (> (get crossings stop) (:testBound record)))
                       (conj {:part :test_met})
                       earlier-met? (conj {:part :test_not_before}))
         errors (vec (concat storage-errors index-errors same-errors
@@ -652,22 +671,28 @@
                             test-errors))]
     (if (empty? errors)
       {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
-       :reads-as (if (some #(= :soft (:kind %)) (:rcv record))
+       :reads-as (cond
+                   (= :first-state-uncertainty (:testStatistic record))
+                   "Runtime first-state stopping checks at 3δ"
+                   (some #(= :soft (:kind %)) (:rcv record))
                    "Runtime soft-evidence checks at 3δ"
-                   "TrialRecord.RunValid at 3δ (checkRun_sound)")
+                   :else "TrialRecord.RunValid at 3δ (checkRun_sound)")
        :counts :unchecked}
       {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
        :n (:n record)})))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
   "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
-  clause names. A passing result reads as RunValid at 3*delta by checkRun_sound."
+  clause names. The runtime extensions identify their own checks in :reads-as."
   [record]
   {:pre [(map? record)] :post [(map? %)]}
   ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's
   ;; 0 <= delta-l (RationalCheckRollout.lean:232). Either failing makes the
   ;; conjunction false, so the other clauses are not evaluated.
   (let [entry-errors (cond-> (soft-record-errors record)
+                       (and (= :first-state-uncertainty (:testStatistic record))
+                            (some nil? (take (inc (:stop record)) (:step record))))
+                       (conj {:part :step_iff})
                        (neg? (:delta record)) (conj {:part :delta_nonneg})
                        (neg? (:delta-l record)) (conj {:part :delta_l_nonneg}))]
     (if (seq entry-errors)
