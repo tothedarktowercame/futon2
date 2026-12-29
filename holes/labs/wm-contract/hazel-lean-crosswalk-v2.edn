@@ -196,6 +196,18 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-context
+   :hazel {:path "wm-lifecycle-hole-context-v1.hz"
+           :sha256 "537e47e60718dd836cabe7fccdc47941bf34bb1eb1c40f9bf88fc84c28d8074e"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleRows.lean"
+           :declarations ["Row" "TableOK" "missing_needs_distinct"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleContext.lean"
+           :declarations ["Filled" "Names" "WaitingOn" "Waiting" "waits_while_aside"
+                          "Example.before" "Example.a9_waiting" "Example.after"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleContextTable.lean"
+           :declarations ["table" "named" "named_after" "start" "after" "after_waits"]}]
+   :preserves "futon2.aif.wm.lifecycle-hole-table/read-hole-table checks same-table Needs references. The futon2.aif.wm.lifecycle-hole-context vars filled?, names?, waiting-on? and waiting? compute the four predicates on those rows."
+   :reductions ["The room uses the nine apparatus rows projected to ID, scope, filled typing and optional needs. It compares waiting before and after filling A1 and exercises a set-aside dependency."]}
   {:id :lifecycle-hole-belief
    :hazel {:path "wm-lifecycle-hole-belief-v1.hz"
            :sha256 "1398a92246fdbe8d2123d5f68af325f3fb222268491a0f71770294fb51b5e613"}
