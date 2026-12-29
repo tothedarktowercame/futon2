@@ -12,7 +12,8 @@
             [futon2.aif.wm.lifecycle-hole-return-test :as returns]
             [futon2.aif.wm.lifecycle-hole-step :as step]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
-            [futon2.aif.wm.lifecycle-write-back-test :as copies])
+            [futon2.aif.wm.lifecycle-write-back-test :as copies]
+            [futon2.aif.wm.plan-ascent :as ascent])
   (:import [java.nio.file Files]
            [java.util Arrays]))
 
@@ -108,7 +109,8 @@
           (is (identical? (:trial decision) @used))
           (is (= #{:nine} (:enacted finished)))
           (is (= {:kind :said :value index} (get-in finished [:record :rcv 1])))
-          (is (= (assoc (vec (repeat 12 0)) index 1) (get-in finished [:record :step 1 :stateEstimate])))
+          (is (= (assoc (vec (repeat 12 0)) index 1) (ascent/cell-marginal (get-in decision [:trial :model])
+                                                          (get-in finished [:record :step 1 :stateEstimate]))))
           (is (= {:status :ok :prior priors :posterior expected} (claim/claim-unchanged priors checked)))
           (is (claim/claim-transition? priors expected checked))
           (is (false? (claim/claim-transition? priors (assoc expected "A9" 1/2) checked))))))))
@@ -161,7 +163,8 @@
       (is (= {:kind :no-verdict :hole "A9" :cost bucket} up))
       (is (= index (:index checked) (get-in result [:finish :rcv 1 :value])))
       (is (= #{:nine} (:enacted result)))
-      (is (= 1 (get-in result [:finish :step 1 :stateEstimate index])))
+      (is (= 1 (get (ascent/cell-marginal (get-in result [:decision :trial :model])
+                                            (get-in result [:finish :step 1 :stateEstimate])) index)))
       (is (= {:status :ok :prior priors :posterior priors} claim))
       (is (= (update-in (columns) ["A9" index] inc) counts))
       (is (= 9/100 (get (counts/column-forecast (counts "A9")) index)))

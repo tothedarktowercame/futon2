@@ -11,16 +11,30 @@
 (defn- refusal [reason]
   {:status :refused :reason reason})
 
-(defn- positive-columns? [{:keys [B actions states]}]
-  ;; K3 repeats each forecast for every source cell, indexed by action.
-  (let [n (count states)]
-    (and (pos? n) (seq actions) (= (count actions) (count B))
-         (every? (fn [matrix]
-                   (and (= n (count matrix))
-                        (every? #(and (= n (count %))
-                                      (every? (fn [x] (and (number? x) (pos? x))) %))
-                                matrix)))
-                 B))))
+(defn- positive-columns? [{:keys [B actions states observations]}]
+  ;; Each action repeats its own forecast block over all source states.
+  ;; The other blocks are structural zeros under learnTrial.
+  (let [n (count states)
+        width (count observations)]
+    (and (pos? width) (seq actions) (= (count actions) (count B))
+         (= n (* width (count actions)))
+         (every? (fn [[i matrix]]
+                   (let [start (* i width)]
+                     (and (= n (count matrix))
+                          (every? #(and (= n (count %))
+                                        (every? (fn [x] (and (number? x) (pos? x)))
+                                                (subvec % start (+ start width))))
+                                  matrix))))
+                 (map-indexed vector B)))))
+
+(defn cell-marginal
+  "LifecycleHoleCellNoveltyAscent.joint, cellMarginal and up.
+  Sum the unit-major estimate over units, retaining K4 cell order."
+  [{:keys [states observations]} estimate]
+  (when (and (seq observations) (seq states) (vector? estimate)
+             (= (count states) (count estimate))
+             (every? #(and (number? %) (not (neg? %))) estimate))
+    (apply mapv + (partition (count observations) estimate))))
 
 (defn- point? [estimate cell index n]
   (cond
@@ -54,17 +68,17 @@
   "LifecycleHoleAscent.pointUp, seenUp, returnedUp and noVerdictUp.
   Supply the pinned K53 catalogue, the K15 before table, and the committed
   after table with its UTF-8 :bytes. Use K15 :decision, :checked, :enacted,
-  :up and :finish. LifecycleHoleAscentNothing.estimate justifies taking the
-  checked cell itself after the support and turn-zero checks. An optional
-  :estimate and the recorded estimate must agree with that point."
+  :up and :finish. LifecycleHoleCellNoveltyAscent.cellMarginal gives the
+  checked point after the support and turn-zero checks. An optional cell
+  :estimate and the recorded joint estimate's marginal must agree with it."
   [catalogue before-table after-table {:keys [decision checked enacted up finish] :as lower}]
   (let [trial (:trial decision)
         model (:model trial)
         {:keys [cell index]} checked
         square (get-in catalogue [:squares (first enacted)])
         owner (get-in catalogue [:owners (first enacted)])
-        estimate (get-in finish [:step 1 :stateEstimate])
-        n (count (:states model))]
+        estimate (cell-marginal model (get-in finish [:step 1 :stateEstimate]))
+        n (count (:observations model))]
     (cond
       (= :refused (:status catalogue)) catalogue
       (= :refused (:status lower)) lower
@@ -81,7 +95,7 @@
       (refusal :after-reading-mismatch)
       (not (and (observation/checked? checked)
                 (= {:kind :said :value index} (get-in finish [:rcv 1]))
-                (= cell (get-in model [:states index]))
+                (= cell (get-in model [:observations index]))
                 (= enacted (:unit decision))))
       (refusal :unchecked-cell)
       (or (not (point? estimate cell index n))
