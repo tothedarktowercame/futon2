@@ -43,7 +43,9 @@
                   (recur (inc offset) [offset (+ offset length)]))
                 (recur (inc offset) found)))))))))
 
-(defn- statement-span [^bytes bytes row]
+(defn statement-span
+  "Return the current UTF-8 byte range of the Statement payload in a P1 row."
+  [^bytes bytes row]
   ;; P1 validates the single Statement line and bounds the search to this
   ;; block. The line's terminating newline is outside the fact.
   (let [{:keys [start-byte end-byte]} (:span row)
