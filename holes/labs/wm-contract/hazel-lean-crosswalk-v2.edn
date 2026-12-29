@@ -375,6 +375,7 @@
    :preserves "lifecycle-hole-lines/render-fit and lifecycle-write-back/write-fit! record the pinned reading, cited spans and three judgments under the hole. The single writer replaces the file atomically, verifies P1 and commits only that path. A negative judgment remains a record."
    :reductions ["Only the writer checks history at the pin, including the pattern blob and exact unique byte ranges. Readers use current bytes. The writer also checks current resolution and the proposed bytes before publication."
                 "Judgment reasons live in Agency job records whose retention is unchecked. The line keeps the answers and job ids."
+                "IF, HOWEVER and BECAUSE each need at least one span (futon0 f42d7bf3, Fit lines section), so no empty list is written; K23 refuses an empty field value. This is stricter than HoleFit, which admits an empty IF or BECAUSE. The stricter rule is claude-67's (2026-12-29), taken from two statements of Joe's that day: the other elements of the pattern are matched in the existing context (reading B), and the tension together with the ground yields the result. Joe has not ruled on it directly."
                 "No Hazel room. The scratch Git tests check actual blobs, atomic replacement and the resulting commit. A projection of the record would add no independent check."]}
   {:id :lifecycle-write-back
    :hazel {:path "wm-lifecycle-write-back-v1.hz"
