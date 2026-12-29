@@ -392,6 +392,34 @@
    :reductions ["The zero-step rule is claude-67's provisional ruling. ThreeLevelSelectedRun has a zero-step example. The general Lean statement is owed. No StoppedReadingDeepRunWithHabit witness for the hole trial or lower carry statement is provided."
                 "Pin advance by the writer's edit and ending on a refusal after publication are runtime rulings. The checked lower readout uses prior temperature. Engine record points use normalised midpoints. The value test checks containment in the posterior enclosure."
                 "No Hazel room. The scratch Git tests check committed bytes, trial identity and the independent posterior bound directly."]}
+  {:id :plan-belief-after-fill
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleAscent.lean"
+           :declarations ["holeUp" "returnUp" "pointUp" "seenUp" "returnedUp" "noVerdictUp"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleCellNoveltyAscent.lean"
+           :declarations ["joint" "cellMarginal" "up"]}
+          {:path "DarkTower/AIF/SituatedBuildJoin.lean"
+           :declarations ["softEndKernel" "softLikelihood_softEndKernel_point"]}
+          {:path "DarkTower/AIF/SoftPerception.lean"
+           :declarations ["softUpdate" "Trial.softBeliefUnder" "Trial.softBeliefUnder_point"]}
+          {:path "DarkTower/WarMachine/SituatedEvidenceSensitivity.lean"
+           :declarations ["pointMessage_update" "pointMessage_belief_p" "pointMessage_belief_finish_mass"]}
+          {:path "DarkTower/WarMachine/SituatedPlanScores.lean"
+           :declarations ["PlanScores" "belief" "posterior"]}
+          {:path "DarkTower/AIF/EmbeddedSoftEvidence.lean"
+           :declarations ["transportSoft" "posterior"]}
+          {:path "DarkTower/WarMachine/SituatedFixedSoftScores.lean"
+           :declarations ["beliefs" "comparison" "normalizedComparison"]}
+          {:path "DarkTower/AIF/DeepTrial.lean"
+           :declarations ["Trial.softMass" "Trial.predictedStateAt"]}
+          {:path "DarkTower/WarMachine/SituatedBuildRun.lean"
+           :declarations ["StoppedReadingDeepRunWithHabit"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleFamilyRun.lean"
+           :declarations ["SoftLowerRun" "FamilyRun" "FamilyRun.predicted_congr_before"]}]
+   :preserves "B5 reads the kept plan's filtered belief per policy and its policy posterior enclosures before and after each reached joined turn. The point message reports the filled finish. With leak 1/10 the add-square policy assigns 10/11 to that finish and 1/11 to the start in the K60 fixture. Hand-over keeps the start."
+   :reductions ["LifecycleHoleCellNoveltyAscent a1bd653b0d (V-LEAN-8) gives the lower cell marginal and point message. Trial.softBeliefUnder conditions each policy prediction through the soft end kernel. The point message is not a point belief. The situated examples cover step zero. The transport results compare corresponding beliefs and posteriors, with no theorem asserting the K60 after-fill vector."
+                "G17 and ANS-23 through ANS-26 are claude-67's provisional rulings pending Joe. G17 :joined-run unit 1 is the sibling record at mathlib4 73a1ea9427 (V-LEAN-9). The message and carry are parameters. Later units are in progress and there is no stopped joined run witness for the runtime hole trial."
+                "No Hazel room. The scratch Git test checks the original and advanced trial beliefs and enclosure identity directly."]}
   {:id :plan-prediction
    :hazel nil
    :lean [{:path "DarkTower/AIF/DeepTrial.lean"

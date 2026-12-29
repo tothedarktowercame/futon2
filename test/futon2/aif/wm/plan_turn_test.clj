@@ -48,14 +48,30 @@
           (is (= ["A9"] (vec (vals (:owners catalogue)))))
           (f repo path table catalogue kept))))))
 
+(defn check-readouts [before result]
+  (let [advanced (:trial result)
+        after (:belief-after result)]
+    (is (= before (:belief-before result)))
+    (is (= (plan/plan-belief advanced) after))
+    (doseq [[policy bounds] (map vector (:menu advanced)
+                                 (get-in advanced [:posterior-enclosure :posterior]))]
+      (is (identical? bounds (get-in after [:posterior policy]))))))
+
 (defn first-turn [repo path table catalogue kept]
   (let [original (bytes-of path)
         commit (head repo)
+        before (plan/plan-belief kept)
         down (prediction/turn-hand-down catalogue table kept 0 settings/settings)
         result (turn/joined-turn kept catalogue table (inputs path receipts/return-receipt))
         trial (:trial result)]
     (is (= {#{} 1 #{(first (:order catalogue))} 0} (:handed down)))
     (is (= :ok (:status result)))
+    (check-readouts before result)
+    (is (nil? (:posterior before)))
+    (is (= (:beliefs before) (get-in result [:belief-after :beliefs])))
+    (doseq [belief (vals (:beliefs before))]
+      (is (= [1/2 1/2] (vec (vals belief))))
+      (is (= #{(:sigma0 catalogue)} (set (map :finish (keys belief))))))
     (is (= {:status :stopped-at-zero :written nil} (:lower result)))
     (is (= (:sigma0 catalogue) (:finish result)))
     (is (= [(:sigma0 catalogue)] (:finishes trial)))
@@ -97,11 +113,31 @@
     (is (= (:reading (:after lower)) (get-in lower [:write :table :reading])))
     (is (= (str path) (get-in lower [:after :reading :path])))))
 
-(defn check-turn [repo path catalogue kept result kind finish]
+(defn finish-mass [belief]
+  (reduce-kv (fn [mass state weight] (update mass (:finish state) (fnil + 0) weight))
+             {} belief))
+
+(defn check-turn [repo path catalogue kept before result kind finish]
   (let [{:keys [trial lower pin]} result
         entries (lines/read-lines (enaction/snapshot path) (slurp path))]
     (is (= :ok (:status result)) (pr-str (select-keys result [:reason :status])))
     (is (= finish (:finish result)))
+    (check-readouts before result)
+    (let [start (:sigma0 catalogue)
+          filled (conj start fixture/ninth)
+          add [:add-square (first (:order catalogue))]
+          adding [add [:hand-over]]
+          handing [[:hand-over] [:hand-over]]
+          beliefs (get-in result [:belief-after :beliefs])]
+      ;; SituatedBuildJoin.softLikelihood_softEndKernel_point. The add move
+      ;; predicts both finishes equally. The message weights them 1 and 1/10.
+      ;; Hand-over predicts only the start, even after a passing receipt.
+      (is (= {finish 10/11 (if (= start finish) filled start) 1/11}
+             (finish-mass (beliefs adding))))
+      (is (= {start 1} (finish-mass (beliefs handing))))
+      (is (= #{1/22 5/11} (set (vals (beliefs adding)))))
+      (is (= #{1/2} (set (vals (beliefs handing)))))
+      (is (= #{start} (set (map :start (keys (beliefs adding)))))))
     (is (= [(:sigma0 catalogue) finish] (:finishes trial)))
     (is (= 2 (:t trial)))
     (is (identical? (get-in kept [:record :step 0]) (get-in trial [:record :step 0])))
@@ -126,9 +162,10 @@
   (with-trial 1/4
     (fn [repo path table catalogue kept]
       (let [trial (first-turn repo path table catalogue kept)
+            before (plan/plan-belief trial)
             _ (check-hand-down catalogue table trial)
             result (turn/joined-turn trial catalogue table (inputs path receipts/passing))]
-        (check-turn repo path catalogue trial result :observation (conj fixture/start fixture/ninth))
+        (check-turn repo path catalogue trial before result :observation (conj fixture/start fixture/ninth))
         (is (= :passing-witness (get-in result [:lower :up :value])))
         (is (= 3/4 (get-in result [:lower :claim :posterior])))))))
 
@@ -139,8 +176,9 @@
     (with-trial belief
       (fn [repo path table catalogue kept]
         (let [trial (first-turn repo path table catalogue kept)
+              before (plan/plan-belief trial)
               result (turn/joined-turn trial catalogue table (inputs path receipt))]
-          (check-turn repo path catalogue trial result kind fixture/start)
+          (check-turn repo path catalogue trial before result kind fixture/start)
           (is (= up (get-in result [:lower :up :kind])))
           (when (= kind :no-verdict)
             (is (seq (get-in result [:lower :counts])))))))))
@@ -207,6 +245,8 @@
     (is (= :ok (:status result)))
     (is (= @latest (get-in result [:pin :commit])))
     (is (= (:pin result) (get-in result [:trial :pin])))
+    (is (= (plan/plan-belief (:trial result)) (:belief-after result)))
+    (is (= 1 (get-in result [:belief-before :t])))
     (is (= fixture/start (:finish result)))))
 
 (deftest refusal-after-write-keeps-commit

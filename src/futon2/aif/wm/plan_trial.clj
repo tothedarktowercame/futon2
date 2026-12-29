@@ -130,6 +130,24 @@
                      (start-trial model facts squares sigma0 plan (or finishes [sigma0])))))]
     (cond-> result pin (assoc :pin pin))))
 
+(defn plan-belief
+  "Read the kept trial's filtered belief per policy (Trial.softBeliefUnder).
+  State labels include start, finish, partial build and hidden bits. Omitted
+  states have zero mass. A nil belief means impossible evidence. At intake
+  t is zero, beliefs are D and there is no scored posterior yet. After
+  reading message n, t is n+1. Reuse the engine's posterior enclosures."
+  [{:keys [t menu model beliefs posterior-enclosure]}]
+  (let [states (:states model)
+        labelled (fn [masses]
+                   (when masses
+                     (into {} (keep (fn [[state mass]]
+                                      (when-not (zero? mass) [state mass])))
+                           (map vector states masses))))]
+    {:t t
+     :beliefs (zipmap menu (map labelled beliefs))
+     :posterior (when-let [posterior (:posterior posterior-enclosure)]
+                  (zipmap menu posterior))}))
+
 (defn- scores [{:keys [menu G F action posterior-enclosure test-values phase] :as state}]
   (let [posterior (:posterior posterior-enclosure)]
     (assoc action

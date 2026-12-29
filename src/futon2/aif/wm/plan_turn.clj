@@ -29,10 +29,15 @@
   ;; K52 can supply a default at zero. Retain only messages actually read.
   (let [prefix (subvec (:finishes kept) 0 (:t kept))
         state (assoc kept :pin pin :finishes (conj prefix finish))
-        result (plan/score-step state)]
-    (if (= :ok (:status result))
-      {:status :ok :trial (:state result) :finish finish :lower lower :pin pin}
-      (ended lower result))))
+        result (plan/score-step state)
+        advanced (:state result)
+        outcome (if (= :ok (:status result))
+                  {:status :ok :trial advanced :finish finish :lower lower :pin pin}
+                  (ended lower result))]
+    (if (and (#{:ok :ended} (:status outcome)) (> (:t advanced 0) (:t kept)))
+      (assoc outcome :belief-before (plan/plan-belief kept)
+                     :belief-after (plan/plan-belief advanced))
+      outcome)))
 
 (defn- after-write [kept catalogue before lower repo path]
   ;; K6 verified the exact edit against the pinned bytes before publication.

@@ -131,3 +131,19 @@
     (is (= :selected (:status choice)))
     (is (= [rho] (keys (:G choice))))
     (is (= 0 (:stop choice)))))
+
+(deftest belief-reads-the-kept-state
+  (let [started (separation)
+        before (plan/plan-belief started)
+        advanced (:state (plan/score-step started))
+        after (plan/plan-belief advanced)
+        posterior (get-in advanced [:posterior-enclosure :posterior])]
+    (is (= 0 (:t before)))
+    (is (nil? (:posterior before)))
+    (is (= 1 (:t after)))
+    (is (= (set (:menu started)) (set (keys (:beliefs after))) (set (keys (:posterior after)))))
+    (doseq [[policy masses bounds] (map vector (:menu advanced) (:beliefs advanced) posterior)]
+      (is (= masses (mapv #(get-in after [:beliefs policy %] 0) (get-in advanced [:model :states]))))
+      (is (identical? bounds (get-in after [:posterior policy]))))
+    (is (nil? (get-in (plan/plan-belief (assoc-in advanced [:beliefs 0] nil))
+                      [:beliefs (first (:menu advanced))])))))
