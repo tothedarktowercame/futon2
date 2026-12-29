@@ -277,9 +277,10 @@
            :declarations ["DispatchOK" "ReceiptOK" "FillByDispatch" "no_fill"]}
           {:path "DarkTower/WarMachine/LifecycleTurn.lean"
            :declarations ["ClickReceived.payload" "bayesClaim" "ClaimBeliefTransition"]}]
-   :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars snapshot, continue-chain! and enact! retain one decision and its checked receipt across the fill, trial finish and claim calculation."
+   :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars snapshot, select-dispatch, continue-chain! and enact! retain one decision and its checked receipt across the write, commit, trial finish and claim calculation."
    :reductions ["The room displays supplied cases with a prior of one half and reliability nine tenths. The Clojure chain keeps the checked return receipt separately from :seen, which stays nil. It finishes at the measured index, preserves all beliefs and rows, and sends :returned up as data."
-                "What the plan learns beyond receiving the return is unmodelled here. Under the runtime ruling, a repeated return with nothing changed above belongs to layer 1 as :operator-error. OperatorReturn.lean defines the operator return cases. This layer implements neither the repetition check nor the operator handoff."]}
+                "What the plan learns beyond receiving the return is unmodelled here. Under the runtime ruling, a repeated return with nothing changed above belongs to layer 1 as :operator-error. OperatorReturn.lean defines the operator return cases. This layer implements neither the repetition check nor the operator handoff."
+                "Runtime ruling by claude-67, futon0 568c4208. Before selection the working bytes must equal the committed mission file. The dispatch commit pins the receipt line. Every checked step appends one line through K6 and commits just that path. The chain retains :write and :commit separately. The writer waits for the Git index lock and never removes it. A failed commit leaves the write in place. The next dispatch requires a committed file."]}
   {:id :lifecycle-hole-enaction
    :hazel {:path "wm-lifecycle-hole-enaction-v1.hz"
            :sha256 "d76bc2a8e056cf3e8022602d23883a8b5199e45aac2f755b33e9d5facdf2529f"}
@@ -330,8 +331,9 @@
            :declarations ["after" "after_waits"]}
           {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
            :declarations ["FillByDispatch" "fill_requires" "no_fill"]}]
-   :preserves "The futon2.aif.wm.lifecycle-write-back vars write-fill?, fill-by-dispatch?, fill-text and write-fill! check the unique ready row and passing observation, then change its heading and append one Record line while preserving exits."
-   :reductions ["The room projects the apparatus rows and uses supplied dispatch and receipt checks. It compares unchanged exits and rejects combined edits. Byte ranges, file pinning, atomic replacement and reread verification are exercised in Clojure."]}
+   :preserves "The futon2.aif.wm.lifecycle-write-back vars committed-reading, append-line!, write-step!, commit-mission-file! and write-fill! implement the sole mission writer. The write-fill?, fill-by-dispatch? and fill-text checks govern the passing fill."
+   :reductions ["The room projects the apparatus rows and uses supplied dispatch and receipt checks. It compares unchanged exits and rejects combined edits. Byte ranges, file pinning, atomic replacement and reread verification are exercised in Clojure."
+                "Runtime ruling by claude-67, futon0 568c4208. Dispatch requires bytes equal to HEAD. One atomic replacement appends one Observation, Return or NoVerdict line per checked step. A pass also changes the heading and adds a Record in that replacement. The writer commits the mission file alone and waits for the index lock without removing it. The line and commit are runtime effects. Lean compares logical rows and exits."]}
   {:id :lifecycle-hole-dispatch
    :hazel {:path "wm-lifecycle-hole-dispatch-v1.hz"
            :sha256 "35b26ae9cbe20a7369401ff61e0be8aa925e592f3edf01e9e20f0144c26ef315"}

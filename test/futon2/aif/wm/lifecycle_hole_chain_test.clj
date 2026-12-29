@@ -8,6 +8,7 @@
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-enaction :as enaction]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
+            [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-step :as step]
             [futon2.aif.wm.lifecycle-write-back :as write]
@@ -28,19 +29,18 @@
            (finally (is (= before (live-hashes))))))))
 
 (defn with-inputs [habit f]
-  (copies/with-copy (fixture/post-text)
+  (copies/with-repo (fixture/post-text)
     (fn [path]
       (let [before (enaction/snapshot path)
             pin (fixture/pin-for path)
-            decision (choice/mission-step before pin habit)
-            record (dispatch/dispatch before pin habit decision "plan")]
-        (f path before pin decision record)))))
+            {:keys [decision dispatch]} (enaction/select-dispatch before pin habit "plan" nil)]
+        (f path before pin decision dispatch)))))
 
 (defn run-chain [habit seen]
   (with-inputs habit
     (fn [path before pin decision record]
       (let [text (slurp path)
-            writer write/write-fill!
+            writer write/replace-bytes!
             reader observation/read-observation
             return-reader observation/read-return
             finish step/observe-and-finish
@@ -50,7 +50,7 @@
             first-check (atom nil)
             step-input (atom nil)
             claim-input (atom nil)
-            result (with-redefs [write/write-fill! (fn [& args]
+            result (with-redefs [write/replace-bytes! (fn [& args]
                                                      (swap! writes inc)
                                                      (apply writer args))
                                  observation/read-observation (fn [& args]
@@ -83,15 +83,17 @@
         (is (enaction/enaction-ok? result))
         (is (= (if (:value seen) 1/2 {"A1" 1/2 "A4" 1/2 "A9" 1/2}) (first @claim-input)))
         (is (identical? (:checked result) (second @claim-input)))
+        (is (= 1 @writes))
+        (is (= :ok (get-in result [:write :status]) (get-in result [:commit :status])))
+        (is (= 1 (count (lines/read-lines (:after result) after))))
         (if (= :passing-witness (:value seen))
-          (do (is (= 1 @writes))
-              (is (= :ok (get-in result [:write :status])))
+          (do
               (is (= 1 (count (re-seq #"(?m)^Record: 2026-12-29T15:00Z" after))))
               (is (str/includes? after "### Breadcrumb A9 — filled —"))
               (is (= (re-seq #"(?m)^Belief:.*" text) (re-seq #"(?m)^Belief:.*" after))))
-          (do (is (zero? @writes))
-              (is (nil? (:write result)))
-              (is (= text after))))
+          (do (is (= (mapv #(dissoc % :span) (:holes before))
+                     (mapv #(dissoc % :span) (get-in result [:after :holes]))))
+              (is (= (:exits before) (get-in result [:after :exits])))))
         result))))
 
 (deftest observed-chain-uses-one-decision-and-one-receipt
@@ -103,13 +105,13 @@
       (is (= {:status :ok :hole-id "A9" :prior 1/2 :posterior posterior} (:claim result))))))
 
 (defn tied-chain [text]
-  (copies/with-copy text
+  (copies/with-repo text
     (fn [path]
       (let [before (enaction/snapshot path)
             pin (fixture/pin-for path)
             habit choice-fixture/equal
-            decision (choice/mission-step before pin habit)
-            record (dispatch/dispatch before pin habit decision "plan")
+            {:keys [decision dispatch]} (enaction/select-dispatch before pin habit "plan" nil)
+            record dispatch
             seen (assoc fixture/passing :hole-id (get-in decision [:models (:unit decision) :hole]))
             result (enaction/continue-chain! before pin habit decision record seen copies/stamped)]
         (is (identical? decision (:decision result)))
@@ -147,7 +149,8 @@
       (is (= index (get-in returned [:finish :rcv 1 :value])))
       (is (= 1 (get-in returned [:finish :step 1 :stateEstimate index])))
       (is (= {:status :ok :prior priors :posterior priors} (:claim returned)))
-      (is (= (:before returned) (:after returned)))))
+      (is (= (get-in returned [:before :holes]) (get-in returned [:after :holes])))
+      (is (= (get-in returned [:before :exits]) (get-in returned [:after :exits])))))
   (let [medium (run-chain fixture/nine (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))]
     (is (= #{:nine} (:enacted medium)))
     (is (= 1 (get-in medium [:finish :rcv 1 :value])))
@@ -165,7 +168,7 @@
                    (assoc decision :trial (:trial (choice/mission-step before pin fixture/nine)))
                    (assoc-in decision [:models #{:nine} :hole] "A4")]
             bytes (slurp path)]
-        (with-redefs [write/write-fill! (fn [& _] (throw (ex-info "Unexpected write" {})))]
+        (with-redefs [write/write-step! (fn [& _] (throw (ex-info "Unexpected write" {})))]
           (doseq [old stale]
             (let [result (enaction/continue-chain! before pin fixture/nine old record
                                                    fixture/passing copies/stamped)]
@@ -190,3 +193,192 @@
         (is (= 9/10 (get-in result [:claim :posterior])))
         (is (= :file-changed (:reason retry)))
         (is (= filled (slurp path)))))))
+
+(defn committed-step [kind]
+  (let [[habit receipt] (case kind
+                          :pass [fixture/nine fixture/passing]
+                          :mismatch [fixture/nine fixture/mismatch]
+                          :return [fixture/only-return {:tokens {:total 60000}}]
+                          :no-verdict [fixture/nine (assoc fixture/return-receipt
+                                                         :hole-id "A9" :author "claude-67" :judge "plan"
+                                                         :job-id "invoke:fixture:1" :state "timeout")])]
+    (with-inputs habit
+      (fn [path before pin decision record]
+        (let [repo (.getParent (java.io.File. path))
+              initial (slurp path)
+              at "2026-12-29T16:31Z"
+              replaces (atom 0)
+              replace write/replace-bytes!
+              result (with-redefs [write/replace-bytes! (fn [& args]
+                                                         (swap! replaces inc)
+                                                         (apply replace args))]
+                       (enaction/continue-chain! before pin habit decision record receipt copies/stamped at))
+              after (slurp path)
+              line (get-in result [:write :line])
+              entries (lines/read-lines (:after result) after)
+              entry (first entries)
+              commit (get-in entry [:fields :pin :commit])
+              pinned (copies/git repo "show" (str commit ":apparatus.md"))
+              pair (lines/line->inputs entry pinned)
+              {:keys [table pin]} (meta pair)
+              [replayed input] pair
+              reader (case kind
+                       (:pass :mismatch) observation/read-observation
+                       :no-verdict observation/read-no-verdict
+                       :return observation/read-return)
+              checked (reader table pin replayed input)
+              message (copies/git repo "log" "-1" "--format=%s")
+              expected (if (= kind :return)
+                         (str/replace-first initial "## Cascade"
+                                            (str "## Step returns\n" line "\n\n## Cascade"))
+                         (cond-> initial
+                           (= kind :pass) (str/replace-first "### Breadcrumb A9 — typed —"
+                                                             "### Breadcrumb A9 — filled —")
+                           true (str/replace-first "\n\n### The first choice"
+                                                   (str (when (= kind :pass) (str "\nRecord: " copies/stamped))
+                                                        "\n" line "\n\n### The first choice"))))
+              status (copies/git repo "status" "--porcelain")]
+          (is (= 1 @replaces))
+          (is (= :ok (get-in result [:write :status]) (get-in result [:commit :status])))
+          (is (= initial pinned))
+          (is (= (:commit record) commit))
+          (is (= expected after))
+          (is (= 1 (count entries)))
+          (is (= (:checked result) checked))
+          (is (= (get-in result [:commit :commit]) (str/trim (copies/git repo "rev-parse" "HEAD"))))
+          (is (= (str "WM step " (if (= kind :return) "return" "A9") " "
+                      (name (:kind entry)) " at " at) (str/trim message)))
+          (is (= "" status))
+          (is (= (if (= kind :pass)
+                   (assoc-in (mapv #(dissoc % :span) (:holes before)) [8 :typing :kind] :filled)
+                   (mapv #(dissoc % :span) (:holes before)))
+                 (mapv #(dissoc % :span) (get-in result [:after :holes]))))
+          (is (= (:exits before) (get-in result [:after :exits])))
+          {:kind kind :before-sha (get-in before [:reading :content-sha256])
+           :after-sha (get-in result [:after :reading :content-sha256])
+           :before-commit commit :commit (:commit result) :line line :replaces @replaces
+           :log (str/trim message) :status status :checked checked
+           :diff (copies/git repo "diff" commit "HEAD" "--" "apparatus.md")})))))
+
+(deftest every-checked-step-produces-one-committed-line
+  (doseq [kind [:pass :mismatch :return :no-verdict]]
+    (committed-step kind)))
+
+(deftest uncommitted-files-stop-before-selection
+  (with-inputs fixture/nine
+    (fn [path before pin _ _]
+      (let [repo (.getParent (java.io.File. path))
+            head (str/trim (copies/git repo "rev-parse" "HEAD"))
+            calls (atom [])]
+        (is (= {:commit head :reading (:reading before)} (write/committed-reading repo path)))
+        (is (= :not-in-repo (:reason (write/committed-reading repo "/home/joe/code/futon0/CLAUDE.md"))))
+        (spit path "x" :append true)
+        (is (= :uncommitted-mission-file (:reason (write/committed-reading repo path))))
+        (with-redefs [choice/mission-step (fn [& _] (swap! calls conj :choice))
+                      dispatch/dispatch (fn [& _] (swap! calls conj :dispatch))]
+          (is (= :uncommitted-mission-file
+                 (:reason (enaction/enact! path pin fixture/nine "plan" fixture/passing copies/stamped))))
+          (is (empty? @calls)))))))
+
+(deftest only-the-mission-is-committed
+  (with-inputs fixture/nine
+    (fn [path before pin decision record]
+      (let [repo (.getParent (java.io.File. path))
+            other (java.io.File. repo "other.md")]
+        (spit other "dirty\n")
+        (let [result (enaction/continue-chain! before pin fixture/nine decision record fixture/mismatch nil)]
+          (is (= :ok (get-in result [:commit :status])))
+          (is (= "original\n" (copies/git repo "show" "HEAD:other.md")))
+          (is (= " M other.md\n" (copies/git repo "status" "--porcelain")))
+          (is (= "apparatus.md\n" (copies/git repo "diff" "--name-only" "HEAD^" "HEAD"))))))))
+
+(deftest a-changed-published-file-is-not-committed
+  (with-inputs fixture/nine
+    (fn [path before pin decision record]
+      (let [repo (.getParent (java.io.File. path))
+            head (copies/git repo "rev-parse" "HEAD")
+            commit write/commit-mission-file!
+            result (with-redefs [write/commit-mission-file!
+                                 (fn [& args]
+                                   (spit path "concurrent edit\n" :append true)
+                                   (apply commit args))]
+                     (enaction/continue-chain! before pin fixture/nine decision record fixture/mismatch nil))]
+        (is (= :ok (get-in result [:write :status])))
+        (is (= :file-changed (get-in result [:commit :reason])))
+        (is (= head (copies/git repo "rev-parse" "HEAD")))
+        (is (str/ends-with? (slurp path) "concurrent edit\n"))))))
+
+(deftest the-dispatch-commit-is-bound-to-the-decision
+  (with-inputs fixture/nine
+    (fn [path before pin decision record]
+      (let [text (slurp path)
+            changed (assoc record :commit (str (repeat 40 "0")))
+            result (enaction/continue-chain! before pin fixture/nine decision changed fixture/mismatch nil)]
+        (is (= :stale-decision (:reason result)))
+        (is (= text (slurp path)))))))
+
+(deftest out-of-order-and-existing-return-section
+  (with-inputs fixture/only-return
+    (fn [path before pin decision record]
+      (let [receipt {:tokens {:total 0}}
+            at "2026-12-29T16:31Z"
+            first-step (enaction/continue-chain! before pin fixture/only-return decision record receipt nil at)
+            next (:after first-step)
+            next-pin (fixture/pin-for path)
+            selection (enaction/select-dispatch next next-pin fixture/only-return "plan" nil)
+            bytes (slurp path)
+            again #(enaction/continue-chain! next next-pin fixture/only-return (:decision selection)
+                                             (:dispatch selection) receipt nil %)
+            refused (again "2026-12-29T16:30Z")]
+        (is (= :out-of-order (:reason refused)))
+        (is (nil? (:commit refused)))
+        (is (= bytes (slurp path)))
+        (let [second-step (again "2026-12-29T16:32Z")
+              text (slurp path)]
+          (is (= :ok (get-in second-step [:commit :status])))
+          (is (= 1 (count (re-seq #"(?m)^## Step returns$" text))))
+          (is (= [at "2026-12-29T16:32Z"]
+                 (mapv #(get-in % [:fields :at]) (lines/read-lines (:after second-step) text)))))))))
+
+(defn locked-step []
+  (with-inputs fixture/nine
+    (fn [path before pin decision record]
+      (let [repo (.getParent (java.io.File. path))
+            lock (java.io.File. repo ".git/index.lock")
+            head (copies/git repo "rev-parse" "HEAD")]
+        (is (.createNewFile lock))
+        (try
+          (let [started (System/nanoTime)
+                result (enaction/continue-chain! before pin fixture/nine decision record fixture/mismatch nil)
+                elapsed (/ (- (System/nanoTime) started) 1000000)
+                next (enaction/select-dispatch (enaction/snapshot path) (fixture/pin-for path)
+                                               fixture/nine "plan" nil)]
+            (is (<= 29000 elapsed 36000))
+            (is (.exists lock))
+            (is (= :ok (get-in result [:write :status])))
+            (is (= :index-locked (:reason result) (get-in result [:commit :reason])))
+            (is (= head (copies/git repo "rev-parse" "HEAD")))
+            (is (str/includes? (slurp path) (get-in result [:write :line])))
+            (is (= :uncommitted-mission-file (:reason next)))
+            {:elapsed-ms elapsed :lock-present (.exists lock) :write (:status (:write result))
+             :commit (:commit result) :next next})
+          (finally (java.nio.file.Files/deleteIfExists (.toPath lock))))))))
+
+(deftest lock-is-owned-by-another-process
+  (locked-step))
+
+(deftest failed-commit-leaves-the-write-and-blocks-the-next-dispatch
+  (with-inputs fixture/nine
+    (fn [path before pin decision record]
+      (let [repo (.getParent (java.io.File. path))
+            hook (java.io.File. repo ".git/hooks/pre-commit")]
+        (spit hook "#!/bin/sh\necho 'fixture refusal' >&2\nexit 1\n")
+        (is (.setExecutable hook true))
+        (let [result (enaction/continue-chain! before pin fixture/nine decision record fixture/mismatch nil)]
+          (is (= :commit-failed (:reason result)))
+          (is (pos? (get-in result [:commit :exit])))
+          (is (str/includes? (get-in result [:commit :stderr]) "fixture refusal"))
+          (is (str/includes? (slurp path) (get-in result [:write :line])))
+          (is (= :uncommitted-mission-file
+                 (:reason (enaction/select-dispatch (enaction/snapshot path) (fixture/pin-for path)
+                                                    fixture/nine "plan" nil)))))))))

@@ -173,6 +173,15 @@
                                 "\n\n### The first choice"))
         (str/replace-first "## Cascade" (str "## Step returns\n" (render-case :return) "\n\n## Cascade")))))
 
+(deftest fit-lines-belong-to-the-future-fit-reader
+  (let [text (appended-text)
+        with-fit (str/replace-first text "### The first choice"
+                                    "Fit: at=2026-12-29T16:30Z pattern=example\n### The first choice")
+        result (lines/read-lines (table with-fit) with-fit)]
+    (is (= [:observation :no-verdict :return] (mapv :kind result)))
+    (is (= :unknown-line-kind
+           (:reason (lines/read-lines (table text) (str text "\nOther: at=2026-12-29T16:30Z")))))))
+
 (deftest placed-lines-preserve-logical-rows-and-exits
   (let [original (fixture/example-text)
         appended (appended-text)

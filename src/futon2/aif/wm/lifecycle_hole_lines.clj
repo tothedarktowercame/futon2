@@ -216,7 +216,8 @@
         (if-let [[next-section next-hole] (heading line section ids)]
           (recur (next lines) (inc number) next-section next-hole
                  (or past-last? (and next-hole (= next-hole last-hole))) previous result)
-          (if (re-find #"^(?:Observation|Return|NoVerdict):|^\w+: at=" line)
+          (if (and (not (str/starts-with? line "Fit:"))
+                   (re-find #"^(?:Observation|Return|NoVerdict):|^\w+: at=" line))
             (let [{:keys [kind fields reason] :as parsed} (parse-line line)
                   at (:at fields)
                   problem (cond
