@@ -54,9 +54,17 @@ shows that each step did what its Lean statement says."
     {:id 14 :is "the benefit probe after delivery" :status :open :hole "A8" :note "Joe 2026-12-28 made probing a separate mission (M-benefit-probing); what each mission must itself record is to be settled"}
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
-   {:updated "2026-12-29T03:17Z"
+   {:updated "2026-12-29T03:25Z"
+    :reopened {:at "2026-12-29T03:22Z"
+               :joe "it does seem that we have to reopen the lean layer now ... the first thing to do is see which of them is actually easy and maybe just do the easy ones if we can and anything else make sure that ... it's not contradicting the active inference literature ... all three layers are meant to have the same G over cascade reading so if that's something that needs to be further firmed up in any one of the layers we should be able to refer to the other ones ... those ones in some cases maybe can be dealt with by examples"
+               :method ["class each gap EASY, EXAMPLE or DESIGN" "do EASY first" "check each against the literature (Parr 2022)" "order the rest by general importance" "where one layer lacks something, reuse the layer that has it"]
+               :discoveries [{:id "D-GAP-A" :gaps "G1 G2 G6 G8" :seat "codex-20" :job "invoke-1798514667671-79980-252678b4"}
+                             {:id "D-GAP-B" :gaps "G3 G4 G5 G9" :seat "codex-55" :job "invoke-1798514668594-79982-3da1b12b"}
+                             {:id "D-GAP-C" :gaps "G7 G10" :seat "codex-41" :job "invoke-1798514669588-79983-22118528"}
+                             {:id "D-GAP-LIT" :gaps "G1 to G10" :seat "codex-43" :job "invoke-1798514671597-79985-d9a81980"}]
+               :park "park-725b7e7e-c4e2-4ae3-9b40-0b9dbc98f7ca"}
     :joe "2026-12-29: with the amount of gaps that we have even in the lean phase, we're certainly not ready to start developing an aligned closure build because there's nothing for it to align to."
-    :hold "No new Clojure build packets are cut or dispatched. Work already built (P1 P4 P3 merged; A1 A2 on branches) stays; its reviews may finish. The Lean plan in :now is closed at E2 and reopens only on Joe's word."
+    :hold "No new Clojure build packets are cut or dispatched. Work already built (P1 P4 P3 merged; A1 A2 on branches) stays; its reviews may finish. The Lean plan was closed at E2; Joe reopened it 2026-12-29T03:22Z for the rows below."
     :source "~/storage/c67/wm-cell-ledger.md (surveys CELL-L1 L2 L3) and ~/storage/codex-64/D-LEAN-FINAL/REPORT.md"
     :rows
     [{:id "G1" :layer "1" :gap "The Lean upper action names the hole the next click works on, and its preference does not depend on the mission or the benefit (LifecycleUpper.lean:96-104,172-173). Nothing in Lean selects a mission by its benefit reading."}
@@ -69,7 +77,9 @@ shows that each step did what its Lean statement says."
      {:id "G8" :layer "joins" :gap "The situated run is two-level. The three-level record uses the older first-state boundary (D-LEAN-FINAL). No run joins all three layers."}
      {:id "G9" :layer "open plan" :gap "Rows O1 to O9 (what the layers share, and the pace of plan turns) have no Lean."}
      {:id "G10" :layer "exits" :gap "Joe 2026-12-29: work leads to a bid to exit; the judgment is a separate act from outside the work. Lean checks supplied evidence and has neither."}
-     {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."}]}
+     {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
+      :status :done :by "claude-67 2026-12-29T03:24Z"
+      :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
    :pathway
    {:written "2026-12-29T02:25Z"
     :joe "2026-12-29: 'we need to get kind of proof that all of the different independent elements are working and proof that they can work together'; the table (wip/aif-three-layers.html) 'is like a guide to what needs to be built ... each square here inside the table is independently testable'"
