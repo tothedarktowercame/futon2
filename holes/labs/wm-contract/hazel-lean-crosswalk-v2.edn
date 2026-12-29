@@ -665,7 +665,9 @@
    :preserves "futon2.aif.wm.entry-field/read-field! and field-reading use the full registry union, check P1 against the scanned digest and supply K36 with edge pins from one R1 graph. The field alone supplies selection candidates."
    :reductions ["Coverage is over the supplied readings. No published field or Lean exclusions are certified. The P1 check is a runtime rule. The provisional C2a readings remain in force. Mission and benefit edge pins are independent."
                 "The result stops at selectable IDs. C2b through C4 still need the mission choice and its handoff."
-                "No Hazel room. The Clojure tests check id conservation, digest disagreement and a single graph read directly."]}
+                "No Hazel room. The Clojure tests check id conservation, digest disagreement, edge identity and a single graph read directly."
+                "Live at futon0 31bd280f: 377 ids, 171 admitted, 180 refused, 17 unread, 7 stored-differs, 2 missing-source; K36 gives 121 selectable, 0 with a P1 table, so 0 missions can be worked. Apparatus is admitted and then refused :no-benefit-row; bookkeeping is refused :stored-differs (stale store row, see :mission-field)."
+                "D1a calls none of the direct-task entry, hand-placed flights or the older outer selection. The D1 phases mission-choice and mission-ascent have nothing built and are recorded as absent."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
