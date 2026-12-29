@@ -677,6 +677,37 @@
                 "A test JVM shows the mechanism and certifies nothing about the live machine. Only the serving JVM certifies (futon2 CLAUDE.md rule 4). No Hazel room. The tests check object identity, read count and restart delivery directly."
                 "Detached at futon0 31bd280f38a97105d9ac6cca0445f37c84592540: 377 ids, 171 admitted, 180 refused, 17 unread, 7 stored-differs, 2 missing-source. K36 gives 121 selectable, 0 with P1. Apparatus reaches :no-benefit-row and bookkeeping :stored-differs."
                 "Mission-choice and mission-ascent are absent phases. The field step uses only the K64 intake and debugger. The serving click does not call it: the ordinary click chooses missions through the older outer selection (20 of 20 recent runs, K66 ~/storage/c75/K66/REPORT.md), and wiring D1 into the click waits on Joe and on C2b-C4."]}
+  {:id :lifecycle-exit-step
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleExitStep.lean"
+           :declarations ["ExitStep" "ExitStep.judgment" "ExitStep.refusal_stays"
+                          "ExitStep.advance_requires_evidence" "Examples.identify_to_map"
+                          "Examples.identify_with_untyped" "Examples.instantiate_to_document"
+                          "Examples.identify_refusal" "Examples.missing_benefit_refused"
+                          "Examples.stale_refused" "Examples.wrong_phase_refused"]}
+          {:path "DarkTower/WarMachine/LifecycleExitEvidence.lean"
+           :declarations ["Cited" "Has" "NeedsStatements" "Meets" "Examples.empty_gap_span"
+                          "Examples.derive_untyped" "Examples.verify_untyped_refused"
+                          "Examples.verify_set_aside" "Examples.verify_typed" "Examples.instantiate_met"
+                          "Examples.missing_demo" "Examples.typed_not_filled"]}
+          {:path "DarkTower/WarMachine/LifecycleExitBid.lean"
+           :declarations ["Bid" "Outside" "DecideBid" "Examples.bidder_refused"
+                          "Examples.worker_refused" "Examples.empty_judge_refused"
+                          "Examples.changed_bid_refused" "Examples.plain_accept_refused"
+                          "Examples.take_map_advances" "Examples.refusal_stays_open" "Examples.map_accepts"]}
+          {:path "DarkTower/WarMachine/LifecycleExitOrder.lean"
+           :declarations ["order" "firstOpen" "Update" "firstOpen_notMet" "firstOpen_met"
+                          "Examples.with_head" "Examples.without_head" "Examples.stays_open"
+                          "Examples.identify_to_map" "Examples.complete" "Examples.later_unchanged"
+                          "Examples.earlier_reopened"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleTypes.lean"
+           :declarations ["LifecycleTurn.MissionReading.FreshFor" "LifecycleHole.HoleTyping"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleRows.lean"
+           :declarations ["Row" "TableOK"]}]
+   :preserves "D3 at mathlib4 ad0db87b0a81d36b83c578d71cacb6b9a52071f5. futon2.aif.wm.lifecycle-exit-step checks supplied rows, pin, ordered exits, exact bid and outside judgment. Only Met requires Meets. A valid Not met keeps the first open stage. Invalid inputs return failed clauses. The verdict list determines first open and the rows are returned unchanged."
+   :reductions ["Cited checks span order only, not bounds against the file."
+                "Live inputs: 0 of 171 admitted at futon0 31bd280f. 170 lack breadcrumbs. Apparatus has no readable first open stage today because its status and exit lines are not in the verdict form the reader takes. claude-67 will not rewrite them. A verdict must come from a judge who is not the resolver."
+                "The serving click does not call it. No writer. No exit line or status line is written. No Hazel room because the Clojure value tests directly check the supplied Lean examples and each failed clause."]}
   {:id :cell-comparison
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
