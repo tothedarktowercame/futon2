@@ -306,6 +306,20 @@
    :reductions ["Coverage is checked against the supplied readings. No Giraffe publication, publication digest, selection or exclusion judgment is checked here. A stored-only id lacks a source in the supplied scan."
                 "The optional P1 reading is a runtime intake rule. A matching pin and at least one unfilled breadcrumb supply work for an inconclusive contract. Lean takes admitted and stateOf from intake and checks candidate coverage using NeedsWork. The runtime count uses P1 typing and does not infer a belief threshold or candidate set."
                 "No Hazel room. The Clojure checks compare the input and output ids, P1 readings and exact SHA-256 pins directly. A display of the same tags adds no independent check."]}
+  {:id :plan-habit
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/CascadeBuild.lean"
+           :declarations ["Move" "Partial" "start" "step" "run" "Fresh" "Tidy"
+                          "stateOf" "built" "HandsOver" "Allowable" "goodOf_empty"
+                          "buildHabit" "buildHabit_of_allowable" "extendedPolicyWeight_of_not_allowable"
+                          "policyPosterior_of_not_allowable"]}
+          {:path "DarkTower/WarMachine/SituatedPlanSeparation.lean"
+           :declarations ["π" "ρ" "good" "allowed" "trial" "supported"]}
+          {:path "DarkTower/AIF/PrecisionExists.lean"
+           :declarations ["Trial.exists_settledFrom"]}]
+   :preserves "futon2.aif.wm.plan-habit enumerates move sequences, checks freshness, hand-over and the supplied good predicate, and keeps each allowable policy's base weight. Other policies get zero."
+   :reductions ["Pure supplied catalogues, horizon, predicate and base weights. There is no live catalogue or settings input here. The runtime refuses an all-zero habit because settlement requires positive support."
+                "No Hazel room. The Clojure tests exhaust the finite example and check the full policy and weight tables directly."]}
   {:id :plan-preference
    :hazel nil
    :lean [{:path "DarkTower/AIF/CascadeBuildPlanPreference.lean"
