@@ -144,7 +144,7 @@ shows that each step did what its Lean statement says."
       :unit-5 {:status :dispatched :seat "codex-41" :job "invoke-1798541934991-80097-7f864c9d" :packet "~/storage/c67/packets/P-G6-5.md"
                :ruling {:by "Joe" :at "2026-12-29T10:58Z" :words "yes to your resolver line; the reading from the book also suggests that the other seat would ideally be aligned with one layer above, where that is possible... our usual author is not reviewer pattern approximates that, i think."
                         :reading "worker = the hole's Resolver seat; judge outside the work, preferably the seat holding the layer above (the plan-layer seat that handed the hole down); when that seat is the worker, any other seat (author is not reviewer)"}}
-      :cast-per-layer {:status :proposed-not-minted :at "2026-12-29T11:00Z"
+      :cast-per-layer {:status :proposed-not-minted :at "2026-12-29T11:02Z"
                        :joe "all fine. this suggests adding roles beyond wm-author, wm-reviwer, so that roles can specialise per layer"
                        :existing "futon3c wm/cast_registry.clj default-specs: wm-author, wm-reviewer, wm-repair-reviewer (click cast only; Joe 2026-09-22)"
                        :proposal [{:role "wm-mission" :layer 1 :holds "selects the mission (SelectionMissionChoice); takes a mission on into MAP (the takeMap judgment of LifecycleExitBid); judges the plan layer's phase-exit bids"}
