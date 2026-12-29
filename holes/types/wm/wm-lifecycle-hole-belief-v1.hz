@@ -20,7 +20,7 @@ let normalize = fun xs -> let z = total(xs) in map(xs, fun x -> x /. z) in
 let holds = normalize([60.0,1.0,30.0,1.0,150.0,70.0,90.0,1.0,20.0,210.0,1.0,50.0]) in
 let idle = normalize([1.0,40.0,1.0,10.0,1.0,1.0,1.0,30.0,1.0,1.0,20.0,1.0]) in
 let fails = normalize([20.0,1.0,60.0,1.0,50.0,140.0,30.0,1.0,40.0,70.0,1.0,100.0]) in
-let pref = normalize([5.0,1.0,9.0,2.0,7.0,12.0,6.0,3.0,10.0,8.0,4.0,11.0]) in
+let pref = normalize([12.0,1.0,7.0,4.0,10.0,5.0,11.0,2.0,8.0,9.0,3.0,6.0]) in
 let entropy = fun row -> total(map(row, fun x -> 0.0 -. x *. log(x))) in
 let score = fun (h, i, f) ->
   let outcomes = map(zip(zip(holds, idle), fails), fun ((a, b), c) -> h *. a +. i *. b +. f *. c) in

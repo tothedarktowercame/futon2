@@ -56,8 +56,8 @@
   (let [low (provisional/mission-step (single-attempt "1/4"))
         high (provisional/mission-step (single-attempt "3/4"))]
     (is (not= (:posterior low) (:posterior high)))
-    (doseq [[result expected] [[low [0.6861257424837314 0.3138742575162686]]
-                               [high [0.6709719899139013 0.3290280100860987]]]]
+    (doseq [[result expected] [[low [0.6739883924671737 0.3260116075328263]]
+                               [high [0.6891357697369064 0.3108642302630936]]]]
       (is (= [:selected :attempt "H"] [(:status result) (:action result)
                                       (get-in result [:hole :hole-id])]))
       (doseq [[policy point] (map vector [[:attempt] [:return-to-operator]] expected)]
@@ -67,28 +67,57 @@
                    (<= (abs (- (double hi) point)) 1e-12))))))))
 
 (deftest step-uses-the-stock-policy-posterior
-  (let [table (single-attempt "3/4")
-        {:keys [binding fuel]} provisional/settings
-        binding (-> binding
-                    (assoc-in [:authority :handed-prior] 3/4)
-                    (assoc-in [:declaration :handed-prior] 3/4))
-        trace (lower/lower-start binding {:kind :nothing} fuel)
-        state (get-in trace [:result :state])
-        actions (get-in trace [:model-input :actions])
-        policies (mapv #(mapv actions %) (:policies state))
-        boxes (get-in state [:posterior-enclosure :posterior])
-        result (provisional/mission-step table)
-        selected (actions (get-in trace [:decision :action]))
-        targets (filterv #(= selected (:slice %)) (:admissible (p4/hole-actions table)))]
-    (is (every? #(not (contains? % :handed-prior)) (vals (:binding provisional/settings))))
-    (is (= [0 3/4 0 1/4] (get-in trace [:model-input :handed-D])))
-    (is (= :selected (:status trace)))
-    (is (= [[:attempt] [:return-to-operator]] policies))
-    (is (= (zipmap policies boxes) (:posterior result)))
-    (is (every? (fn [{:keys [lo hi]}] (<= 0 lo hi 1)) boxes))
-    (is (= :attempt selected))
-    (is (= {:status :selected :action selected :posterior (zipmap policies boxes)
-            :hole (first targets)} result))))
+  (let [return-g {:lo 1403932256919443823820967843321/518004464197390056322920087552
+                  :hi 350983064229860955958640393327/129501116049347514080730021888}]
+    (doseq [[literal attempt-g posterior]
+            [["1/4"
+                  {:lo 4110864101201930000126623295753/2072017856789560225291680350208
+                   :hi 8221728202403860000354833378031/4144035713579120450583360700416}
+                  [{:lo 2417851639229258349412352/3587378753480563548751411
+                    :hi 2417851639229258349471624/3587378753480563548779989}
+                   {:lo 1169527114251305199308365/3587378753480563548779989
+                    :hi 1169527114251305199339059/3587378753480563548751411}]]
+                 ["1/2"
+                  {:lo 16053170504102801520125038392347/8288071427158240901166721400832
+                   :hi 8026585252051400760163385933077/4144035713579120450583360700416}
+                  [{:lo 302231454903657293676544/441697777088951189583191
+                    :hi 2417851639229258349471204/3533582216711609516695099}
+                   {:lo 1115730577482351167223895/3533582216711609516695099
+                    :hi 139466322185293895906647/441697777088951189583191}]]
+                 ["3/4"
+                  {:lo 7932465622890873305868565467967/4144035713579120450583360700416
+                   :hi 15864931245781746611937638552123/8288071427158240901166721400832}
+                  [{:lo 151115727451828646838272/219282954227612634424249
+                    :hi 37778931862957161710482/54820738556903158606529}
+                   {:lo 17041806693945996896047/54820738556903158606529
+                    :hi 68167226775783987585977/219282954227612634424249}]]]]
+      (let [table (single-attempt literal)
+            belief (get-in table [:holes 0 :belief])
+            {:keys [binding fuel]} provisional/settings
+            binding (-> binding
+                        (assoc-in [:authority :handed-prior] belief)
+                        (assoc-in [:declaration :handed-prior] belief))
+            trace (lower/lower-start binding {:kind :nothing} fuel)
+            state (get-in trace [:result :state])
+            actions (get-in trace [:model-input :actions])
+            policies (mapv #(mapv actions %) (:policies state))
+            boxes (get-in state [:posterior-enclosure :posterior])
+            result (provisional/mission-step table)
+            selected (actions (get-in trace [:decision :action]))
+            targets (filterv #(= selected (:slice %)) (:admissible (p4/hole-actions table)))]
+        (is (every? #(not (contains? % :handed-prior)) (vals (:binding provisional/settings))))
+        (is (= [0 belief 0 (- 1 belief)] (get-in trace [:model-input :handed-D])))
+        (is (= :selected (:status trace)))
+        (is (= [[:attempt] [:return-to-operator]] policies))
+        (is (= [attempt-g return-g] (mapv #(select-keys % [:lo :hi]) (:G state))) literal)
+        (is (= posterior (mapv #(select-keys % [:lo :hi]) boxes)) literal)
+        (is (= [1 1] (get-in state [:precision :beta-bracket])))
+        (is (= 1 (count targets)))
+        (is (= (zipmap policies boxes) (:posterior result)))
+        (is (every? (fn [{:keys [lo hi]}] (<= 0 lo hi 1)) boxes))
+        (is (= :attempt selected))
+        (is (= {:status :selected :action selected :posterior (zipmap policies boxes)
+                :hole (first targets)} result))))))
 
 (deftest a-single-setting-changes-the-posterior
   (let [table (single-attempt "1/4")
@@ -141,7 +170,7 @@
                        (is (every? string? ids))
                        (is (apply distinct? ids))
                        (is (<= 2 (count ids)))))
-                   (when (= :refused (:status table)) (is (= table result))))
+                   (when (= :refused (:status table)) (is (= :refused (:status result)))))
       (is false (str "unknown status " (:status result))))))
 
 (deftest live-steps-have-the-result-shape

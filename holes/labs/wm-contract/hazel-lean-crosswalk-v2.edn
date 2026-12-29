@@ -198,7 +198,7 @@
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
   {:id :lifecycle-hole-belief
    :hazel {:path "wm-lifecycle-hole-belief-v1.hz"
-           :sha256 "ac74bac250f261e34720ef288e88cce2d2d1348f304c3362658fd34189409a77"}
+           :sha256 "1398a92246fdbe8d2123d5f68af325f3fb222268491a0f71770294fb51b5e613"}
    :lean [{:path "DarkTower/WarMachine/LifecycleClickModelD.lean"
            :declarations ["activeBelief"]}
           {:path "DarkTower/WarMachine/LifecycleTurnModel.lean"
