@@ -33,9 +33,12 @@
 (def only-return {#{} 1})
 (def both (assoc nine #{:four} 1))
 (def passing {:hole-id "A9" :author "claude-67" :judge "plan"
+              :instrument {:modality "replay" :revision "instrument-v1"
+                           :code-hash "fixture-code" :reliability 9/10}
+              :artifact-revision "fixture-revision" :cost :low
               :evidence {:tag :independent-replay :receipt "proof"}
               :value :passing-witness})
-(def mismatch (assoc passing :value :recorded-mismatch))
+(def mismatch (assoc passing :value :recorded-mismatch :cost :high))
 
 (defn post-text []
   (str/replace-first (fixture/fixture-text) "### Breadcrumb A1 — typed —"
@@ -136,6 +139,7 @@
     (is (not (e/enaction-ok? (assoc-in failed [:up :value] :passing-witness))))
     (is (not (e/enaction-ok? (assoc returned :up (:up failed)))))
     (is (not (e/enaction-ok? (assoc-in failed [:seen :author] "other"))))
+    (is (not (e/enaction-ok? (update failed :seen dissoc :instrument))))
     (is (not (e/enaction-ok? (assoc-in failed [:dispatch :recipient] :plan))))
     (is (not (e/enaction-ok? (assoc-in failed [:dispatch :above] nil))))))
 
@@ -150,11 +154,12 @@
   (fixture/with-copy (example-text)
     (fn [path]
       (doseq [[label habit above seen line reason]
-              [[:wrong-hole nine "plan" (assoc passing :hole-id "A4") fixture/stamped :not-fill-by-dispatch]
-               [:wrong-author nine "plan" (assoc passing :author "other") fixture/stamped :not-fill-by-dispatch]
-               [:wrong-mismatch nine "plan" (assoc mismatch :hole-id "A4") nil :invalid-enaction]
+              [[:wrong-hole nine "plan" (assoc passing :hole-id "A4") fixture/stamped :wrong-hole]
+               [:wrong-author nine "plan" (assoc passing :author "other") fixture/stamped :wrong-author]
+               [:wrong-mismatch nine "plan" (assoc mismatch :hole-id "A4") nil :wrong-hole]
+               [:missing-instrument nine "plan" (dissoc passing :instrument) fixture/stamped :invalid-instrument]
                [:missing-observation nine "plan" nil nil :invalid-enaction]
-               [:unexpected-observation only-return "plan" mismatch nil :invalid-enaction]
+               [:unexpected-observation only-return "plan" mismatch nil :return-has-no-observation]
                [:missing-habit nil "plan" nil nil :no-handed-habit]
                [:no-judge nine "claude-67" passing fixture/stamped :no-independent-judge]
                [:missing-date nine "plan" passing "bad" :missing-date-stamp]]]

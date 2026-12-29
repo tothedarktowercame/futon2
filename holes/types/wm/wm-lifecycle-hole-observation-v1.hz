@@ -1,0 +1,29 @@
+# K4 order. Supplied A9 dispatch and receipt, with reliability n/d.
+  The empty verdict is a model cell only. #
+type Cell = (String, String) in
+type Instrument = (String, String, String, Int, Int) in
+type Observation = (String, Instrument, String, String, String, String, String, (String, String)) in
+let costs = ["low", "medium", "high", "over-budget"] in
+let cells : [Cell] =
+  map(costs, fun c -> ("pass", c)) @ map(costs, fun c -> ("mismatch", c)) @ map(costs, fun c -> ("none", c))
+in
+let index : Cell -> Int = fun cell ->
+  let step : ((Int, Int), Cell) -> (Int, Int) = fun ((n, found), x) ->
+    (n + 1, if x == cell then n else found)
+  in let (_, result) = fold_left(cells, step, (0, -1)) in result
+in
+let valid : Observation -> Bool =
+  fun (hole, (modality, revision, hash, n, d), value, cost, artifact, author, judge, (tag, receipt)) ->
+    hole == "A9" && author == "claude-67" && judge == "plan" && author != judge &&
+    (tag == "independent-replay" || tag == "external-judgment") && receipt != "" &&
+    modality != "" && revision != "" && hash != "" && d > 0 && 2 * n > d && n <= d &&
+    (value == "pass" || value == "mismatch") && index((value, cost)) >= 0 && artifact != ""
+in
+let instrument = ("replay", "r1", "hash", 9, 10) in
+let seen : Cell -> Observation = fun (v, c) ->
+  ("A9", instrument, v, c, "artifact", "claude-67", "plan", ("independent-replay", "proof"))
+in
+(map(cells, index), map(cells, fun cell -> valid(seen(cell))),
+ !valid(("A4", instrument, "pass", "low", "artifact", "claude-67", "plan", ("independent-replay", "proof"))),
+ !valid(("A9", instrument, "pass", "low", "artifact", "claude-67", "plan", ("independent-replay", ""))),
+ !valid(("A9", ("replay", "r1", "hash", 1, 2), "pass", "low", "artifact", "claude-67", "plan", ("external-judgment", "proof"))))
