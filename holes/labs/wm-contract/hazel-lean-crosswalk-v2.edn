@@ -301,6 +301,25 @@
                 "The caller supplies pinned text. Replay checks its SHA-256 and uses hole ids as indices. Rendering resolves symbolic indices through the checked pin. The line carries positive weights only. The caller verifies the commit and supplies the corresponding bytes."
                 "Return lines carry one measured total. K10 read-return accepts {:total n} and uses the same K4 thresholds as the split totals. Observations and failed attempts still require author, judge and instrument counts."
                 "There is no Hazel room. The Clojure tests directly exercise UTF-8 P1 readings, the dispatch binding and all three K10 readers. A separate display of the strings would add no check."]}
+  {:id :lifecycle-hole-fit-lines
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/Construction.lean"
+           :declarations ["DoubleSquare" "DoubleSquare.ifHolds" "DoubleSquare.howeverHolds"
+                          "DoubleSquare.becauseHolds" "DoubleSquare.thenYields"
+                          "DoubleSquare.spoiledBy" "DoubleSquare.inEffect"]}
+          {:path "DarkTower/AIF/HoleJointFit.lean"
+           :declarations ["JointFit" "not_jointFit_of_empty"]}
+          {:path "DarkTower/AIF/HoleSquareFit.lean"
+           :declarations ["Context" "Context.holds" "Context.cite" "HoleFit" "HoleFit.joint"
+                          "HoleSquareExample.missing_ground" "HoleSquareExample.already_realised"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleContext.lean"
+           :declarations ["Filled" "contextOf" "held"]}]
+   :preserves "The lifecycle-hole-lines parse-fit-line and read-lines read the ordered Fit records and their breadcrumb ids. The lifecycle-hole-fit-lines fit-status checks the cited IF, HOWEVER and BECAUSE facts, the singleton Statement as THEN and want, and JointFit's nonempty HOWEVER and supplied tension, ground and result judgments."
+   :reductions ["The line form comes from futon0 holes/missions/M-mission-apparatus.md:777–816. A citation names the mission path, pinned SHA and span. The reader resolves an exact current byte range by a unique digest match at the recorded length. Old offsets do not locate the current text."
+                "claude-75's reading of claude-67's B1 rulings, confirmed by claude-67 2026-12-29. Stated is the union of all uniquely resolved citations across the current file, including those from same-seat or judged-no lines. Stale citations contribute nothing. wantOf is the byte range of the text after 'Statement: ' up to, not including, the newline. contextOf adds the wants of in-scope filled holes. A want already held by either route (filled, or exactly cited by any line) gives :already-held. A line whose own input span overlaps its hole's want gives :cites-own-want."
+                "The positive clauses (IF, HOWEVER and BECAUSE contained in ctx.holds) hold for every line whose spans resolve, because citing a span is what puts it in stated. The reader checks nothing about whether a cited passage is true; that rests on the judge's tension, ground and result judgments."
+                "Judgment reasons live only in Agency job records. Their retention is unchecked. The line supplies the judgment and job id. Spoilers and inEffect have no live source and are not read from the line. The provisional values from claude-67 are empty and 1."
+                "No Hazel room. The Clojure checks exercise actual UTF-8 bytes, SHA-256 uniqueness, P1 placement and the K24 writer. Repeating the status labels would add no independent check."]}
   {:id :lifecycle-hole-no-verdict
    :hazel {:path "wm-lifecycle-hole-no-verdict-v1.hz"
            :sha256 "29f4259b470a23930965afad0a097d7206673c14e34181e959e9e29f11670391"}

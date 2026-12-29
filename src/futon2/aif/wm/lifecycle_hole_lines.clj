@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-hole-lines
-  "Pure codec for the mission's Observation, Return and NoVerdict lines.
+  "Pure codec for the mission's Observation, Return, NoVerdict and Fit lines.
   Render uses K10 source metadata. Replay uses caller-supplied pinned text."
   (:require [clojure.string :as str]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
@@ -11,7 +11,8 @@
   {:observation ["Observation:" [:at :value :author :judge :above :evidence :instrument
                                  :reliability :artifact :tokens :pin :handed]]
    :return ["Return:" [:at :above :tokens :pin :handed]]
-   :no-verdict ["NoVerdict:" [:at :author :judge :above :job :tokens :pin :handed]]})
+   :no-verdict ["NoVerdict:" [:at :author :judge :above :job :tokens :pin :handed]]
+   :fit ["Fit:" [:at :pattern :if :however :because :fitter :judge :tension :ground :result :pin]]})
 
 (defn- refusal [reason]
   {:status :refused :reason reason})
@@ -128,6 +129,38 @@
                             (when-not (= :return kind) {:author author :judge judge})
                             details)})))
 
+(defn- parse-pattern [text]
+  ;; A valid commit and digest leave exactly the first @ and last # as
+  ;; delimiters. Neither character may occur in the library path.
+  (when-let [[_ path commit sha] (re-matches #"([^@#]+)@([0-9a-fA-F]{4,40})#([0-9a-f]{64})" text)]
+    {:path path :commit commit :content-sha256 sha}))
+
+(defn- parse-span [text]
+  (when-let [[_ start end sha] (re-matches #"([0-9]+)-([0-9]+)#([0-9a-f]{64})" text)]
+    (let [start (bigint start) end (bigint end)]
+      (when (< start end)
+        {:start start :end end :sha256 sha}))))
+
+(defn- parse-judgment [text]
+  (when-let [[_ answer job] (re-matches #"(yes|no):(.+)" text)]
+    {:answer (keyword answer) :job-id job}))
+
+(defn- decode-fit [{:keys [at pattern pin] :as fields}]
+  (let [pattern (parse-pattern pattern)
+        pin (parse-pin pin)
+        spans (into {} (for [corner [:if :however :because]]
+                         [corner (mapv parse-span (str/split (fields corner) #"," -1))]))
+        judgments (into {} (for [key [:tension :ground :result]]
+                             [key (parse-judgment (fields key))]))]
+    (cond
+      (not (utc-minute? at)) (refusal :invalid-at)
+      (nil? pattern) (refusal :invalid-pattern)
+      (nil? pin) (refusal :invalid-pin)
+      (some nil? (mapcat identity (vals spans))) (refusal :invalid-span)
+      (some nil? (vals judgments)) (refusal :invalid-judgment)
+      :else {:kind :fit
+             :fields (merge fields spans judgments {:pattern pattern :pin pin})})))
+
 (defn parse-line
   "Parse exactly one line. Placement and the pinned reading are checked later."
   [line]
@@ -140,11 +173,21 @@
     (cond
       (nil? kind) (refusal :unknown-line-kind)
       (not= (count names) (count (set names))) (refusal :duplicate-field)
+      (and (= kind :fit) (some #(= ["however" ""] %) pairs)) (refusal :empty-however)
       (some #(not (field-value? (second %))) pairs) (refusal :invalid-field-value)
       (some #(not (contains? (set expected) %)) names) (refusal :unknown-field)
       (< (count names) (count expected)) (refusal :missing-field)
       (not= names expected) (refusal :field-order)
-      :else (decode kind (zipmap order (map second pairs))))))
+      :else (let [fields (zipmap order (map second pairs))]
+              (if (= kind :fit) (decode-fit fields) (decode kind fields))))))
+
+(defn parse-fit-line
+  "Parse one Fit line into the same kind and fields used by read-lines."
+  [line]
+  (let [parsed (parse-line line)]
+    (if (or (= :fit (:kind parsed)) (= :refused (:status parsed)))
+      parsed
+      (refusal :wrong-line-kind))))
 
 (defn- observation-fields [{:keys [value evidence instrument artifact-revision]}]
   (let [{:keys [modality revision code-hash reliability]} instrument]
@@ -184,7 +227,7 @@
         handed (when (and (map? (:handed record)) (ifn? (:owner pin)))
                  (render-handed (:handed record) (:owner pin)))]
     (cond
-      (nil? (forms kind)) (refusal :unknown-line-kind)
+      (or (= kind :fit) (nil? (forms kind))) (refusal :unknown-line-kind)
       (= :refused (:status checked)) checked
       (not (utc-minute? at)) (refusal :invalid-at)
       (not (field-value? (:above record))) (refusal :invalid-field-value)
@@ -216,8 +259,7 @@
         (if-let [[next-section next-hole] (heading line section ids)]
           (recur (next lines) (inc number) next-section next-hole
                  (or past-last? (and next-hole (= next-hole last-hole))) previous result)
-          (if (and (not (str/starts-with? line "Fit:"))
-                   (re-find #"^(?:Observation|Return|NoVerdict):|^\w+: at=" line))
+          (if (re-find #"^(?:Observation|Return|NoVerdict|Fit):|^\w+: at=" line)
             (let [{:keys [kind fields reason] :as parsed} (parse-line line)
                   at (:at fields)
                   problem (cond
@@ -245,6 +287,7 @@
         unit (if (= kind :return) #{} #{hole-id})]
     (cond
       (= :refused (:status parsed)) parsed
+      (= kind :fit) (refusal :wrong-line-kind)
       (= :refused (:status table)) table
       (not= (:content-sha256 pin) (get-in table [:reading :content-sha256])) (refusal :pin-mismatch)
       (and (not= kind :return) (nil? hole-id)) (refusal :outside-breadcrumb)
