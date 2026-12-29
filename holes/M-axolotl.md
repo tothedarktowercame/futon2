@@ -329,3 +329,119 @@ unset: integration is its own item, never an automatic merge.
   (Joe to claude-44); ppq reads the queue's spec from futon2 ("The queue's spec
   lives here").
 - 2026-12-23: queue started (claude-72, Joe: "get that up and running"). `config kind spec`, `spec` = this repo's `scripts/axolotl_ppq_spec.py` (36 spec tests pass), `spec-seed` from the census gave 14 items (one integrate, 13 gap types); seats kimi-10 and kimi-11, `target 4` at 2 cores per item, mint off; `--queue axolotl tick` added to `ppq-tick.service`. First tick dispatched the integrate item and `:gap/param-types`.
+
+## Checkpoint 2026-12-29: queue dispatch stopped (Joe)
+
+Joe, 2026-12-29: "write up a summary of how far it's gotten, a little
+retrospective ... include it in the mission as a checkpoint ... then stop the
+dispatches in that queue so that we not only free up the seats but preserve
+the usage ... we might as well have the build first and then port it to a
+verified version later." Written by claude-71, the queue operator since
+2026-12-27. Freed seats go to the WM build packets
+(`holes/labs/wm-contract/wm-defproject.clj` `:build-list :packets`).
+
+**Stop.** `ppq.py --queue axolotl config target_cores 0` took effect at
+2026-12-29 02:56:20Z (the tick held the DB lock for a gate until then; earlier attempts
+from 02:39Z got "database is locked"). In flight at the stop: 2 jobs: integrate gc17082ee (record-point ga5a93123 + novelty g7a3e5cbe, codex-83, invoke-1798510162069-79868-1e659851) and the automatic attempt-2 retry of fix g435dd872 posterior/first-refusal (codex-84, invoke-1798512978496-79949-178bc389), which the tick started at 02:56:19Z, one second before the stop. Fix g05fd6e00 (rollout-record/selected-index review retry) passed its gate at the stop and has no review: a review is a new dispatch, so it is left for the resume. Running jobs were not
+killed; what lands is gated, reviewed and integrated as usual, and nothing
+new is dispatched.
+
+**What the queue was for.** Make each top-level definition of futon2
+(the War Machine, then the generic AIF engine under `generic/src`) `checked`
+by Axolotl: AnTT-admitted, with a JVM differential, so that the engine the WM
+runs on has proved Clojure. One item per refused row: step1 discovery (why
+refused, what closes it, a landing plan bound to a census sha), step2 fix,
+review by a seat other than the author, then batch integration to Axolotl
+master with a fresh census.
+
+**How far it got.** Figures from the census TSVs in
+`~/storage/axolotl/census/` (column `status` = `checked`) and from
+`~/storage/axolotl` master.
+
+| family | at queue start | at stop |
+|---|---|---|
+| full Futon2 scan | 699 of 6767 (`futon2-all-aed0b2b23-4798c45.tsv`, 2026-12-23 17:26Z) | 816 of 6898 (`futon2-all-6897bc2fd-58048a6.tsv`) |
+| WM kinds | 9 of 88 (`wm-kinds-aed0b2b23-4798c45.tsv`) | 22 of 88 |
+| generic engine | 46 of 384 (`futon2-generic-599606f0e-a915e11.tsv`, the first generic census, 2026-12-27 23:50Z) | 84 of 384 (`futon2-generic-6897bc2fd-58048a6.tsv`, sha256 c131f1ea...) |
+
+Denominators move because the Futon2 revision scanned moved (6767 -> 6898
+rows). Axolotl master at stop: `ce486795735faf3b57659aaaa5a18d4f275ef9b4`;
+75 first-parent commits on master since 2026-12-23 17:00Z
+(`git -C ~/storage/axolotl log --first-parent --since=2026-12-23T17:00Z master`).
+So the generic engine is 22% checked (84/384); 300 generic rows are not.
+
+**What it cost.** From `~/storage/ppq-queues/axolotl/queue.sqlite` (tables
+`items`, `runs`), read-only:
+
+- 278 items: 127 done, 84 split, 59 held, 5 cancelled, 3 running at the time
+  of writing (counts read 02:4xZ, before the stop). By kind: step1 discovery 99 (60 split, 37 held, 2 done), step2
+  fix 91 (56 done: 49 fix + 7 false-positive; 20 held; 11 split; 2 running;
+  2 cancelled), review 50 (48 done: 35 approved, 13 refused; 2 cancelled),
+  integrate 21 (19 done, 1 running, 1 cancelled), other 17 (gap groups and
+  audits seeded at the start).
+- 431 runs, 2026-12-23 17:15Z to 2026-12-29: 380 done, 45 failed, 2 overrun,
+  1 cancelled, 3 open. Codex 297 runs, Kimi 134. Seats: codex-83 98, codex-84
+  69, codex-85 58, codex-86 33, codex-87 19, codex-88 9, codex-93/94/95 8,
+  kimi-8..13 134.
+- Tokens are recorded for Codex runs only (291 of 297): 24.2 M input, 1.14 G
+  cache-read input, 4.05 M output. Kimi runs record no token figures (tok_in
+  0 or empty). Wall time: Codex 148,726 s (41.3 h), Kimi 107,477 s (29.9 h),
+  summed over runs, which overlap. Weekly-usage share is not recorded by the
+  queue.
+
+**What worked.**
+- Discovery split from fix, with the landing plan bound to the census sha the
+  seat read (AX-11, AX-12): fixes stopped landing on rows the census no longer
+  had.
+- Author != reviewer, with the reviewer constructing the bad case; 13 of 48
+  reviews refused, and the retries closed most of them.
+- Batched integration with one census per batch (AX-16, AX-18), which let fixes
+  and merges run at the same time.
+- Read-only design discoveries on side seats (AX-13, AX-14, AX-15, AX-17,
+  AX-19) before seeding a family of rows.
+- Soundness work found by the queue: AX-20/21 found 63 of 896 checked rows
+  whose JVM result differed from the model on Long/BigInt; AX-22/23
+  (exact-class differential, refl-jvm repairs) and AX-26 (`int?` on a possible
+  BigInt refused without fixed-width evidence) followed.
+
+**What did not.**
+- Throughput: generic went 46 -> 84 (38 rows) over 232 runs started since
+  2026-12-27 23:50Z, about one row per 6 runs (`runs.started_at`); each row
+  typically needed step1 + step2 + review + integrate, and many rows
+  sit behind shared walls (`:gap/param-types` 8, `:gap/seqs` 6 of the held).
+- The Codex model pin: from 2026-12-28 ~18:27Z to 22:18Z (3 h 51 m) every
+  Codex job failed in seconds ("The 'gpt-5.6-sol' model is not supported when
+  using Codex with a ChatGPT account"). Dispatch was set to 0 and probed hourly
+  until Joe changed the default to gpt-6.2-sol; seats codex-89/90/91, pinned to
+  5.6, stay disabled.
+- The tick gates fixes one at a time and holds the DB lock while it does, so
+  adds and config changes queue behind it (minutes to tens of minutes).
+- `ppq requeue` on a done fix exits 0 and does nothing; a refused review is
+  retried by a step2 under the step1 parent.
+- Held at the limit: 59 items. Of these, 6 cite Long/BigInt or overflow
+  evidence (the integer wall; Long overflow is a documented deviation, not a
+  defect, and the guarantee is partial correctness); 3 are lifecycle WM rows
+  held by rule (gc5d3084c, gc72bb9c0, gf13cbce9); the kinds float rows are held
+  by rule; the rest are rows whose discovery found no sound change within the
+  checker as it is (for example prior-support `:pre` vs `top?`, precision.clj:42
+  vs :420; bounded-bit-length overflow), each with its evidence in `items.evidence`.
+
+**Where a later verified port starts.**
+- State: Axolotl master `ce486795735f` (AX-26 `int?` merge by codex-78 was
+  in flight at stop: check `~/storage/codex-78/AX-26-merge/REPORT.md` and
+  master before resuming); census `6897bc2fd-58048a6`; Futon2 pinned at
+  `6897bc2fda2190c5469a388bd6c51c87547df7d3` (futon2 main has moved since; the
+  WM build will move it further, so the port re-censuses first).
+- Queue: `~/storage/ppq-queues/axolotl/queue.sqlite`, spec
+  `runtime/9a8498f4711c8cb30993902c5f48d24d6298091a/axolotl_ppq_spec.py`
+  (AX-18). Ready step1s left unstarted: g1cb216f9 add-interval, gc315824c
+  walk-from-step, g72370b0c ambiguity-from-rollouts (and gecff4e31,
+  g303f98c4 whose children ran). Resume with `config target_cores 18`.
+- Rules in force: never `spec-seed`; never seed broad step1 groups; reviewer
+  differs from every author seat; never requeue a review with `--why`; stop
+  when the same wall repeats; hold the kinds float and lifecycle rows; Long
+  overflow is a deviation, not a defect; skip rows needing `int?` on a
+  possible BigInt (AX-26) unless fixed-width evidence exists; on a Codex model
+  error set target_cores 0.
+- Operator record: `~/storage/c67/axolotl-ppq-operator-log.md` (STATUS line
+  and dated entries) and `~/storage/c67/axolotl-ppq-operator-handoff.md`.
