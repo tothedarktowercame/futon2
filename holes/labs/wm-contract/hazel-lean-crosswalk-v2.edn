@@ -356,6 +356,26 @@
                 "G17 item 5 and ANS-19/20/21 are claude-67's rulings pending Joe. The runtime refuses mixed estimates. The caller supplies committed bytes because P1 retains the reading hash but omits cited text. For indexed steps the caller supplies the dispatch catalogue to K15 before ascent."
                 "The enclosure for each policy weight contains the Lean value (16/23, 6/23, 1/23 on the equal-habit input); the record's point is the normalised midpoints and is not claimed equal (claude-67, after K59d). Value tests on this record test containment. No doubles enter (K59d). An earlier K59 diagnostic that gave return 0 omitted return from the habit. The adapter reads only the checked point."
                 "No Hazel room. The executable checks exercise the kept K3 trial, checked receipts, point messages and byte-based context."]}
+  {:id :plan-turn
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/DeepTrial.lean"
+           :declarations ["Trial.predictedStateAt" "Trial.predictedOutcomeAt"]}
+          {:path "DarkTower/WarMachine/SituatedBuildRun.lean"
+           :declarations ["StoppedReadingDeepRunWithHabit.predicted_eq" "StoppedReadingDeepRunWithHabit.run"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleAscent.lean"
+           :declarations ["holeUp" "returnPoint" "pointUp" "holeJoin" "joinLaws"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleAscentNothing.lean"
+           :declarations ["estimate" "posterior"]}
+          {:path "DarkTower/WarMachine/ThreeLevelSelectedRun.lean"
+           :declarations ["SelectedRun.handoff" "ascent" "count" "chosenSteps"]}
+          {:path "DarkTower/WarMachine/SituatedFixedSoftScores.lean"
+           :declarations ["comparison" "normalizedComparison"]}
+          {:path "DarkTower/AIF/StopWhenSettled.lean"
+           :declarations ["settledWithin" "stop_zero_of_point" "unsettled_half"]}]
+   :preserves "Read the prediction before the turn, hand the habit down, and append the resulting finish to the kept plan. At zero, a return-only habit yields the pinned start without an action step. From one onward K15 commits each checked step, including return. K59 reads the verified after bytes."
+   :reductions ["The zero-step rule is claude-67's provisional ruling. ThreeLevelSelectedRun has a zero-step example. The general Lean statement is owed. No StoppedReadingDeepRunWithHabit witness for the hole trial or lower carry statement is provided."
+                "Pin advance by the writer's edit and ending on a refusal after publication are runtime rulings. The checked lower readout uses prior temperature. Engine record points use normalised midpoints. The value test checks containment in the posterior enclosure."
+                "No Hazel room. The scratch Git tests check committed bytes, trial identity and the independent posterior bound directly."]}
   {:id :plan-prediction
    :hazel nil
    :lean [{:path "DarkTower/AIF/DeepTrial.lean"
@@ -683,6 +703,7 @@
            :declarations ["FillByDispatch" "fill_requires" "no_fill"]}]
    :preserves "The futon2.aif.wm.lifecycle-write-back vars committed-reading, append-line!, write-step!, commit-mission-file! and write-fill! implement the sole mission writer. The write-fill?, fill-by-dispatch? and fill-text checks govern the passing fill."
    :reductions ["The room projects the apparatus rows and uses supplied dispatch and receipt checks. It compares unchanged exits and rejects combined edits. Byte ranges, file pinning, atomic replacement and reread verification are exercised in Clojure."
+                "A successful publication returns the verified UTF-8 bytes under :bytes. K60 checks their digest against the current committed reading before passing them to K59."
                 "For indexed lines the caller supplies the pinned K53 catalogue. K15 passes it to K6 for K56b replay before publication. The existing arities pass nil. The Git tests compare committed bytes and replay receipts directly, so no additional Hazel room is needed."
                 "Runtime ruling by claude-67, futon0 568c4208. Dispatch requires bytes equal to HEAD. One atomic replacement appends one Observation, Return or NoVerdict line per checked step. A pass also changes the heading and adds a Record in that replacement. The writer commits the mission file alone and waits for the index lock without removing it. The line and commit are runtime effects. Lean compares logical rows and exits."]}
   {:id :lifecycle-hole-dispatch

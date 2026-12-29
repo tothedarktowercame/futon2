@@ -116,7 +116,7 @@
                          table))
                      (catch Exception _ nil))]
       (cond
-        verified {:status :ok :table verified}
+        verified {:status :ok :table verified :bytes edited}
         (replace-bytes! path edited original) (refusal :verification-failed)
         :else (refusal :file-changed)))))
 
@@ -265,6 +265,7 @@
 (defn append-line!
   "Append one K23 line. Attempt pins carry :hole-id for breadcrumb placement.
   A passing line needs the record text and the expected filled rows.
+  A successful write returns the verified UTF-8 bytes under :bytes.
   Supply the pinned K53 catalogue for indexed entries. All edits are
   prepared in memory before the one compare-and-rename."
   ([path pin line expected-rows]
