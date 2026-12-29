@@ -331,7 +331,12 @@ shows that each step did what its Lean statement says."
       :revised "2026-12-29T19:16Z claude-67; was: preference over holes filled and phases exited"}
      {:id :B2b :layer "2" :squares "2" :builds "the plan observation: the start, the cascade so far, a fit verdict and a review verdict (AIF/CascadeBuildSituatedOutcome.lean:21)" :demo "the observation for the apparatus mission" :status :sketch}
      {:id :B2c :layer "2" :squares "5" :builds "the plan habit over policies, and what is handed down from it" :demo "the habit for two starts" :status :sketch}
-     {:id :B2d :layer "2" :squares "6" :builds "plan-level settings: temperature and rates, one provisional place; Lean has no example of these" :demo "the settings read by B3a" :status :sketch}
+     {:id :B2d :layer "2" :squares "6" :builds "plan-level settings in the one provisional settings place, taken from the Lean example values" :demo "the settings read by B3a" :status :sketch
+      :provisional {:by "claude-67" :at "2026-12-29T19:30Z" :after "~/storage/c75/K41/REPORT.md" :joe "we could set any of these settings ... let's see if we can get it to run at all"
+                    :beta2-prior 1 :delta-beta 1/1000 :T2 2 :T1 1 :E0 "uniform over the policies buildHabit allows" :d "uniform over the hidden states"
+                    :Q "the generated end (CascadeBuildGeneratedEnd mixEnd over the normalized generated habit); UniformFixture is a test fixture and is not used"
+                    :readers "uniform over the three verdict values" :leak 1/10 :plan-learning-rate "none; the plan habit is not learned in this build"}
+      :revised "2026-12-29T19:30Z claude-67; was: Lean has no example of these"}
      {:id :B8a :layer "2" :squares "unit" :builds "where a mission pattern record is stored, and the quote check on a mission section (apparatus A1, A2)" :demo "one fitted pattern in the apparatus mission, quotes checked" :status :sketch}
      {:id :B8b :layer "2" :squares "unit" :builds "who judges a fit (apparatus A3)" :demo "a verdict from a judge that did not propose the fit" :status :sketch}
      {:id :B8c :layer "2" :squares "unit" :builds "no pattern fits: the gap recorded and a new pattern written (apparatus A6)" :demo "one recorded gap" :status :sketch}
