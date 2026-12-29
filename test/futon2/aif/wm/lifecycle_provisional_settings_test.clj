@@ -1,9 +1,64 @@
 (ns futon2.aif.wm.lifecycle-provisional-settings-test
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
-            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
+            [futon2.aif.wm.plan-habit :as habit]))
+
+(deftest plan-matches-b2d
+  (let [project (edn/read-string (slurp "holes/labs/wm-contract/wm-defproject.clj"))
+        rows (some #(get-in % [:packets :rows]) project)
+        row (some #(when (= :B2d (:id %)) %) rows)
+        source (:provisional row)
+        plan (:plan provisional/settings)
+        reader {:fits 1/3 :does-not 1/3 :could-not-say 1/3}]
+    (is (nil? (provisional/plan-settings-error plan)))
+    (is (= "uniform over the three verdict values" (:readers source)))
+    (is (= (assoc (select-keys source [:beta2-prior :delta-beta :T2 :T1 :leak])
+                  :readers {:fit reader :review reader})
+           plan))))
+
+(deftest plan-bounds-and-required-keys
+  (let [plan (:plan provisional/settings)]
+    (is (nil? (provisional/plan-settings-error (assoc plan :T2 1 :leak 0))))
+    (doseq [k (keys plan)]
+      (is (= :invalid-plan-settings (provisional/plan-settings-error (dissoc plan k)))))
+    (doseq [[path value] [[[:T2] 0] [[:T1] -1] [[:T2] 3/2] [[:T1] 1.0]
+                          [[:beta2-prior] 0] [[:beta2-prior] 1.0]
+                          [[:delta-beta] -1/1000] [[:delta-beta] 0]
+                          [[:leak] -1/10] [[:leak] 1] [[:leak] 0.1]
+                          [[:readers] (dissoc (:readers plan) :fit)]
+                          [[:readers :review :fits] 0.5]]]
+      (is (= :invalid-plan-settings
+             (provisional/plan-settings-error (assoc-in plan path value))) (str path value)))))
+
+(deftest reader-cells-must-be-positive-and-normalized
+  (let [plan (:plan provisional/settings)]
+    (doseq [kind [:fit :review]]
+      (let [path [:readers kind]
+            reader (get-in plan path)]
+        (doseq [verdict (keys reader)]
+          (let [other (first (remove #{verdict} (keys reader)))
+                changed (assoc-in (assoc-in plan (conj path verdict) 0)
+                                  (conj path other) 2/3)]
+            (is (= :impossible-reader-cell (provisional/plan-settings-error changed)))))
+        (doseq [invalid [(dissoc reader :fits) (assoc reader :unknown 1/3)
+                         (assoc reader :fits -1/3 :does-not 1)
+                         (assoc reader :fits 1/2)]]
+          (is (= :invalid-reader (provisional/plan-settings-error (assoc-in plan path invalid)))))))))
+
+(deftest uniform-base-habit-before-masking
+  (let [square [:add-square :unit]
+        hand [:hand-over]
+        menu (habit/policies #{:unit} #{} 2)
+        good (fn [s j] (and (#{#{} #{:unit}} s) (empty? j)))
+        e0 (provisional/uniform-e0 menu)]
+    (is (= {[square square] 1/4 [square hand] 1/4 [hand square] 1/4 [hand hand] 1/4} e0))
+    (is (= {[square square] 0 [square hand] 1/4 [hand square] 0 [hand hand] 1/4}
+           (habit/build-habit #{:unit} #{} 2 good e0)))
+    (is (= {:status :refused :reason :no-policies} (provisional/uniform-e0 [])))))
 
 (deftest settings-match-the-choice-trial
   (let [{:keys [observations preference beta fuel delta-beta]} provisional/settings]
