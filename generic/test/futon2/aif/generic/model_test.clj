@@ -103,6 +103,21 @@
   (is (= :invalid-received (:reason (model/received :said :label))))
   (is (not (model/received? {:kind :nothing :value :invented}))))
 
+(deftest soft-likelihood-shape
+  (let [received (model/received :soft [1 1/10 0])]
+    (is (= {:kind :soft :likelihood [1 1/10 0]} received))
+    (is (model/received? received))
+    (is (nil? (model/soft-error received 3)))
+    (is (= :length (:detail (model/soft-error received 2)))))
+  (doseq [[value detail] [[nil :not-vector] ['(1 0) :not-vector] [[] :length]
+                          [[nil 1] :missing-entry] [[1 0.5] :inexact-entry]
+                          [[1 -1/2] :negative-entry]]]
+    (is (= {:status :refused :reason :invalid-soft-likelihood :detail detail}
+           (model/received :soft value)))
+    (is (not (model/received? {:kind :soft :likelihood value}))))
+  (is (not (model/received? {:kind :soft})))
+  (is (not (model/received? {:kind :soft :likelihood [1] :value 0}))))
+
 (defn- namespace-dependencies [sym]
   (set (map ns-name (vals (ns-aliases (the-ns sym))))))
 

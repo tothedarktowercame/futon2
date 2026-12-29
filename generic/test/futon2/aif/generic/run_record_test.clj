@@ -178,6 +178,24 @@
     (is (= :model-not-from-counts
            (get-in result [:verdict :counts :reason])))))
 
+(deftest soft-run-checks-the-retained-likelihood
+  (let [messages [(model/received :soft [1/2 1/4]) (model/received :soft [1/10 1])
+                  (model/received :nothing)]
+        {:keys [record verdict]} (finished fixture/switching-model messages)]
+    (is (= :valid (:run verdict)))
+    (is (= messages (:rcv record)))
+    (is (= [1/2 1/4] (get-in record [:step 0 :likelihood])))
+    (is (= :valid (:run (trial/check-record record))))
+    (doseq [bad [(assoc-in record [:rcv 0 :likelihood] [1])
+                 (assoc-in record [:rcv 0 :likelihood] [1 -1])
+                 (assoc-in record [:rcv 0 :likelihood] [1 0.5])
+                 (update-in record [:rcv 0] dissoc :likelihood)
+                 (assoc-in record [:step 0 :likelihood] [1 1])
+                 (assoc-in record [:rcv 0] (model/received :said 0))
+                 (-> record (assoc-in [:rcv 0 :likelihood] [1 1])
+                     (assoc-in [:step 0 :likelihood] [1 1]))]]
+      (is (= :invalid (:run (trial/check-record bad)))))))
+
 (deftest engine-stops-at-first-crossing
   (testing "certain initial state stops at step zero"
     (let [input (assoc fixture/switching-model
@@ -499,7 +517,7 @@
       (is (= 1 (get-in record [:rcv 1 :value])))
       (is (contains? (run-parts (assoc-in record [:step 1 :obs] 0)) :received_obs)))
     (testing "the belief branch is taken from rcv; an unsupported kind is refused"
-      (is (contains? (run-parts (assoc-in record [:rcv 1 :kind] :soft))
+      (is (contains? (run-parts (assoc-in record [:rcv 1 :kind] :unknown))
                      :received_unsupported)))
     (testing "QRunState dHanded: a distribution equal to every step's D"
       (is (= :valid (:run (run-record/check-run-valid

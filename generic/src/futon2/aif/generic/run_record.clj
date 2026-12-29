@@ -13,6 +13,7 @@
   QLearn checks that the stored values are used exactly."
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.model :as model]
             [futon2.aif.generic.rollout-record :as rollout]))
 
 (defn- exact-rational? [value]
@@ -506,6 +507,25 @@
            (into result (concat f-errors state-errors))))))
    [] (range (count (:policy left)))))
 
+(defn soft-record-errors
+  "Bind the step's likelihood to the received message before any
+  arithmetic. A soft step cannot be replayed as a hard observation."
+  [record]
+  (vec
+   (keep-indexed
+    (fn [t step]
+      (let [received (get-in record [:rcv t])]
+        (when (or (= :soft (:kind received)) (= :soft (:received-kind step))
+                  (contains? step :likelihood))
+          (cond
+            (not (and (= :soft (:kind received)) (= :soft (:received-kind step))))
+            {:part :soft-kind :t t}
+            (model/soft-error received (count (:D step)))
+            {:part :invalid-soft-likelihood :t t}
+            (not= (:likelihood received) (:likelihood step))
+            {:part :soft-likelihood-mismatch :t t}))))
+    (:step record))))
+
 (defn- step-errors [record]
   (let [delta (:delta record)
         stop (:stop record)]
@@ -536,6 +556,7 @@
                                       (when (not= (:obs step) (:value received))
                                         [{:part :received_obs :t t}])
                                       (:errors (rollout/check-belief-valid step delta)))
+                               :soft (:errors (rollout/check-belief-valid step delta))
                                :nothing (:errors (rollout/check-belief-nothing step delta))
                                ;; a missing rcv is reported by :rcv_iff
                                nil []
@@ -631,7 +652,9 @@
                             test-errors))]
     (if (empty? errors)
       {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
-       :reads-as "TrialRecord.RunValid at 3δ (checkRun_sound)"
+       :reads-as (if (some #(= :soft (:kind %)) (:rcv record))
+                   "Runtime soft-evidence checks at 3δ"
+                   "TrialRecord.RunValid at 3δ (checkRun_sound)")
        :counts :unchecked}
       {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
        :n (:n record)})))
@@ -644,10 +667,10 @@
   ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's
   ;; 0 <= delta-l (RationalCheckRollout.lean:232). Either failing makes the
   ;; conjunction false, so the other clauses are not evaluated.
-  (let [sign-errors (cond-> []
-                      (neg? (:delta record)) (conj {:part :delta_nonneg})
-                      (neg? (:delta-l record)) (conj {:part :delta_l_nonneg}))]
-    (if (seq sign-errors)
-      {:run :invalid :errors sign-errors :delta (:delta record)
+  (let [entry-errors (cond-> (soft-record-errors record)
+                       (neg? (:delta record)) (conj {:part :delta_nonneg})
+                       (neg? (:delta-l record)) (conj {:part :delta_l_nonneg}))]
+    (if (seq entry-errors)
+      {:run :invalid :errors entry-errors :delta (:delta record)
        :delta-l (:delta-l record) :n (:n record)}
       (check-run-clauses record))))
