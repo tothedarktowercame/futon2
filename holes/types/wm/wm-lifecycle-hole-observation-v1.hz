@@ -2,7 +2,16 @@
   The empty verdict is a model cell only. #
 type Cell = (String, String) in
 type Instrument = (String, String, String, Int, Int) in
-type Observation = (String, Instrument, String, String, String, String, String, (String, String)) in
+type Tokens = (Int, Int, Int) in
+type Observation = (String, Instrument, String, Tokens, String, String, String, (String, String)) in
+let costClass : Tokens -> String = fun (author, judge, instrument) ->
+  let total = author + judge + instrument in
+  if author < 0 || judge < 0 || instrument < 0 then "invalid-tokens"
+  else if total <= 50000 then "low"
+  else if total <= 200000 then "medium"
+  else if total <= 1000000 then "high"
+  else "over-budget"
+in
 let costs = ["low", "medium", "high", "over-budget"] in
 let cells : [Cell] =
   map(costs, fun c -> ("pass", c)) @ map(costs, fun c -> ("mismatch", c)) @ map(costs, fun c -> ("none", c))
@@ -13,17 +22,22 @@ let index : Cell -> Int = fun cell ->
   in let (_, result) = fold_left(cells, step, (0, -1)) in result
 in
 let valid : Observation -> Bool =
-  fun (hole, (modality, revision, hash, n, d), value, cost, artifact, author, judge, (tag, receipt)) ->
+  fun (hole, (modality, revision, hash, n, d), value, tokens, artifact, author, judge, (tag, receipt)) ->
     hole == "A9" && author == "claude-67" && judge == "plan" && author != judge &&
     (tag == "independent-replay" || tag == "external-judgment") && receipt != "" &&
     modality != "" && revision != "" && hash != "" && d > 0 && 2 * n > d && n <= d &&
-    (value == "pass" || value == "mismatch") && index((value, cost)) >= 0 && artifact != ""
+    (value == "pass" || value == "mismatch") && index((value, costClass(tokens))) >= 0 && artifact != ""
 in
 let instrument = ("replay", "r1", "hash", 9, 10) in
-let seen : Cell -> Observation = fun (v, c) ->
-  ("A9", instrument, v, c, "artifact", "claude-67", "plan", ("independent-replay", "proof"))
+let seen : (String, Tokens) -> Observation = fun (v, tokens) ->
+  ("A9", instrument, v, tokens, "artifact", "claude-67", "plan", ("independent-replay", "proof"))
 in
-(map(cells, index), map(cells, fun cell -> valid(seen(cell))),
- !valid(("A4", instrument, "pass", "low", "artifact", "claude-67", "plan", ("independent-replay", "proof"))),
- !valid(("A9", instrument, "pass", "low", "artifact", "claude-67", "plan", ("independent-replay", ""))),
- !valid(("A9", ("replay", "r1", "hash", 1, 2), "pass", "low", "artifact", "claude-67", "plan", ("external-judgment", "proof"))))
+let split = (30000, 15000, 5000) in
+let totals = [0, 50000, 50001, 200000, 200001, 1000000, 1000001] in
+let measures = map(totals, fun n -> (n, 0, 0)) in
+(map(cells, index), map(measures, costClass), (split, costClass(split)),
+ map(measures, fun t -> index(("pass", costClass(t)))),
+ valid(seen(("pass", split))), !valid(seen(("none", split))), !valid(seen(("pass", (0, -1, 0)))),
+ !valid(("A4", instrument, "pass", split, "artifact", "claude-67", "plan", ("independent-replay", "proof"))),
+ !valid(("A9", instrument, "pass", split, "artifact", "claude-67", "plan", ("independent-replay", ""))),
+ !valid(("A9", ("replay", "r1", "hash", 1, 2), "pass", split, "artifact", "claude-67", "plan", ("external-judgment", "proof"))))

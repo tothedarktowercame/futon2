@@ -46,9 +46,9 @@
   (copies/with-dispatch
     (fn [table pin dispatch]
       (doseq [seen [fixture/passing fixture/mismatch]]
-        (let [results (for [cost [:low :medium :high :over-budget]]
+        (let [results (for [tokens (vals fixture/tokens-by-cost)]
                         (claim/claim-posterior
-                         1/4 (observation/read-observation table pin dispatch (assoc seen :cost cost))))]
+                         1/4 (observation/read-observation table pin dispatch (assoc seen :tokens tokens))))]
           (is (every? #(= :ok (:status %)) results))
           (is (apply = results)))))))
 

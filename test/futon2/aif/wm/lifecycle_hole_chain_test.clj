@@ -130,7 +130,7 @@
 
 (deftest return-and-unsupported-cost
   (let [returned (run-chain fixture/only-return nil)
-        medium (run-chain fixture/nine (assoc fixture/passing :cost :medium))]
+        medium (run-chain fixture/nine (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))]
     (is (= {:kind :returned} (:up returned)))
     (is (nil? (:checked returned)))
     (is (not (contains? returned :claim)))

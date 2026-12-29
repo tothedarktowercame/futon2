@@ -6,6 +6,21 @@
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
+(defn cost-class
+  "Classify the measured author, judge and instrument totals using K4's
+  inclusive ceilings. Missing or invalid measurements have no class."
+  [tokens]
+  (when (and (map? tokens)
+             (= #{:author :judge :instrument} (set (keys tokens)))
+             (every? #(and (integer? %) (not (neg? %))) (vals tokens)))
+    (let [{:keys [low medium high]} (:cost-thresholds provisional/settings)
+          total (+' (:author tokens) (:judge tokens) (:instrument tokens))]
+      (cond
+        (<= total low) :low
+        (<= total medium) :medium
+        (<= total high) :high
+        :else :over-budget))))
+
 (defn cell-index
   "Index a verdict/cost pair in K4 order, including the no-verdict cells."
   [cell]
@@ -33,11 +48,13 @@
       (not (and (or (integer? reliability) (ratio? reliability))
                 (< 1/2 reliability) (<= reliability 1))) :invalid-reliability)))
 
-(defn- observation-error [table pin record observation]
-  (let [{:keys [hole-id author judge evidence instrument value cost artifact-revision]} observation
+(defn- observation-error [table pin record observation cost]
+  (let [{:keys [hole-id author judge evidence instrument value artifact-revision]} observation
         instrument-problem (instrument-error instrument)]
     (cond
       (not (map? observation)) :invalid-observation
+      (contains? observation :cost) :supplied-cost
+      (nil? cost) :invalid-tokens
       (nil? (:handed record)) :no-handed-habit
       (not (valid-dispatch? table pin record)) :invalid-dispatch
       (empty? (:unit record)) :return-has-no-observation
@@ -55,13 +72,16 @@
 
 (defn read-observation
   "Read a returned observation under a K5 dispatch extended with :handed.
-  Cost is supplied. The empty unit has no observation, even though K4
-  includes no-verdict cells in the model's support. Successful reads retain
+  Derive the cost from measured tokens and keep the raw totals. The empty
+  unit has no observation, even though K4 includes no-verdict cells in
+  the model's support. Successful reads retain
   the source in metadata so a later step can check the same table and pin."
   [table pin record observation]
-  (if-let [reason (observation-error table pin record observation)]
-    {:status :refused :reason reason}
-    (let [cell [(:value observation) (:cost observation)]]
-      (with-meta
-        {:status :ok :observation observation :cell cell :index (cell-index cell)}
-        {::source {:table table :pin pin :dispatch record}}))))
+  (let [tokens (:tokens observation)
+        cost (cost-class tokens)]
+    (if-let [reason (observation-error table pin record observation cost)]
+      {:status :refused :reason reason}
+      (let [cell [(:value observation) cost]]
+        (with-meta
+          {:status :ok :observation observation :tokens tokens :cell cell :index (cell-index cell)}
+          {::source {:table table :pin pin :dispatch record}})))))
