@@ -170,7 +170,9 @@
                        (is (every? string? ids))
                        (is (apply distinct? ids))
                        (is (<= 2 (count ids)))))
-                   (when (= :refused (:status table)) (is (= :refused (:status result)))))
+                   (when (= :refused (:status table))
+                     (is (= :refused (:status result)))
+                     (is (= table (provisional/mission-step table)))))
       (is false (str "unknown status " (:status result))))))
 
 (deftest live-steps-have-the-result-shape
