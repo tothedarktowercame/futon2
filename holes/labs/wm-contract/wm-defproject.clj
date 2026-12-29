@@ -52,6 +52,17 @@ shows that each step did what its Lean statement says."
     {:id 13 :is "holding zone: no mission starts before its benefit reading" :status :open :hole "A7"}
     {:id 14 :is "the benefit probe after delivery" :status :open :hole "A8" :note "Joe 2026-12-28 made probing a separate mission (M-benefit-probing); what each mission must itself record is to be settled"}
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
+   :pathway
+   {:written "2026-12-29T02:25Z"
+    :joe "2026-12-29: 'we need to get kind of proof that all of the different independent elements are working and proof that they can work together'; the table (wip/aif-three-layers.html) 'is like a guide to what needs to be built ... each square here inside the table is independently testable'"
+    :table "13 squares of one step x 3 layers (select the mission, build the cascade, select an action and enact it); cells being filled in ~/storage/c71/GUIDE-1/cells.md"
+    :stages
+    [{:id :P-a :is "each cell: its Lean definition, the Clojure that computes it, one test that compares the two on the same input, and its live count" :shows "the cell on the page reads absent, built, tested or live"}
+     {:id :P-b :is "each wire between squares, and each join between layers: the consumer reads what the producer wrote, with no recomputation" :shows "one test per wire"}
+     {:id :P-c :is "one layer run end to end on a live mission under the debugger, stopping at each square with its value: layer 3 first, then 2, then 1" :shows "a stepped run kept under ~/storage with input shas"}
+     {:id :P-d :is "the three layers in one run on one live mission (apparatus mission, the unit 'fill A1')" :shows "the run, and the mission file changed by it"}]
+    :alignment "as before: the Hazel room and crosswalk per square (wm-lifecycle-click-v1.hz is the one that exists for this path); Lean is the authority, Clojure conforms"
+    :order "the survey decides where each layer starts; nothing is rebuilt that the survey finds working on live data"}
    :deferred [{:hole "A5" :is "old part-worked missions" :by "Joe 2026-12-29"}]}
 
   ;; --- 0. The plan being followed now (Joe 2026-12-28: "stick to that plan and help me
