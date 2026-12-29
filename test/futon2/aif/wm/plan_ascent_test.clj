@@ -46,11 +46,11 @@
   ;; The indexed writer needs a catalogue at replay. Supply the row effect
   ;; independently and run the actual decision, receipt checks and finish.
   (let [text (mission ids)
-        before (assoc (p1/read-hole-table {:path "fixture.md" :text text}) :exits [])
+        before (assoc (choice/read-before "fixture.md" text) :exits [])
         catalogue (catalogue before text)
         pin {:reading (:reading before) :owner (:owners catalogue)}
         habit (zipmap (conj (mapv hash-set (:order catalogue)) #{}) (repeat 1))
-        decision (choice/choice before pin habit)
+        decision (choice/choice before pin habit (:columns (choice/replay before catalogue)))
         record (assoc (dispatch/dispatch before pin habit decision "plan") :handed habit)
         reader (cond
                  (empty? ids) observation/read-return

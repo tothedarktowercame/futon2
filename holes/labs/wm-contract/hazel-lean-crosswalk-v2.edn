@@ -254,7 +254,7 @@
            :declarations ["step"]}]
    :preserves "Seed from the current written Belief lines and K4 settings. Each Observation, NoVerdict or Return line adds one point count to its hole or return column. A filled hole retains a column when a historical line names it. Fit lines contribute no counts."
    :reductions ["ANS-23 is claude-67's provisional ruling pending Joe. The step lines are the sole authority for increments. Indexed lines require the supplied square owners. K13's in-memory posterior does not replace a written prior."
-                "V-LEAN-7 verified LifecycleHoleCellNovelty at d0c742dbcf. Its counts theorem gives novelty 11/23 at the seed and 11/25 on A4 after one low-cost pass. There is no Lean posterior with novelty or run on the product state. The replay reader does not change K3."
+                "V-LEAN-7 verified LifecycleHoleCellNovelty at d0c742dbcf. Its counts theorem gives novelty 11/23 at the seed and 11/25 on A4 after one low-cost pass. There is no Lean posterior with novelty or run on the product state. K3 reads these columns for forecasts with novelty still zero."
                 "No Hazel room. The executable tests compare complete columns, cell indices and the replayed totals directly."]}
   {:id :lifecycle-hole-novelty
    :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
@@ -304,7 +304,7 @@
                           "Examples.wrong_author" "Examples.mismatch_fill_refused"
                           "Examples.return_changed"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars select-dispatch, enaction-ok? and enact! join the selected unit, forecast, assignment, observation, row effect and upward message with unchanged exits."
-   :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. No Agency delivery, next plan turn or count update is modelled."]}
+   :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. The room omits Agency delivery, the next plan turn and count updates. K15 carries all replayed columns plus one count at the checked cell for every written step."]}
   {:id :mission-field
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LiveField.lean"
@@ -748,9 +748,15 @@
           {:path "DarkTower/WarMachine/LifecycleHoleStartCounts.lean"
            :declarations ["startColumn" "floored" "floorTotal" "floorForecast" "floorPositive"]}
           {:path "DarkTower/WarMachine/LifecycleHoleStartRisk.lean"
-           :declarations ["source" "counts" "law" "forecast" "cells" "noVerdict" "values" "gap" "ordered"]}]
+           :declarations ["source" "counts" "law" "forecast" "cells" "noVerdict" "values" "gap" "ordered"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean"
+           :declarations ["columnLaw" "predict" "riskEq" "counts"]}
+          {:path "DarkTower/AIF/DirichletLearning.lean"
+           :declarations ["step"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-choice vars model, risk, weight and choice use the owner's belief, the twelve-cell preference and the generic one-step trial. The empty unit returns to the plan."
-   :reductions ["Forecast read from floored start counts: (strength*p + eps)/(strength + 12 eps), strength 10, eps 1/8, uniform cost 1/4 (claude-67 2026-12-29, provisional, K4 settings). The floor is prior weight 4 eps/(strength + 12 eps) = 1/23 (~4.3%) that an attempt ends with no verdict, and 8 eps/(strength + 12 eps) = 2/23 (~8.7%) that a return meets a verdict cell (1/23 per verdict)."
+   :reductions ["ANS-23 and ANS-24 are provisional rulings by claude-67. Pinned text supplies K61a replay. K3 normalizes the column of each owner or return, binds the columns to the decision and rechecks against that same input. K15 adds one count per written step. Indexed history requires the caller's historical owners."
+                "V-LEAN-7 verified LifecycleHoleCellNovelty at d0c742dbcf. K3 uses its forecast and risk laws. Novelty remains zero pending the product-state ruling. Lean has no posterior with novelty or run on that product state."
+                "At zero lines the forecast uses floored start counts: (strength*p + eps)/(strength + 12 eps), strength 10, eps 1/8, uniform cost 1/4 (claude-67 2026-12-29, provisional, K4 settings). The floor is prior weight 4 eps/(strength + 12 eps) = 1/23 (~4.3%) that an attempt ends with no verdict, and 8 eps/(strength + 12 eps) = 2/23 (~8.7%) that a return meets a verdict cell (1/23 per verdict)."
                 "The room uses supplied claims and habit on the post-A1 fixture, zero novelty and beta one. Its floating-point comparison of the three weights illustrates the examples. The Clojure trial uses rational enclosures and certified ties and refuses endpoint beliefs."
                 "Lean permits any picked unit; runtime fixes file order; this is a convention and carries no preference. The habit is the place where a real preference between tied holes belongs."
                 "Only :selected-tied uses :file-order, with attempts before return. The decision retains :tied and the chosen :unit. An uncertified overlap stays :indeterminate and cannot be enacted."

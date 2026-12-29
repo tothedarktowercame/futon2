@@ -88,7 +88,8 @@
   (copies/with-copy (fixture/post-text)
     (fn [path]
       (let [pin (fixture/pin-for path)
-            direct (choice/mission-step path pin habit)
+            direct (choice/mission-step path pin habit
+                                        (:columns (choice/replay (enaction/snapshot path) nil)))
             run (run-step path pin habit restart)]
         (when-not (= :abort restart)
           (is (= direct (:result run))))
@@ -148,3 +149,17 @@
            (frequencies (map #(get-in % [:value :reason]) rows))))
     (when-let [dir (System/getenv "K16_CAPTURE")]
       (spit (str dir "/live.edn") (pr-str rows)))))
+
+(deftest debugger-requires-before-text
+  (let [table (choice/read-before "fixture.md" (fixture/example-text))
+        pin {:reading (:reading table) :owner {:four "A4"}}
+        run-id (str (random-uuid))
+        ledger (debugger/new-dwell-ledger run-id)]
+    (is (= :no-before-text
+           (:reason (stepped/mission-step run-id ledger (with-meta table nil) pin fixture/both))))
+    (is (= :selected (:status (stepped/mission-step run-id ledger table pin fixture/both))))
+    (let [reads (atom 0)
+          text (fixture/example-text)]
+      (with-redefs [clojure.core/slurp (fn [_ & _] (swap! reads inc) text)]
+        (is (= :selected (:status (stepped/mission-step run-id ledger "fixture.md" pin fixture/both))))
+        (is (= 1 @reads))))))

@@ -163,9 +163,9 @@
     (fn [path before pin decision record]
       (let [different-pin (update pin :owner dissoc :two)
             different-table (update-in before [:holes 0 :name] str " changed")
-            stale [(choice/mission-step before different-pin fixture/nine)
-                   (choice/mission-step different-table pin fixture/nine)
-                   (assoc decision :trial (:trial (choice/mission-step before pin fixture/nine)))
+            stale [(choice/mission-step before different-pin fixture/nine (:columns decision))
+                   (choice/mission-step different-table pin fixture/nine (:columns decision))
+                   (assoc decision :trial (:trial (choice/mission-step before pin fixture/nine (:columns decision))))
                    (assoc-in decision [:models #{:nine} :hole] "A4")]
             bytes (slurp path)]
         (with-redefs [write/write-step! (fn [& _] (throw (ex-info "Unexpected write" {})))]
@@ -382,3 +382,27 @@
           (is (= :uncommitted-mission-file
                  (:reason (enaction/select-dispatch (enaction/snapshot path) (fixture/pin-for path)
                                                     fixture/nine "plan" nil)))))))))
+
+(deftest carry-once-and-recheck-before-publication
+  (copies/with-repo (fixture/example-text)
+    (fn [path]
+      (let [before (enaction/snapshot path)
+            pin (fixture/pin-for path)
+            {:keys [decision dispatch]} (enaction/select-dispatch before pin fixture/both "plan" nil)
+            receipt (assoc fixture/passing :hole-id "A4" :tokens (:medium fixture/tokens-by-cost))
+            result (enaction/continue-chain! before pin fixture/both decision dispatch
+                                           receipt copies/stamped "2026-12-29T16:32Z")
+            after (:after result)
+            next-pin (assoc pin :reading (:reading after))
+            next-choice (:decision (enaction/select-dispatch after next-pin fixture/both "plan" nil))
+            next-columns (:columns next-choice)
+            changed (assoc-in result [:choice :columns] next-columns)]
+        (is (= :ok (get-in result [:commit :status])))
+        (is (= #{:four} (:enacted result)))
+        (is (= 23/2 (reduce + (get-in decision [:columns #{"A4"}]))))
+        (is (= 25/2 (reduce + (get-in result [:counts "A4"]))
+               (reduce + (get next-columns #{"A4"}))))
+        (is (= (:counts result) (update-keys next-columns first)))
+        (is (= #{:nine} (:unit next-choice)))
+        (is (enaction/enaction-ok? result))
+        (is (not (enaction/enaction-ok? changed)))))))

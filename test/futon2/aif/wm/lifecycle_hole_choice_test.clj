@@ -1,34 +1,33 @@
 (ns futon2.aif.wm.lifecycle-hole-choice-test
-  (:require [clojure.java.io :as io]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.action :as action]
             [futon2.aif.generic.transcendental :as trans]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
+            [futon2.aif.wm.lifecycle-hole-count-replay-test :as replay-test]
+            [futon2.aif.wm.lifecycle-hole-counts :as counts]
             [futon2.aif.wm.lifecycle-hole-counts-test :as counts-test]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as examples]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
             [futon2.aif.wm.lifecycle-write-back-test :as copies]))
 
 (defn fixture [claims]
-  (let [path (.getPath (io/file (io/resource "fixtures/wm-p1/M-mission-apparatus.md")))
-        table (p1/read-hole-file path)
+  (let [path "fixture.md"
+        text (reduce-kv (fn [body id value]
+                          (if (and (ratio? value) (< 0 value 1))
+                            (str/replace-first body
+                                               (re-pattern (str "(?s)(### Breadcrumb " id " — .*?Belief: )1/2"))
+                                               (str "$1" value))
+                            body))
+                        (examples/post-text) claims)
+        table (choice/read-before path text)
         pin {:reading (:reading table)
-             :owner {:one "A1" :two "A2" :three "A3" :four "A4" :five "A5" :nine "A9"}}
-        post (assoc-in table [:holes 0 :typing :kind] :filled)]
-    (is (= "b995a10f9dcbf06a32f78ced897834408b437ac823b9912ca74611d7a230afc7"
-           (get-in table [:reading :content-sha256])))
-    ;; Lean Example.readings supplies these independently of the fixture text.
-    {:pin pin
-     :post (update post :holes
-                   (fn [rows]
-                     (mapv (fn [row]
-                             (if (contains? claims (:id row))
-                               (assoc row :belief (claims (:id row)))
-                               row))
-                           rows)))}))
+             :owner {:one "A1" :two "A2" :three "A3" :four "A4" :five "A5" :nine "A9"}}]
+    {:pin pin :post table}))
+
+(defn columns [table]
+  (:columns (choice/replay table nil)))
 
 (def readings {"A4" 3/4 "A9" 1/4})
 (def habit {#{:four} 1 #{:nine} 1})
@@ -36,7 +35,7 @@
 
 (deftest model-laws-and-ownership
   (let [{:keys [post pin]} (fixture readings)
-        model #(choice/model post pin habit %)
+        model #(choice/model post pin habit % (columns post))
         four (model #{:four})
         nine (model #{:nine})
         returning (model #{})
@@ -49,16 +48,16 @@
       (is (= (mapcat #(repeat 4 %) law) (:predicted m)))
       (is (= 1 (reduce + (:predicted m)))))
     (is (not= (:predicted four) (:predicted nine)))
-    (is (= four (choice/model post aliases habit #{:nine})))
+    (is (= four (choice/model post aliases habit #{:nine} (columns post))))
     (is (nil? (model #{:four :nine})))
     (is (nil? (model #{:one})))
-    (is (nil? (choice/model post pin {#{:four} 0} #{:four})))
+    (is (nil? (choice/model post pin {#{:four} 0} #{:four} (columns post))))
     (is (nil? (choice/risk (:fuel provisional/settings) (model #{:four :nine}))))
     (is (nil? (choice/weight (:fuel provisional/settings) (:beta provisional/settings) habit #{:four :nine} nil)))))
 
 (deftest risks-match-the-lean-formulas
   (let [{:keys [post pin]} (fixture readings)
-        {:keys [models risks]} (choice/choice post pin equal)
+        {:keys [models risks]} (choice/choice post pin equal (columns post))
         four (risks #{:four}) nine (risks #{:nine}) returning (risks #{})]
     (doseq [[unit terms] [[#{:four} [[4/23 15/23] [12/23 60/23] [6/23 45/46] [1/23 15/92]]]
                           [#{:nine} [[3/46 45/184] [9/46 45/46] [16/23 60/23] [1/23 15/92]]]
@@ -77,16 +76,16 @@
   (let [{:keys [post pin]} (fixture readings)
         mass {:low 1/2 :medium 1/4 :high 1/8 :over-budget 1/8}]
     (with-redefs [provisional/settings (assoc provisional/settings :cost-mass mass)]
-      (let [models (:models (choice/choice post pin equal))]
+      (let [models (:models (choice/choice post pin equal (columns post)))]
         (is (= [31/92 4/23 17/184 17/184] (take 4 (:predicted (models #{:four})))))
         (is (= [41/92 21/92 11/92 11/92] (take-last 4 (:predicted (models #{})))))))))
 
 (deftest preference-cell-changes-the-risk
   (let [{:keys [post pin]} (fixture readings)
         unit #{:four}
-        before (get-in (choice/choice post pin equal) [:risks unit])]
+        before (get-in (choice/choice post pin equal (columns post)) [:risks unit])]
     (with-redefs [provisional/settings (assoc-in provisional/settings [:preference 0] 1)]
-      (let [result (choice/mission-step post pin equal)
+      (let [result (choice/mission-step post pin equal (columns post))
             after (get-in result [:risks unit])
             direct (choice/risk (:fuel provisional/settings) (get-in result [:models unit]))]
         (is (< (:hi before) (:lo after)))
@@ -102,7 +101,7 @@
            ["return" readings {#{} 1} #{}]]]
     (testing label
       (let [{:keys [post pin]} (fixture claims)
-            result (choice/choice post pin handed)]
+            result (choice/choice post pin handed (columns post))]
         (is (= :selected (:status result)))
         (is (not-any? #(contains? result %) [:tied :tie-rule]))
         (is (= winner (:unit result)))
@@ -127,8 +126,8 @@
   (doseq [[text winner] [[(tied-text) #{:four}] [(swapped-text) #{:nine}]]]
     (copies/with-copy text
       (fn [path]
-        (let [table (p1/read-hole-file path)
-              result (choice/choice table (examples/pin-for path) equal)
+        (let [table (choice/read-before path text)
+              result (choice/choice table (examples/pin-for path) equal (columns table))
               active (:trial result)
               units (get-in active [:model :actions])]
           (is (= :selected (:status result)))
@@ -146,7 +145,7 @@
   (let [{:keys [post pin]} (fixture readings)
         units [#{} #{:four}]
         handed (zipmap units [1 1])
-        result (choice/choice post pin handed)
+        result (choice/choice post pin handed (columns post))
         certificate (action/select-action (vec (repeat 2 {:lo 1/2 :hi 1/2})))
         projected (#'choice/decision post (:models result) units certificate)]
     (is (= #{:four} (:unit result)))
@@ -160,32 +159,33 @@
   (doseq [[q reason] [[0 :degenerate-hole-belief] [1 :degenerate-hole-belief]
                       [-1/4 :invalid-hole-belief] [5/4 :invalid-hole-belief]
                       [0.5 :invalid-hole-belief]]]
-    (let [{:keys [post pin]} (fixture {"A4" q})
+    (let [{:keys [post pin]} (fixture {})
+          post (assoc-in post [:holes 3 :belief] q)
           refusal {:status :refused :reason reason :hole-id "A4"}]
-      (is (= refusal (choice/model post pin habit #{:four})))
+      (is (= refusal (choice/model post pin habit #{:four} nil)))
       (is (= {:status :refused :reason :unmodelled-candidate :refused {#{:four} refusal}}
-             (choice/choice post pin habit))))))
+             (choice/choice post pin habit (dissoc (replay-test/expected-seeds) #{"A4"})))))))
 
 (deftest written-belief-is-the-only-claim
   (let [{:keys [post pin]} (fixture {})
         unit #{:four}
-        model (choice/model post pin habit unit)
+        model (choice/model post pin habit unit (columns post))
         absent (update-in post [:holes 3] dissoc :belief)
         refusal {:status :refused :reason :no-hole-belief :hole-id "A4"}]
     (is (= 1/2 (get-in post [:holes 3 :belief])))
     (is (= (mapcat #(repeat 4 %) [11/92 11/92 1/92]) (:predicted model)))
-    (is (= refusal (choice/model absent pin habit unit)))
-    (is (= {unit refusal} (:refused (choice/choice absent pin equal))))
+    (is (= refusal (choice/model absent pin habit unit (columns post))))
+    (is (= {unit refusal} (:refused (choice/choice absent pin equal (columns post)))))
     (is (nil? (choice/risk (:fuel provisional/settings) refusal)))))
 
 (deftest live-workable-rows-use-their-own-beliefs
   (doseq [mission ["apparatus" "bookkeeping"]
-          :let [table (p1/read-hole-file
-                       (str "/home/joe/code/futon0/holes/missions/M-mission-" mission ".md"))]
+          :let [table (let [path (str "/home/joe/code/futon0/holes/missions/M-mission-" mission ".md")]
+                         (choice/read-before path (slurp path :encoding "UTF-8")))]
           :when (= :ok (:status table))
           row (:holes table)
           :when (candidates/workable? (:holes table) row)]
-    (let [model (choice/attempt row)]
+    (let [model (choice/attempt row (get (columns table) #{(:id row)}))]
       (cond
         (nil? (:belief row)) (is (= :no-hole-belief (:reason model)))
         (#{0 1} (:belief row)) (is (= :degenerate-hole-belief (:reason model)))
@@ -195,3 +195,27 @@
           (is (= (/ (+ (* start-strength (:belief row) (:low cost-mass)) start-floor)
                     (+ start-strength (* 12 start-floor)))
                  low)))))))
+
+(deftest replayed-forecast-and-risk
+  (let [text (replay-test/under "A4" (replay-test/passing-line :medium))
+        table (choice/read-before "fixture.md" text)
+        pin {:reading (:reading table) :owner {:four "A4" :nine "A9"}}
+        seed (replay-test/expected-seeds)
+        learned (columns table)
+        old (choice/choice table pin equal seed)
+        new (choice/choice table pin equal learned)
+        unit #{:four}
+        column (get learned #{"A4"})
+        prediction (counts/column-forecast column)]
+    (is (= 25/2 (reduce + column)))
+    (is (= 6/25 (prediction 1)))
+    (is (= prediction (get-in new [:models unit :predicted])))
+    (is (= (select-keys (choice/risk (:fuel provisional/settings) {:predicted prediction}) [:lo :hi])
+           (select-keys (get-in new [:risks unit]) [:lo :hi])))
+    (is (not= (get-in old [:risks unit]) (get-in new [:risks unit])))
+    (is (= (dissoc (:models old) unit) (dissoc (:models new) unit)))
+    (is (= (dissoc (:risks old) unit) (dissoc (:risks new) unit)))
+    (is (= learned (:columns new) (:columns (::choice/source (meta new)))))
+    (doseq [missing [#{} #{"A4"}]]
+      (is (= :no-replayed-column
+             (:reason (choice/mission-step table pin equal (dissoc learned missing))))))))

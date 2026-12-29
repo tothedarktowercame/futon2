@@ -28,7 +28,7 @@
                                          (let [result (engine-finish state)]
                                            (reset! finished [state result])
                                            result))]
-              (let [decision (choice/choice table pin (:handed dispatch))
+              (let [decision (choice/choice table pin (:handed dispatch) (:columns (choice/replay table nil)))
                     {:keys [record enacted]} (step/observe-and-finish decision checked)
                     [[_ first-input active] [continued next-input stopped]] @calls
                     [finish-input result] @finished
@@ -58,7 +58,7 @@
     (fn [table pin dispatch]
       (with-redefs [provisional/settings (update provisional/settings :observations
                                                   #(vec (reverse %)))]
-        (let [decision (choice/choice table pin (:handed dispatch))
+        (let [decision (choice/choice table pin (:handed dispatch) (:columns (choice/replay table nil)))
               checked (observation/read-observation table pin dispatch fixture/passing)
               result (:record (step/observe-and-finish decision checked))]
           (is (= 11 (:index checked)))
@@ -68,9 +68,10 @@
 (deftest requires-a-single-attempt-and-a-checked-observation
   (copies/with-dispatch
     (fn [table pin dispatch]
-      (let [decision (choice/choice table pin fixture/nine)
-            tied (choice/choice table pin fixture/both)
-            returning (choice/choice table pin fixture/only-return)
+      (let [columns (:columns (choice/replay table nil))
+            decision (choice/choice table pin fixture/nine columns)
+            tied (choice/choice table pin fixture/both columns)
+            returning (choice/choice table pin fixture/only-return columns)
             checked (observation/read-observation table pin dispatch fixture/passing)
             refused (observation/read-observation table pin dispatch (dissoc fixture/passing :instrument))]
         (is (= :selected (:status tied)))
@@ -90,13 +91,14 @@
   (copies/with-dispatch
     (fn [table pin dispatch]
       (let [checked (observation/read-observation table pin dispatch fixture/passing)
-            decision (choice/choice table pin fixture/nine)
+            columns (:columns (choice/replay table nil))
+            decision (choice/choice table pin fixture/nine columns)
             other-pin (update pin :owner dissoc :two)
             other-table (update-in table [:holes 0 :name] str " changed")
-            stale [(choice/choice table other-pin fixture/nine)
-                   (choice/choice other-table pin fixture/nine)
-                   (choice/choice table pin {#{:nine} 2})
-                   (assoc decision :trial (:trial (choice/choice table pin fixture/nine)))]]
+            stale [(choice/choice table other-pin fixture/nine columns)
+                   (choice/choice other-table pin fixture/nine columns)
+                   (choice/choice table pin {#{:nine} 2} columns)
+                   (assoc decision :trial (:trial (choice/choice table pin fixture/nine columns)))]]
         (doseq [old stale]
           (is (= (:unit decision) (:unit old)))
           (is (= :stale-decision (:reason (step/observe-and-finish old checked)))))))))

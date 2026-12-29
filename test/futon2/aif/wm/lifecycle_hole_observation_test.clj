@@ -1,16 +1,16 @@
 (ns futon2.aif.wm.lifecycle-hole-observation-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
             [futon2.aif.wm.lifecycle-write-back-test :as copies]))
 
 (defn with-dispatch [f]
   (copies/with-copy (fixture/post-text)
     (fn [path]
-      (let [table (p1/read-hole-file path)
+      (let [table (choice/read-before path (fixture/post-text))
             pin (fixture/pin-for path)
             record (dispatch/dispatch table pin fixture/nine #{:nine} "plan")]
         (is (dispatch/dispatch-ok? table pin fixture/nine record))

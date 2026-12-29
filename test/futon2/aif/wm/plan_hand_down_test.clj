@@ -3,14 +3,13 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.plan-habit-descent :as descent]
             [futon2.aif.wm.plan-hand-down :as hand]
             [futon2.aif.wm.plan-observation :as observation]))
 
 (def table
-  (assoc (p1/read-hole-table {:path "fixture.md" :text (fixture/example-text)})
+  (assoc (choice/read-before "fixture.md" (fixture/example-text))
          :commit "0123456789abcdef0123456789abcdef01234567"))
 
 (defn catalogue [table owners]
@@ -42,7 +41,7 @@
                            [p (reduce + (for [[x mass] point] (* (link x p) mass)))]))
         descended (descent/descend (:squares pair) weights {ready 1} 1)
         result (#'hand/install pair table descended)
-        choice (choice/choice table (:pin result) (:handed result))
+        choice (choice/choice table (:pin result) (:handed result) (:columns (choice/replay table pair)))
         trial (:trial choice)
         q0 (get-in trial [:model :D])
         first-belief (first (:beliefs trial))
@@ -74,7 +73,7 @@
         active (:trial result)
         q0 (get-in active [:model :D])]
     (is (= {#{} 1 #{"four"} 1 #{"nine"} 1} (:handed result)))
-    (is (= (choice/choice table (:pin down) (:handed down)) (dissoc result :handed)))
+    (is (= (choice/choice table (:pin down) (:handed down) (:columns (choice/replay table pair))) (dissoc result :handed)))
     (is (= (get-in result [:models #{} :predicted]) q0))
     (is (identical? q0 (get-in active [:record :step 0 :D])))
     (is (= (:pin down) (:pin (::choice/source (meta result)))))))
@@ -84,7 +83,7 @@
         returned (hand/step empty-cat table {(outcome #{} #{}) 1} settings/settings)
         text (str/replace-first (fixture/example-text)
                                 #"(?s)(### Breadcrumb A4 — .*?)Belief: 3/4\n" "$1")
-        no-claim (assoc (p1/read-hole-table {:path "fixture.md" :text text}) :commit (:commit table))
+        no-claim (assoc (choice/read-before "fixture.md" text) :commit (:commit table))
         refused (hand/step (catalogue no-claim (:owners pair)) no-claim {ready 1} settings/settings)]
     (is (= [:selected :return #{}] ((juxt :status :action :unit) returned)))
     (is (= {#{} 1} (:handed returned)))
@@ -105,7 +104,7 @@
   (let [text (-> (fixture/example-text)
                  (str/replace-first #"(?s)(### Breadcrumb A4 — .*?Scope: )in scope" "$1set aside")
                  (str/replace-first #"(?s)(### Breadcrumb A9 — .*?Needs: )A1" "$1A2"))
-        altered (assoc (p1/read-hole-table {:path "fixture.md" :text text}) :commit (:commit table))
+        altered (assoc (choice/read-before "fixture.md" text) :commit (:commit table))
         cat (catalogue altered {"four" "A4" "nine" "A9" "one" "A1" "absent" "A99"})
         mass {(outcome #{:ready} (set (keys (:squares cat)))) 1}
         result (hand/step cat altered mass settings/settings)

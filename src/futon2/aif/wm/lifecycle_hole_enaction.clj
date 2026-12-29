@@ -10,7 +10,6 @@
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-step :as step]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
             [futon2.aif.wm.lifecycle-write-back :as write]))
 
@@ -18,32 +17,37 @@
   "Read the P1 table and phase exits together for a single selection."
   [path]
   (let [text (slurp path :encoding "UTF-8")
-        table (p1/read-hole-table {:path (str path) :text text})]
+        table (choice/read-before path text)]
     (if (= :ok (:status table))
       (assoc table :exits (filterv :verdict (exits/section-verdicts text)))
       table)))
 
 (defn select-dispatch
   "Read-only K3/K5 path. Keep the original decision and its source metadata."
-  [table pin handed above judge]
-  (let [problem (provisional/cost-mass-error (:cost-mass provisional/settings))
-        path (get-in table [:reading :path])
-        committed (when (and (= :ok (:status table)) (not problem))
-                    (write/committed-reading (.getParentFile (.getAbsoluteFile (io/file path))) path))
-        decision (cond
-                   problem {:status :refused :reason problem}
-                   (= :refused (:status table)) table
-                   (= :refused (:status committed)) committed
-                   (not= (:reading table) (:reading committed)) {:status :refused :reason :file-changed}
-                   :else (choice/mission-step table pin handed))]
-    (if (= :selected (:status decision))
-      (let [record (dispatch/dispatch table pin handed decision above judge)]
-        (if (= :refused (:status record))
-          record
-          {:decision (vary-meta decision assoc ::dispatch-commit (:commit committed))
-           :choice (assoc decision :pin pin :handed handed)
-           :dispatch (assoc record :commit (:commit committed))}))
-      decision)))
+  ([table pin handed above judge]
+   (select-dispatch table pin handed above judge nil))
+  ([table pin handed above judge catalogue]
+   (let [problem (provisional/cost-mass-error (:cost-mass provisional/settings))
+         path (get-in table [:reading :path])
+         committed (when (and (= :ok (:status table)) (not problem))
+                     (write/committed-reading (.getParentFile (.getAbsoluteFile (io/file path))) path))
+         decision (cond
+                    problem {:status :refused :reason problem}
+                    (= :refused (:status table)) table
+                    (= :refused (:status committed)) committed
+                    (not= (:reading table) (:reading committed)) {:status :refused :reason :file-changed}
+                    :else (let [replay (choice/replay table catalogue)]
+                            (if (= :ok (:status replay))
+                              (choice/mission-step table pin handed (:columns replay))
+                              replay)))]
+     (if (= :selected (:status decision))
+       (let [record (dispatch/dispatch table pin handed decision above judge)]
+         (if (= :refused (:status record))
+           record
+           {:decision (vary-meta decision assoc ::dispatch-commit (:commit committed))
+            :choice (assoc decision :pin pin :handed handed)
+            :dispatch (assoc record :commit (:commit committed))}))
+       decision))))
 
 (defn- logical-rows [table]
   ;; K6 verifies the new byte coordinates. Lean's fill compares the rows
@@ -83,11 +87,14 @@
            false))))
 
 (defn- picked-dispatch? [choice dispatch before after]
-  (let [{:keys [pin handed unit]} choice
+  (let [{:keys [pin handed unit columns]} choice
+        source (::choice/source (meta choice))
         picked (when-not (provisional/cost-mass-error (:cost-mass provisional/settings))
-                 (choice/mission-step before pin handed))]
+                 (choice/mission-step before pin handed (:columns source)))]
     (and (= :ok (:status before) (:status after))
          (vector? (:exits before))
+         (= columns (:columns source) (:columns picked))
+         (= before (:table source))
          (= :selected (:status picked) (:status choice))
          (= unit (:unit picked))
          (= unit (:selected dispatch))
@@ -130,6 +137,7 @@
          (= before (:table source))
          (= pin (:pin source))
          (= handed (:handed source))
+         (= (:columns decision) (:columns source))
          (= (:unit decision) (:unit source))
          (= (get-in decision [:models (:unit decision) :hole])
             (when-let [index (first (:unit decision))]
@@ -139,20 +147,20 @@
 (defn- written-beliefs [table]
   (into {} (keep (fn [{:keys [id belief]}] (when (some? belief) [id belief])) (:holes table))))
 
-(defn- learned-counts [snapshot decision checked]
-  (let [{:keys [cost-mass start-strength start-floor]} provisional/settings
-        priors (written-beliefs snapshot)
-        columns (into {} (for [{:keys [hole]} (vals (:models decision))
-                               :let [seed (if hole
-                                            (counts/seed-attempt (priors hole) cost-mass)
-                                            (counts/seed-return cost-mass))]]
-                           [hole (counts/start-column start-strength start-floor seed)]))]
-    (counts/learned columns (:hole-id checked) (:index checked))))
+(defn- learned-counts [decision checked]
+  ;; ANS-24. The decision predates publication. Count the checked cell
+  ;; once, retaining K15's hole-id keys and nil for the return column.
+  (let [hole (get-in decision [:models (:unit decision) :hole])
+        columns (update-keys (:columns decision) first)]
+    (counts/learned columns hole (:index checked))))
 
 (defn- finish-chain [chain pin handed]
   (let [{:keys [snapshot decision dispatch checked write]} chain
         seen (:observation checked)
-        after (if write (assoc (:table write) :exits (:exits snapshot)) snapshot)
+        after (if write
+                (choice/with-before-text (assoc (:table write) :exits (:exits snapshot))
+                                         (String. ^bytes (:bytes write) java.nio.charset.StandardCharsets/UTF_8))
+                snapshot)
         failed-hole (:hole-id checked)
         up (cond
              seen (verdict (:hole-id seen) (:value seen))
@@ -164,21 +172,21 @@
         valid? (if failed-hole (no-verdict-ok? result) (enaction-ok? effect))]
     (if valid?
       (let [outcome (step/observe-and-finish decision checked)
+            carried (assoc result :counts (learned-counts decision checked))
             finished (if (:record outcome)
-                       (assoc result :finish (:record outcome) :enacted (:enacted outcome))
-                       (assoc result :finish outcome))]
+                       (assoc carried :finish (:record outcome) :enacted (:enacted outcome))
+                       (assoc carried :finish outcome))]
         (if seen
           (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
             (assoc finished :claim (claim/claim-posterior (:belief row) checked)))
-          (cond-> (assoc finished :claim (claim/claim-unchanged (written-beliefs snapshot) checked))
-            failed-hole (assoc :counts (learned-counts snapshot decision checked)))))
+          (assoc finished :claim (claim/claim-unchanged (written-beliefs snapshot) checked))))
       (assoc result :status :refused :reason :invalid-enaction))))
 
 (defn continue-chain!
   "Continue the supplied K3 decision and K5 dispatch from one snapshot.
   Keep the checked receipt, write result and later refusals together. Only
   K6 writes. A later refusal never retries or reverses a published step.
-  A plan return or a failed attempt leaves :seen nil. Only a failed attempt
+  A plan return or a failed attempt leaves :seen nil. Each checked step
   returns updated in-memory columns keyed by hole id, with nil for return.
   For indexed receipts, pass the dispatch pin's K53 catalogue to K6."
   ([before pin handed decision record receipt record-text]
@@ -229,7 +237,7 @@
    (enact! path pin handed above judge receipt record-text nil))
   ([path pin handed above judge receipt record-text catalogue]
    (let [before (snapshot path)
-         selection (select-dispatch before pin handed above judge)]
+         selection (select-dispatch before pin handed above judge catalogue)]
      (if-let [record (:dispatch selection)]
        (continue-chain! before pin handed (:decision selection) record receipt record-text
                         (write/utc-minute) catalogue)
