@@ -198,6 +198,18 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-enaction
+   :hazel {:path "wm-lifecycle-hole-enaction-v1.hz"
+           :sha256 "d76bc2a8e056cf3e8022602d23883a8b5199e45aac2f755b33e9d5facdf2529f"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
+           :declarations ["Message" "Enaction" "EnactionOK" "identity" "moves"
+                          "unchanged" "no_start" "phases" "Examples.selected"
+                          "Examples.accepted" "Examples.mismatch" "Examples.returned"
+                          "Examples.effects" "Examples.second_change" "Examples.wrong_hole"
+                          "Examples.wrong_author" "Examples.mismatch_fill_refused"
+                          "Examples.return_changed"]}]
+   :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars select-dispatch, enaction-ok? and enact! join the selected unit, forecast, assignment, observation, row effect and upward message with unchanged exits."
+   :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. No Agency delivery, next plan turn or count update is modelled."]}
   {:id :lifecycle-write-back
    :hazel {:path "wm-lifecycle-write-back-v1.hz"
            :sha256 "d4e15a5dcf2add104ee4f7770761057887349bcbe365c6cd7e4e00e9f52fa2e9"}

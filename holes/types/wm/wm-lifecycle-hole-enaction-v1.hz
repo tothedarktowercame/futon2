@@ -1,0 +1,56 @@
+# Supplied trial pick, dispatch, receipt and rows. The selected unit is
+  named by its index. The forecast and assigned row carry the hole id. #
+type Row = (String, String, [String]) in
+type Message = + Returned + Verdict(String, String) in
+type Seen = + Nothing + Observed(String, String, String) in
+type Snapshot = ([Row], [String]) in
+let id : Row -> String = fun (key, _, _) -> key in
+let fill : Row -> Row = fun (key, state, needs) ->
+  (key, if state == "typed" then "filled" else state, needs)
+in
+let waiting : ([Row], Row) -> Bool = fun (rows, (_, _, needs)) ->
+  let step : (Bool, Row) -> Bool = fun (blocked, (key, state, _)) ->
+    blocked || (state != "filled" && fold_left(needs, fun (b, x) -> b || x == key, false))
+  in fold_left(rows, step, false)
+in
+let written : ([Row], String, [Row]) -> Bool = fun (rows, key, next) ->
+  case filter(rows, fun r -> id(r) == key)
+  | r :: [] =>
+    let (_, state, _) = r in
+    state == "typed" && !waiting((rows, r)) &&
+    next == map(rows, fun t -> if t == r then fill(t) else t)
+  | _ => false
+  end
+in
+let ok : (String, String, String, String, String, Seen, Snapshot, Snapshot, Message) -> Bool =
+  fun (picked, selected, assigned, forecast, worker, seen, (rows, exits), (next, later), up) ->
+    picked == selected && exits == later && (case seen
+    | Nothing => selected == "" && rows == next && up == Returned
+    | Observed((hole, author, value)) =>
+      selected != "" && worker == author && forecast == assigned && hole == assigned &&
+      up == Verdict(assigned, value) &&
+      (if value == "pass" then written((rows, hole, next)) else rows == next)
+    end)
+in
+let a4 : Row = ("A4", "typed", ["A1"]) in
+let a7 : Row = ("A7", "untyped", ["A9"]) in
+let a9 : Row = ("A9", "typed", ["A1"]) in
+let post : [Row] = [("A1", "filled", []), ("A2", "untyped", ["A1"]), ("A3", "untyped", ["A2"]),
+  a4, ("A5", "untyped", []), ("A6", "untyped", ["A2", "A3"]), a7, ("A8", "untyped", ["A7"]), a9] in
+let after : [Row] = map(post, fun r -> if r == a9 then fill(r) else r) in
+let twice : [Row] = map(after, fun r -> if r == a4 then fill(r) else r) in
+let step : (Seen, [Row], Message) -> Bool = fun (seen, rows, up) ->
+  ok(("nine", "nine", "A9", "A9", "claude-67", seen, (post, []), (rows, []), up))
+in
+let back : [Row] -> Bool = fun rows ->
+  ok(("", "", "", "", "", Nothing, (post, []), (rows, []), Returned))
+in
+let passing = Observed(("A9", "claude-67", "pass")) in
+let mismatch = Observed(("A9", "claude-67", "mismatch")) in
+let pass = Verdict("A9", "pass") in
+let fail = Verdict("A9", "mismatch") in
+(step((passing, after, pass)), step((mismatch, post, fail)), back(post),
+ waiting((post, a7)), !waiting((after, a7)), filter(after, fun r -> r == a4) == [a4],
+ !step((passing, twice, pass)), !step((Observed(("A4", "claude-67", "pass")), after, pass)),
+ !step((Observed(("A9", "other", "pass")), after, pass)),
+ !step((mismatch, after, fail)), !back(after))

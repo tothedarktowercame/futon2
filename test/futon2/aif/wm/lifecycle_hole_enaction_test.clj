@@ -1,0 +1,165 @@
+(ns futon2.aif.wm.lifecycle-hole-enaction-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [futon2.aif.load-identity :as identity]
+            [futon2.aif.wm.lifecycle-hole-choice :as choice]
+            [futon2.aif.wm.lifecycle-hole-context :as context]
+            [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
+            [futon2.aif.wm.lifecycle-hole-enaction :as e]
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
+            [futon2.aif.wm.lifecycle-write-back :as write]
+            [futon2.aif.wm.lifecycle-write-back-test :as fixture])
+  (:import [java.nio.file Files]
+           [java.util Arrays]))
+
+(defn- bytes-of [path]
+  (Files/readAllBytes (.toPath (io/file path))))
+
+(defn- live-hashes []
+  (into (sorted-map)
+        (for [file (.listFiles fixture/live-dir)
+              :when (and (.isFile file) (str/ends-with? (.getName file) ".md"))]
+          [(.getName file) (identity/sha256 (bytes-of file))])))
+
+(use-fixtures :once
+  (fn [run]
+    (let [before (live-hashes)]
+      (is (seq before))
+      (try (run)
+           (finally (is (= before (live-hashes)) "Live mission bytes unchanged"))))))
+
+(def nine {#{:nine} 1})
+(def only-return {#{} 1})
+(def both (assoc nine #{:four} 1))
+(def passing {:hole-id "A9" :author "claude-67" :judge "plan"
+              :evidence {:tag :independent-replay :receipt "proof"}
+              :value :passing-witness})
+(def mismatch (assoc passing :value :recorded-mismatch))
+
+(defn post-text []
+  (str/replace-first (fixture/fixture-text) "### Breadcrumb A1 — typed —"
+                     "### Breadcrumb A1 — filled —"))
+
+(defn example-text []
+  ;; Lean high and low are supplied claims. K3 reads them from the copy.
+  (-> (post-text)
+      (str/replace-first #"(?s)(### Breadcrumb A4 — .*?Belief: )1/2" "$13/4")
+      (str/replace-first #"(?s)(### Breadcrumb A9 — .*?Belief: )1/2" "$11/4")))
+
+(defn pin-for [path]
+  {:reading (:reading (p1/read-hole-file path))
+   :owner {:one "A1" :two "A2" :three "A3" :four "A4" :five "A5" :nine "A9"}})
+
+(defn run-example [habit seen]
+  (fixture/with-copy (example-text)
+    (fn [path]
+      (let [pin (pin-for path)
+            before (bytes-of path)
+            result (e/enact! path pin habit "plan" seen fixture/stamped)
+            after (bytes-of path)]
+        (is (= (identity/sha256 before) (get-in result [:before :reading :content-sha256])))
+        (is (= (identity/sha256 after) (get-in result [:after :reading :content-sha256])))
+        (is (= (p1/read-hole-file path) (dissoc (:after result) :exits)))
+        (is (= (= :passing-witness (:value seen)) (not (Arrays/equals before after))))
+        (is (e/enaction-ok? result))
+        result))))
+
+(deftest accepted-and-effects
+  (let [{:keys [choice dispatch before after up]} (run-example nine passing)
+        rows (:holes before)
+        next (:holes after)]
+    (is (= :selected (:status choice)))
+    (is (= #{:nine} (:unit choice) (:selected dispatch) (:unit dispatch)))
+    (is (= "A9" (get-in choice [:models #{:nine} :hole]) (:hole-id up)))
+    (is (= {:kind :verdict :hole-id "A9" :value :passing-witness} up))
+    (is (= [3/4 1/4] (mapv :belief [(nth rows 3) (nth rows 8)])))
+    (is (= [] (:exits before) (:exits after)))
+    (is (= (mapv #(dissoc % :span) (assoc-in rows [8 :typing :kind] :filled))
+           (mapv #(dissoc % :span) next)))
+    (is (context/waiting-on? rows (nth rows 6) "A9"))
+    (is (not (context/waiting-on? next (nth next 6) "A9")))
+    (is (not (context/waiting? next (nth next 6))))
+    (is (= (nth rows 3) (nth next 3)))))
+
+(deftest mismatch-and-return-change-nothing
+  (let [[failure returned]
+        (with-redefs [write/write-fill! (fn [& _] (throw (ex-info "Unexpected fill" {})))]
+          [(run-example nine mismatch) (run-example only-return nil)])]
+    (is (= {:kind :verdict :hole-id "A9" :value :recorded-mismatch} (:up failure)))
+    (is (= {:kind :returned} (:up returned)))
+    (is (= #{} (get-in returned [:dispatch :unit])))
+    (is (= :plan (get-in returned [:dispatch :recipient])))
+    (doseq [result [failure returned]]
+      (is (= (:before result) (:after result)))
+      (is (= (:exits (:before result)) (:exits (:after result)))))))
+
+(deftest written-phase-verdict-is-preserved
+  (let [text (str/replace-first (example-text) "**MAP exit:**" "**MAP exit: Met.**")]
+    (fixture/with-copy text
+      (fn [path]
+        (let [result (e/enact! path (pin-for path) nine "plan" passing fixture/stamped)]
+          (is (e/enaction-ok? result))
+          (is (= [{:phase :MAP :verdict :met :in-section? true}]
+                 (get-in result [:before :exits]) (get-in result [:after :exits]))))))))
+
+(deftest altered-snapshots-are-refused
+  (let [accepted (run-example nine passing)
+        failed (run-example nine mismatch)
+        returned (run-example only-return nil)]
+    (testing "second_change"
+      (is (not (e/enaction-ok? (assoc-in accepted [:after :holes 3 :typing :kind] :filled)))))
+    (testing "mismatch_fill_refused"
+      (is (not (e/enaction-ok? (assoc failed :after (:after accepted))))))
+    (testing "return_changed"
+      (is (not (e/enaction-ok? (assoc returned :after (:after accepted))))))
+    (testing "phases"
+      (is (not (e/enaction-ok? (assoc-in accepted [:after :exits] [{:phase :MAP :verdict :met}])))))))
+
+(deftest choice-dispatch-and-message-identities
+  (let [failed (run-example nine mismatch)
+        returned (run-example only-return nil)
+        alias-pin (assoc-in (get-in failed [:choice :pin]) [:owner :alias] "A9")
+        habit (assoc nine #{:alias} 1/2)
+        picked (choice/mission-step (:before failed) alias-pin habit)
+        other (dispatch/dispatch (:before failed) alias-pin habit #{:alias} "plan")
+        different-unit (assoc failed :choice (assoc picked :pin alias-pin :handed habit)
+                              :dispatch other)]
+    (is (= #{:nine} (:unit picked)))
+    (is (dispatch/dispatch-ok? (:before failed) alias-pin habit other))
+    (is (not (e/enaction-ok? different-unit)))
+    (is (not (e/enaction-ok? (assoc-in different-unit [:choice :unit] #{:alias}))))
+    (is (not (e/enaction-ok? (assoc-in failed [:choice :unit] #{:four}))))
+    (is (not (e/enaction-ok? (assoc-in failed [:choice :models #{:nine} :hole] "A4"))))
+    (is (not (e/enaction-ok? (assoc-in failed [:seen :hole-id] "A4"))))
+    (is (not (e/enaction-ok? (assoc-in failed [:up :hole-id] "A4"))))
+    (is (not (e/enaction-ok? (assoc-in failed [:up :value] :passing-witness))))
+    (is (not (e/enaction-ok? (assoc returned :up (:up failed)))))
+    (is (not (e/enaction-ok? (assoc-in failed [:seen :author] "other"))))
+    (is (not (e/enaction-ok? (assoc-in failed [:dispatch :recipient] :plan))))
+    (is (not (e/enaction-ok? (assoc-in failed [:dispatch :above] nil))))))
+
+(defn refusal [path habit above seen line]
+  (let [before (bytes-of path)
+        result (e/enact! path (pin-for path) habit above seen line)]
+    (is (Arrays/equals before (bytes-of path)))
+    (is (= :refused (:status result)))
+    result))
+
+(deftest refused-inputs-preserve-bytes
+  (fixture/with-copy (example-text)
+    (fn [path]
+      (doseq [[label habit above seen line reason]
+              [[:wrong-hole nine "plan" (assoc passing :hole-id "A4") fixture/stamped :not-fill-by-dispatch]
+               [:wrong-author nine "plan" (assoc passing :author "other") fixture/stamped :not-fill-by-dispatch]
+               [:wrong-mismatch nine "plan" (assoc mismatch :hole-id "A4") nil :invalid-enaction]
+               [:missing-observation nine "plan" nil nil :invalid-enaction]
+               [:unexpected-observation only-return "plan" mismatch nil :invalid-enaction]
+               [:missing-habit nil "plan" nil nil :no-handed-habit]
+               [:no-judge nine "claude-67" passing fixture/stamped :no-independent-judge]
+               [:missing-date nine "plan" passing "bad" :missing-date-stamp]]]
+        (testing (name label)
+          (is (= reason (:reason (refusal path habit above seen line))))))))
+  (fixture/with-copy (post-text)
+    (fn [path]
+      (is (= :tied-selection (:reason (refusal path both "plan" passing fixture/stamped)))))))
