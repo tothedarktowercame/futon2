@@ -17,6 +17,7 @@
     (is (nil? (provisional/plan-settings-error plan)))
     (is (= "uniform over the three verdict values" (:readers source)))
     (is (= (assoc (select-keys source [:beta2-prior :delta-beta :T2 :T1 :leak])
+                  :plan-fuel (:T2 source)
                   :readers {:fit reader :review reader})
            plan))))
 
@@ -26,6 +27,7 @@
     (doseq [k (keys plan)]
       (is (= :invalid-plan-settings (provisional/plan-settings-error (dissoc plan k)))))
     (doseq [[path value] [[[:T2] 0] [[:T1] -1] [[:T2] 3/2] [[:T1] 1.0]
+                          [[:plan-fuel] 0] [[:plan-fuel] -1] [[:plan-fuel] 1/2] [[:plan-fuel] 2.0]
                           [[:beta2-prior] 0] [[:beta2-prior] 1.0]
                           [[:delta-beta] -1/1000] [[:delta-beta] 0]
                           [[:leak] -1/10] [[:leak] 1] [[:leak] 0.1]
