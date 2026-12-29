@@ -66,7 +66,10 @@
         ids (mapv fixture/sha256 (take 3 records))
         [_ _ fits] (reading example)]
     (is (= :ok (:status result)))
-    (is (= {:sha256 (fixture/sha256 example) :commit commit} (:pin result)))
+    (is (= {:sha256 (fixture/sha256 example) :commit commit
+            :path "fixture.md" :reading (:reading (first (reading example)))
+            :owners (zipmap ids ["A" "A" "B"])}
+           (:pin result)))
     (is (= ids (:order result) (vec (keys (:squares result)))))
     (is (= (zipmap ids ["A" "A" "B"]) (:owners result)))
     (is (= [:judged-no :stale-span :already-held] (mapv :status (:not-squares result))))
@@ -141,9 +144,45 @@
         supplied (run inputs)
         projected (run result)]
     (is (= :ok (:status result)))
-    (is (= supplied projected))
+    (is (= supplied (dissoc projected :pin)))
+    (is (identical? (:pin result) (:pin projected)))
     (is (= 96 (count (get-in projected [:model :states]))))
     (let [choice (trial/plan-choice projected)]
-      (is (= (trial/plan-choice supplied) choice))
+      (is (= (trial/plan-choice supplied) (dissoc (update choice :trial dissoc :pin) :pin)))
+      (is (identical? (:pin result) (:pin choice)))
+      (is (identical? (:pin result) (get-in choice [:trial :pin])))
       (is (= :plan-fuel-exhausted (:reason choice)))
       (is (= [1/2] (get-in choice [:trial :test-values]))))))
+
+(deftest pin-check-uses-the-committed-reading
+  (let [pin (:pin (catalogue example))
+        current (select-keys pin [:commit :reading])
+        fresh (assoc current :owners (:owners pin))
+        moved (assoc current :commit "fedcba9876543210fedcba9876543210fedcba98")
+        changed (str/replace-first example "First result" "First resulT")
+        edited (assoc current :reading (:reading (first (reading changed))))]
+    (is (= {:status :ok} (trial/pin-check pin current) (trial/pin-check pin fresh)))
+    (is (= {:status :ok :same-bytes-new-commit true} (trial/pin-check pin moved)))
+    (doseq [[key actual] [[:sha256 edited]
+                          [:owners (assoc fresh :owners {})]
+                          [:path (assoc-in current [:reading :path] "other.md")]]]
+      (is (= {:status :refused :reason :plan-pin-mismatch
+              :plan pin :current actual :differs [key]}
+             (trial/pin-check pin actual))))
+    (is (= [:path :sha256 :owners]
+           (:differs (trial/pin-check pin (assoc-in (assoc edited :owners {})
+                                                   [:reading :path] "other.md")))))))
+
+(deftest pin-survives-plan-choice
+  (let [text (str context (block "A" "typed" "in scope" "First result"))
+        input (assoc (catalogue text) :capacity 12 :settings settings/settings)
+        started (trial/plan-trial input)
+        choice (trial/plan-choice started)]
+    (is (= :selected (:status choice)))
+    (is (identical? (:pin input) (:pin started)))
+    (is (identical? (:pin input) (:pin choice)))
+    (doseq [[reason result] [[:state-space-too-large (trial/plan-trial (assoc input :capacity 11))]
+                             [:invalid-plan-settings (trial/plan-trial (assoc input :settings {}))]
+                             [:invalid-finish (trial/plan-choice (assoc started :finishes [#{:unknown}]))]]]
+      (is (= reason (:reason result)))
+      (is (identical? (:pin input) (:pin result))))))
