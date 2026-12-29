@@ -339,6 +339,14 @@
                 "The positive clauses (IF, HOWEVER and BECAUSE contained in ctx.holds) hold for every line whose spans resolve, because citing a span is what puts it in stated. The reader checks nothing about whether a cited passage is true; that rests on the judge's tension, ground and result judgments."
                 "Judgment reasons live only in Agency job records. Their retention is unchecked. The line supplies the judgment and job id. Spoilers and inEffect have no live source and are not read from the line. The provisional values from claude-67 are empty and 1 in lifecycle-provisional-settings/settings."
                 "No Hazel room. The Clojure checks exercise actual UTF-8 bytes, SHA-256 uniqueness, P1 placement and the K24 writer. Repeating the status labels would add no independent check."]}
+  {:id :lifecycle-hole-quote-resolver
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/HoleSquareFit.lean"
+           :declarations ["Context.cite"]}]
+   :preserves "The lifecycle-hole-quotes resolve-quote function produces the span part of a held fact's citation string from a unique passage in the current UTF-8 bytes."
+   :reductions ["Whitespace normalization is a runtime reading rule. The resolver ignores outer whitespace, matches interior runs, and counts all literal case-sensitive matches including overlaps. The span hashes the exact matched bytes. K25 checks digest uniqueness at the recorded length."
+                "The historical Cascade quotes are read for comparison only. No Fit line is issued."
+                "No Hazel room. The Clojure test checks the actual bytes and digest through K25's parser and resolver, including relocation after an insertion. A display of the same ranges adds no independent check."]}
   {:id :lifecycle-hole-no-verdict
    :hazel {:path "wm-lifecycle-hole-no-verdict-v1.hz"
            :sha256 "29f4259b470a23930965afad0a097d7206673c14e34181e959e9e29f11670391"}
