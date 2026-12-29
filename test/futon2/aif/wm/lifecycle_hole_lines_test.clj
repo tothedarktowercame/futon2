@@ -110,6 +110,70 @@
     (is (= #{"A9"} (:unit replayed)))
     (is (= checked (observation/read-observation (:table (meta pair)) (:pin (meta pair)) replayed payload)))))
 
+(def square-owners {"s1" "A4" "s2" "A4"})
+(def square-habit {#{"s2"} 1/4 #{} 1/4 #{"s1"} 1/2})
+
+(defn square-line [kind weights]
+  (let [{:keys [table pin receipt]} (inputs kind)
+        pin (assoc pin :owner square-owners)
+        unit (if (= kind :return) #{} #{"s1"})
+        record (assoc (dispatch/dispatch table pin weights unit "plan") :handed weights)
+        receipt (cond-> receipt (seq unit) (assoc :hole-id "A4"))
+        checked ((readers kind) table pin record receipt)]
+    (lines/render kind checked record commit at)))
+
+(defn replay-square [kind wire]
+  (let [placed (assoc (lines/parse-line wire) :path path
+                      :hole-id (when-not (= kind :return) "A4"))]
+    (lines/line->inputs placed (fixture/example-text) {:owners square-owners})))
+
+(deftest square-habit-keeps-aliases-in-wire-order
+  (let [wire (square-line :return square-habit)
+        parsed (lines/parse-line wire)
+        pair (replay-square :return wire)
+        record (when (vector? pair) (first pair))]
+    (is (str/ends-with? wire " handed=A4@s1:1/2,A4@s2:1/4,return:1/4"))
+    (is (= wire (square-line :return (into (array-map) (reverse square-habit)))))
+    (is (= square-habit (get-in parsed [:fields :handed]) (:handed record)))
+    (is (= square-owners (get-in parsed [:fields :owners]) (get-in (meta pair) [:pin :owner])))
+    (is (= #{} (:unit record)))
+    (is (= :duplicate-unit (:reason (lines/parse-line (str wire ",A4@s1:1/2")))))
+    (is (= :mixed-handed (:reason (lines/parse-line (str wire ",A9:1")))))
+    (is (= :mixed-handed (:reason (lines/parse-line (str wire ",s1:1")))))
+    (is (= :invalid-weight (:reason (lines/parse-line (str/replace wire "s1:1/2" "s1:x")))))))
+
+(deftest square-delimiters-and-mixed-forms
+  (doseq [id ["s:1" "s,1" "s@1" "s 1" "s=1" ""]]
+    (is (= :invalid-handed
+           (:reason (#'lines/render-handed {#{id} 1} {id "A4"})))))
+  (is (= :mixed-handed
+         (:reason (#'lines/render-handed {#{"A9"} 1 #{"s1"} 1}
+                                         {"A9" "A9" "s1" "A4"}))))
+  (is (= "A4@s1:1" (#'lines/render-handed {#{"s1"} 1 #{"A9"} 0}
+                                           {"A9" "A9" "s1" "A4"})))
+  ;; The final colon separates the numeric weight, leaving a bad square id.
+  (is (= :invalid-handed (:reason (#'lines/parse-handed "A4@s1:extra:1"))))
+  (is (= :invalid-handed (:reason (#'lines/parse-handed "A4@s1@extra:1")))))
+
+(deftest replay-checks-square-owner-and-placement
+  (doseq [kind [:observation :no-verdict]]
+    (let [wire (square-line kind (assoc square-habit #{"s2"} 0))
+          [record receipt :as pair] (replay-square kind wire)
+          {:keys [table pin]} (meta pair)]
+      (is (= #{"s1"} (:unit record) (:selected record)))
+      (is (= {"s1" "A4"} (:owner pin)))
+      (is (= :ok (:status ((readers kind) table pin record receipt))))
+      (is (= :ambiguous-enacted-unit
+             (:reason (replay-square kind (square-line kind square-habit)))))
+      (is (= :owner-mismatch
+             (:reason (replay-square kind (str/replace wire "A4@s1" "A9@s1")))))
+      (is (= :pin-mismatch
+             (:reason (lines/line->inputs (assoc (lines/parse-line wire) :hole-id "A4" :path path)
+                                          (fixture/example-text)
+                                          {:pin {:sha256 "different"} :owners square-owners}))))
+      (is (= :unknown-hole
+             (:reason (replay-square kind (str/replace wire "A4@s1" "A99@s1"))))))))
+
 (defn refusals []
   (let [{:keys [checked dispatch text table pin receipt]} (inputs :observation)
         render-evidence (fn [value]

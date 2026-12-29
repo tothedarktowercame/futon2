@@ -34,17 +34,39 @@
       (when (pos? denominator)
         (/ (bigint p) denominator)))))
 
+(defn- unit-id? [id]
+  (and (field-value? id) (not (re-find #"[:,@]" id))))
+
 (defn- parse-handed [text]
-  (reduce (fn [handed entry]
-            (let [[_ id weight] (re-matches #"([^,:]+):([^,:]+)" entry)
-                  unit (if (= id "return") #{} #{id})
-                  w (when weight (rational weight))]
+  (reduce (fn [{:keys [handed owners] :as result} entry]
+            (let [split (str/last-index-of entry ":")
+                  label (when split (subs entry 0 split))
+                  [hole square] (when label (str/split label #"@" 2))
+                  unit (if (= label "return") #{} #{(or square hole)})
+                  weight (when split (rational (subs entry (inc split))))]
               (cond
-                (nil? id) (reduced (refusal :invalid-handed))
-                (not (and w (pos? w))) (reduced (refusal :invalid-weight))
+                (or (not (unit-id? hole))
+                    (and square (or (= hole "return") (not (unit-id? square)))))
+                (reduced (refusal :invalid-handed))
+                (not (and weight (pos? weight))) (reduced (refusal :invalid-weight))
+                (and (seq unit) (some seq (keys handed))
+                     (not= (some? square) (some? owners)))
+                (reduced (refusal :mixed-handed))
                 (contains? handed unit) (reduced (refusal :duplicate-unit))
-                :else (assoc handed unit w))))
-          {} (str/split text #"," -1)))
+                :else (cond-> (assoc-in result [:handed unit] weight)
+                        square (assoc-in [:owners square] hole)))))
+          {:handed {}} (str/split text #"," -1)))
+
+(defn- unit-label [unit owner]
+  (if (empty? unit)
+    "return"
+    (let [id (first unit)
+          hole (owner id)]
+      (cond
+        (or (not (unit-id? hole)) (= hole "return")) nil
+        ;; Legacy K15 callers use symbolic keywords as hole aliases.
+        (or (= hole id) (keyword? id)) hole
+        (unit-id? id) (str hole "@" id)))))
 
 (defn- render-handed [handed owner]
   (let [entries
@@ -57,16 +79,20 @@
              (reduced (refusal :invalid-weight))
              (zero? weight) entries
              :else
-             (let [id (if (empty? unit) "return" (owner (first unit)))]
+             (let [id (unit-label unit owner)]
                (cond
-                 (or (not (field-value? id)) (re-find #"[:,]" id)
-                     (and (seq unit) (= "return" id))) (reduced (refusal :invalid-handed))
+                 (nil? id) (reduced (refusal :invalid-handed))
                  (contains? entries id) (reduced (refusal :duplicate-unit))
                  :else (assoc entries id weight)))))
          {} handed)]
     (cond
       (:reason entries) entries
       (empty? entries) (refusal :invalid-handed)
+      (let [labels (keys (dissoc entries "return"))]
+        (and (some #(str/includes? % "@") labels)
+             (some #(not (str/includes? % "@")) labels)))
+      (refusal :mixed-handed)
+      ;; Sort by the complete wire label, independent of map traversal order.
       :else (str/join "," (map (fn [[id w]] (str id ":" w)) (sort-by key entries))))))
 
 (defn- parse-tokens [kind text]
@@ -125,7 +151,7 @@
       (:reason handed) handed
       (:reason details) details
       :else {:kind kind
-             :fields (merge {:at at :above above :tokens tokens :pin pin :handed handed}
+             :fields (merge {:at at :above above :tokens tokens :pin pin} handed
                             (when-not (= :return kind) {:author author :judge judge})
                             details)})))
 
@@ -307,28 +333,41 @@
         result))))
 
 (defn line->inputs
-  "Replay a placed line using the supplied text at its dispatch commit.
-  The pair is [dispatch receipt]. Its metadata holds :table, :pin and
-  :commit. Hole ids serve as indices, since the wire form carries no aliases."
-  [{:keys [kind fields hole-id path] :as parsed} pinned-text]
-  (let [{:keys [pin handed above author judge]} fields
-        table (p1/read-hole-table {:path path :text pinned-text})
-        ids (set (map :id (:holes table)))
-        unit (if (= kind :return) #{} #{hole-id})]
-    (cond
-      (= :refused (:status parsed)) parsed
-      (= kind :fit) (refusal :wrong-line-kind)
-      (= :refused (:status table)) table
-      (not= (:content-sha256 pin) (get-in table [:reading :content-sha256])) (refusal :pin-mismatch)
-      (and (not= kind :return) (nil? hole-id)) (refusal :outside-breadcrumb)
-      (and (= kind :return) hole-id) (refusal :outside-step-returns)
-      (some #(not (contains? ids %)) (mapcat identity (conj (set (keys handed)) unit)))
-      (refusal :unknown-hole)
-      :else
-      (let [record {:unit unit :selected unit :worker author :judge judge :above above
-                    :recipient (if (= kind :return) :plan [:worker author]) :handed handed}
-            receipt (cond-> (dissoc fields :at :above :handed :pin)
-                      hole-id (assoc :hole-id hole-id))]
-        (with-meta [record receipt]
-          {:table table :pin {:reading (:reading table) :owner (zipmap ids ids)}
-           :commit (:commit pin)})))))
+  "Replay a placed line at its dispatch pin. The pair is [dispatch receipt].
+  For indexed entries, check the recorded owners against the supplied K53
+  catalogue when available. Without a catalogue only the written hole ids
+  can be checked against P1. The 8df64375 format leaves two positive squares
+  under the enacted hole ambiguous."
+  ([parsed pinned-text] (line->inputs parsed pinned-text nil))
+  ([{:keys [kind fields hole-id path] :as parsed} pinned-text catalogue]
+   (let [{:keys [pin handed owners above author judge]} fields
+         table (p1/read-hole-table {:path path :text pinned-text})
+         ids (set (map :id (:holes table)))
+         owner (or owners (zipmap ids ids))
+         matches (when hole-id (keep (fn [[id hole]] (when (= hole-id hole) id)) owners))
+         unit (if (= kind :return) #{} #{(or (first matches) hole-id)})]
+     (cond
+       (= :refused (:status parsed)) parsed
+       (= kind :fit) (refusal :wrong-line-kind)
+       (= :refused (:status table)) table
+       (not= (:content-sha256 pin) (get-in table [:reading :content-sha256])) (refusal :pin-mismatch)
+       (and (not= kind :return) (nil? hole-id)) (refusal :outside-breadcrumb)
+       (and (= kind :return) hole-id) (refusal :outside-step-returns)
+       (or (and hole-id (not (contains? ids hole-id)))
+           (some #(not (contains? ids (owner %))) (mapcat identity (keys handed))))
+       (refusal :unknown-hole)
+       (and owners (get-in catalogue [:pin :sha256])
+            (not= (:content-sha256 pin) (get-in catalogue [:pin :sha256])))
+       (refusal :pin-mismatch)
+       (and owners catalogue
+            (some (fn [[id hole]] (not= hole (get-in catalogue [:owners id]))) owners))
+       (refusal :owner-mismatch)
+       (next matches) (refusal :ambiguous-enacted-unit)
+       :else
+       (let [record {:unit unit :selected unit :worker author :judge judge :above above
+                     :recipient (if (= kind :return) :plan [:worker author]) :handed handed}
+             receipt (cond-> (dissoc fields :at :above :handed :owners :pin)
+                       hole-id (assoc :hole-id hole-id))]
+         (with-meta [record receipt]
+           {:table table :pin {:reading (:reading table) :owner owner}
+            :commit (:commit pin)}))))))
