@@ -509,6 +509,88 @@
 (defn- run-parts [record]
   (set (map :part (:errors (run-record/check-run-valid record)))))
 
+(def collapse-model
+  ;; K50 diagnostic: the second state is certain, the first is still unknown.
+  {:states [:a :b] :observations [:a :b] :actions [:collapse]
+   :A [[1 0] [0 1]] :B [[[1 0] [1 0]]] :D [1/2 1/2]
+   :C [[1/2 1/2] [1/2 1/2] [1/2 1/2]] :preference-extension :repeat-last
+   :E {:policies [[0 0]] :weights [1]} :horizon 2
+   :beta-prior 1 :delta-beta 1/1000
+   :stop-test {:statistic :first-state-uncertainty :bound 1/1000}})
+
+(deftest first-state-stop-distinguishes-collapse
+  (let [messages (vec (repeat 2 (model/received :soft [1 1])))
+        current (assoc-in collapse-model [:stop-test :statistic] :estimate-uncertainty)
+        old (run-state current messages)
+        prefix (run-state collapse-model messages)
+        terminal (:state (trial/step 8 prefix (model/received :nothing)))
+        record (:record (trial/finish terminal))]
+    (is (= [:stopped-by-test 1] ((juxt :phase :stop) old)))
+    (is (= [1/2 0 nil] (get-in (trial/finish old) [:record :testValue])))
+    (is (= :active (:phase prefix)))
+    (is (= [1/2 1/2] (:test-values prefix)))
+    (is (= [:stopped-at-horizon 2] ((juxt :phase :stop) terminal)))
+    (is (= [1/2 1/2 1/2] (:testValue record)))
+    (is (= [1/2 1/2] (first (:smoothed record))))
+    (is (= :valid (:run (run-record/check-run-valid record))))))
+
+(defn- discriminating-state []
+  (run-state (assoc collapse-model :B [[[1 0] [0 1]]]
+                    :stop-test {:statistic :first-state-uncertainty :bound 1/10})
+             [(model/received :nothing) (model/received :soft [1 1/9])]))
+
+(deftest second-message-discriminates-first-state
+  (let [state (discriminating-state)
+        record (:record (trial/finish state))]
+    ;; Identity transition: (1/2, 1/18) / (1/2 + 1/18) = (9/10, 1/10).
+    (is (= [9/10 1/10] (first (:smoothed record))))
+    (is (= [1/2 1/10 nil] (:testValue record)))
+    (is (= [1/2 1/10] (:test-values state)))
+    (is (= [:stopped-by-test 1] ((juxt :phase :stop) state)))))
+
+(deftest first-state-replay-checks-the-crossing
+  (let [record (:record (trial/finish (discriminating-state)))]
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (= :missing-step-prefix
+           (:reason (run-record/stopping-statistic :first-state-uncertainty
+                                                   (get-in record [:step 1])))))
+    (is (contains? (run-parts (assoc-in record [:testValue 1] 0)) :test_value))
+    (is (contains? (run-parts (assoc record :testBound 0)) :test_met))
+    (is (contains? (run-parts (assoc record :testBound 1/2)) :test_not_before))
+    (is (contains? (run-parts (assoc record :stop 0)) :test_met))
+    (is (contains? (run-parts (assoc record :stop 2)) :step_iff))))
+
+(deftest first-state-mixes-at-the-current-prefix
+  (let [mdl (assoc fixture/switching-model :D [1/2 1/2]
+                   :stop-test {:statistic :first-state-uncertainty :bound 0})
+        record (:record (finished mdl observations))
+        prefix (assoc record :stop 1)
+        estimate (brute-smoothed prefix mdl observations 0)
+        earlier (brute-smoothed (assoc-in prefix [:step 1 :posterior]
+                                         (get-in record [:step 0 :posterior]))
+                                mdl observations 0)]
+    ;; Stay: (9/100, 9/100) -> (1/2, 1/2). Swap: (81/100, 1/100) -> (81/82, 1/82).
+    (is (= [1/2 1/2] (brute-policy-marginal mdl [0 0] observations 1 0)))
+    (is (= [81/82 1/82] (brute-policy-marginal mdl [1 0] observations 1 0)))
+    (is (not= estimate earlier))
+    (is (not= (reduce max estimate) (reduce max earlier)))
+    (is (= (- 1 (reduce max estimate)) (get-in record [:testValue 1])))
+    (is (not= estimate (first (:smoothed record))))
+    (is (= :valid (:run (run-record/check-run-valid record))))))
+
+(deftest first-state-ignores-ruled-out-policies
+  (let [mdl (assoc fixture/switching-model :D [1/2 1/2] :A [[1 0] [0 1]]
+                   :B [[[1 0] [0 1]] [[0 1] [0 1]]]
+                   :stop-test {:statistic :first-state-uncertainty :bound 0})
+        record (:record (finished mdl [(model/received :nothing)
+                                       (model/received :said 0)]))]
+    ;; Action 1 forces state 1, so observing 0 rules out both policies starting with 1.
+    (is (= [nil nil] (subvec (get-in record [:step 1 :belief]) 2)))
+    (is (= [0 0] (subvec (get-in record [:step 1 :posterior]) 2)))
+    (is (= [1 0] (first (:smoothed record))))
+    (is (= [1/2 0 nil] (:testValue record)))
+    (is (= :valid (:run (run-record/check-run-valid record))))))
+
 (deftest run-check-conjuncts-from-codex-23-r2
   (let [record (:record @counts-finished)]
     (is (= :valid (:run (run-record/check-run-valid record))))

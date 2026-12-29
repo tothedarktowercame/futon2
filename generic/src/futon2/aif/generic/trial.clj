@@ -265,18 +265,24 @@
                               nil)
                   statistic (if (some? stop-test)
                               (run-record/stopping-statistic
-                               (:statistic stop-test) assembled)
+                               (:statistic stop-test) assembled
+                               (subvec (get-in with-action [:record :step]) 0 t))
                               nil)
                   met? (and (some? stop-test) (number? statistic)
                             (<= statistic (:bound stop-test)))
                   at-horizon? (>= t (get-in state [:model :horizon]))
-                  final-state (cond
+                  stopped-state (cond
                                 met? (assoc with-action :phase :stopped-by-test
                                             :stop t :test-values
                                             (assoc (vec (repeat (inc t) nil)) t statistic))
                                 at-horizon? (assoc with-action :phase :stopped-at-horizon
                                                    :stop t)
-                                :else with-action)]
+                                :else with-action)
+                  final-state (if (and (= :first-state-uncertainty (:statistic stop-test))
+                                       (number? statistic))
+                                (assoc stopped-state :test-values
+                                       (conj (get state :test-values []) statistic))
+                                stopped-state)]
               (if (and (some? assembled)
                        (or (= :refused (:status assembled))
                            (= :indeterminate (:status assembled))))
@@ -508,7 +514,8 @@
                             :QLearn (:QLearn counts-verdict)
                             :QCountsValid (:QCountsValid counts-verdict)
                             :errors (:errors counts-verdict)}))]
-      (if (and (not-any? #(= :soft (:kind %)) (:rcv record))
+      (if (and (not= :first-state-uncertainty (:testStatistic record))
+               (not-any? #(= :soft (:kind %)) (:rcv record))
                (= :valid (:run verdict))
                (= :valid (get-in verdict [:counts :QCountsValid])))
         (assoc verdict :reads-as "TrialRecord.Valid at 3δ"

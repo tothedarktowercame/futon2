@@ -419,6 +419,19 @@
    :reductions ["Pure supplied inputs. The caller provides the start, partial build, verdicts and state-dependent reader distributions. There is no live plan turn record."
                 "The constructor refuses a missing or unexpected verdict when its timing gives zero mass. Could-not-say is a present verdict."
                 "No Hazel room. The Clojure tests check the transition sequences, exact likelihoods and zero-mass cases directly. A second display of the same values adds no check."]}
+  {:id :generic-first-state-stop
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/Stopping.lean"
+           :declarations ["Trial.softPosteriorAt" "Trial.softSmoothedMassUpTo"
+                          "Trial.softStateEstimateUpTo" "Trial.Stopped"
+                          "Trial.Stopped.not_before" "Trial.Stopped.met"
+                          "Trial.Stopped.estimate" "StoppedRun" "TrialRun.toStopped"
+                          "TrialRun.toStopped_estimate"]}
+          {:path "DarkTower/AIF/Smoothing.lean"
+           :declarations ["Smoothing.evidence" "Smoothing.smoothed"]}]
+   :preserves "At each prefix n, :first-state-uncertainty takes one minus the largest mass at tau = 0 after smoothing through n and mixing with the policy posterior at n. A policy with zero evidence contributes zero. Replay checks each prefix, the first crossing and the horizon exception."
+   :reductions ["The bound is supplied by the caller. The plan predicate awaits the owner's ruling. The runtime selector leaves :estimate-uncertainty on the current state."
+                "No Hazel room. The generic tests compare prefix estimates against exact path sums and check altered stopping records."]}
   {:id :generic-soft-evidence
    :hazel nil
    :lean [{:path "DarkTower/AIF/SoftPerception.lean"
