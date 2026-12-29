@@ -12,6 +12,20 @@
 (defn- read-text [text]
   (table/read-hole-table {:path "fixture.md" :text text}))
 
+(deftest optional-exact-belief
+  (let [header (str "## Breadcrumbs\n### Breadcrumb H — typed — claim\n"
+                    "Resolver: agent reader\nScope: in scope\nStatement: claim\n")
+        parse #(read-text (str header %))]
+    (is (not (contains? (first (:holes (parse ""))) :belief)))
+    (doseq [[literal expected] [["3/4" 3/4] ["0" 0] ["1" 1] ["0/9" 0] ["7/7" 1]]]
+      (is (= expected (get-in (parse (str "Belief: " literal)) [:holes 0 :belief]))))
+    (doseq [[literal reason] [["5/4" :belief-out-of-range] ["-1/2" :belief-out-of-range]
+                              ["0.75" :malformed-belief] ["1/0" :malformed-belief]
+                              ["2" :belief-out-of-range] ["" :malformed-belief]
+                              ["1/4\nBelief: 3/4" :duplicate-belief]]]
+      (is (= {:status :refused :reason reason :line 6}
+             (parse (str "Belief: " literal)))))))
+
 (deftest pinned-mission
   (let [{:keys [status reading holes] :as result} (read-text pinned)
         bytes (.getBytes pinned StandardCharsets/UTF_8)
