@@ -1,23 +1,13 @@
 (ns futon2.aif.wm.lifecycle-hole-choice
-  "One-step choice over K2 units. The caller supplies the pin, handed habit
-  and numerical trial parameters. The only claim source is the owner row."
+  "One-step choice over K2 units. The caller supplies the pin and handed
+  habit. The only claim source is the owner row."
   (:require [futon2.aif.generic.model :as generic]
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.transcendental :as trans]
             [futon2.aif.generic.trial :as trial]
-            [futon2.aif.wm.lifecycle-hole-candidates :as candidates]))
-
-(def observations
-  (vec (for [verdict [:passing-witness :recorded-mismatch nil]
-             cost [:low :medium :high :over-budget]]
-         [verdict cost])))
-
-(def provisional-preference
-  (mapv #(if (= % [:passing-witness :low]) 4 1) observations))
-
-(defn- preference []
-  (let [total (reduce + provisional-preference)]
-    (mapv #(/ % total) provisional-preference)))
+            [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
 (defn attempt
   "Forecast a workable row directly, without requiring a habit for diagnosis."
@@ -32,15 +22,16 @@
                          [:passing-witness :low] belief
                          [:recorded-mismatch :high] (- 1 belief)
                          0)
-                      observations)}))
+                      (:observations provisional/settings))}))
 
-(def returning
-  {:hole nil :predicted (mapv #(if (= % [nil :low]) 1 0) observations)})
+(defn- returning []
+  {:hole nil
+   :predicted (mapv #(if (= % [nil :low]) 1 0) (:observations provisional/settings))})
 
 (defn- unit-model [table pin offered unit]
   (when (contains? offered unit)
     (if (empty? unit)
-      returning
+      (returning)
       (attempt (candidates/target table pin (first unit))))))
 
 (defn model
@@ -53,7 +44,7 @@
   "KL against the normalized provisional counts, as a rational enclosure."
   [fuel attempt-model]
   (when-let [predicted (:predicted attempt-model)]
-    (trans/kl fuel predicted (preference))))
+    (trans/kl fuel predicted (provisional/preference))))
 
 (defn weight
   "Unshifted one-step policy weight. A missing forecast has no weight."
@@ -61,13 +52,14 @@
   (when score
     (posterior/policy-weight fuel (get handed unit 0) beta {:lo 0 :hi 0} score)))
 
-(defn- trial-input [units models handed beta delta-beta]
-  (let [n (count observations)
-        pref (preference)]
+(defn- trial-input [units models handed]
+  (let [{:keys [observations beta delta-beta]} provisional/settings
+        n (count observations)
+        pref (provisional/preference)]
     {:states observations :observations observations :actions units
      :A (mapv (fn [s] (mapv #(if (= s %) 1 0) observations)) observations)
      :B (mapv #(vec (repeat n (:predicted (models %)))) units)
-     :D (:predicted returning)
+     :D (:predicted (models #{}))
      :C [pref pref] :preference-extension :repeat-last
      :E {:policies (generic/enumerate-policies units 1)
          :weights (mapv #(get handed % 0) units)}
@@ -86,16 +78,16 @@
   "Run the generic horizon-one trial. A missing claim refuses the unit and
   the choice rather than silently dropping a positive handed weight. Zero
   weight units outside Candidates have zero mass and no model."
-  [table pin handed {:keys [fuel beta delta-beta]}]
+  [table pin handed]
   (let [offered (candidates/candidates table pin handed)
         units (vec offered)
         models (zipmap units (map #(unit-model table pin offered %) units))
         refused (into {} (filter (fn [[_ m]] (= :refused (:status m))) models))]
     (if (seq refused)
       {:status :refused :reason :unmodelled-candidate :refused refused}
-      (let [started (trial/begin (trial-input units models handed beta delta-beta))
+      (let [started (trial/begin (trial-input units models handed))
             result (if (= :ok (:status started))
-                     (trial/step fuel started {:kind :nothing})
+                     (trial/step (:fuel provisional/settings) started {:kind :nothing})
                      started)]
         (if (= :ok (:status result))
           (let [{:keys [action G precision]} (:state result)
@@ -107,3 +99,13 @@
                    :masses (into zero-masses (zipmap units (:masses action)))
                    :beta-bracket (:beta-bracket precision)))
           result)))))
+
+(defn mission-step
+  "Read P1 or consume its result. Preserve reader refusals and require a
+  handed habit before evaluating candidates."
+  [path-or-table pin handed]
+  (let [table (if (string? path-or-table) (p1/read-hole-file path-or-table) path-or-table)]
+    (cond
+      (= :refused (:status table)) table
+      (nil? handed) {:status :refused :reason :no-handed-habit}
+      :else (choice table pin handed))))
