@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.plan-prediction
   "Read the upper prediction at a reached turn and pass it to K57."
-  (:require [futon2.aif.generic.rollout-record :as rollout]
+  (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.wm.plan-hand-down :as hand]))
 
 (defn- refusal [reason]
@@ -20,6 +21,10 @@
             assembled (rollout/assemble-step (:fuel options) model step
                                              (subvec observations 0 (inc index)) options)]
         (field assembled))
+
+      ;; DeepTrial.predictedStateAt 0 is q₀ before any message is received.
+      (and (zero? t) (vector? (:D model)) (vector? (:A model)))
+      (belief/predicted-outcomes model (:D model))
       :else nil)))
 
 (defn- ordered-mass [outcomes masses]
