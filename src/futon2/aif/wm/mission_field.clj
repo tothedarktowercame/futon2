@@ -64,19 +64,36 @@
 
       :else (assoc base :tag :admitted))))
 
+(defn- with-breadcrumbs [entry table]
+  (if (and (= :source-contract-not-conclusive (:reason entry))
+           (= :ok (:status table)))
+    (let [open (count (remove #(= :filled (get-in % [:typing :kind])) (:holes table)))]
+      (cond
+        (not= (get-in entry [:source :sha256]) (get-in table [:reading :content-sha256]))
+        (assoc entry :reason :p1-pin-mismatch)
+
+        (zero? open) (assoc entry :reason :breadcrumbs-all-filled)
+
+        :else (assoc (dissoc entry :reason) :tag :admitted :work-source :breadcrumbs :open-holes open)))
+    entry))
+
 (defn project-field
   "Project the file population and stored mission records, each a sequence
   of registry rows or the loader's {:missions rows} map. A stored-only id
   lacks a current source in the supplied population. A file-only id lacks
-  a registry decision. Compare both readings before admitting a pinned row."
-  [population stored]
-  (let [population (if (map? population) (:missions population) population)
-        stored (if (map? stored) (:missions stored) stored)
-        files (into {} (map (juxt :id identity)) population)
-        registry (into {} (map (juxt :id identity)) stored)
-        ids (set/union (set (keys files)) (set (keys registry)))
-        entries (mapv #(entry % (files %) (registry %)) (sort ids))
-        checked (check-conservation population stored entries)]
-    (if (= :ok (:status checked))
-      (assoc checked :entries entries)
-      checked)))
+  a registry decision. Compare both readings before admitting a pinned row.
+  Optional P1 tables by mission id supply work only for an inconclusive
+  contract, provided their reading matches the file pin."
+  ([population stored] (project-field population stored nil))
+  ([population stored tables]
+   (let [population (if (map? population) (:missions population) population)
+         stored (if (map? stored) (:missions stored) stored)
+         files (into {} (map (juxt :id identity)) population)
+         registry (into {} (map (juxt :id identity)) stored)
+         ids (set/union (set (keys files)) (set (keys registry)))
+         entries (mapv #(with-breadcrumbs (entry % (files %) (registry %)) (get tables %))
+                       (sort ids))
+         checked (check-conservation population stored entries)]
+     (if (= :ok (:status checked))
+       (assoc checked :entries entries)
+       checked))))

@@ -1,6 +1,10 @@
 (ns futon2.aif.wm.mission-field-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is]]
+            [futon2.aif.load-identity :as identity]
             [futon2.aif.mission-registry :as registry]
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.mission-field :as field]))
 
 (defn- row [id status]
@@ -70,13 +74,72 @@
       (is (= status (:disposition entry)))
       (is (not-any? #(contains? entry %) [:reason :exclusion :exclusion-reason])))))
 
+(defn- fixture-reading [text]
+  (let [record (-> (row "bookkeeping" :open)
+                   (assoc :mission/work-contract {:status :unknown})
+                   (assoc-in [:source :sha256] (identity/sha256 (.getBytes ^String text "UTF-8"))))]
+    [record (p1/read-hole-table {:path (:path record) :text text})]))
+
+(defn- bookkeeping []
+  (slurp (io/resource "fixtures/wm-p1/M-mission-bookkeeping.md") :encoding "UTF-8"))
+
+(defn- projected [record table]
+  (first (:entries (field/project-field [record] [record] {(:id record) table}))))
+
+(deftest breadcrumbs-supply-work
+  (let [[record table] (fixture-reading (bookkeeping))
+        old {:id (:id record) :source (:source record)
+             :tag :unread :reason :source-contract-not-conclusive}]
+    (is (= :ok (:status table)))
+    (is (= old (first (:entries (field/project-field [record] [record])))))
+    (is (= old (first (:entries (field/project-field [record] [record] {})))))
+    (is (= {:id (:id record) :source (:source record)
+            :tag :admitted :work-source :breadcrumbs :open-holes 3}
+           (projected record table)))
+    (let [[missing refused] (fixture-reading (first (str/split (bookkeeping) #"## Breadcrumbs")))]
+      (is (= :missing-breadcrumbs (:reason refused)))
+      (is (= (assoc old :source (:source missing)) (projected missing refused))))))
+
+(deftest all-breadcrumbs-filled
+  ;; Retain the fixture's entire filled B1 block as the sole breadcrumb.
+  (let [[record table] (fixture-reading (first (str/split (bookkeeping) #"### Breadcrumb B2 ")))]
+    (is (= :ok (:status table)))
+    (is (= [:filled] (mapv #(get-in % [:typing :kind]) (:holes table))))
+    (is (= [:unread :breadcrumbs-all-filled] ((juxt :tag :reason) (projected record table))))))
+
+(deftest breadcrumb-pin-must-match
+  (let [[record _] (fixture-reading (bookkeeping))
+        [_ moved] (fixture-reading (str "\n" (bookkeeping)))]
+    (is (= :ok (:status moved)))
+    (is (= [:unread :p1-pin-mismatch] ((juxt :tag :reason) (projected record moved))))))
+
+(deftest breadcrumbs-preserve-other-dispositions
+  (let [[record table] (fixture-reading (bookkeeping))
+        tables {(:id record) table}
+        closed (assoc record :status-class :complete)
+        gated (assoc record :status-class :operator-gated)
+        unknown (assoc record :status-class :unknown)
+        wants (assoc record :mission/work-contract {:status :admitted :want-count 1})]
+    (doseq [[population stored tag] [[[closed] [closed] :refused]
+                                     [[record] [gated] :stored-differs]
+                                     [[unknown] [unknown] :unread]
+                                     [[wants] [wants] :admitted]
+                                     [[] [record] :missing-source]]]
+      (let [before (field/project-field population stored)
+            after (field/project-field population stored tables)]
+        (is (= tag (get-in after [:entries 0 :tag])))
+        (is (= before after))))))
+
 (deftest live-field-shape
   (let [population (:missions (registry/load-missions-from-files registry/default-code-root))
         stored (:missions (registry/load-missions))
-        {:keys [status entries]} (field/project-field population stored)]
+        tables (into {} (map (juxt :id #(p1/read-hole-file (:path %)))) population)
+        {:keys [status entries]} (field/project-field population stored tables)]
     (is (= :ok status))
     (is (= {:status :ok} (field/check-conservation population stored entries)))
     (is (every? #(#{:admitted :refused :unread :stored-differs :missing-source} (:tag %)) entries))
     (is (every? #(and (seq (get-in % [:source :path]))
                       (re-matches #"[0-9a-f]{64}" (get-in % [:source :sha256])))
-                (filter #(= :admitted (:tag %)) entries)))))
+                (filter #(= :admitted (:tag %)) entries)))
+    (is (every? #(and (= :admitted (:tag %)) (pos-int? (:open-holes %)))
+                (filter #(= :breadcrumbs (:work-source %)) entries)))))
