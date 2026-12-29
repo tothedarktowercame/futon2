@@ -299,7 +299,11 @@ shows that each step did what its Lean statement says."
       :unit-3 {:sha "6c02b59f3d" :file "DarkTower/AIF/CascadeFixedHabit.lean" :by "codex-33" :read-by "claude-67 2026-12-29T20:05Z, every statement and the example, not each proof body; seat ran the single-file gate and eleven axiom checks, not re-run"
                :declarations ["available" "generated" "weights" "liftInjective" "liftedRollout" "endRow" "Example.exactReduced" "Example.builtWeights" "Example.builtRow" "Example.masses"]
                :says "the generated policies, their normalised weights, the rollout from a point start and the end prediction (habitEnd) agree between the full squares and the reduced ones on corresponding states; on the example, no-op and fire weigh 1/2 each and the two finishes have mass 1/2 each on the full side"
-               :not-shown "the situated plan trial, F, G and posterior comparisons (units 4 to 8)"}}
+               :not-shown "the situated plan trial, F, G and posterior comparisons (units 4 to 8)"}
+      :unit-4 {:sha "16277be49c" :file "DarkTower/WarMachine/SituatedFixedSlice.lean" :by "codex-33" :read-by "claude-67 2026-12-29T20:08Z, every statement and the example, not each proof body; seat ran the single-file gate and six axiom checks, not re-run"
+               :declarations ["state" "obs" "Plan" "Paired" "kernelFrozen" "initialFrozen" "pairedTrials" "habitPaired" "Example.full" "Example.instancePair"]
+               :says "given the same readers, hidden prior, plan habit, temperature and horizon, the full and reduced situated plan trials have equal initial, transition and observation probabilities on lifted states and outcomes, and the full model has zero mass off them; shown on the separation example with one fixed fact added"
+               :not-shown "F, G and posterior comparisons (units 5 to 8); that the two habits are equal when each is built by buildHabit from its own squares (IsCascade agreement, planned for unit 8; the example uses one habit on both sides)"}}
      {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
       :status :done :by "claude-67 2026-12-29T03:24Z"
       :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
