@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-hole-step
-  "Continue the active K3 trial with a checked K10 observation."
+  "Continue the active K3 trial with a checked K10 observation or return."
   (:require [futon2.aif.generic.trial :as trial]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
@@ -11,20 +11,19 @@
   refusal. The engine's first tied index is its own action projection.
   Keep both results in memory. Their source metadata binds the checked
   dispatch to the choice and is lost on an ordinary EDN round trip.
-  A plan return has no ruled step-one payload."
+  A plan return supplies the no-verdict cell at its measured cost."
   [decision checked]
   (let [chosen (::choice/source (meta decision))
         read-from (::observation/source (meta checked))
         {:keys [table pin dispatch]} read-from
-        active (:trial decision)]
+        active (:trial decision)
+        problem (provisional/cost-mass-error (:cost-mass provisional/settings))]
     (cond
       (= :refused (:status decision)) decision
       (not= :selected (:status decision)) {:status :refused :reason :no-single-selection}
-      (= #{} (:unit decision)) {:status :refused :reason :return-step-unruled}
       (= :refused (:status checked)) checked
-      (or (not= :ok (:status checked)) (nil? read-from)
-          (not= checked (observation/read-observation table pin dispatch (:observation checked))))
-      {:status :refused :reason :unchecked-observation}
+      problem {:status :refused :reason problem}
+      (not (observation/checked? checked)) {:status :refused :reason :unchecked-observation}
 
       (or (nil? chosen)
           (not (identical? active (:trial chosen)))

@@ -22,6 +22,17 @@
      :fuel 20
      :delta-beta 1/4096}))
 
+(defn cost-mass-error
+  "A return needs positive evidence in every cost class. Check the seed
+  before flooring, since the floor would conceal a zero mass."
+  [mass]
+  (cond
+    (not (and (map? mass)
+              (= #{:low :medium :high :over-budget} (set (keys mass)))
+              (every? #(or (integer? %) (ratio? %)) (vals mass)))) :invalid-cost-mass
+    (some zero? (vals mass)) :impossible-cost-cell
+    (or (some neg? (vals mass)) (not= 1 (reduce +' (vals mass)))) :invalid-cost-mass))
+
 (defn preference
   "Normalize the provisional counts in observation order."
   []

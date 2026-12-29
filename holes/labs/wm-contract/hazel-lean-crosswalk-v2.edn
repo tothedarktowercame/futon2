@@ -204,12 +204,12 @@
    :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
            :declarations ["Reliability" "Instrument" "ObservationValue" "CostBucket"
                           "EvidenceProvenance" "HoleObservation" "JudgeIndependent"
-                          "ClickReceived.payload"]}
+                          "ClickReceived.payload" "adapterLikelihood"]}
           {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
-           :declarations ["DispatchOK" "Assigned" "ReceiptOK"]}
+           :declarations ["DispatchOK" "Assigned" "ReceiptOK" "Examples.return_only"]}
           {:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
            :declarations ["EnactionOK" "identity"]}]
-   :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation, cost-class and cell-index bind a supplied observation to the assigned hole and independent judge, then project its value and cost in K4 order. The enaction checks use the same reader."
+   :preserves "The futon2.aif.wm.lifecycle-hole-observation vars read-observation, read-return, cost-class and cell-index bind the receipt to the dispatch and project its cell in K4 order. An attempt requires a judged observation. The empty unit requires its own measured tokens and projects (none, cost)."
    :reductions ["The room uses a supplied A9 assignment and rational reliability as a numerator and denominator. The Clojure reader requires nonblank instrument fields, artifact revision and evidence receipt."
                 "Cost class read from author+judge+instrument tokens by provisional thresholds in K4 settings (claude-67, 2026-12-29); no Lean rule; Lean takes the bucket as observed. Raw totals retained."]}
   {:id :lifecycle-claim-belief
@@ -220,12 +220,18 @@
                           "ClaimBeliefTransition" "Breadcrumb.Valid" "Examples.instrument" "Examples.obs"]}
           {:path "DarkTower/WarMachine/LifecycleTurnPerception.lean"
            :declarations ["attempt_posterior_cost_independent" "return_posterior_claim"
-                          "adapter_transition_agrees" "Numeric.passingWitness_posterior"]}]
-   :preserves "The futon2.aif.wm.lifecycle-claim-belief vars claim-posterior and claim-transition? update the observed claim from its instrument and verdict, require positive evidence and preserve every other belief."
-   :reductions ["The room uses integer numerator and denominator pairs for supplied examples. Clojure uses the two-state exact belief kernel and a checked observation. Neither writes a Belief line."]}
+                          "adapter_transition_agrees" "Numeric.passingWitness_posterior"]}
+          {:path "DarkTower/WarMachine/LifecycleNoVerdictBelief.lean"
+           :declarations ["adapterLikelihoodNV" "agrees" "verdict" "NoVerdictObligations"
+                          "disjoint" "discrepancy" "impossibleCell"]}]
+   :preserves "The futon2.aif.wm.lifecycle-claim-belief vars claim-posterior, claim-unchanged and claim-transition? update the observed claim from its instrument and verdict or preserve every prior on a checked plan return."
+   :reductions ["The room uses integer numerator and denominator pairs for supplied examples. Clojure uses the two-state exact belief kernel and a checked observation. Neither writes a Belief line."
+                "The instrument likelihood with no-verdict mass nu and the floored count table differ. In discrepancy the passing cell at q = 3/4 is 4/23 versus (22/23)(3/16), 1/184 apart. Choice reads the count table. Belief reads the instrument likelihood. The common factor involving nu cancels in verdict, so nu never enters Clojure. The return likelihood is independent of truth, giving the prior by agrees."
+                "In impossibleCell zero cost mass gives zero evidence for a probed no-verdict cell. The same zero-evidence problem applies to a return with zero return cost mass. K4 requires all four masses positive and summing to one and refuses a zero class with :impossible-cost-cell before flooring."
+                "NoVerdictObligations and disjoint concern a dispatched attempt with no verdict. This packet implements only the empty-unit return."]}
   {:id :lifecycle-hole-step
    :hazel {:path "wm-lifecycle-hole-step-v1.hz"
-           :sha256 "1d37e972307ab983187eca8e22ad6010afaf9fc1c39e9b890ffb5d33cd7350e0"}
+           :sha256 "58974353f3687b4526f60d9336dd4efc147c04add6a16d327182abcbcc060da6"}
    :lean [{:path "DarkTower/WarMachine/LifecycleTurn.lean"
            :declarations ["ClickReceived.payload"]}
           {:path "DarkTower/WarMachine/LifecycleTurnPerception.lean"
@@ -236,7 +242,7 @@
           {:path "DarkTower/WarMachine/LifecycleHoleChoice.lean"
            :declarations ["trial" "forecast"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-choice choice retains the active trial. The lifecycle-hole-step observe-and-finish feeds the checked payload index to that trial and returns its record or refusal."
-   :reductions ["The room displays the floored A9 forecast and its outcome estimates, including pass at medium cost. The generic engine computes the Clojure records. The turn perception claim uses a separate instrument model. A plan return has no ruled second receipt."
+   :reductions ["The room displays the floored A9 and return forecasts and their outcome estimates. The generic engine computes the Clojure records. A plan return feeds the checked (none, cost) index to the kept trial. Its own measured zero is low. Missing measurements are refused."
                 "In a certified tie the engine record's :action is the engine's first tied index and is not the enacted unit. The WM decision's :unit and K12's :enacted give the enacted unit. The engine record is retained unchanged under :record. Per DarkTower/AIF/Turn.lean:35,63–71,167 the executed action reaches the trial only through the observation."]}
   {:id :lifecycle-hole-novelty
    :hazel {:path "wm-lifecycle-hole-counts-v1.hz"
@@ -264,15 +270,16 @@
    :reductions ["There is no Lean unit for the debugger. The room projects the local stop and receipt count. The test JVM demonstrates the mechanism. Only the serving JVM certifies."]}
   {:id :lifecycle-hole-chain
    :hazel {:path "wm-lifecycle-hole-chain-v1.hz"
-           :sha256 "1bf272706f57935e7483cc72378940f98075ddf43d5a08b5f96a6242697def95"}
+           :sha256 "977889a093045b5436308bb10d12e9d602d766f9a9e0af32ef65f2ae44bfad26"}
    :lean [{:path "DarkTower/WarMachine/LifecycleHoleEnaction.lean"
-           :declarations ["EnactionOK" "identity" "unchanged" "phases"]}
+           :declarations ["EnactionOK" "identity" "unchanged" "phases" "Examples.returned"]}
           {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
            :declarations ["DispatchOK" "ReceiptOK" "FillByDispatch" "no_fill"]}
           {:path "DarkTower/WarMachine/LifecycleTurn.lean"
            :declarations ["ClickReceived.payload" "bayesClaim" "ClaimBeliefTransition"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars snapshot, continue-chain! and enact! retain one decision and its checked receipt across the fill, trial finish and claim calculation."
-   :reductions ["The room displays four supplied cases with a prior of one half and reliability nine tenths. A negative index or numerator marks an absent receipt or claim. The Clojure chain retains the actual engine record or refusal. The plan return has no ruled step-one payload."]}
+   :reductions ["The room displays supplied cases with a prior of one half and reliability nine tenths. The Clojure chain keeps the checked return receipt separately from :seen, which stays nil. It finishes at the measured index, preserves all beliefs and rows, and sends :returned up as data."
+                "What the plan learns beyond receiving the return is unmodelled here. Under the runtime ruling, a repeated return with nothing changed above belongs to layer 1 as :operator-error. OperatorReturn.lean defines the operator return cases. This layer implements neither the repetition check nor the operator handoff."]}
   {:id :lifecycle-hole-enaction
    :hazel {:path "wm-lifecycle-hole-enaction-v1.hz"
            :sha256 "d76bc2a8e056cf3e8022602d23883a8b5199e45aac2f755b33e9d5facdf2529f"}

@@ -9,6 +9,7 @@
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-step :as step]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
             [futon2.aif.wm.lifecycle-write-back :as write]))
 
 (defn snapshot
@@ -23,7 +24,10 @@
 (defn select-dispatch
   "Read-only K3/K5 path. Keep the original decision and its source metadata."
   [table pin handed above judge]
-  (let [decision (choice/mission-step table pin handed)]
+  (let [problem (provisional/cost-mass-error (:cost-mass provisional/settings))
+        decision (if problem
+                   {:status :refused :reason problem}
+                   (choice/mission-step table pin handed))]
     (if (= :selected (:status decision))
       (let [record (dispatch/dispatch table pin handed decision above judge)]
         (if (= :refused (:status record))
@@ -67,7 +71,8 @@
   unchanged exits, and the message and effect of this observation."
   [{:keys [choice dispatch seen before after up]}]
   (let [{:keys [pin handed unit]} choice
-        picked (choice/mission-step before pin handed)]
+        picked (when-not (provisional/cost-mass-error (:cost-mass provisional/settings))
+                 (choice/mission-step before pin handed))]
     (and (= :ok (:status before) (:status after))
          (vector? (:exits before))
          (= :selected (:status picked) (:status choice))
@@ -97,6 +102,9 @@
               (:id (candidates/target before pin index))))
          (identical? (:trial decision) (:trial source)))))
 
+(defn- written-beliefs [table]
+  (into {} (keep (fn [{:keys [id belief]}] (when (some? belief) [id belief])) (:holes table))))
+
 (defn- finish-chain [chain pin handed]
   (let [{:keys [snapshot decision dispatch checked write]} chain
         seen (:observation checked)
@@ -113,14 +121,15 @@
         (if seen
           (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
             (assoc finished :claim (claim/claim-posterior (:belief row) checked)))
-          finished))
+          (assoc finished :claim (claim/claim-unchanged (written-beliefs snapshot) checked))))
       (assoc result :status :refused :reason :invalid-enaction))))
 
 (defn continue-chain!
   "Continue the supplied K3 decision and K5 dispatch from one snapshot.
   Keep the checked receipt, write result and later refusals together. Only
-  K6 writes. A later refusal never retries or reverses a committed fill."
-  [before pin handed decision record seen record-text]
+  K6 writes. A later refusal never retries or reverses a committed fill.
+  A plan return takes a token receipt and leaves the Lean :seen field nil."
+  [before pin handed decision record receipt record-text]
   (let [chain {:snapshot before :decision decision :dispatch record
                :checked nil :write nil :up nil :finish nil}]
     (cond
@@ -131,11 +140,11 @@
       (not (and (= (:unit decision) (:selected record))
                 (dispatch/dispatch-ok? before pin handed record)))
       (assoc chain :status :refused :reason :invalid-dispatch)
-      (and (nil? seen) (seq (:unit record)))
+      (and (nil? receipt) (seq (:unit record)))
       (assoc chain :status :refused :reason :invalid-enaction)
       :else
-      (let [checked (when seen
-                      (observation/read-observation before pin (assoc record :handed handed) seen))
+      (let [reader (if (empty? (:unit record)) observation/read-return observation/read-observation)
+            checked (reader before pin (assoc record :handed handed) receipt)
             observed (:observation checked)
             written (when (= :passing-witness (:value observed))
                       (write/write-fill! (get-in before [:reading :path])
@@ -149,12 +158,13 @@
 (defn enact!
   "Use the P1 beliefs and K3 settings. A passing observation alone calls
   write-fill!. For a mismatch or return the before reading is also after.
-  The supplied record text is used only for a fill."
-  ([path pin handed above seen record-text]
-   (enact! path pin handed above nil seen record-text))
-  ([path pin handed above judge seen record-text]
+  The supplied record text is used only for a fill. Supply measured tokens
+  alone for a return."
+  ([path pin handed above receipt record-text]
+   (enact! path pin handed above nil receipt record-text))
+  ([path pin handed above judge receipt record-text]
    (let [before (snapshot path)
          selection (select-dispatch before pin handed above judge)]
      (if-let [record (:dispatch selection)]
-       (continue-chain! before pin handed (:decision selection) record seen record-text)
+       (continue-chain! before pin handed (:decision selection) record receipt record-text)
        selection))))

@@ -7,12 +7,6 @@
 (defn- bounded? [q]
   (and (or (integer? q) (ratio? q)) (<= 0 q 1)))
 
-(defn- checked? [checked]
-  (let [{:keys [table pin dispatch] :as source} (::observation/source (meta checked))]
-    (and (= :ok (:status checked))
-         source
-         (= checked (observation/read-observation table pin dispatch (:observation checked))))))
-
 (defn claim-posterior
   "Update the scalar prior for the checked observation's hole. The result
   names that hole. The instrument likelihood depends on the verdict alone."
@@ -20,7 +14,8 @@
   (let [{:keys [hole-id instrument value]} (:observation checked)]
     (cond
       (= :refused (:status checked)) checked
-      (not (checked? checked)) {:status :refused :reason :unchecked-observation}
+      (not (and (:observation checked) (observation/checked? checked)))
+      {:status :refused :reason :unchecked-observation}
       (nil? prior) {:status :refused :reason :no-hole-belief :hole-id hole-id}
       (not (bounded? prior)) {:status :refused :reason :invalid-hole-belief :hole-id hole-id}
       :else
@@ -35,13 +30,28 @@
           {:status :ok :prior prior :posterior (first posterior) :hole-id hole-id}
           {:status :refused :reason :impossible-observation :hole-id hole-id})))))
 
+(defn claim-unchanged
+  "Return the written priors unchanged for a checked plan return. The
+  positive cost likelihood is the same under both truths and cancels."
+  [priors checked]
+  (cond
+    (= :refused (:status checked)) checked
+    (not (and (:receipt checked) (observation/checked? checked)))
+    {:status :refused :reason :unchecked-observation}
+    (not (and (map? priors) (every? bounded? (vals priors))))
+    {:status :refused :reason :invalid-hole-belief}
+    :else {:status :ok :prior priors :posterior priors}))
+
 (defn claim-transition?
   "Check ClaimBeliefTransition on bounded maps of written beliefs. The
-  observed id must have a prior and every other entry must stay identical."
+  observed id must have a prior. A return preserves every entry."
   [before after checked]
-  (let [id (get-in checked [:observation :hole-id])
-        result (claim-posterior (get before id) checked)]
-    (and (= :ok (:status result))
-         (map? before)
-         (every? bounded? (vals before))
-         (= after (assoc before id (:posterior result))))))
+  (if (contains? checked :receipt)
+    (let [result (claim-unchanged before checked)]
+      (and (= :ok (:status result)) (= after (:posterior result))))
+    (let [id (get-in checked [:observation :hole-id])
+          result (claim-posterior (get before id) checked)]
+      (and (= :ok (:status result))
+           (map? before)
+           (every? bounded? (vals before))
+           (= after (assoc before id (:posterior result)))))))

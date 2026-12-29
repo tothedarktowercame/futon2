@@ -42,8 +42,10 @@
       (let [text (slurp path)
             writer write/write-fill!
             reader observation/read-observation
+            return-reader observation/read-return
             finish step/observe-and-finish
             posterior claim/claim-posterior
+            unchanged claim/claim-unchanged
             writes (atom 0)
             first-check (atom nil)
             step-input (atom nil)
@@ -55,9 +57,16 @@
                                                                 (let [r (apply reader args)]
                                                                   (compare-and-set! first-check nil r)
                                                                   r))
+                                 observation/read-return (fn [& args]
+                                                           (let [r (apply return-reader args)]
+                                                             (compare-and-set! first-check nil r)
+                                                             r))
                                  step/observe-and-finish (fn [d checked]
                                                            (reset! step-input [d checked])
                                                            (finish d checked))
+                                 claim/claim-unchanged (fn [priors checked]
+                                                         (reset! claim-input [priors checked])
+                                                         (unchanged priors checked))
                                  claim/claim-posterior (fn [q checked]
                                                          (reset! claim-input [q checked])
                                                          (posterior q checked))]
@@ -72,10 +81,8 @@
         (is (identical? (:checked result) (second @step-input)))
         (is (= (enaction/snapshot path) (:after result)))
         (is (enaction/enaction-ok? result))
-        (if seen
-          (do (is (= 1/2 (first @claim-input)))
-              (is (identical? (:checked result) (second @claim-input))))
-          (is (nil? @claim-input)))
+        (is (= (if (:value seen) 1/2 {"A1" 1/2 "A4" 1/2 "A9" 1/2}) (first @claim-input)))
+        (is (identical? (:checked result) (second @claim-input)))
         (if (= :passing-witness (:value seen))
           (do (is (= 1 @writes))
               (is (= :ok (get-in result [:write :status])))
@@ -129,12 +136,19 @@
            (select-keys (:decision swapped) [:masses :risks])))))
 
 (deftest return-and-medium-cost
-  (let [returned (run-chain fixture/only-return nil)
-        medium (run-chain fixture/nine (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))]
-    (is (= {:kind :returned} (:up returned)))
-    (is (nil? (:checked returned)))
-    (is (not (contains? returned :claim)))
-    (is (= {:status :refused :reason :return-step-unruled} (:finish returned)))
+  (doseq [[total index] [[0 8] [60000 9] [2000000 11]]]
+    (let [receipt (assoc-in fixture/return-receipt [:tokens :author] total)
+          returned (run-chain fixture/only-return receipt)
+          priors {"A1" 1/2 "A4" 1/2 "A9" 1/2}]
+      (is (= {:kind :returned} (:up returned)))
+      (is (nil? (:seen returned)))
+      (is (= #{} (:enacted returned)))
+      (is (= receipt (get-in returned [:checked :receipt])))
+      (is (= index (get-in returned [:finish :rcv 1 :value])))
+      (is (= 1 (get-in returned [:finish :step 1 :stateEstimate index])))
+      (is (= {:status :ok :prior priors :posterior priors} (:claim returned)))
+      (is (= (:before returned) (:after returned)))))
+  (let [medium (run-chain fixture/nine (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))]
     (is (= #{:nine} (:enacted medium)))
     (is (= 1 (get-in medium [:finish :rcv 1 :value])))
     (is (= [0 1 0 0 0 0 0 0 0 0 0 0] (get-in medium [:finish :step 1 :stateEstimate])))

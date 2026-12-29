@@ -31,6 +31,7 @@
 
 (def nine {#{:nine} 1})
 (def only-return {#{} 1})
+(def return-receipt {:tokens {:author 0 :judge 0 :instrument 0}})
 (def both (assoc nine #{:four} 1))
 (def tokens-by-cost
   {:low {:author 30000 :judge 15000 :instrument 5000}
@@ -93,7 +94,7 @@
 (deftest mismatch-and-return-change-nothing
   (let [[failure returned]
         (with-redefs [write/write-fill! (fn [& _] (throw (ex-info "Unexpected fill" {})))]
-          [(run-example nine mismatch) (run-example only-return nil)])]
+          [(run-example nine mismatch) (run-example only-return return-receipt)])]
     (is (= {:kind :verdict :hole-id "A9" :value :recorded-mismatch} (:up failure)))
     (is (= {:kind :returned} (:up returned)))
     (is (= #{} (get-in returned [:dispatch :unit])))
@@ -114,7 +115,7 @@
 (deftest altered-snapshots-are-refused
   (let [accepted (run-example nine passing)
         failed (run-example nine mismatch)
-        returned (run-example only-return nil)]
+        returned (run-example only-return return-receipt)]
     (testing "second_change"
       (is (not (e/enaction-ok? (assoc-in accepted [:after :holes 3 :typing :kind] :filled)))))
     (testing "mismatch_fill_refused"
@@ -126,7 +127,7 @@
 
 (deftest choice-dispatch-and-message-identities
   (let [failed (run-example nine mismatch)
-        returned (run-example only-return nil)
+        returned (run-example only-return return-receipt)
         alias-pin (assoc-in (get-in failed [:choice :pin]) [:owner :alias] "A9")
         habit (assoc nine #{:alias} 1/2)
         picked (choice/mission-step (:before failed) alias-pin habit)
@@ -164,7 +165,8 @@
                [:wrong-mismatch nine "plan" (assoc mismatch :hole-id "A4") nil :wrong-hole]
                [:missing-instrument nine "plan" (dissoc passing :instrument) fixture/stamped :invalid-instrument]
                [:missing-observation nine "plan" nil nil :invalid-enaction]
-               [:unexpected-observation only-return "plan" mismatch nil :return-has-no-observation]
+               [:missing-return-tokens only-return "plan" nil nil :invalid-tokens]
+               [:unexpected-observation only-return "plan" mismatch nil :return-has-verdict-fields]
                [:missing-habit nil "plan" nil nil :no-handed-habit]
                [:no-judge nine "claude-67" passing fixture/stamped :no-independent-judge]
                [:missing-date nine "plan" passing "bad" :missing-date-stamp]]]
