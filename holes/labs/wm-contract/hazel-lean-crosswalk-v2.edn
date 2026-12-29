@@ -293,6 +293,16 @@
                           "Examples.return_changed"]}]
    :preserves "The futon2.aif.wm.lifecycle-hole-enaction vars select-dispatch, enaction-ok? and enact! join the selected unit, forecast, assignment, observation, row effect and upward message with unchanged exits."
    :reductions ["The room projects the prepared apparatus rows and supplied pick, assignment and observation. The Clojure check replays the trial and uses dispatch and receipt checks. The observation is supplied. No Agency delivery, next plan turn or count update is modelled."]}
+  {:id :mission-field
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LiveField.lean"
+           :declarations ["admittedUnique" "excludedUnique" "admittedExcludedDisjoint"
+                          "completePublishedField" "fieldPublicationMatches" "exclusionsTyped"]}
+          {:path "DarkTower/WarMachine/SelectionGrounding.lean"
+           :declarations ["FieldEntry" "ExclusionReason" "fieldConsidered"]}]
+   :preserves "futon2.aif.wm.mission-field/project-field and check-conservation account for the union of supplied file and stored ids exactly once, with disjoint tags. Registry dispositions are retained as dispositions and never encoded as selection exclusions."
+   :reductions ["Coverage is checked against the supplied readings. No Giraffe publication, publication digest, selection or exclusion judgment is checked here. A stored-only id lacks a source in the supplied scan."
+                "No Hazel room. The Clojure checks compare the input and output ids directly and exercise duplicate and dropped entries. A display of the same tags adds no independent check."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
