@@ -195,4 +195,18 @@
           {:path "DarkTower/WarMachine/LifecycleJointFixtureStack.lean"
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
-   :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}]}
+   :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-hole-belief
+   :hazel {:path "wm-lifecycle-hole-belief-v1.hz"
+           :sha256 "ac74bac250f261e34720ef288e88cce2d2d1348f304c3362658fd34189409a77"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleClickModelD.lean"
+           :declarations ["activeBelief"]}
+          {:path "DarkTower/WarMachine/LifecycleTurnModel.lean"
+           :declarations ["initial"]}
+          {:path "DarkTower/WarMachine/LifecycleClickModel.lean"
+           :declarations ["prior"]}
+          {:path "DarkTower/AIF/Turn.lean"
+           :declarations ["Trial.noveltyStep" "Trial.expectedFreeEnergy" "Trial.policyPosterior"]}]
+   :preserves "The typed hole's claim belief supplies the not-probed prior and changes the one-step policy posterior."
+   :reductions ["Two literal quarter beliefs with the provisional counts, equal habits, F=0 and beta=1 at step zero."
+                "Float arithmetic and shared idle likelihood rows after transition. The room covers only these two input forms and an absent line."]}]}

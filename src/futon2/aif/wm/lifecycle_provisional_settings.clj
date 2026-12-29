@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.lifecycle-provisional-settings
   "One computed lifecycle step and its projection onto eligible holes."
   (:require [futon2.aif.wm.lifecycle-hole-actions :as p4]
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-lower-start :as lower]))
 
 (def settings
@@ -16,8 +17,7 @@
                       [:recorded-mismatch :low] [:passing-witness :over-budget]
                       [nil :medium] [:recorded-mismatch :high]]
         actions [:attempt :return-to-operator]
-        authority {:order {:states states :observations observations :actions actions}
-                   :handed-prior 1/2}]
+        authority {:order {:states states :observations observations :actions actions}}]
     {:fuel 20
      :binding
      {:authority authority
@@ -46,8 +46,11 @@
     1 (assoc result :hole (first targets))
     (assoc result :status :refused :reason multiple :hole-ids (mapv :hole-id targets))))
 
-(defn- compute-step [by-slice]
+(defn- compute-step [by-slice belief]
   (let [{:keys [binding fuel]} settings
+        binding (-> binding
+                    (assoc-in [:authority :handed-prior] belief)
+                    (assoc-in [:declaration :handed-prior] belief))
         {:keys [status decision model-input result] :as trace}
         (lower/lower-start binding {:kind :nothing} fuel)]
     (if (= :selected status)
@@ -61,15 +64,21 @@
       trace)))
 
 (defn mission-step
-  "Read a mission through P1 and P4. A singleton attempt supplies the claim.
+  "Read a mission path through P1 or consume its parsed table. A singleton
+  attempt supplies the hole whose belief is handed to the lower model.
   Return stock policy intervals keyed by action sequences, the selected slice
   action and its eligible hole. Keep the decision when projection is ambiguous."
-  [path]
-  (let [{:keys [admissible] :as eligibility} (p4/hole-actions path)]
+  [path-or-table]
+  (let [table (if (string? path-or-table) (p1/read-hole-file path-or-table) path-or-table)
+        {:keys [admissible] :as eligibility} (p4/hole-actions table)]
     (if (= :refused (:status eligibility))
       eligibility
       (let [by-slice (group-by :slice admissible)
             attempts (:attempt by-slice)]
         (if (= 1 (count attempts))
-          (compute-step by-slice)
+          (let [id (:hole-id (first attempts))
+                hole (first (filter #(= id (:id %)) (:holes table)))]
+            (if (contains? hole :belief)
+              (compute-step by-slice (:belief hole))
+              {:status :refused :reason :no-hole-belief :hole-id id}))
           (project {} attempts :no-attempt :multiple-attempts))))))
