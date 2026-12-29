@@ -96,7 +96,11 @@ shows that each step did what its Lean statement says."
                              {:id "D-GAP-LIT" :gaps "G1 to G10" :seat "codex-43" :job "invoke-1798514671597-79985-d9a81980"}]
                :park "park-725b7e7e-c4e2-4ae3-9b40-0b9dbc98f7ca"}
     :joe "2026-12-29: with the amount of gaps that we have even in the lean phase, we're certainly not ready to start developing an aligned closure build because there's nothing for it to align to."
-    :hold "No new Clojure build packets are cut or dispatched. Work already built (P1 P4 P3 merged; A1 A2 on branches) stays; its reviews may finish. The Lean plan was closed at E2; Joe reopened it 2026-12-29T03:22Z for the rows below."
+    :hold-lifted {:by "Joe" :at "2026-12-29T13:34Z" :how "voice, to claude-67: brief claude-75 (a new Opus agent) on the current situation and tell them to run the Clojure build; claude-71 has restarted the Axolotl work; not more than about six cores for the build, so sequentially rather than in parallel"
+                  :coordinator "claude-75" :brief "~/storage/c67/packets/BRIEF-claude-75-clojure-build.md" :job "invoke-1798551374802-80160-870fcdee"
+                  :limits "one build packet in flight at a time; a packet's own test namespaces only"
+                  :sketch-rows-superseded ["B1 (hole as square: reading B, not Needs to IF)" "A3b (a layer-3 return goes up to the plan layer; only layer 1 returns to Joe, coded)" "A3a B8b (worker = Resolver; judge from the layer above, not the fitter)" "B5 D2 (first-state estimate goes up; status from the file)" "A5b (LifecycleWriteBack, FillByDispatch)" "D3 (LifecycleExitStep, statements from VERIFY on)"]}
+    :hold "LIFTED 2026-12-29T13:34Z, see :hold-lifted. Was: No new Clojure build packets are cut or dispatched. Work already built (P1 P4 P3 merged; A1 A2 on branches) stays; its reviews may finish. The Lean plan was closed at E2; Joe reopened it 2026-12-29T03:22Z for the rows below."
     :source "~/storage/c67/wm-cell-ledger.md (surveys CELL-L1 L2 L3) and ~/storage/codex-64/D-LEAN-FINAL/REPORT.md"
     :rows
     [{:id "G1" :layer "1" :gap "The Lean upper action names the hole the next click works on, and its preference does not depend on the mission or the benefit (LifecycleUpper.lean:96-104,172-173). Nothing in Lean selects a mission by its benefit reading."
