@@ -649,6 +649,23 @@
    :reductions ["The five readings are provisional under claude-67's 2026-12-29 defproject C2a :mission-grain-reading, pending Joe's ruling. Admission supplies scope. An absent :mission/needs list supplies no needs. P1 filled typing stands for realised in-scope wants. Without a table delivery is false."
                 "Only a single R1 benefit with an edge path supplies a link. The mission SHA-256 and the graph edge SHA-256s are read together. No link record is pinned to mission bytes."
                 "No Hazel room. The Clojure tests compare the Lean example sets directly and exercise the P1 reader. A second display of the same sets adds no check."]}
+  {:id :entry-field
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LiveField.lean"
+           :declarations ["admittedUnique" "excludedUnique" "admittedExcludedDisjoint"
+                          "completePublishedField" "fieldPublicationMatches" "exclusionsTyped"]}
+          {:path "DarkTower/WarMachine/SelectionGrounding.lean"
+           :declarations ["FieldFact" "FieldEntry" "ExclusionReason" "fieldConsidered"]}
+          {:path "DarkTower/WarMachine/LifecycleUpper.lean"
+           :declarations ["UpperField" "NeedsWork" "CandidatesAreLive"]}
+          {:path "DarkTower/WarMachine/SelectionMissionNeeds.lean"
+           :declarations ["MissionRow" "Available" "WaitingOn" "MissionWaiting" "Selectable"]}
+          {:path "DarkTower/WarMachine/LifecyclePlanBoundary.lean"
+           :declarations ["missing" "report" "delivered"]}]
+   :preserves "futon2.aif.wm.entry-field/read-field! and field-reading use the full registry union, check P1 against the scanned digest and supply K36 with edge pins from one R1 graph. The field alone supplies selection candidates."
+   :reductions ["Coverage is over the supplied readings. No published field or Lean exclusions are certified. The P1 check is a runtime rule. The provisional C2a readings remain in force. Mission and benefit edge pins are independent."
+                "The result stops at selectable IDs. C2b through C4 still need the mission choice and its handoff."
+                "No Hazel room. The Clojure tests check id conservation, digest disagreement and a single graph read directly."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
