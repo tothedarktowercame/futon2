@@ -1,0 +1,26 @@
+# Supplied count example. Indices 0, 6, 8 are pass, fail, back.
+  The room shows the Lean comparisons, not the engine's tie certificate. #
+let cells = [0,1,2,3,4,5,6,7,8,9,10,11] in
+let counts = fun (fav, scale) ->
+  map(cells, fun i -> scale * (if i == fav then 4 else 1))
+in
+let total = fun xs -> fold_left(xs, fun (acc, x) -> acc + x, 0) in
+let mean = fun xs -> (11, 2 * total(xs)) in
+let a = counts((0, 2)) in
+let b = counts((0, 10)) in
+let updated = case a | x :: tail => (x + 1) :: tail | _ => [] end in
+let n = fun (a, b) ->
+  let (_, da) = mean(a) in let (_, db) = mean(b) in
+  ((11 * (2 * db + 2 * da), 4 * da * db), (11 * (db + 3 * da), 4 * da * db))
+in
+let (na, nb) = n((a, b)) in
+let (ta, tb) = n((b, b)) in
+let (an, ad) = na in let (bn, bd) = nb in
+let l = fun (x, y) -> x /. 15.0 *. log(x /. y) in
+let risk = fun (p, f, r) -> l((p, 4.0)) +. l((f, 1.0)) +. l((r, 1.0)) in
+let same = risk((3.25, 1.0, 1.75)) in
+let back = risk((2.5, 1.0, 2.5)) in
+let reversedA = risk((1.75, 2.5, 1.75)) in
+let reversedB = risk((2.5, 1.75, 1.75)) in
+(mean(a), mean(updated), mean(b), an * bd > bn * ad, ta == tb,
+ same <. back, reversedB +. 33.0 /. 900.0 <. reversedA)
