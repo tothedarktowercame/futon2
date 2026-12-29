@@ -199,6 +199,47 @@
         after-first (:state (trial/step 20 begun first-received))]
     (:state (trial/step 20 after-first second-received))))
 
+(deftest soft-point-is-the-same-as-said
+  (let [initial (trial/begin small-model)]
+    (loop [hard initial soft initial indices [0 1]]
+      (when-let [index (first indices)]
+        (let [message (model/received :soft (mapv #(get % index) (:A small-model)))
+              hard-step (trial/step 20 hard (model/received :said index))
+              soft-step (trial/step 20 soft message)
+              h (:state hard-step) s (:state soft-step)]
+          (is (= :ok (:status hard-step) (:status soft-step)))
+          (is (= (select-keys h [:beliefs :F :G :posterior-enclosure :action])
+                 (select-keys s [:beliefs :F :G :posterior-enclosure :action])))
+          (is (= message (get-in s [:record :rcv (:t soft)])))
+          (is (= (:A small-model) (get-in s [:record :step (:t soft) :A])))
+          (recur h s (next indices)))))))
+
+(deftest malformed-soft-input-refuses-before-stepping
+  (let [state (trial/begin small-model)]
+    (doseq [[received detail] [[{:kind :soft} :fields]
+                               [{:kind :soft :likelihood [1]} :length]
+                               [{:kind :soft :likelihood [1 1 1]} :length]
+                               [{:kind :soft :likelihood [1 -1]} :negative-entry]
+                               [{:kind :soft :likelihood [1 0.5]} :inexact-entry]
+                               [{:kind :soft :likelihood [1 nil]} :missing-entry]]]
+      (let [result (trial/step 8 state received)]
+        (is (= :invalid-soft-likelihood (:reason result)))
+        (is (= detail (:detail result)))
+        (is (identical? state (:state result)))))))
+
+(deftest soft-evidence-does-not-replace-the-forecast-law
+  (let [state (trial/begin small-model)
+        input (model/received :soft [1 1/10])
+        result (trial/step 20 state input)
+        step (get-in result [:state :record :step 0])]
+    (is (= :ok (:status result)))
+    (is (= [15/16 1/16] (first (:belief step))))
+    (is (= [1 1/10] (:likelihood step)))
+    (is (= (:A small-model) (:A step)))
+    (is (= :invalid-record
+           (:reason (trial/check-exact-chain
+                     (-> result :state :record (assoc :stop 0) (assoc-in [:rcv 0 :likelihood] [1])) 0))))))
+
 (deftest step-emits-exact-partial-qsteprecord-and-chain
   (let [state (run-two-steps small-model
                              (model/received :said 0)

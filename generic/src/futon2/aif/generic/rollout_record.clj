@@ -1030,12 +1030,17 @@
                                                        (:valid handed-below))
                                :missing-fields missing)))))))))))))
 
+(defn- likelihood-at [step-input state]
+  (if (= :soft (:received-kind step-input))
+    (get-in step-input [:likelihood state])
+    (get-in step-input [:A state (:obs step-input)])))
+
 (defn- qev [step-input policy-index]
   (let [prior (get (:priorUnder step-input) policy-index)]
     (if (nil? prior)
       0
       (reduce (fn [total state]
-                (+ total (* (get-in step-input [:A state (:obs step-input)])
+                (+ total (* (likelihood-at step-input state)
                             (get prior state))))
               0 (range (count prior))))))
 
@@ -1061,13 +1066,19 @@
                  (conj {:part :first :policy policy-index :field :FBefore})))
              (range (count (:policy step-input)))))))
 
+(defn- soft-step-error [step]
+  (when (= :soft (:received-kind step))
+    (model/soft-error {:kind :soft :likelihood (:likelihood step)} (count (:D step)))))
+
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} check-belief-valid
-  "Transcribe every QBelief conjunct at DELTA. Fin indices are vector
-  positions and all probabilities are exact Q values embedded in R."
+  "Check QBelief at DELTA. For the soft extension, use the retained state
+  likelihood for the evidence and joint instead of the observed A column."
   [step-input delta]
   {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
    :post [(map? %) (boolean? (:valid %))]}
-  (let [n-policies (count (:policy step-input))
+  (if-let [error (soft-step-error step-input)]
+    {:valid false :errors [{:part (:reason error) :detail (:detail error)}]}
+    (let [n-policies (count (:policy step-input))
         errors
         (vec
          (concat
@@ -1096,7 +1107,7 @@
                 (if (and (some? prior) (some? belief-value) (pos? evidence))
                   (mapcat
                    (fn [state]
-                     (let [joint (* (get-in step-input [:A state (:obs step-input)])
+                     (let [joint (* (likelihood-at step-input state)
                                     (get prior state))
                            expected (/ joint evidence)
                            actual (get belief-value state)]
@@ -1122,7 +1133,7 @@
                     :residual (abs (- f-value (- f-before log-evidence)))}]
                   []))))
            (range n-policies))))]
-    {:valid (empty? errors) :errors errors}))
+      {:valid (empty? errors) :errors errors})))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBeliefNothing"} check-belief-nothing
   "Transcribe QBeliefNothing: exact belief=prior, absent logEvidence, and
@@ -1210,8 +1221,7 @@
                      (reduce (fn [largest state]
                                (max largest
                                     (abs (- (get belief-value state)
-                                            (/ (* (get-in step-input
-                                                          [:A state (:obs step-input)])
+                                            (/ (* (likelihood-at step-input state)
                                                   (get prior state))
                                                evidence)))))
                              0 (range (count prior)))
@@ -1283,7 +1293,11 @@
          (vector? observations) (number? beta) (exact-rational? beta) (pos? beta)]
    :post [(map? %)]}
   (let [t (:step step-input)
-        received-kind (:kind (get observations t))
+        received (get observations t)
+        received-kind (:kind received)
+        step-input (cond-> step-input
+                     (= :soft received-kind)
+                     (assoc :received-kind :soft :likelihood (:likelihood received)))
         policies (:policy step-input)
         f-before-results (mapv (fn [policy]
                                  (if (= t 0)

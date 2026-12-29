@@ -102,10 +102,12 @@
                         [{:lo 0 :hi 0} {}] indices)]
       (bounded-result fuel interval))))
 
-(defn- likelihood [model observation-index]
-  {:pre [(map? model) (int? observation-index) (>= observation-index 0)]
+(defn- likelihood [model received]
+  {:pre [(map? model) (map? received)]
    :post [(vector? %)]}
-  (mapv (fn [row] (get row observation-index)) (:A model)))
+  (if (= :soft (:kind received))
+    (:likelihood received)
+    (mapv (fn [row] (get row (:value received))) (:A model))))
 
 (defn- policy-action [policy t]
   {:pre [(vector? policy) (every? int? policy)
@@ -116,7 +118,8 @@
 (defn ^{:spec/lean "DarkTower.AIF.Trial.stepFreeEnergyReceived"} step-free-energy
   "Compute one Received-aware F summand at Fin-indexed step t. For
   Received.nothing, likelihood is one and q=prior, so the cited Lean theorem
-  gives exact zero. Vector indices represent Fin values and ratios represent
+  gives exact zero. :soft uses the same likelihood as the belief update
+  (SoftPerception.lean:320–338). Vector indices represent Fin values and ratios represent
   Q embedded in R."
   [fuel model policy observations t]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
@@ -152,7 +155,7 @@
           (map? current) current
           (zero? t)
           (variational-free-energy fuel
-                                   (likelihood model (:value received))
+                                   (likelihood model received)
                                    (:D model) current)
           :else
           (let [previous (belief/belief-under model policy observations (dec t))]
@@ -163,7 +166,7 @@
               (map? previous) previous
               :else
               (variational-free-energy
-               fuel (likelihood model (:value received))
+               fuel (likelihood model received)
                (belief/predicted-state
                 (get (:B model) (policy-action policy (dec t))) previous)
                current))))))))

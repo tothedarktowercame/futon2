@@ -255,9 +255,28 @@
       (validate-model model))
     (refuse :invalid-model {:value model})))
 
+(defn soft-error
+  "Validate a caller-supplied softLikelihood vector. The model-independent
+  constructor checks its shape and entries. At a model boundary supply
+  the state count as well. A likelihood need not sum to one."
+  [received state-count]
+  (let [likelihood (:likelihood received)
+        detail (cond
+                 (not (and (map? received) (= :soft (:kind received))
+                           (= #{:kind :likelihood} (set (keys received))))) :fields
+                 (not (vector? likelihood)) :not-vector
+                 (or (empty? likelihood)
+                     (and (some? state-count) (not= state-count (count likelihood)))) :length
+                 (some nil? likelihood) :missing-entry
+                 (not-every? exact-number? likelihood) :inexact-entry
+                 (some neg? likelihood) :negative-entry)]
+    (when detail
+      {:status :refused :reason :invalid-soft-likelihood :detail detail})))
+
 (defn ^{:spec/lean "DarkTower.AIF.Received"} received
-  "Construct a Received value. KIND is :said, :could-not-say, or :nothing.
-  :said requires a supplied observation VALUE."
+  "Construct a Received value. :said takes an observation index. The runtime
+  extension :soft takes a state likelihood vector (SoftPerception.lean:75).
+  :could-not-say and :nothing take no value."
   ([kind] {:pre [(keyword? kind)] :post [(map? %)]} (received kind nil))
   ([kind value]
    {:pre [(keyword? kind)] :post [(map? %)]}
@@ -265,18 +284,22 @@
      (= kind :said) (if (and (int? value) (>= value 0))
                       {:kind :said :value value}
                       (refuse :invalid-received {:kind kind :value value}))
+     (= kind :soft) (let [entry {:kind :soft :likelihood value}]
+                      (or (soft-error entry nil) entry))
      (= kind :could-not-say) {:kind :could-not-say}
      (= kind :nothing) {:kind :nothing}
      :else (refuse :invalid-received {:kind kind :value value}))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Received"} received?
-  "True exactly for the three plain-data Received representations."
+  "Check the plain-data representation. A soft likelihood's length is
+  checked against the state count when the model is available."
   [x]
   {:pre [(some? x)] :post [(or (= true %) (= false %))]}
   (and (map? x)
        (cond
          (= (:kind x) :said) (and (= #{:kind :value} (set (keys x)))
                                   (int? (:value x)) (>= (:value x) 0))
+         (= (:kind x) :soft) (nil? (soft-error x nil))
          (= (:kind x) :could-not-say) (= #{:kind} (set (keys x)))
          (= (:kind x) :nothing) (= #{:kind} (set (keys x)))
          :else false)))

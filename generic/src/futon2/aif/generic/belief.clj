@@ -10,7 +10,8 @@
   (DarkTower/AIF/PolicyRollout.lean:38-46,114-116).
 
   The latter definitions are generic arithmetic despite their source path;
-  this namespace gives them no domain-specific meaning.")
+  this namespace gives them no domain-specific meaning."
+  (:require [futon2.aif.generic.model :as model]))
 
 (defn- distribution? [xs n]
   (and (vector? xs) (= n (count xs))
@@ -107,6 +108,15 @@
         value))
       nil)))
 
+(defn- soft-update
+  "SoftPerception.lean:105–113. The supplied likelihood is already
+  evaluated on the message. Zero evidence gives no posterior."
+  [likelihood prediction]
+  (let [joint (mapv *' likelihood prediction)
+        evidence (reduce +' joint)]
+    (when (pos? evidence)
+      (mapv #(/ % evidence) joint))))
+
 (defn- belief-with-fuel
   [fuel model policy observations step p]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
@@ -125,6 +135,11 @@
         (= :nothing (:kind received))
         (belief-with-fuel (dec fuel) model policy observations (inc step) predicted)
 
+        (= :soft (:kind received))
+        (or (model/soft-error received (count predicted))
+            (belief-with-fuel (dec fuel) model policy observations (inc step)
+                              (soft-update (:likelihood received) predicted)))
+
         (= :said (:kind received))
         (let [o (observation-index model received)]
           (if (some? o)
@@ -140,7 +155,8 @@
         :else {:status :refused :reason :invalid-received :detail received}))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnderReceived"} belief-under
-  "Belief after observations 0..t. :nothing retains the prediction; impossible
+  "Belief after observations 0..t. :nothing retains the prediction. :soft
+  uses the supplied likelihood (SoftPerception.lean:313–318). Impossible
   evidence returns nil and remains nil later, matching Option.bind."
   [model policy observations t]
   {:pre [(map? model) (vector? policy) (vector? observations)

@@ -419,6 +419,18 @@
    :reductions ["Pure supplied inputs. The caller provides the start, partial build, verdicts and state-dependent reader distributions. There is no live plan turn record."
                 "The constructor refuses a missing or unexpected verdict when its timing gives zero mass. Could-not-say is a present verdict."
                 "No Hazel room. The Clojure tests check the transition sequences, exact likelihoods and zero-mass cases directly. A second display of the same values adds no check."]}
+  {:id :generic-soft-evidence
+   :hazel nil
+   :lean [{:path "DarkTower/AIF/SoftPerception.lean"
+           :declarations ["softLikelihood" "softEvidence" "softUpdate" "softLikelihood_point"
+                          "softUpdate_point" "Trial.softBeliefUnder" "Trial.softStepFreeEnergy"
+                          "Trial.softFreeEnergy" "Trial.gFrom"]}
+          {:path "DarkTower/WarMachine/SituatedPlanScores.lean"
+           :declarations ["PlanScores" "SituatedPlanScores.belief" "SituatedPlanScores.freeEnergy"]}]
+   :preserves "The generic :soft received form supplies a state likelihood vector for belief and F. G continues to predict through A. Zero evidence gives no belief and top F. The run checker binds the stored likelihood to the received message."
+   :reductions ["The caller evaluates the product of K(s,ω) raised to ξ(ω) before entry. The engine requires an exact nonnegative vector, one value per state. For a point message this is a K column."
+                "The soft record checks are a runtime extension. The hard Received record soundness claim does not cover this extension. No observation count is attributed to a soft message."
+                "No Hazel room. The generic tests compare the exact posterior and F and G enclosures at two steps and check replay against altered likelihoods."]}
   {:id :plan-situated-model
    :hazel nil
    :lean [{:path "DarkTower/AIF/CascadeBuild.lean"

@@ -148,6 +148,18 @@
     (is (every? #(= 0 %) (:FBefore emitted)))
     (is (not-any? #{:FBefore :logEvidence :F :G} (:missing-fields emitted)))))
 
+(deftest soft-evidence-log-and-bayes-check
+  (let [message (model/received :soft [1/2 1/4])
+        {:keys [model step]} (first-step arithmetic-model message)
+        emitted (attach-complete 8 model step [message] 1)]
+    (is (= [6/7 1/7] (first (:belief emitted))))
+    (is (= 7/16 (get-in emitted [:logEvidenceCertificates 0 :value])))
+    (is (:valid (rollout/check-belief-valid emitted (:delta-step emitted))))
+    (is (false? (:valid (rollout/check-belief-valid
+                         (dissoc emitted :likelihood) (:delta-step emitted)))))
+    (is (false? (:valid (rollout/check-belief-valid
+                         (assoc emitted :likelihood [1 1]) (:delta-step emitted)))))))
+
 (deftest nothing-keeps-cumulative-f-and-no-log-evidence
   (let [said (model/received :said 0)
         nothing (model/received :nothing)

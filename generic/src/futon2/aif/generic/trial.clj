@@ -100,23 +100,23 @@
 
 (defn- partial-step-record [state received t priors beliefs]
   (let [validated (:model state)]
-    {:step t
-     :A (:A validated)
-     :B (:B validated)
-     :D (:D validated)
-     :W (:novelty validated)
-     :C (preference-table validated)
-     :E (recorded-habits (get-in validated [:E :weights])
-                       (contains? validated :counts-source))
-     :beta0 (:beta-prior validated)
-     :policy (:policies state)
-     ;; QBeliefNothing never reads obs. Fin nO is inhabited because model
-     ;; validation requires a nonempty observation support, so index 0 is the
-     ;; explicit unused sentinel for Received.nothing.
-     :obs (if (= :said (:kind received)) (:value received) 0)
-     :priorUnder priors
-     :belief beliefs
-     :missing-fields partial-step-missing-fields}))
+    (cond-> {:step t
+             :A (:A validated)
+             :B (:B validated)
+             :D (:D validated)
+             :W (:novelty validated)
+             :C (preference-table validated)
+             :E (recorded-habits (get-in validated [:E :weights])
+                                 (contains? validated :counts-source))
+             :beta0 (:beta-prior validated)
+             :policy (:policies state)
+             ;; Only :said reads obs. The other kinds retain an unused index 0.
+             :obs (if (= :said (:kind received)) (:value received) 0)
+             :priorUnder priors
+             :belief beliefs
+             :missing-fields partial-step-missing-fields}
+      (= :soft (:kind received))
+      (assoc :received-kind :soft :likelihood (:likelihood received)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
   "Create a generic trial state from a direct model or exact QCounts before
@@ -174,6 +174,10 @@
 
     (not (= :active (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
+
+    (and (= :soft (:kind received))
+         (model/soft-error received (count (get-in state [:model :states]))))
+    (assoc (model/soft-error received (count (get-in state [:model :states]))) :state state)
 
     (not (model/received? received))
     {:status :refused :reason :invalid-received :detail received :state state}
@@ -377,7 +381,7 @@
   (let [stored (stored-errors record)
         same (same-errors record)
         chain (chain-errors record delta)
-        errors (vec (concat stored same chain))
+        errors (vec (concat stored same chain (run-record/soft-record-errors record)))
         present-steps (filterv some? (:step record))
         rollout-checked? (and (seq present-steps)
                               (every? (fn [step-record]
@@ -504,14 +508,16 @@
                             :QLearn (:QLearn counts-verdict)
                             :QCountsValid (:QCountsValid counts-verdict)
                             :errors (:errors counts-verdict)}))]
-      (if (and (= :valid (:run verdict))
+      (if (and (not-any? #(= :soft (:kind %)) (:rcv record))
+               (= :valid (:run verdict))
                (= :valid (get-in verdict [:counts :QCountsValid])))
         (assoc verdict :reads-as "TrialRecord.Valid at 3δ"
                :soundness "DarkTower.AIF.QTrialRecord.check_sound")
         verdict))
     (let [errors (if (map? record)
-                 (structural-record-errors record)
-                 [{:clause :record-fields :value record}])
+                   (concat (structural-record-errors record)
+                           (run-record/soft-record-errors record))
+                   [{:clause :record-fields :value record}])
           checked (if (map? record) (checked-lean-clauses record) #{})]
       (if (seq errors)
         {:status :refused :reason :invalid-record :errors (vec errors)
