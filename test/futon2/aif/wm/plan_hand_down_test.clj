@@ -4,6 +4,7 @@
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
+            [futon2.aif.wm.plan-ascent :as ascent]
             [futon2.aif.wm.plan-habit-descent :as descent]
             [futon2.aif.wm.plan-hand-down :as hand]
             [futon2.aif.wm.plan-observation :as observation]))
@@ -45,12 +46,17 @@
         trial (:trial choice)
         q0 (get-in trial [:model :D])
         first-belief (first (:beliefs trial))
-        fixed (assoc (vec (repeat 12 0)) 0 1)]
+        fixed (assoc (vec (repeat 36 0)) 0 1)]
     (is (= {#{} 1 #{"four"} 1 #{"nine"} 2} (:handed result)))
-    (is (= (get-in choice [:models #{} :predicted]) q0 first-belief))
+    (is (= q0 first-belief))
+    (is (= (get-in choice [:models #{} :predicted]) (ascent/cell-marginal (:model trial) q0)))
     (is (identical? q0 (get-in trial [:record :step 0 :D])))
     (is (identical? q0 (get-in trial [:record :step 0 :priorUnder 0])))
-    (is (= (vec (concat (repeat 8 1/92) (repeat 4 21/92))) q0))
+    (is (= (vec (mapcat #(if (empty? %)
+                           (concat (repeat 8 1/92) (repeat 4 21/92))
+                           (repeat 12 0))
+                         (get-in trial [:model :actions])))
+           q0))
     (is (not= fixed q0))))
 
 (deftest uniform-mixed-mass-without-normalization
@@ -74,7 +80,7 @@
         q0 (get-in active [:model :D])]
     (is (= {#{} 1 #{"four"} 1 #{"nine"} 1} (:handed result)))
     (is (= (choice/choice table (:pin down) (:handed down) (:columns (choice/replay table pair))) (dissoc result :handed)))
-    (is (= (get-in result [:models #{} :predicted]) q0))
+    (is (= (get-in result [:models #{} :predicted]) (ascent/cell-marginal (:model active) q0)))
     (is (identical? q0 (get-in active [:record :step 0 :D])))
     (is (= (:pin down) (:pin (::choice/source (meta result)))))))
 

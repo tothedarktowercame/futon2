@@ -9,7 +9,8 @@
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-observation-test :as copies]
             [futon2.aif.wm.lifecycle-hole-step :as step]
-            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
+            [futon2.aif.wm.plan-ascent :as ascent]))
 
 (def cases [[0 :low 8] [60000 :medium 9] [300000 :high 10] [2000000 :over-budget 11]])
 
@@ -47,7 +48,8 @@
             (is (= #{} (:enacted result)))
             (is (= [{:kind :nothing} {:kind :said :value index}] (get-in result [:record :rcv])))
             (is (= (assoc (vec (repeat 12 0)) index 1)
-                   (get-in result [:record :step 1 :stateEstimate])))))))))
+                   (ascent/cell-marginal (get-in decision [:trial :model])
+                                         (get-in result [:record :step 1 :stateEstimate]))))))))))
 
 (defn refusals [table pin attempt record]
   (let [r (receipt 0)]

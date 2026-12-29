@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.plan-ascent-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.trial :as trial]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-enaction :as enaction]
@@ -90,8 +91,10 @@
 (defn prior-posterior
   "LifecycleHoleAscentNothing.posterior and numbers. At t=1 G is zero
   and exp(-F) is the likelihood. Use the actual K3 habit and columns."
-  [{:keys [actions B E]} index]
-  (let [weights (mapv #(* %1 (get-in %2 [0 index])) (:weights E) B)
+  [{:keys [actions B E observations]} index]
+  (let [weights (mapv (fn [i weight]
+                        (* weight (get-in B [i 0 (+ (* i (count observations)) index)])))
+                      (range) (:weights E))
         total (reduce + weights)]
     (zipmap actions (map #(/ % total) weights))))
 
@@ -101,13 +104,24 @@
         model (get-in lower [:decision :trial :model])
         index (get-in lower [:checked :index])
         by-owner (fn [[unit mass]] [(get (:owners catalogue) (first unit)) mass])
-        result (apply ascent/ascend inputs)]
+        result (apply ascent/ascend inputs)
+        finished (trial/step (:fuel settings/settings) (get-in lower [:decision :trial])
+                             {:kind :said :value index})
+        posterior (get-in finished [:state :posterior-enclosure :posterior])
+        estimate (get-in lower [:finish :step 1 :stateEstimate])
+        expected {"A4" 16/23 "A9" 6/23 nil 1/23}]
     (is (= [:passing-witness :medium] (get-in lower [:checked :cell])))
     (is (= 1 index))
-    (is (= (:D model) (get-in lower [:decision :models #{} :predicted])))
+    (is (= (ascent/cell-marginal model (:D model)) (get-in lower [:decision :models #{} :predicted])))
+    (is (= 36 (count estimate)))
+    (is (= (assoc (vec (repeat 12 0)) index 1) (ascent/cell-marginal model estimate)))
+    (is (= (get-in lower [:finish :step 1 :posterior])
+           (mapv #(reduce + %) (partition 12 estimate))))
+    (is (= 3 (count posterior)))
+    (doseq [[unit {:keys [lo hi]}] (map vector (:actions model) posterior)]
+      (is (<= lo (expected (get (:owners catalogue) (first unit))) hi)))
     (is (= [1 1 1] (get-in model [:E :weights])))
-    (is (= {"A4" 16/23 "A9" 6/23 nil 1/23}
-           (into {} (map by-owner) (prior-posterior model index))))
+    (is (= expected (into {} (map by-owner) (prior-posterior model index))))
     (is (= {:kind :point :finish (conj start fourth)} (:message result)))
     (is (= [:passing-witness :medium] (get-in result [:checks :point-cell])))))
 
@@ -143,7 +157,7 @@
     (is (= :non-point-estimate (reason (assoc lower :estimate mixed))))
     (is (= :non-point-estimate
            (reason (assoc-in lower [:finish :step 1 :stateEstimate]
-                             (assoc (vec (repeat 12 0)) 2 1/2 6 1/2)))))
+                             (assoc (vec (repeat 24 0)) 2 1/2 18 1/2)))))
     (is (= :unchecked-cell (reason (assoc-in lower [:checked :index] 0))))
     (is (= :missing-after-bytes
            (:reason (ascent/ascend catalogue before (dissoc after :bytes) lower))))

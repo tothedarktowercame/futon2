@@ -6,7 +6,8 @@
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-observation-test :as copies]
             [futon2.aif.wm.lifecycle-hole-step :as step]
-            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
+            [futon2.aif.wm.plan-ascent :as ascent]))
 
 (deftest supported-cells-continue-the-exact-trial
   (copies/with-dispatch
@@ -48,7 +49,8 @@
                 (is (= 1 (:stop record)))
                 (is (= [first-input said] (:rcv record)))
                 (is (= (assoc (vec (repeat (count (:observations provisional/settings)) 0)) index 1)
-                       (get-in record [:step 1 :stateEstimate])))
+                       (ascent/cell-marginal (get-in decision [:trial :model])
+                                             (get-in record [:step 1 :stateEstimate]))))
                 (is (some? (:state result)))
                 (when-let [finished-state (:state result)]
                   (is (= :trial-not-active (:reason (engine-step fuel finished-state said)))))))))))))
@@ -63,7 +65,9 @@
               result (:record (step/observe-and-finish decision checked))]
           (is (= 11 (:index checked)))
           (is (= {:kind :said :value (:index checked)} (get-in result [:rcv 1])))
-          (is (= 1 (get-in result [:step 1 :stateEstimate (:index checked)]))))))))
+          (is (= 1 (get (ascent/cell-marginal (get-in decision [:trial :model])
+                                          (get-in result [:step 1 :stateEstimate]))
+                         (:index checked)))))))))
 
 (deftest requires-a-single-attempt-and-a-checked-observation
   (copies/with-dispatch

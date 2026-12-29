@@ -12,7 +12,8 @@
             [futon2.aif.wm.lifecycle-hole-observation :as observation]
             [futon2.aif.wm.lifecycle-hole-step :as step]
             [futon2.aif.wm.lifecycle-write-back :as write]
-            [futon2.aif.wm.lifecycle-write-back-test :as copies])
+            [futon2.aif.wm.lifecycle-write-back-test :as copies]
+            [futon2.aif.wm.plan-ascent :as ascent])
   (:import [java.nio.file Files]))
 
 (defn- live-hashes []
@@ -96,12 +97,16 @@
               (is (= (:exits before) (get-in result [:after :exits])))))
         result))))
 
+(defn last-cell-mass [result]
+  (ascent/cell-marginal (get-in result [:decision :trial :model])
+                        (get-in result [:finish :step 1 :stateEstimate])))
+
 (deftest observed-chain-uses-one-decision-and-one-receipt
   (doseq [[seen index posterior] [[fixture/passing 0 9/10] [fixture/mismatch 6 1/10]]]
     (let [result (run-chain fixture/nine seen)]
       (is (= {:kind :verdict :hole-id "A9" :value (:value seen)} (:up result)))
       (is (= index (get-in result [:checked :index]) (get-in result [:finish :rcv 1 :value])))
-      (is (= (assoc (vec (repeat 12 0)) index 1) (get-in result [:finish :step 1 :stateEstimate])))
+      (is (= (assoc (vec (repeat 12 0)) index 1) (last-cell-mass result)))
       (is (= {:status :ok :hole-id "A9" :prior 1/2 :posterior posterior} (:claim result))))))
 
 (defn tied-chain [text]
@@ -117,7 +122,7 @@
         (is (identical? decision (:decision result)))
         (is (= (:unit decision) (:unit record) (:enacted result)))
         (is (= :ok (get-in result [:write :status])))
-        (is (= 1 (get-in result [:finish :step 1 :stateEstimate 0])))
+        (is (= 1 (first (last-cell-mass result))))
         (is (= {:status :ok :prior 3/4 :posterior 27/28 :hole-id (:hole-id seen)}
                (:claim result)))
         (is (= (get-in decision [:trial :action])
@@ -147,14 +152,14 @@
       (is (= #{} (:enacted returned)))
       (is (= receipt (get-in returned [:checked :receipt])))
       (is (= index (get-in returned [:finish :rcv 1 :value])))
-      (is (= 1 (get-in returned [:finish :step 1 :stateEstimate index])))
+      (is (= 1 (get (last-cell-mass returned) index)))
       (is (= {:status :ok :prior priors :posterior priors} (:claim returned)))
       (is (= (get-in returned [:before :holes]) (get-in returned [:after :holes])))
       (is (= (get-in returned [:before :exits]) (get-in returned [:after :exits])))))
   (let [medium (run-chain fixture/nine (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))]
     (is (= #{:nine} (:enacted medium)))
     (is (= 1 (get-in medium [:finish :rcv 1 :value])))
-    (is (= [0 1 0 0 0 0 0 0 0 0 0 0] (get-in medium [:finish :step 1 :stateEstimate])))
+    (is (= [0 1 0 0 0 0 0 0 0 0 0 0] (last-cell-mass medium)))
     (is (= 9/10 (get-in medium [:claim :posterior])))
     (is (= :filled (get-in medium [:after :holes 8 :typing :kind])))))
 

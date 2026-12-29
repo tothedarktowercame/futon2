@@ -60,7 +60,7 @@
   (unit-model table pin (candidates/candidates table pin handed) unit columns))
 
 (defn risk
-  "KL against the normalized provisional counts, as a rational enclosure."
+  "KL against the preference, before the engine subtracts novelty."
   [fuel attempt-model]
   (when-let [predicted (:predicted attempt-model)]
     (trans/kl fuel predicted (provisional/preference))))
@@ -71,25 +71,69 @@
   (when score
     (posterior/policy-weight fuel (get handed unit 0) beta {:lo 0 :hi 0} score)))
 
-(defn- trial-input [units models handed]
+(defn- owner-column [models columns unit]
+  (let [hole (get-in models [unit :hole])]
+    (get columns (if hole #{hole} #{}))))
+
+(defn- trial-input
+  "LifecycleHoleCellNovelty.learnTrial and noveltyLaw. Each unit in K2
+  action order owns one block of states in K4 observation order. B repeats
+  the chosen block for every source. A projects the cell. D starts on return."
+  [units models handed columns]
   (let [{:keys [observations beta delta-beta]} provisional/settings
-        n (count observations)
-        pref (provisional/preference)]
-    {:states observations :observations observations :actions units
-     :A (mapv (fn [s] (mapv #(if (= s %) 1 0) observations)) observations)
-     :B (mapv #(vec (repeat n (:predicted (models %)))) units)
-     :D (:predicted (models #{}))
+        states (vec (for [unit units cell observations] [unit cell]))
+        n (count states)
+        pref (provisional/preference)
+        block (fn [unit]
+                (vec (mapcat #(if (= % unit)
+                                (:predicted (models unit))
+                                (repeat (count observations) 0))
+                             units)))
+        novelty (vec (mapcat (fn [unit]
+                               (let [column (owner-column models columns unit)
+                                     total (reduce + column)]
+                                 (map #(/ (- (/ 1 %) (/ 1 total)) 2) column)))
+                             units))]
+    {:states states :observations observations :actions units
+     :A (mapv (fn [[_ cell]] (mapv #(if (= cell %) 1 0) observations)) states)
+     :B (mapv #(vec (repeat n (block %))) units)
+     :D (block #{})
      :C [pref pref] :preference-extension :repeat-last
      :E {:policies (generic/enumerate-policies units 1)
          :weights (mapv #(get handed % 0) units)}
-     :novelty (vec (repeat n (vec (repeat n 0))))
+     :novelty (vec (repeat (count observations) novelty))
      :horizon 1 :beta-prior beta :delta-beta delta-beta}))
+
+(defn- certify-columns
+  "LifecycleHoleCellNoveltyAscent.tie and selected. Compare all undominated
+  leaders. Equal G also needs equal habit weights to certify equal masses.
+  Preserve the engine result for any unresolved competitor."
+  [active units models columns handed]
+  (let [{:keys [status actions candidates reason] :as action} (:action active)
+        leaders (case status
+                  :selected-tied actions
+                  :indeterminate (when (= :action-masses-overlap reason) candidates)
+                  nil)
+        signature (fn [i]
+                    (let [unit (units i)]
+                      [(:predicted (models unit))
+                       (reduce + (owner-column models columns unit))
+                       (get handed unit 0)]))]
+    (if (and (> (count leaders) 1) (apply = (map signature leaders)))
+      (let [certified {:status :selected-tied :actions leaders :masses (:masses action)
+                       :witness :equal-columns :tie-certificate :equal-columns}]
+        ;; Record assembly needs a certified action at step zero. Retain the
+        ;; original comparison separately from the K3 certificate it consumes.
+        (-> active
+            (assoc :engine-selection action :action certified)
+            (assoc-in [:record :step 0 :engine-action] certified)))
+      active)))
 
 (defn- selected [unit witness]
   {:status :selected :witness witness :unit unit
    :action (if (empty? unit) :return :attempt)})
 
-(defn- decision [table models units {:keys [status action actions candidates witness reason]}]
+(defn- decision [table models units {:keys [status action actions candidates witness reason tie-certificate]}]
   (case status
     :selected (selected (units action) witness)
     :selected-tied
@@ -99,7 +143,8 @@
           ;; between aliases of the same hole.
           rank #(get order (get-in models [% :hole]) (count order))
           unit (first (sort-by rank tied))]
-      (assoc (selected unit witness) :tied tied :tie-rule :file-order))
+      (cond-> (assoc (selected unit witness) :tied tied :tie-rule :file-order)
+        tie-certificate (assoc :tie-certificate tie-certificate)))
     :indeterminate {:status status :reason reason :candidates (mapv units candidates)}))
 
 (defn choice
@@ -118,12 +163,13 @@
       {:status :refused :reason (if (some #(= :no-replayed-column (:reason %)) (vals refused))
                                  :no-replayed-column :unmodelled-candidate)
        :refused refused}
-      (let [started (trial/begin (trial-input units models handed))
+      (let [started (trial/begin (trial-input units models handed columns))
             result (if (= :ok (:status started))
                      (trial/step (:fuel provisional/settings) started {:kind :nothing})
                      started)]
         (if (= :ok (:status result))
-          (let [{:keys [action G precision] :as active} (:state result)
+          (let [{:keys [action G precision] :as active}
+                (certify-columns (:state result) units models columns handed)
                 selected (decision table models units action)
                 zero-masses (into {} (for [[unit w] handed :when (zero? w)]
                                        [unit {:lo 0 :hi 0}]))]
