@@ -22,5 +22,12 @@ let same = risk((3.25, 1.0, 1.75)) in
 let back = risk((2.5, 1.0, 2.5)) in
 let reversedA = risk((1.75, 2.5, 1.75)) in
 let reversedB = risk((2.5, 1.75, 1.75)) in
+# Separate start column for q = 3/4, in eighths. The bare counts
+  receive one eighth each; a pass at medium adds eight eighths. #
+let bare = map(cells, fun i -> if i < 4 then 15 else if i < 8 then 5 else 0) in
+let floored = map(bare, fun x -> x + 1) in
+let forecast = map(floored, fun x -> (x, total(floored))) in
+let learned = map(zip(cells, floored), fun (i, x) -> if i == 1 then x + 8 else x) in
 (mean(a), mean(updated), mean(b), an * bd > bn * ad, ta == tb,
- same <. back, reversedB +. 33.0 /. 900.0 <. reversedA)
+ same <. back, reversedB +. 33.0 /. 900.0 <. reversedA,
+ (bare, floored, total(floored), forecast, learned))

@@ -128,14 +128,16 @@
     (is (= (select-keys (:decision original) [:masses :risks])
            (select-keys (:decision swapped) [:masses :risks])))))
 
-(deftest return-and-unsupported-cost
+(deftest return-and-medium-cost
   (let [returned (run-chain fixture/only-return nil)
         medium (run-chain fixture/nine (assoc fixture/passing :tokens (:medium fixture/tokens-by-cost)))]
     (is (= {:kind :returned} (:up returned)))
     (is (nil? (:checked returned)))
     (is (not (contains? returned :claim)))
     (is (= {:status :refused :reason :return-step-unruled} (:finish returned)))
-    (is (= {:status :refused :reason :all-policy-weights-zero} (:finish medium)))
+    (is (= #{:nine} (:enacted medium)))
+    (is (= 1 (get-in medium [:finish :rcv 1 :value])))
+    (is (= [0 1 0 0 0 0 0 0 0 0 0 0] (get-in medium [:finish :step 1 :stateEstimate])))
     (is (= 9/10 (get-in medium [:claim :posterior])))
     (is (= :filled (get-in medium [:after :holes 8 :typing :kind])))))
 

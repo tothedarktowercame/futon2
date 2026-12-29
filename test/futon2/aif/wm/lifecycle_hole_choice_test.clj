@@ -6,6 +6,7 @@
             [futon2.aif.generic.transcendental :as trans]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
+            [futon2.aif.wm.lifecycle-hole-counts-test :as counts-test]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as examples]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
@@ -42,10 +43,10 @@
         aliases (assoc pin :owner (constantly "A4"))]
     (is (= 12 (count (set (:observations provisional/settings)))))
     (is (= ["A4" "A9" nil] (mapv :hole [four nine returning])))
-    (doseq [[m law] [[four {[:passing-witness :low] 3/4 [:recorded-mismatch :high] 1/4}]
-                     [nine {[:passing-witness :low] 1/4 [:recorded-mismatch :high] 3/4}]
-                     [returning {[nil :low] 1}]]]
-      (is (= (mapv #(get law % 0) (:observations provisional/settings)) (:predicted m)))
+    (doseq [[m law] [[four [4/23 3/46 1/92]]
+                     [nine [3/46 4/23 1/92]]
+                     [returning [1/92 1/92 21/92]]]]
+      (is (= (mapcat #(repeat 4 %) law) (:predicted m)))
       (is (= 1 (reduce + (:predicted m)))))
     (is (not= (:predicted four) (:predicted nine)))
     (is (= four (choice/model post aliases habit #{:nine})))
@@ -55,27 +56,30 @@
     (is (nil? (choice/risk (:fuel provisional/settings) (model #{:four :nine}))))
     (is (nil? (choice/weight (:fuel provisional/settings) (:beta provisional/settings) habit #{:four :nine} nil)))))
 
-(defn- lean-g [q]
-  (trans/add-interval
-   (trans/scale-interval q (trans/ln-interval (:fuel provisional/settings) (/ q 4/15)))
-   (trans/scale-interval (- 1 q) (trans/ln-interval (:fuel provisional/settings) (/ (- 1 q) 1/15)))))
-
 (deftest risks-match-the-lean-formulas
   (let [{:keys [post pin]} (fixture readings)
         {:keys [models risks]} (choice/choice post pin equal)
         four (risks #{:four}) nine (risks #{:nine}) returning (risks #{})]
-    (doseq [[unit expected] [[#{:four} (lean-g 3/4)]
-                             [#{:nine} (lean-g 1/4)]
-                             [#{} (trans/ln-interval (:fuel provisional/settings) 15)]]]
-      (let [actual (risks unit)
+    (doseq [[unit terms] [[#{:four} [[4/23 15/23] [12/23 60/23] [6/23 45/46] [1/23 15/92]]]
+                          [#{:nine} [[3/46 45/184] [9/46 45/46] [16/23 60/23] [1/23 15/92]]]
+                          [#{} [[1/92 15/368] [7/92 15/92] [21/23 315/92]]]]]
+      (let [expected (counts-test/log-sum terms)
             direct (choice/risk (:fuel provisional/settings) (models unit))]
-        (is (= (select-keys direct [:lo :hi]) (select-keys actual [:lo :hi])))
-        (is (<= (:lo actual) (:lo expected) (:hi expected) (:hi actual)))
-        (is (< (- (:hi actual) (:lo actual)) 1/1000000000000000000))))
+        (is (<= (:lo direct) (:lo expected) (:hi expected) (:hi direct)))
+        (is (= (select-keys direct [:lo :hi]) (select-keys (risks unit) [:lo :hi])))
+        (is (< (- (:hi direct) (:lo direct)) 1/1000000000000000000))))
     (is (< (:hi four) (:lo nine) (:hi nine) (:lo returning)))
-    (is (= (select-keys returning [:lo :hi])
-           (select-keys (choice/risk (:fuel provisional/settings) (choice/attempt {:id "A4" :belief 0})) [:lo :hi])))
-    (is (< (:hi (choice/risk (:fuel provisional/settings) (choice/attempt {:id "A4" :belief 1}))) (:lo returning)))))
+    (let [gap (trans/add-interval nine (trans/negate-interval four))
+          expected (counts-test/log-sum [[5/46 4]])]
+      (is (<= (:lo gap) (:lo expected) (:hi expected) (:hi gap))))))
+
+(deftest attempt-and-return-read-the-settings-cost-mass
+  (let [{:keys [post pin]} (fixture readings)
+        mass {:low 1/2 :medium 1/4 :high 1/8 :over-budget 1/8}]
+    (with-redefs [provisional/settings (assoc provisional/settings :cost-mass mass)]
+      (let [models (:models (choice/choice post pin equal))]
+        (is (= [31/92 4/23 17/184 17/184] (take 4 (:predicted (models #{:four})))))
+        (is (= [41/92 21/92 11/92 11/92] (take-last 4 (:predicted (models #{})))))))))
 
 (deftest preference-cell-changes-the-risk
   (let [{:keys [post pin]} (fixture readings)
@@ -89,7 +93,7 @@
         (is (= (select-keys direct [:lo :hi]) (select-keys after [:lo :hi])))))))
 
 (deftest choice-examples
-  ;; G(1/4) - G(3/4) = log(2), so Lean's exp(difference) + 1 is exactly 3.
+  ;; The supplied weight of three exceeds exp(5/46 * log(4)).
   (doseq [[label claims handed winner]
           [["chosen" readings equal #{:four}]
            ["swapped" {"A4" 1/4 "A9" 3/4} equal #{:nine}]
@@ -139,20 +143,28 @@
           (is (< (get-in result [:masses #{} :hi]) (get-in result [:masses #{:four} :lo]))))))))
 
 (deftest attempt-precedes-return-only-on-a-certified-tie
-  (let [{:keys [post pin]} (fixture {"A4" 0})
+  (let [{:keys [post pin]} (fixture readings)
         units [#{} #{:four}]
         handed (zipmap units [1 1])
         result (choice/choice post pin handed)
         certificate (action/select-action (vec (repeat 2 {:lo 1/2 :hi 1/2})))
         projected (#'choice/decision post (:models result) units certificate)]
-    ;; Equal risk at q = 0 leaves different G signatures and overlapping boxes.
-    (is (= :indeterminate (:status result)))
-    (is (= :action-masses-overlap (:reason result)))
-    (is (not-any? #(contains? result %) [:unit :tied :tie-rule]))
+    (is (= #{:four} (:unit result)))
+    (is (not-any? #(contains? result %) [:tied :tie-rule]))
     (is (= :exact-equal-masses (:witness certificate)))
     (is (= #{:four} (:unit projected)))
     (is (= units (:tied projected)))
     (is (= :file-order (:tie-rule projected)))))
+
+(deftest invalid-and-degenerate-beliefs-refuse-the-candidate
+  (doseq [[q reason] [[0 :degenerate-hole-belief] [1 :degenerate-hole-belief]
+                      [-1/4 :invalid-hole-belief] [5/4 :invalid-hole-belief]
+                      [0.5 :invalid-hole-belief]]]
+    (let [{:keys [post pin]} (fixture {"A4" q})
+          refusal {:status :refused :reason reason :hole-id "A4"}]
+      (is (= refusal (choice/model post pin habit #{:four})))
+      (is (= {:status :refused :reason :unmodelled-candidate :refused {#{:four} refusal}}
+             (choice/choice post pin habit))))))
 
 (deftest written-belief-is-the-only-claim
   (let [{:keys [post pin]} (fixture {})
@@ -161,7 +173,7 @@
         absent (update-in post [:holes 3] dissoc :belief)
         refusal {:status :refused :reason :no-hole-belief :hole-id "A4"}]
     (is (= 1/2 (get-in post [:holes 3 :belief])))
-    (is (= 1/2 (get (zipmap (:observations provisional/settings) (:predicted model)) [:passing-witness :low])))
+    (is (= (mapcat #(repeat 4 %) [11/92 11/92 1/92]) (:predicted model)))
     (is (= refusal (choice/model absent pin habit unit)))
     (is (= {unit refusal} (:refused (choice/choice absent pin equal))))
     (is (nil? (choice/risk (:fuel provisional/settings) refusal)))))
@@ -174,7 +186,12 @@
           row (:holes table)
           :when (candidates/workable? (:holes table) row)]
     (let [model (choice/attempt row)]
-      (if (contains? row :belief)
-        (is (= (:belief row) (get (zipmap (:observations provisional/settings) (:predicted model))
-                                  [:passing-witness :low])))
-        (is (= :no-hole-belief (:reason model)))))))
+      (cond
+        (nil? (:belief row)) (is (= :no-hole-belief (:reason model)))
+        (#{0 1} (:belief row)) (is (= :degenerate-hole-belief (:reason model)))
+        :else
+        (let [{:keys [start-strength start-floor cost-mass observations]} provisional/settings
+              low (get (zipmap observations (:predicted model)) [:passing-witness :low])]
+          (is (= (/ (+ (* start-strength (:belief row) (:low cost-mass)) start-floor)
+                    (+ start-strength (* 12 start-floor)))
+                 low)))))))

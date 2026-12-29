@@ -52,6 +52,47 @@
 (defn- encloses? [actual expected]
   (<= (:lo actual) (:lo expected) (:hi expected) (:hi actual)))
 
+(defn log-sum [terms]
+  (reduce trans/add-interval
+          (for [[coefficient argument] terms]
+            (trans/scale-interval coefficient
+                                  (trans/ln-interval (:fuel provisional/settings) argument)))))
+
+(deftest uniform-cost-seed-and-risk
+  (let [mass (:cost-mass provisional/settings)
+        seeds [(counts/seed-attempt 3/4 mass)
+               (counts/seed-attempt 1/4 mass)
+               (counts/seed-return mass)]
+        risks (mapv #(choice/risk (:fuel provisional/settings) {:predicted %}) seeds)]
+    (is (= [[3/16 1/16 0] [1/16 3/16 0] [0 0 1/4]]
+           (mapv #(mapv first (partition 4 %)) seeds)))
+    (doseq [seed seeds]
+      (is (= 1 (reduce + seed)))
+      (is (every? #(apply = %) (partition 4 seed))))
+    (doseq [[actual terms] (map vector risks
+                                [[[3/16 45/64] [9/16 45/16] [1/4 15/16]]
+                                 [[1/16 15/64] [3/16 15/16] [3/4 45/16]]
+                                 [[1 15/4]]])]
+      (is (encloses? actual (log-sum terms))))
+    (is (< (:hi (risks 0)) (:lo (risks 1)) (:hi (risks 1)) (:lo (risks 2))))))
+
+(deftest starting-counts-and-one-observation
+  (let [{:keys [cost-mass start-strength start-floor observations]} provisional/settings
+        seed (counts/seed-attempt 3/4 cost-mass)
+        bare (counts/start-column start-strength 0 seed)
+        column (counts/start-column start-strength start-floor seed)
+        before (update (supplied false 10) :a
+                       #(mapv (fn [row x] (assoc row 1 x)) % column))
+        index (.indexOf observations [:passing-witness :medium])
+        after (counts/observe before index 1)]
+    (is (= (mapcat #(repeat 4 %) [15/8 5/8 0]) bare))
+    (is (= (mapcat #(repeat 4 %) [2 3/4 1/8]) column))
+    (is (= 23/2 (reduce + column)))
+    (is (= (mapcat #(repeat 4 %) [4/23 3/46 1/92]) (counts/column-forecast column)))
+    (is (= 1 index))
+    (is (= (+ 15/8 1/8 1) (get-in after [:a index 1])))
+    (is (= (update-in before [:a index 1] inc) after))))
+
 (deftest law-roll-mean-and-prediction
   (doseq [[reversed? k] [[false 2] [false 10] [true 2]]]
     (let [m (counts/count-model (supplied reversed? k))

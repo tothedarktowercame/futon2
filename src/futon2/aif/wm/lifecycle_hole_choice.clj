@@ -6,8 +6,13 @@
             [futon2.aif.generic.transcendental :as trans]
             [futon2.aif.generic.trial :as trial]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
+            [futon2.aif.wm.lifecycle-hole-counts :as counts]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
+
+(defn- forecast [seed]
+  (let [{:keys [start-strength start-floor]} provisional/settings]
+    (counts/column-forecast (counts/start-column start-strength start-floor seed))))
 
 (defn attempt
   "Forecast a workable row directly, without requiring a habit for diagnosis."
@@ -16,17 +21,15 @@
     (nil? belief) {:status :refused :reason :no-hole-belief :hole-id id}
     (not (and (or (integer? belief) (ratio? belief)) (<= 0 belief 1)))
     {:status :refused :reason :invalid-hole-belief :hole-id id}
+    (or (zero? belief) (= 1 belief))
+    {:status :refused :reason :degenerate-hole-belief :hole-id id}
     :else
     {:hole id
-     :predicted (mapv #(case %
-                         [:passing-witness :low] belief
-                         [:recorded-mismatch :high] (- 1 belief)
-                         0)
-                      (:observations provisional/settings))}))
+     :predicted (forecast (counts/seed-attempt belief (:cost-mass provisional/settings)))}))
 
 (defn- returning []
   {:hole nil
-   :predicted (mapv #(if (= % [nil :low]) 1 0) (:observations provisional/settings))})
+   :predicted (forecast (counts/seed-return (:cost-mass provisional/settings)))})
 
 (defn- unit-model [table pin offered unit]
   (when (contains? offered unit)

@@ -16,6 +16,8 @@
     (doseq [[cell count] (map vector observations preference)]
       (is (= (if (= [:passing-witness :low] cell) 4 1) count)))
     (is (= (mapv #(/ % 15) preference) (provisional/preference)))
+    (is (= {:low 1/4 :medium 1/4 :high 1/4 :over-budget 1/4} (:cost-mass provisional/settings)))
+    (is (= [10 1/8] ((juxt :start-strength :start-floor) provisional/settings)))
     (is (= [1 20 1/4096] [beta fuel delta-beta]))))
 
 (deftest mission-step-reads-the-pinned-table-and-requires-a-habit

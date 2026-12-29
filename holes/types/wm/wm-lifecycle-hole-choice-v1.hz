@@ -1,8 +1,11 @@
 # Supplied post-A1 fixture. Order is passing, mismatch, absent,
   each at low, medium, high and over-budget. Beta is one. #
 let pref = map([4.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0], fun x -> x /. 15.0) in
-let returning = [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0] in
-let attempt = fun q -> [q,0.0,0.0,0.0,0.0,0.0,1.0 -. q,0.0,0.0,0.0,0.0,0.0] in
+let costs = [0.25,0.25,0.25,0.25] in
+let spread = fun mass -> map(costs, fun c -> mass *. c) in
+let forecast = fun seed -> map(seed, fun p -> (10.0 *. p +. 0.125) /. 11.5) in
+let returning = forecast(spread(0.0) @ spread(0.0) @ costs) in
+let attempt = fun q -> forecast(spread(q) @ spread(1.0 -. q) @ spread(0.0)) in
 let model = fun (unit, weight, q) ->
   case unit
   | [] => Some(("", returning))
@@ -36,7 +39,7 @@ let g4 = risk(attempt(high)) in
 let g9 = risk(attempt(low)) in
 let gr = risk(returning) in
 let ratio = exp(g9 -. g4) +. 1.0 in
-((g4, g9, gr), g4 <. g9 && g9 <. gr,
+((g4, g9, gr), g4 <. g9 && g9 <. gr, (attempt(high), attempt(low), returning),
  pick((high, low, 1.0)), pick((low, high, 1.0)), tied,
  fileOrder((["A4", "A9"], tied)), fileOrder((["A9", "A4"], tied)),
  fileOrder((["A4", "A9"], ["return", "A9"])),
