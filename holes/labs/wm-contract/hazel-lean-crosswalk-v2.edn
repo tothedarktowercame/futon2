@@ -299,10 +299,13 @@
            :declarations ["admittedUnique" "excludedUnique" "admittedExcludedDisjoint"
                           "completePublishedField" "fieldPublicationMatches" "exclusionsTyped"]}
           {:path "DarkTower/WarMachine/SelectionGrounding.lean"
-           :declarations ["FieldEntry" "ExclusionReason" "fieldConsidered"]}]
+           :declarations ["FieldEntry" "ExclusionReason" "fieldConsidered"]}
+          {:path "DarkTower/WarMachine/LifecycleUpper.lean"
+           :declarations ["UpperField" "NeedsWork" "CandidatesAreLive"]}]
    :preserves "futon2.aif.wm.mission-field/project-field and check-conservation account for the union of supplied file and stored ids exactly once, with disjoint tags. Registry dispositions are retained as dispositions and never encoded as selection exclusions."
    :reductions ["Coverage is checked against the supplied readings. No Giraffe publication, publication digest, selection or exclusion judgment is checked here. A stored-only id lacks a source in the supplied scan."
-                "No Hazel room. The Clojure checks compare the input and output ids directly and exercise duplicate and dropped entries. A display of the same tags adds no independent check."]}
+                "The optional P1 reading is a runtime intake rule. A matching pin and at least one unfilled breadcrumb supply work for an inconclusive contract. Lean takes admitted and stateOf from intake and checks candidate coverage using NeedsWork. The runtime count uses P1 typing and does not infer a belief threshold or candidate set."
+                "No Hazel room. The Clojure checks compare the input and output ids, P1 readings and exact SHA-256 pins directly. A display of the same tags adds no independent check."]}
   {:id :mission-operator-gate
    :hazel nil
    :lean nil
