@@ -179,3 +179,12 @@
         check (precise-check bad)]
     (is (:valid check))
     (is (false? (get-in check [:bracket-report 1 :matches])))))
+
+(deftest walk-requires-sequential-cells
+  (is (thrown-with-msg? AssertionError #"sequential\? cells"
+                        (#'precise/walk-end 1 true 42)))
+  (is (thrown-with-msg? AssertionError #"sequential\? cells"
+                        (#'precise/chain-valid? 1 true 42)))
+  (let [cells [{:a 1 :b 2}]]
+    (is (= 2 (#'precise/walk-end 1 true cells)))
+    (is (true? (#'precise/chain-valid? 1 true cells)))))

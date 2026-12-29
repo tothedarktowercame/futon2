@@ -413,3 +413,9 @@
            (:clauses (trial/check-exact-chain record 0))))
     (is (= {:QStored :passed :QSame :failed :QChain :passed}
            (:clauses (trial/check-exact-chain reordered 0))))))
+
+(deftest recorded-habits-require-a-weight-vector
+  (doseq [weights ["a" {:x 1} #{1}]]
+    (is (thrown-with-msg? AssertionError #"vector\? weights"
+                          (#'trial/recorded-habits weights true))))
+  (is (= [{:value 1 :status :computed}] (#'trial/recorded-habits [1] true))))

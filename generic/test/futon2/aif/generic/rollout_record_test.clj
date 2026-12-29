@@ -709,3 +709,10 @@
       (vreset! calls [])
       (is (= expected (#'rollout/log-errors logs)))
       (is (= ["[64 1/8 0 1]" "[64 1/8 0 1N]"] @calls)))))
+
+(deftest log-value-requires-sequential-certificates
+  (doseq [certificates ["abc" {:path :x :l 7} #{{:path :x :l 7}}]]
+    (is (thrown-with-msg? AssertionError #"sequential\? certificates"
+                          (#'rollout/log-value certificates :x))))
+  (is (= 7 (#'rollout/log-value [{:path :x :l 7}] :x)))
+  (is (= 7 (#'rollout/log-value '({:path :x :l 7}) :x))))

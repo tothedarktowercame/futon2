@@ -73,6 +73,7 @@
   A directly supplied model has no eBefore counts behind E, and no Lean
   QuantityStatus names a caller-supplied value, so it stays :missing."
   [weights from-counts?]
+  {:pre [(vector? weights)]}
   (mapv (fn [weight]
           {:value weight
            :status (if from-counts?

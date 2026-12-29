@@ -92,6 +92,7 @@
       {:status :ok :requests (vec (concat a-requests c-requests pred-requests))})))
 
 (defn- log-value [certificates path]
+  {:pre [(sequential? certificates)]}
   (let [entry (first (filterv (fn [certificate] (= path (:path certificate)))
                               certificates))]
     (if (some? entry) (:l entry) 0)))
