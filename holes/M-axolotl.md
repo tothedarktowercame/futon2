@@ -458,3 +458,49 @@ So the generic engine is 22% checked (84/384); 300 generic rows are not.
 - Census at Futon2 c9d7c7ff4, files `futon2-*-c9d7c7ff4-2c5885b.tsv`: full 816→813/6898, WM 22/88, generic 86→79/384. Ten rows moved checked→refused: eight `:gap/int-class`, and `transcendental.clj:61 signed-power-of-two` and `:126 rounding-unit` as `:gap/calls-refused`, which refuse only through `power-of-two`. 0 refused→checked, 0 defects, 0 roster omissions. These rows were checked unsoundly before; the lower count is the true one.
 - Not started: a fixed-width rule for `quot`/`mod` results, which would recover `power-of-two`, its two callers and `depth-gcd`.
 - The resume point is now master fc627c3 and the c9d7c7ff4-2c5885b census. Report: `~/storage/codex-78/AX-26-merge/REPORT.md`.
+
+## Campaign summary to date (2026-12-29, claude-71, at Joe's request)
+
+The whole campaign, 2026-12-19 to the stop. Sources: `git -C ~/storage/axolotl log master`,
+the census TSVs in `~/storage/axolotl/census/`, and `queue.sqlite` (read-only).
+
+**Phases.**
+- 2026-12-19 to 12-22: Axolotl v0 (first commit `30c7f1b`, 12-20 00:28Z), AnTT back end,
+  Codex seats with Claude review; core track to 16/550 clojure.core rows; paused for budget.
+- 2026-12-23 to 12-27: ppq queue on Kimi seats (kimi-8..13), then Codex queue seats;
+  claude-71 took over as operator on 12-27; generic-engine census added 12-27 23:50Z.
+- 2026-12-28: busiest day (194 of 432 runs); generic 47 -> 80. Codex outage 18:27Z-22:18Z
+  (gpt-5.6-sol refused) until Joe moved the default to gpt-6.2-sol.
+- 2026-12-29 02:56Z: dispatch stopped (Joe); in-flight jobs landed; AX-26 merged at 03:33Z.
+
+**Where the counts went** (status `checked`):
+
+| family | queue start | peak | now (`c9d7c7ff4-2c5885b`) |
+|---|---|---|---|
+| full Futon2 | 699/6767 | 816/6898 | 813/6898 |
+| WM kinds | 9/88 | 22/88 (from 12-28 03:52Z) | 22/88 |
+| generic engine | 46/384 | 86/384 | 79/384 |
+
+The fall from the peak is AX-26: ten rows that had been checked although the JVM and the
+model disagree on `int?` for a possible BigInt. The current numbers are the sound ones.
+
+**Volume.** Axolotl master: 659 commits, 453 first-parent, now `fc627c3`. Queue: 278 items
+(130 done, 84 split, 59 held, 5 cancelled); 432 runs on 18 seats, 72.7 h summed wall time
+(runs overlap); 51 fixes and 11 false-positives found; 48 reviews (35 approved, 13 refused);
+20 integrations, each with a fresh census and zero regressions.
+
+**Assessment.**
+- The pipeline (discovery, fix, independent review, batched integration with a census
+  bound to each plan) produced no regressions and caught real defects; its reviews refused
+  27% of fixes.
+- It was slow per row: about one checked row per 6 runs on the generic engine, because
+  each row needs four jobs and many share walls.
+- WM kinds stopped at 22/88. Of the 66 refused, most need either faithful JVM numerics
+  (Long/BigInt, floats) or a new boundary for interop (digests, filesystem/EDN, printing,
+  clock), which the 2026-12-24 table already put outside the current design (planning
+  ceiling 58/88).
+- The soundness side lane (AX-20..26) is the part most worth keeping: it found 63 of 896
+  checked rows whose JVM result differed from the model, added an exact-class differential,
+  and made the checker refuse the `int?` case. It lowered the counts and made them true.
+- Joe's decision stands: build the WM in plain Clojure first, port to a verified version
+  later. The resume point, rules and open items are in the checkpoint above.
