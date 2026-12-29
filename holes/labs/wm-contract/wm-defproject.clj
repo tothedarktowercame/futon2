@@ -55,7 +55,7 @@ shows that each step did what its Lean statement says."
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
    {:updated "2026-12-29T03:42Z"
-    :sized {:at "2026-12-29T03:42Z" :units-total 37 :units-done 15 :conflicts-with-literature 0
+    :sized {:at "2026-12-29T03:42Z" :units-total 37 :units-done 16 :conflicts-with-literature 0
             :checked-by "claude-67: opened ten cited Lean lines across the three reports; found four book quotations in the local PDF text"}
     :reopened {:at "2026-12-29T03:22Z"
                :joe "it does seem that we have to reopen the lean layer now ... the first thing to do is see which of them is actually easy and maybe just do the easy ones if we can and anything else make sure that ... it's not contradicting the active inference literature ... all three layers are meant to have the same G over cascade reading so if that's something that needs to be further firmed up in any one of the layers we should be able to refer to the other ones ... those ones in some cases maybe can be dealt with by examples"
@@ -104,7 +104,10 @@ shows that each step did what its Lean statement says."
       :unit-2 {:status :done :commit "25c325f21c" :file "DarkTower/WarMachine/ThreeLevelSituatedHandoff.lean" :seat "codex-20"
                :states "two-outcome task; join hands outcome b to plan start b (mass 1); evidence read up is (1,0) and (0,1); swapped start refused"
                :not-shown "both starts prepared; task and plan stop at zero; no selection by score (G1); return predicate impossible; not re-run by claude-67"}
-      :unit-3 {:status :dispatched :seat "codex-20" :job "invoke-1798517564594-80031-b7c5c1da" :packet "~/storage/c67/packets/P-G8-3.md"}}
+      :unit-3 {:status :done :commit "4db2681a15" :file "DarkTower/WarMachine/ThreeLevelSituatedCarry.lean" :seat "codex-20" :job "invoke-1798517564594-80031-b7c5c1da"
+               :states "task stops at 1; two plan runs reached; second plan run's state = action counts learned in the first (preference count at 0 goes 1 -> 2); both stopped plan estimates passed up; noReset: no TaskRun at this level and seed has lowerState 1 = seed"
+               :not-shown "uses the one-outcome task of unit 1, not unit 2's two outcomes; task stops by horizon; action runs stop on a reading before acting, so no transition count changes; return predicate impossible; starts prepared; no selection by score (G1); not re-run by claude-67"}
+      :unit-4 {:status :dispatched :seat "codex-20" :job "invoke-1798517900593-80033-633e659a" :packet "~/storage/c67/packets/P-G8-4.md"}}
      {:id "G9" :layer "open plan" :gap "Rows O1 to O9 (what the layers share, and the pace of plan turns) have no Lean."
       :class "DESIGN" :units 5 :order 2 :order-note "unit 1 (O8 pace, EASY) goes second; the other four units come after G3 G5 G6 G10"
       :unit-1 {:status :done :sha "9cb722a7e1" :file "DarkTower/WarMachine/SituatedPace.lean" :by "codex-55" :read-by "claude-67: one file, 93 lines; pace, pace_counts, zero_stop, one_turn_two_returns; adds no rule" :not-shown "no wall-clock rule; no requirement that an action run does work before the next plan turn; the two counts are the sizes of the index sets, true by how the record is indexed"} :literature "CONSISTENT (faster lower levels, slower higher, p.113; no prescribed ratio; record formats left open)" :reuse "LifecycleUpper.lean:292,298; AIF/Levels.lean:128,141 Join" :design-choice "what dated records and judgments each level shares, and when a lower run counts as complete for another plan turn" :report "~/storage/codex-55/D-GAP-B/REPORT.md"}
