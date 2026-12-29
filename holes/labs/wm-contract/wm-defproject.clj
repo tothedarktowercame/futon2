@@ -321,7 +321,14 @@ shows that each step did what its Lean statement says."
      {:id :A6 :layer "3" :squares "13" :builds "learning: counts for the check's reliability and the costs updated and kept" :demo "counts before and after" :status :sketch}
      {:id :A7 :layer "3" :squares "all" :builds "layer 3 stepped on B2 under the debugger, one stop per square" :demo "the stepped run, kept with input shas" :status :sketch}
      {:id :B1 :layer "2" :squares "1 3" :builds "hole moves as squares: IF from Needs and state, THEN from the statement" :demo "the squares of the apparatus mission" :status :sketch}
-     {:id :B2 :layer "2" :squares "4" :builds "preference over holes filled and phases exited" :demo "the preference for the apparatus mission" :status :sketch}
+     {:id :B2 :layer "2" :squares "4" :builds "preference as CascadeBuildPlanPreference.lean has it: higher weight when the visible start holds every wanted fact" :demo "the preference for the apparatus mission, or its refusal" :status :sketch
+      :reading {:by "claude-67" :at "2026-12-29T19:16Z" :status "provisional; not ruled by Joe" :after "~/storage/c75/K38/REPORT.md"
+                :wanted "union of wantOf over the in-scope rows, as LifecyclePlanBoundary missing/report; set-aside rows do not count"
+                :unstated "an in-scope row with no Statement has an empty want, which Lean missing counts as met; the runtime refuses the preference (:want-unstated) until every in-scope row has a statement"
+                :exits "phase exits are not facts in V and not part of this preference; they are judged outside the work (LifecycleExitStep) and fills change no phase verdict (LifecycleWriteBack)"
+                :partial "all or nothing, as the Lean; weights 2 and 1 provisional in the one settings place; the build reports whether the preference separates any two plans on a live mission"
+                :visible "a fill is visible at the next plan turn's start (LifecyclePlanBoundary nextStart), not in the turn that finishes it (final_finish_invisible)"}
+      :revised "2026-12-29T19:16Z claude-67; was: preference over holes filled and phases exited"}
      {:id :B2b :layer "2" :squares "2" :builds "the plan observation: the start, the cascade so far, a fit verdict and a review verdict (AIF/CascadeBuildSituatedOutcome.lean:21)" :demo "the observation for the apparatus mission" :status :sketch}
      {:id :B2c :layer "2" :squares "5" :builds "the plan habit over policies, and what is handed down from it" :demo "the habit for two starts" :status :sketch}
      {:id :B2d :layer "2" :squares "6" :builds "plan-level settings: temperature and rates, one provisional place; Lean has no example of these" :demo "the settings read by B3a" :status :sketch}
