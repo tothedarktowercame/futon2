@@ -295,7 +295,11 @@ shows that each step did what its Lean statement says."
       :unit-2 {:sha "b2d6aa17ec" :file "DarkTower/AIF/CascadeFixedFrontier.lean" :by "codex-33" :read-by "claude-67 2026-12-29T20:02Z, every statement and the example, not each proof body; seat ran the single-file gate and ten axiom checks, not re-run"
                :declarations ["guardAgreement" "orderAgreement" "reachAgreement" "frontier" "stepRow" "Example.reduced" "Example.enabled" "Example.certain" "Example.missing"]
                :says "with every fixed need held and all yields among the kept facts, guards, order, reach, the enabled frontier and the one-step probabilities agree between the full squares and the reduced ones; with the fixed fact absent the full frontier is empty and the reduced one is not"
-               :not-shown "rollout, generated habit, end prediction and trial equality (units 3 to 8)"}}
+               :not-shown "rollout, generated habit, end prediction and trial equality (units 3 to 8)"}
+      :unit-3 {:sha "6c02b59f3d" :file "DarkTower/AIF/CascadeFixedHabit.lean" :by "codex-33" :read-by "claude-67 2026-12-29T20:05Z, every statement and the example, not each proof body; seat ran the single-file gate and eleven axiom checks, not re-run"
+               :declarations ["available" "generated" "weights" "liftInjective" "liftedRollout" "endRow" "Example.exactReduced" "Example.builtWeights" "Example.builtRow" "Example.masses"]
+               :says "the generated policies, their normalised weights, the rollout from a point start and the end prediction (habitEnd) agree between the full squares and the reduced ones on corresponding states; on the example, no-op and fire weigh 1/2 each and the two finishes have mass 1/2 each on the full side"
+               :not-shown "the situated plan trial, F, G and posterior comparisons (units 4 to 8)"}}
      {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
       :status :done :by "claude-67 2026-12-29T03:24Z"
       :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
