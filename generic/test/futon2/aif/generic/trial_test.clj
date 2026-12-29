@@ -23,6 +23,78 @@
    :delta-beta 1/16
    :horizon 2})
 
+(defn- choice-step
+  "LifecycleHoleChoice.lean:11–49,120–149. Actions are return, four, nine."
+  [fuel four nine weights]
+  (let [observations (vec (for [verdict [:passing-witness :recorded-mismatch nil]
+                                cost [:low :medium :high :over-budget]]
+                            [verdict cost]))
+        n (count observations)
+        zeros (vec (repeat n 0))
+        identity-rows (mapv #(assoc zeros % 1) (range n))
+        returning (assoc zeros 8 1)
+        attempt (fn [q] (assoc zeros 0 q 6 (- 1 q)))
+        forecasts [returning (attempt four) (attempt nine)]
+        pref (assoc (vec (repeat n 1/15)) 0 4/15)
+        input {:states observations :observations observations
+               :actions [#{} #{:four} #{:nine}]
+               :A identity-rows :B (mapv #(vec (repeat n %)) forecasts)
+               :D returning :C [pref pref] :preference-extension :repeat-last
+               :E {:policies [[0] [1] [2]] :weights weights}
+               :horizon 1 :beta-prior 1 :delta-beta 1/4096
+               :novelty (vec (repeat n zeros))}
+        result (trial/step fuel (trial/begin input) {:kind :nothing})]
+    (is (= :ok (:status result)))
+    (:state result)))
+
+(deftest lifecycle-choice-certifies-the-exact-tie
+  (let [{:keys [action precision]} (choice-step 20 3/4 3/4 [1 1 1])
+        [return four nine] (:masses action)]
+    (is (= [[0] [1 2]] (:g-classes precision)))
+    (is (< (:hi return) (:lo four) (:hi four)))
+    (is (= four nine))
+    (is (= {:status :selected-tied :actions [1 2]
+            :witness :certified-equal-signatures}
+           (dissoc action :masses)))))
+
+(deftest trial-tie-uses-supported-policy-multiplicity
+  (let [transition (first (:B small-model))
+        input (assoc small-model :B [transition transition])]
+    (doseq [weights [[1 2 2 1] [1 0 0 1]]]
+      (let [started (trial/begin (assoc-in input [:E :weights] weights))
+            result (trial/step 20 started {:kind :nothing})
+            action (get-in result [:state :action])]
+        (is (= :ok (:status result)))
+        (is (= {:status :selected-tied :actions [0 1]
+                :witness :certified-equal-signatures}
+               (dissoc action :masses)))))))
+
+(deftest lifecycle-choice-unequal-overlaps-stay-indeterminate
+  (doseq [[label nine weights classes]
+          [["different habit" 3/4 [1 1 (+ 1 1/4096)] [[0] [1 2]]]
+           ["different forecast" (+ 3/4 1/4096) [1 1 1] [[0] [1] [2]]]]]
+    (testing label
+      (let [{:keys [action precision]} (choice-step 2 3/4 nine weights)
+            [_ four other] (:masses action)]
+        (is (= classes (:g-classes precision)))
+        (is (< (max (:lo four) (:lo other)) (min (:hi four) (:hi other))))
+        (is (= {:status :indeterminate :reason :action-masses-overlap
+                :candidates [1 2]}
+               (dissoc action :masses)))))))
+
+(deftest lifecycle-choice-strict-and-excluded-outcomes
+  (doseq [[label four nine weights selected]
+          [["chosen" 3/4 1/4 [1 1 1] 1]
+           ["swapped" 1/4 3/4 [1 1 1] 2]
+           ["biased" 3/4 1/4 [1 1 3] 2]
+           ["excluded" 3/4 1/4 [1 1 0] 1]]]
+    (testing label
+      (let [action (:action (choice-step 20 four nine weights))]
+        (is (= {:status :selected :action selected :witness :interval-dominance}
+               (dissoc action :masses)))
+        (when (zero? (last weights))
+          (is (= {:lo 0 :hi 0} (last (:masses action)))))))))
+
 (deftest begin-constructs-finite-trial-and-record
   (let [state (trial/begin small-model)]
     (is (= :ok (:status state)))

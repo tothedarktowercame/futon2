@@ -139,3 +139,22 @@
                              (if (dominated? masses action)
                                result (conj result action)))
                            [] actions)})))
+
+(defn certify-tie
+  "Refine an overlap using the trial's complete supported policy signatures. Each
+  [F class, G class, exact habit weight] fixes the same unnormalised weight
+  E exp(-F-G/beta) for every beta in the shared bracket. Equal multisets
+  therefore give equal action sums under the common normalisation. All
+  other actions are strictly dominated, so each candidate satisfies Selects."
+  [selection policies t signatures]
+  {:pre [(map? selection) (vector? policies) (int? t) (>= t 0) (map? signatures)]
+   :post [(map? %) (keyword? (:status %))]}
+  (let [candidates (:candidates selection)
+        by-action (group-by (fn [[index _]] (get-in policies [index t])) signatures)
+        multisets (mapv #(frequencies (map second (get by-action %))) candidates)]
+    (if (and (= :action-masses-overlap (:reason selection))
+             (> (count candidates) 1)
+             (every? seq multisets)
+             (apply = multisets))
+      {:status :selected-tied :actions candidates :witness :certified-equal-signatures}
+      selection)))

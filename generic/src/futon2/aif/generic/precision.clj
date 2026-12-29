@@ -434,6 +434,45 @@
                 (conj result index) result))
             [] (vec (range (count fs))))))
 
+(defn- signature-classes [model policies observations t support]
+  {:pre [(map? model) (vector? policies) (vector? observations)
+         (int? t) (>= t 0) (vector? support)]
+   :post [(map? %)]}
+  {:f-classes (partition-indices support
+                                 #(f-signature model (get policies %) observations t))
+   :g-classes (partition-indices support
+                                 #(g-signature model (get policies %) observations t))})
+
+(defn- class-index [classes]
+  {:pre [(vector? classes)] :post [(map? %)]}
+  (reduce-kv (fn [indices class-id members]
+               (reduce #(assoc %1 %2 class-id) indices members))
+             {} classes))
+
+(defn policy-signatures
+  "Map each supported policy index to [F class, G class, exact habit weight].
+  Reuse the settled trial's classes when available. The interval route also
+  admits structural equality, independently of the rank-one precision test."
+  [model fs gs t context settled]
+  {:pre [(map? model) (vector? fs) (vector? gs) (= (count fs) (count gs))
+         (int? t) (>= t 0) (map? context) (map? settled)
+         (vector? (:policies context)) (= (count fs) (count (:policies context)))
+         (vector? (:observations context)) (< t (count (:observations context)))]
+   :post [(map? %)]}
+  (let [support (eligible-indices model fs gs)
+        classes (if (:f-classes settled)
+                  settled
+                  (let [parts (signature-classes model (:policies context)
+                                                 (:observations context) t support)]
+                    {:f-classes (mapv :indices (:f-classes parts))
+                     :g-classes (mapv :indices (:g-classes parts))}))
+        f-index (class-index (:f-classes classes))
+        g-index (class-index (:g-classes classes))
+        weights (get-in model [:E :weights])]
+    (into {} (map (fn [index]
+                    [index [(get f-index index) (get g-index index) (get weights index)]])
+                  support))))
+
 (defn- independent-f-g-evidence [model fs gs t context]
   {:pre [(map? model) (vector? fs) (vector? gs) (int? t) (>= t 0)
          (map? context)]
@@ -447,14 +486,8 @@
                (= (count policies) (count fs)) (< t (count observations))
                (seq support)
                (seq support))
-      (let [f-classes (partition-indices
-                       support
-                       (fn [index]
-                         (f-signature model (get policies index) observations t)))
-            g-classes (partition-indices
-                       support
-                       (fn [index]
-                         (g-signature model (get policies index) observations t)))
+      (let [{:keys [f-classes g-classes]}
+            (signature-classes model policies observations t support)
             matrix (habit-matrix (get-in model [:E :weights]) f-classes g-classes)]
         (when (rank-at-most-one? matrix)
           {:steps (vec (range (inc t))) :support support

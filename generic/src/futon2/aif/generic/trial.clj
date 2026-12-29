@@ -210,11 +210,10 @@
                                (free-energy/free-energy fuel (:model state)
                                                         policy history t))
                              (:policies state))
+              context {:policies (:policies state) :observations history}
               precision-result (precision/settle-precision
                                 fuel (:model state) f-values g-values t
-                                {:policies (:policies state)
-                                 :observations history}
-                                (:delta-beta state))
+                                context (:delta-beta state))
               with-scores (-> updated
                               (assoc :F f-values :G g-values
                                      :precision precision-result)
@@ -238,7 +237,15 @@
                                   (count (get-in state [:model :actions])))]
                       (if (map? masses)
                         masses
-                        (assoc (action/select-action masses) :masses masses))))
+                        (let [selection (action/select-action masses)
+                              certified (if (= :indeterminate (:status selection))
+                                          (action/certify-tie
+                                           selection (:policies state) t
+                                           (precision/policy-signatures
+                                            (:model state) f-values g-values t
+                                            context precision-result))
+                                          selection)]
+                          (assoc certified :masses masses)))))
                   with-action (-> with-scores
                                   (assoc :posterior-enclosure posterior-result
                                          :action action-result)
