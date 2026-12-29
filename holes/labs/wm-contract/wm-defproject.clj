@@ -76,7 +76,8 @@ shows that each step did what its Lean statement says."
      {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."
       :class "EASY" :units 2 :literature "NOT FOUND (our own record keeping)"
       :unit-1 {:status :done :sha "8de06e5c2b" :file "DarkTower/WarMachine/LifecycleHoleRows.lean" :by "codex-41" :read-by "claude-67: one file, 102 lines; A1 A5 A9 values match the mission file; no rule reads needs"}
-      :unit-2 {:status :dispatched :what "StrictStep and CanWork, without needs"}}
+      :unit-2 {:status :done :sha "68150b39b5" :file "DarkTower/WarMachine/LifecycleHoleWork.lean" :by "codex-41" :read-by "claude-67: one file, 84 lines; CanWork uses Available; nothing reads needs; refusals proved on A1 A5 A9"
+               :not-shown "no click is proved to satisfy WorkClick; only refusals and CanWork on A1 and A9"}}
      {:id "G8" :layer "joins" :gap "The situated run is two-level. The three-level record uses the older first-state boundary (D-LEAN-FINAL). No run joins all three layers."}
      {:id "G9" :layer "open plan" :gap "Rows O1 to O9 (what the layers share, and the pace of plan turns) have no Lean."}
      {:id "G10" :layer "exits" :gap "Joe 2026-12-29: work leads to a bid to exit; the judgment is a separate act from outside the work. Lean checks supplied evidence and has neither."}
