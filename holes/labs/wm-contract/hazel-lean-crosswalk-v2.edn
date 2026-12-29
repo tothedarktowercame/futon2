@@ -198,6 +198,21 @@
            :declarations ["lifecycle_joint"]}]
    :preserves "Two slots/trials share raw counts, ledger history and their own publication source, with reset and skipped-history refusals."
    :reductions ["A projection of supplied fixtures, not an executable reproduction of the entire \u03b5=0 real witness, not a live/rational acceptance proof."]}
+  {:id :lifecycle-write-back
+   :hazel {:path "wm-lifecycle-write-back-v1.hz"
+           :sha256 "d4e15a5dcf2add104ee4f7770761057887349bcbe365c6cd7e4e00e9f52fa2e9"}
+   :lean [{:path "DarkTower/WarMachine/LifecycleWriteBack.lean"
+           :declarations ["WriteFill" "FillWrite" "FillWrite.unchanged" "combined_refused"
+                          "Examples.nine_fill" "Examples.three_fill" "Examples.combined"
+                          "Examples.refused"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleContext.lean"
+           :declarations ["fill" "Waiting"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleContextTable.lean"
+           :declarations ["after" "after_waits"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleDispatch.lean"
+           :declarations ["FillByDispatch" "fill_requires" "no_fill"]}]
+   :preserves "The futon2.aif.wm.lifecycle-write-back vars write-fill?, fill-by-dispatch?, fill-text and write-fill! check the unique ready row and passing observation, then change its heading and append one Record line while preserving exits."
+   :reductions ["The room projects the apparatus rows and uses supplied dispatch and receipt checks. It compares unchanged exits and rejects combined edits. Byte ranges, file pinning, atomic replacement and reread verification are exercised in Clojure."]}
   {:id :lifecycle-hole-dispatch
    :hazel {:path "wm-lifecycle-hole-dispatch-v1.hz"
            :sha256 "35b26ae9cbe20a7369401ff61e0be8aa925e592f3edf01e9e20f0144c26ef315"}
