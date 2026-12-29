@@ -179,10 +179,13 @@
   Keep the checked receipt, write result and later refusals together. Only
   K6 writes. A later refusal never retries or reverses a published step.
   A plan return or a failed attempt leaves :seen nil. Only a failed attempt
-  returns updated in-memory columns keyed by hole id, with nil for return."
+  returns updated in-memory columns keyed by hole id, with nil for return.
+  For indexed receipts, pass the dispatch pin's K53 catalogue to K6."
   ([before pin handed decision record receipt record-text]
    (continue-chain! before pin handed decision record receipt record-text (write/utc-minute)))
   ([before pin handed decision record receipt record-text at]
+   (continue-chain! before pin handed decision record receipt record-text at nil))
+  ([before pin handed decision record receipt record-text at catalogue]
   (let [chain {:snapshot before :decision decision :dispatch record
                :checked nil :write nil :commit nil :up nil :finish nil}]
     (cond
@@ -209,7 +212,8 @@
         (cond
           (= :refused (:status checked)) (merge result checked)
           :else
-          (let [{:keys [write commit] :as outcome} (write/write-step! before pin bound checked record-text at)
+          (let [{:keys [write commit] :as outcome} (write/write-step! before pin bound checked
+                                                                     record-text at catalogue)
                 result (merge result outcome)]
             (cond
               (= :refused (:status write)) (merge result (select-keys write [:status :reason]))
@@ -222,8 +226,11 @@
   ([path pin handed above receipt record-text]
    (enact! path pin handed above nil receipt record-text))
   ([path pin handed above judge receipt record-text]
+   (enact! path pin handed above judge receipt record-text nil))
+  ([path pin handed above judge receipt record-text catalogue]
    (let [before (snapshot path)
          selection (select-dispatch before pin handed above judge)]
      (if-let [record (:dispatch selection)]
-       (continue-chain! before pin handed (:decision selection) record receipt record-text (write/utc-minute))
+       (continue-chain! before pin handed (:decision selection) record receipt record-text
+                        (write/utc-minute) catalogue)
        selection))))

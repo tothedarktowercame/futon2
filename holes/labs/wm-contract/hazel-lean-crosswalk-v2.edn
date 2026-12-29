@@ -353,7 +353,7 @@
                           "runtime" "numbers" "exampleUp" "ruledOut" "control"]}]
    :preserves "Use the checked cell as the point after positive forecasts, positive habit support and nothing at zero. Pass adds the enacted square's want to the pinned start. Mismatch, no-verdict and return preserve the start. Check the finish against K53 held facts from the committed after bytes. Include turn zero in the plan's finish vector."
    :reductions ["V-LEAN-5 verified LifecycleHoleAscent and LifecycleHoleAscentSupport. Its supported theorem uses hard evidence at zero. V-LEAN-6 verified LifecycleHoleAscentNothing for nothing at zero. Its posterior uses the prior temperature. The readouts concern a message stream. There is no stopped run, StoppedReadingDeepRunWithHabit witness for the hole trial or lower carry statement here."
-                "G17 item 5 and ANS-19/20/21 are claude-67's rulings pending Joe. The runtime refuses mixed estimates. The caller supplies committed bytes because P1 retains the reading hash but omits cited text. K6 indexed receipt replay currently requires a catalogue that the writer does not supply."
+                "G17 item 5 and ANS-19/20/21 are claude-67's rulings pending Joe. The runtime refuses mixed estimates. The caller supplies committed bytes because P1 retains the reading hash but omits cited text. For indexed steps the caller supplies the dispatch catalogue to K15 before ascent."
                 "The engine's finished policy posterior on the same input does not yet match LifecycleHoleAscentNothing.numbers: return gets 0 against 1/23, and A4 and A9 get about 8/11 and 3/11, the Lean values renormalised without return, through doubles. The cause is not yet located (claude-67, after K59). The adapter reads only the checked point."
                 "No Hazel room. The executable checks exercise the kept K3 trial, checked receipts, point messages and byte-based context."]}
   {:id :plan-prediction
@@ -589,7 +589,7 @@
                 "The caller supplies pinned text. Replay checks its SHA-256. Bare hole ids remain the legacy indices. Rendering resolves symbolic indices through the checked pin. The line carries positive weights only. The caller verifies the commit and supplies the corresponding bytes."
                 "Futon0 8df64375, M-mission-apparatus.md:764–776, claude-67: square units use hole@square:weight. Keep aliases separate. LifecycleHoleAttemptModel.sameHole concerns equal models and gives no aggregation law for weights. No Lean syntax is needed."
                 "Futon0 31bd280f, M-mission-apparatus.md:777–784, claude-67: indexed Observation and NoVerdict lines require unit=square after handed, even for one square. The unit identifies an entry owned by the breadcrumb. Return and bare forms forbid the field. Explicit identity replaces the ambiguous-unit inference."
-                "Indexed replay requires the pinned K53 catalogue to check every written owner. Without it the codec refuses :missing-catalogue. K6's two-argument recheck still needs the catalogue supplied before indexed writes can proceed."
+                "Indexed replay requires the pinned K53 catalogue to check every written owner. Without it the codec refuses :missing-catalogue. K6 passes the caller's catalogue into the three-argument replay check."
                 "Return lines carry one measured total. K10 read-return accepts {:total n} and uses the same K4 thresholds as the split totals. Observations and failed attempts still require author, judge and instrument counts."
                 "There is no Hazel room. The Clojure tests directly exercise UTF-8 P1 readings, the dispatch binding and all three K10 readers. A separate display of the strings would add no check."]}
   {:id :hole-fit
@@ -683,6 +683,7 @@
            :declarations ["FillByDispatch" "fill_requires" "no_fill"]}]
    :preserves "The futon2.aif.wm.lifecycle-write-back vars committed-reading, append-line!, write-step!, commit-mission-file! and write-fill! implement the sole mission writer. The write-fill?, fill-by-dispatch? and fill-text checks govern the passing fill."
    :reductions ["The room projects the apparatus rows and uses supplied dispatch and receipt checks. It compares unchanged exits and rejects combined edits. Byte ranges, file pinning, atomic replacement and reread verification are exercised in Clojure."
+                "For indexed lines the caller supplies the pinned K53 catalogue. K15 passes it to K6 for K56b replay before publication. The existing arities pass nil. The Git tests compare committed bytes and replay receipts directly, so no additional Hazel room is needed."
                 "Runtime ruling by claude-67, futon0 568c4208. Dispatch requires bytes equal to HEAD. One atomic replacement appends one Observation, Return or NoVerdict line per checked step. A pass also changes the heading and adds a Record in that replacement. The writer commits the mission file alone and waits for the index lock without removing it. The line and commit are runtime effects. Lean compares logical rows and exits."]}
   {:id :lifecycle-hole-dispatch
    :hazel {:path "wm-lifecycle-hole-dispatch-v1.hz"
