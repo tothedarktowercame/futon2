@@ -124,4 +124,19 @@
           (is (= 1 @calls))
           (is (= #{"M-open"} (:selectable result)))
           (is (= [{:benefit "B" :builds (digest "build") :of (digest "of")}]
-                 (get-in result [:links "M-open" :edges]))))))))
+                 (get-in result [:links "M-open" :edges]))))))
+    ;; An edge whose content identity differs from its id carries no pin.
+    (reset! calls 0)
+    (with-redefs-fn {#'registry/load-missions-from-files (constantly (:missions inputs))
+                     #'registry/load-missions (constantly (:stored inputs))
+                     #'entry/read-p1 tables
+                     #'entry/r1-readers (constantly
+                                         (assoc readers :clusion-id
+                                                (fn [r] (if (= :cascade/builds (first (:type-revision r)))
+                                                          (str "arxana:clusion:sha256:" (digest "other"))
+                                                          (:id r)))))}
+      (fn []
+        (let [result (entry/read-field!)]
+          (is (= #{} (:selectable result)))
+          (is (= :missing-edge-pins
+                 (:reason (first (filter #(= "M-open" (:id %)) (:unread result)))))))))))
