@@ -1,7 +1,10 @@
 (ns futon2.aif.wm.plan-prediction-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.model :as generic]
+            [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.lifecycle-hole-table :as p1]
+            [futon2.aif.wm.plan-ascent-test :as ascent]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.plan-hand-down :as hand]
             [futon2.aif.wm.plan-hand-down-test :as fixture]
@@ -33,6 +36,35 @@
         message (generic/received :soft
                                   (plan/point-message-likelihood (get-in started [:model :states]) #{} 1/10))]
     (reduce (fn [state _] (:state (engine/step 8 state message))) started (range 3))))
+
+(deftest fresh-zero-before-the-first-message
+  (let [text (ascent/mission #{"A9"})
+        table (assoc (p1/read-hole-table {:path "fixture.md" :text text})
+                     :commit "0123456789abcdef0123456789abcdef01234567")
+        catalogue (ascent/catalogue table text)
+        started (plan/plan-trial (assoc catalogue :capacity 384 :settings settings/settings
+                                      :finishes []))
+        model (:model started)
+        prediction (prediction/predicted-outcomes started 0)
+        masses (:outcome-mass prediction)
+        down (prediction/turn-hand-down catalogue table started 0 settings/settings)
+        message (generic/received :soft
+                                  (plan/point-message-likelihood (:states model) (:sigma0 catalogue)
+                                                                 (get-in started [:plan :leak])))
+        stepped (:state (engine/step 8 started message))
+        assembled (rollout/assemble-step 8 model (get-in stepped [:record :step 0])
+                                         (:observations stepped) {:n 256 :fuel 8})]
+    (is (= 0 (:t started)))
+    (is (nil? (get-in started [:record :step 0])))
+    (is (= :ok (:status prediction)))
+    (is (= (:outcomes model) (vec (keys masses))))
+    (is (= 768 (count masses)))
+    (is (= 1 (reduce + (vals masses))))
+    (is (= (:handedFirst assembled) (vec (vals masses))))
+    (is (= prediction (prediction/predicted-outcomes stepped 0)))
+    (is (= :ok (:status down)))
+    (is (= {#{} 1 #{(first (:order catalogue))} 0} (:handed down)))
+    (is (= :not-reached (:reason (prediction/predicted-outcomes started 1))))))
 
 (deftest prediction-through-the-stop
   (let [state (separation-run)
@@ -92,6 +124,17 @@
     (is (= :not-reached (:reason (prediction/predicted-outcomes state 1))))
     (is (= :not-reached (:reason (prediction/turn-hand-down catalogue fixture/table state 1
                                                            settings/settings))))))
+
+(deftest stored-first-takes-precedence
+  (let [state {:t 1 :model {:outcomes [:a :b] :observations [:a :b] :A [[1 0] [0 1]] :D [1 0]}
+               :record {:step [{:handedFirst [1/3 2/3]} nil]}}]
+    (is (= [1/3 2/3] (vec (vals (:outcome-mass (prediction/predicted-outcomes state 0))))))))
+
+(deftest missing-later-record
+  (let [state {:t 2 :phase :active
+               :model {:outcomes [:a :b] :observations [:a :b] :A [[1 0] [0 1]] :D [1 0]}
+               :record {:step [{:handedFirst [1 0] :handedDown [1/2 1/2]} nil nil]}}]
+    (is (= :missing-prediction (:reason (prediction/predicted-outcomes state 2))))))
 
 (deftest missing-and-inexact-refusals
   (let [state {:stop 1 :model {:outcomes [:a :b]}

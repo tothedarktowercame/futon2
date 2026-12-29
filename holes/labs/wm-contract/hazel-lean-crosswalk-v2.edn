@@ -366,10 +366,10 @@
                           "StoppedReadingDeepRunWithHabit.run"]}
           {:path "DarkTower/WarMachine/SituatedPlanSeparation.lean"
            :declarations ["trial" "belief" "evidence" "π" "ρ"]}]
-   :preserves "Read A·D from handedFirst at zero and the preceding turn's handedDown at every later reached turn, including the stop. Use the complete K47 outcome order. Pass the prediction to K57 without renormalizing."
+   :preserves "At zero read handedFirst when available. A fresh trial reads A·D directly before the first message, since DeepTrial.predictedStateAt 0 = q₀. The A9 fixture verifies exact equality with the later assembled handedFirst. Every later reached turn, including the stop, reads the preceding turn's handedDown. Pass the complete K47 outcome order to K57 without renormalizing."
    :reductions ["G17 :rulings-for-K54, claude-67 2026-12-29, pending Joe. The rational point is the engine's exact posterior representative. It is not a claim that the real posterior is rational. No StoppedReadingDeepRunWithHabit witness for the hole trial."
                 "The generic assembler provides the point on a raw step. The stored record clears the outgoing prediction at the stop. No lower run, ascent or write is performed here."
-                "No Hazel room. The executable checks compare the full ordered vector to independent matrix products and to the finished record."]}
+                "No Hazel room. The executable checks compare the full ordered vector to independent matrix products, the assembled first prediction and the finished record."]}
   {:id :plan-hand-down
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleHoleStartHand.lean"
