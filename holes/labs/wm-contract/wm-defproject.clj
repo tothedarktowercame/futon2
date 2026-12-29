@@ -55,7 +55,7 @@ shows that each step did what its Lean statement says."
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
    :lean-gaps
    {:updated "2026-12-29T03:42Z"
-    :sized {:at "2026-12-29T03:42Z" :units-total 39 :units-done 39
+    :sized {:at "2026-12-29T03:42Z" :units-total 40 :units-done 40
             :verification {:status :done :seat "codex-43" :job "invoke-1798542639526-80111-18a0d2da" :packet "~/storage/c67/packets/V-LEAN-1.md" :at "2026-12-29T11:17Z" :report "~/storage/codex-43/V-LEAN-1/REPORT.md"
                            :result "36 passed, 0 failed, 0 timed out at mathlib4 23add7220e; built in import order, every import among the 36 resolved to a freshly built .olean; no warnings; no sorry, axiom declaration, native_decide, admit or unsafe; 401 theorems queried: 14 with no axioms, 387 with only propext, Classical.choice, Quot.sound; HEAD unchanged, scratch deleted"
                            :limit "the 215 DarkTower modules outside the 36 were linked from the existing cache, not rebuilt; claude-67 read the report, did not re-run"}
@@ -215,7 +215,10 @@ shows that each step did what its Lean statement says."
       :class "RULED" :units 1
       :ruling {:by "Joe" :at "2026-12-29T12:57Z" :words "Well, the top layer effectively has me beyond it, thst clarifies a bit about what the operator return does. it is for questions that cannot be resolved procedurally by following the other procedures described here OR for items that seem to have been fully resolved and need to be QA'd. The wide in between of normal operating ptocedures should cover everything else, assuming AIF is any good."
                :reading "lower layers return up one layer, never to a person; only the mission layer has the operator above it; an operator return is admissible in exactly two cases (unresolvable by procedure; apparently resolved and due QA) and refused otherwise; QA does not block other work (claude-67's reading)"}
-      :unit-1 {:status :dispatched :seat "codex-33" :job "invoke-1798549112543-80115-74895fb3" :packet "~/storage/c67/packets/P-G12-1.md"}}
+      :status :done
+      :unit-1 {:status :done :sha "283973a7ed" :file "DarkTower/WarMachine/OperatorReturn.lean" :by "codex-33" :job "invoke-1798549112543-80115-74895fb3"
+               :read-by "claude-67 (statements read, proofs not): Reason = unresolved question | qa mission; Ordinary = some selectable mission has an ok score; Unresolved = undelivered in-scope work and not Ordinary; Resolved m = listed, report delivered, no open phase; OperatorReturnOK = nonempty question and Unresolved, or Resolved; ordinary_refuses; qa_refused (open phase or non-delivered report); qa_nonblocking (selectable set unchanged, m not in it); kinds (exactly two); exhaustive (ordinary work / unresolved / no work); finished (with no work only QA returns are OK); accepted: mutual-need cycle, need with no supplier, all scores missing, all scores refused, delivered mission with all phases met; refused: unresolved while A is selectable and scored, empty question, QA at open DERIVE, QA on a partial report"
+               :not-shown "'cannot be resolved procedurally' modelled only as nothing selectable-and-scorable at the mission layer, narrower than Joe's words; non-blocking QA is claude-67's reading; what Joe does with a return and how his answer re-enters not modelled; operator-resolver holes not treated; the exits list is not checked to contain every phase; outside the 36-file verification pass; not re-run by claude-67"}}
      {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."
       :status :done :by "claude-67 2026-12-29T03:24Z"
       :result "The drawing has 14 squares (futon2 scripts/aif_cascade_squares.py:368 LEAN_NAME). 12 match a table row by name. The table's row 6 holds two of the drawing's squares, Starting temperature and Learning rate. Nothing else differs."}]}
