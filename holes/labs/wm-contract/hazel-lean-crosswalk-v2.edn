@@ -387,9 +387,18 @@
           {:path "DarkTower/WarMachine/SituatedFixedSoftScores.lean"
            :declarations ["comparison" "normalizedComparison"]}
           {:path "DarkTower/AIF/StopWhenSettled.lean"
-           :declarations ["settledWithin" "stop_zero_of_point" "unsettled_half"]}]
+           :declarations ["settledWithin" "stop_zero_of_point" "unsettled_half"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleProductMessage.lean"
+           :sha "3d1cf9bba5"
+           :declarations ["msg" "stopped" "onReturn" "readReturn" "forced" "attempt" "enacted" "control" "lawful"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleSoftStop.lean"
+           :sha "1405696e32"
+           :declarations ["one" "sole" "action" "returned"]}
+          {:path "DarkTower/WarMachine/LifecycleHoleDispatchCarry.lean"
+           :sha "c08916ba32"
+           :declarations ["succ" "afterPass" "afterEmpty" "control"]}]
    :preserves "Read the prediction before the turn, hand the habit down, and append the resulting finish to the kept plan. At zero, a return-only habit yields the pinned start without an action step. From one onward K15 commits each checked step, including return. K59 reads the verified after bytes."
-   :reductions ["The zero-step rule is claude-67's provisional ruling. ThreeLevelSelectedRun has a zero-step example. The general Lean statement is owed. No StoppedReadingDeepRunWithHabit witness for the hole trial or lower carry statement is provided."
+   :reductions ["The zero-step rule is claude-67's provisional ruling (unread by Joe). LifecycleHoleProductMessage (3d1cf9bba5, not yet third-seat verified; V-LEAN-13 running) states the message: forced gives the point at start for the forced turn-0 return (the runtime's :stopped-at-zero has the same effects: point at start, no line, no count); onReturn/readReturn give the point at start for an enacted return whatever was read; attempt/enacted give dest s (w u) o at the checked cell; control shows a fixed want would put 1/23 on start + want. Its limits: one slot with start fixed, instance over Bool with synthetic want {true}, attempt assumes every supported policy takes the same unit. LifecycleHoleSoftStop (1405696e32, V-LEAN-11) and LifecycleHoleDispatchCarry (c08916ba32, V-LEAN-12; succ adds the reading to the enacted unit's column only; first-state belief not carried, rate 1) are third-seat verified. No joined-run witness (G17 :joined-run units 6 and 7) and no StoppedReadingDeepRunWithHabit witness for the hole trial."
                 "Pin advance by the writer's edit and ending on a refusal after publication are runtime rulings. The checked lower readout uses prior temperature. Engine record points use normalised midpoints. The value test checks containment in the posterior enclosure."
                 "No Hazel room. The scratch Git tests check committed bytes, trial identity and the independent posterior bound directly."]}
   {:id :plan-belief-after-fill
