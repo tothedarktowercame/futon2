@@ -53,6 +53,23 @@ shows that each step did what its Lean statement says."
     {:id 13 :is "holding zone: no mission starts before its benefit reading" :status :open :hole "A7"}
     {:id 14 :is "the benefit probe after delivery" :status :open :hole "A8" :note "Joe 2026-12-28 made probing a separate mission (M-benefit-probing); what each mission must itself record is to be settled"}
     {:id 15 :is "advance a mission's phase: check exit conditions, write the exit line" :status :designed-not-built :hole "A9 typed, futon0 3e692a0f"}]
+   :lean-gaps
+   {:updated "2026-12-29T03:17Z"
+    :joe "2026-12-29: with the amount of gaps that we have even in the lean phase, we're certainly not ready to start developing an aligned closure build because there's nothing for it to align to."
+    :hold "No new Clojure build packets are cut or dispatched. Work already built (P1 P4 P3 merged; A1 A2 on branches) stays; its reviews may finish. The Lean plan in :now is closed at E2 and reopens only on Joe's word."
+    :source "~/storage/c67/wm-cell-ledger.md (surveys CELL-L1 L2 L3) and ~/storage/codex-64/D-LEAN-FINAL/REPORT.md"
+    :rows
+    [{:id "G1" :layer "1" :gap "The Lean upper action names the hole the next click works on, and its preference does not depend on the mission or the benefit (LifecycleUpper.lean:96-104,172-173). Nothing in Lean selects a mission by its benefit reading."}
+     {:id "G2" :layer "1" :gap "Squares 7 and 9 have only the general rule; no declaration at this layer."}
+     {:id "G3" :layer "2" :gap "The mapping from a mission's hole records to the particulars the build state is made of is not specified."}
+     {:id "G4" :layer "2" :gap "Squares 4 7 8 9 have only the general rule; the one example sets every preference to 1 and novelty to 0. The predicted finish is a supplied parameter (CascadeBuildSituatedState.lean:50)."}
+     {:id "G5" :layer "2" :gap "A hole read as a square (which corner comes from where) is not ruled by Joe and is not in Lean."}
+     {:id "G6" :layer "3" :gap "Choosing among several holes: the Lean slice has one attempt and one return. Dispatch and enaction have no Lean counterpart. No preference values are chosen."}
+     {:id "G7" :layer "3" :gap "The Lean Hole has no field for Needs, Belief or set aside; HoleStep allows retyping a typed hole and BoundaryValid does not."}
+     {:id "G8" :layer "joins" :gap "The situated run is two-level. The three-level record uses the older first-state boundary (D-LEAN-FINAL). No run joins all three layers."}
+     {:id "G9" :layer "open plan" :gap "Rows O1 to O9 (what the layers share, and the pace of plan turns) have no Lean."}
+     {:id "G10" :layer "exits" :gap "Joe 2026-12-29: work leads to a bid to exit; the judgment is a separate act from outside the work. Lean checks supplied evidence and has neither."}
+     {:id "G11" :layer "all" :gap "The 13 rows of the three-layer table have not been checked one for one against the squares drawn at the top of the supplement page."}]}
    :pathway
    {:written "2026-12-29T02:25Z"
     :joe "2026-12-29: 'we need to get kind of proof that all of the different independent elements are working and proof that they can work together'; the table (wip/aif-three-layers.html) 'is like a guide to what needs to be built ... each square here inside the table is independently testable'"
