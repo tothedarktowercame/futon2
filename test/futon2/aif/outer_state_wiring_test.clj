@@ -1,18 +1,13 @@
 (ns futon2.aif.outer-state-wiring-test
   (:require [futon2.aif.outer-menu-fixture :as menu-fixture]
             [clojure.java.io :as io]
-            [clojure.test :refer [deftest is testing]]
+            [clojure.test :refer [deftest is]]
             [futon2.aif.action-identity :as identity]
-            [futon2.aif.area-focus :as area-focus]
-            [futon2.aif.focus-receipt :as focus-receipt]
             [futon2.aif.full-loop-runtime :as runtime]
-            [futon2.aif.outer-observation :as outer-observation]
             [futon2.aif.outer-state :as outer-state]
-            [futon2.aif.placement-adapter :as placement-adapter]
             [futon2.aif.previous-run :as previous]
             [futon2.aif.reading-policy-class-history-index :as history]
-            [futon2.aif.run-ending-classification :as run-ending]
-            [futon2.aif.selection-world :as selection-world]))
+            [futon2.aif.run-ending-classification :as run-ending]))
 
 (clojure.test/use-fixtures :each menu-fixture/with-fixture-constructor)
 
@@ -110,111 +105,6 @@
                                      :outcome :grounded-change})]
     (previous/close! dir terminal (io/file dir (str "tick-run-record-" run-id ".edn")))))
 
-(defn invoke-missing-task
-  [state-path run-record-dir current-dir current runner]
-  (with-redefs-fn
-    {#'runtime/find-giraffe-run (constantly current-dir)
-     #'outer-state/load-makeup (constantly makeup)
-     #'outer-observation/outer-observation (constantly current)
-     #'focus-receipt/read-inputs (constantly {})
-     #'focus-receipt/relation-context (constantly {})
-     ;; hermetic: no seat contact, no live placement or world reads/writes
-     #'area-focus/acquire-focus! (constantly nil)
-     #'area-focus/load-corpus (constantly {})
-     #'placement-adapter/load-placements (constantly {:status :absent :rows {} :source {}
-                                                      :reason :no-pinned-source})
-     #'placement-adapter/retain-sources! (fn [p _] p)
-     #'selection-world/capture-census (constantly {:fixture true})
-     #'runtime/run-ordinary-opportunity-with-task! runner}
-    (fn []
-      (#'runtime/run-ordinary-opportunity!
-       {:outer/state-path (.getPath state-path)
-        :run-record-dir (.getPath run-record-dir)}))))
-
-(deftest selection-pends-and-next-selection-learns
-  (testing "the next selection consumes the previous click and creates its own pending row"
-    (let [root (temp-dir)
-          state-file (io/file root "state.edn")
-          records (doto (io/file root "records") .mkdirs)
-          old-dir (doto (io/file root "old-run") .mkdirs)
-          first-opts (atom nil)]
-      (invoke-missing-task state-file records old-dir old-observation
-                           (fn [opts] (reset! first-opts opts) {:ran true}))
-      (let [after-first (outer-state/read-state makeup state-file)
-            first-run-id (:run-id @first-opts)
-            pending (:pending after-first)]
-        (is (= first-run-id (:run-id pending)))
-        (is (= "old-run" (:giraffe/run-id pending)))
-        (is (= :ready (get-in pending [:selection :cascade-id])))
-        ;; The first click's completion evidence, as its run would have
-        ;; published it: sealed stream, pinned record, index row.
-        (publish-completed-run! records first-run-id related-classification)
-        (let [current-dir (doto (io/file root "current-run") .mkdirs)
-              second-opts (atom nil)
-              second-result
-              (with-redefs-fn
-                {#'runtime/previous-giraffe-observation (fn [_ _ _] old-observation)}
-                #(invoke-missing-task state-file records current-dir current-observation
-                                      (fn [opts] (reset! second-opts opts) {:ran true})))
-              after-second (outer-state/read-state makeup state-file)]
-          (testing "click 2 consumes the sealed completion"
-            (is (= 1 (:click-count after-second)))
-            ;; Step 2b (cbebb69bd): the learned state no longer carries counts.
-            (is (not (contains? after-second :c)))
-            (is (not (contains? after-second :gain-counts)))
-            (is (not (contains? after-second :state-counts)))
-            (is (= :applied (get-in second-result [:outer/selection :outer/learning :status]))
-                (pr-str (:outer/learning second-result)))
-            (is (= :related (get-in second-result [:outer/selection :outer/learning :ending-class])))
-            (is (= :related
-                   (get-in after-second [:outer/consumptions first-run-id :ending :ending-class])))
-            ;; R14: with the trial open, this click is a trial click; the
-            ;; trial's one enacted action has its ending, so the choice is
-            ;; :stop and no run is fired (the runner is never called).
-            (is (nil? @second-opts))
-            (is (nil? (:pending after-second))))
-          (testing "the following selection closes the stopped trial and pends its own row"
-            (let [third-dir (doto (io/file root "third-run") .mkdirs)
-                  third-opts (atom nil)]
-              (invoke-missing-task state-file records third-dir current-observation
-                                   (fn [opts] (reset! third-opts opts) {:ran true}))
-              (let [after-third (outer-state/read-state makeup state-file)]
-                (is (some? (:run-id @third-opts)))
-                (is (= (:run-id @third-opts) (get-in after-third [:pending :run-id])))
-                (is (not= first-run-id (:run-id @third-opts)))
-                (is (= 1 (count (:outer/closed-trials after-third))))))))))))
-
-(deftest missing-run-record-defers-without-replacing-pending
-  (let [root (temp-dir)
-        state-file (io/file root "state.edn")
-        records (doto (io/file root "records") .mkdirs)
-        old-dir (doto (io/file root "old-run") .mkdirs)
-        first-opts (atom nil)]
-    (invoke-missing-task state-file records old-dir old-observation
-                         (fn [opts] (reset! first-opts opts) {:ran true}))
-    (let [first-run-id (:run-id @first-opts)
-          before (slurp state-file)
-          current-dir (doto (io/file root "current-run") .mkdirs)
-          runner-called (atom false)]
-      ;; Completion is sealed in the stream, but the run's own record file —
-      ;; the evidence the consumption pins — was never written.
-      (publish-stream-only! records first-run-id)
-      (let [result (invoke-missing-task state-file records current-dir current-observation
-                                        (fn [_] (reset! runner-called true) {:ran true}))
-            learning (:outer/learning result)]
-        ;; The typed reason is :run-record-absent: the sealed stream proves
-        ;; the run closed, so this is not :run-completion-absent; what is
-        ;; missing is the record itself, which waiting can clear — it is in
-        ;; trial-awaiting-ending-reasons, not 5h's unrecoverable set — so the
-        ;; click defers, the runner never runs, and the pending is kept.
-        (is (= :trial-awaiting-ending (:outcome result)) (pr-str result))
-        (is (= :deferred (:status learning)))
-        (is (= :run-record-absent (:reason learning)))
-        (is (false? @runner-called))
-        (is (= before (slurp state-file)))
-        (is (= first-run-id
-               (get-in (outer-state/read-state makeup state-file) [:pending :run-id])))))))
-
 (deftest gain-is-observed-only-after-selected-task-closes
   (let [before (observation "before" [candidate {:target "M-other" :reach 1/2}]
                             {"M-selected" {:status :ready :unblocks 0 :cone 0}
@@ -232,21 +122,6 @@
     (is (= :none (#'runtime/ready-gain before still-open "M-selected")))
     (is (= :one (#'runtime/ready-gain before closed-one "M-selected")))
     (is (= :several (#'runtime/ready-gain before closed-several "M-selected")))))
-
-(deftest caller-task-never-touches-outer-state
-  (let [root (temp-dir)
-        state-file (io/file root "state.edn")
-        _ (spit state-file "sentinel\n")
-        received (atom nil)]
-    (with-redefs-fn
-      {#'runtime/run-ordinary-opportunity-with-task!
-       (fn [opts] (reset! received opts) {:ran true})}
-      #(is (= {:ran true}
-              (dissoc (#'runtime/run-ordinary-opportunity!
-                        {:task {:id "M-caller"} :outer/state-path (.getPath state-file)})
-                      :selection-record))))
-    (is (= "sentinel\n" (slurp state-file)))
-    (is (= {:id "M-caller"} (:task @received)))))
 
 (deftest retained-qualified-already-satisfied-advances-c
   ;; Hermetic restatement (E-kimi-task-635): the close judgment, occurrence

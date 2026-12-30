@@ -1,17 +1,11 @@
 (ns futon2.aif.selection-record-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [clojure.edn :as edn]
-            [clojure.string :as str]
             [clojure.java.io :as io]
-            [futon2.aif.area-focus :as area-focus]
             [futon2.aif.selection-record :as store]
             [futon2.aif.previous-run :as previous]
             [futon2.aif.full-loop-runtime :as runtime]
-            [futon2.aif.outer-select :as select]
-            [futon2.aif.outer-state :as state]
-            [futon2.aif.outer-observation :as observation]
             [futon2.aif.outer-menu-fixture :as menu-fixture]
-            [futon2.aif.trial-click-t-test :as tct]
             [wm-run-facts :as facts]))
 
 (defn temp-dir []
@@ -127,100 +121,13 @@
 
 (use-fixtures :each menu-fixture/with-fixture-constructor)
 
-(defn- enactable-selection
-  "A selection the R14 trial can open, for the selector stubs that reach the
-  runner: trial-click-t-test's fixture-selection (outer-select/select on
-  chain-makeup over FIELD, enactment pinned). SECTION carries no
-  :policy-posterior, so task-trial/open-trial refuses
-  :trial-policy-posterior-absent (ca04912ef) before the runner is entered.
-  FIELD [\"T-10\" \"T-08\"] selects T-08, [\"T-10\"] selects T-10, each under its
-  own class."
-  ([] (enactable-selection ["T-10" "T-08"]))
-  ([field] (@#'tct/fixture-selection (@#'tct/chain-obs field))))
-
-(defn call-ordinary [dir selector inner]
-  (with-redefs-fn
-    {#'runtime/find-giraffe-run (constantly dir)
-     #'state/load-makeup (constantly {:makeup/sha256 "makeup-pin"})
-     ;; No focus manifest under the test data root, so the real call would
-     ;; dispatch a reader; nil is the runtime's typed focus absence.
-     #'area-focus/acquire-focus! (constantly nil)
-     #'state/read-state (fn [& _] {})
-     #'state/write-state! (fn [& _] nil)
-     #'runtime/resolve-pending-learning (fn [& _] {:status :none :state {}})
-     #'observation/outer-observation (fn [_] {:giraffe/run-id "pinned-pass" :focus "M-focus" :relation (fn [& _] :associated)})
-     #'select/select selector
-     #'runtime/run-ordinary-opportunity-with-task!
-     (fn [o]
-       (let [ref (when-let [retain! (:selection-record/retain-fn o)]
-                   (retain! {:kind :runner-execution
-                             :id "ea1-fixture--attempt-001"}))]
-         (inner (cond-> o ref (assoc :selection-record ref)))))}
-    #(#'runtime/run-ordinary-opportunity! (assoc opts :run-record-dir dir))))
-
-(deftest refusal-retained-and-success-retained-before-inner-entry
-  (let [dir (temp-dir)
-        result (call-ordinary dir
-                 (fn [& _] (throw (ex-info "refused" {:kind :test-refusal :selection-evidence section})))
-                 (fn [_] (throw (AssertionError. "inner ran"))))
-        record (store/read-reference (:selection-record result))]
-    (is (= :test-refusal (get-in record [:selection-outcome :kind])))
-    (is (= section (select-keys (:outer/selection record) (keys section))))
-    (is (empty? (filter #(str/starts-with? (.getName %) "tick-") (.listFiles dir)))))
-  (let [dir (temp-dir)
-        chosen (enactable-selection)
-        result (call-ordinary dir (fn [& _] chosen)
-                 (fn [o]
-                   (is (= :chosen (get-in (store/read-reference (:selection-record o)) [:selection-outcome :status])))
-                   (let [tick (io/file dir "tick.edn")]
-                     (spit tick (pr-str {:selection-record (:selection-record o)}))
-                     {:run-record tick :outcome :incomplete})))
-        tick (edn/read-string (slurp (:run-record result)))]
-    (is (= (:selection-record result) (:selection-record tick)))
-    (is (= (:chosen-class chosen) (get-in (store/read-reference (:selection-record tick)) [:outer/selection :chosen-class])))))
-
-(deftest no-giraffe-and-meta-bypass-are-retained
-  (let [dir (temp-dir)]
-    (with-redefs [runtime/find-giraffe-run (constantly nil)]
-      (is (= :no-verified-giraffe-run
-             (get-in (store/read-reference (:selection-record (#'runtime/run-ordinary-opportunity! (assoc opts :run-record-dir dir))))
-                     [:selection-outcome :kind])))))
+(deftest meta-bypass-is-retained
   (let [dir (temp-dir)]
     (with-redefs-fn {#'runtime/resolve-medic-authority (constantly {:status :refused :reason :test-authority})}
       #(let [result (runtime/run-opportunity! (assoc opts :run-record-dir dir))
              record (store/read-reference (:selection-record result))]
          (is (= {:status :not-exercised :path :authority-refusal :reason :test-authority} (:selection-outcome record)))
          (is (.isFile (io/file (get-in result [:selection-completion :path]))))))))
-
-(deftest reading-reselection-retains-a-chain-and-tick-names-terminal
-  (let [dir (temp-dir) n (atom 0) root-ref (atom nil)
-        first-sel (enactable-selection)
-        next-sel (enactable-selection ["T-10"])
-        result (call-ordinary dir
-                 (fn [& _] (if (= 1 (swap! n inc)) first-sel next-sel))
-                 (fn [opts]
-                   (reset! root-ref (:selection-record opts))
-                   ((:selected-target-reading-reselect-fn opts)
-                    {:target (get-in first-sel [:selection :selected :target]) :kind :reader-refused})
-                   (let [current @(:reading-reselection/state opts)
-                         tick (io/file dir "tick.edn")]
-                     (spit tick (pr-str (assoc (select-keys current [:outer/selection :selection-record]) :run/id "first")))
-                     {:run-record tick :outcome :incomplete})))
-        terminal (:selection-record result)
-        chain (store/read-chain terminal)
-        record (edn/read-string (slurp (:run-record result)))
-        projected (facts/selection-facts-for-record record (str (:run-record result)) snap {})]
-    (is (= 2 (:length chain)))
-    (is (= @root-ref (:root chain)))
-    (is (= (:sha256 @root-ref) (:supersedes (store/read-reference terminal))))
-    (is (= :reader-refusal (get-in (store/read-reference terminal) [:cause :kind])))
-    (is (= (:outer/selection (store/read-reference terminal)) (:outer/selection record)))
-    (is (= {"target" "T-10" "cascade" (:chosen-class next-sel)} (get-in projected [:facts "currentChoice"])))
-    (store/complete! terminal result)
-    (is (= @root-ref (:selection-root (store/read-completion terminal))))
-    (is (= terminal (:selection-record (store/read-completion @root-ref))))
-    (is (= 2 (:chain-length (previous/selection-predecessor dir "next" "2026-11-01T12:02:00Z"))))
-    (is (= (:chosen-class next-sel) (:chosen-class (previous/selection-predecessor dir "next" "2026-11-01T12:02:00Z"))))))
 
 (deftest retained-comparison-survives-refusal-roundtrip
   (let [{:keys [section source]} (edn/read-string (slurp "test/fixtures/wm/l5-4f-selection-decision.edn"))

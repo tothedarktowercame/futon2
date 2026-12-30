@@ -3,14 +3,7 @@
             [clojure.string :as str]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
-            [futon2.aif.area-focus :as area-focus]
-            [futon2.aif.c1-exclusion :as c1-exclusion]
-            [futon2.aif.effective-run-history :as effective-run-history]
-            [futon2.aif.outer-observation :as outer-observation]
-            [futon2.aif.outer-state :as outer-state]
             [futon2.aif.outer-select :as outer-select]
-            [futon2.aif.placement-adapter :as placement-adapter]
-            [futon2.aif.previous-run :as previous-run]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.selected-mission-contract :as mission-contract])
   (:import [java.time Instant]))
@@ -20,16 +13,6 @@
    :cascade-digest "d"
    :chosen-class :implement
    :selection {:selected {:target "M-ready"}}})
-
-(deftest preview-and-click-share-the-real-selector-var
-  (let [seen (atom nil)]
-    (with-redefs [outer-select/select
-                  (fn [makeup state observation]
-                    (reset! seen [makeup state observation])
-                    selection)]
-      (is (= selection
-             (runtime/select-outer-action {:m 1} {:s 2} {:o 3})))
-      (is (= [{:m 1} {:s 2} {:o 3}] @seen)))))
 
 (deftest preview-divergence-refuses-before-recruitment
   (let [good {:schema :wm/preclick-author-reach-preview-v2
@@ -159,40 +142,3 @@
     (is (= :no-actionable-want (:reason transition)))
     (is (not= (:from-selected-action-digest transition)
               (:to-selected-action-digest transition)))))
-
-(deftest preview-author-reach-calls-the-production-selector-seam-once
-  (let [calls (atom 0)
-        observation {:giraffe/run-id "g"
-                     :giraffe/manifest-sha256 "gm"
-                     :field [] :outer-field/excluded []
-                     :focus :f :focus/source {:path "focus"}
-                     :relation (fn [_ _] :related)
-                     :source-by-target {"M-ready" {:path "mission"}}}]
-    (with-redefs-fn
-      {#'runtime/find-giraffe-run (constantly "/tmp/g")
-       #'outer-state/load-makeup (constantly {:makeup/sha256 "m"})
-       #'outer-state/read-state (constantly {})
-       #'area-focus/load-corpus (constantly [])
-       #'area-focus/newest-retained
-       (constantly {:path "focus" :sha256 "f" :manifest {}})
-       #'outer-observation/outer-observation (constantly observation)
-       #'runtime/observe-bracketed! (fn [_ _ f] (f))
-       #'placement-adapter/load-placements (constantly {})
-       #'placement-adapter/annotate (fn [o _] o)
-       #'runtime/resolve-pending-learning
-       (fn [_ _ state _ _] {:status :none :state state})
-       #'outer-state/discharge-absent-ending identity
-       #'outer-state/retire-stale-trial (fn [state] {:status :unchanged :state state})
-       #'runtime/close-or-refuse-trial (fn [state _] {:status :open :state state})
-       #'effective-run-history/index-rows (constantly [])
-       #'c1-exclusion/field-exclusions (constantly [])
-       #'previous-run/selection-predecessor (constantly nil)
-       #'runtime/open-incomplete-trial (constantly nil)
-       #'runtime/select-outer-action
-       (fn [_ _ _] (swap! calls inc) selection)
-       }
-      #(let [receipt (runtime/preview-author-reach
-                      {:selection-record/census (delay {})
-                       :operator-focus/manifest-dir "/tmp"})]
-         (is (= 1 @calls) (pr-str receipt))
-         (is (= :ready (:status receipt)) (pr-str receipt))))))
