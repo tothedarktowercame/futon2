@@ -47,30 +47,6 @@
        nil
        (catch clojure.lang.ExceptionInfo e (:reason (ex-data e)))))
 
-(def pinned-action (get-in base-pin [:mapping :action]))
-(def ordinary-action {:type :advance-mission :target "M-ordinary"})
-(def policy-judgement
-  {:decision {:source :policy :rank 1 :action ordinary-action
-              :controller-score 0.1}
-   :ranked-actions [{:rank 1 :action ordinary-action :controller-score 0.1}
-                    {:rank 2 :action pinned-action :controller-score 0.2}]
-   :admissible-actions [{:rank 1 :action ordinary-action :controller-score 0.1}
-                        {:rank 2 :action pinned-action :controller-score 0.2}]})
-(def casting (:casting base-pin))
-
-(defn pinned-opts
-  ([] (pinned-opts {}))
-  ([overrides]
-   (merge {:run4-task-pin-text (pin-text base-pin)
-           :run4-task-pin-ports (ports)
-           :run4-trusted-boundary-fn
-           (fn [{:keys [pin-digest]}]
-             {:status :authenticated
-              :boundary :trusted-serving-context
-              :principal "Joe/session-authenticated"
-              :pin-sha256 pin-digest})}
-          overrides)))
-
 (deftest validates-identity-without-authorizing-execution
   (let [text (pin-text base-pin)
         envelope (pin/validate text (ports))]
