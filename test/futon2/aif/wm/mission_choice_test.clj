@@ -173,8 +173,8 @@
     (is (= [:unreadable false] (get-in result [:rows 0 :reading :refusal])))
     (is (= 1 (get-in result [:rows 0 :pick])))
     (is (nil? (:record result))))
-  (is (= {:refusal [:empty-menu]} (choice/run (assoc pair-menu :policies []) inputs)))
-  (is (= {:outcome :abstain-empty-field} (choice/run {:field [] :policies []} inputs)))
+  (is (= {:refusal [:empty-menu] :rows []} (choice/run (assoc pair-menu :policies []) inputs)))
+  (is (= {:outcome :abstain-empty-field :rows []} (choice/run {:field [] :policies []} inputs)))
   ;; CascadeCoApplyG.scoreWithKernel refuses positive mass against zero preference.
   (is (= [:refused 0 :inadmissible-risk]
          (:refusal (choice/run pair-menu (assoc pair-inputs :preference [0 0 0 0 1])))))

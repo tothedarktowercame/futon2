@@ -243,13 +243,18 @@
   "SelectionCascadeScores.scorePolicy and SelectionCascadeTrial.source, row,
    pick and score. A missing belief leaves the pick visible."
   [menu inputs policy]
-  (let [pick (cascade-pick menu policy)
+  (let [survivors (apply-selection-cascade menu (:steps policy))
+        pick (first survivors)
         target (:target pick)
         {:keys [link reading]} (menu-inputs menu inputs)
         key (when target (link target))
         read (if key (reading key) (read-at inputs :none))
         ending (pick-ending (:focus inputs) (:relation inputs) pick)
-        row {:policy policy :pick target :link key :reading read :ending ending}]
+        row {:policy policy :pick target :link key :reading read :ending ending
+             :gates {:passing (count survivors)
+                     :position target
+                     :gate-position (when target
+                                      (inc (count (filter #(< (:target %) target) survivors))))}}]
     (if (:refusal read)
       row
       (let [q (read-q read)
@@ -356,16 +361,20 @@
   [rows key]
   (set (for [row rows :when (= key (alternative row))] (:index row))))
 
-(defn eligible
+(defn stop-interval
   "SelectionDecision.eligible. A symbolic stop represents exactly
    KL(law || preference) minus novelty, for the strict equality case."
+  [stop-g]
+  (if (map? stop-g)
+    (g-interval (real/kl fuel (:law stop-g) (:preference stop-g))
+                (:novelty stop-g))
+    {:lo stop-g :hi stop-g}))
+
+(defn eligible
+  "SelectionDecision.eligible, with strict comparison to the exact stop."
   [{:keys [pick g index law novelty]} {:keys [stop-g preference]}]
   (when pick
-    (let [symbolic? (map? stop-g)
-          stop (if symbolic?
-                 (g-interval (real/kl fuel (:law stop-g) (:preference stop-g))
-                             (:novelty stop-g))
-                 {:lo stop-g :hi stop-g})]
+    (let [stop (stop-interval stop-g)]
       (cond
         (= stop-g {:law law :preference preference :novelty novelty}) false
         (< (:hi g) (:lo stop)) true
@@ -420,23 +429,25 @@
        draw])))
 
 (defn decide
-  "SelectionDecision.decide and Outcome."
+  "SelectionDecision.decide and Outcome. Retain the comparison for
+   SelectionExplanation.compare even when a draw is missing or invalid."
   [field rows inputs]
   (let [flags (mapv #(eligible % inputs) rows)
-        eligible-rows (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags)]
+        eligible-rows (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags)
+        eligible (set (map :index eligible-rows))]
     (cond
-      (empty? field) {:outcome :abstain-empty-field}
+      (empty? field) {:outcome :abstain-empty-field :eligible #{} :tied #{}}
       (some :refusal flags) (first (filter :refusal flags))
-      (empty? eligible-rows) {:outcome :stop-epoch}
+      (empty? eligible-rows) {:outcome :stop-epoch :eligible #{} :tied #{}}
       :else
       (let [leaders (best eligible-rows)]
         (if (:refusal leaders)
-          leaders
+          (assoc leaders :eligible eligible)
           (let [keys (tied leaders)]
             (if-let [[key used] (draw-at keys (:draw inputs))]
               {:outcome :chosen :alternative key :indices (group rows key)
-               :tied keys :used used}
-              {:refusal [:draw]})))))))
+               :eligible eligible :tied keys :used used}
+              {:refusal [:draw] :eligible eligible :tied keys})))))))
 
 (def ^:private required-inputs
   [:stop-g :temperature :habit :draw :focus :relation :preference
@@ -455,8 +466,8 @@
   (cond
     (:refusal menu) menu
     (missing-input inputs) {:refusal (missing-input inputs)}
-    (empty? policies) (if (empty? field) {:outcome :abstain-empty-field}
-                          {:refusal [:empty-menu]})
+    (empty? policies) (if (empty? field) {:outcome :abstain-empty-field :rows []}
+                          {:refusal [:empty-menu] :rows []})
     :else
     (let [rows (mapv (fn [i policy] (assoc (score-policy menu inputs policy) :index i))
                      (range) policies)]
