@@ -724,7 +724,7 @@
   {:id :entry-choice-ingress
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
-           :declarations ["UpperObservation" "CandidatesAreLive"]}
+           :declarations ["UpperObservation" "CandidatesAreLive" "K75d (futon3c 026b0f3a9): removed 29 of the 45 unloadable diagramprover files (22 failing on a retired futon2 var, 7 on the missing publication-cadence.edn fixture; none of the fixture group would load if the fixture were restored, since all ten reach retired flight/run!, http-click-fn and record-summary through wm_wire_measured_support). Kept 16 for a ruling: three tests named by holes/labs/M-wm-wiring/wm-wire-ledger.edn, the two outer-cascade helpers, and 11 helpers required by tests outside the 80-file inventory. Of the 35 that load, 31 read frozen records only (history, to be exempt in step 3), three exercise the current wiring prover, and one (wm_wire_producer_wm_wire_r7_fold_call_enactment_fold_test_literal_fixture) calls the legacy judge and cascade-decision and goes with 2(c). Diagramprover discovery is still blocked before loading by futon2.aif.outer-cascade (first at wm-wire-eligibility-r1-outer-cascade-eligible-test, outside the inventory)."]}
           {:path "DarkTower/WarMachine/SelectionMissionNeeds.lean"
            :declarations ["Available" "WaitingOn" "MissionWaiting" "Selectable"]}
           {:path "DarkTower/WarMachine/SelectionMissionChoice.lean"
