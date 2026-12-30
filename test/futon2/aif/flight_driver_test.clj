@@ -91,7 +91,7 @@
             :cascades {:absent :no-cascades-dir} :quotes {:absent :no-quotes}
             :dispatch-step {:absent :no-dispatch-configured}}
            (select-keys (:resolved-steps bare) [:checker :bb :library-root :field-entry :cascades :quotes :dispatch-step])))
-    (is (= :chosen (get-in bare [:placement :target-source])))))
+    (is (= :operator-supplied (get-in bare [:placement :target-source])))))
 
 
 (deftest click-arguments-are-refused-before-loading-sources

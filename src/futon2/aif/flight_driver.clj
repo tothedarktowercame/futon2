@@ -33,11 +33,12 @@
       out)))
 
 (defn resolve-target
-  "Read the supplied choice for inspection, preserving its selection evidence."
+  "Read the operator-supplied target for inspection. No selector supplies it
+  since K73, so it is labelled :operator-supplied, not :chosen."
   [{:keys [chosen-target draw-seed field-entry target-selection]}]
   (when-not (and (string? chosen-target) (not (str/blank? chosen-target)))
     (throw (ex-info "missing target" {:missing :target})))
-  (cond-> {:target chosen-target :target-source :chosen
+  (cond-> {:target chosen-target :target-source :operator-supplied
            :draw-seed (if (some? draw-seed) draw-seed {:absent :no-draw-seed})}
     (some? target-selection) (assoc :target-selection target-selection)
     field-entry (assoc :field-entry field-entry)))
