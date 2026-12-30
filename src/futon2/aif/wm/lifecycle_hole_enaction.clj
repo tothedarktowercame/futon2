@@ -157,13 +157,24 @@
         columns (update-keys (:columns decision) first)]
     (counts/learned columns hole (:index checked))))
 
-(defn- finish-chain [chain pin handed outcome]
+(defn- written-table
+  "Read the exits from the exact published bytes. Retain the reader's
+  refusal if those bytes have duplicate verdicts."
+  [write]
+  (let [text (String. ^bytes (:bytes write) java.nio.charset.StandardCharsets/UTF_8)
+        verdicts (exits/read-exits text)]
+    (if (= :refused (:status verdicts))
+      verdicts
+      (choice/with-before-text (assoc (:table write) :exits (:exits verdicts)) text))))
+
+(defn- finish-chain
+  "Check the published exits after the write and commit have happened.
+  Keep the checked receipt, write and commit on a refusal. Never retry
+  or reverse the published step."
+  [chain pin handed outcome]
   (let [{:keys [snapshot decision dispatch checked write]} chain
         seen (:observation checked)
-        after (if write
-                (choice/with-before-text (assoc (:table write) :exits (:exits snapshot))
-                                         (String. ^bytes (:bytes write) java.nio.charset.StandardCharsets/UTF_8))
-                snapshot)
+        after (if write (written-table write) snapshot)
         failed-hole (:hole-id checked)
         up (cond
              seen (verdict (:hole-id seen) (:value seen))
@@ -173,7 +184,10 @@
                 :dispatch dispatch :before snapshot :after after :seen seen :up up}
         result (merge chain effect)
         valid? (if failed-hole (no-verdict-ok? result) (enaction-ok? effect))]
-    (if valid?
+    (cond
+      (= :refused (:status after))
+      (merge result (select-keys after [:status :reason :stage :lines]))
+      valid?
       (let [finished (assoc result :counts (learned-counts decision checked)
                             :finish (:record outcome) :enacted (:enacted outcome)
                             :verdict (:verdict outcome) :certificate (:certificate outcome))]
@@ -181,7 +195,7 @@
           (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
             (assoc finished :claim (claim/claim-posterior (:belief row) checked)))
           (assoc finished :claim (claim/claim-unchanged (written-beliefs snapshot) checked))))
-      (assoc result :status :refused :reason :invalid-enaction))))
+      :else (assoc result :status :refused :reason :invalid-enaction))))
 
 (defn continue-chain!
   "Continue the supplied K3 decision and K5 dispatch from one snapshot.

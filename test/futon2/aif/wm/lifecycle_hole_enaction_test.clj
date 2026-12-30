@@ -3,6 +3,7 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.load-identity :as identity]
+            [futon2.aif.wm.lifecycle-exit-order :as exits]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-context :as context]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
@@ -72,6 +73,9 @@
         (is (= (identity/sha256 before) (get-in result [:before :reading :content-sha256])))
         (is (= (identity/sha256 after) (get-in result [:after :reading :content-sha256])))
         (is (= (p1/read-hole-file path) (dissoc (:after result) :exits)))
+        (is (Arrays/equals after (get-in result [:write :bytes])))
+        (is (= (get-in result [:before :exits]) (get-in result [:after :exits])
+               (:exits (exits/read-exits (String. ^bytes after "UTF-8")))))
         (is (not (Arrays/equals before after)))
         (is (= :ok (get-in result [:commit :status])))
         (is (= 1 (count (lines/read-lines (:after result) (slurp path)))))
@@ -191,6 +195,39 @@
                   [:ARGUE :not-started] [:VERIFY :not-started] [:INSTANTIATE :not-started]
                   [:DOCUMENT :not-started]]
                  (get-in result [:before :exits]) (get-in result [:after :exits]))))))))
+
+(deftest changed-verdict-after-publication
+  ;; The replacement writer changes a verdict before the real commit.
+  ;; The published table and bytes agree, so the exit check must catch it.
+  (let [text (str/replace-first (example-text) "**MAP exit:**" "**MAP exit: Met.**")
+        append write/append-line!]
+    (doseq [[replacement reason] [["**MAP exit: Not met.**" :invalid-enaction]
+                                  ["**MAP exit: Met.**\n**MAP exit: Not met.**" :duplicate-exit-verdict]]]
+      (fixture/with-repo text
+        (fn [path]
+          (let [repo (.getParentFile (io/file path))
+                result (with-redefs [write/append-line!
+                                     (fn [& args]
+                                       (let [written (apply append args)
+                                             changed (str/replace-first (slurp path :encoding "UTF-8")
+                                                                        "**MAP exit: Met.**" replacement)]
+                                         (spit path changed :encoding "UTF-8")
+                                         (assoc written :bytes (bytes-of path)
+                                                :table (p1/read-hole-file path))))]
+                         (e/enact! path (pin-for path) nine "plan" passing fixture/stamped))]
+            (is (= :refused (:status result)))
+            (is (= reason (:reason result)))
+            (is (= :ok (get-in result [:checked :status])))
+            (is (= :ok (get-in result [:write :status])))
+            (is (= :ok (get-in result [:commit :status])))
+            (is (= (get-in result [:commit :commit]) (str/trim (fixture/git repo "rev-parse" "HEAD"))))
+            (is (= (slurp path :encoding "UTF-8") (fixture/git repo "show" "HEAD:apparatus.md")))
+            (is (= "" (fixture/git repo "status" "--porcelain")))
+            (is (Arrays/equals (bytes-of path) (get-in result [:write :bytes])))
+            (if (= reason :duplicate-exit-verdict)
+              (do (is (= :MAP (:stage result)))
+                  (is (= [218 219] (:lines result))))
+              (is (= [:MAP :not-met] (get-in result [:after :exits 2]))))))))))
 
 (deftest altered-snapshots-are-refused
   (let [accepted (run-example nine passing)
