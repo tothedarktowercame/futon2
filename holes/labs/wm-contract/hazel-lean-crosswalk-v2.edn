@@ -726,7 +726,8 @@
                 "K71 removed no older code. Medic arbitration and CLI reading operations lie outside this point (K66). No Hazel room because the Clojure tests check object identity, retained refusal and runtime call counts directly."
                 "K72 removed the caller-supplied direct task id from futon2; futon3c click handler still forwards :task, which the ingress ignores; the proposal to refuse a supplied task at HTTP intake before click acceptance is pending claude-67."
                 "K72b: ordinary ingress refreshes the mission registry (futon2.aif.mission-registry/refresh-mission-substrate!) before the field read; throw refuses :mission-substrate-freshness-unestablished without reading the field; preview reads without refresh and reports :stored-differs ids. cv/maybe-refresh! (preference C) is not called on the aligned path; nothing there reads C yet."
-                "K73 removed the hand-placed flight route to the click from futon2 (driver target placement, HTTP and in-process click adapters); futon3c still decodes :flight, pending the futon3c packet."]}
+                "K73 removed the hand-placed flight route to the click from futon2 (driver target placement, HTTP and in-process click adapters); futon3c still decodes :flight, pending the futon3c packet."
+                "K74 (futon3c bc0e9afc9): futon3c refuses ordinary :task, :flight-edn and :flight submissions with :wm-click-hand-target-refused before trigger admission, cast resolution, seat reset or ration, including queued retries and click! callers without the issue callback; R10 and RUN4 keep their own contracts. Historical count unknown: all 451 acceptance and 30 idempotency records keep only a payload sha256."]}
   {:id :cell-comparison
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
