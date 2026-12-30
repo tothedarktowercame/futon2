@@ -15,6 +15,7 @@
     futon2.aif.wm.mission-inputs
     futon2.aif.wm.mission-menu
     futon2.aif.wm.mission-record
+    futon2.aif.wm.mission-survivors
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
     futon2.aif.wm.lifecycle-hole-choice])

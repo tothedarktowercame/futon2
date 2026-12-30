@@ -113,7 +113,9 @@
                    :observations (partial observation-list records)}
                   kind))
 
-(defn- inputs-with-records [inputs records]
+(defn inputs-with-records
+  "SelectionBenefitObservations.readWith for the supplied state slice."
+  [inputs records]
   (assoc inputs :kernel pending-reading :observations (partial observation-list records)))
 
 (defn live-run

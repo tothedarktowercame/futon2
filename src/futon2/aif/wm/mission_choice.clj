@@ -14,26 +14,35 @@
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.mission-menu :as menu]))
 
+(defn order-key
+  "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
+   Return the candidate key for an order, or nil for a gate."
+  [{:keys [facts rank-keys]} step]
+  (case step
+    :by-cone #(get-in facts [(:target %) :giraffe 2])
+    :by-unblocks #(get-in facts [(:target %) :giraffe 1])
+    [:order :rank] #(nth rank-keys (dec (:target %)))
+    (when (and (vector? step) (= :order (first step))) (second step))))
+
 (defn apply-selection-step
   "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
    Sorts are stable. The rank vector is indexed by target minus one."
-  [{:keys [facts rank-keys]} field step]
+  [{:keys [facts] :as menu} field step]
   (let [giraffe #(get-in facts [(:target %) :giraffe])
         [op arg] (when (vector? step) step)]
     (case step
       :ready-gate (filterv #(= :ready (first (giraffe %))) field)
-      :by-cone (sort-by #(nth (giraffe %) 2) > field)
-      :by-unblocks (sort-by #(second (giraffe %)) > field)
+      (:by-cone :by-unblocks) (sort-by (order-key menu step) > field)
       (case op
         :gate (filterv (fn [candidate]
                          (let [t (:target candidate)]
                            (case arg
                              :undetermined (= :undetermined (first (giraffe candidate)))
                              :placed-work (get-in facts [t :placed-work])
-                             :target (= t (nth step 2)))))
+                             :target (= t (nth step 2))
+                             (arg candidate))))
                        field)
-        :order (case arg
-                 :rank (sort-by #(nth rank-keys (dec (:target %))) field))))))
+        :order (sort-by (order-key menu step) field)))))
 
 (defn apply-selection-cascade
   "R20Step.applySelectionCascade."
