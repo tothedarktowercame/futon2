@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.mission-choice :as choice]
+            [futon2.aif.wm.mission-expanded-record :as expanded]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-menu-test :as fixture]))
 
@@ -106,6 +107,41 @@
 (def placed-menu (assoc-in pair-menu [:facts 1 :placed-work] true))
 (def three-menu (assoc placed-menu :policies [first-policy second-policy extra-policy]))
 (def three-inputs (assoc pair-inputs :habit [1 1 1]))
+
+(deftest free-zero
+  ;; SelectionCascadeTrial.free, freeZero and Example.menu. Each
+  ;; policy has an exact zero at every recorded step.
+  (let [trial (:record (scored (choice/run three-menu three-inputs)))]
+    (is (= [[0 0 0] [0 0 0]] (mapv #(mapv :value (:F %)) (:step trial))))
+    (doseq [step (:step trial) f (:F step)]
+      (is (= {:lo 0 :hi 0} (select-keys (:engine-interval f) [:lo :hi]))))))
+
+(deftest faithful-keying
+  ;; SelectionDecision.Example.k1, k2 and k3. The compiled twins
+  ;; in k2 coincide in both pick and policy. k3 separates by pick.
+  (let [twin {:patterns [:only-what-can-start-now :serves-a-way]
+              :steps [:ready-gate [:gate :placed-work]]}
+        built (assoc placed-menu :policies [first-policy twin twin])]
+    (doseq [[menu expected] [[three-menu [[1 [0]] [2 [0]] [1 [0 4]]]]
+                             [built [[1 [0]] [1 [0 4]] [1 [0 4]]]]
+                             [pair-menu [[1 [0]] [2 [0]]]]]]
+      (is (= expected (mapv (fn [policy] [(:target (choice/cascade-pick menu policy))
+                                         (choice/code policy)]) (:policies menu))))
+      (is (expanded/faithful? menu)))
+    ;; Same pick and code, but the second policy adds a rank order.
+    (is (false? (expanded/faithful? (assoc pair-menu :policies [first-policy ranked]))))))
+
+(deftest decode-keys
+  ;; SelectionMissionReading.decode and Example.setKey.
+  (is (= [:single "x"] (choice/decode [:single "x"])))
+  (is (= [:set ["y" "z"]] (choice/decode [:set ["y" "z"]])))
+  (let [ledger {:kinds [[:single "x"] :none [:set ["y" "z"]]]}
+        {:keys [link reading]} (choice/menu-inputs ledger inputs)
+        key (link 3)]
+    (is (= [:set ["y" "z"]] key))
+    (is (not= [:single ["y" "z"]] key))
+    (is (= {:origin :set :belief choice/uniform :members ["y" "z"]} (reading key)))
+    (is (= 3/5 (choice/read-q (reading key))))))
 
 (deftest cascade-trial
   ;; SelectionCascadeTrial.Example.ok3, three, least and samePick.

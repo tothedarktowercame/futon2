@@ -116,6 +116,17 @@
       (obs/read-records (.toFile path))
       (finally (Files/deleteIfExists path)))))
 
+(deftest unread-count
+  ;; SelectionBenefitObservations.unreadCount is list length.
+  ;; SelectionRunRecord.Example supplies 7, without deriving a file count.
+  (let [path (Files/createTempFile "unread" ".jsonl" (make-array java.nio.file.attribute.FileAttribute 0))]
+    (try
+      (is (= 0 (obs/count-unread-lines (.toFile path))))
+      (spit (.toFile path) "first\nsecond\nthird" :encoding "UTF-8")
+      (is (= 3 (obs/count-unread-lines (.toFile path))))
+      (is (= 3 (obs/unread-count ["first" "second" "third"])))
+      (finally (Files/deleteIfExists path)))))
+
 (deftest state-file
   (is (= [:invalid-json 2] (:refusal (read-fixture (str good-line "\n\n")))))
   (is (= 0 (:line-count (read-fixture ""))))

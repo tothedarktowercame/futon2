@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.mission-record-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-record :as record]
             [futon2.aif.wm.mission-menu-test :as fixture]))
 
@@ -39,6 +40,15 @@
   (let [decoded (edn/read-string (pr-str explanation))]
     (is (= explanation decoded))
     (is (= {:valid? true :failures #{}} (record/check inputs decoded)))))
+
+(deftest stop-value
+  ;; SelectionLiveInputs.Example.value and noStop. The empty chain
+  ;; ends at not-yet-evaluated, with mass 3/23 and novelty zero.
+  (let [value (record/stop-value [11/23 7/23 1/23 1/23 3/23])]
+    (is (= {:law [0 0 0 0 1] :preference [11/23 7/23 1/23 1/23 3/23] :novelty 0}
+           value))
+    (encloses (choice/stop-interval value) 203688192726104/100000000000000))
+  (is (nil? (record/stop-value [1 0 0 0 0]))))
 
 (deftest first-live
   ;; SelectionLiveInputs.Example.choosesA, value and SelectionExplanation.Example
