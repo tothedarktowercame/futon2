@@ -61,6 +61,7 @@
                   #'runtime/retain-selection! (record :retained {})}
                  #(invoke opts))]
     (is (= {:status :refused :reason reason
+            :stage runtime/ordinary-ingress-stage :refusal-case :refused
             :details (if (= reason :layer-1-handoff-unbuilt)
                        (dissoc expected-details :detail)
                        expected-details)}

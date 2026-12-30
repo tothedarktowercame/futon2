@@ -12,6 +12,10 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.selection-record :as selection-record]
+            [futon2.aif.previous-run :as previous-run]
+            [futon2.aif.task-execution-evidence :as task-evidence]
+            [futon2.aif.wm.entry-choice :as entry-choice]
+            [futon2.aif.wm.entry-field :as entry-field]
             [futon2.aif.meta-repair-coordinator :as coordinator]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
             [futon2.aif.standing-authority :as standing]
@@ -958,3 +962,84 @@
                     {:status :ran})]
       (is (= :ran (:status (run-supplied-task! isolated))))
       (is (string? (:run-id @runner-opts))))))
+
+
+(defn- persisted-ingress [refresh choose]
+  ;; Synthetic field only. Keep the actual ingress, decision writer, incident
+  ;; renderer and completion reader together in a fresh temporary directory.
+  (let [dir (java.nio.file.Files/createTempDirectory
+             "ingress-refusal" (make-array java.nio.file.attribute.FileAttribute 0))
+        pins {:mission-sha256 "fixture-mission"
+              :edges [{:benefit "fixture-benefit" :builds "fixture-build" :of "fixture-of"}]}
+        field {:status :ok :entries [{:id "M-x" :tag :admitted}]
+               :counts {:admitted 1} :selectable #{"M-x"}
+               :rows [{:id "M-x" :pins pins}]}]
+    (with-redefs [runtime/self-heal-enabled? (constantly false)
+                  runner/emit-phase! (constantly nil)
+                  mission-registry/refresh-mission-substrate! refresh
+                  entry-field/read-field! (constantly field)
+                  task-evidence/observe-repo-head (constantly {:head "fixture-head"})
+                  entry-choice/layer-1-choice choose]
+      (let [result (runtime/run-opportunity!
+                    {:run-id "fixture-run" :startedAt "2026-12-30T00:00:00Z"
+                     :run-record-dir (str dir) :selection-record/census (atom {})})
+            ref (:selection-record result)
+            decision (selection-record/read-reference ref)
+            incident (:incident-report (selection-record/read-completion ref))
+            receipt (edn/read-string (slurp (get-in incident [:receipt :path])))]
+        (is (= :written (:status incident)))
+        (is (= ref (:source-record-pin receipt)))
+        (is (= :supplied (:stage-source receipt)))
+        (is (= :selection (:task-station receipt)))
+        (is (= :ordinary-ingress runtime/ordinary-ingress-stage
+               (:stage result) (get-in decision [:selection-outcome :stage])
+               (:runtime-stage receipt)))
+        {:result result :outcome (:selection-outcome decision) :receipt receipt
+         :content (slurp (get-in incident [:report :path]))}))))
+
+(deftest plain-ingress-persists-supplied-stage
+  (let [matching (fn [field]
+                   (let [pins (:pins (first (:rows field)))]
+                     {:mission "M-x" :field-run field :mission-sha (:mission-sha256 pins)
+                      :benefit-pins (:edges pins)}))]
+    (doseq [[choose reason] [[entry-choice/layer-1-choice :no-entry-field-choice]
+                             [matching :layer-1-handoff-unbuilt]]]
+      (let [{:keys [result outcome receipt content]}
+            (persisted-ingress (constantly {:status :established}) choose)]
+        (is (= :refused (:status result) (:status outcome)))
+        (is (= reason (:reason result) (:kind outcome) (:failure-kind receipt)))
+        (is (= (:details result) (:detail outcome)))
+        (is (not (str/includes? content "Canonical click refused:")))
+        (doseq [record [result outcome receipt]]
+          (is (= :refused (:refusal-case record)))
+          (is (not (contains? record :error)))
+          (is (not (contains? record :cause))))))))
+
+(deftest refresh-throw-persists-supplied-stage-and-cause
+  (let [details {:kind :mission-substrate-freshness-unestablished :scanned 1}
+        message "Registry revision changed"
+        {:keys [result outcome receipt content]}
+        (persisted-ingress #(throw (ex-info message details)) entry-choice/layer-1-choice)]
+    (is (= :refused (:status result) (:status outcome)))
+    (is (= :mission-substrate-freshness-unestablished
+           (:reason result) (:kind outcome) (:failure-kind receipt)))
+    (is (= details (:details result) (:detail outcome)))
+    (is (str/includes? content (str "Cause: " message)))
+    (doseq [record [result outcome receipt]]
+      (is (= :threw (:refusal-case record)))
+      (is (= message (:error record)))
+      (is (= "clojure.lang.ExceptionInfo" (:cause record))))))
+
+(deftest older-selection-outcome-retains-absent-stage
+  (let [dir (java.nio.file.Files/createTempDirectory
+             "legacy-selection" (make-array java.nio.file.attribute.FileAttribute 0))
+        old {:status :refused :kind :outer-selection-failed :detail {:why :unavailable}}
+        ref (selection-record/write-decision!
+             (str dir) {:run-id "legacy" :startedAt "2026-11-01T00:00:00Z"}
+             {:status :absent} old)
+        record (selection-record/read-reference ref)
+        previous (previous-run/selection-from-record record)]
+    (is (= :refused (:outcome previous)))
+    (is (= old (:selection-outcome record)
+           (get-in (selection-record/read-chain ref) [:entries 0 :record :selection-outcome])
+           (:selection-outcome previous)))))

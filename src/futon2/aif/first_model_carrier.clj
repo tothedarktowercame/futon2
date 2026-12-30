@@ -32,6 +32,7 @@
    :ticket-readiness-refresh :setup
    :selection-world :selection
    :selection :selection
+   :ordinary-ingress :selection
    :selected-target-reading :selection
    :occurrence-square-authoring :authoring
    :construction :authoring

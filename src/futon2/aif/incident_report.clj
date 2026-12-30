@@ -56,6 +56,7 @@
                      :run/id run-id
                      :failure-kind (:kind failure)
                      :runtime-stage stage
+                     :stage-source :supplied
                      :task-station station
                      :report-path report-path
                      :report-content-digest (identity/digest content)
@@ -74,10 +75,12 @@
       {:path (.getCanonicalPath target) :sha256 (identity/digest content)}
       (finally (Files/deleteIfExists (.toPath tmp))))))
 
+(def renderer-default-stage :selection)
+
 (defn persist-refusal!
   "Persist a bounded report for a canonical-click refusal.  The selection
   record remains the source; the report contains paths and pins, not copies."
-  [{:keys [run-id click-id record-ref report-dir reason]}]
+  [{:keys [run-id click-id record-ref report-dir reason stage] :as refusal}]
   (let [record-file (some-> (:path record-ref) io/file)
         source-valid? (and record-file (.isFile record-file)
                            (= (:sha256 record-ref)
@@ -87,10 +90,14 @@
                            (re-matches #"[A-Za-z0-9._-]+" click-id)) click-id)
         report-path (when safe-id (str (io/file report-dir (str "incident-" safe-id ".md"))))
         receipt-path (when report-path (str report-path ".receipt.edn"))
+        failure (merge {:kind (or reason :click-refused)}
+                       (if (some? stage)
+                         {:stage stage}
+                         {:stage renderer-default-stage
+                          :error (str "Canonical click refused: " (name (or reason :unknown)))})
+                       (select-keys refusal [:refusal-case :error :cause]))
         built (produce {:run-id run-id
-                        :failure {:kind (or reason :click-refused)
-                                  :stage :selection
-                                  :error (str "Canonical click refused: " (name (or reason :unknown))) }
+                        :failure failure
                         :record-pin record-ref
                         :record-path (:path record-ref)
                         :full-causes-path (:path record-ref)
@@ -102,8 +109,11 @@
       built
       (try
         (let [report-ref (write-new! report-path (:content built))
-              receipt (assoc (:receipt built) :report-ref report-ref
-                             :prospective? true)
+              receipt (merge (:receipt built)
+                             (select-keys refusal [:refusal-case :error :cause])
+                             {:report-ref report-ref
+                              :prospective? true
+                              :stage-source (if (some? stage) :supplied :renderer-default)})
               receipt-ref (write-new! receipt-path (str (pr-str receipt) "\n"))]
           {:status :written :report report-ref :receipt receipt-ref})
         (catch java.nio.file.FileAlreadyExistsException _
