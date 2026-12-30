@@ -11,6 +11,7 @@
             [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.selection-record :as selection-record]
             [futon2.aif.meta-repair-coordinator :as coordinator]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
             [futon2.aif.standing-authority :as standing]
@@ -303,13 +304,18 @@
                                 (make-array java.nio.file.attribute.FileAttribute 0)))]
    (try
   (let [ticket-id "T-evidence-pinned-to-mutable-prose-26082026"
+        ;; Exact ticket bytes from futon3c 0292cd2b, independent of the live registry.
         ticket (first (filter #(= ticket-id (:id %))
-                              (:tickets (mission-registry/load-tickets))))
-        ;; EVIDENCE-WRITER-1: the root only names where <root>/evidence
-        ;; snapshots are written.  user.dir pinned the whole pattern library
-        ;; into canonical futon2/evidence/ (868 files, 2026-11-05 05:26Z).
+                              (:tickets (mission-registry/load-tickets "test/fixtures/readiness"))))
+        _ (is (= "9bf15f9940ced6b82a2bf324872059ebda45050dd89d2b95b526aca8dc374d9d"
+                 (get-in ticket [:source :sha256])))
+        ;; The slow test still runs real retrieval. The configured code root
+        ;; must supply the retrievers, indices and library. Write their pins
+        ;; only to the temporary evidence root.
         proposal (interpretation-request/prepare-proposal!
-                  ticket-id :ticket (str evidence-root))
+                  ticket-id :ticket (str evidence-root)
+                  {:resolve-fn (fn [{:keys [target]}]
+                                 (when (= target (:id ticket)) ticket))})
         citations (get-in proposal [:retrieval :citations])
         result (#'runtime/ticket-readiness-prompt
                 {:ticket-readiness-prompt-budget-chars
@@ -458,40 +464,33 @@
                :active-injuries {:status :computed :injuries {injury-id latest}}
                :injury-selection {:transaction-path transaction-path}}}))
 
-(deftest iteration-21-claim-forces-a-fresh-acceptance-proposal
+(deftest iteration-21-claim-reopens-acceptance-but-stale-diagnosis-blocks-dispatch
+  ;; The original receipt predates removal of strategic-selection! in 708a2bbc1.
+  ;; The production test author-unsatisfiable-evidence-is-data-for-the-fresh-
+  ;; acceptance-proposal covers dispatch with a resolvable diagnosis.
   (let [{:keys [opts context]} (iteration-21-context "ledger-after.edn")
         carried (meta-self-heal/carried-bindings-observation opts context)
         intake (runtime/self-heal-acceptance-intake opts carried context)
-        request (atom nil)
+        claim (:acceptance-unsatisfiable-claim carried)
+        calls (atom 0)
         proposal (meta-self-heal/produce-acceptance!
                   (assoc (:opts intake)
                          :meta-repository-root (System/getProperty "user.dir")
-                         :meta-acceptance-root (str (f32-root) "/acceptances")
-                         :meta-acceptance-fn
-                         (fn [r]
-                           (reset! request r)
-                           {:status :proposed
-                            :acceptance-test
-                            {:id "iteration-21-fresh"
-                             :command ["clojure" "-M:test" "-n"
-                                       "futon2.aif.iteration-21-fresh-test"]
-                             :expected {:exit 0}
-                             :source
-                             {:namespace "futon2.aif.iteration-21-fresh-test"
-                              :path "test/futon2/aif/iteration_21_fresh_test.clj"
-                              :text (str "(ns futon2.aif.iteration-21-fresh-test "
-                                         "(:require [clojure.test :refer [deftest is]]))\n"
-                                         "(deftest fresh (is true))\n")}}}))
+                         :meta-acceptance-fn (fn [_] (swap! calls inc) {:status :failed}))
                   (:diagnosis-observation intake))
         claims (filter #(= :acceptance-unsatisfiable-claimed (:observation-kind %))
                        (get-in context [:durable-ledger :ledger :entries]))]
     (is (= :available (get-in intake [:diagnosis-observation :status])))
     (is (nil? (get-in intake [:opts :acceptance-test])))
-    (is (= :proposed (:status proposal)))
-    (is (= (get-in carried [:acceptance-unsatisfiable-claim :author-evidence])
-           (get-in @request [:author-unsatisfiable-claim :author-evidence])))
+    (is (some? (:author-evidence claim)))
+    (is (= claim (:acceptance-reconsideration intake)
+           (get-in intake [:opts :meta-acceptance-unsatisfiable-claim])))
+    (is (= [:refused :meta-self-heal/diagnosis-production-functions-absent]
+           ((juxt :status :reason) proposal)))
+    (is (some #{"futon2.aif.full-loop-runner/strategic-selection!"}
+              (:unresolvable-vars proposal)))
+    (is (zero? @calls))
     (is (= 1 (count claims)) "preparation does not spend another return")))
-
 (deftest iteration-21-ordinary-resume-keeps-the-admitted-acceptance
   (let [{:keys [opts context]} (iteration-21-context "ledger-before.edn")
         carried (meta-self-heal/carried-bindings-observation opts context)
@@ -753,23 +752,26 @@
     (is (= [["M-production" "wm-author"]] @contacted))))
 
 (deftest disabled-self-heal-replaces-narrow-authority-with-standing-ledger-verifier
-  (let [seen (atom nil)
-        standing-verifier (constantly true)]
-    (with-redefs [runtime/self-heal-enabled? (constantly false)
-                  standing/standing-verifier (constantly standing-verifier)
-                  runner/run-opportunity! (fn [opts]
-                                            (reset! seen opts)
-                                            {:status :ran})]
-      (is (= :ran
-             (:status
-              (run-supplied-task!
-               {:run-id "ordinary-with-disabled-self-heal"
-                :meta-medic-authority-verifier (constantly false)
-                :meta-medic-authority-resolution {:stale true}
-                :meta-medic-authority-context {:stale true}}))))
-      (is (identical? standing-verifier (:meta-medic-authority-verifier @seen)))
-      (is (not (contains? @seen :meta-medic-authority-resolution)))
-      (is (not (contains? @seen :meta-medic-authority-context))))))
+  (let [seen (atom [])
+        standing-verifier (constantly true)
+        result (with-redefs-fn
+                 {#'runtime/self-heal-enabled? (constantly false)
+                  #'standing/standing-verifier (constantly standing-verifier)
+                  #'runtime/run-ordinary-opportunity!
+                  (fn [opts] (swap! seen conj opts) {:status :ran})
+                  #'runtime/retain-selection! (constantly {:path "fixture"})
+                  #'selection-record/complete! (constantly {})}
+                 #(runtime/run-opportunity!
+                   {:run-id "ordinary-with-disabled-self-heal"
+                    :meta-medic-authority-verifier (constantly false)
+                    :meta-medic-authority-resolution {:stale true}
+                    :meta-medic-authority-context {:stale true}}))
+        ordinary-opts (first @seen)]
+    (is (= :ran (:status result)))
+    (is (= 1 (count @seen)))
+    (is (identical? standing-verifier (:meta-medic-authority-verifier ordinary-opts)))
+    (is (not (contains? ordinary-opts :meta-medic-authority-resolution)))
+    (is (not (contains? ordinary-opts :meta-medic-authority-context)))))
 
 (deftest production-runner-receives-occurrence-square-authoring-port
   (let [dir (f32-root)
