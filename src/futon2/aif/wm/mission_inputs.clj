@@ -290,7 +290,9 @@
   [code-root field giraffe]
   (cond
     (:refusal giraffe) giraffe
-    (not= :ok (:status field)) {:refusal [:field (:reason field)]}
+    (not= :ok (:status field))
+    {:refusal (cond-> [:field (:reason field)]
+                (:edges field) (conj (:edges field)))}
     :else
     (let [pub (publication code-root (:entries field))
           roster (mapv #(mission-row % field giraffe) (:entries field))

@@ -16,7 +16,7 @@
   (let [{:keys [mission mission-sha benefit-pins field-run]} choice
         row (some #(when (= mission (:id %)) %) (:rows field))
         pins (:pins row)
-        reading (get-in field [:links mission] pins)
+        reading (get-in field [:links mission])
         link (candidates/link-reading reading)]
     (cond
       (or (not (map? choice)) (nil? mission)) (refusal :no-choice)

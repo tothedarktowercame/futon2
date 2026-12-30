@@ -74,11 +74,15 @@
                           (not (:delivered %))
                           (empty? (waiting-on stated rows %)))) rows))
 
+(defn digests?
+  "Whether every link of the edge's path carries a SHA-256 digest."
+  [edge]
+  (every? #(and (string? %) (re-matches #"[0-9a-f]{64}" %))
+          (cond-> [(:builds edge) (:of edge)]
+            (contains? edge :enlarges) (conj (:enlarges edge)))))
+
 (defn- pinned-path? [benefit edge]
-  (and (= benefit (:benefit edge))
-       (every? #(and (string? %) (re-matches #"[0-9a-f]{64}" %))
-               (cond-> [(:builds edge) (:of edge)]
-                 (contains? edge :enlarges) (conj (:enlarges edge))))))
+  (and (= benefit (:benefit edge)) (digests? edge)))
 
 (defn- read-row [entry reading table]
   (let [link (link-reading reading)

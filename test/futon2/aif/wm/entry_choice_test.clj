@@ -35,7 +35,8 @@
 (deftest synthetic-choice-check
   (is (= {:status :ok} (choice/choice-ok? fixture matching)))
   (let [row-only (dissoc fixture :links)]
-    (is (= {:status :ok} (choice/choice-ok? row-only (assoc matching :field-run row-only)))))
+    (is (= :benefit-pins-mismatch
+           (:detail (choice/choice-ok? row-only (assoc matching :field-run row-only))))))
   (let [different (assoc-in fixture [:links "M-x" :edges 0 :of] "different")]
     (is (= :benefit-pins-mismatch
            (:detail (choice/choice-ok? different (assoc matching :field-run different))))))

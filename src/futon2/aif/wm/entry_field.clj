@@ -34,12 +34,22 @@
          (update by-item (str/lower-case item) (fnil into []) edges)))
      {} builds)))
 
+(defn- without-digest
+  "The [mission benefit] pairs whose graph path lacks a digest, sorted."
+  [links]
+  (vec (sort (distinct (for [[id {:keys [edges]}] links
+                             edge edges :when (not (candidates/digests? edge))]
+                         [id (:benefit edge)])))))
+
 (defn field-reading
   "Project a scan and stored registry (sequences or loader maps) with P1
   readings by id and one pinned graph. The graph holds
   :targets, :builds and :enlarges with :sha256, and :of digests by target.
   K31 accounts for the union. K36 partitions admitted ids into rows and
-  unread readings. Selectable is a subset of rows, not a second field tag."
+  unread readings. Selectable is a subset of rows, not a second field tag.
+  An admitted mission's edge without a digest refuses the whole read by
+  name, stating [mission benefit]. This is a reader failure, outside the
+  four Lean records. The edge is neither dropped nor taken as a link."
   [inputs]
   (let [{:keys [missions stored p1 graph]} inputs
         projection (field/project-field missions stored p1)]
@@ -54,12 +64,16 @@
             edges (paths graph)
             links (into {} (for [{:keys [id tag]} entries :when (= :admitted tag)]
                              [id {:edges (get edges (str/lower-case id) [])}]))
-            result (candidates/mission-rows entries links p1)]
-        (assoc result :status :ok :entries entries :links links
-               :pins {:sources (into {} (map (juxt :id :source)) entries)
-                      :p1 (into {} (map (fn [[id table]]
-                                          [id (assoc (:reading table) :status (:status table))])) p1)
-                      :graph-counts (:counts graph)})))))
+            bad (without-digest links)]
+        (if (seq bad)
+          {:status :refused :reason :edge-without-digest :edges bad :entries entries}
+          (-> (candidates/mission-rows entries links p1)
+              (assoc :status :ok :entries entries :links links
+                     :pins {:sources (into {} (map (juxt :id :source)) entries)
+                            :p1 (into {} (map (fn [[id table]]
+                                                [id (assoc (:reading table) :status (:status table))])) p1)
+                            :graph-counts (:counts graph)})
+              (assoc-in [:counts :edges-without-digest] 0)))))))
 
 (defn- read-p1 [path]
   ;; P1 refusals have no :reading. Pin even those bytes, without a second read.

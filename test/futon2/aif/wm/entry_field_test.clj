@@ -5,6 +5,8 @@
             [futon2.aif.wm.mission-files :as registry]
             [futon2.aif.wm.entry-field :as entry]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.mission-inputs :as inputs]
+            [futon2.aif.wm.mission-run-record :as run-record]
             [futon2.aif.wm.store-graph :as store]
             [futon2.aif.wm.lifecycle-hole-table :as p1]))
 
@@ -71,15 +73,27 @@
     (is (= :p1-source-mismatch
            (get-in (by-id (entry/field-reading inputs)) ["M-unlinked" :reason])))))
 
-(deftest missing-or-wrong-edge
+(deftest edge-without-digest
   (doseq [changed [(assoc-in (fixture) [:graph :of "B"] ["bad"])
                    (assoc-in (fixture) [:graph :enlarges 0 :sha256] nil)
                    (assoc-in (fixture) [:graph :builds 0 :sha256] nil)]]
     (let [result (entry/field-reading changed)]
-      (is (= :ok (:status result)))
-      (is (= #{} (:selectable result)))
+      (is (= {:status :refused :reason :edge-without-digest :edges [["M-open" "B"]]}
+             (dissoc result :entries)))
       (is (= :admitted (get-in (by-id result) ["M-open" :tag])))
-      (is (= :missing-edge-pins (:reason (first (filter #(= "M-open" (:id %)) (:unread result))))))))
+      (is (= {:refusal [:field :edge-without-digest [["M-open" "B"]]]}
+             (inputs/assemble "/fixtures" result {})))
+      (is (= {:stage :reader :lean-record? false
+              :refusal [:field :edge-without-digest [["M-open" "B"]]]}
+             (run-record/run (inputs/assemble "/fixtures" result {}))))))
+  ;; A second, good path to the same benefit does not hide the bad edge.
+  (let [result (entry/field-reading
+                (update-in (fixture) [:graph :enlarges] conj
+                           {:from "C" :to "B" :sign :plus :sha256 nil}))]
+    (is (= [["M-open" "B"]] (:edges result))))
+  (is (= 0 (get-in (entry/field-reading (fixture)) [:counts :edges-without-digest]))))
+
+(deftest negative-edge
   (let [result (entry/field-reading (assoc-in (fixture) [:graph :enlarges 0 :sign] :minus))]
     (is (empty? (:selectable result)))
     (is (= :no-benefit-row (get-in result [:unread 0 :reason])))))
@@ -139,6 +153,5 @@
       (fn []
         (let [result (entry/read-field!)]
           (is (= 1 @calls))
-          (is (= #{} (:selectable result)))
-          (is (= :missing-edge-pins
-                 (:reason (first (filter #(= "M-open" (:id %)) (:unread result)))))))))))
+          (is (= :edge-without-digest (:reason result)))
+          (is (= [["M-open" "B"]] (:edges result))))))))
