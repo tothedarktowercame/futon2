@@ -459,40 +459,33 @@
                :active-injuries {:status :computed :injuries {injury-id latest}}
                :injury-selection {:transaction-path transaction-path}}}))
 
-(deftest iteration-21-claim-forces-a-fresh-acceptance-proposal
+(deftest iteration-21-claim-reopens-acceptance-but-stale-diagnosis-blocks-dispatch
+  ;; The original receipt predates removal of strategic-selection! in 708a2bbc1.
+  ;; The production test author-unsatisfiable-evidence-is-data-for-the-fresh-
+  ;; acceptance-proposal covers dispatch with a resolvable diagnosis.
   (let [{:keys [opts context]} (iteration-21-context "ledger-after.edn")
         carried (meta-self-heal/carried-bindings-observation opts context)
         intake (runtime/self-heal-acceptance-intake opts carried context)
-        request (atom nil)
+        claim (:acceptance-unsatisfiable-claim carried)
+        calls (atom 0)
         proposal (meta-self-heal/produce-acceptance!
                   (assoc (:opts intake)
                          :meta-repository-root (System/getProperty "user.dir")
-                         :meta-acceptance-root (str (f32-root) "/acceptances")
-                         :meta-acceptance-fn
-                         (fn [r]
-                           (reset! request r)
-                           {:status :proposed
-                            :acceptance-test
-                            {:id "iteration-21-fresh"
-                             :command ["clojure" "-M:test" "-n"
-                                       "futon2.aif.iteration-21-fresh-test"]
-                             :expected {:exit 0}
-                             :source
-                             {:namespace "futon2.aif.iteration-21-fresh-test"
-                              :path "test/futon2/aif/iteration_21_fresh_test.clj"
-                              :text (str "(ns futon2.aif.iteration-21-fresh-test "
-                                         "(:require [clojure.test :refer [deftest is]]))\n"
-                                         "(deftest fresh (is true))\n")}}}))
+                         :meta-acceptance-fn (fn [_] (swap! calls inc) {:status :failed}))
                   (:diagnosis-observation intake))
         claims (filter #(= :acceptance-unsatisfiable-claimed (:observation-kind %))
                        (get-in context [:durable-ledger :ledger :entries]))]
     (is (= :available (get-in intake [:diagnosis-observation :status])))
     (is (nil? (get-in intake [:opts :acceptance-test])))
-    (is (= :proposed (:status proposal)))
-    (is (= (get-in carried [:acceptance-unsatisfiable-claim :author-evidence])
-           (get-in @request [:author-unsatisfiable-claim :author-evidence])))
+    (is (some? (:author-evidence claim)))
+    (is (= claim (:acceptance-reconsideration intake)
+           (get-in intake [:opts :meta-acceptance-unsatisfiable-claim])))
+    (is (= [:refused :meta-self-heal/diagnosis-production-functions-absent]
+           ((juxt :status :reason) proposal)))
+    (is (some #{"futon2.aif.full-loop-runner/strategic-selection!"}
+              (:unresolvable-vars proposal)))
+    (is (zero? @calls))
     (is (= 1 (count claims)) "preparation does not spend another return")))
-
 (deftest iteration-21-ordinary-resume-keeps-the-admitted-acceptance
   (let [{:keys [opts context]} (iteration-21-context "ledger-before.edn")
         carried (meta-self-heal/carried-bindings-observation opts context)
