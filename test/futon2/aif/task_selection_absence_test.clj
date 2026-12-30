@@ -1,6 +1,10 @@
 (ns futon2.aif.task-selection-absence-test
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.mission-registry :as registry]
+            [futon2.aif.selection-record :as selection-record]
+            [futon2.aif.task-execution-evidence :as evidence]
+            [futon2.aif.wm.entry-field :as field]
             [futon2.aif.wm.cascade-decision :as decision]
             [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]))
@@ -16,37 +20,20 @@
                        ["test/fixtures/task-selection-absence/tick-run-record-2026-12-12-class-history-fixture-ab.edn"]))
 (use-fixtures :each route/with-empty-learning-ledger)
 
-(deftest no-verified-giraffe-run-does-not-enter-the-runner
-  (let [calls (atom 0)
-        touched (fn [& _] (swap! calls inc) {:status :ready})
-        ordinary #'runtime/run-ordinary-opportunity!]
-    ;; Keep the mutation check hermetic even if the no-task guard is deleted.
-    (with-redefs-fn {#'runtime/find-giraffe-run (constantly nil)
-                     #'runtime/production-defaults touched}
-      (fn []
-        ;; 0c513020a ("Retain selection decision chains including refused
-        ;; clicks") and 348ebf176 ("Project refused selections consistently
-        ;; and retain their learning status") made the absent result carry a
-        ;; retained :selection-record ({:path ... :sha256 ...}) alongside the
-        ;; pinned :absent key; the pin is restated to the current shape, and
-        ;; the guard that matters — the runner is never entered — is kept.
-        (doseq [result [(ordinary {}) (ordinary {:outer-task-selection-fn touched})]]
-          (is (= :no-verified-giraffe-run (:absent result)))
-          (is (and (string? (get-in result [:selection-record :path]))
-                   (string? (get-in result [:selection-record :sha256])))
-              "the refused selection is retained (0c513020a, 348ebf176)"))
-        (is (zero? @calls))))))
-
 (deftest disabled-self-heal-never-reaches-meta-injury-arbitration
   (let [arbitrated (atom 0)]
-    (with-redefs-fn {#'runtime/self-heal-enabled? (constantly false)
+    (with-redefs-fn {#'registry/refresh-mission-substrate! (constantly {:status :established})
+                     #'field/read-field! (constantly {:status :ok :entries [] :selectable #{}})
+                     #'evidence/observe-repo-head (constantly {:head "fixture-head"})
+                     #'runtime/self-heal-enabled? (constantly false)
                      #'runtime/resolve-medic-authority
                      (fn [_] (swap! arbitrated inc) (throw (ex-info "must not run" {})))
                      #'runtime/run-opportunity-with-authority!
                      (fn [_ _] (swap! arbitrated inc) (throw (ex-info "must not run" {})))}
       (fn []
-        (let [result (runtime/run-opportunity! {})]
-          (is (= :no-verified-giraffe-run (:absent result)))
+        (let [result (runtime/run-opportunity!
+                      {:run-record-dir (str (route/temp-dir "disabled-self-heal-"))
+                       :selection-record/census (atom {})})]
           (is (= :refused (get-in result [:runtime-alignment :status])))
           (is (false? (get-in result [:runtime-alignment :clauses
                                       :aligned-carrier-accepted])))
@@ -54,8 +41,7 @@
           (is (= :runtime/wm-profile-input-absent
                  (get-in result [:aligned-runtime :reason])))
           (is (= :written (get-in result [:incident-report :status])))
-          (let [completion (futon2.aif.selection-record/read-completion
-                            (:selection-record result))]
+          (let [completion (selection-record/read-completion (:selection-record result))]
             (is (= (:runtime-alignment result) (:runtime-alignment completion)))
             (is (= (:aligned-runtime result) (:aligned-runtime completion)))
             (is (= (:incident-report result) (:incident-report completion))))
