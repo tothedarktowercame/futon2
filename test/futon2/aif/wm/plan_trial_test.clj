@@ -60,7 +60,9 @@
         {:keys [record verdict]} (engine/finish (:state result))
         receipt (get-in record [:rcv 0])]
     (is (= :valid (:run verdict)))
-    (is (= "Runtime soft-evidence checks at 3δ" (:reads-as verdict)))
+    (is (= "RunValid at 3δ with FirstStop, soft receipts checked at δ/12" (:reads-as verdict)))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound" (:soundness verdict)))
+    (is (= :model-not-from-counts (get-in verdict [:counts :reason])))
     (is (= [1 0] (:xi receipt)))
     (is (= [[1 1/10] [1 1/10] [1 1/10]] (:K receipt)))
     (is (= [[0 0] [0 0] [0 0]] (:logK receipt)))

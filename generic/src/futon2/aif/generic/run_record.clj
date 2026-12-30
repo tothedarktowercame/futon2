@@ -768,20 +768,22 @@
                             test-errors))]
     (if (empty? errors)
       (cond-> {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
-               :reads-as (cond
-                           soft? "Runtime soft-evidence checks at 3δ"
-                           first-state? "RunValid at 3δ with FirstStop"
-                           :else "TrialRecord.RunValid at 3δ (checkRun_sound)")
+               :reads-as (str (if first-state?
+                                "RunValid at 3δ with FirstStop"
+                                "TrialRecord.RunValid at 3δ (checkRun_sound)")
+                              (when soft? ", soft receipts checked at δ/12"))
                :counts :unchecked}
-        (and first-state? (not soft?))
-        (assoc :soundness "DarkTower.AIF.QTrialRecord.checkFirstRun_sound"))
+        (or first-state? soft?)
+        (assoc :soundness (if first-state?
+                            "DarkTower.AIF.QTrialRecord.checkFirstRun_sound"
+                            "DarkTower.AIF.QTrialRecord.checkRun_sound")))
       {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
        :n (:n record)})))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
   "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
   clause names. First-state replay also requires QFirstStop at every prefix.
-  Soft records retain the runtime-only label."
+  Soft receipts must pass QBeliefSoft, including QSoftLik at δ/12."
   [record]
   {:pre [(map? record)] :post [(map? %)]}
   ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's
