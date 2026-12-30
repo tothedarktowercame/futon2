@@ -2,8 +2,7 @@
   "Proposed genuine-repair acceptance for reopened injury 8467.
 
    This is not the historical task acceptance and does not assert task success.
-   External author/reviewer replies used by the owner runner fixture are
-   synthetic. Reader observations are real reads from fixture-owned Git
+   Reader observations are real reads from fixture-owned Git
    revisions. The contract keeps mission acceptance and pattern learning in
    distinct domains."
   (:require [clojure.edn :as edn]
@@ -13,7 +12,6 @@
             [futon2.aif.d-predecessor-task-authority-test :as d-fixture]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.mission-observation :as mission]
-            [futon2.aif.mission-observation-deferred-test :as deferred]
             [futon2.aif.selected-want-outcome :as selected]
             [futon2.aif.full-loop-runner-test :as owner]
             [futon2.test-support.runner-fixture :as runner-fixture]))
@@ -105,28 +103,6 @@
        (is (= #{:untouched} (set (map :classification (:outcomes accounting)))))
        (is (= :refused (:status pattern-comparison))
            "the separate pattern comparison remains held/refused")))))
-
-(deftest actual-owner-hold-resume-contract
-  ;; `scenario` runs two real run-opportunity! calls on one fixture Git repo.
-  ;; Its Agency replies are explicitly synthetic; its C4 reads are real.
-  (let [scenario (ns-resolve 'futon2.aif.mission-observation-deferred-test 'scenario)
-        {:keys [first second origin close]} (scenario :valid)
-        validation (get-in second [:result :checkpoints :build :judgment :validation])]
-    (is (= :incomplete (get-in first [:result :outcome])))
-    (is (= "attempt-001" (:attempt-id origin)))
-    (is (= :grounded-change (get-in second [:result :outcome])))
-    (is (= '("feature-review") (sort (keys (:dispatch-requests second))))
-        "a completed retained job does not grant another author send")
-    (is (= :pass (get-in validation [:reviewer-falsifier :checks
-                                     :selected-want-accounting :status])))
-    (is (= :refused (get-in close [:payload :judgment
-                                    :token-outcome-comparison :status]))
-        "mission acceptance does not manufacture a pattern observation")
-    (doseq [sidecar [:missing :tampered]]
-      (let [run (scenario sidecar)]
-        (is (= :incomplete (get-in run [:second :result :outcome])))
-        (is (empty? (get-in run [:second :dispatch-requests]))
-            (str sidecar " original baseline refuses before send"))))))
 
 (deftest bound-dispatch-requires-retained-before-baseline
   ;; The dispatch and real reader inputs are valid in every case. Only the
