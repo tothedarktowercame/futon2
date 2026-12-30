@@ -1971,6 +1971,14 @@
      :details (select-keys result [:detail :counts :futon0-sha])
      :stored-differs-ids (:stored-differs-ids result)}))
 
+(def ^:private refresh-message-limit 512)
+
+(defn- refresh-failure-message [^String message]
+  (if (and message (> (.codePointCount message 0 (.length message)) refresh-message-limit))
+    (let [end (.offsetByCodePoints message 0 (dec refresh-message-limit))]
+      (str (subs message 0 end) "…"))
+    message))
+
 (defn- refresh-failure-details
   "Retain the scan totals and a short sample, without the registry rows."
   [{:keys [kind scanned stale errors]}]
@@ -1995,7 +2003,7 @@
                     {:status :refused
                      :stage ordinary-ingress-stage
                      :refusal-case :threw
-                     :error (ex-message e)
+                     :error (refresh-failure-message (ex-message e))
                      :cause (.getName (class e))
                      :reason :mission-substrate-freshness-unestablished
                      :details (refresh-failure-details (ex-data e))}))]

@@ -774,6 +774,21 @@
       (is (= message (:error record)))
       (is (= "clojure.lang.ExceptionInfo" (:cause record))))))
 
+(deftest refresh-throw-bounds-non-freshness-message-at-ingress
+  (let [prefix (str "Registry read failed: " (apply str (repeat 488 "x")) "🐘")
+        message (str prefix (apply str (repeat 1024 "y")) "omitted-tail")
+        {:keys [result outcome receipt content]}
+        (persisted-ingress #(throw (ex-info message {:kind :registry/read-failed}))
+                           entry-choice/layer-1-choice)
+        expected (str prefix "…")]
+    (is (= :registry/read-failed (get-in result [:details :kind])
+           (get-in outcome [:detail :kind])))
+    (doseq [record [result outcome receipt]]
+      (is (= "clojure.lang.ExceptionInfo" (:cause record)))
+      (is (= expected (:error record))))
+    (is (str/includes? content (str "Cause: " expected)))
+    (is (not (str/includes? content "omitted-tail")))))
+
 (deftest older-selection-outcome-retains-absent-stage
   (let [dir (java.nio.file.Files/createTempDirectory
              "legacy-selection" (make-array java.nio.file.attribute.FileAttribute 0))
