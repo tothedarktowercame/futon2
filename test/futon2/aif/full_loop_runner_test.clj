@@ -3413,29 +3413,6 @@
                :cohort-id :test-cohort-exhaustion
                :sha256 (digest/sha256 (slurp path))}}))
 
-(defn- retention-success-opts [{:keys [root binding] :as cohort}]
-  (merge
-   (isolated-runner-opts (select-keys cohort [:mission-source-text]))
-   {:cohort? true :execution-cohort binding
-    :run-id "close-retention-success"
-    :repair-open-fn (constantly [])
-    :target-repo-fn (fn [& _] root)
-    :trace-fn (constantly (str root "/trace.edn"))
-    :dispatch-fn (fn [_ agent _ _ _]
-                   {:job-id (if (= agent "zai-5") "retention-author"
-                                "retention-review")})
-    :poll-fn (fn [_ job-id]
-               (if (= job-id "retention-author")
-                 {:job-id job-id :state "done" :artifact-ref "abc123"
-                  :execution successful-execution}
-                 {:job-id job-id :state "done" :execution successful-execution
-                  :result-summary "FULL_LOOP_REVIEW: APPROVE"}))
-    :resolve-build-fn (fn [_] {:repo root :files ["src/retained.clj"]})
-    :ground-fn (fn [& _] {:before nil :after {:id "retained"}
-                           :resolved? true :dial-moved? true
-                           :implementation-id "retained"
-                           :discharge-id "retained-discharge"})}))
-
 (def limb-stdout-bytes (.getBytes "runner command stdout\n" "UTF-8"))
 (def limb-stderr-bytes (.getBytes "runner command stderr\n" "UTF-8"))
 (def revision-before-bytes (.getBytes "revision before\n" "UTF-8"))
