@@ -4,6 +4,8 @@
             [futon2.aif.load-identity :as identity]
             [futon2.aif.wm.mission-files :as registry]
             [futon2.aif.wm.entry-field :as entry]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.store-graph :as store]
             [futon2.aif.wm.lifecycle-hole-table :as p1]))
 
 (defn- digest [value]
@@ -26,8 +28,6 @@
      :stored {:missions (conj scan (mission "M-gone" :active))}
      :p1 {"M-open" (p1/read-hole-table {:path (:path open) :text text})}
      :graph {:status :ok :targets #{"B"}
-             :readings {"M-open" {:status :linked :benefits ["B"]}
-                        "M-unlinked" {:status :unlinked :why {:no-row true}}}
              :builds [{:item "m-open" :capability "C" :sha256 (digest "build")}]
              :enlarges [{:from "C" :to "B" :sign :plus :sha256 (digest "up")}]
              :of {"B" [(digest "of")]}}}))
@@ -48,8 +48,10 @@
     (is (= (set (keys (:links result)))
            (set (concat (map :id (:rows result)) (map :id (:unread result))))))
     (is (= 2 (+ (count (:rows result)) (count (:unread result)))))
-    (is (= [{:benefit "B" :builds (digest "build") :of (digest "of") :enlarges (digest "up")}]
-           (get-in result [:links "M-open" :edges])))
+    (is (= {"M-open" {:edges [{:benefit "B" :builds (digest "build")
+                              :of (digest "of") :enlarges (digest "up")}]}
+            "M-unlinked" {:edges []}} (:links result)))
+    (is (not (contains? (:pins result) :log-hashes)))
     (is (= (get-in entries ["M-open" :source]) (get-in result [:pins :sources "M-open"])))
     (is (= :ok (get-in result [:pins :p1 "M-open" :status])))
     (is (= :duplicate-id (:reason (entry/field-reading
@@ -72,17 +74,19 @@
 (deftest missing-or-wrong-edge
   (doseq [changed [(assoc-in (fixture) [:graph :of "B"] ["bad"])
                    (assoc-in (fixture) [:graph :enlarges 0 :sha256] nil)
-                   (assoc-in (fixture) [:graph :readings "M-open" :benefits] ["D"])
-                   (assoc-in (fixture) [:graph :enlarges 0 :sign] :minus)]]
+                   (assoc-in (fixture) [:graph :builds 0 :sha256] nil)]]
     (let [result (entry/field-reading changed)]
       (is (= :ok (:status result)))
       (is (= #{} (:selectable result)))
       (is (= :admitted (get-in (by-id result) ["M-open" :tag])))
-      (is (= :missing-edge-pins (:reason (first (filter #(= "M-open" (:id %)) (:unread result)))))))))
+      (is (= :missing-edge-pins (:reason (first (filter #(= "M-open" (:id %)) (:unread result))))))))
+  (let [result (entry/field-reading (assoc-in (fixture) [:graph :enlarges 0 :sign] :minus))]
+    (is (empty? (:selectable result)))
+    (is (= :no-benefit-row (get-in result [:unread 0 :reason])))))
 
 (deftest no-target-or-fallback
   (is (= '([inputs]) (:arglists (meta #'entry/field-reading))))
-  (is (= '([]) (:arglists (meta #'entry/read-field!))))
+  (is (= '([] [code-root]) (:arglists (meta #'entry/read-field!))))
   (is (= :links-unread (:reason (entry/field-reading (assoc (fixture) :graph {:status :incomplete})))))
   (is (= :missing-population (:reason (entry/field-reading (dissoc (fixture) :missions)))))
   (let [result (entry/field-reading (assoc (fixture) :missions [] :stored []))]
@@ -103,22 +107,20 @@
                  (record (id "build") :cascade/builds {} {:item "item" :capability "cap"})
                  (record (id "of") :cascade/of {} {:capability "cap" :of "pop"})]
         graph {:status :ok :targets #{"B"} :counts {:cascade/builds 1 :cascade/of 1}}
-        readers {:ask (fn [_] {:records (take 3 records)
-                               :results (mapv #(hash-map :record %) (drop 3 records))})
-                 :read-graph (fn [ask]
-                               (ask {:query/type :records-by-type})
-                               (assoc graph :read-id (swap! calls inc)))
-                 :clusion-id :id
-                 :item-r1 (fn [item opts]
-                            (is (= 1 (get-in opts [:graph :read-id])))
-                            (get-in (fixture) [:graph :readings item]))}
+        readers {#'store/http-ask (fn [_] {:records (take 3 records)
+                                          :results (mapv #(hash-map :record %) (drop 3 records))})
+                 #'store/read-graph (fn [ask]
+                                     (ask {:query/type :records-by-type})
+                                     (swap! calls inc)
+                                     graph)
+                 #'host/clusion-id :id}
         inputs (fixture)
         tables (into {} (for [m (get-in inputs [:missions :missions])]
                           [(:path m) (get-in inputs [:p1 (:id m)])]))]
-    (with-redefs-fn {#'registry/load-missions-from-files (constantly (:missions inputs))
-                     #'registry/load-missions (constantly (:stored inputs))
-                     #'entry/read-p1 tables
-                     #'entry/r1-readers (constantly readers)}
+    (with-redefs-fn (assoc readers
+                           #'registry/load-missions-from-files (constantly (:missions inputs))
+                           #'registry/load-missions (constantly (:stored inputs))
+                           #'entry/read-p1 tables)
       (fn []
         (let [result (entry/read-field!)]
           (is (= 1 @calls))
@@ -127,16 +129,16 @@
                  (get-in result [:links "M-open" :edges]))))))
     ;; An edge whose content identity differs from its id carries no pin.
     (reset! calls 0)
-    (with-redefs-fn {#'registry/load-missions-from-files (constantly (:missions inputs))
-                     #'registry/load-missions (constantly (:stored inputs))
-                     #'entry/read-p1 tables
-                     #'entry/r1-readers (constantly
-                                         (assoc readers :clusion-id
-                                                (fn [r] (if (= :cascade/builds (first (:type-revision r)))
-                                                          (str "arxana:clusion:sha256:" (digest "other"))
-                                                          (:id r)))))}
+    (with-redefs-fn (assoc readers
+                           #'registry/load-missions-from-files (constantly (:missions inputs))
+                           #'registry/load-missions (constantly (:stored inputs))
+                           #'entry/read-p1 tables
+                           #'host/clusion-id (fn [r] (if (= :cascade/builds (first (:type-revision r)))
+                                                       (str "arxana:clusion:sha256:" (digest "other"))
+                                                       (:id r))))
       (fn []
         (let [result (entry/read-field!)]
+          (is (= 1 @calls))
           (is (= #{} (:selectable result)))
           (is (= :missing-edge-pins
                  (:reason (first (filter #(= "M-open" (:id %)) (:unread result)))))))))))

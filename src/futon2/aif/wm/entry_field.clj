@@ -18,7 +18,7 @@
     entry))
 
 (defn- paths
-  "Follow store-links/item-paths: direct targets take precedence over a
+  "Direct targets take precedence over a
   single positive enlargement. Retain every population edge for the target."
   [{:keys [builds targets enlarges of]}]
   (let [up (group-by :from (filter #(and (= :plus (keyword (:sign %)))
@@ -28,7 +28,6 @@
        (let [direct? (contains? targets capability)
              routes (if direct? [{:to capability}] (get up capability))
              edges (for [{:keys [to] :as route} routes
-                         :when (or direct? (:sha256 route))
                          pin (get of to)]
                      (cond-> {:benefit to :builds sha256 :of pin}
                        (not direct?) (assoc :enlarges (:sha256 route))))]
@@ -37,7 +36,7 @@
 
 (defn field-reading
   "Project a scan and stored registry (sequences or loader maps) with P1
-  readings by id and one pinned graph. The graph holds R1 :readings by id,
+  readings by id and one pinned graph. The graph holds
   :targets, :builds and :enlarges with :sha256, and :of digests by target.
   K31 accounts for the union. K36 partitions admitted ids into rows and
   unread readings. Selectable is a subset of rows, not a second field tag."
@@ -54,15 +53,13 @@
       (let [entries (mapv #(check-source % p1) (:entries projection))
             edges (paths graph)
             links (into {} (for [{:keys [id tag]} entries :when (= :admitted tag)]
-                             [id (assoc (get-in graph [:readings id])
-                                        :edges (get edges (str/lower-case id) []))]))
+                             [id {:edges (get edges (str/lower-case id) [])}]))
             result (candidates/mission-rows entries links p1)]
         (assoc result :status :ok :entries entries :links links
                :pins {:sources (into {} (map (juxt :id :source)) entries)
                       :p1 (into {} (map (fn [[id table]]
                                           [id (assoc (:reading table) :status (:status table))])) p1)
-                      :graph-counts (:counts graph)
-                      :log-hashes (set (keep :log-hash (vals links)))})))))
+                      :graph-counts (:counts graph)})))))
 
 (defn- read-p1 [path]
   ;; P1 refusals have no :reading. Pin even those bytes, without a second read.
@@ -103,24 +100,12 @@
                      m))
                  {} (:cascade/of typed))}))
 
-(defn- r1-readers []
-  ;; As in outer-select/selection-r1-of, futon3c is supplied by the host.
-  (try
-    {:read-graph store/read-graph
-     :ask store/http-ask
-     :item-r1 (requiring-resolve 'futon3c.cascade.live-r1/item-r1)
-     :clusion-id host/clusion-id}
-    (catch java.io.FileNotFoundException e
-      (throw (ex-info "R1 is unavailable" {:kind :r1-unavailable} e)))))
-
-(defn- read-graph [ids]
-  (let [{load-graph :read-graph :keys [ask item-r1 clusion-id]} (r1-readers)
-        records (atom {})
-        graph (load-graph (capture ask records))]
+(defn- read-graph []
+  (let [records (atom {})
+        graph (store/read-graph (capture store/http-ask records))]
     (if (= :ok (:status graph))
       (merge (select-keys graph [:status :counts :targets])
-             (edge-pins @records clusion-id)
-             {:readings (into {} (map (fn [id] [id (item-r1 id {:graph graph})])) ids)})
+             (edge-pins @records host/clusion-id))
       graph)))
 
 (defn read-field!
@@ -143,7 +128,7 @@
                tables (into {} (for [{:keys [id source]} eligible]
                                  [id (read-p1 (:path source))]))]
            (assoc (field-reading {:missions missions :stored stored :p1 tables
-                                  :graph (read-graph (mapv :id eligible))})
+                                  :graph (read-graph)})
                   :input-tables tables
                   :file-ids (set (map :id (:missions missions)))
                   :stored-ids (set (map :id (:missions stored)))))))

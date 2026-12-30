@@ -2,7 +2,8 @@
   "Mission-grain intake and SelectionMissionNeeds over supplied readings.
   The stated predicate concerns available benefits, independently of the
   needs a mission names. No ranking or scoring takes place here."
-  (:require [futon2.aif.wm.lifecycle-hole-context :as context]))
+  (:require [futon2.aif.wm.lifecycle-hole-context :as context]
+            [futon2.aif.wm.mission-menu :as menu]))
 
 (defn in-scope-reading
   "provisional, claude-67 2026-12-29, defproject C2a :mission-grain-reading.
@@ -30,21 +31,25 @@
        (boolean (seq (:holes table)))
        (every? context/filled? (filter #(= :in-scope (:scope %)) (:holes table)))))
 
+(defn benefit-names
+  "Distinct graph targets in SelectionMissionField.ids order."
+  [reading]
+  (vec (menu/sort-ids (distinct (map :benefit (:edges reading))))))
+
 (defn link-reading
-  "provisional, claude-67 2026-12-29, defproject C2a :mission-grain-reading.
-  Use a single R1 benefit until the benefit owner supplies an authoritative
-  mission link. Retain all alternatives on an ambiguous reading."
-  [{:keys [status benefits reason why]}]
-  (cond
-    (= :refused status) {:status :unread :reason reason}
-    (empty? benefits) {:status :unread :reason :no-benefit-row :why why}
-    (< 1 (count benefits)) {:status :unread :reason :several-benefits :benefits benefits}
-    (= :linked status) {:link (first benefits)}
-    :else {:status :unread :reason :no-benefit-row}))
+  "Use the graph edges from the field read. A set of benefits exposes a
+  gap in the Lean hand-down rule, not a defect in the mission."
+  [reading]
+  (let [names (benefit-names reading)]
+    (case (count names)
+      0 {:status :unread :reason :no-benefit-row}
+      1 {:link (first names)}
+      {:status :unread :reason :no-hand-down-for-set :benefits names
+       :why "no hand-down for a set of benefits is stated in the Lean"})))
 
 (defn pin-reading
   "provisional, claude-67 2026-12-29, defproject C2a :mission-grain-reading.
-  Keep the file SHA and the edge SHA-256 paths supplied alongside R1.
+  Keep the file SHA and the edge SHA-256 paths from the graph.
   The store owner would need to bind the relation to the mission bytes
   to replace these independent readings with a source-bound link pin."
   [entry reading]
@@ -73,7 +78,7 @@
   (and (= benefit (:benefit edge))
        (every? #(and (string? %) (re-matches #"[0-9a-f]{64}" %))
                (cond-> [(:builds edge) (:of edge)]
-                 (some? (:enlarges edge)) (conj (:enlarges edge))))))
+                 (contains? edge :enlarges) (conj (:enlarges edge))))))
 
 (defn- read-row [entry reading table]
   (let [link (link-reading reading)
@@ -82,15 +87,15 @@
     (cond
       (= :unread (:status link)) (merge base link)
       (not-any? #(pinned-path? (:link link) %) (:edges pins))
-      (assoc base :status :unread :reason :missing-edge-pins :benefits (:benefits reading))
+      (assoc base :status :unread :reason :missing-edge-pins :benefits [(:link link)])
       :else (assoc base :link (:link link)
                    :needs (needs-reading entry)
                    :delivered (delivered-reading table)
                    :in-scope (in-scope-reading entry)))))
 
 (defn mission-rows
-  "Project admitted field entries using R1 and P1 maps keyed by mission id.
-  Each R1 reading carries :edges, the benefit paths from the same graph
+  "Project admitted field entries using graph links and P1 maps keyed by mission id.
+  Each link carries :edges, the benefit paths from the same graph
   read, with :benefit, :builds, optional :enlarges and :of SHA-256 pins.
   A single link without a matching path is unread.
   Return rows, unread records, selectable ids and counts. Count missions

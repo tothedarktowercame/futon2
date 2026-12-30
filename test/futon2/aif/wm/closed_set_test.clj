@@ -25,8 +25,7 @@
     futon2.aif.wm.lifecycle-exit-step
     futon2.aif.wm.lifecycle-hole-choice])
 
-(def allowed
-  '#{[futon2.aif.wm.entry-field futon3c.cascade.live-r1 item-r1]})
+(def allowed #{})
 
 (defn- root [lib]
   (cond

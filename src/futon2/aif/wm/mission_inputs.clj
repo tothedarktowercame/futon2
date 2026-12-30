@@ -198,9 +198,6 @@
      :candidates (mapv :id ordered)
      :sources (vec (for [entry ordered :let [p (pin entry)] :when p] [(:id entry) p]))}))
 
-(defn- benefits [reading]
-  (vec (menu/sort-ids (distinct (map :benefit (:edges reading))))))
-
 (defn- kind [names]
   (case (count names)
     0 :none
@@ -213,7 +210,7 @@
   [entry field giraffe]
   (let [id (:id entry)
         reading (get-in field [:links id])
-        names (benefits reading)
+        names (candidates/benefit-names reading)
         order (get-in giraffe [:order id])
         priority (get-in giraffe [:priority id])]
     {:id id :pin (pin entry)
@@ -224,14 +221,6 @@
                      (candidates/delivered-reading (get-in field [:input-tables id])))
      :facts (:facts order) :rank (:rank priority) :pass-rank (:pass-rank priority)
      :extra (get-in provisional [:flags :value]) :reach (get-in provisional [:reach :value])}))
-
-(defn- benefit-differences [field]
-  (vec (for [{:keys [id]} (:entries field)
-             :let [reading (get-in field [:links id])
-                   edges (benefits reading)
-                   named (vec (menu/sort-ids (distinct (:benefits reading))))]
-             :when (not= edges named)]
-         {:id id :edges edges :reading named})))
 
 (defn- target-relations
   "SelectionBenefitUnrealised.intake and SelectionMissionField.target.
@@ -314,7 +303,6 @@
                         :focus (value :focus) :relation (fn [_ target] (relations target))
                         :preference (value :preference) :temperature (value :temperature)
                         :budget (value :budget) :draw (value :draw) :class-limit (value :class-limit)}
-               :benefit-differences (benefit-differences field)
                :relations relations}
         account (assoc :outside-lean-record (disposition-report (:entries field) account))))))
 

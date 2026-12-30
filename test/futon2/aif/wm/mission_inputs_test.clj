@@ -15,7 +15,7 @@
 (defn entry-row [id]
   {:id id :source pin :tag :admitted})
 (defn reading [& names]
-  {:benefits (vec names) :edges (mapv #(hash-map :benefit %) names)})
+  {:edges (mapv #(hash-map :benefit %) names)})
 (defn order-row [id status]
   {:id id :status status :unblocks 0 :cone 0})
 
@@ -46,10 +46,7 @@
     (is (nil? (:facts (second roster))))
     (is (= [:undetermined 0 0] (:giraffe (menu/facts (menu/intake account) 2))))
     (is (nil? (:pin (nth roster 4))))
-    (is (= [] (:benefit-differences (inputs/assemble "root" field giraffe))))
-    (is (= [{:id "a" :edges ["y"] :reading ["other"]}]
-           (:benefit-differences
-            (inputs/assemble "root" (assoc-in field [:links "a" :benefits] ["other"]) giraffe))))))
+    (is (= [:single "y"] (:kind (first roster))))))
 
 (deftest giraffe-status
   ;; SelectionMissionField.facts. The provisional held mapping is not-ready.

@@ -7,6 +7,7 @@
             [futon2.aif.progress-read]
             [futon2.aif.token-belief-predecessor]
             [futon2.aif.mission-registry :as registry]
+            [futon2.aif.substrate :as substrate]
             [futon2.aif.wm.mission-files :as missions]
             [futon2.aif.wm.mission-field :as mission-field]
             [futon2.aif.full-loop-runner :as runner]
@@ -15,6 +16,7 @@
             [futon2.aif.wm.host-reads :as evidence]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.wm.entry-choice :as choice]
+            [futon2.aif.wm.mission-candidates :as candidates]
             [futon2.aif.wm.entry-field :as field]))
 
 ;; Synthetic K64 result for the mechanism tests only.
@@ -23,6 +25,7 @@
 (def fixture
   {:status :ok :entries [{:id "M-x" :tag :admitted} {:id "M-y" :tag :admitted}]
    :counts {:admitted 2 :selectable 1}
+   :links {"M-x" {:edges (:edges pins)} "M-y" {:edges (:edges pins)}}
    :rows [{:id "M-x" :pins pins} {:id "M-y" :pins pins :delivered true}]
    :selectable #{"M-x"} :pins {:p1 {"M-x" {:status :ok} "M-y" {:status :ok}}}})
 
@@ -31,6 +34,11 @@
 
 (deftest synthetic-choice-check
   (is (= {:status :ok} (choice/choice-ok? fixture matching)))
+  (let [row-only (dissoc fixture :links)]
+    (is (= {:status :ok} (choice/choice-ok? row-only (assoc matching :field-run row-only)))))
+  (let [different (assoc-in fixture [:links "M-x" :edges 0 :of] "different")]
+    (is (= :benefit-pins-mismatch
+           (:detail (choice/choice-ok? different (assoc matching :field-run different))))))
   (let [other-read (into {} fixture)]
     (is (= fixture other-read))
     (is (not (identical? fixture other-read)))
@@ -41,6 +49,25 @@
                                 [:other-field-read (assoc matching :field-run other-read)]]]
       (is (= {:status :refused :reason :no-entry-field-choice :detail detail}
              (choice/choice-ok? fixture candidate))))))
+
+(deftest graph-choice
+  (let [digest (apply str (repeat 64 "a"))
+        x {:benefit "x" :builds digest :of digest}
+        other-path (assoc x :builds (apply str (repeat 64 "b")))
+        y (assoc x :benefit "y")
+        entry {:id "A" :tag :admitted :source {:sha256 digest}}]
+    (doseq [[edges expected]
+            [[[] {:status :refused :reason :no-entry-field-choice :detail :not-selectable}]
+             [[x] {:status :ok}] [[x other-path] {:status :ok}]
+             [[y x] {:status :refused :reason :no-entry-field-choice :detail :no-hand-down-for-set
+                     :why "no hand-down for a set of benefits is stated in the Lean"}]]]
+      (let [links {"A" {:edges edges}}
+            field (assoc (candidates/mission-rows [entry] links {}) :status :ok :links links)
+            choice {:mission "A" :mission-sha digest :benefit-pins edges :field-run field}]
+        (is (= expected (choice/choice-ok? field choice)))
+        (when (= :ok (:status expected))
+          (is (= :benefit-pins-mismatch
+                 (:detail (choice/choice-ok? field (assoc choice :benefit-pins (conj edges y)))))))))))
 
 (def expected-details
   {:detail :no-layer-1-chooser :futon0-sha "fixture-head"
@@ -156,8 +183,9 @@
       (with-redefs-fn
         {#'missions/default-code-root (str root)
          #'missions/entities (fn [& _] (if @store [@store] []))
+         #'substrate/entities-by-type (fn [& _] (if @store [@store] []))
          #'registry/*mission-writer* (fn [doc & _] (reset! store doc))
-         #'field/read-graph (constantly {:status :ok :readings {}})
+         #'field/read-graph (constantly {:status :ok})
          #'evidence/observe-repo-head (constantly {:head "fixture-head"})
          #'runner/emit-phase! (fn [_ _ event] (swap! phases conj ((juxt :phase :transition) event)))
          #'registry/refresh-mission-substrate!
@@ -167,7 +195,7 @@
          #'field/read-field!
          (fn []
            (let [sha (stored-sha)
-                 field (read-field)]
+                 field (read-field missions/default-code-root)]
              (swap! calls conj [:field sha (get-in field [:entries 0 :tag])])
              field))}
         (fn []

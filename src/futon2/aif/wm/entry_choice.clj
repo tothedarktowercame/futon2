@@ -3,7 +3,8 @@
   (:require [clojure.java.io :as io]
             [futon2.aif.wm.mission-files :as missions]
             [futon2.aif.wm.host-reads :as host]
-            [futon2.aif.wm.entry-field :as field]))
+            [futon2.aif.wm.entry-field :as field]
+            [futon2.aif.wm.mission-candidates :as candidates]))
 
 (defn- refusal [detail]
   {:status :refused :reason :no-entry-field-choice :detail detail})
@@ -14,14 +15,18 @@
   [field choice]
   (let [{:keys [mission mission-sha benefit-pins field-run]} choice
         row (some #(when (= mission (:id %)) %) (:rows field))
-        pins (:pins row)]
+        pins (:pins row)
+        reading (get-in field [:links mission] pins)
+        link (candidates/link-reading reading)]
     (cond
       (or (not (map? choice)) (nil? mission)) (refusal :no-choice)
+      (and (= :ok (:status field)) (= :no-hand-down-for-set (:reason link)))
+      (assoc (refusal :no-hand-down-for-set) :why (:why link))
       (or (not= :ok (:status field)) (not (contains? (:selectable field) mission))
           (nil? row)) (refusal :not-selectable)
       (or (nil? mission-sha) (not= mission-sha (:mission-sha256 pins)))
       (refusal :mission-sha-mismatch)
-      (or (empty? benefit-pins) (not= benefit-pins (:edges pins)))
+      (or (empty? benefit-pins) (not= benefit-pins (:edges pins) (:edges reading)))
       (refusal :benefit-pins-mismatch)
       (not (identical? field field-run)) (refusal :other-field-read)
       :else {:status :ok})))
