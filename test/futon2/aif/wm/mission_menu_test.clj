@@ -84,7 +84,7 @@
     (is (= [{:patterns [:only-what-can-start-now] :steps [:ready-gate]}] (:policies result)))
     (is (= 42 (:work result))))
   ;; SelectionBoundedChoice.Bounded.refusesOver.
-  (is (= {:refusal [:over-budget 42 41]} (menu/menu pub rs s 41))))
+  (is (= [:over-budget 42 41] (:refusal (menu/menu pub rs s 41)))))
 
 ;; SelectionBenefitUnrealised.Example.e, f, roster, pub'.
 (def delivered-x (assoc e :link "x" :kind [:single "x"]))
@@ -112,7 +112,15 @@
     (is (= [#{0}] (pattern-sets (:rows result))))
     (is (= 24 (:work result))))
   ;; SelectionBoundedChoice.Bounded.refusesOver.
-  (is (= {:refusal [:over-budget 24 23]} (menu/menu pub-six roster s 23)))
+  ;; SelectionExplanation.Example.refused.
+  (let [refused (menu/menu pub-six roster s 23)]
+    (is (= [:over-budget 24 23] (:refusal refused)))
+    (is (= [1 1 0 0 0 2 2] (:counts refused)))
+    (is (= ["a" "b" "c" "d" "e" "f"] (mapv (comp :id :row) (:account refused))))
+    (is (= [[0 1] [1 0] [2 0] [3 0] [4 0]] (:supports refused)))
+    (is (= [[0]] (:profiles refused)))
+    (is (= [24 23] ((juxt :work :budget) refused)))
+    (is (not-any? #(contains? refused %) [:rows :policies])))
   ;; SelectionBenefitUnrealised.Example.partialSet.
   (is (= {:row c :status :candidate :remaining ["z"]}
          (menu/entry #(= "y" %) roster [c :candidate]))))

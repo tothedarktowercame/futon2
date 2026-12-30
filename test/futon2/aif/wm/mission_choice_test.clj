@@ -1,0 +1,221 @@
+(ns futon2.aif.wm.mission-choice-test
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.mission-choice :as choice]
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-menu-test :as fixture]))
+
+;; CTauClassPreference.terminalPreference, R20Step.outerExampleRelation,
+;; R1ThreeAxesWitness.pendingReading, SelectionMissionReading.Example.
+(def pref [11/23 7/23 1/23 1/23 3/23])
+(defn pending-reading [[avail _ _] pending?]
+  (if (= pending? (= avail :pending)) 3/4 1/4))
+
+(def inputs
+  {:stop-g 3 :temperature 1 :habit [1] :draw nil :focus 1
+   :relation (fn [_ _] :focus) :preference pref
+   :store (constantly nil) :observations (constantly []) :kernel pending-reading
+   :promised (constantly false)})
+
+(defn scored [result]
+  (is (= :valid (get-in result [:certificate :run])))
+  (is (= :valid (:run (engine/check-record (:record result)))))
+  result)
+
+(defn encloses [interval value]
+  (is (<= (:lo interval) value (:hi interval)))
+  (is (< (- (:hi interval) (:lo interval)) 1/1000000000)))
+
+(deftest bounded-choice
+  ;; SelectionBoundedChoice.Example.at42 and SelectionBenefitRequired.Example.scoreNow.
+  (let [m (menu/menu fixture/pub fixture/rs fixture/s 42)
+        result (scored (choice/bounded-run m inputs))
+        row (first (:rows result))]
+    (is (= [42 42] (:receipt result)))
+    (is (= "a" (get-in m [:account 0 :row :id])))
+    (is (= [1 [:single "x"] :prior 3/5 1/4]
+           [(:pick row) (:link row) (get-in row [:reading :origin]) (:q row) (:novelty row)]))
+    (is (= [3/5 0 2/5 0 0] (:law row)))
+    (encloses (:risk row) 102374538524087/100000000000000)
+    (encloses (:g row) 77374538524087/100000000000000)
+    (is (= {:lo 1 :hi 1} (:mass row)))
+    (is (= {:outcome :chosen :alternative [1 [0]] :indices #{0} :tied #{[1 [0]]} :used nil}
+           (select-keys result [:outcome :alternative :indices :tied :used]))))
+  ;; SelectionBoundedChoice.Example.at41. No readings can be requested.
+  (is (= {:refusal [:over-budget 42 41]}
+         (choice/bounded-run (menu/menu fixture/pub fixture/rs fixture/s 41) {})))
+  ;; SelectionBoundedChoice.Example.at24, SelectionBenefitUnrealised.Example.scoreNow.
+  (let [m (menu/menu fixture/pub-six fixture/roster fixture/s 24)
+        result (scored (choice/bounded-run m inputs))
+        row (first (:rows result))]
+    (is (= [24 24] (:receipt result)))
+    (is (= [1 [0]] (:alternative result)))
+    (is (= "c" (get-in m [:account 2 :row :id])))
+    (is (= [1 [:set ["y" "z"]] :set 3/5]
+           [(:pick row) (:link row) (get-in row [:reading :origin]) (:q row)]))
+    (encloses (:g row) 77374538524087/100000000000000)))
+
+(deftest reading
+  ;; SelectionMissionReading.Example.initial, observed, setKey and broken.
+  (let [kinds [[:single "x"] :none [:set ["y" "z"]]]
+        one (assoc inputs :observations {"x" [true]})
+        read (fn [args]
+               (mapv (fn [kind]
+                       (let [r (choice/read-at args kind)]
+                         [(:origin r) (choice/read-q r) (:members r)]))
+                     kinds))]
+    (is (= [[:prior 3/5 ["x"]] [:unlinked 1 []] [:set 3/5 ["y" "z"]]] (read inputs)))
+    (is (= [[[:updated 1] 5/7 ["x"]] [:unlinked 1 []] [:set 3/5 ["y" "z"]]] (read one)))
+    (is (= 7/20 (choice/evid choice/uniform pending-reading [true])))
+    (is (= {:refusal ["a" [:unreadable "x"]]}
+           (choice/read-row (assoc inputs :promised #(= "x" %)) fixture/a)))
+    ;; SelectionMissionReading.readAt, impossible branch: zero likelihood throughout.
+    (is (= {:refusal [:impossible "x"]}
+           (choice/read-at (assoc one :kernel (fn [_ observed] (if observed 0 1)))
+                           [:single "x"])))))
+
+(deftest candidate-reading
+  ;; SelectionCandidateReading.Example.scores, q, G, picks and exactValues.
+  (let [m (menu/build fixture/ledger 100)
+        args (assoc inputs :habit [1 1])
+        quiet (scored (choice/bounded-run m args))
+        observed (scored (choice/bounded-run m (assoc args :observations {"x" [true]})))]
+    (is (= [1 2] (mapv :pick (:rows quiet))))
+    (is (= [3/5 1] (mapv :q (:rows quiet))))
+    (is (= [5/7 1] (mapv :q (:rows observed))))
+    (encloses (get-in quiet [:rows 0 :g]) 77374538524087/100000000000000)
+    (encloses (get-in quiet [:rows 1 :g]) 178688192726104/100000000000000)
+    (encloses (get-in observed [:rows 0 :g]) 57444228963077/100000000000000)
+    (is (= [0 0 0 0 1] (get-in quiet [:rows 1 :law])))
+    (is (= [1 [0]] (:alternative observed)))))
+
+;; SelectionMissionScore.Example.readings and SelectionCascadeScores.Example.
+(def low {[:capability false :none] 6/7 [:pending false :none] 1/7})
+(def high {[:capability false :none] 1/12 [:pending false :none] 11/12})
+(def ready {:giraffe [:ready 0 0] :placed-work false :unmet-need false
+            :named-later-item false :non-work-placement false})
+(def first-policy {:patterns [:only-what-can-start-now] :steps [:ready-gate]})
+(def second-policy {:patterns [:only-what-can-start-now] :steps [:ready-gate [:gate :target 2]]})
+(def extra-policy {:patterns [:only-what-can-start-now :serves-a-way] :steps [:ready-gate]})
+(def ranked {:patterns [:only-what-can-start-now] :steps [:ready-gate [:order :rank]]})
+(def pair-menu {:field [{:target 1 :reach 1} {:target 2 :reach 1}]
+                :facts {1 ready 2 ready} :rank-keys [1 2]
+                :kinds [[:single false] [:single true]]
+                :policies [ranked second-policy]})
+(def pair-inputs (assoc inputs :habit [1 1] :store {false low true high}))
+(def placed-menu (assoc-in pair-menu [:facts 1 :placed-work] true))
+(def three-menu (assoc placed-menu :policies [first-policy second-policy extra-policy]))
+(def three-inputs (assoc pair-inputs :habit [1 1 1]))
+
+(deftest cascade-trial
+  ;; SelectionCascadeTrial.Example.ok3, three, least and samePick.
+  (let [result (scored (choice/run three-menu three-inputs))
+        rows (:rows result)]
+    (is (= [1 2 1] (mapv :pick rows)))
+    (is (= [1/7 11/12 1/7] (mapv :q rows)))
+    (is (= [1/4 1/4 1/2] (mapv :novelty rows)))
+    (encloses (:g (rows 0)) 213282143009812/100000000000000)
+    (encloses (:g (rows 1)) 40058756614115/100000000000000)
+    (encloses (:g (rows 2)) 188282143009812/100000000000000)
+    (is (< (get-in rows [0 :mass :hi]) (get-in rows [2 :mass :lo])))
+    (is (< (get-in rows [2 :mass :hi]) (get-in rows [1 :mass :lo])))
+    ;; SelectionDecision.Example.oneWins.
+    (is (= [2 [0]] (:alternative result)))
+    (is (= #{1} (:indices result)))
+    (is (nil? (:used result)))
+    ;; QTrialRecord.QRunValid checks the stored posterior, which is the action
+    ;; mass vector here because every policy has one distinct action.
+    (is (= :invalid (:run (engine/check-record
+                           (assoc-in (:record result) [:step 0 :posterior 1] 0)))))))
+
+(deftest rank-evidence
+  ;; SelectionRankEvidence.Example.rankRead, scores, rankCanLose.
+  (let [normal (scored (choice/run pair-menu pair-inputs))
+        swapped (scored (choice/run (assoc pair-menu :rank-keys [2 1]) pair-inputs))]
+    (is (= [1 2] (mapv :pick (:rows normal))))
+    (is (= [2 2] (mapv :pick (:rows swapped))))
+    (encloses (get-in normal [:rows 0 :g]) 213282143009812/100000000000000)
+    (encloses (get-in normal [:rows 1 :g]) 40058756614115/100000000000000)
+    (is (= [2 [0]] (:alternative normal)))))
+
+(deftest twins
+  ;; SelectionPolicyConstruction.Example.policies and SelectionDecision.Example.twinsWin.
+  (let [twin {:patterns [:only-what-can-start-now :serves-a-way]
+              :steps [:ready-gate [:gate :placed-work]]}
+        m (assoc placed-menu :policies [first-policy twin twin])
+        result (scored (choice/run m three-inputs))]
+    (is (= [1 [0 4]] (:alternative result)))
+    (is (= #{1 2} (:indices result)))
+    (is (= #{[1 [0 4]]} (:tied result)))
+    (is (nil? (:used result)))))
+
+(deftest sealed-draw
+  ;; SelectionDecision.Example.twoTie, revTie, sealed and picked.
+  (let [args (assoc pair-inputs :store {false low true low})
+        reversed (assoc pair-menu :policies [second-policy ranked])]
+    (doseq [m [pair-menu reversed]]
+      (let [first-draw (scored (choice/run m (assoc args :draw 0)))
+            second-draw (scored (choice/run m (assoc args :draw 1/2)))]
+        (is (= #{[1 [0]] [2 [0]]} (:tied first-draw) (:tied second-draw)))
+        (is (= [[1 [0]] 0] ((juxt :alternative :used) first-draw)))
+        (is (= [[2 [0]] 1/2] ((juxt :alternative :used) second-draw))))
+      ;; SelectionDecision.drawAt and Draw.Valid.
+      (is (= [:draw] (:refusal (scored (choice/run m args)))))
+      (is (= [:draw] (:refusal (scored (choice/run m (assoc args :draw 1)))))))
+    ;; SelectionDecision.Example.stops, exactly R(1/7) - 1/4.
+    (let [stop {:law [1/7 0 6/7 0 0] :preference pref :novelty 1/4}]
+      (is (= :stop-epoch (:outcome (scored (choice/run pair-menu (assoc args :stop-g stop)))))))))
+
+(deftest refusal-and-abstention
+  ;; SelectionDecision.Example.missing and SelectionDecision.empty.
+  (let [result (choice/run pair-menu (assoc pair-inputs :store {true high} :promised (constantly true)))]
+    (is (= [:missing 0] (:refusal result)))
+    (is (= [:unreadable false] (get-in result [:rows 0 :reading :refusal])))
+    (is (= 1 (get-in result [:rows 0 :pick])))
+    (is (nil? (:record result))))
+  (is (= {:refusal [:empty-menu]} (choice/run (assoc pair-menu :policies []) inputs)))
+  (is (= {:outcome :abstain-empty-field} (choice/run {:field [] :policies []} inputs)))
+  ;; CascadeCoApplyG.scoreWithKernel refuses positive mass against zero preference.
+  (is (= [:refused 0 :inadmissible-risk]
+         (:refusal (choice/run pair-menu (assoc pair-inputs :preference [0 0 0 0 1])))))
+  (doseq [arg [:stop-g :temperature :habit :draw :focus :relation :preference
+               :store :observations :kernel :promised]]
+    (is (= [:missing-argument arg] (:refusal (choice/run pair-menu (dissoc pair-inputs arg)))))))
+
+(deftest non-uniform-habit
+  ;; SelectionCascadeTrial.taskMass. At temperature 1 the ratio of row 0 to
+  ;; row 1 is 10 exp(0.400588 - 2.132822) > 10 exp(-2) > 1 since e² < 8.
+  (let [result (scored (choice/run pair-menu (assoc pair-inputs :habit [10 1])))]
+    (is (= [1 [0]] (:alternative result)))
+    (is (> (get-in result [:rows 0 :mass :lo]) (get-in result [:rows 1 :mass :hi])))
+    (is (> (get-in result [:rows 0 :g :lo]) (get-in result [:rows 1 :g :hi])))))
+
+(deftest ending-classes
+  ;; R15StrategicTarget.outcomeClass, SelectionGOverCascades.pickEnding,
+  ;; SelectionR1.observedClassR1. An unrelated ending merges both branches.
+  (let [rel (fn [focus target] (if (= focus target) :associated :useful-elsewhere))
+        result (scored (choice/run pair-menu (assoc pair-inputs :relation rel)))]
+    (is (= [:related :unrelated] (mapv :ending (:rows result))))
+    (is (= [[0 1/7 6/7 0 0] [0 0 1 0 0]] (mapv :law (:rows result))))
+    (is (= :stop-the-line (choice/pick-ending 1 rel nil)))
+    (is (= :not-yet-evaluated (choice/pick-ending 1 (fn [_ _] [:other 0]) {:target 2})))))
+
+(deftest unresolved-comparisons
+  ;; SelectionDecision.eligible and best use reals. At finite precision
+  ;; differing inputs in overlapping boxes leave the order uncertified.
+  (let [near (assoc pair-inputs :store {false low true low}
+                    :habit [1 100000000000001/100000000000000])]
+    (is (= [:unseparated :mass [0 1]] (:refusal (choice/run pair-menu near)))))
+  (let [m (menu/menu fixture/pub fixture/rs fixture/s 42)
+        stop (assoc inputs :stop-g 77374538524087/100000000000000)]
+    (is (= [:unseparated :stop-g [0 :stop]]
+           (:refusal (scored (choice/bounded-run m stop)))))))
+
+(deftest no-pick
+  ;; SelectionCascadeScores.noPick and SelectionBenefitScore.idle.
+  (let [m (assoc pair-menu :policies [{:patterns [:only-what-can-start-now]
+                                       :steps [[:gate :undetermined]]}])
+        result (scored (choice/run m inputs))]
+    (is (= :stop-epoch (:outcome result)))
+    (is (= [nil :stop-the-line [0 0 0 0 1] 0]
+           ((juxt :pick :ending :law :novelty) (first (:rows result)))))))

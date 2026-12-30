@@ -450,30 +450,30 @@
         profiles (profiles candidate-profiles)
         rows (rows code profiles)
         construction (construction-work code field profiles)
-        needed (work code field rows construction)]
+        needed (work code field rows construction)
+        summary {:supports (mapv (fn [id] [id (support facts-at field ((:pattern code) id))])
+                                 (:order code))
+                 :candidate-profiles candidate-profiles
+                 :profiles profiles
+                 :construction-work construction
+                 :work needed
+                 :budget budget}]
     (if-let [refusal (budget-refusal needed budget)]
-      {:refusal refusal}
-      {:field field
-       :facts facts-at
-       :kinds (mapv #(kind ledger %) targets)
-       :rank-keys (mapv #(rank-key ledger %) targets)
-       :supports (mapv (fn [id] [id (support facts-at field ((:pattern code) id))])
-                       (:order code))
-       :candidate-profiles candidate-profiles
-       :profiles profiles
-       :rows rows
-       :policies (mapv #(compile-policy code %) rows)
-       :construction-work construction
-       :work needed})))
+      (assoc summary :refusal refusal)
+      (assoc summary
+             :field field
+             :facts facts-at
+             :kinds (mapv #(kind ledger %) targets)
+             :rank-keys (mapv #(rank-key ledger %) targets)
+             :rows rows
+             :policies (mapv #(compile-policy code %) rows)))))
 
 (defn menu
   "SelectionBenefitUnrealised.dispose and intake followed by bounded construction.
-   A refusal is {:refusal [cause ...]}. Success includes the complete account."
+   SelectionExplanation.Example.refused retains the account and construction
+   summary when the work exceeds the budget."
   [publication rows stated budget]
   (let [{:keys [account] :as result} (dispose publication rows stated)]
     (if account
-      (let [built (build (intake account) budget)]
-        (if (:refusal built)
-          built
-          (assoc built :account account :counts (counts account))))
+      (assoc (build (intake account) budget) :account account :counts (counts account))
       result)))

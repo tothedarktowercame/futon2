@@ -1,0 +1,479 @@
+(ns futon2.aif.wm.mission-choice
+  "Layer 1 from SelectionCascadeScores through SelectionBoundedChoice.Bounded.run.
+   Inputs include :stop-g, :temperature, :habit (weights in policy order),
+   :draw (nil for none), :focus, :relation, :preference (ending order below),
+   :store, :observations, :kernel and :promised. The last four are functions.
+   A belief maps [availability habit? reach] to mass, with omitted entries zero.
+   A stopping value can be rational or an exact KL-minus-novelty expression.
+
+   Lean compares reals. At the final precision an unresolved comparison
+   refuses with the row indices and the quantity, a refusal absent in Lean."
+  (:require [clojure.set :as set]
+            [futon2.aif.generic.action :as action]
+            [futon2.aif.generic.transcendental :as real]
+            [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.mission-menu :as menu]))
+
+(defn apply-selection-step
+  "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
+   Sorts are stable. The rank vector is indexed by target minus one."
+  [{:keys [facts rank-keys]} field step]
+  (let [giraffe #(get-in facts [(:target %) :giraffe])
+        [op arg] (when (vector? step) step)]
+    (case step
+      :ready-gate (filterv #(= :ready (first (giraffe %))) field)
+      :by-cone (sort-by #(nth (giraffe %) 2) > field)
+      :by-unblocks (sort-by #(second (giraffe %)) > field)
+      (case op
+        :gate (filterv (fn [candidate]
+                         (let [t (:target candidate)]
+                           (case arg
+                             :undetermined (= :undetermined (first (giraffe candidate)))
+                             :placed-work (get-in facts [t :placed-work])
+                             :target (= t (nth step 2)))))
+                       field)
+        :order (case arg
+                 :rank (sort-by #(nth rank-keys (dec (:target %))) field))))))
+
+(defn apply-selection-cascade
+  "R20Step.applySelectionCascade."
+  [menu steps]
+  (reduce (partial apply-selection-step menu) (:field menu) steps))
+
+(defn cascade-pick
+  "R20Step.cascadePick."
+  [menu policy]
+  (first (apply-selection-cascade menu (:steps policy))))
+
+(def benefit-states
+  "R1ThreeAxes.BenefitState. Habit requires capability."
+  (vec (for [avail [:none :promised :pending :capability]
+             habit [false true]
+             :when (or (not habit) (= avail :capability))
+             reach [:none :witness :realised]]
+         [avail habit reach])))
+
+(def uniform
+  "R1ThreeAxesWitness.uniform."
+  (zipmap benefit-states (repeat 1/15)))
+
+(defn below-mass
+  "SelectionR1.belowMass."
+  [belief]
+  (- 1 (reduce + (for [[state mass] belief :when (= :capability (first state))] mass))))
+
+(defn- weighted
+  "SlowUpdate.lik and the numerator of post."
+  [belief kernel observations]
+  (into {} (for [[state mass] belief]
+             [state (* mass (reduce * (map #(kernel state %) observations)))])))
+
+(defn evid
+  "SlowUpdate.evid."
+  [belief kernel observations]
+  (reduce + (vals (weighted belief kernel observations))))
+
+(defn update-belief
+  "SlowUpdate.update. A zero evidence has no posterior."
+  [belief kernel observations]
+  (let [weights (weighted belief kernel observations)
+        evidence (reduce + (vals weights))]
+    (when (pos? evidence)
+      (into {} (map (fn [[state mass]] [state (/ mass evidence)]) weights)))))
+
+(defn read-q
+  "SelectionMissionReading.Read.q."
+  [{:keys [belief]}]
+  (if belief (below-mass belief) 1))
+
+(defn read-at
+  "SelectionMissionReading.readAt and Refusal."
+  [{:keys [store observations kernel promised]} kind]
+  (let [[form b] (when (vector? kind) kind)]
+    (cond
+      (= kind :none) {:origin :unlinked :belief nil :members []}
+      (= form :set) {:origin :set :belief uniform :members b}
+      (= form :single)
+      (let [saved (store b)
+            records (observations b)
+            base (or saved uniform)]
+        (cond
+          (and (promised b) (nil? saved)) {:refusal [:unreadable b]}
+          (empty? records) {:origin (if saved :stored :prior) :belief base :members [b]}
+          :else (if-let [belief (update-belief base kernel records)]
+                  {:origin [:updated (count records)] :belief belief :members [b]}
+                  {:refusal [:impossible b]}))))))
+
+(defn read-row
+  "SelectionMissionReading.readRow."
+  [inputs row]
+  (let [reading (read-at inputs (:kind row))]
+    (if-let [cause (:refusal reading)]
+      {:refusal [(:id row) cause]}
+      reading)))
+
+(defn benefit-key
+  "SelectionMissionReading.key. The two link tags distinguish the sum's arms."
+  [kind]
+  (when-not (= kind :none) kind))
+
+(defn decode
+  "SelectionMissionReading.decode."
+  [key]
+  key)
+
+(defn menu-inputs
+  "SelectionMissionReading.menuInputs. Retain the read error alongside
+   the optional belief so a missing score can also name its cause."
+  [menu inputs]
+  {:link (fn [target] (benefit-key (nth (:kinds menu) (dec target))))
+   :reading (fn [key] (read-at inputs (decode key)))})
+
+(def endings
+  "CTauClassPreference.EndingClass, in classKernel support order."
+  [:focused :related :unrelated :stop-the-line :not-yet-evaluated])
+
+(defn outcome-class
+  "R15StrategicTarget.outcomeClass and CTauClassPreference.scorerClass."
+  [focus relation target]
+  (if (nil? target)
+    :stop-the-line
+    (case (relation focus target)
+      :focus :focused
+      :associated :related
+      :useful-elsewhere :unrelated
+      nil)))
+
+(defn pick-ending
+  "SelectionGOverCascades.pickEnding."
+  [focus relation pick]
+  (or (outcome-class focus relation (:target pick)) :not-yet-evaluated))
+
+(defn initial-r1
+  "SelectionR1.initialR1."
+  [q base]
+  (merge-with + {(conj base :benefit-below) q} {base (- 1 q)}))
+
+(defn observed-class-r1
+  "SelectionR1.observedClassR1."
+  [ending tokens]
+  (cond
+    (not (tokens :can-begin)) :not-yet-evaluated
+    (tokens :benefit-below) ending
+    :else :unrelated))
+
+(defn- containment
+  "ContainmentOrder.containmentOrder and its strict transitive reach.
+   Occurrences are indexed even when a pattern appears twice."
+  [patterns]
+  (let [indices (range (count patterns))
+        edges (set (for [i indices, j indices
+                         :when (and (not= i j)
+                                    (seq (set/intersection (:produces (patterns i))
+                                                           (:consumes (patterns j)))))]
+                     [i j]))]
+    (reduce (fn [reach k]
+              (into reach (for [i indices, j indices
+                                :when (and (reach [i k]) (reach [k j]))]
+                            [i j])))
+            edges indices)))
+
+(defn enabled-frontier
+  "CoApplicationKernel.enabledFrontier."
+  [patterns reach tokens]
+  (let [enabled (filterv #(menu/guard? (patterns %) tokens) (range (count patterns)))]
+    (filterv (fn [i] (not-any? #(reach [i %]) enabled)) enabled)))
+
+(defn co-step
+  "SelectionGOverChains.coStep. All five interpretations have theta one,
+   so CascadeCoApplyG.coKernel puts unit mass on this successor."
+  [patterns frontier tokens]
+  (reduce #(set/union %1 (:produces (patterns %2))) tokens frontier))
+
+(defn expected-novelty
+  "CascadeCoApplyGNovelty.expectedNovelty at tau zero. benefitCandidate
+   assigns (1,1) to each occurrence, with novelty_11 = 1/4."
+  [patterns reach initial]
+  (reduce + (for [[tokens mass] initial]
+              (* mass (count (enabled-frontier patterns reach tokens)) 1/4))))
+
+(defn law
+  "SelectionCascadeTrial.law. Push each initial state through coKernel and
+   the deterministic observation, adding probabilities of shared endings."
+  [patterns reach initial ending]
+  (let [predicted (reduce (fn [dist [tokens mass]]
+                            (let [frontier (enabled-frontier patterns reach tokens)
+                                  successor (co-step patterns frontier tokens)
+                                  class (observed-class-r1 ending successor)]
+                              (update dist class + mass)))
+                          (zipmap endings (repeat 0)) initial)]
+    (mapv predicted endings)))
+
+(def ^:private fuel 12)
+
+(defn benefit-candidate
+  "SelectionBenefitScore.benefitCandidate at horizon one."
+  [policy base q ending]
+  {:patterns (mapv menu/interpret (:patterns policy))
+   :initial (initial-r1 q base)
+   :ending ending})
+
+(defn- g-interval
+  "SelectionCascadeTrial.terms. The observation has zero ambiguity."
+  [risk novelty]
+  {:lo (- (:lo risk) novelty) :hi (- (:hi risk) novelty)})
+
+(defn benefit-score
+  "SelectionBenefitScore.benefitScore and CascadeCoApplyG.Refusal."
+  [{:keys [patterns initial ending]} preference]
+  (if (some nil? patterns)
+    {:score-refusal :missing-interpretation}
+    (let [reach (containment patterns)]
+      (if (some #(reach [% %]) (range (count patterns)))
+        {:score-refusal :cyclic-containment}
+        (let [prediction (law patterns reach initial ending)
+              novelty (expected-novelty patterns reach initial)
+              risk (real/kl fuel prediction preference)]
+          (if (:top risk)
+            {:score-refusal :inadmissible-risk}
+            {:law prediction :novelty novelty :risk (select-keys risk [:lo :hi])
+             :g (g-interval risk novelty)}))))))
+
+(defn score-policy
+  "SelectionCascadeScores.scorePolicy and SelectionCascadeTrial.source, row,
+   pick and score. A missing belief leaves the pick visible."
+  [menu inputs policy]
+  (let [pick (cascade-pick menu policy)
+        target (:target pick)
+        {:keys [link reading]} (menu-inputs menu inputs)
+        key (when target (link target))
+        read (if key (reading key) (read-at inputs :none))
+        ending (pick-ending (:focus inputs) (:relation inputs) pick)
+        row {:policy policy :pick target :link key :reading read :ending ending}]
+    (if (:refusal read)
+      row
+      (let [q (read-q read)
+            base (if target (menu/initial-tokens (get-in menu [:facts target])) #{})
+            candidate (benefit-candidate policy base q ending)]
+        (merge row {:q q} (benefit-score candidate (:preference inputs)))))))
+
+(defn fault
+  "SelectionDecision.fault. Missing readings and score refusals are distinct."
+  [{:keys [index reading score-refusal]}]
+  (cond
+    (:refusal reading) [:missing index]
+    score-refusal [:refused index score-refusal]))
+
+(defn trial-model
+  "SelectionCascadeTrial.trial. The one-step transition ignores the old
+   state. A observes the ending, and W depends on the row index alone."
+  [rows {:keys [preference habit temperature]}]
+  (let [indices (vec (range (count rows)))
+        states (vec (for [i indices, ending endings] [i ending]))
+        width (count states)
+        zeros (vec (repeat width 0))
+        observation (fn [[_ ending]] (mapv #(if (= % ending) 1 0) endings))
+        transition (fn [i]
+                     (let [law (:law (rows i))
+                           next (reduce-kv (fn [v j p] (assoc v (+ (* i (count endings)) j) p))
+                                           zeros law)]
+                       (vec (repeat width next))))
+        novelty (mapv (fn [[i _]] (:novelty (rows i))) states)]
+    {:states states :observations endings :actions indices :horizon 1
+     :A (mapv observation states) :B (mapv transition indices)
+     :D (assoc zeros 0 1) :C [preference preference] :preference-extension :repeat-last
+     :novelty (vec (repeat (count endings) novelty))
+     :E {:policies (mapv vector indices) :weights habit}
+     :beta-prior temperature :delta-beta 0 :record-options {:fuel fuel :n 256}}))
+
+(defn- mass-inputs
+  "SelectionCascadeTrial.taskMass. Free energy is zero and temperature
+   is shared. These exact inputs witness equality without comparing boxes."
+  [row inputs]
+  [(:law row) (:preference inputs) (:novelty row) (get (:habit inputs) (:index row))])
+
+(defn- certify-tie
+  "SelectionCascadeTrial.exactG and taskMass. The generic state signatures
+   distinguish row slots. At horizon one the pushed law, preference and
+   novelty give the complete G class, with common F = 0. Supply these
+   classes to the engine's tie checker before it assembles the record."
+  [state scored]
+  (let [selection (:action state)]
+    (if (= :action-masses-overlap (:reason selection))
+      (let [signatures (into {} (for [{:keys [index mass-inputs]} scored
+                                      :let [[law pref novelty habit] mass-inputs]
+                                      :when (pos? habit)]
+                                  [index [0 [law pref novelty] habit]]))
+            certified (action/certify-tie selection (:policies state) 0 signatures)
+            result (assoc certified :masses (:masses selection))]
+        (-> state
+            (assoc :action result)
+            (assoc-in [:record :step 0 :engine-action] result)))
+      state)))
+
+(defn- trial
+  "SelectionCascadeTrial.bel, free, exactG and mass. Received.nothing has
+   the same unit likelihood and zero F as the all-ones soft observation.
+   The engine's direct-model RunValid certificate checks the stored posterior."
+  [rows inputs]
+  (let [started (engine/begin (trial-model rows inputs))]
+    (if (:reason started)
+      {:refusal [:trial (:reason started)]}
+      (let [first-step (engine/step fuel started {:kind :nothing})]
+        (if (:reason first-step)
+          {:refusal [:trial (:reason first-step)]}
+          (let [state (:state first-step)
+                scored (mapv (fn [row g mass]
+                               (assoc row :g (select-keys g [:lo :hi]) :mass mass
+                                      :mass-inputs (mass-inputs row inputs)))
+                             rows (:G state) (get-in state [:action :masses]))
+                last-step (engine/step fuel (certify-tie state scored) {:kind :nothing})
+                finished (if (:reason last-step) last-step (engine/finish (:state last-step)))]
+            (cond
+              (= :action-masses-overlap (:reason finished))
+              {:rows scored :refusal [:unseparated :mass (:candidates finished)]}
+              (not= :valid (get-in finished [:verdict :run]))
+              {:refusal [:trial (or (:reason finished) :invalid-certificate)]}
+              :else {:rows scored :record (:record finished) :certificate (:verdict finished)})))))))
+
+(def tags
+  "SelectionDecision.tag."
+  {:only-what-can-start-now 0 :prepare-the-ground 1 :what-others-wait-on-first 2
+   :find-out-before-building 3 :serves-a-way 4})
+
+(defn code
+  "SelectionDecision.code."
+  [policy]
+  (mapv tags (:patterns policy)))
+
+(defn alternative
+  "SelectionDecision.Alternative and key."
+  [row]
+  [(:pick row) (code (:policy row))])
+
+(defn group
+  "SelectionDecision.group."
+  [rows key]
+  (set (for [row rows :when (= key (alternative row))] (:index row))))
+
+(defn eligible
+  "SelectionDecision.eligible. A symbolic stop represents exactly
+   KL(law || preference) minus novelty, for the strict equality case."
+  [{:keys [pick g index law novelty]} {:keys [stop-g preference]}]
+  (when pick
+    (let [symbolic? (map? stop-g)
+          stop (if symbolic?
+                 (g-interval (real/kl fuel (:law stop-g) (:preference stop-g))
+                             (:novelty stop-g))
+                 {:lo stop-g :hi stop-g})]
+      (cond
+        (= stop-g {:law law :preference preference :novelty novelty}) false
+        (< (:hi g) (:lo stop)) true
+        (>= (:lo g) (:hi stop)) false
+        :else {:refusal [:unseparated :stop-g [index :stop]]}))))
+
+(defn- compare-mass
+  "SelectionDecision.best. Equal exact inputs imply the same mass.
+   Otherwise only disjoint enclosures establish an order."
+  [a b]
+  (cond
+    (= (:mass-inputs a) (:mass-inputs b)) 0
+    (> (get-in a [:mass :lo]) (get-in b [:mass :hi])) 1
+    (< (get-in a [:mass :hi]) (get-in b [:mass :lo])) -1
+    :else {:refusal [:unseparated :mass [(:index a) (:index b)]]}))
+
+(defn best
+  "SelectionDecision.best over eligible rows. Discard provably dominated
+   rows before comparing possible leaders, regardless of enumeration order."
+  [rows]
+  (let [floor (reduce max (map #(get-in % [:mass :lo]) rows))
+        leaders (filterv #(>= (get-in % [:mass :hi]) floor) rows)]
+    (or (some (fn [row]
+                (let [comparison (compare-mass (first leaders) row)]
+                  (when (:refusal comparison) comparison)))
+              (rest leaders))
+        leaders)))
+
+(defn tied
+  "SelectionDecision.tied. Twins contribute one alternative."
+  [leaders]
+  (set (map alternative leaders)))
+
+(defn- alternative-order
+  "Lexicographic order on target then pattern tags, with shorter prefixes first."
+  [[t a] [u b]]
+  (let [by-target (compare t u)]
+    (if (zero? by-target)
+      (or (some #(when-not (zero? %) %) (map compare a b))
+          (compare (count a) (count b)))
+      by-target)))
+
+(defn draw-at
+  "SelectionDecision.drawAt. A singleton uses no draw."
+  [keys draw]
+  (cond
+    (= 1 (count keys)) [(first keys) nil]
+    (and (some? draw) (<= 0 draw) (< draw 1))
+    (let [position (* draw (count keys))]
+      [(nth (sort alternative-order keys)
+            (if (integer? position) position (quot (numerator position) (denominator position))))
+       draw])))
+
+(defn decide
+  "SelectionDecision.decide and Outcome."
+  [field rows inputs]
+  (let [flags (mapv #(eligible % inputs) rows)
+        eligible-rows (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags)]
+    (cond
+      (empty? field) {:outcome :abstain-empty-field}
+      (some :refusal flags) (first (filter :refusal flags))
+      (empty? eligible-rows) {:outcome :stop-epoch}
+      :else
+      (let [leaders (best eligible-rows)]
+        (if (:refusal leaders)
+          leaders
+          (let [keys (tied leaders)]
+            (if-let [[key used] (draw-at keys (:draw inputs))]
+              {:outcome :chosen :alternative key :indices (group rows key)
+               :tied keys :used used}
+              {:refusal [:draw]})))))))
+
+(def ^:private required-inputs
+  [:stop-g :temperature :habit :draw :focus :relation :preference
+   :store :observations :kernel :promised])
+
+(defn- missing-input [inputs]
+  (some #(when (or (not (contains? inputs %))
+                   (and (not= :draw %) (nil? (inputs %))))
+           [:missing-argument %])
+        required-inputs))
+
+(defn run
+  "SelectionDecision.run. A fault at the least row index prevents trial
+   formation. Otherwise all rows, including those without a pick, enter it."
+  [{:keys [field policies] :as menu} inputs]
+  (cond
+    (:refusal menu) menu
+    (missing-input inputs) {:refusal (missing-input inputs)}
+    (empty? policies) (if (empty? field) {:outcome :abstain-empty-field}
+                          {:refusal [:empty-menu]})
+    :else
+    (let [rows (mapv (fn [i policy] (assoc (score-policy menu inputs policy) :index i))
+                     (range) policies)]
+      (if-let [cause (some fault rows)]
+        {:rows rows :refusal cause}
+        (let [result (trial rows inputs)]
+          (if (:refusal result)
+            result
+            (merge result (decide field (:rows result) inputs))))))))
+
+(defn bounded-run
+  "SelectionBoundedChoice.Bounded.run. Check the work before any reading
+   or scoring. Only a successful decision has a receipt."
+  [{:keys [work budget] :as menu} inputs]
+  (if-let [refusal (or (:refusal menu) (menu/budget-refusal work budget))]
+    {:refusal refusal}
+    (let [result (run menu inputs)]
+      (if (:refusal result)
+        result
+        (assoc result :receipt [work budget])))))
