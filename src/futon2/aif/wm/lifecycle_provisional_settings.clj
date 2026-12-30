@@ -35,6 +35,8 @@
                             [verdict cost]))
         reader {:fits 1/3 :does-not 1/3 :could-not-say 1/3}]
     {:observations observations
+     :with-head {:reason "HEAD is present when the file has a HEAD section heading or a HEAD verdict line."
+                 :sources [:head-heading? :head-verdict?]}
      :cost-thresholds {:low 50000 :medium 200000 :high 1000000}
      :cost-mass {:low 1/4 :medium 1/4 :high 1/4 :over-budget 1/4}
      :start-strength 10

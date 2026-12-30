@@ -96,12 +96,37 @@
                   "  **VERIFY exit: Met.**more\n## Other\n**ARGUE exit: Not met.**")
         result (exits/read-exits text)]
     (is (= [[:IDENTIFY :met] [:MAP :not-started] [:DERIVE :not-started]
-            [:ARGUE :not-met] [:VERIFY :not-started] [:INSTANTIATE :not-started]
+            [:ARGUE :not-met] [:VERIFY :not-started] [:INSTANTIATE :met]
             [:DOCUMENT :not-started]] (:exits result)))
     (is (= [{:line 2 :heading :MAP :stage :IDENTIFY :verdict :met
-             :text "**IDENTIFY exit: Met.** text"}] (:misplaced result)))
-    (is (= [{:line 3 :text "**INSTANTIATE exit: Met (2026-09-29).**"}
-            {:line 4 :text "  **VERIFY exit: Met.**more"}] (:malformed result)))))
+             :text "**IDENTIFY exit: Met.** text"}
+            {:line 3 :heading :MAP :stage :INSTANTIATE :verdict :met
+             :text "**INSTANTIATE exit: Met (2026-09-29).**"}] (:misplaced result)))
+    (is (= [{:line 4 :text "  **VERIFY exit: Met.**more"}] (:verdict-lines-not-read result)))))
+
+(deftest parenthesis-before-full-stop
+  (let [text (str "**IDENTIFY exit: Met (2026-09-29).**\n"
+                  "**MAP exit: Not met (waiting).**: later\n"
+                  "**DERIVE exit: Not started(next).**\n"
+                  "**ARGUE exit: Met(after).** [review]")
+        result (exits/read-exits text)]
+    (is (= [[:IDENTIFY :met] [:MAP :not-met] [:DERIVE :not-started]
+            [:ARGUE :met] [:VERIFY :not-started] [:INSTANTIATE :not-started]
+            [:DOCUMENT :not-started]] (:exits result)))
+    (is (= [1 2 3 4] (mapv :line (:verdict-lines result))))
+    (is (empty? (:verdict-lines-not-read result))))
+  (doseq [text ["**MAP exit: Met. (after)**"
+                "**MAP exit: Met for this case.**"
+                "**MAP exit: Met (one) (two).**"
+                "**MAP exit: Met (one (two)).**"
+                "**MAP exit: Met (one).**next"]]
+    (let [result (exits/read-exits text)]
+      (is (= start (:exits result)))
+      (is (= [{:line 1 :text text}] (:verdict-lines-not-read result)))))
+  (let [result (exits/read-exits "**MAP exit: Met.**\n**MAP exit: Not met (now).**")]
+    (is (= :duplicate-exit-verdict (:reason result)))
+    (is (= :MAP (:stage result)))
+    (is (= [1 2] (:lines result)))))
 
 (deftest duplicate-verdict
   ;; LifecycleExitOrder.order_nodup. A second verdict is a refusal even

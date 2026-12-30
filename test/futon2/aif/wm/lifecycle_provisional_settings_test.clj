@@ -7,6 +7,11 @@
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
             [futon2.aif.wm.plan-habit :as habit]))
 
+(deftest head-presence
+  (is (= {:reason "HEAD is present when the file has a HEAD section heading or a HEAD verdict line."
+          :sources [:head-heading? :head-verdict?]}
+         (:with-head provisional/settings))))
+
 (deftest plan-matches-b2d
   (let [project (edn/read-string (slurp "holes/labs/wm-contract/wm-defproject.clj"))
         rows (some #(get-in % [:packets :rows]) project)

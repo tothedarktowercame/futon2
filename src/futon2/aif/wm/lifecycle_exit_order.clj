@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.lifecycle-exit-order
   "LifecycleExitOrder. Read a mission's stage verdicts without inferring
    a verdict from prose. Only the reader interprets document syntax."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
 (def stages
   "LifecycleExitOrder.Stage, with HEAD preceding the seven phases."
@@ -46,7 +47,8 @@
   (re-pattern (str "^\\s*\\*\\*" stage-pattern " exit")))
 
 (def ^:private verdict-line
-  (re-pattern (str exit-prefix ": (Met|Not met|Not started)\\.\\*\\*(?=$|[\\s:({\\[])")))
+  (re-pattern (str exit-prefix ": (Met|Not met|Not started)(?:\\s*\\([^()]*\\))?\\.\\*\\*"
+                   "(?=$|[\\s:({\\[])")))
 
 (defn- read-line-entry
   "Collect the literal verdict and its location, or retain an unrecognised
@@ -64,25 +66,24 @@
           (and (:heading state) (not= (:heading state) stage))
           (update :misplaced conj (assoc entry :heading (:heading state)))))
       (if (re-find exit-prefix text)
-        (update state :malformed conj {:line (inc index) :text text})
+        (update state :verdict-lines-not-read conj {:line (inc index) :text text})
         state))))
 
 (defn read-exits
   "Read LifecycleExitOrder.Exits from a mission. The file convention is
-   provisional where Lean leaves withHead to the caller. A level-two HEAD
-   heading, optionally numbered, or a HEAD verdict line makes HEAD present.
-   A verdict starts after optional indentation and ends at the closing
-   bold marker, followed by end of line, whitespace, colon, (, { or [.
-   Report malformed and misplaced lines separately from the verdicts."
+   provisional where Lean leaves withHead to the caller. See
+   lifecycle-provisional-settings/settings :with-head. A verdict starts
+   after optional indentation. One non-nested parenthesis may precede the
+   full stop. The closing bold marker admits end of line, whitespace,
+   colon, (, { or [. Report verdict lines not read and misplaced lines."
   [text]
   (let [scan (reduce-kv read-line-entry
-                        {:head-heading? false :verdict-lines [] :misplaced [] :malformed []}
+                        {:head-heading? false :verdict-lines [] :misplaced [] :verdict-lines-not-read []}
                         (str/split-lines text))
         grouped (group-by :stage (:verdict-lines scan))
-        head-verdict? (contains? grouped :HEAD)
-        with-head? (or (:head-heading? scan) head-verdict?)
-        diagnostics (assoc (dissoc scan :heading) :head-verdict? head-verdict?
-                           :with-head? with-head?)
+        diagnostics (assoc (dissoc scan :heading) :head-verdict? (contains? grouped :HEAD))
+        with-head? (boolean (some diagnostics (get-in provisional/settings [:with-head :sources])))
+        diagnostics (assoc diagnostics :with-head? with-head?)
         duplicates (vec (for [stage (order with-head?)
                               :let [entries (grouped stage)]
                               :when (> (count entries) 1)]
