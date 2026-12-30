@@ -2,7 +2,8 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.free-energy :as free-energy]
-            [futon2.aif.generic.model :as model]))
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.test-source :as source]))
 
 (def arithmetic-model
   {:states [:s0 :s1] :observations [:o0 :o1] :actions [:u0 :u1]
@@ -21,18 +22,18 @@
   ;; prediction to [1/3 1/2 1/6]. The second joint [0 1/4 1/6]
   ;; sums to 5/12, so the posterior is [0 3/5 2/5].
   (let [m {:D [1/2 1/3 1/6] :B [[[0 1 0] [0 0 1] [1 0 0]]]}
-        messages [(model/received :soft [1/2 1/4 1]) (model/received :soft [0 1/2 1])]]
+        messages [(model/received :soft (source/point-receipt [1/2 1/4 1] 2)) (model/received :soft (source/point-receipt [0 1/2 1] 2))]]
     (is (= [1/2 1/6 1/3] (belief/belief-under m [0 0] messages 0)))
     (is (= [0 3/5 2/5] (belief/belief-under m [0 0] messages 1)))))
 
 (deftest situated-plan-scores-finish-marginal
   (let [m {:D [1/4 1/4 1/4 1/4]}
-        messages [(model/received :soft [1 1/10 1/10 1/10])]]
+        messages [(model/received :soft (source/point-receipt [1 1/10 1/10 1/10] 2))]]
     (is (= [10/13 1/13 1/13 1/13] (belief/belief-under m [0] messages 0)))))
 
 (deftest soft-zero-evidence-stays-nil
   (let [m (assoc arithmetic-model :D [1 0])
-        messages [(model/received :soft [0 1]) (model/received :soft [1 1])]]
+        messages [(model/received :soft (source/point-receipt [0 1] 2)) (model/received :soft (source/point-receipt [1 1] 2))]]
     (is (nil? (belief/belief-under m [0 0] messages 0)))
     (is (nil? (belief/belief-under m [0 0] messages 1)))
     (is (= :invalid-soft-likelihood

@@ -3,6 +3,7 @@
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.test-source :as source]
             [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.trial :as trial]))
@@ -149,7 +150,7 @@
     (is (not-any? #{:FBefore :logEvidence :F :G} (:missing-fields emitted)))))
 
 (deftest soft-evidence-log-and-bayes-check
-  (let [message (model/received :soft [1/2 1/4])
+  (let [message (model/received :soft (source/point-receipt [1/2 1/4] 2))
         {:keys [model step]} (first-step arithmetic-model message)
         emitted (attach-complete 8 model step [message] 1)]
     (is (= [6/7 1/7] (first (:belief emitted))))

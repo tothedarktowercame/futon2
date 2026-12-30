@@ -166,16 +166,29 @@
            :phase phase :stop (:stop state) :test-values test-values
            :trial state)))
 
+(defn- finish-message
+  "The full softEndKernel on the finish alphabet in the model's situation
+  order. The plan reads one point and contributes zero outcome counts."
+  [{:keys [states facts outcomes observations]} finish leak]
+  (let [likelihood (point-message-likelihood states facts finish leak)]
+    (if (= :refused (:status likelihood))
+      likelihood
+      (let [alphabet (vec (distinct (map (comp first :snapshot) outcomes)))
+            xi (mapv #(if (= % finish) 1 0) alphabet)
+            kernel (mapv (fn [state]
+                           (mapv #(if (= (:finish state) %) 1 leak) alphabet))
+                         states)]
+        (generic/received :soft {:K kernel :xi xi :likelihood likelihood
+                                 :l (vec (repeat (count observations) 0))})))))
+
 (defn score-step
   "Read one supplied finish on the kept trial. Return the engine step result."
   [state]
   (let [finish (get (:finishes state) (:t state))
-        likelihood (point-message-likelihood (get-in state [:model :states])
-                                             (get-in state [:model :facts]) finish
-                                             (get-in state [:plan :leak]))]
-    (if (= :refused (:status likelihood))
-      likelihood
-      (trial/step 8 state (generic/received :soft likelihood)))))
+        message (finish-message (:model state) finish (get-in state [:plan :leak]))]
+    (if (= :refused (:status message))
+      message
+      (trial/step 8 state message))))
 
 (defn- score-prefix [trial]
   (let [{:keys [plan-fuel]} (:plan trial)]

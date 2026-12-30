@@ -58,7 +58,7 @@
   ;; q / (likelihood * prediction) is 2 on every positive joint at t=0
   ;; and 12/5 at t=1. The weighted log ratios sum to log 2 and log(12/5).
   (let [m {:D [1/2 1/3 1/6] :B [[[0 1 0] [0 0 1] [1 0 0]]]}
-        messages [(model/received :soft [1/2 1/4 1]) (model/received :soft [0 1/2 1])]
+        messages [(model/received :soft (source/point-receipt [1/2 1/4 1] 2)) (model/received :soft (source/point-receipt [0 1/2 1] 2))]
         step #(free-energy/step-free-energy 20 m [0 0] messages %)]
     (is (contains-with-margin? (step 0) (Math/log 2)))
     (is (contains-with-margin? (step 1) (Math/log (/ 12.0 5))))
@@ -68,12 +68,12 @@
 (deftest situated-plan-scores-point-message
   ;; Four equally likely finishes. Evidence = (1 + 3/10)/4 = 13/40.
   (let [m {:D [1/4 1/4 1/4 1/4]}
-        messages [(model/received :soft [1 1/10 1/10 1/10])]]
+        messages [(model/received :soft (source/point-receipt [1 1/10 1/10 1/10] 2))]]
     (is (contains-with-margin? (free-energy/free-energy 20 m [0] messages 0)
                                (- (Math/log (/ 13.0 40)))))))
 
 (deftest soft-zero-evidence-gives-top
-  (let [messages [(model/received :soft [0 0]) (model/received :soft [1 1])]]
+  (let [messages [(model/received :soft (source/point-receipt [0 0] 2)) (model/received :soft (source/point-receipt [1 1] 2))]]
     (doseq [t [0 1]]
       (is (:top (free-energy/step-free-energy 8 arithmetic-model [0 0] messages t)))
       (is (:top (free-energy/free-energy 8 arithmetic-model [0 0] messages t))))))

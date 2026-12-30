@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.test-source :as source]
             [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.rollout-record-test :as fixture]
@@ -179,15 +180,14 @@
            (get-in result [:verdict :counts :reason])))))
 
 (deftest soft-run-checks-the-retained-likelihood
-  (let [messages [(model/received :soft [1/2 1/4]) (model/received :soft [1/10 1])
+  (let [messages [(model/received :soft (source/point-receipt [1/2 1/4] 2)) (model/received :soft (source/point-receipt [1/10 1] 2))
                   (model/received :nothing)]
         {:keys [record verdict]} (finished fixture/switching-model messages)]
-    (is (= :invalid (:run verdict)))
-    (is (= [:soft-receipt-incomplete :soft-receipt-incomplete]
-           (mapv :part (:errors verdict))))
-    (is (= messages (:rcv record)))
+    (is (= :valid (:run verdict)))
+    (is (= messages (mapv #(dissoc % :logK) (:rcv record))))
+    (is (every? :logK (take 2 (:rcv record))))
     (is (= [1/2 1/4] (get-in record [:step 0 :likelihood])))
-    (is (= :invalid (:run (trial/check-record record))))
+    (is (= :valid (:run (trial/check-record record))))
     (doseq [bad [(assoc-in record [:rcv 0 :likelihood] [1])
                  (assoc-in record [:rcv 0 :likelihood] [1 -1])
                  (assoc-in record [:rcv 0 :likelihood] [1 0.5])
@@ -565,10 +565,12 @@
 
 (defn- soft-record [input likelihood delta n receipt]
   ;; The runtime needs H >= 1. Stop at zero to use the Lean H = 0 prefix.
-  ;; Attach the receipt only to the finished record, never to the constructor.
-  (-> (:record (finished input [(model/received :soft likelihood)]))
-      (assoc :delta delta :n n)
-      (update-in [:rcv 0] merge receipt)))
+  ;; K79's fixed Lean logs are replay inputs. The constructor supplies
+  ;; the kernel and message, and the engine generates its own log grid.
+  (let [message (model/received :soft (assoc (dissoc receipt :logK) :likelihood likelihood))]
+    (-> (:record (finished input [message]))
+        (assoc :delta delta :n n)
+        (update-in [:rcv 0] merge receipt))))
 
 (defn- one-state-record []
   (soft-record (assoc (first-stop-input 0)
@@ -592,6 +594,88 @@
    :logK [[-6931/10000 -6931/10000] [-13863/10000 -2877/10000]]
    :xi [0 1] :l [1]})
 
+(defn- finish-soft [input data n]
+  (let [started (trial/begin (assoc input :record-options {:n n :fuel 8}))
+        message (model/received :soft data)
+        stepped (trial/step 8 started message)]
+    (is (= :ok (:status stepped)))
+    (trial/finish (:state stepped))))
+
+(deftest engine-builds-lean-soft-receipts
+  ;; RationalCheckTrial.lean:828–869 and :921–990. Use the same values
+  ;; for the kernel, message and likelihood, with the engine's log grid.
+  (let [one (finish-soft (assoc (first-stop-input 0)
+                                :states [:only] :A [[1]] :B [[[1]]] :D [1])
+                         {:K [[1]] :xi [1] :likelihood [1] :l [1]} 4)
+        two (finish-soft (first-stop-input 2/5)
+                         (assoc (dissoc two-state-receipt :logK) :likelihood [1/2 3/4]) 256)
+        receipt (get-in two [:record :rcv 0])]
+    (is (= :valid (get-in one [:verdict :run])))
+    (is (= [[0]] (get-in one [:record :rcv 0 :logK])))
+    (is (= :valid (get-in two [:verdict :run])))
+    (is (= [2/5 3/5] (get-in two [:record :step 0 :belief 0])))
+    (is (= [1/2 3/4] (:likelihood receipt)))
+    (is (= [0 0] (mapv first (:logK receipt))))
+    (is (= (:logK receipt) (get-in two [:record :step 0 :logK])))
+    (is (every? true? (map (fn [row value]
+                             (:valid (logcert/log-cert? 256 1/120 (second row) value)))
+                           (:logK receipt) [1/2 3/4])))
+    (is (= :soft-point-mismatch
+           (:reason (model/received :soft {:K [[1/2]] :xi [1] :likelihood [1] :l [1]}))))))
+
+(deftest non-point-engine-defers-to-the-checker
+  (let [data {:K [[1/4 1] [1/4 1]] :xi [1/2 1/2] :l [0]}]
+    (doseq [likelihood [[1/2 1/2] [5/8 5/8]]]
+      (is (= :soft (:kind (model/received :soft (assoc data :likelihood likelihood))))))))
+
+(deftest non-point-uses-weighted-log
+  ;; sqrt(1/4 * 1) = 1/2. The arithmetic sum 5/8 is not the likelihood.
+  (let [data {:K [[1/4 1] [1/4 1]] :xi [1/2 1/2] :l [0]}
+        good (finish-soft (first-stop-input 1/2) (assoc data :likelihood [1/2 1/2]) 256)
+        bad (finish-soft (first-stop-input 1/2) (assoc data :likelihood [5/8 5/8]) 256)]
+    (is (= :valid (get-in good [:verdict :run])))
+    (is (= :invalid (get-in bad [:verdict :run])))
+    (is (contains? (run-parts (:record bad)) :soft-likelihood-log))))
+
+(defn- zero-row-data [value]
+  {:K [[0 value] [1 1]] :xi [1 1] :likelihood [0 1] :l [0]})
+
+(deftest weighted-zero-and-kernel-budget
+  ;; The zero row has no likelihood log. Its other active kernel
+  ;; entry still has a certificate. Evidence is certain on state 1.
+  (let [input (assoc (first-stop-input 0) :D [0 1])
+        data (zero-row-data 1/2)
+        {:keys [record verdict]} (finish-soft input data 64)
+        cert (logcert/certify-log 1/2 {:n 64 :fuel 8 :delta-max 64})
+        dk (get-in cert [:certificate :delta])]
+    (is (= :valid (:run verdict)))
+    (is (= [0 (get-in cert [:certificate :l])] (get-in record [:rcv 0 :logK 0])))
+    (is (pos? dk))
+    (is (= (* 12 dk) (:delta record)))
+    (is (= :soft-weighted-zero
+           (:reason (model/received :soft (assoc data :likelihood [1 1])))))
+    (let [refused (finish-soft input (zero-row-data 1/100) 64)]
+      (is (= :soft-delta-exceeds-one (:reason refused)))
+      (is (> (get refused :delta 0) 1))
+      (is (nil? (:record refused))))))
+
+(deftest failed-kernel-certificate-refuses
+  ;; Only the kernel uses 1/2. A failed search cannot leave a log in
+  ;; the record or fall back to a second, more permissive search.
+  (let [input (assoc (first-stop-input 0) :D [0 1])
+        certify logcert/certify-log
+        calls (atom [])]
+    (with-redefs [logcert/certify-log
+                  (fn [value opts]
+                    (if (= value 1/2)
+                      (do (swap! calls conj opts) {:status :refused :reason :test-search-failed})
+                      (certify value opts)))]
+      (let [result (finish-soft input (zero-row-data 1/2) 64)]
+        (is (= :soft-log-certification-failed (:reason result)))
+        (is (= :test-search-failed (:detail result)))
+        (is (nil? (:record result)))
+        (is (= [64] (mapv :n @calls)))))))
+
 (deftest q-one-step-wrong-likelihood
   ;; QOneStep.softWrongLik_kernel and check_softWrongLik, lines 847–859.
   (let [record (-> (one-state-record)
@@ -606,7 +690,9 @@
   ;; RationalCheckTrial.lean:881–990, QSoftTwoStates.check_record and
   ;; check_wrongColumn. Stop at zero with the same prior and receipt.
   (let [record (soft-record (first-stop-input 2/5) [1/2 3/4] 1/10 256 two-state-receipt)
-        wrong (soft-record (first-stop-input 1/2) [1/2 1/2] 1/10 256 two-state-receipt)]
+        wrong (-> (soft-record (first-stop-input 1/2) [1/2 1/2] 1/10 256
+                               {:K [[1/2] [1/2]] :xi [1] :l [1]})
+                  (update-in [:rcv 0] merge two-state-receipt))]
     (is (= [2/5 3/5] (get-in record [:step 0 :belief 0])))
     (is (= :valid (:run (run-record/check-run-valid record))))
     (is (= :invalid (:run (run-record/check-run-valid wrong))))
@@ -629,7 +715,9 @@
 (deftest weighted-zero-needs-no-log-certificate
   (let [receipt {:xi [1 1] :K [[0 1/2] [1 1]] :logK [[0 0] [0 0]] :l [0]}
         record (soft-record (first-stop-input 0) [0 1] 1/10 256 receipt)
-        wrong (soft-record (first-stop-input 1/2) [1 1] 1/10 256 receipt)]
+        wrong (-> (soft-record (first-stop-input 1/2) [1 1] 1/10 256
+                               (assoc receipt :K [[1 1] [1 1]]))
+                  (assoc-in [:rcv 0 :K] (:K receipt)))]
     (is (= :valid (:run (run-record/check-run-valid record))))
     (is (= :invalid (:run (run-record/check-run-valid wrong))))
     (is (contains? (run-parts wrong) :soft-weighted-zero))))
@@ -685,7 +773,8 @@
   ;; RationalFirstStateStop.lean:84–151. The engine requires H >= 1, so
   ;; corrected/control use the same zero prefix as the Lean H = 0 pair.
   (let [nothing (model/received :nothing)
-        soft (model/received :soft [1/2 3/4])
+        soft (model/received :soft (assoc (dissoc two-state-receipt :logK)
+                                         :likelihood [1/2 3/4]))
         corrected (soft-record (first-stop-input 2/5) [1/2 3/4] 1/10 256 two-state-receipt)
         control (assoc-in corrected [:testValue 0] 0)
         two (-> (:record (finished (first-stop-input 2/5) [nothing soft]))
@@ -744,15 +833,12 @@
            (:reads-as (trial/check-record (update-in record [:dAfter 0] + 1)))))))
 
 (deftest first-state-stop-distinguishes-collapse
-  (let [messages (vec (repeat 2 (model/received :soft [1 1])))
+  (let [messages (vec (repeat 2 (model/received :soft (source/point-receipt [1 1] 2))))
         current (assoc-in collapse-model [:stop-test :statistic] :estimate-uncertainty)
         old (run-state current messages)
         prefix (run-state collapse-model messages)
         terminal (:state (trial/step 8 prefix (model/received :nothing)))
-        receipt {:K [[1] [1]] :logK [[0] [0]] :xi [1] :l [0]}
-        record (-> (:record (trial/finish terminal))
-                   (update-in [:rcv 0] merge receipt)
-                   (update-in [:rcv 1] merge receipt))]
+        record (:record (trial/finish terminal))]
     (is (= [:stopped-by-test 1] ((juxt :phase :stop) old)))
     (is (= [1/2 0 nil] (get-in (trial/finish old) [:record :testValue])))
     (is (= :active (:phase prefix)))
@@ -765,7 +851,7 @@
 (defn- discriminating-state []
   (run-state (assoc collapse-model :B [[[1 0] [0 1]]]
                     :stop-test {:statistic :first-state-uncertainty :bound 1/10})
-             [(model/received :nothing) (model/received :soft [1 1/9])]))
+             [(model/received :nothing) (model/received :soft (source/point-receipt [1 1/9] 2))]))
 
 (deftest second-message-discriminates-first-state
   (let [state (discriminating-state)

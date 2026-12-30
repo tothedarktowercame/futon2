@@ -1,6 +1,5 @@
 (ns futon2.aif.wm.plan-prediction-test
   (:require [clojure.test :refer [deftest is]]
-            [futon2.aif.generic.model :as generic]
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
@@ -33,8 +32,7 @@
   ;; Use SituatedPlanSeparation's model and first message. A never-met
   ;; test here reaches the next prediction instead of stopping at zero.
   (let [started (assoc-in (separation/separation) [:stop-test :bound] -1)
-        message (generic/received :soft
-                                  (plan/point-message-likelihood (get-in started [:model :states]) #{} 1/10))]
+        message (:received (plan/score-step (assoc started :finishes [#{}])))]
     (reduce (fn [state _] (:state (engine/step 8 state message))) started (range 3))))
 
 (deftest fresh-zero-before-the-first-message
@@ -48,10 +46,7 @@
         prediction (prediction/predicted-outcomes started 0)
         masses (:outcome-mass prediction)
         down (prediction/turn-hand-down catalogue table started 0 settings/settings)
-        message (generic/received :soft
-                                  (plan/point-message-likelihood (:states model) (:sigma0 catalogue)
-                                                                 (get-in started [:plan :leak])))
-        stepped (:state (engine/step 8 started message))
+        stepped (:state (plan/score-step (assoc started :finishes [(:sigma0 catalogue)])))
         assembled (rollout/assemble-step 8 model (get-in stepped [:record :step 0])
                                          (:observations stepped) {:n 256 :fuel 8})]
     (is (= 0 (:t started)))

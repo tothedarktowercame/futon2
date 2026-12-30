@@ -54,6 +54,20 @@
     (compare-steps (soft (soft full)) (soft (soft reduced)))
     (compare-steps (hard full) (hard reduced))))
 
+(deftest plan-soft-receipt-certifies-at-finish
+  (let [started (plan/plan-trial (assoc inputs :squares {}))
+        result (plan/score-step started)
+        {:keys [record verdict]} (engine/finish (:state result))
+        receipt (get-in record [:rcv 0])]
+    (is (= :valid (:run verdict)))
+    (is (= "Runtime soft-evidence checks at 3δ" (:reads-as verdict)))
+    (is (= [1 0] (:xi receipt)))
+    (is (= [[1 1/10] [1 1/10] [1 1/10]] (:K receipt)))
+    (is (= [[0 0] [0 0] [0 0]] (:logK receipt)))
+    (is (= (vec (repeat (count (get-in started [:model :outcomes])) 0)) (:l receipt)))
+    (is (= (select-keys receipt [:K :xi :l :likelihood :logK])
+           (select-keys (get-in record [:step 0]) [:K :xi :l :likelihood :logK])))))
+
 (deftest finish-alphabet-survives-state-restriction
   (let [started (plan/plan-trial (assoc inputs :squares {} :finishes [#{:unit}]))
         result (plan/score-step started)]
@@ -98,7 +112,10 @@
         model {:states states :D (vec (repeat 32 1/32))}
         target #{true}
         likelihood (plan/point-message-likelihood states target 1/10)
-        messages [(generic/received :soft likelihood)]
+        messages [(generic/received :soft
+                                    {:K (mapv (fn [s] (mapv #(if (= (:finish s) %) 1 1/10) finishes))
+                                              states)
+                                     :xi [0 1 0 0] :likelihood likelihood :l [0]})]
         q (belief/belief-under model [0] messages 0)
         f (free/step-free-energy 8 model [0] messages 0)
         log-evidence (real/ln-interval 16 13/40)]

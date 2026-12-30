@@ -116,7 +116,7 @@
              :belief beliefs
              :missing-fields partial-step-missing-fields}
       (= :soft (:kind received))
-      (assoc :received-kind :soft :likelihood (:likelihood received)))))
+      (merge (assoc (dissoc received :kind) :received-kind :soft)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
   "Create a generic trial state from a direct model or exact QCounts before
@@ -178,6 +178,10 @@
     (and (= :soft (:kind received))
          (model/soft-error received (count (get-in state [:model :states]))))
     (assoc (model/soft-error received (count (get-in state [:model :states]))) :state state)
+
+    (and (= :soft (:kind received))
+         (not= (count (:l received)) (count (get-in state [:model :observations]))))
+    {:status :refused :reason :invalid-soft-likelihood :detail :outcome-length :state state}
 
     (not (model/received? received))
     {:status :refused :reason :invalid-received :detail received :state state}

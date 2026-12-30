@@ -14,3 +14,9 @@
     (when-not (seq files)
       (throw (ex-info "No generic source files to scan" {:source-root root})))
     files))
+
+(defn point-receipt
+  "A one-column test kernel with a point message and no learned outcomes."
+  [likelihood outcome-count]
+  {:K (mapv vector likelihood) :xi [1] :likelihood likelihood
+   :l (vec (repeat outcome-count 0))})

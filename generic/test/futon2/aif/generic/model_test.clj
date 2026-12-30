@@ -104,8 +104,8 @@
   (is (not (model/received? {:kind :nothing :value :invented}))))
 
 (deftest soft-likelihood-shape
-  (let [received (model/received :soft [1 1/10 0])]
-    (is (= {:kind :soft :likelihood [1 1/10 0]} received))
+  (let [received (model/received :soft (source/point-receipt [1 1/10 0] 2))]
+    (is (= {:kind :soft :K [[1] [1/10] [0]] :xi [1] :likelihood [1 1/10 0] :l [0 0]} received))
     (is (model/received? received))
     (is (nil? (model/soft-error received 3)))
     (is (= :length (:detail (model/soft-error received 2)))))
@@ -113,8 +113,10 @@
                           [[nil 1] :missing-entry] [[1 0.5] :inexact-entry]
                           [[1 -1/2] :negative-entry]]]
     (is (= {:status :refused :reason :invalid-soft-likelihood :detail detail}
-           (model/received :soft value)))
+           (model/received :soft {:likelihood value :K [] :xi [1] :l [0]})))
     (is (not (model/received? {:kind :soft :likelihood value}))))
+  (is (= :invalid-soft-likelihood (:reason (model/received :soft [1]))))
+  (is (not (model/received? {:kind :soft :likelihood [1]})))
   (is (not (model/received? {:kind :soft})))
   (is (not (model/received? {:kind :soft :likelihood [1] :value 0}))))
 

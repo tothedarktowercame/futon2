@@ -142,6 +142,7 @@
     (cond
       (nil? received) (zero-vector observation-count)
       (= :nothing (:kind received)) (zero-vector observation-count)
+      (= :soft (:kind received)) (:l received)
       (= :said (:kind received))
       (mapv (fn [observation]
               (if (= observation (:value received)) 1 0))
@@ -253,6 +254,45 @@
 (defn- truncate [values stop horizon]
   (mapv (fn [t] (if (<= t stop) (get values t) nil)) (range (inc horizon))))
 
+(defn- certify-soft-row [row xi options]
+  ;; QSoftLik (RationalCheckSoft.lean:335–341). Unweighted entries and
+  ;; weighted zeros have no log obligation. Even in a zero row, certify
+  ;; each other active positive entry for the receipt.
+  (let [certificates (mapv (fn [value weight]
+                             (when (and (pos? weight) (pos? value))
+                               (logcert/certify-log value options)))
+                           row xi)]
+    (if-let [failure (some #(when (and % (not= :ok (:status %))) %) certificates)]
+      (select-keys failure [:status :reason])
+      {:logs (mapv #(get-in % [:certificate :l] 0) certificates)
+       :delta (reduce max 0 (map #(get-in % [:certificate :delta] 0) certificates))})))
+
+(defn- certify-soft-receipts
+  "Pass one of QBeliefSoft. Keep the kernel logs and raise the run tolerance
+  to cover each least log budget at delta/12. The checker independently
+  verifies the final tolerance and the weighted likelihood in pass two."
+  [record options]
+  (let [options (assoc options :delta-max (:n options))]
+    (reduce-kv
+     (fn [run t {:keys [kind K xi]}]
+       (if (not= :soft kind)
+         run
+         (let [rows (mapv #(certify-soft-row % xi options) K)
+               failure (some :reason rows)]
+           (if failure
+             (reduced {:status :refused :reason :soft-log-certification-failed
+                       :t t :detail failure})
+             (let [delta (max (:delta run) (* 12 (reduce max 0 (map :delta rows))))
+                   logs (mapv :logs rows)]
+               (if (> delta 1)
+                 (reduced {:status :refused :reason :soft-delta-exceeds-one
+                           :t t :delta delta})
+                 (-> run
+                     (assoc :delta delta)
+                     (assoc-in [:rcv t :logK] logs)
+                     (assoc-in [:step t :logK] logs))))))))
+     record (:rcv record))))
+
 (defn- assemble-run-fields [state]
   (let [model (:model state)
         horizon (:horizon model)
@@ -333,10 +373,12 @@
                         :dBefore (if (some? counts) (:d counts) absent)
                         :dAfter (if (some? counts) missing absent)
                         :eBefore (if (some? counts) (:e counts) absent)
-                        :eAfter (if (some? counts) missing absent)}]
+                        :eAfter (if (some? counts) missing absent)}
+                base-record (certify-soft-receipts base-record options)]
             (cond
               (map? smoothed) smoothed
               (some map? values) (first (filter map? values))
+              (= :refused (:status base-record)) base-record
               (nil? counts) base-record
               :else (let [after (learned-counts base-record)]
                       (-> base-record
@@ -578,7 +620,7 @@
           (cond
             (not (and (= :soft (:kind received)) (= :soft (:received-kind step))))
             {:part :soft-kind :t t}
-            (model/soft-error (select-keys received [:kind :likelihood]) (count (:D step)))
+            (model/soft-likelihood-error (:likelihood received) (count (:D step)))
             {:part :invalid-soft-likelihood :t t}
             (not= (:likelihood received) (:likelihood step))
             {:part :soft-likelihood-mismatch :t t}))))
