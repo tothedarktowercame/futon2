@@ -118,23 +118,30 @@
 
 (defn live-run
   "SelectionBenefitObservations.Example.chosen through SelectionLiveInputs.liveRun.
-   Provisional join and Lean gap. Input takes a total observation function.
+   Provisional join, confirmed 2026-12-30, with no Lean record yet. Input takes a total observation function.
    A conflict on a picked single link is a reading refusal and hence a
-   missing score. Other conflicts are reported without refusing the run.
+   missing score. :reading-refusals names the scored mission, its benefit,
+   and the reporting mission and time in conflict, by row index.
+   Other conflicts are reported without refusing the run.
    The supplied unread count and contributing missions stay outside Explanation."
   [inputs records unread]
   (let [result (record/live-run (inputs-with-records inputs records))
+        field-ids (->> (get-in result [:record :account])
+                       (filter #(= :candidate (:status %)))
+                       (mapv #(get-in % [:row :id])))
         benefits (distinct (mapcat :about records))
         decoded (into {} (map (fn [b] [b (sources records b)]) benefits))
         conflicts (into {} (keep (fn [[b result]] (when-let [cause (:refusal result)]
                                                     [b cause]))) decoded)
         contributors (into {} (keep (fn [[b result]] (when-let [ids (:sources result)]
                                                        [b ids]))) decoded)
-        refusals (into {} (for [{:keys [index link]} (get-in result [:record :rows])
+        refusals (into {} (for [{:keys [index pick link]} (get-in result [:record :rows])
                                 :when (and (vector? link) (= :single (first link)))
-                                :let [cause (conflicts (second link))]
+                                :let [benefit (second link)
+                                      cause (conflicts benefit)]
                                 :when cause]
-                            [index cause]))]
+                            [index {:mission (nth field-ids (dec pick)) :benefit benefit
+                                    :conflict cause}]))]
     (assoc result :outside-lean-record {:sources contributors :unread-count unread}
            :conflicts conflicts :reading-refusals refusals)))
 

@@ -130,7 +130,13 @@
         picked (obs/live-run fixture/first-input records 0)
         unpicked (obs/live-run fixture/first-input
                                (mapv #(assoc % :about ["y"]) records) 0)]
-    (is (= {0 [:conflict "a" 1]} (:reading-refusals picked)))
+    (is (= {0 {:mission "a" :benefit "x" :conflict [:conflict "a" 1]}}
+           (:reading-refusals picked)))
+    ;; The reporting mission need not be the scored one.
+    (is (= {0 {:mission "a" :benefit "x" :conflict [:conflict "z" 1]}}
+           (:reading-refusals
+            (obs/live-run fixture/first-input
+                          (mapv #(assoc % :mission "z") records) 0))))
     (is (= [:missing 0] (get-in picked [:record :outcome :refusal])))
     (is (nil? (get-in picked [:record :rows 0 :reading])))
     (is (nil? (get-in picked [:record :comparison])))
