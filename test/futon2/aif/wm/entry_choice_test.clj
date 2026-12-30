@@ -57,7 +57,6 @@
                   #'evidence/observe-repo-head (record :head {:head "fixture-head"})
                   #'outer/select (record :outer-select {:task {:id "M-x"}})
                   #'runtime/find-giraffe-run (record :giraffe nil)
-                  #'runner/run-opportunity! (record :runner {})
                   #'runtime/retain-selection! (record :retained {})}
                  #(invoke opts))]
     (is (= {:status :refused :reason reason

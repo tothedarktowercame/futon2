@@ -1,7 +1,6 @@
 (ns futon2.aif.task-selection-absence-test
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runtime :as runtime]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.wm.cascade-decision :as decision]
             [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]))
@@ -23,8 +22,7 @@
         ordinary #'runtime/run-ordinary-opportunity!]
     ;; Keep the mutation check hermetic even if the no-task guard is deleted.
     (with-redefs-fn {#'runtime/find-giraffe-run (constantly nil)
-                     #'runtime/production-defaults touched
-                     #'runner/run-opportunity! touched}
+                     #'runtime/production-defaults touched}
       (fn []
         ;; 0c513020a ("Retain selection decision chains including refused
         ;; clicks") and 348ebf176 ("Project refused selections consistently

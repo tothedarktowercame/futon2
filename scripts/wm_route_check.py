@@ -53,7 +53,7 @@ ACCEPTANCE_PREFIX = [
   # M6a's marker: the click ended at the read, no acceptance was prepared (rev 6 ledgerRead).
   (lambda o: o.get("status") == "not-required" and o.get("reason") == "meta-self-heal/acceptance-not-prepared",
    ["ledgerRead"],
-   "run-opportunity! ended the click at the ledger read (M6a); the observation is the typed not-required marker"),
+   "The runtime ended the click at the ledger read (M6a); the observation is the typed not-required marker"),
   (lambda o: o.get("reason") in ("meta-self-heal/acceptance-run-refused",
                                  "meta-self-heal/acceptance-test-passes-before-repair"),
    ["activeInjury", "diagnosisPrepared", "admissionRun", "admissionRefused"],
@@ -198,7 +198,7 @@ def project(binding, record, click_state=None):
   if d.get("status") != "refused": return [], gaps, notes, "disposition-not-projectable"
   if d.get("reason") == "meta-self-heal/ledger-unreadable": return ["ledgerUnreadable", "terminalRecord"], gaps, notes, None
   # SelfHealRoute rev 6 (mathlib4 494d0f8e6a): the route starts at the one ledger read, and an
-  # uncomputable active set ends the click there (M6a makes run-opportunity! return this reason).
+  # uncomputable active set ends the click there (M6a makes the runtime return this reason).
   # The read is the start, so this is a full path, not a suffix.
   # The read is the start, so the full path needs the M6a marker observation (prefix
   # rule below) to be read; under a supplied pin the runtime ran acceptance and readiness

@@ -41,7 +41,7 @@
   "Valid outcome classifications for full-loop ATTEMPT close checkpoints.
   These are the outcomes that can appear in a cohort attempt's :closed
   checkpoint. :cohort-complete is NOT here — it is a scheduler-level signal
-  returned by run-opportunity! when the cohort is exhausted, not an attempt
+  formerly returned by the runner when the cohort is exhausted, not an attempt
   outcome; it and the R14 trial outcomes are in no-attempt-click-outcomes,
   which tripwire T3 also accepts."
   #{:grounded-change :grounded-progress :already-satisfied :grounded-no-change :artifact-only :abstained :no-selection

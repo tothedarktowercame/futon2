@@ -131,7 +131,6 @@
         prev (#'runtime/previous-giraffe-observation current-dir m old-pending)
         obs (#'runtime/learning-observation old-pending prev)
         gain (#'runtime/ready-gain prev current (get-in old-pending [:selection :selection :selected :target]))
-        captured (atom nil)
         result (binding [select/*r1-of* constructed-r1]
                  (with-redefs-fn
                   {#'field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
@@ -145,16 +144,13 @@
                    #'area-focus/load-corpus (fn [& _] {})
                    #'placement-adapter/default-paths
                    {:tsv (str (io/file focus-root "placements.tsv"))
-                    :classes (str (io/file focus-root "classes.tsv"))}
-                   #'runner/run-opportunity!
-                   (fn [o] (reset! captured o) {:status :before-author})}
+                    :classes (str (io/file focus-root "classes.tsv"))}}
                   #(#'runtime/run-ordinary-opportunity! opts)))
         after (state/read-state m state-path)]
     ;; DIR-1: the attempt stops before predecessor learning or replacement.
     (is (= :refused (:status result)))
     (is (= :no-entry-field-choice (:reason result)))
     (is (= :no-layer-1-chooser (get-in result [:details :detail])))
-    (is (nil? @captured))
     (is (= :related (:ending-class ending)))
     (is (nil? (:classification-absence ending)))
     (is (= 0 (:click-count before)))

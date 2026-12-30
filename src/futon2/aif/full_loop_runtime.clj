@@ -2357,7 +2357,7 @@
   :cascade-close-fn. Their absence is a typed frontier, never synthetic
   success."
   [{:keys [cascade-capability-executors cascade-close-fn cascade-failure-fn] :as opts}]
-  (let [;; Ordinary run-opportunity! installs this context before any Agency
+  (let [;; The ordinary runtime entry installs this context before any Agency
         ;; contact. A selection-free production continuation must do the same,
         ;; otherwise the first capability dispatch fails outside the ledger.
         ;; The run id is fixed here, not inside resume, so the dispatches the

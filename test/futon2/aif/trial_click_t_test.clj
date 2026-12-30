@@ -1,6 +1,6 @@
 (ns futon2.aif.trial-click-t-test
   "DIR-1: the ordinary ingress refuses before continuing an open trial. Hermetic:
-  temp state file and run-record dir, select and the runner stubbed, the
+  temp state file and run-record dir, selection stubbed, the
   previous run's ending stubbed, no seat contact, no live placement or
   census read or write."
   (:require [clojure.java.io :as io]
@@ -71,7 +71,7 @@
   "One click through run-ordinary-opportunity!. OBS is the click's
   observation; ENDING (fn [run-id]) the previous run's ending (nil: no
   stub, the real reader runs against the temp record dir)."
-  [{:keys [state-file records giraffe-dir]} {:keys [obs select-fn runner ending previous-obs redefs]}]
+  [{:keys [state-file records giraffe-dir]} {:keys [obs select-fn ending previous-obs redefs]}]
   (with-redefs-fn
     (merge
      {#'field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
@@ -97,8 +97,7 @@
           :sources {:meta-field (str "sha256:" (apply str (repeat 64 "a")))
                     :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))
                     :operator-turns (str "sha256:" (apply str (repeat 64 "c")))}}))
-      #'outer-select/select (or select-fn select-never)
-      #'runner/run-opportunity! (or runner (fn [o] {:ran (:run-id o) :task (:task o)}))}
+      #'outer-select/select (or select-fn select-never)}
      (when ending
        {#'runtime/pending-run-ending (fn [_ run-id] (ending run-id))
         #'runtime/previous-giraffe-observation (fn [_ _ _] (or previous-obs obs))})
@@ -133,14 +132,12 @@
   (let [e (env)
         obs (chain-obs)
         sel (fixture-selection obs)
-        ran (atom 0)
         obs-2 (chain-obs ["T-08"])]
     (doseq [opts [{:obs obs :select-fn (constantly sel)}
-                  {:obs obs-2 :ending (ready :related) :runner (fn [_] (swap! ran inc) {:ran true})}
+                  {:obs obs-2 :ending (ready :related)}
                   {:obs obs :select-fn (constantly sel)}]]
       (assert-ingress-refusal (click! e opts))
-      (is (not (.exists (:state-file e)))))
-    (is (zero? @ran))))
+      (is (not (.exists (:state-file e)))))))
 
 ;;; --- 3. a deferred ending holds ---------------------------------------------------
 
@@ -148,12 +145,9 @@
   (let [e (env)
         obs (chain-obs)
         initial (click! e {:obs obs :select-fn (constantly (fixture-selection obs))})
-        ran (atom 0)
-        r (click! e {:obs obs :ending (fn [run-id] {:status :deferred :reason :run-in-flight :run-id run-id})
-                     :runner (fn [_] (swap! ran inc) {:ran true})})]
+        r (click! e {:obs obs :ending (fn [run-id] {:status :deferred :reason :run-in-flight :run-id run-id})})]
     (assert-ingress-refusal initial)
     (assert-ingress-refusal r)
-    (is (= 0 @ran))
     (is (not (.exists (:state-file e))))))
 
 ;;; --- hand-pinned trials --------------------------------------------------------------
@@ -222,10 +216,8 @@
                        [["run-1" :related "T-1"]])
         _ (with-trial e tr)
         before (slurp (:state-file e))
-        ran (atom 0)
-        r (click! e {:obs (hand-obs ["T-1" "T-2" "T-3"]) :runner (fn [_] (swap! ran inc) {:ran true})})]
+        r (click! e {:obs (hand-obs ["T-1" "T-2" "T-3"])})]
     (assert-ingress-refusal r)
-    (is (= 0 @ran))
     (is (= before (slurp (:state-file e))))))
 
 (deftest refusal-precedes-same-action-tie
