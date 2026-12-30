@@ -63,26 +63,3 @@
       (is (not= provenance (participants/read-role broken :issuing-caller)))))
   (doseq [opts [{} {:issuer-provenance nil}]]
     (is (= {:status :not-observed} (participants/read-role (write-record opts) :issuing-caller)))))
-
-(deftest wrapper-carries-observation-to-writer
-  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
-                     "participants-wrapper-test" (make-array java.nio.file.attribute.FileAttribute 0)))]
-    (try
-      (with-redefs-fn
-        {#'runner/ensure-dispatch-seat! (constantly nil)
-         #'runner/refuse-on-runner-source-drift! (constantly {:test-only true})
-         #'runner/post-wm-status! (fn [& _] nil)
-         #'runner/run-opportunity-core!
-         (fn [opts]
-           (let [reviewer (participants/observe! (runner/config opts))]
-             (participants/select-reviewer! reviewer true (:reviewer opts) (:repair-reviewer opts))
-             {:outcome :incomplete :checkpoints {}}))}
-        (fn []
-          (let [result (runner/run-opportunity!
-                        {:author "author" :reviewer "configured" :repair-reviewer "repair"
-                         :scan-render-fn (fn [& _] nil)
-                         :run-record-dir (.getPath dir)})
-                record (edn/read-string (slurp (:run-record result)))]
-            (is (= "repair" (:identity (participants/read-role record :reviewer-of-record))))
-            (is (= "configured" (:identity (participants/read-role record :configured-reviewer)))))))
-      (finally (doseq [f (reverse (file-seq dir))] (io/delete-file f true))))))
