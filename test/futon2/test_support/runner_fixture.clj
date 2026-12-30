@@ -248,3 +248,46 @@
        ;; :discovery-enactment-option-required unless this is :on or :off.
        ;; Production sets :off (full_loop_runtime.clj :1816, :2098).
        :wm/discovery-enactment :off}))))
+
+(defn tiny-target-prereg
+  "Write a minimal preregistration with stopping-rule target 1."
+  [path]
+  (let [prereg {:cohort/id :test-cohort-exhaustion
+                :protocol/version 4
+                :status :preregistered
+                :registered-on "2026-07-25"
+                :purpose "Test fixture: target 1 cohort for stopping-rule verification."
+                :activation :separate-append-only-marker
+                :population "Test"
+                :stopping-rule
+                {:unit :trigger-opportunity
+                 :target 1
+                 :rule "Count 1 distinct eligible trigger opportunity."
+                 :counts-as-attempt
+                 [:selected-and-dispatched :abstained :no-selection
+                  :agent-unavailable :substrate-unavailable :guardrail-refusal
+                  :dispatch-failed :build-failed :grounded-no-change
+                  :grounded-change]
+                 :excluded [:manual-test :replay :duplicate-opportunity :pre-activation]
+                 :replacement "None."}
+                :allowed-triggers #{:duree-click-on-demand :duree-click-continuous
+                                    :test-trigger}
+                :checkpoint-order [:time-step :selection :construction :dispatch
+                                   :build :adjudication :closed]
+                :required-before-close #{:selection :construction :dispatch :build
+                                         :adjudication}
+                ;; production preregs validate close cells against this
+                ;; contract; an empty map here let an invalid containment
+                ;; cell pass tests while orphaning cohort-54 attempt-001
+                :checkpoint-contract
+                {:closed [:outcome :grounded? :artifact-only?
+                          :duration-ms :resource-use]}
+                :grounded-success {:outcome :grounded-change
+                                   :requires []
+                                   :artifact-only-counts? false}
+                :machine-evolution {:allowed? true :rule "" :per-attempt-provenance []
+                                    :epoch-boundary "" :analysis ""}
+                :analysis {:primary [] :secondary [] :reporting ""}}]
+    (io/make-parents path)
+    (spit path (pr-str prereg))
+    path))

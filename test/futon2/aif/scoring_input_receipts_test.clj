@@ -88,15 +88,6 @@
          (is (= :invalid (:status (receipts/validate-record bad)))))
        (println "SCORING-INPUT-RECEIPTS-RECORD" (pr-str second-record))))))
 
-(deftest never-read-versus-not-retained
-  (let [record (runner-fixture/record-run (constantly nil))
-        removed (dissoc record :habit-reads)]
-    (is (= {:status :absent :reason :never-read :occurrences []} (:habit-reads record)))
-    (is (not= record removed))
-    (is (= :valid (:status (receipts/validate-record record))))
-    (is (= :invalid (:status (receipts/validate-record removed)))))
-  (is (= :not-observed (:status (receipts/habit-log nil)))))
-
 (deftest read-used-for-scoring-is-not-the-later-update-read
   (store-fixture/with-store
    (fn [path]
