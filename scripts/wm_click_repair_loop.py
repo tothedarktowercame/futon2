@@ -1707,8 +1707,6 @@ def fire(n: int, args, since_epoch: int) -> dict:
     before = budget_lines()
     cmd = [F2 / "scripts" / "wm_qualified_click.sh", "--run",
            "--author", args.author, "--reviewer", args.reviewer, "--repair-reviewer", args.repair_reviewer]
-    if args.task:
-        cmd.extend(["--task", args.task])
     log(f"click {n}: firing ({out.name})")
     env = os.environ.copy()
     env.update({"WM_CLICK_AUTHORIZED": "1",
@@ -2650,7 +2648,6 @@ def parse_args(argv=None):
                    help="root under which each qualified click writes its evidence")
     r.add_argument("--owner", required=True)
     r.add_argument("--issuing-caller", required=True)
-    r.add_argument("--task", help="direct task id for a staged or otherwise preselected run")
     r.add_argument("--giraffe-run",
                    help="pin exactly this giraffe run id (WM hardening package 1); "
                         "the launch is refused when its manifest is missing or "
