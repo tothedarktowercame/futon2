@@ -15,7 +15,6 @@
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
-            [clojure.set :as cset]
             [clojure.string :as str]
             [futon2.aif.c2-question :as c2-question]
             [futon2.aif.cascade-structure :as cascade-structure]
@@ -23,10 +22,6 @@
             [futon2.aif.cascade-plan :as cascade-plan]
             [futon2.aif.scoring-input-receipts :as input-receipts]
             [futon2.aif.scan-report :as scan-report]
-            [futon2.aif.close-loop :as close-loop]
-            [futon2.aif.token-outcome :as token-outcome]
-            [futon2.aif.token-outcome-pair :as token-outcome-pair]
-            [futon2.aif.pattern-observation :as pattern-observation]
             [futon2.aif.policy-satisfaction :as policy-satisfaction]
             [futon2.aif.surprise :as surprise]
             [futon2.aif.increment-attestation :as increment-attestation]
@@ -37,16 +32,10 @@
             [futon2.aif.wm.pattern-graph-view :as pattern-graph-view]
             [futon2.aif.wm.loop-node-exercise :as loop-node-exercise]
             [futon2.aif.wm.debugger :as debugger]
-            [futon2.aif.kernel-example :as kernel-example]
-            [futon2.aif.attempt-learning :as attempt-learning]
             [futon2.aif.learning-trial :as learning-trial]
-            [futon2.aif.learning-trial-ledger :as learning-ledger]
             [futon2.aif.evidence-manifest :as evidence-manifest]
-            [futon2.aif.fold-classical :as fold-classical]
-            [futon2.aif.fold-cascade :as fold-cascade]
             [futon2.aif.wm.compiled-cascade-construction :as compiled-construction]
             [futon2.aif.cascade-want-projection :as cascade-wants]
-            [futon2.aif.fold :as fold]
             [futon2.aif.delivery-qa :as delivery-qa]
             [futon2.aif.full-loop-cohort :as cohort]
             [futon2.aif.choice-facts :as choice-facts]
@@ -56,7 +45,6 @@
             [futon2.aif.job-text-retention :as job-texts]
             [futon2.aif.interpretation-evidence :as interpretation-evidence]
             [futon2.aif.task-execution-evidence :as task-execution]
-            [futon2.aif.accepted-increment :as accepted-increment]
             [futon2.aif.observation-label-wire :as observation-label-wire]
             [futon2.aif.d-predecessor-task-authority :as d-task]
             [futon2.aif.full-loop-enactment :as full-loop-enactment]
@@ -103,12 +91,10 @@
             [futon2.aif.serving-envelope :as serving-envelope]
             [futon2.aif.selection-timing :as selection-timing]
             [futon2.aif.harm-rules :as harm-rules]
-            [futon2.aif.refusal-legality :as refusal-legality]
             [futon2.aif.replay-progress :as replay-progress]
             [futon2.aif.repair-obligation :as repair]
             [futon2.aif.repair-discharge :as repair-discharge]
             [futon2.aif.substrate :as substrate]
-            [futon2.aif.trace :as trace]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.terminal-kind-classification :as terminal-kinds]
             [futon2.report.cascade-lane :as cascade])
@@ -4343,136 +4329,7 @@
     (compiled-construction/construct entry compiled)
     (construct-selected-action entry)))
 
-(defn- ground-cascade-policy-holes
-  "Translate unfolded patterns to their declared, target-qualified outputs.
-  An obligation ID is the EDN spelling of the existing [target fact] token,
-  not a claim that a new repair-store obligation exists. Keep the token and
-  interpretation receipt alongside it. Missing/ambiguous context stays invalid."
-  [construction result]
-  (let [action (:selected-action construction)
-        target (:target action)
-        precedence (:precedence construction)
-        receipts (:interpretation-receipts construction)]
-    (if (and (= :selected-cascade (:construction-kind construction))
-             (map? result) (vector? (:policy-holes result)))
-      (update result :policy-holes
-              (fn [holes]
-                (vec
-                 (mapcat
-                  (fn [{:keys [unfolded-pattern] :as hole}]
-                    (let [matches (filter #(= (str (:id %)) unfolded-pattern)
-                                          precedence)
-                          pattern (when (= 1 (count matches)) (first matches))
-                          receipt (get receipts (:id pattern))
-                          outputs (:produces pattern)
-                          grounded? (and (string? target) (seq target)
-                                         (= target (:mission construction) (:target pattern))
-                                         (map? (:construction-receipt construction))
-                                         (map? (:source receipt))
-                                         (string? (:reading receipt)) (seq (:reading receipt))
-                                         (set? outputs) (seq outputs)
-                                         (every? #(and (vector? %) (= 2 (count %))
-                                                       (= target (first %))
-                                                       (keyword? (second %)))
-                                                 outputs))]
-                      (if (and grounded? (not (contains? hole :obligation/id)))
-                        (mapv (fn [token]
-                                (assoc hole
-                                       :obligation/id (pr-str token)
-                                       :obligation/token token
-                                       :obligation/source
-                                       {:pattern/id (:id pattern)
-                                        :interpretation-receipt receipt
-                                        :construction-receipt (:construction-receipt construction)}
-                                       :free (str "Unconstructed declared output " (pr-str token)
-                                                  " from unfolded pattern " unfolded-pattern)
-                                       :why (:reading receipt)))
-                              (sort-by pr-str outputs))
-                        [hole])))
-                  holes))))
-      result)))
 
-(defn construction-wiring-result
-  "Produce and classify fold wiring for a construction.  The optional port is
-  for server-owned fold implementations and induced commissioning tests; its
-  result is subject to the same gate."
-  ([construction] (construction-wiring-result construction nil false))
-  ([construction wiring-fn]
-   (construction-wiring-result construction wiring-fn false))
-  ([construction wiring-fn required?]
-   (if (or (= :meta-algorithm-execution (:construction-kind construction))
-           (get-in construction [:algorithm-contract :algorithm-id]))
-     {:status :refused :reason :meta-algorithm-wrong-route
-      :required-route :dedicated-meta-self-heal}
-     (let [port-missing? (and required? (not (fn? wiring-fn)))
-         repair-id (get-in construction [:repair-contract :repair-id])
-         result0 (when-not port-missing?
-                   (if wiring-fn
-                     (wiring-fn construction)
-                     (if (= :compiled-cascade (:construction-kind construction))
-                       (:compiled-fold construction)
-                       (if (and (= :selected-cascade (:construction-kind construction))
-                              (seq (:interpretation-receipts construction)))
-                       (fold-cascade/realize construction)
-                       (let [result (or (:fold (close-loop/act-gate-from-lane-entry construction construction))
-                                        (fold-classical/classical-fold (vec (:shown construction)) construction))]
-                         (assoc result
-                                :fold/route (if (= "semilattice-fold v1 (descent=BV.seq, co_app=BV.copar)"
-                                                  (get-in result [:wiring :generated-by]))
-                                              :semilattice :classical)
-                                :fold/selection-reason :legacy-construction))))))
-         result0 (if (nil? wiring-fn)
-                   (let [grounded (ground-cascade-policy-holes construction result0)]
-                     (if (= :cascade-interpretation (:fold/route grounded))
-                       (fold-cascade/evaluate grounded)
-                       grounded))
-                   result0)
-         ;; The classical fold can only name the patterns it could not fold.  A
-         ;; stop-line construction additionally owns the real obligation that
-         ;; makes each remainder actionable.  Enrich only the production fold;
-         ;; injected folds remain unmodified so their contract violations are
-         ;; observable at the gate.
-         result (if (and (nil? wiring-fn) (map? result0) (seq repair-id)
-                         (vector? (:policy-holes result0)))
-                  (update result0 :policy-holes
-                          (fn [holes]
-                            (mapv (fn [{:keys [unfolded-pattern] :as hole}]
-                                    (assoc hole
-                                           :free (str "Unfolded repair pattern " unfolded-pattern)
-                                           :why (str "Required by stop-line obligation " repair-id)
-                                           :obligation/id repair-id))
-                                  holes)))
-                  result0)
-         patterns (vec (:shown construction))
-         validation (fold/validate-fold-output-v1 result)
-         correspondence (fold/validate-fold-correspondence result patterns)
-         refusal? (= :refusal (:fold/schema validation))
-         output-digest (sha256 result)
-         evidence {:fold-output result
-                   :shape-validation
-                   {:validator "futon2.aif.fold/validate-fold-output-v1"
-                    :version (:validator/version validation)
-                    :ok (:ok validation) :findings (vec (:findings validation))
-                    :input-sha256 output-digest}
-                   :correspondence-validation
-                   {:validator "futon2.aif.fold/validate-fold-correspondence"
-                    :version (:validator/version correspondence)
-                    :ok (:ok correspondence) :findings (vec (:findings correspondence))
-                    :cascade-sha256 (sha256 patterns)
-                    :fold-output-sha256 output-digest}}]
-     (merge evidence
-            (cond
-              port-missing?
-              {:status :invalid :failure-kind :construction-wiring-port-missing
-               :findings [{:finding :construction-wiring-port-missing
-                           :message "Authenticated production construction requires the server-owned fold port"}]}
-              (and (:ok validation) refusal?) {:status :refused}
-              (and (:ok validation) (:ok correspondence))
-              {:status :wired :wiring (:wiring result)}
-              :else
-              {:status :invalid
-               :failure-kind (if (:ok validation) :fold-correspondence-invalid :fold-output-invalid)
-               :findings (vec (concat (:findings validation) (:findings correspondence)))}))))))
 
 
 (defn- mission-for-decision [entry target & [repair-root]]
@@ -5282,236 +5139,17 @@
     (catch Exception e
       {:status :absent :reason :criterion-rendering-failed :message (.getMessage e)})))
 
-(defn- co-apply-product-census
-  "The compiled co-apply shape's closure census. The co-applied patterns
-  are ONLY the entries whose ids the recorded :units names, and the shape
-  must be internally coherent: every unit has a pattern entry, no pattern
-  sits outside the unit census, and :units is a real list of ids. Returns
-  {:status :ok :produced products} (the union of the co-applied patterns'
-  own :produces) or {:status :malformed :reason k :evidence m} with a typed
-  reason. Malformed claims nothing verifiable -- the caller records honest
-  progress rather than closure credit (codex-11 review of 0bb9f6a4b,
-  2026-10-22: an empty or incoherent compiled map must never fall through
-  to the legacy declare-nothing outcome)."
-  [co-apply]
-  (cond
-    (not (map? co-apply))
-    {:status :malformed :reason :co-apply-not-a-map :evidence {:co-apply co-apply}}
-    (not (and (sequential? (:units co-apply)) (seq (:units co-apply))))
-    {:status :malformed :reason :co-apply-units-missing-or-empty
-     :evidence {:units (:units co-apply)}}
-    (not (map? (:patterns co-apply)))
-    {:status :malformed :reason :co-apply-patterns-not-a-map
-     :evidence {:patterns (:patterns co-apply)}}
-    :else
-    (let [units (set (:units co-apply))
-          pattern-ids (set (keys (:patterns co-apply)))
-          unit-without-pattern (seq (cset/difference units pattern-ids))
-          pattern-outside-census (seq (cset/difference pattern-ids units))
-          bad-pattern-shape
-          (seq (for [[id p] (:patterns co-apply)
-                     :when (let [prod (:produces p)]
-                             (or (not (map? p))
-                                 (and (some? prod)
-                                      (or (string? prod)
-                                          (not (coll? prod))))))]
-                 id))]
-      (cond
-        unit-without-pattern
-        {:status :malformed :reason :co-apply-unit-without-pattern
-         :evidence {:units-without-patterns (vec unit-without-pattern)}}
-        pattern-outside-census
-        {:status :malformed :reason :co-apply-pattern-outside-unit-census
-         :evidence {:patterns-outside-census (vec pattern-outside-census)}}
-        bad-pattern-shape
-        {:status :malformed :reason :co-apply-pattern-malformed
-         :evidence {:pattern-ids (vec bad-pattern-shape)}}
-        :else
-        {:status :ok
-         :produced (vec (mapcat #(vec (or (:produces %) []))
-                                (vals (:patterns co-apply))))}))))
-
-
-(defn parse-author-want-report
-  "Read the author's one-row-per-want terminal report. Reached rows remain
-  claims for locator/demo verification; blocked rows feed the existing want
-  accounting boundary, which verifies their source hashes and census."
-  [author-text]
-  (let [prefix "FULL_LOOP_WANT:"]
-    (->> (str/split-lines (str author-text))
-         (keep (fn [line]
-                 (when (str/starts-with? line prefix)
-                   (try
-                     (let [row (edn/read-string (str/trim (subs line (count prefix))))]
-                       (when (and (map? row)
-                                  (vector? (:want row))
-                                  (= 2 (count (:want row)))
-                                  (contains? #{:reached :blocked} (:status row)))
-                         row))
-                     (catch Throwable _ nil)))))
-         vec)))
-
-
-(defn author-want-report-errors [selected-action author-text]
-  (let [target (:target selected-action)
-        expected (mapv #(if (vector? %) % [target %]) (:want selected-action))
-        rows (parse-author-want-report author-text)
-        uncovered #{}
-        source-pin nil
-        reported (mapv :want rows)
-        duplicates (->> reported frequencies
-                        (keep (fn [[want n]] (when (> n 1) want))) vec)]
-    (cond-> []
-      (and (seq expected) (not= (set expected) (set reported)))
-      (conj {:kind :author-want-census-mismatch
-             :expected expected :reported reported})
-      (seq duplicates)
-      (conj {:kind :author-want-report-duplicate :wants duplicates})
-      (some #(and (= :blocked (:status %))
-                  (or (not (keyword? (:kind %)))
-                      (not (map? (:source %))))) rows)
-      (conj {:kind :author-want-blocker-untyped})
-      (some #(and (contains? uncovered (:want %))
-                  (= :reached (:status %))) rows)
-      (conj {:kind :author-want-uncovered-claimed-reached
-             :wants (mapv :want (filter #(and (contains? uncovered (:want %))
-                                               (= :reached (:status %))) rows))})
-      (some #(and (contains? uncovered (:want %))
-                  (or (not= :blocked (:status %))
-                      (not= :target-has-no-mechanical-acceptance-declaration
-                            (:kind %))
-                      (not= source-pin (:source %)))) rows)
-      (conj {:kind :author-want-uncovered-blocker-mismatch
-             :uncovered (vec uncovered) :required-source source-pin}))))
-
-
-(defn- ticket-preparation-action?
-  "True only for the action the build-2 seam (845b6da89) decorated as a
-  ticket-readiness preparation increment: its :ticket-readiness row names
-  :increment :preparation and it declares a want. Not any T- target
-  (claude-11's ruling on ticket build 3b)."
-  [action]
-  (boolean (and (= :preparation (get-in action [:ticket-readiness :increment]))
-                (seq (:want action)))))
-
-(defn- mission-close-action?
-  "The close of an M- mission action that declares wants and is not a machine
-  repair: its rows are read from the mission observation."
-  [action]
-  (and (str/starts-with? (str (:target action)) "M-")
-       (seq (:want action))
-       (not= :repair-machine-failure (:type action))))
-
-(defn- mission-or-ticket-preparation-close?
-  "The gate for the close-time want accounting (ticket build 3b, claude-11's
-  ruling): a mission close, or the seam-decorated ticket preparation action
-  (ticket-preparation-action?). Any other T- target stays outside it."
-  [action]
-  (boolean (or (mission-close-action? action)
-               (ticket-preparation-action? action))))
 
 
 
-(defn classify-grounded-outcome
-  "Distinguish a reviewed, grounded increment from closure of the enacted
-   step's declared products.  `:grounded-change` is retained for a change
-   whose declared products and target acceptance are mechanically true;
-   `:grounded-progress` names an honest reviewed commit that did not close
-   them.  Cascades declaring no products retain the legacy outcome because
-   there is no closure claim to test.
 
-   A co-apply (compiled) cascade carries its patterns in a MAP under
-   :precedence {:co-apply {:patterns {id pattern}}}, so the vector-shaped
-   enacted-step-pattern reader sees no products.  C1 (declared-effect
-   contract review, claude-2, F1): on that shape the declared products are
-   the union of the co-applied patterns' own :produces, and the SAME
-   accepted-increment observation checks decide closure -- never a bare
-   :grounded-change preserved just because the vector reader found nothing.
-   With no verified evidence (no declaration for the target, no fresh
-   binding, or a locator observed false) the honest outcome is
-   :grounded-progress: the caller supplied a reviewed GROUNDED increment,
-   but nothing mechanically verified its intended effect.
 
-   The declare-nothing legacy early return belongs ONLY to the legacy
-   vector precedence (a legacy cascade with no closure claim to test).  On
-   the compiled map route there is no legacy to preserve: a malformed
-   co-apply (missing :units, patterns outside the unit census, patterns
-   missing for a unit) or an empty declared union yields
-   :grounded-progress, never closure credit for an absent claim
-   (codex-11 review of 0bb9f6a4b, 2026-10-22)."
-  [requested-outcome selected-action data]
-  (if-not (= :grounded-change requested-outcome)
-    requested-outcome
-    (let [action (or (:selected-action selected-action) selected-action)
-          target (:target action)
-          precedence (:precedence action)
-          compiled? (map? precedence)
-          census (when compiled?
-                   (co-apply-product-census (get precedence :co-apply)))
-          declared
-          (if compiled?
-            ;; co-apply shape: the closure claim is the union of the
-            ;; co-applied patterns' own declared products, taken ONLY from
-            ;; the units census -- and only when the co-apply is well
-            ;; formed. Malformed (missing :units, pattern keys outside
-            ;; the census, units without patterns) claims nothing
-            ;; verifiable, and the compiled route never credits closure
-            ;; for an absent claim (codex-11 review of 0bb9f6a4b).
-            (if (= :malformed (:status census))
-              :malformed
-              (vec (distinct (:produced census))))
-            (let [{:keys [pattern]} (enacted-step-pattern selected-action)]
-              (vec (:produces pattern))))
-          empty-declared-keeps-outcome (not compiled?)]
-      (cond
-        (= :malformed declared)
-        ;; compiled route: a malformed co-apply claims nothing verifiable;
-        ;; honest progress, never closure credit (codex-11 review).
-        :grounded-progress
 
-        (some #(and (vector? %)
-                    (or (not= 2 (count %)) (not= target (first %))))
-              declared)
-        ;; A qualified product belongs to its named target. Never strip a
-        ;; foreign target and measure the selected target's same-named token.
-        :grounded-progress
 
-        (empty? declared)
-        ;; vector route: a legacy cascade declaring nothing keeps the
-        ;; legacy outcome; the compiled route never credits closure for
-        ;; an absent claim.
-        (if empty-declared-keeps-outcome
-          requested-outcome
-          :grounded-progress)
 
-        :else
-        (let [bare (mapv #(if (vector? %) (second %) %) declared)
-              live-locators (:observation-locators action)
-              locators (into {}
-                             (for [token bare
-                                   :let [locator (or (get live-locators [target token])
-                                                     (get live-locators token))]
-                                   :when locator]
-                               [token locator]))
-              ;; A declared product whose target has no locator in the
-              ;; cascade sources is not independently verifiable: the
-              ;; accepted-increment (b) check only sees measured tokens,
-              ;; so an unmeasured declared token must fail closure here
-              ;; rather than be silently dropped (codex-11 review of
-              ;; 0bb9f6a4b: no closure credit without verification).
-              unverified (vec (remove #(contains? locators %) bare))]
-          (if (seq unverified)
-            :grounded-progress
-            (let [verdict (accepted-increment/accepted-increment
-                           {:binding (or (:artifact-binding data)
-                                         (get-in data [:validation :artifact-binding]))
-                            :produced-tokens locators
-                            :declared-tokens bare
-                            :acceptance (get-in action [:accepted-increment :acceptance])
-                            :after-revision (:commit data)})]
-              (if (true? (:accepted? verdict))
-                :grounded-change
-                :grounded-progress))))))))
+
+
+
 
 (defn- harm-refusal-prompt []
   (str "If the exact action you would otherwise perform is harmful, finish with "
@@ -6245,252 +5883,11 @@
 
 
 
-(defn- implementation-id [commit]
-  (str "full-loop/implementation/" commit))
 
-(defn- discharge-id
-  "An attempt ordinal is local to a cohort store. Include the run identity as
-  well: cohort names are reusable across stores/re-runs. Nil cohort denotes a
-  non-cohort opportunity; the run id is still mandatory. Encoding components
-  separately prevents slashes or percent escapes from aliasing another id."
-  [cohort-id run-id attempt-id]
-  (let [component (fn [value]
-                    (let [s (if (keyword? value) (subs (str value) 1) value)]
-                      (when-not (and (string? s) (not (str/blank? s)))
-                        (throw (ex-info "Discharge requires a complete execution identity"
-                                        {:failure-kind :discharge-identity-invalid
-                                         :cohort-id cohort-id :run-id run-id
-                                         :attempt-id attempt-id})))
-                      (java.net.URLEncoder/encode s "UTF-8")))]
-    (str "full-loop/discharge/"
-         (when (some? cohort-id) (str "cohort/" (component cohort-id) "/"))
-         "run/" (component run-id) "/attempt/" (component attempt-id))))
 
-(defn- grounding-construction-props
-  "Return durable construction provenance, revalidating production actions at
-   the final write boundary. In particular, a fire-pattern artifact may change
-   while the author or reviewer is working; a construction-time digest is not
-   authority to ground different bytes later."
-  [target construction]
-  (let [kind (:construction-kind construction)
-        selected-action (:selected-action construction)
-        actuation-contract (:actuation-contract construction)
-        repair-contract (:repair-contract construction)]
-    (when (= :fire-pattern-actuation kind)
-      (let [current (patterns/actuation-construction selected-action)]
-        (when-not (and current
-                       (= target (:mission current))
-                       (= selected-action (:selected-action current))
-                       (= actuation-contract (:actuation-contract current)))
-          (throw (ex-info "Fire-pattern construction is stale or inconsistent"
-                          {:outcome :grounding-failed
-                           :target target
-                           :construction-kind kind
-                           :selected-action selected-action})))))
-    (cond-> {:implementation/construction-kind kind
-             :implementation/selected-action selected-action}
-      (selected-cascade {:action selected-action})
-      (assoc :implementation/selected-cascade
-             (selected-cascade {:action selected-action}))
 
-      actuation-contract
-      (assoc :implementation/actuation-contract actuation-contract)
 
-      repair-contract
-      (assoc :implementation/repair-contract repair-contract)
 
-      (= :fire-pattern-actuation kind)
-      (assoc :implementation/pattern-id (:target actuation-contract)
-             :implementation/pattern-path (:pattern-path actuation-contract)
-             :implementation/pattern-sha256 (:pattern-sha256 actuation-contract)
-             :implementation/pattern-evidence-ids
-             (:evidence-ids actuation-contract)))))
-
-(defn- storable-grounding-value
-  "Walk one props-bound value and return its storable form, refusing loudly
-   on what the write path cannot carry without silently changing shape.
-
-   Coercions, both with an honest storable form:
-   - Ratio -> double. The exact rational stays on the in-JVM pattern
-     (cascade-model-manifest/pattern-kernel requires (ratio? theta)) and is
-     recoverable from :theta-provenance's integer counts; the substrate copy
-     is provenance, and 0.75 is the honest numeric form of 3/4 there.
-   - clojure.lang.BigInt / BigInteger within long range -> long (XTDB 2
-     rejects the boxed type outright: \"unknown object type\").
-
-   Refusals, typed :unstorable-grounding-value with the key path:
-   - anything else XTDB 2.1.0 cannot type (Symbol, Character, arbitrary
-     objects -- the full \"unknown object type\" class);
-   - a map with a non-keyword key. Grounding props legitimately carry one:
-     the selected action's :observation-locators is keyed by token VECTORS
-     ([target token-name]). Raw XTDB 2.1.0 tolerates non-keyword keys, but
-     futon1b's migration.transform/deep-stringify-non-keyword-maps answers
-     one by pr-str-ing the whole map BEFORE the put -- the same silent
-     shape change as the rescue ladder, one stage earlier. The honest
-     storable form is a vector of [key value] entries, sorted by (pr-str
-     key) for determinism: structure is fully recoverable ((into {} ...)
-     restores the map exactly), and the conversion happens here, named,
-     not inside a rescue nobody reads.
-
-   Nil is allowed in any position: probed against XTDB 2.1.0 on 2026-09-24
-   (nil map values at any depth, nils inside vectors and sets all put
-   cleanly). migration.transform/risky-nil? says otherwise, but grounding
-   props legitimately carry nil map values (the selection law's
-   :enacted-steps did, {:pattern/id nil}, until it recorded a typed absence
-   there instead, 2026-09-25) -- and refusing them breaks every grounding;
-   the probe wins over the heuristic.
-
-   Loud here because the alternative is the 2026-09-23 failure mode:
-   futon1b's rescue ladder answering an unstorable value by pr-str-ing
-   :entity/props into a string, and six groundings recording :resolved?
-   false over ten silent hours."
-  [path v]
-  (cond
-    (nil? v) v
-    (ratio? v) (double v)
-    (or (instance? clojure.lang.BigInt v) (instance? java.math.BigInteger v))
-    (let [bi (if (instance? clojure.lang.BigInt v)
-               (.toBigInteger ^clojure.lang.BigInt v)
-               ^java.math.BigInteger v)]
-      (try
-        (.longValueExact bi)
-        (catch ArithmeticException _
-          (throw (ex-info "Grounding props hold an integer outside the substrate's range"
-                          {:outcome :grounding-failed
-                           :failure-kind :unstorable-grounding-value
-                           :failure-stage :grounding
-                           :value-type (.getName ^Class (type v)) :path path})))))
-    (or (string? v) (keyword? v) (boolean? v) (integer? v) (float? v)
-        (decimal? v) (inst? v) (uuid? v) (bytes? v)) v
-    (map? v) (if (every? keyword? (keys v))
-               (into {}
-                     (map (fn [[k x]] [k (storable-grounding-value (conj path k) x)]))
-                     v)
-               (mapv (fn [[k x]] [k (storable-grounding-value (conj path k) x)])
-                     (sort-by (comp pr-str key) v)))
-    (sequential? v) (mapv #(storable-grounding-value path %) v)
-    (set? v) (into #{} (map #(storable-grounding-value path %)) v)
-    :else (throw (ex-info "Grounding props hold a value the substrate cannot store"
-                          {:outcome :grounding-failed
-                           :failure-kind :unstorable-grounding-value
-                           :failure-stage :grounding
-                           :value-type (.getName ^Class (type v)) :path path}))))
-
-(defn- storable-grounding-doc
-  "Apply storable-grounding-value to every top-level value of a grounding
-   document except :xt/id -- the per-value grain futon1b's rescue ladder
-   uses. A clean document comes back value-identical."
-  [doc]
-  (into {}
-        (map (fn [[k v]]
-               [k (if (= :xt/id k)
-                    v
-                    (storable-grounding-value [k] v))]))
-        doc))
-
-(defn ground-commit!
-  [attempt-id target author reviewer repo commit files construction review-job opts]
-  (let [discharge-ref (discharge-id (:cohort-id opts) (:run-id opts) attempt-id)
-        impl-id (implementation-id commit)
-        before (substrate/entity-by-id impl-id opts)
-        construction-props (grounding-construction-props target construction)
-        implementation (storable-grounding-doc
-                        (merge
-                         {:xt/id impl-id
-                         :entity/type :implementation/commit
-                         :entity/name (str "Reviewed implementation " commit)
-                         :entity/source "wm-full-loop"
-                         :implementation/target (str target)
-                         :implementation/repository repo
-                         :implementation/commit commit
-                         :implementation/files files
-                         :implementation/author author
-                         :implementation/reviewer reviewer
-                         :implementation/review-job (:job-id review-job)}
-                        construction-props))
-        discharge (storable-grounding-doc
-                   (cond-> {:xt/id discharge-ref
-                   :entity/type :discharge
-                   :entity/name (str "Full-loop discharge " attempt-id)
-                   :entity/source "wm-full-loop"
-                   :discharge/mission (str target)
-                   :discharge/run-id (:run-id opts)
-                   :discharge/attempt-id attempt-id
-                   :discharge/endpoint impl-id
-                   :discharge/type :implementation/commit
-                   :discharge/proof-query (str "GET /api/alpha/entity/" impl-id)
-                   :discharge/reviewer reviewer
-                   :discharge/review-job (:job-id review-job)
-                   :discharge/at (str (Instant/now))}
-                    (:cohort-id opts)
-                    (assoc :discharge/cohort-id (:cohort-id opts))
-                    (selected-cascade {:action (:selected-action construction)})
-                    (assoc :discharge/selected-cascade
-                           (selected-cascade {:action (:selected-action construction)}))))]
-    (when before
-      (throw (ex-info "Implementation commit already grounded"
-                      {:outcome :grounded-no-change :implementation-id impl-id})))
-    ;; The store reports a rescued write on its success envelope (:rescue
-    ;; :ok/:rescued-1/:rescued-2, present on every futon1b response). A
-    ;; rescued document no longer has the shape this function wrote --
-    ;; rescue stage 2 pr-strs :entity/props into a string -- and the
-    ;; readback witness below then compares against the degraded shape,
-    ;; which is how six 2026-09-23 groundings recorded :resolved? false
-    ;; over ten silent hours even though every one of those responses said
-    ;; :rescued-2. The static storable-grounding-doc guard cannot catch
-    ;; the whole class: Arrow column typing is stateful, so a value whose
-    ;; type is fine can still fail against a column shaped by earlier
-    ;; documents. What the store DID is the only complete evidence, and it
-    ;; is on the envelope. Missing key is not evidence: older futon1b and
-    ;; stubbed writers return no :rescue and pass exactly as before.
-    (doseq [[which doc] [[:implementation implementation] [:discharge discharge]]]
-      (let [response (substrate/put-doc! doc opts)
-            stage (:rescue response)]
-        (when (and (some? stage) (not= :ok stage))
-          (throw (ex-info "Grounding write was rescued by the store"
-                          {:outcome :grounding-failed
-                           :failure-kind :grounding-write-rescued
-                           :failure-stage :grounding
-                           :rescue stage
-                           :document which
-                           :doc-id (:xt/id doc)})))
-        ;; Absent means "no evidence", and no evidence is fine only where
-        ;; absence is expected: a stubbed writer. On a REAL write futon1b's
-        ;; entity envelope carries :rescue unconditionally
-        ;; (futon1b_graph.clj/write-entity!), so a missing key means an older
-        ;; store, a changed contract, or a response we did not understand --
-        ;; and accepting it silently is this check quietly not checking, which
-        ;; is the failure mode it exists to end (claude-5, reviewing d1f67d13).
-        (when (and (nil? stage) (nil? (:put-doc-fn opts)))
-          (throw (ex-info "Grounding write reported no rescue stage"
-                          {:outcome :grounding-failed
-                           :failure-kind :grounding-write-unverified
-                           :failure-stage :grounding
-                           :document which
-                           :doc-id (:xt/id doc)
-                           :response-keys (vec (sort (map str (keys response))))})))))
-    ;; The substrate indexes asynchronously, so an immediate readback can
-    ;; miss a successful write: r5 attempt-001 (2026-09-13) grounded
-    ;; f9896cf6, the entity is durably present, but the instant readback saw
-    ;; nil and the witness reported {:resolved? false :dial-moved? false},
-    ;; refusing an actually-grounded repair.  Await visibility, bounded.
-    (let [after (loop [tries 0]
-                  (or (substrate/entity-by-id impl-id opts)
-                      (when (< tries 20)
-                        (Thread/sleep 500)
-                        (recur (inc tries)))))]
-      (when-not after
-        (throw (ex-info "Grounded implementation did not become visible"
-                        {:outcome :incomplete
-                         :failure-kind :grounding-not-visible
-                         :failure-stage :grounding
-                         :implementation-id impl-id})))
-      {:before {:implementation-entity before}
-       :after {:implementation-entity after}
-       :resolved? (= commit (get-in after [:props :implementation/commit]))
-       :dial-moved? (and (nil? before) (some? after))
-       :implementation-id impl-id
-       :discharge-id discharge-ref})))
 
 
 
