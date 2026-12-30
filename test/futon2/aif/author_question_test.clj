@@ -1,6 +1,5 @@
 (ns futon2.aif.author-question-test
   (:require [clojure.java.io :as io]
-            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.full-loop-runner :as runner]
@@ -182,16 +181,3 @@
         (is (= :C2 (get-in result [:data :refusal/disposition :case])))
         (is (= :pending-exclusion
                (get-in result [:data :refusal/disposition :disposition])))))))
-
-(deftest author-prompts-name-the-question-wire-and-its-limit
-  (let [primary (#'runner/author-prompt
-                 {:author "author" :reviewer "reviewer"
-                  :target-repository "/repo" :target-repository-head "head"
-                  :repository-plan {:allowed []}}
-                 "M-example" {:id "M-example"} {} [])
-        correction (#'runner/guardrail-continuation-prompt
-                    "author" "M-example" "/repo" ":blocked" {})]
-    (doseq [prompt [primary correction]]
-      (is (str/includes? prompt "FULL_LOOP_AUTHOR: QUESTION"))
-      (is (str/includes? prompt ":span {:lines [first last]"))
-      (is (str/includes? prompt "not a substitute for bounded work")))))

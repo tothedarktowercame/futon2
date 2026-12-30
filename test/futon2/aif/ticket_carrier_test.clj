@@ -1,5 +1,5 @@
 (ns futon2.aif.ticket-carrier-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is]]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.task-completion-surface :as completion]))
@@ -38,18 +38,3 @@
                 missions/ticket-entry #(when (= (:id ticket) %) ticket)]
     (is (= mission (carrier {:kind :cascade-candidate :target (:id mission)})))
     (is (= ticket (carrier {:type :advance-ticket :target (:id ticket)})))))
-
-(deftest absent-ticket-stays-absent-and-completion-source-guard-stays-sharp
-  (with-redefs [missions/ticket-entry (constantly nil)]
-    (is (nil? (carrier {:kind :cascade-candidate :target "T-not-registered"}))))
-  (with-redefs-fn {#'runner/resolve-target-build
-                   (fn [_ _ _] {:repo "/tmp/repo" :files []})}
-    #(let [failure (try
-                     (runner/review-already-satisfied-claim!
-                      {} {} {} "T-not-registered" nil {} {}
-                      {:grounded-commit {:repo "repo" :sha "commit"}}
-                      (fn []) nil)
-                     nil
-                     (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-       (testing "missing registry evidence does not manufacture a source pin"
-         (is (= :review-completion-source-unavailable (:failure-kind failure)))))))

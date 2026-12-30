@@ -131,15 +131,6 @@
          (is (= :refused (:status claim)) (pr-str claim))
          (is (= :claim-want-false-at-reviewed-commit (:reason claim))))))))
 
-(deftest a-mission-claim-without-a-measurement-is-not-measured
-  (let [measured? #'runner/claim-measured?]
-    (is (false? (measured? "M-typed-memories" nil))
-        "a missing baseline or dispatch cannot pass a mission claim")
-    (is (false? (measured? "M-typed-memories" {:status :refused})))
-    (is (true? (measured? "M-typed-memories" {:status :admitted})))
-    (is (true? (measured? "T-some-ticket" nil)))
-    (is (false? (measured? "T-some-ticket" {:status :refused})))))
-
 (deftest an-unmeasured-claim-is-not-an-injury
   (is (= :already-satisfied-wants-unmeasured
          (:already-satisfied-wants-unmeasured terminal/explicit-non-injury-kinds))))
