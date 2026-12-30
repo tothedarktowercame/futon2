@@ -2943,13 +2943,11 @@
   ([judgement outer-selection]
   (let [bound-entry (:want-execution/entry judgement)
         decision (:decision judgement)
-        direct-task? (= :direct-task-entry (:reason outer-selection))
-        enacted-outer? (and outer-selection (not direct-task?))
-        outer-pin (when enacted-outer?
+        outer-pin (when outer-selection
                     (outer-select/validate-enactment-pin! outer-selection))
         retain-outer (fn [entry]
                        (cond-> entry
-                         enacted-outer?
+                         outer-selection
                          (assoc :outer-enactment outer-pin
                                 :outer-enactment-sha (identity/digest outer-pin)
                                 :outer-enactment-required? true)))]
@@ -3216,7 +3214,7 @@
   as an ordinary abstention and becomes evidence for subsequent learning."
   #{:library-tree-dirty :mission-file-uncommitted
     :mission-text-changed-since-selection
-    :no-outer-selection :direct-task-has-no-outer-selection
+    :no-outer-selection
     :duplicate-want-row-text
     :trial-store-unavailable
     :want-tie-at-minimum
@@ -3943,16 +3941,6 @@
             (:preclick/replacement-transition selection)
             (validate-author-reach-preview!
              (:preclick/author-reach-preview opts) selection))
-        ;; a direct task names its target itself: there is no outer choice
-        ;; to execute, and no pin to validate (claude-27's ruling: refuse
-        ;; before pin validation)
-        _ (when (= :direct-task-entry (:reason selection))
-            (want-refusal! :direct-task-has-no-outer-selection
-                           {:task (:task selection) :entry (:entry selection)
-                            :operator-action
-                            (str "Send the click without :task, so the outer loop selects."
-                                 " A named task has no outer choice to execute, and every"
-                                 " click that names one is refused.")}))
         ;; validate-enactment-pin! returns the PIN; after-selection needs the
         ;; selection itself, identified by the pin's sha of the outer choice
         pin (outer-select/validate-enactment-pin! selection)
@@ -10744,10 +10732,8 @@
                #(want-refusal! :no-outer-selection
                                {:reason :outer-selection-absent
                                 :operator-action
-                                (str "Enter through full-loop-runtime/run-opportunity!,"
-                                     " which selects (or carries a direct task) before"
-                                     " calling the runner. Only a direct call to the"
-                                     " runner arrives here without :outer/selection.")})
+                                (str "Enter through full-loop-runtime/run-opportunity!."
+                                     " The runner requires a retained outer selection.")})
                nil))
             ;; R16 from the want entry, now that there is one (recorded
             ;; only; nothing reads it back)

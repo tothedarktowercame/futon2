@@ -48,7 +48,6 @@
                   #'outer/select (record :outer-select {:task {:id "M-x"}})
                   #'runtime/trial-click! (record :continuation {})
                   #'runtime/find-giraffe-run (record :giraffe nil)
-                  #'runtime/direct-task-entry (record :direct {})
                   #'runtime/run-ordinary-opportunity-with-task! (record :task-runner {})
                   #'runner/run-opportunity! (record :runner {})
                   #'runtime/retain-selection! (record :retained {})}
@@ -68,6 +67,12 @@
                         ["open trial" {:outer/trial {:epoch 2 :trial-id "trial-x"}}]]]
     (testing label
       (check-ingress opts #'runtime/run-ordinary-opportunity-impl! :no-entry-field-choice))))
+
+(deftest direct-task-route-removed
+  (is (nil? (resolve 'futon2.aif.full-loop-runtime/direct-task-entry)))
+  (is (not (contains? runner/want-operating-conditions :direct-task-has-no-outer-selection)))
+  (check-ingress {:task {:id "M-x"}} #'runtime/run-ordinary-opportunity-impl!
+                 :no-entry-field-choice))
 
 (deftest valid-choice-stops-before-handoff
   (with-redefs [choice/layer-1-choice (fn [field] (assoc matching :field-run field))]

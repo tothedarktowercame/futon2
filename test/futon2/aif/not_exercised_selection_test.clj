@@ -23,39 +23,17 @@
 
 (defn- at [n] (format "2026-11-01T12:%02d:00Z" n))
 
-(defn- direct-entry!
-  "The real direct-task branch, stopped at the inner entry."
-  [dir run-id started extra]
-  (with-redefs-fn {#'runtime/run-ordinary-opportunity-with-task! (fn [o] (select-keys o [:selection-record]))}
-    #(:selection-record
-      (#'runtime/run-ordinary-opportunity!
-       (merge {:run-id run-id :startedAt started :run-record-dir dir :task {:id "M-asked"}} extra)))))
-
 (defn- bypass! [dir run-id started path]
   (store/write-decision! dir {:run-id run-id :startedAt started}
                          {:status :not-exercised :reason path}
                          {:status :not-exercised :path path :reason :test}))
 
-(deftest direct-task-record-names-the-task-and-its-source
-  (let [dir (temp-dir)
-        record (store/read-reference
-                (direct-entry! dir "direct" (at 0)
-                               {:trigger :duree-click-on-demand
-                                :issuer-provenance {:status :present :identity "claude-3"
-                                                    :source :wm-click-http-boundary}}))
-        api (:selection-outcome record)
-        bare (:selection-outcome (store/read-reference (direct-entry! dir "bare" (at 1) {})))]
-    (is (= "M-asked" (:task api) (get-in record [:outer/selection :task])))
-    (is (= {:kind :api :caller "claude-3" :trigger :duree-click-on-demand
-            :session-id {:status :absent :reason :session-id-not-supplied}}
-           (:entry api)))
-    (testing "an in-process caller is not reported as an API entry"
-      (is (= :in-process (get-in bare [:entry :kind])))
-      (is (= {:status :absent :reason :issuer-not-supplied} (get-in bare [:entry :caller]))))))
-
 (deftest not-exercised-record-projects-as-not-exercised
   (let [dir (temp-dir)
-        ref (direct-entry! dir "direct" (at 0) {})
+        ;; Historical record shape only. DIR-1 removed the direct producer.
+        ref (store/write-decision! dir {:run-id "direct" :startedAt (at 0)}
+                                   {:status :not-exercised :task "M-asked"}
+                                   {:status :not-exercised :path :direct-task :task "M-asked"})
         out (facts/selection-facts-for-record (store/read-reference ref) (:path ref) snap {})
         why {"not-recomputable" "selection not exercised: direct-task"}
         kept #{"kind" "policyGScale" "openMissions" "openExcursions" "openTickets"}]
