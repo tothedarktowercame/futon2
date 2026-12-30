@@ -1,7 +1,7 @@
 (ns futon2.aif.wm.plan-turn
   "One reached plan turn with one lower result and its point message."
   (:require [clojure.java.io :as io]
-            [futon2.aif.load-identity :as identity]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-enaction :as enaction]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]
@@ -59,7 +59,7 @@
     (if-not (and (bytes? bytes)
                  (= reading (get-in lower [:write :table :reading])
                     (get-in lower [:after :reading]))
-                 (= (identity/sha256 bytes) (:content-sha256 reading)))
+                 (= (host/sha256 bytes) (:content-sha256 reading)))
       (ended lower {:reason :plan-pin-foreign-change})
       (let [after (assoc (:after lower) :bytes bytes)
             result (ascent/ascend catalogue before after lower)

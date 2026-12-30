@@ -1,0 +1,177 @@
+(ns futon2.aif.wm.closed-set-test
+  "Inspect source without loading the layer namespaces or running their effects."
+  (:require [clojure.java.io :as io]
+            [clojure.set :as set]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is]]
+            [clojure.tools.reader :as reader]
+            [clojure.tools.reader.reader-types :as rt]))
+
+(def entries
+  '[futon2.aif.wm.entry-choice
+    futon2.aif.wm.entry-field
+    futon2.aif.wm.plan-trial
+    futon2.aif.wm.plan-turn
+    futon2.aif.wm.lifecycle-hole-choice])
+
+(def allowed
+  '#{[futon2.aif.wm.lifecycle-hole-enaction futon2.aif.lifecycle-exits section-verdicts]
+     [futon2.aif.wm.entry-field futon3c.cascade.live-r1 item-r1]})
+
+(defn- root [lib]
+  (cond
+    (str/starts-with? (str lib) "futon2.aif.wm.") "src"
+    (str/starts-with? (str lib) "futon2.aif.generic.") "generic/src"))
+
+(defn- platform? [lib]
+  (boolean (re-find #"^(?:clojure|java|javax)\." (str lib))))
+
+(defn- specs [header]
+  (for [clause (drop 2 header)
+        :when (and (seq? clause) (#{:require :use} (first clause)))
+        spec (rest clause)]
+    (if (symbol? spec)
+      [spec {}]
+      [(first spec) (apply hash-map (rest spec))])))
+
+(defn- aliases [specs]
+  (into {} (for [[lib opts] specs, alias (keep opts [:as :as-alias])]
+             [alias lib])))
+
+(defn- forms [lib]
+  (let [file (io/file (root lib) (str (-> (str lib)
+                                          (str/replace "." "/")
+                                          (str/replace "-" "_")) ".clj"))
+        opts {:eof ::end :read-cond :allow :features #{:clj}}]
+    (with-open [r (io/reader file)]
+      (binding [reader/*read-eval* false]
+        (let [input (rt/indexing-push-back-reader r)
+              header (reader/read opts input)]
+          (binding [reader/*alias-map* (aliases (specs header))]
+            (loop [out [header]]
+              (let [form (reader/read opts input)]
+                (if (= ::end form) out (recur (conj out form)))))))))))
+
+(defn- literal [x]
+  (when (and (seq? x) (= 'quote (first x)) (= 2 (count x)) (symbol? (second x)))
+    (second x)))
+
+(defn- imported-classes [clauses]
+  (into (set (keys (ns-imports 'clojure.core)))
+        (for [clause clauses :when (= :import (first clause))
+              spec (rest clause)
+              class (if (symbol? spec)
+                      [(symbol (last (str/split (str spec) #"\.")))]
+                      (rest spec))]
+          class)))
+
+(defn- scan [from]
+  (let [[header & body] (forms from)
+        clauses (filter seq? (drop 2 header))
+        classes (imported-classes clauses)
+        specs (specs header)
+        aliases (aliases specs)
+        referred (into {} (for [[lib opts] specs, v (:refer opts) :when (symbol? v)]
+                            [v (symbol (str lib) (name v))]))
+        deps (atom #{})
+        edges (atom #{})
+        errors (atom [])
+        fail! #(swap! errors conj [from %1 %2])]
+    (letfn [(dependency! [lib]
+              (cond
+                (root lib) (swap! deps conj lib)
+                (or (platform? lib) (classes lib)) nil
+                :else (fail! :outside-namespace lib)))
+            (var! [sym]
+              (let [lib (symbol (namespace sym))
+                    edge [from lib (symbol (name sym))]]
+                (if (allowed edge)
+                  (swap! edges conj edge)
+                  (dependency! lib))))
+            (qualified [sym]
+              (if-let [prefix (namespace sym)]
+                (let [lib (symbol prefix)]
+                  (symbol (str (get aliases lib lib)) (name sym)))
+                (get referred sym)))
+            (lookup! [op args]
+              (let [target (literal (first args))]
+                (cond
+                  (#{'resolve 'requiring-resolve 'find-var} op)
+                  (if (and (= 1 (count args)) target (namespace target))
+                    (var! target)
+                    (fail! :nonliteral-lookup (cons op args)))
+
+                  (= 'ns-resolve op)
+                  (if (and (= 2 (count args)) target (literal (second args)))
+                    (var! (symbol (str target) (name (literal (second args)))))
+                    (fail! :nonliteral-lookup (cons op args)))
+
+                  (#{'require 'use 'find-ns 'the-ns 'ns-publics 'ns-interns 'ns-map
+                     'ns-aliases 'ns-refers 'ns-imports 'refer 'in-ns} op)
+                  (if (seq args)
+                    (doseq [arg args]
+                      (if-let [lib (literal arg)]
+                        (dependency! lib)
+                        (fail! :nonliteral-lookup (cons op args))))
+                    (fail! :nonliteral-lookup (cons op args)))
+
+                  :else (fail! :dynamic-loading (cons op args)))))
+            (walk! [form locals]
+              (when-let [tag (:tag (meta form))]
+                (when (symbol? tag) (walk! tag locals)))
+              (cond
+                (symbol? form)
+                (if-let [sym (qualified form)]
+                  (var! sym)
+                  (when (and (str/includes? (str form) ".")
+                             (not (str/starts-with? (str form) "."))
+                             (not (platform? form))
+                             (not (classes (symbol (str/replace (str form) #"\.$" "")))))
+                    (fail! :outside-symbol form)))
+
+                (seq? form)
+                (let [[head & args] form
+                      op (when (symbol? head)
+                           (let [sym (or (qualified head) head)]
+                             (when (or (nil? (namespace sym)) (= "clojure.core" (namespace sym)))
+                               (symbol (name sym)))))
+                      bindings (cond
+                                 (#{'defn 'defn- 'fn 'fn*} op) (first (filter vector? args))
+                                 (#{'let 'let* 'loop 'loop*} op) (take-nth 2 (first args)))
+                      locals (into locals (filter symbol? bindings))]
+                  (when (and (not (locals head))
+                             (#{'resolve 'requiring-resolve 'ns-resolve 'find-var 'require 'use
+                                'find-ns 'the-ns 'ns-publics 'ns-interns 'ns-map 'ns-aliases
+                                'ns-refers 'ns-imports 'refer 'in-ns 'load 'load-file
+                                'load-string 'eval 'intern 'import 'create-ns} op))
+                    (lookup! op args))
+                  (doseq [child form] (walk! child locals)))
+
+                (coll? form) (doseq [child form] (walk! child locals))))]
+      (when-not (= ['ns from] (vec (take 2 header)))
+        (fail! :wrong-namespace header))
+      (doseq [[lib opts] specs]
+        (if (and (some #(= [from lib] (subvec % 0 2)) allowed)
+                 (not-any? #(= :use (first %)) clauses))
+          (when-not (= #{:as} (set (keys opts)))
+            (fail! :outside-import [lib opts]))
+          (dependency! lib)))
+      (doseq [clause clauses :when (not (#{:require :use} (first clause)))]
+        (walk! clause #{}))
+      (doseq [form body] (walk! form #{}))
+      {:deps @deps :edges @edges :errors @errors})))
+
+(defn audit []
+  (loop [pending entries seen #{} edges #{} errors []]
+    (if-let [lib (first pending)]
+      (if (seen lib)
+        (recur (rest pending) seen edges errors)
+        (let [result (scan lib)]
+          (recur (concat (rest pending) (:deps result))
+                 (conj seen lib) (into edges (:edges result)) (into errors (:errors result)))))
+      {:namespaces seen :edges edges :errors errors})))
+
+(deftest closed-set
+  (let [{:keys [edges errors]} (audit)]
+    (is (empty? errors) (pr-str errors))
+    (is (= allowed edges) (str "Unused exceptions: " (set/difference allowed edges)))))

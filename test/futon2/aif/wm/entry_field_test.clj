@@ -2,7 +2,7 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.load-identity :as identity]
-            [futon2.aif.mission-registry :as registry]
+            [futon2.aif.wm.mission-files :as registry]
             [futon2.aif.wm.entry-field :as entry]
             [futon2.aif.wm.lifecycle-hole-table :as p1]))
 

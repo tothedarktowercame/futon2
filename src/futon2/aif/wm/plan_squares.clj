@@ -2,7 +2,7 @@
   "Read one plan catalogue from a pinned P1 table and its UTF-8 bytes."
   (:require [clojure.set :as set]
             [clojure.string :as str]
-            [futon2.aif.load-identity :as identity]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-hole-fit-lines :as fit]
             [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.plan-preference :as preference])
@@ -10,7 +10,7 @@
            [java.util Arrays]))
 
 (defn- fact [^bytes bytes [start end]]
-  {:sha256 (identity/sha256 (Arrays/copyOfRange bytes (int start) (int end)))
+  {:sha256 (host/sha256 (Arrays/copyOfRange bytes (int start) (int end)))
    :length (- end start)})
 
 (defn- project-square
@@ -41,7 +41,7 @@
                   number (:line line)]
               (if (= :fit (:status status))
                 (let [raw (get raw-lines (dec number))
-                      id (identity/sha256 (.getBytes ^String raw StandardCharsets/UTF_8))
+                      id (host/sha256 (.getBytes ^String raw StandardCharsets/UTF_8))
                       yield (fit/statement-span bytes (rows (:hole-id line)))
                       square (project-square line facts held resolve yield settings)]
                   (if (= :refused (:status square))
@@ -84,7 +84,7 @@
   Scores on this catalogue belong to the reduced model."
   [table ^bytes bytes fits settings]
   (let [wanted (preference/wanted-set table bytes)
-        sha (identity/sha256 bytes)
+        sha (host/sha256 bytes)
         reading (:reading table)
         pin {:commit (:commit table) :path (:path reading) :sha256 sha :reading reading}]
     (cond

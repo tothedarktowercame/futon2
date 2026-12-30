@@ -1,8 +1,9 @@
 (ns futon2.aif.wm.entry-field
   "Read the entire mission field through eligibility, without selecting a mission."
   (:require [clojure.string :as str]
-            [futon2.aif.load-identity :as identity]
-            [futon2.aif.mission-registry :as registry]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.mission-files :as missions]
+            [futon2.aif.wm.store-graph :as store]
             [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.mission-candidates :as candidates]
             [futon2.aif.wm.mission-field :as field]))
@@ -69,7 +70,7 @@
         table (p1/read-hole-table {:path path :text text})]
     (if (:reading table)
       table
-      (assoc table :reading {:path path :content-sha256 (identity/sha256 (.getBytes text "UTF-8"))}))))
+      (assoc table :reading {:path path :content-sha256 (host/sha256 (.getBytes text "UTF-8"))}))))
 
 (defn- capture [ask records]
   (fn [query]
@@ -105,10 +106,10 @@
 (defn- r1-readers []
   ;; As in outer-select/selection-r1-of, futon3c is supplied by the host.
   (try
-    {:read-graph (requiring-resolve 'futon3c.cascade.store-links/read-graph)
-     :ask (requiring-resolve 'futon3c.cascade.store-links/http-ask)
+    {:read-graph store/read-graph
+     :ask store/http-ask
      :item-r1 (requiring-resolve 'futon3c.cascade.live-r1/item-r1)
-     :clusion-id (requiring-resolve 'futon3c.arxana.records/clusion-id)}
+     :clusion-id host/clusion-id}
     (catch java.io.FileNotFoundException e
       (throw (ex-info "R1 is unavailable" {:kind :r1-unavailable} e)))))
 
@@ -128,8 +129,8 @@
   the P1 read because breadcrumbs can supply their missing work."
   []
   (try
-    (let [missions (registry/load-missions-from-files registry/default-code-root)
-          stored (registry/load-missions)
+    (let [missions (missions/load-missions-from-files missions/default-code-root)
+          stored (missions/load-missions)
           projected (field/project-field missions stored)]
       (if (= :refused (:status projected))
         projected

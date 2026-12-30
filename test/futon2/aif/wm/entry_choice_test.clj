@@ -7,12 +7,12 @@
             [futon2.aif.progress-read]
             [futon2.aif.token-belief-predecessor]
             [futon2.aif.mission-registry :as registry]
-            [futon2.aif.substrate :as substrate]
+            [futon2.aif.wm.mission-files :as missions]
             [futon2.aif.wm.mission-field :as mission-field]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-select :as outer]
-            [futon2.aif.task-execution-evidence :as evidence]
+            [futon2.aif.wm.host-reads :as evidence]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.wm.entry-choice :as choice]
             [futon2.aif.wm.entry-field :as field]))
@@ -154,8 +154,8 @@
       (io/make-parents file)
       (spit file "# Stale\n\nStatus: ACTIVE\n\n- [ ] residual work\n")
       (with-redefs-fn
-        {#'registry/default-code-root (str root)
-         #'substrate/entities-by-type (fn [& _] (if @store [@store] []))
+        {#'missions/default-code-root (str root)
+         #'missions/entities (fn [& _] (if @store [@store] []))
          #'registry/*mission-writer* (fn [doc & _] (reset! store doc))
          #'field/read-graph (constantly {:status :ok :readings {}})
          #'evidence/observe-repo-head (constantly {:head "fixture-head"})

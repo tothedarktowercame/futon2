@@ -1,8 +1,8 @@
 (ns futon2.aif.wm.entry-choice
   "DIR-1. Only a choice produced from this invocation's field can reach C3c."
   (:require [clojure.java.io :as io]
-            [futon2.aif.mission-registry :as registry]
-            [futon2.aif.task-execution-evidence :as evidence]
+            [futon2.aif.wm.mission-files :as missions]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.entry-field :as field]))
 
 (defn- refusal [detail]
@@ -50,8 +50,8 @@
                    (if (= :ok (:status checked))
                      (assoc checked :choice choice)
                      checked)))
-        repo (io/file registry/default-code-root "futon0")]
+        repo (io/file missions/default-code-root "futon0")]
     (assoc result :counts (field-counts field)
                   :stored-differs-ids (when-let [entries (:entries field)]
                                         (mapv :id (filter #(= :stored-differs (:tag %)) entries)))
-                  :futon0-sha (:head (evidence/observe-repo-head {} (str repo))))))
+                  :futon0-sha (:head (host/observe-repo-head {} (str repo))))))

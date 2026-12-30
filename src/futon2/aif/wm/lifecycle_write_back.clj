@@ -3,7 +3,7 @@
   passing attempt also fills the heading and records the witness."
   (:require [clojure.java.shell :as shell]
             [clojure.string :as str]
-            [futon2.aif.load-identity :as identity]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-context :as context]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
@@ -111,7 +111,7 @@
     (let [verified (try
                      (let [table (p1/read-hole-file (str path))]
                        (when (and (= :ok (:status table))
-                                  (= (identity/sha256 edited) (get-in table [:reading :content-sha256]))
+                                  (= (host/sha256 edited) (get-in table [:reading :content-sha256]))
                                   (= expected-rows (:holes table)))
                          table))
                      (catch Exception _ nil))]
@@ -153,7 +153,7 @@
           blob (when commit (git repo "show" (str commit ":" relative) :out-enc :bytes))
           bytes (Files/readAllBytes file)]
       (if (and (zero? (:exit blob -1)) (Arrays/equals bytes ^bytes (:out blob)))
-        (with-meta {:commit commit :reading {:path (str path) :content-sha256 (identity/sha256 bytes)}}
+        (with-meta {:commit commit :reading {:path (str path) :content-sha256 (host/sha256 bytes)}}
           {::text (String. bytes StandardCharsets/UTF_8)})
         (refusal :uncommitted-mission-file)))
     (refusal :not-in-repo)))
@@ -183,7 +183,7 @@
          (cond
            (nil? lock) (refusal :not-in-repo)
            (not (wait-for-index lock deadline)) (refusal :index-locked)
-           (and expected-sha (not= expected-sha (identity/sha256 (Files/readAllBytes file))))
+           (and expected-sha (not= expected-sha (host/sha256 (Files/readAllBytes file))))
            (refusal :file-changed)
            :else
            (let [{:keys [exit err]} (git repo "commit" "-m" message "--" relative)]
@@ -304,7 +304,7 @@
 (defn- span-error [^bytes pinned {:keys [start end sha256] :as span}]
   (cond
     (or (> end (alength pinned))
-        (not= sha256 (identity/sha256 (Arrays/copyOfRange pinned (int start) (int end)))))
+        (not= sha256 (host/sha256 (Arrays/copyOfRange pinned (int start) (int end)))))
     (refusal :span-digest-mismatch)
     (not (fit/resolve-span pinned span)) (refusal :span-not-unique-at-pin)))
 
@@ -314,7 +314,7 @@
     (if-not (zero? (:exit (git repo "merge-base" "--is-ancestor" commit head)))
       (refusal :pin-not-ancestor)
       (let [pinned (blob repo (assoc pin :path relative))]
-        (if (or (nil? pinned) (not= (:content-sha256 pin) (identity/sha256 pinned)))
+        (if (or (nil? pinned) (not= (:content-sha256 pin) (host/sha256 pinned)))
           (refusal :pin-sha-mismatch)
           (some (fn [{:keys [span] :as citation}]
                   (when-let [error (span-error pinned span)]
@@ -325,7 +325,7 @@
   (let [bytes (blob library pattern)]
     (cond
       (nil? bytes) (refusal :pattern-not-found)
-      (not= (:content-sha256 pattern) (identity/sha256 bytes)) (refusal :pattern-sha-mismatch))))
+      (not= (:content-sha256 pattern) (host/sha256 bytes)) (refusal :pattern-sha-mismatch))))
 
 (defn- prepare-fit! [repo-dir path library line hole-id]
   (let [reading (committed-reading repo-dir path)]
@@ -339,7 +339,7 @@
             parsed (assoc (lines/parse-fit-line line) :hole-id hole-id :path (str path))
             fields (:fields parsed)]
         (cond
-          (not= (get-in reading [:reading :content-sha256]) (identity/sha256 original)) (refusal :file-changed)
+          (not= (get-in reading [:reading :content-sha256]) (host/sha256 original)) (refusal :file-changed)
           (= :refused (:status table)) table
           (= :refused (:status entries)) entries
           (and (seq entries) (neg? (compare (:at fields) (get-in (last entries) [:fields :at]))))
