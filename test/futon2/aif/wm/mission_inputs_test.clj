@@ -134,3 +134,92 @@
          (:refusal (inputs/giraffe-inputs [(order-row :a :ready) (order-row :a :held)] []))))
   (is (= [:duplicate-id "a"]
          (:refusal (inputs/giraffe-inputs [] [{:target :a} {:target :a}])))))
+
+(deftest reason-lines
+  ;; SelectionBenefitUnrealised.tag and total. The report partitions
+  ;; the account again, without changing its seven disposition counts.
+  (let [entries [{:id "a" :source pin :tag :admitted}
+                 {:id "b" :source pin :tag :refused :disposition :complete}
+                 {:id "c" :source pin :tag :refused :disposition :inactive}
+                 {:id "d" :source pin :tag :refused :disposition :draft}
+                 {:id "e" :source pin :tag :refused :disposition :open-mission-without-wants}
+                 {:id "f" :source pin :tag :refused :disposition :operator-gated}
+                 {:id "g" :source pin :tag :unread :reason :unknown-status}
+                 {:id "h" :source pin :tag :unread :reason :source-contract-not-conclusive}
+                 {:id "i" :source pin :tag :stored-differs}
+                 {:id "j" :source pin :tag :unread :reason :no-stored-record}
+                 {:id "k" :source pin :tag :unread :reason :invalid-pin}
+                 {:id "l" :source pin :tag :unread :reason :p1-pin-mismatch}
+                 {:id "m" :source pin :tag :refused :reason :p1-source-mismatch}
+                 {:id "n" :source pin :tag :unread :reason :breadcrumbs-all-filled}
+                 {:id "o" :source pin :tag :unread :reason :invented}
+                 {:id "p" :source pin :tag :missing-source :stored {:source pin}}
+                 {:id "q" :source pin :tag :admitted}
+                 {:id "r" :source pin :tag :unread :reason :unknown-status}]
+        field {:status :ok :entries (vec (reverse entries)) :links {"a" (reading "x")}}
+        assembled (inputs/assemble "root" field (inputs/giraffe-inputs [] []))
+        report (:outside-lean-record assembled)
+        lines (:dispositions report)]
+    (is (= [1 0 15 1 0 1 0] (:counts report)))
+    (is (= {:count 1 :reasons {:single {:count 1 :ids ["a"]}}} (:candidate lines)))
+    (is (= {:count 5 :reasons {:complete {:count 1 :ids ["b"]}
+                               :inactive {:count 1 :ids ["c"]}
+                               :draft {:count 1 :ids ["d"]}
+                               :open-mission-without-wants {:count 1 :ids ["e"]}
+                               :operator-gated {:count 1 :ids ["f"]}}}
+           (:out-of-scope lines)))
+    (is (= {:count 3 :reasons {:unknown-status {:count 2 :ids ["g" "r"]}
+                               :source-contract-not-conclusive {:count 1 :ids ["h"]}}}
+           (:reader-failures report)))
+    (is (= {:count 7 :reasons {:stored-differs {:count 1 :ids ["i"]}
+                               :no-stored-record {:count 1 :ids ["j"]}
+                               :invalid-pin {:count 1 :ids ["k"]}
+                               :p1-pin-mismatch {:count 1 :ids ["l"]}
+                               :p1-source-mismatch {:count 1 :ids ["m"]}
+                               :breadcrumbs-all-filled {:count 1 :ids ["n"]}
+                               :invented {:count 1 :ids ["o"]}}}
+           (:unruled report)))
+    (is (= {:count 1 :reasons {:missing-source {:count 1 :ids ["p"]}}} (:unpinned lines)))
+    (is (= {:count 1 :reasons {:no-benefit-stated {:count 1 :ids ["q"]}}}
+           (:no-benefit-stated lines)))
+    (is (= 18 (reduce + (map :count (concat (vals lines) [(:reader-failures report)
+                                                         (:unruled report)])))))
+    (is (= ["a" "b" "c" "d" "e" "f" "g" "h" "i" "j" "k" "l" "m" "n" "o" "p" "q" "r"]
+           (sort (mapcat :ids (mapcat (comp vals :reasons)
+                                      (concat (vals lines) [(:reader-failures report)
+                                                           (:unruled report)]))))))))
+
+(deftest account-conservation
+  ;; SelectionMissionField.check. An account with duplicate, missing
+  ;; or unexpected IDs cannot be used to produce reporting lines.
+  (let [entries [(entry-row "a")]
+        a {:row {:id "a" :kind [:single "x"]} :status :candidate}
+        b (assoc-in a [:row :id] "b")]
+    (is (= {:refusal [:duplicate "a"]} (inputs/disposition-report entries [a a])))
+    (is (= {:refusal [:duplicate "a"]} (inputs/disposition-report (concat entries entries) [a])))
+    (is (= {:refusal [:missing "a"]} (inputs/disposition-report entries [])))
+    (is (= {:refusal [:unexpected "b"]} (inputs/disposition-report entries [a b])))))
+
+(deftest stored-path-is-not-a-pin
+  ;; SelectionMissionField.dispose. The stored source is not a file reading.
+  (let [stored {:id "a" :tag :missing-source :source pin :stored {:source pin}}
+        field {:status :ok :entries [stored]}
+        {:keys [pub roster stated]} (:inputs (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))]
+    (is (= ["a"] (:candidates pub)))
+    (is (= [] (:sources pub)))
+    (is (nil? (:pin (first roster))))
+    (is (= :unpinned (get-in (menu/dispose pub roster stated) [:account 0 :status])))
+    (is (= (digest "[[\"a\" nil nil]]") (get-in pub [:ref :sha256])))))
+
+(deftest complete-is-not-delivered
+  ;; SelectionBenefitUnrealised.held. A complete mission does not make
+  ;; its named benefit available, even with a filled hole table.
+  (let [field {:status :ok
+               :entries [(assoc (entry-row "a") :tag :refused :disposition :complete)
+                         (entry-row "b")]
+               :links {"a" (reading "x") "b" (reading "x")}
+               :input-tables {"a" {:status :ok :holes [{:scope :in-scope :typing {:kind :filled}}]}}}
+        {:keys [pub roster stated]} (:inputs (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))]
+    (is (false? (:delivered (first roster))))
+    (is (false? (stated "x")))
+    (is (= [:out-of-scope :candidate] (mapv :status (:account (menu/dispose pub roster stated)))))))

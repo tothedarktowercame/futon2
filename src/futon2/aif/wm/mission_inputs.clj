@@ -32,6 +32,10 @@
            :read candidates/needs-reading}
    :delivered {:reason "Filled in-scope holes stand in for an owner's delivery report."
                :read candidates/delivered-reading}
+   :stated {:reason "no source for benefit realisation; complete is not delivered"
+            :value (constantly false)}
+   :class-preference {:reason "Use CascadeCoApplyG.classKernel 1 until a live preference is supplied."
+                      :value [11/23 7/23 1/23 1/23 3/23]}
    :held {:reason "A held mission cannot start." :value :not-ready}
    :missing-count {:reason "No count is available for a nil unblocks or cone." :value 0}
    :rank {:reason "Priority position stands in for an explicit mission rank."
@@ -45,10 +49,6 @@
                  :value 1}
    :budget {:reason "Pending the unit 18 work bound." :value 74943}
    :started {:reason "A start is provisionally a pending report under the 3/4 kernel."}})
-
-(def class-preference
-  "CascadeCoApplyG.classKernel 1 and CTauClassPreference.terminalPreference."
-  [11/23 7/23 1/23 1/23 3/23])
 
 (defn- refuse! [cause]
   (throw (ex-info "Mission input refused" {:refusal cause})))
@@ -167,8 +167,9 @@
                         (when (.next result) (.getBytes result 1))))))
     {:refusal [:missing-run giraffe-root]}))
 
-(defn- pin [{:keys [source]}]
-  (when (and (not (str/blank? (:path source))) (not (str/blank? (:sha256 source))))
+(defn- pin [{:keys [tag source]}]
+  (when (and (not= :missing-source tag)
+             (not (str/blank? (:path source))) (not (str/blank? (:sha256 source))))
     (select-keys source [:path :sha256])))
 
 (defn publication
@@ -176,7 +177,11 @@
    missions outside scope. Use a provisional reference over sorted triples."
   [code-root entries]
   (let [ordered (menu/sorted entries)
-        triples (mapv (fn [{:keys [id source]}] [id (:path source) (:sha256 source)]) ordered)]
+        triples (mapv (fn [{:keys [id tag source]}]
+                        (if (= :missing-source tag)
+                          [id nil nil]
+                          [id (:path source) (:sha256 source)]))
+                      ordered)]
     {:ref {:path code-root :sha256 (host/sha256 (.getBytes (pr-str triples) StandardCharsets/UTF_8))}
      :candidates (mapv :id ordered)
      :sources (vec (for [entry ordered :let [p (pin entry)] :when p] [(:id entry) p]))}))
@@ -203,7 +208,8 @@
      :kind (kind names) :link (when (= 1 (count names)) (first names))
      :in-scope ((get-in provisional [:in-scope :read]) entry)
      :needs ((get-in provisional [:needs :read]) entry)
-     :delivered ((get-in provisional [:delivered :read]) (get-in field [:input-tables id]))
+     :delivered (and (not= :complete (:disposition entry))
+                     ((get-in provisional [:delivered :read]) (get-in field [:input-tables id])))
      :facts (:facts order) :rank (:rank priority) :pass-rank (:pass-rank priority)
      :extra (get-in provisional [:flags :value]) :reach (get-in provisional [:reach :value])}))
 
@@ -224,6 +230,58 @@
                             [(menu/target index) (get-in priority [(:id row) :relation])])
                           rows))))
 
+(def ^:private dispositions
+  [:candidate :delivered :out-of-scope :unpinned :waiting :no-benefit-stated :benefit-realised])
+
+(defn- report-line
+  "Keep the Lean disposition, with reader failures and unruled cases
+   assigned their own reporting lines. Each entry has exactly one home."
+  [{:keys [tag reason disposition]} {:keys [row status]}]
+  (let [line (nth dispositions (menu/tag status))]
+    (cond
+      (= tag :missing-source) [line :missing-source]
+      (and (= tag :unread) (#{:unknown-status :source-contract-not-conclusive} reason))
+      [:reader-failures reason]
+      (and (= tag :refused)
+           (#{:complete :inactive :draft :open-mission-without-wants :operator-gated} disposition))
+      [line disposition]
+      (or (not= tag :admitted) reason) [:unruled (or reason disposition tag)]
+      :else
+      [line (case line
+              :candidate (first (:kind row))
+              :delivered :filled-in-scope-holes
+              :unpinned :missing-pin
+              :out-of-scope :unruled
+              status)])))
+
+(defn disposition-report
+  "SelectionBenefitUnrealised.tag and total supply the seven counts.
+   The reporting lines partition the published IDs by reason. Check
+   conservation before indexing either input or returning a report."
+  [entries account]
+  (let [published (menu/sort-ids (map :id entries))
+        accounted (menu/sort-ids (map #(get-in % [:row :id]) account))]
+    (if-let [cause (menu/check published accounted)]
+      {:refusal cause}
+      (let [by-id (into {} (map (juxt :id identity)) entries)
+            grouped (group-by #(report-line (by-id (get-in % [:row :id])) %) account)
+            empty-line {:count 0 :reasons {}}
+            lines (reduce-kv
+                   (fn [lines [line reason] members]
+                     (let [ids (vec (menu/sort-ids (map #(get-in % [:row :id]) members)))]
+                       (-> lines
+                           (update-in [line :count] + (count ids))
+                           (assoc-in [line :reasons reason] {:count (count ids) :ids ids}))))
+                   (zipmap (conj dispositions :reader-failures :unruled) (repeat empty-line))
+                   grouped)
+            reported (mapcat :ids (mapcat (comp vals :reasons) (vals lines)))]
+        (if-let [cause (menu/check published (menu/sort-ids reported))]
+          {:refusal cause}
+          {:counts (menu/counts account)
+           :dispositions (select-keys lines dispositions)
+           :reader-failures (:reader-failures lines)
+           :unruled (:unruled lines)})))))
+
 (defn assemble
   "Assemble the live input without scoring. The stated predicate and the
    empty belief store are supplied independently of the edge readings.
@@ -235,18 +293,21 @@
     :else
     (let [pub (publication code-root (:entries field))
           roster (mapv #(mission-row % field giraffe) (:entries field))
-          stated (constantly false)
-          disposed (menu/dispose pub roster stated)]
-      (if (:refusal disposed)
-        disposed
+          stated (get-in provisional [:stated :value])
+          disposed (menu/dispose pub roster stated)
+          report (or (:refusal disposed)
+                     (disposition-report (:entries field) (:account disposed)))]
+      (if-let [cause (or (:refusal disposed) (:refusal report))]
+        {:refusal cause}
         (let [relations (target-relations (:account disposed) (:priority giraffe))]
           {:inputs {:pub pub :roster roster :stated stated
                     :store (constantly nil) :promised (constantly false)
                     :focus (get-in provisional [:focus :value])
                     :relation (fn [_ target] (relations target))
-                    :preference class-preference
+                    :preference (get-in provisional [:class-preference :value])
                     :temperature (get-in provisional [:temperature :value])
                     :budget (get-in provisional [:budget :value]) :draw nil}
+           :outside-lean-record report
            :benefit-differences (benefit-differences field)
            :relations relations})))))
 
