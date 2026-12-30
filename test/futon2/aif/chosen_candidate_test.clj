@@ -12,7 +12,7 @@
   (the enactment is the chosen candidate).
 
   Nothing is flown here: the run record of test 1 is read from disk, and the
-  rest is fixture data through the same three functions the flight uses."
+  rest is fixture data through the run-record writer and enactment."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
@@ -42,13 +42,10 @@
 (deftest the-live-run-record-is-unmoved-by-this-change
   (is (= (:sha256 live-run-record) (sha256-file (:path live-run-record)))
       "the pin is the file at this sha, not whatever is at that path")
-  (let [record (edn/read-string {:default (fn [_ v] v)} (slurp (:path live-run-record)))
-        summary (fr/record-summary "M-autoclock-in" "click-1" record)]
+  (let [record (edn/read-string {:default (fn [_ v] v)} (slurp (:path live-run-record)))]
     (testing "on this record the law's candidate and the chosen summary agree"
       (is (= :C1 (get-in record [:decision :selection-law :candidate])))
       (is (= :C1 (get-in record [:decision :chosen :candidate]))))
-    (testing "record-summary passes that candidate through unchanged"
-      (is (= :C1 (get-in summary [:chosen :candidate]))))
     (testing "and it carries no :id: this record was written before the change"
       (is (not (contains? (get-in record [:decision :chosen]) :id))))))
 
@@ -78,14 +75,13 @@
 
 (defn- summary-for
   "The chosen summary a decision with ACTION-ID and LAW-CANDIDATE produces,
-  through the run record's writer and the flight's reader."
+  through the run record's writer."
   [action-id law-candidate]
   (let [decision (cond-> {:action {:id action-id :cascade-id law-candidate :target "M-t"
                                    :precedence [{:id :p/b}]
                                    :construction-receipt {:kind :fixture}}}
-                   law-candidate (assoc :selection-law {:candidate law-candidate}))
-        record {:decision {:chosen (runner/chosen-summary decision)}}]
-    (get (fr/record-summary "M-t" "click-1" record) :chosen)))
+                   law-candidate (assoc :selection-law {:candidate law-candidate}))]
+    (runner/chosen-summary decision)))
 
 (deftest the-selection-laws-candidate-reaches-the-enactment
   (testing "cascade-id :cas/b, action :id :act/other — the wire test's bad case"

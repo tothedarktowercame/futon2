@@ -59,7 +59,12 @@
         stage (carry/stage init (carry/domain-inputs [problem]) nil
                            {:occurrence-id "selection-a"
                             :observation-initialization {target {:policy initialization/disabled}}})
-        receipt (predecessor/input-receipt stage (predecessor/inspect-trace nil) admission nil)
+        inspection {:scope :previous-trace-only
+                    :identity {}
+                    :candidates (mapv (fn [path] {:path path :status :absent :record nil
+                                                  :sha256 (evidence/value-digest nil)})
+                                      predecessor/candidate-paths)}
+        receipt (predecessor/input-receipt stage inspection admission nil)
         initial-id (evidence/value-digest ["initial" start-sha initial-observation])
         previous {:basis :declared-initialization :trajectory-start? true
                   :record receipt :stage stage :initialization-authority (:initialization receipt)
@@ -199,7 +204,7 @@
                                (assoc-in next-previous [:consumed-at :click-id] "failed")
                                attempt (:check attempt)))))))
           (testing "receipt annotation never changes the q consumed by selection"
-            (let [inspection (predecessor/inspect-trace {:temporal-previous next-previous :temporal-enactment b})
+            (let [inspection (assoc (:inspection receipt) :temporal-previous next-previous :temporal-enactment b)
                   annotated (predecessor/input-receipt stage inspection admission nil)]
               (is (= input-b (:temporal-input annotated)))
               (is (= (:continuation-belief receipt) (:continuation-belief annotated)))

@@ -9,7 +9,6 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-feedback :as feedback]
             [futon2.aif.cascade-revision]
-            [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.learning-trial :as learning-trial]
             [futon2.aif.learning-trial-ledger]
@@ -68,16 +67,6 @@
     (let [c (chosen bad)]
       (is (not (contains? c :precedence)))
       (is (held? (:precedence-finding c))))))
-
-(deftest flight-click-summary-shares-the-chosen-precedence
-  (let [{:keys [want legacy bad]} (shapes)
-        chosen #(:chosen (flight-runner/click-summary
-                          "M-test" "run-1"
-                          {:checkpoints {:selection {:judgment {:controller-decision {:action %}}}}}))]
-    (is (= ids (:precedence (chosen want))))
-    (is (= ids (:precedence (chosen legacy))))
-    (is (= (runner/chosen-precedence want) (select-keys (chosen want) [:precedence])))
-    (is (held? (:precedence-finding (chosen bad))))))
 
 (defn- surprise-root []
   (let [root (.toFile (Files/createTempDirectory "s3-surprise" (make-array FileAttribute 0)))

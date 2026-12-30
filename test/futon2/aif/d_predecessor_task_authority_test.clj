@@ -481,7 +481,7 @@
                                         (assoc-in jobs ["author-job" :result]
                                                   (str "FULL_LOOP_AUTHOR: DONE " (git! repo "rev-parse" "HEAD")))))))))))
 
-(deftest trace-to-admission-reader-preserves-authority-scope
+(deftest retained-task-context-preserves-authority-scope
   (with-artifact
     (fn [{:keys [inputs expected jobs root repo]}]
       (task/produce! root inputs expected jobs)
@@ -493,11 +493,11 @@
                    :prospective-prior {:universe (:universe expected)}
                    :prospective-carry {:universe (:universe expected)}}]
         (with-redefs [task/default-root root task/agency-job jobs]
-          (let [inspection (predecessor/inspect-trace retained)
+          (let [inspection {:task-context (:d-task-context retained)}
                 input (predecessor/input-receipt stage inspection)]
             (is (= :admitted (get-in input [:carry-admission :status])))
             (is (= :executed-with-artifacts (get-in input [:carry-admission :authority :scope :certifies])))
-            (is (predecessor/valid-input? input stage))
+            (is (= (:d-task-context retained) (get-in input [:inspection :task-context])))
             (is (= :not-wired (:conditioning-status input)))
             (is (= [] (:observation-updates input)))
             (is (= {#{} 1} (:continuation-belief input)))))))))

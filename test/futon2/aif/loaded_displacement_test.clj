@@ -9,7 +9,6 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.c-vector]
-            [futon2.aif.flight-runner :as fr]
             [futon2.aif.full-loop-cohort]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.held-out-observations]
@@ -103,19 +102,3 @@
     (is (contains? r 'futon2.aif.policy-depth))
     (is (contains? check :namespaces) "the existing report is unchanged")
     (is (not= :drift (:runner/source-check check)))))
-
-(deftest the-flight-reads-it
-  (let [displaced {'futon2.aif.decision-gate {:status :displaced :mismatched 4 :of 9}
-                   'futon2.aif.flight {:status :current :of 30}}
-        record {:runner/source {:loaded-displacement displaced} :route []}]
-    (is (= {:checked 2 :displaced-count 1 :displaced ['futon2.aif.decision-gate]}
-           (:displacement (fr/record-summary "M" "c1" record))))
-    (is (= {:absent :no-loaded-displacement-on-run-record}
-           (:displacement (fr/record-summary "M" "c1" {:route []}))))
-    (let [dir (java.nio.file.Files/createTempDirectory "ld-runs" (make-array java.nio.file.attribute.FileAttribute 0))
-          f (io/file (str dir) "tick-run-record-r1.edn")]
-      (is (= :no-run-record (:absent (fr/latest-displacement (str dir)))))
-      (spit f (pr-str (assoc record :run/id "r1" :startedAt "2026-09-26T03:00:00Z")))
-      (is (= {:from-run-record "r1" :started-at "2026-09-26T03:00:00Z"
-              :checked 2 :displaced-count 1 :displaced ['futon2.aif.decision-gate]}
-             (fr/latest-displacement (str dir)))))))
