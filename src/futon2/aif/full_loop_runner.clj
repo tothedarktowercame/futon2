@@ -925,9 +925,7 @@
   declared order, read through learning-trial/pattern-ids-of (a want
   cascade's co-apply map or a legacy vector). An action whose precedence
   cannot be read records no :precedence and names why under
-  :precedence-finding (the typed absent/held value), never []. Shared by
-  chosen-summary and flight-runner's in-process click summary, the two
-  writers of a click's :chosen (shot 4, box S3)."
+  :precedence-finding (the typed absent/held value), never []."
   [action]
   (let [r (learning-trial/pattern-ids-of (:precedence action))]
     (if (= :present (:status r))
@@ -943,8 +941,7 @@
   policy's id from choice-facts/facts (its :cascade-id, the id the want
   entry is bound by). A want decision whose facts are absent writes them
   under :candidate-finding, never under :candidate, so no reader takes the
-  absence for an id. A judge's law with no :candidate adds nothing. Shared
-  by chosen-summary and flight-runner/click-summary (shot 5, S1 part 2a)."
+  absence for an id. A judge's law with no :candidate adds nothing."
   [decision]
   (let [facts (choice-facts/facts decision)]
     (cond
@@ -1303,9 +1300,8 @@
       (assoc :error-data (select-keys refusal held-refusal-retained-keys)))))
 
 (defn- run-record-failure
-  "WM-CLICK-REASON-I: the failure a click closed on, for its run record, so
-  the flight's click entry can say why (record-summary reads only the run
-  record). Read from the close map (RESULT's :data, as the close catch
+  "WM-CLICK-REASON-I: the failure a click closed on, for its run record.
+  Read from the close map (RESULT's :data, as the close catch
   writes it: :failure-kind :failure-stage :error :cause :error-data), as
   {:kind :stage :error :cause :detail}; {:absent :no-failure} when the close carries
   no failure kind. A close no exception reached has no cause to give."

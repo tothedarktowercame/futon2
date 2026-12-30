@@ -1,12 +1,11 @@
 (ns futon2.aif.flight-driver-test
-  "Inspection and readings for a supplied choice.
-  kimi-1 never answers. The plan is pinned on M-futon-seams at futon3c
-  20959e4f (after the ARGUE -> DOCUMENT retraction) with its lifecycle at
-  d74a7c5a."
+  "Read-only inspection of an operator-supplied target."
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.flight-driver :as fd]
             [futon2.aif.flight-runner :as fr]
+            [futon2.aif.mission-criteria :as criteria]
+            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.observation-checks :as checks])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
@@ -47,32 +46,33 @@
                         (fd/main* ["--chosen-target" "M-futon-seams" "--repo" "futon3c" "--path" "p"]
                                   {:load-sources (constantly {})}))))
 
-(deftest record-summary-reads-the-run-record
-  (is (= {:click-id "r1" :chosen {:candidate :C1 :precedence [:p/a]} :unreached-wants [{:token :x :reason :no-producer}]
-          :outcome {:absent :no-terminal-outcome-on-run-record}
-          :displacement {:absent :no-loaded-displacement-on-run-record}
-          :failure {:absent :failure-not-on-run-record}}
-         (fr/record-summary "M" "r1" {:decision {:chosen {:target "M" :candidate :C1 :precedence [:p/a]
-                                                            :unreached-wants [{:token :x :reason :no-producer}]}
-                                                  :abstention {:status :not-abstained}}})))
-  (is (= :no-constructed-candidate
-         (get-in (fr/record-summary "M" "r2" {:decision {:chosen {:status :absent}
-                                                          :abstention {:status :abstained
-                                                                       :targets [{:target "M" :kind :no-constructed-candidate
-                                                                                  :missing :construction}]}}})
-                 [:abstention :kind])))
-  (is (= :run-record-missing (get-in (fr/record-summary "M" "r3" nil) [:abstention :kind]))))
+(deftest read-publication-refuses-before-sources-or-seats
+  (let [calls (atom [])
+        unexpected (fn [& _]
+                     (swap! calls conj :called)
+                     (throw (ex-info "Unexpected inspection dependency" {:reason :unexpected-call})))
+        args ["--chosen-target" "M-futon-seams" "--seat" "kimi-6" "--repo" "futon3c"
+              "--path" "holes/missions/M-futon-seams.md" "--store" (store) "--read"]]
+    (with-redefs [fr/agency-answer-fn unexpected runner/dispatch! unexpected]
+      (is (= :read-publication-removed
+             (try (fd/main* args {:load-sources unexpected})
+                  (catch clojure.lang.ExceptionInfo e (:reason (ex-data e))))))
+      (is (empty? @calls)))))
 
-(deftest read-runs-the-read-step-only
-  ;; --read asks for readings and publishes them; it never flies
-  (let [reads (atom 0)]
-    (with-redefs [fd/read-only! (fn [_ planned] (swap! reads inc) {:read-for (:flight-id planned)})]
-      (let [r (fd/main* ["--chosen-target" "M-futon-seams" "--seat" "kimi-6" "--repo" "futon3c"
-                         "--path" "holes/missions/M-futon-seams.md" "--store" (store) "--read"]
-                        {:load-sources (constantly {:beta-by-context {:WM {:beta 1}}})})]
-        (is (= 1 @reads))
-        (is (not (contains? r :ran)))
-        (is (string? (get-in r [:read :read-for])))))))
+(deftest inspection-does-not-touch-the-store
+  (let [dir (java.io.File. (store))
+        before (.lastModified dir)
+        args ["--chosen-target" "M-futon-seams" "--seat" "kimi-6" "--repo" "futon3c"
+              "--path" "holes/missions/M-futon-seams.md" "--store" (str dir)]]
+    (with-redefs [criteria/read-mission (fn [& _] mission-text)
+                  fr/agency-answer-fn (fn [& _] (throw (AssertionError.)))
+                  runner/dispatch! (fn [& _] (throw (AssertionError.)))]
+      (let [result (fd/main* args {:load-sources (constantly {:beta-by-context {:WM {:beta 1}}})})]
+        (is (= :operator-supplied (get-in result [:plan :placement :target-source])))
+        (is (not (contains? result :read)))
+        (is (not (contains? (:plan result) :serving-jvm-displacement)))
+        (is (empty? (.listFiles dir)))
+        (is (= before (.lastModified dir)))))))
 
 (deftest the-flags-reach-the-plan-and-absences-are-typed
   (let [base ["--chosen-target" "M-futon-seams" "--seat" "kimi-6" "--repo" "futon3c"

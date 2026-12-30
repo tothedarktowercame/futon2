@@ -554,18 +554,16 @@
                          :unreached-wants (vec unreached-wants)
                          :progress? (boolean (seq moved))}
                   abstention (assoc :abstention (select-keys abstention [:kind :missing :declines :status :detail]))
-                  ;; WM-CAST-I: the click's selection and close kind
-                  ;; (record-summary) and the cast it was sent with
-                  ;; (http-click-fn), as the click function gave them
+                  ;; Preserve the selection and close fields supplied by the caller.
                   (:chosen click) (assoc :chosen (:chosen click))
                   (contains? click :outcome) (assoc :outcome (:outcome click))
-                  ;; WM-CLICK-REASON-I: why the click closed (record-summary)
+                  ;; WM-CLICK-REASON-I: why the click closed
                   (contains? click :failure) (assoc :failure (:failure click))
                   (contains? click :cast) (assoc :cast (:cast click))
                   pre-empted-by (assoc :pre-empted-by pre-empted-by)
                   (contains? click :click-state) (assoc :click-state (:click-state click))
                   ;; RUNNER-DRIFT-I: the serving JVM's displaced namespaces
-                  ;; when the click ran (record-summary)
+                  ;; when the click ran
                   (contains? click :displacement) (assoc :displacement (:displacement click))))
         (update :carried-wants #(vec (distinct (concat % (map :token unreached-wants)))))
         (update :needs #(cond-> % (:missing abstention)

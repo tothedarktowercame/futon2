@@ -1,9 +1,7 @@
 (ns futon2.aif.flight-runner
   "Flight record readers, observation and interpretation adapters."
   (:import [java.util.concurrent Executors])
-  (:require [babashka.http-client]
-            [cheshire.core]
-            [clojure.edn]
+  (:require [clojure.edn]
             [clojure.java.io :as io]
             [clojure.pprint]
             [clojure.string :as str]
@@ -20,42 +18,10 @@
             [futon2.aif.temporal-input :as temporal]
             [futon2.aif.temporal-update :as temporal-update]
             [futon2.aif.zeta-posterior :as zeta]
-            [futon2.aif.loaded-displacement :as displacement]
-            [futon2.aif.interpretation-evidence]
-            [futon2.aif.mission-criteria :as criteria]
             [futon2.aif.mission-reading :as reading]
-            [futon2.aif.served-by-reading :as served]
             [futon2.aif.want-interpretation :as wi]
             [futon2.aif.wm.cascade-decision :as wm-cd]
             [futon2.aif.wm.construction-inputs :as wm-inputs]))
-
-(defn click-summary
-  "What the flight needs from one run's RESULT (run-opportunity-core!'s
-  map) for TARGET: the chosen plan's :unreached-wants, from the
-  construction receipt the chosen action carries; and, when the tick
-  abstained, the flight target's own decline from the abstention carrier
-  the run record is built from (D8, 97a84770)."
-  [target run-id result]
-  (let [decision (or (get-in result [:checkpoints :selection :judgment :controller-decision])
-                     (get-in result [:checkpoints :selection :judgment :decision]))
-        sorry (get-in result [:checkpoints :selection :sorry])
-        carrier (runner/abstention-carrier (or decision (:decision sorry))
-                                           (:dropped-candidates sorry))
-        action (:action decision)
-        mine (when (= :abstained (:status carrier))
-               (or (first (filter #(= target (:target %)) (:targets carrier)))
-                   {:kind :target-not-in-refusals :missing :refusal}))]
-    (cond-> {:click-id run-id
-             ;; WM-CHOSEN-CANDIDATE-I: the same shape full-loop-runner/
-             ;; chosen-summary writes on the run record — the selection law's
-             ;; :candidate, with the action's :id beside it.
-             :chosen (when (and action (= target (:target action)))
-                       (merge {:id (:id action)}
-                              (runner/chosen-precedence action)
-                              (runner/chosen-candidate decision)))
-             :unreached-wants (vec (when (= target (:target action))
-                                     (get-in action [:construction-receipt :unreached-wants])))}
-      mine (assoc :abstention mine))))
 
 (defn observe-fn
   "A flight observe function: check each want's locator. A refused check
@@ -460,79 +426,6 @@
                        (merge {:kind (:outcome a) :missing :interpretation}
                               (select-keys a [:want :request-id :seat :job-id :state :refusal]))))}))))
 
-;; ---------------------------------------------------------------------------
-(defn- run-record-failure
-  "The click entry's :failure from a run RECORD (record-summary)."
-  [record]
-  (let [f (:failure record)]
-    (cond
-      (not (contains? record :failure)) {:absent :failure-not-on-run-record}
-      (:absent f) {:absent :no-failure-on-run-record}
-      :else {:kind (:kind f)
-             :stage (if (contains? f :stage) (:stage f) {:absent :stage-not-on-record})
-             :error (if (contains? f :error) (:error f) {:absent :error-not-on-record})
-             :cause (if (contains? f :cause) (:cause f) {:absent :cause-not-on-record})
-             :detail (if (contains? f :detail) (:detail f)
-                         {:absent :detail-not-on-record})})))
-
-(defn record-summary
-  "What the flight needs from a click's RUN RECORD (tick-run-record-<run-id>)
-  for TARGET: the chosen plan's :unreached-wants (the record's
-  [:decision :chosen], when it is this target's) and, when the tick
-  abstained, the target's own decline from [:decision :abstention]; and the
-  tick's close kind as :outcome, the :via of the route edge into
-  FULL_LOOP_CLOSE (held_out_observations' reading), else
-  {:absent :no-terminal-outcome-on-run-record} (WM-CAST-I); and why it
-  closed as :failure {:kind :stage :error :cause :detail}, from the record's
-  :failure (full-loop-runner run-record-failure, the close map's
-  :failure-kind :failure-stage :error :cause), each part typed absent when
-  the record lacks it (a cause on a record written before WM-CAUSE-ON-
-  RECORD-I), {:absent :no-failure-on-run-record} when the click closed
-  without one, and {:absent :failure-not-on-run-record} for a record written
-  before WM-CLICK-REASON-I (WM-CLICK-REASON-I). No record: no :failure."
-  [target run-id record]
-  (let [chosen (get-in record [:decision :chosen])
-        carrier (get-in record [:decision :abstention])
-        mine (when (= :abstained (:status carrier))
-               (or (first (filter #(= target (:target %)) (:targets carrier)))
-                   {:kind :target-not-in-refusals :missing :refusal}))]
-    (cond-> {:click-id run-id
-             ;; WM-CHOSEN-CANDIDATE-I: :id (the action) rides beside
-             ;; :candidate (the selection law's), as chosen-summary writes them
-             :chosen (when (= target (:target chosen)) (select-keys chosen [:id :candidate :precedence]))
-             :unreached-wants (vec (when (= target (:target chosen)) (:unreached-wants chosen)))
-             ;; RUNNER-DRIFT-I: the serving JVM's displaced namespaces
-             ;; when the click ran, from the record's :runner/source
-             :displacement (if-let [r (get-in record [:runner/source :loaded-displacement])]
-                             (displacement/summary r)
-                             {:absent :no-loaded-displacement-on-run-record})
-             :outcome (or (some->> (:route record)
-                                   (filter #(= "FULL_LOOP_CLOSE" (:toNode %)))
-                                   first
-                                   :via)
-                          {:absent :no-terminal-outcome-on-run-record})}
-      record (assoc :failure (run-record-failure record))
-      mine (assoc :abstention (select-keys mine [:target :kind :missing :declines]))
-      (nil? record) (assoc :abstention {:kind :run-record-missing :missing :run-record}))))
-
-(defn latest-displacement
-  "RUNNER-DRIFT-I, for the flight's dry-run plan: the displaced namespaces
-  the serving JVM reported at its LAST click (the newest tick run record in
-  RUN-RECORD-DIR, by modification time), with that record's run id and
-  start. It is the last click's reading, not the JVM's state now: the driver
-  runs in its own JVM, which cannot see the serving one. A typed absence
-  when there is no record, or the record carries no report."
-  [run-record-dir]
-  (let [files (->> (.listFiles (io/file run-record-dir))
-                   (filter #(re-matches #"tick-run-record-[^.]+\.edn" (.getName ^java.io.File %))))
-        newest (when (seq files) (apply max-key #(.lastModified ^java.io.File %) files))]
-    (if-not newest
-      {:absent :no-run-record :dir (str run-record-dir)}
-      (let [record (clojure.edn/read-string {:default tagged-literal} (slurp newest))
-            r (get-in record [:runner/source :loaded-displacement])]
-        (merge {:from-run-record (:run/id record) :started-at (:startedAt record)}
-               (if r (displacement/summary r) {:absent :no-loaded-displacement-on-run-record}))))))
-
 (defn click-cast
   "WM-CAST-I: the tick's cast as the flight sends it in the click. Each of
   :author/:reviewer/:repair-reviewer in OPTS that is a nonblank string (the
@@ -545,175 +438,6 @@
     {:author (seat :author :no-author-given)
      :reviewer (seat :reviewer :no-reviewer-given)
      :repair-reviewer (seat :repair-reviewer :no-repair-reviewer-given)}))
-
-(defn http-click-availability-fn
-  "Read the serving click endpoint's non-consuming ordinary-click budget.
-  Returns a typed unavailable value on transport, HTTP, or response-shape
-  failure. The caller decides how many clicks it requires."
-  [{:keys [agency-base get!]
-    :or {agency-base "http://localhost:7070"}}]
-  (fn []
-    (try
-      (let [{:keys [status body]}
-            ((or get! (fn []
-                        (let [response
-                              (babashka.http-client/get
-                               (str agency-base "/api/alpha/wm/click")
-                               {:throw false})]
-                          {:status (:status response)
-                           :body (cheshire.core/parse-string (:body response) true)}))))]
-        (if (and (= 200 status) (map? (:ordinary-click-budget body)))
-          ;; JSON carries the keyword values as strings; read them back.
-          (let [budget (:ordinary-click-budget body)
-                kw (fn [v] (if (string? v) (keyword v) v))]
-            (-> budget
-                (cond-> (contains? budget :schema) (update :schema kw))
-                (cond-> (contains? budget :unit) (update :unit kw))))
-          {:status :unavailable
-           :reason :click-budget-response-unreadable
-           :http-status status}))
-      (catch Exception e
-        {:status :unavailable
-         :reason :click-budget-read-failed
-         :message (ex-message e)}))))
-
-;; ---------------------------------------------------------------------------
-;; D11 part 5: the flight reads what the mission does not state
-
-(defn- answered [answer]
-  (select-keys answer [:seat :job-id]))
-
-(defn- evidence-sha [text]
-  (when text (futon2.aif.interpretation-evidence/sha256 (.getBytes ^String text "UTF-8"))))
-
-(defn- read-one
-  "Issue a reading request, answer it, parse, validate, publish. The entry."
-  [{:keys [store answer-fn]} issued schema validate publish & [publish-questions]]
-  (let [issued (wi/issue! store issued)
-        base0 {:kind (:kind issued) :want (get-in issued [:want :token]) :request-id (:request-id issued)}]
-   (try
-    (let [answer (answer-fn issued)
-        who (answered answer)
-        base (merge {:kind (:kind issued) :want (get-in issued [:want :token]) :request-id (:request-id issued)} who)
-        parsed (when (= "done" (:state answer))
-                 (wi/parse-reply schema (handoff/response-payload answer)))]
-    (cond
-      (nil? parsed) (assoc base :outcome :not-answered :state (:state answer))
-      (:unparseable-response parsed) (assoc base :outcome :unparseable-response :detail (:unparseable-response parsed))
-      (:decline parsed) (assoc base :outcome :declined :decline (:decline parsed))
-      :else (let [v (validate issued (:response parsed))]
-              (case (:status v)
-                :valid (do (publish issued (:response parsed) v who) (assoc base :outcome :published))
-                :questions (do (when publish-questions (publish-questions issued (:response parsed) v who))
-                               (assoc base :outcome :questions :questions (:questions v)))
-                (assoc base :outcome :rejected :reasons (:reasons v))))))
-    (catch Throwable e (ask-threw base0 e)))))
-
-(defn read-fn
-  "The flight's read step (D11 part 5), run before the wants are read. When
-  the :a-exits source found no criteria in a recognised form, it asks for
-  criteria extracted from the mission text; then, for each criterion with
-  no stated verdict and no published locator, it asks for a checkable
-  locator. Everything that is not a publication is a flight :need with its
-  job id; a mission is never refused for a missing list, and a typed
-  absence arises only when a reading ran and found nothing."
-  [{:keys [store read-text code-root notify! caller served-by-cascades served-by-quotes] :as opts}]
-  (fn [flight sources]
-    (let [ws (:want-source flight)
-          target (:target flight)
-          mission (select-keys ws [:repo :path])
-          text ((or read-text (:read-text ws) criteria/read-mission)
-                (or code-root (:code-root ws) "/home/joe/code") (:repo ws) (:path ws))
-          needed #(get-in (flight/click-wants flight sources) [:source :readings-needed])
-          first-need (needed)
-          criteria-entry
-          (when (:criteria? first-need)
-            (read-one opts (reading/criteria-request target mission (:sections-read first-need))
-                      reading/criteria-schema
-                      (fn [issued resp] (reading/validate-criteria issued resp text))
-                      (fn [issued resp v who]
-                        (reading/publish-criteria! store issued resp v who
-                                                   (evidence-sha text)))))
-          ;; coverage (once per text, when criteria were found): what the
-          ;; bullets miss, scope-outs, anchors
-          cov-need (get-in (flight/click-wants flight sources) [:source :readings-needed])
-          coverage-entry
-          (when (:coverage? cov-need)
-            (read-one opts (reading/coverage-request
-                            target mission (:mission-sha cov-need)
-                            (vec (for [[t c] (get-in (flight/click-wants flight sources) [:source :criteria-by-token])]
-                                   {:token t :text (:stated c)})))
-                      reading/criteria-schema
-                      (fn [issued resp] (reading/validate-coverage issued resp text))
-                      (fn [issued resp v who] (reading/publish-coverage! store issued resp v who))))
-          ;; locators are asked after any criteria publication, so newly
-          ;; extracted criteria get theirs in the same step
-          cw (flight/click-wants flight sources)
-          by-token (get-in cw [:source :criteria-by-token])
-          locator-entries
-          (vec (for [t (get-in cw [:source :readings-needed :locators])]
-                 (read-one opts (reading/locator-request target mission (assoc (get by-token t) :token t))
-                           reading/locator-schema
-                           (fn [issued resp] (reading/validate-locator issued resp (assoc (select-keys opts [:observe]) :text text)))
-                           (fn [issued resp v who] (reading/publish-locator! store issued resp v who))
-                           (fn [issued resp v who] (reading/publish-locator-questions! store issued resp v who)))))
-          ;; a declined locator is recorded for this text, not asked again
-          _ (doseq [e locator-entries :when (= :declined (:outcome e))]
-              (reading/record-locator-decline! store {:target target :want {:token (:want e)} :request-id (:request-id e)}
-                                               (:decline e) (select-keys e [:seat :job-id])
-                                               (get-in cw [:source :readings-needed :mission-sha])))
-          ;; ordering dependencies stated in forms the reader does not
-          ;; recognise, read once per text (after criteria, so extracted
-          ;; ones are among the tokens an edge may join)
-          cw2 (flight/click-wants flight sources)
-          constraints-entry
-          (when (get-in cw2 [:source :readings-needed :constraints?])
-            (read-one opts (reading/constraints-request target mission
-                                                        (get-in cw2 [:source :readings-needed :mission-sha])
-                                                        (get-in cw2 [:source :known-tokens]))
-                      reading/constraints-schema
-                      (fn [issued resp] (reading/validate-constraints issued resp text))
-                      (fn [issued resp v who] (reading/publish-constraints! store issued resp v who))))
-          asked (vec (concat (when criteria-entry [criteria-entry]) (when coverage-entry [coverage-entry]) locator-entries
-                             (when constraints-entry [constraints-entry])))
-          ;; questions the criteria reading raised: sent to the owner the
-          ;; mission names (else recorded for the requisition's caller),
-          ;; never a refusal
-          questions (vec (concat
-                          (when (= :published (:outcome criteria-entry))
-                            (reading/published-questions store target))
-                          (for [e locator-entries :when (= :questions (:outcome e)) q (:questions e)]
-                            (assoc q :want (:want e) :request-id (:request-id e)))
-                          (when (= :published (:outcome coverage-entry))
-                            (map #(assoc % :request-id (:request-id coverage-entry))
-                                 (get-in (flight/click-wants flight sources) [:source :coverage-questions])))
-                          (when (= :published (:outcome constraints-entry))
-                            (map #(assoc % :request-id (:request-id constraints-entry))
-                                 (get-in (flight/click-wants flight sources) [:source :constraint-questions])))))
-          served-by (when text
-                      (served/reading (str (:repo ws) "/" (:path ws)) text
-                                      {:cascades (get served-by-cascades target)
-                                       :quotes (get served-by-quotes target)}))
-          owner (reading/mission-owner text)
-          addressed (or owner caller "requisition-caller")
-          notified (when (and (seq questions) owner notify!)
-                     (notify! owner target (reading/question-prompt target owner questions)))]
-      {:asked asked
-       ;; M-wm-wiring row 2: the mission's outcomes and served-by links read
-       ;; from its text now; seat quotes, when the caller supplies them
-       ;; (:served-by-quotes), placed and verified against this text's sha
-       :served-by served-by
-       :text-sha256 (:text-sha256 served-by)
-       :needs (vec (concat
-                    (for [a asked :when (not (#{:published :questions} (:outcome a)))]
-                      (merge {:kind (:outcome a) :missing (case (:kind a) :criteria :criteria :coverage :coverage :constraints :constraints :locator)}
-                             (select-keys a [:want :request-id :seat :job-id :refusal])))
-                    (for [q questions]
-                      {:kind :owner-question :missing :owner-answer :to addressed
-                       :notified (boolean notified) :notification (select-keys notified [:job-id])
-                       :question (:question q) :span (:span q) :alternatives (:alternatives q)
-                       :want (:want q)
-                       :request-id (or (:request-id q) (:request-id criteria-entry))})))})))
 
 ;; ---------------------------------------------------------------------------
 ;; The enactment step (M-wm-wiring row 0, with rows 5 and 10's read side)

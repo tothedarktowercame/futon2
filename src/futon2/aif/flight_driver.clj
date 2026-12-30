@@ -1,14 +1,11 @@
 (ns futon2.aif.flight-driver
-  "Inspect a chosen mission or request its readings with --read.
-  Supply --chosen-target, --seat, --repo and --path. The read step publishes
-  validated readings. The default prints the inspection only."
+  "Inspect an operator-supplied mission with --chosen-target, --seat, --repo and --path."
   (:require [clojure.edn]
             [clojure.pprint :as pp]
             [clojure.string :as str]
             [futon2.aif.live-cascade-values :as live-values]
             [futon2.aif.flight :as flight]
             [futon2.aif.flight-runner :as fr]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.mission-reading :as reading]
             [futon2.aif.want-interpretation :as wi]
             [futon2.aif.wm.construction-inputs :as wm-inputs])
@@ -26,7 +23,8 @@
       (cond
         (or (#{"--run" "--target"} x) (not (str/starts-with? x "--")))
         (throw (ex-info "Unsupported flight argument" {:arg x}))
-        (= "--read" x) (recur more (assoc out :read? true))
+        (= "--read" x) (throw (ex-info "Inspection cannot publish readings"
+                                     {:reason :read-publication-removed :arg x}))
         :else (let [[v & rest] more]
                 (when-not v (throw (ex-info (str x " needs a value") {:arg x})))
                 (recur rest (assoc out (keyword (subs x 2)) v))))
@@ -145,48 +143,19 @@
      :placement (select-keys (resolve-target opts) [:target :target-source :draw-seed :target-selection])
      :target-selection (or (:target-selection f) {:absent :no-selection-record})
      :resolved-steps (resolved-steps opts)
-     ;; RUNNER-DRIFT-I: the serving JVM's displaced namespaces at its last
-     ;; click (fr/latest-displacement), read before this flight's click
-     :serving-jvm-displacement (fr/latest-displacement (or (:run-record-dir opts) runner/default-run-record-dir))
      :run? false}))
 
-(defn read-only!
-  "The read step alone (D11 part 5): ask the seat for the readings the plan
-  lists, publish the valid ones, and return them with the plan as it stands
-  afterwards. No interpretation request, no click."
-  [{:keys [seat store sources] :as opts} planned]
-  (let [store (or store wi/default-store)
-        f (flight-for (assoc opts :id (:flight-id planned)))
-        answer (fr/agency-answer-fn {:seat seat :caller "wm-flight" :opts (runner/config {})})
-        notify! (fn [owner tgt prompt] (runner/dispatch! (runner/config {}) owner "wm-flight" tgt
-                                                  (str "Requisition: " tgt " — War Machine questions for the mission owner\n\n" prompt)))
-        read ((fr/read-fn {:store store :answer-fn answer :notify! notify! :caller "joe"}) f sources)
-        published (wi/read-published store (:target (resolve-target opts)))]
-    {:readings (:asked read)
-     :needs (:needs read)
-     :published-locators (into {} (for [[t {:keys [locator receipt]}] (:locators published)]
-                                    [t {:locator locator :cue (:cue receipt) :reading (:reading receipt)
-                                        :observed-at-validation (:observed-at-validation receipt)
-                                        :answered-by (:answered-by receipt)}]))
-     :plan-after (plan (assoc opts :id (:flight-id planned)))}))
-
 (defn main*
-  "Inspect the supplied choice, optionally requesting readings."
+  "Inspect the operator-supplied target without writing or asking a seat."
   [args & [{:keys [load-sources] :or {load-sources #(live-values/with-context-fn {})}}]]
   (let [opts (parse-args args)
         _ (check-args! opts)
         opts (cond-> opts
                (:step-deadline-ms opts) (update :step-deadline-ms parse-long)
                (:field-entry opts) (update :field-entry clojure.edn/read-string))
-        opts (assoc opts :sources (load-sources))
-        planned (plan opts)]
-    {:plan planned
-     :read (when (:read? opts) (read-only! opts planned))}))
+        opts (assoc opts :sources (load-sources))]
+    {:plan (plan opts)}))
 
 (defn -main [& args]
-  (let [{:keys [plan read]} (main* args)]
-    (pp/pprint plan)
-    (if read
-      (pp/pprint read)
-      (println "Inspection only. Add --read to request and publish readings.")))
+  (pp/pprint (:plan (main* args)))
   (shutdown-agents))

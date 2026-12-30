@@ -13,28 +13,6 @@
   [[:decision :action] [:selection-enaction] [:enactment]
    [:realized-outcome] [:enactment-plan] [:acting-order-after]])
 
-(defn inspect-trace
-  "Snapshot exactly the candidate fields inspected in the previous trace.
-   OPTS supplies the flight courier separately from trace candidate fields.
-   This is not a search of construction history or evidence of execution."
-  ([trace] (inspect-trace trace nil))
-  ([trace opts]
-  (cond-> {:scope :previous-trace-only
-   :identity (select-keys trace [:timestamp :run/id :cohort-attempt])
-   :candidates
-   (mapv (fn [path]
-           (let [record (get-in trace path)]
-             {:path path :status (if (nil? record) :absent :present)
-              :record record :sha256 (evidence/value-digest record)}))
-         candidate-paths)}
-    (:d-task-context trace) (assoc :task-context (:d-task-context trace))
-    (:temporal-previous trace) (assoc :temporal-previous (:temporal-previous trace))
-    (:temporal-enactment trace) (assoc :temporal-enactment (:temporal-enactment trace))
-    (map? (:flight opts)) (-> (dissoc :temporal-previous)
-                              (assoc :temporal-context? true))
-    (contains? (:flight opts) :temporal-previous)
-    (assoc :temporal-previous (get-in opts [:flight :temporal-previous])))))
-
 (defn- reject-candidate [{:keys [path status record] :as candidate}]
   (assoc candidate :admission :refused
          :reason (cond

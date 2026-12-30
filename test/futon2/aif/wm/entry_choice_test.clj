@@ -4,6 +4,8 @@
             [futon2.aif.flight]
             [futon2.aif.flight-driver]
             [futon2.aif.flight-runner]
+            [futon2.aif.progress-read]
+            [futon2.aif.token-belief-predecessor]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.substrate :as substrate]
             [futon2.aif.wm.mission-field :as mission-field]
@@ -80,7 +82,27 @@
       (check-ingress opts #'runtime/run-ordinary-opportunity-impl! :no-entry-field-choice))))
 
 (deftest flight-route-removed
+  (is (nil? (io/resource "futon2/aif/mission_wants_view.clj")))
   (doseq [sym '[futon2.aif.flight-driver/run-flight!
+                futon2.aif.flight-driver/read-only!
+                futon2.aif.flight-runner/read-fn
+                futon2.aif.flight-runner/read-one
+                futon2.aif.flight-runner/answered
+                futon2.aif.flight-runner/evidence-sha
+                futon2.aif.flight-runner/click-summary
+                futon2.aif.flight-runner/record-summary
+                futon2.aif.flight-runner/run-record-failure
+                futon2.aif.flight-runner/latest-displacement
+                futon2.aif.flight-runner/http-click-availability-fn
+                futon2.aif.mission-wants-view/mission-wants-view
+                futon2.aif.mission-wants-view/seam-path-for
+                futon2.aif.mission-wants-view/recording-observe
+                futon2.aif.mission-wants-view/stated-of
+                futon2.aif.token-belief-predecessor/inspect-trace
+                futon2.aif.progress-read/flight-clicks
+                futon2.aif.progress-read/check-flight-file
+                futon2.aif.progress-read/produced-for
+                futon2.aif.progress-read/malformed!
                 futon2.aif.flight-runner/http-click-fn
                 futon2.aif.flight-runner/click-fn
                 futon2.aif.flight/choose-target

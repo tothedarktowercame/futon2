@@ -1,7 +1,7 @@
 (ns futon2.aif.choice-facts-readers-test
   "Shot 5, box S1, part 2a: the readers that write on every click read a want
   choice through choice-facts/facts. Selection reasons' :rank, the click's
-  :chosen :candidate (run record and flight-runner/click-summary), the
+  :chosen :candidate (run record), the
   terminal receipt's G row, and the Q6 valence carry's precision row.
 
   The want clicks are want-after-selection-click-test's click!: the real
@@ -11,7 +11,6 @@
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.affective-level :as affective-level]
             [futon2.aif.choice-facts :as choice-facts]
-            [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.g-term-decomposition :as decomposition]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
@@ -89,20 +88,11 @@
         record (:record one)
         id (get-in record [:decision :chosen :id])]
     (is (= id (get-in record [:decision :chosen :candidate])))
-    (is (= id (get-in (flight-runner/click-summary "M-test" "r" (:result one))
-                      [:chosen :candidate])))
-    (is (= id (get-in (flight-runner/record-summary "M-test" "r" record)
-                      [:chosen :candidate])))
     (testing "bad case: menu removed"
-      (let [s (runner/chosen-summary (stripped one))
-            c (flight-runner/click-summary
-               "M-test" "r" (assoc-in (:result one)
-                                      [:checkpoints :selection :judgment :controller-decision]
-                                      (stripped one)))]
+      (let [s (runner/chosen-summary (stripped one))]
         (println "chosen-summary, menu removed ->" (pr-str (select-keys s [:id :candidate :candidate-finding])))
         (is (not (contains? s :candidate)) "never the absence under :candidate")
-        (is (= absence (:candidate-finding s)))
-        (is (not (contains? (:chosen c) :candidate)))))
+        (is (= absence (:candidate-finding s)))))
     (testing "bad case: the action's id is not in the kept menu"
       (let [s (runner/chosen-summary
                (assoc-in (decision-of one) [:action :id] "M-test#not-in-menu"))]
