@@ -182,10 +182,12 @@
   (let [messages [(model/received :soft [1/2 1/4]) (model/received :soft [1/10 1])
                   (model/received :nothing)]
         {:keys [record verdict]} (finished fixture/switching-model messages)]
-    (is (= :valid (:run verdict)))
+    (is (= :invalid (:run verdict)))
+    (is (= [:soft-receipt-incomplete :soft-receipt-incomplete]
+           (mapv :part (:errors verdict))))
     (is (= messages (:rcv record)))
     (is (= [1/2 1/4] (get-in record [:step 0 :likelihood])))
-    (is (= :valid (:run (trial/check-record record))))
+    (is (= :invalid (:run (trial/check-record record))))
     (doseq [bad [(assoc-in record [:rcv 0 :likelihood] [1])
                  (assoc-in record [:rcv 0 :likelihood] [1 -1])
                  (assoc-in record [:rcv 0 :likelihood] [1 0.5])
@@ -561,14 +563,134 @@
    :beta-prior 1 :delta-beta 1/1000
    :stop-test {:statistic :first-state-uncertainty :bound bound}})
 
+(defn- soft-record [input likelihood delta n receipt]
+  ;; The runtime needs H >= 1. Stop at zero to use the Lean H = 0 prefix.
+  ;; Attach the receipt only to the finished record, never to the constructor.
+  (-> (:record (finished input [(model/received :soft likelihood)]))
+      (assoc :delta delta :n n)
+      (update-in [:rcv 0] merge receipt)))
+
+(defn- one-state-record []
+  (soft-record (assoc (first-stop-input 0)
+                      :states [:only] :A [[1]] :B [[[1]]] :D [1])
+               [1] 1/100 4 {:K [[1]] :logK [[0]] :xi [1] :l [1]}))
+
+(deftest q-one-step-wrong-kernel
+  ;; RationalCheckTrial.lean:828–840,865–869 QOneStep.check_soft/check_softWrong.
+  (let [record (one-state-record)
+        wrong (assoc-in record [:rcv 0 :K] [[1/2]])]
+    ;; The old receipt had only the likelihood, even for the wrong kernel.
+    (is (= :invalid (:run (run-record/check-run-valid
+                          (update-in wrong [:rcv 0] select-keys [:kind :likelihood])))))
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (= :invalid (:run (run-record/check-run-valid wrong))))
+    (is (contains? (run-parts wrong) :soft-kernel-log))))
+
+(def ^:private two-state-receipt
+  ;; RationalCheckTrial.lean:919–929 QSoftTwoStates.rcv.
+  {:K [[1/2 1/2] [1/4 3/4]]
+   :logK [[-6931/10000 -6931/10000] [-13863/10000 -2877/10000]]
+   :xi [0 1] :l [1]})
+
+(deftest q-one-step-wrong-likelihood
+  ;; QOneStep.softWrongLik_kernel and check_softWrongLik, lines 847–859.
+  (let [record (-> (one-state-record)
+                   (assoc :delta 1/10 :n 256)
+                   (assoc-in [:rcv 0 :K] [[1/2]])
+                   (assoc-in [:rcv 0 :logK] [[-6931/10000]]))]
+    (is (:valid (logcert/log-cert? 256 1/120 -6931/10000 1/2)))
+    (is (= :invalid (:run (run-record/check-run-valid record))))
+    (is (contains? (run-parts record) :soft-likelihood-log))))
+
+(deftest q-soft-two-states
+  ;; RationalCheckTrial.lean:881–990, QSoftTwoStates.check_record and
+  ;; check_wrongColumn. Stop at zero with the same prior and receipt.
+  (let [record (soft-record (first-stop-input 2/5) [1/2 3/4] 1/10 256 two-state-receipt)
+        wrong (soft-record (first-stop-input 1/2) [1/2 1/2] 1/10 256 two-state-receipt)]
+    (is (= [2/5 3/5] (get-in record [:step 0 :belief 0])))
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (= :invalid (:run (run-record/check-run-valid wrong))))
+    (is (contains? (run-parts wrong) :soft-likelihood-log))
+    (is (contains? (run-parts (assoc-in record [:step 0 :belief 0] [4/5 1/5])) :bayes))))
+
+(deftest scratch-kernel-at-exact-tolerance
+  ;; Claude-67 scratch values, not a Lean fixture.
+  (let [receipt {:K [[1/8 7/8] [7/8 1/8]]
+                 :xi [1 0] :logK [[-20794/10000 0] [-1335/10000 0]]
+                 :l [0]}
+        record (soft-record (first-stop-input 1/8) [1/8 7/8] 3/50 512 receipt)]
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (contains? (run-parts (assoc record :n 64)) :soft-kernel-log))
+    ;; Widening 1/200 to 3/50 would accept this first log.
+    (is (:valid (logcert/log-cert? 512 3/50 -21/10 1/8)))
+    (is (contains? (run-parts (assoc-in record [:rcv 0 :logK 0 0] -21/10))
+                   :soft-kernel-log))))
+
+(deftest weighted-zero-needs-no-log-certificate
+  (let [receipt {:xi [1 1] :K [[0 1/2] [1 1]] :logK [[0 0] [0 0]] :l [0]}
+        record (soft-record (first-stop-input 0) [0 1] 1/10 256 receipt)
+        wrong (soft-record (first-stop-input 1/2) [1 1] 1/10 256 receipt)]
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (= :invalid (:run (run-record/check-run-valid wrong))))
+    (is (contains? (run-parts wrong) :soft-weighted-zero))))
+
+(deftest soft-log-sum-uses-the-weights
+  ;; 1/2 times log(1/4) is log(1/2). The unweighted log is wrong.
+  (let [record (soft-record (first-stop-input 1/2) [1/2 1/2] 1/10 256
+                            {:K [[1/4] [1/4]] :logK [[-13863/10000] [-13863/10000]]
+                             :xi [1/2] :l [0]})]
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (contains? (run-parts (assoc-in record [:rcv 0 :xi] [1]))
+                   :soft-likelihood-log))))
+
+(deftest soft-receipt-required
+  (let [record (one-state-record)
+        bare (update-in record [:rcv 0] select-keys [:kind :likelihood])
+        verdict (run-record/check-run-valid bare)]
+    (is (= :invalid (:run verdict)))
+    (is (= [{:part :soft-receipt-incomplete :t 0 :missing [:K :xi :logK]}]
+           (:errors verdict)))
+    (doseq [field [:K :xi :logK]]
+      (is (= [field] (-> (update-in record [:rcv 0] dissoc field)
+                         run-record/check-run-valid :errors first :missing))))))
+
+(deftest soft-receipt-domain
+  (let [record (one-state-record)]
+    (doseq [[path value part] [[[:delta] 101/100 :soft-delta-range]
+                               [[:rcv 0 :xi] [-1] :soft-xi-negative]
+                               [[:rcv 0 :xi] [3] :soft-xi-total]
+                               [[:rcv 0 :xi] [0.5] :soft-xi-shape]
+                               [[:rcv 0 :K] [[1 0]] :soft-kernel-shape]
+                               [[:rcv 0 :logK] [[0.0]] :soft-logK-shape]]]
+      (let [bad (assoc-in record path value)]
+        (is (= :invalid (:run (run-record/check-run-valid bad))))
+        (is (contains? (run-parts bad) part))))
+    (is (= :valid (:run (run-record/check-run-valid
+                          (assoc-in record [:rcv 0 :d-k] [[999]])))))))
+
+(deftest soft-and-first-state-require-both
+  (let [record (one-state-record)
+        bad-kernel (assoc-in record [:rcv 0 :K] [[1/2]])
+        bad-stop (assoc-in record [:testValue 0] 1/1000)]
+    (is (= "Runtime soft-evidence checks at 3δ" (:reads-as (trial/check-record record))))
+    (is (nil? (:soundness (trial/check-record record))))
+    (is (= :invalid (:run (trial/check-record bad-kernel))))
+    (is (= :invalid (:run (trial/check-record bad-stop))))
+    (is (contains? (run-parts bad-kernel) :soft-kernel-log))
+    (is (contains? (run-parts bad-stop) :test_value))
+    (is (= #{:test_value :test_met :soft-kernel-log}
+           (run-parts (assoc-in bad-kernel [:testValue 0] 1/1000))))))
+
 (deftest first-stop-example-prefixes-and-controls
   ;; RationalFirstStateStop.lean:84–151. The engine requires H >= 1, so
   ;; corrected/control use the same zero prefix as the Lean H = 0 pair.
   (let [nothing (model/received :nothing)
         soft (model/received :soft [1/2 3/4])
-        corrected (:record (finished (first-stop-input 2/5) [soft]))
+        corrected (soft-record (first-stop-input 2/5) [1/2 3/4] 1/10 256 two-state-receipt)
         control (assoc-in corrected [:testValue 0] 0)
-        two (:record (finished (first-stop-input 2/5) [nothing soft]))
+        two (-> (:record (finished (first-stop-input 2/5) [nothing soft]))
+                (assoc :delta 1/10 :n 256)
+                (update-in [:rcv 1] merge two-state-receipt))
         reused (assoc-in two [:testValue 0] 2/5)
         early (:record (finished (first-stop-input 1/2) [nothing]))]
     (is (= [2/5 nil] (:testValue corrected)))
@@ -627,7 +749,10 @@
         old (run-state current messages)
         prefix (run-state collapse-model messages)
         terminal (:state (trial/step 8 prefix (model/received :nothing)))
-        record (:record (trial/finish terminal))]
+        receipt {:K [[1] [1]] :logK [[0] [0]] :xi [1] :l [0]}
+        record (-> (:record (trial/finish terminal))
+                   (update-in [:rcv 0] merge receipt)
+                   (update-in [:rcv 1] merge receipt))]
     (is (= [:stopped-by-test 1] ((juxt :phase :stop) old)))
     (is (= [1/2 0 nil] (get-in (trial/finish old) [:record :testValue])))
     (is (= :active (:phase prefix)))
@@ -652,7 +777,10 @@
     (is (= [:stopped-by-test 1] ((juxt :phase :stop) state)))))
 
 (deftest first-state-replay-checks-the-crossing
-  (let [record (:record (trial/finish (discriminating-state)))]
+  (let [record (-> (:record (trial/finish (discriminating-state)))
+                   (assoc :delta 1/5 :n 256)
+                   (update-in [:rcv 1] merge {:K [[1] [1/9]] :logK [[0] [-21972/10000]]
+                                              :xi [1] :l [0 0]}))]
     (is (= :valid (:run (run-record/check-run-valid record))))
     (is (= :missing-step-prefix
            (:reason (run-record/stopping-statistic :first-state-uncertainty
