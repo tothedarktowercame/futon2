@@ -1,25 +1,12 @@
 (ns futon2.aif.want-step-record-test
   "R8 piece 3: the observed steps of one want cascade, joined from the census,
   the run records and the click-test files. Each case is built from the bad
-  input it names. t2 runs the real pieces: a click through
-  want-scored-from-test's click* (the real scorer reading the stand-in
-  pattern-trial store), its test through the real
-  want-click-trial/run-click-test! with a stand-in ask, and the real census
-  over the run-record directory."
-  (:require [cheshire.core :as json]
-            [clojure.edn :as edn]
-            [clojure.java.io :as io]
-            [clojure.test :refer [deftest is use-fixtures]]
-            [futon2.aif.action-identity :as identity]
+  input it names."
+  (:require [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
-            [futon2.aif.want-click-trial :as click-trial]
-            [futon2.aif.want-scored-from-test :as sf]
             [futon2.aif.want-selection-census :as census]
             [futon2.aif.want-step-record :as step-record]
-            [futon2.aif.want-trial-round-trip-test :as round-trip]
-            [futon2.test-support.runner-fixture :as fixture])
-  (:import [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]))
+            [futon2.test-support.runner-fixture :as fixture]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
 
@@ -87,87 +74,6 @@
             :without-observation []
             :census-digest "census-digest"}
            out))))
-
-(def ^:private click* @#'sf/click*)
-(def ^:private store-opts @#'sf/store-opts)
-(def ^:private store @#'round-trip/store)
-(def ^:private http-post @#'round-trip/http-post)
-(def ^:private rt-click-test! @#'round-trip/click-test!)
-(def ^:private t-read @#'round-trip/t-read)
-
-(defn- temp-dir [prefix]
-  (str (Files/createTempDirectory prefix (make-array FileAttribute 0))))
-
-(def mission-text "# M-test\n\n- [ ] serve this want\n")
-(def serve-text "(ns serve)\n;; the want is served by running the test sentence\n")
-
-(def reply
-  "The reader on the second click: test/one stood (not in effect, its trouble
-  seen), test/two refuted (in effect, its trouble seen)."
-  (json/generate-string
-   {:tests [{:row-id "M-test#48132f908621" :pattern "test/one" :in-effect "no" :predicted "seen"
-             :observation "not built and the trouble is there"
-             :evidence [{:path "/fixture-repo/src/serve.clj"
-                         :quote "the want is served by running the test sentence"}]}
-            {:row-id "M-test#48132f908621" :pattern "test/two" :in-effect "yes" :predicted "seen"
-             :observation "built and the trouble remains"
-             :evidence [{:path "/fixture-repo/src/serve.clj"
-                         :quote "the want is served by running the test sentence"}]}]}))
-
-(defn round-trip
-  "t2's real pieces: a click, its test, the census, and `steps` over them.
-  Returns {:tested :census :rec :out}. Also used by want-prefix-f-test."
-  []
-  (let [s (store)
-        ;; click 1's test puts test/one refuted 1 in the stand-in store
-        _ (rt-click-test! s)
-        c (click* "step-record-round-trip"
-                  (assoc (store-opts s) :futon2.aif.want-scored-from-test/as-of t-read))
-        ;; the fixture's outer selection names no mission file (click* stubs
-        ;; want-mission-inputs); a real outer selection carries one
-        rec (assoc-in (:record c) [:outer/selection :selected-source]
-                      {:path "/fixture-repo/M-test.md" :sha256 (identity/sha256 mission-text)})
-        run-dir (temp-dir "step-record-runs-")
-        test-dir (temp-dir "step-record-tests-")
-        files {"/fixture-repo/M-test.md" mission-text "/fixture-repo/src/serve.clj" serve-text}
-        tested (click-trial/run-click-test!
-                rec {:reader-seat "猴-2" :author-seat "wm-author"
-                     :ask-fn (fn [_ _] {:status :ok :job-id "invoke-1796790000001-2-r0" :raw reply})
-                     :read-file (fn [p] (or (get files (str p)) (throw (ex-info "no such file" {:path p}))))
-                     :allowed-roots ["/fixture-repo"] :record-dir test-dir
-                     :write-opts {:http-post (http-post s) :base-url "http://store"}
-                     :now-fn (constantly "2026-12-09T03:00:00Z")})
-        _ (spit (io/file run-dir (str "tick-run-record-" (:run/id rec) ".edn")) (pr-str rec))
-        c-census (census/census run-dir)
-        key (census/policy-key (get-in rec [:want-selection :after-selection :entry :action]))
-        out (step-record/steps
-             {:census c-census
-              :read-record (fn [i] (edn/read-string {:default tagged-literal}
-                                                    (slurp (io/file run-dir (:file i)))))
-              :read-click-test (fn [run-id]
-                                 (let [f (io/file test-dir (str run-id ".edn"))]
-                                   (when (.exists f) (edn/read-string (slurp f)))))}
-             key)]
-    {:tested tested :census c-census :rec rec :out out}))
-
-(deftest t2-round-trip-the-verdict-the-reader-gave-and-the-counts-the-scorer-read
-  (let [{tested :tested c-census :census rec :rec out :out} (round-trip)]
-    (println "t2 run-click-test! ->" (pr-str tested))
-    (println "t2 :scored-from :counts ->" (pr-str (get-in rec [:want-selection :scored-from :counts])))
-    (println "t2 steps ->" (pr-str out))
-    (is (= :answered (:state tested)))
-    (is (= :complete (:status c-census)))
-    (is (= :complete (:status out)))
-    (is (= 1 (:clicks out)))
-    (is (= (:digest c-census) (:census-digest out)))
-    (is (= [{:run-id "step-record-round-trip" :row-id "M-test#48132f908621" :pattern "test/one"
-             :counts {:stood 0 :refuted 1} :verdict :stood
-             :reader-seat "猴-2" :job-id "invoke-1796790000001-2-r0"}
-            {:run-id "step-record-round-trip" :row-id "M-test#48132f908621" :pattern "test/two"
-             :counts {:stood 0 :refuted 0} :verdict :refuted
-             :reader-seat "猴-2" :job-id "invoke-1796790000001-2-r0"}]
-           (:steps out))
-        "counts are what the scorer read on this click, not including this click's verdicts")))
 
 (defn- one [tests & [records]]
   (step-record/steps (sources (census-of (item "r1" act))

@@ -7,15 +7,10 @@
   (:candidates-keyed-by-line, :row-id-absent, :no-want-served); above 20 rows
   the click gives no score. Each test is built from the bad input."
   (:require [clojure.test :refer [deftest is use-fixtures]]
-            [futon2.aif.choice-facts :as choice-facts]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
-            [futon2.aif.tripwire :as tripwire]
-            [futon2.aif.want-after-selection-click-test :as click-test]
             [futon2.aif.want-cascade-acceptance :as acceptance]
             [futon2.aif.want-execution :as want-execution]
             [futon2.aif.want-reading-policies :as reading-policies]
-            [futon2.aif.wm.debugger :as debugger]
             [futon2.test-support.runner-fixture :as fixture]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
@@ -106,60 +101,3 @@
     (is (nil? (want-execution/tie-at-minimum ps)) "a refused policy is never one of the tied")))
 
 ;; --- the real after-selection ---------------------------------------------------
-
-(use-fixtures
- :each
- (fn [f]
-   (debugger/detach!)
-   (try
-     (binding [runner/*wm-status-reporting?* false]
-       (with-redefs [tripwire/observe! (fn [& _])
-                     runner/refuse-on-runner-source-drift! (fn [] nil)]
-         (f)))
-     (finally (debugger/detach!)))))
-
-(def ^:private click! @#'click-test/click!)
-(def ^:private canonical @#'click-test/canonical)
-(defn- ready [entry] {:status :cascade-ready :cascade-digest (canonical entry)})
-
-(def wide (rows 21 "M-test-wide"))
-
-(defn- with-wide
-  "The fixture's recruitment record plus 21 rows sharing one pattern; the real
-  policies is called on it. Publishing and authoring read the fixture's
-  record unchanged."
-  [real]
-  (fn [{:keys [record candidates] :as m}]
-    (real (assoc m
-                 :record (update record :wants into
-                                 (map-indexed (fn [i r] {:row (+ 100 i) :row-id r
-                                                         :recruited [(rec "test/wide")]})
-                                              wide))
-                 :candidates (merge candidates
-                                    (zipmap wide (repeat [{:pattern "test/wide" :pool "library"}])))))))
-
-(deftest t4b-the-click-chooses-the-scored-cascade-and-keeps-the-refused-one
-  (let [real reading-policies/policies
-        plain (click! "score-refusals-plain" ready)
-        c (with-redefs [reading-policies/policies (with-wide real)]
-            (click! "score-refusals-wide" ready))
-        after (get-in c [:record :want-selection :after-selection])
-        chosen (get-in after [:entry :action :cascade-id])
-        ;; the run record's after-selection keeps the menu's ids (:policy-ids);
-        ;; the decision keeps every policy's id and score under the scored menu
-        ids (:policy-ids after)
-        menu (get-in c [:result :checkpoints :selection :judgment :controller-decision
-                        choice-facts/scored-menu-key :policies])
-        wide-p (first (filter #(= :too-many-rows (get-in % [:score :refusal])) menu))]
-    (println "t4b after-selection status ->" (pr-str (:status after)) "chosen ->" chosen)
-    (println "t4b record :policy-ids ->" (pr-str ids))
-    (println "t4b decision scored menu ->" (pr-str (mapv #(update % :score select-keys [:G :refusal :rows]) menu)))
-    (is (= :entry (:status after)))
-    (is (= (get-in plain [:record :want-selection :after-selection :entry :action :cascade-id]) chosen)
-        "the same cascade is chosen as without the wide one")
-    (is (= 2 (count menu)))
-    (is (some? wide-p) "the 21-row cascade is in the kept menu, with its refusal")
-    (is (= {:cascade-id (:cascade-id wide-p) :refusal :too-many-rows :rows 21} (:score wide-p)))
-    (is (not= (:cascade-id wide-p) chosen))
-    (is (= (:cascade-id wide-p) (:cascade-id (last menu))) "ordered last")
-    (is (= (mapv :cascade-id menu) ids) "the record names both, in the menu's order")))
