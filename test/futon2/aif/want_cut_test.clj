@@ -2,8 +2,7 @@
   "PC-R2' (b1), the cut: a click selects only through the outer selection and
   want-execution/after-selection. With no outer selection the click is
   refused, typed, and the judge's choice is never used (it runs for its
-  readings only); a direct task is refused
-  before its pin is validated.
+  readings only).
 
   The worktree guard (refuse-on-runner-source-drift!) is redefined away here
   so the real run-opportunity! runs from a worktree; it checks the serving
@@ -210,10 +209,11 @@
   ;; changed assertion (item 18): :want-tie-at-minimum added
   (is (= #{:library-tree-dirty :mission-file-uncommitted
            :mission-text-changed-since-selection
-           :no-outer-selection :direct-task-has-no-outer-selection
+           :no-outer-selection
            :duplicate-want-row-text
            :trial-store-unavailable
-           :want-tie-at-minimum}
+           :want-tie-at-minimum
+           :reading-precision-predecessor-unavailable}
          runner/want-operating-conditions))
   (let [d (refusal #(runner/want-search-config {}))]
     (is (= :want-execution/library-root-missing (:failure-kind d)))
@@ -235,21 +235,6 @@
             :test-history-source {:status :absent :reason :no-test-record-source}
             :refusal stop}
            (:want-refusal d)))))
-
-(deftest a-direct-task-is-refused-before-pin-validation
-  ;; No pin at all: if pin validation ran first, the refusal would be the
-  ;; pin's. The runner's input builders must not be reached either.
-  (let [reached (atom [])
-        d (with-redefs [runner/want-mission-inputs (fn [& _] (swap! reached conj :mission) {})]
-            (refusal #(runner/run-want-selection
-                       {}
-                       {:task "M-direct" :status :not-exercised :reason :direct-task-entry
-                        :entry {:kind :api}})))]
-    (is (= :abstained (:outcome d)))
-    (is (= :want-execution/direct-task-has-no-outer-selection (get-in d [:want-refusal :kind])))
-    (is (= "M-direct" (get-in d [:want-refusal :task])))
-    (is (str/includes? (get-in d [:want-refusal :operator-action]) "without :task"))
-    (is (empty? @reached))))
 
 ;; ---------------------------------------------------------------------------
 ;; The beta record names its menu; F is never claimed computed

@@ -2229,16 +2229,6 @@
             :outcome (select-keys outcome [:status :trial-id :epoch :action])})
           ref))))
 
-(defn- direct-task-entry
-  "Where a caller-supplied task came from. The HTTP boundary's issuer provenance
-  is the only retained source; a session id is typed absent unless supplied."
-  [opts]
-  (let [issuer (:issuer-provenance opts)]
-    {:kind (if (= :wm-click-http-boundary (:source issuer)) :api :in-process)
-     :caller (or (:identity issuer) {:status :absent :reason :issuer-not-supplied})
-     :trigger (or (:trigger opts) {:status :absent :reason :trigger-not-supplied})
-     :session-id (or (:session-id opts) {:status :absent :reason :session-id-not-supplied})}))
-
 (defn- trial-click!
   "R14 piece 5g: click t >= 2 of the open, incomplete TRIAL, taken before
   select. STATE is the state after this click's learning (and piece 6's
@@ -2393,21 +2383,7 @@
 (defn- legacy-ordinary-selection!
   "Retained for DIR-1 reader removal. No ordinary ingress calls this body."
   [opts]
-   (if (get-in opts [:task :id])
-    (run-ordinary-opportunity-with-task!
-     (let [named {:task (get-in opts [:task :id]) :entry (direct-task-entry opts)}
-           retained (assoc named :status :not-exercised :reason :direct-task-entry)]
-       (assoc opts
-              ;; The reading-family scorer consumes :outer/selection for its
-              ;; target-class evidence. A direct task has no comparative
-              ;; selector result, but the caller's pin is itself the retained
-              ;; focus decision and must reach that same carrier.
-              :outer/selection retained
-              :selection-record
-              (retain-selection! opts retained
-                                 (assoc named :status :not-exercised :path :direct-task
-                                        :reason :task-supplied)))))
-    (if-let [giraffe-dir (find-giraffe-run opts)]
+  (if-let [giraffe-dir (find-giraffe-run opts)]
       (try
         (let [makeup (outer-state/load-makeup
                       (or (:outer/makeup-path opts) outer-state/default-makeup-path))
@@ -2718,7 +2694,7 @@
           (outer-selection-failure opts e))
         (catch Exception e
           (outer-selection-failure opts e)))
-      {:absent :no-verified-giraffe-run})))
+      {:absent :no-verified-giraffe-run}))
 
 (defn- run-ordinary-opportunity! [opts]
   (let [opts (selection-context opts)

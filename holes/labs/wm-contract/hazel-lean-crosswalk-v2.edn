@@ -719,7 +719,8 @@
    :preserves "DIR-1. futon2.aif.wm.entry-choice checks membership of the selectable set, the mission SHA, benefit-edge pins and identity of the field result read for this invocation. full-loop-runtime/run-ordinary-opportunity-impl! refuses before direct task, flight, earlier selection or trial continuation. A valid choice still needs the C3c handoff."
    :reductions ["Lean read at mathlib4 ad0db87b0a81d36b83c578d71cacb6b9a52071f5. LifecycleUpper describes hole candidates and observations. SelectionMissionNeeds gives mission eligibility. SelectionMissionChoice taskMass and selected are Boolean examples. The invocation identity check is a runtime condition."
                 "Zero ordinary clicks admitted. C2b-C4 are unbuilt. At futon0 54b7a65a5a809674464c0007573d4e10082fd547 the field gave 377 IDs, 171 admitted, 121 selectable, zero selectable with P1. Apparatus has no benefit link and has untyped A2, A3, A6 and A7. The proposals at line 986 await judgment."
-                "This check removes no older code. Medic arbitration and CLI reading operations lie outside this point (K66). No Hazel room because the Clojure tests check object identity, retained refusal and runtime call counts directly."]}
+                "K71 removed no older code. Medic arbitration and CLI reading operations lie outside this point (K66). No Hazel room because the Clojure tests check object identity, retained refusal and runtime call counts directly."
+                "K72 removed the caller-supplied direct task id from futon2; futon3c click handler still forwards :task, which the ingress ignores; the proposal to refuse a supplied task at HTTP intake before click acceptance is pending claude-67."]}
   {:id :cell-comparison
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"

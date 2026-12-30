@@ -396,7 +396,7 @@
 
 (def runtime-preserved-vars
   '#{acceptance-pipeline-refusal census-moves close-or-refuse-trial
-     direct-task-entry legal-terminal-empty-field? learning-observation
+     legal-terminal-empty-field? learning-observation
      no-task-cause observe-bracketed! observe-ordinary-click-budget
      open-cascade-resume-handler open-incomplete-trial outer-selection-failure
      outer-selection-refusal pending-run-ending previous-giraffe-observation
