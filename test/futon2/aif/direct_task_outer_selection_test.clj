@@ -2,13 +2,17 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.wm.entry-field :as field]
+            [futon2.aif.selection-world :as world]
             [futon2.aif.outer-select :as outer-select]))
 
-(deftest direct-task-pin-reaches-the-reading-family-carrier
+(deftest direct-task-refused-before-the-reading-family-carrier
   (let [received (atom nil)
         result
         (with-redefs-fn
-          {#'runtime/run-ordinary-opportunity-with-task!
+          {#'field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
+           #'world/capture-census (constantly {})
+           #'runtime/run-ordinary-opportunity-with-task!
            (fn [opts]
              (reset! received opts)
              {:ran true})
@@ -18,12 +22,11 @@
           (fn []
             (#'runtime/run-ordinary-opportunity!
              {:task {:id "T-ladder-01-loop-turns-over"}})))]
-    (is (:ran result))
-    (is (= {:task "T-ladder-01-loop-turns-over"
-            :status :not-exercised
-            :reason :direct-task-entry}
-           (select-keys (:outer/selection @received)
-                        [:task :status :reason])))))
+    ;; DIR-1: the task cannot substitute for a mission choice.
+    (is (= :refused (:status result)))
+    (is (= :no-entry-field-choice (:reason result)))
+    (is (= :no-layer-1-chooser (get-in result [:details :detail])))
+    (is (nil? @received))))
 
 (deftest direct-task-pin-is-not-an-outer-enactment-pin
   (let [judgement {:decision {:selection-law {:applied :meta-algorithm-selection}

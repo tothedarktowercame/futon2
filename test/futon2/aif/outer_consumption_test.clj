@@ -4,6 +4,8 @@
             [futon2.aif.outer-state :as state]
             [futon2.aif.outer-pending-observation :as pending]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.wm.entry-field :as field]
+            [futon2.aif.selection-world :as world]
             [futon2.aif.outer-observation :as observation]
             [futon2.aif.outer-refusal-index :as durable]
             [futon2.aif.focus-receipt :as focus]
@@ -84,7 +86,7 @@
   (with-bindings {clojure.lang.Compiler/LOADER giraffe-loader}
     (requiring-resolve symbol)))
 
-(deftest retained-run-consumed-and-replaced-atomically-on-real-outer-path
+(deftest refused-ingress-leaves-pending-run-unconsumed
   (binding [observation/*resolve-var* actual-var]
   (let [root (copy-fixture) m (makeup root) state-path (io/file root "outer-state.edn")
         ;; e42c1786b ("Defer outer learning without terminal ending class")
@@ -130,7 +132,9 @@
         captured (atom nil)
         result (binding [select/*r1-of* constructed-r1]
                  (with-redefs-fn
-                  {#'state/load-makeup (constantly m)
+                  {#'field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
+                   #'world/capture-census (constantly {})
+                   #'state/load-makeup (constantly m)
                    #'runtime/find-giraffe-run (constantly current-dir)
                    #'observation/outer-observation (constantly current)
                    #'focus/read-inputs (constantly {}) #'focus/relation-context (constantly {})
@@ -141,39 +145,26 @@
                    #'runtime/run-ordinary-opportunity-with-task!
                    (fn [o] (reset! captured o) {:status :before-author})}
                   #(#'runtime/run-ordinary-opportunity! opts)))
-        after (state/read-state m state-path)
-        repeated (state/consume-observation m after old-pending obs (assoc ending :observed-gain gain))]
-    (is (= :before-author (:status result)) (pr-str result))
+        after (state/read-state m state-path)]
+    ;; DIR-1: the attempt stops before predecessor learning or replacement.
+    (is (= :refused (:status result)))
+    (is (= :no-entry-field-choice (:reason result)))
+    (is (= :no-layer-1-chooser (get-in result [:details :detail])))
+    (is (nil? @captured))
     (is (= :related (:ending-class ending)))
     (is (nil? (:classification-absence ending)))
     (is (= 0 (:click-count before)))
-    (is (= 1 (:click-count after)))
-    ;; M-cascade-live-causal step 2b retired the durable learned counts: the
-    ;; consumption receipt is the learning record and next-state drops the
-    ;; old count keys from the state it returns.
-    (is (not (contains? after :c)))
-    (is (not (contains? after :state-counts)))
-    (is (not (contains? after :gain-counts)))
-    ;; The observed gain still travels with the receipt's ending.
-    (is (= gain (get-in after [:outer/consumptions run-id :ending :observed-gain])))
-    (is (= "click51-test" (get-in after [:pending :run-id])))
-    (is (= (get-in @captured [:outer/selection :outer/learning :receipt])
-           (get-in after [:outer/consumptions run-id])))
-    (is (= :already-consumed (:status repeated)))
-    (is (= after (:state repeated)))
-    ;; The existing Q6/reading reselection replaces this same click's pending
-    ;; target without learning the predecessor a second time.
-    ((:selected-target-reading-reselect-fn @captured)
-     {:target (get-in @captured [:task :id]) :kind :repeat-choice-after-refusal})
-    (let [reselected (state/read-state m state-path)]
-      (is (= 1 (:click-count reselected)))
-      (is (= "M-peradam-grounding"
-             (get-in reselected [:pending :selection :selection :selected :target])))
-      (is (= (:outer/consumptions after) (:outer/consumptions reselected))))
+    (is (= before after))
+    (is (= old-pending (:pending after)))
+    (is (nil? (get-in after [:outer/consumptions run-id])))
+    ;; Exercise consumption separately on a copy of the pending state.
+    (let [classified (assoc ending :observed-gain gain)
+          consumed (:state (state/consume-observation m after old-pending obs classified))
+          repeated (state/consume-observation m consumed old-pending obs classified)]
+      (is (= :already-consumed (:status repeated)))
+      (is (= consumed (:state repeated))))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Outer state refused"
-                         (state/replace-pending before {:run-id "overwrite"})))
-    (println :consumption {:click-count (:click-count after) :gain gain
-                          :target (get-in after [:pending :selection :selection :selected :target])}))))
+                         (state/replace-pending before {:run-id "overwrite"}))))))
 (deftest migration-receipt-with-a-different-new-makeup-is-refused
   ;; checked-migration? compares the loaded makeup to the receipt's
   ;; :new-makeup and recomputes the changed learning parameters from the

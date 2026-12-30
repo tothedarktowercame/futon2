@@ -708,6 +708,18 @@
    :reductions ["Cited checks span order only, not bounds against the file."
                 "Live inputs: 0 of 171 admitted at futon0 31bd280f. 170 lack breadcrumbs. Apparatus has no readable first open stage today because its status and exit lines are not in the verdict form the reader takes. claude-67 will not rewrite them. A verdict must come from a judge who is not the resolver."
                 "The serving click does not call it. No writer. No exit line or status line is written. No Hazel room because the Clojure value tests directly check the supplied Lean examples and each failed clause."]}
+  {:id :entry-choice-ingress
+   :hazel nil
+   :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
+           :declarations ["UpperObservation" "CandidatesAreLive"]}
+          {:path "DarkTower/WarMachine/SelectionMissionNeeds.lean"
+           :declarations ["Available" "WaitingOn" "MissionWaiting" "Selectable"]}
+          {:path "DarkTower/WarMachine/SelectionMissionChoice.lean"
+           :declarations ["taskMass" "selected"]}]
+   :preserves "DIR-1. futon2.aif.wm.entry-choice checks membership of the selectable set, the mission SHA, benefit-edge pins and identity of the field result read for this invocation. full-loop-runtime/run-ordinary-opportunity-impl! refuses before direct task, flight, earlier selection or trial continuation. A valid choice still needs the C3c handoff."
+   :reductions ["Lean read at mathlib4 ad0db87b0a81d36b83c578d71cacb6b9a52071f5. LifecycleUpper describes hole candidates and observations. SelectionMissionNeeds gives mission eligibility. SelectionMissionChoice taskMass and selected are Boolean examples. The invocation identity check is a runtime condition."
+                "Zero ordinary clicks admitted. C2b-C4 are unbuilt. At futon0 54b7a65a5a809674464c0007573d4e10082fd547 the field gave 377 IDs, 171 admitted, 121 selectable, zero selectable with P1. Apparatus has no benefit link and has untyped A2, A3, A6 and A7. The proposals at line 986 await judgment."
+                "This check removes no older code. Medic arbitration and CLI reading operations lie outside this point (K66). No Hazel room because the Clojure tests check object identity, retained refusal and runtime call counts directly."]}
   {:id :cell-comparison
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
