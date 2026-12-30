@@ -181,30 +181,73 @@
         (generic/received :soft {:K kernel :xi xi :likelihood likelihood
                                  :l (vec (repeat (count observations) 0))})))))
 
+(defn- stopped? [state]
+  (#{:stopped-by-test :stopped-at-horizon} (:phase state)))
+
+(defn- certify-stop [state]
+  ;; K77's private helper accepts a hard, one-step label. The plan is a
+  ;; direct model with soft receipts. Keep the engine's exact scope and
+  ;; theorem, including QFirstStop when the statistic requires it.
+  (let [{:keys [record verdict] :as finished} (trial/finish state)
+        first-state? (= :first-state-uncertainty (:testStatistic record))
+        certificate (select-keys verdict [:reads-as :soundness])
+        expected (if first-state?
+                   {:reads-as "RunValid at 3δ with FirstStop, soft receipts checked at δ/12"
+                    :soundness "DarkTower.AIF.QTrialRecord.checkFirstRun_sound"}
+                   {:reads-as "TrialRecord.RunValid at 3δ (checkRun_sound), soft receipts checked at δ/12"
+                    :soundness "DarkTower.AIF.QTrialRecord.checkRun_sound"})
+        evidence {:record record :verdict verdict}
+        reason (cond
+                 (or (nil? record) (#{:refused :indeterminate} (:status finished))) :finish-refused
+                 (or (nil? (:delta record)) (nil? (:delta-l record))) :missing-record-tolerance
+                 (not= :valid (:run verdict)) :run-invalid
+                 (or (:counts-source state)
+                     (not= :model-not-from-counts (get-in record [:wholeCounts :reason]))
+                     (not= :model-not-from-counts (get-in verdict [:counts :reason]))
+                     (not= expected certificate)) :uncertified-record)]
+    (if reason
+      (cond-> (assoc evidence :status :refused :reason reason
+                     :withheld [:counts :carry :continuation])
+        (= :finish-refused reason) (assoc :cause finished))
+      (assoc evidence :certificate certificate))))
+
 (defn score-step
-  "Read one supplied finish on the kept trial. Return the engine step result."
+  "Read one finish. Only a stopping step needs a finished run certificate."
   [state]
   (let [finish (get (:finishes state) (:t state))
         message (finish-message (:model state) finish (get-in state [:plan :leak]))]
     (if (= :refused (:status message))
       message
-      (trial/step 8 state message))))
+      (let [step (trial/step 8 state message)]
+        (if (and (= :ok (:status step)) (stopped? (:state step)))
+          (let [checked (certify-stop (:state step))]
+            (if (= :refused (:status checked)) checked (merge step checked)))
+          step)))))
+
+(defn- stopped-scores [state checked]
+  (if (= :refused (:status checked))
+    checked
+    (merge (if (= :stopped-by-test (:phase state))
+             (scores state)
+             {:status :refused :reason :plan-fuel-exhausted :trial state})
+           (select-keys checked [:record :verdict :certificate]))))
 
 (defn- score-prefix [trial]
   (let [{:keys [plan-fuel]} (:plan trial)]
     (loop [state trial remaining plan-fuel]
       (cond
         (not= :ok (:status state)) state
-        (= :stopped-by-test (:phase state)) (scores state)
-        (or (zero? remaining) (= :stopped-at-horizon (:phase state)))
-        {:status :refused :reason :plan-fuel-exhausted :trial state}
+        (stopped? state) (stopped-scores state (certify-stop state))
+        (zero? remaining) {:status :refused :reason :plan-fuel-exhausted :trial state}
         (>= (:t state) (count (:finishes state)))
         {:status :refused :reason :missing-plan-evidence :trial state}
         :else
-        (let [result (score-step state)]
-          (if (= :ok (:status result))
-            (recur (:state result) (dec remaining))
-            result))))))
+        (let [result (score-step state)
+              advanced (:state result)]
+          (cond
+            (not= :ok (:status result)) result
+            (stopped? advanced) (stopped-scores advanced result)
+            :else (recur advanced (dec remaining))))))))
 
 (defn plan-choice
   "Score supplied point messages (SituatedPlanScores.lean:15–58). Keep

@@ -3,7 +3,9 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.generic.rollout-record :as rollout]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-hole-enaction :as enaction]
+            [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as receipts]
             [futon2.aif.wm.lifecycle-hole-lines :as lines]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
@@ -278,3 +280,89 @@
         (is (= (head repo) (get-in result [:commit :commit])))
         (is (Arrays/equals (bytes-of path) (get-in result [:write :bytes])))
         (check-commit repo path (:lower result))))))
+
+
+(defn- check-plan-certificate [result stop]
+  ;; RationalCheckTrial.lean:528 checkRun_sound and RationalFirstStateStop.lean:58–63
+  ;; checkFirstRun_sound. The direct plan certifies a run with QFirstStop.
+  (let [{:keys [trial record verdict certificate]} result]
+    (is (= :ok (:status result)))
+    (is (= :stopped-by-test (:phase trial)))
+    (is (= stop (:stop trial) (:stop record)))
+    (is (= :valid (:run verdict)))
+    (is (= :model-not-from-counts (get-in verdict [:counts :reason])))
+    (is (= "RunValid at 3δ with FirstStop, soft receipts checked at δ/12" (:reads-as verdict)))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound" (:soundness verdict)))
+    (is (= (select-keys verdict [:reads-as :soundness]) certificate))
+    (is (and (map? record) (= verdict (engine/check-record record))))))
+
+(deftest return-only-stop-is-certified
+  (let [text (fixture/mission #{})]
+    (copies/with-repo text
+      (fn [path]
+        (let [repo (.getParent (io/file path))
+              table (assoc (enaction/snapshot path) :commit (head repo))
+              catalogue (fixture/catalogue table text)
+              kept (plan/plan-trial (assoc catalogue :capacity 384 :settings settings/settings
+                                           :finishes []))
+              commit (head repo)
+              result (turn/joined-turn kept catalogue table (inputs path receipts/return-receipt))]
+          (is (= :stopped-at-zero (get-in result [:lower :status])))
+          (is (= commit (head repo)))
+          (is (= text (slurp path)))
+          (check-plan-certificate result 0))))))
+
+(defn- separating-trial [kept]
+  ;; Synthetic control on the K60 support. A9's second finish distinguishes
+  ;; the initial hidden bit. Uniform K47 readers leave it at 1/2 on both turns.
+  (let [{:keys [states actions D B] :as model} (:model kept)
+        move (.indexOf actions [:add-square (first (keys (:hidden (first states))))])
+        sources (keep-indexed (fn [i mass] (when (pos? mass) i)) D)
+        row (fn [i finish]
+              (let [p (get-in B [move i])
+                    dest (first (keep-indexed (fn [j mass]
+                                               (when (and (pos? mass) (= finish (:finish (states j))))
+                                                 j)) p))]
+                (assoc (vec (repeat (count p) 0)) dest 1)))
+        [a b] sources
+        changed (-> model
+                    (assoc-in [:B move a] (row a fixture/start))
+                    (assoc-in [:B move b] (row b (conj fixture/start fixture/ninth))))]
+    (assoc kept :model changed)))
+
+(deftest enacted-stop-is-certified
+  (with-trial 1/4
+    (fn [repo path table catalogue kept]
+      (let [trial (first-turn repo path table catalogue (separating-trial kept))
+            result (turn/joined-turn trial catalogue table (inputs path receipts/passing))]
+        (is (= :active (:phase trial)))
+        (check-commit repo path (:lower result))
+        (check-plan-certificate result 1)))))
+
+(deftest invalid-plan-run-keeps-write-but-withholds-learning
+  (with-trial 1/4
+    (fn [repo path table catalogue kept]
+      (let [trial (first-turn repo path table catalogue (separating-trial kept))
+            before (update-keys (:columns (choice/replay table catalogue)) first)
+            finish engine/finish
+            result (with-redefs [engine/finish
+                                 (fn [state]
+                                   (let [finished (finish state)]
+                                     (if (= :first-state-uncertainty (get-in state [:stop-test :statistic]))
+                                       (let [record (assoc-in (:record finished) [:testValue 0] 0)]
+                                         (assoc finished :record record :verdict (engine/check-record record)))
+                                       finished)))]
+                     (turn/joined-turn trial catalogue table (inputs path receipts/passing)))
+            lower (:lower result)]
+        (is (= [:ended :run-invalid] ((juxt :status :reason) result)))
+        (is (= :invalid (get-in result [:verdict :run])))
+        (is (= (:verdict result) (engine/check-record (:record result))))
+        (is (some #(= :test_value (:part %)) (get-in result [:verdict :errors])))
+        (is (= [:counts :carry :continuation] (:withheld result)))
+        (is (empty? (select-keys result [:trial :certificate :finish :belief-after])))
+        (is (empty? (select-keys lower [:claim :up])))
+        (is (= before (:counts lower)))
+        (is (= (:write lower) (:write result)))
+        (is (= (:commit lower) (:commit result)))
+        (is (= (head repo) (get-in result [:commit :commit])))
+        (check-commit repo path lower)))))
