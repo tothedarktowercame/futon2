@@ -1,21 +1,13 @@
 (ns futon2.aif.wm.lifecycle-exit-step
-  "Pure D3 check on a supplied reading. Stages use lifecycle-exits keywords.
+  "Pure D3 check on a supplied reading. Stages use LifecycleExitOrder keywords.
   An exit, claim or demo is a pair. A row is a hole (id, reading, span,
   resolver, typing) with scope, optional needs and optional belief.
   State holes omit those three row fields. No file or status edit."
-  (:require [futon2.aif.lifecycle-exits :as lifecycle]))
+  (:require [futon2.aif.wm.lifecycle-exit-order :as exits]))
 
-(defn order [with-head?]
-  (if with-head? lifecycle/phases (subvec lifecycle/phases 1)))
-
-(defn first-open [exits]
-  (first (first (drop-while #(= :met (second %)) exits))))
-
-(defn update-exits [exits phase verdict]
-  (let [updated (mapv (fn [[stage :as entry]]
-                        (if (= stage phase) [phase verdict] entry))
-                      exits)]
-    {:exits updated :first-open (first-open updated)}))
+(def order exits/order)
+(def first-open exits/first-open)
+(def update-exits exits/update-exits)
 
 (defn- named? [s]
   (and (string? s) (not= "" s)))
@@ -101,7 +93,7 @@
                        (not= live (:source reading))
                        (not= (:sha256 live) (:content-hash reading))) (conj :stale-pin)
                    (not= (order with-head?) (mapv first exits)) (conj :exit-order)
-                   (not (every? #(#{:not-started :not-met :met} (second %)) exits))
+                   (not (every? #(exits/verdicts (second %)) exits))
                    (conj :invalid-verdict)
                    (or (nil? phase) (not= phase (first-open exits))) (conj :not-first-open)
                    (not (named? bidder)) (conj :empty-bidder)

@@ -4,7 +4,7 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.load-identity :as identity]
-            [futon2.aif.lifecycle-exits :as exits]
+            [futon2.aif.wm.lifecycle-exit-order :as exits]
             [futon2.aif.wm.lifecycle-hole-context :as context]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-fit-lines :as fit]
@@ -383,7 +383,7 @@
                                       (str "\n" (:line result) "\n\n### The first choice")) after))
             (is (= (mapv #(dissoc % :span) (:holes table))
                    (mapv #(dissoc % :span) (:holes current))))
-            (is (= (exits/section-verdicts before) (exits/section-verdicts after)))
+            (is (= (:exits (exits/read-exits before)) (:exits (exits/read-exits after))))
             (is (= "WM fit A9 at 2026-12-29T16:31Z" (str/trim (git repo "log" "-1" "--format=%s"))))
             (is (= (:commit result) {:status :ok :commit (str/trim (git repo "rev-parse" "HEAD"))}))
             (is (= "" (git repo "status" "--porcelain")))))

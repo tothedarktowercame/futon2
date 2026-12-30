@@ -1,7 +1,7 @@
 (ns futon2.aif.wm.lifecycle-hole-fit-lines-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.lifecycle-exits :as exits]
+            [futon2.aif.wm.lifecycle-exit-order :as exits]
             [futon2.aif.wm.lifecycle-hole-enaction :as enaction]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
             [futon2.aif.wm.lifecycle-hole-fit-lines :as fit]
@@ -158,7 +158,7 @@
         text (example)
         rows #(mapv (fn [row] (dissoc row :span)) (:holes (codec/table %)))]
     (is (= (rows original) (rows text)))
-    (is (= (exits/section-verdicts original) (exits/section-verdicts text)))
+    (is (= (:exits (exits/read-exits original)) (:exits (exits/read-exits text))))
     (copies/with-repo text
       (fn [path]
         (let [result (enaction/enact! path (fixture/pin-for path) fixture/nine "plan" fixture/mismatch nil)
@@ -168,7 +168,7 @@
           (is (= [:fit :observation] (mapv :kind entries)))
           (is (= (first (fits text)) (assoc (first entries) :path codec/path)))
           (is (= (rows text) (rows after)))
-          (is (= (exits/section-verdicts text) (exits/section-verdicts after)))
+          (is (= (:exits (exits/read-exits text)) (:exits (exits/read-exits after))))
           (is (= [{:status :fit}] (statuses after)))
           (is (= "" (copies/git (.getParent (java.io.File. path)) "status" "--porcelain"))))))))
 

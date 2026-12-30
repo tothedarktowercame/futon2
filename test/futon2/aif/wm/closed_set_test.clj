@@ -21,11 +21,12 @@
     futon2.aif.wm.mission-classes
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
+    futon2.aif.wm.lifecycle-exit-order
+    futon2.aif.wm.lifecycle-exit-step
     futon2.aif.wm.lifecycle-hole-choice])
 
 (def allowed
-  '#{[futon2.aif.wm.lifecycle-hole-enaction futon2.aif.lifecycle-exits section-verdicts]
-     [futon2.aif.wm.entry-field futon3c.cascade.live-r1 item-r1]})
+  '#{[futon2.aif.wm.entry-field futon3c.cascade.live-r1 item-r1]})
 
 (defn- root [lib]
   (cond
@@ -47,12 +48,12 @@
   (into {} (for [[lib opts] specs, alias (keep opts [:as :as-alias])]
              [alias lib])))
 
-(defn- forms [lib]
+(defn- forms [lib text]
   (let [file (io/file (root lib) (str (-> (str lib)
                                           (str/replace "." "/")
                                           (str/replace "-" "_")) ".clj"))
         opts {:eof ::end :read-cond :allow :features #{:clj}}]
-    (with-open [r (io/reader file)]
+    (with-open [r (if text (java.io.StringReader. text) (io/reader file))]
       (binding [reader/*read-eval* false]
         (let [input (rt/indexing-push-back-reader r)
               header (reader/read opts input)]
@@ -74,8 +75,8 @@
                       (rest spec))]
           class)))
 
-(defn- scan [from]
-  (let [[header & body] (forms from)
+(defn- scan [from text]
+  (let [[header & body] (forms from text)
         clauses (filter seq? (drop 2 header))
         classes (imported-classes clauses)
         specs (specs header)
@@ -161,28 +162,45 @@
                 (coll? form) (doseq [child form] (walk! child locals))))]
       (when-not (= ['ns from] (vec (take 2 header)))
         (fail! :wrong-namespace header))
-      (doseq [[lib opts] specs]
-        (if (and (some #(= [from lib] (subvec % 0 2)) allowed)
-                 (not-any? #(= :use (first %)) clauses))
-          (when-not (= #{:as} (set (keys opts)))
-            (fail! :outside-import [lib opts]))
-          (dependency! lib)))
+      (doseq [[lib _] specs]
+        (dependency! lib))
       (doseq [clause clauses :when (not (#{:require :use} (first clause)))]
         (walk! clause #{}))
       (doseq [form body] (walk! form #{}))
       {:deps @deps :edges @edges :errors @errors})))
 
-(defn audit []
-  (loop [pending entries seen #{} edges #{} errors []]
-    (if-let [lib (first pending)]
-      (if (seen lib)
-        (recur (rest pending) seen edges errors)
-        (let [result (scan lib)]
-          (recur (concat (rest pending) (:deps result))
-                 (conj seen lib) (into edges (:edges result)) (into errors (:errors result)))))
-      {:namespaces seen :edges edges :errors errors})))
+(defn audit
+  "Optionally include one additional [namespace source] in memory."
+  ([] (audit nil))
+  ([[extra text]]
+   (loop [pending (cond-> entries extra (conj extra)) seen #{} edges #{} errors []]
+     (if-let [lib (first pending)]
+       (if (seen lib)
+         (recur (rest pending) seen edges errors)
+         (let [result (scan lib (when (= lib extra) text))]
+           (recur (concat (rest pending) (:deps result))
+                  (conj seen lib) (into edges (:edges result)) (into errors (:errors result)))))
+       {:namespaces seen :edges edges :errors errors}))))
 
 (deftest closed-set
   (let [{:keys [edges errors]} (audit)]
     (is (empty? errors) (pr-str errors))
     (is (= allowed edges) (str "Unused exceptions: " (set/difference allowed edges)))))
+
+(deftest planted-namespace
+  (let [lib 'futon2.aif.wm.planted
+        inspect (fn [text] (audit [lib text]))]
+    (doseq [[text outside]
+            [["(ns futon2.aif.wm.planted (:require [futon2.aif.belief :as b]))"
+              'futon2.aif.belief]
+             ["(ns futon2.aif.wm.planted) (requiring-resolve 'futon2.aif.belief/read)"
+              'futon2.aif.belief]
+             ["(ns futon2.aif.wm.planted) (futon2.aif.belief/read)"
+              'futon2.aif.belief]
+             ["(ns futon2.aif.wm.planted) (requiring-resolve 'futon3c.cascade.live-r1/item-r1)"
+              'futon3c.cascade.live-r1]]]
+      (is (some #{[lib :outside-namespace outside]} (:errors (inspect text))) text))
+    (let [result (inspect "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.lifecycle-exit-order :as exits])) (exits/order false)")]
+      (is (contains? (:namespaces result) lib))
+      (is (empty? (:errors result)))
+      (is (= allowed (:edges result))))))

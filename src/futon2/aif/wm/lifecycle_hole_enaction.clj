@@ -2,7 +2,7 @@
   "One selected unit, one dispatch and a supplied receipt. The only
   writer is K6. The upward message is data for the caller."
   (:require [clojure.java.io :as io]
-            [futon2.aif.lifecycle-exits :as exits]
+            [futon2.aif.wm.lifecycle-exit-order :as exits]
             [futon2.aif.wm.lifecycle-claim-belief :as claim]
             [futon2.aif.wm.lifecycle-hole-candidates :as candidates]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
@@ -17,10 +17,13 @@
   "Read the P1 table and phase exits together for a single selection."
   [path]
   (let [text (slurp path :encoding "UTF-8")
-        table (choice/read-before path text)]
-    (if (= :ok (:status table))
-      (assoc table :exits (filterv :verdict (exits/section-verdicts text)))
-      table)))
+        verdicts (exits/read-exits text)]
+    (if (= :refused (:status verdicts))
+      verdicts
+      (let [table (choice/read-before path text)]
+        (if (= :ok (:status table))
+          (assoc table :exits (:exits verdicts))
+          table)))))
 
 (defn select-dispatch
   "Read-only K3/K5 path. Keep the original decision and its source metadata."

@@ -1,7 +1,7 @@
 (ns futon2.aif.wm.lifecycle-hole-lines-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.lifecycle-exits :as exits]
+            [futon2.aif.wm.lifecycle-exit-order :as exits]
             [futon2.aif.wm.lifecycle-hole-dispatch :as dispatch]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
             [futon2.aif.wm.lifecycle-hole-lines :as lines]
@@ -327,7 +327,7 @@
     (is (not= (:reading before) (:reading after)))
     ;; P1 spans locate the new bytes, so compare the logical rows separately.
     (is (= (mapv #(dissoc % :span) (:holes before)) (mapv #(dissoc % :span) (:holes after))))
-    (is (= (exits/section-verdicts original) (exits/section-verdicts appended)))
+    (is (= (:exits (exits/read-exits original)) (:exits (exits/read-exits appended))))
     (is (= [:observation :no-verdict :return] (mapv :kind parsed)))
     (is (= :out-of-order
            (:reason (lines/read-lines after (str/replace appended (render-case :return)

@@ -156,7 +156,10 @@
     (is (= "A9" (get-in choice [:models #{:nine} :hole]) (:hole-id up)))
     (is (= {:kind :verdict :hole-id "A9" :value :passing-witness} up))
     (is (= [3/4 1/4] (mapv :belief [(nth rows 3) (nth rows 8)])))
-    (is (= [] (:exits before) (:exits after)))
+    (is (= [[:HEAD :not-started] [:IDENTIFY :not-started] [:MAP :not-started] [:DERIVE :not-started]
+            [:ARGUE :not-started] [:VERIFY :not-started] [:INSTANTIATE :not-started]
+            [:DOCUMENT :not-started]]
+           (:exits before) (:exits after)))
     (is (= (mapv #(dissoc % :span) (assoc-in rows [8 :typing :kind] :filled))
            (mapv #(dissoc % :span) next)))
     (is (context/waiting-on? rows (nth rows 6) "A9"))
@@ -184,7 +187,9 @@
       (fn [path]
         (let [result (e/enact! path (pin-for path) nine "plan" passing fixture/stamped)]
           (is (e/enaction-ok? result))
-          (is (= [{:phase :MAP :verdict :met :in-section? true}]
+          (is (= [[:HEAD :not-started] [:IDENTIFY :not-started] [:MAP :met] [:DERIVE :not-started]
+                  [:ARGUE :not-started] [:VERIFY :not-started] [:INSTANTIATE :not-started]
+                  [:DOCUMENT :not-started]]
                  (get-in result [:before :exits]) (get-in result [:after :exits]))))))))
 
 (deftest altered-snapshots-are-refused
@@ -198,7 +203,7 @@
     (testing "return_changed"
       (is (not (e/enaction-ok? (assoc returned :after (:after accepted))))))
     (testing "phases"
-      (is (not (e/enaction-ok? (assoc-in accepted [:after :exits] [{:phase :MAP :verdict :met}])))))))
+      (is (not (e/enaction-ok? (assoc-in accepted [:after :exits] [[:MAP :met]])))))))
 
 (deftest choice-dispatch-and-message-identities
   (let [failed (run-example nine mismatch)
