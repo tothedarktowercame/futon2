@@ -18,7 +18,9 @@
 (defn checked [inputs]
   (let [{:keys [explanation? record]} (expanded/live-run inputs)]
     (is explanation?)
-    (is (= {:valid? true :failures #{}} (expanded/check inputs record)))
+    (is (= {:valid? true :failures #{}
+            :full (if (nil? (:rows record)) :not-recorded :passed)}
+           (expanded/check inputs record)))
     record))
 
 (defn round-trip [inputs record]
@@ -200,7 +202,7 @@
         (is (not (contains? result :record)))
         (is (= cause (first (:refusal result))))
         (when (#{:uncertified-class-action :unseparated :trial} cause)
-          (is (= {:valid? false :build-ending? true :reproduced? true :failures #{}}
+          (is (= {:valid? false :build-ending? true :reproduced? true :failures #{} :full :not-recorded}
                  (expanded/check args result)))
           (is (false? (:reproduced? (expanded/check args (dissoc result :reason))))))))))
 
@@ -212,14 +214,16 @@
         rows [{:patterns [:find-out-before-building] :steps [[:gate :undetermined]]} policy policy]
         args (assoc first-input :budget 500)]
     (with-redefs [menu/menu (constantly (assoc base :policies rows))]
-      (let [r (checked args)]
+      (let [r (:record (expanded/live-run args))]
+        (is (= #{:full} (:failures (expanded/check args r))))
         (is (= [0 1 2] (mapv :index (:rows r))))
         (is (= [] (get-in r [:rows 0 :survivors])))
         (is (= [[1 1] [1 2] [2 1] [2 2]] (mapv :pair (:alternatives r))))
         (is (= #{0 2} (get-in r [:outcome :indices])))
         (is (= [1 3] (mapv first (get-in r [:ranking 5]))))))
     (with-redefs [menu/menu (constantly (update base :field reverse))]
-      (let [r (checked first-input)]
+      (let [r (:record (expanded/live-run first-input))]
+        (is (= #{:full} (:failures (expanded/check first-input r))))
         (is (= [2 1] (get-in r [:rows 0 :survivors])))
         (is (= [1 2] (get-in r [:rows 0 :tied])))
         (is (= [1 [0]] (get-in r [:outcome :alternative])))))
@@ -253,3 +257,102 @@
     (is (= #{2} (get-in r [:outcome :indices])))
     (is (contains? (:failures (expanded/check inputs (assoc-in r [:outcome :alternative] [1 [0]])))
                    :outcome))))
+
+(deftest full-examples
+  ;; SelectionCandidateReading.Example.shape and compiled. Unit 11
+  ;; takes the earlier ledger directly. Unit 13 excludes unlinked b, so
+  ;; this case checks Full on its own rather than changing the live run.
+  (let [unit-11 {:account [{:row m/a :status :candidate}
+                           {:row m/b :status :candidate}
+                           {:row m/c :status :candidate}]
+                 :profiles [[[0] [1 3]] [[3] [2]]]
+                 :rows [(assoc ready-row :survivors [1 3] :tied [1 3])
+                        {:index 1 :patterns [:find-out-before-building]
+                         :steps [[:gate :undetermined] [:order :rank]]
+                         :survivors [2] :tied [2] :rank true :ordered true}]}]
+    (is (= {:full :passed} (expanded/full unit-11))))
+  ;; SelectionBenefitRequired.Example.shape and SelectionSurvivors.Example.unchanged.
+  (let [unit-12 (checked first-input)
+        unit-13 (checked (assoc f/second-input :budget 39 :sources {} :unread-count 0))]
+    (is (= [ready-row] (:rows unit-12)))
+    (is (= [[[0] [1]]] (:profiles unit-13)))
+    (is (= [(assoc ready-row :survivors [1] :tied [1])] (:rows unit-13)))))
+
+(defn- with-candidates [rows]
+  (assoc first-input :pub {:ref (:ref m/pub) :candidates (mapv :id rows)
+                           :sources (mapv (juxt :id :pin) rows)}
+         :roster rows :budget 1000))
+
+(def placed (assoc m/a :extra [true false false false]))
+(def both-components (assoc placed :facts [:ready 0 1] :extra [true false true false]))
+(defn patterns [record] (mapv :patterns (:rows record)))
+
+(deftest full-components
+  ;; SelectionCandidateReading.Example.controlRows. The two citations
+  ;; of one component produce each singleton and then the whole fragment.
+  (let [one (checked (with-candidates [placed]))
+        two (checked (with-candidates [both-components]))]
+    (is (= [[[0 4] [1]]] (:profiles one)))
+    (is (= [[:only-what-can-start-now] [:serves-a-way]
+            [:only-what-can-start-now :serves-a-way]] (patterns one)))
+    ;; SelectionCandidateReading.pieces, readingOf and CascadeSpec.alternatives.
+    ;; [0 1 4] gives components [0 4] and [1]. The product goes first.
+    (is (= [[[0 1 4] [1]]] (:profiles two)))
+    (is (= [[:only-what-can-start-now :prepare-the-ground]
+            [:prepare-the-ground :serves-a-way]
+            [:only-what-can-start-now :prepare-the-ground :serves-a-way]]
+           (patterns two)))
+    (is (= [[:ready-gate :by-cone] [:by-cone [:gate :placed-work]]
+            [:ready-gate :by-cone [:gate :placed-work]]]
+           (mapv :steps (:rows two))))))
+
+(def distinct-units
+  ;; CascadeSpec.structuralIdentity and structuralDedup. The ready
+  ;; singleton repeats on opposite sides of [0 1]. Pattern 4 occurs
+  ;; first at unit 1 of [0 4], then at unit 0 of [4]. Both must survive.
+  (with-candidates [m/a (assoc m/c :facts [:ready 0 1] :extra [false false true false])
+                    (assoc placed :id "d" :link "d" :kind [:single "d"])
+                    (assoc placed :id "e" :link "e" :kind [:single "e"]
+                           :extra [true true false false])]))
+
+(deftest full-structural-identity
+  (let [r (checked distinct-units)]
+    (is (= [[[0] [1]] [[0 1] [2]] [[0 4] [3]] [[4] [4]]] (:profiles r)))
+    (is (= [[:only-what-can-start-now] [:only-what-can-start-now :prepare-the-ground]
+            [:serves-a-way] [:only-what-can-start-now :serves-a-way] [:serves-a-way]]
+           (patterns r)))))
+
+(deftest full-record-edits
+  ;; SelectionBoundedChoice.Full.size, compiled and keys.
+  (let [r (checked distinct-units)
+        rows (:rows r)]
+    (doseq [[changed cause] [[(update r :rows pop) :size]
+                             [(update r :rows conj (first rows)) :size]
+                             [(assoc-in r [:rows 0 :steps] [:by-cone]) :steps]
+                             [(assoc r :rows (assoc rows 0 (rows 1) 1 (rows 0))) :patterns]
+                             [(update r :profiles reverse) :profiles]
+                             [(assoc-in r [:rows 4 :steps] [:ready-gate]) :keys]]]
+      (let [verdict (expanded/check distinct-units changed)]
+        (is (contains? (:failures verdict) :full))
+        (is (contains? (:full-failures verdict) cause))))))
+
+(deftest full-construction-faults
+  ;; The same faulty builder is in force for the writer and replay.
+  ;; Only the independent Full check can distinguish these records.
+  (let [rows menu/rows
+        compile menu/compile-policy
+        reject (fn [cause]
+                 (let [r (:record (expanded/live-run distinct-units))
+                       verdict (expanded/check distinct-units r)]
+                   (is (= #{:full} (:failures verdict)))
+                   (is (contains? (:full-failures verdict) cause))))]
+    (doseq [[change cause] [[pop :size] [#(conj % (first %)) :size]
+                            [#(assoc % 0 (% 1) 1 (% 0)) :patterns]]]
+      (with-redefs [menu/rows (fn [code profiles] (change (rows code profiles)))]
+        (reject cause)))
+    (with-redefs [menu/compile-policy (fn [code row]
+                                        (let [policy (compile code row)]
+                                          (if (= [:only-what-can-start-now] (:patterns policy))
+                                            (assoc policy :steps [:ready-gate [:gate :target 1]])
+                                            policy)))]
+      (reject :steps))))

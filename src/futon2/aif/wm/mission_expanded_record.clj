@@ -225,6 +225,111 @@
                 (record/list-match? (:classes a) (:classes b) #(class-match? %1 %2 tolerance)))
            (= a b)))))
 
+(defn faithful?
+  "SelectionDecision.Keying.faithful. Equal picks and codes must name
+   equal policies, including their steps."
+  [menu]
+  (let [key (fn [policy] [(:target (choice/cascade-pick menu policy)) (choice/code policy)])]
+    (every? #(apply = %) (vals (group-by key (:policies menu))))))
+
+(defn- profile-order
+  "SelectionCandidateReading.profiles. Compare pattern IDs before lengths."
+  [a b]
+  (loop [xs (seq a) ys (seq b)]
+    (cond
+      (nil? xs) (if ys -1 0)
+      (nil? ys) 1
+      (= (first xs) (first ys)) (recur (next xs) (next ys))
+      :else (clojure.core/compare (first xs) (first ys)))))
+
+(defn- profile-groups
+  "SelectionCandidateReading.profile and profiles, SelectionExplanation.groups.
+   Evaluate each guard on the recorded candidate's own facts. Compare the
+   sequences lexicographically, including a proper prefix before its extension."
+  [field facts]
+  (let [{:keys [order pattern]} menu/code
+        profile (fn [{:keys [target]}]
+                  (let [tokens (menu/initial-tokens (facts target))]
+                    (filterv #(menu/guard? (menu/interpret (pattern %)) tokens) order)))
+        groups (group-by profile field)]
+    (mapv (fn [ids] [ids (mapv :target (groups ids))])
+          (sort profile-order (remove empty? (keys groups))))))
+
+(defn- fragments
+  "SelectionCandidateReading.pieces and readingOf. The fixed library uses
+   the three components of SelectionFieldReading.component. Keep the first
+   occurrence of each component, then number its citations by Nat.pair."
+  [ids]
+  (let [component {0 0, 1 1, 2 0, 3 2, 4 0}
+        pieces (group-by component ids)]
+    (mapv (fn [i label]
+            (mapv (fn [j pattern]
+                    [(if (< i j) (+ (* j j) i) (+ (* i i) i j)) pattern i])
+                  (range) (pieces label)))
+          (range) (distinct (map component ids)))))
+
+(defn- identity-of
+  "CascadeSpec.Cascade.structuralIdentity. Unit IDs and patterns determine
+   the vertices. Adjacent fragments give precedence and increasing IDs
+   within one fragment give overlap."
+  [units]
+  [(set (map #(subvec % 0 2) units))
+   (set (for [[a _ i] units [b _ j] units :when (= (inc i) j)] [a b]))
+   (set (for [[a _ i] units [b _ j] units :when (and (= i j) (< a b))] [a b]))])
+
+(defn- enumerated-patterns
+  "SelectionCandidateReading.raw and rows. CascadeSpec.allReadingCascades
+   takes one citation per fragment in product order, then all citations.
+   Deduplicate structural identities before projecting ordered patterns.
+   This enumeration is independent of the menu builder."
+  [profiles]
+  (let [raw (for [[ids _] profiles
+                  :let [pieces (fragments ids)
+                        alternatives (reduce (fn [prefixes piece]
+                                               (for [prefix prefixes, unit piece] (conj prefix unit)))
+                                             [[]] pieces)]
+                  units (concat alternatives [(apply concat pieces)])]
+              (identity-of units))
+        {:keys [order pattern]} menu/code]
+    (mapv (fn [[units]]
+            (let [used (set (map second units))]
+              (mapv pattern (filter used order))))
+          (distinct raw))))
+
+(defn full
+  "SelectionBoundedChoice.Full and SelectionRunRecord.full. Reconstruct
+   the field and facts from the account, then check the recorded profiles,
+   compiled rows and keys independently of the construction used to run.
+   An over-budget explanation has no recorded policies to check."
+  [{:keys [account profiles rows outcome]}]
+  (if (and (nil? rows) (= :over-budget (first (:refusal outcome))))
+    {:full :not-recorded}
+    (let [ledger (menu/intake account)
+          field (menu/field ledger)
+          facts (into {} (for [{:keys [target]} field] [target (menu/facts ledger target)]))
+          groups (profile-groups field facts)
+          patterns (enumerated-patterns groups)
+          steps (mapv #(vec (mapcat (:steps menu/code) %)) patterns)
+          policies (mapv #(select-keys % [:patterns :steps]) rows)
+          candidate-menu {:field field :facts facts :policies policies
+                          :rank-keys (mapv #(menu/rank-key ledger (:target %)) field)}
+          compiled? (and (= patterns (mapv :patterns rows)) (= steps (mapv :steps rows)))
+          failures (cond-> #{}
+                     (not (menu/sound? menu/code)) (conj :sound)
+                     (not= groups profiles) (conj :profiles)
+                     (or (not (vector? rows)) (not= (count patterns) (count rows))) (conj :size)
+                     (not= (vec (range (count rows))) (mapv :index rows)) (conj :indices)
+                     (not= patterns (mapv :patterns rows)) (conj :patterns)
+                     (not= steps (mapv :steps rows)) (conj :steps)
+                     (not (every? #(apply = (map :steps %)) (vals (group-by :patterns rows))))
+                     (conj :keys)
+                     (and compiled? (not (faithful? candidate-menu))) (conj :keys)
+                     (and compiled? (not= rows (mapv #(structural candidate-menu %) (range (count rows)))))
+                     (conj :field-or-facts))]
+      (if (seq failures)
+        {:full :failed :full-failures failures}
+        {:full :passed}))))
+
 (defn check
   "SelectionExpandedExplanation.Valid, sound, complete and unique.
    Recompute from the original inputs, including exact score terms for
@@ -236,16 +341,18 @@
         tolerance (:tolerance precision)]
     (cond
       (or (lump/build-ending? fresh) (lump/build-ending? actual))
-      (lump/build-check fresh actual)
+      (assoc (lump/build-check fresh actual) :full :not-recorded)
 
       (not (and expected (map? actual)))
-      {:valid? false :failures #{:live}}
+      {:valid? false :failures #{:live} :full :not-recorded}
 
       :else
-      (let [fields (set (keys expected))
+      (let [full-check (full actual)
+            fields (set (keys expected))
             failures (into (set (remove fields (keys actual)))
                            (remove #(field-match? % actual expected tolerance) fields))
             failures (cond-> failures
+                       (= :failed (:full full-check)) (conj :full)
                        (not (live? inputs actual)) (conj :live)
                        (not (certified? actual expected tolerance)) (conj :trial))]
-        {:valid? (empty? failures) :failures failures}))))
+        (assoc full-check :valid? (empty? failures) :failures failures)))))

@@ -170,10 +170,10 @@
         name (:stage expected)]
     (cond
       (or (lump/build-ending? expected) (lump/build-ending? stored))
-      (assoc (lump/build-check expected stored) :stage name)
+      (assoc (lump/build-check expected stored) :stage name :full :not-recorded)
 
       (not (:lean-record? expected))
-      {:valid? false :stage name :failures #{:reader}}
+      {:valid? false :stage name :failures #{:reader} :full :not-recorded}
 
       :else
       (let [outer (dissoc expected :record)
@@ -183,7 +183,10 @@
             inner (when (= :finished name)
                     (expanded/check (decoded-inputs raw (:contributors expected)) (:record stored)))
             failures (cond-> failures
-                       (and inner (not (:valid? inner))) (conj :record)
+                       (and inner (seq (disj (:failures inner) :full))) (conj :record)
+                       (contains? (:failures inner) :full) (conj :full)
                        (and (nil? inner) (map? stored) (contains? stored :record)) (conj :record))]
-        (cond-> {:valid? (empty? failures) :stage name :failures failures}
+        (cond-> {:valid? (empty? failures) :stage name :failures failures
+                 :full (get inner :full :not-recorded)}
+          (:full-failures inner) (assoc :full-failures (:full-failures inner))
           (and inner (not (:valid? inner))) (assoc :record-failures (:failures inner)))))))

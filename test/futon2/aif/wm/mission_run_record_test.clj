@@ -21,7 +21,9 @@
     (is (= number (run/stage result)))
     (is (:lean-record? result))
     (is (= result decoded))
-    (is (= {:stage stage :valid? true :failures #{}} (run/check raw decoded)))
+    (is (= {:stage stage :valid? true :failures #{}
+            :full (if (some? (get-in result [:record :rows])) :passed :not-recorded)}
+           (run/check raw decoded)))
     result))
 
 (deftest first-and-second
