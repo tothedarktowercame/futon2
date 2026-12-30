@@ -355,7 +355,7 @@
                                 'outer-task-selection-record]
                    :sha256 pin}
         coupling {:surface/id ['futon2.aif.full-loop-runner
-                               'selection-enaction-record]
+                               'construct-selected-action]
                   :sha256 pin}
         conduct {:surface/id ['futon2.aif.full-loop-runner 'reviewer-prompt]
                  :sha256 pin}

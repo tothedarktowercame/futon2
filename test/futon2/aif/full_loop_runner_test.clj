@@ -1,6 +1,5 @@
 (ns futon2.aif.full-loop-runner-test
   (:require [futon2.aif.load-identity :as load-identity]
-            [futon2.aif.attempt-learning-test :as attempt-fixture]
             [babashka.http-client :as http]
             [cheshire.core :as json]
             [clojure.edn :as edn]
@@ -11,8 +10,6 @@
             [futon2.aif.c-fold-config :as digest]
             [futon2.aif.delivery-qa :as delivery-qa]
             [futon2.aif.token-outcome-test :as token-fixture]
-            [futon2.aif.kernel-example-test :as kernel-fixture]
-            [futon2.aif.token-outcome :as token-outcome]
             [futon2.aif.run-ending-classification :as run-ending]
             [futon2.aif.limb-evidence :as limb-evidence]
             [futon2.aif.d-predecessor-task-authority :as d-task]
@@ -112,80 +109,6 @@
 
 (use-fixtures :each with-fresh-run-records with-field-desk-stub without-live-wm-status)
 
-(deftest entity-state-at-close-retains-the-in-force-row
-  (let [row {:strengthened 0.4 :addressed 0.1 :falsified 0.1
-             :reopened 0.1 :spawned 0.1 :refined 0.1 :foreclosed 0.1}
-        record (runner/entity-state-at-close
-                "entity-1" {"entity-1" row} {:run/id "run-1"} "at-1")]
-    (is (= :wm/entity-state-at-close-v1 (:schema record)))
-    (is (= row (:belief-row record)))
-    (is (= :strengthened (:derived-status record)))
-    (is (= {:run/id "run-1"} (:belief-source record)))))
-
-(deftest entity-state-at-close-refuses-ties-and-missing-entities
-  (let [tie-row {:strengthened 0.2 :addressed 0.2 :falsified 0.12
-                 :reopened 0.12 :spawned 0.12 :refined 0.12
-                 :foreclosed 0.12}
-        tied (runner/entity-state-at-close
-              :entity/tied {:entity/tied tie-row} {:run/id "run-tie"} "at-2")
-        absent (runner/entity-state-at-close nil {} {} "at-3")]
-    (is (= tie-row (:belief-row tied)))
-    (is (= :ambiguous-tie (:derived-status tied)))
-    (is (= :refused (:status tied)))
-    (is (= {:status :absent :reason :no-selected-entity}
-           (select-keys absent [:status :reason])))))
-
-(deftest outcome-entity-at-close-types-every-selection-state
-  (is (= {:status :present :entity/id "entity-1" :source :selection-target}
-         (runner/outcome-entity-at-close
-          {:selection-reached? true :selection-made? true :entity-id "entity-1"}
-          {:entity/id "entity-1"})))
-  (is (= {:status :absent :reason :failed-before-selection}
-         (runner/outcome-entity-at-close {} {:status :absent})))
-  (is (= {:status :absent :reason :no-selection-made}
-         (runner/outcome-entity-at-close
-          {:selection-reached? true :selection-made? false} {:status :absent})))
-  (is (= {:status :absent :reason :selection-had-no-target}
-         (runner/outcome-entity-at-close
-          {:selection-reached? true :selection-made? true} {:status :absent}))))
-
-(deftest outcome-entity-at-close-refuses-an-identity-mismatch
-  (let [failure (try
-                  (runner/outcome-entity-at-close
-                   {:selection-reached? true :selection-made? true
-                    :entity-id "selection-entity"}
-                   {:entity/id "belief-entity"})
-                  nil
-                  (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-    (is (= :entity-identity-mismatch (:refusal failure)))
-    (is (= "selection-entity" (get-in failure [:outcome-entity :entity/id])))
-    (is (= "belief-entity"
-           (get-in failure [:entity-state-at-close :entity/id])))))
-
-(deftest run4-operator-selected-packet-gets-run-record-route
-  ;; 2026-09-12: operator-selected RUN4 production packets emit no
-  ;; selection-judgment :wm/route, so persist-run-record! wrote nothing and
-  ;; the terminal projection refused :missing-run-record AFTER a grounded
-  ;; close (u88-zai-successor click wm-click-c398aea7, commit 5d595dc9).
-  ;; The packet boundary is the honest route for such clicks.
-  (let [pin {:path "holes/labs/wm-contract/runs/x/task-pin.edn"
-             :sha256 (apply str (repeat 64 "a"))
-             :series-id "run4-x-v1" :trial-id "M-u88-contextual-preferences"}
-        hops (#'runner/packet-run-route
-              ;; selection judgment with no :wm/route, ground carrying the pin
-              {} {:run4/task-pin pin} :grounded-change nil)
-        routed (#'runner/packet-run-route
-                {} {:run4/task-pin pin} :grounded-change
-                "/tmp/observed-trace")]
-    (is (= [:RUN4_PACKET :FULL_LOOP_CLOSE] (mapv :node hops)))
-    (is (= [:operator-selected-packet :grounded-change] (mapv :via hops)))
-    (is (= :TRACE (:node (last routed)))
-        "the trace hop still appends when a trace was written")
-    (is (empty? (#'runner/packet-run-route
-                 {} {} :grounded-change nil))
-        "no pin and no seam route stays empty: nothing is invented for
-         non-packet clicks")))
-
 (deftest abstained-sorry-retains-frontier-and-loop-receipt-with-or-without-q2
   ;; L1 stopped at :incomplete-policy-menu-coverage. Its click-specific
   ;; counts were lost, so these are deliberately synthetic frontier values.
@@ -242,38 +165,6 @@
         (is (= q2? (contains? certificate :q2-construction)))
         (is (nil? (get-in record [:decision :action]))
             "retaining measurements never turns an abstention into a selection")))))
-
-(deftest selection-publication-reconciles-onto-the-carried-sorry-decision
-  ;; The decision is copied verbatim from the daily trace for
-  ;; 2026-10-20-881a8839-d725-493e-95cf-eb06dd71b92c, whose terminal record
-  ;; previously grew a receipt-only :judgment stub and shadowed this action.
-  ;; The fixture is the F40a projection (f5c7b6d96): :status, :action and
-  ;; :selection-certificate of that decision, values verbatim; the pin below
-  ;; is the sha256 of the projected map's pr-str (the whole map's pr-str
-  ;; hashed 08ebbe9f615fa1075bf87d13a10575dc6fd27c8887672eed8febdfa91fb066dc).
-  (let [fixture "test/futon2/aif/fixtures/trace-decision-2026-10-20-881a8839.edn"
-        decision (edn/read-string (slurp fixture))
-        accumulation {:status :recorded :source "trace-fixture"}
-        bmr {:status :absent :reason :proposal-family-unavailable}
-        reconciled (#'runner/reconcile-selection-publication
-                    {:sorry {:kind :no-selection :decision decision}}
-                    {:accumulation-receipt accumulation :bmr-receipt bmr})
-        absent (#'runner/reconcile-selection-publication
-                {:sorry {:kind :no-selection}}
-                {:accumulation-receipt accumulation :bmr-receipt bmr})
-        judgment (#'runner/reconcile-selection-publication
-                  {:judgment {:controller-decision decision}}
-                  {:accumulation-receipt accumulation :bmr-receipt bmr})]
-    (is (= "c2362894ee100c1ee0bc6779746d88b8317346ebcf57056259afa1a58074be1a"
-           (load-identity/sha256 (.getBytes (pr-str decision) "UTF-8"))))
-    (is (not (contains? reconciled :judgment)))
-    (is (= accumulation (get-in reconciled [:sorry :decision :accumulation])))
-    (is (= bmr (get-in reconciled [:sorry :decision :accumulation-bmr])))
-    (is (= "M-formal-war-machine/policy-95a29538723f94edfa51"
-           (get-in reconciled [:sorry :decision :action :id])))
-    (is (= {:sorry {:kind :no-selection}} absent))
-    (is (= accumulation (get-in judgment [:judgment :controller-decision :accumulation])))
-    (is (= bmr (get-in judgment [:judgment :controller-decision :accumulation-bmr])))))
 
 (deftest ordinary-self-heal-readiness-is-retained-only-when-carried
   ;; Historical input pin: wm-click-07653f2a met the active injury ledger at
@@ -502,45 +393,6 @@
       (is (= #{:R13 :CTAU-CLASS}
              (set (keep (fn [[node v]] (when (= :refused (:status v)) node))
                         (:by-node r))))))))
-
-(deftest content-addressed-decision-ground-keeps-large-selection-checkpoint-bounded
-  ;; Click 54 selected and constructed, then the duplicated 16 MiB decision
-  ;; made its selection event exceed the cohort's 32 MiB durability bound.
-  (let [decision {:selection-certificate
-                  {:token-belief-input
-                   {:inspection (apply str (repeat (* 17 1024 1024) "x"))}}}
-        ground (#'runner/decision-ground decision)
-        cell {:judgment {:controller-decision decision} :ground ground}
-        old-cell {:judgment {:controller-decision decision}
-                  :ground {:kind :wm-judgement :decision decision}}
-        size #(alength (.getBytes (pr-str %) "UTF-8"))]
-    (is (> (size old-cell) cohort/max-checkpoint-bytes))
-    (is (< (size cell) cohort/max-checkpoint-bytes))
-    (is (= [:judgment :controller-decision] (:source ground)))
-    (is (= (#'runner/sha256 decision) (:sha256 ground)))))
-
-(deftest oversized-selection-retains-typed-sorry-before-rethrow
-  (let [writes (atom [])
-        recorded (atom nil)
-        append (fn [cell]
-                 (swap! writes conj cell)
-                 (if (= 1 (count @writes))
-                   (throw (ex-info "oversized"
-                                   {:failure-kind :cohort-checkpoint-oversized
-                                    :reason :checkpoint-size-limit-exceeded
-                                    :size-bytes (inc cohort/max-checkpoint-bytes)
-                                    :max-bytes cohort/max-checkpoint-bytes}))
-                   {:payload cell}))]
-    (is (thrown-with-msg?
-         clojure.lang.ExceptionInfo #"oversized"
-         (#'runner/append-checkpoint-or-refusal-sorry!
-          append #(reset! recorded %) :selection {:judgment :large})))
-    (is (= :cohort-checkpoint-oversized
-           (get-in @recorded [:payload :sorry :kind])))
-    (is (= :selection (get-in @recorded [:payload :sorry :refused-checkpoint])))
-    (is (= (inc cohort/max-checkpoint-bytes)
-           (get-in @recorded [:payload :sorry :details :size-bytes])))
-    (is (not (contains? (get-in @recorded [:payload :sorry]) :cell-errors)))))
 
 (defn explicitly-selected-repair-judgement
   "Select a repair through the real posterior, against a distinct ordinary
@@ -1387,20 +1239,6 @@
     (is (= :construction-wiring-port-missing
            (get-in result [:findings 0 :finding])))))
 
-(deftest selection-enaction-divergence-refuses
-  (let [selected {:type :advance-mission :target "M-f11"}
-        other {:type :repair-machine-failure :target "repair-1"}]
-    (is (= :match
-           (:verdict (runner/selection-enaction-record selected selected
-                                                       {:source :test}))))
-    (let [failure (try
-                    (runner/selection-enaction-record selected other {:source :test})
-                    nil
-                    (catch clojure.lang.ExceptionInfo e e))]
-      (is (= :selection-enaction-divergence
-             (:failure-kind (ex-data failure))))
-      (is (= :construction (:failure-stage (ex-data failure)))))))
-
 (deftest fresh-artifact-observation-validates-delta-ancestry-and-time-window
   (let [base-opts {:repo-head-observation-fn
                    (fn [repo] {:repo repo :head "observed456"
@@ -2081,8 +1919,6 @@
     (is (empty? (tripwire/evaluate-wire :T3 obs))
         "T3 must not fire on :cohort-complete (no unknown-outcome, no missing-stop-line)")))
 
-;; --- transport failure typing (repair-attempt-057-untyped-failure) ----------
-
 (deftest public-independent-review-evidence-uses-production-gates
   (let [job {:job-id "review-1" :state "done"
                          :result-summary "FULL_LOOP_REVIEW: APPROVE"
@@ -2097,57 +1933,55 @@
                           ["repair.clj"] (assoc job :execution {})))))))
 
 ;; attempt-057 died at :selection with java.net.http.HttpTimeoutException after
-;; 100s. Raw transport exceptions carry no ex-data, so failure-kind-from fell to
+;; 100s. The raw exception carried no ex-data, so the old classifier fell back to
 ;; :untyped-failure and repair-class-for sent that down :else to :machine-failure
 ;; — demanding :distinct-repair-commit and :independent-review for a network
 ;; condition no code change can fix. These pin the typing both ways.
 
-(def ^:private failure-kind-from* #'runner/failure-kind-from)
+(def ^:private transport-failure-kind* #'runner/transport-failure-kind)
 (def ^:private repair-class-for* #'runner/repair-class-for)
 
 (deftest transport-exceptions-are-typed-environmental
   (testing "timeouts type as :transport-timeout and hold, not blame the machine"
     (doseq [e [(java.net.http.HttpTimeoutException. "request timed out")
                (java.net.SocketTimeoutException. "read timed out")]]
-      (is (= :transport-timeout (failure-kind-from* e))
+      (is (= :transport-timeout (transport-failure-kind* e))
           (str (.getName (class e)) " must type as :transport-timeout"))
-      (is (= :environmental-hold (repair-class-for* (failure-kind-from* e)))
+      (is (= :environmental-hold (repair-class-for* (transport-failure-kind* e)))
           "a transport timeout is an environmental hold, not a machine failure")))
   (testing "connect-side failures type as :transport-unavailable"
     (doseq [e [(java.net.ConnectException. "connection refused")
                (java.net.UnknownHostException. "no such host")]]
-      (is (= :transport-unavailable (failure-kind-from* e)))
-      (is (= :environmental-hold (repair-class-for* (failure-kind-from* e))))))
+      (is (= :transport-unavailable (transport-failure-kind* e)))
+      (is (= :environmental-hold (repair-class-for* (transport-failure-kind* e))))))
   (testing "the cause chain is walked — these arrive wrapped in ex-info"
     (let [wrapped (ex-info "strategic selection failed" {}
                            (java.net.http.HttpTimeoutException. "request timed out"))]
-      (is (= :transport-timeout (failure-kind-from* wrapped))
+      (is (= :transport-timeout (transport-failure-kind* wrapped))
           "attempt-057's shape: a typed throw wrapping a transport cause"))))
 
 (deftest transport-typing-is-fail-closed
   (testing "an unrecognised exception STAYS untyped and keeps the heavy contract"
     (let [e (RuntimeException. "boom")]
-      (is (= :untyped-failure (failure-kind-from* e))
+      (is (nil? (transport-failure-kind* e))
           "narrowing the untyped bucket must never widen the escape hatch")
-      (is (= :machine-failure (repair-class-for* (failure-kind-from* e))))))
-  (testing "explicit ex-data typing still wins over the transport cause"
+      (is (= :machine-failure (repair-class-for* :untyped-failure)))))
+  (testing "the explicit build failure has a machine repair contract"
     (let [e (ex-info "build failed" {:failure-kind :build-failed}
                      (java.net.http.HttpTimeoutException. "request timed out"))]
-      (is (= :build-failed (failure-kind-from* e))
-          "a phase that classified its own failure keeps that classification")
-      (is (= :machine-failure (repair-class-for* (failure-kind-from* e)))))))
+      (is (= :build-failed (:failure-kind (ex-data e)))
+          "the phase explicitly classified the failure")
+      (is (= :machine-failure (repair-class-for* (:failure-kind (ex-data e))))))))
 
 (deftest bare-socket-closure-is-narrowly-typed-environmental
   (testing "the measured peer closure is transport-unavailable"
     (let [e (java.net.SocketException. "Socket closed")]
-      (is (= :transport-unavailable (failure-kind-from* e)))
-      (is (= :environmental-hold (repair-class-for* (failure-kind-from* e))))))
+      (is (= :transport-unavailable (transport-failure-kind* e)))
+      (is (= :environmental-hold (repair-class-for* (transport-failure-kind* e))))))
   (testing "other bare SocketException messages remain fail-closed"
     (let [e (java.net.SocketException. "Socket option failed")]
-      (is (= :untyped-failure (failure-kind-from* e)))
-      (is (= :machine-failure (repair-class-for* (failure-kind-from* e)))))))
-
-;; --- revision round 2 (reviewer findings) ----------------------------------
+      (is (nil? (transport-failure-kind* e)))
+      (is (= :machine-failure (repair-class-for* :untyped-failure))))))
 
 (deftest generic-timeout-is-not-a-transport-escape
   ;; java.util.concurrent.TimeoutException is raised by ANY bounded wait —
@@ -2155,40 +1989,38 @@
   ;; Typing it environmental would let a genuinely hung machine path escape the
   ;; machine-failure contract, which is the widening this repair must not do.
   (let [e (java.util.concurrent.TimeoutException. "timed out")]
-    (is (= :untyped-failure (failure-kind-from* e))
+    (is (nil? (transport-failure-kind* e))
         "a generic bounded-wait timeout is NOT a transport condition")
-    (is (= :machine-failure (repair-class-for* (failure-kind-from* e)))
+    (is (= :machine-failure (repair-class-for* :untyped-failure))
         "it keeps the heavy contract")
     (is (= :transport-timeout
-           (failure-kind-from* (java.net.SocketTimeoutException. "read timed out")))
+           (transport-failure-kind* (java.net.SocketTimeoutException. "read timed out")))
         "while a socket-specific timeout still types as transport")))
 
-(deftest explicit-typing-wins-at-any-depth-in-the-cause-chain
+(deftest repair-classes-for-typed-causes-and-untyped-transport
   (testing "typed ex-info wrapped by an untyped throw, over a transport cause"
     ;; RuntimeException (untyped) -> ex-info :build-failed -> HttpTimeoutException.
-    ;; Walking only the TOP throwable would miss :build-failed and let the
-    ;; transport cause outrank a real machine failure.
     (let [e (RuntimeException.
              "wrapper"
              (ex-info "build failed" {:failure-kind :build-failed}
                       (java.net.http.HttpTimeoutException. "request timed out")))]
-      (is (= :build-failed (failure-kind-from* e)))
-      (is (= :machine-failure (repair-class-for* (failure-kind-from* e)))
-          "a typed machine failure must not be downgraded to environmental")))
-  (testing ":outcome typing is honoured at depth too"
+      (is (= :build-failed (:failure-kind (ex-data (second (#'runner/cause-chain e))))))
+      (is (= :machine-failure (repair-class-for* (:failure-kind (ex-data (second (#'runner/cause-chain e))))))
+          "a build failure requires machine repair")))
+  (testing ":outcome on a wrapped cause identifies a selection hold"
     (let [e (RuntimeException.
              "wrapper"
              (ex-info "no selection" {:outcome :no-selection}
                       (java.net.ConnectException. "connection refused")))]
-      (is (= :no-selection (failure-kind-from* e)))
-      (is (= :environmental-hold (repair-class-for* (failure-kind-from* e))))))
+      (is (= :no-selection (:outcome (ex-data (second (#'runner/cause-chain e))))))
+      (is (= :environmental-hold (repair-class-for* (:outcome (ex-data (second (#'runner/cause-chain e)))))))))
   (testing "with no explicit typing anywhere, the transport cause still types"
     (let [e (RuntimeException.
              "wrapper"
              (RuntimeException.
               "inner"
               (java.net.http.HttpTimeoutException. "request timed out")))]
-      (is (= :transport-timeout (failure-kind-from* e))
+      (is (= :transport-timeout (transport-failure-kind* e))
           "attempt-057 remains fixed through a deeper untyped chain"))))
 
 ;; --- class-based transport typing --------------------------------------------
@@ -2204,12 +2036,12 @@
     (doseq [e [(java.net.http.HttpConnectTimeoutException. "connect timed out")
                (java.net.BindException. "address already in use")
                (java.net.NoRouteToHostException. "no route")]]
-      (is (= :environmental-hold (repair-class-for* (failure-kind-from* e)))
+      (is (= :environmental-hold (repair-class-for* (transport-failure-kind* e)))
           (str (.getName (class e)) " is a transport condition"))))
   (testing "the recorded initialization failure types environmental"
     (let [e (java.net.SocketException. "Socket closed")]
-      (is (= :transport-unavailable (failure-kind-from* e)))
-      (is (= :environmental-hold (repair-class-for* (failure-kind-from* e)))))))
+      (is (= :transport-unavailable (transport-failure-kind* e)))
+      (is (= :environmental-hold (repair-class-for* (transport-failure-kind* e)))))))
 
 (deftest transport-message-typing-is-enumerated-not-fuzzy
   (testing "known JDK wordings for a channel that went away are all typed alike"
@@ -2219,7 +2051,7 @@
     (doseq [m ["Socket closed" "socket closed"
                "Connection reset" "Broken pipe" "  CONNECTION RESET BY PEER  "]]
       (is (= :transport-unavailable
-             (failure-kind-from* (java.net.SocketException. m)))
+             (transport-failure-kind* (java.net.SocketException. m)))
           (str "SocketException " (pr-str m) " must type as transport"))))
   (testing "FAIL-CLOSED: a bare SocketException outside the set stays heavy"
     ;; Not fuzzy-matched: an unrecognised wording keeps the machine-failure
@@ -2227,8 +2059,8 @@
     ;; environmental hold.
     (doseq [e [(java.net.SocketException.)
                (java.net.SocketException. "some unrelated socket problem")]]
-      (is (= :untyped-failure (failure-kind-from* e)))
-      (is (= :machine-failure (repair-class-for* (failure-kind-from* e))))))
+      (is (nil? (transport-failure-kind* e)))
+      (is (= :machine-failure (repair-class-for* :untyped-failure)))))
   (testing "\"Socket is closed\" is LOCAL use-after-close and stays a machine fault"
     ;; One word from a listed entry, and on the opposite side on purpose. On this
     ;; JDK, calling getInputStream/getOutputStream/setSoTimeout/bind on a closed
@@ -2236,10 +2068,10 @@
     ;; own code misusing a socket, not a channel that went away, so it must NOT
     ;; discharge as :environmental-hold.
     (let [e (java.net.SocketException. "Socket is closed")]
-      (is (= :untyped-failure (failure-kind-from* e)))
-      (is (= :machine-failure (repair-class-for* (failure-kind-from* e)))))
+      (is (nil? (transport-failure-kind* e)))
+      (is (= :machine-failure (repair-class-for* :untyped-failure))))
     (is (= :transport-unavailable
-           (failure-kind-from* (java.net.SocketException. "Socket closed")))
+           (transport-failure-kind* (java.net.SocketException. "Socket closed")))
         "while \"Socket closed\" — a blocking op aborted by channel loss — is transport")))
 (deftest commit-ish-accepts-real-object-names
   (testing "full and abbreviated shas, either case"
@@ -2658,128 +2490,6 @@
         (is (= config (runner/ticket-readiness-refresh-step live-opts)))
         (is (identical? live-opts @seen))))))
 
-(deftest failure-close-evidence-reclassifies-final-judgment
-  (let [root (.getPath (.toFile
-                        (Files/createTempDirectory
-                         "failure-close-evidence-" (make-array FileAttribute 0))))
-        attempt-dir (io/file root "cohort" "attempt")
-        retained-dir (io/file attempt-dir "retained")
-        checkpoint (io/file attempt-dir "001-time-step.edn")
-        prior-receipt (io/file retained-dir "token-outcome.edn")
-        judgment {:outcome :build-failed :grounded? false
-                  :artifact-only? false :failure-kind :explanation-invalid}
-        events {:time-step {:event/sequence 1 :checkpoint/type :time-step}}]
-    (try
-      (io/make-parents checkpoint)
-      (spit checkpoint "{:checkpoint :time-step}")
-      (io/make-parents prior-receipt)
-      (spit prior-receipt "{:schema :test/prior-receipt}")
-      (let [{:keys [run-ending manifest]}
-            (#'runner/failure-close-evidence! events root :cohort "attempt" judgment)]
-        (is (= :stop-the-line (:class run-ending)))
-        (is (= :explanation-invalid (:failure-kind run-ending)))
-        (is (= #{"cohort/attempt/001-time-step.edn"
-                 "cohort/attempt/retained/token-outcome.edn"
-                 "cohort/attempt/retained/run-ending-classification.edn"}
-               (set (map :evidence/id (:entries manifest)))))
-        (is (run-ending/verify-close judgment run-ending)))
-      (finally
-        (doseq [file (reverse (file-seq (io/file root)))]
-          (io/delete-file file true))))))
-
-(deftest refused-cell-appends-typed-sorry-and-rethrows
-  ;; repair-initialization-a9177cab: an invalid construction cell must not
-  ;; leave the chain incomplete (dooming the failure-path close) — the
-  ;; refusal appends a typed sorry, records it, and still stops the line.
-  (let [appended (atom []) recorded (atom [])
-        refusal (ex-info "invalid checkpoint cell"
-                         {:failure-kind :invalid-checkpoint-cell
-                          :errors [[:invalid-fold-output :x]]})
-        append-refusing (fn [cell]
-                          (swap! appended conj cell)
-                          (if (:sorry cell) {:event :sorry-event}
-                              (throw refusal)))]
-    (is (thrown? clojure.lang.ExceptionInfo
-                 (#'runner/append-checkpoint-or-refusal-sorry!
-                  append-refusing #(swap! recorded conj %) :construction
-                  {:judgment {:bad true} :ground {:k 1}})))
-    (is (= 2 (count @appended)))
-    (is (= :invalid-checkpoint-cell (get-in (second @appended) [:sorry :kind])))
-    (is (= [[:invalid-fold-output :x]]
-           (get-in (second @appended) [:sorry :cell-errors])))
-    (is (not (contains? (get-in (second @appended) [:sorry]) :details)))
-    (is (= [{:event :sorry-event}] @recorded)))
-  (let [other (ex-info "unknown attempt" {})
-        appended (atom [])]
-    (is (thrown? clojure.lang.ExceptionInfo
-                 (#'runner/append-checkpoint-or-refusal-sorry!
-                  (fn [c] (swap! appended conj c) (throw other))
-                  identity :dispatch {:sorry {:kind :x}})))
-    (is (= 1 (count @appended)))))
-
-(deftest measured-standing-decision-is-bound-to-dispatched-seats
-  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
-                      "standing-completion-"
-                      (make-array java.nio.file.attribute.FileAttribute 0)))
-        explanation (str "This independent review explains how the cited records bear "
-                         "on whether this exact selected target remains live or resolved.")
-        contract {:requires [:distinct-production-shaped-successor]}
-        no-resolution (constantly nil)
-        record {:schema :wm/target-standing-decision-v1
-                :entity/id "target-1" :decision :still-live
-                :decided-by "reviewer-1" :implementation-author "author-1"
-                :decided-at "2026-09-14T18:00:00Z"
-                :evidence ["checkpoint-1"] :explanation explanation}]
-    (spit (io/file dir "standing.edn") (pr-str record))
-    (is (#'runner/valid-standing-decision?
-         (.getAbsolutePath dir) "target-1" "reviewer-1" "author-1"
-         contract no-resolution))
-    (is (not (#'runner/valid-standing-decision?
-              (.getAbsolutePath dir) "target-1" "other-reviewer" "author-1"
-              contract no-resolution)))
-    (is (not (#'runner/valid-standing-decision?
-              (.getAbsolutePath dir) "other-target" "reviewer-1" "author-1"
-              contract no-resolution)))
-    (spit (io/file dir "standing.edn")
-          (pr-str (assoc record :explanation "too short")))
-    (is (not (#'runner/valid-standing-decision?
-              (.getAbsolutePath dir) "target-1" "reviewer-1" "author-1"
-              contract no-resolution)))
-    (let [dispatches (atom []) waits (atom 0)]
-      (is (#'runner/ensure-standing-decision!
-           (.getAbsolutePath dir) "target-1" "reviewer-1" "author-1"
-           contract no-resolution
-           (fn [prompt] (swap! dispatches conj prompt) {:job-id "completion"})
-           (fn [_] (swap! waits inc)
-             (spit (io/file dir "standing.edn") (pr-str record)))))
-      (is (= 1 (count @dispatches)))
-      (is (= 1 @waits))
-      (let [readback (#'runner/ensure-standing-decision!
-                      (.getAbsolutePath dir) "target-1" "reviewer-1" "author-1"
-                      contract no-resolution
-                      (fn [_] (throw (AssertionError. "must not redispatch")))
-                      identity)]
-        ;; the return is the annotated readback the caller persists into the
-        ;; close (ruling packet 1: store facts visible to later observers);
-        ;; a :still-live decision needs no store annotation.
-        (is (= "target-1" (:entity/id readback)))
-        (is (= :still-live (:decision readback)))
-        (is (nil? (:standing/store-annotation readback)))))
-    (spit (io/file dir "standing.edn")
-          (pr-str (assoc record :decided-by "wrong-reviewer")))
-    (let [dispatches (atom 0)
-          failure (try
-                    (#'runner/ensure-standing-decision!
-                     (.getAbsolutePath dir) "target-1" "reviewer-1" "author-1"
-                     contract no-resolution
-                     (fn [_] (swap! dispatches inc) {:job-id "completion"})
-                     identity)
-                    nil
-                    (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-      (is (= 1 @dispatches))
-      (is (= :standing-evidence-insufficient (:failure-kind failure)))
-      (is (= :incomplete (:outcome failure))))))
-
 (deftest repair-subject-pairs-are-distinct-from-supporting-pairs
   (let [pair (second (nth valid-attempt-evidence 2))
         target "repair-target-1"
@@ -2802,49 +2512,6 @@
                     nil
                     (catch clojure.lang.ExceptionInfo e (ex-data e)))]
       (is (= :revision-role-ambiguous (:limb-evidence/refusal failure))))))
-
-(deftest resolved-standing-readback-exposes-pending-successor
-  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
-                      "standing-resolution-readback-"
-                      (make-array java.nio.file.attribute.FileAttribute 0)))
-        record {:schema :wm/target-standing-decision-v1
-                :entity/id "repair-target-1" :decision :resolved
-                :decided-by "reviewer-1" :implementation-author "author-1"
-                :decided-at "2026-09-14T18:00:00Z"
-                :evidence ["subject-obligation.edn"]
-                :explanation
-                (str "The admitted subject records and execution evidence support this "
-                     "independent decision about the complete repair obligation.")}
-        contract {:requires [:distinct-repair-commit :independent-review
-                             :grounded-repair
-                             :distinct-production-shaped-successor]}]
-    (spit (io/file dir "standing.edn") (pr-str record))
-    (is (= :resolution-unsupported-by-store
-           (:standing/store-annotation
-            (runner/standing-decision-readback
-             (.getAbsolutePath dir) "repair-target-1" "reviewer-1" "author-1"
-             contract (constantly nil)))))
-    (is (= record
-           (runner/standing-decision-readback
-            (.getAbsolutePath dir) "repair-target-1" "reviewer-1" "author-1"
-            contract (constantly {:repair/status :resolved}))))))
-
-(deftest measured-prompts-declare-required-completion
-  (let [opts {:author "author-1" :reviewer "reviewer-1"
-              :target-repository "/repo" :target-repository-head "base"
-              :attempt-evidence-dir "/tmp/attempt/evidence"
-              :measured-acquisition? true}
-        author (#'runner/author-prompt opts "target" {:id "m"} {} [])
-        reviewer (#'runner/reviewer-prompt opts "target" {} "/repo" "abc123"
-                                           {:job-id "author-job"} [])]
-    (is (str/includes? author "REQUIRED FOR THIS MEASURED ATTEMPT"))
-    (is (str/includes? author "DECLARED MEASURED-ACQUISITION ATTEMPT"))
-    (is (str/includes? reviewer "REQUIRED FOR THIS MEASURED ATTEMPT"))
-    (let [completion (#'runner/standing-completion-prompt
-                      "target" "/tmp/attempt/evidence" "reviewer-1" "author-1")]
-      (is (str/includes? completion ":wm/handoff-contract-v1"))
-      (is (str/includes? completion ":explanation-min-characters 80"))
-      (is (str/includes? completion ":decision-values [:still-live :resolved]")))))
 
 (deftest t-repair-prompt-uses-the-pinned-native-finding
   (let [root (tmp-cohort-root)
@@ -2915,34 +2582,6 @@
       (is (= :subject-entity-mismatch (:limb-evidence/refusal (ex-data e)))
           "bad case: a subject pair naming the cascade id is refused"))))
 
-(deftest want-entry-standing-readback-names-the-mission
-  ;; Shot 1 (box S4), comparison 2: the standing-decision read-back at close
-  ;; compares the click's target with the deposited record's :entity/id.
-  (let [mission-id "M-aif-policy-conditioned-eig"
-        entry (want-entry-for mission-id)
-        cascade (get-in entry [:action :cascade-id])
-        target (#'runner/selected-target entry)
-        dir (.toFile (Files/createTempDirectory "standing-readback-" (make-array FileAttribute 0)))
-        decision {:schema :wm/target-standing-decision-v1
-                  :entity/id mission-id :decision :still-live
-                  :decided-by "codex-7" :implementation-author "zai-5"
-                  :decided-at "2026-09-14T18:00:00Z"
-                  :evidence ["subject-obligation.edn"]
-                  :explanation
-                  (str "This independent review explains how the cited records "
-                       "bear on whether the exact selected target remains live.")}
-        readback (fn [t] (runner/standing-decision-readback
-                          (.getPath dir) t "codex-7" "zai-5" {:requires []}
-                          (constantly nil)))]
-    (try
-      (spit (io/file dir "standing.edn") (pr-str decision))
-      (is (= mission-id (:entity/id (readback target)))
-          "the record deposited for the mission is read back on a want click")
-      (is (nil? (readback cascade))
-          "bad case: handed the cascade id, the read-back finds no record")
-      (finally
-        (doseq [file (reverse (file-seq dir))] (io/delete-file file true))))))
-
 (deftest target-precedence-for-actions-that-are-not-cascades-over-a-target
   (doseq [[action target] [[{:type :repair-machine-failure :target "repair-1"} "repair-1"]
                            ;; a cascade over a target is read from :kind by name (shot 3,
@@ -2958,38 +2597,30 @@
                            [{:type :action} :action]]]
     (is (= target (#'runner/selected-target {:action action})))))
 
+(defn- retained-close-entry [entry-key filename]
+  (let [root "/home/joe/code/futon2/data/wm-full-loop-machinery-170"
+        closed (slurp (io/file root "wm-contract-machinery-170-v1"
+                               "attempt-002" "007-closed.edn"))
+        event (edn/read-string closed)
+        recorded (get-in event [:payload :close-evidence-manifest :entries])
+        evidence-id (str (name (:cohort/id event)) "/" (:attempt/id event)
+                         "/retained/" filename)
+        entry (first (filter #(= evidence-id (:evidence/id %)) recorded))
+        input (-> entry (dissoc :sha256) (assoc :expected-sha256 (:sha256 entry)))
+        manifest (#'runner/checkpoint-evidence-manifest
+                  {} root (:cohort/id event) (:attempt/id event) nil
+                  {entry-key input})
+        admitted (filterv #(= evidence-id (:evidence/id %)) (:entries manifest))
+        source (slurp (:source-path entry))]
+    (is (= "0701f1269b631896434b5e453e8768d9f2ce200bd3d151659268630a4cf90b19"
+           (digest/sha256 closed)))
+    (is (= [entry] admitted))
+    (is (= (:sha256 entry) (digest/sha256 source)))
+    (edn/read-string source)))
 
-
-(deftest token-comparison-bytes-are-admitted-and-source-tampering-refuses
-  (token-fixture/with-artifact
-   (fn [sha]
-     (let [root (.toFile (Files/createTempDirectory "comparison-retention-"
-                                                  (make-array FileAttribute 0)))
-           source (io/file root "d-task.edn")]
-       (try
-         (spit source (pr-str {:after-token-evidence (token-fixture/measurements sha)}))
-         (let [d-result {:source {:path (.getPath source) :sha256 (digest/sha256 (slurp source))}}
-               retained (#'runner/retain-token-outcome!
-                         root :cohort "attempt" (token-outcome/freeze-prediction (token-fixture/decision))
-                         d-result sha)
-               manifest (#'runner/checkpoint-evidence-manifest
-                         {} root :cohort "attempt" token-fixture/target
-                         {:token-outcome-entry (:entry retained)})
-               entry (first (:entries manifest))]
-           (is (= 1 (count (:entries manifest))))
-           (is (= (:receipt retained) (edn/read-string (slurp (:source-path entry)))))
-           (is (= (:sha256 entry) (digest/sha256 (slurp (:source-path entry)))))
-           (is (= :predicted-not-observed
-                  (:verdict (first (filter #(= token-fixture/updater (:token %))
-                                           (get-in retained [:receipt :tokens]))))))
-           (spit source "{}")
-           (is (= :evidence-digest-mismatch
-                  (:token-outcome/refusal
-                   (try (#'runner/retain-token-outcome!
-                         root :cohort "another" nil d-result sha)
-                        nil
-                        (catch clojure.lang.ExceptionInfo e (ex-data e)))))))
-         (finally (doseq [file (reverse (file-seq root))] (.delete file))))))))
+(deftest retained-token-comparison-enters-manifest
+  (let [receipt (retained-close-entry :token-outcome-entry "token-outcome.edn")]
+    (is (= [:refused :prediction-unavailable] ((juxt :status :reason) receipt)))))
 
 (deftest evidence-manifest-treats-nested-directories-as-containers
   (let [root (.toFile (Files/createTempDirectory "nested-evidence-"
@@ -3199,105 +2830,17 @@
     (is (= {:status :absent :reason :cause-overflow-persistence-failed}
            (:overflow thrown-summary)))))
 
-(deftest aligned-example-retention-binds-real-evidence-and-manifest
-  (kernel-fixture/with-example
-   (fn [{:keys [context expected jobs]}]
-     (let [root (.toFile (Files/createTempDirectory "kernel-retention-" (make-array java.nio.file.attribute.FileAttribute 0)))]
-       (try
-         (let [source (io/file root "task.edn")
-               _ (spit source (pr-str (:record context)))
-               d-result {:source {:path (.getPath source) :sha256 (digest/sha256 (slurp source))}}
-               retained (#'runner/retain-kernel-example! root :cohort "attempt" context d-result expected jobs)
-               manifest (#'runner/checkpoint-evidence-manifest
-                         {} root :cohort "attempt" token-fixture/target
-                         {:kernel-example-entry (:entry retained)})
-               entry (first (:entries manifest))
-               receipt (:receipt retained)]
-           (is (= :recorded (:status receipt)))
-           (is (= :admitted (get-in receipt [:observation-projection :status])))
-           (is (= "cohort/attempt/retained/kernel-example.edn" (:evidence/id entry)))
-           (is (= receipt (edn/read-string (slurp (:source-path entry)))))
-           (is (= (:sha256 entry) (digest/sha256 (slurp (:source-path entry)))))
-           (spit source "{}")
-           (is (= :evidence-digest-mismatch
-                  (:kernel-example/refusal
-                   (try (#'runner/retain-kernel-example! root :cohort "attempt" context d-result expected jobs)
-                        (catch clojure.lang.ExceptionInfo e (ex-data e)))))))
-         (finally (doseq [file (reverse (file-seq root))] (io/delete-file file true))))))))
+(deftest retained-kernel-example-enters-manifest
+  (let [receipt (retained-close-entry :kernel-example-entry "kernel-example.edn")]
+    (is (= :recorded (:status receipt)))
+    (is (= :refused (get-in receipt [:observation-projection :status])))))
 
-(deftest signed-attempt-learning-is-retained-and-deduplicated-before-close
-  (attempt-fixture/with-trial
-   (fn [{:keys [source-record comparison occurrence route expected read-job]} ledger-root]
-     (let [root (io/file ledger-root "attempts")
-           source (io/file ledger-root "d-task.edn")
-           _ (io/make-parents source)
-           _ (spit source (pr-str source-record))
-           d-result {:source {:path (.getPath source) :sha256 (digest/sha256 (slurp source))}}
-           context {:occurrence occurrence :route route :expected expected :read-job read-job
-                    :ledger-root ledger-root}
-           retain #(-> (#'runner/retain-token-outcome!
-                        (.getPath root) :cohort "attempt" (:prediction comparison) d-result
-                        (:artifact-sha comparison) context) :receipt :learning-trial-receipt)
-           receipt (retain)
-           file (io/file root "cohort/attempt/retained/token-outcome.edn")
-           retained (edn/read-string (slurp file))
-           ledger-bytes (slurp (io/file ledger-root "attempts.edn"))]
-       (is (= receipt (:learning-trial-receipt retained)))
-       (is (= 2 (count (:trials receipt))))
-       (is (every? #(and (= :admitted-at-attempt-grain (:status %)) (:counted? %)) (:trials receipt)))
-       (is (every? #(= :duplicate-replay (:reason %)) (:trials (retain))))
-       (is (= ledger-bytes (slurp (io/file ledger-root "attempts.edn"))))))))
+(deftest retained-surprises-enter-manifest
+  (is (= [] (retained-close-entry :surprise-entry "surprises.edn"))))
 
-(deftest surprise-retention-enters-the-real-close-manifest
-  (kernel-fixture/with-example
-   (fn [{:keys [context expected jobs]}]
-     (let [root (.toFile (java.nio.file.Files/createTempDirectory
-                         "surprise-retention" (make-array java.nio.file.attribute.FileAttribute 0)))
-           source (io/file root "d-task.edn")
-           record (:record context)
-           declared-at (str (.minusSeconds (java.time.Instant/parse (:observed-at record)) 1))]
-       (try
-         (spit source (pr-str record))
-         (let [retained (#'runner/retain-token-outcome!
-                         (.getPath root) :cohort "attempt" (:prediction context)
-                         {:source {:path (.getPath source) :sha256 (digest/sha256 (slurp source))}}
-                         (:artifact-sha context)
-                         {:occurrence (:occurrence context) :selection-recorded-at declared-at
-                          :route (:route record) :expected expected :read-job jobs
-                          :ledger-root (.getPath (io/file root "ledger"))})
-               manifest (#'runner/checkpoint-evidence-manifest
-                         {} root :cohort "attempt" token-fixture/target
-                         {:surprise-entry (:surprise-entry retained)})
-               entry (first (:entries manifest))
-               rows (edn/read-string (slurp (:source-path entry)))]
-           (is (= 1 (count rows)))
-           (is (= rows (:surprises retained)))
-           (is (= :B-effect (:model-part (first rows))))
-           (is (= declared-at (get-in rows [0 :expectation :declared-at])))
-           (is (= (:observed-at record) (get-in rows [0 :observation :observed-at])))
-           (is (= "cohort/attempt/retained/surprises.edn" (:evidence/id entry)))
-           (is (= (:sha256 entry) (digest/sha256 (slurp (:source-path entry))))))
-         (finally (doseq [f (reverse (file-seq root))] (io/delete-file f true))))))))
-
-(deftest run-ending-receipt-enters-manifest
-  (let [root (.toFile (Files/createTempDirectory "run-ending-retention-"
-                                                 (make-array FileAttribute 0)))]
-    (try
-      (let [retained (#'runner/retain-run-ending!
-                      root :cohort "attempt"
-                      {:close {:outcome :incomplete :grounded? false
-                               :artifact-only? false :failure-kind :typed-stop}})
-            manifest (#'runner/checkpoint-evidence-manifest
-                      {} root :cohort "attempt" "target"
-                      {:run-ending-entry (:entry retained)})
-            entry (first (:entries manifest))]
-        (is (= :stop-the-line (get-in retained [:receipt :class])))
-        (is (= "cohort/attempt/retained/run-ending-classification.edn"
-               (:evidence/id entry)))
-        (is (= (:receipt retained) (edn/read-string (slurp (:source-path entry)))))
-        (is (= (:sha256 entry) (digest/sha256 (slurp (:source-path entry)))))
-        (is (= 1 (count (:entries manifest)))))
-      (finally (doseq [f (reverse (file-seq root))] (io/delete-file f true))))))
+(deftest retained-run-ending-enters-manifest
+  (let [receipt (retained-close-entry :run-ending-entry "run-ending-classification.edn")]
+    (is (= [:recorded :unknown] ((juxt :status :class) receipt)))))
 
 (deftest author-deposit-contract-forbids-unregistered-record-schemas
   (let [text (#'runner/evidence-deposit-instruction

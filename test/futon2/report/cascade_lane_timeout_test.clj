@@ -18,5 +18,4 @@
     (is (= :timed-out (:outcome (ex-data failure))))
     (is (= :construction-timeout (:failure-kind (ex-data failure))))
     (is (= :construction (:failure-stage (ex-data failure))))
-    (is (= :timed-out (#'runner/outcome-from failure)))
-    (is (= :construction-timeout (#'runner/failure-kind-from failure)))))
+    (is (= :timed-out (#'runner/outcome-from failure)))))

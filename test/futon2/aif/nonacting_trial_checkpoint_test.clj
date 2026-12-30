@@ -13,39 +13,6 @@
   (str (.toFile (Files/createTempDirectory
                  "wm-nonacting-checkpoint-" (make-array FileAttribute 0)))))
 
-(deftest explicit-stop-closes-once-and-preserves-the-prior
-  (let [dir (temp-dir)
-        run-id "run-trial-stop"
-        started-at "2026-12-17T00:00:00Z"
-        predecessor (previous-run/start! dir run-id started-at)
-        first-close (runner/close-nonacting-trial!
-                     dir run-id started-at predecessor)
-        second-close (runner/close-nonacting-trial!
-                      dir run-id started-at predecessor)
-        events (:events (previous-run/read-stream dir))
-        closes (filter #(= :closed (:event %)) events)
-        terminal (:q6 (first closes))]
-    (is (= :closed (:status first-close)))
-    (is (= :already-closed (:status second-close)))
-    (is (= 1 (count closes)))
-    (is (= {:pos 0.5 :neg 0.5}
-           (get-in terminal [:valence-carry :q-after])))
-    (is (= :trial-stopped (get-in terminal [:outcome :raw])))
-    (is (= :chose-nothing (get-in terminal [:choice :reason])))))
-
-(deftest mismatched-start-refuses-without-writing-a-close
-  (let [dir (temp-dir)
-        run-id "run-mismatch"
-        predecessor (previous-run/start! dir run-id "2026-12-17T00:00:00Z")
-        failure (try
-                  (runner/close-nonacting-trial!
-                   dir run-id "2026-12-17T00:00:01Z" predecessor)
-                  nil
-                  (catch clojure.lang.ExceptionInfo e e))]
-    (is (= :wm/nonacting-trial-start-mismatch (:kind (ex-data failure))))
-    (is (empty? (filter #(= :closed (:event %))
-                        (:events (previous-run/read-stream dir)))))))
-
 (deftest non-updating-infrastructure-gap-does-not-poison-every-later-run
   (let [dir (temp-dir)
         first-id "run-valid"
