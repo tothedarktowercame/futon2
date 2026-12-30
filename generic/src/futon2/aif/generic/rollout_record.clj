@@ -1068,7 +1068,7 @@
 
 (defn- soft-step-error [step]
   (when (= :soft (:received-kind step))
-    (model/soft-error {:kind :soft :likelihood (:likelihood step)} (count (:D step)))))
+    (model/soft-likelihood-error (:likelihood step) (count (:D step)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} check-belief-valid
   "Check QBelief at DELTA. For the soft extension, use the retained state
@@ -1297,7 +1297,7 @@
         received-kind (:kind received)
         step-input (cond-> step-input
                      (= :soft received-kind)
-                     (assoc :received-kind :soft :likelihood (:likelihood received)))
+                     (merge (assoc (dissoc received :kind) :received-kind :soft)))
         policies (:policy step-input)
         f-before-results (mapv (fn [policy]
                                  (if (= t 0)

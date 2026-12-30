@@ -255,15 +255,10 @@
       (validate-model model))
     (refuse :invalid-model {:value model})))
 
-(defn soft-error
-  "Validate a caller-supplied softLikelihood vector. The model-independent
-  constructor checks its shape and entries. At a model boundary supply
-  the state count as well. A likelihood need not sum to one."
-  [received state-count]
-  (let [likelihood (:likelihood received)
-        detail (cond
-                 (not (and (map? received) (= :soft (:kind received))
-                           (= #{:kind :likelihood} (set (keys received))))) :fields
+(defn soft-likelihood-error
+  "Check the state vector independently of a receipt, including during replay."
+  [likelihood state-count]
+  (let [detail (cond
                  (not (vector? likelihood)) :not-vector
                  (or (empty? likelihood)
                      (and (some? state-count) (not= state-count (count likelihood)))) :length
@@ -273,9 +268,42 @@
     (when detail
       {:status :refused :reason :invalid-soft-likelihood :detail detail})))
 
+(defn- soft-input-error [{:keys [K xi likelihood]}]
+  ;; A point reads a column exactly. For a general vector the checker
+  ;; certifies the weighted log, which need not give a rational value.
+  (let [active (keep-indexed (fn [omega weight] (when (pos? weight) omega)) xi)
+        point (when (and (= 1 (count active)) (= 1 (xi (first active))))
+                (first active))]
+    (some (fn [s]
+            (let [row (K s)]
+              (cond
+                (and (some #(zero? (row %)) active) (not (zero? (likelihood s))))
+                (refuse :soft-weighted-zero {:state s})
+                (and (some? point) (not= (likelihood s) (row point)))
+                (refuse :soft-point-mismatch {:state s :omega point}))))
+          (range (count likelihood)))))
+
+(defn soft-error
+  "Validate a soft reading before stepping. The outcome vector :l is for
+  learning. The constructor supplies no log certificates."
+  [{:keys [K xi likelihood l] :as received} state-count]
+  (let [detail (cond
+                 (not (and (vector? xi) (every? nonnegative-number? xi)
+                           (<= (reduce + 0 xi) 2))) :xi
+                 (not (and (vector? K) (vector? likelihood) (= (count K) (count likelihood))
+                           (every? #(and (vector? %) (= (count %) (count xi))
+                                        (every? nonnegative-number? %)) K))) :kernel
+                 (not (and (vector? l) (every? nonnegative-number? l))) :outcome-vector)]
+    (or (when-not (and (= :soft (:kind received))
+                       (= #{:kind :K :xi :likelihood :l} (set (keys received))))
+          (refuse :invalid-soft-likelihood :fields))
+        (soft-likelihood-error likelihood state-count)
+        (when detail (refuse :invalid-soft-likelihood detail))
+        (soft-input-error received))))
+
 (defn ^{:spec/lean "DarkTower.AIF.Received"} received
   "Construct a Received value. :said takes an observation index. The runtime
-  extension :soft takes a state likelihood vector (SoftPerception.lean:75).
+  extension :soft takes {:K :xi :likelihood :l} (SoftPerception.lean:75).
   :could-not-say and :nothing take no value."
   ([kind] {:pre [(keyword? kind)] :post [(map? %)]} (received kind nil))
   ([kind value]
@@ -284,8 +312,10 @@
      (= kind :said) (if (and (int? value) (>= value 0))
                       {:kind :said :value value}
                       (refuse :invalid-received {:kind kind :value value}))
-     (= kind :soft) (let [entry {:kind :soft :likelihood value}]
-                      (or (soft-error entry nil) entry))
+     (= kind :soft) (if (map? value)
+                      (let [entry (assoc value :kind :soft)]
+                        (or (soft-error entry nil) entry))
+                      (refuse :invalid-soft-likelihood :fields))
      (= kind :could-not-say) {:kind :could-not-say}
      (= kind :nothing) {:kind :nothing}
      :else (refuse :invalid-received {:kind kind :value value}))))

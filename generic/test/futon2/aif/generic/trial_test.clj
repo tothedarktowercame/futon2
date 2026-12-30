@@ -215,7 +215,10 @@
   (let [initial (trial/begin small-model)]
     (loop [hard initial soft initial indices [0 1]]
       (when-let [index (first indices)]
-        (let [message (model/received :soft (mapv #(get % index) (:A small-model)))
+        (let [message (model/received :soft {:K (:A small-model)
+                                             :xi (assoc [0 0] index 1)
+                                             :likelihood (mapv #(get % index) (:A small-model))
+                                             :l [0 0]})
               hard-step (trial/step 20 hard (model/received :said index))
               soft-step (trial/step 20 soft message)
               h (:state hard-step) s (:state soft-step)]
@@ -224,16 +227,25 @@
                  (select-keys s [:beliefs :F :G :posterior-enclosure :action])))
           (is (= message (get-in s [:record :rcv (:t soft)])))
           (is (= (:A small-model) (get-in s [:record :step (:t soft) :A])))
+          (is (= (dissoc message :kind)
+                 (select-keys (get-in s [:record :step (:t soft)]) [:K :xi :l :likelihood])))
           (recur h s (next indices)))))))
+
+(deftest point-mismatch-refuses-before-stepping
+  (let [state (trial/begin small-model)
+        receipt {:kind :soft :K [[1 1/2] [0 1]] :xi [0 1] :likelihood [1 0] :l [0 0]}
+        result (trial/step 8 state receipt)]
+    (is (= :soft-point-mismatch (:reason result)))
+    (is (identical? state (:state result)))))
 
 (deftest malformed-soft-input-refuses-before-stepping
   (let [state (trial/begin small-model)]
-    (doseq [[received detail] [[{:kind :soft} :fields]
-                               [{:kind :soft :likelihood [1]} :length]
-                               [{:kind :soft :likelihood [1 1 1]} :length]
-                               [{:kind :soft :likelihood [1 -1]} :negative-entry]
-                               [{:kind :soft :likelihood [1 0.5]} :inexact-entry]
-                               [{:kind :soft :likelihood [1 nil]} :missing-entry]]]
+    (doseq [[received detail] [[{:kind :soft :likelihood [1 1]} :fields]
+                               [(model/received :soft (source/point-receipt [1] 2)) :length]
+                               [(assoc (model/received :soft (source/point-receipt [1 1] 2)) :likelihood [1 1 1]) :length]
+                               [(assoc (model/received :soft (source/point-receipt [1 1] 2)) :likelihood [1 -1]) :negative-entry]
+                               [(assoc (model/received :soft (source/point-receipt [1 1] 2)) :likelihood [1 0.5]) :inexact-entry]
+                               [(assoc (model/received :soft (source/point-receipt [1 1] 2)) :likelihood [1 nil]) :missing-entry]]]
       (let [result (trial/step 8 state received)]
         (is (= :invalid-soft-likelihood (:reason result)))
         (is (= detail (:detail result)))
@@ -241,7 +253,7 @@
 
 (deftest soft-evidence-does-not-replace-the-forecast-law
   (let [state (trial/begin small-model)
-        input (model/received :soft [1 1/10])
+        input (model/received :soft (source/point-receipt [1 1/10] 2))
         result (trial/step 20 state input)
         step (get-in result [:state :record :step 0])]
     (is (= :ok (:status result)))
