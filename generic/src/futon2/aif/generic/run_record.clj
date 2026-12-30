@@ -60,60 +60,53 @@
         total (reduce + 0 unnormalised)]
     (if (zero? total) nil (mapv (fn [mass] (/ mass total)) unnormalised))))
 
-(defn- smooth-backward [fuel model policy steps policy-index result]
-  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
-         (vector? steps) (int? policy-index) (>= policy-index 0)
-         (vector? result)]
-   :decreases fuel
-   :post [(vector? %)]}
-  (if (= fuel 0)
-    result
-    (let [t (dec fuel)
-          filtered (get-in steps [t :belief policy-index])
-          next-prior (get-in steps [(inc t) :priorUnder policy-index])
-          next-smoothed (get result (inc t))
-          current (if (or (nil? filtered) (nil? next-prior) (nil? next-smoothed))
-                    nil
-                    (backward-one model policy filtered next-prior next-smoothed t))]
-      (smooth-backward (dec fuel) model policy steps policy-index
-                       (assoc result t current)))))
-
-(defn- policy-smoothed [model policy steps stop policy-index]
-  (let [at-stop (get-in steps [stop :belief policy-index])]
-    (if (nil? at-stop)
-      nil
-      (smooth-backward stop model policy steps policy-index
-                       (assoc (vec (repeat (inc stop) nil)) stop at-stop)))))
+(defn- policy-smoothed [steps stop policy-index]
+  ;; RationalPrefixSmoothing.rewind reads the B and policy at the source
+  ;; of each transition and the next step's predicted prior.
+  (loop [t stop
+         result [(get-in steps [stop :belief policy-index])]]
+    (cond
+      (nil? (peek result)) nil
+      (zero? t) (vec (rseq result))
+      :else
+      (let [k (dec t)
+            source (get steps k)
+            filtered (get-in source [:belief policy-index])
+            prior (get-in steps [t :priorUnder policy-index])
+            policy (get-in source [:policy policy-index])]
+        (when (and filtered prior policy)
+          (recur k (conj result (backward-one source policy filtered prior (peek result) k))))))))
 
 (defn- smoothed-run [steps stop]
-  (let [model (get steps stop)
-        policies (:policy model)
-        posterior (:posterior model)
-        by-policy (mapv (fn [policy-index]
-                          (policy-smoothed model (get policies policy-index)
-                                           steps stop policy-index))
-                        (range (count policies)))]
-    (mapv
-     (fn [t]
-       (if (= t stop)
-         (:stateEstimate (get steps stop))
-         (mapv
-          (fn [state]
-            (reduce (fn [mass policy-index]
-                      (let [smoothed (get by-policy policy-index)]
-                        (if (nil? smoothed) mass
-                            (+ mass (* (get posterior policy-index)
-                                       (get-in smoothed [t state]))))))
-                    0 (range (count policies))))
-          (range (count (:D model))))))
-     (range (inc stop)))))
+  (let [last-step (get steps stop)
+        posterior (:posterior last-step)
+        indices (range (count (:policy last-step)))
+        supported (filterv #(pos? (get posterior %)) indices)
+        paths (mapv #(policy-smoothed steps stop %) supported)
+        failed (first (keep-indexed (fn [i path] (when (nil? path) (get supported i))) paths))]
+    (cond
+      (some nil? (take (inc stop) steps))
+      {:status :refused :reason :missing-step-prefix :t stop}
+      ;; mix permits an absent path at zero weight. ANS-40 also requires
+      ;; an actual terminal filter for each positive weight.
+      (some? failed)
+      {:status :refused :reason :missing-smoothed-policy :t stop :policy failed}
+      :else
+      (mapv (fn [t]
+              (if (= t stop)
+                (:stateEstimate last-step)
+                (mapv (fn [s]
+                        (reduce + 0 (map (fn [p path] (* (get posterior p) (get-in path [t s])))
+                                         supported paths)))
+                      (range (count (:D last-step))))))
+            (range (inc stop))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QTest"} stopping-statistic
   "Return 1 minus the largest state mass. For :estimate-uncertainty use
   the current estimate. For :first-state-uncertainty use the estimate at
-  tau = 0 through this step only (Trial.softStateEstimateUpTo). Earlier
-  steps supply filters and predictions, the current step supplies the
-  policy posterior. The caller chooses the statistic and bound."
+  tau = 0 through this step only (QTrialRecord.prefixFirst). Earlier steps
+  supply filters, transitions and predictions, the current step supplies
+  the policy posterior. A failed supported path refuses the statistic."
   ([statistic step]
    (stopping-statistic statistic step []))
   ([statistic step previous]
@@ -122,8 +115,11 @@
    (case statistic
      :estimate-uncertainty (- 1 (reduce max (:stateEstimate step)))
      :first-state-uncertainty
-     (if (= (:step step) (count previous))
-       (- 1 (reduce max (first (smoothed-run (conj previous step) (:step step)))))
+     (if (and (= (:step step) (count previous)) (every? some? previous))
+       (let [smoothed (smoothed-run (conj previous step) (:step step))]
+         (if (map? smoothed)
+           smoothed
+           (- 1 (reduce max (first smoothed)))))
        {:status :refused :reason :missing-step-prefix})
      {:status :refused :reason :unknown-stop-statistic :statistic statistic})))
 
@@ -338,13 +334,15 @@
                         :dAfter (if (some? counts) missing absent)
                         :eBefore (if (some? counts) (:e counts) absent)
                         :eAfter (if (some? counts) missing absent)}]
-            (if (nil? counts)
-              base-record
-              (let [after (learned-counts base-record)]
-                (-> base-record
-                    (assoc-in [:wholeCounts :aAfter] (:aAfter after))
-                    (assoc-in [:wholeCounts :cAfter] (:cAfter after))
-                    (assoc :dAfter (:dAfter after) :eAfter (:eAfter after)))))))))))
+            (cond
+              (map? smoothed) smoothed
+              (some map? values) (first (filter map? values))
+              (nil? counts) base-record
+              :else (let [after (learned-counts base-record)]
+                      (-> base-record
+                          (assoc-in [:wholeCounts :aAfter] (:aAfter after))
+                          (assoc-in [:wholeCounts :cAfter] (:cAfter after))
+                          (assoc :dAfter (:dAfter after) :eAfter (:eAfter after)))))))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} assemble-run
   "Assemble QTrialRecord's run fields from real engine steps. N is stated,
@@ -614,6 +612,12 @@
                       (conj {:part :test_iff :t t}))))
                 [] (range (inc horizon)))
         present-steps (subvec (:step record) 0 (inc stop))
+        first-state? (= :first-state-uncertainty (:testStatistic record))
+        soft? (some #(= :soft (:kind %)) (:rcv record))
+        ;; Replay the record's own prefixes before collecting :same errors.
+        ;; A failed mix is a refusal, never a numeric crossing.
+        expected-values (stopping-values (:testStatistic record) present-steps)
+        smoothed (when-not first-state? (smoothed-run present-steps stop))
         same-errors (if (every? (fn [step] (same-model? (first present-steps) step))
                                 present-steps)
                       [] [{:part :same}])
@@ -640,18 +644,21 @@
                       (> stop-residual delta)
                       (conj {:part :smoothed_stop :t t}))))
                 [] (range (inc stop)))
-        expected-values (stopping-values (:testStatistic record) present-steps)
-        crossings (if (= :first-state-uncertainty (:testStatistic record))
-                    expected-values (:testValue record))
+        crossings (:testValue record)
         earlier-met? (some (fn [t]
-                             (<= (get crossings t) (:testBound record)))
+                             (and (number? (get crossings t))
+                                  (<= (get crossings t) (:testBound record))))
                            (range stop))
         statistic-errors
         (reduce (fn [result t]
-                  (let [expected (get expected-values t)]
-                    (if (= expected (get-in record [:testValue t])) result
-                        (conj result {:part :test_value :t t}))))
-                [] (range (inc stop)))
+                  (let [expected (get expected-values t)
+                        stored (get crossings t)]
+                    (cond
+                      (map? expected) (conj result (assoc expected :part (:reason expected)))
+                      (and (exact-rational? stored) (= expected stored)) result
+                      :else (conj result {:part :test_value :t t}))))
+                (if (map? smoothed) [(assoc smoothed :part (:reason smoothed))] [])
+                (range (inc stop)))
         handed (:dHanded record)
         ;; QRunState's dHanded conjunct (RationalCheckTrial.lean:470-471).
         handed-errors (cond-> []
@@ -662,6 +669,7 @@
                         (conj {:part :handed_D}))
         test-errors (cond-> []
                       (and (< stop horizon)
+                           (number? (get crossings stop))
                            (> (get crossings stop) (:testBound record)))
                       (conj {:part :test_met})
                       earlier-met? (conj {:part :test_not_before}))
@@ -670,20 +678,21 @@
                             smoothed-errors handed-errors statistic-errors
                             test-errors))]
     (if (empty? errors)
-      {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
-       :reads-as (cond
-                   (= :first-state-uncertainty (:testStatistic record))
-                   "Runtime first-state stopping checks at 3δ"
-                   (some #(= :soft (:kind %)) (:rcv record))
-                   "Runtime soft-evidence checks at 3δ"
-                   :else "TrialRecord.RunValid at 3δ (checkRun_sound)")
-       :counts :unchecked}
+      (cond-> {:run :valid :delta delta :delta-l (:delta-l record) :n (:n record)
+               :reads-as (cond
+                           soft? "Runtime soft-evidence checks at 3δ"
+                           first-state? "RunValid at 3δ with FirstStop"
+                           :else "TrialRecord.RunValid at 3δ (checkRun_sound)")
+               :counts :unchecked}
+        (and first-state? (not soft?))
+        (assoc :soundness "DarkTower.AIF.QTrialRecord.checkFirstRun_sound"))
       {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
        :n (:n record)})))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
   "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
-  clause names. The runtime extensions identify their own checks in :reads-as."
+  clause names. First-state replay also requires QFirstStop at every prefix.
+  Soft records retain the runtime-only label."
   [record]
   {:pre [(map? record)] :post [(map? %)]}
   ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's

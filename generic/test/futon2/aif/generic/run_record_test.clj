@@ -518,6 +518,109 @@
    :beta-prior 1 :delta-beta 1/1000
    :stop-test {:statistic :first-state-uncertainty :bound 1/1000}})
 
+(defn- reset-steps []
+  ;; RationalPrefixSmoothing.lean:128–155 PrefixExample.reset, K50, missing, failed.
+  (let [base {:B [[[1 0] [1 0]]] :policy [[0]] :D [1/2 1/2] :posterior [1]}]
+    [(assoc base :step 0 :belief [[1/2 1/2]] :priorUnder [[1/2 1/2]]
+            :stateEstimate [1/2 1/2])
+     (assoc base :step 1 :belief [[1 0]] :priorUnder [[1 0]] :stateEstimate [1 0])]))
+
+(deftest prefix-example-reset-missing-and-failed
+  (let [[first-step last-step :as steps] (reset-steps)
+        smooth #'run-record/smoothed-run
+        first-value #(run-record/stopping-statistic :first-state-uncertainty %1 %2)]
+    (is (= [1/2 1/2] (#'run-record/backward-one first-step [0] [1/2 1/2] [1 0] [1 0] 0)))
+    (is (= [[1/2 1/2]] (smooth steps 0)))
+    (is (= [[1/2 1/2] [1 0]] (smooth steps 1)))
+    (is (= 1/2 (first-value first-step []) (first-value last-step [first-step])))
+    (is (= :missing-step-prefix (:reason (first-value last-step [nil]))))
+    (is (= :missing-smoothed-policy
+           (:reason (first-value (assoc last-step :priorUnder [[0 0]]) [first-step]))))))
+
+(deftest smoothing-refuses-short-sum-and-ignores-zero-posterior-failure
+  ;; Two policies with the same reset dynamics, one missing its final filter.
+  (let [[a b] (reset-steps)
+        twice #(assoc % :policy [[0] [0]] :posterior [1/2 1/2]
+                      :belief (vec (repeat 2 (first (:belief %))))
+                      :priorUnder (vec (repeat 2 (first (:priorUnder %)))))
+        start (twice a)
+        end (twice b)
+        smooth #'run-record/smoothed-run
+        missing (smooth [start (assoc-in end [:belief 1] nil)] 1)
+        failed (assoc-in end [:priorUnder 1] [0 0])]
+    (is (= :missing-smoothed-policy (:reason missing)) (pr-str missing))
+    (is (= :missing-smoothed-policy (:reason (smooth [start failed] 1))))
+    (is (= [[1/2 1/2] [1 0]]
+           (smooth [start (assoc failed :posterior [1 0])] 1)))))
+
+(defn- first-stop-input [bound]
+  {:states [:a :b] :observations [:only] :actions [:stay]
+   :A [[1] [1]] :B [[[1 0] [0 1]]] :D [1/2 1/2]
+   :C [[1] [1]] :preference-extension :repeat-last
+   :E {:policies [[0]] :weights [1]} :horizon 1
+   :beta-prior 1 :delta-beta 1/1000
+   :stop-test {:statistic :first-state-uncertainty :bound bound}})
+
+(deftest first-stop-example-prefixes-and-controls
+  ;; RationalFirstStateStop.lean:84–151. The engine requires H >= 1, so
+  ;; corrected/control use the same zero prefix as the Lean H = 0 pair.
+  (let [nothing (model/received :nothing)
+        soft (model/received :soft [1/2 3/4])
+        corrected (:record (finished (first-stop-input 2/5) [soft]))
+        control (assoc-in corrected [:testValue 0] 0)
+        two (:record (finished (first-stop-input 2/5) [nothing soft]))
+        reused (assoc-in two [:testValue 0] 2/5)
+        early (:record (finished (first-stop-input 1/2) [nothing]))]
+    (is (= [2/5 nil] (:testValue corrected)))
+    (is (= :valid (:run (trial/check-record corrected))))
+    (is (contains? (run-parts control) :test_value))
+    (is (= [1/2 2/5] (:testValue two)))
+    (is (= [[1/2 1/2] [2/5 3/5]]
+           (mapv #(first (#'run-record/smoothed-run (:step two) %)) [0 1])))
+    (is (= :valid (:run (trial/check-record two))))
+    (is (= :invalid (:run (trial/check-record reused))))
+    (is (contains? (run-parts reused) :test_value))
+    (is (= [0 [1/2 nil]] ((juxt :stop :testValue) early)))
+    (is (= :valid (:run (trial/check-record early))))
+    (is (= "Runtime soft-evidence checks at 3δ" (:reads-as (trial/check-record two))))
+    (is (nil? (:soundness (trial/check-record two))))
+    ;; Rewinding from step 1 with step 0's reset B gives [1/2 1/2].
+    (let [different (assoc-in two [:step 0 :B 0] [[1 0] [1 0]])
+          parts (run-parts different)]
+      (is (contains? parts :same))
+      (is (contains? parts :test_value)))))
+
+(deftest first-stop-certificate-needs-exact-replay
+  (let [input (first-stop-input 1/8)
+        messages (vec (repeat 2 (model/received :nothing)))
+        record (:record (finished input messages))
+        verdict (trial/check-record record)
+        changed (update-in (assoc record :delta 1/10) [:testValue 0] + 1/1000)]
+    (is (= :valid (:run verdict)))
+    (is (= "RunValid at 3δ with FirstStop" (:reads-as verdict)))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound" (:soundness verdict)))
+    (is (= :invalid (:run (trial/check-record changed))))
+    (is (contains? (run-parts changed) :test_value))
+    (is (nil? (:soundness (trial/check-record changed))))
+    (is (contains? (run-parts (assoc-in record [:step 1 :belief 0] nil))
+                   :missing-smoothed-policy))
+    (is (contains? (run-parts (assoc-in record [:step 1 :priorUnder 0] [0 0]))
+                   :missing-smoothed-policy))
+    (is (contains? (run-parts (assoc-in record [:step 0 :B 0] [[1 0] [1 0]]))
+                   :same))))
+
+(deftest first-stop-count-model-needs-both-checks
+  ;; RationalFirstStateStop.lean:65–68 checkFirst_sound.
+  (let [mdl (assoc (first-stop-input 1/8)
+                   :counts {:a [[1] [1]] :c [1] :d [1 1] :e [1]} :rates counts-rates)
+        {:keys [record verdict]} (finished mdl (vec (repeat 2 (model/received :nothing))))]
+    (is (= :valid (get-in verdict [:counts :QCountsValid])))
+    (is (= "TrialRecord.Valid at 3δ" (:reads-as verdict)))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirst_sound" (:soundness verdict)))
+    (is (= :invalid (:run (trial/check-record (assoc-in record [:testValue 0] 0)))))
+    (is (= "RunValid at 3δ with FirstStop"
+           (:reads-as (trial/check-record (update-in record [:dAfter 0] + 1)))))))
+
 (deftest first-state-stop-distinguishes-collapse
   (let [messages (vec (repeat 2 (model/received :soft [1 1])))
         current (assoc-in collapse-model [:stop-test :statistic] :estimate-uncertainty)

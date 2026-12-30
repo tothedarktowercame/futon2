@@ -263,7 +263,8 @@
                                fuel (:model state)
                                (get-in with-action [:record :step t]) history options)
                               nil)
-                  statistic (if (some? stop-test)
+                  statistic (if (and (some? stop-test) (not (refusal-value? assembled))
+                                     (not= :indeterminate (:status assembled)))
                               (run-record/stopping-statistic
                                (:statistic stop-test) assembled
                                (subvec (get-in with-action [:record :step]) 0 t))
@@ -283,11 +284,11 @@
                                 (assoc stopped-state :test-values
                                        (conj (get state :test-values []) statistic))
                                 stopped-state)]
-              (if (and (some? assembled)
-                       (or (= :refused (:status assembled))
-                           (= :indeterminate (:status assembled))))
+              (cond
+                (or (refusal-value? assembled) (= :indeterminate (:status assembled)))
                 (assoc assembled :state with-action)
-                {:status :ok :state final-state :received received}))))))))
+                (refusal-value? statistic) (assoc statistic :state state)
+                :else {:status :ok :state final-state :received received}))))))))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))
@@ -514,12 +515,13 @@
                             :QLearn (:QLearn counts-verdict)
                             :QCountsValid (:QCountsValid counts-verdict)
                             :errors (:errors counts-verdict)}))]
-      (if (and (not= :first-state-uncertainty (:testStatistic record))
-               (not-any? #(= :soft (:kind %)) (:rcv record))
+      (if (and (not-any? #(= :soft (:kind %)) (:rcv record))
                (= :valid (:run verdict))
                (= :valid (get-in verdict [:counts :QCountsValid])))
         (assoc verdict :reads-as "TrialRecord.Valid at 3δ"
-               :soundness "DarkTower.AIF.QTrialRecord.check_sound")
+               :soundness (if (= :first-state-uncertainty (:testStatistic record))
+                            "DarkTower.AIF.QTrialRecord.checkFirst_sound"
+                            "DarkTower.AIF.QTrialRecord.check_sound"))
         verdict))
     (let [errors (if (map? record)
                    (concat (structural-record-errors record)

@@ -95,6 +95,18 @@
         (when (zero? (last weights))
           (is (= {:lo 0 :hi 0} (last (:masses action)))))))))
 
+(deftest first-state-step-refuses-a-failed-supported-prefix
+  (let [input (assoc run-fixture/collapse-model :horizon 1
+                     :E {:policies [[0]] :weights [1]} :C [[1/2 1/2] [1/2 1/2]])
+        message (model/received :nothing)
+        state (:state (trial/step 8 (trial/begin input) message))
+        broken (assoc-in state [:record :step 0 :belief 0] nil)
+        result (trial/step 8 broken message)]
+    (is (= :refused (:status result)))
+    (is (= :missing-smoothed-policy (:reason result)))
+    (is (= [1 0] ((juxt :t :policy) result)))
+    (is (identical? broken (:state result)))))
+
 (deftest begin-constructs-finite-trial-and-record
   (let [state (trial/begin small-model)]
     (is (= :ok (:status state)))
