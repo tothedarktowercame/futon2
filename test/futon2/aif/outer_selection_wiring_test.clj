@@ -60,6 +60,8 @@
                     (swap! live-calls conj :http-request)
                     (throw (AssertionError. "Live I/O forbidden in wiring tests")))]
     (with-redefs [field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
+                  registry/refresh-mission-substrate! (constantly {:status :established})
+                  runner/emit-phase! (constantly nil)
                   world/capture-census (constantly {})
                   operator-focus/dispatch-reader!
                   (fn [& _]

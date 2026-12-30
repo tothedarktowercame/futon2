@@ -32,7 +32,7 @@
   (refusal :no-layer-1-chooser))
 
 (defn- field-counts [{:keys [entries counts selectable pins]}]
-  (when entries
+  (when (and entries counts)
     {:ids (count entries)
      :admitted (:admitted counts)
      :selectable (count selectable)
@@ -52,4 +52,6 @@
                      checked)))
         repo (io/file registry/default-code-root "futon0")]
     (assoc result :counts (field-counts field)
+                  :stored-differs-ids (when-let [entries (:entries field)]
+                                        (mapv :id (filter #(= :stored-differs (:tag %)) entries)))
                   :futon0-sha (:head (evidence/observe-repo-head {} (str repo))))))

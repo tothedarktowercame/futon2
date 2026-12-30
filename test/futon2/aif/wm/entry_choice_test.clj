@@ -1,5 +1,9 @@
 (ns futon2.aif.wm.entry-choice-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.java.io :as io]
+            [clojure.test :refer [deftest is testing]]
+            [futon2.aif.mission-registry :as registry]
+            [futon2.aif.substrate :as substrate]
+            [futon2.aif.wm.mission-field :as mission-field]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-select :as outer]
@@ -42,7 +46,9 @@
         record (fn [key value]
                  (fn [& _] (swap! calls conj key) value))
         result (with-redefs-fn
-                 {#'field/read-field! (fn [] (swap! calls conj :read) fixture)
+                 {#'runner/emit-phase! (constantly nil)
+                  #'registry/refresh-mission-substrate! (record :refresh {:status :established})
+                  #'field/read-field! (fn [] (swap! calls conj :read) fixture)
                   #'evidence/observe-repo-head (record :head {:head "fixture-head"})
                   #'runtime/select-outer-action (record :old-selection {:task {:id "M-x"}})
                   #'outer/select (record :outer-select {:task {:id "M-x"}})
@@ -57,14 +63,16 @@
                        (dissoc expected-details :detail)
                        expected-details)}
            result))
-    (is (= [:read :head] @calls))))
+    (is (= [:refresh :read :head] @calls))))
 
 (deftest ordinary-ingress-refuses-every-source
   (doseq [[label opts] [["caller task" {:task {:id "M-x"}}]
                         ["hand-placed flight" {:flight {:target "M-x"}}]
                         ["old selection" {:outer/selection {:task "M-x" :status :chosen}}]
                         ["forged choice" {:entry-field/choice matching}]
-                        ["open trial" {:outer/trial {:epoch 2 :trial-id "trial-x"}}]]]
+                        ["open trial" {:outer/trial {:epoch 2 :trial-id "trial-x"}}]
+                        ["caller cannot suppress refresh" {:preclick/preview? true
+                                                           :refresh-fn (constantly nil)}]]]
     (testing label
       (check-ingress opts #'runtime/run-ordinary-opportunity-impl! :no-entry-field-choice))))
 
@@ -92,3 +100,109 @@
                 evidence/observe-repo-head (constantly {:head "fixture-head"})
                 choice/layer-1-choice (constantly matching)]
     (is (= :other-field-read (:detail (choice/entry-choice! {}))))))
+
+(defn- with-stale-mission [check]
+  ;; Exercise the real file scanner, upsert, read-back verification and K31.
+  ;; The only store is this atom. The graph and HEAD are fixture readings.
+  (let [root (.toFile (java.nio.file.Files/createTempDirectory
+                       "k72b-registry" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (io/file root "primary")
+        file (io/file repo "holes" "M-stale.md")
+        store (atom nil)
+        refresh registry/refresh-mission-substrate!
+        read-field field/read-field!
+        calls (atom [])
+        phases (atom [])
+        stored-sha #(get-in @store [:entity/props :provenance/sha256])]
+    (try
+      (.mkdirs (io/file repo ".git"))
+      (io/make-parents file)
+      (spit file "# Stale\n\nStatus: ACTIVE\n\n- [ ] residual work\n")
+      (with-redefs-fn
+        {#'registry/default-code-root (str root)
+         #'substrate/entities-by-type (fn [& _] (if @store [@store] []))
+         #'substrate/put-doc! (fn [doc & _] (reset! store doc))
+         #'field/read-graph (constantly {:status :ok :readings {}})
+         #'evidence/observe-repo-head (constantly {:head "fixture-head"})
+         #'runner/emit-phase! (fn [_ _ event] (swap! phases conj ((juxt :phase :transition) event)))
+         #'registry/refresh-mission-substrate!
+         (fn []
+           (swap! calls conj :refresh)
+           (refresh {:code-root (str root)}))
+         #'field/read-field!
+         (fn []
+           (let [sha (stored-sha)
+                 field (read-field)]
+             (swap! calls conj [:field sha (get-in field [:entries 0 :tag])])
+             field))}
+        (fn []
+          (refresh {:code-root (str root)})
+          (spit file "\n- [ ] new work\n" :append true)
+          (let [projection (mission-field/project-field
+                            (registry/load-missions-from-files (str root))
+                            (registry/load-missions))
+                entry (first (:entries projection))]
+            (is (= ["M-stale" :stored-differs] ((juxt :id :tag) entry)))
+            (check {:calls calls :phases phases :store store
+                    :old-sha (stored-sha) :new-sha (get-in entry [:source :sha256])}))))
+      (finally
+        (doseq [path (reverse (file-seq root))]
+          (io/delete-file path))))))
+
+(deftest stale-row-refreshed-before-field
+  (with-stale-mission
+    (fn [{:keys [calls phases old-sha new-sha]}]
+      (is (not= old-sha new-sha))
+      (let [result (#'runtime/run-ordinary-opportunity-impl! {})]
+        (is (= :no-entry-field-choice (:reason result)))
+        (is (= [:refresh [:field new-sha :admitted]] @calls))
+        (is (= [[:refresh :start] [:refresh :end] [:field :start] [:field :end]]
+               @phases))))))
+
+(deftest failed-refresh-refuses-without-field
+  (with-stale-mission
+    (fn [{:keys [calls phases new-sha]}]
+      ;; A store that acknowledges writes but retains the old revision fails
+      ;; the real registry's two-pass verification.
+      (with-redefs [substrate/put-doc! (fn [doc & _] doc)]
+        (let [result (#'runtime/run-ordinary-opportunity-impl! {})
+              details (:details result)]
+          (is (= :refused (:status result)))
+          (is (= :mission-substrate-freshness-unestablished (:reason result) (:kind details)))
+          (is (= 1 (:scanned details)))
+          (is (= new-sha (get-in details [:stale 0 :expected :sha256])))
+          (is (= [:refresh] @calls))
+          (is (= [[:refresh :start] [:refresh :end]] @phases)))))))
+
+(deftest retry-refreshes-once-per-attempt
+  (with-stale-mission
+    (fn [{:keys [calls new-sha]}]
+      (let [opts {:run-id "fixture-run"}]
+        (#'runtime/run-ordinary-opportunity-impl! opts)
+        (with-redefs [debugger/attached? (constantly true)
+                      debugger/stoppable-failure? (constantly true)
+                      debugger/await-restart! (constantly {:action :retry})]
+          (#'runtime/outer-selection-failure opts (ex-info "retry" {})))
+        (is (= [:refresh [:field new-sha :admitted]
+                :refresh [:field new-sha :admitted]] @calls))))))
+
+(deftest preview-reports-stale-ids-without-writing
+  (with-stale-mission
+    (fn [{:keys [calls phases store old-sha]}]
+      (let [before @store
+            result (runtime/preview-author-reach {})]
+        (is (= {:status :not-run :reason :preview-does-not-write
+                :stored-differs-ids ["M-stale"]}
+               (:registry-refresh result)))
+        (is (= [[:field old-sha :stored-differs]] @calls))
+        (is (empty? @phases))
+        (is (identical? before @store))))))
+
+(deftest preview-retains-k31-tags-when-links-are-unread
+  (with-stale-mission
+    (fn [{:keys [calls old-sha]}]
+      (with-redefs-fn {#'field/read-graph (constantly {:status :incomplete})}
+        (fn []
+          (let [result (runtime/preview-author-reach {})]
+            (is (= ["M-stale"] (get-in result [:registry-refresh :stored-differs-ids])))
+            (is (= [[:field old-sha :stored-differs]] @calls))))))))

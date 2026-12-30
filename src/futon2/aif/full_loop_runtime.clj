@@ -2367,6 +2367,13 @@
                     :selection-record/retain-fn retain-for-execution!
                     :reading-reselection/state (atom {:task {:id u} :outer/selection retained})))))))))
 
+(defn- field-attempt [opts]
+  (let [result (entry-choice/entry-choice! opts)]
+    {:status :refused
+     :reason (if (= :ok (:status result)) :layer-1-handoff-unbuilt :no-entry-field-choice)
+     :details (select-keys result [:detail :counts :futon0-sha])
+     :stored-differs-ids (:stored-differs-ids result)}))
+
 (defn- run-ordinary-opportunity-impl!
   "DIR-1. Every ordinary attempt, including a retry, must originate in
   this invocation's field. C3c will own the handoff from a valid choice."
@@ -2374,11 +2381,25 @@
   (let [opts (-> (assoc opts :wm/discovery-enactment :off)
                  (update :registered-run/job-ledger
                          #(or % (atom {:order [] :jobs {}}))))
-        result (entry-choice/entry-choice! opts)
-        details (select-keys result [:detail :counts :futon0-sha])]
-    {:status :refused
-     :reason (if (= :ok (:status result)) :layer-1-handoff-unbuilt :no-entry-field-choice)
-     :details details}))
+        context (select-keys opts [:run-id :attempt-id :opportunity-id :trigger])
+        _ (runner/emit-phase! opts context {:phase :refresh :transition :start})
+        refresh (try
+                  (mission-registry/refresh-mission-substrate!)
+                  (catch Exception e
+                    {:status :refused
+                     :reason :mission-substrate-freshness-unestablished
+                     :details (ex-data e)}))]
+    (if (= :refused (:status refresh))
+      (do
+        (runner/emit-phase! opts context {:phase :refresh :transition :end
+                                          :outcome :error :failure-kind (:reason refresh)})
+        refresh)
+      (do
+        (runner/emit-phase! opts context {:phase :refresh :transition :end :outcome :ok})
+        (runner/emit-phase! opts context {:phase :field :transition :start})
+        (let [result (field-attempt opts)]
+          (runner/emit-phase! opts context {:phase :field :transition :end :outcome :ok})
+          (dissoc result :stored-differs-ids))))))
 
 (defn- legacy-ordinary-selection!
   "Retained for DIR-1 reader removal. No ordinary ingress calls this body."
@@ -2720,8 +2741,7 @@
     (assoc result :selection-record ref)))
 
 (defn preview-author-reach
-  "Replay the current production outer selector without contact or writes.
-  The honest boundary is before agent-backed recruitment."
+  "Read the field without refreshing the registry or writing a selection."
   [opts]
   (let [pin-state (atom {:status :not-read})
         opts (-> opts selection-context
@@ -2729,7 +2749,7 @@
                         :preclick/giraffe-pin-state pin-state
                         :selection-record/evidence (atom {})
                         :decision-as-of (or (:decision-as-of opts) (str (Instant/now)))))
-        result (run-ordinary-opportunity-impl! opts)]
+        result (field-attempt opts)]
     (assoc
      (if (= :wm/preclick-author-reach-preview-v2 (:schema result))
        result
@@ -2747,6 +2767,8 @@
         :click-budget-effect :none
         :created-at (:decision-as-of opts)
         :expires-at (str (.plusSeconds (Instant/parse (:decision-as-of opts)) 300))})
+     :registry-refresh {:status :not-run :reason :preview-does-not-write
+                        :stored-differs-ids (:stored-differs-ids result)}
      :giraffe-pin-state @pin-state)))
 
 (defn- run-ordinary-opportunity-with-task!
