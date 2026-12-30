@@ -80,7 +80,7 @@ REACH = {
     # S6 piece 1 (futon2 d940f8b7c, 2026-12-09): a click no longer calls the judge, so the
     # entries marked "# S6p1" above, reached only through the judge's readings phase or its
     # discarded choice, are no longer reached that way. Their other callers have not been traced
-    # from run-opportunity!, so they show as "not checked" until a new call graph is read.
+    # from the runtime entry, so they show as "not checked" until a new call graph is read.
     # learning-trial-ledger/pattern-theta stays: want-entry-thetas calls it after selection.
 }
 

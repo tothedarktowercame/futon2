@@ -303,7 +303,7 @@
            (get-in decisions [(:surface/id root) :disposition])))))
 
 (deftest mixed-canonical-roots-are-classified-without-being-cleared
-  (let [runner {:surface/id ['futon2.aif.full-loop-runner 'run-opportunity!]
+  (let [runner {:surface/id ['futon2.aif.full-loop-runner 'construct-selected-action]
                 :sha256 pin}
         runtime {:surface/id ['futon2.aif.full-loop-runtime 'run-opportunity!]
                  :sha256 pin}

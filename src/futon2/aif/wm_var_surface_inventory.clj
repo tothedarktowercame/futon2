@@ -444,7 +444,7 @@
      want-uniform-habit})
 
 (def runner-residual-vars
-  '#{construct-selected-action run-opportunity! run-opportunity-core!
+  '#{construct-selected-action
      selection-enaction-record})
 
 (defn mixed-root-var-policy [[namespace var-name]]

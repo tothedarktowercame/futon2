@@ -1311,7 +1311,7 @@
       (let [starts (group-by :run/id (filter #(= :started (:event %)) events))
             closes (group-by :run/id (filter #(= :closed (:event %)) events))]
         (->> starts
-             ;; run-opportunity! appends this run's :started event before the
+             ;; The former runner appended this run's :started event before the
              ;; :opportunity/:start observation. It is not history and has no
              ;; close yet; older unclosed runs remain barriers.
              (remove (fn [[run-id _]] (= current-run-id run-id)))

@@ -2058,7 +2058,7 @@
   explicit not-required observation.  The read decides first (SelfHealRoute
   rev 6, ledgerRead): a loaded ledger whose active set did not compute is
   unavailable before a supplied pin can short-circuit (M8R finding 15,
-  2026-10-20), so run-opportunity! ends the click there under a pin too."
+  2026-10-20), so the runtime entry ends the click there under a pin too."
   [opts {:keys [durable-ledger active-injuries injury-selection]}]
   (cond
     (and (= :loaded (:status durable-ledger))

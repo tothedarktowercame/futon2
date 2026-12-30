@@ -35,13 +35,6 @@
    ;;           :action-kind :want-cascade} (want_execution_test)
    "futon2.aif.token-outcome/freeze-prediction"
    {:keys #{:selection-certificate} :clicks ready-clicks :mark :names-the-want-case}
-   ;; close-core's fallback reads [:controller-decision :selection-law
-   ;; :enacted-steps] when the action has none (a want action has none);
-   ;; enacted-step-pattern then answers by name: :enacted-step
-   ;; {:status :absent :source :want-cascade
-   ;;  :reason :want-cascade-asks-every-compiled-step :units …}
-   "futon2.aif.full-loop-runner/run-opportunity-core!/close-core!"
-   {:keys #{:selection-law} :clicks ready-clicks :mark :names-the-want-case}
 
    ;; --- :carrier
    ;; select-keys of the retained decision into the record's :decision

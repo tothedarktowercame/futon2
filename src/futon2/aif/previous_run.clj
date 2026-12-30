@@ -686,7 +686,7 @@
                                 :excluded-key (get-in q6 [:rearm :excluded-key])})))))
 
 (def ^:dynamic *predecessor*
-  "Bound by full-loop-runner/run-opportunity! to the run's sealed
+  "Previously bound by the retired runner to the run's sealed
   predecessor carrier, read once before selection. The cascade decision
   reads it; unbound (nil) is :predecessor-carrier-not-supplied."
   nil)
