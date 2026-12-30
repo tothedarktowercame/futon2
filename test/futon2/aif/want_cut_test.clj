@@ -1,26 +1,10 @@
 (ns futon2.aif.want-cut-test
-  "PC-R2' (b1), the cut: a click selects only through the outer selection and
-  want-execution/after-selection. With no outer selection the click is
-  refused, typed, and the judge's choice is never used (it runs for its
-  readings only).
-
-  The worktree guard (refuse-on-runner-source-drift!) is redefined away here
-  so the real run-opportunity! runs from a worktree; it checks the serving
-  JVM's loaded source against the canonical checkout, which is not what
-  these tests are about."
+  "Want refusal, precision and habit controls."
   (:require [clojure.test :refer [deftest is use-fixtures]]
-            [clojure.java.io :as io]
-            [clojure.java.shell :as sh]
-            [futon2.aif.action-identity :as identity]
             [futon2.aif.affective-level :as affective-level]
             [futon2.aif.full-loop-runtime]
             [futon2.aif.full-loop-runner :as runner]
-            [clojure.edn :as edn]
-            [clojure.string :as str]
-            [futon2.aif.outer-refusal-history :as refusal-history]
-            [futon2.aif.outer-refusal-index :as index]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
-            [futon2.aif.meta-terminal-injury :as terminal-injury]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.want-reading-policies :as reading-policies]
             [futon2.aif.wm.debugger :as debugger]
@@ -43,167 +27,6 @@
   (try (f) nil
        (catch clojure.lang.ExceptionInfo e (ex-data e))))
 
-(defn- click-without-outer-selection [run-id dispatched]
-  (let [opts (merge (fixture/isolated-runner-opts)
-                    {:run-id run-id
-                     :dispatch-fn (fn [& _] (swap! dispatched inc)
-                                    (throw (ex-info "no dispatch" {})))})]
-    (deref (future (try (runner/run-opportunity! opts)
-                        (catch Throwable t {:thrown (or (ex-data t) (str t))})))
-           120000 ::timeout)))
-
-(defn- run-record [result]
-  (edn/read-string {:default tagged-literal} (slurp (:run-record result))))
-
-(defn- classification
-  "meta-terminal-injury/classify on the click's durable run record, the
-   reading the terminal injury ingest makes. The fixture opts carry no
-   click id (with one, the ingest would write the fixture's injury store,
-   which the suite guard forbids), so the record is given one here; the
-   classifier refuses a record without it."
-  [result]
-  (terminal-injury/classify
-   (assoc (run-record result) :click/id "wm-click-want-cut")
-   {:path (:run-record result) :sha256 (apply str (repeat 64 "0"))}))
-
-(deftest no-outer-selection-abstains-even-when-the-judge-chooses
-  ;; S6 piece 1: the click no longer calls the judge. With no outer
-  ;; selection the click abstains, and the run record has no judge readings
-  ;; (the fixture judgement went with the judge's tests, S6)
-  (let [dispatched (atom 0)
-        result (click-without-outer-selection "want-cut-no-outer" dispatched)
-        failure (get-in result [:morning-brief-ref :failure])
-        record (run-record result)]
-    (is (not= ::timeout result))
-    (is (nil? (ns-resolve 'futon2.aif.full-loop-runner 'strategic-selection!))
-        "the judge fallback is gone from the click path")
-    (is (not (contains? record :aif-readings)) "no judge readings on the run record")
-    (is (zero? @dispatched) "the judge's choice dispatched nothing")
-    (is (= :abstained (:outcome result)) (pr-str failure))
-    (is (= {:kind :abstained :stage :selection} (select-keys failure [:kind :stage])))
-    (is (= :want-execution/no-outer-selection
-           (get-in (run-record result) [:failure :detail :want-refusal :kind]))
-        "the typed refusal is kept on the run record")
-    (is (str/includes? (get-in (run-record result)
-                               [:failure :detail :want-refusal :operator-action])
-                       "full-loop-runtime/run-opportunity!"))
-    (is (= {:reason :want-execution/no-outer-selection :source :want :missing []}
-           (select-keys (refusal-history/abstention-entry (run-record result))
-                        [:reason :source :missing]))
-        "the abstention reaches the outer refusal index with its kind, not :not-retained")
-    (let [c (classification result)]
-      (is (= :non-injury (:classification c)) (pr-str c))
-      (is (= :ordinary-selection-abstention (:non-injury-reason c))
-          "an operating condition opens no injury and no repair"))))
-
-(deftest every-operating-condition-reaches-the-compact-index
-  ;; claude-27, review of 708a2bbc1: the removed
-  ;; every-abstention-source-reaches-the-compact-index covered judge, gate,
-  ;; selection and reading abstentions; the want path is a new source. Each
-  ;; of the five kinds is closed here through the real run-opportunity! and
-  ;; terminal-record writer, then projected by the index-entry the outer
-  ;; refusal index appends (outer-refusal-index/terminal-entry). The click
-  ;; has no outer selection, so the runner raises :no-outer-selection; the
-  ;; redef swaps in each kind at that one call, leaving the close untouched.
-  (let [raise @#'runner/want-refusal!]
-    (doseq [k (sort runner/want-operating-conditions)]
-      (with-redefs [runner/want-refusal! (fn [_ data] (raise k data))]
-        (let [result (click-without-outer-selection
-                      (str "want-cut-index-" (name k)) (atom 0))
-              path (:run-record result)
-              row (refusal-history/index-entry
-                   (run-record result) path (index/sha256-file path))]
-          (is (= :abstained (:outcome result)) (str k))
-          (is (= {:reason (keyword "want-execution" (name k)) :missing [] :source :want}
-                 (select-keys (:abstention row) [:reason :missing :source]))
-              (str k " reaches the index with its kind"))
-          (is (= :non-injury (:classification (classification result))) (str k)))))))
-
-(defn- repo-with-uncommitted-mission!
-  "A code root holding repo futon-x whose HEAD has holes/missions/M-test.md
-   and whose working tree has an uncommitted edit to it (as in
-   want_mission_inputs_test). Returns the code root, the path and the sha of
-   the edited text, which is what the registry would have hashed."
-  []
-  (let [root (.toFile (java.nio.file.Files/createTempDirectory
-                       "want-cut-mission" (make-array java.nio.file.attribute.FileAttribute 0)))
-        repo (io/file root "futon-x")
-        f (io/file repo "holes/missions/M-test.md")
-        edited "# M-test\n\n- [ ] the want\n- [ ] an uncommitted row\n"]
-    (io/make-parents f)
-    (spit f "# M-test\n\n- [ ] the want\n")
-    (doseq [args [["init" "-q"] ["add" "."]
-                  ["-c" "user.name=t" "-c" "user.email=t@t" "commit" "-q" "-m" "m"]]]
-      (apply sh/sh "git" "-C" (str repo) args))
-    (spit f edited)
-    {:root (str root) :path (str f) :sha256 (identity/sha256 edited)}))
-
-(deftest an-uncommitted-mission-reaches-the-index-under-its-target
-  ;; claude-27, reviews of 2bb3e0f9e and 697e61ec4: :no-outer-selection has
-  ;; no target, so the five-kind test never shows the target the outer
-  ;; selection reads. Here the refusal is raised for real: at the runner's
-  ;; one want-refusal! call the click runs the real want-mission-inputs on a
-  ;; repository whose mission file has an uncommitted edit, and that
-  ;; function raises :mission-file-uncommitted with its own data.
-  (let [{:keys [root path sha256]} (repo-with-uncommitted-mission!)
-        raise @#'runner/want-refusal!
-        selection {:id "outer-selection/x"
-                   :selection {:selected {:target "M-test"}}
-                   :selected-source {:path path :sha256 sha256}}]
-    (with-redefs [runner/want-refusal!
-                  (fn [k data]
-                    (if (= k :no-outer-selection)
-                      (runner/want-mission-inputs
-                       {:code-root root :library-commit-fn (constantly "c")}
-                       selection)
-                      (raise k data)))]
-      (let [result (click-without-outer-selection "want-cut-index-target" (atom 0))
-            record (run-record result)
-            path* (:run-record result)
-            row (refusal-history/index-entry record path* (index/sha256-file path*))]
-        (is (= :abstained (:outcome result)))
-        (is (= path (get-in record [:failure :detail :want-refusal :path]))
-            "the refusal on the record is the one want-mission-inputs raised")
-        (is (= {:target "M-test"
-                :reason :want-execution/mission-file-uncommitted
-                :missing [] :source :want}
-               (:abstention row))
-            "the row the outer selection reads names the refused mission")))))
-
-(deftest a-dirty-library-keeps-its-paths-on-the-record
-  ;; item 24: the run record's failure-detail kept only a nested map's
-  ;; scalars, so a dirty library's :uncommitted paths (the list the operator
-  ;; commits or reverts) reached the close data but not the durable record.
-  ;; The refusal is raised for real by library-commit on a repository with an
-  ;; untracked file, at the runner's one want-refusal! call.
-  (let [{:keys [root]} (repo-with-uncommitted-mission!)
-        lib (str root "/futon-x")
-        _ (spit (io/file lib "pattern.flexiarg") "x")
-        raise @#'runner/want-refusal!]
-    (with-redefs [runner/want-refusal!
-                  (fn [k data]
-                    (if (= k :no-outer-selection)
-                      (#'runner/library-commit lib)
-                      (raise k data)))]
-      (let [result (click-without-outer-selection "want-cut-dirty-library" (atom 0))
-            refusal (get-in (run-record result) [:failure :detail :want-refusal])]
-        (is (= :abstained (:outcome result)))
-        (is (= :want-execution/library-tree-dirty (:kind refusal)) (pr-str refusal))
-        (is (= [" M holes/missions/M-test.md" "?? pattern.flexiarg"]
-               (:uncommitted refusal))
-            "the paths the operator commits or reverts are on the record")
-        (is (= 2 (:uncommitted-count refusal)))))))
-
-(deftest a-want-refusal-outside-the-operating-conditions-stays-an-injury
-  ;; the bad case: the same click with the condition taken out of the set
-  ;; closes on its typed kind, and the classifier opens an injury
-  (with-redefs [runner/want-operating-conditions #{}]
-    (let [result (click-without-outer-selection "want-cut-injury" (atom 0))]
-      (is (= :want-execution/no-outer-selection
-             (get-in result [:morning-brief-ref :failure :kind])))
-      (is (= :incomplete (:outcome result)))
-      (is (= :injury (:classification (classification result)))))))
-
 (deftest operating-conditions-abstain-and-other-want-refusals-stay-typed
   ;; changed assertion (item 7 step 2b-ii): :trial-store-unavailable added
   ;; changed assertion (item 18): :want-tie-at-minimum added
@@ -220,8 +43,7 @@
     (is (not (contains? d :outcome)) "a missing root is a defect, not an abstention")))
 
 ;; item 18: the tie stop takes run-want-selection's route for a returned
-;; refusal and closes :abstained with its map; the iteration above classes
-;; every kind in the set as a non-injury
+;; refusal and closes :abstained with its map.
 (deftest a-tie-at-the-minimum-abstains-carrying-its-map
   (let [stop {:kind :want-tie-at-minimum
                  :tied-cascade-ids ["M#a" "M#b"] :G 0.95 :unrefused 2

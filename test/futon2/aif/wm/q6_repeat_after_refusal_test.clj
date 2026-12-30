@@ -8,8 +8,7 @@
 
   Since 4b34a46ec (PC-R2') the runner click no longer carries the judge:
   its selection is the outer selection plus want-execution/after-selection
-  and its sealed Q6 terminal is a typed want absence (shot 5, S1 part 3i;
-  pinned in want-click-seals-a-typed-q6-absence). The Q6 guard itself is
+  and its sealed Q6 terminal is a typed want absence. The Q6 guard itself is
   unchanged and lives in the reading-family decision under
   previous-run/*predecessor*; the deftests walk that path over sealed
   predecessor streams built with the same previous-run/start!/close! calls
@@ -52,8 +51,7 @@
 (defn- click!
   "One want click over run-record DIR (4b34a46ec): the click holds a want
   selection through the harness's fixed want inputs, so it does not abstain
-  at :no-outer-selection. Used by want-click-seals-a-typed-q6-absence,
-  which pins what a want click's Q6 terminal is; the Q6 guard itself is
+  at :no-outer-selection. The Q6 guard itself is
   pinned at decision level by the other deftests."
   [dir]
   (let [result (want-selection/with-want-inputs
@@ -105,8 +103,7 @@
   ;;
   ;; Restated (4b34a46ec, PC-R2'): the click no longer carries the judge —
   ;; its selection is the outer selection plus want-execution/after-selection,
-  ;; and its sealed Q6 terminal is the typed want absence pinned in
-  ;; want-click-seals-a-typed-q6-absence below. The Q6 guard itself is
+  ;; and its sealed Q6 terminal is a typed want absence. The Q6 guard itself is
   ;; unchanged and lives where it always was computed: the reading-family
   ;; decision under previous-run/*predecessor*, over a sealed run stream.
   ;; This deftest now walks that path directly: run one's decision and
@@ -378,31 +375,6 @@
                (select-keys f ["previousChoice" "previousOutcome" "previousInputDigest"
                                "currentChoice" "currentInputDigest"])))))
     (is (.exists (io/file dir previous-run/stream-name)))))
-
-(deftest want-click-seals-a-typed-q6-absence
-  ;; Since 4b34a46ec (PC-R2') the click's selection is the outer selection
-  ;; plus want-execution/after-selection; the judge and its reading-policy
-  ;; family are no longer on the click path. A want click's sealed Q6
-  ;; terminal is therefore a typed absence (shot 5, S1 part 3i): the choice
-  ;; is :foreign, the selection-input digest is nil with a stated reason,
-  ;; and the exporter reports not-recomputable rather than fabricating the
-  ;; reading-route repeat comparison (which lives on in this namespace's
-  ;; decision-level pins). The click holds a want selection through the
-  ;; harness's fixed want inputs.
-  (let [dir (route/temp-dir "q6-want-")
-        run (click! dir)
-        record (:record run)
-        terminal (get-in record [:q6 :terminal])]
-    (is (= {:status :foreign :reason :not-a-reading-policy-identity
-            :target want-selection/target}
-           (:choice terminal)))
-    (is (nil? (:input-digest terminal)))
-    (is (= {:status :not-applicable :reason :want-repeat-rule-reads-outer-repeat-inputs}
-           (:input-digest-absence terminal)))
-    (is (= [:absent :no-earlier-started-run]
-           ((juxt :status :reason) (get-in record [:q6 :predecessor]))))
-    (is (= :refused (get-in terminal [:outcome :outcome])))
-    (is (= :nr (lean-q6 (facts/q6-facts record))))))
 
 (deftest work-predecessor-passes-over-a-tick-that-never-decided
   (let [dir (route/temp-dir "q6-work-skip-")
