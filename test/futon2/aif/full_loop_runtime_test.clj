@@ -11,6 +11,7 @@
             [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.selection-record :as selection-record]
             [futon2.aif.meta-repair-coordinator :as coordinator]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
             [futon2.aif.standing-authority :as standing]
@@ -753,23 +754,26 @@
     (is (= [["M-production" "wm-author"]] @contacted))))
 
 (deftest disabled-self-heal-replaces-narrow-authority-with-standing-ledger-verifier
-  (let [seen (atom nil)
-        standing-verifier (constantly true)]
-    (with-redefs [runtime/self-heal-enabled? (constantly false)
-                  standing/standing-verifier (constantly standing-verifier)
-                  runner/run-opportunity! (fn [opts]
-                                            (reset! seen opts)
-                                            {:status :ran})]
-      (is (= :ran
-             (:status
-              (run-supplied-task!
-               {:run-id "ordinary-with-disabled-self-heal"
-                :meta-medic-authority-verifier (constantly false)
-                :meta-medic-authority-resolution {:stale true}
-                :meta-medic-authority-context {:stale true}}))))
-      (is (identical? standing-verifier (:meta-medic-authority-verifier @seen)))
-      (is (not (contains? @seen :meta-medic-authority-resolution)))
-      (is (not (contains? @seen :meta-medic-authority-context))))))
+  (let [seen (atom [])
+        standing-verifier (constantly true)
+        result (with-redefs-fn
+                 {#'runtime/self-heal-enabled? (constantly false)
+                  #'standing/standing-verifier (constantly standing-verifier)
+                  #'runtime/run-ordinary-opportunity!
+                  (fn [opts] (swap! seen conj opts) {:status :ran})
+                  #'runtime/retain-selection! (constantly {:path "fixture"})
+                  #'selection-record/complete! (constantly {})}
+                 #(runtime/run-opportunity!
+                   {:run-id "ordinary-with-disabled-self-heal"
+                    :meta-medic-authority-verifier (constantly false)
+                    :meta-medic-authority-resolution {:stale true}
+                    :meta-medic-authority-context {:stale true}}))
+        ordinary-opts (first @seen)]
+    (is (= :ran (:status result)))
+    (is (= 1 (count @seen)))
+    (is (identical? standing-verifier (:meta-medic-authority-verifier ordinary-opts)))
+    (is (not (contains? ordinary-opts :meta-medic-authority-resolution)))
+    (is (not (contains? ordinary-opts :meta-medic-authority-context)))))
 
 (deftest production-runner-receives-occurrence-square-authoring-port
   (let [dir (f32-root)
