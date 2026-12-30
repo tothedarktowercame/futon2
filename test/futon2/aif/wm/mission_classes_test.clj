@@ -2,6 +2,7 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.benefit-observations :as obs]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.mission-survivors-test :as f]))
@@ -21,6 +22,53 @@
     (when (:trial result) (f/certified result))
     (is (= {:valid? true :failures #{}} (lump/check menu inputs budget result)))
     result))
+
+(defn- strict-order [a b]
+  (cond
+    (< (:hi a) (:lo b)) :less
+    (< (:hi b) (:lo a)) :greater))
+
+(defn mass-order
+  "SelectionLiveInputs.massOrder and SelectionLumped.prefers. Check
+   each unordered member pair in both directions. Equal exact terms
+   establish equality. Otherwise require separated G and member masses."
+  [{:keys [classes rows]}]
+  (let [by-index (into {} (for [class classes, i (:members class)] [i class]))
+        n (count rows)]
+    (is (= (set (range n)) (set (keys by-index))))
+    (doseq [i (range n) j (range i)]
+      (let [a (by-index i) b (by-index j)
+            x (:mass (rows i)) y (:mass (rows j))]
+        (if (= (lump/terms-of (:key a)) (lump/terms-of (:key b)))
+          (is (= x y) (str "Equal terms at " i " and " j))
+          (let [g-order (strict-order (:g a) (:g b))
+                mass-order (strict-order y x)]
+            (is (and g-order (= g-order mass-order))
+                (str "G and member mass order at " i " and " j))))))))
+
+(deftest temperature-order
+  ;; SelectionLiveInputs.massOrder, SelectionExpandedExplanation.Example
+  ;; single, masses and winner. At 1/2 and 2, the displayed values below
+  ;; are the calculation exp(-G/t) divided by the two weights' sum.
+  (let [single (assoc-in f/a [:kinds 1] [:single "y"])
+        records [{:mission "0" :about ["y"] :at 1 :state :started}]
+        observed (obs/inputs-with-records f/inputs records)]
+    (doseq [[t x y] [[1/2 40164726343949536/100000000000000000 5983527365605046/10000000000000000]
+                     [1 4503385040575281/10000000000000000 5496614959424719/10000000000000000]
+                     [2 4751077089051047/10000000000000000 5248922910948954/10000000000000000]]]
+      (let [result (checked single (assoc observed :temperature t) 92)
+            [a c] (:rows result)
+            equal (checked f/a (assoc f/inputs :temperature t :draw 0) 92)
+            three-way (checked three (assoc reported :temperature t) 200)]
+        (f/encloses (:g a) 7737453852408709/10000000000000000)
+        (f/encloses (:g c) 5744422896307707/10000000000000000)
+        (f/encloses (:mass a) x)
+        (f/encloses (:mass c) y)
+        (is (= [2 [0]] (:alternative result)))
+        (is (= [1 [0]] (:alternative equal)))
+        (doseq [row (:rows equal)] (f/encloses (:mass row) 1/2))
+        (is (= [3 [0]] (:alternative three-way)))
+        (doseq [run [result equal three-way]] (mass-order run))))))
 
 (deftest one-class
   ;; SelectionLumped.Example.oneClass, firstScore, half and firstDraw.
