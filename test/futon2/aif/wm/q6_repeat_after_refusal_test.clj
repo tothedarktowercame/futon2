@@ -13,8 +13,7 @@
   previous-run/*predecessor*; the deftests walk that path over sealed
   predecessor streams built with the same previous-run/start!/close! calls
   the runner used to make."
-  (:require [clojure.edn :as edn]
-            [clojure.java.io :as io]
+  (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime]
@@ -24,7 +23,6 @@
             [futon2.test-support.class-history :as class-history]
             [futon2.test-support.reading-route :as route]
             [futon2.test-support.runner-fixture :as fixture]
-            [futon2.test-support.want-selection :as want-selection]
             [wm-run-facts :as facts]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces
@@ -47,24 +45,6 @@
 
 (def snap {:open-missions #{route/target} :open-excursions #{} :open-tickets #{}
            :patterns #{"p/a" "p/b" "p/c"} :seats #{"zai-5"} :library-pattern-count 3})
-
-(defn- click!
-  "One want click over run-record DIR (4b34a46ec): the click holds a want
-  selection through the harness's fixed want inputs, so it does not abstain
-  at :no-outer-selection. The Q6 guard itself is
-  pinned at decision level by the other deftests."
-  [dir]
-  (let [result (want-selection/with-want-inputs
-                (fn []
-                  (runner/run-opportunity!
-                   (want-selection/opts
-                    (merge (fixture/isolated-runner-opts)
-                           {:run-record-dir (str dir)
-                            :repair-system-record-fn (fn [m] {:repair/id "repair-test"
-                                                              :repair/class (:repair-class m)})
-                            :dispatch-fn (fn [& _] (throw (ex-info "Unexpected dispatch" {})))})))))
-        record (edn/read-string {:default tagged-literal} (slurp (:run-record result)))]
-    {:result result :record record}))
 
 (defn- lean-q6
   "Requirements.Q6 over exported facts: :nr when any field is not

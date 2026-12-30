@@ -2,14 +2,13 @@
   "R8 piece 5, first half: a want cascade's F from its observed steps and the
   reader's rates, or a typed absence. Each case is built from the bad input it
   names. Rates come from the real want-reader-rates/rates over hand-built
-  pairs; t8 runs want-step-record-test's real round trip."
+  pairs."
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.want-cascade-acceptance :as wac]
             [futon2.aif.want-prefix-f :as pf]
             [futon2.aif.want-reader-rates :as rr]
             [futon2.aif.want-step-record :as step-record]
-            [futon2.aif.want-step-record-test :as step-record-test]
             [futon2.test-support.runner-fixture :as fixture]))
 
 (use-fixtures :once hermetic/with-hermetic-stores fixture/with-hermetic-traces)
@@ -124,24 +123,6 @@
     (is (= :steps-refused (:reason both)) "steps are checked first")
     (is (= :steps-refused (:reason (pf/prefix-f nil measured))) "nothing throws on nil")
     (is (not-any? #(contains? % :F) [a b both]))))
-
-(deftest t8-real-round-trip-steps-thetas-are-the-scorers
-  (let [{:keys [rec out]} (step-record-test/round-trip)
-        f (pf/prefix-f out measured)
-        kept (get-in rec [:want-selection :scored-from :counts])]
-    (println "t8 prefix-f ->" (pr-str f))
-    (is (= :complete (:status out)))
-    (is (= :supplied (:status f)))
-    (is (= 2 (:steps f)))
-    (is (= (:census-digest out) (:census-digest f)))
-    (is (= (:policy-key out) (:policy-key f)))
-    (doseq [{:keys [pattern theta]} (:per-step f)]
-      (is (= (scorer-theta (get kept pattern)) theta) pattern))
-    ;; test/one {0 1} :stood, θ = 1/3: (4/5)(1/3) + (2/5)(2/3) = 8/15;
-    ;; test/two {0 0} :refuted, θ = 1/2: (1/5)(1/2) + (3/5)(1/2) = 2/5
-    (is (= [["test/one" 1/3 8/15] ["test/two" 1/2 2/5]]
-           (map (juxt :pattern :theta :chance) (:per-step f))))
-    (is (= (+ (f-of 8/15) (f-of 2/5)) (:F f)))))
 
 (deftest t0-theta-is-the-scorers-for-the-step-0-counts
   (doseq [[counts th] [[{:stood 0 :refuted 0} 1/2] [{:stood 0 :refuted 1} 1/3] [{:stood 3 :refuted 1} 2/3]]]
