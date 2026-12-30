@@ -304,13 +304,18 @@
                                 (make-array java.nio.file.attribute.FileAttribute 0)))]
    (try
   (let [ticket-id "T-evidence-pinned-to-mutable-prose-26082026"
+        ;; Exact ticket bytes from futon3c 0292cd2b, independent of the live registry.
         ticket (first (filter #(= ticket-id (:id %))
-                              (:tickets (mission-registry/load-tickets))))
-        ;; EVIDENCE-WRITER-1: the root only names where <root>/evidence
-        ;; snapshots are written.  user.dir pinned the whole pattern library
-        ;; into canonical futon2/evidence/ (868 files, 2026-11-05 05:26Z).
+                              (:tickets (mission-registry/load-tickets "test/fixtures/readiness"))))
+        _ (is (= "9bf15f9940ced6b82a2bf324872059ebda45050dd89d2b95b526aca8dc374d9d"
+                 (get-in ticket [:source :sha256])))
+        ;; The slow test still runs real retrieval. The configured code root
+        ;; must supply the retrievers, indices and library. Write their pins
+        ;; only to the temporary evidence root.
         proposal (interpretation-request/prepare-proposal!
-                  ticket-id :ticket (str evidence-root))
+                  ticket-id :ticket (str evidence-root)
+                  {:resolve-fn (fn [{:keys [target]}]
+                                 (when (= target (:id ticket)) ticket))})
         citations (get-in proposal [:retrieval :citations])
         result (#'runtime/ticket-readiness-prompt
                 {:ticket-readiness-prompt-budget-chars
