@@ -39,14 +39,20 @@
 (defn point-message-likelihood
   "The point-message column of softEndKernel (SituatedBuildJoin.lean:22–26,
   SituatedPlanSeparation.lean:53–54, SoftPerception.softLikelihood_point).
-  The plan leak is the only parameter. The full product contains every finish."
-  [states finish leak]
-  (cond
-    (not (and (set? finish) (some #(= finish (:finish %)) states)))
-    {:status :refused :reason :invalid-finish}
-    (not (and (or (integer? leak) (ratio? leak)) (<= 0 leak) (< leak 1)))
-    {:status :refused :reason :invalid-leak}
-    :else (mapv #(if (= finish (:finish %)) 1 leak) states)))
+  The finish alphabet is the full fact powerset, even for a message
+  absent from every retained state. The three-argument form takes the
+  represented finishes of an explicitly supplied state list."
+  ([states finish leak]
+   (point-message-likelihood states nil finish leak))
+  ([states facts finish leak]
+   (cond
+     (not (and (set? finish) (if facts (set/subset? finish facts)
+                                      (some #(= finish (:finish %)) states))))
+     {:status :refused :reason :invalid-finish}
+     (not (and (or (integer? leak) (ratio? leak)) (<= 0 leak) (< leak 1)))
+     {:status :refused :reason :invalid-leak}
+     (zero? leak) {:status :refused :reason :nonpositive-finish-kernel}
+     :else (mapv #(if (= finish (:finish %)) 1 leak) states))))
 
 (defn- reachable [edges id]
   (loop [pending (seq (edges id)) seen #{}]
@@ -107,12 +113,14 @@
           state)))))
 
 (defn plan-trial
-  "Build A, B and D from the full situated product with generated Q,
+  "Build A, B and D on the least closed state support with generated Q,
   canonical C, masked E2 and the engine's zero novelty default
   (SituatedBuildRunModel.lean:27–70). Facts are the complete wanted set.
   Supply the plan settings or the enclosing settings map. The initial
   empty build has finish sigma0 with certainty. An explicit :finishes
-  vector supplies the point messages in order, including step zero."
+  vector supplies the point messages in order, including step zero.
+  ClosedTrialScores.same requires positive likelihood and zero novelty.
+  Keep the full outcome order and preference, and recompute for each pin."
   [{:keys [facts squares sigma0 capacity settings finishes pin] :as catalogue}]
   (let [plan (get settings :plan settings)
         error (provisional/plan-settings-error plan)
@@ -120,9 +128,10 @@
                  (= :refused (:status catalogue)) catalogue
                  (= :refused (:status facts)) facts
                  error {:status :refused :reason error}
+                 (zero? (:leak plan)) {:status :refused :reason :nonpositive-finish-kernel}
                  :else
                  (let [model (situated/model
-                              {:facts facts :squares squares :sigma0 sigma0 :capacity capacity
+                              {:facts facts :squares squares :sigma0 sigma0 :capacity capacity :pin pin
                                :readers (:readers plan)
                                :q #(generated/end-row squares %1 %2 (:T1 plan))})]
                    (if (= :refused (:status model))
@@ -161,7 +170,8 @@
   "Read one supplied finish on the kept trial. Return the engine step result."
   [state]
   (let [finish (get (:finishes state) (:t state))
-        likelihood (point-message-likelihood (get-in state [:model :states]) finish
+        likelihood (point-message-likelihood (get-in state [:model :states])
+                                             (get-in state [:model :facts]) finish
                                              (get-in state [:plan :leak]))]
     (if (= :refused (:status likelihood))
       likelihood

@@ -146,7 +146,9 @@
     (is (= :ok (:status result)))
     (is (= supplied (dissoc projected :pin)))
     (is (identical? (:pin result) (:pin projected)))
-    (is (= 96 (count (get-in projected [:model :states]))))
+    (is (= 24 (count (get-in projected [:model :states]))))
+    (is (= 384 (count (get-in projected [:model :outcomes]))))
+    (is (identical? (:pin result) (:closure-pin (meta (:model projected)))))
     (let [choice (trial/plan-choice projected)]
       (is (= (trial/plan-choice supplied) (dissoc (update choice :trial dissoc :pin) :pin)))
       (is (identical? (:pin result) (:pin choice)))
@@ -181,7 +183,7 @@
     (is (= :selected (:status choice)))
     (is (identical? (:pin input) (:pin started)))
     (is (identical? (:pin input) (:pin choice)))
-    (doseq [[reason result] [[:state-space-too-large (trial/plan-trial (assoc input :capacity 11))]
+    (doseq [[reason result] [[:state-space-too-large (trial/plan-trial (assoc input :capacity 2))]
                              [:invalid-plan-settings (trial/plan-trial (assoc input :settings {}))]
                              [:invalid-finish (trial/plan-choice (assoc started :finishes [#{:unknown}]))]]]
       (is (= reason (:reason result)))

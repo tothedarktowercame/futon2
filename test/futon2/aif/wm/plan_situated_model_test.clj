@@ -25,9 +25,9 @@
   (is (= {:states 48 :outcomes 192} (situated/space-counts #{:a :b} {}))))
 
 (deftest capacity-before-allocation
-  (is (= {:status :refused :reason :state-space-too-large :states 9216 :outcomes 4608}
-         (situated/model (assoc (input facts two-squares 9215)
-                               :q (fn [_ _] (throw (ex-info "Q must not run" {})))))))
+  (is (= {:status :refused :reason :state-space-too-large :states 9216
+          :retained-states 140 :outcomes 4608}
+         (situated/model (input facts two-squares 139))))
   (is (= :invalid-capacity (:reason (situated/model (dissoc (input facts certain 1536) :capacity))))))
 
 (deftest independent-partial-and-verdict-fields
@@ -50,19 +50,21 @@
     (is (= 1/32 (#'situated/initial-mass #{} row 1/8 state)))
     (is (= 0 (#'situated/initial-mass #{} row 1/8 wrong)))
     (is (= 1/16 (get (:D model) (index-of (:states model) state))))
-    (is (= 0 (get (:D model) (index-of (:states model) wrong))))
+    (is (= 0 (get (:D model) (index-of (:states model) wrong) 0)))
     (is (= 1 (reduce + (:D model))))))
 
 (deftest old-finish-becomes-new-start
-  (let [{:keys [states actions B]} (situated/model (input #{:unit} certain 96))
+  (let [args (assoc (input #{:unit} certain 96) :sigma0 #{:unit}
+                    :q (fn [selected _] (if (empty? selected) {#{} 1} {#{} 1/2 #{:unit} 1/2})))
+        {:keys [states actions B]} (situated/model args)
         move [:add-square :unit]
         source {:start #{:unit} :finish #{} :partial plan/partial-start :hidden {:unit true}}
         target (assoc source :start #{} :partial (plan/step move plan/partial-start))
         row (get-in B [(index-of actions move) (index-of states source)])]
     (is (= 1/2 (get row (index-of states target))))
     (is (= 1/2 (get row (index-of states (assoc target :finish #{:unit})))))
-    (is (= 0 (get row (index-of states (assoc target :start #{:unit})))))
-    (is (= 0 (get row (index-of states (assoc target :partial plan/partial-start)))))
+    (is (= 0 (get row (index-of states (assoc target :start #{:unit})) 0)))
+    (is (= 0 (get row (index-of states (assoc target :partial plan/partial-start)) 0)))
     (is (= 0 (get row (index-of states (assoc target :hidden {:unit false})))))))
 
 (deftest visible-snapshot-only
@@ -86,13 +88,56 @@
 
 (deftest full-model-normalization
   (let [{:keys [states outcomes actions A B D]} (situated/model (input facts two-squares 9216))]
-    (is (= [9216 4608 3] (mapv count [states outcomes actions])))
+    (is (= [140 4608 3] (mapv count [states outcomes actions])))
     (is (= 1 (reduce + D)))
     (is (= (count states) (count A) (count D)))
     (is (= (count actions) (count B)))
     (is (every? #(= (count states) (count %)) B))
     (is (every? #(and (= 4608 (count %)) (= 1 (reduce + %))) A))
-    (is (every? #(and (= 9216 (count %)) (= 1 (reduce + %))) (mapcat identity B)))))
+    (is (every? #(and (= 140 (count %)) (= 1 (reduce + %))) (mapcat identity B)))))
+
+(deftest empty-support-and-changed-q
+  ;; SituatedEmptySupport.kept, three, apparatus, noOp, Example.first
+  ;; and Example.control. Keep every outcome even where cut would omit it.
+  (let [args (assoc (input #{:unit} {} 3) :pin {:sha256 "fixture"})
+        expected (mapv (fn [phase] {:start #{} :finish #{} :hidden {}
+                                    :partial (assoc plan/partial-start :phase phase)})
+                       [:building :just-handed :done])
+        model (situated/model args)
+        changed (assoc args :capacity 4 :q (constantly {#{:unit} 1}))
+        other (situated/model changed)]
+    (is (= expected (situated/closed-states args) (:states model)))
+    (is (= [1 0 0] (:D model)))
+    (is (= 96 (count (:outcomes model))))
+    (is (= (:pin args) (:closure-pin (meta model))))
+    (is (= {:start #{} :finish #{:unit} :hidden {} :partial plan/partial-start}
+           (first (:states other))))
+    (is (= [1 0 0] (:D other)))
+    (is (= 3 (count (:states other))))
+    (is (= (:outcomes model) (:outcomes other)))))
+
+(deftest reject-incomplete-support
+  ;; ClosedTrial.Example.retainsInitial, escapes, notClosed. Removing the
+  ;; last destination retains q0 but violates step. Removing q0 violates initial.
+  (let [args (input #{:unit} {} 3)
+        support (situated/closed-states args)]
+    (doseq [[bad clause] [[(pop support) :step] [(subvec support 1) :initial]]]
+      (with-redefs [situated/closed-states (constantly bad)]
+        (is (= [:refused :not-closed clause]
+               ((juxt :status :reason :clause) (situated/model args))))))))
+
+(deftest closure-without-product-enumeration
+  (let [args (input facts certain 24)
+        visited (atom [])
+        q (:q args)]
+    (with-redefs [situated/states (fn [& _] (throw (ex-info "Full product" {})))]
+      (let [model (situated/model (assoc args :q (fn [s start]
+                                                   (swap! visited conj [s start])
+                                                   (q s start))))]
+        (is (= 24 (count (:states model))))
+        (is (= 1536 (count (:outcomes model))))
+        (is (= (count @visited) (count (set @visited))))
+        (is (every? #(not (contains? (second %) :third)) @visited))))))
 
 (deftest invalid-distributions
   (let [args (input #{:unit} certain 96)]
