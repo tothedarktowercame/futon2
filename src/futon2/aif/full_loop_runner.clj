@@ -10,46 +10,33 @@
             [futon2.aif.load-identity :as load-identity]
             [futon2.aif.loaded-displacement :as loaded-displacement]
             [futon2.aif.cause-scope :as cause-scope]
-            [futon2.aif.flight :as flight]
             [babashka.http-client :as http]
             [cheshire.core :as json]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
-            [clojure.pprint :as pp]
             [clojure.set :as cset]
             [clojure.string :as str]
-            [futon2.aif.c-vector :as cv]
             [futon2.aif.c2-question :as c2-question]
             [futon2.aif.cascade-structure :as cascade-structure]
-            [futon2.aif.cascade-feedback :as cascade-feedback]
-            [futon2.aif.diagnostic-use-rows :as diagnostic-use-rows]
-            [futon2.aif.implementation-input :as implementation-input]
             [futon2.aif.cascade-revision :as cascade-revision]
             [futon2.aif.cascade-habit-reinforcement :as habit-reinforcement]
             [futon2.aif.cascade-plan :as cascade-plan]
             [futon2.aif.scoring-input-receipts :as input-receipts]
             [futon2.aif.scan-report :as scan-report]
             [futon2.aif.close-loop :as close-loop]
-            [futon2.aif.close-retention :as close-retention]
             [futon2.aif.token-outcome :as token-outcome]
             [futon2.aif.token-outcome-pair :as token-outcome-pair]
             [futon2.aif.pattern-observation :as pattern-observation]
             [futon2.aif.policy-satisfaction :as policy-satisfaction]
-            [futon2.aif.selected-want-outcome :as selected-want-outcome]
-            [futon2.aif.reviewer-falsifier :as reviewer-falsifier]
             [futon2.aif.surprise :as surprise]
-            [futon2.aif.route-attestation :as route-attestation]
             [futon2.aif.increment-attestation :as increment-attestation]
             [futon2.aif.run-ending-classification :as run-ending]
             [futon2.aif.wm.terminal-receipt :as terminal-receipt]
             [futon2.aif.wm.run-output :as run-output]
             [futon2.aif.wm.apparatus-certificates :as apparatus-certificates]
-            [futon2.aif.wm.pattern-graph-diff :as pattern-graph-diff]
             [futon2.aif.wm.pattern-graph-view :as pattern-graph-view]
             [futon2.aif.wm.loop-node-exercise :as loop-node-exercise]
-            [futon2.aif.wm.cascade-decision :as wm-cascade-decision]
-            [futon2.aif.wm.on-prod-history :as on-prod-history]
             [futon2.aif.wm.debugger :as debugger]
             [futon2.aif.kernel-example :as kernel-example]
             [futon2.aif.attempt-learning :as attempt-learning]
@@ -60,7 +47,6 @@
             [futon2.aif.fold-cascade :as fold-cascade]
             [futon2.aif.wm.compiled-cascade-construction :as compiled-construction]
             [futon2.aif.cascade-want-projection :as cascade-wants]
-            [futon2.aif.wm.executable-cascade :as executable-cascade]
             [futon2.aif.fold :as fold]
             [futon2.aif.delivery-qa :as delivery-qa]
             [futon2.aif.full-loop-cohort :as cohort]
@@ -70,8 +56,6 @@
             [futon2.aif.limb-evidence :as limb-evidence]
             [futon2.aif.job-text-retention :as job-texts]
             [futon2.aif.interpretation-evidence :as interpretation-evidence]
-            [futon2.aif.interpretation-job :as interpretation-job]
-            [futon2.aif.fact-measurement :as measurement]
             [futon2.aif.task-execution-evidence :as task-execution]
             [futon2.aif.accepted-increment :as accepted-increment]
             [futon2.aif.observation-label-wire :as observation-label-wire]
@@ -83,15 +67,12 @@
             [futon2.aif.ticket-readiness-inputs :as readiness-inputs]
             [futon2.aif.meta-pipeline-selector :as meta-pipeline]
             [futon2.aif.want-ticket-preparation :as want-ticket-preparation]
-            [futon2.aif.receipt-construction :as receipt-construction]
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.morning-brief :as brief]
-            [futon2.aif.open-cascade-refinement :as open-cascade-refinement]
             [futon2.aif.outer-refusal-index :as outer-refusal-index]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.reading-policy-class-history-index :as class-history-index]
             [futon2.aif.outer-refusal-history :as outer-refusal-history]
-            [futon2.aif.effective-run-history :as effective-run-history]
             [futon2.aif.revision-pattern-use :as revision-pattern-use]
             [futon2.aif.action-identity :as identity]
             [futon2.aif.wm-layer-trial :as wm-layer-trial]
@@ -117,22 +98,16 @@
             [futon2.aif.write-stamp :as write-stamp]
             [futon2.aif.meta-injury-store :as meta-injury-store]
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
-            [futon2.aif.outer-learning-manifest :as outer-learning-manifest]
-            [futon2.aif.reading-preparation-outcome :as reading-preparation-outcome]
-            [futon2.aif.terminal-publication-receipt :as terminal-publication]
             [futon2.aif.registered-run-telemetry :as registered-telemetry]
             [futon2.aif.cascade-selection :as cascade-selection]
             [futon2.aif.selection-world :as selection-world]
             [futon2.aif.serving-envelope :as serving-envelope]
             [futon2.aif.selection-timing :as selection-timing]
-            [futon2.aif.stop-line :as stop-line]
             [futon2.aif.harm-rules :as harm-rules]
             [futon2.aif.refusal-legality :as refusal-legality]
             [futon2.aif.replay-progress :as replay-progress]
             [futon2.aif.repair-obligation :as repair]
             [futon2.aif.repair-discharge :as repair-discharge]
-            [futon2.aif.repair-discharge-receipt :as discharge-receipt]
-            [futon2.aif.repair-evaluators :as repair-evaluators]
             [futon2.aif.substrate :as substrate]
             [futon2.aif.trace :as trace]
             [futon2.aif.tripwire :as tripwire]
@@ -445,7 +420,6 @@
     (replay-progress/phase-event! opts record)
     record))
 
-(declare claim-mode-observation)
 (declare author-infrastructure-failure?)
 
 (defn self-retried-terminal-result?
@@ -6199,427 +6173,17 @@
   [job prompt]
   (assoc job :prompt prompt :prompt-sha256 (sha256 prompt)))
 
-(defn- retained-author-job [job]
-  "The author response retained by a correction is evidence about one Agency
-  job, not an assertion that its prose or artifact claim was accepted."
-  (select-keys job [:job-id :agent-id :state :request :result :result-summary
-                    :terminal-message :events :execution :artifact-ref
-                    :repo-observed-artifact-ref]))
 
-(defn- guardrail-continuation-prompt
-  [author target repository reason original-job]
-  (str author ": FULL-LOOP GUARDRAIL CONTINUATION. Your first response refused "
-       "the selected work for this reason:\n\n" reason
-       "\n\nThis is the one bounded correction turn for the same selected target and "
-       "target repository. Partial grounded progress is accepted: it is valid "
-       "to leave an intended token false when you state the limitation and "
-       "commit the most useful substantive parcel you CAN complete. Do that "
-       "work in the target repository and end FULL_LOOP_AUTHOR: DONE "
-       "<fresh-commit-sha>. Do not make a cosmetic commit. If no useful parcel "
-       "can be committed, repeat FULL_LOOP_AUTHOR: REFUSE <reason>; that second "
-       "refusal ends the run with the existing guardrail-refusal record. If the "
-       "mission text itself admits two readings and you cannot tell which applies, "
-       "finish instead with FULL_LOOP_AUTHOR: QUESTION {:question \"...\" :span "
-       "{:lines [first last] :quote \"exact mission text\"} :alternatives "
-       "[\"reading A\" \"reading B\"]}. This is not a substitute for bounded work "
-       "when the text permits it.\n\n"
-       "SELECTED TARGET: " (pr-str target) "\n"
-       "TARGET REPOSITORY: " (pr-str repository) "\n"
-       "ORIGINAL AUTHOR JOB (RETAINED): "
-       (pr-str (retained-author-job original-job))))
 
-(defn guardrail-continuation-round
-  "A reasoned no-commit author refusal gets one turn back to the same author.
-  The corrected job is then consumed by the ordinary refusal, artifact, review
-  and falsifier gates. A second refusal is deliberately left unchanged."
-  [opts phase-context author dispatched-turns target repository author-job]
-  (let [classification (author-refusal-classification author-job repository nil true)]
-    (if-not (= :guardrail-refusal (:outcome classification))
-      {:author-job author-job :guardrail-continuation nil}
-      (let [reason (:refusal-reason classification)
-            prompt (guardrail-continuation-prompt
-                    author target repository reason author-job)
-            response (run-phase!
-                      opts phase-context :guardrail-continuation-dispatch
-                      #(let [response ((or (:dispatch-fn opts) dispatch!)
-                                        opts author "wm-full-loop" target prompt)]
-                         (swap! dispatched-turns inc)
-                         response))
-            corrected-job
-            (run-phase! opts phase-context :guardrail-continuation-wait
-                        #((or (:poll-fn opts) poll-job!) opts (:job-id response)))
-            evidence {:schema :wm/guardrail-continuation-v1
-                      :status :returned
-                      :reason reason
-                      :original {:job (retained-author-job author-job)}
-                      :request {:job-id (:job-id response)
-                                :prompt-sha256 (sha256 prompt)}
-                      :corrected {:job (retained-author-job corrected-job)}}]
-        {:author-job (assoc corrected-job :guardrail-continuation evidence)
-         :guardrail-continuation evidence}))))
 
-(defn- author-response-correction-failure!
-  [message reason correction]
-  (throw (ex-info message
-                  {:outcome :build-failed
-                   :failure-kind :author-response-correction-refused
-                   :failure-stage :author-wait
-                   :author-response-correction
-                   (assoc correction :status :refused :reason reason)})))
 
-(defn- author-response-correction-prompt
-  [author target repo base-head repository-plan binding original-job]
-  (str author ": FULL-LOOP AUTHOR RESPONSE CORRECTION. Your completed reply "
-       "claimed the TARGET REPOSITORY BASE HEAD as a new DONE artifact. That "
-       "is not an artifact binding. This is one correction of that same "
-       "request, not permission to make a cosmetic commit or to change the "
-       "selected target, repository, base, or construction contract.\n\n"
-       "SELECTED TARGET: " (pr-str target) "\n"
-       "TARGET REPOSITORY: " (pr-str repo) "\n"
-       "TARGET REPOSITORY BASE HEAD: " (pr-str base-head) "\n"
-       "REPOSITORY PLAN: " (pr-str repository-plan) "\n"
-       "IMMUTABLE CORRECTION BINDING: " (pr-str binding) "\n"
-       "ORIGINAL AUTHOR JOB (RETAINED): "
-       (pr-str (retained-author-job original-job)) "\n\n"
-       "If the selected construction was already satisfied at an existing "
-       "commit, provide the current valid feature card, name that existing "
-       "commit as its artifact reference, and end exactly "
-       "FULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head. That commit "
-       "must carry real work: the mission's own text is never the artifact, "
-       "and a claim whose only evidence is the mission markdown is refused "
-       ":claim-mission-text-not-an-artifact. Otherwise "
-       "make real fresh artifacts only in repositories in the plan, end with "
-       "FULL_LOOP_ARTIFACTS: [sorted {:repo :commit} ...], then "
-       "FULL_LOOP_AUTHOR: DONE <fresh-commit-sha>. The unchanged author, "
-       "feature-card, and artifact-binding gates evaluate this response."))
 
-(defn- author-response-correction-loop
-  "One correction of a precisely identified author response.
 
-  This is intentionally before, rather than inside, fresh-artifact-binding:
-  the trigger is the narrow observable mistake of a completed author job
-  presenting its own dispatched base as DONE.  All other artifact failures
-  continue to reach their existing refusal unchanged.  The returned job is
-  subsequently processed by the unchanged author refusal/card/artifact gates."
-  [opts phase-context author dispatched-turns target repo pre-author-head repository-plan
-   construction author-response author-prompt-text author-job]
-  (let [raw-allowance (get opts :author-response-corrections
-                           default-author-response-corrections)
-        _ (when-not (contains? #{0 1} raw-allowance)
-            (throw (ex-info "Author response correction allowance must be 0 or 1"
-                            {:outcome :build-failed
-                             :failure-kind :author-response-correction-config-invalid
-                             :failure-stage :author-wait
-                             :author-response-corrections raw-allowance})))
-        base-head (:head pre-author-head)
-        original-request-id (:job-id author-response)
-        original-verdict (author-verdict author-job)
-        ;; A job never passed through retain-artifact-declaration has no
-        ;; status; that is not a declaration defect.
-        declaration-status (get-in author-job [:artifact-declaration :status])
-        declaration-defect?
-        (and (some? declaration-status)
-             (not (contains? #{:present :absent} declaration-status)))
-        trigger? (and (= "done" (:state author-job))
-                      (not= "cancelled" (:state author-job))
-                      (string? original-request-id)
-                      (= original-request-id (:job-id author-job))
-                      (= author (:agent-id author-job))
-                      (= :done (:verdict original-verdict))
-                      (or declaration-defect?
-                          (= base-head (:detail original-verdict))))]
-    (if-not trigger?
-      {:author-job author-job :author-response-corrections []}
-      (let [binding {:target target
-                     :author author
-                     :repository repo
-                     :base-head base-head
-                     :repository-plan-digest (:digest repository-plan)
-                     :construction-contract (prompt-construction construction)
-                     :construction-contract-sha256
-                     (sha256 (prompt-construction construction))
-                     :original-request-id original-request-id
-                     :original-prompt-sha256 (sha256 author-prompt-text)}
-            base-record {:schema :wm/author-response-correction-v1
-                         :allowance raw-allowance
-                         :binding binding
-                         :original {:request (select-keys author-response [:job-id])
-                                    :job (retained-author-job author-job)}}]
-        (when (zero? raw-allowance)
-          (author-response-correction-failure!
-           "Author response correction allowance is exhausted"
-           :author-response-correction-exhausted base-record))
-        (let [prompt (author-response-correction-prompt author target repo base-head repository-plan
-                                                        binding author-job)
-              dispatch-result (atom nil)
-              dispatch-once
-              (fn []
-                (locking dispatch-result
-                  (case (:status @dispatch-result)
-                    :returned (:value @dispatch-result)
-                    :threw (throw (:throwable @dispatch-result))
-                    (try
-                      (let [response ((or (:dispatch-fn opts) dispatch!)
-                                      opts author "wm-full-loop" target prompt)]
-                        (swap! dispatched-turns inc)
-                        (reset! dispatch-result {:status :returned :value response})
-                        response)
-                      (catch Throwable t
-                        ;; A debugger retry reuses the retained transport result;
-                        ;; it never sends a second correction request.
-                        (reset! dispatch-result {:status :threw :throwable t})
-                        (throw t))))))
-              response (run-phase! opts phase-context :author-response-correction-dispatch
-                                   dispatch-once)
-              correction-id (:job-id response)
-              corrected-job
-              (run-phase! opts phase-context :author-response-correction-wait
-                          #((or (:poll-fn opts) poll-job!) opts correction-id)
-                          nil author-response-correction-wait-terminal-condition)
-              correction-before-gate
-              (assoc base-record
-                     :request {:job-id correction-id
-                               :prompt prompt
-                               :prompt-sha256 (sha256 prompt)}
-                     :corrected {:job (retained-author-job corrected-job)}
-                     :remaining-allowance 0)]
-          (when (= "cancelled" (:state corrected-job))
-            (author-response-correction-failure!
-             "Author response correction job was cancelled"
-             :correction-job-cancelled correction-before-gate))
-          (when-not (and (string? correction-id)
-                         (= correction-id (:job-id corrected-job))
-                         (= author (:agent-id corrected-job)))
-            (author-response-correction-failure!
-             "Author response correction reply provenance did not match dispatch"
-             :reply-provenance-mismatch correction-before-gate))
-          (when-not (= "done" (:state corrected-job))
-            (author-response-correction-failure!
-             "Author response correction did not complete"
-             :correction-job-not-done correction-before-gate))
-          (let [corrected-verdict (author-verdict corrected-job)]
-            (when (= :unverifiable (:verdict corrected-verdict))
-              (author-response-correction-failure!
-               "Author response correction did not contain a typed terminal reply"
-               :corrected-author-response-malformed correction-before-gate))
-            (when (and (= :done (:verdict corrected-verdict))
-                       (= base-head (:detail corrected-verdict)))
-              (author-response-correction-failure!
-               "Author response correction repeated the original base as DONE"
-               :corrected-response-repeats-base-done correction-before-gate)))
-          {:author-job
-           (assoc (retain-artifact-declaration corrected-job repository-plan)
-                  :author-response-corrections
-                  [(assoc correction-before-gate :status :corrected)])
-           :author-response-corrections
-           [(assoc correction-before-gate :status :corrected)]})))))
 
-(def ^:private default-unmeasured-claim-corrections 1)
 
-(defn- unmeasured-claim-correction-failure!
-  [message reason correction]
-  (throw (ex-info message
-                  {:outcome :build-failed
-                   :failure-kind :unmeasured-claim-correction-refused
-                   :failure-stage :author-wait
-                   :unmeasured-claim-correction
-                   (assoc correction :status :refused :reason reason)})))
 
-(defn- unmeasured-claim-terminal-refusal!
-  "The existing typed refusal for an unmeasured already-satisfied claim,
-   now carrying the correction round that preceded it. No injury: the
-   author's answer failed, not the apparatus."
-  [target author-job claim-observation correction]
-  (throw (ex-info
-          "Unmeasured already-satisfied claim refused after one correction round"
-          {:outcome :guardrail-refusal
-           :failure-kind :already-satisfied-wants-unmeasured
-           :failure-stage :author-wait
-           :target target
-           :author-job author-job
-           :mission-observation claim-observation
-           :unmeasured-claim-correction correction
-           :refusal-reason
-           (str "Claim not accepted: selected wants are unmeasured because their "
-                "only locator is the mission's own text, and after one correction "
-                "round naming those wants and the mission-text rule the author "
-                "repeated the already-satisfied claim. There is no third contact.")
-           :reviewed-claim-refused? true})))
 
-(defn- unmeasured-claim-correction-prompt
-  [author target repo mission-text-wants claim-observation binding original-job]
-  (str author ": FULL-LOOP UNMEASURED CLAIM CORRECTION. Your already-satisfied "
-       "claim for selected target " (pr-str target) " was refused: "
-       ":claim-mission-text-not-an-artifact. The mission's own text is the "
-       "completion definition; it cannot be its own artifact, so the selected "
-       "wants below are UNMEASURED.\n\n"
-       "UNMEASURED SELECTED WANTS (only locator is the mission text):\n"
-       (str/join "\n" (for [[want locator] (sort-by str mission-text-wants)]
-                        (str "  " (pr-str want) " -> " (pr-str (:path locator)))))
-       "\nREFUSAL DETAIL: "
-       (pr-str (select-keys claim-observation [:status :reason :details]))
-       "\n\nYou get ONE correction, in this same click. Either:\n"
-       "(a) build a real artifact for at least one of these wants in " repo
-       " — a substantive commit, never an edit of the mission/completion "
-       "text — and end FULL_LOOP_AUTHOR: DONE <fresh-commit-sha>; the normal "
-       "review and measurement then apply to that commit; or\n"
-       "(b) answer FULL_LOOP_AUTHOR: REFUSE <typed reason why a real artifact "
-       "cannot be built>.\n"
-       "Repeating the already-satisfied claim ends the attempt with the typed "
-       "refusal; there is no third contact.\n\n"
-       "SELECTED TARGET: " (pr-str target) "\n"
-       "TARGET REPOSITORY: " repo "\n"
-       "IMMUTABLE CORRECTION BINDING: " (pr-str binding) "\n"
-       "ORIGINAL AUTHOR JOB (RETAINED): "
-       (pr-str (retained-author-job original-job))))
 
-(defn unmeasured-claim-correction-loop
-  "UNMEASURED-CLAIM-NO-WAY-OUT (runs 4955b6e6, e71c7380, f4b95abf): an
-   already-satisfied claim whose claim-mode measurement refused
-   :claim-mission-text-not-an-artifact gets exactly one round back to the
-   author, in the same click, before the typed refusal lands. The author is
-   told exactly which selected wants are unmeasured and why the mission text
-   cannot count, and must either build a real artifact for at least one want
-   or answer with a typed reason it cannot.
-
-   The corrected response is returned as {:author-job ..} and continues
-   through the unchanged author, feature-card, and artifact-binding gates,
-   so the normal measurement applies to the new commit; a typed-reason
-   refusal is closed by the unchanged throw-if-author-refused!. A repeat of
-   the claim throws the existing typed refusal
-   (:already-satisfied-wants-unmeasured, no injury, no third contact).
-   Allowance 0 (opts :unmeasured-claim-corrections) restores the legacy
-   no-round behavior by returning nil."
-  [opts phase-context author target repository mission claim-context author-job
-   dispatched-turns claim-observation]
-  (let [raw-allowance (get opts :unmeasured-claim-corrections
-                           default-unmeasured-claim-corrections)]
-    (if-not (contains? #{0 1} raw-allowance)
-      (throw (ex-info "Unmeasured claim correction allowance must be 0 or 1"
-                      {:outcome :build-failed
-                       :failure-kind :unmeasured-claim-correction-config-invalid
-                       :failure-stage :author-wait
-                       :unmeasured-claim-corrections raw-allowance}))
-      (when (pos? raw-allowance)
-        (let [mission-text-wants
-              (mission-observation/mission-text-locators
-               (:dispatch claim-context) (get-in mission [:source :path]))
-              binding {:target target :author author :repository repository
-                       :original-request-id (:job-id author-job)
-                       :claim-observation-sha256 (sha256 claim-observation)}
-              base-record {:schema :wm/unmeasured-claim-correction-v1
-                           :allowance raw-allowance
-                           :binding binding
-                           :unmeasured-wants mission-text-wants
-                           :claim-observation
-                           (select-keys claim-observation [:status :reason :details])
-                           :original {:request (select-keys author-job [:job-id])
-                                      :job (retained-author-job author-job)}}
-              prompt (unmeasured-claim-correction-prompt
-                      author target repository mission-text-wants
-                      claim-observation binding author-job)
-              dispatch-result (atom nil)
-              dispatch-once
-              (fn []
-                (locking dispatch-result
-                  (case (:status @dispatch-result)
-                    :returned (:value @dispatch-result)
-                    :threw (throw (:throwable @dispatch-result))
-                    (try
-                      (let [response ((or (:dispatch-fn opts) dispatch!)
-                                      opts author "wm-full-loop" target prompt)]
-                        (swap! dispatched-turns inc)
-                        (reset! dispatch-result {:status :returned :value response})
-                        response)
-                      (catch Throwable t
-                        ;; A debugger retry reuses the retained transport
-                        ;; result; it never sends a second correction request.
-                        (reset! dispatch-result {:status :threw :throwable t})
-                        (throw t))))))
-              response (run-phase! opts phase-context
-                                   :unmeasured-claim-correction-dispatch
-                                   dispatch-once)
-              correction-id (:job-id response)
-              corrected-job
-              (run-phase! opts phase-context :unmeasured-claim-correction-wait
-                          #((or (:poll-fn opts) poll-job!) opts correction-id)
-                          nil unmeasured-claim-correction-wait-terminal-condition)
-              correction-before-gate
-              (assoc base-record
-                     :request {:job-id correction-id
-                               :prompt prompt
-                               :prompt-sha256 (sha256 prompt)}
-                     :corrected {:job (retained-author-job corrected-job)}
-                     :remaining-allowance 0)]
-          (when (= "cancelled" (:state corrected-job))
-            (unmeasured-claim-correction-failure!
-             "Unmeasured claim correction job was cancelled"
-             :correction-job-cancelled correction-before-gate))
-          (when-not (and (string? correction-id)
-                         (= correction-id (:job-id corrected-job))
-                         (= author (:agent-id corrected-job)))
-            (unmeasured-claim-correction-failure!
-             "Unmeasured claim correction reply provenance did not match dispatch"
-             :reply-provenance-mismatch correction-before-gate))
-          (when-not (= "done" (:state corrected-job))
-            (unmeasured-claim-correction-failure!
-             "Unmeasured claim correction did not complete"
-             :correction-job-not-done correction-before-gate))
-          (let [{:keys [verdict reason]} (author-verdict corrected-job)]
-            (when (= :unverifiable verdict)
-              (unmeasured-claim-correction-failure!
-               "Unmeasured claim correction did not contain a typed terminal reply"
-               :corrected-author-response-malformed correction-before-gate))
-            (when (= :refuse verdict)
-              (let [card (raw-feature-card corrected-job)
-                    repeated? (or (and card (already-satisfied-card? card))
-                                  (already-satisfied-report? reason))]
-                (when repeated?
-                  ;; the bad case: the author repeats the claim. One round,
-                  ;; then the existing typed refusal; no injury, no third
-                  ;; contact.
-                  (unmeasured-claim-terminal-refusal!
-                   target author-job claim-observation
-                   (assoc correction-before-gate :status :repeated-claim)))))
-            {:author-job
-             (assoc corrected-job :unmeasured-claim-correction
-                    (assoc correction-before-gate
-                           :status (if (= :done verdict) :real-work :typed-reason)))
-             :unmeasured-claim-correction
-             (assoc correction-before-gate
-                    :status (if (= :done verdict) :real-work :typed-reason))}))))))
-
-(defn unmeasured-claim-correction-state
-  "Runs before the ordinary refusal/claim handling. When the author's
-   completed job is an already-satisfied claim whose claim-mode measurement
-   refused because the only artifact is the mission text, one correction
-   round is offered in the same click (unmeasured-claim-correction-loop).
-   Any other author response returns nil and is handled unchanged."
-  [opts phase-context prompt-opts target mission mission-baseline dispatch
-   dispatched-turns author-job author-repo]
-  (let [correction-repository
-        (or (get-in author-job [:author-response-corrections 0 :binding :repository])
-            (get-in author-job [:unmeasured-claim-correction :binding :repository]))
-        classification (author-refusal-classification
-                        author-job
-                        (or correction-repository
-                            (get-in author-job [:artifact-binding :repo]) author-repo)
-                        nil (some? correction-repository))]
-    (when (= :already-satisfied (:outcome classification))
-      (let [grounded (:grounded-commit classification)
-            repository (some (fn [r] (when (and (= (:repo grounded) (.getName (io/file r)))
-                                                (.isDirectory (io/file (str r) ".git"))) r))
-                             (primary-repos))
-            claim-context {:mission-baseline mission-baseline :dispatch dispatch}
-            claim-observation (when repository
-                                (claim-mode-observation claim-context repository
-                                                        (:sha grounded) mission))]
-        (when (and claim-observation
-                   (= :refused (:status claim-observation))
-                   (= :claim-mission-text-not-an-artifact (:reason claim-observation)))
-          (unmeasured-claim-correction-loop
-           opts phase-context (:author prompt-opts) target repository mission
-           claim-context author-job dispatched-turns claim-observation))))))
 
 (defn- review-evidence-correction-prompt
   [reviewer target author repo commit binding review-job review-gate]
@@ -7195,200 +6759,11 @@
   (let [r (git repo "log" "-1" "--format=%B" commit)]
     (when (zero? (:exit r)) (:out r))))
 
-(defn claimed-commit-cites-target
-  "Whether an existing-artifact claim's commit is visibly work on the
-  selected target. It cites the target when its MESSAGE contains the target
-  id, or one of its changed FILES is the selected mission's source file (by
-  file name), or one of its changed FILES carries the target id in its path.
 
-  Click fc2e27e3 (2026-10-30, run 2026-10-30-e5f08d91, M-typed-memories):
-  the author answered in 27 s by claiming futon3c 7aac5ca07, an inbox-zero
-  promotion whose message says `Mission: M-giraffe` and whose only file is
-  `holes/excursions/E-argument-game-search.md`. The claim qualified for
-  review on commit existence alone, a reviewer seat was dispatched and
-  charged, and the click closed :reviewed-claim-refused four hours later.
-  This check refuses such a claim before any dispatch. It never approves:
-  a citing commit still goes to the reviewer, who judges satisfaction.
-  Lean: `DarkTower/WarMachine/AlreadySatisfiedReview.lean` revision 2,
-  `Evidence.citesTarget` and `Result.claimNotOnTarget`
-  (`noncited_closes_without_review`, `close_eq_closeByReview_of_cites`)."
-  [{:keys [target source-path message files]}]
-  (let [target (str target)
-        files (vec (or files []))
-        source-name (when (string? source-path) (.getName (io/file source-path)))
-        message-cites? (and (not (str/blank? target)) (string? message)
-                            (str/includes? message target))
-        source-file (when source-name
-                      (some #(when (= source-name (.getName (io/file %))) %) files))
-        target-path (when-not (str/blank? target)
-                      (some #(when (str/includes? % target) %) files))]
-    {:cites? (boolean (or message-cites? source-file target-path))
-     :target target
-     :message-cites-target? (boolean message-cites?)
-     :source-file source-file
-     :target-path target-path
-     :files files}))
 
-(declare review-cited-already-satisfied-claim!)
 
-(defn review-already-satisfied-claim!
-  "Review an existing-artifact claim through the ordinary dispatch/poll ports.
-  Existence qualifies the claim for review; it does not supply the verdict.
-  A claimed commit that does not cite the selected target
-  (`claimed-commit-cites-target`) is refused here, before any reviewer is
-  dispatched or charged, as `:claimed-artifact-not-on-selected-target`."
-  ([opts phase-context prompt-opts target mission construction author-job
-    classification charge!]
-   (review-already-satisfied-claim! opts phase-context prompt-opts target
-                                    mission construction author-job classification
-                                    charge! nil))
-  ([opts phase-context prompt-opts target mission construction author-job
-    classification charge! claim-context]
-   (let [grounded (:grounded-commit classification)
-        commit (:sha grounded)
-        repository (some (fn [r] (when (and (= (:repo grounded) (.getName (io/file r)))
-                                            (.isDirectory (io/file r ".git"))) r))
-                         (primary-repos))
-        build (resolve-target-build opts repository commit)
-        repo (:repo build)
-        files (:files build)
-        _ (when-not (and repo (vector? files))
-            (throw (ex-info "Already-satisfied artifact cannot be resolved"
-                            {:outcome :build-failed :failure-kind :artifact-binding-mismatch})))
-        source (:source mission)
-        _ (when-not (and (string? (:path source)) (string? (:sha256 source)))
-            (throw (ex-info "Selected completion definition has no source pin"
-                            {:outcome :build-failed :failure-kind :review-completion-source-unavailable})))
-        source-file (io/file (:path source))
-        source-bytes (Files/readAllBytes (.toPath source-file))
-        _ (when-not (= (:sha256 source) (sha256-bytes source-bytes))
-            (throw (ex-info "Selected completion definition changed before review"
-                            {:outcome :build-failed :failure-kind :review-completion-source-mismatch})))
-        completion-text (String. source-bytes "UTF-8")
-        citation (claimed-commit-cites-target
-                  {:target target
-                   :source-path (:path source)
-                   :message ((or (:commit-message-fn opts) commit-message) repo commit)
-                   :files files})]
-    (if-not (:cites? citation)
-      {:outcome :guardrail-refusal
-       :failure-kind :claimed-artifact-not-on-selected-target
-       :failure-stage :author-wait
-       :target target :commit commit :grounded-commit grounded
-       :author-job author-job
-       :claim-citation citation
-       :refusal-reason (str "Claimed existing commit " commit " in " (:repo grounded)
-                            " does not cite the selected target " (pr-str target)
-                            ": its message does not name the target and its "
-                            (count files) " changed file(s) are neither the target's "
-                            "mission file nor a path carrying the target id. "
-                            "Refused before reviewer dispatch.")
-       :reviewed-claim-refused? false
-       :claim-refused-before-review? true}
-      (review-cited-already-satisfied-claim!
-       opts phase-context prompt-opts target mission construction author-job
-       charge! grounded commit repo files completion-text citation claim-context)))))
 
-(defn- claim-measured?
-  "A mission claim needs an admitted measurement of its selected wants. Only a
-  non-mission target, which selects no wants, may close without one, so a
-  missing baseline or dispatch cannot pass a mission claim unmeasured."
-  [target claim-observation]
-  (if (str/starts-with? (str target) "M-")
-    (= :admitted (:status claim-observation))
-    (or (nil? claim-observation)
-        (= :admitted (:status claim-observation)))))
 
-(defn- claim-mode-observation
-  "Claim-mode selected-want measurement, shared verbatim by the claim review
-  and the UNMEASURED-CLAIM-NO-WAY-OUT correction gate so the two paths can
-  never disagree about which wants are unmeasured. Measurement semantics are
-  unchanged: this is one composition site for the projection the claim
-  review already ran."
-  [claim-context repo commit mission]
-  (when (and (map? claim-context)
-             (:dispatch claim-context)
-             (:mission-baseline claim-context))
-    (mission-observation/project
-     {:baseline (:mission-baseline claim-context)
-      :dispatch (:dispatch claim-context)
-      :repository repo :after-revision commit
-      :after-rows
-      (mission-observation/capture-after
-       {:dispatch (:dispatch claim-context)
-        :repository repo :revision commit})
-      :claim {:mission-source-path (get-in mission [:source :path])}})))
-
-(defn- review-cited-already-satisfied-claim!
-  "The reviewer dispatch for an existing-artifact claim whose commit cites
-  the selected target. Split from `review-already-satisfied-claim!` so the
-  mechanical citation refusal sits before the first charge."
-  [opts phase-context prompt-opts target mission construction author-job
-   charge! grounded commit repo files completion-text citation claim-context]
-  (let [;; ALREADY-SATISFIED-WANTS-UNMEASURED (run 4955b6e6): existence and a
-        ;; reviewer verdict are not a measurement. When the caller supplies
-        ;; the retained pre-author baseline and the selected dispatch, every
-        ;; selected want is measured at the REVIEWED commit in claim mode
-        ;; (true-before is the claim's own assertion; the mission text is
-        ;; never an artifact). No admitted measurement -> the claim is NOT
-        ;; accepted; the honest refusal stands.
-        claim-observation
-        (claim-mode-observation claim-context repo commit mission)
-        prompt (str (reviewer-prompt prompt-opts target construction repo commit author-job [])
-                    "\nALREADY-SATISFIED CLAIM: no new implementation is claimed. Judge whether "
-                    "this exact existing commit satisfies the selected task, not merely whether it exists.\n"
-                    "MISSION TEXT IS NOT AN ARTIFACT: the mission's own completion definition "
-                    "(its markdown and check strings) can never be the existing artifact for this "
-                    "claim, whatever its checkboxes say. A claim whose only evidence is the mission "
-                    "text must not be approved.\n"
-                    "SELECTED TASK COMPLETION DEFINITION / RETAINED MISSION:\n" (pr-str mission) "\n" completion-text
-                    "\nA task-satisfaction refusal is ordinary; if the apparatus itself is defective, "
-                    "also return FULL_LOOP_APPARATUS_DEFECT: <specific reason>.\n")
-        response (run-phase! opts phase-context :reviewer-dispatch
-                   #(let [r ((or (:dispatch-fn opts) dispatch!) opts (:reviewer prompt-opts)
-                             "wm-full-loop" target prompt)]
-                      (charge!)
-                      r))
-        job (run-phase! opts phase-context :reviewer-wait
-              #((or (:poll-fn opts) poll-job!) opts (:job-id response))
-              nil #(claim-reviewer-wait-terminal-condition (:job-id response) %))
-        _ (when-not (and (= "done" (:state job)) (= (:job-id response) (:job-id job)))
-            (throw (ex-info "Claim reviewer did not complete the dispatched job"
-                            {:outcome :build-failed :failure-kind :review-job-binding-mismatch
-                             :review-job job})))
-        job (assoc job :prompt prompt)
-        verdict (review-verdict job)
-        gate (review-execution-gate files job)
-        apparatus (second (re-find #"(?m)^FULL_LOOP_APPARATUS_DEFECT:\s*(.+)$" (job-text job)))
-        measured? (claim-measured? target claim-observation)
-        unmeasured? (and (= :approve verdict) (not measured?))
-        accepted? (and (= :approve verdict) (:passed? gate) (:executed? gate)
-                       (pos? (or (:tool-events gate) 0))
-                       measured?)
-        ;; An unmeasured claim is the author's answer failing, not the
-        ;; apparatus, so it refuses the claim without opening an injury.
-        refused? (and (or (#{:reject :request-changes} verdict) unmeasured?)
-                      (not apparatus))
-        outcome (cond accepted? :already-satisfied refused? :guardrail-refusal :else :build-failed)
-        kind (cond accepted? :already-satisfied
-                   (and refused? unmeasured?) :already-satisfied-wants-unmeasured
-                   refused? :reviewed-claim-refused
-                   apparatus :reviewer-apparatus-defect :else :review-execution-evidence-missing)]
-    {:outcome outcome :failure-kind kind :failure-stage :author-wait
-     :target target :commit commit :grounded-commit grounded
-     :author-job author-job :review-job job :review-verdict verdict :review-gate gate
-     :mission-observation claim-observation
-     :claim-citation citation
-     :refusal-reason
-     (when-not accepted?
-       (or apparatus
-           (when unmeasured?
-             (str "Claim not accepted: selected wants are not admitted by "
-                  "claim-mode measurement at the reviewed commit "
-                  commit ": " (pr-str (select-keys claim-observation
-                                                   [:status :reason :token]))))
-           (job-text job)))
-     :reviewed-claim-refused? (boolean refused?)}))
 
 (defn- reviewed-mission-entry
   "Advance a selected mission's source pin only when its current bytes are
