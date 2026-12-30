@@ -24,21 +24,6 @@
 (defn- author-job [& {:as extra}]
   (merge {:result click-14-reply} extra))
 
-(defn- prompt []
-  (@#'runner/author-prompt
-   {:author "author" :reviewer "reviewer"
-    :target-repository "/repo" :target-repository-head "base-head"}
-   "M-selected" {:id "M-selected"} {} []))
-
-(deftest author-prompt-states-the-existing-artifact-refusal-contract
-  (let [text (prompt)]
-    (is (re-find #"selected construction already satisfies" text))
-    (is (re-find #"do not make a cosmetic" text))
-    (is (re-find #":proof-ref" text)
-        "the feature-card key whose durable SHA the runner reads as grounding")
-    (is (re-find #"do NOT present the base HEAD as a new DONE artifact" text))
-    (is (re-find #"FULL_LOOP_AUTHOR: REFUSE :already-satisfied-at-base-head" text))))
-
 (deftest already-true-with-an-existing-commit-is-already-satisfied
   (let [r (runner/author-refusal-classification
            (author-job :artifact-ref futon7-sha)

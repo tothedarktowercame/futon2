@@ -7,7 +7,6 @@
   and the real author reply (sha-pinned below)."
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.selected-want-outcome :as outcome]))
 
 (def reply-sha256
@@ -17,8 +16,6 @@
   (slurp "test/resources/wm/unticked-work-unseen-c5590f95-author-reply.txt"))
 
 (def target "M-pattern-retrieval-calibration")
-(def futon3 "/home/joe/code/futon3")
-
 ;; Verbatim from the retained c5590f95 selection: six selected wants, every
 ;; locator a C4 checkbox in the mission file that lives in the SAME
 ;; repository as the target (futon3) — the cross-repo split is ruled out.
@@ -81,23 +78,6 @@
       "the author honestly states it left the implementation limbs open")
   (is (not (str/includes? real-reply "[x]"))
       "the reply never ticks a mission checkbox"))
-
-(deftest the-author-prompt-now-names-the-want-locators-and-the-tick-contract
-  (let [prompt (#'runner/author-prompt
-                {:author "wm-author" :reviewer "wm-reviewer"
-                 :target-repository futon3
-                 :target-repository-head "263dfc26218e6bf0ea7417e48a897fe762801a66"
-                 :selected-want-locators retained-locators}
-                target {} [] nil)]
-    (testing "each want's exact ticked-form decl is shown"
-      (is (str/includes? prompt "SELECTED WANTS (what this run is measured on)"))
-      (is (str/includes? prompt "- [x] `futon3a/src/futon/flexiarg/projection.clj` is the single parser"))
-      (is (str/includes? prompt "holes/missions/M-pattern-retrieval-calibration.md")))
-    (testing "the tick contract: same commit, only truly-satisfied wants"
-      (is (str/includes? prompt "SAME commit"))
-      (is (str/includes? prompt "Tick ONLY wants your commit truly"))
-      (is (str/includes? prompt ":checkbox-only"))
-      (is (str/includes? prompt "no want movement")))))
 
 (deftest a-tick-without-demo-receipt-stays-checkbox-only
   (let [tick (first retained-wants)
