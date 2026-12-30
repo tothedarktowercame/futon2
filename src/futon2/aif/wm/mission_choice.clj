@@ -235,6 +235,15 @@
   [risk novelty]
   {:lo (- (:lo risk) novelty) :hi (- (:hi risk) novelty)})
 
+(defn score-terms
+  "SelectionCascadeTrial.terms. Risk and G for an exact law and novelty."
+  [prediction novelty preference]
+  (let [risk (real/kl fuel prediction preference)]
+    (if (:top risk)
+      {:score-refusal :inadmissible-risk}
+      {:law prediction :novelty novelty :risk (select-keys risk [:lo :hi])
+       :g (g-interval risk novelty)})))
+
 (defn benefit-score
   "SelectionBenefitScore.benefitScore and CascadeCoApplyG.Refusal."
   [{:keys [patterns initial ending]} preference]
@@ -243,13 +252,9 @@
     (let [reach (containment patterns)]
       (if (some #(reach [% %]) (range (count patterns)))
         {:score-refusal :cyclic-containment}
-        (let [prediction (law patterns reach initial ending)
-              novelty (expected-novelty patterns reach initial)
-              risk (real/kl fuel prediction preference)]
-          (if (:top risk)
-            {:score-refusal :inadmissible-risk}
-            {:law prediction :novelty novelty :risk (select-keys risk [:lo :hi])
-             :g (g-interval risk novelty)}))))))
+        (score-terms (law patterns reach initial ending)
+                     (expected-novelty patterns reach initial)
+                     preference)))))
 
 (defn score-policy
   "SelectionCascadeScores.scorePolicy and SelectionCascadeTrial.source, row,
@@ -328,7 +333,7 @@
             (assoc-in [:record :step 0 :engine-action] result)))
       state)))
 
-(defn- trial
+(defn trial
   "SelectionCascadeTrial.bel, free, exactG and mass. Received.nothing has
    the same unit likelihood and zero F as the all-ones soft observation.
    The engine's direct-model RunValid certificate checks the stored posterior."
@@ -465,7 +470,9 @@
   [:stop-g :temperature :habit :draw :focus :relation :preference
    :store :observations :kernel :promised])
 
-(defn- missing-input [inputs]
+(defn missing-input
+  "Name the first missing argument of SelectionDecision.run."
+  [inputs]
   (some #(when (or (not (contains? inputs %))
                    (and (not= :draw %) (nil? (inputs %))))
            [:missing-argument %])

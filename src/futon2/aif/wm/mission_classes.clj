@@ -1,0 +1,262 @@
+(ns futon2.aif.wm.mission-classes
+  "SelectionLumped. Score exact classes once, then decide on their members.
+   Lean compares reals. At the final precision an unresolved G comparison
+   refuses with the indices involved. This result is outside the Lean record."
+  (:require [futon2.aif.generic.transcendental :as real]
+            [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.mission-choice :as choice]
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-record :as record]
+            [futon2.aif.wm.mission-survivors :as survivors]))
+
+(defn firing
+  "SelectionLumped.firing. Count occurrences, including repeated patterns."
+  [patterns tokens]
+  (filterv #(menu/guard? (patterns %) tokens) (range (count patterns))))
+
+(defn shape
+  "SelectionLumped.shape. The exact key precedes any logarithm or score."
+  [policy tokens ending q]
+  (let [patterns (mapv menu/interpret (:patterns policy))
+        enabled (firing patterns tokens)
+        next-tokens (choice/co-step patterns enabled tokens)]
+    [q ending (contains? next-tokens :can-begin) (count enabled)]))
+
+(defn label
+  "SelectionLumped.label. Nil is the missing-reading class. An absent
+   link has q = 1. Retain the original pair and reading for the caller."
+  [menu inputs index [i target :as pair]]
+  (let [{:keys [link reading]} (choice/menu-inputs menu inputs)
+        key (link target)
+        read (if key (reading key) (choice/read-at inputs :none))
+        ending (choice/pick-ending (:focus inputs) (:relation inputs) {:target target})
+        policy (survivors/target-policy menu i target)
+        tokens (menu/initial-tokens (get-in menu [:facts target]))
+        q (when-not (:refusal read) (choice/read-q read))]
+    {:index index :pair pair :pick target :policy policy :link key
+     :reading read :ending ending :q q
+     :key (when q (shape policy tokens ending q))}))
+
+(defn predict-mass
+  "SelectionLumped.predictMass. Add both contributions if the two
+   endings coincide."
+  [q ending can-begin? d]
+  (if can-begin?
+    (+ (if (= ending d) q 0) (if (= :unrelated d) (- 1 q) 0))
+    (if (= :not-yet-evaluated d) 1 0)))
+
+(defn terms-of
+  "SelectionLumped.termsOf and sameTerms. Exact law and novelty, even
+   when distinct keys induce the same prediction."
+  [[q ending can-begin? enabled :as key]]
+  (when key
+    [(mapv #(predict-mass q ending can-begin? %) choice/endings) (* enabled 1/4)]))
+
+(defn assess
+  "SelectionLumped.assess. Missing terms and inadmissible risk differ."
+  [preference [law novelty :as terms]]
+  (when terms
+    (choice/score-terms law novelty preference)))
+
+(defn evaluate
+  "SelectionLumped.evaluate and scoredBy. A score depends only on the
+   common preference and the key."
+  [preference key]
+  (assess preference (terms-of key)))
+
+(defn classes
+  "SelectionLumped.classes, members and size. Partition original indices
+   in first-occurrence order. This order only indexes the engine trial."
+  [rows]
+  (let [groups (group-by :key rows)]
+    (mapv (fn [index key]
+            (let [members (mapv :index (groups key))]
+              {:index index :key key :members members :size (count members)}))
+          (range) (distinct (map :key rows)))))
+
+(defn lumped-work
+  "SelectionLumped.lumpedWork. Count one slot per member, then the
+   remainder of the per-policy charge once per class."
+  [menu pairs classes]
+  (let [library (count (:order menu/code))
+        charge (+ (* (menu/longest menu/code) library (count (:field menu))) library)]
+    (+ (survivors/work menu []) (* (count classes) (dec charge)) (count pairs))))
+
+(defn fault
+  "SelectionLumped.fault. The index is the expanded member, never its class."
+  [{:keys [key index score-refusal]}]
+  (cond
+    (nil? key) [:missing index]
+    score-refusal [:refused index score-refusal]))
+
+(defn- expand-scores [rows classes]
+  (let [by-key (into {} (map (juxt :key identity) classes))]
+    (mapv (fn [row]
+            (let [class (by-key (:key row))]
+              (merge row (select-keys class [:law :novelty :risk :g :score-refusal])
+                     (when-let [mass (:member-mass class)] {:mass mass}))))
+          rows)))
+
+(defn prepare
+  "SelectionLumped.run through evaluate, before the trial. The budget and
+   receipt use SelectionSurvivors.work by ruling. The diagnostic lumped
+   charge is available only after the budget and stop permit keying."
+  [menu inputs budget]
+  (let [pairs (survivors/pairs menu)
+        work (survivors/work menu pairs)
+        base {:lean-record? false :pairs pairs :work work :budget budget}]
+    (if-let [cause (menu/budget-refusal work budget)]
+      (assoc base :refusal cause)
+      (let [stop (when (:preference inputs) (record/stop-score (:preference inputs)))
+            missing (choice/missing-input (assoc inputs :stop-g (:value stop) :habit []))]
+        (cond
+          (:refusal stop) (merge base stop)
+          (nil? stop) (assoc base :refusal [:missing-argument :preference])
+          missing (assoc base :refusal missing)
+          :else
+          (let [labels (mapv (partial label menu inputs) (range) pairs)
+                classes (mapv #(merge % (evaluate (:preference inputs) (:key %)))
+                              (classes labels))
+                rows (expand-scores labels classes)
+                cause (some fault rows)]
+            (cond-> (assoc base :stop-g (:interval stop) :stop-value (:value stop)
+                           :rows rows :classes classes
+                           :outside-lean-record {:lumped-work (lumped-work menu pairs classes)})
+              cause (assoc :refusal cause))))))))
+
+(defn- share
+  "SelectionLumped.share, lumpedMass and classMass. The engine normalizes
+   size × weight over Z, including ineligible classes. Divide its certified
+   class total by size to recover the individual weight/Z."
+  [{:keys [mass size] :as class}]
+  (assoc class :member-mass (real/scale-interval (/ 1 size) mass)))
+
+(defn class-trial
+  "SelectionLumped.weight and Z via SelectionCascadeTrial.taskMass.
+   One policy per class with habit weight equal to its size. An unresolved
+   overlap without an exact tie cannot certify the active step's action."
+  [{:keys [classes rows refusal] :as prepared} inputs]
+  (if (or refusal (empty? classes))
+    prepared
+    (let [trial (choice/trial classes (assoc inputs :habit (mapv :size classes)))]
+      (if-let [cause (:refusal trial)]
+        (assoc prepared :refusal (if (= [:unseparated :mass] (take 2 cause))
+                                   [:uncertified-class-action (last cause)]
+                                   cause))
+        (let [scored (mapv (fn [class entry] (share (assoc class :mass (:mass entry))))
+                           classes (:rows trial))]
+          (assoc prepared :classes scored :rows (expand-scores rows scored)
+                 :trial (:record trial) :certificate (:certificate trial)))))))
+
+(defn- minimum
+  "SelectionLumped.sameTerms and prefers. Only classes whose lower bound
+   reaches the smallest upper bound can win. Equal terms prove a tie.
+   Lean has no interval refusal."
+  [active]
+  (let [ceiling (apply min (map #(get-in % [:g :hi]) active))
+        possible (filterv #(<= (get-in % [:g :lo]) ceiling) active)
+        first-class (first possible)]
+    (if-let [other (first (remove #(= (terms-of (:key first-class)) (terms-of (:key %)))
+                                  possible))]
+      {:refusal [:unseparated :g [(:index first-class) (:index other)]]}
+      {:winners (set (map :key possible))})))
+
+(defn choose
+  "SelectionLumped.choose and lumpedDecision. Decide from the minimum G,
+   then draw among distinct original alternatives. All twins of a chosen
+   key contribute their indices."
+  [field rows classes inputs]
+  (let [flags (mapv #(choice/eligible (rows (first (:members %))) inputs) classes)
+        active (keep-indexed (fn [i flag] (when (true? flag) (classes i))) flags)
+        eligible (into #{} (mapcat :members) active)]
+    (cond
+      (empty? rows) (if (empty? field) {:outcome :abstain-empty-field}
+                        {:refusal [:empty-menu]})
+      (some :refusal flags) (first (filter :refusal flags))
+      (empty? active) {:outcome :stop-epoch :eligible #{} :tied #{}}
+      :else
+      (let [{:keys [winners refusal]} (minimum active)]
+        (if refusal
+          {:refusal refusal :eligible eligible}
+          (let [tied (into #{} (comp (filter #(winners (:key %))) (map choice/alternative)) rows)]
+            (if-let [[key used] (choice/draw-at tied (:draw inputs))]
+              {:outcome :chosen :alternative key :indices (choice/group rows key)
+               :eligible eligible :tied tied :used used}
+              {:refusal [:draw] :eligible eligible :tied tied})))))))
+
+(defn- engine-diagnostic
+  "Copy the engine's recorded class index only after the decision."
+  [result]
+  (if-let [trial (:trial result)]
+    (assoc result :largest-class-total-not-the-layer-1-choice (get-in trial [:step 0 :action]))
+    result))
+
+(defn finish
+  "SelectionLumped.choose with the unit 18 receipt."
+  [menu inputs {:keys [rows classes stop-value refusal work budget] :as result}]
+  (let [decision (when-not refusal
+                   (choose (:field menu) rows classes (assoc inputs :stop-g stop-value)))
+        result (merge result decision)]
+    (engine-diagnostic
+     (cond-> (assoc result :unseparated (if (= :unseparated (first (:refusal result))) 1 0))
+       (not (:refusal result)) (assoc :receipt [work budget])))))
+
+(defn run
+  "SelectionLumped.run and sameRun. Apply unit 18's budget before the
+   computed stop. Habit is uniform per member, independent of supplied habit."
+  [menu inputs budget]
+  (finish menu inputs (class-trial (prepare menu inputs budget) inputs)))
+
+(def ^:private tolerance 1/1000000000)
+
+(defn- meets? [a b]
+  (or (and (nil? a) (nil? b))
+      (and (every? rational? [(:lo a) (:hi a) (:lo b) (:hi b)])
+           (<= 0 (- (:hi a) (:lo a)) tolerance)
+           (<= 0 (- (:hi b) (:lo b)) tolerance)
+           (<= (:lo a) (:hi b)) (<= (:lo b) (:hi a)))))
+
+(defn- intervals-match? [expected stored fields]
+  (and (= (count expected) (count stored))
+       (every? true? (map (fn [a b] (every? #(meets? (a %) (b %)) fields))
+                          expected stored))))
+
+(defn check
+  "SelectionLumped.scoredBy, lumpedMass, classMass and lumpedDecision.
+   Rebuild from the inputs, validate the stored trial, and name each
+   discrepancy. The engine certifies class totals, not the member choice."
+  [menu inputs budget stored]
+  (let [expected (run menu inputs budget)
+        classes (:classes expected)
+        saved (:classes stored)
+        rows (:rows expected)
+        members (:rows stored)
+        trial (:trial stored)
+        decision [:outcome :alternative :indices :eligible :tied :used :refusal]
+        failures
+        (cond-> #{}
+          (not= (mapv :key classes) (mapv :key saved)) (conj :keys)
+          (not= (mapv #(select-keys % [:index :members]) classes)
+                (mapv #(select-keys % [:index :members]) saved)) (conj :membership)
+          (not= (mapv :size classes) (mapv :size saved)) (conj :size)
+          (not= (mapv #(dissoc % :mass :g :risk) rows)
+                (mapv #(dissoc % :mass :g :risk) members)) (conj :members)
+          (not= (mapv #(dissoc % :g :risk :mass :member-mass) classes)
+                (mapv #(dissoc % :g :risk :mass :member-mass) saved)) (conj :terms)
+          (not (and (intervals-match? classes saved [:risk :g])
+                    (intervals-match? rows members [:risk :g])
+                    (meets? (:stop-g expected) (:stop-g stored)))) (conj :scores)
+          (not (and (intervals-match? classes saved [:mass :member-mass])
+                    (intervals-match? rows members [:mass]))) (conj :masses)
+          (not= (select-keys expected decision) (select-keys stored decision)) (conj :choice)
+          (not= (select-keys expected [:pairs :work :budget :receipt :outside-lean-record
+                                       :stop-value :lean-record? :unseparated])
+                (select-keys stored [:pairs :work :budget :receipt :outside-lean-record
+                                     :stop-value :lean-record? :unseparated])) (conj :receipt)
+          (not (and (= (select-keys expected [:largest-class-total-not-the-layer-1-choice])
+                       (select-keys stored [:largest-class-total-not-the-layer-1-choice]))
+                    (= (:trial expected) trial)
+                    (= (:certificate expected) (:certificate stored))
+                    (or (nil? trial) (= :valid (:run (engine/check-record trial))))))
+          (conj :certificate))]
+    {:valid? (empty? failures) :failures failures}))
