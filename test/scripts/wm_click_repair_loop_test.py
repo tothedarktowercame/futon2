@@ -550,15 +550,17 @@ class RepairLoopCastTest(unittest.TestCase):
         self.assertEqual("test-authority", args.authorization_ref)
         self.assertTrue(args.evidence_dir.endswith("evidence"))
 
-    def test_direct_task_is_explicit_and_defaults_absent(self):
+    def test_direct_task_is_rejected(self):
         loop = load_loop()
         base = ["run", "--clicks", "1", "--owner", "codex-68",
                 "--issuing-caller", "joe", "--author", "wm-author",
                 "--reviewer", "wm-reviewer",
                 "--repair-reviewer", "wm-repair-reviewer"]
-        self.assertIsNone(loop.parse_args(base).task)
-        self.assertEqual("T-ladder-01-loop-turns-over",
-                         loop.parse_args(base + ["--task", "T-ladder-01-loop-turns-over"]).task)
+        self.assertFalse(hasattr(loop.parse_args(base), "task"))
+        with contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as caught:
+            loop.parse_args(base + ["--task", "T-ladder-01-loop-turns-over"])
+        self.assertEqual(2, caught.exception.code)
+        self.assertIn("--task", stderr.getvalue())
 
     def test_held_stop_writes_operator_receipt_without_resuming(self):
         loop = load_loop()

@@ -29,7 +29,6 @@
 #
 # Optional: --ask-seats zai-4,zai-5,zai-6 names interpretation workers.
 # Optional: --g-law canonical-coapply selects the canonical law on the reading-family route.
-# Optional: --task T-id directly names the already-screened task for a staged run.
 # Identify the issuer with --issuing-caller NAME or WM_ISSUING_CALLER.
 # Omission is recorded as caller-unknown and does not block a click.
 #
@@ -55,13 +54,12 @@ POST_RECOVERY_POLL_S="${WM_CLICK_POST_RECOVERY_POLL_S:-5}"
 # Zai-backed (futon3c.wm.cast-registry/default-specs).
 AUTHOR="wm-author"; REVIEWER="wm-reviewer"; REPAIR="wm-repair-reviewer"
 ISSUING_CALLER="${WM_ISSUING_CALLER:-caller-unknown}"
-RUN=0; PROBE=0; G_LAW=""; ASK_SEATS=""; TASK=""
+RUN=0; PROBE=0; G_LAW=""; ASK_SEATS=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --run) RUN=1;;
     --ask-seats) ASK_SEATS="$2"; shift;;
-    --task) TASK="$2"; shift;;
     --g-law) G_LAW="${2:-}"; [ "$G_LAW" = "canonical-coapply" ] || { echo "unsupported --g-law" >&2; exit 2; }; shift;;
     --force) :;; # no-op since firing never refuses; kept for old callers
     --probe-seats) PROBE=1;;
@@ -624,7 +622,7 @@ while [ -z "$clickid" ]; do
     cannot "aligned authority" "exact Lean, Hazel engine and Hazel rooms revisions are mandatory"
     exit 3
   fi
-  payload=$(python3 - "$RUNID" "$AUTHOR" "$REVIEWER" "$REPAIR" "$ISSUING_CALLER" "$G_LAW" "$ASK_SEATS" "$TASK" "${WM_ALIGNED_LEAN_REVISION:-}" "${WM_ALIGNED_HAZEL_ENGINE_REVISION:-}" "${WM_ALIGNED_HAZEL_ROOMS_REVISION:-}" <<'PYJSON'
+  payload=$(python3 - "$RUNID" "$AUTHOR" "$REVIEWER" "$REPAIR" "$ISSUING_CALLER" "$G_LAW" "$ASK_SEATS" "${WM_ALIGNED_LEAN_REVISION:-}" "${WM_ALIGNED_HAZEL_ENGINE_REVISION:-}" "${WM_ALIGNED_HAZEL_ROOMS_REVISION:-}" <<'PYJSON'
 import json, os, sys
 payload = dict(zip(
     ["run-id", "author", "reviewer", "repair-reviewer", "issuing-caller"],
@@ -632,11 +630,10 @@ payload = dict(zip(
 if sys.argv[6]:
     payload["g-law"] = sys.argv[6]
 if sys.argv[7].strip(): payload["interpretation-seats"] = sys.argv[7].split(",")
-if sys.argv[8].strip(): payload["task"] = sys.argv[8]
-if sys.argv[9] and sys.argv[10] and sys.argv[11]:
+if sys.argv[8] and sys.argv[9] and sys.argv[10]:
     payload["aligned-authority"] = {
-        "lean-revision": sys.argv[9], "hazel-engine-revision": sys.argv[10],
-        "hazel-rooms-revision": sys.argv[11]}
+        "lean-revision": sys.argv[8], "hazel-engine-revision": sys.argv[9],
+        "hazel-rooms-revision": sys.argv[10]}
 preview_path = os.environ.get("WM_AUTHOR_REACH_PREVIEW")
 if preview_path:
     with open(preview_path, encoding="utf-8") as fh:
