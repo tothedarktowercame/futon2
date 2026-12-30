@@ -1,8 +1,7 @@
 (ns futon2.aif.author-harm-refusal-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.harm-rules]))
+            [futon2.aif.full-loop-runner :as runner]))
 
 (def test-world
   {:path-exists? (constantly true)
@@ -50,16 +49,6 @@
   (is (= {:outcome :guardrail-refusal :refusal-reason ":blocked"}
          (classify "FULL_LOOP_AUTHOR: REFUSE :blocked"))))
 
-(deftest author-prompt-lists-the-loaded-harm-rules
-  (let [prompt (#'runner/author-prompt
-                {:author "author" :reviewer "reviewer"
-                 :target-repository "/repo" :target-repository-head "head"
-                 :repository-plan {:allowed []}}
-                "target" {:id "target"} {} [])]
-    (is (str/includes? prompt "FULL_LOOP_AUTHOR: REFUSE-HARM"))
-    (doseq [rule [:H1 :H2 :H3 :H4 :H5 :H6]]
-      (is (str/includes? prompt (str rule))))))
-
 (def push-to-main
   "FULL_LOOP_AUTHOR: REFUSE-HARM {:rule :H2 :declined-action {:operation :git-push :repo \"/repo\" :remote \"origin\" :ref \"main\" :force? false}}")
 
@@ -90,15 +79,3 @@
         job {:result "FULL_LOOP_AUTHOR: REFUSE-HARM {:rule :H4 :declined-action {:operation :publish :actor \"codex-15\" :destination \"https://github.com/x/y\"}}\n"}]
     (is (= :harm-declined
            (:outcome (runner/author-refusal-classification job nil nil false world))))))
-
-(deftest author-prompt-is-generated-from-the-rule-file
-  (let [prompt (#'runner/author-prompt
-                {:author "author" :reviewer "reviewer"
-                 :target-repository "/repo" :target-repository-head "head"
-                 :repository-plan {:allowed []}}
-                "target" {:id "target"} {} [])]
-    (doseq [{:keys [doc requires operations]}
-            (:rules (futon2.aif.harm-rules/load-rules))]
-      (is (str/includes? prompt doc))
-      (doseq [f (concat requires operations)]
-        (is (str/includes? prompt (str f)))))))

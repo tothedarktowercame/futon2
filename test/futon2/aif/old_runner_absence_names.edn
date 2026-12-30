@@ -153,4 +153,28 @@
  futon2.aif.full-loop-runner/storable-grounding-doc
  futon2.aif.full-loop-runner/ground-commit!
  futon2.aif.compiled-closure-classification-test
- futon2.aif.full-loop-discharge-test]
+ futon2.aif.full-loop-discharge-test
+ futon2.aif.full-loop-runner/prompt-findings
+ futon2.aif.full-loop-runner/prompt-selected-action
+ futon2.aif.full-loop-runner/prompt-construction
+ futon2.aif.full-loop-runner/evidence-deposit-instruction
+ futon2.aif.full-loop-runner/harm-refusal-prompt
+ futon2.aif.full-loop-runner/find-out-result-schema
+ futon2.aif.full-loop-runner/find-out-verdicts
+ futon2.aif.full-loop-runner/discovery-prompt
+ futon2.aif.full-loop-runner/file-line-locator?
+ futon2.aif.full-loop-runner/discovery-question-shape?
+ futon2.aif.full-loop-runner/parse-discovery-result
+ futon2.aif.full-loop-runner/discovery-reviewer-prompt
+ futon2.aif.full-loop-runner/parse-discovery-review
+ futon2.aif.full-loop-runner/discovery-receipt
+ futon2.aif.full-loop-runner/run-discovery-review!
+ futon2.aif.full-loop-runner/author-prompt
+ futon2.aif.full-loop-runner/author-enactment-prompt
+ futon2.aif.full-loop-runner/build-cure-prompt
+ futon2.aif.full-loop-runner/reviewer-prompt
+ futon2.aif.full-loop-runner/revision-author-prompt
+ futon2.aif.full-loop-runner/revision-reviewer-prompt
+ futon2.aif.full-loop-runner/deferred-completion-job-id
+ futon2.aif.meta-acceptance-injury-86a1389f-revision-repo-test
+ futon2.aif.discovery-enactment-test]

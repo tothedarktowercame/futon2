@@ -357,7 +357,7 @@
         coupling {:surface/id ['futon2.aif.full-loop-runner
                                'construct-selected-action]
                   :sha256 pin}
-        conduct {:surface/id ['futon2.aif.full-loop-runner 'reviewer-prompt]
+        conduct {:surface/id ['futon2.aif.full-loop-runner 'poll-job!]
                  :sha256 pin}
         decisions (vars/reviewed-decisions
                    {:surfaces [selection coupling conduct]})]

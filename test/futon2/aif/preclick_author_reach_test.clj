@@ -1,6 +1,5 @@
 (ns futon2.aif.preclick-author-reach-test
   (:require [clojure.test :refer [deftest is testing]]
-            [clojure.string :as str]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-select :as outer-select]
@@ -109,15 +108,6 @@
            (:selected-want-census record)))
     (is (= (:selected-want-census judgment)
            (:selected-want-census (runner/want-selection-carried judgment))))))
-
-(deftest author-prompt-does-not-pretype-from-historical-acceptance
-  (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}]
-    (let [prompt (#'runner/author-prompt
-                  {:author "a" :reviewer "r" :target-repository "/tmp"
-                   :repository-plan {:allowed []}}
-                  "M" {:id "M"} {:selected-action action} [])]
-      (is (not (str/includes? prompt "PRE-TYPED BLOCKED WANTS")))
-      (is (str/includes? prompt "diagnostics only")))))
 
 (deftest no-actionable-want-replacement-is-an-explicit-allowed-transition
   (let [replacement (assoc-in selection [:selection :selected :target]

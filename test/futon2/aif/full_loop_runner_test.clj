@@ -11,7 +11,6 @@
             [futon2.aif.delivery-qa :as delivery-qa]
             [futon2.aif.token-outcome-test :as token-fixture]
             [futon2.aif.run-ending-classification :as run-ending]
-            [futon2.aif.limb-evidence :as limb-evidence]
             [futon2.aif.d-predecessor-task-authority :as d-task]
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.row-id :as row-id]
@@ -568,168 +567,6 @@
              (tripwire/evaluate-wire
               :T5 (assoc observation :reviewer-job reviewer-job)))))))
 
-(deftest repair-author-prompt-references-recursive-history
-  ;; Production shape: an old finding nests an earlier finding in its
-  ;; selected action, plus a large checkpoint backtrace. Sending it verbatim
-  ;; exceeded the CLI's 1,048,576-character input limit on 2026-09-19.
-  (let [contract {:requires [:distinct-repair-commit :independent-review
-                            :grounded-repair :distinct-production-shaped-successor]
-                  :artifact-shape :code-commit}
-        history {:backtrace {:checkpoints (apply str (repeat 1100000 "x"))}}
-        mission {:repair/id "repair-prompt-test" :repair/class :machine-failure
-                 :failure-stage :build-resolution :discharge-contract contract
-                 :selected-entry {:action {:repair-obligation history}}
-                 :backtrace history}
-        prompt (#'runner/author-prompt
-                {:author "author" :reviewer "reviewer"
-                 :target-repository "/repo" :target-repository-head "base123"}
-                (:repair/id mission) mission {} [mission])
-        record-text (second (re-find #"MISSION RECORD: ([^\n]+)" prompt))
-        projected (edn/read-string record-text)]
-    (is (< (count prompt) 20000))
-    (is (= contract (:discharge-contract projected)))
-    (is (= :build-resolution (:failure-stage projected)))
-    (is (str/includes? prompt
-                       (str (io/file repair/default-root "findings"
-                                     "repair-prompt-test.edn"))))
-    (is (str/includes? prompt "Read the full finding"))))
-
-(deftest author-contract-names-the-durable-feature-card-boundary
-  (let [prompt (#'runner/author-prompt
-                {:author "author" :reviewer "reviewer"
-                 :target-repository "/repo" :target-repository-head "base123"}
-                "target" {:id "target"} {} [])]
-    (is (re-find #"BEGIN your response with one compact" prompt))
-    (is (re-find #"at most 200 characters" prompt))
-    (is (re-find #"closing brace is inside the 200-character limit" prompt))))
-
-(deftest author-prompt-names-only-selected-token-surprises
-  (let [root (.toFile (Files/createTempDirectory
-                       "author-surprises-" (make-array FileAttribute 0)))
-        empty-root (.toFile (Files/createTempDirectory
-                             "author-surprises-empty-" (make-array FileAttribute 0)))
-        file (io/file root "cohort" "attempt-001" "retained" "surprises.edn")
-        action {:target "M-selected"
-                :precedence [{:id :selected-pattern
-                              :produces #{["M-selected" :selected-token]}}]}
-        construction {:selected-action action}
-        opts {:author "author" :reviewer "reviewer"
-              :target-repository "/repo" :target-repository-head "base123"}
-        matching {:schema :wm/surprise-v1 :surprise/id "surprise-matching"
-                  :token ["M-selected" :selected-token] :model-part :B-effect}
-        other {:schema :wm/surprise-v1 :surprise/id "surprise-other"
-               :token ["M-selected" :different-token] :model-part :D-prediction}]
-    (try
-      (io/make-parents file)
-      (spit file (pr-str [matching other]))
-      (let [baseline (#'runner/author-prompt opts "M-selected" {:id "M-selected"}
-                                             construction [])
-            no-match (#'runner/author-prompt (assoc opts :surprise-root
-                                                    (.getAbsolutePath empty-root))
-                                             "M-selected" {:id "M-selected"}
-                                             construction [])
-            matched (#'runner/author-prompt (assoc opts :surprise-root
-                                                   (.getAbsolutePath root))
-                                            "M-selected" {:id "M-selected"}
-                                            construction [])
-            unreadable (#'runner/author-prompt
-                        (assoc opts :surprise-root
-                               (str (io/file root "does-not-exist")))
-                        "M-selected" {:id "M-selected"} construction [])]
-        (is (= baseline no-match))
-        (is (str/includes? matched
-                           (str "RECORDED SURPRISE: surprise-matching token "
-                                "[\"M-selected\" :selected-token] kind :B-effect.")))
-        (is (str/includes? matched "trailer line:\nSurprise: surprise-matching\n"))
-        (is (not (str/includes? matched "surprise-other")))
-        (is (str/includes? unreadable
-                           ":kind :surprise-store-unreadable")))
-      (finally
-        (doseq [dir [root empty-root]
-                child (reverse (file-seq dir))]
-          (io/delete-file child true))))))
-
-(deftest prompts-name-role-specific-limb-evidence-deposits
-  (let [dir "/tmp/cohort/attempt-001/evidence"
-        opts {:author "author" :reviewer "reviewer"
-              :target-repository "/repo" :target-repository-head "base123"
-              :attempt-evidence-dir dir}
-        author (#'runner/author-prompt opts "target" {:id "target"} {} [])
-        reviewer (#'runner/reviewer-prompt opts "target" {} "/repo" "abc123"
-                  {:job-id "author-job"} [])
-        revision-author (#'runner/revision-author-prompt
-                         "author" "reviewer" dir "/repo" "base123"
-                         "target" {} ["abc123"]
-                         "requested changes")
-        revision-reviewer (#'runner/revision-reviewer-prompt
-                           opts "target" {} "/repo" "abc123" "def456"
-                           {:job-id "revision-author"}
-                           {:job-id "initial-review" :result "finding"} [])]
-    (doseq [prompt [author reviewer revision-author revision-reviewer]]
-      (is (str/includes? prompt dir))
-      (is (re-find #"flat one-form EDN files only" prompt))
-      (is (re-find #"invalid deposit refuses the whole close" prompt)))
-    (doseq [prompt [author revision-author]]
-      (is (re-find #":wm/limb-receipt-v1" prompt))
-      (is (re-find #":wm/entity-revision-pair-v1" prompt))
-      (is (re-find #"stdout/stderr bytes to flat companion files" prompt))
-      (is (not (re-find #":wm/target-standing-decision-v1" prompt))))
-    (doseq [prompt [reviewer revision-reviewer]]
-      (is (re-find #":wm/target-standing-decision-v1" prompt))
-      (is (re-find #":explanation-min-characters 80" prompt))
-      (is (re-find #":decider-differs-from-author true" prompt))
-      ;; The shared preamble names :wm/limb-receipt-v1 for every role
-      ;; (7eefd0037); what only the author is given is the receipt's key list.
-      (is (not (str/includes? prompt ":wm/limb-receipt-v1 keys ["))
-          "the reviewer prompt does not contain the author's receipt key list"))))
-
-(deftest author-contract-binds-work-to-the-observed-target-repository
-  (let [prompt (#'runner/author-prompt
-                {:author "author" :reviewer "reviewer"
-                 :target-repository "/home/joe/code/futon2"
-                 :target-repository-head "base123"
-                 :repository-plan
-                 {:allowed [{:repo "/home/joe/code/futon2" :base-head "base123"}
-                            {:repo "/home/joe/code/futon3c" :base-head "base456"}]
-                  :digest "plan-digest"}}
-                "repair-artifact-binding"
-                {:selected-entry
-                 {:action
-                  {:mission-path
-                   "/home/joe/code/futon5a/holes/missions/M-learning-loop.md"}}}
-                {} [])]
-    (is (re-find #"TARGET REPOSITORY: \"/home/joe/code/futon2\"" prompt))
-    (is (re-find #"TARGET REPOSITORY BASE HEAD: \"base123\"" prompt))
-    (is (re-find #"\"/home/joe/code/futon3c\" @ \"base456\"" prompt)
-        "every planned repository is listed with its runner-observed base")
-    (is (re-find #"no repository outside it" prompt))
-    (is (re-find #"FULL_LOOP_ARTIFACTS: \[" prompt))
-    (is (not (re-find #"only in TARGET REPOSITORY" prompt)))))
-
-(deftest revision-contract-names-the-bound-repository
-  ;; Planted regression, run 2026-11-04-880b97dd (repair
-  ;; wm-click-loop-repair-1a8bdbe5): the revision prompt said only "the
-  ;; existing repository" and never restated round 1's artifact contract, so
-  ;; the revision author committed the amendment in futon4 on the reviewer's
-  ;; "commit in futon4" directive and the run stopped at :revision-build with
-  ;; :artifact-ref-unresolved.
-  (let [prompt (#'runner/revision-author-prompt
-                "author" "reviewer" "/tmp/attempt-001/evidence"
-                "/home/joe/code/futon2" "fbe2d376e47a097a7b5e6cc0737ef3f092459391"
-                "T-arxana-direct-reads" {}
-                ["fbe2d376e47a097a7b5e6cc0737ef3f092459391"]
-                "FULL_LOOP_REVIEW: REQUEST_CHANGES the ticket status line is stale; "
-                "commit in futon4, or wherever the ticket is canonically edited.")]
-    (is (re-find #"TARGET REPOSITORY: \"/home/joe/code/futon2\"" prompt))
-    (is (re-find #"TARGET REPOSITORY BASE HEAD: \"fbe2d376e47a097a7b5e6cc0737ef3f092459391\"" prompt))
-    (is (re-find #"same repository as your prior commits" prompt))
-    (is (re-find #"a commit in any other repository" prompt))
-    ;; The reviewer's verbatim findings stay verbatim, but the contract must
-    ;; say they never move the artifact binding.
-    (is (re-find #"even when the\s+reviewer's findings name that location" prompt))
-    (is (re-find #"artifact-binding mismatch" prompt))
-    (is (re-find #"make no\s+commit and REFUSE" prompt))))
-
 (deftest retained-25e24-mechanical-failure-is-outside-review-correction
   (let [resource (io/resource "resources/wm/retained-25e24-review-correction-scope.edn")
         bytes (with-open [in (io/input-stream resource)] (.readAllBytes in))
@@ -798,25 +635,6 @@
     (is (= 2 (count @requests)))
     (is (every? #(str/starts-with? (:prompt %) expected) @requests))))
 
-(deftest reviewer-receives-the-capability-construction-contract
-  (let [contract {:construction-kind :capability-gap-repair
-                  :selected-action {:type :learn-action-class
-                                    :target-class :fire-pattern}
-                  :capability-contract
-                  {:action-class :fire-pattern
-                   :required-components [:action-proposer-registration]}}
-        prompt (#'runner/reviewer-prompt
-                {:author "codex-7" :reviewer "claude-7"}
-                :fire-pattern contract "/repo" "abc123"
-                {:job-id "author-job"} [])]
-    (is (re-find #"CONSTRUCTION CONTRACT" prompt))
-    (is (re-find #":capability-gap-repair" prompt))
-    (is (re-find #":action-proposer-registration" prompt))
-    (is (re-find #"clj-kondo" prompt))
-    (is (re-find #"check-parens\.el" prompt))
-    (is (re-find #"relevant tests in a fresh JVM" prompt))
-    (is (re-find #"Report the exact commands" prompt))))
-
 (deftest stop-line-repair-contract-never-carries-a-nil-discharge
   ;; attempt-054's repair cascade ran with :discharge nil because schema-1
   ;; review-failure findings minted no discharge contract. Construction now
@@ -853,35 +671,6 @@
       (is (= [:cleared-precondition]
              (get-in construction
                      [:repair-contract :discharge :requires]))))))
-
-(deftest reviewer-receives-a-bounded-repair-contract-without-the-backtrace
-  (let [contract
-        {:construction-kind :machine-stop-line-repair
-         :selected-action
-         {:type :repair-machine-failure
-          :target "repair-attempt-047-review-execution-evidence-missing"
-          :repair-obligation
-          {:repair/id "repair-attempt-047-review-execution-evidence-missing"
-           :repair/class :machine-failure
-           :repair/status :open
-           :attempt-id "attempt-047"
-           :failure-stage :reviewer-wait
-           :failure-error "Independent review lacks execution evidence"
-           :discharge-contract
-           {:requires [:distinct-repair-commit :independent-review]}
-           :backtrace {:unbounded-marker (apply str (repeat 100000 "x"))}}}
-         :repair-contract
-         {:repair-id "repair-attempt-047-review-execution-evidence-missing"
-          :failure-kind :review-execution-evidence-missing}}
-        prompt (#'runner/reviewer-prompt
-                {:author "codex-1" :reviewer "codex-2"}
-                "repair-attempt-047-review-execution-evidence-missing"
-                contract "/repo" "abc123" {:job-id "author-job"} [])]
-    (is (< (count prompt) 10000))
-    (is (re-find #":machine-stop-line-repair" prompt))
-    (is (re-find #":distinct-repair-commit" prompt))
-    (is (re-find #"repair-attempt-047-review-execution-evidence-missing" prompt))
-    (is (not (re-find #":backtrace|unbounded-marker" prompt)))))
 
 (deftest code-review-execution-gate-requires-tools-not-just-an-executed-flag
   (let [gate (#'runner/review-execution-gate
@@ -1549,29 +1338,6 @@
     (is (= "invoking" (:status (first @reports))))
     (is (= "author-wait attempt-052 job job-123 0s"
            (:activity (first @reports))))))
-
-(deftest feature-card-cure-prompt-repeats-the-required-schema
-  ;; Measured reproduction: the initial prompt specified the four-field card,
-  ;; but the cure prompt collapsed it to `{...}`.  The author consequently
-  ;; emitted the legacy :target/:change/:sha shape and the validator correctly
-  ;; rejected it as :built-must-be-a-nonblank-string.  A retry is an executable
-  ;; continuation of the same contract, so it must carry the schema in full.
-  (let [prompt (#'runner/build-cure-prompt
-                "author-x" "repair-x" "abc1234"
-                "Author feature card is invalid: built-must-be-a-nonblank-string (source text)"
-                {:failure-kind :feature-card-missing-or-invalid}
-                "FULL_LOOP_FEATURE_CARD: {:target \"repair-x\" :change \"fix\" :sha \"abc1234\"}")]
-    (doseq [required [":built \"...\""
-                      ":want-coverage \"...\""
-                      ":matches-intent? true"
-                      ":things-to-try [\"command -> observation\"]"]]
-      (is (str/includes? prompt required)
-          (str "cure prompt retains required field " required)))
-    (is (str/includes? prompt
-                       "legacy :target/:change/:sha cards are invalid"))
-    (is (str/includes? prompt "built-must-be-a-nonblank-string"))
-    (is (str/includes? prompt
-                       "FULL_LOOP_FEATURE_CARD: {:target "))))
 
 (defn- tmp-cohort-root []
   (.getPath (.toFile (Files/createTempDirectory
@@ -2549,35 +2315,6 @@
   (let [receipt (retained-close-entry :run-ending-entry "run-ending-classification.edn")]
     (is (= [:recorded :unknown] ((juxt :status :class) receipt)))))
 
-(deftest author-deposit-contract-forbids-unregistered-record-schemas
-  (let [text (#'runner/evidence-deposit-instruction
-              :author "/evidence" "wm-author" "wm-reviewer" false)]
-    (is (str/includes? text "Only the schemas named below are accepted"))
-    (is (str/includes? text "Do not invent a run-record"))
-    (is (str/includes? text
-                       "stdout/stderr companion bytes referenced by a :wm/limb-receipt-v1"))
-    (is (str/includes? text
-                       ":limb MUST be a keyword naming the checked limb"))
-    (is (str/includes? text
-                       "only :stdout-file and :stderr-file are optional"))
-    (is (str/includes? text
-                       "No other keys are accepted"))))
-
-(deftest reviewer-standing-contract-is-the-close-validator-contract
-  ;; Run 2026-09-21-1790033693 lost a grounded change because the reviewer
-  ;; prompt listed keys but not the shape the close validates. Pin the prompt
-  ;; to the validator: fill the template's placeholders and validate it.
-  (let [target "M-aif-policy-conditioned-eig"
-        text (#'runner/evidence-deposit-instruction
-              :reviewer "/tmp/evidence" "wm-author" "wm-reviewer" false target)
-        contract (limb-evidence/standing-decision-contract
-                  target "wm-reviewer" "wm-author")]
-    (is (str/includes? text (pr-str (:validator contract))))
-    (doseq [required (:required (:response contract))]
-      (is (str/includes? text (str required))))
-    (is (= 80 (get-in contract [:response :constraints
-                                :explanation-min-characters])))))
-
 (deftest dispatch-carries-current-run-harness
   (doseq [id ["run-one" nil " "]]
     (let [sent (atom nil)
@@ -2593,19 +2330,3 @@
         (do (is (= :unknown (get-in @sent [:harness :kind])))
             (is (string? (get-in @sent [:harness :reason])))
             (is (not (contains? (:harness @sent) :execution-id))))))))
-(deftest author-and-reviewer-prompts-require-complete-want-census
-  (let [opts {:author "author" :reviewer "reviewer"
-              :target-repository "/repo" :target-repository-head "base"
-              :repository-plan {:allowed []}}
-        author (#'runner/author-prompt opts "M-x" {:id "M-x"} {} [])
-        reviewer (#'runner/reviewer-prompt
-                  {:author "author" :reviewer "reviewer"}
-                  "M-x" {} "/repo" "commit"
-                  {:job-id "job" :state "done" :result-summary "done"} [])]
-    (is (str/includes? author "Continue autonomously until each selected want"))
-    (is (str/includes? author "FULL_LOOP_WANT:"))
-    (is (str/includes? author "target/mission owner supplies"))
-    (is (str/includes? author ":target-has-no-mechanical-acceptance-declaration"))
-    (is (not (str/includes? author "choose a bounded implementation parcel")))
-    (is (str/includes? reviewer "SELECTED WANT CENSUS"))
-    (is (str/includes? reviewer "complete author response"))))
