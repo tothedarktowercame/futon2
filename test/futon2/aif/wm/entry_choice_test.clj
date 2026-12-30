@@ -156,7 +156,7 @@
       (with-redefs-fn
         {#'registry/default-code-root (str root)
          #'substrate/entities-by-type (fn [& _] (if @store [@store] []))
-         #'substrate/put-doc! (fn [doc & _] (reset! store doc))
+         #'registry/*mission-writer* (fn [doc & _] (reset! store doc))
          #'field/read-graph (constantly {:status :ok :readings {}})
          #'evidence/observe-repo-head (constantly {:head "fixture-head"})
          #'runner/emit-phase! (fn [_ _ event] (swap! phases conj ((juxt :phase :transition) event)))
@@ -199,7 +199,7 @@
     (fn [{:keys [calls phases new-sha]}]
       ;; A store that acknowledges writes but retains the old revision fails
       ;; the real registry's two-pass verification.
-      (with-redefs [substrate/put-doc! (fn [doc & _] doc)]
+      (with-redefs [registry/*mission-writer* (fn [doc & _] doc)]
         (let [result (#'runtime/run-ordinary-opportunity-impl! {})
               details (:details result)]
           (is (= :refused (:status result)))

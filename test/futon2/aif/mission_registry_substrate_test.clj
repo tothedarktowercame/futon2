@@ -112,7 +112,7 @@
         writes (atom 0)]
     ;; First pass: nothing in the store yet.
     (with-redefs [substrate/entities-by-type (fn [& _] [])
-                  substrate/put-doc! (fn [doc & _] (reset! stored doc) doc)]
+                  mr/*mission-writer* (fn [doc & _] (reset! stored doc) doc)]
       (is (= :created (:status (mr/upsert-mission-record! {:code-root root :path path})))))
     ;; …as the store would hand it back, plus state this writer does not own.
     (let [entity (assoc @stored
@@ -121,7 +121,7 @@
                         :entity/props (assoc (:entity/props @stored) :foreign/keep "yes"))]
       ;; Second pass, same unedited file, :existing still omitted: no write.
       (with-redefs [substrate/entities-by-type (fn [& _] [entity])
-                    substrate/put-doc! (fn [doc & _] (swap! writes inc) doc)]
+                    mr/*mission-writer* (fn [doc & _] (swap! writes inc) doc)]
         (is (= :unchanged (:status (mr/upsert-mission-record! {:code-root root :path path})))
             "an unchanged doc must not write on every land")
         (is (zero? @writes) "and must not reach the store at all"))
@@ -129,7 +129,7 @@
       ;; foreign state through instead of replacing it.
       (write-mission-doc! root "M-zeta" "COMPLETE")
       (with-redefs [substrate/entities-by-type (fn [& _] [entity])
-                    substrate/put-doc! (fn [doc & _] (reset! stored doc) doc)]
+                    mr/*mission-writer* (fn [doc & _] (reset! stored doc) doc)]
         (is (= :updated (:status (mr/upsert-mission-record! {:code-root root :path path}))))
         (is (= "complete" (:mission/status-class (:entity/props @stored)))
             "the edited status is what the machine now reads")
@@ -148,7 +148,7 @@
         path (write-mission-doc! root "M-eta" "ACTIVE")
         lookups (atom 0)]
     (with-redefs [substrate/entities-by-type (fn [& _] (swap! lookups inc) [])
-                  substrate/put-doc! (fn [doc & _] doc)]
+                  mr/*mission-writer* (fn [doc & _] doc)]
       (is (= :created (:status (mr/upsert-mission-record!
                                 {:code-root root :path path :existing nil}))))
       (is (zero? @lookups) "an explicit :existing must not trigger a lookup"))))
@@ -326,7 +326,7 @@
                   :entity/props (cond-> props
                                   (= file stale-file)
                                   (assoc :mission/classifier-sha256 "superseded"))})))
-      (with-redefs [substrate/put-doc!
+      (with-redefs [mr/*mission-writer*
                     (fn [doc & _]
                       (swap! store assoc (:entity/external-id doc) doc)
                       doc)]
@@ -367,7 +367,7 @@
                                      :mission/operator-gated? true
                                      :mission/operator-gate-lines ["**Status:** OPEN — awaiting Joe"]
                                      :foreign/kept "stays")}))
-      (with-redefs [substrate/put-doc!
+      (with-redefs [mr/*mission-writer*
                     (fn [doc & _]
                       (swap! store assoc (:entity/external-id doc) doc)
                       doc)]
@@ -394,7 +394,7 @@
     (doseq [path [(write! "M-checked" "- [x] first\n- [x] second\n")
                   (write! "M-unchecked" "- [x] first\n- [ ] second\n")]]
       (with-redefs [substrate/entities-by-type (fn [& _] [])
-                    substrate/put-doc! (fn [doc & _] (swap! store assoc (:entity/external-id doc) doc) doc)]
+                    mr/*mission-writer* (fn [doc & _] (swap! store assoc (:entity/external-id doc) doc) doc)]
         (mr/upsert-mission-record! {:code-root root :path path})))
     (with-substrate-entities
       (vec (vals @store))
@@ -402,3 +402,38 @@
          (is (= ["M-unchecked"] (mapv :id (mr/open-missions loaded))))
          (is (= [["M-checked" :open-mission-without-wants]]
                 (mapv (juxt :id :reason) (:exclusions (mr/open-mission-census loaded)))))))))
+
+(deftest default-registry-writer-refuses-in-test
+  (let [root (.toFile (java.nio.file.Files/createTempDirectory
+                       "mission-guard" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (io/file root "primary")
+        file (io/file repo "holes" "M-guard.md")
+        opts {:code-root (str root)}]
+    (try
+      (.mkdirs (io/file repo ".git"))
+      (io/make-parents file)
+      (spit file "# Guard\n\nStatus: ACTIVE\n")
+      (is (= ["M-guard"] (mapv :id (:missions (mr/load-missions-from-files (str root))))))
+      ;; The first call uses all defaults. The second isolates the write
+      ;; from the index read, without replacing the writer or substrate.
+      (doseq [input [opts (assoc opts :index-fn (constantly {}))]]
+        (is (= :live-registry-in-test
+               (try
+                 (mr/refresh-mission-substrate! input)
+                 :returned
+                 (catch clojure.lang.ExceptionInfo e
+                   (:kind (ex-data e)))))))
+      ;; Replacing the client must not implicitly authorize the default
+      ;; writer. An explicit existing value reaches the write directly.
+      (let [calls (atom 0)]
+        (with-redefs [substrate/put-doc! (fn [_] (swap! calls inc))]
+          (is (= :live-registry-in-test
+                 (try
+                   (mr/upsert-mission-record! (assoc opts :path (str file) :existing nil))
+                   :returned
+                   (catch clojure.lang.ExceptionInfo e
+                     (:kind (ex-data e))))))
+          (is (zero? @calls))))
+      (finally
+        (doseq [path (reverse (file-seq root))]
+          (io/delete-file path))))))
