@@ -1,0 +1,181 @@
+(ns futon2.aif.wm.mission-menu-test
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.mission-menu :as menu]))
+
+;; SelectionMissionField.Example.pin, pub, row, a through e, rs and s.
+(def pin {:path "file" :sha256 "hash"})
+(def pub {:ref {:path "run" :sha256 "hash"}
+          :candidates ["d" "c" "e" "a" "b"]
+          :sources [["a" pin] ["b" pin] ["c" pin] ["d" pin] ["e" pin]]})
+(def a {:id "a" :link "x" :needs [] :delivered false :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 2 :kind [:single "x"]
+        :extra [false false false false] :reach 1})
+(def b {:id "b" :link nil :needs [] :delivered false :in-scope true
+        :pin pin :facts nil :rank nil :kind :none
+        :extra [false false false false] :reach 1})
+(def c {:id "c" :link nil :needs [] :delivered false :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 1 :kind [:set ["y" "z"]]
+        :extra [false false false false] :reach 1})
+(def d {:id "d" :link nil :needs ["x"] :delivered false :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 3 :kind :none
+        :extra [false false false false] :reach 1})
+(def e {:id "e" :link nil :needs [] :delivered true :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 4 :kind :none
+        :extra [false false false false] :reach 1})
+(def rs [d c e a b])
+(def s (constantly false))
+(def ledger [[a :candidate] [b :candidate] [c :candidate] [d [:waiting "x"]] [e :delivered]])
+
+(deftest published-field
+  ;; SelectionMissionField.Example.disposed and reversed.
+  (is (= {:ledger ledger} (menu/dispose-field pub rs s)))
+  (is (= {:ledger ledger}
+         (menu/dispose-field (update pub :candidates reverse) (reverse rs) s)))
+  ;; SelectionMissionField.Example.values and picks.
+  (is (= [{:target 1 :reach 1} {:target 2 :reach 1} {:target 3 :reach 1}]
+         (menu/field ledger)))
+  (is (= [a b c] (mapv #(menu/at-target ledger %) [1 2 3])))
+  (is (= [2 nil 1] (mapv #(menu/rank ledger %) [1 2 3])))
+  (is (= [2 5 1] (mapv #(menu/rank-key ledger %) [1 2 3])))
+  (is (nil? (:facts b)))
+  (is (= {:giraffe [:undetermined 0 0] :placed-work false :unmet-need false
+          :named-later-item false :non-work-placement false}
+         (menu/facts ledger 2)))
+  (is (= ["x" nil nil] (mapv #(menu/link ledger %) [1 2 3])))
+  (is (= [:set ["y" "z"]] (menu/kind ledger 3))))
+
+(deftest published-controls
+  ;; SelectionMissionField.Example.controls.
+  (is (= {:refusal [:missing "b"]} (menu/dispose-field pub [d c e a] s)))
+  (is (= {:refusal [:duplicate "a"]}
+         (menu/dispose-field (assoc pub :candidates ["a" "a"]) [a] s)))
+  (let [unpinned (assoc a :pin nil)]
+    (is (= {:ledger [[unpinned :unpinned]]}
+           (menu/dispose-field (assoc pub :candidates ["a"] :sources []) [unpinned] s))))
+  ;; SelectionMissionField.check and dispose, remaining refusal constructors.
+  (is (= {:refusal [:unexpected "b"]}
+         (menu/menu (assoc pub :candidates ["a"]) [a b] s 0)))
+  (is (= {:refusal [:pin "a"]} (menu/menu pub (assoc rs 3 (assoc a :pin nil)) s 0)))
+  (is (= {:refusal [:duplicate "c"]} (menu/menu pub [d d c c] s 0))))
+
+(defn pattern-sets [rows]
+  (mapv #(set (map :pattern (:units %))) rows))
+
+(deftest benefit-required
+  ;; SelectionBenefitRequired.Example.disposed through SelectionBenefitUnrealised.dispose.
+  (is (= {:account [[a :candidate] [b :no-benefit-stated] [c :candidate]
+                    [d :no-benefit-stated] [e :delivered]]}
+         (menu/dispose-required pub rs s)))
+  (let [result (menu/menu pub rs s 42)]
+    (is (= [{:row a :status :candidate :remaining ["x"]}
+            {:row b :status :no-benefit-stated :remaining []}
+            {:row c :status :candidate :remaining ["y" "z"]}
+            {:row d :status :no-benefit-stated :remaining []}
+            {:row e :status :delivered :remaining []}]
+           (:account result)))
+    ;; SelectionBenefitUnrealised.tag, SelectionBenefitRequired.Example.profilesNow.
+    (is (= [2 1 0 0 0 2 0] (:counts result)))
+    (is (= [{:target 1 :reach 1} {:target 2 :reach 1}] (:field result)))
+    (is (= [[0 2] [1 0] [2 0] [3 0] [4 0]] (:supports result)))
+    (is (= [[0] [0]] (:candidate-profiles result)))
+    (is (= [[0]] (:profiles result)))
+    ;; SelectionBenefitRequired.Example.shape, compiled, cost.
+    (is (= [#{0}] (pattern-sets (:rows result))))
+    (is (= [{:patterns [:only-what-can-start-now] :steps [:ready-gate]}] (:policies result)))
+    (is (= 42 (:work result))))
+  ;; SelectionBoundedChoice.Bounded.refusesOver.
+  (is (= {:refusal [:over-budget 42 41]} (menu/menu pub rs s 41))))
+
+;; SelectionBenefitUnrealised.Example.e, f, roster, pub'.
+(def delivered-x (assoc e :link "x" :kind [:single "x"]))
+(def f {:id "f" :link "x" :needs [] :delivered false :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 5 :kind [:single "x"]
+        :extra [false false false false] :reach 1})
+(def roster [d c delivered-x a b f])
+(def pub-six {:ref (:ref pub)
+              :candidates ["d" "c" "e" "a" "b" "f"]
+              :sources [["a" pin] ["b" pin] ["c" pin] ["d" pin] ["e" pin] ["f" pin]]})
+
+(deftest unrealised-benefits
+  ;; SelectionBenefitUnrealised.Example.disposed, profilesNow, shape and cost.
+  (let [result (menu/menu pub-six roster s 24)]
+    (is (= [{:row a :status [:benefit-realised ["x"]] :remaining []}
+            {:row b :status :no-benefit-stated :remaining []}
+            {:row c :status :candidate :remaining ["y" "z"]}
+            {:row d :status :no-benefit-stated :remaining []}
+            {:row delivered-x :status :delivered :remaining []}
+            {:row f :status [:benefit-realised ["x"]] :remaining []}]
+           (:account result)))
+    (is (= [1 1 0 0 0 2 2] (:counts result)))
+    (is (= [{:target 1 :reach 1}] (:field result)))
+    (is (= [[0]] (:profiles result)))
+    (is (= [#{0}] (pattern-sets (:rows result))))
+    (is (= 24 (:work result))))
+  ;; SelectionBoundedChoice.Bounded.refusesOver.
+  (is (= {:refusal [:over-budget 24 23]} (menu/menu pub-six roster s 23)))
+  ;; SelectionBenefitUnrealised.Example.partialSet.
+  (is (= {:row c :status :candidate :remaining ["z"]}
+         (menu/entry #(= "y" %) roster [c :candidate]))))
+
+(deftest one-disposition-per-id
+  ;; SelectionBenefitUnrealised.total, SelectionMissionField.orderFree.
+  (let [result (menu/menu pub-six roster s 24)]
+    (is (= 6 (menu/tally (:account result))))
+    (is (= ["a" "b" "c" "d" "e" "f"] (mapv (comp :id :row) (:account result))))
+    (is (= result (menu/menu (assoc pub-six :candidates ["f" "b" "a" "e" "d" "c"])
+                             [a f b d delivered-x c] s 24)))))
+
+(deftest per-candidate-reading
+  ;; SelectionCandidateReading.Example.candidates, distinct, shape, compiled, costs.
+  (let [result (menu/build ledger 100)]
+    ;; SelectionMissionField.Example.values and picks, in target order.
+    (is (= [2 5 1] (:rank-keys result)))
+    (is (= [[:single "x"] :none [:set ["y" "z"]]] (:kinds result)))
+    (is (= [[0] [3] [0]] (:candidate-profiles result)))
+    (is (= [[0] [3]] (:profiles result)))
+    (is (= [#{0} #{3}] (pattern-sets (:rows result))))
+    (is (= [{:patterns [:only-what-can-start-now] :steps [:ready-gate]}
+            {:patterns [:find-out-before-building] :steps [[:gate :undetermined] [:order :rank]]}]
+           (:policies result)))
+    (is (= 30 (:construction-work result)))
+    (is (= 100 (:work result))))
+  ;; SelectionCandidateReading.Example.control, controlRows.
+  (let [placed {1 {:giraffe [:ready 0 0] :placed-work true :unmet-need false
+                   :named-later-item false :non-work-placement false}}]
+    (is (= [0 4] (menu/profile menu/code placed {:target 1 :reach 1})))
+    (is (= [[0 4]] (menu/pieces menu/code [0 4])))
+    (is (= [#{0} #{4} #{0 4}]
+           (pattern-sets (menu/all-reading-cascades (menu/reading-of menu/code [0 4]))))))
+  ;; SelectionBudget.Sound, SelectionCandidateReading.Example.costs.
+  (is (menu/sound? menu/code))
+  (is (= 2 (menu/longest menu/code))))
+
+;; SelectionBoundedChoice.Five.possible, fieldAll and witness.
+(def possible [[0] [1] [2] [3] [4] [0 1] [0 2] [0 4] [1 2] [1 3] [1 4] [2 4]
+               [0 1 2] [0 1 4] [0 2 4] [1 2 4] [0 1 2 4]])
+(def field-all (mapv #(hash-map :target % :reach 1) (range 17)))
+(defn witness [target]
+  (let [ids (set (nth possible target))]
+    {:giraffe [(if (ids 3) :undetermined :ready) (if (ids 2) 1 0) (if (ids 1) 1 0)]
+     :placed-work (contains? ids 4) :unmet-need (not (contains? ids 0))
+     :named-later-item true :non-work-placement false}))
+
+(deftest five-pattern-bound
+  ;; SelectionBoundedChoice.Five.charges and sharp.
+  (is (= 129 (reduce + (map #(menu/charge menu/code %) possible))))
+  (let [per-candidate (mapv #(menu/profile menu/code witness %) field-all)]
+    (is (= possible per-candidate))
+    (is (= 24 (count (menu/rows menu/code (menu/profiles per-candidate)))))))
+
+(deftest unmapped-unit
+  ;; CascadeSpec.fixtureReading, SelectionPolicyConstruction.Example.partialCode,
+  ;; lost and unmapped. The second alternative takes citation 1 in fragment 0.
+  (let [partial-code {:order [0 2 1]
+                      :pattern {0 :only-what-can-start-now 2 :only-what-can-start-now}
+                      :steps {:only-what-can-start-now [:ready-gate]}}
+        row (nth (menu/all-reading-cascades [[0 1] [2]]) 1)]
+    (is (= {:refusal [:unmapped {:id 1 :pattern 1 :reading-provenance [0 1]}]}
+           (menu/compile-policy partial-code row)))
+    ;; CascadeSpec.Cascade.structuralIdentity on the same row.
+    (is (= {:units #{[1 1] [2 2]} :precedes #{[1 2]} :overlap #{}}
+           (menu/structural-identity row)))))
