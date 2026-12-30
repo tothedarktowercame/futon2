@@ -126,22 +126,28 @@
 (defn read-field!
   "Read the registry and one store graph. No registry refresh, target
   argument, field fallback or selection. Include inconclusive contracts in
-  the P1 read because breadcrumbs can supply their missing work."
-  []
-  (try
-    (let [missions (missions/load-missions-from-files missions/default-code-root)
-          stored (missions/load-missions)
-          projected (field/project-field missions stored)]
-      (if (= :refused (:status projected))
-        projected
-        (let [eligible (filter #(or (= :admitted (:tag %))
-                                    (= :source-contract-not-conclusive (:reason %)))
-                               (:entries projected))
-              tables (into {} (for [{:keys [id source]} eligible]
-                                [id (read-p1 (:path source))]))]
-          (field-reading {:missions missions :stored stored :p1 tables
-                          :graph (read-graph (mapv :id eligible))}))))
-    (catch java.io.FileNotFoundException e
-      {:status :refused :reason :source-unavailable :message (.getMessage e)})
-    (catch clojure.lang.ExceptionInfo e
-      {:status :refused :reason (or (:kind (ex-data e)) (:type (ex-data e)))})))
+  the P1 read because breadcrumbs can supply their missing work.
+  The code-root arity also retains the input tables and both populations
+  for mission input assembly from the same read."
+  ([] (dissoc (read-field! missions/default-code-root) :input-tables :file-ids :stored-ids))
+  ([code-root]
+   (try
+     (let [missions (missions/load-missions-from-files code-root)
+           stored (missions/load-missions)
+           projected (field/project-field missions stored)]
+       (if (= :refused (:status projected))
+         projected
+         (let [eligible (filter #(or (= :admitted (:tag %))
+                                     (= :source-contract-not-conclusive (:reason %)))
+                                (:entries projected))
+               tables (into {} (for [{:keys [id source]} eligible]
+                                 [id (read-p1 (:path source))]))]
+           (assoc (field-reading {:missions missions :stored stored :p1 tables
+                                  :graph (read-graph (mapv :id eligible))})
+                  :input-tables tables
+                  :file-ids (set (map :id (:missions missions)))
+                  :stored-ids (set (map :id (:missions stored)))))))
+     (catch java.io.FileNotFoundException e
+       {:status :refused :reason :source-unavailable :message (.getMessage e)})
+     (catch clojure.lang.ExceptionInfo e
+       {:status :refused :reason (or (:kind (ex-data e)) (:type (ex-data e)))}))))

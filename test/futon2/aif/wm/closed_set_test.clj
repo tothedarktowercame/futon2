@@ -12,6 +12,7 @@
     futon2.aif.wm.entry-choice
     futon2.aif.wm.entry-field
     futon2.aif.wm.mission-choice
+    futon2.aif.wm.mission-inputs
     futon2.aif.wm.mission-menu
     futon2.aif.wm.mission-record
     futon2.aif.wm.plan-trial
