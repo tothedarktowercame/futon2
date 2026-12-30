@@ -120,35 +120,3 @@
     (is (= :verified (:status receipt)) (pr-str receipt))
     (is (= [tick] (:reached (:by-class receipt))))
     (is (= [] (:checkbox-only (:by-class receipt))))))
-
-(deftest the-terminal-want-delta-shows-grounding-and-movement-separately
-  (testing "the real c5590f95 shape: real work, no want movement"
-    (let [mission-view {:status :observed
-                        :rows (mapv (fn [want]
-                                      {:token want
-                                       :before {:status :observed :observed false}
-                                       :after {:status :observed :observed false}})
-                                    retained-wants)}
-          delta (#'runner/terminal-want-delta mission-view)]
-      (is (= {:wants 6 :before-true 0 :after-true 0
-              :became-true []
-              :still-not-true (mapv :token (:rows mission-view))}
-             delta))
-      (is (= 6 (count (:still-not-true delta)))
-          "grounded commit, zero want movement — now visible as a separate fact")))
-  (testing "one tick flips exactly that want"
-    (let [tick (first retained-wants)
-          mission-view {:status :observed
-                        :rows (mapv (fn [want]
-                                      (let [ticked (= want tick)]
-                                        {:token want
-                                         :before {:status :observed :observed false}
-                                         :after {:status :observed
-                                                 :observed ticked}}))
-                                      retained-wants)}
-          delta (#'runner/terminal-want-delta mission-view)]
-      (is (= 1 (:after-true delta)))
-      (is (= [tick] (:became-true delta)))
-      (is (= 5 (count (:still-not-true delta))))))
-  (is (nil? (#'runner/terminal-want-delta nil))
-      "no mission view, no want-delta line"))

@@ -291,10 +291,11 @@
                     expected))
         running (future
                   (with-redefs [selection-world/capture capture]
-                    (runner/capture-selection-world!
-                     (phase-opts run-id (atom []))
-                     {:opportunity-id "op" :attempt-id "attempt"}
-                     {:status :selected} {} nil nil)))]
+                    (let [opts (phase-opts run-id (atom []))]
+                      (runner/run-phase!
+                       opts {:opportunity-id "op" :attempt-id "attempt"}
+                       :selection-world
+                       #(selection-world/capture {:status :selected} {} nil nil opts)))))]
     (let [stop (wait-for-stop run-id running)]
       (is (= :selection-world (:phase stop)))
       (is (= :wm/phase-failure (get-in stop [:condition :kind])))
@@ -315,13 +316,11 @@
       (finally
         (alter-var-root #'repairable-callee (constantly original))))))
 
-(deftest aborted-ordinary-failure-is-discharged-for-the-close
+(deftest aborted-ordinary-failure-is-discharged-in-the-debugger
   ;; Held run 2026-11-06-73839343 (repair wm-click-loop-repair-b310a7df):
   ;; the operator aborted the occurrence-square-authoring phase stop, but the
   ;; close could not see that decision and raised a second illegal-refusal
-  ;; hold for the same failure. The close site consults the debugger's
-  ;; discharge ledger; an ordinary typed failure aborted at a phase stop
-  ;; must be discharged there (identity preserved, no wrapper).
+  ;; hold for the same failure. Check the original throwable in the ledger.
   (debugger/attach!)
   (let [original @#'repairable-callee
         running (future
@@ -336,9 +335,8 @@
       (debugger/continue! "abort-discharge" :abort :failed)
       (let [aborted (deref running 2000 ::timeout)]
         (is (instance? clojure.lang.ExceptionInfo aborted))
-        (is (= {:debugger/discharged? true :debugger/restart :abort}
-               (runner/discharge-proof aborted))
-            "the close site can prove the abort was already decided")
+        (is (debugger/discharged? aborted)
+            "the debugger recorded the abort for the original failure")
         (is (= :test/selection-broke (:kind (ex-data aborted)))
             "the failure keeps its own identity"))
       (finally
@@ -567,4 +565,3 @@
         (is (identical? judgement (deref running 2000 ::timeout))))
       (finally
         (debugger/clear-breakpoint! [:after :selection])))))
-

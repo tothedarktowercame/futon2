@@ -444,8 +444,7 @@
      want-uniform-habit})
 
 (def runner-residual-vars
-  '#{construct-selected-action
-     selection-enaction-record})
+  '#{construct-selected-action})
 
 (defn mixed-root-var-policy [[namespace var-name]]
   (cond

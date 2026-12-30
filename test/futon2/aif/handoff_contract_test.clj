@@ -148,7 +148,7 @@
         thrown (try
                  (sut/exchange {:contact (fn [_] (throw busy)) :request {}})
                  (catch clojure.lang.ExceptionInfo e e))]
-    (is (= :clock/store-busy (#'runner/failure-kind-from thrown)))
+    (is (= :clock/store-busy (:failure-kind (ex-data thrown))))
     (is (empty? (debugger/stopped)))))
 
 (deftest clock-store-busy-stops-and-retries-the-containing-phase

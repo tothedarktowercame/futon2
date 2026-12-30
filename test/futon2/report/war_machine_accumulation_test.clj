@@ -194,7 +194,7 @@
                (wm/accumulation-outcome-for-tick
                 (assoc (inputs) :configuration-refusal refusal))))))))
 
-(deftest returned-tick-and-flight-receipts-use-the-published-refusal
+(deftest returned-tick-receipt-uses-the-published-refusal
   (let [a (judged (assoc (inputs) :tick-id "a"))
         b (judged (assoc (inputs) :tick-id "b"))]
     (publish a)
@@ -206,28 +206,7 @@
       (is (= :accumulation-stale-predecessor (:reason receipt)))
       (is (= receipt (get-in once [:decision :accumulation])))
       (is (nil? (:trace-write-failed returned)))
-      (same-selection b returned)
-      (let [flight (#'runner/publish-selection-trace! {:trace-dir (str *dir*)}
-                    (assoc b :run/id "flight"))
-            cell (#'runner/reconcile-selection-publication
-                  {:judgment {:controller-decision (:decision b)} :ground {:decision (:decision b)}}
-                  (:record flight))
-            receipt (get-in flight [:record :accumulation-receipt])
-            saved (#'runner/persist-run-record!
-                   {:run-record-dir (str (io/file *dir* "runs"))
-                   :scan-render-fn (fn [& _] nil)} "flight" "2026-09-27T00:00:00Z"
-                   {:outcome :offline-no-selection :trace-path (:path flight)
-                    :checkpoints {:selection cell}})
-            disk (edn/read-string (slurp (:run-record saved)))]
-        (is (= :accumulation-stale-predecessor (:reason receipt)))
-        (is (= receipt (get-in flight [:judgement :decision :accumulation])
-               (get-in cell [:judgment :controller-decision :accumulation])
-               (get-in disk [:decision :accumulation])))
-        (is (= [:judgment :controller-decision] (get-in cell [:ground :source])))
-        (is (= (#'runner/sha256 (get-in cell [:judgment :controller-decision]))
-               (get-in cell [:ground :sha256])))
-        (is (not (contains? (:judgement flight) :accumulation-state)))
-        (same-selection b (:judgement flight))))))
+      (same-selection b returned))))
 
 (deftest corrupt-corpus-does-not-claim-coherent-publication
   ;; A stale predecessor is recoverable. A corrupt authoritative corpus still
@@ -482,10 +461,9 @@
     (is (not (contains? (:bmr-receipt saved) :proposals)))
     (is (= (:bmr-receipt saved) (get-in saved [:decision :accumulation-bmr])))))
 
-(deftest scored-bmr-receipt-is-the-same-on-every-route
-  ;; As the item-5 test does for the accumulation receipt: the returned
-  ;; judgement, the one-shot receipt and the flight run record carry the
-  ;; SAME BMR receipt, computed once under the append lock.
+(deftest scored-bmr-receipt-matches-the-published-tick
+  ;; The returned judgement and one-shot receipt carry the BMR receipt
+  ;; computed once under the append lock.
   (let [j (judged (assoc (inputs-rational) :tick-id "first"))
         publication (#'wm/write-trace-and-clock! j (str *dir*) true)
         record (:record publication)
@@ -498,21 +476,7 @@
     (is (= {:threshold -3 :applied false :sum-compared-once true} (:rule receipt)))
     (is (= receipt (:bmr-receipt returned)
            (get-in returned [:decision :accumulation-bmr])
-           (get-in once [:decision :accumulation-bmr])))
-    (let [cell (#'runner/reconcile-selection-publication
-                {:judgment {:controller-decision (:decision j)} :ground {:decision (:decision j)}}
-                record)
-          saved (#'runner/persist-run-record!
-                 {:run-record-dir (str (io/file *dir* "runs"))
-                   :scan-render-fn (fn [& _] nil)}
-                 "flight" "2026-09-27T00:00:00Z"
-                 {:outcome :offline-no-selection :trace-path (:path publication)
-                  :checkpoints {:selection cell}})
-          disk (edn/read-string (slurp (:run-record saved)))]
-      (is (= receipt (get-in cell [:judgment :controller-decision :accumulation-bmr])
-             (get-in disk [:decision :accumulation-bmr])))
-      (is (= (#'runner/sha256 (get-in cell [:judgment :controller-decision]))
-             (get-in cell [:ground :sha256]))))))
+           (get-in once [:decision :accumulation-bmr])))))
 
 (deftest scan-learner-is-enabled-exactly-as-accumulation-is
   ;; The production route calls judge with :trace? false and the accumulation

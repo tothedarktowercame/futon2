@@ -108,4 +108,32 @@
  futon2.aif.full-loop-runner/artifact-only-files?
  futon2.aif.full-loop-runner/build-cure-validation
  futon2.aif.full-loop-runner/cure-commit-candidate
- futon2.aif.full-loop-runner/build-cure-loop]
+ futon2.aif.full-loop-runner/build-cure-loop
+ futon2.aif.full-loop-runner/discharge-proof
+ futon2.aif.full-loop-runner/validated-close!
+ futon2.aif.full-loop-runner/capture-selection-world!
+ futon2.aif.full-loop-runner/reviewed-mission-observation
+ futon2.aif.full-loop-runner/terminal-want-delta
+ futon2.aif.full-loop-runner/decision-ground
+ futon2.aif.full-loop-runner/packet-run-route
+ futon2.aif.full-loop-runner/selection-enaction-record
+ futon2.aif.full-loop-runner/entity-state-at-close
+ futon2.aif.full-loop-runner/outcome-entity-at-close
+ futon2.aif.full-loop-runner/append-checkpoint-or-refusal-sorry!
+ futon2.aif.full-loop-runner/standing-decision-readback
+ futon2.aif.full-loop-runner/valid-standing-decision?
+ futon2.aif.full-loop-runner/standing-completion-prompt
+ futon2.aif.full-loop-runner/ensure-standing-decision!
+ futon2.aif.full-loop-runner/retain-token-outcome!
+ futon2.aif.full-loop-runner/retain-kernel-example!
+ futon2.aif.full-loop-runner/retain-run-ending!
+ futon2.aif.full-loop-runner/failure-close-evidence!
+ futon2.aif.full-loop-runner/explicit-failure-kind
+ futon2.aif.full-loop-runner/failure-kind-from
+ futon2.aif.full-loop-runner/record-held-resume-stop-line!
+ futon2.aif.full-loop-runner/publish-selection-trace!
+ futon2.aif.full-loop-runner/reconcile-selection-publication
+ futon2.aif.full-loop-runner/close-nonacting-trial!
+ futon2.aif.close-refusal-wiring-test
+ futon2.aif.mission-observation-deferred-test
+ futon2.aif.t3-held-resume-stop-line-test]

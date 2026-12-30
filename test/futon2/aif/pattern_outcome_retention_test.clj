@@ -1,14 +1,8 @@
 (ns futon2.aif.pattern-outcome-retention-test
   (:require [clojure.edn :as edn]
-            [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.pattern-observation :as pattern-observation]
-            [futon2.aif.token-outcome :as token-outcome]
-            [futon2.aif.token-outcome-test :as token-fixture])
-  (:import [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]))
+            [futon2.aif.token-outcome :as token-outcome]))
 
 (def fixture
   (edn/read-string
@@ -78,63 +72,3 @@
     (is (= [:refused :prediction-not-pattern-domain]
            ((juxt :status :reason) comparison)))
     (is (= supplied (:supplied comparison)))))
-
-(defn retain! [root attempt prediction d-result sha context]
-  (#'runner/retain-token-outcome!
-   root :cohort attempt prediction d-result sha context))
-
-(deftest retention-carries-pattern-domain-beside-unchanged-learning
-  (token-fixture/with-artifact
-   (fn [sha]
-     (let [root (.toFile (Files/createTempDirectory
-                          "pattern-comparison-retention-"
-                          (make-array FileAttribute 0)))
-           record (io/file root "d-task.edn")]
-       (try
-         (spit record (pr-str {:after-token-evidence
-                               (token-fixture/measurements sha)}))
-         (let [d-result {:source {:path (.getPath record)
-                                  :sha256 (evidence/sha256
-                                           (.getBytes (slurp record) "UTF-8"))}}
-               base-context {:ledger-root (io/file root "ledger")}
-               baseline (retain! root "baseline" (:prediction fixture)
-                                 d-result sha base-context)
-               retained (retain! root "with-pattern" (:prediction fixture)
-                                 d-result sha
-                                 (assoc base-context
-                                        :fold-conditions (:fold-conditions fixture)
-                                        :repo "futon5a"
-                                        :construction-source source))
-               disk (edn/read-string (slurp (get-in retained [:entry :source-path])))]
-           (is (= :supplied (get-in disk [:pattern-observations :status])))
-           (is (= 2 (count (get-in disk [:pattern-observations :rows]))))
-           (is (= :compared (get-in disk [:pattern-comparison :status])))
-           (is (every? #(contains? disk %)
-                       [:tokens :token-outcome-pairs :learning-trial-receipt]))
-           (is (= (get-in baseline [:receipt :learning-trial-receipt])
-                  (get-in retained [:receipt :learning-trial-receipt]))))
-         (finally
-           (doseq [file (reverse (file-seq root))] (.delete file))))))))
-
-(deftest retention-types-an-absent-fold
-  (token-fixture/with-artifact
-   (fn [sha]
-     (let [root (.toFile (Files/createTempDirectory
-                          "pattern-fold-absent-"
-                          (make-array FileAttribute 0)))
-           record (io/file root "d-task.edn")]
-       (try
-         (spit record (pr-str {:after-token-evidence
-                               (token-fixture/measurements sha)}))
-         (let [d-result {:source {:path (.getPath record)
-                                  :sha256 (evidence/sha256
-                                           (.getBytes (slurp record) "UTF-8"))}}
-               retained (retain! root "attempt" (:prediction fixture)
-                                 d-result sha {:ledger-root (io/file root "ledger")})
-               disk (edn/read-string (slurp (get-in retained [:entry :source-path])))]
-           (is (= {:status :absent :reason :fold-conditions-not-supplied}
-                  (:pattern-observations disk)))
-           (is (= [:refused :fold-conditions-not-supplied]
-                  ((juxt :status :reason) (:pattern-comparison disk)))))
-         (finally
-           (doseq [file (reverse (file-seq root))] (.delete file))))))))
