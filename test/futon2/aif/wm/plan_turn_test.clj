@@ -13,6 +13,7 @@
             [futon2.aif.wm.plan-ascent-test :as fixture]
             [futon2.aif.wm.plan-prediction :as prediction]
             [futon2.aif.wm.plan-trial :as plan]
+            [futon2.aif.wm.plan-trial-test :as scores]
             [futon2.aif.wm.plan-turn :as turn])
   (:import [java.nio.charset StandardCharsets]
            [java.nio.file Files]
@@ -154,6 +155,16 @@
     (is (= (get-in pin [:reading :content-sha256]) (:sha256 pin)))
     (is (Arrays/equals (bytes-of path) (get-in lower [:write :bytes])))
     (check-commit repo path lower)))
+
+(deftest k60-closed-scores
+  ;; ClosedTrialScores.same on the K60 catalogue and its pinned start.
+  (with-trial "1/4"
+    (fn [_ _ _ catalogue kept]
+      (let [args (assoc catalogue :capacity 384 :settings settings/settings)
+            full (scores/full-trial args)
+            reduced (assoc kept :finishes [(:sigma0 catalogue)])]
+        (scores/compare-steps (:state (plan/score-step full))
+                              (:state (plan/score-step reduced)))))))
 
 (deftest zero-writes-nothing
   (with-trial 1/4 first-turn))

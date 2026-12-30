@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.plan-situated-model
-  "Full finite situated model on supplied inputs. The provisional reading
+  "Closed finite situated model on supplied inputs. The provisional reading
   (claude-67, 2026-12-29) fixes J empty and X Unit. Hidden is therefore a
   map from square IDs to fit bits, with a uniform prior."
   (:require [clojure.set :as set]
@@ -32,6 +32,11 @@
              last-id (cons nil ids)]
          {:squares selected :joinings #{} :phase phase :last last-id})))
 
+(defn- hidden-assignments [ids]
+  (mapv (fn [truths]
+          (into {} (map (fn [id] [id (contains? truths id)])) ids))
+        (subsets ids)))
+
 (defn states
   "SituatedBuildState (CascadeBuildSituatedState.lean:31–43). Enumerate
   every start, finish, partial and hidden assignment, including states
@@ -40,9 +45,7 @@
   (let [ids (keys squares)
         situations (subsets facts)
         builds (partials ids)
-        hidden (mapv (fn [truths]
-                       (into {} (map (fn [id] [id (contains? truths id)])) ids))
-                     (subsets ids))]
+        hidden (hidden-assignments ids)]
     (vec (for [start situations finish situations partial builds bits hidden]
            {:start start :finish finish :partial partial :hidden bits}))))
 
@@ -59,17 +62,67 @@
        (every? #(and (or (integer? %) (ratio? %)) (<= 0 %)) (vals row))
        (= 1 (reduce +' (vals row)))))
 
-(defn- prediction-rows [q facts squares]
-  (reduce (fn [rows [selected start :as pair]]
-            (let [row (q selected start)]
-              (cond
-                (= :refused (:status row)) (reduced row)
-                (and (distribution? row)
-                     (every? #(and (set? %) (set/subset? % facts)) (keys row)))
-                (assoc rows pair row)
-                :else (reduced {:status :refused :reason :invalid-q :input pair}))))
-          {} (for [selected (subsets (keys squares)) start (subsets facts)]
-               [selected start])))
+(defn- finish-row [q facts selected start]
+  (let [row (q selected start)]
+    (cond
+      (= :refused (:status row)) row
+      (and (distribution? row)
+           (every? #(and (set? %) (set/subset? % facts)) (keys row)))
+      (into {} (filter (comp pos? val)) row)
+      :else {:status :refused :reason :invalid-q :input [selected start]})))
+
+(defn- destinations [q facts {:keys [finish partial] :as source} move]
+  (let [next-partial (plan/step move partial)
+        row (finish-row q facts (:squares next-partial) finish)]
+    (if (= :refused (:status row))
+      row
+      (mapv (fn [[target mass]]
+              [(assoc source :start finish :finish target :partial next-partial) mass])
+            (sort-by (comp pr-str key) row)))))
+
+(defn- moves [squares]
+  (conj (mapv #(vector :add-square %) (keys squares)) [:hand-over]))
+
+(defn- extend-support [q facts actions support source]
+  (reduce (fn [current move]
+            (let [edges (destinations q facts source move)]
+              (if (= :refused (:status edges))
+                (reduced edges)
+                (reduce (fn [{:keys [seen] :as acc} [target _]]
+                          (if (contains? seen target)
+                            acc
+                            (-> acc (update :seen conj target) (update :queue conj target))))
+                        current edges))))
+          support actions))
+
+(defn closed-states
+  "Least ClosedTrial.Closed initial/step support, in discovery order.
+  Every hidden assignment has positive initial mass and transitions preserve
+  it. Close the other three coordinates once and expand the hidden bits
+  only after checking capacity. All moves count, including masked policies.
+  The supplied q is evaluated afresh for this catalogue, never across pins."
+  [{:keys [facts squares sigma0 q capacity]}]
+  (let [initial (finish-row q facts #{} sigma0)
+        actions (moves squares)
+        bits (power-of-two (count squares))]
+    (if (= :refused (:status initial))
+      initial
+      (let [seeds (mapv #(hash-map :start sigma0 :finish % :partial plan/partial-start)
+                        (sort-by pr-str (keys initial)))]
+        (loop [support {:queue seeds :seen (set seeds)} i 0]
+          (let [queue (:queue support)]
+            (cond
+              (= :refused (:status support)) support
+              (< i (count queue))
+              (recur (extend-support q facts actions support (queue i)) (inc i))
+              :else
+              (let [n (*' bits (count queue))]
+                (if (> n capacity)
+                  (assoc (space-counts facts squares)
+                         :status :refused :reason :state-space-too-large :retained-states n)
+                  (let [hidden (hidden-assignments (keys squares))]
+                    (vec (for [state queue assignment hidden]
+                           (assoc state :hidden assignment)))))))))))))
 
 (defn- likelihood [states outcomes readers]
   ;; Each snapshot has exactly one block of verdict pairs.
@@ -89,22 +142,27 @@
                               zero-row block)]))]
     (mapv #(rows [(:start %) (:partial %)]) states)))
 
-(defn- transitions [states actions predictions]
-  ;; Share the zero vector. Index only the possible targets into each
-  ;; full B[move][source] row, with the old finish as the new start.
+(defn- transitions [states actions q facts]
+  ;; Independently check Closed.step when indexing positive destinations.
   (let [index (zipmap states (range))
         zero-row (vec (repeat (count states) 0))]
-    (mapv (fn [move]
-            (mapv (fn [{:keys [finish partial hidden]}]
-                    (let [next-partial (plan/step move partial)
-                          row (predictions [(:squares next-partial) finish])]
-                      (reduce-kv (fn [result target mass]
-                                   (let [state {:start finish :finish target
-                                                :partial next-partial :hidden hidden}]
-                                     (assoc result (index state) mass)))
-                                 zero-row row)))
-                  states))
-          actions)))
+    (reduce (fn [matrices move]
+              (let [rows (reduce (fn [rows source]
+                                   (let [edges (destinations q facts source move)]
+                                     (cond
+                                       (= :refused (:status edges)) (reduced edges)
+                                       (some #(not (contains? index (first %))) edges)
+                                       (reduced {:status :refused :reason :not-closed
+                                                 :clause :step :source source :move move})
+                                       :else
+                                       (conj rows (reduce (fn [row [target mass]]
+                                                            (assoc row (index target) mass))
+                                                          zero-row edges)))))
+                                 [] states)]
+                (if (= :refused (:status rows))
+                  (reduced rows)
+                  (conj matrices rows))))
+            [] actions)))
 
 (defn- initial-mass [sigma0 prediction hidden-mass state]
   (if (and (= sigma0 (:start state)) (= plan/partial-start (:partial state)))
@@ -113,37 +171,42 @@
 
 (defn model
   "Readers.situatedOpenModel (CascadeBuildSituatedModel.lean:30–51).
-  Require a state capacity before allocating any product. q takes the
+  Check the retained state capacity before building matrices. q takes the
   partial square set and start, returning a distribution over finishes.
   A[state][outcome] and B[move][source][destination] sum to one over
   their final index. D is q0. :observations aliases :outcomes for the
   generic engine, and :actions gives B's move order."
-  [{:keys [facts squares sigma0 q readers capacity]}]
-  (let [{n :states m :outcomes} (space-counts facts squares)]
-    (cond
-      (not (and (integer? capacity) (<= 0 capacity)))
-      {:status :refused :reason :invalid-capacity}
-      (> n capacity)
-      {:status :refused :reason :state-space-too-large :states n :outcomes m}
-      (or (not (set? facts)) (not (map? squares)) (contains? squares nil))
-      {:status :refused :reason :invalid-domain}
-      (not (and (set? sigma0) (set/subset? sigma0 facts)))
-      {:status :refused :reason :invalid-start}
-      (not (ifn? q)) {:status :refused :reason :invalid-q}
-      (not (and (map? readers) (= #{:fit :review} (set (keys readers)))
-                (every? #(and (distribution? %) (= (set (rest verdicts)) (set (keys %))))
-                        (vals readers))))
-      {:status :refused :reason :invalid-readers}
-      :else
-      (let [predictions (prediction-rows q facts squares)]
-        (if (= :refused (:status predictions))
-          predictions
-          (let [states (states facts squares)
-                outcomes (outcomes facts squares)
-                actions (conj (mapv #(vector :add-square %) (keys squares)) [:hand-over])
-                initial (predictions [#{} sigma0])
-                hidden-mass (/ 1 (power-of-two (count squares)))]
-            {:states states :outcomes outcomes :observations outcomes :actions actions
-             :A (likelihood states outcomes readers)
-             :B (transitions states actions predictions)
-             :D (mapv #(initial-mass sigma0 initial hidden-mass %) states)}))))))
+  [{:keys [facts squares sigma0 q readers capacity pin] :as inputs}]
+  (cond
+    (not (and (integer? capacity) (<= 0 capacity)))
+    {:status :refused :reason :invalid-capacity}
+    (or (not (set? facts)) (not (map? squares)) (contains? squares nil))
+    {:status :refused :reason :invalid-domain}
+    (not (and (set? sigma0) (set/subset? sigma0 facts)))
+    {:status :refused :reason :invalid-start}
+    (not (ifn? q)) {:status :refused :reason :invalid-q}
+    (not (and (map? readers) (= #{:fit :review} (set (keys readers)))
+              (every? #(and (distribution? %) (= (set (rest verdicts)) (set (keys %))))
+                      (vals readers))))
+    {:status :refused :reason :invalid-readers}
+    :else
+    (let [q (memoize q)
+          states (closed-states (assoc inputs :q q))]
+      (if (= :refused (:status states))
+        states
+        (let [actions (moves squares)
+              initial (finish-row q facts #{} sigma0)
+              hidden-mass (/ 1 (power-of-two (count squares)))
+              D (mapv #(initial-mass sigma0 initial hidden-mass %) states)
+              B (transitions states actions q facts)]
+          (cond
+            ;; Nonnegative D has total one iff no positive initial mass
+            ;; was lost. Closed.read holds by the identity outcome embedding.
+            (not= 1 (reduce +' D)) {:status :refused :reason :not-closed :clause :initial}
+            (= :refused (:status B)) B
+            :else
+            (let [outcomes (outcomes facts squares)]
+              (with-meta
+                {:states states :outcomes outcomes :observations outcomes :actions actions
+                 :facts facts :A (likelihood states outcomes readers) :B B :D D}
+                {:closure-pin pin}))))))))

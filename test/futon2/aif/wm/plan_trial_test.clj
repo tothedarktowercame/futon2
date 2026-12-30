@@ -3,6 +3,8 @@
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.free-energy :as free]
             [futon2.aif.generic.model :as generic]
+            [futon2.aif.generic.posterior :as posterior]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.plan-generated-end :as generated]
@@ -15,6 +17,75 @@
              :capacity 96 :settings settings/settings})
 (def pi [[:add-square :unit] [:hand-over]])
 (def rho [[:hand-over] [:hand-over]])
+
+(defn full-trial [args]
+  ;; K47 full-product oracle, only for the small supplied fixtures.
+  (with-redefs [situated/closed-states (fn [{:keys [facts squares]}]
+                                        (situated/states facts squares))]
+    (plan/plan-trial args)))
+
+(defn compare-steps [full reduced]
+  ;; ClosedTrial.restrict/embedded, ClosedTrialScores.same and sameHard.
+  (let [large (:model full)
+        small (:model reduced)
+        support (set (:states small))]
+    (is (= (:outcomes large) (:outcomes small)))
+    (is (= (:C large) (:C small)))
+    (is (= (:E large) (:E small)))
+    (is (every? zero? (mapcat identity (:novelty small))))
+    (doseq [key [:F :G]]
+      (is (= (mapv #(select-keys % [:lo :hi]) (key full))
+             (mapv #(select-keys % [:lo :hi]) (key reduced)))))
+    (is (= (get-in full [:posterior-enclosure :posterior])
+           (get-in reduced [:posterior-enclosure :posterior])))
+    (is (= (:beliefs (plan/plan-belief full)) (:beliefs (plan/plan-belief reduced))))
+    (doseq [row (conj (:beliefs full) (:D large))]
+      (is (every? zero? (for [[s mass] (map vector (:states large) row)
+                              :when (not (support s))] mass))))))
+
+(deftest closed-scores-on-k47-and-k52
+  (let [args (assoc inputs :finishes [#{} #{:unit}])
+        full (full-trial args)
+        reduced (plan/plan-trial args)
+        soft #(-> % plan/score-step :state)
+        hard #(-> (engine/step 8 % (generic/received :said 0)) :state)]
+    (is (= [96 24] (mapv #(count (get-in % [:model :states])) [full reduced])))
+    (compare-steps (soft full) (soft reduced))
+    (compare-steps (soft (soft full)) (soft (soft reduced)))
+    (compare-steps (hard full) (hard reduced))))
+
+(deftest finish-alphabet-survives-state-restriction
+  (let [started (plan/plan-trial (assoc inputs :squares {} :finishes [#{:unit}]))
+        result (plan/score-step started)]
+    (is (= :ok (:status result)))
+    (is (= [1/10 1/10 1/10] (get-in result [:received :likelihood])))
+    (is (= :invalid-finish (:reason (plan/score-step (assoc started :finishes [#{:other}])))))))
+
+(deftest lean-fixture-values-and-control
+  ;; ClosedTrialScores.Fixture.values/control. The full preference is 1
+  ;; on every outcome and hence noncanonical. Use the point-risk formula
+  ;; -log C(true) directly, since generic kl requires normalized C.
+  (let [evaluate (fn [n c]
+                   (let [point (assoc (vec (repeat n 0)) 1 1)
+                         model {:observations (vec (range n))
+                                :A (mapv #(assoc (vec (repeat n 0)) % 1) (range n))
+                                :D (assoc (vec (repeat n 0)) 0 1)
+                                :B [(vec (repeat n point))] :E {:weights [1]}}
+                         messages [(generic/received :said 0)]
+                         f (free/step-free-energy 8 model [0] messages 0)
+                         prediction (belief/predicted-outcomes model [0] 1)
+                         g (real/negate-interval (real/ln-interval 8 (nth c (.indexOf prediction 1))))
+                         post (first (:posterior (posterior/policy-posterior 8 model 1 [f] [g])))]
+                     (is (= point prediction))
+                     (is (= 0 (:lo f) (:hi f)))
+                     (is (= 1 (:lo post) (:hi post)))
+                     (select-keys g [:lo :hi])))
+        full (evaluate 3 [1 1 1])
+        reduced (evaluate 2 [1 1 1])
+        cut (evaluate 2 [1/2 1/2])]
+    (is (= {:lo 0 :hi 0} full reduced))
+    (is (pos? (:lo cut)))
+    (is (= (select-keys (real/ln-interval 8 2) [:lo :hi]) cut))))
 
 (deftest scores-read-the-finish-column
   ;; SituatedFixtureSettlesUpper.x: restrict to the 32 states with positive
@@ -121,8 +192,11 @@
     (is (= :active (get-in result [:trial :phase])))))
 
 (deftest refusals-and-empty-catalogue
-  (is (= {:status :refused :reason :state-space-too-large :states 96 :outcomes 384}
-         (plan/plan-trial (assoc inputs :capacity 95))))
+  (is (= {:status :refused :reason :state-space-too-large :states 96
+          :retained-states 24 :outcomes 384}
+         (plan/plan-trial (assoc inputs :capacity 23))))
+  (is (= :nonpositive-finish-kernel
+         (:reason (plan/plan-trial (assoc-in inputs [:settings :plan :leak] 0)))))
   (is (= :invalid-plan-settings
          (:reason (plan/plan-trial (assoc-in inputs [:settings :plan :stop-bound] 0)))))
   (let [refusal {:status :refused :reason :want-unstated :rows ["A2"]}]
