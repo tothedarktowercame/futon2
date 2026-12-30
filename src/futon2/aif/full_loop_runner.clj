@@ -19,7 +19,6 @@
             [clojure.string :as str]
             [futon2.aif.c2-question :as c2-question]
             [futon2.aif.cascade-structure :as cascade-structure]
-            [futon2.aif.cascade-revision :as cascade-revision]
             [futon2.aif.cascade-habit-reinforcement :as habit-reinforcement]
             [futon2.aif.cascade-plan :as cascade-plan]
             [futon2.aif.scoring-input-receipts :as input-receipts]
@@ -560,103 +559,16 @@
                        throwable))
                      (throw throwable))))))))))))
 
-(defn discharge-proof
-  "Close-data marks proving the caught failure was already decided by an
-  operator abort at a phase stop. Nil when no discharge is retained. The
-  proof source is the debugger's own discharge ledger — never a terminal
-  keyword — so the close does not demand a second operator decision for a
-  condition that was already decided (held run 2026-11-06-73839343, repair
-  wm-click-loop-repair-b310a7df: a phase-level abort of an ordinary typed
-  failure reached close and raised a fresh illegal-refusal hold)."
-  [e]
-  (when (debugger/discharged? e)
-    {:debugger/discharged? true :debugger/restart :abort}))
 
-(defn validated-close!
-  "Resolve refusal legality before any close observation or persistence."
-  [outcome data observe-end! close-core! attached? await-fn read-scored-field
-   retain-resolution!]
-  (let [{resolved-outcome :outcome resolved-data :data :as resolution}
-        (refusal-legality/resolve-close-refusal
-         attached? await-fn outcome data read-scored-field false)]
-    (retain-resolution! resolution)
-    (observe-end!)
-    (close-core! resolved-outcome resolved-data)))
 
-(defn capture-selection-world!
-  "Capture the post-selection census inside a restartable debugger phase.
-  A stale serving Var or signature mismatch must stop for live repair instead
-  of escaping to the outer catch and closing the click as :incomplete."
-  [opts context decision roster interpretation-ask outer-selection]
-  (run-phase! opts context :selection-world
-              #(selection-world/capture decision roster interpretation-ask
-                                        outer-selection opts)))
 
 (defn- sha256 [x]
   (let [bytes (.digest (MessageDigest/getInstance "SHA-256")
                        (.getBytes (pr-str x) "UTF-8"))]
     (apply str (map #(format "%02x" (bit-and 0xff %)) bytes))))
 
-(defn- reviewed-mission-observation
-  "Brief projection of retained evidence only; never observes or rediscovers wants."
-  [action receipt]
-  (let [wants (mapv #(if (vector? %) % [(:target action) %]) (:want action))
-        admitted? (= :admitted (:status receipt))
-        by-token (when admitted? (into {} (map (juxt :token identity)) (:rows receipt)))
-        rows (mapv (fn [token]
-                     (let [row (get by-token token)
-                           before (get-in row [:before :observed])
-                           after (get-in row [:after :observed])]
-                       {:token token
-                        :before (if (boolean? before) {:status :observed :observed before}
-                                    {:status :unobserved})
-                        :after (if (boolean? after) {:status :observed :observed after}
-                                   {:status :unobserved})
-                        :locator (get-in row [:before :locator])
-                        :artifact-revision (:after-revision receipt)})) wants)]
-    {:scope :reviewed-artifact
-     :status (if admitted? :observed :unobserved)
-     :reason (when-not admitted? (or (:reason receipt) :mission-observation-not-retained))
-     :before-revision (:before-revision receipt)
-     :artifact-revision (:after-revision receipt)
-     :provenance (when receipt {:receipt-sha256 (sha256 receipt)
-                               :occurrence-id (:occurrence-id receipt)})
-     :receipt receipt
-     :rows rows
-     :universe-after (into {} (keep (fn [{:keys [token after]}]
-                                     (when (= :observed (:status after))
-                                       [token (:observed after)]))) rows)
-     :unobserved (mapv :token (filter #(= :unobserved (get-in % [:after :status])) rows))}))
 
-(defn- terminal-want-delta
-  "UNTICKED-WORK-UNSEEN (runs d5b9b513, c5590f95): grounding (a reviewed
-  commit) and want movement (a measured tick flip) are different facts; a
-  reader of the run terminal needs them separately. This projection keeps
-  the counts and the moving tokens distinct from the commit identity."
-  [mission-view]
-  (when (and (map? mission-view) (seq (:rows mission-view)))
-    (let [rows (:rows mission-view)]
-      {:wants (count rows)
-       :before-true (count (filter #(= true (get-in % [:before :observed])) rows))
-       :after-true (count (filter #(= true (get-in % [:after :observed])) rows))
-       :became-true
-       (mapv :token (filter #(and (= false (get-in % [:before :observed]))
-                                  (= true (get-in % [:after :observed])))
-                            rows))
-       :still-not-true
-       (mapv :token (remove #(= true (get-in % [:after :observed])) rows))})))
 
-(defn- decision-ground
-  "Content-address the controller decision without retaining a second copy.
-
-  The selection judgment is the authoritative durable carrier.  Older cells
-  repeated the complete decision under `:ground`; production decisions now
-  exceed 16 MiB, so that repetition alone could push an otherwise valid
-  checkpoint over the 32 MiB durability bound."
-  [decision]
-  {:kind :content-addressed-controller-decision
-   :source [:judgment :controller-decision]
-   :sha256 (sha256 decision)})
 
 (defn- route-node-str [node]
   (cond
@@ -674,55 +586,6 @@
                 :via (:via to)
                 :at_ (:at to)}))))
 
-(defn- packet-run-route
-  "Route hops for a click result, from the selection seam's own :wm/route
-   when present, else the observed packet boundary.
-
-   RUN4 operator-selected production packets carry no selection-judgment
-   :wm/route (only the trace-selection seam emits one), so without the
-   fallback every production click ended grounded with an EMPTY route:
-   persist-run-record! wrote nothing and the terminal projection then
-   refused :missing-run-record AFTER the work was banked (2026-09-11
-   codex20 click; 2026-09-12 u88-zai-successor click wm-click-c398aea7,
-   grounded commit 5d595dc9). Historical admissions keep their explicit
-   STOP_LINE->HISTORICAL_VERIFICATION hops."
-  ([selection-judgment selection-ground outcome trace-path]
-   (packet-run-route selection-judgment selection-ground outcome trace-path nil))
-  ([selection-judgment selection-ground outcome trace-path
-    {:keys [selected-action]}]
-  (let [selected-action (or selected-action (:selected-action selection-judgment))
-        repair-route? (= :repair-machine-failure (:type selected-action))
-        historical-route?
-        (and (= :historical-verification-awaiting-validation outcome)
-             (= :revalidate-historical-repair
-                (get-in selection-ground [:run4/enacted-action :type])))
-        run4-production-pin?
-        (some-> (get-in selection-ground [:run4/task-pin]) not-empty)]
-    (cond-> (vec (:wm/route selection-judgment))
-      (and historical-route? (empty? (:wm/route selection-judgment)))
-      (into [{:node :STOP_LINE :via :repair-obligation
-              :at (str (Instant/now))}
-             {:node :HISTORICAL_VERIFICATION
-              :via :verified-admission
-              :at (str (Instant/now))}])
-      (and repair-route? (not historical-route?)
-           (empty? (:wm/route selection-judgment)))
-      (into [{:node :STOP_LINE :via :repair-obligation
-              :at (str (Instant/now))}
-             {:node :FULL_LOOP_CLOSE :via outcome
-              :at (str (Instant/now))}])
-      (and run4-production-pin? (not historical-route?)
-           (empty? (:wm/route selection-judgment)))
-      (into [{:node :RUN4_PACKET
-              :via :operator-selected-packet
-              :at (str (Instant/now))}
-             {:node :FULL_LOOP_CLOSE
-              :via outcome
-              :at (str (Instant/now))}])
-      trace-path
-      (conj {:node :TRACE
-             :via "futon2.aif.trace/write-trace!"
-             :at (str (Instant/now))})))))
 
 (defn- terminal-record-context [raw-opts result]
   (let [selected-action (get-in result [:checkpoints :selection :judgment
@@ -4611,23 +4474,6 @@
                :failure-kind (if (:ok validation) :fold-correspondence-invalid :fold-output-invalid)
                :findings (vec (concat (:findings validation) (:findings correspondence)))}))))))
 
-(defn selection-enaction-record
-  "Persist the comparison between the selected decision and the action that
-  actually entered construction. A non-match refuses at this boundary: it is
-  evidence of an unsanctioned action, not a result an effectful run may retain
-  and continue past."
-  [selected enacted evidence]
-  (if (= selected enacted)
-    {:verdict :match
-     :selected selected
-     :enacted enacted
-     :evidence evidence}
-    (throw (ex-info "Enacted action differs from selected action"
-                    {:failure-kind :selection-enaction-divergence
-                     :failure-stage :construction
-                     :selected selected
-                     :enacted enacted
-                     :evidence evidence}))))
 
 (defn- mission-for-decision [entry target & [repair-root]]
   (let [action (:action entry)]
@@ -6647,74 +6493,7 @@
        :discharge-id discharge-ref})))
 
 
-(defn entity-state-at-close
-  "Retain the selected entity's belief row without declaring argmax to be the
-  admissible categorical state estimator.  The row is the observation; the
-  derived status is labelled as such.  Ties and unavailable rows stay typed.
 
-  `belief` must be the judgment already in force for this selection.  Callers
-  must not substitute a later or temporally-nearest trace row."
-  [entity-id belief belief-source recorded-at]
-  (if (nil? entity-id)
-    {:schema :wm/entity-state-at-close-v1
-     :status :absent
-     :reason :no-selected-entity
-     :recorded-at recorded-at}
-    (let [row (get belief entity-id)]
-      (if-not (and (map? row) (= 7 (count row)) (every? number? (vals row)))
-        {:schema :wm/entity-state-at-close-v1
-         :entity/id entity-id
-         :status :absent
-         :reason :in-force-belief-row-unavailable
-         :belief-source belief-source
-         :recorded-at recorded-at}
-        (let [maximum (apply max (vals row))
-              leaders (->> row
-                           (keep (fn [[status mass]]
-                                   (when (= maximum mass) status)))
-                           vec)]
-          (cond-> {:schema :wm/entity-state-at-close-v1
-                   :entity/id entity-id
-                   :belief-row row
-                   :status-method :derived-unique-argmax-of-mu-post
-                   :belief-source belief-source
-                   :recorded-at recorded-at}
-            (= 1 (count leaders))
-            (assoc :derived-status (first leaders))
-
-            (not= 1 (count leaders))
-            (assoc :derived-status :ambiguous-tie
-                   :status :refused
-                   :reason :ambiguous-tie)))))))
-
-(defn outcome-entity-at-close
-  "Name the exact selection target on every close, or retain why none exists.
-  Target classes and mission prose are deliberately not fallback identities.
-  Packet-1's belief snapshot is an independent copy of the identity and must
-  agree before the append-only close record is written."
-  [{:keys [selection-reached? selection-made? entity-id]} entity-state]
-  (let [outcome-entity
-        (cond
-          (some? entity-id)
-          {:status :present :entity/id entity-id :source :selection-target}
-
-          (not selection-reached?)
-          {:status :absent :reason :failed-before-selection}
-
-          (not selection-made?)
-          {:status :absent :reason :no-selection-made}
-
-          :else
-          {:status :absent :reason :selection-had-no-target})
-        state-id (:entity/id entity-state)]
-    (when (and state-id
-               (or (not= :present (:status outcome-entity))
-                   (not= state-id (:entity/id outcome-entity))))
-      (throw (ex-info "Close entity identities disagree"
-                      {:refusal :entity-identity-mismatch
-                       :outcome-entity outcome-entity
-                       :entity-state-at-close entity-state})))
-    outcome-entity))
 
 
 (defn- outcome-from [e]
@@ -6740,33 +6519,6 @@
          :policy-nondiscrimination :selection-validation-failed :incomplete} raw) :incomplete
       :else raw)))
 
-(defn- append-checkpoint-or-refusal-sorry!
-  "Durably append CELL via APPEND-FN and record the event via RECORD-FN.
-  When the cohort refuses an invalid or oversized grounded cell, append a
-  small TYPED SORRY retaining the refusal, record it, and rethrow the original
-  error. The checkpoint chain then closes on the honest failure instead of
-  cascading into `required-checkpoints-missing` under a synthetic
-  initialization identity."
-  [append-fn record-fn checkpoint cell]
-  (try
-    (record-fn (append-fn cell))
-    (catch clojure.lang.ExceptionInfo e
-      (let [data (ex-data e)
-            kind (:failure-kind data)]
-        (when (#{:invalid-checkpoint-cell :cohort-checkpoint-oversized} kind)
-          (record-fn
-           (append-fn
-            {:sorry
-             (merge {:kind kind
-                     :outcome :incomplete
-                     :refused-checkpoint checkpoint}
-                    (case kind
-                      :invalid-checkpoint-cell
-                      {:cell-errors (:errors data)}
-
-                      :cohort-checkpoint-oversized
-                      {:details (select-keys data [:reason :size-bytes :max-bytes])}))}))))
-      (throw e))))
 
 
 
@@ -6797,51 +6549,8 @@
                          :source-path path}
                         e))))))
 
-(defn standing-decision-readback
-  "Read the exact-seat standing decision and annotate, without changing its
-  verdict, a resolved claim whose required production successor has no
-  resolution record. RESOLUTION-READ-FN is the store authority seam and
-  receives the exact repair id."
-  [evidence-dir target reviewer author discharge-contract resolution-read-fn]
-  (when (and evidence-dir (.isDirectory (io/file evidence-dir)))
-    (some
-     (fn [^java.io.File file]
-       (try
-         (let [record (parse-attempt-evidence
-                       (Files/readAllBytes (.toPath file))
-                       (.getAbsolutePath file))
-               record (when (= :wm/target-standing-decision-v1 (:schema record))
-                        (limb-evidence/validate-standing-decision record))]
-           (when (and record (= target (:entity/id record))
-                      (= reviewer (:decided-by record))
-                      (= author (:implementation-author record)))
-             (if (and (= :resolved (:decision record))
-                      (some #{:distinct-production-shaped-successor}
-                            (:requires discharge-contract)))
-               (let [resolution (try
-                                  {:record (resolution-read-fn target)}
-                                  (catch Throwable e {:error e}))]
-                 (cond
-                   (:error resolution)
-                   (assoc record :standing/store-annotation
-                          :resolution-store-unreadable)
-
-                   (nil? (:record resolution))
-                   (assoc record :standing/store-annotation
-                          :resolution-unsupported-by-store)
-
-                   :else record))
-               record)))
-         (catch Throwable _ nil)))
-     (sort-by #(.getName ^java.io.File %)
-              (filter #(.isFile ^java.io.File %)
-                      (seq (.listFiles (io/file evidence-dir))))))))
 
 
-(defn- valid-standing-decision?
-  [evidence-dir target reviewer author discharge-contract resolution-read-fn]
-  (boolean (standing-decision-readback evidence-dir target reviewer author
-                                       discharge-contract resolution-read-fn)))
 
 (defn validate-revision-evidence-role
   "Validate the filename-declared role of a revision pair. `subject-*.edn`
@@ -6866,189 +6575,11 @@
                      :filename filename})))
   record)
 
-(defn- standing-completion-prompt [target evidence-dir reviewer author]
-  (str "Deposit the standing decision for " (pr-str target) " in "
-       evidence-dir ". Decision content is yours; this request neither repeats "
-       "implementation nor suggests a decision.\n"
-       (handoff/prompt-block
-        (limb-evidence/standing-decision-contract target reviewer author))))
 
-(defn- ensure-standing-decision!
-  [evidence-dir target reviewer author discharge-contract resolution-read-fn
-   dispatch-completion! wait-completion!]
-  (when-not (valid-standing-decision? evidence-dir target reviewer author
-                                      discharge-contract resolution-read-fn)
-    (let [response (dispatch-completion!
-                    (standing-completion-prompt target evidence-dir reviewer author))]
-      (try (wait-completion! response) (catch Throwable _ nil)))
-    (when-not (valid-standing-decision? evidence-dir target reviewer author
-                                        discharge-contract resolution-read-fn)
-      (throw (ex-info "Standing evidence insufficient"
-                      {:outcome :incomplete
-                       :failure-kind :standing-evidence-insufficient
-                       :failure-stage :standing-completion
-                       :target target :reviewer reviewer :author author}))))
-  ;; Return the annotated readback, not a bare boolean: the ruling
-  ;; (RULING-repair-subject-positive-status-2026-09-14 §5, packet 1)
-  ;; requires a :resolved claim with no store resolution to be VISIBLE to
-  ;; later observers, so the caller persists this into the close.
-  (standing-decision-readback evidence-dir target reviewer author
-                              discharge-contract resolution-read-fn))
 
-(defn- retain-token-outcome!
-  [data-root cohort-id attempt-id prediction d-result artifact-sha & [context]]
-  (let [source (:source d-result)
-        source-record
-        (when-let [path (:path source)]
-          (let [bytes (Files/readAllBytes (.toPath (io/file path)))]
-            (when-not (= (:sha256 source) (sha256-bytes bytes))
-              (throw (ex-info "D-task evidence changed before comparison"
-                              {:token-outcome/refusal :evidence-digest-mismatch})))
-            (edn/read-string (String. bytes "UTF-8"))))
-        measurements (:after-token-evidence source-record)
-        mission-comparison
-        (assoc (token-outcome/compare-outcomes prediction measurements artifact-sha)
-               :measurement-source source
-               :measurement-verification (:verification d-result))
-        supplied (if (contains? context :fold-conditions)
-                   (pattern-observation/supply
-                    {:prediction prediction
-                     :fold-conditions (:fold-conditions context)
-                     :revision {:repo (:repo context) :sha artifact-sha}
-                     :source (:construction-source context)})
-                   {:status :absent :reason :fold-conditions-not-supplied})
-        pattern-comparison
-        (token-outcome/compare-supplied-outcomes prediction supplied artifact-sha)
-        receipt (assoc mission-comparison
-                       :pattern-observations supplied
-                       :pattern-comparison pattern-comparison)
-        ;; OBS-P (strategy row 18): the occurrence-bound measurement pairs
-        ;; travel beside the comparison. No independent truth channel
-        ;; exists at this seam today, so every pair's truth leg is the
-        ;; typed absence :no-independent-truth-channel (OBS-D §4) and no
-        ;; pair is estimable -- an honest emission, not a substituted value.
-        receipt (assoc receipt :token-outcome-pairs
-                       (token-outcome-pair/pairs-from-comparison
-                        {:comparison receipt
-                         :occurrence (or (:occurrence context)
-                                         (get-in source-record [:dispatch :occurrence]))
-                         :reviewed-revision artifact-sha}))
-        learning (attempt-learning/receipt
-                  {:comparison mission-comparison :source-record source-record
-                   :occurrence (or (:occurrence context) (get-in source-record [:dispatch :occurrence]))
-                   :route (or (:route context) (:route source-record))
-                   :expected (:expected context) :read-job (:read-job context)})
-        learning (learning-ledger/record! (or (:ledger-root context) learning-ledger/default-root) learning)
-        ;; R8b (decision sheet 2026-10-26 item 1 (a), contract v3): the
-        ;; pattern-domain rows are consumed beside the mission-domain ones,
-        ;; each admitted row updating its occurrence's own pattern key.
-        pattern-learning (attempt-learning/pattern-receipt
-                          {:pattern-comparison pattern-comparison
-                           :occurrence (or (:occurrence context) (get-in source-record [:dispatch :occurrence]))
-                           :route (or (:route context) (:route source-record))})
-        pattern-learning (learning-ledger/record! (or (:ledger-root context) learning-ledger/default-root) pattern-learning)
-        receipt (assoc receipt :learning-trial-receipt learning
-                       :pattern-learning-trial-receipt pattern-learning)
-        surprises (surprise/records
-                   {:comparison receipt
-                    :occurrence (or (:occurrence context) (get-in source-record [:dispatch :occurrence]))
-                    :declared-at (:selection-recorded-at context)
-                    :observed-at (:observed-at source-record)})
-        surprise-file (io/file data-root (name cohort-id) attempt-id "retained" "surprises.edn")
-        ;; retained/, not the attempt dir itself (closed-execution's exact
-        ;; file set) nor evidence/ (enumerated into the manifest separately).
-        file (io/file data-root (name cohort-id) attempt-id "retained" "token-outcome.edn")]
-    (io/make-parents file)
-    (spit file (pr-str receipt))
-    (spit surprise-file (pr-str surprises))
-    {:surprises surprises
-     :surprise-entry {:evidence/id (str (name cohort-id) "/" attempt-id "/retained/surprises.edn")
-                      :source-path (.getAbsolutePath surprise-file)
-                      :expected-sha256 (sha256-bytes (Files/readAllBytes (.toPath surprise-file)))
-                      :admitted-at (str (Instant/now))}
-     :receipt receipt
-     :entry {:evidence/id (str (name cohort-id) "/" attempt-id "/retained/token-outcome.edn")
-             :source-path (.getAbsolutePath file)
-             :expected-sha256 (sha256-bytes (Files/readAllBytes (.toPath file)))
-             :admitted-at (str (Instant/now))}}))
 
-(defn- retain-kernel-example!
-  [data-root cohort-id attempt-id inputs d-result expected read-job]
-  (let [source (:source d-result)
-        record (when-let [path (:path source)]
-                 (let [bytes (Files/readAllBytes (.toPath (io/file path)))]
-                   (when-not (= (:sha256 source) (sha256-bytes bytes))
-                     (throw (ex-info "D-task evidence changed before alignment"
-                                     {:kernel-example/refusal :evidence-digest-mismatch})))
-                   (edn/read-string (String. bytes "UTF-8"))))
-        receipt (kernel-example/collect
-                 (assoc inputs :record record :source source :domain (kernel-example/declaration))
-                 expected read-job)
-        file (io/file data-root (name cohort-id) attempt-id "retained" "kernel-example.edn")]
-    (io/make-parents file)
-    (spit file (pr-str receipt))
-    {:receipt receipt
-     :entry {:evidence/id (str (name cohort-id) "/" attempt-id "/retained/kernel-example.edn")
-             :source-path (.getAbsolutePath file)
-             :expected-sha256 (sha256-bytes (Files/readAllBytes (.toPath file)))
-             :admitted-at (str (Instant/now))}}))
 
-(defn- retain-run-ending!
-  [data-root cohort-id attempt-id input]
-  (let [receipt (run-ending/classify input)
-        file (io/file data-root (name cohort-id) attempt-id "retained"
-                      "run-ending-classification.edn")]
-    (io/make-parents file)
-    (spit file (pr-str receipt))
-    {:receipt receipt
-     :entry {:evidence/id (str (name cohort-id) "/" attempt-id
-                               "/retained/run-ending-classification.edn")
-             :source-path (.getAbsolutePath file)
-             :expected-sha256 (sha256-bytes (Files/readAllBytes (.toPath file)))
-             :admitted-at (str (Instant/now))}}))
 
-(defn- failure-close-evidence!
-  "Reclassify a close-time failure and admit every receipt already retained.
-
-  This boundary deliberately does not re-parse evidence/: malformed limb
-  evidence is the failure being closed. Checkpoints and retained receipts are
-  immutable inputs to the final failure close; only the run-ending receipt is
-  replaced because its projection must describe that final judgment."
-  [events data-root cohort-id attempt-id close-judgment]
-  (let [cohort-name (name cohort-id)
-        attempt-dir (io/file data-root cohort-name attempt-id)
-        retained-dir (io/file attempt-dir "retained")
-        route-file (io/file retained-dir "route-attestation.edn")
-        route (when (.isFile route-file) (cohort/read-edn route-file))
-        run-ending (retain-run-ending!
-                    data-root cohort-id attempt-id
-                    {:close close-judgment
-                     :occurrence (:occurrence close-judgment)
-                     :route-attestation route})
-        checkpoint-entries
-        (mapv (fn [{:keys [event/sequence checkpoint/type]}]
-                (let [filename (format "%03d-%s.edn" sequence (name type))]
-                  {:evidence/id (str cohort-name "/" attempt-id "/" filename)
-                   :source-path (.getAbsolutePath (io/file attempt-dir filename))
-                   :admitted-at (str (Instant/now))}))
-              (sort-by :event/sequence (vals events)))
-        retained-files (if (.isDirectory retained-dir)
-                         (sort-by #(.getName ^java.io.File %)
-                                  (filter #(.isFile ^java.io.File %)
-                                          (seq (.listFiles retained-dir))))
-                         [])
-        retained-entries
-        (mapv (fn [^java.io.File file]
-                {:evidence/id (str cohort-name "/" attempt-id "/retained/"
-                                   (.getName file))
-                 :source-path (.getAbsolutePath file)
-                 :admitted-at (str (Instant/now))})
-              retained-files)
-        manifest (evidence-manifest/build-manifest
-                  {:entries (into checkpoint-entries retained-entries)
-                   :read-bytes #(Files/readAllBytes (.toPath (io/file %)))})]
-    {:run-ending (:receipt run-ending)
-     :manifest manifest}))
 
 (defn- checkpoint-evidence-manifest
   [events data-root cohort-id attempt-id selected-target & [interpretation-context]]
@@ -7252,14 +6783,6 @@
       (recur (.getCause ^Throwable t) (conj acc t) (inc depth))
       acc)))
 
-(defn- explicit-failure-kind
-  "First ex-data classification ANYWHERE in the cause chain. A phase that typed
-  its own failure keeps that classification even when an untyped throw wraps it,
-  and even when a transport exception sits deeper in the same chain — otherwise
-  the transport walk below could silently outrank a real typed machine failure."
-  [e]
-  (some (fn [t] (or (:failure-kind (ex-data t)) (:outcome (ex-data t))))
-        (cause-chain e)))
 
 (defn- transport-class-kind
   "Class-based lookup, most specific first. instance? rather than name equality,
@@ -7288,12 +6811,6 @@
   (some (fn [t] (or (transport-class-kind t) (socket-closure-kind t)))
         (cause-chain e)))
 
-(defn- failure-kind-from [e]
-  ;; Explicit typing wins at ANY depth; transport typing only fills the gap
-  ;; ahead of :untyped-failure.
-  (or (explicit-failure-kind e)
-      (transport-failure-kind e)
-      :untyped-failure))
 
 
 
@@ -7379,15 +6896,6 @@
      {:requires [:grounded-production-shaped-successor]})
    :artifact-shape :code-commit))
 
-(defn- record-held-resume-stop-line!
-  "Persist the held cascade's open stop line through the ordinary repair-store
-  producer. The caller does this before publishing the opportunity-end event,
-  because T3 rereads the store at that event."
-  [opts finding publish-end!]
-  (let [retained ((or (:repair-system-record-fn opts)
-                      repair/record-system-failure!) finding)]
-    (publish-end!)
-    retained))
 
 (defn- deferred-completion-job-id [obligation]
   (or (get-in obligation [:failure-data :job-id])
@@ -7488,69 +6996,8 @@
     (:refresh m)
     {:absent :no-refresh-record}))
 
-(defn- publish-selection-trace! [opts judgement]
-  (let [publication (if-let [write (:trace-fn opts)]
-                      (write judgement)
-                      (if-let [dir (:trace-dir opts)]
-                        (trace/write-trace! judgement :dir dir :return-record? true)
-                        (trace/write-trace! judgement :return-record? true)))]
-    ;; Legacy injected test writers return a path; production returns the record.
-    (if (map? publication)
-      (assoc publication :judgement (trace/reconcile-accumulation judgement (:record publication)))
-      {:path publication :judgement judgement})))
 
-(defn- reconcile-selection-publication [cell record]
-  (if-not (contains? record :accumulation-receipt)
-    cell
-    (let [decision-path (cond
-                          (map? (get-in cell [:judgment :controller-decision]))
-                          [:judgment :controller-decision]
-                          (map? (get-in cell [:sorry :decision]))
-                          [:sorry :decision])]
-      ;; A :no-selection sorry can still carry the judge's selected decision.
-      ;; Do not manufacture a partial :judgment cell merely to retain the two
-      ;; publication receipts: that truthy stub shadows the sorry decision at
-      ;; terminal projection.
-      (if-not decision-path
-        cell
-        (let [cell (cond-> (assoc-in cell (conj decision-path :accumulation)
-                                     (:accumulation-receipt record))
-                     ;; ITEM6-CONSUMER-I: the SAME BMR receipt rides beside it.
-                     (contains? record :bmr-receipt)
-                     (assoc-in (conj decision-path :accumulation-bmr)
-                               (:bmr-receipt record)))]
-          (assoc cell :ground
-                 (decision-ground (get-in cell decision-path))))))))
 
-(defn close-nonacting-trial!
-  "Close the Q6 stream entry for an explicit trial stop that intentionally
-  produced no ordinary run record. This checkpoint is idempotent and never
-  claims that work ran."
-  [dir run-id started-at predecessor]
-  (let [events (:events (previous-run/read-stream dir))
-        starts (filter #(and (= :started (:event %)) (= run-id (:run/id %))) events)
-        closes (filter #(and (= :closed (:event %)) (= run-id (:run/id %))) events)]
-    (cond
-      (= 1 (count closes)) {:status :already-closed :run-id run-id}
-      (seq closes) (throw (ex-info "Nonacting trial has ambiguous close history"
-                                   {:kind :wm/nonacting-trial-close-ambiguous
-                                    :run-id run-id :close-count (count closes)}))
-      (not= 1 (count starts))
-      (throw (ex-info "Nonacting trial has no unique start checkpoint"
-                      {:kind :wm/nonacting-trial-start-ambiguous
-                       :run-id run-id :start-count (count starts)}))
-      (not= started-at (:startedAt (first starts)))
-      (throw (ex-info "Nonacting trial start instant does not match"
-                      {:kind :wm/nonacting-trial-start-mismatch
-                       :run-id run-id :expected (:startedAt (first starts))
-                       :actual started-at}))
-      :else
-      (let [valence-carry (affective-level/valence-carry predecessor nil)
-            terminal (previous-run/terminal
-                      {:run-id run-id :started-at started-at :decision nil
-                       :outcome :trial-stopped :valence-carry valence-carry})]
-        (previous-run/close! dir terminal nil nil)
-        {:status :closed :run-id run-id :terminal terminal}))))
 
 (defn recover-open-run!
   "Close one historical started-only run from pinned external evidence.
