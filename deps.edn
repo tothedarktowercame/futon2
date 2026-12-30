@@ -33,9 +33,9 @@
   ;; wired, so they live outside the default :test path.
   ;; Run: clojure -M:test:vm-test -m cognitect.test-runner -d vm-test
   :vm-test {:extra-paths ["vm-test"]
-            :jvm-opts ["-Djava.io.tmpdir=/home/joe/storage/test-fixtures"]}
+            :jvm-opts ["-Dfuton2.test-run=true" "-Djava.io.tmpdir=/home/joe/storage/test-fixtures"]}
   :test-slow {:extra-paths ["test-slow"]
-              :jvm-opts ["-Djava.io.tmpdir=/home/joe/storage/test-fixtures"]
+              :jvm-opts ["-Dfuton2.test-run=true" "-Djava.io.tmpdir=/home/joe/storage/test-fixtures"]
               :main-opts ["-m" "cognitect.test-runner" "-d" "test-slow"]}
   :test {:extra-paths ["test" "generic/test"]
          :jvm-opts ["-Dfuton2.test-run=true" "-Dfuton2.data-root.test=true"

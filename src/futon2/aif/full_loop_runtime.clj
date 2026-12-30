@@ -1564,30 +1564,6 @@
   explained only by drafts stays a debugger question."
   #{:complete :inactive :operator-gated})
 
-(defn- registry-exhausted-empty-field? [observation]
-  ;; Click 5 of the Lucy loop run: 09 and 10 DONE, 08 gated on Joe. Giraffe
-  ;; and the registry enumerate nothing, so no exclusion row exists to carry
-  ;; the legality; the exhaustion is legible only in :registry/non-open.
-  (let [non-open (:registry/non-open observation)]
-    (and (vector? non-open)
-         (seq non-open)
-         (every? #(contains? exhausted-registry-status-classes
-                             (:status-class %))
-                 non-open))))
-
-(defn- legal-terminal-empty-field? [observation failure-data]
-  (let [excluded (into (vec (:outer-field/excluded observation))
-                       (:outer-score/excluded failure-data))]
-    (and (= [] (:outer-score/admitted failure-data))
-         (or (and (seq excluded)
-                  (every? #(contains? legal-terminal-exclusion-reasons (:reason %))
-                          excluded))
-             ;; No exclusion row at all is legal only when the whole
-             ;; non-open population is DONE or gated on the operator; an
-             ;; empty pass over an unexplained population stays a fault.
-             (and (= [] excluded)
-                  (registry-exhausted-empty-field? observation))))))
-
 (defn- missions-giraffe-manifest? [manifest]
   (let [edge-path (get-in manifest [:sources :edges :path])]
     (and (string? edge-path)
@@ -1923,18 +1899,6 @@
           {:status :deferred :state state :reason :previous-giraffe-run-absent})))
     {:status :none :state state}))
 
-(defn- recordable-choice
-  "CHOICE with each policy's F written as the trial writes it: an infinite F
-  (a policy under which an observed ending had probability 0) is :infinite,
-  not ##Inf, which action-identity digests refuse (the pending selection is
-  digested at consumption)."
-  [choice]
-  (update choice :terms
-          (fn [ts] (into {} (map (fn [[id tm]]
-                                   [id (update tm :F #(if (and (double? %) (Double/isInfinite %))
-                                                        :infinite %))]))
-                         ts))))
-
 (defn- new-run-id []
   (str (subs (str (Instant/now)) 0 10) "-" (UUID/randomUUID)))
 
@@ -1950,9 +1914,6 @@
                (not (or (:selection-record/census opts)
                         (:selection-record/census-bracket opts)))
                (assoc :selection-record/census-bracket (atom nil)))]
-    ;; Q1: the census bracketing the selector's registry read
-    ;; (observe-bracketed!) is the world census when there is one; a click
-    ;; refused before its observation still takes one lazily.
     (assoc opts :selection-record/census
            (or (:selection-record/census opts)
                (delay (or (some-> (:selection-record/census-bracket opts) deref)
@@ -1960,48 +1921,6 @@
            :selection-record/execution-identity
            {:kind :selection-execution
             :id (str "selection--" (or (:click-id opts) (:run-id opts)))})))
-
-(defn- census-moves
-  "Ids only: per task kind, what AFTER opened and closed relative to BEFORE."
-  [before after]
-  (into {}
-        (keep (fn [kind]
-                (let [b (set (get-in before [:open-tasks kind]))
-                      a (set (get-in after [:open-tasks kind]))]
-                  (when (not= a b)
-                    [kind {:opened (vec (sort (remove b a))) :closed (vec (sort (remove a b)))}]))))
-        [:missions :excursions :tickets]))
-
-(defn- observe-bracketed!
-  "Q1 (enumeratedTasks = openTasks): the selector's roster and the world
-  census stay two reads -- the census is a file read independent of the
-  selector's (missions from the substrate), so Q1 cannot hold by
-  construction (L5-8c) -- but the census is taken immediately before and
-  after OBSERVE, the selector's registry read. Equal: the registry did not
-  move while the selector read it, and that census is the click's
-  :world-census (selection-context's delay returns it; no third read).
-  Different: OBSERVE and both census reads run once more; still different:
-  typed refusal :registry-moved-during-observation with the ids that moved.
-  ROOT is the code root this click resolved for the selector's side.
-  The selector's loaders read mission-registry/default-code-root
-  (FUTON_WM_CODE_ROOT), the census defaulted to FUTON_CODE_ROOT; the env
-  vars are not unified here."
-  [opts root observe]
-  (if-not (:selection-record/census-bracket opts)
-    (observe)
-  (let [census #(selection-world/capture-census (assoc opts :code-root root))
-        attempt (fn [] (let [before (census) observation (observe) after (census)]
-                         {:before before :observation observation :after after
-                          :moves (census-moves before after)}))
-        first-attempt (attempt)
-        {:keys [before observation moves] :as final}
-        (if (seq (:moves first-attempt)) (attempt) first-attempt)]
-    (when (seq moves)
-      (throw (ex-info "registry moved during the selector's read, twice"
-                      {:kind :registry-moved-during-observation
-                       :moves [(:moves first-attempt) (:moves final)]})))
-    (reset! (:selection-record/census-bracket opts) before)
-    observation)))
 
 (defn- selection-refusal-history
   "The Q6 history visible at the click's declared start, before its work run is
