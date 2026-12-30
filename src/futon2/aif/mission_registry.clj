@@ -535,6 +535,18 @@
        (map (fn [e] [(:entity/external-id e) e]))
        (into {})))
 
+(defonce ^:private substrate-writer substrate/put-doc!)
+
+(defn- checked-mission-writer []
+  ;; Check the exact function we will invoke. Tests with an in-memory
+  ;; substrate replace put-doc! itself, not the live client's transport.
+  (let [writer substrate/put-doc!]
+    (when (and (= "true" (System/getProperty "futon2.test-run"))
+               (identical? writer substrate-writer))
+      (throw (ex-info "Live mission registry writes are disabled in tests"
+                      {:kind :live-registry-in-test})))
+    writer))
+
 (defn upsert-mission-record!
   "Refresh ONE mission entity in substrate-2 from its doc file (the watcher
    lane's per-land call; also usable standalone). Idempotent: foreign props
@@ -560,7 +572,8 @@
              id (:id entry)
              existing (if (contains? opts :existing)
                         (:existing opts)
-                        (get (mission-entity-index) id))
+                        (do (checked-mission-writer)
+                            (get (mission-entity-index) id)))
              props (record-parse-props (:entity/props existing))
              ;; The builder drops nil-valued keys (XTDB will not store them), so
              ;; a merge over the existing props would keep a stale derived value
@@ -573,7 +586,7 @@
                                  (mission-record-props code-root entry)))]
          (if (and existing (= props merged))
            {:id id :status :unchanged}
-           (do (substrate/put-doc!
+           (do ((checked-mission-writer)
                 (cond-> {:entity/name (str "mission|" id)
                          :entity/type :mission
                          :entity/external-id id
@@ -772,6 +785,10 @@
           scan-fn load-missions-from-files
           index-fn mission-entity-index
           upsert-fn upsert-mission-record!}}]
+   ;; An unavailable index must not hide an unguarded default refresh in tests.
+   (when (and (identical? upsert-fn upsert-mission-record!)
+              (identical? index-fn mission-entity-index))
+     (checked-mission-writer))
    (let [first-pass (refresh-mission-substrate-pass code-root scan-fn index-fn upsert-fn)
          retry? (and (seq (:stale first-pass)) (empty? (:errors first-pass)))
          final-pass (if retry?

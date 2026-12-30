@@ -402,3 +402,27 @@
          (is (= ["M-unchecked"] (mapv :id (mr/open-missions loaded))))
          (is (= [["M-checked" :open-mission-without-wants]]
                 (mapv (juxt :id :reason) (:exclusions (mr/open-mission-census loaded)))))))))
+
+(deftest default-registry-writer-refuses-in-test
+  (let [root (.toFile (java.nio.file.Files/createTempDirectory
+                       "mission-guard" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (io/file root "primary")
+        file (io/file repo "holes" "M-guard.md")
+        opts {:code-root (str root)}]
+    (try
+      (.mkdirs (io/file repo ".git"))
+      (io/make-parents file)
+      (spit file "# Guard\n\nStatus: ACTIVE\n")
+      (is (= ["M-guard"] (mapv :id (:missions (mr/load-missions-from-files (str root))))))
+      ;; The first call uses all defaults. The second isolates the write
+      ;; from the index read, without replacing the writer or substrate.
+      (doseq [input [opts (assoc opts :index-fn (constantly {}))]]
+        (is (= :live-registry-in-test
+               (try
+                 (mr/refresh-mission-substrate! input)
+                 :returned
+                 (catch clojure.lang.ExceptionInfo e
+                   (:kind (ex-data e)))))))
+      (finally
+        (doseq [path (reverse (file-seq root))]
+          (io/delete-file path))))))
