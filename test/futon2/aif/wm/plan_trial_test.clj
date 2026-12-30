@@ -57,9 +57,10 @@
 (deftest plan-soft-receipt-certifies-at-finish
   (let [started (plan/plan-trial (assoc inputs :squares {}))
         result (plan/score-step started)
-        {:keys [record verdict]} (engine/finish (:state result))
+        {:keys [record verdict certificate]} result
         receipt (get-in record [:rcv 0])]
     (is (= :valid (:run verdict)))
+    (is (= (select-keys verdict [:reads-as :soundness]) certificate))
     (is (= "RunValid at 3δ with FirstStop, soft receipts checked at δ/12" (:reads-as verdict)))
     (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound" (:soundness verdict)))
     (is (= :model-not-from-counts (get-in verdict [:counts :reason])))
@@ -162,6 +163,9 @@
         flat (vec (repeat 384 1/384))
         constant (plan/plan-choice (assoc-in started [:model :C] [flat flat flat]))]
     (is (= [:selected :stopped-by-test 0] ((juxt :status :phase :stop) choice)))
+    (is (= :valid (get-in choice [:verdict :run])))
+    (is (= (select-keys (:verdict choice) [:reads-as :soundness]) (:certificate choice)))
+    (is (= 0 (get-in choice [:record :stop])))
     (is (= [0] (:test-values choice)))
     (is (= [1/2 0] (mapv #(wanted-mass choice %) [pi rho])))
     (is (= {:squares #{:unit} :joinings #{}} (get-in choice [:built pi])))
@@ -240,3 +244,51 @@
       (is (identical? bounds (get-in after [:posterior policy]))))
     (is (nil? (get-in (plan/plan-belief (assoc-in advanced [:beliefs 0] nil))
                       [:beliefs (first (:menu advanced))])))))
+
+
+(deftest plan-choice-requires-a-run-certificate
+  (let [started (plan/plan-trial (assoc inputs :squares {}))
+        finish engine/finish
+        calls (atom [])
+        result (with-redefs [engine/finish (fn [state]
+                                             (swap! calls conj (:phase state))
+                                             (finish state))]
+                 (plan/plan-choice started))]
+    (is (= [:stopped-by-test] @calls))
+    (is (= :selected (:status result)))
+    (is (= :valid (get-in result [:verdict :run])))
+    (is (= 0 (get-in result [:record :stop])))
+    (is (= (select-keys (:verdict result) [:reads-as :soundness]) (:certificate result)))
+    (doseq [[reason change] [[:finish-refused (constantly {:status :refused :reason :run-incomplete})]
+                             [:missing-record-tolerance #(update % :record dissoc :delta-l)]
+                             [:run-invalid #(dissoc % :verdict)]
+                             [:uncertified-record #(update % :verdict dissoc :soundness)]]]
+      (let [bad (with-redefs [engine/finish #(change (finish %))]
+                  (plan/plan-choice started))]
+        (is (= [:refused reason] ((juxt :status :reason) bad)))
+        (is (= [:counts :carry :continuation] (:withheld bad)))
+        (is (not (contains? bad :trial)))
+        (is (not (contains? bad :certificate)))))))
+
+(deftest soft-stop-without-first-state-uses-run-theorem
+  (let [started (plan/plan-trial (assoc inputs :squares {}))
+        state (assoc started :stop-test {:statistic :estimate-uncertainty :bound 0})
+        result (plan/plan-choice state)]
+    (is (= :selected (:status result)))
+    (is (= :valid (get-in result [:verdict :run])))
+    (is (= {:reads-as "TrialRecord.RunValid at 3δ (checkRun_sound), soft receipts checked at δ/12"
+            :soundness "DarkTower.AIF.QTrialRecord.checkRun_sound"}
+           (:certificate result)
+           (select-keys (:verdict result) [:reads-as :soundness])))))
+
+(deftest running-plan-does-not-finish
+  (let [calls (atom 0)
+        finish engine/finish
+        started (plan/plan-trial inputs)
+        step (with-redefs [engine/finish (fn [state]
+                                            (swap! calls inc)
+                                            (finish state))]
+               (plan/score-step started))]
+    (is (= :active (get-in step [:state :phase])))
+    (is (zero? @calls))
+    (is (empty? (select-keys step [:record :verdict :certificate])))))

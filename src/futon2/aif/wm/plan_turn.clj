@@ -25,15 +25,26 @@
      :commit (:commit lower) :lower lower}
     refusal))
 
+(defn- refused-stop [lower refusal]
+  ;; K6 has already published the line. Retain the write and the certified
+  ;; lower evidence, but withhold the updated columns, claim and message.
+  (if (= :ok (get-in lower [:write :status]))
+    (let [before (update-keys (get-in lower [:decision :columns]) first)
+          retained (-> lower (dissoc :claim :up) (assoc :counts before))]
+      (merge refusal (ended retained refusal)))
+    refusal))
+
 (defn- advance [kept pin lower finish]
   ;; K52 can supply a default at zero. Retain only messages actually read.
   (let [prefix (subvec (:finishes kept) 0 (:t kept))
         state (assoc kept :pin pin :finishes (conj prefix finish))
         result (plan/score-step state)
         advanced (:state result)
-        outcome (if (= :ok (:status result))
-                  {:status :ok :trial advanced :finish finish :lower lower :pin pin}
-                  (ended lower result))]
+        outcome (cond
+                  (:withheld result) (refused-stop lower result)
+                  (not= :ok (:status result)) (ended lower result)
+                  :else (merge {:status :ok :trial advanced :finish finish :lower lower :pin pin}
+                               (select-keys result [:record :verdict :certificate])))]
     (if (and (#{:ok :ended} (:status outcome)) (> (:t advanced 0) (:t kept)))
       (assoc outcome :belief-before (plan/plan-belief kept)
                      :belief-after (plan/plan-belief advanced))
