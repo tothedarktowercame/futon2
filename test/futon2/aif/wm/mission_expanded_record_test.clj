@@ -1,0 +1,251 @@
+(ns futon2.aif.wm.mission-expanded-record-test
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.benefit-observations :as obs]
+            [futon2.aif.wm.mission-expanded-record :as expanded]
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-menu-test :as m]
+            [futon2.aif.wm.mission-record-test :as f]))
+
+;; SelectionExpandedExplanation.Example.first, short and single. The
+;; publication, roster and account are the hand-written unit 12 fixture.
+(def first-input (assoc f/first-input :budget 92 :draw 0 :sources {"x" []} :unread-count 0))
+(def single-c (assoc m/c :link "y" :kind [:single "y"]))
+(def single-input (assoc first-input :roster [m/d single-c m/e m/a m/b]
+                         :draw nil :sources {"x" [] "y" []}))
+(def ready-row {:index 0 :patterns [:only-what-can-start-now] :steps [:ready-gate]
+                :survivors [1 2] :tied [1 2] :ordered false :rank false})
+(defn checked [inputs]
+  (let [{:keys [explanation? record]} (expanded/live-run inputs)]
+    (is explanation?)
+    (is (= {:valid? true :failures #{}} (expanded/check inputs record)))
+    record))
+
+(defn round-trip [inputs record]
+  (let [decoded (edn/read-string (pr-str record))]
+    (is (= record decoded))
+    (is (:valid? (expanded/check inputs decoded)))))
+
+(deftest accepted
+  ;; SelectionExpandedExplanation.Example.accepted, everyTied and ranking.
+  (let [record (checked first-input)
+        [a c] (:alternatives record)
+        extra (:outside-lean-record record)]
+    (is (= {:ref {:path "run" :sha256 "hash"} :account f/first-account
+            :counts [2 1 0 0 0 2 0] :support [[0 2] [1 0] [2 0] [3 0] [4 0]]
+            :profiles [[[0] [1 2]]] :rows [ready-row]
+            :alternatives [{:pair [0 1] :link [:single "x"] :reading [:prior 3/5] :novelty 1/4}
+                           {:pair [0 2] :link [:set ["y" "z"]] :reading [:set 3/5] :novelty 1/4}]
+            :comparison {:masses [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}]
+                         :eligible #{0 1} :tied #{[1 [0]] [2 [0]]} :used 0}
+            :outcome {:outcome :chosen :receipt [92 92] :alternative [1 [0]]
+                      :indices #{0} :tied #{[1 [0]] [2 [0]]} :used 0}
+            :original 42 :added 50 :budget 92 :ranking [1 2 false false 2 [1]]}
+           (-> record (dissoc :stop-g :outside-lean-record)
+               (update :alternatives #(mapv (fn [entry] (dissoc entry :g :risk)) %))
+               (update-in [:ranking 5] #(mapv first %)))))
+    (f/encloses (:stop-g record) 203688192726104/100000000000000)
+    (doseq [entry [a c]]
+      (f/encloses (:risk entry) 10237453852408709/10000000000000000)
+      (f/encloses (:g entry) 7737453852408709/10000000000000000))
+    (f/encloses (get-in record [:ranking 5 0 1]) 7737453852408709/10000000000000000)
+    (is (= 68 (:lumped-work extra)))
+    (is (= [0 1] (get-in extra [:classes 0 :members])))
+    (is (= 2 (get-in extra [:classes 0 :size])))
+    (is (= {"x" []} (:sources extra)))
+    (is (= 0 (:unread-count extra)))
+    (is (= :valid (get-in extra [:certificate :run])))
+    (is (= 1/1000000000 (get-in extra [:precision :tolerance])))
+    (round-trip first-input record)))
+
+(deftest refused
+  ;; SelectionExpandedExplanation.Example.refused and reached.
+  (let [inputs (assoc first-input :budget 91)
+        record (checked inputs)]
+    (is (= {:refusal [:over-budget 92 91]} (:outcome record)))
+    (is (= [42 50 91] ((juxt :original :added :budget) record)))
+    (is (= f/first-account (:account record)))
+    (is (= [2 1 0 0 0 2 0] (:counts record)))
+    (is (= [[0 2] [1 0] [2 0] [3 0] [4 0]] (:support record)))
+    (is (= [[[0] [1 2]]] (:profiles record)))
+    (is (= [nil nil nil nil] ((juxt :rows :alternatives :comparison :ranking) record)))
+    (f/encloses (:stop-g record) 203688192726104/100000000000000)
+    (round-trip inputs record))
+  (is (= {:refusal [:over-budget 92 1]} (:outcome (checked (assoc first-input :budget 1))))))
+
+(deftest single
+  ;; SelectionExpandedExplanation.Example.decoded, single, winner, pairScores and masses.
+  ;; The three-start calculation is from P-L1-19, not a separately proved Lean instance.
+  (doseq [[ids q g mx my] [[["s"] 5/7 5744422896307707 4503385040575281 5496614959424719]
+                            [["s" "t" "u"] 29/31 4030847701399678 4083814033184909 5916185966815091]]]
+    (let [records (mapv #(hash-map :mission % :state :started :about ["y"] :at 1) ids)
+          inputs (obs/inputs-with-records (assoc-in single-input [:sources "y"] ids) records)
+          record (checked inputs)
+          [a c] (:alternatives record)
+          [x y] (get-in record [:comparison :masses])]
+      (is (= [:prior 3/5] (:reading a)))
+      (is (= [[:updated (count ids)] q] (:reading c)))
+      (is (= [:single "y"] (:link c)))
+      (f/encloses (:g a) 7737453852408709/10000000000000000)
+      (f/encloses (:g c) (/ g 10000000000000000))
+      (f/encloses x (/ mx 10000000000000000))
+      (f/encloses y (/ my 10000000000000000))
+      (is (= [2 [0]] (get-in record [:outcome :alternative])))
+      (is (= #{1} (get-in record [:outcome :indices])))
+      (is (= #{[2 [0]]} (get-in record [:comparison :tied])))
+      (is (nil? (get-in record [:comparison :used])))
+      (is (= {"x" [] "y" ids} (get-in record [:outside-lean-record :sources]))))))
+
+(deftest validity-fields
+  ;; SelectionExpandedExplanation.Valid, altered and omitted. Each edit
+  ;; touches one field. The first G interval is translated by exactly 1.
+  (let [r (checked first-input)
+        edits {:ref (assoc-in r [:ref :path] "other")
+               :account (update r :account pop)
+               :counts (assoc-in r [:counts 0] 3)
+               :support (assoc-in r [:support 0 1] 3)
+               :profiles (assoc-in r [:profiles 0 1] [1])
+               :rows (assoc-in r [:rows 0 :ordered] true)
+               :alternatives (update-in r [:alternatives 0 :g] #(update-vals % inc))
+               :stop-g (assoc r :stop-g {:lo 0 :hi 0})
+               :comparison (assoc-in r [:comparison :eligible] #{})
+               :outcome (assoc-in r [:outcome :indices] #{1})
+               :original (assoc r :original 43)
+               :added (assoc r :added 49)
+               :budget (assoc r :budget 93)
+               :ranking (assoc-in r [:ranking 4] 1)}]
+    (doseq [[field changed] edits]
+      (is (contains? (:failures (expanded/check first-input changed)) field) (str field)))
+    (is (= #{:alternatives}
+           (:failures (expanded/check first-input (update r :alternatives pop)))))
+    (doseq [path [[:alternatives 0 :risk] [:alternatives 0 :g] [:stop-g]
+                  [:comparison :masses 1] [:ranking 5 0 1]]]
+      (let [wide (update-in r path #(update % :hi inc))]
+        (is (contains? (:failures (expanded/check first-input wide)) (first path)))))
+    (doseq [path [[:sources "x"] [:unread-count] [:precision :tolerance]
+                  [:classes 0 :size] [:classes 0 :members] [:classes 0 :member-mass]
+                  [:trial :step 0 :posterior] [:certificate :run]]]
+      (let [altered (assoc-in r (into [:outside-lean-record] path) nil)]
+        (is (contains? (:failures (expanded/check first-input altered)) :outside-lean-record))))
+    (doseq [changed [(assoc-in r [:outside-lean-record :classes] 1)
+                     (assoc-in r [:outside-lean-record :classes 0 :members] 1)
+                     (assoc-in r [:outside-lean-record :classes 0 :mass] {:lo 1/2 :hi 1/2})
+                     (assoc-in r [:comparison :masses 0] {:lo 1 :hi 1})]]
+      (is (contains? (:failures (expanded/check first-input changed)) :trial)))))
+
+(deftest wrong-stop
+  ;; SelectionExpandedExplanation.Example.wrongStop. A fresh explicit
+  ;; explanation still fails the independent Live condition.
+  (let [inputs (assoc first-input :stop-g 0)
+        record (:record (expanded/explain inputs))]
+    (is (= :stop-epoch (get-in record [:outcome :outcome])))
+    (is (= {:lo 0 :hi 0} (:stop-g record)))
+    (is (false? (expanded/live? inputs record)))
+    (is (contains? (:failures (expanded/check inputs record)) :live))
+    (is (= (expanded/live-run first-input)
+           (expanded/live-run (assoc inputs :habit [8 1]))))))
+
+(deftest reached-stages
+  ;; SelectionExpandedExplanation.reached, components, compare and ranking.
+  (let [empty-field (checked (assoc first-input :roster [m/d m/c m/e m/a m/b]
+                                    :stated (constantly true)))
+        empty-menu (checked (assoc first-input :roster [m/d (assoc m/c :facts [:not-ready 0 0])
+                                                       m/e (assoc m/a :facts [:not-ready 0 0]) m/b]))
+        missing (checked (assoc first-input :promised #{"x"}))
+        refused (checked (assoc first-input :preference [0 0 0 0 1]))
+        failed-draw (checked (assoc first-input :draw nil))
+        stopped (checked (assoc single-input :store {"x" {[:capability false :none] 1}
+                                                     "y" {[:capability false :none] 1}}))]
+    (is (= :abstain-empty-field (get-in empty-field [:outcome :outcome])))
+    (is (= [:empty-menu] (get-in empty-menu [:outcome :refusal])))
+    (doseq [r [empty-field empty-menu]]
+      (is (= [[] [] nil nil] ((juxt :rows :alternatives :comparison :ranking) r))))
+    (is (= [:missing 0] (get-in missing [:outcome :refusal])))
+    (is (= [:refused 0 :inadmissible-risk] (get-in refused [:outcome :refusal])))
+    (is (nil? (get-in missing [:alternatives 0 :reading])))
+    (is (nil? (get-in missing [:alternatives 0 :g])))
+    (is (= [:error :inadmissible-risk] (get-in refused [:alternatives 0 :g])))
+    (is (= [:prior 3/5] (get-in refused [:alternatives 0 :reading])))
+    (doseq [r [missing refused]]
+      (is (= [ready-row] (:rows r)))
+      (is (= 2 (count (:alternatives r))))
+      (is (= [nil nil] ((juxt :risk :novelty) (first (:alternatives r)))))
+      (is (nil? (:comparison r))))
+    (is (= [:draw] (get-in failed-draw [:outcome :refusal])))
+    (is (= #{[1 [0]] [2 [0]]} (get-in failed-draw [:comparison :tied])))
+    (is (= :stop-epoch (get-in stopped [:outcome :outcome])))
+    (is (= #{} (get-in stopped [:comparison :eligible])))
+    (doseq [r [empty-menu empty-field missing refused failed-draw stopped]]
+      (is (nil? (:ranking r))))))
+
+(def three-input
+  (assoc single-input :pub (assoc m/pub :candidates ["x" "y" "z"]
+                                  :sources [["x" m/pin] ["y" m/pin] ["z" m/pin]])
+         :roster [(assoc m/a :id "x") (assoc single-c :id "y" :rank 2)
+                  (assoc m/a :id "z" :link "z" :kind [:single "z"])]
+         :budget 200 :sources {"x" [] "y" [] "z" []}))
+
+(deftest outside-record
+  ;; SelectionLiveInputs.stopRefusal and the executable interval and
+  ;; engine refusals outside SelectionExpandedExplanation.Valid.
+  (let [q (+ 3/5 1/1000000000000000000000)
+        saved {[:capability false :none] (- 1 q) [:pending false :none] q}]
+    (doseq [[args cause] [[(assoc first-input :roster [m/a]) :missing]
+                          [(assoc first-input :preference [1 0 0 0 0]) :inadmissible-risk]
+                          [(assoc single-input :store {"y" saved}) :uncertified-class-action]
+                          [(assoc three-input :store {"z" saved}) :unseparated]
+                          [(assoc first-input :preference [1/2 0 1/4 0 1/4]) :trial]]]
+      (let [result (expanded/live-run args)]
+        (is (false? (:explanation? result)))
+        (is (not (contains? result :record)))
+        (is (= cause (first (:refusal result))))))))
+
+(deftest structural-rows
+  ;; SelectionExpandedExplanation.structural, noHead and everyTied.
+  ;; A supplied complete menu has a dead gate and two identical ready rows.
+  (let [base (menu/menu m/pub m/rs m/s 92)
+        policy {:patterns [:only-what-can-start-now] :steps [:ready-gate]}
+        rows [{:patterns [:find-out-before-building] :steps [[:gate :undetermined]]} policy policy]
+        args (assoc first-input :budget 500)]
+    (with-redefs [menu/menu (constantly (assoc base :policies rows))]
+      (let [r (checked args)]
+        (is (= [0 1 2] (mapv :index (:rows r))))
+        (is (= [] (get-in r [:rows 0 :survivors])))
+        (is (= [[1 1] [1 2] [2 1] [2 2]] (mapv :pair (:alternatives r))))
+        (is (= #{0 2} (get-in r [:outcome :indices])))
+        (is (= [1 3] (mapv first (get-in r [:ranking 5]))))))
+    (with-redefs [menu/menu (constantly (update base :field reverse))]
+      (let [r (checked first-input)]
+        (is (= [2 1] (get-in r [:rows 0 :survivors])))
+        (is (= [1 2] (get-in r [:rows 0 :tied])))
+        (is (= [1 [0]] (get-in r [:outcome :alternative])))))
+    (doseq [step [[:order :rank] [:order :reach] :by-unblocks :by-cone]]
+      (is (true? (expanded/ordered step))))
+    (is (false? (expanded/ordered :ready-gate)))))
+
+(deftest ranking
+  ;; SelectionExpandedExplanation.ranking. a is ready, c undetermined.
+  ;; Row 0 has no rank step. Row 1 ranks c first (key 1) with
+  ;; G = log(23/3) - 1/4. Certain capability gives a log(23) - 1/4,
+  ;; above the stop. At the prior a instead scores 0.7737 and wins.
+  (let [args (assoc f/rank-input :budget 200 :sources {"x" []} :unread-count 0)
+        winner (checked args)
+        loser (checked (assoc args :store (constantly nil)))]
+    (is (= [2 1 true true 2] (pop (:ranking winner))))
+    (is (= [1 2 true false 2] (pop (:ranking loser))))
+    (doseq [r [winner loser]]
+      (is (= [false true] (mapv :rank (:rows r))))
+      (is (= 1 (get-in r [:ranking 5 0 0])))
+      (f/encloses (get-in r [:ranking 5 0 1]) 178688192726104/100000000000000))))
+
+(deftest class-total-loses
+  ;; SelectionLumped.Example.picked, masses and twoClasses.
+  (let [inputs (assoc three-input :observations {"z" [true]} :sources {"x" [] "y" [] "z" ["s"]})
+        r (checked inputs)
+        extra (:outside-lean-record r)]
+    (is (= [2 1] (mapv :size (:classes extra))))
+    (is (= 0 (:largest-class-total-not-the-layer-1-choice extra)))
+    (is (= [3 [0]] (get-in r [:outcome :alternative])))
+    (is (= #{2} (get-in r [:outcome :indices])))
+    (is (contains? (:failures (expanded/check inputs (assoc-in r [:outcome :alternative] [1 [0]])))
+                   :outcome))))

@@ -211,10 +211,7 @@
 
 (defn- meets? [a b]
   (or (and (nil? a) (nil? b))
-      (and (every? rational? [(:lo a) (:hi a) (:lo b) (:hi b)])
-           (<= 0 (- (:hi a) (:lo a)) tolerance)
-           (<= 0 (- (:hi b) (:lo b)) tolerance)
-           (<= (:lo a) (:hi b)) (<= (:lo b) (:hi a)))))
+      (record/meets? a b tolerance)))
 
 (defn- intervals-match? [expected stored fields]
   (and (= (count expected) (count stored))

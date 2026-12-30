@@ -79,7 +79,7 @@
     (mapv #(line menu %) (:rows result))))
 
 (defn used
-  "SelectionExplanation.used."
+  "SelectionExplanation.used and SelectionExpandedExplanation.used."
   [result]
   (when (= :chosen (:outcome result)) (:used result)))
 
@@ -97,7 +97,7 @@
   (:target (choice/cascade-pick menu {:steps [[:order :rank]]})))
 
 (defn chosen
-  "SelectionExplanation.chosen."
+  "SelectionExplanation.chosen and SelectionExpandedExplanation.chosen."
   [result]
   (when (= :chosen (:outcome result)) (first (:alternative result))))
 
@@ -139,7 +139,7 @@
      :precision precision :trial (:record result)
      :certificate (select-keys (:certificate result) [:run :reads-as :delta])}))
 
-(defn- without-record
+(defn without-record
   "SelectionLiveInputs.Failure outside the domain of SelectionExplanation."
   [stage refusal data]
   (assoc data :explanation? false :stage stage :refusal refusal))
@@ -202,7 +202,7 @@
        (every? rational? [(:lo box) (:hi box)])
        (<= 0 (- (:hi box) (:lo box)) tolerance)))
 
-(defn- meets?
+(defn meets?
   [a b tolerance]
   (and (interval? a tolerance) (interval? b tolerance)
        (<= (:lo a) (:hi b)) (<= (:lo b) (:hi a))))
@@ -218,16 +218,16 @@
          (or (nil? (:trial record))
              (= (vec (repeat (count (:rows record)) 1)) (mapv :value weights))))))
 
-(defn- score-match? [a b tolerance]
+(defn score-match? [a b tolerance]
   (if (map? b) (meets? a b tolerance) (= a b)))
 
-(defn- list-match? [a b match?]
+(defn list-match? [a b match?]
   (if (nil? b)
     (nil? a)
     (and (vector? a) (= (count a) (count b))
          (every? true? (map match? a b)))))
 
-(defn- rows-match? [a b tolerance]
+(defn rows-match? [a b tolerance]
   (list-match? a b
                (fn [x y]
                  (and (map? x) (= (dissoc x :risk :g) (dissoc y :risk :g))
@@ -235,16 +235,16 @@
                       (score-match? (:risk x) (:risk y) tolerance)
                       (score-match? (:g x) (:g y) tolerance)))))
 
-(defn- comparison-match? [a b tolerance]
+(defn comparison-match? [a b tolerance]
   (if (nil? b)
     (nil? a)
     (and (map? a) (= (dissoc a :masses) (dissoc b :masses))
          (list-match? (:masses a) (:masses b) #(meets? %1 %2 tolerance)))))
 
-(defn- ranking-match? [a b tolerance]
+(defn ranking-match? [a b tolerance]
   (if (nil? b)
     (nil? a)
-    (and (vector? a) (= 5 (count a)) (= (pop a) (pop b))
+    (and (vector? a) (= (count b) (count a)) (= (pop a) (pop b))
          (list-match? (peek a) (peek b)
                       (fn [x y]
                         (and (vector? x) (= 2 (count x)) (= (first x) (first y))
