@@ -77,4 +77,24 @@
  futon2.aif.trial-outcome-test/a-trial-click-carries-the-selected-mission-source
  futon2.aif.trial-outcome-test/stop-and-tie-carry-their-outcomes
  futon2.aif.trial-outcome-test/a-deferred-click-t-carries-its-outcome-and-writes-nothing
- "scripts/run_wm_runner_seam_gate.sh"]
+ "scripts/run_wm_runner_seam_gate.sh"
+ futon2.aif.full-loop-runner/retained-author-job
+ futon2.aif.full-loop-runner/guardrail-continuation-prompt
+ futon2.aif.full-loop-runner/guardrail-continuation-round
+ futon2.aif.full-loop-runner/author-response-correction-failure!
+ futon2.aif.full-loop-runner/author-response-correction-prompt
+ futon2.aif.full-loop-runner/author-response-correction-loop
+ futon2.aif.full-loop-runner/default-unmeasured-claim-corrections
+ futon2.aif.full-loop-runner/unmeasured-claim-correction-failure!
+ futon2.aif.full-loop-runner/unmeasured-claim-terminal-refusal!
+ futon2.aif.full-loop-runner/unmeasured-claim-correction-prompt
+ futon2.aif.full-loop-runner/unmeasured-claim-correction-loop
+ futon2.aif.full-loop-runner/unmeasured-claim-correction-state
+ futon2.aif.full-loop-runner/claimed-commit-cites-target
+ futon2.aif.full-loop-runner/review-already-satisfied-claim!
+ futon2.aif.full-loop-runner/claim-measured?
+ futon2.aif.full-loop-runner/claim-mode-observation
+ futon2.aif.full-loop-runner/review-cited-already-satisfied-claim!
+ futon2.aif.author-claim-cites-target-test
+ futon2.aif.author-response-correction-test
+ futon2.aif.guardrail-continuation-test]
