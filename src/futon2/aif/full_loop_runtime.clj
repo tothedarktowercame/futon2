@@ -3,6 +3,7 @@
   (:require [futon2.data-paths :as data-paths]
             [cheshire.core :as json]
             [futon2.aif.wm.cascade-patch-delivery :as patch-delivery]
+            [futon2.aif.wm.entry-choice :as entry-choice]
             [futon2.aif.wm.delivery-failure-evidence :as delivery-evidence]
             [futon2.aif.wm.cascade-capability-dispatch :as capability-dispatch]
             [clojure.edn :as edn]
@@ -2377,22 +2378,21 @@
                     :reading-reselection/state (atom {:task {:id u} :outer/selection retained})))))))))
 
 (defn- run-ordinary-opportunity-impl!
-  "Run one production opportunity with the report-backed defaults installed.
-  A caller-supplied task enters the existing task path unchanged.  Otherwise
-  the R20 outer loop selects from the newest verified missions Giraffe run.
-  Learning from click n is applied at selection n+1, when its terminal class
-  and a later Giraffe pass exist.  Items made ready are counted only after the
-  chosen task has closed; while it remains open observed gain is `:none`.
-  META injuries are arbitrated before this function."
+  "DIR-1. Every ordinary attempt, including a retry, must originate in
+  this invocation's field. C3c will own the handoff from a valid choice."
   [opts]
-  ;; Outer selection contacts a seat (the operator-focus reader) before the
-  ;; runner starts, and dispatch! refuses a WM-run contact that has no run-local
-  ;; job ledger (held run 2026-11-13-dc01c06b, click wm-click-0d1dca09). Mint
-  ;; the ledger here and pass the same atom on, as :selection-timing/state is,
-  ;; so the runner records the reader's job with the rest of this click's jobs.
   (let [opts (-> (assoc opts :wm/discovery-enactment :off)
                  (update :registered-run/job-ledger
-                         #(or % (atom {:order [] :jobs {}}))))]
+                         #(or % (atom {:order [] :jobs {}}))))
+        result (entry-choice/entry-choice! opts)
+        details (select-keys result [:detail :counts :futon0-sha])]
+    {:status :refused
+     :reason (if (= :ok (:status result)) :layer-1-handoff-unbuilt :no-entry-field-choice)
+     :details details}))
+
+(defn- legacy-ordinary-selection!
+  "Retained for DIR-1 reader removal. No ordinary ingress calls this body."
+  [opts]
    (if (get-in opts [:task :id])
     (run-ordinary-opportunity-with-task!
      (let [named {:task (get-in opts [:task :id]) :entry (direct-task-entry opts)}
@@ -2718,7 +2718,7 @@
           (outer-selection-failure opts e))
         (catch Exception e
           (outer-selection-failure opts e)))
-      {:absent :no-verified-giraffe-run}))))
+      {:absent :no-verified-giraffe-run})))
 
 (defn- run-ordinary-opportunity! [opts]
   (let [opts (selection-context opts)

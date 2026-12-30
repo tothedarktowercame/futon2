@@ -14,6 +14,8 @@
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.load-identity :as load-identity]
             [futon2.aif.full-loop-runtime :as runtime]
+            [futon2.aif.wm.entry-field :as field]
+            [futon2.aif.selection-world :as world]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.outer-observation :as outer-observation]
             [futon2.aif.outer-select :as outer-select]
@@ -57,7 +59,9 @@
         forbidden (fn [& _]
                     (swap! live-calls conj :http-request)
                     (throw (AssertionError. "Live I/O forbidden in wiring tests")))]
-    (with-redefs [operator-focus/dispatch-reader!
+    (with-redefs [field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
+                  world/capture-census (constantly {})
+                  operator-focus/dispatch-reader!
                   (fn [& _]
                     (swap! live-calls conj :dispatch-reader)
                     (throw (AssertionError. "dispatch-reader! forbidden in wiring tests")))
@@ -137,39 +141,31 @@
              redefs)
       (fn [] (#'runtime/run-ordinary-opportunity! (fixture-focus-options opts))))))
 
-(deftest missing-task-selects-and-enters-existing-path
+(defn- assert-ingress-refusal [result]
+  ;; DIR-1: the ordinary attempt has no choice from this field.
+  (is (= :refused (:status result)))
+  (is (= :no-entry-field-choice (:reason result)))
+  (is (= :no-layer-1-chooser (get-in result [:details :detail])))
+  (is (nil? (:outer/selection result)))
+  (is (nil? (:refusal/disposition result))))
+
+(deftest missing-task-refused-before-selection
   (let [received (atom nil)
         result (call-ordinary
                 {:decision-as-of "2026-10-28T12:00:00Z"}
                 {#'runtime/run-ordinary-opportunity-with-task!
                  (fn [opts] (reset! received opts) {:ran true})})]
-    ;; Ordinary selection now always retains its decision. Check that additional
-    ;; result field as well as the unchanged runner payload.
-    (is (= {:ran true :selection-record (:selection-record result)} result))
+    (assert-ingress-refusal result)
+    (is (nil? @received))
     (let [pin (:selection-record result)
           text (slurp (:path pin))
           record (edn/read-string text)]
       (is (= (:sha256 pin) (identity/sha256 text)))
-      (is (= :chosen (get-in record [:selection-outcome :status]))))
-    (is (= {:id "M-selected"} (:task @received)))
-    (is (= :ready (get-in @received [:outer/selection :cascade-id])))
-    (is (= :implementation (get-in @received [:outer/selection :enactment :mode])))
-    (is (vector? (get-in @received [:outer/selection :cascade-scores])))
-    (is (= "fixture-missions-run"
-           (get-in @received [:outer/selection :giraffe/run-id])))
-    (is (nil? (get-in @received [:outer/selection :selection :candidates])))
-    ;; PC-R2' b0-1: want execution checks these against its own run and clock
-    (is (= (:run-id @received) (get-in @received [:outer/selection :run-id])))
-    (is (string? (:run-id @received)))
-    (is (inst? (java.time.Instant/parse (get-in @received [:outer/selection :completed-at]))))
-    ;; PC-R2' b0-2: the registry file the selected target was admitted from
-    (is (string? (get-in @received [:outer/selection :selected-source :path])))
-    (is (string? (get-in @received [:outer/selection :selected-source :sha256])))))
+      (is (= :refused (get-in record [:selection-outcome :status])))
+      (is (= :no-entry-field-choice (get-in record [:selection-outcome :kind])))
+      (is (= (:details result) (get-in record [:selection-outcome :detail]))))))
 
-(deftest retained-selection-carries-the-decision-instant
-  ;; item 7 step (2b-ii), commit 1: the retained selection carries the same
-  ;; string the focus read and the observation were given; it is retained in
-  ;; the selection record and is not covered by the enactment pin
+(deftest refusal-precedes-focus-and-observation
   (let [as-of "2026-10-28T12:34:56Z"
         received (atom nil)
         focus-as-of (atom ::unset)
@@ -184,18 +180,13 @@
                  (fn [o] (reset! observation-as-of (:decision-as-of o)) (observe o))
                  #'runtime/run-ordinary-opportunity-with-task!
                  (fn [opts] (reset! received opts) {:ran true})})
-        retained (:outer/selection @received)
         record (edn/read-string (slurp (get-in result [:selection-record :path])))]
-    (is (= as-of @focus-as-of))
-    (is (= as-of @observation-as-of))
-    (is (= as-of (:decision-as-of retained)))
-    (is (= as-of (get-in record [:outer/selection :decision-as-of]))
-        "the selection record retains the instant")
-    (is (= (outer-select/enactment-selection-sha retained)
-           (outer-select/enactment-selection-sha (dissoc retained :decision-as-of)))
-        "the enactment pin does not digest the instant")))
+    (assert-ingress-refusal result)
+    (is (= ::unset @focus-as-of @observation-as-of))
+    (is (nil? @received))
+    (is (= (:details result) (get-in record [:selection-outcome :detail])))))
 
-(deftest find-out-selection-retains-discovery-mode-at-runner-seam
+(deftest discovery-mode-refused-before-runner
   (let [received (atom nil)
         discovery (assoc makeup
                          :cascades [{:id :find-out-before-building
@@ -204,21 +195,16 @@
                                      :patterns ["test"]
                                      :steps [{:status-gate :undetermined}]}]
                          :enactment-modes {:find-out-before-building :discovery
-                                           :discovery-companion :discovery})]
-    (call-ordinary
+                                           :discovery-companion :discovery})
+        result (call-ordinary
      {:decision-as-of "2026-10-28T12:00:00Z"}
      {#'outer-state/load-makeup (fn [_] discovery)
       #'runtime/run-ordinary-opportunity-with-task!
-      (fn [opts] (reset! received opts) {:ran true})})
-    (is (= {:mode :discovery
-            :outer-cascade-id :find-out-before-building}
-           (select-keys (get-in @received [:outer/selection :enactment])
-                        [:mode :outer-cascade-id])))
-    (is (= :off (:wm/discovery-enactment @received)))
-    (is (= "M-selected"
-           (get-in @received [:outer/selection :selection :selected :target])))))
+      (fn [opts] (reset! received opts) {:ran true})})]
+    (assert-ingress-refusal result)
+    (is (nil? @received))))
 
-(deftest supplied-task-bypasses-selection
+(deftest supplied-task-refused-at-ingress
   (let [received (atom nil)
         opts {:task {:id "M-caller"}}
         result (with-redefs-fn
@@ -226,20 +212,20 @@
                   #'runtime/run-ordinary-opportunity-with-task!
                   (fn [x] (reset! received x) {:ran true})}
                  (fn [] (#'runtime/run-ordinary-opportunity! opts)))]
-    (is (= {:ran true} (dissoc result :selection-record)))
-    (is (= opts (select-keys @received (keys opts))))))
+    (assert-ingress-refusal result)
+    (is (nil? @received))))
 
-(deftest no-verified-run-is-typed-absent
+(deftest refusal-precedes-giraffe-lookup
   (let [called? (atom false)
         result (with-redefs-fn
                  {#'runtime/find-giraffe-run (constantly nil)
                   #'runtime/run-ordinary-opportunity-with-task!
                   (fn [_] (reset! called? true))}
                  (fn [] (#'runtime/run-ordinary-opportunity! {})))]
-    (is (= {:absent :no-verified-giraffe-run} (dissoc result :selection-record)))
+    (assert-ingress-refusal result)
     (is (false? @called?))))
 
-(deftest empty-chosen-cascade-retains-typed-abstention
+(deftest refusal-precedes-empty-cascade-abstention
   (let [called? (atom false)
         gates-out (assoc makeup :cascades
                          [{:id :none :patterns ["test"]
@@ -253,20 +239,7 @@
                           :focus "WM" :relation (fn [_ _] :associated)})
                  #'runtime/run-ordinary-opportunity-with-task!
                  (fn [_] (reset! called? true))})]
-    (is (= :no-task-selected (:absent result)))
-    (is (= {:status :abstained :case :all-policies-predict-stopping}
-           (get-in result [:outer/selection :outcome])))
-    (is (= :debugger-error (get-in result [:refusal/disposition :disposition])))
-    ;; The case names the real cause (was :work-exhausted for every no-task
-    ;; outcome); the evidence kind stays :work-exhausted.
-    (is (= :all-policies-predict-stopping (get-in result [:refusal/disposition :case])))
-    (is (= :work-exhausted (get-in result [:refusal/disposition :evidence :kind])))
-    (is (= :debugger-error
-           (get-in result [:outer/selection :refusal/disposition :disposition])))
-    (is (= :debugger-error
-           (get-in (edn/read-string (slurp (get-in result [:selection-record :path])))
-                   [:outer/selection :refusal/disposition :disposition])))
-    (is (= [:none] (get-in result [:outer/selection :stopping-equivalent 0 :members])))
+    (assert-ingress-refusal result)
     (is (false? @called?))))
 
 (deftest no-target-disposition-is-checked-against-the-retained-admitted-field
@@ -294,8 +267,7 @@
 ;; stoppingWins_with_work_is_debuggerError.
 
 (defn- no-task-call
-  "Drive select's real no-task outcome for MAKEUP-CASCADES and OBSERVATION
-  through run-ordinary-opportunity!."
+  "Supply the old no-task inputs to ordinary ingress."
   [extra-makeup observation]
   (let [called? (atom false)
         result (call-ordinary
@@ -315,37 +287,18 @@
            "M-unknown" {:status :ready :unblocks 0 :cone 0}}
    :focus "WM" :relation (fn [_ _] :focus)})
 
-(deftest eq11-tie-on-a-populated-field-is-a-debugger-error-not-work-exhausted
+(deftest refusal-precedes-eq11-tie
   (let [[result called?]
         (no-task-call {:cascades [{:id :a :patterns ["test"]
                                    :steps [{:gate #(= "M-selected" (:target %))}]}
                                   {:id :b :patterns ["test"]
                                    :steps [{:gate #(= "M-unknown" (:target %))}]}]
                        :enactment-modes {:a :implementation :b :implementation}}
-                      tie-observation)
-        disposition (:refusal/disposition result)]
-    (is (= :no-task-selected (:absent result)))
-    (is (= :eq11-tie (get-in result [:outer/selection :outcome :case])))
-    (is (= :tie (get-in result [:outer/selection :policy-posterior :action :abstain])))
-    (is (seq (get-in result [:outer/selection :outer-field/admitted])) "populated field")
-    (is (= :debugger-error (:disposition disposition)))
-    (is (= :eq11-tie (:case disposition)))
-    (is (not= :work-exhausted (:case disposition)))
-    (is (not= :work-exhausted (get-in disposition [:evidence :kind])))
-    (is (= #{"M-selected" "M-unknown"} (set (get-in disposition [:evidence :tasks]))))
-    (is (= :eq11-tie
-           (get-in (edn/read-string {:default tagged-literal}
-                                    (slurp (get-in result [:selection-record :path])))
-                   [:outer/selection :refusal/disposition :case])))
+                      tie-observation)]
+    (assert-ingress-refusal result)
     (is (false? called?))))
 
-(deftest eq11-stopping-on-a-populated-field-is-a-debugger-error
-  ;; Under the scorer's fixed C (stop-the-line tied lowest with :unrelated,
-  ;; cascade-shape-g/terminal-class-preference) and a one-hot A, no task's G
-  ;; exceeds stopping's, so no fixture menu puts eq. 11's mass on stopping.
-  ;; The seam: the real policy-posterior-choice, handed a stopping G far
-  ;; below the task's; select's own :eq11-stopping branch and the runtime
-  ;; then run unchanged.
+(deftest refusal-precedes-eq11-stopping
   (let [real-choice outer-select/policy-posterior-choice
         [result called?]
         (with-redefs [outer-select/policy-posterior-choice
@@ -356,15 +309,8 @@
                          :enactment-modes {:a :implementation}}
                         (assoc tie-observation
                                :field [{:target "M-selected" :reach 1/2 :reach-source :default-reach}]
-                               :facts {"M-selected" {:status :ready :unblocks 0 :cone 0}})))
-        disposition (:refusal/disposition result)]
-    (is (= :no-task-selected (:absent result)))
-    (is (= :eq11-stopping (get-in result [:outer/selection :outcome :case])))
-    (is (= :stop (get-in result [:outer/selection :policy-posterior :action :task])))
-    (is (seq (get-in result [:outer/selection :outer-field/admitted])) "populated field")
-    (is (= :debugger-error (:disposition disposition)))
-    (is (= :eq11-stopping (:case disposition)))
-    (is (= :work-exhausted (get-in disposition [:evidence :kind])))
+                               :facts {"M-selected" {:status :ready :unblocks 0 :cone 0}})))]
+    (assert-ingress-refusal result)
     (is (false? called?))))
 
 (deftest no-task-disposition-by-cause
@@ -419,9 +365,7 @@
     (assert (seq form) (str constant " not readable from the supervisor"))
     (shell/sh "bb" "-e" form path)))
 
-(deftest legal-terminal-exclusions-make-work-exhaustion-reachable
-  ;; RefusalLegality.legal_terminals_bounded: once every member of the scored
-  ;; field has a recorded legal-terminal exclusion, selection reaches L1.
+(deftest refusal-precedes-legal-terminal-exclusions
   (let [sha "fixture-sha"
         digest (identity/digest {:mission-source-sha256 sha})
         rows (mapv (fn [target]
@@ -443,32 +387,17 @@
                  #'effective-run-history/index-rows (fn [_] rows)
                  #'runtime/run-ordinary-opportunity-with-task!
                  (fn [_] (throw (AssertionError. "empty field must not run a task")))})
-        retained (:outer/selection result)
         record-path (get-in result [:selection-record :path])
         record (edn/read-string (slurp record-path))
         supervisor-check (supervisor-predicate "_WORK_EXHAUSTED_EDN" record-path)
         supervisor-claim (supervisor-predicate "_CLAIMS_WORK_EXHAUSTED_EDN" record-path)]
-    (is (= :no-task-selected (:absent result)))
-    (is (= [] (:outer-field/admitted retained)))
-    (is (= #{"M-ready" "M-unknown"}
-           (set (map :target (:outer-field/excluded retained)))))
-    (is (every? #(= :c1-already-satisfied (:reason %))
-                (:outer-field/excluded retained)))
-    (is (= :loop-stop (get-in result [:refusal/disposition :disposition])))
-    (is (= {:status :abstained :case :empty-field}
-           (:selection-outcome record)))
-    (is (= :loop-stop
-           (get-in record [:outer/selection :refusal/disposition :disposition])))
+    (assert-ingress-refusal result)
+    (is (= :no-entry-field-choice (get-in record [:selection-outcome :kind])))
     (is (= 0 (:exit supervisor-check)))
-    (is (= "true\n" (:out supervisor-check)))
-    (is (= "true\n" (:out supervisor-claim)))))
+    (is (= "false\n" (:out supervisor-check)))
+    (is (= "false\n" (:out supervisor-claim)))))
 
-(deftest exhausted-registry-empty-field-reaches-work-exhaustion
-  ;; H-wm-ladder-lucy-handoff-2026-11-13 package 2 (click 5): every member of
-  ;; the pinned scope is DONE or gated on the operator, so the registry
-  ;; enumerates nothing and selection refuses :outer-score/no-admitted-tasks
-  ;; with no exclusion rows at all. That arrival must reach the typed
-  ;; :work-exhausted loop stop, not a debugger fault the repair seat is asked
+(deftest refusal-precedes-empty-registry-disposition
   ;; to make go away.
   (let [result (call-ordinary
                 {:decision-as-of "2026-10-28T12:00:00Z"}
@@ -485,18 +414,10 @@
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] [])
                  #'runtime/run-ordinary-opportunity-with-task!
-                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})
-        retained (:outer/selection result)]
-    (is (= :no-task-selected (:absent result)))
-    (is (= [] (:outer-field/admitted retained)))
-    ;; The case names the cause (the empty field); the evidence kind is
-    ;; still :work-exhausted, the kind loop-stop-legal? checks.
-    (is (= :empty-field (get-in result [:refusal/disposition :case])))
-    (is (= :work-exhausted (get-in result [:refusal/disposition :evidence :kind])))
-    (is (= :loop-stop (get-in result [:refusal/disposition :disposition])))))
+                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})]
+    (assert-ingress-refusal result)))
 
-(deftest c3-legal-terminal-exclusion-makes-work-exhaustion-reachable
-  ;; RefusalLegality.legal_terminal_excludes / legal_terminals_bounded: a
+(deftest refusal-precedes-c3-terminal-exclusion
   ;; current C3 exclusion removes the last scored target and reaches L1.
   (let [sha "fixture-sha"
         digest (identity/digest {:mission-source-sha256 sha})
@@ -520,15 +441,8 @@
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] rows)
                  #'runtime/run-ordinary-opportunity-with-task!
-                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})
-        retained (:outer/selection result)]
-    (is (= :no-task-selected (:absent result)))
-    (is (= [] (:outer-field/admitted retained)))
-    (is (= #{{:target "M-ready" :reason :c3-harm-declined}
-             {:target "M-unknown" :reason :c3-harm-declined}}
-           (set (map #(select-keys % [:target :reason])
-                     (:outer-field/excluded retained)))))
-    (is (= :loop-stop (get-in result [:refusal/disposition :disposition])))))
+                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})]
+    (assert-ingress-refusal result)))
 
 (deftest legal-empty-field-does-not-hold-an-attached-debugger
   (let [awaited (atom 0)
@@ -550,7 +464,7 @@
                  #'debugger/attached? (constantly true)
                  #'debugger/await-restart! (fn [& _] (swap! awaited inc) {:action :abort})})]
     (is (zero? @awaited))
-    (is (= :loop-stop (get-in result [:refusal/disposition :disposition])))))
+    (assert-ingress-refusal result)))
 
 (deftest defect-exclusion-does-not-become-work-exhaustion
   (let [sha "fixture-sha"
@@ -569,9 +483,7 @@
                           :mission-source-sha256-by-target {"M-ready" sha}
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] [row])})]
-    (is (= :outer-selection-refused (:absent result)) (pr-str result))
-    (is (= :outer-score/no-admitted-tasks (:reason result)) (pr-str result))
-    (is (not= :loop-stop (get-in result [:refusal/disposition :disposition])))))
+    (assert-ingress-refusal result)))
 
 (defn- record-files [dir]
   (filter #(and (.isFile %)
@@ -717,7 +629,7 @@
     (is (nil? (:task @carrier)))
     (is (zero? @writes))))
 
-(deftest scoring-refusal-retains-the-computed-learning-status
+(deftest refusal-precedes-outer-learning
   (doseq [status [:none :applied :deferred]]
     (let [dir (temp-dir)
           learning {:status status :reason :fixture :receipt {:run-id "previous"}
@@ -732,13 +644,11 @@
                                                    {:kind :pick-not-below-abstention
                                                     :selection-evidence {:classes []}})))})
           retained (edn/read-string (slurp (get-in result [:selection-record :path])))]
+      (assert-ingress-refusal result)
       (is (= :refused (get-in retained [:selection-outcome :status])))
-      (is (= (dissoc learning :state) (get-in retained [:outer/selection :outer/learning]))))))
+      (is (nil? (get-in retained [:outer/selection :outer/learning]))))))
 
-(deftest the-registry-throw-ends-in-the-outer-selection
-  ;; item 16: where the eighth flight's throw lands today. The registry load
-  ;; (mission_registry.clj, load-missions-from-substrate) runs inside
-  ;; outer-observation, before the runner; its bare :kind names the absence.
+(deftest refusal-precedes-outer-registry-throw
   (let [result (call-ordinary
                 {:decision-as-of "2026-10-28T12:00:00Z"}
                 {#'outer-observation/outer-observation
@@ -748,9 +658,7 @@
                                    (java.net.ConnectException. "Connection refused"))))
                  #'runtime/run-ordinary-opportunity-with-task!
                  (fn [_] (throw (ex-info "the runner must not run" {})))})]
-    (is (= :outer-selection-refused (:absent result)) (pr-str result))
-    (is (= :substrate-unreachable (:reason result)))
-    (is (= {} (:details result)) "outer-selection-refusal reads only the ex-data")))
+    (assert-ingress-refusal result)))
 
 (deftest plain-outer-selection-exception-retains-incident-evidence
   (let [result (#'runtime/outer-selection-refusal
