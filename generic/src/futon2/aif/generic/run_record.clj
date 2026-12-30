@@ -522,6 +522,49 @@
            (into result (concat f-errors state-errors))))))
    [] (range (count (:policy left)))))
 
+(defn- soft-matrix? [matrix states width]
+  (and (vector? matrix) (= states (count matrix))
+       (every? #(and (vector? %) (= width (count %)) (every? exact-rational? %))
+               matrix)))
+
+(defn- soft-state-error [n tolerance xi active kernel logs likelihood]
+  ;; QSoftLik is a disjunction per state. In the zero branch no logarithm
+  ;; is read, even for the other weighted coordinates of the same state.
+  (if (some #(zero? (kernel %)) active)
+    (when-not (zero? likelihood) {:part :soft-weighted-zero})
+    (if-let [omega (first (remove #(and (pos? (kernel %))
+                                        (:valid (logcert/log-cert? n tolerance (logs %) (kernel %))))
+                                 active))]
+      {:part :soft-kernel-log :omega omega}
+      (let [weighted (reduce + 0 (map #(* (xi %) (logs %)) active))]
+        (when-not (:valid (logcert/log-cert? n tolerance weighted likelihood))
+          {:part :soft-likelihood-log})))))
+
+(defn- soft-likelihood-error
+  "RationalCheckSoft.lean:335–341,421–424. QBeliefSoft uses the record's
+  depth and exactly delta/12 for both LogCert checks. Stored search budgets
+  are diagnostics only. QBeliefRcv ignores the outcome vector :l."
+  [{:keys [K xi logK likelihood] :as received} delta n]
+  (let [missing (filterv #(nil? (get received %)) [:K :xi :logK])
+        states (count likelihood)]
+    (cond
+      (seq missing) {:part :soft-receipt-incomplete :missing missing}
+      (not (<= 0 delta 1)) {:part :soft-delta-range}
+      (not (and (int? n) (>= n 0))) {:part :soft-depth}
+      (not (and (vector? xi) (every? exact-rational? xi))) {:part :soft-xi-shape}
+      (some neg? xi) {:part :soft-xi-negative}
+      (> (reduce + 0 xi) 2) {:part :soft-xi-total}
+      (not (soft-matrix? K states (count xi))) {:part :soft-kernel-shape}
+      (not (soft-matrix? logK states (count xi))) {:part :soft-logK-shape}
+      :else
+      (let [active (keep-indexed (fn [omega weight] (when (pos? weight) omega)) xi)
+            tolerance (/ delta 12)]
+        (some (fn [s]
+                (when-let [error (soft-state-error n tolerance xi active (K s)
+                                                   (logK s) (likelihood s))]
+                  (assoc error :state s)))
+              (range states))))))
+
 (defn soft-record-errors
   "Bind the step's likelihood to the received message before any
   arithmetic. A soft step cannot be replayed as a hard observation."
@@ -535,7 +578,7 @@
           (cond
             (not (and (= :soft (:kind received)) (= :soft (:received-kind step))))
             {:part :soft-kind :t t}
-            (model/soft-error received (count (:D step)))
+            (model/soft-error (select-keys received [:kind :likelihood]) (count (:D step)))
             {:part :invalid-soft-likelihood :t t}
             (not= (:likelihood received) (:likelihood step))
             {:part :soft-likelihood-mismatch :t t}))))
@@ -571,7 +614,11 @@
                                       (when (not= (:obs step) (:value received))
                                         [{:part :received_obs :t t}])
                                       (:errors (rollout/check-belief-valid step delta)))
-                               :soft (:errors (rollout/check-belief-valid step delta))
+                               ;; QBeliefSoft checks both the belief at delta and the
+                               ;; receipt at delta/12, independently of first-state replay.
+                               :soft (let [error (soft-likelihood-error received delta (:n record))]
+                                       (cond-> (:errors (rollout/check-belief-valid step delta))
+                                         error (conj (assoc error :t t))))
                                :nothing (:errors (rollout/check-belief-nothing step delta))
                                ;; a missing rcv is reported by :rcv_iff
                                nil []
