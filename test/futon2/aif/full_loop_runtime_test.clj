@@ -749,14 +749,25 @@
           (is (not (contains? record :cause))))))))
 
 (deftest refresh-throw-persists-supplied-stage-and-cause
-  (let [details {:kind :mission-substrate-freshness-unestablished :scanned 1}
+  (let [raw {:kind :mission-substrate-freshness-unestablished
+             :scanned 12
+             :stale (mapv (fn [n] {:id (str "M-" n) :expected {:sha256 "raw-row"}})
+                          (range 8))
+             :errors [{:id "M-9" :error "raw-error"} {:id "M-10" :error "raw-error"}]}
+        expected {:kind :mission-substrate-freshness-unestablished
+                  :scanned 12 :stale-count 8 :error-count 2
+                  :stale-ids ["M-0" "M-1" "M-2" "M-3" "M-4"]}
         message "Registry revision changed"
         {:keys [result outcome receipt content]}
-        (persisted-ingress #(throw (ex-info message details)) entry-choice/layer-1-choice)]
+        (persisted-ingress #(throw (ex-info message raw)) entry-choice/layer-1-choice)
+        decision (selection-record/read-reference (:selection-record result))]
     (is (= :refused (:status result) (:status outcome)))
     (is (= :mission-substrate-freshness-unestablished
            (:reason result) (:kind outcome) (:failure-kind receipt)))
-    (is (= details (:details result) (:detail outcome)))
+    (is (= expected (:details result) (:detail outcome)
+           (get-in decision [:outer/selection :failure-evidence])))
+    (is (not (str/includes? (pr-str decision) "raw-row")))
+    (is (not (str/includes? (pr-str decision) "raw-error")))
     (is (str/includes? content (str "Cause: " message)))
     (doseq [record [result outcome receipt]]
       (is (= :threw (:refusal-case record)))
