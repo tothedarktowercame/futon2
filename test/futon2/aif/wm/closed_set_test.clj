@@ -8,7 +8,8 @@
             [clojure.tools.reader.reader-types :as rt]))
 
 (def entries
-  '[futon2.aif.wm.entry-choice
+  '[futon2.aif.wm.benefit-observations
+    futon2.aif.wm.entry-choice
     futon2.aif.wm.entry-field
     futon2.aif.wm.mission-choice
     futon2.aif.wm.mission-menu
@@ -83,6 +84,8 @@
     (letfn [(dependency! [lib]
               (cond
                 (root lib) (swap! deps conj lib)
+                ;; The JSONL reader uses the same JSON library as the WM snapshot reader.
+                (and (= from 'futon2.aif.wm.benefit-observations) (= lib 'cheshire.core)) nil
                 (or (platform? lib) (classes lib)) nil
                 :else (fail! :outside-namespace lib)))
             (var! [sym]

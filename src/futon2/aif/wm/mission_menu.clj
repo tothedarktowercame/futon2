@@ -28,6 +28,11 @@
 (defn- id-key [^String id]
   (.toArray (.codePoints id)))
 
+(defn sort-ids
+  "SelectionMissionField.ids in Lean String order."
+  [ids]
+  (sort-by id-key lexicographic ids))
+
 (defn sorted
   "SelectionMissionField.sorted. Lean String order follows Unicode code points."
   [rows]
@@ -53,7 +58,7 @@
   "SelectionMissionField.dispose. Return the sorted ledger or a named refusal."
   [{:keys [candidates sources]} rows stated]
   (let [ordered (sorted rows)
-        published (sort-by id-key lexicographic candidates)
+        published (sort-ids candidates)
         refusal (check published (mapv :id ordered))]
     (if refusal
       {:refusal refusal}

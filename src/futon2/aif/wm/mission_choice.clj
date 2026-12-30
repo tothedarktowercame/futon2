@@ -87,22 +87,25 @@
   (if belief (below-mass belief) 1))
 
 (defn read-at
-  "SelectionMissionReading.readAt and Refusal."
+  "SelectionMissionReading.readAt and Refusal. A single-link decoder can
+   return a named refusal in place of its observation list."
   [{:keys [store observations kernel promised]} kind]
   (let [[form b] (when (vector? kind) kind)]
     (cond
       (= kind :none) {:origin :unlinked :belief nil :members []}
       (= form :set) {:origin :set :belief uniform :members b}
       (= form :single)
-      (let [saved (store b)
-            records (observations b)
-            base (or saved uniform)]
-        (cond
-          (and (promised b) (nil? saved)) {:refusal [:unreadable b]}
-          (empty? records) {:origin (if saved :stored :prior) :belief base :members [b]}
-          :else (if-let [belief (update-belief base kernel records)]
-                  {:origin [:updated (count records)] :belief belief :members [b]}
-                  {:refusal [:impossible b]}))))))
+      (let [records (observations b)]
+        (if (:refusal records)
+          records
+          (let [saved (store b)
+                base (or saved uniform)]
+            (cond
+              (and (promised b) (nil? saved)) {:refusal [:unreadable b]}
+              (empty? records) {:origin (if saved :stored :prior) :belief base :members [b]}
+              :else (if-let [belief (update-belief base kernel records)]
+                      {:origin [:updated (count records)] :belief belief :members [b]}
+                      {:refusal [:impossible b]}))))))))
 
 (defn read-row
   "SelectionMissionReading.readRow."
