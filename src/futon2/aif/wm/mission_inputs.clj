@@ -47,7 +47,8 @@
            :value 0}
    :temperature {:reason "No live temperature. SelectionLiveInputs.massOrder preserves the winner."
                  :value 1}
-   :budget {:reason "Pending the unit 18 work bound." :value 74943}
+   :budget {:reason "Ruled 2026-12-30 on SelectionSurvivors.work. It does not bound the class trial's time."
+            :value 1000000}
    :started {:reason "A start is provisionally a pending report under the 3/4 kernel."}})
 
 (defn- refuse! [cause]

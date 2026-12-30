@@ -94,7 +94,7 @@
         g (get-in record [:rows 0 :g])]
     (is (= [2 1 0 0 0 2 0] (:counts record)))
     (is (= 42 (:work record)))
-    (is (= 74943 (:budget record)))
+    (is (= 1000000 (:budget record)))
     (is (= [1 [0]] (get-in record [:outcome :alternative])))
     (is (<= (:lo g) 77374538524087/100000000000000 (:hi g)))
     (is (< (- (:hi g) (:lo g)) 1/1000000000))
