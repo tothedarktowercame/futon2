@@ -154,7 +154,7 @@
         columns (update-keys (:columns decision) first)]
     (counts/learned columns hole (:index checked))))
 
-(defn- finish-chain [chain pin handed]
+(defn- finish-chain [chain pin handed outcome]
   (let [{:keys [snapshot decision dispatch checked write]} chain
         seen (:observation checked)
         after (if write
@@ -171,11 +171,9 @@
         result (merge chain effect)
         valid? (if failed-hole (no-verdict-ok? result) (enaction-ok? effect))]
     (if valid?
-      (let [outcome (step/observe-and-finish decision checked)
-            carried (assoc result :counts (learned-counts decision checked))
-            finished (if (:record outcome)
-                       (assoc carried :finish (:record outcome) :enacted (:enacted outcome))
-                       (assoc carried :finish outcome))]
+      (let [finished (assoc result :counts (learned-counts decision checked)
+                            :finish (:record outcome) :enacted (:enacted outcome)
+                            :verdict (:verdict outcome) :certificate (:certificate outcome))]
         (if seen
           (let [row (candidates/target snapshot pin (first (:unit dispatch)))]
             (assoc finished :claim (claim/claim-posterior (:belief row) checked)))
@@ -220,13 +218,16 @@
         (cond
           (= :refused (:status checked)) (merge result checked)
           :else
-          (let [{:keys [write commit] :as outcome} (write/write-step! before pin bound checked
-                                                                     record-text at catalogue)
-                result (merge result outcome)]
-            (cond
-              (= :refused (:status write)) (merge result (select-keys write [:status :reason]))
-              (= :refused (:status commit)) (merge result (select-keys commit [:status :reason]))
-              :else (finish-chain result pin handed)))))))))
+          (let [outcome (step/observe-and-finish decision checked)]
+            (if (= :refused (:status outcome))
+              (merge result outcome)
+              (let [{:keys [write commit] :as publication}
+                    (write/write-step! before pin bound checked record-text at catalogue)
+                    result (merge result publication)]
+                (cond
+                  (= :refused (:status write)) (merge result (select-keys write [:status :reason]))
+                  (= :refused (:status commit)) (merge result (select-keys commit [:status :reason]))
+                  :else (finish-chain result pin handed outcome)))))))))))
 
 (defn enact!
   "Require a committed P1 reading before selection. Each checked step is
