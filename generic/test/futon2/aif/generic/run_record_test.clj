@@ -577,22 +577,90 @@
                       :states [:only] :A [[1]] :B [[[1]]] :D [1])
                [1] 1/100 4 {:K [[1]] :logK [[0]] :xi [1] :l [1]}))
 
-(deftest q-one-step-wrong-kernel
-  ;; RationalCheckTrial.lean:828–840,865–869 QOneStep.check_soft/check_softWrong.
-  (let [record (one-state-record)
-        wrong (assoc-in record [:rcv 0 :K] [[1/2]])]
-    ;; The old receipt had only the likelihood, even for the wrong kernel.
-    (is (= :invalid (:run (run-record/check-run-valid
-                          (update-in wrong [:rcv 0] select-keys [:kind :likelihood])))))
-    (is (= :valid (:run (run-record/check-run-valid record))))
-    (is (= :invalid (:run (run-record/check-run-valid wrong))))
-    (is (contains? (run-parts wrong) :soft-kernel-log))))
-
 (def ^:private two-state-receipt
   ;; RationalCheckTrial.lean:919–929 QSoftTwoStates.rcv.
   {:K [[1/2 1/2] [1/4 3/4]]
    :logK [[-6931/10000 -6931/10000] [-13863/10000 -2877/10000]]
    :xi [0 1] :l [1]})
+
+(defn- counted-soft-record [input counts likelihood delta n receipt]
+  ;; The engine starts with H >= 1. Transcribe the examples' H = 0 for
+  ;; the checker: one time index, an empty policy and no future rollout.
+  ;; Keeping a future slot would charge 2δl risk slack even for unit mass.
+  (let [rates (zipmap (keys counts-rates) (repeat 1))
+        record (soft-record (assoc input :counts counts :rates rates)
+                            likelihood delta n receipt)
+        step (assoc (first (:step record)) :policy [[]] :C [[1]])
+        logs (-> (first (:logs record))
+                 (assoc :logC [[0]] :logPred [[[0]]])
+                 (update :certificates
+                         (fn [certs]
+                           (filterv (fn [{:keys [path]}]
+                                      (or (= :logA (first path))
+                                          (= [:logC 0] (subvec path 0 2))))
+                                    certs))))]
+    (assoc record :delta-l 1/100 :step [step] :logs [logs]
+           :rcv [(first (:rcv record))] :smoothed [(first (:smoothed record))]
+           :testValue [(first (:testValue record))])))
+
+(deftest q-one-step-soft-admission
+  ;; RationalCheckTrial.lean:755–784,828–840,865–869
+  ;; QOneStep.check_soft and check_softWrong use the full check.
+  (let [input (assoc (first-stop-input 0)
+                     :states [:only] :A [[1]] :B [[[1]]] :D [1]
+                     :stop-test {:statistic :estimate-uncertainty :bound 0})
+        record (counted-soft-record input {:a [[1]] :c [1] :d [1] :e [1]}
+                                    [1] 1/100 4 {:K [[1]] :logK [[0]] :xi [1] :l [1]})
+        wrong (assoc-in record [:rcv 0 :K] [[1/2]])
+        full (trial/check-record record)
+        run (run-record/check-run-valid record)
+        damaged (trial/check-record (assoc-in record [:wholeCounts :aAfter 0 0] 3))]
+    (is (= [0 [0]] ((juxt :stop :testValue) record)))
+    (is (= [[[2]] [2] [2] [2]] [(get-in record [:wholeCounts :aAfter])
+                                  (get-in record [:wholeCounts :cAfter])
+                                  (:dAfter record) (:eAfter record)]))
+    (is (= :valid (:run full)) (:errors full))
+    (is (= :valid (get-in full [:counts :QCountsValid])))
+    (is (= "TrialRecord.Valid at 3δ, soft receipts checked at δ/12" (:reads-as full)))
+    (is (= "DarkTower.AIF.QTrialRecord.check_sound" (:soundness full)))
+    (is (= :valid (:run run)))
+    (is (= "TrialRecord.RunValid at 3δ (checkRun_sound), soft receipts checked at δ/12"
+           (:reads-as run)))
+    (is (= "DarkTower.AIF.QTrialRecord.checkRun_sound" (:soundness run)))
+    (is (= :invalid (get-in damaged [:counts :QCountsValid])))
+    (is (= (dissoc run :counts) (dissoc damaged :counts)))
+    (is (= :invalid (:run (trial/check-record wrong))))
+    (is (contains? (run-parts wrong) :soft-kernel-log))
+    (is (nil? (:soundness (trial/check-record wrong))))))
+
+(deftest q-soft-two-states-first-stop-admission
+  ;; RationalCheckTrial.lean:930–954,985 QSoftTwoStates.check_record.
+  ;; RationalFirstStateStop.lean:83–94 FirstStopExample.corrected/control.
+  (let [record (counted-soft-record (first-stop-input 2/5)
+                                    {:a [[1] [1]] :c [1] :d [1 1] :e [1]}
+                                    [1/2 3/4] 1/10 256 two-state-receipt)
+        record (-> record
+                   (assoc-in [:step 0 :logEvidence] [-47/100])
+                   (assoc-in [:step 0 :F 0 :value] 47/100))
+        full (trial/check-record record)
+        run (run-record/check-run-valid record)
+        damaged (trial/check-record (assoc-in record [:dAfter 0] 2))
+        control (trial/check-record (assoc-in record [:testValue 0] 0))]
+    (is (= [2/5] (:testValue record)))
+    (is (= [[7/5] [8/5]] (get-in record [:wholeCounts :aAfter])))
+    (is (= [2] (get-in record [:wholeCounts :cAfter])))
+    (is (= [7/5 8/5] (:dAfter record)))
+    (is (= [2] (:eAfter record)))
+    (is (= :valid (:run full)) (:errors full))
+    (is (= :valid (get-in full [:counts :QCountsValid])))
+    (is (= "TrialRecord.Valid at 3δ, soft receipts checked at δ/12" (:reads-as full)))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirst_sound" (:soundness full)))
+    (is (= :invalid (get-in damaged [:counts :QCountsValid])))
+    (is (= (dissoc run :counts) (dissoc damaged :counts)))
+    (is (= :invalid (:run control)))
+    (is (= [:test_value] (mapv :part (:errors control))))
+    (is (nil? (:reads-as control)))
+    (is (nil? (:soundness control)))))
 
 (defn- finish-soft [input data n]
   (let [started (trial/begin (assoc input :record-options {:n n :fuel 8}))
@@ -738,6 +806,9 @@
     (is (= :invalid (:run verdict)))
     (is (= [{:part :soft-receipt-incomplete :t 0 :missing [:K :xi :logK]}]
            (:errors verdict)))
+    (doseq [result [verdict (trial/check-record bare)]]
+      (is (nil? (:reads-as result)))
+      (is (nil? (:soundness result))))
     (doseq [field [:K :xi :logK]]
       (is (= [field] (-> (update-in record [:rcv 0] dissoc field)
                          run-record/check-run-valid :errors first :missing))))))
@@ -760,12 +831,17 @@
   (let [record (one-state-record)
         bad-kernel (assoc-in record [:rcv 0 :K] [[1/2]])
         bad-stop (assoc-in record [:testValue 0] 1/1000)]
-    (is (= "Runtime soft-evidence checks at 3δ" (:reads-as (trial/check-record record))))
-    (is (nil? (:soundness (trial/check-record record))))
-    (is (= :invalid (:run (trial/check-record bad-kernel))))
-    (is (= :invalid (:run (trial/check-record bad-stop))))
-    (is (contains? (run-parts bad-kernel) :soft-kernel-log))
-    (is (contains? (run-parts bad-stop) :test_value))
+    (is (= "RunValid at 3δ with FirstStop, soft receipts checked at δ/12"
+           (:reads-as (trial/check-record record))))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound"
+           (:soundness (trial/check-record record))))
+    (doseq [[bad expected] [[bad-kernel #{:soft-kernel-log}]
+                            [bad-stop #{:test_value :test_met}]]]
+      (let [verdict (trial/check-record bad)]
+        (is (= :invalid (:run verdict)))
+        (is (= expected (set (map :part (:errors verdict)))))
+        (is (nil? (:reads-as verdict)))
+        (is (nil? (:soundness verdict)))))
     (is (= #{:test_value :test_met :soft-kernel-log}
            (run-parts (assoc-in bad-kernel [:testValue 0] 1/1000))))))
 
@@ -793,8 +869,10 @@
     (is (contains? (run-parts reused) :test_value))
     (is (= [0 [1/2 nil]] ((juxt :stop :testValue) early)))
     (is (= :valid (:run (trial/check-record early))))
-    (is (= "Runtime soft-evidence checks at 3δ" (:reads-as (trial/check-record two))))
-    (is (nil? (:soundness (trial/check-record two))))
+    (is (= "RunValid at 3δ with FirstStop, soft receipts checked at δ/12"
+           (:reads-as (trial/check-record two))))
+    (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound"
+           (:soundness (trial/check-record two))))
     ;; Rewinding from step 1 with step 0's reset B gives [1/2 1/2].
     (let [different (assoc-in two [:step 0 :B 0] [[1 0] [1 0]])
           parts (run-parts different)]

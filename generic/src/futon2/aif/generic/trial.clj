@@ -519,10 +519,11 @@
                             :QLearn (:QLearn counts-verdict)
                             :QCountsValid (:QCountsValid counts-verdict)
                             :errors (:errors counts-verdict)}))]
-      (if (and (not-any? #(= :soft (:kind %)) (:rcv record))
-               (= :valid (:run verdict))
+      (if (and (= :valid (:run verdict))
                (= :valid (get-in verdict [:counts :QCountsValid])))
-        (assoc verdict :reads-as "TrialRecord.Valid at 3δ"
+        (assoc verdict :reads-as (str "TrialRecord.Valid at 3δ"
+                                      (when (some #(= :soft (:kind %)) (:rcv record))
+                                        ", soft receipts checked at δ/12"))
                :soundness (if (= :first-state-uncertainty (:testStatistic record))
                             "DarkTower.AIF.QTrialRecord.checkFirst_sound"
                             "DarkTower.AIF.QTrialRecord.check_sound"))
