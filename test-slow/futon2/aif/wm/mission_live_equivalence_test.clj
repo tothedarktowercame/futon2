@@ -1,6 +1,9 @@
 (ns futon2.aif.wm.mission-live-equivalence-test
   "Read-only live comparison. This namespace needs the live field, store,
-   Giraffe run and state history. Reader failures fail the test."
+   Giraffe run and state history. Reader failures fail the test.
+   The per-alternative trial takes over two minutes, so the default test
+   run leaves it out. Execute explicitly with
+     clojure -M:test:test-slow -n futon2.aif.wm.mission-live-equivalence-test"
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.benefit-observations :as obs]
