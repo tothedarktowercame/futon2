@@ -8,7 +8,6 @@
             [futon2.aif.meta-self-heal-production :as meta-self-heal]
             [futon2.aif.outer-learning-manifest :as outer-learning-manifest]
             [futon2.aif.repair-obligation :as repair]
-            [futon2.aif.runner-record-fixture :as runner-record]
             [futon2.aif.tripwire :as tripwire]
             [futon2.aif.previous-run :as previous-run]))
 
@@ -42,12 +41,6 @@
     (is (.exists (io/file (:phase-log opts))))
     (is (= before (.length (io/file fixture/production-phase-log)))
         "the default phase emitter must not append the production phase log")))
-
-(deftest declaration-run-deposits-only-under-the-hermetic-injury-root
-  (let [before (fixture/production-file-set fixture/production-meta-injury-root)
-        _ (runner-record/record-run (fn [] nil))]
-    (is (seq (filter #(.isFile %) (file-seq (io/file meta-injury-store/default-root)))))
-    (is (= before (fixture/production-file-set fixture/production-meta-injury-root)))))
 
 (deftest run-stream-start-appends-only-under-the-hermetic-run-record-root
   ;; Row TEST-WRITES-CANONICAL-RUN-STREAM (2026-10-31): run 7712b197

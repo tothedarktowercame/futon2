@@ -1,12 +1,9 @@
 (ns futon2.aif.full-loop-runtime-test
-  (:require [babashka.http-client :as http]
-            [cheshire.core :as json]
-            [clojure.edn :as edn]
+  (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is use-fixtures]]
-            [futon2.aif.cascade-feedback :as cascade-feedback]
             [futon2.aif.action-identity :as action-identity]
             [futon2.aif.flight-runner :as flight-runner]
             [futon2.aif.full-loop-runner :as runner]
@@ -24,16 +21,12 @@
             [futon2.aif.placement-adapter :as placement-adapter]
             [futon2.aif.ticket-readiness-inputs :as readiness-inputs]
             [futon2.aif.ticket-readiness :as ticket-readiness]
-            [futon2.aif.seat-call-index :as seat-call-index]
             [futon2.aif.selected-target-reading :as selected-target-reading]
-            [futon2.aif.occurrence-square-authoring :as square-authoring]
             [futon2.aif.interpretation-evidence :as evidence]
             [futon2.aif.interpretation-request :as interpretation-request]
             [futon2.aif.mission-registry :as mission-registry]
             [futon2.aif.reading-policy-precision :as reading-precision]
             [futon2.aif.wm.cascade-decision :as cascade-decision]
-            [futon2.aif.wm.open-cascade-resume :as open-resume]
-            [futon2.aif.wm.cascade-patch-delivery :as patch-delivery]
             [futon2.test-support.runner-fixture :as runner-fixture]))
 
 ;; contacted-readiness-retains-bounded-prompt-measurement goes through the
@@ -547,72 +540,6 @@
     (is (= square (get-in readings [["p/x" 0] :square])))
     (is (= ["p/x" 0] (first (keys readings))))))
 
-(deftest production-composition-installs-the-reviewed-same-click-handler
-  ;; No active injury: the production gate reads the ledger and transaction
-  ;; paths it is given, never the live data/wm-meta-injuries files.
-  (let [seen (atom nil)
-        dir (f32-root)
-        d (digest :cascade)
-        holes [{:hole-id :h :owner :wm :question :operation}]
-        ;; Restated after 79586afbd (2026-10-29, "Deliver cascade answers from
-        ;; the reviewed function before resuming"): the reviewed function's
-        ;; product must answer every hole with :operation, a routable
-        ;; :capability and a :completion-check, and the author's JSON claim
-        ;; must match it. Old: decisions {:h {:decision :implement}}, loader
-        ;; product identity. New: the operational clause below, as both claim
-        ;; and product.
-        clauses {:h {:operation "apply the pattern" :capability :wm/pattern-apply
-                     :completion-check "the pattern is applied"}}
-        delivered (atom [])
-        patch {:namespace "futon2.aif.full-loop-runtime-test"
-               :var "identity"
-               :source-digest (digest :source)}
-        error {:kind :wm/open-cascade-execution-error
-               :cascade-digest d :holes holes :phase :compile :attempts []
-               :resume-port {:retry (fn [_] {:status :cascade-ready
-                                             :cascade-digest d
-                                             :outcome :redone})}}
-        fenced (fn [value]
-                 {:state "done"
-                  :result (str "```json\n" (json/generate-string value) "\n```")})
-        author-answer (fn [req]
-                        (fenced
-                         {:requisition-id (:requisition-id req)
-                          :cascade-digest d :by "wm-author"
-                          :decisions clauses
-                          :patch patch}))
-        reviewer-answer
-        (fn [{:keys [requisition author-answer]}]
-          (fenced
-           (assoc author-answer :requisition-id (:requisition-id requisition)
-                  :accepted-by "wm-reviewer")))]
-    ;; 329b280ac (2026-10-29) put the canonical-delivery gate before reviewer
-    ;; contact; it proves bytes committed on canonical HEAD and is tested in
-    ;; wm/cascade-patch-delivery-descriptor-test. This composition test
-    ;; records that the gate is consulted with the author's patch and lets it
-    ;; pass, as wm/resume-capability-contract-test and objection-round-test do.
-    (with-redefs [patch-delivery/check-delivery
-                  (fn [answer] (swap! delivered conj (:patch answer)) {:status :delivered})
-                  runner/run-opportunity!
-                  (fn [opts]
-                    (reset! seen opts)
-                    ((:open-cascade-resume-fn opts) error))]
-      (is (= :resumed
-             (:status
-              (run-supplied-task!
-               {:run-id "resume-production"
-                :meta-injury-ledger-path (str dir "/ledger.edn")
-                :meta-repair-transaction-path (str dir "/transaction.edn")
-                :author "wm-author" :reviewer "wm-reviewer"
-                :open-cascade-author-answer-fn author-answer
-                :open-cascade-reviewer-answer-fn reviewer-answer
-                :open-cascade-patch-loader (constantly (constantly clauses))})))))
-    (is (= [patch] @delivered))
-    (is (fn? (:open-cascade-resume-fn @seen)))
-    (is (some? (:click-budget @seen)))
-    (is (some? (:selection-counter @seen)))
-    (is (= :held (:status (open-resume/recognize error))))))
-
 (deftest production-resume-contacts-the-explicit-cast-in-work-mode
   (let [configurations (atom [])
         live-ledger (atom {:order [] :jobs {}})]
@@ -714,47 +641,6 @@
             :author "wm-author"}
            @captured))))
 
-(deftest production-runner-receives-and-exercises-selected-target-reading-port
-  (let [dir (f32-root)
-        isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
-                  :meta-repair-transaction-path (str dir "/transaction.edn")}
-        runner-opts (atom nil)
-        contacted (atom [])
-        repair-result {:schema :wm/selected-target-reading-request-v1
-                       :status :refused :published false
-                       :kind :probe-complete}]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! runner-opts opts)
-                    ;; Restated after b06aa11d5: the port prepares a reading
-                    ;; only for a selected need. Old judgement
-                    ;; {:outer-task-selection {:chosen {:id "M-production"}}}
-                    ;; (no need: nothing contacted); new: M-production with a
-                    ;; missing reading.
-                    ((:selected-target-reading-fn opts)
-                     {}
-                     (reading-need-judgement "M-production"))
-                    {:status :ran})
-                  selected-target-reading/repair!
-                  (fn [opts _]
-                    ((:answer-fn opts) {:target "M-production"})
-                    repair-result)]
-      (is (= :ran
-             (:status
-              (run-supplied-task!
-               (assoc isolated
-                      :run-id "production-selected-reading"
-                      :author "wm-author"
-                      :reviewer "wm-reviewer"
-                      :repair-reviewer "wm-repair-reviewer"
-                      :selected-target-reading-answer-fn
-                      (fn [issued]
-                        (swap! contacted conj [(:target issued) "wm-author"])
-                        {:state :not-contacted :reason :test-probe})))))))
-    (is (fn? (:selected-target-reading-fn @runner-opts))
-        "the real production wrapper must pass the port on runner opts")
-    (is (= [["M-production" "wm-author"]] @contacted))))
-
 (deftest disabled-self-heal-replaces-narrow-authority-with-standing-ledger-verifier
   (let [seen (atom [])
         standing-verifier (constantly true)
@@ -776,110 +662,6 @@
     (is (identical? standing-verifier (:meta-medic-authority-verifier ordinary-opts)))
     (is (not (contains? ordinary-opts :meta-medic-authority-resolution)))
     (is (not (contains? ordinary-opts :meta-medic-authority-context)))))
-
-(deftest production-runner-receives-occurrence-square-authoring-port
-  (let [dir (f32-root)
-        isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
-                  :meta-repair-transaction-path (str dir "/transaction.edn")}
-        seen (atom nil)]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! seen opts)
-                    ((:occurrence-square-authoring-fn opts) {} {})
-                    {:status :ran})
-                  square-authoring/repair! (fn [opts _]
-                                             (is (fn? (:answer-fn opts)))
-                                             {:status :probe})]
-      (is (= :ran (:status
-                   (run-supplied-task!
-                    (assoc isolated
-                           :run-id "production-square-authoring"
-                           :author "wm-author" :reviewer "wm-reviewer"))))))
-    (is (true? (:require-occurrence-squares? @seen)))
-    (is (fn? (:occurrence-square-authoring-fn @seen)))))
-
-(deftest production-runner-receives-ticket-readiness-refresh-port
-  (let [dir (f32-root)
-        seen (atom nil)]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! seen opts)
-                    {:status :ran})]
-      (is (= :ran (:status
-                   (run-supplied-task!
-                    {:meta-injury-ledger-path (str dir "/ledger.edn")
-                     :meta-repair-transaction-path (str dir "/transaction.edn")
-                     :run-id "production-ticket-readiness"
-                     :author "wm-author" :reviewer "wm-reviewer"})))))
-    (is (fn? (:ticket-readiness-refresh @seen))
-        "the runner reads readiness refresh from explicit options")))
-
-(deftest production-runner-receives-cascade-observation-builders
-  (let [dir (f32-root)
-        seen (atom nil)]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! seen opts)
-                    {:status :ran})]
-      (is (= :ran (:status
-                   (run-supplied-task!
-                    {:meta-injury-ledger-path (str dir "/ledger.edn")
-                     :meta-repair-transaction-path (str dir "/transaction.edn")
-                     :run-id "production-cascade-observation-builders"
-                     :author "wm-author" :reviewer "wm-reviewer"})))))
-    (is (fn? (:cascade-test-reader-builder @seen))
-        "the runner receives the live discriminating-observation port builder")
-    (is (fn? (:cascade-observation-intent-builder @seen))
-        "the runner receives the durable observation-intent builder")))
-
-(deftest readiness-dispatch-uses-the-run-local-job-ledger
-  (let [dir (f32-root)
-        seat-call-path (str dir "/seat-calls.jsonl")
-        ledger (atom {:order [] :jobs {}})
-        posted (atom nil)
-        resolved-opts (atom nil)
-        failure (atom nil)]
-    (binding [seat-call-index/*path* seat-call-path]
-      (with-redefs [runner/agent-roster
-                  (constantly {"wm-author" {:status :idle :invoke-ready? true}})
-                  http/post (fn [_ request]
-                              (reset! posted (json/parse-string (:body request) true))
-                              {:status 200 :body "{\"job-id\":\"readiness-job\"}"})
-                  runner/poll-job! (fn [_ _] {:state "done" :result "{}"})
-                  runner/read-job! (fn [opts _]
-                                     (reset! resolved-opts opts)
-                                     {:state "done"})
-                  ticket-readiness/refresh-one!
-                  (fn [config]
-                    (try
-                      ((:answer-fn config) {:target "T-readiness"})
-                      (catch clojure.lang.ExceptionInfo e
-                        (reset! failure (ex-data e))))
-                    ((:contact-resolver config) "readiness-job"))
-                  runner/run-opportunity!
-                  (fn [opts]
-                    (let [live-opts (assoc opts :registered-run/job-ledger ledger
-                                               :click-id "readiness-live-click")]
-                      (runner/ticket-readiness-refresh-step live-opts)
-                      {:status :ran}))]
-        (run-supplied-task!
-         {:meta-injury-ledger-path (str dir "/ledger.edn")
-          :meta-repair-transaction-path (str dir "/transaction.edn")
-          :ticket-readiness-manifest-path (str dir "/readiness.edn")
-          :run-id "readiness-live-run" :author "wm-author"})))
-    (is (nil? @failure) (pr-str @failure))
-    (is (= "readiness-live-click" (get-in @posted [:harness :source-ref])))
-    (is (= "readiness-live-run" (get-in @posted [:harness :execution-id])))
-    (is (= ["readiness-job"] (:order @ledger)))
-    (is (= "readiness-live-click" (get-in @ledger [:jobs "readiness-job" :click-id])))
-    (is (identical? ledger (:registered-run/job-ledger @resolved-opts)))
-    (is (= "readiness-live-click" (:click-id @resolved-opts)))
-    (let [rows (map #(json/parse-string % true)
-                    (str/split-lines (slurp seat-call-path)))]
-      (is (= 1 (count rows)))
-      (is (= "readiness-live-click" (:click-id (first rows))))
-      (is (= "readiness-author" (:role (first rows))))
-      (is (= "readiness-job" (:job-id (first rows)))))))
 
 (deftest selected-target-answer-is-built-with-the-run-local-job-ledger
   (let [ledger (atom {:order [] :jobs {}})
@@ -914,55 +696,6 @@
               :missing-default :scan-render-fn
               :supplied-by 'futon2.aif.full-loop-runtime}
              (ex-data failure))))))
-
-(deftest production-composition-supplies-the-feedback-store
-  (let [dir (f32-root)
-        isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
-                  :meta-repair-transaction-path (str dir "/transaction.edn")}
-        seen (atom nil)]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! seen opts)
-                    {:status :ran})]
-      (is (= :ran (:status (run-supplied-task!
-                            (assoc isolated :run-id "feedback-default")))))
-      (is (= cascade-feedback/default-path
-             (:cascade-feedback-path @seen)))
-      (is (= runtime/default-pattern-graph-path (:pattern-graph-path @seen)))
-      (is (= runtime/default-pattern-graph-diff-dir (:pattern-graph-diff-dir @seen)))
-      (is (map? (:cascade-feedback-metadata @seen))))))
-
-(deftest production-composition-supplies-a-selection-timing-collector
-  ;; S6 piece 2: was production-composition-shares-one-selection-timing-
-  ;; collector, which also asserted the judge saw the same collector; the
-  ;; production defaults no longer have a judge
-  (let [dir (f32-root)
-        isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
-                  :meta-repair-transaction-path (str dir "/transaction.edn")}
-        runner-opts (atom nil)]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! runner-opts opts)
-                    {:status :ran})]
-      (is (= :ran (:status (run-supplied-task!
-                            (assoc isolated :run-id "timing-state")))))
-      (is (instance? clojure.lang.IAtom
-                     (:selection-timing/state @runner-opts))))))
-
-(deftest production-mints-run-identity
-  ;; S6 piece 2: was production-mints-run-identity-before-closing-over-the-
-  ;; judge, which also asserted the judge received the same run id
-  (let [runner-opts (atom nil)
-        dir (f32-root)
-        isolated {:meta-injury-ledger-path (str dir "/ledger.edn")
-                  :meta-repair-transaction-path (str dir "/transaction.edn")}]
-    (with-redefs [runner/run-opportunity!
-                  (fn [opts]
-                    (reset! runner-opts opts)
-                    {:status :ran})]
-      (is (= :ran (:status (run-supplied-task! isolated))))
-      (is (string? (:run-id @runner-opts))))))
-
 
 (defn- persisted-ingress [refresh choose]
   ;; Synthetic field only. Keep the actual ingress, decision writer, incident

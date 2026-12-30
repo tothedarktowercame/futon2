@@ -7,9 +7,9 @@
             [futon2.aif.interpretation-request :as interpretation-request]
             [futon2.aif.close-retention :as retention]
             [futon2.aif.evidence-manifest :as manifest]
-                        [futon2.aif.full-loop-runner :as runner]
+            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-cohort :as cohort]
-            [futon2.aif.full-loop-runner-test])
+            [futon2.test-support.runner-fixture :as runner-fixture])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]
            [java.time Instant]
@@ -202,7 +202,7 @@
         {:keys [manifest identity]} (admit record captured true)
         root (get-in identity [:data-root])
         prereg (str root "/cohort.edn")
-        _ (#'futon2.aif.full-loop-runner-test/tiny-target-prereg prereg)
+        _ (runner-fixture/tiny-target-prereg prereg)
         _ (spit prereg (pr-str (assoc (edn/read-string (slurp prereg)) :cohort/id :fixture)))
         _ (cohort/activate! prereg root)
         ;; Admission above retained real checkpoint files; fill the remaining
