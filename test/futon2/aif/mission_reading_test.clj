@@ -168,18 +168,6 @@
     (is (every? #(string? (:job-id %)) (:needs read)) "the need carries the answering job")
     (is (nil? (:criteria (wi/read-published s "M-bare"))))))
 
-(deftest the-loop-reads-before-it-reads-the-wants
-  (let [order (atom [])
-        f (flight/run! (f11-flight (store))
-                       {:read-fn (fn [_ _] (swap! order conj :read) {:asked [] :needs []})
-                        :ask-fn (fn [_ _ _] (swap! order conj :ask) {:asked [] :needs []})
-                        :click-fn (fn [_] (swap! order conj :click) {:click-id "c"})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly {})
-                        :max-clicks 1})]
-    (is (= [:read :ask :click] @order))
-    (is (= 1 (:before-click (first (:readings f)))))))
-
 (deftest a-checkbox-want-carries-its-task-line-as-criterion
   ;; the M-f11 plan showed the repair-024 checkbox want with no criterion, so
   ;; its interpretation request would end :no-criterion
@@ -219,53 +207,8 @@
       (is (= :valid (:status (v {:questions [question]
                                  :criteria [{:statement "notes exist" :cue {:lines [11 11] :quote "Other text."}}]})))))))
 
-(defn- unclear-flight [s]
-  (flight/start {:target "M-unclear" :chosen-because {:kind :requested}}
-                {:kind :a-exits :repo "futon2" :path "p" :store s :read-text (fn [& _] unclear-text)
-                 :observe #(contains? (:observed (observe {::t %})) ::t)} {:id "f-unclear"}))
-
 (defn- criteria-reply [m]
   (constantly (str "```edn\n" (pr-str (merge {:schema mr/criteria-schema :by "kimi-6"} m)) "\n```")))
-
-(deftest an-unclear-mission-ends-not-a-target-yet-with-its-questions
-  (let [s (store)
-        notified (atom [])
-        clicks (atom 0)
-        f (flight/run! (unclear-flight s)
-                       {:read-fn (fr/read-fn {:store s :answer-fn (answer-with (criteria-reply {:questions [question]}))
-                                              :notify! (fn [owner target prompt]
-                                                         (swap! notified conj [owner target (str/includes? prompt "Better in what respect?")])
-                                                         {:job-id "q-1"})
-                                              :caller "joe" :observe observe})
-                        :click-fn (fn [_] (swap! clicks inc) {:click-id "c"})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly {})
-                        :max-clicks 3})]
-    (is (= :not-a-target-yet (:status f)))
-    (is (zero? @clicks) "no click is spent on a mission it cannot read")
-    (is (= [["claude-3" "M-unclear" true]] @notified) "the owner the mission names is asked")
-    (is (= [{:kind :owner-question :to "claude-3" :notified true :question "Better in what respect?"}]
-           (mapv #(select-keys % [:kind :to :notified :question]) (:open-questions f))))))
-
-(deftest clear-criteria-fly-and-the-closure-names-the-open-question
-  (let [s (store)
-        reply (fn [issued]
-                (if (= :criteria (:kind issued))
-                  ((criteria-reply {:questions [question]
-                                    :criteria [{:statement "notes exist" :cue {:lines [11 11] :quote "Other text."}}]}) issued)
-                  (str "```edn\n" (pr-str {:schema mr/locator-schema
-                                           :locator {:class :C4 :repo "futon2" :sha "HEAD" :path "x" :decl "OBSERVED notes"}
-                                           :cue {:quote "Other text"} :reading "r" :by "kimi-6"}) "\n```")))
-        f (flight/run! (unclear-flight s)
-                       {:read-fn (fr/read-fn {:store s :answer-fn (answer-with reply) :observe observe})
-                        :click-fn (fn [_] {:click-id "c"})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly {})
-                        :max-clicks 1})]
-    (is (not= :not-a-target-yet (:status f)) "a clear criterion is flown")
-    (is (some #(= :owner-question (:kind %)) (:needs f)))
-    (testing "no owner-less notification: this mission names claude-3, but no notify! was given"
-      (is (every? #(false? (:notified %)) (filter #(= :owner-question (:kind %)) (:needs f)))))))
 
 (deftest a-mission-that-names-no-owner-addresses-the-caller
   (let [s (store)

@@ -101,7 +101,7 @@
                         {:id "flight-a"})
         sources {:wants {"M-test" [:hole/hcheckbox]}}
         cw (flight/click-wants f sources)
-        opts (:flight (flight/judge-opts f cw))
+        opts (assoc cw :target (:target f))
         input (construction-inputs/flight-assembly-input opts {:targets ["M-test" "M-other"]
                                               :sources {:wants {"M-test" [:hole/hcheckbox]}
                                                         :locators {"M-test" {:hole/hcheckbox {:class :C4}}}

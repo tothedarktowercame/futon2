@@ -3,11 +3,9 @@
   click's run record :repair/publication (the tick's catch-up! results, one
   per repair id) and says whether the chosen action's repair obligation
   published (:status :receipt-committed). It writes the observation; the
-  enactment record copies it, and the flight's enactment entry copies the
-  record's."
+  enactment record copies it."
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.flight :as flight]
             [futon2.aif.flight-runner :as fr])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
@@ -43,7 +41,7 @@
          ((fr/observe-publication-fn {:observation-fn (constantly {:observed true})})
           {:target "t"} {:click-id "c"}))))
 
-(deftest one-authority-the-record-and-the-flight-carry-the-same-value
+(deftest the-enactment-record-carries-the-observation
   (let [dir (str (.toFile (Files/createTempDirectory "pub" (make-array FileAttribute 0))))
         enact (fr/enact-fn {:dispatch-step! (fn [_] {:commit "c" :produced :t :check {:class :fixture}})
                             :check-fn (constantly {:observed true})
@@ -51,15 +49,8 @@
                             :fetch-run-record (constantly run-record)
                             :repair-id-fn (constantly "occ-published")
                             :record-dir dir})
-        f (flight/run! (flight/start {:target "T-repair-x" :chosen-because {:kind :requested}}
-                                     {:kind :a-exits :repo "futon2" :path "p" :read-text (fn [& _] "")}
-                                     {:id "flight-pub"})
-                       {:click-fn (constantly {:click-id "run-p" :chosen {:candidate :cand/p :precedence [:p/a]}})
-                        :enact-fn enact
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly {})
-                        :max-clicks 1})
-        entry (first (:enactments f))
+        entry (enact {:target "T-repair-x" :flight/id "flight-pub"}
+                     {:click-id "run-p" :chosen {:candidate :cand/p :precedence [:p/a]}})
         record (edn/read-string (slurp (:record-path entry)))]
     (is (true? (get-in record [:publication-observed :observed])))
-    (is (= (:publication-observed record) (:publication-observed entry)))))
+    (is (= (:publication-observed record) (get-in entry [:enactment :publication-observed])))))

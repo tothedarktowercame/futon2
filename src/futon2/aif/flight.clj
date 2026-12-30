@@ -1,19 +1,5 @@
 (ns futon2.aif.flight
-  "A flight: the clicks on one mission (or other target), ending in closure
-  (PROOF-2a, \"A flight: the clicks on one mission, ending in closure\").
-
-  The target is chosen once and stays fixed across the flight's clicks;
-  open stop-lines come first (bbae7593: repair fixes go to the front of the
-  queue). Each click's wants are the target's wants from a pluggable WANT
-  SOURCE, plus every want an earlier click left unreached, so nothing is
-  dropped between clicks. Each click records which wants it advanced
-  (false before, true after); a click that advances none is recorded as
-  :no-progress and ends the flight, because clicks carry a heavy overhead and
-  a click that moves nothing is a counterexample, not a step.
-
-  `run!` calls the injected click and observe functions; `judge-opts` reads
-  the last enactment publication through its digest-checked citation."
-  (:refer-clojure :exclude [run!])
+  "Want sources and observations for reading a flight record."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as sh]
@@ -28,9 +14,7 @@
             [futon2.aif.mission-reading :as reading]
             [futon2.aif.observation-checks :as checks]
             [futon2.aif.outcome-wants :as outcome-wants]
-            [futon2.aif.repair-proposals :as repairs]
-            [futon2.aif.state-prediction-error :as prediction-error]
-            [futon2.aif.temporal-update :as temporal-update])
+            [futon2.aif.state-prediction-error :as prediction-error])
   (:import [java.util UUID]))
 
 ;; ---------------------------------------------------------------------------
@@ -306,50 +290,8 @@
             :note "test-only want list; not read from the mission text"}})
 
 ;; ---------------------------------------------------------------------------
-;; Choosing the target
-
-(defn- concrete-repair-proposal?
-  "The flight can prioritize only the completed, lifecycle-qualified proposal
-   shape emitted by repair-proposals/supply.  In particular, a finding in an
-   old :open-obligations collection is not executable authority here."
-  [proposal]
-  (let [repair-id (:repair/id proposal)
-        target (:target proposal)]
-    (and (= :wm/cascade-proposal-v1 (:schema proposal))
-         (= :proposed (:status proposal))
-         (= :repair-finding-proposed (:origin proposal))
-         (= :T (:target-type proposal))
-         (string? repair-id) (not (str/blank? repair-id))
-         (string? target) (= target (repairs/target-id repair-id))
-         (string? (get-in proposal [:evidence :opened-at])))))
-
-(defn choose-target
-  "The flight's target.  A lifecycle-qualified repair-proposal supply may put
-   its oldest concrete actionable proposal first; otherwise REQUESTED wins.
-   The whole supplied read model is retained as selection evidence, including
-   lifecycle buckets and blocked/non-actionable records.  :open-obligations is
-   deliberately not a choice input.  Returns {:target … :chosen-because …},
-   or nil when there is neither."
-  [{:keys [repair-proposal-supply requested] :as choices}]
-  (let [supplied? (contains? choices :repair-proposal-supply)
-        supply-evidence (when supplied? repair-proposal-supply)
-        proposal (first (sort-by (juxt #(get-in % [:evidence :opened-at]) :repair/id)
-                                 (filter concrete-repair-proposal?
-                                         (:proposals repair-proposal-supply))))]
-    (if proposal
-      {:target (:target proposal)
-       :chosen-because {:kind :actionable-repair-proposal
-                        :repair/id (:repair/id proposal)
-                        :proposal-id (:proposal-id proposal)
-                        :authority :repair-proposals/supply
-                        :repair-proposal-supply supply-evidence}}
-      (when requested
-        {:target requested
-         :chosen-because (cond-> {:kind :requested}
-                            supplied? (assoc :repair-proposal-supply supply-evidence))}))))
-
 (defn start
-  "A new flight on CHOSEN (from `choose-target`) with WANT-SOURCE."
+  "A flight record on CHOSEN with WANT-SOURCE."
   [chosen want-source & [{:keys [id at]}]]
   (merge chosen
          {:flight/id (or id (str "flight-" (UUID/randomUUID)))
@@ -374,23 +316,6 @@
              :locators (or locators {})
              :universe (or universe {})}
       (contains? result :c) (assoc :c (:c result)))))
-
-(defn judge-opts
-  "What the flight passes the tick's judge: the fixed target and the wants
-  to use for it. The judge considers only this target (flight rule 4)."
-  [flight wants]
-  (cond-> {:flight {:flight/id (:flight/id flight)
-            :target (:target flight)
-            :wants (:wants wants)
-            :locators (:locators wants)
-            :universe (:universe wants)
-            :want-source (:source wants)
-            :click (inc (count (:clicks flight)))}}
-    (contains? wants :c)
-    (assoc-in [:flight :c] (:c wants))
-    (seq (:enactments flight))
-    (assoc-in [:flight :temporal-previous]
-              (temporal-update/read-receipt (:temporal-receipt (peek (:enactments flight)))))))
 
 (defn advanced
   "Wants false or unknown BEFORE and true AFTER."
@@ -672,148 +597,3 @@
       (seq chain) (assoc :cause (vec (for [c (take 5 chain)]
                                        {:class (.getName (class c)) :message (ex-message c)})))
       (< 5 (count chain)) (assoc :cause-cut-at 5))))
-
-(defn aborted-flight
-  "The flight record a run! abort carries (:status :aborted), or nil."
-  [e]
-  (some-> e ex-data ::aborted))
-
-(defn run!
-  "Run FLIGHT to closure. CLICK-FN takes the judge-opts and returns
-  {:click-id … :unreached-wants … :abstention …}; OBSERVE-FN takes the
-  target and the wants' locators {token locator} (the tick's sources'
-  locators, overlaid with the want source's own) and returns the facts
-  {token bool}. ASK-FN, when given, runs before each click with the flight,
-  its wants and the sources, and returns {:asked [...] :needs [...]}: the
-  D11 requests made for wants no interpretation produces (futon2.aif.
-  flight-runner/ask-fn); its needs join the flight's. READ-FN, when given,
-  runs first, before the wants are read (flight-runner/read-fn, D11 part 5). SOURCES-FN returns the tick's
-  sources (for the want source). Stops when the flight closes, when a click
-  advances nothing (:no-progress, or :awaiting-answer with :pending when an
-  ask's answer was still in flight at the click), after MAX-CLICKS (then :status :click-limit, with the
-  open wants on the last click), or before any click when owner questions
-  leave it no wants (:status :not-a-target-yet, :open-questions). STOP-FN,
-  when given, is called with no arguments at each loop head and again just
-  before each click; a non-nil return ends the flight with :status
-  :operator-stopped and :stop that value, and no further click is made.
-  A server refusal (:click-not-started) ends :click-refused with its unchanged
-  :refusal; closure takes precedence if the after-observation already closes
-  every want. Returns the flight record."
-  [flight {:keys [click-fn observe-fn sources-fn max-clicks ask-fn read-fn enact-fn wc-fn fetch-run-record stop-fn]}]
-  ;; WM-SPIKE-FIX-III: a Throwable out of any step still leaves a record.
-  ;; P holds the flight as recorded so far and the step running; the catch
-  ;; throws an ex-info carrying that flight with :status :aborted, which the
-  ;; driver writes before exiting non-zero. The third flight
-  ;; (flight-74325007) lost its read step's record this way.
-  (let [p (volatile! {:f flight :step nil})
-        at (fn [step thunk] (vswap! p assoc :step step) (thunk))
-        keep! (fn [f] (vswap! p assoc :f f) f)]
-   (try
-  (loop [f flight]
-    (if-let [stop (when stop-fn (stop-fn))]
-      (assoc f :status :operator-stopped :stop stop)
-      (if (or (not= :open (:status f)) (>= (count (:clicks f)) max-clicks))
-      (cond-> f (= :open (:status f)) (assoc :status :click-limit))
-      (let [_ (keep! f)
-            sources (at :sources sources-fn)
-            ;; D11 part 5: readings the want source still needs (criteria a
-            ;; mission does not state in a recognised form; locators for
-            ;; criteria with no stated verdict) are asked before the wants
-            ;; are read, so this click sees what they publish
-            read (when read-fn (at :read #(read-fn f sources)))
-            f (keep! (cond-> f
-                       read (-> (update :readings (fnil conj []) (assoc read :before-click (inc (count (:clicks f)))))
-                                (update :needs into (:needs read)))))
-            wants (at :wants #(click-wants f sources))
-            questions (filterv #(= :owner-question (:kind %)) (:needs f))]
-        (if (and (seq questions) (empty? (:wants wants)))
-          ;; genuinely unclear: no click is spent; the flight ends with the
-          ;; owner's questions on its record (Joe: good questions logged,
-          ;; not a refusal and not bad work against a vague specification)
-          (assoc f :status :not-a-target-yet :open-questions questions)
-          (let [locators (select-keys (merge (get-in sources [:locators (:target f)]) (:locators wants))
-                                      (:wants wants))
-                before (at :observe #(observe-fn (:target f) locators))
-                asked (when ask-fn (at :ask #(ask-fn f wants sources)))
-                f (keep! (cond-> f
-                           asked (-> (update :asks (fnil conj []) (assoc asked :before-click (inc (count (:clicks f)))))
-                                     (update :needs into (:needs asked)))))
-                ;; R1(b): read and ask can run for minutes, so the stop is
-                ;; read again just before the click as well as at the loop head
-                stop (when stop-fn (stop-fn))]
-            (if stop
-              (assoc f :status :operator-stopped :stop stop)
-              (let [result (at :click #(click-fn (judge-opts f wants)))
-                ;; M-wm-wiring row 0: the enactment step, after the click and
-                ;; before the after-observation, which should see its effect
-                enacted (when enact-fn (at :enact #(enact-fn f result)))
-                ;; step 11: the W_c verdict of that enactment, handed to the
-                ;; habit fold's increment unchanged
-                wc (when (and wc-fn (:enactment enacted)) (at :wc #(wc-fn f enacted)))
-                f (cond-> f enacted (update :enactments (fnil conj [])
-                                            (merge (assoc (if (:enactment enacted)
-                                                            (assoc (select-keys enacted [:record-path :temporal-receipt])
-                                                                   ;; row 10: copied from the enactment
-                                                                   ;; record, whose writer is
-                                                                   ;; observe-publication-fn
-                                                                   :publication-observed
-                                                                   (get-in enacted [:enactment :publication-observed]))
-                                                            {:enactment (select-keys enacted [:absent])})
-                                                          :click-id (:click-id result))
-                                                   wc)))
-                _ (keep! f)
-                after (at :observe #(observe-fn (:target f) locators))
-                ;; F1a-1: the observation that followed the enacted step, on
-                ;; its :enactments entry (only when an enactment record exists)
-                f (cond-> f
-                    (:enactment enacted)
-                    (update :enactments
-                            ;; bound to the record's name, so the map's scoped
-                            ;; write [:observation {:record :enactment-entry}]
-                            ;; is attributed to it (the prover's receiver form)
-                            (fn [es] (let [enactment-entry (peek es)]
-                                       (conj (pop es)
-                                             (assoc enactment-entry :observation
-                                                    (step-observation
-                                                     (concat (keys (:universe wants)) (:wants wants))
-                                                     after
-                                                     (get-in enacted [:enactment :attempts])
-                                                     locators
-                                                     (:click-id result))))))))
-                ;; F1b-join-I: the conditioning step, from the entry and the
-                ;; click's run record (fetched by :click-id when a fetcher is
-                ;; given; without one the step is the typed absence)
-                f (cond-> f
-                    (:enactment enacted)
-                    (update :enactments
-                            (fn [es] (let [enactment-entry (peek es)]
-                                       (conj (pop es)
-                                             (assoc enactment-entry :step
-                                                    (conditioning-step
-                                                     {:run-record (when fetch-run-record (fetch-run-record (:click-id result)))
-                                                      :target (:target f) :flight-id (:flight/id f)
-                                                      :click-id (:click-id result)
-                                                      :observation (:observation enactment-entry)
-                                                      :policy-key (get-in enactment-entry [:increment :policy-key])
-                                                      :precedence (get-in result [:chosen :precedence])
-                                                      :enactments (pop es)})))))))
-                f (record-click f (merge result {:wants (:wants wants)
-                                                 :want-source (:source wants)
-                                                 :before before
-                                                 :after after}))
-                pending (filterv #(= :pending (:kind %)) (:needs asked))]
-            ;; a closure over the clear criteria names the questions left open;
-            ;; a click that advanced nothing while an ask was still pending
-            ;; ends :awaiting-answer with those jobs, not :no-progress: the
-            ;; answer never reached the click (M-wm-wiring row 3)
-            (recur (cond-> f
-                     (and (= :closed (:status f)) (seq questions))
-                     (assoc-in [:closure-scope :open-questions] questions)
-                     (and (= :no-progress (:status f)) (seq pending))
-                     (assoc :status :awaiting-answer :pending pending)))))))))))
-   (catch Throwable e
-     (let [{:keys [f step]} @p]
-       (throw (ex-info (str "flight aborted in step " (some-> step name) ": " (ex-message e))
-                       {::aborted (assoc f :status :aborted
-                                         :aborted (merge {:step step} (throwable-summary e)))}
-                       e)))))))

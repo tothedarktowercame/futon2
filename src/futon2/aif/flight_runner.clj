@@ -1,10 +1,5 @@
 (ns futon2.aif.flight-runner
-  "Production adapters for futon2.aif.flight: a click is one
-  full_loop_runner/run-opportunity! with the flight on its judge options;
-  an observation is the want locators checked through observation-checks.
-
-  Kept apart from futon2.aif.flight so the flight core stays pure and its
-  tests need no runner."
+  "Flight record readers, observation and interpretation adapters."
   (:import [java.util.concurrent Executors])
   (:require [babashka.http-client]
             [cheshire.core]
@@ -53,10 +48,7 @@
     (cond-> {:click-id run-id
              ;; WM-CHOSEN-CANDIDATE-I: the same shape full-loop-runner/
              ;; chosen-summary writes on the run record — the selection law's
-             ;; :candidate, the action's :id beside it — because this is the
-             ;; OTHER writer of the click's :chosen (click-fn's in-process
-             ;; path; record-summary is http-click-fn's). Fixing one and not
-             ;; the other would leave the wire whole on one path only.
+             ;; :candidate, with the action's :id beside it.
              :chosen (when (and action (= target (:target action)))
                        (merge {:id (:id action)}
                               (runner/chosen-precedence action)
@@ -64,20 +56,6 @@
              :unreached-wants (vec (when (= target (:target action))
                                      (get-in action [:construction-receipt :unreached-wants])))}
       mine (assoc :abstention mine))))
-
-(defn click-fn
-  "A flight click function over RUN! (default runner/run-opportunity!):
-  each call runs one opportunity with BASE-OPTS plus the flight's judge
-  options, the flight on :flight so the default selection judge assembles
-  only the flight's target (war_machine/flight-assembly-input). RUN-ID-FN
-  names each run."
-  [{:keys [base-opts run! run-id-fn]}]
-  (let [run! (or run! runner/run-opportunity!)]
-    (fn [judge-opts]
-      (let [flight (:flight judge-opts)
-            run-id ((or run-id-fn #(str (:flight/id flight) "-click-" (:click flight))))
-            result (run! (assoc base-opts :run-id run-id :flight flight))]
-        (click-summary (:target flight) run-id result)))))
 
 (defn observe-fn
   "A flight observe function: check each want's locator. A refused check
@@ -483,8 +461,6 @@
                               (select-keys a [:want :request-id :seat :job-id :state :refusal]))))}))))
 
 ;; ---------------------------------------------------------------------------
-;; Clicks through the serving JVM (POST /api/alpha/wm/click)
-
 (defn- run-record-failure
   "The click entry's :failure from a run RECORD (record-summary)."
   [record]
@@ -600,109 +576,6 @@
         {:status :unavailable
          :reason :click-budget-read-failed
          :message (ex-message e)}))))
-
-(defn http-click-fn
-  "A flight click function over the serving JVM: POST /api/alpha/wm/click
-  with the flight as flight-edn and a dated run id, wait until that click is
-  no longer running, then read its run record. The click is an ordinary
-  click: it goes through the same budget and cast-seat preflight. A click
-  the server does not start is recorded as an abstention
-  (:click-not-started), never retried. The cast (click-cast of OPTS) goes on
-  the POST body under the endpoint's keys, each seat given; the result
-  carries :cast as sent. Ports are injectable for tests."
-  [{:keys [agency-base run-record-dir caller poll-ms post! get-status! get-click-state!
-           read-record! sleep! today]
-    :or {agency-base "http://localhost:7070" caller "wm-flight" poll-ms 5000
-         run-record-dir runner/default-run-record-dir
-         sleep! #(Thread/sleep (long %))
-         today #(subs (str (java.time.Instant/now)) 0 10)}
-    :as opts}]
-  (let [cast (click-cast opts)
-        post! (or post! (fn [body] (let [r (babashka.http-client/post
-                                            (str agency-base "/api/alpha/wm/click")
-                                            {:headers {"Content-Type" "application/json"}
-                                             :body (cheshire.core/generate-string body)
-                                             :throw false})]
-                                     {:status (:status r) :body (cheshire.core/parse-string (:body r) true)})))
-        get-status! (or get-status! (fn [] (-> (babashka.http-client/get (str agency-base "/api/alpha/wm/click")
-                                                                         {:throw false})
-                                               :body (cheshire.core/parse-string true))))
-        get-click-state!
-        (or get-click-state!
-            (fn [click-id]
-              (-> (babashka.http-client/get
-                   (str agency-base "/api/alpha/wm/click?click-id="
-                        (java.net.URLEncoder/encode (str click-id) "UTF-8"))
-                   {:throw false})
-                  :body
-                  (cheshire.core/parse-string true))))
-        read-record! (or read-record! (fn [run-id]
-                                        (let [f (io/file run-record-dir (str "tick-run-record-" run-id ".edn"))]
-                                          (when (.isFile f) (clojure.edn/read-string {:default tagged-literal} (slurp f))))))]
-    (fn [judge-opts]
-      (let [flight (:flight judge-opts)
-            target (:target flight)
-            run-id (str (today) "-" (:flight/id flight) "-click-" (:click flight))
-            {:keys [status body no-response]}
-            (try (post! (merge {:flight-edn (pr-str flight) :run-id run-id
-                                :issuing-caller caller :trigger "duree-click-on-demand"}
-                               (into {} (filter (comp string? val)) cast)))
-                 (catch Exception e {:no-response (ex-message e)}))
-            click-id (:click-id body)]
-        (if-not (and (= 200 status) click-id)
-          {:click-id run-id
-           :cast cast
-           :unreached-wants []
-           ;; the server's reason as it gave it (the cast preflight's 409
-           ;; carries :unready under :details); a click never answered is
-           ;; typed, never nil (WM-SPIKE-FIX-I A)
-           :abstention {:kind :click-not-started :missing :click
-                        :status (or status {:absent :no-response})
-                        :detail (cond
-                                  no-response {:absent :no-response :message no-response}
-                                  (map? body) (let [d (select-keys body [:error :message :rejected :unready :details])]
-                                                (if (seq d) d {:absent :no-reason-in-body :body body}))
-                                  :else {:absent :no-body})}}
-          (do (loop []
-                (let [s (get-status!)]
-                  (when (and (:running? s) (= click-id (:click-id s)))
-                    (sleep! poll-ms)
-                    (recur))))
-              (let [state (try
-                            (get-click-state! click-id)
-                            (catch Exception e
-                              {:absent :click-state-read-failed
-                               :message (ex-message e)}))
-                    state (cond
-                            (:absent state) state
-                            (contains? #{:not-found "not-found"} (:status state))
-                            {:absent :click-state-not-found}
-                            (not (map? state))
-                            {:absent :click-state-unreadable}
-                            :else state)
-                    disposition (get-in state [:result :runtime-disposition])
-                    route (:route disposition)
-                    pre-empted? (contains? #{:dedicated-meta-self-heal
-                                            "dedicated-meta-self-heal"} route)
-                    typed (fn [k reason]
-                            (if (contains? disposition k)
-                              (get disposition k)
-                              {:absent reason}))
-                    pre-emption
-                    (when pre-empted?
-                      {:route route
-                       :injury-id (typed :injury-id :no-injury-id-on-click-state)
-                       :repair-id (typed :repair-id :no-repair-id-on-click-state)
-                       :status (typed :status :no-status-on-click-state)})
-                    summary (record-summary target run-id (read-record! run-id))]
-                (cond-> (assoc summary :server-click-id click-id :cast cast)
-                  ;; only the missing-record abstention is the self-heal's
-                  ;; misreading; a target's own decline on a record stays
-                  (and pre-emption
-                       (= :run-record-missing (get-in summary [:abstention :kind])))
-                  (dissoc :abstention)
-                  pre-emption (assoc :pre-empted-by pre-emption)
-                  (:absent state) (assoc :click-state state)))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; D11 part 5: the flight reads what the mission does not state

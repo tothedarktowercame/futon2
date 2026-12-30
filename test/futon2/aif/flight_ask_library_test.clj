@@ -70,6 +70,8 @@
 (def code-root (.getCanonicalPath (io/file "test/fixtures/want-interp-library")))
 
 (defn- ask-fn [store answer-fn]
+  ;; Both wants share this directory. Create it before the parallel asks.
+  (.mkdirs (io/file store "evidence" (:target (seams-flight)) "evidence"))
   (fr/ask-fn {:store store :answer-fn answer-fn :code-root code-root
               :request-options (request-options)}))
 
@@ -101,37 +103,3 @@
     (is (every? #(= :rejected (:outcome %)) (:asked bad)))
     (is (some #(= :appended-run-not-agent-search (:reason %)) (mapcat :reasons (:asked bad)))
         "validate-response saw the appended run and refused it")))
-
-(deftest the-ask-steps-publication-is-in-the-clicks-view
-  (let [store (str (temp-dir "store"))
-        seen (atom nil)
-        published (atom nil)
-        f (flight/run! (seams-flight)
-                       {:ask-fn (ask-fn store (fn [issued] {:seat "s" :job-id "j" :state "done"
-                                                            :text (reply-for (by-want (get-in issued [:want :token])))}))
-                        :click-fn (fn [_]
-                                    (reset! published (wi/read-published store "M-futon-seams"))
-                                    (reset! seen (set (keys (:patterns @published))))
-                                    {:click-id "c"})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly tick-sources)
-                        :max-clicks 1})]
-    (is (= #{:writing-coherence/meet-the-reader-where-they-are :writing-coherence/plain-language-thesis} @seen)
-        "published before the click posted")
-    (is (every? (fn [[id receipt]]
-                  (= (blend-squares id) (:blend-square receipt)))
-                (:receipts @published))
-        "the durable publication retains the exact admission evidence")
-    (is (not= :awaiting-answer (:status f)))))
-
-(deftest a-pending-answer-is-a-pending-need-not-no-progress
-  (let [f (flight/run! (seams-flight)
-                       {:ask-fn (ask-fn (str (temp-dir "store")) (fn [_] {:seat "s" :job-id "j-running" :state "running" :text nil}))
-                        :click-fn (fn [_] {:click-id "c"})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly tick-sources)
-                        :max-clicks 3})]
-    (is (= :awaiting-answer (:status f)))
-    (is (seq (:pending f)))
-    (is (every? #(and (= :pending (:kind %)) (= "running" (:state %)) (= "j-running" (:job-id %))) (:pending f)))
-    (is (= 1 (count (:clicks f))) "one click, then the flight waits instead of spending more")))

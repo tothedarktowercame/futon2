@@ -4,7 +4,6 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.flight :as flight]
             [futon2.aif.observation-checks :as checks]
             [futon2.aif.temporal-input :as temporal]
             [futon2.aif.temporal-input-test :as temporal-fixture]
@@ -95,29 +94,6 @@
         r ((enact dir (atom [])) flight-0 {:click-id "run-2" :abstention {:kind :missing}})]
     (is (= {:absent :no-decision :click-id "run-2"} r))
     (is (empty? (rest (file-seq (io/file dir)))) "nothing written")))
-
-(deftest the-flight-loop-calls-the-enactment-step-after-the-click
-  (let [dir (temp-dir)
-        f (flight/run! (flight/start {:target "M-t" :chosen-because {:kind :requested}}
-                                     {:kind :a-exits :repo "futon3c" :path "p" :read-text (fn [& _] "")}
-                                     {:id "flight-loop"})
-                       {:click-fn (fn [_] click)
-                        :enact-fn (enact dir (atom []))
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly {})
-                        :max-clicks 1})
-        abst (flight/run! (flight/start {:target "M-t" :chosen-because {:kind :requested}}
-                                        {:kind :a-exits :repo "futon3c" :path "p" :read-text (fn [& _] "")}
-                                        {:id "flight-loop-2"})
-                          {:click-fn (fn [_] {:click-id "run-3"})
-                           :enact-fn (enact dir (atom []))
-                           :observe-fn (fn [_ _] {})
-                           :sources-fn (constantly {})
-                           :max-clicks 1})]
-    (is (= "run-1" (:click-id (first (:enactments f)))))
-    (is (string? (:record-path (first (:enactments f)))))
-    (is (= [{:enactment {:absent :no-decision} :click-id "run-3"}] (:enactments abst)))))
-
 
 (deftest ^:slow default-checker-stamps-a-real-temporal-attempt
   (let [root (io/file (temp-dir))
