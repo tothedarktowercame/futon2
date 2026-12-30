@@ -146,7 +146,7 @@
                    #'placement-adapter/default-paths
                    {:tsv (str (io/file focus-root "placements.tsv"))
                     :classes (str (io/file focus-root "classes.tsv"))}
-                   #'runtime/run-ordinary-opportunity-with-task!
+                   #'runner/run-opportunity!
                    (fn [o] (reset! captured o) {:status :before-author})}
                   #(#'runtime/run-ordinary-opportunity! opts)))
         after (state/read-state m state-path)]

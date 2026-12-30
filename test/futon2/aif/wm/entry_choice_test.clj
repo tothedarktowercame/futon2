@@ -55,11 +55,8 @@
                   #'registry/refresh-mission-substrate! (record :refresh {:status :established})
                   #'field/read-field! (fn [] (swap! calls conj :read) fixture)
                   #'evidence/observe-repo-head (record :head {:head "fixture-head"})
-                  #'runtime/select-outer-action (record :old-selection {:task {:id "M-x"}})
                   #'outer/select (record :outer-select {:task {:id "M-x"}})
-                  #'runtime/trial-click! (record :continuation {})
                   #'runtime/find-giraffe-run (record :giraffe nil)
-                  #'runtime/run-ordinary-opportunity-with-task! (record :task-runner {})
                   #'runner/run-opportunity! (record :runner {})
                   #'runtime/retain-selection! (record :retained {})}
                  #(invoke opts))]

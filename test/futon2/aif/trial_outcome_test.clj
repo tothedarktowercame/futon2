@@ -218,28 +218,7 @@
                 :details (dissoc data :kind)
                 :outcome :outer-selection-refused}
                r)
-            (pr-str data)))))
-  (testing "through the runtime: a pinned policy without scoring inputs"
-    (let [e (env)
-          tr (-> (hand-trial [{:id "A" :actions ["T-1" "T-2" :stop] :q q-point :picks ["T-1" "T-2"]
-                               :relation-classes [:associated :associated]}]
-                             [["run-1" :related "T-1"]])
-                 (update :policies (fn [ps] (mapv #(dissoc % :scoring-inputs) ps))))
-          _ (with-trial e tr)
-          r (click! e {:obs (hand-obs ["T-1" "T-2"])})]
-      (println "piece 5g2 refusal:" (pr-str (select-keys r [:absent :reason :outcome])))
-      (is (= :trial-scoring-inputs-absent (:reason r)))
-      (is (= :trial-scoring-inputs-absent (:outcome r)))))
-  (testing "through the runtime: an open trial at a click-1 write"
-    (let [e (env)
-          tr (hand-trial [{:id "A" :actions ["T-1" "T-2" :stop] :q q-point :picks ["T-1" "T-2"]
-                           :relation-classes [:associated :associated]}]
-                         [["run-1" :related "T-1"]])
-          _ (with-trial e tr)
-          sel (#'tct/fixture-selection (chain-obs))
-          r (click! e {:obs (chain-obs) :select-fn (constantly sel)
-                       :redefs {#'runtime/open-incomplete-trial (constantly nil)}})]
-      (is (= :trial-open-at-click-1-write (:outcome r))))))
+            (pr-str data))))))
 
 ;;; --- 3. T3 and the cohort vocabulary --------------------------------------------
 
@@ -270,4 +249,3 @@
                     (#'tripwire/t3 {:phase :opportunity :transition :end :outcome :trial-made-up
                                     :cohort? true :attempt-id "attempt-x"
                                     :repair-root no-repairs}))))))
-

@@ -1,11 +1,10 @@
 (ns futon2.aif.trial-click-t-test
-  "R14 piece 5g (part 1): the runtime branch for click t >= 2 of an open
-  trial (full-loop-runtime/trial-click!), taken before select. Hermetic:
+  "DIR-1: the ordinary ingress refuses before continuing an open trial. Hermetic:
   temp state file and run-record dir, select and the runner stubbed, the
   previous run's ending stubbed, no seat contact, no live placement or
   census read or write."
   (:require [clojure.java.io :as io]
-            [clojure.test :refer [deftest is testing use-fixtures]]
+            [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.area-focus :as area-focus]
             [futon2.aif.focus-receipt :as focus-receipt]
             [futon2.aif.wm.entry-field :as field]
@@ -99,7 +98,7 @@
                     :pattern-corpus (str "sha256:" (apply str (repeat 64 "b")))
                     :operator-turns (str "sha256:" (apply str (repeat 64 "c")))}}))
       #'outer-select/select (or select-fn select-never)
-      #'runtime/run-ordinary-opportunity-with-task! (or runner (fn [o] {:ran (:run-id o) :task (:task o)}))}
+      #'runner/run-opportunity! (or runner (fn [o] {:ran (:run-id o) :task (:task o)}))}
      (when ending
        {#'runtime/pending-run-ending (fn [_ run-id] (ending run-id))
         #'runtime/previous-giraffe-observation (fn [_ _ _] (or previous-obs obs))})
@@ -258,21 +257,3 @@
     (is (= before (slurp (:state-file e))))))
 
 ;;; --- 5. an open trial never reaches a click-1 write ---------------------------------
-
-(deftest an-open-trial-at-a-click-1-write-throws
-  (let [tr (hand-trial [{:id "A" :actions ["T-1" "T-2" :stop] :q q-point :picks ["T-1" "T-2"]
-                         :relation-classes [:associated :associated]}]
-                       [["run-1" :related "T-1"]])
-        sel (fixture-selection (chain-obs))]
-    (testing "the write itself"
-      (is (= :trial-open-at-click-1-write
-             (try (#'runtime/with-opened-trial {:outer/trial tr} sel "run-x") nil
-                  (catch clojure.lang.ExceptionInfo x (:kind (ex-data x)))))))
-    (testing "an open-trial click routed past the click-t branch"
-      (let [e (env)
-            _ (with-trial e tr)
-            before (slurp (:state-file e))
-            r (click! e {:obs (chain-obs) :select-fn (constantly sel)
-                         :redefs {#'runtime/open-incomplete-trial (constantly nil)}})]
-        (assert-ingress-refusal r)
-        (is (= before (slurp (:state-file e))))))))

@@ -155,7 +155,7 @@
   (let [received (atom nil)
         result (call-ordinary
                 {:decision-as-of "2026-10-28T12:00:00Z"}
-                {#'runtime/run-ordinary-opportunity-with-task!
+                {#'runner/run-opportunity!
                  (fn [opts] (reset! received opts) {:ran true})})]
     (assert-ingress-refusal result)
     (is (nil? @received))
@@ -180,7 +180,7 @@
                  (fn [o] (reset! focus-as-of (:decision-as-of o)) (acquire o))
                  #'outer-observation/outer-observation
                  (fn [o] (reset! observation-as-of (:decision-as-of o)) (observe o))
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [opts] (reset! received opts) {:ran true})})
         record (edn/read-string (slurp (get-in result [:selection-record :path])))]
     (assert-ingress-refusal result)
@@ -201,7 +201,7 @@
         result (call-ordinary
      {:decision-as-of "2026-10-28T12:00:00Z"}
      {#'outer-state/load-makeup (fn [_] discovery)
-      #'runtime/run-ordinary-opportunity-with-task!
+      #'runner/run-opportunity!
       (fn [opts] (reset! received opts) {:ran true})})]
     (assert-ingress-refusal result)
     (is (nil? @received))))
@@ -211,7 +211,7 @@
         opts {:task {:id "M-caller"}}
         result (with-redefs-fn
                  {#'outer-select/select (fn [& _] (throw (ex-info "must not select" {})))
-                  #'runtime/run-ordinary-opportunity-with-task!
+                  #'runner/run-opportunity!
                   (fn [x] (reset! received x) {:ran true})}
                  (fn [] (#'runtime/run-ordinary-opportunity! opts)))]
     (assert-ingress-refusal result)
@@ -221,7 +221,7 @@
   (let [called? (atom false)
         result (with-redefs-fn
                  {#'runtime/find-giraffe-run (constantly nil)
-                  #'runtime/run-ordinary-opportunity-with-task!
+                  #'runner/run-opportunity!
                   (fn [_] (reset! called? true))}
                  (fn [] (#'runtime/run-ordinary-opportunity! {})))]
     (assert-ingress-refusal result)
@@ -239,7 +239,7 @@
                  (fn [_] {:field [{:target "M-selected" :reach 1/2 :reach-source :default-reach}]
                           :facts {"M-selected" {:status :ready :cone 1 :unblocks 1}}
                           :focus "WM" :relation (fn [_ _] :associated)})
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [_] (reset! called? true))})]
     (assert-ingress-refusal result)
     (is (false? @called?))))
@@ -276,7 +276,7 @@
                 {:decision-as-of "2026-10-28T12:00:00Z"}
                 {#'outer-state/load-makeup (fn [_] (merge makeup extra-makeup))
                  #'outer-observation/outer-observation (fn [_] observation)
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [_] (reset! called? true) {})})]
     [result @called?]))
 
@@ -387,7 +387,7 @@
                           {"M-ready" sha "M-unknown" sha}
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] rows)
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [_] (throw (AssertionError. "empty field must not run a task")))})
         record-path (get-in result [:selection-record :path])
         record (edn/read-string (slurp record-path))
@@ -415,7 +415,7 @@
                            {:id "T-10" :status-class :complete}]
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] [])
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [_] (throw (AssertionError. "empty field must not run a task")))})]
     (assert-ingress-refusal result)))
 
@@ -442,7 +442,7 @@
                           {"M-ready" sha "M-unknown" sha}
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] rows)
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [_] (throw (AssertionError. "empty field must not run a task")))})]
     (assert-ingress-refusal result)))
 
@@ -567,70 +567,6 @@
     (is (nil? (runner/outer-task-selection-record
                modern {:action {:target "M-modern"}})))))
 
-(deftest reading-refusal-forbids-without-changing-the-field
-  ;; First two ready rows extracted unchanged from pass
-  ;; 20261101T044121.422Z-730407c5 (original SHA256
-  ;; a9ad27a8cb6fd0c808413ce639019b117aed746fbcb6b2945560cfc71423ff91).
-  ;; Keep these retained facts in the test classpath, independent of live storage.
-  (let [text (slurp (io/resource "futon2/fixtures/outer-selection-ready-rows.edn"))
-        _ (is (= "7cd3197af9549f7b7dbe10ec397590511a54605aa7edfdaa58d936f247a91d49"
-                 (identity/sha256 text)))
-        rows (edn/read-string text)
-        targets (mapv (comp name :id) rows)
-        facts (into {} (map (fn [row] [(name (:id row))
-                                       (assoc row :pin (get-in row [:dependency-reading :record-pin :sha256]))]) rows))
-        field (mapv #(hash-map :target % :reach 3/4) targets)
-        observation {:field field :facts facts :focus (first targets)
-                     :source-by-target
-                     (into {} (map (fn [target]
-                                     [target {:path (str "/fixture/" target ".md")
-                                              :sha256 (str "sha-" target)}])
-                                   targets))
-                     :relation (fn [_ t] (if (= t (first targets)) :focus :associated))
-                     :field-facts {:enumerated targets :admitted facts :excluded []}}
-        ;; Each cascade enacts only-what-can-start-now (the rows are ready); under
-        ;; G over cascades a cascade with no pattern is the empty policy and
-        ;; cannot reach its pick's class (Joe, 2026-11-13).
-        makeup (merge fixtures/e-rates
-                      {:cascades (mapv (fn [t] {:id t :patterns ["only-what-can-start-now"]
-                                         :steps [{:gate #(= t (:target %))}]}) targets)})
-        selection (outer-select/select makeup fixtures/base-state observation)
-        carrier (atom {:task {:id (first targets)} :outer/selection selection})
-        persisted (atom [])
-        port (runtime/reading-reselection-port makeup fixtures/base-state observation selection carrier
-                                               #(swap! persisted conj %))
-        refusal {:target (first targets) :kind :repeat-choice-after-refusal :digest "retained-input"}
-        result (port refusal)
-        retained (:selection result)]
-    (is (= (second targets) (:target result)))
-    (is (= (:field-facts selection) (:field-facts retained)))
-    (is (= (set targets) (set (map :pick (:cascades retained)))))
-    (is (= {:target (first targets) :reason :repeat-choice-after-refusal
-            :pin (identity/digest refusal) :receipt refusal} (first (:forbidden retained))))
-    (is (= [retained] @persisted))
-    (is (= (second targets) (get-in @carrier [:task :id])))
-    (is (= (get-in observation [:source-by-target (second targets)])
-           (:selected-source retained)))
-    (is (nil? (port refusal)))
-    (is (= 1 (count @persisted)))))
-
-(deftest exhausted-forbidden-menu-retains-refusal-without-pending-write
-  (let [observation fixtures/base-observation
-        makeup (merge fixtures/e-rates
-                      {:cascades [(first (:cascades fixtures/base-makeup))]})
-        selection (outer-select/select makeup fixtures/base-state observation)
-        carrier (atom {:task {:id "M-ready"} :outer/selection selection})
-        writes (atom 0)
-        port (runtime/reading-reselection-port makeup fixtures/base-state observation selection carrier
-                                               (fn [_] (swap! writes inc)))
-        error (try (port {:target "M-ready" :kind :repeat-choice-after-refusal})
-                   (catch clojure.lang.ExceptionInfo e (ex-data e)))]
-    (is (= :no-admissible-pick (:kind error)))
-    (is (= :no-admissible-pick (get-in @carrier [:outer/selection :reason])))
-    (is (= (:cascades selection) (get-in @carrier [:outer/selection :cascades])))
-    (is (nil? (:task @carrier)))
-    (is (zero? @writes))))
-
 (deftest refusal-precedes-outer-learning
   (doseq [status [:none :applied :deferred]]
     (let [dir (temp-dir)
@@ -658,7 +594,7 @@
                    (throw (ex-info "substrate-2 mission registry unreachable"
                                    {:kind :substrate-unreachable}
                                    (java.net.ConnectException. "Connection refused"))))
-                 #'runtime/run-ordinary-opportunity-with-task!
+                 #'runner/run-opportunity!
                  (fn [_] (throw (ex-info "the runner must not run" {})))})]
     (assert-ingress-refusal result)))
 
