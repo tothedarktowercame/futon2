@@ -97,4 +97,15 @@
  futon2.aif.full-loop-runner/review-cited-already-satisfied-claim!
  futon2.aif.author-claim-cites-target-test
  futon2.aif.author-response-correction-test
- futon2.aif.guardrail-continuation-test]
+ futon2.aif.guardrail-continuation-test
+ futon2.aif.full-loop-runner/review-execution-gate-contract
+ futon2.aif.full-loop-runner/retained-review-job
+ futon2.aif.full-loop-runner/bind-dispatched-prompt
+ futon2.aif.full-loop-runner/review-evidence-correction-prompt
+ futon2.aif.full-loop-runner/review-correction-failure!
+ futon2.aif.full-loop-runner/review-evidence-correction-loop
+ futon2.aif.full-loop-runner/run-revision-round
+ futon2.aif.full-loop-runner/artifact-only-files?
+ futon2.aif.full-loop-runner/build-cure-validation
+ futon2.aif.full-loop-runner/cure-commit-candidate
+ futon2.aif.full-loop-runner/build-cure-loop]
