@@ -1960,9 +1960,13 @@
             :outcome (select-keys outcome [:status :trial-id :epoch :action])})
           ref))))
 
+(def ordinary-ingress-stage :ordinary-ingress)
+
 (defn- field-attempt [opts]
   (let [result (entry-choice/entry-choice! opts)]
     {:status :refused
+     :stage ordinary-ingress-stage
+     :refusal-case :refused
      :reason (if (= :ok (:status result)) :layer-1-handoff-unbuilt :no-entry-field-choice)
      :details (select-keys result [:detail :counts :futon0-sha])
      :stored-differs-ids (:stored-differs-ids result)}))
@@ -1980,6 +1984,10 @@
                   (mission-registry/refresh-mission-substrate!)
                   (catch Exception e
                     {:status :refused
+                     :stage ordinary-ingress-stage
+                     :refusal-case :threw
+                     :error (ex-message e)
+                     :cause (.getName (class e))
                      :reason :mission-substrate-freshness-unestablished
                      :details (ex-data e)}))]
     (if (= :refused (:status refresh))
@@ -2013,8 +2021,9 @@
                            (or (get-in result [:details :selection-evidence])
                                {:status :absent :reason :selection-failed-before-scoring
                                 :failure-evidence (:details result)}))
-                    {:status :refused :kind (or (:reason result) (:absent result))
-                     :detail (:details result)})))]
+                    (merge {:status :refused :kind (or (:reason result) (:absent result))
+                            :detail (:details result)}
+                           (select-keys result [:stage :refusal-case :error :cause])))))]
     (assoc result :selection-record ref)))
 
 (defn preview-author-reach
@@ -2272,10 +2281,11 @@
                      (contains? result :absent))
         incident (if refused?
                    (incident-report/persist-refusal!
-                    {:run-id (:run-id opts) :click-id click-id
-                     :record-ref ref
-                     :report-dir (or (:run-record-dir opts) runner/default-run-record-dir)
-                     :reason (or (:reason result) (:absent result) :click-refused)})
+                    (merge {:run-id (:run-id opts) :click-id click-id
+                            :record-ref ref
+                            :report-dir (or (:run-record-dir opts) runner/default-run-record-dir)
+                            :reason (or (:reason result) (:absent result) :click-refused)}
+                           (select-keys result [:stage :refusal-case :error :cause])))
                    {:status :not-required})
         alignment (runtime-alignment/assess
                    {:run-id (:run-id opts) :click-id click-id

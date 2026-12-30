@@ -1,5 +1,6 @@
 (ns futon2.aif.incident-report-test
   (:require [clojure.test :refer [deftest is testing]]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [futon2.aif.incident-report :as report]
             [futon2.aif.load-identity :as load-identity]))
@@ -19,6 +20,7 @@
   (let [result (report/produce input)]
     (is (= :ready (:status result)))
     (is (= :selection (get-in result [:receipt :task-station])))
+    (is (= :supplied (get-in result [:receipt :stage-source])))
     (is (= report/required-sections (get-in result [:receipt :readable-sections])))
     (is (< (get-in result [:receipt :bytes]) report/max-bytes))
     (is (re-find #"Needed outside:" (:content result)))
@@ -52,6 +54,11 @@
     (is (= :written (:status result)) (pr-str result))
     (is (.isFile (io/file (get-in result [:report :path]))))
     (is (.isFile (io/file (get-in result [:receipt :path]))))
+    (let [receipt (edn/read-string (slurp (get-in result [:receipt :path])))]
+      (is (= :renderer-default (:stage-source receipt)))
+      (is (= report/renderer-default-stage (:runtime-stage receipt)))
+      (is (= :selection (:task-station receipt))))
+    (is (re-find #"Canonical click refused: no-task" (slurp (get-in result [:report :path]))))
     (is (re-find #"repair the machine externally"
                  (slurp (get-in result [:report :path]))))))
 
