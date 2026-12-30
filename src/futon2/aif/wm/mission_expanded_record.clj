@@ -139,7 +139,12 @@
                    (= :over-budget cause) (record/stop-score (:preference inputs))
                    :else {:refusal (:refusal result)})]
         (cond
-          (#{:unseparated :uncertified-class-action :trial :missing-argument} cause)
+          (lump/build-ending? result)
+          (record/without-record cause (:refusal result)
+                                 {:menu menu :result result :build-ending? true
+                                  :reason (:reason result)})
+
+          (= :missing-argument cause)
           (record/without-record cause (:refusal result) {:menu menu :result result})
 
           (:refusal stop)
@@ -226,10 +231,17 @@
    ties. The engine certifies G per class and class masses. This check
    vouches for the choice, the member shares and every recorded field."
   [inputs actual]
-  (let [expected (:record (live-run inputs))
+  (let [fresh (live-run inputs)
+        expected (:record fresh)
         tolerance (:tolerance precision)]
-    (if-not (and expected (map? actual))
+    (cond
+      (or (lump/build-ending? fresh) (lump/build-ending? actual))
+      (lump/build-check fresh actual)
+
+      (not (and expected (map? actual)))
       {:valid? false :failures #{:live}}
+
+      :else
       (let [fields (set (keys expected))
             failures (into (set (remove fields (keys actual)))
                            (remove #(field-match? % actual expected tolerance) fields))

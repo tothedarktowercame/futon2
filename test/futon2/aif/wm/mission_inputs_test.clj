@@ -1,11 +1,14 @@
 (ns futon2.aif.wm.mission-inputs-test
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.benefit-observations :as obs]
             [futon2.aif.wm.entry-choice :as entry]
+            [futon2.aif.wm.entry-field :as field]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-inputs :as inputs]
-            [futon2.aif.wm.mission-menu :as menu])
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-run-record :as run])
   (:import [java.nio.file Files]))
 
 (def pin {:path "file" :sha256 "hash"})
@@ -75,32 +78,34 @@
     (is (= [:focused :related :not-yet-evaluated]
            (mapv #(choice/pick-ending focus relation {:target %}) [1 2 3])))))
 
-(deftest unit-twelve
-  ;; SelectionBenefitRequired.Example.disposed, cost, scoreNow and
-  ;; SelectionLiveInputs.Example.choosesA. The fixture supplies the
-  ;; focus relation for both candidates and the exact boundary budget.
-  (let [field {:status :ok
-               :entries [(entry-row "d") (entry-row "c") (entry-row "e")
-                         (entry-row "a") (entry-row "b")]
-               :links {"a" (reading "x") "c" (reading "y" "z")}
-               :input-tables {"e" {:status :ok :holes [{:scope :in-scope :typing {:kind :filled}}]}}}
-        order (mapv #(order-row % :ready) [:a :c :d :e])
-        priority [{:target :c :pass-rank 1 :relation :focus}
-                  {:target :a :pass-rank 2 :relation :focus}
-                  {:target :d :pass-rank 3} {:target :e :pass-rank 4}]
-        assembled (inputs/assemble "root" field (inputs/giraffe-inputs order priority))
-        result (inputs/run (assoc assembled :slice {:records []} :unread-count 0))
-        record (:record result)
-        g (get-in record [:rows 0 :g])]
-    (is (= [2 1 0 0 0 2 0] (:counts record)))
-    (is (= 42 (:work record)))
-    (is (= 1000000 (:budget record)))
-    (is (= [1 [0]] (get-in record [:outcome :alternative])))
-    (is (<= (:lo g) 77374538524087/100000000000000 (:hi g)))
-    (is (< (- (:hi g) (:lo g)) 1/1000000000))
-    (is (not-any? #(contains? (:inputs assembled) %) [:stop-g :habit]))
+(deftest raw-publication
+  ;; SelectionRunRecord.Example.duplicate. Disposal belongs to the run.
+  (let [field {:status :ok :entries [(entry-row "a") (entry-row "a")]}
+        assembled (inputs/assemble "root" field (inputs/giraffe-inputs [] []))
+        raw (assoc (:inputs assembled) :records [] :slice ["slice" 0] :unread-count 0)
+        result (run/run raw)]
+    (is (= :publication (:stage result)))
+    (is (= [:duplicate "a"] (:why result)))
+    (is (= [["a" pin] ["a" pin]] (second (:evidence result))))
+    (is (:valid? (run/check raw result)))
     (is (= {:status :refused :reason :no-entry-field-choice :detail :no-layer-1-chooser}
            (entry/layer-1-choice field)))))
+
+(deftest raw-slice
+  ;; SelectionRunRecord.Raw. Only the reader assigns the provisional cutoff.
+  (with-redefs [field/read-field! (constantly {:status :ok :entries []})
+                inputs/read-giraffe! (constantly (inputs/giraffe-inputs [] []))
+                obs/count-unread-lines (constantly 7)]
+    (doseq [[history cutoff] [[[] 0] [[{:at 8} {:at 4}] 8]]]
+      (with-redefs [obs/read-records
+                    (constantly {:records history :sha256 "hash"})]
+        (let [raw (:inputs (inputs/read-inputs! inputs/live-paths))]
+          (is (= [(:records inputs/live-paths) cutoff] (:slice raw)))
+          (is (= "hash" (:slice-sha256 raw)))
+          (is (= 7 (:unread-count raw))))))
+    (with-redefs [obs/read-records
+                  (constantly {:refusal [:invalid-json 1]})]
+      (is (= [:invalid-json 1] (:refusal (inputs/read-inputs! inputs/live-paths)))))))
 
 (defn digest [text]
   (host/sha256 (.getBytes text "UTF-8")))

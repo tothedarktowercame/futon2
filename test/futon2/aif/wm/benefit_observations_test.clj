@@ -2,8 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as obs]
-            [futon2.aif.wm.mission-choice :as choice]
-            [futon2.aif.wm.mission-record-test :as fixture])
+            [futon2.aif.wm.mission-choice :as choice])
   (:import [java.nio.file Files]))
 
 ;; SelectionBenefitObservations.Example.item and history.
@@ -104,48 +103,6 @@
     (is (= {:observations [true]} (obs/decode [a a a a] "x")))
     (is (= {:observations [true true]} (obs/decode (conj records b) "x")))
     (is (= {:sources ["b"]} (obs/sources (conj records (item "a" 2 :not-in-run)) "x")))))
-
-(deftest joined-live-run
-  ;; SelectionBenefitObservations.Example.observed, reading, scoreNow,
-  ;; chosen and SelectionBenefitRequired.Example.cost.
-  (let [records [(item "a" 1 :started)]
-        result (obs/live-run fixture/first-input records 17)
-        explanation (:record result)
-        g (get-in explanation [:rows 0 :g])]
-    (is (= [[:updated 1] 5/7] (get-in explanation [:rows 0 :reading])))
-    (is (<= (:lo g) 5744422896307707/10000000000000000 (:hi g)))
-    (is (< (- (:hi g) (:lo g)) 1/1000000000))
-    (is (= [1 [0]] (get-in explanation [:outcome :alternative])))
-    (is (= [42 42] (get-in explanation [:outcome :receipt])))
-    (is (= 42 (:work explanation)))
-    (is (= {:sources {"x" ["a"]} :unread-count 17} (:outside-lean-record result)))
-    (is (not (contains? explanation :outside-lean-record)))
-    (is (= {:valid? true :failures #{}} (obs/check-run fixture/first-input records explanation)))
-    (is (false? (:valid? (obs/check-run fixture/first-input [] explanation))))))
-
-(deftest joined-conflict
-  ;; Provisional join of readWith and SelectionDecision.run. Only a
-  ;; picked single link can make a score missing.
-  (let [records [(item "a" 1 :backlog) (item "a" 1 :started)]
-        picked (obs/live-run fixture/first-input records 0)
-        unpicked (obs/live-run fixture/first-input
-                               (mapv #(assoc % :about ["y"]) records) 0)]
-    (is (= {0 {:mission "a" :benefit "x" :conflict [:conflict "a" 1]}}
-           (:reading-refusals picked)))
-    ;; The reporting mission need not be the scored one.
-    (is (= {0 {:mission "a" :benefit "x" :conflict [:conflict "z" 1]}}
-           (:reading-refusals
-            (obs/live-run fixture/first-input
-                          (mapv #(assoc % :mission "z") records) 0))))
-    (is (= [:missing 0] (get-in picked [:record :outcome :refusal])))
-    (is (nil? (get-in picked [:record :rows 0 :reading])))
-    (is (nil? (get-in picked [:record :comparison])))
-    (is (:valid? (obs/check-run fixture/first-input records (:record picked))))
-    (is (= {"y" [:conflict "a" 1]} (:conflicts unpicked)))
-    (is (= {} (:reading-refusals unpicked)))
-    (is (= :chosen (get-in unpicked [:record :outcome :outcome])))
-    (is (= [:prior 3/5] (get-in unpicked [:record :rows 0 :reading])))
-    (is (= {} (get-in unpicked [:outside-lean-record :sources])))))
 
 ;; The file boundary supplies SelectionBenefitObservations.Record data.
 (def good-line

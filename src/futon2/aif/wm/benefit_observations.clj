@@ -1,13 +1,12 @@
 (ns futon2.aif.wm.benefit-observations
   "SelectionBenefitObservations. Records are a supplied slice since the
-   saved belief. The pure decoder and live join take records as data."
+   saved belief. The pure decoder takes records as data."
   (:require [cheshire.core :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-choice :as choice]
-            [futon2.aif.wm.mission-menu :as menu]
-            [futon2.aif.wm.mission-record :as record])
+            [futon2.aif.wm.mission-menu :as menu])
   (:import [java.io BufferedReader StringReader]
            [java.nio.charset StandardCharsets]
            [java.nio.file Files]
@@ -117,41 +116,6 @@
   "SelectionBenefitObservations.readWith for the supplied state slice."
   [inputs records]
   (assoc inputs :kernel pending-reading :observations (partial observation-list records)))
-
-(defn live-run
-  "SelectionBenefitObservations.Example.chosen through SelectionLiveInputs.liveRun.
-   Provisional join, confirmed 2026-12-30, with no Lean record yet. Input takes a total observation function.
-   A conflict on a picked single link is a reading refusal and hence a
-   missing score. :reading-refusals names the scored mission, its benefit,
-   and the reporting mission and time in conflict, by row index.
-   Other conflicts are reported without refusing the run.
-   The supplied unread count and contributing missions stay outside Explanation."
-  [inputs records unread]
-  (let [result (record/live-run (inputs-with-records inputs records))
-        field-ids (->> (get-in result [:record :account])
-                       (filter #(= :candidate (:status %)))
-                       (mapv #(get-in % [:row :id])))
-        benefits (distinct (mapcat :about records))
-        decoded (into {} (map (fn [b] [b (sources records b)]) benefits))
-        conflicts (into {} (keep (fn [[b result]] (when-let [cause (:refusal result)]
-                                                    [b cause]))) decoded)
-        contributors (into {} (keep (fn [[b result]] (when-let [ids (:sources result)]
-                                                       [b ids]))) decoded)
-        refusals (into {} (for [{:keys [index pick link]} (get-in result [:record :rows])
-                                :when (and (vector? link) (= :single (first link)))
-                                :let [benefit (second link)
-                                      cause (conflicts benefit)]
-                                :when cause]
-                            [index {:mission (nth field-ids (dec pick)) :benefit benefit
-                                    :conflict cause}]))]
-    (assoc result :outside-lean-record {:sources contributors :unread-count unread}
-           :conflicts conflicts :reading-refusals refusals)))
-
-(defn check-run
-  "SelectionLiveInputs.checked with the same observation slice.
-   The twelve-field checker receives only the P4 record."
-  [inputs records explanation]
-  (record/check (inputs-with-records inputs records) explanation))
 
 ;; File boundary. The decoder above has no file or store effects.
 

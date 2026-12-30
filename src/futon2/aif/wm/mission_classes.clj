@@ -131,18 +131,43 @@
   [{:keys [mass size] :as class}]
   (assoc class :member-mass (real/scale-interval (/ 1 size) mass)))
 
+(def build-reasons
+  "Executable limits outside SelectionLumped.run."
+  {:class-limit "a limit of the build, not a Lean refusal"
+   :uncertified-class-action "the Lean decides this case; the build refuses because the engine cannot certify an action"
+   :unseparated "The certified intervals do not establish an order."
+   :trial "The engine refused the trial."})
+
+(defn build-ending?
+  "A build ending cannot satisfy SelectionLumped.sameRun."
+  [result]
+  (contains? build-reasons (first (:refusal result))))
+
+(defn build-check
+  "Replay an executable refusal without certifying a Lean result."
+  [expected stored]
+  (let [same? (= expected stored)]
+    {:valid? false :build-ending? true :reproduced? same?
+     :failures (if same? #{} #{:build-ending})}))
+
 (defn class-trial
   "SelectionLumped.weight and Z via SelectionCascadeTrial.taskMass.
    One policy per class with habit weight equal to its size. An unresolved
    overlap without an exact tie cannot certify the active step's action."
-  [{:keys [classes rows refusal] :as prepared} inputs]
-  (if (or refusal (empty? classes))
-    prepared
+  [{:keys [classes rows refusal] :as prepared} {:keys [class-limit] :as inputs}]
+  (cond
+    (or refusal (empty? classes)) prepared
+    (and class-limit (> (count classes) class-limit))
+    (assoc prepared :refusal [:class-limit (count classes) class-limit]
+           :build-ending? true :reason (:class-limit build-reasons))
+    :else
     (let [trial (choice/trial classes (assoc inputs :habit (mapv :size classes)))]
       (if-let [cause (:refusal trial)]
-        (assoc prepared :refusal (if (= [:unseparated :mass] (take 2 cause))
-                                   [:uncertified-class-action (last cause)]
-                                   cause))
+        (let [refusal (if (= [:unseparated :mass] (take 2 cause))
+                        [:uncertified-class-action (last cause)]
+                        cause)]
+          (assoc prepared :refusal refusal :build-ending? true
+                 :reason (build-reasons (first refusal))))
         (let [scored (mapv (fn [class entry] (share (assoc class :mass (:mass entry))))
                            classes (:rows trial))]
           (assoc prepared :classes scored :rows (expand-scores rows scored)
@@ -196,14 +221,17 @@
   [menu inputs {:keys [rows classes stop-value refusal work budget] :as result}]
   (let [decision (when-not refusal
                    (choose (:field menu) rows classes (assoc inputs :stop-g stop-value)))
-        result (merge result decision)]
+        result (merge result decision)
+        reason (build-reasons (first (:refusal result)))]
     (engine-diagnostic
      (cond-> (assoc result :unseparated (if (= :unseparated (first (:refusal result))) 1 0))
+       reason (assoc :build-ending? true :reason reason)
        (not (:refusal result)) (assoc :receipt [work budget])))))
 
 (defn run
   "SelectionLumped.run and sameRun. Apply unit 18's budget before the
-   computed stop. Habit is uniform per member, independent of supplied habit."
+   computed stop. Habit is uniform per member, independent of supplied habit.
+   The optional :class-limit argument is a limit of the build, not a Lean refusal."
   [menu inputs budget]
   (finish menu inputs (class-trial (prepare menu inputs budget) inputs)))
 
@@ -256,4 +284,6 @@
                     (= (:certificate expected) (:certificate stored))
                     (or (nil? trial) (= :valid (:run (engine/check-record trial))))))
           (conj :certificate))]
-    {:valid? (empty? failures) :failures failures}))
+    (if (or (build-ending? expected) (build-ending? stored))
+      (build-check expected stored)
+      {:valid? (empty? failures) :failures failures})))

@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.mission-inputs
-  "Assemble the inputs to SelectionLiveInputs.liveRun from field and Giraffe
+  "Assemble SelectionRunRecord.Raw from field, state records and Giraffe
    readings. The diagnostic run is separate from the entry-choice boundary."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -23,33 +23,44 @@
    :records "/home/joe/storage/cascade-live/records/giraffe-watcher.jsonl"
    :unread "/home/joe/storage/cascade-live/records/claude-5.jsonl"})
 
-;; Provisional inputs and mappings. The reasons belong with the values.
 (def provisional
-  {:reference {:reason "No publication pin yet. Hash the sorted ID, path and SHA triples."}
-   :in-scope {:reason "Admission stands in for an owner's scope decision."
-              :read candidates/in-scope-reading}
-   :needs {:reason "Only explicit mission needs are available."
-           :read candidates/needs-reading}
-   :delivered {:reason "Filled in-scope holes stand in for an owner's delivery report."
-               :read candidates/delivered-reading}
-   :stated {:reason "no source for benefit realisation; complete is not delivered"
-            :value (constantly false)}
-   :class-preference {:reason "Use CascadeCoApplyG.classKernel 1 until a live preference is supplied."
-                      :value [11/23 7/23 1/23 1/23 3/23]}
-   :held {:reason "A held mission cannot start." :value :not-ready}
-   :missing-count {:reason "No count is available for a nil unblocks or cone." :value 0}
+  "Supplied inputs for SelectionRunRecord.Raw. Keep the sources and
+   settings as plain data so the run can carry them beside its record."
+  {:readiness {:reason "The newest Giraffe order is the readiness source. Held cannot start."
+               :source "order.status" :held :not-ready}
+   :cone {:reason "The order can lack a cone count." :source "order.cone" :default 0}
+   :unblocks {:reason "The order can lack an unblock count." :source "order.unblocks" :default 0}
    :rank {:reason "Priority position stands in for an explicit mission rank."
-          :read (fn [position] (inc position))}
+          :source "One-based priority position"}
    :flags {:reason "No reader for placed work, unmet need, later item or non-work placement."
            :value [false false false false]}
    :reach {:reason "No reach source. The five compiled steps do not inspect reach." :value 1}
+   :scope {:reason "Admission stands in for an owner's scope decision." :source "Field admission"}
+   :delivery {:reason "Filled in-scope holes stand in for an owner's delivery report."
+              :source "Field input tables, excluding complete missions"}
+   :needs {:reason "Only explicit mission needs are available." :source "Field needs reading"}
+   :benefit-links {:reason "Use distinct benefits, retaining sets." :source "Field edges"}
+   :stated {:reason "no source for benefit realisation; complete is not delivered" :value false}
+   :slice-source {:reason "The watcher file supplies the state history." :source "Record file path"}
+   :slice-cutoff {:reason "No independent cutoff is published. Use the latest time read, or zero for an empty slice."
+                  :source "Maximum record time in epoch milliseconds"}
+   :unread-count {:reason "Only the companion file exposes a count." :source "Lines in claude-5.jsonl"}
+   :store {:reason "No stored belief exists." :value nil}
+   :promised {:reason "No marker for a promised belief is available." :value false}
+   :channel {:reason "A start provisionally reports pending." :value :pending-reading}
+   :calibration {:reason "Use the unit 17 witness until calibrated." :value 3/4}
    :focus {:reason "The priority file supplies relations directly. The focus argument is unused."
            :value 0}
+   :relation {:reason "Use the recorded focus or association, otherwise the Lean default."
+              :source "Priority relation"}
+   :preference {:reason "Use CascadeCoApplyG.classKernel 1 until a live preference is supplied."
+                :value [11/23 7/23 1/23 1/23 3/23]}
    :temperature {:reason "No live temperature. SelectionLiveInputs.massOrder preserves the winner."
                  :value 1}
+   :draw {:reason "No sealed draw is supplied to the diagnostic." :value nil}
    :budget {:reason "Ruled 2026-12-30 on SelectionSurvivors.work. It does not bound the class trial's time."
             :value 1000000}
-   :started {:reason "A start is provisionally a pending report under the 3/4 kernel."}})
+   :class-limit {:reason "a limit of the build, not a Lean refusal" :value 32}})
 
 (defn- refuse! [cause]
   (throw (ex-info "Mission input refused" {:refusal cause})))
@@ -115,15 +126,15 @@
                  :ready :ready
                  :not-ready :not-ready
                  :undetermined :undetermined
-                 :held (get-in provisional [:held :value])
+                 :held (get-in provisional [:readiness :held])
                  (refuse! [:unknown-status (mission-id id) status]))
-        zero (get-in provisional [:missing-count :value])]
-    {:facts [mapped (or unblocks zero) (or cone zero)]
+        defaults (fn [key] (get-in provisional [key :default]))]
+    {:facts [mapped (or unblocks (defaults :unblocks)) (or cone (defaults :cone))]
      :held? (= status :held)
      :missing-counts (cond-> #{} (nil? unblocks) (conj :unblocks) (nil? cone) (conj :cone))}))
 
 (defn- priority-row [{:keys [relation pass-rank]} position]
-  {:rank ((get-in provisional [:rank :read]) position)
+  {:rank (inc position)
    :pass-rank pass-rank
    :relation (when (#{:focus :associated} relation) relation)})
 
@@ -207,10 +218,10 @@
         priority (get-in giraffe [:priority id])]
     {:id id :pin (pin entry)
      :kind (kind names) :link (when (= 1 (count names)) (first names))
-     :in-scope ((get-in provisional [:in-scope :read]) entry)
-     :needs ((get-in provisional [:needs :read]) entry)
+     :in-scope (candidates/in-scope-reading entry)
+     :needs (candidates/needs-reading entry)
      :delivered (and (not= :complete (:disposition entry))
-                     ((get-in provisional [:delivered :read]) (get-in field [:input-tables id])))
+                     (candidates/delivered-reading (get-in field [:input-tables id])))
      :facts (:facts order) :rank (:rank priority) :pass-rank (:pass-rank priority)
      :extra (get-in provisional [:flags :value]) :reach (get-in provisional [:reach :value])}))
 
@@ -284,9 +295,9 @@
            :unruled (:unruled lines)})))))
 
 (defn assemble
-  "Assemble the live input without scoring. The stated predicate and the
-   empty belief store are supplied independently of the edge readings.
-   SelectionLiveInputs computes its own stop and habit."
+  "SelectionRunRecord.Raw. Preserve the submitted publication and roster
+   even when disposal fails. Only successful accounts supply the numbered
+   relations and the separate disposition report."
   [code-root field giraffe]
   (cond
     (:refusal giraffe) giraffe
@@ -294,42 +305,38 @@
     :else
     (let [pub (publication code-root (:entries field))
           roster (mapv #(mission-row % field giraffe) (:entries field))
-          stated (get-in provisional [:stated :value])
-          disposed (menu/dispose pub roster stated)
-          report (or (:refusal disposed)
-                     (disposition-report (:entries field) (:account disposed)))]
-      (if-let [cause (or (:refusal disposed) (:refusal report))]
-        {:refusal cause}
-        (let [relations (target-relations (:account disposed) (:priority giraffe))]
-          {:inputs {:pub pub :roster roster :stated stated
-                    :store (constantly nil) :promised (constantly false)
-                    :focus (get-in provisional [:focus :value])
-                    :relation (fn [_ target] (relations target))
-                    :preference (get-in provisional [:class-preference :value])
-                    :temperature (get-in provisional [:temperature :value])
-                    :budget (get-in provisional [:budget :value]) :draw nil}
-           :outside-lean-record report
-           :benefit-differences (benefit-differences field)
-           :relations relations})))))
+          value (fn [name] (get-in provisional [name :value]))
+          stated (constantly (value :stated))
+          account (:account (menu/dispose pub roster stated))
+          relations (target-relations account (:priority giraffe))]
+      (cond-> {:inputs {:pub pub :roster roster :stated stated
+                        :store (constantly (value :store)) :promised (constantly (value :promised))
+                        :focus (value :focus) :relation (fn [_ target] (relations target))
+                        :preference (value :preference) :temperature (value :temperature)
+                        :budget (value :budget) :draw (value :draw) :class-limit (value :class-limit)}
+               :benefit-differences (benefit-differences field)
+               :relations relations}
+        account (assoc :outside-lean-record (disposition-report (:entries field) account))))))
 
 (defn read-inputs!
-  "Read the field, newest Giraffe run and all state records. The companion
-   line count is the known unread count. No graph attestation total is exposed."
+  "SelectionRunRecord.Raw at the reader boundary. Keep the file digest
+   beside the source and latest time. Reader failures precede the run."
   [{:keys [code-root records unread] :as paths}]
-  (let [field (field/read-field! code-root)
-        giraffe (read-giraffe! paths)
-        assembled (assemble code-root field giraffe)
-        slice (observations/read-records records)]
-    (cond
-      (:refusal assembled) assembled
-      (:refusal slice) slice
-      :else (assoc assembled :field field :giraffe giraffe :slice slice
-                   :unread-count (observations/count-unread-lines unread)))))
-
-(defn run
-  "Run the assembled inputs through SelectionBenefitObservations and
-   SelectionLiveInputs. This is a diagnostic, outside entry-choice."
-  [{:keys [inputs slice unread-count] :as assembled}]
-  (if (:refusal assembled)
-    assembled
-    (observations/live-run inputs (:records slice) unread-count)))
+  (try
+    (let [field (field/read-field! code-root)
+          giraffe (read-giraffe! paths)
+          assembled (assemble code-root field giraffe)
+          slice (observations/read-records records)]
+      (cond
+        (:refusal assembled) assembled
+        (:refusal slice) slice
+        :else
+        (let [history (:records slice)
+              cutoff (reduce max 0 (map :at history))
+              count-unread (observations/count-unread-lines unread)]
+          (-> assembled
+              (assoc :field field :giraffe giraffe :slice slice :unread-count count-unread)
+              (update :inputs assoc :records history :slice [(str records) cutoff]
+                      :slice-sha256 (:sha256 slice) :unread-count count-unread)))))
+    (catch java.io.IOException e {:refusal [:reader (.getMessage e)]})
+    (catch java.sql.SQLException e {:refusal [:giraffe-reader (.getMessage e)]})))

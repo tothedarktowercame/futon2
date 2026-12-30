@@ -150,6 +150,11 @@
                     :store {"x" (belief 1) "y" (belief 1) "z" (belief 0)})
         result (lump/run three args 200)]
     (is (= :uncertified-class-action (first (:refusal result))))
+    (is (= "the Lean decides this case; the build refuses because the engine cannot certify an action"
+           (:reason result)))
+    (is (= {:valid? false :build-ending? true :reproduced? true :failures #{}}
+           (lump/check three args 200 result)))
+    (is (false? (:reproduced? (lump/check three args 200 (dissoc result :reason)))))
     (is (nil? (:certificate result)))
     (is (= [3 [0]] (:alternative (survivors/live-run three args 200)))))
   ;; Distinct exact q values whose double representations coincide.

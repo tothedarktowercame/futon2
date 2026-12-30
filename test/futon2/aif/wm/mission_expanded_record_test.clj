@@ -198,7 +198,11 @@
       (let [result (expanded/live-run args)]
         (is (false? (:explanation? result)))
         (is (not (contains? result :record)))
-        (is (= cause (first (:refusal result))))))))
+        (is (= cause (first (:refusal result))))
+        (when (#{:uncertified-class-action :unseparated :trial} cause)
+          (is (= {:valid? false :build-ending? true :reproduced? true :failures #{}}
+                 (expanded/check args result)))
+          (is (false? (:reproduced? (expanded/check args (dissoc result :reason))))))))))
 
 (deftest structural-rows
   ;; SelectionExpandedExplanation.structural, noHead and everyTied.

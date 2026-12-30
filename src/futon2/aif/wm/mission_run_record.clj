@@ -1,0 +1,189 @@
+(ns futon2.aif.wm.mission-run-record
+  "SelectionRunRecord.Raw and run. The raw input contains publication,
+   roster, stated, records, slice, unread-count, store, promised, focus,
+   relation, preference, temperature, draw and budget. The channel is the
+   unit 17 pending witness. The optional class-limit bounds the build.
+   The four Lean records carry plain data, with diagnostics beside them."
+  (:require [futon2.aif.wm.benefit-observations :as observations]
+            [futon2.aif.wm.mission-classes :as lump]
+            [futon2.aif.wm.mission-expanded-record :as expanded]
+            [futon2.aif.wm.mission-inputs :as inputs]
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-record :as record]
+            [futon2.aif.wm.mission-survivors :as survivors]))
+
+(defn evidence
+  "SelectionRunRecord.evidence. Preserve submitted roster order and nil pins."
+  [{:keys [pub roster]}]
+  [pub (mapv (juxt :id :pin) roster)])
+
+(defn dispose
+  "SelectionRunRecord.dispose via SelectionBenefitUnrealised.dispose."
+  [{:keys [pub roster stated]}]
+  (menu/dispose pub roster stated))
+
+(defn- dedup
+  "Lean List.dedup retains the final occurrence of each element."
+  [xs]
+  (vec (reverse (distinct (reverse xs)))))
+
+(defn links
+  "SelectionRunRecord.links. Only singly linked candidates contribute."
+  [account]
+  (dedup (for [{:keys [kind]} (menu/candidates (menu/intake account))
+               :when (and (vector? kind) (= :single (first kind)))]
+           (second kind))))
+
+(defn obs
+  "SelectionRunRecord.obs and readsDecoded. The empty projection on a
+   decoder error is unreachable for a single link in a finished run."
+  [raw benefit]
+  (get (observations/decode (:records raw) benefit) :observations []))
+
+(defn contributors
+  "SelectionRunRecord.contributors. Retain the empty list for each
+   singly linked benefit without a current start."
+  [raw account]
+  (mapv (fn [b] [b (get (observations/sources (:records raw) b) :sources [])])
+        (links account)))
+
+(defn conflicts
+  "SelectionRunRecord.conflicts. Enumerate every bad stamp in Lean
+   mission and time order, with distinct states in constructor order."
+  [raw benefit]
+  (let [events (observations/table (:records raw) benefit)
+        stamps (group-by first (observations/bad events))]
+    (vec (for [mission (menu/sort-ids (keys stamps))
+               time (sort (map second (stamps mission)))]
+           [benefit mission time
+            (filterv #(contains? events [mission time %])
+                     [:started :backlog :not-in-run :completed])]))))
+
+(defn ignored
+  "SelectionRunRecord.ignored. A set link alone cannot feed a reading."
+  [raw account]
+  (let [single (set (links account))
+        mentioned (dedup (mapcat :about (:records raw)))]
+    (vec (mapcat #(conflicts raw %) (remove single mentioned)))))
+
+(defn failure
+  "SelectionRunRecord.failure. Check every single link before any scoring."
+  [raw account]
+  (first (mapcat #(conflicts raw %) (links account))))
+
+(defn context
+  "SelectionRunRecord.context. The evidence and account remain available
+   even when decoding or the stop fails."
+  [raw account]
+  {:evidence (evidence raw) :slice (:slice raw) :account account
+   :counts (menu/counts account) :ignored (ignored raw account)})
+
+(defn code
+  "SelectionRunRecord.code, pol and full. Compile the five step tags for
+   this ledger. The rank, undetermined and placed-work steps resolve their
+   keys and gates against its facts at application time."
+  [account]
+  (menu/build (menu/intake account) Long/MAX_VALUE))
+
+(defn stop
+  "SelectionRunRecord.stop. Check the empty-chain score before the budget."
+  [raw]
+  (record/stop-score (:preference raw)))
+
+(defn stopped
+  "SelectionRunRecord.stopped. Charge both constructions without scoring."
+  [raw account why]
+  (let [menu (code account)
+        original (expanded/original menu)
+        work (survivors/work menu)]
+    {:stage :stop :context (context raw account)
+     :support (record/supports menu) :profiles (record/groups menu)
+     :original original :added (- work original) :budget (:budget raw) :why why}))
+
+(defn- decoded-inputs
+  "SelectionRunRecord.input and readsDecoded. Replace all reading inputs
+   with the state slice, fixed channel and derived contributors."
+  [raw sources]
+  (assoc raw :observations (partial obs raw) :kernel observations/pending-reading
+         :class-limit (get raw :class-limit (get-in inputs/provisional [:class-limit :value]))
+         :sources (into {} sources)))
+
+(defn finish
+  "SelectionRunRecord.finish and finishValid. A finished case contains
+   the complete unit 19 explanation, including its decision refusals."
+  [raw account]
+  (let [sources (contributors raw account)
+        result (expanded/live-run (decoded-inputs raw sources))]
+    (if (:explanation? result)
+      {:stage :finished :slice (:slice raw) :ignored (ignored raw account)
+       :contributors sources :unread-count (:unread-count raw) :record (:record result)}
+      (assoc result :context (context raw account) :contributors sources
+             :unread-count (:unread-count raw)))))
+
+(defn- supplied
+  "SelectionRunRecord.Raw diagnostics. Record the supplied scalar settings
+   and the sources of the remaining inputs, without closures."
+  [raw]
+  (let [settings (select-keys raw [:focus :preference :temperature :draw :budget
+                                   :unread-count :class-limit])]
+    (reduce-kv (fn [table key value] (assoc-in table [key :value] value))
+               (assoc-in inputs/provisional [:slice-source :value] (first (:slice raw)))
+               (assoc settings :slice-cutoff (second (:slice raw))))))
+
+(defn run
+  "SelectionRunRecord.run, complete and exactlyOne. Dispose, then check
+   the decoder, then the stop. Only finish enters the budgeted run.
+   Reader and build refusals lie outside the four constructors."
+  [raw]
+  (if (:refusal raw)
+    (assoc raw :stage :reader :lean-record? false)
+    (let [{:keys [account refusal]} (dispose raw)
+          result (if refusal
+                   {:stage :publication :evidence (evidence raw) :why refusal}
+                   (if-let [conflict (failure raw account)]
+                     {:stage :decoder :context (context raw account) :why conflict}
+                     (if-let [cause (:refusal (stop raw))]
+                       (stopped raw account cause)
+                       (finish raw account))))]
+      (assoc result :lean-record? (contains? #{:publication :decoder :stop :finished} (:stage result))
+             :outside-lean-record {:provisional (supplied raw) :slice-sha256 (:slice-sha256 raw)}))))
+
+(defn stage
+  "SelectionRunRecord.stage and exactlyOne. No number for a build ending."
+  [result]
+  (case (:stage result)
+    :publication 0 :decoder 1 :stop 2 :finished 3 nil))
+
+(defn selected
+  "SelectionRunRecord.selected and sound. Only a finished choice selects."
+  [result]
+  (when (= :finished (:stage result))
+    (record/chosen (get-in result [:record :outcome]))))
+
+(defn check
+  "SelectionRunRecord.Valid, agrees, unique, exactlyOne and certified.
+   Replay from Raw, compare every outer field exactly and check the
+   unit 19 record with freshly decoded observations and contributors.
+   Reproducing a build refusal does not establish Valid."
+  [raw stored]
+  (let [expected (run raw)
+        name (:stage expected)]
+    (cond
+      (or (lump/build-ending? expected) (lump/build-ending? stored))
+      (assoc (lump/build-check expected stored) :stage name)
+
+      (not (:lean-record? expected))
+      {:valid? false :stage name :failures #{:reader}}
+
+      :else
+      (let [outer (dissoc expected :record)
+            actual (if (map? stored) (dissoc stored :record) {})
+            fields (into (set (keys outer)) (keys actual))
+            failures (set (remove #(= (find outer %) (find actual %)) fields))
+            inner (when (= :finished name)
+                    (expanded/check (decoded-inputs raw (:contributors expected)) (:record stored)))
+            failures (cond-> failures
+                       (and inner (not (:valid? inner))) (conj :record)
+                       (and (nil? inner) (map? stored) (contains? stored :record)) (conj :record))]
+        (cond-> {:valid? (empty? failures) :stage name :failures failures}
+          (and inner (not (:valid? inner))) (assoc :record-failures (:failures inner)))))))
