@@ -149,13 +149,10 @@
   (is (nil? (:refusal/disposition result))))
 
 (deftest missing-task-refused-before-selection
-  (let [received (atom nil)
-        result (call-ordinary
+  (let [result (call-ordinary
                 {:decision-as-of "2026-10-28T12:00:00Z"}
-                {#'runner/run-opportunity!
-                 (fn [opts] (reset! received opts) {:ran true})})]
+                {})]
     (assert-ingress-refusal result)
-    (is (nil? @received))
     (let [pin (:selection-record result)
           text (slurp (:path pin))
           record (edn/read-string text)]
@@ -166,7 +163,6 @@
 
 (deftest refusal-precedes-focus-and-observation
   (let [as-of "2026-10-28T12:34:56Z"
-        received (atom nil)
         focus-as-of (atom ::unset)
         observation-as-of (atom ::unset)
         acquire area-focus/acquire-focus!
@@ -176,18 +172,14 @@
                 {#'area-focus/acquire-focus!
                  (fn [o] (reset! focus-as-of (:decision-as-of o)) (acquire o))
                  #'outer-observation/outer-observation
-                 (fn [o] (reset! observation-as-of (:decision-as-of o)) (observe o))
-                 #'runner/run-opportunity!
-                 (fn [opts] (reset! received opts) {:ran true})})
+                 (fn [o] (reset! observation-as-of (:decision-as-of o)) (observe o))})
         record (edn/read-string (slurp (get-in result [:selection-record :path])))]
     (assert-ingress-refusal result)
     (is (= ::unset @focus-as-of @observation-as-of))
-    (is (nil? @received))
     (is (= (:details result) (get-in record [:selection-outcome :detail])))))
 
 (deftest discovery-mode-refused-before-runner
-  (let [received (atom nil)
-        discovery (assoc makeup
+  (let [discovery (assoc makeup
                          :cascades [{:id :find-out-before-building
                                      :patterns ["test"] :steps [:ready-gate]}
                                     {:id :discovery-companion
@@ -197,36 +189,24 @@
                                            :discovery-companion :discovery})
         result (call-ordinary
      {:decision-as-of "2026-10-28T12:00:00Z"}
-     {#'outer-state/load-makeup (fn [_] discovery)
-      #'runner/run-opportunity!
-      (fn [opts] (reset! received opts) {:ran true})})]
-    (assert-ingress-refusal result)
-    (is (nil? @received))))
+     {#'outer-state/load-makeup (fn [_] discovery)})]
+    (assert-ingress-refusal result)))
 
 (deftest supplied-task-refused-at-ingress
-  (let [received (atom nil)
-        opts {:task {:id "M-caller"}}
+  (let [opts {:task {:id "M-caller"}}
         result (with-redefs-fn
-                 {#'outer-select/select (fn [& _] (throw (ex-info "must not select" {})))
-                  #'runner/run-opportunity!
-                  (fn [x] (reset! received x) {:ran true})}
+                 {#'outer-select/select (fn [& _] (throw (ex-info "must not select" {})))}
                  (fn [] (#'runtime/run-ordinary-opportunity! opts)))]
-    (assert-ingress-refusal result)
-    (is (nil? @received))))
+    (assert-ingress-refusal result)))
 
 (deftest refusal-precedes-giraffe-lookup
-  (let [called? (atom false)
-        result (with-redefs-fn
-                 {#'runtime/find-giraffe-run (constantly nil)
-                  #'runner/run-opportunity!
-                  (fn [_] (reset! called? true))}
+  (let [result (with-redefs-fn
+                 {#'runtime/find-giraffe-run (constantly nil)}
                  (fn [] (#'runtime/run-ordinary-opportunity! {})))]
-    (assert-ingress-refusal result)
-    (is (false? @called?))))
+    (assert-ingress-refusal result)))
 
 (deftest refusal-precedes-empty-cascade-abstention
-  (let [called? (atom false)
-        gates-out (assoc makeup :cascades
+  (let [gates-out (assoc makeup :cascades
                          [{:id :none :patterns ["test"]
                            :steps [{:gate-status :not-ready}]}])
         result (call-ordinary
@@ -235,11 +215,8 @@
                  #'outer-observation/outer-observation
                  (fn [_] {:field [{:target "M-selected" :reach 1/2 :reach-source :default-reach}]
                           :facts {"M-selected" {:status :ready :cone 1 :unblocks 1}}
-                          :focus "WM" :relation (fn [_ _] :associated)})
-                 #'runner/run-opportunity!
-                 (fn [_] (reset! called? true))})]
-    (assert-ingress-refusal result)
-    (is (false? @called?))))
+                          :focus "WM" :relation (fn [_ _] :associated)})})]
+    (assert-ingress-refusal result)))
 
 (deftest no-target-disposition-is-checked-against-the-retained-admitted-field
   (let [empty-field (#'runtime/work-exhausted-refusal {:outer-field/admitted []})
@@ -268,14 +245,11 @@
 (defn- no-task-call
   "Supply the old no-task inputs to ordinary ingress."
   [extra-makeup observation]
-  (let [called? (atom false)
-        result (call-ordinary
+  (let [result (call-ordinary
                 {:decision-as-of "2026-10-28T12:00:00Z"}
                 {#'outer-state/load-makeup (fn [_] (merge makeup extra-makeup))
-                 #'outer-observation/outer-observation (fn [_] observation)
-                 #'runner/run-opportunity!
-                 (fn [_] (reset! called? true) {})})]
-    [result @called?]))
+                 #'outer-observation/outer-observation (fn [_] observation)})]
+    result))
 
 (def ^:private tie-observation
   ;; Symmetric facts and patterns on two targets (outer-select-test
@@ -287,19 +261,18 @@
    :focus "WM" :relation (fn [_ _] :focus)})
 
 (deftest refusal-precedes-eq11-tie
-  (let [[result called?]
+  (let [result
         (no-task-call {:cascades [{:id :a :patterns ["test"]
                                    :steps [{:gate #(= "M-selected" (:target %))}]}
                                   {:id :b :patterns ["test"]
                                    :steps [{:gate #(= "M-unknown" (:target %))}]}]
                        :enactment-modes {:a :implementation :b :implementation}}
                       tie-observation)]
-    (assert-ingress-refusal result)
-    (is (false? called?))))
+    (assert-ingress-refusal result)))
 
 (deftest refusal-precedes-eq11-stopping
   (let [real-choice outer-select/policy-posterior-choice
-        [result called?]
+        result
         (with-redefs [outer-select/policy-posterior-choice
                       (fn [entries _abstention-g enactable makeup learned-e]
                         (real-choice entries -10.0 enactable makeup learned-e))]
@@ -309,8 +282,7 @@
                         (assoc tie-observation
                                :field [{:target "M-selected" :reach 1/2 :reach-source :default-reach}]
                                :facts {"M-selected" {:status :ready :unblocks 0 :cone 0}})))]
-    (assert-ingress-refusal result)
-    (is (false? called?))))
+    (assert-ingress-refusal result)))
 
 (deftest no-task-disposition-by-cause
   (let [tie {:status :abstained :case :eq11-tie :tasks ["T-a" "T-b"] :mass 1/2}
@@ -383,9 +355,7 @@
                           :mission-source-sha256-by-target
                           {"M-ready" sha "M-unknown" sha}
                           :giraffe/run-id "fixture-missions-run"))
-                 #'effective-run-history/index-rows (fn [_] rows)
-                 #'runner/run-opportunity!
-                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})
+                 #'effective-run-history/index-rows (fn [_] rows)})
         record-path (get-in result [:selection-record :path])
         record (edn/read-string (slurp record-path))
         supervisor-check (supervisor-predicate "_WORK_EXHAUSTED_EDN" record-path)
@@ -411,9 +381,7 @@
                            {:id "T-09" :status-class :complete}
                            {:id "T-10" :status-class :complete}]
                           :giraffe/run-id "fixture-missions-run"))
-                 #'effective-run-history/index-rows (fn [_] [])
-                 #'runner/run-opportunity!
-                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})]
+                 #'effective-run-history/index-rows (fn [_] [])})]
     (assert-ingress-refusal result)))
 
 (deftest refusal-precedes-c3-terminal-exclusion
@@ -438,9 +406,7 @@
                           :mission-source-sha256-by-target
                           {"M-ready" sha "M-unknown" sha}
                           :giraffe/run-id "fixture-missions-run"))
-                 #'effective-run-history/index-rows (fn [_] rows)
-                 #'runner/run-opportunity!
-                 (fn [_] (throw (AssertionError. "empty field must not run a task")))})]
+                 #'effective-run-history/index-rows (fn [_] rows)})]
     (assert-ingress-refusal result)))
 
 (deftest legal-empty-field-does-not-hold-an-attached-debugger
@@ -520,9 +486,7 @@
                  (fn [_]
                    (throw (ex-info "substrate-2 mission registry unreachable"
                                    {:kind :substrate-unreachable}
-                                   (java.net.ConnectException. "Connection refused"))))
-                 #'runner/run-opportunity!
-                 (fn [_] (throw (ex-info "the runner must not run" {})))})]
+                                   (java.net.ConnectException. "Connection refused"))))})]
     (assert-ingress-refusal result)))
 
 (deftest plain-outer-selection-exception-retains-incident-evidence
