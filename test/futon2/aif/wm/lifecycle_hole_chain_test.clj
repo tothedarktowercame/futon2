@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.lifecycle-hole-chain-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is use-fixtures]]
+            [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.load-identity :as identity]
             [futon2.aif.wm.lifecycle-claim-belief :as claim]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
@@ -14,7 +15,8 @@
             [futon2.aif.wm.lifecycle-write-back :as write]
             [futon2.aif.wm.lifecycle-write-back-test :as copies]
             [futon2.aif.wm.plan-ascent :as ascent])
-  (:import [java.nio.file Files]))
+  (:import [java.nio.file Files]
+           [java.util Arrays]))
 
 (defn- live-hashes []
   (into (sorted-map)
@@ -63,6 +65,8 @@
                                                              (compare-and-set! first-check nil r)
                                                              r))
                                  step/observe-and-finish (fn [d checked]
+                                                           (is (nil? @step-input))
+                                                           (is (zero? @writes))
                                                            (reset! step-input [d checked])
                                                            (finish d checked))
                                  claim/claim-unchanged (fn [priors checked]
@@ -80,6 +84,8 @@
         (is (identical? @first-check (:checked result)))
         (is (identical? decision (first @step-input)))
         (is (identical? (:checked result) (second @step-input)))
+        (is (= :valid (get-in result [:verdict :run])))
+        (is (= "RunValid at 3δ" (get-in result [:certificate :reads-as])))
         (is (= (enaction/snapshot path) (:after result)))
         (is (enaction/enaction-ok? result))
         (is (= (if (:value seen) 1/2 {"A1" 1/2 "A4" 1/2 "A9" 1/2}) (first @claim-input)))
@@ -387,6 +393,55 @@
           (is (= :uncommitted-mission-file
                  (:reason (enaction/select-dispatch (enaction/snapshot path) (fixture/pin-for path)
                                                     fixture/nine "plan" nil)))))))))
+
+(defn- refused-before-write [reason perturb]
+  (with-inputs fixture/nine
+    (fn [path before pin decision dispatch]
+      (let [file (.toPath (java.io.File. path))
+            repo (.getParent file)
+            bytes (Files/readAllBytes file)
+            head (copies/git repo "rev-parse" "HEAD")
+            writes (atom 0)
+            counts (atom 0)
+            assemble run-record/assemble-run
+            writer write/write-step!
+            learn @#'enaction/learned-counts
+            result (with-redefs [run-record/assemble-run (fn [state] (perturb (assemble state)))
+                                 write/write-step! (fn [& args]
+                                                     (swap! writes inc)
+                                                     (apply writer args))
+                                 enaction/learned-counts (fn [& args]
+                                                           (swap! counts inc)
+                                                           (apply learn args))]
+                     (enaction/continue-chain! before pin fixture/nine decision dispatch
+                                               fixture/passing copies/stamped))]
+        (is (= [:refused reason] ((juxt :status :reason) result)))
+        (is (zero? @writes))
+        (is (zero? @counts))
+        (is (nil? (:counts result)))
+        (is (nil? (:write result)))
+        (is (nil? (:commit result)))
+        (is (Arrays/equals bytes (Files/readAllBytes file)))
+        (is (= head (copies/git repo "rev-parse" "HEAD")))
+        (is (= (:columns decision) (:columns (choice/replay (enaction/snapshot path) nil))))
+        result))))
+
+(deftest invalid-run-preserves-bytes-head-and-counts
+  (let [result (refused-before-write :run-invalid #(assoc % :delta -1))]
+    (is (= :invalid (get-in result [:verdict :run])))
+    (is (some #{:delta_nonneg} (map :part (get-in result [:verdict :errors]))))))
+
+(deftest missing-tolerances-preserve-bytes-head-and-counts
+  (doseq [keys [[:delta] [:delta-l] [:delta :delta-l]]]
+    (let [result (refused-before-write :missing-record-tolerance #(apply dissoc % keys))]
+      (is (nil? (get-in result [:verdict :run]))))))
+
+(deftest invalid-counts-and-failed-finish-refuse-before-write
+  (let [result (refused-before-write :counts-invalid #(dissoc % :wholeCounts))]
+    (is (= :invalid (get-in result [:verdict :counts :QCountsValid]))))
+  (let [result (refused-before-write :finish-refused
+                                     (constantly {:status :refused :reason :run-incomplete}))]
+    (is (= :run-incomplete (get-in result [:cause :reason])))))
 
 (deftest carry-once-and-recheck-before-publication
   (copies/with-repo (fixture/example-text)

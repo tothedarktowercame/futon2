@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.lifecycle-hole-step-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.run-record-test :as records]
             [futon2.aif.generic.trial :as trial]
             [futon2.aif.wm.lifecycle-hole-choice :as choice]
             [futon2.aif.wm.lifecycle-hole-enaction-test :as fixture]
@@ -30,7 +31,7 @@
                                            (reset! finished [state result])
                                            result))]
               (let [decision (choice/choice table pin (:handed dispatch) (:columns (choice/replay table nil)))
-                    {:keys [record enacted]} (step/observe-and-finish decision checked)
+                    {:keys [record enacted verdict certificate]} (step/observe-and-finish decision checked)
                     [[_ first-input active] [continued next-input stopped]] @calls
                     [finish-input result] @finished
                     said {:kind :said :value index}]
@@ -44,6 +45,10 @@
                 (is (= said next-input))
                 (is (identical? stopped finish-input))
                 (is (identical? (:record result) record))
+                (is (identical? (:verdict result) verdict))
+                (is (= {:status :refused :reason :model-not-from-counts} (:counts verdict)))
+                (is (= {:reads-as "RunValid at 3δ"
+                        :soundness "DarkTower.AIF.QTrialRecord.checkRun_sound"} certificate))
                 (is (= (:unit decision) enacted))
                 (is (= :valid (get-in result [:verdict :run])))
                 (is (= 1 (:stop record)))
@@ -54,6 +59,25 @@
                 (is (some? (:state result)))
                 (when-let [finished-state (:state result)]
                   (is (= :trial-not-active (:reason (engine-step fuel finished-state said)))))))))))))
+
+(deftest count-model-requires-the-full-trial-record-label
+  (let [finished @records/counts-finished
+        active (:state finished)
+        certify #'step/certify]
+    (is (some? (:counts-source active)))
+    (is (= "TrialRecord.Valid at 3δ" (get-in (certify active finished) [:certificate :reads-as])))
+    (is (= :uncertified-record
+           (:reason (certify active (update finished :verdict dissoc :reads-as)))))
+    (let [missing (assoc (:record finished) :wholeCounts
+                         {:status :missing :reason :model-not-from-counts})
+          verdict (trial/check-record missing)]
+      (is (= :valid (:run verdict)))
+      (is (= :counts-refused (:reason (certify active {:record missing :verdict verdict})))))
+    (let [changed (update-in (:record finished) [:wholeCounts :aAfter 0 0] + 10)
+          verdict (trial/check-record changed)]
+      (is (= :valid (:run verdict)))
+      (is (= :invalid (get-in verdict [:counts :QCountsValid])))
+      (is (= :counts-invalid (:reason (certify active {:record changed :verdict verdict})))))))
 
 (deftest receipt-follows-the-checked-order
   (copies/with-dispatch
