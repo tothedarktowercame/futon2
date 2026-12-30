@@ -5,6 +5,8 @@
             [futon2.aif.outer-pending-observation :as pending]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.wm.entry-field :as field]
+            [futon2.aif.mission-registry :as registry]
+            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.selection-world :as world]
             [futon2.aif.outer-observation :as observation]
             [futon2.aif.outer-refusal-index :as durable]
@@ -133,6 +135,8 @@
         result (binding [select/*r1-of* constructed-r1]
                  (with-redefs-fn
                   {#'field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
+                   #'registry/refresh-mission-substrate! (constantly {:status :established})
+                   #'runner/emit-phase! (constantly nil)
                    #'world/capture-census (constantly {})
                    #'state/load-makeup (constantly m)
                    #'runtime/find-giraffe-run (constantly current-dir)

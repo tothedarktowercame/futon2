@@ -46,7 +46,9 @@
     (cond
       (or (nil? missions) (nil? stored)) {:status :refused :reason :missing-population}
       (= :refused (:status projection)) projection
-      (not= :ok (:status graph)) {:status :refused :reason :links-unread :graph graph}
+      (not= :ok (:status graph))
+      {:status :refused :reason :links-unread :graph graph
+       :entries (:entries projection)}
       :else
       (let [entries (mapv #(check-source % p1) (:entries projection))
             edges (paths graph)

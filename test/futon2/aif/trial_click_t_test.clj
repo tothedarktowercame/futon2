@@ -9,6 +9,8 @@
             [futon2.aif.area-focus :as area-focus]
             [futon2.aif.focus-receipt :as focus-receipt]
             [futon2.aif.wm.entry-field :as field]
+            [futon2.aif.mission-registry :as registry]
+            [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.outer-menu-fixture :as menu-fixture]
             [futon2.aif.outer-observation :as outer-observation]
@@ -74,6 +76,8 @@
   (with-redefs-fn
     (merge
      {#'field/read-field! (constantly {:status :ok :entries [] :counts {:admitted 0}})
+      #'registry/refresh-mission-substrate! (constantly {:status :established})
+      #'runner/emit-phase! (constantly nil)
       #'runtime/find-giraffe-run (constantly giraffe-dir)
       #'outer-state/load-makeup (constantly makeup)
       #'outer-observation/outer-observation (constantly obs)
