@@ -1,0 +1,62 @@
+;; Reader projection of selection-record-2026-12-15-wm-click-cab251d8-6f87-4725-8861-9bf63d18ea77.edn
+;; Source SHA-256 8fba88551b89ebe3b129467f5e065b0cce78c96f36de39ea004b65c8616d8823
+{:schema :wm/selection-record-v1,
+ :run/id "2026-12-15-b2d425eb-3af7-4d2b-bdd7-b837dc66266f",
+ :click/id "wm-click-cab251d8-6f87-4725-8861-9bf63d18ea77",
+ :startedAt "2026-12-15T21:06:39.851772487Z",
+ :chain-index 1,
+ :selection-outcome
+ {:status :chosen,
+  :class
+  "331e800e924dc6320b8f9e8f2de2ff2c32d7ab4ed7d45567a532ff11828e02ef",
+  :pick "M-marks-to-labels"},
+ :outer/selection
+ {:classes
+  [{:id
+    "f7ac599fc1771d2c3b94a6c20906463a8d424cdea7dccb34277d3cc43db69b0c",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "d81a2a2a35be5ff579fd9a40c8daef815dfd7300cdbe1da2dd85eeb959c3985a",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "b8603ecc3c781c4d903eaa74a2982bf8ad71fcc4c66f140768de0838f1951435",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "6ce807823ac14eb6485b20e714b741f04e17d0b1482cbf85174a938256525568",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "ef725bcdce9e2fc71ae4c39fec765e3b2ac87c6dd7f835177f663e4ae143cf87",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "9708a65a4930733586d933567dbfddc7b13758b3cc185f8b5f16e3ed9188bdf1",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "3045a2a952463c62989bd6e61427e61f6a21fb1dd127c3013955d3d1ddca653e",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "331e800e924dc6320b8f9e8f2de2ff2c32d7ab4ed7d45567a532ff11828e02ef",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "c3bc497f70ef55d6d6e38aa284613331efed97c78e1ba7237645128656c71e5d",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "76b6b0f332b1dce88c67c1dbc0ba833770c660fe4382d67b7fe7a9a96b8a9aae",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "45110071179e1cc528ca8aff7efad5de5430f879f4f0bd71d30bca52e5650cfd",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "91ffbd37a7967501265049f37189ba23f24b2c5a58f898b2d0c73732e62b4f1b",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "9d95cb129f2970318ad1c9c6dfd7385a59704e62c09684ba11d656598d2d4e2f",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "83a7efaf81d8bbc118cc3f653938805e1c71512ff4ee9a283aa546e88ae32546",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "492b8025035aa6b996c7b96f34abe1cb19925a394641f23706efe6a4983ca8da",
+    :prediction {:trajectory {:trial-length 3}}}
+   {:id
+    "e074a91f101797e935226cd40bfd224d0265e296002b58e369d2861e7e3382c1",
+    :prediction {:trajectory {:trial-length 3}}}]}}
