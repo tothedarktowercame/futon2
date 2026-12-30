@@ -15,15 +15,12 @@
             [futon2.aif.d-predecessor-task-authority :as d-task]
             [futon2.aif.mission-registry :as missions]
             [futon2.aif.row-id :as row-id]
-            [futon2.aif.selected-want-outcome :as selected-want-outcome]
             [futon2.aif.full-loop-cohort :as cohort]
-            [futon2.aif.accepted-increment :as accepted-increment]
             [futon2.aif.hermetic-repair-fixture :as hermetic]
             [futon2.aif.full-loop-runner :as runner]
             [futon2.aif.outer-select :as outer-select]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.ticket-readiness :as ticket-readiness]
-            [futon2.aif.substrate]
             [futon2.aif.policy :as policy]
             [futon2.aif.policy-precision-carry :as precision-carry]
             [futon2.aif.wm.loop-node-exercise :as loop-node-exercise]
@@ -69,17 +66,6 @@
           (is (= :mission-standing-source-mismatch
                  (:reason (missions/mission-standing-observation
                            (assoc refused :kind :mission))))))))))
-
-(deftest grounded-change-requires-the-enacted-closure-claim-test
-  (let [action {:target "M-example"
-                :precedence [{:id :p :produces #{["M-example" :hole/x]}}]}
-        data {:commit "abcdef0" :artifact-binding {:commit "abcdef0"}}]
-    (with-redefs [accepted-increment/accepted-increment (constantly {:accepted? false :failed :b})]
-      (is (= :grounded-progress
-             (runner/classify-grounded-outcome :grounded-change action data))))
-    (with-redefs [accepted-increment/accepted-increment (constantly {:accepted? true})]
-      (is (= :grounded-change
-             (runner/classify-grounded-outcome :grounded-change action data))))))
 
 (defn- without-live-wm-status
   [f]
@@ -949,295 +935,25 @@
 ;; contract itself stays covered by fire-pattern-construction-is-a-typed-
 ;; production-contract above (direct construct-for-decision call).
 
-(defn- substrate-fixture []
-  (let [docs (atom {})
-        reserved #{:xt/id :entity/type :entity/name :entity/source}]
-    {:docs docs
-     :opts {:run-id "grounding-test-run"
-            :entity-by-id-fn
-            (fn [id]
-              (when-let [doc (get @docs id)]
-                {:id id :props (apply dissoc doc reserved)}))
-            :put-doc-fn
-            (fn [doc]
-              (swap! docs assoc (:xt/id doc) doc)
-              {:ok true})}}))
-
-(deftest fire-pattern-grounding-persists-content-bound-provenance
-  (let [action (fire-pattern-action)
-        construction (runner/construct-for-decision {:action action})
-        {:keys [docs opts]} (substrate-fixture)
-        result (runner/ground-commit!
-                "attempt-fire" "coordination/capability-gate"
-                "codex-6" "claude-7" "/repo" "fireabc"
-                ["src/fire.clj"] construction {:job-id "review-fire"} opts)
-        implementation (get @docs "full-loop/implementation/fireabc")]
-    (is (:resolved? result))
-    (is (= :fire-pattern-actuation
-           (:implementation/construction-kind implementation)))
-    (is (= "coordination/capability-gate"
-           (:implementation/pattern-id implementation)))
-    (is (= (:pattern-path action)
-           (:implementation/pattern-path implementation)))
-    (is (= (:pattern-sha256 action)
-           (:implementation/pattern-sha256 implementation)))
-    (is (= ["ctx-1"]
-           (:implementation/pattern-evidence-ids implementation)))
-    (is (= (:actuation-contract construction)
-           (:implementation/actuation-contract implementation)))))
-
-(deftest fire-pattern-grounding-revalidates-before-writing
-  (let [action (fire-pattern-action)
-        construction (-> (runner/construct-for-decision {:action action})
-                         (assoc-in [:selected-action :pattern-sha256]
-                                   (apply str (repeat 64 "0"))))
-        {:keys [docs opts]} (substrate-fixture)]
-    (try
-      (runner/ground-commit!
-       "attempt-stale" "coordination/capability-gate"
-       "codex-6" "claude-7" "/repo" "staleabc"
-       ["src/fire.clj"] construction {:job-id "review-stale"} opts)
-      (is false "stale pattern content must not reach the substrate")
-      (catch clojure.lang.ExceptionInfo e
-        (is (= :grounding-failed (:outcome (ex-data e))))))
-    (is (empty? @docs) "failed revalidation writes neither implementation nor discharge")))
-
-;; --- Grounding props must be storable as written (2026-09-23) ---
-;;
-;; Six groundings on 2026-09-23 recorded {:dial-moved? true :resolved?
-;; false}: pattern-theta's recorded-trials attestation put Ratio theta
-;; values into the grounded selected-action, XTDB 2 cannot store
-;; clojure.lang.Ratio, and futon1b's rescue ladder silently answered by
-;; pr-str-ing :entity/props into a string -- so the witness's
-;; (get-in after [:props :implementation/commit]) read nil. The exact
-;; rational stays on the in-JVM pattern (the pattern kernel requires
-;; (ratio? theta)); the props copy is provenance and carries the double.
-
-(defn- recorded-trials-action
-  "The shape that degraded on 2026-09-23: a cascade candidate whose
-   precedence carries pattern-theta's recorded-trials attestation with
-   Ratio theta values."
-  []
-  {:kind :cascade-candidate :id :C1 :target "T-repair-occ-grounding"
-   :precedence [{:theta-source :recorded-trials :theta 3/4
-                 :theta-provenance {:trials-count 1 :successes 1
-                                    :identities ["8e7d1aaf"] :targets ["M-x"]
-                                    :unattributed-rows 0}
-                 :id :apparatus/done-is-observed-running
-                 :target "T-repair-occ-grounding"
-                 :authority :documented-interpretation
-                 :produces #{["T-repair-occ-grounding" :repair/obstruction-observed-cleared]}
-                 :transition {:status :interpreted :operator :union
-                              :produces #{["T-repair-occ-grounding" :repair/obstruction-observed-cleared]}}
-                 :guard {:status :interpreted :operator :and
-                         :clauses [{:status :interpreted
-                                    :present #{["T-repair-occ-grounding" :admission/task-stated]}
-                                    :absent #{}}]}}
-                {:theta-source :recorded-trials :theta 1/4
-                 :theta-provenance {:trials-count 1 :successes 0
-                                    :identities ["674ca5d7"] :targets ["T-repair-occ-grounding"]
-                                    :unattributed-rows 0}
-                 :id :apparatus/evidence-to-disposition-once
-                 :target "T-repair-occ-grounding"
-                 :authority :documented-interpretation
-                 :produces #{["T-repair-occ-grounding" :restoration-accepted]}
-                 :transition {:status :interpreted :operator :union
-                              :produces #{["T-repair-occ-grounding" :restoration-accepted]}}
-                 :guard {:status :interpreted :operator :and :clauses []}}]
-   :observation-locators {["T-repair-occ-grounding" :admission/task-stated]
-                          {:class :C4 :repo "futon2" :sha "HEAD"
-                           :path "holes/tickets/T-repair-occ-grounding.md"}}})
-
-(defn- no-ratio-no-string-coll?
-  "Every map in the value is a real map (never a pr-str string), and no
-   Ratio survives."
-  [v]
-  (cond
-    (ratio? v) false
-    (map? v) (every? (fn [[k x]] (and (keyword? k) (no-ratio-no-string-coll? x))) v)
-    (coll? v) (every? no-ratio-no-string-coll? v)
-    :else true))
-
-(deftest grounding-coerces-ratio-theta-to-a-storable-double
-  ;; The bad case the guard is named for, built from the real shape.
-  (let [construction {:construction-kind :cascade
-                      :selected-action (recorded-trials-action)}
-        {:keys [docs opts]} (substrate-fixture)
-        result (runner/ground-commit!
-                "attempt-theta" "T-repair-occ-grounding"
-                "codex-6" "claude-7" "/repo" "deadbee"
-                ["holes/tickets/T-repair-occ-grounding.md"] construction
-                {:job-id "review-theta"} opts)
-        implementation (get @docs "full-loop/implementation/deadbee")
-        precedence (get-in implementation [:implementation/selected-action :precedence])]
-    (is (:resolved? result) "the readback names the commit once props stay a map")
-    (is (:dial-moved? result))
-    (is (map? (:implementation/selected-action implementation))
-        "the selected action is stored as a map, never a pr-str string")
-    (is (no-ratio-no-string-coll? implementation)
-        "no Ratio and no stringified collection anywhere in the stored doc")
-    (is (= [0.75 0.25] (mapv :theta precedence))
-        "theta keeps its value to double precision")
-    (is (every? (comp double? :theta) precedence))
-    (is (= 1 (get-in precedence [0 :theta-provenance :trials-count]))
-        "the exact rational stays recoverable from the integer counts")
-    (let [locators (get-in implementation [:implementation/selected-action :observation-locators])]
-      (is (vector? locators)
-          "a token-keyed map grounds as entries, never a pr-str string")
-      (is (= {["T-repair-occ-grounding" :admission/task-stated]
-              {:class :C4 :repo "futon2" :sha "HEAD"
-               :path "holes/tickets/T-repair-occ-grounding.md"}}
-             (into {} locators))
-          "and the entries restore the original map exactly"))))
-
-(deftest grounding-refuses-a-value-the-store-cannot-hold
-  ;; Typed and loud, before any write: a symbol has no honest storable form.
-  (let [construction {:construction-kind :cascade
-                      :selected-action (assoc-in (recorded-trials-action)
-                                                 [:precedence 0 :theta] 'three-quarters)}
-        {:keys [docs opts]} (substrate-fixture)]
-    (try
-      (runner/ground-commit!
-       "attempt-sym" "T-repair-occ-grounding"
-       "codex-6" "claude-7" "/repo" "symbee"
-       ["holes/tickets/T-repair-occ-grounding.md"] construction
-       {:job-id "review-sym"} opts)
-      (is false "an unstorable value must not reach the substrate")
-      (catch clojure.lang.ExceptionInfo e
-        (is (= :grounding-failed (:outcome (ex-data e))))
-        (is (= :unstorable-grounding-value (:failure-kind (ex-data e))))
-        (is (= :grounding (:failure-stage (ex-data e))))
-        (is (= "clojure.lang.Symbol" (:value-type (ex-data e))))
-        (is (= [:implementation/selected-action :precedence :theta]
-               (:path (ex-data e)))
-            "the refusal names the offending key path")))
-    (is (empty? @docs) "a refused grounding writes neither implementation nor discharge")))
-
-(deftest storable-grounding-doc-is-exact-about-clean-values-and-nils
-  (let [f @#'runner/storable-grounding-doc]
-    (is (= {:xt/id "x" :p {:a 1 :b ["s" :k true] :c #{["t" :u]} :d nil}}
-           (f {:xt/id "x" :p {:a 1 :b ["s" :k true] :c #{["t" :u]} :d nil}}))
-        "a clean document is value-identical, including a top-level nil value")
-    (is (= {:p {:enacted-steps {:test/p nil} :deep {:deeper [nil]}}}
-           (f {:p {:enacted-steps {:test/p nil} :deep {:deeper [nil]}}}))
-        "nil map values at any depth and nils inside collections pass: XTDB
-         2.1.0 stores them (probed 2026-09-24), and :enacted-steps carries
-         {:pattern/id nil} whenever no pattern is enabled")
-    (is (= {:p {:theta 0.75}} (f {:p {:theta 3/4}})))
-    (is (= {:p 1} (f {:p 1N})) "a BigInt within long range coerces to long")
-    (is (= {:p [[["T" :tok] 1]]} (f {:p {["T" :tok] 1}}))
-        "a non-keyword-keyed map grounds as sorted entries, recoverable with into{}")
-    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"outside the substrate's range"
-                          (f {:p (.pow java.math.BigInteger/TEN 40)}))
-        "a BigInteger beyond i64 refuses")))
-
-(deftest grounding-refuses-a-real-write-that-reports-no-rescue-stage
-  ;; claude-5, reviewing d1f67d13. "Absent :rescue passes" is right for the
-  ;; stubbed writers all over this suite, and wrong for a real write: futon1b's
-  ;; entity envelope carries :rescue unconditionally
-  ;; (futon1b_graph.clj/write-entity!), so absence THERE means an older store,
-  ;; a changed contract, or a response we did not understand. Accepting it is
-  ;; the check quietly not checking -- the failure mode it exists to end.
-  (let [construction {:construction-kind :cascade
-                      :selected-action (recorded-trials-action)}
-        reads (atom 0)
-        ;; no :put-doc-fn, so this is the REAL write path
-        opts {:run-id "grounding-test-run"
-              :entity-by-id-fn (fn [_] (swap! reads inc) nil)}]
-    (with-redefs [futon2.aif.substrate/put-doc! (fn [_ _] {:ok true})]
-      (try
-        (runner/ground-commit!
-         "attempt-norescue" "T-repair-occ-grounding"
-         "codex-6" "claude-7" "/repo" "norescue1"
-         ["holes/tickets/T-repair-occ-grounding.md"] construction
-         {:job-id "review-norescue"} opts)
-        (is false "a real write reporting no :rescue must refuse")
-        (catch clojure.lang.ExceptionInfo e
-          (is (= :grounding-failed (:outcome (ex-data e))))
-          (is (= :grounding-write-unverified (:failure-kind (ex-data e))))
-          (is (= :grounding (:failure-stage (ex-data e))))
-          (is (= :implementation (:document (ex-data e)))
-              "refused on the first write, not after both"))))
-    (is (= 1 @reads)
-        "only the pre-write existence check ran; the readback never happened")))
-
-(deftest grounding-refuses-a-rescued-write
-  ;; Every futon1b success envelope carries :rescue. On all six 2026-09-23
-  ;; groundings it said :rescued-2 -- the document no longer had the shape
-  ;; the caller wrote -- and ground-commit! discarded it. A missing key is
-  ;; NOT a rescue (older futon1b, stubbed writers) and must pass.
-  (let [construction {:construction-kind :cascade
-                      :selected-action (recorded-trials-action)}]
-    (let [reads (atom 0)
-          opts {:run-id "grounding-test-run"
-                :entity-by-id-fn (fn [_] (swap! reads inc) nil)
-                :put-doc-fn (fn [_] {:ok true :rescue :rescued-2})}]
-      (try
-        (runner/ground-commit!
-         "attempt-rescue" "T-repair-occ-grounding"
-         "codex-6" "claude-7" "/repo" "rescued1"
-         ["holes/tickets/T-repair-occ-grounding.md"] construction
-         {:job-id "review-rescue"} opts)
-        (is false "a rescued grounding write must refuse")
-        (catch clojure.lang.ExceptionInfo e
-          (is (= :grounding-failed (:outcome (ex-data e))))
-          (is (= :grounding-write-rescued (:failure-kind (ex-data e))))
-          (is (= :grounding (:failure-stage (ex-data e))))
-          (is (= :rescued-2 (:rescue (ex-data e))))
-          (is (= :implementation (:document (ex-data e))))
-          (is (= "full-loop/implementation/rescued1" (:doc-id (ex-data e))))))
-      (is (= 1 @reads)
-          "only the pre-write existence check ran; the post-write readback never happened"))
-    (let [{:keys [docs opts]} (substrate-fixture)
-          opts (update opts :put-doc-fn
-                       (fn [f] (fn [doc] (assoc (f doc) :rescue :ok))))
-          result (runner/ground-commit!
-                  "attempt-clean" "T-repair-occ-grounding"
-                  "codex-6" "claude-7" "/repo" "cleanok"
-                  ["holes/tickets/T-repair-occ-grounding.md"] construction
-                  {:job-id "review-clean"} opts)]
-      (is (:resolved? result))
-      (is (:dial-moved? result))
-      (is (some? (get @docs "full-loop/implementation/cleanok"))
-          "an explicit :rescue :ok writes exactly as before"))))
-
-
-(deftest repair-construction-fold-holes-carry-real-obligation
-  (let [obligation {:repair/id "repair-attempt-001"
-                    :repair/class :machine-failure
-                    :attempt-id "attempt-001"
-                    :failure-stage :construction
-                    :failure-kind :untyped-failure}
-        construction (runner/construct-for-decision
-                      {:action {:type :repair-machine-failure
-                                :target (:repair/id obligation)
-                                :repair-obligation obligation}})
-        result (runner/construction-wiring-result construction)
-        holes (get-in result [:fold-output :policy-holes])
-        prereg (edn/read-string (slurp cohort/default-preregistration))
-        cell {:judgment {:mission (:repair/id obligation)
-                         :cascade (select-keys construction
-                                               [:psi :semilattice :construction-kind
-                                                :selected-action :repair-contract])
-                         :sorries holes
-                         :wiring (:wiring result)
-                         :fold-output (:fold-output result)
-                         :patterns (vec (:shown construction))
-                         :deposit nil}
-              :ground {:kind :test}}]
-    (is (seq holes) "the real repair cascade exposes its unmatched patterns")
-    (is (every? #(= (:repair/id obligation) (:obligation/id %)) holes))
-    (is (every? #(and (seq (:free %)) (seq (:why %))) holes))
-    (is (empty? (cohort/checkpoint-cell-errors prereg :construction cell))
-        "the cohort's production validator, not a copied predicate, admits the fold")))
-
-(deftest production-construction-requires-server-fold-port
-  (let [construction {:shown ["iching/hexagram-43-guai"]}
-        result (runner/construction-wiring-result construction nil true)]
-    (is (= :invalid (:status result)))
-    (is (= :construction-wiring-port-missing (:failure-kind result)))
-    (is (= :construction-wiring-port-missing
-           (get-in result [:findings 0 :finding])))))
+(deftest repair-construction-binds-the-recorded-obligation
+  (let [source (slurp "/home/joe/code/futon2/data/wm-repair-obligations/findings/repair-attempt-057-untyped-failure.edn")
+        obligation (edn/read-string source)
+        action {:type :repair-machine-failure
+                :target (:repair/id obligation)
+                :repair-obligation obligation}
+        construction (runner/construct-for-decision {:action action})]
+    (is (= "2ed74a8a61725b0db936063a19d3d4cc2e8080ab34ebab3a808e2822fd28b1c5"
+           (digest/sha256 source)))
+    (is (= :machine-stop-line-repair (:construction-kind construction)))
+    (is (= action (:selected-action construction)))
+    (is (= (:repair/id obligation) (:mission construction)))
+    (is (= {:repair-id (:repair/id obligation)
+            :repair-class (:repair/class obligation)
+            :failed-attempt (:attempt-id obligation)
+            :failure-stage (:failure-stage obligation)
+            :failure-kind (:failure-kind obligation)
+            :discharge (:discharge-contract obligation)}
+           (:repair-contract construction)))))
 
 (deftest fresh-artifact-observation-validates-delta-ancestry-and-time-window
   (let [base-opts {:repo-head-observation-fn
@@ -2266,15 +1982,6 @@
         (doseq [f (reverse (file-seq root))] (.delete f))))))
 
 
-(deftest missing-port-and-malformed-fold-have-two-negative-verdicts
-  (doseq [result [(runner/construction-wiring-result {:shown [:P1]} nil true)
-                  (runner/construction-wiring-result {:shown [:P1]}
-                                                      (constantly {:wiring {:boxes 7}}))]]
-    (is (= :invalid (:status result)))
-    (doseq [k [:shape-validation :correspondence-validation]]
-      (is (false? (get-in result [k :ok])))
-      (is (seq (get-in result [k :findings]))))))
-
 (def limb-stdout-bytes (.getBytes "runner command stdout\n" "UTF-8"))
 (def limb-stderr-bytes (.getBytes "runner command stderr\n" "UTF-8"))
 (def revision-before-bytes (.getBytes "revision before\n" "UTF-8"))
@@ -2886,51 +2593,6 @@
         (do (is (= :unknown (get-in @sent [:harness :kind])))
             (is (string? (get-in @sent [:harness :reason])))
             (is (not (contains? (:harness @sent) :execution-id))))))))
-(deftest author-want-report-produces-source-pinned-blockers
-  (let [text (str "FULL_LOOP_FEATURE_CARD: {:built \"x\"}\n"
-                  "FULL_LOOP_WANT: {:want [\"M-x\" \"W-reached\"] :status :reached "
-                  ":demo {:command \"bb check\" :observation \"PASS\"}}\n"
-                  "FULL_LOOP_WANT: {:want [\"M-x\" \"W-blocked\"] :status :blocked "
-                  ":kind :missing-corpus :source {:path \"/tmp/corpus.edn\" :sha256 \"abc\"}}\n")
-        rows (runner/parse-author-want-report text)]
-    (is (= [:reached :blocked] (mapv :status rows)))
-    (is (= ["M-x" "W-blocked"] (:want (second rows))))
-    (is (= :missing-corpus (:kind (second rows))))
-    (is (empty? (runner/author-want-report-errors
-                 {:target "M-x" :want ["W-reached" "W-blocked"]} text)))
-    (is (= :author-want-census-mismatch
-           (-> (runner/author-want-report-errors
-                {:target "M-x" :want ["W-reached" "W-missing"]} text)
-               first :kind)))
-    (let [reached ["M-x" "W-reached"]
-          blocked ["M-x" "W-blocked"]
-          locator {:class :C8 :repo "futon2" :path "check"}
-          source-path "test/futon2/aif/full_loop_runner_test.clj"
-          source {:path source-path
-                  :sha256 (futon2.aif.meta-field-observation/sha256
-                           (.getBytes (slurp source-path) "UTF-8"))}
-          parsed-blocker (-> (second rows)
-                             (select-keys [:kind])
-                             (assoc :token blocked :source source))
-          receipt (selected-want-outcome/receipt
-                   {:selected-action
-                    {:target "M-x" :want [reached blocked]
-                     :observation-locators {reached locator blocked locator}}
-                    :token-comparison
-                    {:status :compared :prediction {:initial-belief {#{} 1}}
-                     :tokens
-                     [{:token reached :observed true
-                       :measurement {:declared-locator locator
-                                     :after-locator (assoc locator :sha "commit")
-                                     :result {:evidence {:resolved-sha "commit"}}}}
-                      {:token blocked :observed false
-                       :measurement {:declared-locator locator
-                                     :after-locator (assoc locator :sha "commit")
-                                     :result {:evidence {:resolved-sha "commit"}}}}]}
-                    :blockers [parsed-blocker]})]
-      (is (= [reached] (get-in receipt [:by-class :reached])))
-      (is (= [blocked] (get-in receipt [:by-class :blocked]))))))
-
 (deftest author-and-reviewer-prompts-require-complete-want-census
   (let [opts {:author "author" :reviewer "reviewer"
               :target-repository "/repo" :target-repository-head "base"

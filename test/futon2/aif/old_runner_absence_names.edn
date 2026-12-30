@@ -136,4 +136,21 @@
  futon2.aif.full-loop-runner/close-nonacting-trial!
  futon2.aif.close-refusal-wiring-test
  futon2.aif.mission-observation-deferred-test
- futon2.aif.t3-held-resume-stop-line-test]
+ futon2.aif.t3-held-resume-stop-line-test
+ futon2.aif.full-loop-runner/ground-cascade-policy-holes
+ futon2.aif.full-loop-runner/construction-wiring-result
+ futon2.aif.full-loop-runner/co-apply-product-census
+ futon2.aif.full-loop-runner/parse-author-want-report
+ futon2.aif.full-loop-runner/author-want-report-errors
+ futon2.aif.full-loop-runner/ticket-preparation-action?
+ futon2.aif.full-loop-runner/mission-close-action?
+ futon2.aif.full-loop-runner/mission-or-ticket-preparation-close?
+ futon2.aif.full-loop-runner/classify-grounded-outcome
+ futon2.aif.full-loop-runner/implementation-id
+ futon2.aif.full-loop-runner/discharge-id
+ futon2.aif.full-loop-runner/grounding-construction-props
+ futon2.aif.full-loop-runner/storable-grounding-value
+ futon2.aif.full-loop-runner/storable-grounding-doc
+ futon2.aif.full-loop-runner/ground-commit!
+ futon2.aif.compiled-closure-classification-test
+ futon2.aif.full-loop-discharge-test]

@@ -110,18 +110,6 @@
     (is (= (:selected-want-census judgment)
            (:selected-want-census (runner/want-selection-carried judgment))))))
 
-(deftest historical-acceptance-does-not-control-author-want-report
-  (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}
-        good (str "FULL_LOOP_WANT: "
-                  (pr-str {:want ["M" :hole/a] :status :reached :demo {}}) "\n"
-                  "FULL_LOOP_WANT: "
-                  (pr-str {:want ["M" :hole/b] :status :blocked
-                           :kind :target-has-no-mechanical-acceptance-declaration
-                           :source {:path "/tmp/M.md" :sha256 "abc"}}))
-        bad (str/replace good ":status :blocked" ":status :reached")]
-    (is (empty? (runner/author-want-report-errors action good)))
-    (is (empty? (runner/author-want-report-errors action bad)))))
-
 (deftest author-prompt-does-not-pretype-from-historical-acceptance
   (let [action {:target "M" :want [["M" :hole/a] ["M" :hole/b]]}]
     (let [prompt (#'runner/author-prompt
