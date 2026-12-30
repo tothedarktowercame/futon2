@@ -1,9 +1,7 @@
 (ns futon2.aif.flight-runner-test
-  "Production adapters for a flight, over a stubbed run-opportunity!:
-  the flight reaches the runner, the chosen plan's unreached wants and the
+  "Historical flight summaries: the chosen plan's unreached wants and the
   target's own abstention come back, and a refused check is :unknown."
   (:require [clojure.test :refer [deftest is testing]]
-            [futon2.aif.flight :as flight]
             [futon2.aif.flight-runner :as fr]))
 
 (def target "M-test")
@@ -67,38 +65,9 @@
     (is (nil? (:chosen s)))
     (is (= [] (:unreached-wants s)))))
 
-(deftest click-fn-puts-the-flight-on-the-run
-  (let [calls (atom [])
-        cf (fr/click-fn {:base-opts {:mode :test}
-                         :run! (fn [opts] (swap! calls conj opts) (selected []))})
-        s (cf {:flight {:flight/id "flight-x" :target target :click 3 :wants [:a]}})]
-    (is (= "flight-x-click-3" (:click-id s)))
-    (is (= {:mode :test :run-id "flight-x-click-3"
-            :flight {:flight/id "flight-x" :target target :click 3 :wants [:a]}}
-           (first @calls)))))
-
 (deftest observe-fn-reads-refusals-as-unknown
   (let [of (fr/observe-fn (fn [locs]
                             (is (= #{:a :b :c} (set (keys locs))))
                             {:observed #{:a} :results {:a {} :b {}} :refused {:c {:status :missing}}}))]
     (is (= {:a true :b false :c :unknown}
            (of target {:a {:class :C4} :b {:class :C4} :c {:class :C9}})))))
-
-(deftest a-flight-runs-over-the-adapters
-  ;; the loop with production adapters over a stubbed runner and checks:
-  ;; click 1 abstains (no progress: the flight stops and records the need)
-  (let [runs (atom 0)
-        cf (fr/click-fn {:base-opts {}
-                         :run! (fn [_] (swap! runs inc)
-                                 (abstained [{:target target :kind :no-admitted-interpretation
-                                              :missing :interpretations}]))})
-        of (fr/observe-fn (fn [_] {:observed #{} :results {:a {}} :refused {}}))
-        f (flight/run! (flight/start {:target target :chosen-because {:kind :requested}}
-                                     {:kind :checkbox} {:id "flight-y"})
-                       {:click-fn cf :observe-fn of :max-clicks 5
-                        :sources-fn (constantly {:wants {target [:a]}
-                                                 :locators {target {:a {:class :C4}}}})})]
-    (is (= 1 @runs))
-    (is (= :no-progress (:status f)))
-    (testing "the missing input is recorded as the flight's need"
-      (is (= :interpretations (:missing (first (:needs f))))))))

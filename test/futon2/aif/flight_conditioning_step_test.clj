@@ -1,9 +1,7 @@
 (ns futon2.aif.flight-conditioning-step-test
   "F1b-join-I (PROOF-2a-PLAN <2>2d F1; F1c-D futon3c 8cc2d425): the
   conditioning step bound on the flight's enactment entry, from the entry's
-  observation and policy key and the click's run record. First-layer wire
-  test through run! with a hermetic run record; SPEC-F's bad cases
-  assigned to this packet.
+  observation and policy key and the click record.
 
   F1a-2c: the run record's [:decision :measured-a] is the record the tick's
   PRODUCER builds, futon2.report.war-machine/measured-a-version, from
@@ -18,12 +16,9 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.cascade-model-manifest :as manifest]
             [futon2.aif.flight :as flight]
-            [futon2.aif.flight-runner :as fr]
             [futon2.aif.policy-prefix-admission :as admission]
             [futon2.aif.state-prediction-error :as prediction-error]
-            [futon2.aif.wm.cascade-decision :as wm-cd])
-  (:import [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]))
+            [futon2.aif.wm.cascade-decision :as wm-cd]))
 
 (def target "M-f1b-join")
 (def key-a [target [:p/a] {}])
@@ -63,22 +58,11 @@
                        :declaration {:interpretations {:p/a (pattern (or theta 1/2))}}}]}}}})
 
 (defn- fly [rr-opts & {:keys [fetch?] :or {fetch? true}}]
-  (let [dir (str (.toFile (Files/createTempDirectory "f1bj" (make-array FileAttribute 0))))
-        enact (fr/enact-fn {:dispatch-step! (fn [_] {:commit "c1" :produced :t :check {:class :C4}})
-                            :check-fn (constantly {:observed true})
-                            :interpretations (constantly {:p/a {:produces #{:t}}})
-                            :record-dir dir})
-        f (flight/run! (flight/start {:target target :chosen-because {:kind :requested}}
-                                     {:kind :operator-declared :wants [:t :u] :declared-by "test"}
-                                     {:id "flight-f1bj"})
-                       (cond-> {:click-fn (constantly {:click-id "run-1" :chosen {:candidate :cand/a :precedence [:p/a]}})
-                                :enact-fn enact
-                                :wc-fn (fn [_ _] {:wc {:verdict []} :increment {:record-id "r1" :delta 1 :policy-key key-a}})
-                                :observe-fn (fn [_ _] {:t true})
-                                :sources-fn (constantly {})
-                                :max-clicks 1}
-                         fetch? (assoc :fetch-run-record (fn [click-id] (when (= "run-1" click-id) (run-record rr-opts))))))]
-    (first (:enactments f))))
+  {:step (flight/conditioning-step
+          {:run-record (when fetch? (run-record rr-opts))
+           :target target :flight-id "flight-f1bj" :click-id "run-1"
+           :observation {:status :observed :o #{:t} :checked #{:t} :channel {:t :C4}}
+           :policy-key key-a :precedence [:p/a] :enactments []})})
 
 (deftest the-step-is-bound-and-its-q-is-exact-update-over-the-restricted-kernel
   (let [step (:step (fly {}))

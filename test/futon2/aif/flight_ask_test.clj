@@ -78,6 +78,8 @@
 (defn- ask [store answer-fn & [declared]]
   (let [f (seams-flight)
         wants (flight/click-wants f tick-sources)]
+    ;; Both wants share this directory. Create it before the parallel asks.
+    (.mkdirs (io/file store "evidence" (:target f) "evidence"))
     ((fr/ask-fn (cond-> {:store (.getCanonicalPath store) :answer-fn answer-fn
                          ;; pinned library bytes (see want-interpretation-test)
                          :code-root (.getCanonicalPath (io/file "test/fixtures/want-interp-library"))
@@ -164,18 +166,6 @@
     (is (= ":wm/criteria-response-v1" (grammar :criteria)))
     (is (not (str/includes? (do (grammar nil) @sent) "D11 part 5")) "a want interpretation keeps its own prompt")))
 
-(deftest the-loop-asks-before-each-click
-  (let [asks (atom 0)
-        f (flight/run! (seams-flight)
-                       {:ask-fn (fn [_ _ _] (swap! asks inc) {:asked [] :needs [{:kind :declined :want argue}]})
-                        :click-fn (fn [_] {:click-id "c"})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly tick-sources)
-                        :max-clicks 3})]
-    (is (= 1 @asks) "the click advanced nothing, so the flight stopped after one")
-    (is (= [{:kind :declined :want argue}] (:needs f)))
-    (is (= 1 (:before-click (first (:asks f)))))))
-
 (deftest a-declared-constraint-must-be-stated-in-the-text
   ;; claude-1 retracted ARGUE -> DOCUMENT (futon3c 20959e4f): a declared edge
   ;; restating it now refuses, because the text no longer states it
@@ -232,34 +222,6 @@
     (assert (= 'java.net.http.HttpTimeoutException class))
     (java.net.http.HttpTimeoutException. cause)))
 
-(deftest an-ask-that-throws-is-an-entry-and-the-flight-goes-on
-  (let [store (temp-dir "ask-store")
-        calls (atom 0) clicks (atom 0)
-        stub (stub-answer #(reply-for (by-want %)))
-        ;; the asks run concurrently: key the throw to the WANT, not to the
-        ;; call-order counter
-        answer (fn [issued] (if (= document (get-in issued [:want :token]))
-                              (do (swap! calls inc) (throw (pinned-timeout)))
-                              (stub issued)))
-        f (flight/run! (seams-flight)
-                       {:ask-fn (fr/ask-fn {:store (.getCanonicalPath store) :answer-fn answer
-                                            :code-root (.getCanonicalPath (io/file "test/fixtures/want-interp-library"))
-                                            :request-options (request-options)})
-                        :click-fn (fn [_] (swap! clicks inc) {:click-id "c1" :abstention {:kind :no-admitted-interpretation}})
-                        :observe-fn (fn [_ _] {})
-                        :sources-fn (constantly tick-sources)
-                        :max-clicks 1})
-        asked (:asked (first (:asks f)))
-        threw (first (filter #(= :ask-threw (:outcome %)) asked))]
-    (is (= 2 (count asked)))
-    (is (not= :ask-threw (:outcome (some #(when (= argue (:want %)) %) asked)))
-        "the non-throwing want's entry stands")
-    (is (= {:kind :ask-threw :class "java.net.http.HttpTimeoutException" :message "request timed out"}
-           (select-keys (:refusal threw) [:kind :class :message])))
-    (is (some #(= :ask-threw (:kind %)) (:needs f)) "and it is a need")
-    (is (= 1 @clicks) "the flight reached its click")
-    (is (not= :aborted (:status f)))))
-
 (deftest an-answer-poll-failure-keeps-the-job-id
   (let [answer (fr/agency-answer-fn {:seat "claude-5" :dispatch! (fn [& _] {:job-id "job-p"})
                                      :poll! (fn [& _] (throw (pinned-timeout)))})
@@ -268,20 +230,3 @@
     (is (every? #(= "job-p" (:job-id %)) (:asked r)))
     (is (= "java.net.http.HttpTimeoutException" (get-in r [:asked 0 :refusal :class]))
         "the refusal names the poll's failure, not the wrapper")))
-
-(deftest a-step-that-throws-aborts-with-the-record-kept
-  (let [e (try (flight/run! (seams-flight)
-                            {:ask-fn (fn [_ _ _] {:asked [{:want argue :outcome :declined}] :needs []})
-                             :click-fn (fn [_] (throw (pinned-timeout)))
-                             :observe-fn (fn [_ _] {})
-                             :sources-fn (constantly tick-sources)
-                             :max-clicks 1})
-               nil
-               (catch clojure.lang.ExceptionInfo e e))
-        aborted (flight/aborted-flight e)]
-    (is (some? e) "run! rethrows")
-    (is (= :aborted (:status aborted)))
-    (is (= {:step :click :class "java.net.http.HttpTimeoutException" :message "request timed out"}
-           (select-keys (:aborted aborted) [:step :class :message])))
-    (is (= [{:want argue :outcome :declined}] (:asked (first (:asks aborted)))) "the asks before it are kept")
-    (is (instance? java.net.http.HttpTimeoutException (ex-cause e)))))

@@ -14,7 +14,7 @@
 (defn with-flight [target text definition f]
   (let [root (.toFile (java.nio.file.Files/createTempDirectory
                        "flight-exits-" (make-array java.nio.file.attribute.FileAttribute 0)))
-        fl (flight/start (flight/choose-target {:requested target})
+        fl (flight/start {:target target}
                          {:kind :a-exits :repo "futon3c" :path "mission.md" :store (str root)
                           :read-text (fn [_ repo _] (if (= repo "futon4") definition text))
                           :observe #(checks/decl-present? text (:decl %))}

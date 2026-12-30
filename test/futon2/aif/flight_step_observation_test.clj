@@ -3,31 +3,16 @@
   followed an enacted step is written on the flight's :enactments entry as the
   check channel's RECORDED VERDICTS (TokenObservation: o is what the channel
   reported), with no admission applied to it (F1b-D, futon3c d8b6bf7f).
-  First-layer wire test: a hermetic flight through run! with one enacted
-  click; bad cases on the verdicts."
+  Check the observation directly on supplied attempts and verdicts."
   (:require [clojure.test :refer [deftest is testing]]
-            [futon2.aif.flight :as flight]
-            [futon2.aif.flight-runner :as fr])
-  (:import [java.nio.file Files]
-           [java.nio.file.attribute FileAttribute]))
+            [futon2.aif.flight :as flight]))
 
 (defn- fly [after-obs check-result]
-  (let [dir (str (.toFile (Files/createTempDirectory "f1b" (make-array FileAttribute 0))))
-        enact (fr/enact-fn {:dispatch-step! (fn [_] {:commit "c1" :produced :t :check {:class :C4}})
-                            :check-fn (constantly check-result)
-                            :interpretations (constantly {:p/a {:produces #{:t}}})
-                            :record-dir dir})
-        f (flight/run! (flight/start {:target "M-f1b" :chosen-because {:kind :requested}}
-                                     {:kind :operator-declared :wants [:t :u] :declared-by "test"}
-                                     {:id "flight-f1b"})
-                       {:click-fn (constantly {:click-id "run-1" :chosen {:candidate :cand/a :precedence [:p/a]}})
-                        :enact-fn enact
-                        :observe-fn (fn [_ _] after-obs)
-                        :sources-fn (constantly {})
-                        :max-clicks 1})]
-    (:observation (first (:enactments f)))))
+  (flight/step-observation [:t :u] after-obs
+                           [{:produced :t :check {:class :C4 :result check-result}}]
+                           {} "run-1"))
 
-(deftest the-recorded-observation-is-on-the-enactment-entry
+(deftest the-recorded-observation-uses-the-check-channel
   (let [o (fly {:t true} {:observed true})]
     (is (= :wm/step-observation-v2 (:schema o)))
     (is (= :observed (:status o)))

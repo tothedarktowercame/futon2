@@ -1,6 +1,9 @@
 (ns futon2.aif.wm.entry-choice-test
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.flight]
+            [futon2.aif.flight-driver]
+            [futon2.aif.flight-runner]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.substrate :as substrate]
             [futon2.aif.wm.mission-field :as mission-field]
@@ -75,6 +78,19 @@
                                                            :refresh-fn (constantly nil)}]]]
     (testing label
       (check-ingress opts #'runtime/run-ordinary-opportunity-impl! :no-entry-field-choice))))
+
+(deftest flight-route-removed
+  (doseq [sym '[futon2.aif.flight-driver/run-flight!
+                futon2.aif.flight-runner/http-click-fn
+                futon2.aif.flight-runner/click-fn
+                futon2.aif.flight/choose-target
+                futon2.aif.flight/concrete-repair-proposal?
+                futon2.aif.flight/run!
+                futon2.aif.flight/judge-opts
+                futon2.aif.flight/aborted-flight]]
+    (is (nil? (resolve sym)) (str sym)))
+  (check-ingress {:flight {:target "M-x" :wants [:w]}}
+                 #'runtime/run-ordinary-opportunity-impl! :no-entry-field-choice))
 
 (deftest direct-task-route-removed
   (is (nil? (resolve 'futon2.aif.full-loop-runtime/direct-task-entry)))

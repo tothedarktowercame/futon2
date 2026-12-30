@@ -722,7 +722,8 @@
                 "Zero ordinary clicks admitted. C2b-C4 are unbuilt. At futon0 54b7a65a5a809674464c0007573d4e10082fd547 the field gave 377 IDs, 171 admitted, 121 selectable, zero selectable with P1. Apparatus has no benefit link and has untyped A2, A3, A6 and A7. The proposals at line 986 await judgment."
                 "K71 removed no older code. Medic arbitration and CLI reading operations lie outside this point (K66). No Hazel room because the Clojure tests check object identity, retained refusal and runtime call counts directly."
                 "K72 removed the caller-supplied direct task id from futon2; futon3c click handler still forwards :task, which the ingress ignores; the proposal to refuse a supplied task at HTTP intake before click acceptance is pending claude-67."
-                "K72b: ordinary ingress refreshes the mission registry (futon2.aif.mission-registry/refresh-mission-substrate!) before the field read; throw refuses :mission-substrate-freshness-unestablished without reading the field; preview reads without refresh and reports :stored-differs ids. cv/maybe-refresh! (preference C) is not called on the aligned path; nothing there reads C yet."]}
+                "K72b: ordinary ingress refreshes the mission registry (futon2.aif.mission-registry/refresh-mission-substrate!) before the field read; throw refuses :mission-substrate-freshness-unestablished without reading the field; preview reads without refresh and reports :stored-differs ids. cv/maybe-refresh! (preference C) is not called on the aligned path; nothing there reads C yet."
+                "K73 removed the hand-placed flight route to the click from futon2 (driver target placement, HTTP and in-process click adapters); futon3c still decodes :flight, pending the futon3c packet."]}
   {:id :cell-comparison
    :hazel nil
    :lean [{:path "DarkTower/WarMachine/LifecycleUpper.lean"
