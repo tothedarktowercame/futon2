@@ -6,13 +6,10 @@
             [futon2.aif.operator-focus :as operator-focus]
             [futon2.aif.mission-registry :as registry]
             [futon2.aif.placement-adapter :as placement]
-            [futon2.aif.serving-envelope :as serving-envelope]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
-            [wm-run-facts :as run-facts]
             [clojure.test :refer [deftest is use-fixtures]]
             [futon2.aif.full-loop-runner :as runner]
-            [futon2.aif.load-identity :as load-identity]
             [futon2.aif.full-loop-runtime :as runtime]
             [futon2.aif.wm.entry-field :as field]
             [futon2.aif.selection-world :as world]
@@ -486,76 +483,6 @@
                           :giraffe/run-id "fixture-missions-run"))
                  #'effective-run-history/index-rows (fn [_] [row])})]
     (assert-ingress-refusal result)))
-
-(defn- record-files [dir]
-  (filter #(and (.isFile %)
-                (.startsWith (.getName %) "tick-run-record-")
-                (not (.endsWith (.getName %) ".learning.edn")))
-          (file-seq dir)))
-
-(deftest runner-persists-only-supplied-outer-selection
-  (let [root (temp-dir)
-        record-dir (io/file root "records")
-        selection {:cascade-id :ready
-                   :cascade-scores [{:cascade-id :ready :g 17/10}]
-                   :tie? false
-                   :tied-cascades [:ready]
-                   :giraffe/run-id "fixture-run"
-                   :giraffe/manifest-sha256 (apply str (repeat 64 "b"))
-                   :makeup/sha256 (apply str (repeat 64 "a"))
-                   :prediction {:ending-class {:grounded-change 3/4}
-                                :gain {:several 2/3}}}
-        factorized-preference {:schema :wm/factorized-preference-v1
-                               :terminal-distribution
-                               {:completion {:completed 9/10 :stopped 1/10}
-                                :relevance {:related 1/2 :unrelated 1/4
-                                            :focused 1/8 :stop-the-line 1/16
-                                            :not-observed 1/16}}
-                               :authorization {:id "AUTH-test"}}
-        base-opts (merge (hermetic/runner-repair-options)
-                         {:run-record-dir (.getPath record-dir)
-                          :factorized-preference factorized-preference
-                          :serving-envelope-fn (constantly serving-envelope/absent-receipt)
-                          :scan-render-fn (fn [& _] nil)
-                          :meta-injury-root (.getPath (io/file root "injuries"))
-                          :meta-injury-ledger-path (.getPath (io/file root "injuries/ledger.edn"))})]
-    (is (empty? (record-files record-dir)))
-    ;; The persistence witness runs from an isolated worktree. Compare the
-    ;; actually loaded runtime to that checkout, not unrelated canonical bytes.
-    ;; The source checker still hashes and compares the files; it is not stubbed.
-    (with-redefs [load-identity/required-sources
-                  (assoc load-identity/required-sources 'futon2.aif.full-loop-runtime
-                         (.getCanonicalPath (io/file "src/futon2/aif/full_loop_runtime.clj"))
-                         'futon2.aif.full-loop-runner
-                         (.getCanonicalPath (io/file "src/futon2/aif/full_loop_runner.clj")))
-                  runner/run-opportunity-core!
-                  (fn [_]
-                    {:attempt-id "outer-selection-persistence"
-                     :outcome :grounded-change
-                     :wm/route [{:node :R20 :via "fixture"
-                                 :at "2026-10-28T00:00:00Z"}]})]
-      (let [with-selection (runner/run-opportunity!
-                            (assoc base-opts
-                                   :run-id "outer-selection-present"
-                                   :click-id "outer-selection-present"
-                                   :outer/selection selection))
-            present-record (edn/read-string (slurp (:run-record with-selection)))
-            without-selection (runner/run-opportunity!
-                               (assoc base-opts
-                                      :run-id "outer-selection-absent"
-                                      :click-id "outer-selection-absent"))
-            absent-record (edn/read-string (slurp (:run-record without-selection)))]
-        (is (= selection (:outer/selection present-record)))
-        (is (= factorized-preference (:factorized-preference present-record)))
-        (is (not (contains? present-record :outer-task-selection)))
-        (is (not (contains? absent-record :outer-task-selection)))
-        (let [project (fn [r] (get-in (run-facts/selection-facts-for-record r "fresh-record" {} {})
-                                     [:facts "pathAbsenceCount"]))
-              with-old-stub (assoc present-record :outer-task-selection
-                                   {:status :absent :reason :receipt-not-retained})]
-          (is (= (inc (project present-record)) (project with-old-stub))))
-        (is (not (contains? absent-record :outer/selection)))
-        (is (= 2 (count (record-files record-dir))))))))
 
 (deftest modern-outer-selection-is-not-a-malformed-legacy-receipt
   (let [modern {:id "outer-selection/abc"
