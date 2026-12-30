@@ -1971,6 +1971,15 @@
      :details (select-keys result [:detail :counts :futon0-sha])
      :stored-differs-ids (:stored-differs-ids result)}))
 
+(defn- refresh-failure-details
+  "Retain the scan totals and a short sample, without the registry rows."
+  [{:keys [kind scanned stale errors]}]
+  {:kind kind
+   :scanned scanned
+   :stale-count (count stale)
+   :error-count (count errors)
+   :stale-ids (mapv :id (take 5 stale))})
+
 (defn- run-ordinary-opportunity-impl!
   "DIR-1. Every ordinary attempt, including a retry, must originate in
   this invocation's field. C3c will own the handoff from a valid choice."
@@ -1989,7 +1998,7 @@
                      :error (ex-message e)
                      :cause (.getName (class e))
                      :reason :mission-substrate-freshness-unestablished
-                     :details (ex-data e)}))]
+                     :details (refresh-failure-details (ex-data e))}))]
     (if (= :refused (:status refresh))
       (do
         (runner/emit-phase! opts context {:phase :refresh :transition :end

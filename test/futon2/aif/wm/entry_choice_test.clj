@@ -197,7 +197,7 @@
 
 (deftest failed-refresh-refuses-without-field
   (with-stale-mission
-    (fn [{:keys [calls phases new-sha]}]
+    (fn [{:keys [calls phases]}]
       ;; A store that acknowledges writes but retains the old revision fails
       ;; the real registry's two-pass verification.
       (with-redefs [registry/*mission-writer* (fn [doc & _] doc)]
@@ -205,8 +205,9 @@
               details (:details result)]
           (is (= :refused (:status result)))
           (is (= :mission-substrate-freshness-unestablished (:reason result) (:kind details)))
-          (is (= 1 (:scanned details)))
-          (is (= new-sha (get-in details [:stale 0 :expected :sha256])))
+          (is (= {:kind :mission-substrate-freshness-unestablished
+                  :scanned 1 :stale-count 1 :error-count 0 :stale-ids ["M-stale"]}
+                 details))
           (is (= [:refresh] @calls))
           (is (= [[:refresh :start] [:refresh :end]] @phases)))))))
 
