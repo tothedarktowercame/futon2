@@ -535,17 +535,16 @@
        (map (fn [e] [(:entity/external-id e) e]))
        (into {})))
 
-(defonce ^:private substrate-writer substrate/put-doc!)
+(def ^:dynamic *mission-writer*
+  "Optional injected document writer for an isolated mission substrate."
+  nil)
 
 (defn- checked-mission-writer []
-  ;; Check the exact function we will invoke. Tests with an in-memory
-  ;; substrate replace put-doc! itself, not the live client's transport.
-  (let [writer substrate/put-doc!]
-    (when (and (= "true" (System/getProperty "futon2.test-run"))
-               (identical? writer substrate-writer))
-      (throw (ex-info "Live mission registry writes are disabled in tests"
-                      {:kind :live-registry-in-test})))
-    writer))
+  (or *mission-writer*
+      (if (= "true" (System/getProperty "futon2.test-run"))
+        (throw (ex-info "Live mission registry writes are disabled in tests"
+                        {:kind :live-registry-in-test}))
+        substrate/put-doc!)))
 
 (defn upsert-mission-record!
   "Refresh ONE mission entity in substrate-2 from its doc file (the watcher
