@@ -26,12 +26,12 @@
     refusal))
 
 (defn- refused-stop [lower refusal]
-  ;; K6 has already published the line. Retain the write and the certified
-  ;; lower evidence, but withhold the updated columns, claim and message.
+  ;; K15's certified step is already published. Its counts, claim and
+  ;; message belong to the lower run even when the plan cannot continue.
   (if (= :ok (get-in lower [:write :status]))
-    (let [before (update-keys (get-in lower [:decision :columns]) first)
-          retained (-> lower (dissoc :claim :up) (assoc :counts before))]
-      (merge refusal (ended retained refusal)))
+    (merge refusal (ended lower refusal)
+           {:withheld [:carry :continuation :plan-up]
+            :kept [:write :commit :lower-counts :lower-claim :lower-up :lower-certificate]})
     refusal))
 
 (defn- advance [kept pin lower finish]

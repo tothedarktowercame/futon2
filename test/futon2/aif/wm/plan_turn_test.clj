@@ -38,18 +38,21 @@
   {:path path :above "plan" :receipt receipt :record-text copies/stamped
    :at "2026-12-29T16:31Z"})
 
+(defn- with-owner-trial [owner text plan-settings f]
+  (copies/with-repo text
+    (fn [path]
+      (let [repo (.getParent (io/file path))
+            table (assoc (enaction/snapshot path) :commit (head repo))
+            catalogue (fixture/catalogue table text)
+            kept (plan/plan-trial (assoc catalogue :capacity 384 :settings plan-settings
+                                         :finishes []))]
+        (is (= :ok (:status kept)))
+        (is (= [owner] (vec (vals (:owners catalogue)))))
+        (f repo path table catalogue kept)))))
+
 (defn with-trial [belief f]
-  (let [text (str/replace (fixture/mission #{"A9"}) "Belief: 1/4" (str "Belief: " belief))]
-    (copies/with-repo text
-      (fn [path]
-        (let [repo (.getParent (io/file path))
-              table (assoc (enaction/snapshot path) :commit (head repo))
-              catalogue (fixture/catalogue table text)
-              kept (plan/plan-trial (assoc catalogue :capacity 384 :settings settings/settings
-                                           :finishes []))]
-          (is (= :ok (:status kept)))
-          (is (= ["A9"] (vec (vals (:owners catalogue)))))
-          (f repo path table catalogue kept))))))
+  (with-owner-trial "A9" (str/replace (fixture/mission #{"A9"}) "Belief: 1/4" (str "Belief: " belief))
+                    settings/settings f))
 
 (defn check-readouts [before result]
   (let [advanced (:trial result)
@@ -312,8 +315,8 @@
           (is (= text (slurp path)))
           (check-plan-certificate result 0))))))
 
-(defn- separating-trial [kept]
-  ;; Synthetic control on the K60 support. A9's second finish distinguishes
+(defn- separating-trial [kept fact]
+  ;; Synthetic control on the K60 support. The second finish distinguishes
   ;; the initial hidden bit. Uniform K47 readers leave it at 1/2 on both turns.
   (let [{:keys [states actions D B] :as model} (:model kept)
         move (.indexOf actions [:add-square (first (keys (:hidden (first states))))])
@@ -327,24 +330,28 @@
         [a b] sources
         changed (-> model
                     (assoc-in [:B move a] (row a fixture/start))
-                    (assoc-in [:B move b] (row b (conj fixture/start fixture/ninth))))]
+                    (assoc-in [:B move b] (row b (conj fixture/start fact))))]
     (assoc kept :model changed)))
 
 (deftest enacted-stop-is-certified
   (with-trial 1/4
     (fn [repo path table catalogue kept]
-      (let [trial (first-turn repo path table catalogue (separating-trial kept))
+      (let [trial (first-turn repo path table catalogue (separating-trial kept fixture/ninth))
             result (turn/joined-turn trial catalogue table (inputs path receipts/passing))]
         (is (= :active (:phase trial)))
         (check-commit repo path (:lower result))
         (check-plan-certificate result 1)))))
 
 (deftest invalid-plan-run-keeps-write-but-withholds-learning
-  (with-trial 1/4
+  ;; The A4 fixture's first-state minimum crosses 1/4 on the second turn.
+  (with-owner-trial "A4" (fixture/mission #{"A4"})
+    (assoc-in settings/settings [:plan :stop-bound] 1/4)
     (fn [repo path table catalogue kept]
-      (let [trial (first-turn repo path table catalogue (separating-trial kept))
+      (let [trial (first-turn repo path table catalogue (separating-trial kept fixture/fourth))
             before (update-keys (:columns (choice/replay table catalogue)) first)
+            prefix (:finishes trial)
             finish engine/finish
+            receipt (assoc receipts/passing :hole-id "A4")
             result (with-redefs [engine/finish
                                  (fn [state]
                                    (let [finished (finish state)]
@@ -352,16 +359,35 @@
                                        (let [record (assoc-in (:record finished) [:testValue 0] 0)]
                                          (assoc finished :record record :verdict (engine/check-record record)))
                                        finished)))]
-                     (turn/joined-turn trial catalogue table (inputs path receipts/passing)))
-            lower (:lower result)]
+                     (turn/joined-turn trial catalogue table (inputs path receipt)))
+            lower (:lower result)
+            replay (choice/replay (enaction/snapshot path) catalogue)]
         (is (= [:ended :run-invalid] ((juxt :status :reason) result)))
         (is (= :invalid (get-in result [:verdict :run])))
-        (is (= (:verdict result) (engine/check-record (:record result))))
+        (is (and (map? (:record result))
+                 (= (:verdict result) (engine/check-record (:record result)))))
         (is (some #(= :test_value (:part %)) (get-in result [:verdict :errors])))
-        (is (= [:counts :carry :continuation] (:withheld result)))
-        (is (empty? (select-keys result [:trial :certificate :finish :belief-after])))
-        (is (empty? (select-keys lower [:claim :up])))
-        (is (= before (:counts lower)))
+        (is (= [:carry :continuation :plan-up] (:withheld result)))
+        (is (= [:write :commit :lower-counts :lower-claim :lower-up :lower-certificate]
+               (:kept result)))
+        ;; A direct plan has no learned counts or separate carry. Its
+        ;; input prefix stays at turn zero and no new plan state escapes.
+        (is (nil? (:counts-source trial)))
+        (is (= (:counts-source trial) (:counts-source result)))
+        (is (= (select-keys trial [:carry]) (select-keys result [:carry])))
+        (is (= [(:sigma0 catalogue)] prefix (:finishes trial)))
+        (is (empty? (select-keys result [:trial :certificate :finish :belief-after :up])))
+        (is (= :valid (get-in lower [:verdict :run])))
+        (is (= (:verdict lower) (engine/check-record (:finish lower))))
+        (is (= "DarkTower.AIF.QTrialRecord.checkRun_sound" (get-in lower [:certificate :soundness])))
+        (is (= {:kind :verdict :hole-id "A4" :value :passing-witness} (:up lower)))
+        (is (= {:status :ok :prior 3/4 :posterior 27/28 :hole-id "A4"} (:claim lower)))
+        (is (= :ok (:status replay)))
+        (is (= 1 (get-in replay [:per-unit #{"A4"}])))
+        (is (= 23/2 (reduce + (get before "A4"))))
+        (is (= 25/2 (reduce + (get-in lower [:counts "A4"]))
+               (reduce + (get-in replay [:columns #{"A4"}]))))
+        (is (= (:counts lower) (update-keys (:columns replay) first)))
         (is (= (:write lower) (:write result)))
         (is (= (:commit lower) (:commit result)))
         (is (= (head repo) (get-in result [:commit :commit])))
