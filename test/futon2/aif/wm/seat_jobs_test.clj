@@ -887,7 +887,7 @@
   (answered (job "judge" report) codex60))
 
 (defn- review-split [base]
-  (jobs/split-review! split-question draft 60000 130000 base 2000 5))
+  (jobs/split-review! split-question 60000 130000 base 2000 5))
 
 (deftest split-review-measures-only-the-judge-at-both-limits
   (doseq [[tokens level] [[60000 :low] [60001 :medium] [130000 :medium] [130001 :high]]]
@@ -977,7 +977,7 @@
   (let [running (assoc (job "judge" split-report) :state "running")]
     (with-agency (work-agency nil running)
       (fn [base calls]
-        (let [result (jobs/split-review! split-question draft 60000 130000 base 350 10)
+        (let [result (jobs/split-review! split-question 60000 130000 base 350 10)
               exchange (get-in result [:record :judge])]
           (is (= :deadline (:refusal result)))
           (is (= "job-judge" (:job-id exchange)))
@@ -991,5 +991,5 @@
     (fn [base calls]
       (let [refused (@#'review/ask draft (:proposer draft))]
         (is (= {:refusal :same-seat} refused))
-        (is (= refused (jobs/split-review! refused draft 60000 130000 base 2000 5)))
+        (is (= refused (jobs/split-review! refused 60000 130000 base 2000 5)))
         (is (empty? @calls))))))

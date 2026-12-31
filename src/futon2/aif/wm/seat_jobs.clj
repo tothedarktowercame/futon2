@@ -306,12 +306,12 @@
    uses the assembly review, part votes and feasibility observations.
    Transport and token accounting are outside Lean. Only the reviewing
    job supplies the cost level. No click calls this function yet."
-  ([request proposal low medium]
-   (split-review! request proposal low medium default-base default-deadline-ms default-pause-ms))
-  ([request proposal low medium base deadline-ms pause-ms]
+  ([request low medium]
+   (split-review! request low medium default-base default-deadline-ms default-pause-ms))
+  ([request low medium base deadline-ms pause-ms]
    (single-review! request
                    (fn [q job cost]
-                     (splits/reviewed-proposal q proposal job
+                     (splits/reviewed-proposal q (:proposal q) job
                                                (seats/cost-level (:tokens cost) low medium)))
                    base deadline-ms pause-ms)))
 
