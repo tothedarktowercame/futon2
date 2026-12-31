@@ -1,0 +1,91 @@
+# War Machine board: what has to happen, and how much is left
+
+Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
+15:02 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
+this thing come together and be usable fairly quickly, like today, because we need to start
+running experiments"; "something like a budget ... time budget or lines of code budget or a
+functions to be implemented list", so that we neither leave out what must be built nor
+polish what need not be.
+
+## 1. Today: the first usable click
+
+**Changed 15:05 UTC (Joe): a click works its chosen mission end to end.** "Why not just
+select it and work it end to end if we're capable of doing that?" The mission is chosen
+once; the click then keeps working that mission (type, attempt, judge, and again) until it
+is delivered, returned to the operator, stopped, or the run's planned length is reached.
+Layer 1 is not run again inside a click. The Lean's whole click did one move per click;
+that reduction was mine. Lean unit: queue entry 17, first on codex-33. The paragraph and
+table below describe the pieces; "the second click" paragraph is now part of the first.
+
+**What it is.** One click, run by a script in its own JVM (the shared JVM is not reloaded),
+on the live field: layer 1 chooses a mission and records why; on a fresh mission the click
+makes the first move (one seat fits a pattern to the mission text with cited passages, a
+second seat judges it); the typed hole and its breadcrumb are saved under `~/storage`; the
+records and the step-by-step page are written. Nothing is written into a mission file.
+
+| Step | Stands at | Whose |
+|---|---|---|
+| Layer 1 run, record and check on the live field | Built and merged (209 candidates; reads each mission's own evidence) | claude-77 |
+| Open missions naming no benefit are candidates | Built and merged today | claude-78 |
+| First move: catalogue reader, eligibility, judged write | Built and merged (C1 to C3) | claude-78 |
+| Two seats asked, answers joined into one verdict | Built and merged; exercised twice with real seats on a real mission | claude-79 |
+| Saved state read and written on disk | Built and merged; five clicks in separate JVMs came out | claude-79 |
+| Layer 1 step-by-step page | Built and merged (layer 1 only) | claude-79 |
+| **The entry that joins these into one click (A11)** | **Not built. Was held for two Lean units; hold lifted for a supervised single click (below)** | claude-79 |
+| First live click | Needs Joe's word | Joe |
+
+**Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
+click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
+mission (it types the first hole), and the risk they guard against (the same refused typing
+offered for ever) cannot arise when clicks are run one at a time by hand. So A11 is built
+now for single supervised clicks, and takes those two units in when they are verified.
+
+**The second click on the same mission** attempts a fill: a worker seat does the work on a
+branch in a worktree (nothing pushed or merged), a different seat judges that revision.
+Provisional (mine): a fill counts when judged on the branch; merging the branch stays with
+Joe and the branch is named in the briefing. Still needed for a fill verdict: the cost
+levels (from measured step costs; too few yet).
+
+## 2. The budget: units left
+
+A unit is one Lean file or extension with a run example, written by one seat and verified
+by another, or one Clojure packet reviewed by its coordinator. Today's rate with two Lean
+authors was about 25 Lean units written and verified in ten hours; three authors are now
+running. Counts below are estimates and are corrected as units land.
+
+| Line | Units left (est.) | What | Needed for |
+|---|---|---|---|
+| A click works its mission to an ending (entry 17); stopping after a failed fill (29 B) | 2 Lean + 1 Clojure | | today's click |
+| Entry on main and first click (A11) | 2 Clojure | join; run script | today's click |
+| Fill by a worker seat | 2 Clojure | cost levels; worker and judge through Agency (largely built) | second click |
+| The click chooses by the plan (13) | 4 Lean + 2 Clojure of the seat's 14 (the rest is the shorter calculation) | T4 | clicks after the first |
+| New pattern when none fits (6c); naming a benefit (14) | 1 verification + 1 Lean + 2 Clojure | T7 | missions where no pattern fits or no benefit is named |
+| After a failed fill (6) | 4 Lean + 2 Clojure, then 3 Lean | T6 | repeated work on one hole |
+| Preferences (A, B, layer 1's) | 3 Lean + 2 Clojure | T1 | finishing; not choosing the undoable again |
+| Splits (5a3, nested, 5b, 5c, 5d) | 5 Lean + 3 Clojure | T5 | missions too large for one fill |
+| Feasibility, skim, priority at layer 1 | about 9 Lean + 4 Clojure | T2, T3, T9 | informed choice of mission |
+| Saved-state units (10, 11, 12) | 3 Lean + 1 Clojure | | edited missions; several facts |
+| Learning (cost first) | 2 Lean + 1 Clojure | T8 | experiments on learning |
+| Slow motion for layers 2 and 3; morning briefing | 3 Clojure | T11 | Joe's walk-through; evaluation |
+| Old code moved out (A12) | 1 step | | tidy closed set |
+| **Total** | **about 33 Lean, 25 Clojure** | | |
+
+At the present rate that is roughly two days of seat time for the Lean and less for the
+Clojure, which runs beside it. **Order:** the first row today; then rows 2 to 6 (a mission
+can be carried from typing to a judged fill, and the machine gives up a hopeless one);
+then splits and layer 1's feasibility; learning and the rest after. **Not to be polished
+now:** further proofs about examples already verified, the shorter plan calculation beyond
+what a real mission needs, Axolotl coverage beyond the functions on the click path.
+
+## 3. Lean to Clojure, declaration by declaration
+
+One table, `holes/WM-CORRESPONDENCE.md`, one row per Lean declaration the build
+implements: Lean file and declaration, verification id, Clojure namespace and function,
+the test that checks one against the other, state (verified / built / wired). Each
+coordinator keeps its own rows; it is the source for the paper's supplement. To be started
+today from `~/storage/c77/layer1-correspondence.md`.
+
+## 4. What a live click does today
+
+Refuses at layer 1. Nothing is wired. This line changes only when a click has run.
