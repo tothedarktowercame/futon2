@@ -82,7 +82,7 @@ advance, tables written into mission files, the word "residual".
 | First step: type the hole, or stop | Stated, verified (`LifecycleFirstStep`) | Built | 209 of 209 choose typing; one distinct result, because this step does not read the mission's text |
 | A whole click on a mission: choose, act on the verdict, save, resume; fill | Stated, verified (`LifecycleClick`) | Built on a branch, under review (packet 17) | Six live missions, verdicts supplied by the script and not judged: each types then fills |
 | Splitting, typing more than once, fuel (section 5c) | Not stated | Not built | Not yet |
-| The whole click as one function, from the field to the saved state | Stated (`WholeClick`), being verified | Not built | Not yet |
+| The whole click as one function, from the field to the saved state | Stated, verified (`WholeClick`) | Not built | Not yet |
 | A mission with every hole filled is not chosen again | Being written (`WholeClickDelivered`) | Not built | Not yet |
 | The click connected to all of this | — | Not built | A live click refuses at layer 1 |
 
@@ -211,7 +211,7 @@ shown working on an example (rule in section 3).
 | A2 | Starting state of a mission | 5a | Lean and Clojure done | |
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
 | A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Lean done and verified; Clojure written, under review | |
-| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean written (`WholeClick`, `c69b562472`), being verified; Clojure not started | Its inputs are listed in section 4b |
+| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean done and verified (`WholeClick`, `c69b562472`); Clojure not started | Its inputs are listed in section 4b |
 | A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean being written (`WholeClickDelivered`) | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Lean for the start done; layer 1 still excludes them | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
