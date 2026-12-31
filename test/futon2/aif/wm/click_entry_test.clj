@@ -15,6 +15,7 @@
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.seat-jobs :as jobs]
@@ -179,7 +180,7 @@
 (defn- seed! [options id state]
   (let [dir (saved-dir options)]
     (.mkdirs dir)
-    (spit (io/file dir (str id ".edn")) (store/encode id state))))
+    (spit (io/file dir (str id ".edn")) (store/encode id state []))))
 
 (defn- posts [calls]
   (filter #(= "POST" (first %)) @calls))
@@ -209,14 +210,16 @@
                [fit typing fill] moves
                after (saved options)
                replay (reduce (fn [memory move]
-                                (:store (whole/click (assoc input :saved memory :view (constantly (:view (read-edn ending "decision.edn"))))
-                                              (constantly (:verdict move)) 1)))
-                              {"e" other} moves)
+                                (let [result (whole/click (merge input memory
+                                                                 {:view (constantly (:view (read-edn ending "decision.edn")))})
+                                                          (constantly (:verdict move)) 1)]
+                                  {:saved (:store result) :patterns {"a" (get-in result [:record :trace :patterns])}}))
+                              {:saved {"e" other} :patterns {"e" []}} moves)
                page (slurp (io/file (:directory ending) "ending.txt"))]
            (is (= 2 @runs))
            (is (:valid? (read-edn ending "layer-1-check.edn")))
            (is (= [[(:paths options) {"e" other}]] @reads))
-           (is (= 0 (:ties ending)))
+           (is (= [0 0] ((juxt :plan-ties :hole-ties) ending)))
            (is (= :no-list (:list-issue ending)))
            (is (= [:delivered 3 "a.edn"] ((juxt :kind :moves :saved) ending)))
            (is (= ending (read-edn ending "ending.edn")))
@@ -229,7 +232,8 @@
            (is (= [:fits :does-not] (mapv last (get-in fit [:after :trail]))))
            (is (= (:after fit) (:before typing)))
            (is (= (:after typing) (:before fill)))
-           (is (= replay after))
+           (is (= (:saved replay) after))
+           (is (= (:patterns replay) (select-keys (:patterns (store/read-store (saved-dir options))) ["a"])))
            (is (= (:after fill) (get after "a")))
            (is (= {:typing 9/10 :fill 1/2} (get-in typing [:beliefs :after])))
            (is (= {:typing 9/10 :fill 9/10} (get-in fill [:beliefs :after])))
@@ -266,7 +270,7 @@
       (let [ending (entry/click! options)
             state (get (saved options) "a")
             record (move-file ending 1 "record.edn")]
-        (is (= :planned-length (:kind ending)))
+        (is (= :length-reached (:kind ending)))
         (is (= (:after record) state))
         (let [[pattern statement reply] (get-in record [:verdict 1 0])]
           (is (= [[:fitted (lifecycle/note pattern statement reply) :does-not]] (:trail state))))
@@ -283,7 +287,7 @@
             runs (atom 0)
             decide whole/decide
             select run/run
-            check lifecycle/check
+            check plan/check
             before-check (atom nil)
             before-post (atom nil)
             ask jobs/fits!]
@@ -292,7 +296,7 @@
                                     (apply ask args))
                       whole/decide (fn [input] (swap! decisions inc) (decide input))
                       run/run (fn [raw] (swap! runs inc) (select raw))
-                      lifecycle/check (fn [& args]
+                      plan/check (fn [& args]
                                     (reset! before-check [@decisions @runs])
                                     (apply check args))]
           (let [ending (entry/click! options)
@@ -320,10 +324,10 @@
 (deftest failed-check-never-saves
   (with-click {}
     (fn [{:keys [options]}]
-      (with-redefs [lifecycle/check (constantly {:valid? false :failures #{:record}})]
+      (with-redefs [plan/check (constantly false)]
         (let [ending (entry/click! options)]
           (is (= :invalid-check (:refusal ending)))
-          (is (= {:valid? false :failures #{:record}} (move-file ending 1 "check.edn")))
+          (is (= {:valid? false :failures #{:decision}} (move-file ending 1 "check.edn")))
           (is (= :work (:kind (move-file ending 1 "record.edn"))))
           (is (not (.exists (saved-dir options))))
           (is (not (contains? (click-files ending) "write.edn"))))))))
@@ -412,7 +416,7 @@
         (with-redefs [catalogue/read-library (fn [_] (throw failure))]
           (is (identical? failure (try (entry/click! options) (catch Exception e e))))
           (let [dir (first (.listFiles (io/file (:root options) "clicks")))]
-            (is (= {:kind :exception :step :catalogue :directory (str dir) :ties 0
+            (is (= {:kind :exception :step :catalogue :directory (str dir) :plan-ties 0 :hole-ties 0
                     :class "clojure.lang.ExceptionInfo" :message "read failed"}
                    (read-edn {:directory dir} "ending.edn")))
             (is (empty? @calls))))))))
@@ -479,7 +483,7 @@
                                        (spit source "edited while the seats worked")
                                        answer))]
           (let [ending (entry/click! options)]
-            (is (= :planned-length (:kind ending)))
+            (is (= :length-reached (:kind ending)))
             (is (= {:valid? true :failures #{}} (move-file ending 1 "check.edn")))))))))
 
 (deftest an-error-also-leaves-an-ending
@@ -510,7 +514,7 @@
 (defn- length-check [options calls length]
   (let [ending (entry/click! (assoc options :length length))
         moves (trace ending)]
-    (is (= [:planned-length length (str "ended at planned length " length)]
+    (is (= [:length-reached length (str "ended at planned length " length)]
            ((juxt :kind :moves :reason) ending)))
     (is (= length (get-in (read-edn ending "provisional.edn") [:length :value])))
     (is (= length (count (:trail (get (saved options) "a")))))
@@ -527,25 +531,27 @@
 
 (deftest failed-fill-stops-with-moves-left
   ;; WholeClick.Example.failedRun and bounded. At the limit the ending
-  ;; is planned-length even though the next choice is already stop.
+  ;; is length-reached even though the next choice is already a return.
   (doseq [length [3 4 5]]
     (with-run :recorded-mismatch
       (fn [{:keys [options calls]}]
         (let [ending (entry/click! (assoc options :length length))
               mission (get (saved options) "a")]
-          (is (= [(if (= length 3) :planned-length :stop) 3 :stop]
+          (is (= [(if (= length 3) :length-reached :returned) 3 [:returned [["initial" [:not-better]]]]]
                  ((juxt :kind :moves :action) ending)))
-          (is (= (when (> length 3) :return-to-operator) (:channel ending)))
+          (is (= (when (> length 3) [["initial" [:not-better]]]) (:reasons ending)))
           (is (= {:valid? true :failures #{}} (read-edn ending "run-check.edn")))
           (is (= [[[:fit-row "initial"] {:typing 1/2 :fill 1/2} [:type-hole "initial" ["press" "press-v1"]]]
                   [[:type-hole "initial" ["press" "press-v1"]] {:typing 9/10 :fill 1/2} [:attempt-fill "initial"]]
-                  [[:attempt-fill "initial"] {:typing 9/10 :fill 1/10} :stop]]
+                  [[:attempt-fill "initial"] {:typing 9/10 :fill 1/10} [:returned [["initial" [:not-better]]]]]]
                  (mapv (fn [[action _ after next]] [action after next]) (trace ending))))
           (is (= 5 (count (posts calls))))
-          (is (= 3 (count (:trail mission))))
+          (is (= (if (= length 3) 3 4) (count (:trail mission))))
           (is (= 1/10 (get-in mission [:mission :rows 0 :belief])))
           (is (= :typed (get-in mission [:mission :rows 0 :hole :typing :kind])))
-          (is (= mission (:after (move-file ending 3 "record.edn"))))
+          (let [last-state (:after (move-file ending 3 "record.edn"))]
+            (is (= mission (if (= length 3) last-state
+                               (lifecycle/save-return last-state [["initial" [:not-better]]])))))
           (is (= #{"1" "2" "3"} (filenames (io/file (:directory ending) "moves")))))))))
 
 (deftest not-done-and-negative-fit-repeat
@@ -631,9 +637,9 @@
     (fn [{:keys [options]}]
       (let [check whole/check-trace
             seen (atom nil)]
-        (with-redefs [whole/check-trace (fn [n before view trace issue]
-                                          (reset! seen (check n before view trace issue))
-                                          (check n before view (update trace :decisions (comp vec rest)) issue))]
+        (with-redefs [whole/check-trace (fn [n before view patterns trace issue]
+                                          (reset! seen (check n before view patterns trace issue))
+                                          (check n before view patterns (update trace :decisions (comp vec rest)) issue))]
           (let [ending (entry/click! (dissoc options :length))]
             (is (:valid? @seen))
             (is (= [:refused :invalid-run-check :delivered 3]
@@ -659,8 +665,10 @@
                                      (write dir old result))]
           (let [ending (entry/click! (dissoc options :length))]
             (is (= :delivered (:kind ending)))
-            (is (= [{} {"a" (:after (move-file ending 1 "record.edn"))}
-                    {"a" (:after (move-file ending 2 "record.edn"))}] @previous))))))))
+            (is (= (into [{:saved {} :patterns {}}]
+                         (for [n [1 2] :let [move (move-file ending n "record.edn")]]
+                           {:saved {"a" (:after move)} :patterns {"a" (:patterns move)}}))
+                   (mapv #(select-keys % [:saved :patterns]) @previous)))))))))
 
 (defn- ending-page [ending]
   (slurp (io/file (:directory ending) "ending.txt")))
@@ -670,22 +678,23 @@
     (doseq [part parts] (is (str/includes? page part) page))))
 
 (deftest a-click-without-a-move-says-so
-  ;; Mathlib4 c4f17d0648. After WholeClick.Example.failedRun the next click
-  ;; chooses the same mission, stops before any move and leaves the store.
+  ;; WholeClick.repeatedReturn. The identical return is saved only once.
   (with-run :recorded-mismatch
     (fn [{:keys [options calls]}]
       (let [first-ending (entry/click! (assoc options :length 4))
             file (io/file (saved-dir options) "a.edn")
             bytes (vec (Files/readAllBytes (.toPath file)))
             asked (count (posts calls))]
-        (is (= [:stop 3 "a"] ((juxt :kind :moves :mission) first-ending)))
+        (is (= [:returned 3 "a"] ((juxt :kind :moves :mission) first-ending)))
         (dotimes [_ 2]
           (let [ending (entry/click! (dissoc options :length))]
-            (is (= [:stop 0 "a"] ((juxt :kind :moves :mission) ending)))
+            (is (= [:returned 0 "a"] ((juxt :kind :moves :mission) ending)))
             (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
             (is (= asked (count (posts calls))))
+            (is (= "a.edn" (:saved ending)))
+            (is (= {:status :unchanged :file "a.edn"} (read-edn ending "return.edn")))
             (says? ending "Mission chosen: a" "already saved 3 results for this mission"
-                   "Chosen again, no move made, stopped." "Nothing was saved for this mission")))))))
+                   "The click returned the mission to you." "another attempt is judged not better than stopping")))))))
 
 (deftest the-ending-page-tells-each-result-apart
   (with-click {:adequacy :inadequate}
@@ -741,9 +750,9 @@
       (let [first (entry/click! options)
             saved-fit (get (saved options) "a")
             second (entry/click! (assoc options :judge "a-new-seat"))
-            move (when (= :planned-length (:kind second)) (move-file second 1 "record.edn"))
+            move (when (= :length-reached (:kind second)) (move-file second 1 "record.edn"))
             trail (get-in (saved options) ["a" :trail])]
-        (is (= :planned-length (:kind second)))
+        (is (= :length-reached (:kind second)))
         (is (= (:after (move-file first 1 "record.edn")) saved-fit (:before move)))
         (is (= [:type-hole "initial" ["press" "press-v1"]] (:action move)))
         (is (= ["writer" "reader" "a-new-seat"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
@@ -753,7 +762,7 @@
         (is (= (:trail saved-fit) (subvec trail 0 1)))
         (is (= example/statement (get-in move [:verdict 2])))
         (is (= :typed (get-in move [:after :mission :rows 0 :hole :typing :kind])))
-        (is (and (= :planned-length (:kind second)) (:valid? (read-edn second "run-check.edn"))))))))
+        (is (and (= :length-reached (:kind second)) (:valid? (read-edn second "run-check.edn"))))))))
 
 (deftest typing-uses-the-judge-from-the-job
   ;; Isolate the entry's source of the name after the reply reader has
@@ -793,11 +802,11 @@
       (let [ending (entry/click! (assoc options :length 2))
             move (move-file ending 2 "record.edn")
             view (:view (move-file ending 2 "decision.edn"))
-            decision (lifecycle/choose view (:after move))]
+            decision (whole/plan (:after move) view (:patterns move))]
         (is (= :inadequate (get-in move [:verdict 4])))
         (is (= #{} (get-in move [:verdict 5])))
         (is (= decision (:decision (move-file ending 2 "next.edn"))))
-        (is (= (:selected decision) (:action ending)))
+        (is (= (:action decision) (:action ending)))
         (is (= 1/10 (get-in move [:beliefs :after :typing])))))))
 
 (deftest tied-fits-name-both-patterns-in-order
@@ -805,12 +814,13 @@
     (fn [{:keys [options]}]
       (let [ending (entry/click! options)
             choice (:decision (move-file ending 1 "next.edn"))]
-        (is (= #{[:type-hole "initial" ["press" "press-v1"]]
-                 [:type-hole "initial" ["other" "other-v1"]]} (:tied choice)))
-        (is (= [:type-hole "initial" ["press" "press-v1"]] (:selected choice)))
-        (is (= :planned-length (:kind ending)))
-        (is (= 1 (:ties ending) (:ties (read-edn ending "ending.edn"))))
-        (says? ending "The next choice was tied, taken in listed order: press, other.")))))
+        (is (= [[:type-hole "initial" ["press" "press-v1"]]
+                [:type-hole "initial" ["other" "other-v1"]]] (:plan-ties choice)))
+        (is (= [:type-hole "initial" ["press" "press-v1"]] (:action choice)))
+        (is (= :length-reached (:kind ending)))
+        (is (= [0 0] ((juxt :plan-ties :hole-ties) ending)
+               ((juxt :plan-ties :hole-ties) (read-edn ending "ending.edn"))))
+        (is (:valid? (read-edn ending "run-check.edn")))))))
 
 (deftest the-first-choice-counts-on-resume
   (with-click {:votes [:fits :fits]}
@@ -818,9 +828,10 @@
       (entry/click! options)
       (let [ending (entry/click! options)
             first-choice (:decision (read-edn ending "decision.edn"))]
-        (is (= 2 (count (:tied first-choice))))
-        (is (= 1 (:ties ending) (:ties (read-edn ending "ending.edn"))))
-        (says? ending "The first choice was tied, taken in listed order: press, other.")))))
+        (is (= 2 (count (:plan-ties first-choice))))
+        (is (= [1 0] ((juxt :plan-ties :hole-ties) ending)
+               ((juxt :plan-ties :hole-ties) (read-edn ending "ending.edn"))))
+        (says? ending "The plan choice was tied, taken in listed order: press, other.")))))
 
 (deftest interruption-after-a-tied-choice-keeps-the-count
   (with-click {:votes [:fits :fits]}
@@ -829,15 +840,14 @@
         (is (thrown? Error (entry/click! (assoc options :length 2)))))
       (let [dir (first (.listFiles (io/file (:root options) "clicks")))
             result (read-edn {:directory dir} "ending.edn")]
-        (is (= [:exception 1] ((juxt :kind :ties) result)))))))
+        (is (= [:exception 0 0] ((juxt :kind :plan-ties :hole-ties) result)))))))
 
 (deftest tie-uses-the-listed-order
   (let [actions (mapv #(vector :type-hole "initial" [% "v1"]) ["z" "b" "a"])
-        choice {:actions (mapv #(hash-map :action %) actions)
-                :selected (first actions) :tied (set actions)}
-        page (ending/page {:kind :planned-length :length 0 :action (first actions)
-                           :initial-choice choice} nil [])]
-    (is (str/includes? page "The first choice was tied, taken in listed order: z, b, a."))))
+        move {:action (first actions) :plan-ties actions :before fixture/fresh :after fixture/fitted}
+        page (ending/page {:kind :length-reached :length 1 :action (first actions)}
+                          fixture/fresh [{:record move :saved? true}])]
+    (is (str/includes? page "The plan choice was tied, taken in listed order: z, b, a."))))
 
 (deftest a-fit-that-denies-its-own-grounds-is-never-typed
   ;; LifecycleClick.Example.denied and deniedThen. Put the judgment on
@@ -857,7 +867,7 @@
                 view (:view (read-edn ending "decision.edn"))
                 row (get-in state [:mission :rows 0])
                 actions (lifecycle/actions view state)]
-            (is (= :planned-length (:kind ending)))
+            (is (= :length-reached (:kind ending)))
             (is (:valid? (read-edn ending "run-check.edn")))
             (is (= [{:fit "job-writer" :judges ["job-reader-0"]}] (:jobs ending)))
             (is (= [[:fitted (lifecycle/note (get-in move [:verdict 1 0 0]) example/statement reply)
@@ -891,7 +901,7 @@
                   :does-not]
                  [:rejected [:fit-row "initial"] :invalid-fit-judge [:fit (assoc note :judgment judgment) :fits]]]
         record {:action [:fit-row "initial"] :before {:trail []} :after {:trail entries}}
-        page (ending/page {:kind :planned-length :length 1 :action [:fit-row "initial"]}
+        page (ending/page {:kind :length-reached :length 1 :action [:fit-row "initial"]}
                           nil [{:record record :saved? true}])]
     (is (str/includes? page (str "The judge's reason: " words "\nThe judge answered yes to all three questions, but said that it does not fit.")))
     (is (str/includes? page "The judge answered yes to all three questions, but could not say whether it fits."))
@@ -904,7 +914,7 @@
   (let [judgment (assoc lifecycle/fit-yes :ground false)
         entry [:rejected [:fit-row "initial"] :invalid-fit-judge
                [:fit {:pattern ["press" "v1"] :judgment judgment} :does-not]]
-        page (ending/page {:kind :planned-length :length 1 :action [:fit-row "initial"]} nil
+        page (ending/page {:kind :length-reached :length 1 :action [:fit-row "initial"]} nil
                           [{:record {:action [:fit-row "initial"] :before {:trail []} :after {:trail [entry]}}
                             :saved? true}])]
     (is (str/includes? page "answered no to: do the grounds explain it."))
@@ -934,7 +944,7 @@
           (let [ending (entry/click! (assoc options :length 2))
                 next-view (:view (move-file ending 2 "decision.edn"))]
             (is (= 1 (:marker next-view)))
-            (is (= next-view (second @called)))
+            (is (= next-view (nth @called 2)))
             (is (:valid? (read-edn ending "run-check.edn")))))))))
 
 (deftest every-refusal-and-unsure-fit-is-readable
@@ -945,7 +955,7 @@
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
                     (conj reasons :future-reason))
         record {:action [:fit-row "initial"] :before {:trail []} :after {:trail trail}}
-        page (ending/page {:kind :planned-length :length 1 :action [:fit-row "initial"]}
+        page (ending/page {:kind :length-reached :length 1 :action [:fit-row "initial"]}
                           nil [{:record record :saved? true}])]
     (is (str/includes? page "could not say whether it fits"))
     (is (str/includes? page ":future-reason"))
@@ -967,8 +977,8 @@
                                                  (swap! reads conj path)
                                                  (if path (read-library path) {:patterns []}))]
             (let [ending (entry/click! (assoc options :library-root (str root)))
-                  move (when (= :planned-length (:kind ending)) (move-file ending 1 "record.edn"))]
-              (is (= :planned-length (:kind ending)))
+                  move (when (= :length-reached (:kind ending)) (move-file ending 1 "record.edn"))]
+              (is (= :length-reached (:kind ending)))
               (is (= [(str root)] @reads))
               (is (= [key] (get-in (read-edn ending "decision.edn") [:view :library])))
               (is (= [:fitted key :fits] [(ffirst (get-in move [:after :trail]))
@@ -1068,7 +1078,7 @@
             second-click (entry/click! (assoc options :length 3))
             released (move-file second-click 1 "record.edn")
             last-page (ending-page second-click)]
-        (is (= [:planned-length 1] ((juxt :kind :moves) first-click)))
+        (is (= [:length-reached 1] ((juxt :kind :moves) first-click)))
         (is (:valid? (read-edn first-click "run-check.edn")))
         (is (= [:attempt-fill "A9"] action))
         (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"]] (peek (:trail after))))
@@ -1097,13 +1107,13 @@
       (let [result (entry/click! (assoc options :length 3))
             {:keys [action after]} (move-file result 1 "record.edn")
             view (:view (read-edn result "decision.edn"))]
-        (is (= [:stop 1] ((juxt :kind :moves) result)))
+        (is (= [:returned 1] ((juxt :kind :moves) result)))
         (is (:valid? (read-edn result "run-check.edn")))
         (is (= [:attempt-fill "A1"] action))
         (is (= 1/10 (lifecycle/prior after action)))
         (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
         (is (= [action :stop] (lifecycle/actions view after)))
-        (is (= after (get (saved options) "a")))
+        (is (= (lifecycle/save-return after (:reasons result)) (get (saved options) "a")))
         (is (= 2 (count (posts calls))))))))
 
 (deftest wrong-assumptions-keep-the-judges-answer
@@ -1131,7 +1141,7 @@
         verdict [:fill fixture/q (assoc fixture/evidence :hole-id "A9") ["A5" "A1" "A5"]]
         after (lifecycle/apply {} before action verdict)
         page (fn [state]
-               (ending/page {:kind :stop :mission "a"} before
+               (ending/page {:kind :returned :mission "a"} before
                             [{:record {:action action :before before :after state :verdict verdict}
                               :saved? true}]))]
     (is (str/includes? (page after) "takes the holes \"A5\", \"A1\" for granted"))
@@ -1150,7 +1160,7 @@
                                 [:fill fixture/q (assoc fixture/evidence :hole-id id) assumptions]))
         pending (fill before "A9" ["A1"])
         after (fill pending "A5" [])
-        page (ending/page {:kind :stop :mission "a"} before
+        page (ending/page {:kind :returned :mission "a"} before
                           [{:record {:action [:attempt-fill "A5"] :before pending :after after}
                             :saved? true}])
         a9 (last (get-in after [:mission :rows]))]
@@ -1193,7 +1203,7 @@
               disagreement "The judge said adequate, but named what is left out. It counts as inadequate."
               comparison "The judge said adequate. It counts as inadequate, because the hole still owes what was found by comparison."
               disk (#'disk/read-in-second-jvm (saved-dir options))]
-          (is (= :planned-length (:kind result)))
+          (is (= :length-reached (:kind result)))
           (is (:valid? (read-edn result "run-check.edn")))
           (is (= [said omitted] (subvec (:verdict move) 4)))
           (is (= :typing tag))
@@ -1243,7 +1253,7 @@
             result (entry/click! (assoc options :length 1))
             move (move-file result 1 "record.edn")
             page (ending-page result)]
-        (is (= [:planned-length :planned-length] (mapv :kind [first-click result])))
+        (is (= [:length-reached :length-reached] (mapv :kind [first-click result])))
         (is (= #{true false} (get-in move [:before :mission :want-of "initial"])
                (get-in move [:after :mission :want-of "initial"])))
         (is (= [#{} :adequate #{false} #{true}] (subvec (peek (get-in move [:after :trail])) 2)))
@@ -1264,7 +1274,7 @@
             view (:view (move-file result 2 "decision.edn"))
             answer (assoc verdict 5 #{:outside})
             after (lifecycle/apply view before action answer)
-            page (ending/page {:mission "a" :kind :planned-length :length 1 :action action} before
+            page (ending/page {:mission "a" :kind :length-reached :length 1 :action action} before
                               [{:record (assoc record :verdict answer :after after) :saved? true}])]
         (is (= (update before :trail conj [:rejected action :invalid-omission (lifecycle/describe answer)])
                after))
@@ -1279,7 +1289,7 @@
                (let [before (assoc-in initial [:trail 0 1 :then] (get-in answer [1 :square :then]))
                      after (lifecycle/apply view before action answer)]
                  (is (= :typing (first (peek (:trail after)))))
-                 (ending/page {:kind :planned-length :length 1 :action action :mission "a"} before
+                 (ending/page {:kind :length-reached :length 1 :action action :mission "a"} before
                               [{:record {:action action :before before :after after :verdict answer} :saved? true}])))]
     (is (str/includes? (page (assoc fixture/v1 5 #{"a" :z :b}))
                        "The judge named as left out: the whole of this mission, as its file states it; :b; :z."))
@@ -1332,7 +1342,7 @@
                 key ["press/new" (host/sha256 (Files/readAllBytes (.toPath target)))]
                 question (second @questions)
                 view (:view (move-file ending 3 "decision.edn"))]
-            (is (= [:planned-length 4] ((juxt :kind :moves) ending)))
+            (is (= [:length-reached 4] ((juxt :kind :moves) ending)))
             (is (= [:none-fits :written :fitted :typing] (mapv first trail)))
             (is (= [key] (get-in trail [1 1 :patterns])))
             (is (= key (get-in trail [2 1 :pattern])))
@@ -1363,7 +1373,7 @@
   (with-writing (fn [hash] (reply "writer" {:text-sha256 hash :not-written "No general rule."}))
     (fn [{:keys [options target]}]
       (let [ending (entry/click! (assoc options :length 2))]
-        (is (= [:planned-length 2 [:write-pattern "initial"]]
+        (is (= [:length-reached 2 [:write-pattern "initial"]]
                ((juxt :kind :moves :action) ending)))
         (is (= [:rejected [:write-pattern "initial"] :no-usable-pattern [:supply []]]
                (peek (get-in (saved options) ["a" :trail]))))
@@ -1459,11 +1469,10 @@
 (deftest a-failed-check-leaves-the-proposed-file-named
   (with-writing writer-reply
     (fn [{:keys [options target]}]
-      (let [check lifecycle/check]
-        (with-redefs [lifecycle/check (fn [view before verdict result]
-                                        (if (= :supply (first verdict))
-                                          {:valid? false}
-                                          (check view before verdict result)))]
+      (let [check plan/check]
+        (with-redefs [plan/check (fn [view before patterns horizon result]
+                                    (and (not= :write-pattern (first (:action result)))
+                                         (check view before patterns horizon result)))]
           (let [ending (entry/click! options)]
             (is (= [:refused :invalid-check (str target)]
                    ((juxt :kind :refusal :pattern-file) ending)))
@@ -1531,7 +1540,7 @@
         entry [:typing crumb #{:named} :inadequate #{:found} #{:given}]
         after (-> before (assoc-in [:mission :want-of "initial"] #{:different}) (update :trail conj entry))
         action [:type-hole "initial" (get-in fixture/v1 [1 :pattern])]
-        page (ending/page {:kind :planned-length :length 1 :action action :mission "a"} before
+        page (ending/page {:kind :length-reached :length 1 :action action :mission "a"} before
                           [{:record {:action action :before before :after after :verdict fixture/v1} :saved? true}])]
     (is (str/includes? page (str "The judge named as left out: :named.\n"
                                  "Left out by comparison, because the pattern does not give it: :found.\n"
@@ -1654,9 +1663,9 @@
       (let [check whole/check-trace
             seen (atom [])]
         (with-redefs [whole/check-trace
-                      (fn [n before view trace issue]
+                      (fn [n before view patterns trace issue]
                         (reset! seen [(find trace :list-issue) issue])
-                        (check n before view (assoc trace :list-issue :already-saved) issue))]
+                        (check n before view patterns (assoc trace :list-issue :already-saved) issue))]
           (let [result (entry/click! options)]
             (is (= [[:list-issue nil] nil] @seen))
             (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
@@ -1667,7 +1676,7 @@
     (fn [{:keys [options judged]}]
       (let [result (entry/click! (assoc options :length 0))
             before (:before (read-edn result "decision.edn"))
-            ending {:kind :stop :moves 0 :mission "a"}
+            ending {:kind :returned :moves 0 :mission "a"}
             page (ending/page ending before [])
             changed (assoc-in before [:trail 0 1 :conditions 0 :words] "One\r\nbrief\nline.")]
         (is (= {} (saved options)))
@@ -1681,3 +1690,173 @@
           (is (str/includes? (ending/page (assoc ending :list-issue nil)
                                           (assoc-in changed [:trail 0 1 :conditions 0 :words] words) [])
                              "\n1. One brief line.\n")))))))
+
+(deftest a-missing-full-pattern-ends-before-any-question
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [one (entry/click! options)
+            file (io/file (saved-dir options) "a.edn")
+            disk (#'disk/read-in-second-jvm (saved-dir options))
+            supply (get-in disk [:patterns "a"])
+            key ["press" "press-v1"]
+            state (get-in disk [:saved "a"])]
+        (is (= [:length-reached 1] ((juxt :kind :moves) one)))
+        (is (= [(get-in (move-file one 1 "record.edn") [:verdict 1 0 0])] supply))
+        (spit file (store/encode "a" state []))
+        (let [bytes (vec (Files/readAllBytes (.toPath file)))
+              asked @calls
+              two (entry/click! options)]
+          (is (= [:missing-pattern "initial" key 0] ((juxt :kind :row :key :moves) two)))
+          (is (= {:valid? true :failures #{}} (read-edn two "run-check.edn")))
+          (is (= asked @calls))
+          (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+          (is (= {"a" state} (saved options)))
+          (says? two "The mission has an accepted fit whose full pattern was not kept"))))))
+
+(deftest a-written-and-fitted-pattern-is-typed-from-disk
+  (with-writing writer-reply
+    (fn [{:keys [options calls]}]
+      (let [one (entry/click! (assoc options :length 3))
+            disk (store/read-store (saved-dir options))
+            patterns (get-in disk [:patterns "a"])
+            two (entry/click! (assoc options :length 1))
+            move (move-file two 1 "record.edn")]
+        (is (= [:length-reached 3] ((juxt :kind :moves) one)))
+        (is (= [(get-in (move-file one 2 "record.edn") [:verdict 1 0])
+                (get-in (move-file one 3 "record.edn") [:verdict 1 0 0])] patterns))
+        (is (= [:type-hole "initial" (:pattern (first patterns))] (:action move)))
+        (is (= :typed (get-in move [:after :mission :rows 0 :hole :typing :kind])))
+        (is (= patterns (:patterns move)))
+        (is (= ["writer" "writer" "writer" "reader" "reader"]
+               (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (:valid? (read-edn two "run-check.edn")))))))
+
+(deftest return-without-a-move-creates-the-first-file
+  ;; WholeClick.Example.operatorReturn, with the operator assigned by
+  ;; the fixture at the handoff, before planning a fresh mission.
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [start whole/row-to-start]
+        (with-redefs [whole/row-to-start
+                      (fn [& args]
+                        (assoc-in (apply start args) [:before :mission :rows 0 :hole :resolver]
+                                  {:kind :operator}))]
+          (let [result (entry/click! options)
+                reasons [["initial" [:operator]]]
+                before (:before (read-edn result "decision.edn"))]
+            (is (= [:returned 0 reasons "a.edn"] ((juxt :kind :moves :reasons :saved) result)))
+            (is (= {"a" (lifecycle/save-return before reasons)} (saved options)))
+            (is (= {"a" []} (:patterns (store/read-store (saved-dir options)))))
+            (is (:valid? (read-edn result "run-check.edn")))
+            (is (empty? @calls))
+            (says? result "The hole \"initial\": it needs you.")))))))
+
+(deftest a-failed-run-check-never-saves-a-return
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [seen (atom nil)]
+        (with-redefs [whole/check-trace
+                      (fn [_ _ _ patterns trace _]
+                        (reset! seen [(get (saved options) "a") patterns trace])
+                        {:valid? false :failures #{:ending}})]
+          (let [result (entry/click! (assoc options :length 4))
+                [at-check supply trace] @seen]
+            (is (= [:refused :invalid-run-check :returned] ((juxt :kind :refusal :ended) result)))
+            (is (= [] supply))
+            (is (= (get-in (store/read-store (saved-dir options)) [:patterns "a"]) (:patterns trace)))
+            (is (= (:last trace) at-check (get (saved options) "a")))
+            (is (= [:fitted :typing :fill] (mapv first (:trail at-check))))
+            (is (not (.exists (io/file (:directory result) "return.edn"))))))))))
+
+(deftest the-run-limit-does-not-change-the-plan
+  (with-click {:verdict :does-not}
+    (fn [{:keys [options]}]
+      (let [decisions (fn [length]
+                        (let [result (entry/click! (assoc options :length length))]
+                          (is (:valid? (read-edn result "run-check.edn")))
+                          (mapv (fn [n]
+                                  (let [decision (:decision (move-file result n "decision.edn"))]
+                                    (is (= 4 (get-in decision [:decision :horizon])))
+                                    decision))
+                                [1 2])))
+            short (decisions 2)]
+        ;; Use the exact same source, pins and library for the second run.
+        (Files/delete (.toPath (io/file (saved-dir options) "a.edn")))
+        (is (= short (decisions 4)))))))
+
+(deftest the-hole-tie-is-counted-separately
+  ;; SituatedMove, plan-move-test/ties-and-write. Two equally ready
+  ;; typed rows, with the fixture's current mission reading.
+  (with-run :passing-witness
+    (fn [{:keys [options input]}]
+      (let [row (assoc-in (get-in fixture/typed [:mission :rows 0])
+                          [:hole :place :reading] ((:text input) "a"))
+            other (assoc-in row [:hole :id] "other")
+            state (-> fixture/typed
+                      (assoc :trail [])
+                      (assoc-in [:mission :rows] [row other])
+                      (assoc-in [:mission :want-of "other"] #{:other}))]
+        (seed! options "a" state)
+        (let [result (entry/click! options)
+              move (move-file result 1 "record.edn")]
+          (is (= [0 1] ((juxt :plan-ties :hole-ties) result)
+                 ((juxt :plan-ties :hole-ties) (read-edn result "ending.edn"))))
+          (is (= [[:attempt-fill "initial"] [:attempt-fill "other"]] (:hole-ties move)))
+          (is (= [] (:plan-ties move)))
+          (is (:valid? (read-edn result "run-check.edn")))
+          (says? result "The hole choice was tied, taken in listed order: do the work for the hole \"initial\", do the work for the hole \"other\"."))))))
+
+(deftest the-supply-is-extended-from-the-pre-move-state
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [extend whole/extend-patterns
+            seen (atom [])]
+        (with-redefs [whole/extend-patterns (fn [supply before view action verdict]
+                                              (swap! seen conj [supply before view action verdict])
+                                              (extend supply before view action verdict))]
+          (let [result (entry/click! options)
+                move (move-file result 1 "record.edn")
+                choice (read-edn result "decision.edn")]
+            (is (= [[] (:before move) (:view choice) (:action move) (:verdict move)] (first @seen)))
+            (is (= (:patterns move) (get-in (store/read-store (saved-dir options)) [:patterns "a"])))
+            (is (:valid? (read-edn result "run-check.edn")))))))))
+
+(deftest a-return-page-names-each-open-hole-and-cause
+  (let [page (ending/page {:kind :returned :mission "a" :saved "a.edn"
+                           :reasons [["A" [:operator [:waiting "X"]]]
+                                     ["B" [:not-better]] ["C" [:nothing-to-ask]]]}
+                          fixture/fresh [])]
+    (is (str/includes? page "The hole \"A\": it needs you; it waits for the hole \"X\"."))
+    (is (str/includes? page "The hole \"B\": another attempt is judged not better than stopping."))
+    (is (str/includes? page "The hole \"C\": there is nothing to ask about it."))))
+
+(deftest a-refused-return-write-keeps-the-checked-prefix
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [write store/write!]
+        (with-redefs [store/write!
+                      (fn [dir previous result]
+                        (if (= :returned (first (peek (get-in result [:record :after :trail]))))
+                          {:status :refused :refusal :stale :file "a.edn"
+                           :unsaved (get-in result [:record :after])}
+                          (write dir previous result)))]
+          (let [result (entry/click! (assoc options :length 4))
+                state (get (saved options) "a")]
+            (is (= [:refused :returned :stale "a.edn"] ((juxt :kind :ended :refusal :file) result)))
+            (is (= (:after (move-file result 3 "record.edn")) state))
+            (is (= (lifecycle/save-return state (:reasons result))
+                   (:unsaved (read-edn result "return.edn"))))
+            (is (:valid? (read-edn result "run-check.edn")))))))))
+
+(deftest a-different-replayed-step-is-refused-before-saving
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [step whole/step
+            calls (atom 0)]
+        (with-redefs [whole/step (fn [& args]
+                                   (cond-> (apply step args)
+                                     (= 2 (swap! calls inc)) (assoc-in [:move :after :trail] [])))]
+          (let [result (entry/click! options)]
+            (is (= [:refused :invalid-check] ((juxt :kind :refusal) result)))
+            (is (= {:valid? false :failures #{:step}} (move-file result 1 "check.edn")))
+            (is (= {} (saved options)))))))))

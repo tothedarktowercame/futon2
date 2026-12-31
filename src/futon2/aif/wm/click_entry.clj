@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.click-entry
   "One click in a fresh directory. The mission is chosen once. The repeated
    moves follow WholeClick.drive. Layer 1's record is checked before any seat is asked.
-   Each move checks and saves its own result before the next choice. Only the saved beliefs carry learning between moves."
+   Each move checks and saves the state and ordered patterns before the next choice.
+   The files, the seats and the page are outside Lean."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.set :as set]
@@ -13,6 +14,7 @@
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as patterns]
+            [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
@@ -120,28 +122,35 @@
 
 (defn- held-note
   "The saved fit behind an offered typing, by the rule that offered it."
-  [view before row key]
-  (some #(when (= key (:pattern %)) %) (lifecycle/fit-notes view before row)))
+  [view before row fitted]
+  (some (fn [note]
+          (when (and (= (:pattern fitted) (:pattern note))
+                     (lifecycle/held-fit? view before (:row-id fitted) fitted (:statement note)))
+            note))
+        (lifecycle/fit-notes view before row)))
 
-(defn- ask-adequacy! [input {:keys [view before row action]} hole-row text
+(defn- ask-adequacy! [input {:keys [view before row action patterns]} hole-row text
                       {:keys [judge base deadline-ms pause-ms]}]
   ;; LifecycleClick.heldFit at c409f86ef3 retains the original fit judge.
   ;; Ask this click's judge and use the answering seat for the typing.
-  (if-let [note (held-note view before hole-row (nth action 2))]
-    (let [fitted (lifecycle/rebuild note hole-row)
-          statement (:statement note)
-          wanted (get-in before [:mission :want-of (second action)])
-          request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
-                                          wanted @(:catalogue input) fitted statement judge
-                                          (owed before (second action)))
-          result (jobs/adequacy! request (or base @#'jobs/default-base)
-                                 (or deadline-ms @#'jobs/default-deadline-ms)
-                                 (or pause-ms @#'jobs/default-pause-ms))]
-      (if (:refusal result)
-        result
-        (assoc result :answer [:typing (assoc fitted :judge (:judge result))
-                               statement (:receipt result) (:adequacy result) (:omitted result)])))
-    {:refusal :no-fit-in-hand}))
+  (let [[_ id key] action
+        fitted (some (fn [[p _]] (when (= [id key] [(:row-id p) (:pattern p)]) p))
+                     (plan/catalogue view before patterns))
+        note (when fitted (held-note view before hole-row fitted))]
+    (if-not note
+      {:refusal :no-fit-in-hand}
+      (let [statement (:statement note)
+            wanted (get-in before [:mission :want-of (second action)])
+            request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
+                                            wanted @(:catalogue input) fitted statement judge
+                                            (owed before (second action)))
+            result (jobs/adequacy! request (or base @#'jobs/default-base)
+                                   (or deadline-ms @#'jobs/default-deadline-ms)
+                                   (or pause-ms @#'jobs/default-pause-ms))]
+        (if (:refusal result)
+          result
+          (assoc result :answer [:typing (assoc fitted :judge (:judge result))
+                                 statement (:receipt result) (:adequacy result) (:omitted result)]))))))
 
 (defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request]
   (jobs/fill! request work-judge (or base @#'jobs/default-base)
@@ -203,16 +212,22 @@
   {:typing (lifecycle/typing-belief saved id)
    :fill (lifecycle/prior saved [:attempt-fill id])})
 
-(defn- save-step! [dir phase input {:keys [before action decision row view]} verdict stepped]
+(defn- save-step! [dir phase input {:keys [before action decision row view patterns]} verdict stepped]
   (let [after (get-in stepped [:move :after])
         id (:id row)
         hole-id (second action)
-        record {:kind :work :id id :action action :verdict verdict :before before :after after
+        supply (whole/extend-patterns patterns before view action verdict)
+        record (assoc (:move stepped) :kind :work :id id :patterns supply
                 :delivered (lifecycle/delivered after)
                 :beliefs {:before (beliefs before hole-id) :after (beliefs after hole-id)
-                          :used (lifecycle/prior before action)}}
+                          :used (lifecycle/prior before action)})
         _ (vreset! phase :check)
-        checked (lifecycle/check view before verdict {:decision decision :saved after})]
+        failures (cond-> #{}
+                   (not (plan/check view before patterns (:value whole/planned-length) decision))
+                   (conj :decision)
+                   (not= stepped (whole/step before view decision verdict))
+                   (conj :step))
+        checked {:valid? (empty? failures) :failures failures}]
     (vreset! phase :record)
     (write-edn! dir "record.edn" record)
     (vreset! phase :check-result)
@@ -221,12 +236,12 @@
       {:kind :refused :refusal :invalid-check}
       (do
         (vreset! phase :save)
-        (let [written (store/write! (:saved-dir input) (:saved input) {:record record})]
+        (let [written (store/write! (:saved-dir input) input {:record record})]
           (vreset! phase :write-result)
           (write-edn! dir "write.edn" written)
           (if (:refusal written)
             (select-keys (assoc written :kind :refused) [:kind :refusal :file])
-            {:after after :step stepped :saved (:file written)}))))))
+            {:after after :patterns supply :step stepped :saved (:file written)}))))))
 
 (defn- canonical [root]
   (.toPath (.getCanonicalFile (io/file root))))
@@ -275,7 +290,7 @@
   (vreset! phase :move-directory)
   (let [path (Files/createDirectories (.resolve dir (str "moves/" n)) (make-array FileAttribute 0))]
     (vreset! phase :move-decision)
-    (write-edn! path "decision.edn" (select-keys decision [:action :decision :before :view]))
+    (write-edn! path "decision.edn" (select-keys decision [:action :decision :before :view :patterns]))
     (let [response (ask-seats! phase input decision options)
           root (:library-root options)
           answer (cond-> response
@@ -289,69 +304,101 @@
                result)
              :jobs ids))))
 
-(defn- next-choice! [^Path dir phase n view after]
+(defn- next-choice! [^Path dir phase n view after patterns]
   (vreset! phase :next-choice)
-  (let [decision (lifecycle/choose view after)
-        action (:selected decision)]
+  (let [decision (if (lifecycle/delivered after)
+                   {:kind :held-already}
+                   (whole/plan after view patterns))
+        action (case (:kind decision)
+                 :held-already :done
+                 :returned [:returned (:reasons decision)]
+                 :missing-pattern [:missing-pattern (:row decision) (:key decision)]
+                 (:action decision))]
     (write-edn! (.resolve dir (str "moves/" n)) "next.edn"
                 (cond-> {:decision decision :action action}
-                  (and action (not= :done action)) (assoc :prior (lifecycle/prior after action))))
-    decision))
+                  (= :act (:kind decision)) (assoc :prior (lifecycle/prior after action))))
+    {:decision decision :action action}))
+
+(defn- save-return! [dir phase input id trace ending]
+  (vreset! phase :save-return)
+  (let [closed (whole/close-store (:saved input) id trace (count (:moves trace)))
+        record {:kind :work :id id :after (get closed id) :patterns (:patterns trace)}
+        written (store/write! (:saved-dir input) input {:record record})]
+    (write-edn! dir "return.edn" written)
+    (if (:refusal written)
+      (assoc ending :kind :refused :ended :returned :refusal (:refusal written) :file (:file written))
+      (assoc ending :saved (:file written)))))
 
 (defn- check-run!
-  "WholeClick.replay. The entry asks seats and saves between moves, so it
-   cannot call whole/drive itself. This replays the recorded verdicts through
-   whole/drive and compares every move, choice, view and the ending. It cannot
-   tell who gave a verdict. The compared run is kept in decision.edn and moves/."
-  [dir phase length {:keys [before view]} trace ending]
+  "Replay the recorded verdicts from the original supply, before closing a
+   return. The move files already hold the completed prefix."
+  [dir phase input length {:keys [before view patterns row]} trace ending]
   (vreset! phase :run-check)
-  (let [checked (whole/check-trace length before view trace (:list-issue ending))]
+  (let [checked (whole/check-trace length before view patterns trace (:list-issue ending))]
     (write-edn! dir "run-check.edn" checked)
-    (if (:valid? checked)
-      ending
-      (assoc ending :kind :refused :refusal :invalid-run-check :ended (:kind ending)))))
+    (cond
+      (not (:valid? checked))
+      (assoc ending :kind :refused :refusal :invalid-run-check :ended (:kind ending))
+      (= :returned (:kind ending))
+      (save-return! dir phase input (:id row) trace ending)
+      :else ending)))
+
+(defn- count-ties [counts move]
+  (cond-> counts
+    (seq (:plan-ties move)) (update :plan-ties inc)
+    (seq (:hole-ties move)) (update :hole-ties inc)))
 
 (defn- work!
-  "WholeClick.drive, with the seats' answers as its replies. As WholeClick.bounded
-   says, a run is stopped only with moves left. At the planned length it ends there,
-   whatever the next choice would be; that choice is kept in the last next.edn.
-   Count ties from the first decision through the last, including a choice
-   left untaken because the run reached its planned length."
+  "WholeClick.drive at 70c5987089. Only the run limit varies. The plan
+   always uses the full horizon. Count ties on completed moves only,
+   including on interruption. The last next.edn is outside the trace."
   [dir phase input first-choice options limits ties issue]
   (let [length (get-in limits [:length :value])
-        finish (partial check-run! dir phase length first-choice)]
-    (loop [input input choice first-choice n 0 ending {:moves 0 :jobs [] :list-issue issue}
+        row (:row first-choice)
+        id (:id row)]
+    (loop [input input choice first-choice ending {:moves 0 :jobs [] :list-issue issue}
            trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)
-                  :list-issue issue}]
-      (let [{:keys [action before row decision]} choice
-            ending (assoc ending :action action)]
-        (when (seq (:tied decision)) (vswap! ties inc))
+                  :patterns (:patterns first-choice) :list-issue issue}]
+      (let [{:keys [action before decision]} choice
+            n (:moves ending)
+            ending (assoc ending :action action)
+            trace (cond-> (merge trace @ties {:tie-order :listed-order})
+                    (pos? (+ (:plan-ties @ties) (:hole-ties @ties)))
+                    (assoc :tie-note "Tied, taken in listed order."))
+            finish (fn [result fields]
+                     (check-run! dir phase input length first-choice
+                                 (cond-> (assoc trace :ending result)
+                                   (#{:returned :missing-pattern} (:kind fields))
+                                   (assoc :end-decision decision))
+                                 (merge ending fields)))]
         (cond
           (lifecycle/delivered before)
-          (finish (assoc trace :ending :delivered) (assoc ending :kind :delivered))
+          (finish :delivered {:kind :delivered})
           (>= n length)
-          (finish (assoc trace :ending [:length-reached length])
-                  (assoc ending :kind :planned-length :length length
-                         :reason (str "ended at planned length " length)))
-          (:build-error decision) (assoc ending :kind :outside-lean :reason (:build-error decision))
-          (and (vector? action) (= :write-pattern (first action))
-               (not (private-library? (:library-root options))))
+          (finish [:length-reached length] {:kind :length-reached :length length
+                                           :reason (str "ended at planned length " length)})
+          (:refusal decision)
+          (assoc ending :kind :outside-lean :reason [:plan-refusal (:refusal decision)])
+          (= :missing-pattern (:kind decision))
+          (finish action (select-keys decision [:kind :row :key]))
+          (= :returned (:kind decision))
+          (finish action (select-keys decision [:kind :reasons]))
+          (and (= :write-pattern (first action)) (not (private-library? (:library-root options))))
           (assoc ending :kind :not-built :reason :write-pattern)
-          (= :stop action)
-          (finish (assoc trace :ending :stopped :stop-decision decision)
-                  (assoc ending :kind :stop :channel (lifecycle/channel action)))
           :else
           (let [move (move! dir phase input choice options limits (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
             (if-let [after (:after move)]
               (let [{step :move view :view} (:step move)
-                    next (next-choice! dir phase (inc n) view after)]
-                (recur (cond-> (assoc-in input [:saved (:id row)] after)
+                    supply (:patterns move)
+                    _ (vswap! ties count-ties step)
+                    next (next-choice! dir phase (inc n) view after supply)]
+                (recur (cond-> (-> input (assoc-in [:saved id] after) (assoc-in [:patterns id] supply))
                          (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
-                       {:row row :view view :before after :decision next :action (:selected next)}
-                       (inc n) (assoc progress :saved (:saved move))
+                       (assoc next :row row :view view :before after :patterns supply)
+                       (assoc progress :saved (:saved move))
                        (-> trace (update :moves conj step) (update :decisions conj decision)
-                           (assoc :last after :view view))))
+                           (assoc :last after :view view :patterns supply))))
               (merge progress (dissoc move :jobs :catalogue)))))))))
 
 (defn- check-choice!
@@ -372,7 +419,7 @@
         (vreset! phase :read-field)
         (let [input (cond-> (-> (whole/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
-                               (assoc :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
+                               (assoc :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                       :published published))
                       (:conditions options) (assoc :conditions (memoize (:conditions options))))
               _ (vreset! phase :decide)
@@ -417,13 +464,13 @@
       {:kind :refused :refusal reason}
       (let [dir (new-directory root)
             phase (volatile! :read-store)
-            ties (volatile! 0)
+            ties (volatile! {:plan-ties 0 :hole-ties 0})
             published (volatile! nil)]
         (try
           (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
                               (run-click! dir phase options ties published)
                               (when @published {:pattern-file @published})
-                              {:ties @ties})]
+                              @ties)]
             (vreset! phase :ending)
             (write-edn! dir "ending.edn" ending)
             (vreset! phase :ending-page)
@@ -432,8 +479,8 @@
           (catch Throwable e
             (try
               (write-edn! dir "ending.edn"
-                          (cond-> {:kind :exception :step @phase :directory (str dir) :ties @ties
-                                   :class (.getName (class e)) :message (ex-message e)}
+                          (cond-> (assoc @ties :kind :exception :step @phase :directory (str dir)
+                                        :class (.getName (class e)) :message (ex-message e))
                             @published (assoc :pattern-file @published)))
               (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
               (catch Throwable secondary (.addSuppressed e secondary)))
