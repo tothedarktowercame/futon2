@@ -586,12 +586,29 @@
     (fn [dir]
       (let [p (ffirst (second example/fit-reply))
             patterns [p (assoc p :predicate #{:other}) p]
-            state (update example/fitted :trail conj [:returned [["initial" [:operator]]]])
+            state (update example/fitted :trail conj [:returned [["initial" [:operator]]] false])
             expected {:saved state :patterns patterns}]
         (is (= {:status :written :file "a.edn"} (store/write! dir {} (work state patterns))))
         (is (= expected (store/decode "a.edn" (slurp (.toFile (.resolve dir "a.edn"))))))
         (is (= {:saved {"a" state} :patterns {"a" patterns} :ignored []}
                (read-in-second-jvm dir)))))))
+
+(deftest a-return-says-whether-its-click-held-a-result
+  ;; LifecycleClick.EntryOn.returned at 82cecabe99 (V-LEAN-107).
+  (with-directory
+    (fn [dir]
+      (let [reasons [["initial" [:not-better]]]
+            good (update example/fitted :trail into [[:returned reasons true] [:returned reasons false]
+                                                     [:returned reasons false]])
+            failure {:file "a.edn" :refusal :return-held-result}]
+        ;; Repeats and their order survive the disk.
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work good))))
+        (is (= {"a" good} (:saved (read-in-second-jvm dir))))
+        (doseq [entry [[:returned reasons] [:returned reasons nil] [:returned reasons :true]
+                       [:returned reasons true :extra] [:returned nil true] (list :returned reasons true)]]
+          (let [bad (update example/fitted :trail conj entry)]
+            (is (= {:mission-id "a" :refusal :return-held-result} (encode "a" bad)))
+            (is (= failure (store/decode "a.edn" (envelope bad))))))))))
 
 (deftest bad-pattern-carriers-refuse-the-entire-store
   (with-directory
