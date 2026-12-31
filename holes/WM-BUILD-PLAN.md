@@ -30,6 +30,16 @@ specification"; "when I asked you for a build plan it seems that you took that a
 initiative to start over we've been going for six months on this there's no time to
 start over now".
 
+And: "any gaps presumably should be addressable at least with reference to the
+literature from active inference we've used ideas about an open plan model and how
+layers work together with reference to the literature"; "try to organize the
+specification if needed so that we can ask sensible questions about it"; "we have a
+very detailed plan and we've also prototyped this system and gotten it working end to
+end maybe five or six times already but all of those prototypes have left behind this
+legacy of mysterious things that aren't quite right, and that's why we've been so
+careful with the specification and that's why we have to follow a Lean-led
+methodology".
+
 Rule for this page from here: every step names the existing Lean declaration it
 follows. A gap is stated as a gap in that declaration and completed there. A question
 to Joe quotes the specification it is about. No new statement is written beside an
