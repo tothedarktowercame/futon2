@@ -1,6 +1,6 @@
 (ns futon2.aif.wm.seat-jobs
-  "Ask for fits, an adequacy judgment, a split review or a partial fill observation.
-   Agency handles transport. Seat-requests owns reply content. The frame
+  "Ask for fits, an adequacy judgment, a split draft or review, or a partial fill observation.
+   Agency handles transport. The request readers own reply content. The frame
    checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
    available by ID. A POST of uncertain outcome is never retried.
@@ -279,18 +279,18 @@
            (assoc exchanges :step-cost (step-cost (get-in exchanges [author-key :cost])
                                                   (get-in exchanges [:judge :cost]))))))
 
-(defn- single-review! [request read-answer base deadline-ms pause-ms]
+(defn- single-seat! [role request read-answer base deadline-ms pause-ms]
   (if (:refusal request)
     request
     (let [{:keys [job exchange] :as outcome} (ask-job! request base deadline-ms pause-ms)
           cost (token-cost (or job (select-keys exchange [:job-id :agent-id]))
                            (meter-window base [job]))
           result (if job (read-answer request job cost) outcome)
-          judge (assoc (:exchange result) :cost cost)
+          measured (assoc (:exchange result) :cost cost)
           step (if-let [tokens (:tokens cost)]
-                 {:judge tokens :instrument 0 :tokens tokens}
-                 {:unknown #{:judge} :instrument 0})]
-      (assoc result :exchange judge :record {:judge judge :step-cost step}))))
+                 {role tokens :instrument 0 :tokens tokens}
+                 {:unknown #{role} :instrument 0})]
+      (assoc result :exchange measured :record {role measured :step-cost step}))))
 
 (defn adequacy!
   "Ask one seat about an accepted fit's statement. Keep the judgment pieces
@@ -299,8 +299,19 @@
   ([request]
    (adequacy! request default-base default-deadline-ms default-pause-ms))
   ([request base deadline-ms pause-ms]
-   (single-review! request (fn [q job _cost] (seats/read-adequacy q job))
-                   base deadline-ms pause-ms)))
+   (single-seat! :judge request (fn [q job _cost] (seats/read-adequacy q job))
+                 base deadline-ms pause-ms)))
+
+(defn split-draft!
+  "Ask the fitter for an unreviewed proposal. LifecycleSplit.Proposal and
+   Fitted at 1a1bc4ca06 identify the proposer. Transport and token costs
+   are outside Lean. A draft supplies no observation, so an unknown cost
+   leaves the answer intact. No click calls this function yet."
+  ([request]
+   (split-draft! request default-base default-deadline-ms default-pause-ms))
+  ([request base deadline-ms pause-ms]
+   (single-seat! :draft request (fn [q job _cost] (splits/drafted-proposal q job))
+                 base deadline-ms pause-ms)))
 
 (defn split-review!
   "Ask one judge about a split. LifecycleSplit.approved at 1a1bc4ca06
@@ -310,11 +321,11 @@
   ([request low medium]
    (split-review! request low medium default-base default-deadline-ms default-pause-ms))
   ([request low medium base deadline-ms pause-ms]
-   (single-review! request
-                   (fn [q job cost]
-                     (splits/reviewed-proposal q (:proposal q) job
-                                               (seats/cost-level (:tokens cost) low medium)))
-                   base deadline-ms pause-ms)))
+   (single-seat! :judge request
+                 (fn [q job cost]
+                   (splits/reviewed-proposal q (:proposal q) job
+                                             (seats/cost-level (:tokens cost) low medium)))
+                 base deadline-ms pause-ms)))
 
 (defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
   (if (:refusal request)

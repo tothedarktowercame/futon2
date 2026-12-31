@@ -10,6 +10,7 @@
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.seat-requests-test :as replies]
+            [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.split-requests-test :as review])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress]
@@ -992,4 +993,131 @@
       (let [refused (@#'review/ask draft (:proposer draft))]
         (is (= {:refusal :same-seat} refused))
         (is (= refused (jobs/split-review! refused 60000 130000 base 2000 5)))
+        (is (empty? @calls))))))
+
+;; LifecycleSplit.Example.initial, with the byte pin from split-requests-test.
+;; Only this loopback server stands in for Agency.
+(def ^:private draft-question @#'review/draft-request)
+(def ^:private draft-answer @#'review/draft-report)
+(def ^:private author-previous (assoc previous20 :agent-id "author"))
+
+(defn- draft-agency [author judge]
+  (let [handler (work-agency nil judge)]
+    (fn [call]
+      (if (= call (read-call "author"))
+        (completed author)
+        (handler call)))))
+
+(defn- ask-draft [base]
+  (jobs/split-draft! draft-question base 2000 5))
+
+(deftest draft-and-review-are-two-independent-questions
+  (let [author (answered (job "author" draft-answer) codex20)
+        judge (split-job (assoc @#'review/report :text-sha256 @#'review/draft-hash))
+        window [author judge author-previous split-previous]]
+    (with-agency (with-window (draft-agency author judge) (list-response window))
+      (fn [base calls]
+        (let [{:keys [proposal exchange record]} (ask-draft base)
+              question (@#'review/ask proposal "judge")
+              result (jobs/split-review! question 60000 130000 base 2000 5)
+              window-call ["GET" "/api/alpha/invoke/jobs" nil]]
+          (is (= [(post draft-question) (read-call "author") window-call
+                  (post question) (read-call "judge") window-call] @calls))
+          (is (= (:agent-id author) (:proposer proposal) (:agent-id exchange)))
+          (is (= (:job-id author) (:job-id exchange)))
+          (is (= (jobs/token-cost author window) (:cost exchange)))
+          (is (= {:draft exchange :step-cost {:draft 7993 :instrument 0 :tokens 7993}} record))
+          (is (= (:proposal (splits/drafted-proposal draft-question author)) proposal))
+          (is (nil? (:review proposal)))
+          (is (every? #(and (nil? (:vote %)) (nil? (:feasibility %))) (:parts proposal)))
+          (is (= {:judge (:exchange result) :step-cost {:judge 23992 :instrument 0 :tokens 23992}}
+                 (:record result)))
+          (is (split/accepts? @#'review/first-ledger (:proposal result))))))))
+
+(deftest draft-cannot-be-reviewed-by-its-proposer
+  (with-agency (draft-agency (job "author" draft-answer) nil)
+    (fn [base calls]
+      (let [proposal (:proposal (ask-draft base))
+            refused (@#'review/ask proposal (:proposer proposal))]
+        (is (= {:refusal :same-seat} refused))
+        (is (= refused (jobs/split-review! refused 60000 130000 base 2000 5)))
+        (is (= [(post draft-question) (read-call "author")] @calls))))))
+
+(deftest unknown-cost-preserves-the-whole-draft
+  (let [author (job "author" draft-answer)]
+    (with-agency (draft-agency author nil)
+      (fn [base calls]
+        (let [result (ask-draft base)
+              exchange (assoc (:exchange (splits/drafted-proposal draft-question author))
+                              :cost (unmeasured author))]
+          (is (= (assoc (splits/drafted-proposal draft-question author)
+                        :exchange exchange :record {:draft exchange :step-cost {:unknown #{:draft} :instrument 0}})
+                 result))
+          (is (= [(post draft-question) (read-call "author")] @calls)))))))
+
+(deftest no-split-keeps-the-words-and-the-measured-job
+  (let [words "  Both checks need the same witness.\nThey cannot be separated. "
+        author (answered (job "author" {:text-sha256 @#'review/draft-hash :no-split words}) codex20)
+        window [author author-previous]]
+    (with-agency (with-window (draft-agency author nil) (list-response window))
+      (fn [base calls]
+        (let [result (ask-draft base)
+              exchange {:request draft-question :job-id (:job-id author) :agent-id "author"
+                        :reply (:result author) :cost (jobs/token-cost author window)}]
+          (is (= {:no-split words :exchange exchange
+                  :record {:draft exchange :step-cost {:draft 7993 :instrument 0 :tokens 7993}}}
+                 result))
+          (is (= [(post draft-question) (read-call "author") ["GET" "/api/alpha/invoke/jobs" nil]]
+                 @calls)))))))
+
+(deftest draft-refusals-retain-the-actual-job
+  (let [author (job "author" draft-answer)]
+    (doseq [[reason reply] [[:wrong-seat (assoc author :agent-id "another")]
+                            [:job-not-done (assoc author :state "failed")]
+                            [:no-block (assoc author :result "No answer block")]
+                            [:invalid-delivers (job "author" (assoc-in draft-answer [:parts 1 :delivers] [0]))]]]
+      (with-agency (draft-agency reply nil)
+        (fn [base calls]
+          (let [result (ask-draft base)
+                exchange {:request draft-question :job-id (:job-id reply) :agent-id (:agent-id reply)
+                          :reply (:result reply) :cost (unmeasured reply)}]
+            (is (= reason (:refusal result)))
+            (is (nil? (:proposal result)))
+            (is (= exchange (:exchange result)))
+            (is (= {:draft exchange :step-cost {:unknown #{:draft} :instrument 0}} (:record result)))
+            (is (= [(post draft-question) (read-call "author")] @calls))))))))
+
+(deftest draft-deadline-keeps-the-last-reply
+  (let [running (assoc (job "author" draft-answer) :state "running")]
+    (with-agency (draft-agency running nil)
+      (fn [base calls]
+        (let [result (jobs/split-draft! draft-question base 350 10)
+              exchange (get-in result [:record :draft])]
+          (is (= :deadline (:refusal result)))
+          (is (= (:job-id running) (:job-id result) (:job-id exchange)))
+          (is (= (:result running) (:reply exchange)))
+          (is (= (unmeasured running) (:cost exchange)))
+          (is (= [(post draft-question)] (filterv #(= "POST" (first %)) @calls)))
+          (is (every? #(= (read-call "author") %) (rest @calls))))))))
+
+(deftest draft-send-failures-never-repeat-the-post
+  (doseq [[response reason id] [[nil :send-unknown nil]
+                               [[503 {:job-id "assigned"}] :send-unknown "assigned"]
+                               [[400 {}] :bad-request nil]
+                               [[404 {}] :unregistered-seat nil]]]
+    (with-agency (constantly response)
+      (fn [base calls]
+        (let [result (ask-draft base)]
+          (is (= reason (:refusal result)))
+          (is (= id (get-in result [:record :draft :job-id])))
+          (is (= draft-question (get-in result [:record :draft :request])))
+          (is (= :no-usage (get-in result [:record :draft :cost :unknown])))
+          (is (= [(post draft-question)] @calls)))))))
+
+(deftest refused-draft-is-never-sent
+  (let [refused (@#'review/ask-draft @#'review/first-ledger "initial" nil)]
+    (with-agency (constantly nil)
+      (fn [base calls]
+        (is (= {:refusal :no-fit} refused))
+        (is (= refused (jobs/split-draft! refused base 2000 5)))
         (is (empty? @calls))))))
