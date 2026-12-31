@@ -352,6 +352,56 @@ Why the Lean has less than this: on 2026-12-28 the specification was closed with
 listed as intended or not decided, so as to get on with building. The one-hole click
 (units 1 to 3) is the first stage of this, not the whole of it.
 
+### The specification of splitting, as one statement (written 2026-12-31 for Joe to talk through; mine until he agrees)
+
+Joe, 2026-12-31: "splitting is going to happen now"; "calling it one mission, one hole
+just defeats the whole concept of the progressive typing which is closely related to
+the action system"; "it has to have a clear specification now and we have to talk
+through that". Nothing in this section is deferred to after the working click.
+
+1. **A mission's saved state is a tree of holes.** The top hole is the benefit, not yet
+   realised. Every hole is untyped, typed (it has a statement of what is to be built)
+   or filled. A hole that has been split has parts, and is filled when all its parts
+   are filled. The mission is delivered when the top hole is filled.
+2. **At a click the machine looks at every hole that is open and has no parts, and at
+   every step it could take on each:**
+   - *type it*: propose a statement for an untyped hole;
+   - *type it again*: propose a more definite statement for a typed hole;
+   - *split it*: propose two or more parts, each with its own statement;
+   - *fill it*: build what a typed hole's statement says;
+   - *ask Joe* a specific question about it;
+   - or *stop* for this click.
+   One engine scores every (hole, step) pair by expected free energy G, and the
+   lowest wins. This is the same trial as layers 1 and 2 use.
+3. **Every step is judged by a seat that did not propose it.**
+   - A typing is accepted only if the statement is adequate.
+   - A second typing, or a split, is accepted only if it is more definite than the
+     statement it replaces (rule 1).
+   - A fill is checked against the hole's statement.
+   - The judge of a fill may pass part of it. That part is filled, and what is left
+     becomes a new hole beside it with a statement of what is left (rule 2).
+4. **Planning and acting work on each other.** Typing and splitting are the plan;
+   filling is the action. Each hole has two beliefs: that its statement is adequate,
+   and that a fill of it will pass. A failed fill lowers both. A lower belief in the
+   statement makes typing it again or splitting it score better than trying the same
+   fill again. That is how an action sends the machine back to the plan.
+5. **Fuel bounds the search, not the depth.** A mission has one fuel number.
+   - Every typing, second typing, split and failed fill spends one, accepted or not.
+   - A fill that passes, in whole or in part, restores it.
+   - At zero no more typing or splitting is offered. A typed hole can be filled as it
+     stands, and any other open hole goes to Joe as a specific question with the
+     record of what was tried (rule 3).
+   So the machine can split as deep as it likes while fills keep passing, and it
+   cannot search without limit when nothing is being built. The starting value is one
+   provisional constant.
+6. **Each judged step writes one breadcrumb**: the hole, the step, what was proposed,
+   the verdict, both beliefs before and after, fuel before and after. The breadcrumbs
+   in order are the mission's history, and the tree of holes with their statements is
+   what Hazel holds: an untyped hole is a Hazel hole of unknown type, a typed hole
+   has its statement as its type, a filled hole has its term.
+7. **A question to Joe is not a refusal.** The hole waits for the answer, other holes
+   of the mission and other missions go on.
+
 ## 5b. Closing a mission (Joe, 2026-12-31)
 
 - The machine can close a mission **on technical grounds**: the mission's benefit is a
