@@ -222,17 +222,21 @@
                   (and action (not= :done action)) (assoc :prior (lifecycle/prior after action))))
     decision))
 
-(defn- work! [dir phase input first-choice options limits]
+(defn- work!
+  "WholeClick.drive, with the seats' answers as its replies. As WholeClick.bounded
+   says, a run is stopped only with moves left. At the planned length it ends there,
+   whatever the next choice would be; that choice is kept in the last next.edn."
+  [dir phase input first-choice options limits]
   (let [length (get-in limits [:length :value])]
     (loop [input input choice first-choice n 0 ending {:moves 0 :jobs []}]
       (let [{:keys [action before row decision]} choice
             ending (assoc ending :action action)]
         (cond
           (lifecycle/delivered before) (assoc ending :kind :delivered)
-          (:build-error decision) (assoc ending :kind :outside-lean :reason (:build-error decision))
-          (= :stop action) (assoc ending :kind :stop :channel (lifecycle/channel action))
           (>= n length) (assoc ending :kind :planned-length :length length
                               :reason (str "ended at planned length " length))
+          (:build-error decision) (assoc ending :kind :outside-lean :reason (:build-error decision))
+          (= :stop action) (assoc ending :kind :stop :channel (lifecycle/channel action))
           :else
           (let [move (move! dir phase input choice options limits (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
