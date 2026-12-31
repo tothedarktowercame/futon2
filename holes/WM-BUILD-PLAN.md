@@ -722,6 +722,27 @@ after a failure a separate judgment says whether the statement was at fault. (b)
 plan predicts the claim's truth and the statement's adequacy jointly, which needs a
 calibrated link and a check that one failure is not counted twice.
 
+**S5 answered (Joe, 2026-12-31): (a), with the judge itself open to rebuttal.** "I
+think your option A is good I think the worst case scenario would be to try exactly the
+same fill again, because ... it will just fail the same way again so we need to Learn
+something there And furthermore, another thing that could be wrong is the judge ...
+bouncing it back, with a separate judgment that can be interrogated leaves open the
+room for a rebuttal that says, I'm sorry, the judge was mistaken and the fill was
+correct ... otherwise we get into a Ryle's regress situation of judging everything
+Forever ... if it was bounced back And It was incorrect, then we have the opportunity
+to learn something if it was bounced back and the judge was incorrect, we have the
+opportunity to learn something this is almost a perfect model of what Bayes' Theorem
+actually does in practice".
+So after a failed fill there are three places the fault can lie: the work, the
+statement, or the judge. *How I read that into the existing Lean (mine):* the judge is
+already an instrument with a stated reliability (9/10, provisional,
+`LifecycleFirstStep.Defaults`), so a verdict is evidence and not a fact. The diagnosis
+is a second reading from the judge. A rebuttal from the worker is a further
+observation on the same question, weighed by the same rule; it is not a judge of the
+judge, so there is no regress. Agreement and disagreement between them are counts from
+which the instrument's reliability is learned (`AIF/DirichletLearning`). The same fill
+is not attempted again unchanged.
+
 **S6. What happens at the search bound.** Design document line 1204: "the best
 available action: fill what is typed, or return to the operator with a specific
 question and the evidence." (a) A typed fill stays available at the bound even if it
