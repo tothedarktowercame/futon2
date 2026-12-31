@@ -162,18 +162,16 @@
                [[outcome d] probability]))))
 
 (defn- full-price
-  "SituatedTypingChoice.preference, Example.price and Forecast.price3. Count the full
-   alphabet without allocating it. Every visible start has equal numbers
-   of builds and verdict combinations. Exactly 2^(|V|-|wanted|) starts
-   contain the wanted set."
+  "SituatedTypingChoice.preference, Example.price and Forecast.price3.
+   Count the full alphabet without allocating it. The product over
+   unwanted facts counts both choices of presence. Each wanted fact
+   contributes one for absence and the base for presence."
   [facts squares wanted]
-  (let [total (*' (count adequacy-values) (:outcomes (situated/space-counts facts squares)))
-        high-count (/ total (reduce *' 1 (repeat (count wanted) 2)))
-        weight #(preference/plan-preference wanted %)
-        low (weight {:snapshot [#{} nil]})
-        high (weight {:snapshot [facts nil]})
-        scale (+ (* high-count high) (* (- total high-count) low))]
-    (fn [outcome] (/ (weight outcome) scale))))
+  (let [base (preference/fact-base)
+        other (situated/space-counts (set/difference facts wanted) squares)
+        wanted-total (reduce *' 1 (repeat (count wanted) (+' 1 base)))
+        scale (*' (count adequacy-values) (:outcomes other) wanted-total)]
+    (fn [outcome] (/ (preference/plan-preference wanted outcome) scale))))
 
 (defn- domain
   "Include every supplied fact, also those mentioned only in THEN."
@@ -204,7 +202,9 @@
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
         eligibility (mapv #(fit/eligibility mission text trail %) entries)
-        error (first (filter :error eligibility))]
+        base (preference/fact-base)
+        error (or (first (filter :error eligibility))
+                  (when (map? base) {:refusal (:reason base)}))]
     (if error
       error
       (let [facts (domain input)
@@ -358,7 +358,7 @@
    scale cancels in the posterior. Mission trials use Lean's unit weights."
   [input horizon]
   (let [trial (model input :kept horizon)]
-    (decide (if (:error trial)
+    (decide (if (or (:error trial) (:refusal trial))
               trial
               (update-in trial [:E :weights] #(mapv (fn [w] (/ w (count %))) %))))))
 

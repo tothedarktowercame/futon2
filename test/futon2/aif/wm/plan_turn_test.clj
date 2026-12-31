@@ -91,9 +91,9 @@
 (defn bound-sign [x]
   ;; The two allowed policies have equal habits and F = 0. Adding the
   ;; square gains log 2 from the second rollout's two possible starts
-  ;; and half log 2 from the higher preference on the completed start.
-  ;; Thus the mass is 2√2/(1+2√2), the root of 7x²-16x+8 in [0,1].
-  (+ (* 7 x x) (* -16 x) 8))
+  ;; and half log 3 from the one visible wanted fact (factWeight).
+  ;; Thus the mass is 2√3/(1+2√3), the root of 11x²-24x+12 in [0,1].
+  (+ (* 11 x x) (* -24 x) 12))
 
 (defn check-hand-down [catalogue table trial]
   (let [id (first (:order catalogue))

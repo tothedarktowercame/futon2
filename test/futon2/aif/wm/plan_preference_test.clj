@@ -30,13 +30,13 @@
         canonical (preference/canonical-plan wanted outcomes)]
     (testing "WantedFact.total, CascadeBuildPlanPreference.lean:59"
       (is (= 768 (count canonical)))
-      (is (= 1152 (reduce + (map #(preference/plan-preference wanted %) outcomes)))))
+      (is (= 1536 (reduce + (map #(preference/plan-preference wanted %) outcomes)))))
     (testing "WantedFact.values, strictly_preferred and canonical, lines 73–85"
-      (is (= 1/1152 (canonical absent)))
-      (is (= 1/576 (canonical present)))
+      (is (= 1/1536 (canonical absent)))
+      (is (= 1/512 (canonical present)))
       (is (< (canonical absent) (canonical present)))
       (is (= 1 (reduce + (vals canonical))))
-      (is (= 1/1152 (canonical (assoc absent :fit :fits :review :does-not)))))))
+      (is (= 1/1536 (canonical (assoc absent :fit :fits :review :does-not)))))))
 
 (deftest finish-visibility
   (let [wanted #{:unit}
@@ -48,21 +48,25 @@
              (canonical (visible b :fits :could-not-say)))))
     (testing "WantedFact.distinct_finishes, line 97"
       (is (not= (:finish a) (:finish b)))
-      (is (= 1/1152 (canonical (visible a nil nil)) (canonical (visible b nil nil)))))
+      (is (= 1/1536 (canonical (visible a nil nil)) (canonical (visible b nil nil)))))
     (testing "LifecyclePlanBoundary.nextStart, line 72"
-      (is (= 1/576 (canonical (visible (assoc b :start (:finish b)) nil nil)))))))
+      (is (= 1/512 (canonical (visible (assoc b :start (:finish b)) nil nil)))))))
 
-(deftest only-the-complete-start-gets-high-mass
+(deftest each-wanted-fact
+  ;; factWeight, weight_lt, complete_max, irrelevant and further.
   (let [wanted #{:a :b}
         outcome (observation/observation #{:a} observation/partial-start nil nil)
         complete (assoc-in outcome [:snapshot 0] #{:a :b :extra})]
-    (is (= 1 (preference/plan-preference wanted outcome)))
-    (is (= 2 (preference/plan-preference wanted complete)))
-    (is (= 2 (preference/plan-preference #{} outcome)))
-    (with-redefs [provisional/settings (assoc provisional/settings :plan-preference {:low 3 :high 7})]
-      (is (= 3 (preference/plan-preference wanted outcome)))
-      (is (= 7 (preference/plan-preference wanted complete)))
-      (is (= {outcome 3/10 complete 7/10}
+    (is (= 3 (preference/fact-base)))
+    (is (= 1 (preference/fact-weight wanted #{})))
+    (is (= 3 (preference/plan-preference wanted outcome)))
+    (is (= 9 (preference/plan-preference wanted complete)))
+    (is (= 9 (preference/fact-weight wanted wanted)))
+    (is (= 1 (preference/plan-preference #{} outcome)))
+    (with-redefs [provisional/settings (assoc-in provisional/settings [:plan-preference :base] 5/2)]
+      (is (= 5/2 (preference/plan-preference wanted outcome)))
+      (is (= 25/4 (preference/plan-preference wanted complete)))
+      (is (= {outcome 2/7 complete 5/7}
              (preference/canonical-plan wanted [outcome complete]))))))
 
 (defn- wants [text]
@@ -96,8 +100,8 @@
 (deftest plan-weight-refusals
   (let [outcome (observation/observation #{} observation/partial-start nil nil)
         refusal {:status :refused :reason :invalid-plan-weights}]
-    (doseq [weights [{:low 0 :high 2} {:low -1 :high 2} {:low 1 :high 1} {:low 2 :high 1}]]
-      (with-redefs [provisional/settings (assoc provisional/settings :plan-preference weights)]
+    (doseq [base [nil -1 0 1 1/2 3.0 "3"]]
+      (with-redefs [provisional/settings (assoc provisional/settings :plan-preference {:base base})]
         (is (= refusal (preference/plan-preference #{:unit} outcome)))
         (is (= refusal (preference/canonical-plan #{:unit} [outcome])))))
     (is (= {:status :refused :reason :zero-total} (preference/canonical-plan #{:unit} [])))))

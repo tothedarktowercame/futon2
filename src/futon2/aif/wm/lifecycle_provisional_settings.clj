@@ -11,8 +11,9 @@
   per bucket, starting strength 10 and per-cell floor 1/8.
   The provisional fitted square has no spoilers and inEffect 1
   (claude-67). Fit lines supply neither field.
-  The plan preference weights are provisional (claude-67, 2026-12-29,
-  B2). The higher weight applies when the visible start holds every want.
+  CascadeBuildPlanPreference.factBase is provisional (claude-67,
+  2026-12-31). Each wanted fact in the visible start multiplies weight
+  by this base. There is no source for 3 itself. Joe may change it.
   The provisional E1 base weight is 1 for every one-step hole policy,
   including return (claude-67, 2026-12-29, G17 :rulings-for-K54).
 
@@ -43,7 +44,7 @@
      :start-floor 1/8
      :spoiled-by #{}
      :in-effect 1
-     :plan-preference {:high 2 :low 1}
+     :plan-preference {:base 3}
      :E1 1
      :typing-forecast {:horizon 3 :source "SituatedTypingChoice.Forecast.trial3"}
      :plan {:beta2-prior 1

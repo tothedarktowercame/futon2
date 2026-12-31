@@ -155,7 +155,7 @@
         c (first (get-in started [:model :C]))]
     (is (= :ok (:status started)))
     (is (= 384 (count c)))
-    (is (= #{1/576 1/288} (set c)))))
+    (is (= #{1/768 1/256} (set c)))))
 
 (deftest separation-and-ranking
   (let [started (separation)
