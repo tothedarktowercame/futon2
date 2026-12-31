@@ -857,7 +857,23 @@ without understanding why". So neither refusing at a tie nor choosing arbitraril
 acceptable; the choice has to be differentiated. He also said the earlier live runs are
 not to be trusted. Note (mine): the counts above are from the layer 1 built this week
 from Lean units 1 to 21, not from the old system, so the weakness is in that Lean.
-*Proposed (mine; agreed in direction, the mechanism not yet confirmed):* layer 1 uses the S1 mechanism. A selection pattern fits a
+**Joe's question (2026-12-31):** "why is it in layer 1? Because Our uptake of active
+inference should be telling us that we cannot have dark room problems in there ...
+are the cascades not sufficiently elaborated and detailed to avoid ties ... and if it
+occurs in layer one Why should we expect it's going to be any different in layers two
+and three? If they are implemented using the same core."
+*My answer (to be checked by D-L1-7):* the core computes G correctly at every layer;
+what differs is each layer's model, that is, what its actions let it observe. An active
+inference agent escapes the dark room through preferences and through actions whose
+outcomes are informative. Layer 1's trial has a horizon of one step
+(`Policy (Fin n) 1` in `SelectionDecision`) and its only actions are "choose this
+mission". It has no action whose outcome tells it more about a mission, so the
+information-gain part of G is the same for every mission at the prior and cannot
+separate them. The textbook case is the T-maze (Parr et al., ch. 7): with the two arms
+symmetric the agent first visits the cue. Layer 1 has no cue. Layers 2 and 3 have
+informative actions (a fit verdict, a typing verdict, a fill verdict), and S1 adds the
+cited fit; whether that is enough there is what queue entry 1c measures.
+*Proposed (mine; agreed in direction, the mechanism not yet confirmed):* layer 1 uses the S1 mechanism, as an action of its own trial: "read this mission against a selection pattern", with the fit verdict as outcome and a horizon of two, so that G itself prefers reading where reading would separate the choice. A selection pattern fits a
 mission by citing passages of its text, judged by a second seat; the fit is evidence
 about that mission and is kept in its saved state (L2). The "extension" at a tie is then
 reading the tied missions against the selection patterns.
