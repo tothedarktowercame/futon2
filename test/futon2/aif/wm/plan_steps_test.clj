@@ -38,7 +38,7 @@
     (is (= (:E record) (get-in parts [4 :values :E])))
     (is (= (:plans plan) (get-in parts [5 :values :plans])))
     (is (= (:engine-action record) (get-in parts [6 :values :engine-action])))
-    (is (str/includes? (text result :belief) "“other” has no statement. Saved chance of success: 0.5000."))
+    (is (str/includes? (text result :belief) "“other” has no statement. Saved chance that its work succeeds: 0.5000."))
     (is (str/includes? (text result :policies) "It left out 22 sequences."))))
 
 (deftest fresh-plans-scores
@@ -81,7 +81,7 @@
     (doseq [[w n] [[9/38 2] [3/38 1] [1/38 0]]
             [_ [observed _]] (groups w)]
       (is (= n (count (first (:snapshot observed))))))
-    (is (= ["Weight 0.2368 for each of 1 outcome. Each shows 2 wanted facts."
+    (is (= ["Weight 0.2368 for 1 outcome. It shows 2 wanted facts."
             "Weight 0.0789 for each of 4 outcomes. Each shows 1 wanted fact."
             "Weight 0.0263 for each of 17 outcomes. None shows a wanted fact."] lines))))
 
@@ -119,6 +119,7 @@
     (is (= 9 (:n last-step)))
     (is (= (:reasons result) (get-in last-step [:values :reasons])))
     (is (= "“initial”: you must act; it waits for “A1”." (:text last-step)))
+    (is (= "Nothing has been learned from this choice. No seat is asked." (text result :update)))
     (is (= "“initial”: trying again scores worse than stopping."
            (:text (last (steps/steps (move/decide-move ex/view (:saved (click/click ex/view ex/typed ex/failing)) [] 2))))))
     (is (= "“initial”: there is nothing to ask."
@@ -151,7 +152,22 @@
         scores (text result :g)]
     (is (= 10 (count (get-in result [:decision :plan :plans]))))
     (is (= 5 (count (filter #(str/starts-with? % "Plan ") (str/split-lines scores)))))
-    (is (str/includes? scores "Scores for 5 other plans are left off this page."))))
+    (is (str/includes? scores "Scores for 5 other plans are left off this page."))
+    (is (str/includes? (text result :policies) "It compared 10 plans."))
+    (is (not (str/includes? (text result :policies) "Plan 1.")))))
+
+(deftest held-passages-stay-readable
+  ;; A mission started from a judged list holds whole passages of its file.
+  (let [result (fresh)
+        hold (fn [xs] (-> result
+                          (assoc-in [:decision :plan :state-names 0 :start] xs)
+                          (assoc-in [:decision :plan :state-names 0 :finish] xs)))]
+    (is (str/includes? (text result :belief) "The mission holds no facts. The plan is still being built."))
+    (is (str/includes? (text (hold #{"- [x] A report\n  with limits."}) :belief)
+                       "The mission holds “- [x] A report with limits.”."))
+    (is (str/includes? (text (hold #{"a" "b" "c" "d"}) :belief) "The mission holds 4 facts."))
+    (is (str/includes? (text (assoc-in result [:decision :plan :state-names 0 :finish] #{"a"}) :belief)
+                       "The mission starts with no facts and would end with “a”."))))
 
 (deftest missing-field-in-a-column
   (let [result (fresh)

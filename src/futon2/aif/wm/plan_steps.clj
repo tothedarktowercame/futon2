@@ -50,12 +50,14 @@
   (str/join ", then " (map #(move-text entries %) (dedupe plan))))
 
 (defn- fact-text [x]
-  (if (keyword? x) (page/words x) (str x)))
+  ;; A fact may be a quoted passage with line breaks of its own.
+  (str "“" (if (keyword? x) (page/words x) (str/replace (str/trim (str x)) #"\s+" " ")) "”"))
 
 (defn- facts [xs]
   (cond
     (nil? xs) "not in the record"
     (empty? xs) "no facts"
+    (< 3 (count xs)) (str (count xs) " facts")
     :else (str/join ", " (map fact-text (sort-by pr-str xs)))))
 
 (defn- partial-text [{:keys [squares joinings phase last]} entries]
@@ -73,7 +75,10 @@
 
 (defn- situation [names i entries]
   (if-let [{:keys [start finish partial adequacy]} (get names i)]
-    (str "The mission starts with " (facts start) " and ends with " (facts finish) ". "
+    ;; SituatedMissionTrial.startsAt. Before any move the two sets are equal.
+    (str (if (= start finish)
+           (str "The mission holds " (facts start) ". ")
+           (str "The mission starts with " (facts start) " and would end with " (facts finish) ". "))
          (partial-text partial entries)
          (when (some? (:last partial))
            (str " The last statement is " (if adequacy "adequate." "inadequate."))))
@@ -86,7 +91,7 @@
          :typed "has a statement."
          :filled "has a statement and finished work that still awaits credit."
          "has no recorded statement status.")
-       " Saved chance of success: " (number belief) "."))
+       " Saved chance that its work succeeds: " (number belief) "."))
 
 (defn- open-rows [mission held]
   ;; Group the recorded rows by the facts visible in the starting situation.
@@ -139,14 +144,15 @@
                                        (situation state-names j entries)))))] nil))
 
 (defn- group-text [wanted [weight outcomes]]
-  (let [visible (map (comp first :snapshot first) outcomes)
+  (let [one? (= 1 (count outcomes))
+        visible (map (comp first :snapshot first) outcomes)
         counts (distinct (map #(count (filter wanted %)) visible))]
-    (str "Weight " (number weight) " for each of " (counted (count outcomes) "outcome") ". "
+    (str "Weight " (number weight) " for " (when-not one? "each of ") (counted (count outcomes) "outcome") ". "
          (cond
            (some nil? visible) "The outcome names are not in the record."
            (empty? wanted) "The wanted facts are not in the record."
-           (= [0] counts) "None shows a wanted fact."
-           (= 1 (count counts)) (str "Each shows " (counted (first counts) "wanted fact") ".")
+           (= [0] counts) (if one? "It shows no wanted fact." "None shows a wanted fact.")
+           (= 1 (count counts)) (str (if one? "It shows " "Each shows ") (counted (first counts) "wanted fact") ".")
            :else "They show different numbers of wanted facts."))))
 
 (defn- preference-step [saved {:keys [observation-names price retained-mass]} {:keys [C]}]
@@ -159,10 +165,11 @@
           {:saved saved :C C :observation-names observation-names :price price :retained-mass retained-mass}
           (concat ["This provisional preference is about how the mission ends."
                    "It gives more weight to outcomes that show more of the wanted facts."
-                   (str "The starting price is the weight of the present facts on the full scale. It is "
+                   (str "On the full scale, which covers every outcome that could be written down, the mission as it stands has weight "
                         (if (ratio? price) (str price) (number price)) ".")
-                   (str "The outcomes kept carry " (number retained-mass) " of the full weight.")
-                   "On the scale of the outcomes kept, the weights are:"]
+                   (str "The plans below can only lead to some of those outcomes. Together these carry " (number retained-mass)
+                        " of the full weight. The planner scores on them alone, with their weights scaled to add up to 1.")
+                   "On that kept scale the weights are:"]
                   (if (seq groups)
                     (map (fn [[w pairs]] (group-text wanted [w (map second pairs)]))
                          (sort-by first > groups))
@@ -176,6 +183,8 @@
     (apply = weights) (str label " is " (number (first weights)) " for every plan.")
     :else (str/join "\n" (map-indexed #(str "Plan " (inc %1) ". " label " is " (number %2) ".") weights))))
 
+(def ^:private shown-plans 5)
+
 (defn- policies-step [{:keys [plans entries horizon left-out]} {:keys [E]}]
   (let [weights (mapv :value E)]
     (step :policies "Which plans were compared" "SituatedAllowedRecord.checkList"
@@ -187,9 +196,14 @@
                    "A plan may add only distinct usable pieces. It must end by handing over."
                    "After handing over, the plan stays there for the remaining moves."
                    (common-weights "The habit weight before looking at the evidence" plans weights)]
-                  (if (seq plans)
-                    (map-indexed #(str "Plan " (inc %1) ". " (plan-text entries %2) ".") plans)
-                    ["The plans are not in the record."]))
+                  (cond
+                    (empty? plans) ["The plans are not in the record."]
+                    ;; Several holes give hundreds of plans. The score step
+                    ;; describes the same few in full.
+                    (< shown-plans (count plans))
+                    [(str "It compared " (count plans) " plans. The next step describes the "
+                          shown-plans " with the lowest G.")]
+                    :else (map-indexed #(str "Plan " (inc %1) ". " (plan-text entries %2) ".") plans)))
           (when (or (empty? E) (some nil? weights)) [:E]))))
 
 (defn- score-line [entries {:keys [plans G risk ambiguity novelty]} i]
@@ -202,8 +216,8 @@
 (defn- score-step [{:keys [plans entries]} {:keys [G risk ambiguity novelty F]}]
   (let [values {:plans plans :entries entries :G G :risk risk :ambiguity ambiguity :novelty novelty :F F}
         order (sort-by #(vector (nil? (get G %)) (get G %)) (range (count plans)))
-        shown (take 5 order)
-        omitted (count (drop 5 order))
+        shown (take shown-plans order)
+        omitted (count (drop shown-plans order))
         missing (for [k [:G :risk :ambiguity :novelty :F]
                       :let [column (get values k)]
                       :when (or (not= (count column) (count plans))
@@ -214,7 +228,7 @@
                    "Ambiguity measures how uncertain the observation would be even if the situation were known."
                    "Novelty gives credit for expected new information."
                    "G is risk plus ambiguity less novelty. Lower is better."
-                   "The same amount is added to every G for outcomes left out. The record gives both scores."
+                   "The full scale adds the same amount to every G, so the order of the plans is the same on both."
                    (common-weights "Free energy F (the cost of explaining what was seen)" plans (map :value F))]
                   (map #(score-line entries values %) shown)
                   [(when (pos? omitted) (str "Scores for " (counted omitted "other plan") " are left off this page."))
@@ -238,7 +252,8 @@
           (cond-> {:entries entries :selected (:selected plan) :tied tied :engine-action engine-action
                  :beta0 beta0 :beta beta :action action}
             (< 1 (count tied)) (assoc :tie-order tie-order))
-          (concat [(str "The temperature was " (number beta0) " before the choice and " (number beta) " after it.")
+          (concat ["Temperature controls how strongly the scores separate the plans."
+                   (str "It was " (number beta0) " before the choice and " (number beta) " after it.")
                    "The record does not give gamma, the precision of the choice."
                    "Each first move gets the weight of the plans that start with it."]
                   (first-weights entries masses)
@@ -287,7 +302,9 @@
              (choice-step (if (= kind :returned) (:selected decision) action) decision record)
              (step :update "What has been learned" "SituatedSmallState.initial"
                    {:step (:step record)}
-                   ["Nothing has been learned from this choice yet. A seat’s answer comes after this page."] nil)]
+                   [(if (= kind :returned)
+                      "Nothing has been learned from this choice. No seat is asked."
+                      "Nothing has been learned from this choice yet. A seat’s answer comes after this page.")] nil)]
       (= kind :returned) (conj (return-step reasons)))))
 
 (defn- ending-step [{:keys [kind row key refusal]}]
