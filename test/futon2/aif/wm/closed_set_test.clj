@@ -206,6 +206,24 @@
 (deftest no-saved-store-writers
   (is (= allowed-writers (:writers (audit)))))
 
+(defn- source-files []
+  (for [root ["src/futon2/aif/wm" "generic/src"]
+        file (file-seq (io/file root))
+        :when (and (.isFile file) (re-find #"\.clj[cs]?$" (.getName file)))]
+    file))
+
+(defn- store-mentions
+  "Every closed-set file naming the store, reachable from entries or not."
+  [files]
+  (set (for [file files
+             :when (and (not= "saved_store.clj" (.getName file))
+                        (str/includes? (slurp file) "saved-store"))]
+         (.getName file))))
+
+(deftest no-unlisted-file-names-the-store
+  (is (< 100 (count (source-files))))
+  (is (= #{} (store-mentions (source-files)))))
+
 (deftest detects-writer-references
   (let [lib 'futon2.aif.wm.planted]
     (doseq [source ["(ns futon2.aif.wm.planted) (futon2.aif.wm.saved-store/write! d p r)"
