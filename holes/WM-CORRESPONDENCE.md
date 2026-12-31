@@ -763,3 +763,32 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 
 - Example declarations cited by a test: 17 of 46.
 - No row (4; abbreviations, fixtures, proof steps, and theorems no test cites): `sameScore`, `namedOnly`, `reach`, `y`.
+
+## The frame around a click: saved states on disk, seats, step record, entry (claude-79)
+
+Code: futon2 main `587d94e04`; Lean read at mathlib4 `98e898ab67`. Every row is **built** (merged, with a test); **none is wired** to a live entry.
+
+- The frame makes no inference. It carries the Lean's inputs and results to disk, to the seats and to the page. The functions that judge, choose and update are in the sections above, so a row here says what is *carried*, and a test here is of the carrying.
+- The rows were written by reading the code and the tests, not by a script.
+- **Not in the Lean at all:** files, locks and stale writers; how a question reaches a seat, deadlines and lost answers; whether a commit exists; the wording of prompts and of the page.
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleClick.SavedOn` | `saved-store/encode`, `saved-store/decode` | `saved-store-test/whole-value-and-collection-kinds`: every part reads back equal, kinds of collection included |
+| `LifecycleClick.resume` | `saved-store/read-store` supplies the saved state | `saved-store-test/two-clicks-resume-from-disk`: the Lean's two-click example from disk and from memory, equal at both steps |
+| `WholeClick.store'` | `saved-store/write!` replaces the chosen mission's file | the same test: the store on disk equals `store'` |
+| `WholeClick.others_untouched` | `saved-store/write!` | the same test: the other mission's bytes do not change |
+| `WholeClickTotal.Consistent` (a saved state is filed under its own id) | `saved-store/encode`, `saved-store/decode` | `saved-store-test/damaged-file-is-named-and-untouched` |
+| `LifecycleClick.VerdictOn` (`typing`) | `seat-requests/typing-verdict` | `seat-requests-test/replies-give-the-example-verdict-and-write`: the example's verdict and both its writes |
+| `LifecycleFirstFit.judge_differs` | `seat-requests/judge-request` | `seat-requests-test/same-seat-gets-no-request`: refused before a question exists |
+| `LifecycleClick.canFill` | `seat-requests/work-request` | `seat-requests-test/work-only-on-an-eligible-typed-row` |
+| `LifecycleTurn.HoleObservation` | `seat-requests/fill-observation`, all but the cost | `seat-requests-test/exercise-fill-observations`; without a cost the click refuses it |
+| `LifecycleClick.fillClick`, `LifecycleClick.run_failed_fill` | the same observation with a cost, given to `lifecycle-click/apply` | the same test: 9/10 and filled, 1/10 and still typed; the cost is supplied by the test |
+| `SelectionMissionReading.priorQ`, `pendingQ` | `click-steps/steps`, steps 1 to 3 | `click-steps-test/lean-examples`: 3/5 and 5/7 |
+| `SelectionMissionEvidence.singlePending` | `click-steps/steps`, step 2 says what supplied a report | `click-steps-test/typing-and-record-give-the-same-update` |
+| `SelectionRunRecord.RunRecord` | `click-steps/steps`, `click-steps/page` | `click-steps-test/lean-examples`, `click-steps-test/endings`: the two example runs, and every ending has a page |
+
+**Stated in the Lean, not yet carried:**
+- the cost in a fill's observation: tokens are measured (`seat-jobs/token-cost`) but not yet turned into a level;
+- a page for the first move, the plan and the choice of a hole;
+- the entry itself (being built), and working a mission to an ending (queue entry 17, not yet verified).
