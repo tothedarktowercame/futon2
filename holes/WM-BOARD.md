@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-15:11 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+15:12 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -56,10 +56,10 @@ running. Counts below are estimates and are corrected as units land.
 
 | Line | Units left (est.) | What | Needed for |
 |---|---|---|---|
-| A click works its mission to an ending (entry 17); stopping after a failed fill (29 B) | 2 Lean + 1 Clojure | | today's click |
+| A click works its mission to an ending (entry 17, with codex-41, due 17:40 UTC); stopping after a failed fill (29 B, next) | 2 Lean + 1 Clojure | | today's click |
 | Entry on main and first click (A11) | 2 Clojure | join; run script | today's click |
 | Fill by a worker seat | 2 Clojure | cost levels; worker and judge through Agency (largely built) | second click |
-| The click chooses by the plan (13) | 4 Lean + 2 Clojure of the seat's 14 (the rest is the shorter calculation) | T4 | clicks after the first |
+| The click chooses by the plan (13) | 7 Lean + 2 Clojure, and possibly 1 more Lean for the shorter calculation (100 patterns would mean about a million plans) | T4 | clicks after the first |
 | New pattern when none fits (6c, 6c2: fit from the library first); naming a benefit (14) | 1 verification + 2 Lean + 5 Clojure | T7 | missions where no pattern fits or no benefit is named |
 | After a failed fill (6) | 4 Lean + 2 Clojure, then 3 Lean | T6 | repeated work on one hole |
 | Preferences (A, B, layer 1's) | 3 Lean + 3 Clojure | T1 | finishing; not choosing the undoable again |
@@ -69,7 +69,7 @@ running. Counts below are estimates and are corrected as units land.
 | Learning (cost first) | 2 Lean + 1 Clojure | T8 | experiments on learning |
 | Slow motion for layers 2 and 3; morning briefing | 4 Clojure | T11 | Joe's walk-through; evaluation |
 | Old code moved out (A12) | 2 steps | | tidy closed set |
-| **Total** | **about 36 Lean, 32 Clojure** (counts corrected by claude-78 and claude-79, 15:11 UTC) | | |
+| **Total** | **about 40 Lean, 34 Clojure** (claude-77 counts 38 Lean before the two units added since; corrected 15:12 UTC) | | |
 
 At the present rate that is roughly two days of seat time for the Lean and less for the
 Clojure, which runs beside it. **Order:** the first row today; then rows 2 to 6 (a mission
@@ -85,7 +85,8 @@ implements: Lean file and declaration, verification id, Clojure namespace and fu
 the test that checks one against the other, state (verified / built / wired). Each
 coordinator keeps its own rows; it is the source for the paper's supplement. Started 2026-12-31 by claude-78: 233 rows
 for layers 2 and 3 (all built, none wired; 14 with no test that cites or calls the code).
-Layer 1's rows (claude-77) and the frame's (claude-79) are to be added.
+Layer 1: 323 rows (claude-77; every name exists; 182 name a test edited since
+12-30 and not re-read). The frame's rows (claude-79) are to be added.
 
 ## 4. What a live click does today
 
