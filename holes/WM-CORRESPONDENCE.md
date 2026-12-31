@@ -766,7 +766,7 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 
 ## The frame around a click: saved states on disk, seats, step record, entry (claude-79)
 
-Code: futon2 main `587d94e04`; Lean read at mathlib4 `98e898ab67`. Every row is **built** (merged, with a test); **none is wired** to a live entry.
+Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is **built** (merged, with a test); **none is wired** to a live entry. `scripts/wm_one_click.clj` runs one click by hand on a scratch directory.
 
 - The frame makes no inference. It carries the Lean's inputs and results to disk, to the seats and to the page. The functions that judge, choose and update are in the sections above, so a row here says what is *carried*, and a test here is of the carrying.
 - The rows were written by reading the code and the tests, not by a script.
@@ -782,13 +782,17 @@ Code: futon2 main `587d94e04`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `LifecycleClick.VerdictOn` (`typing`) | `seat-requests/typing-verdict` | `seat-requests-test/replies-give-the-example-verdict-and-write`: the example's verdict and both its writes |
 | `LifecycleFirstFit.judge_differs` | `seat-requests/judge-request` | `seat-requests-test/same-seat-gets-no-request`: refused before a question exists |
 | `LifecycleClick.canFill` | `seat-requests/work-request` | `seat-requests-test/work-only-on-an-eligible-typed-row` |
-| `LifecycleTurn.HoleObservation` | `seat-requests/fill-observation`, all but the cost | `seat-requests-test/exercise-fill-observations`; without a cost the click refuses it |
+| `LifecycleTurn.HoleObservation` | `seat-requests/fill-observation`, all but the cost (below) | `seat-requests-test/exercise-fill-observations` |
 | `LifecycleClick.fillClick`, `LifecycleClick.run_failed_fill` | the same observation with a cost, given to `lifecycle-click/apply` | the same test: 9/10 and filled, 1/10 and still typed; the cost is supplied by the test |
 | `SelectionMissionReading.priorQ`, `pendingQ` | `click-steps/steps`, steps 1 to 3 | `click-steps-test/lean-examples`: 3/5 and 5/7 |
 | `SelectionMissionEvidence.singlePending` | `click-steps/steps`, step 2 says what supplied a report | `click-steps-test/typing-and-record-give-the-same-update` |
 | `SelectionRunRecord.RunRecord` | `click-steps/steps`, `click-steps/page` | `click-steps-test/lean-examples`, `click-steps-test/endings`: the two example runs, and every ending has a page |
+| `SelectionRunRecord.Valid` | `click-entry/click!` checks layer 1's record before any seat is asked | `click-entry-test/an-altered-layer-1-record-stops-before-any-seat` |
+| `LifecycleClick.click`, repeated on one mission (**the repetition is queue entry 17, not yet verified**) | `click-entry/click!` | `click-entry-test/accepted-and-resumed-from-disk`: the store equals the same verdicts given one click at a time; layer 1 chooses once |
+| `LifecycleClick.refusedTyping` | `click-entry/click!` | `click-entry-test/rejected-fit-is-named-next-time`: one rejected entry, the row still untyped |
+| `LifecycleClick.run_failed_fill` | `click-entry/click!` | `click-entry-test/failed-fill-repeats-to-the-planned-length`: 1/10, 1/82, 1/6562 at lengths 2, 3 and 5 |
+| `LifecycleTurn.HoleObservation`, the cost | `seat-requests/fill-verdict`, from measured tokens and two provisional limits | `click-entry-test/measured-level-boundaries`, `click-entry-test/unknown-cost-preserves-the-commit-without-a-verdict` |
 
 **Stated in the Lean, not yet carried:**
-- the cost in a fill's observation: tokens are measured (`seat-jobs/token-cost`) but not yet turned into a level;
 - a page for the first move, the plan and the choice of a hole;
-- the entry itself (being built), and working a mission to an ending (queue entry 17, not yet verified).
+- choosing the next move by the plan (entry 13), and learning beyond the saved beliefs; `over-budget` is never produced, because no budget is stated.
