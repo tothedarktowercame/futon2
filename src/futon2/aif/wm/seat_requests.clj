@@ -44,11 +44,14 @@
                                            "the store gives no single wording for it"))))
          "\n")))
 
-(defn context [{:keys [mission-id benefits titles reading row-id typing]}]
+(defn mission-context [{:keys [mission-id benefits titles reading]}]
   (str "Mission " mission-id "\n"
        (purpose benefits titles)
        "Read " (get-in reading [:source :path]) "\n"
-       "SHA-256 of the bytes: " (:content-sha256 reading) "\n"
+       "SHA-256 of the bytes: " (:content-sha256 reading) "\n"))
+
+(defn context [{:keys [row-id typing] :as request}]
+  (str (mission-context request)
        "A hole is a part of the mission's work that is not done yet. This one is " row-id ". "
        (if-let [statement (:statement typing)]
          (str "Its present statement: " statement)
@@ -59,9 +62,13 @@
   "Agency's caller here is not a seat, so a bell to it fails."
   "Your answer is read from this job when it ends. Send no bell or whistle.\n")
 
-(defn row-context [mission-id benefits titles reading row]
-  {:mission-id mission-id :benefits benefits :titles (select-keys titles (codes benefits))
-   :reading reading :row-id (get-in row [:hole :id]) :typing (get-in row [:hole :typing])})
+(defn row-context
+  ([mission-id benefits titles reading]
+   {:mission-id mission-id :benefits benefits :titles (select-keys titles (codes benefits))
+    :reading reading})
+  ([mission-id benefits titles reading row]
+   (assoc (row-context mission-id benefits titles reading)
+          :row-id (get-in row [:hole :id]) :typing (get-in row [:hole :typing]))))
 
 (defn- read-one [text]
   (let [eof (Object.)
@@ -125,20 +132,20 @@
         (first-fit/verdict-errors
          [:typing {:fit (select-keys report [:square :cite :statement])}])))
 
-(defn- passage [^bytes bytes {:keys [start-byte end-byte]}]
-  (let [unreadable "span does not name readable text"]
-    (if (and (integer? start-byte) (integer? end-byte)
+(defn passage
+  "Decode one nonempty half-open UTF-8 byte span, or nil if it cannot be read."
+  [^bytes bytes {:keys [start-byte end-byte]}]
+  (when (and (integer? start-byte) (integer? end-byte)
              (<= 0 start-byte) (< start-byte end-byte) (<= end-byte (alength bytes)))
-      (try
-        (str (.decode (.newDecoder StandardCharsets/UTF_8)
-                      (ByteBuffer/wrap bytes start-byte (- end-byte start-byte))))
-        (catch CharacterCodingException _ unreadable))
-      unreadable)))
+    (try
+      (str (.decode (.newDecoder StandardCharsets/UTF_8)
+                    (ByteBuffer/wrap bytes start-byte (- end-byte start-byte))))
+      (catch CharacterCodingException _ nil))))
 
 (defn citations [^String text cite]
   (let [bytes (.getBytes text StandardCharsets/UTF_8)]
     (str/join "\n" (for [[fact span] cite]
-                     (str (pr-str fact) " " (pr-str span) ": " (passage bytes span))))))
+                     (str (pr-str fact) " " (pr-str span) ": " (or (passage bytes span) "span does not name readable text"))))))
 
 (def adequacy-question
   (str "Is the statement adequate? Would work that does what this statement says realise "
