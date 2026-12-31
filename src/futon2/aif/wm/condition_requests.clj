@@ -3,7 +3,8 @@
    The question, byte checks and reading of ticks are outside Lean. The
    answer has no judge or receipt and is not a JudgedList. Its facts are
    the words themselves, as agreed for the starting list."
-  (:require [futon2.aif.wm.host-reads :as host]
+  (:require [clojure.string :as str]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.seat-requests :as seats])
   (:import [java.nio.charset StandardCharsets]))
 
@@ -160,6 +161,9 @@
        "For a box, start at its list marker and include the brackets. Each reason must be a nonblank string.\n"
        ":receipt the path of your note, a nonblank string"))
 
+(defn- listing-subject [listing]
+  (select-keys listing [:text-hash :lister :conditions :none]))
+
 (defn conditions-judge-request
   "Ask a second seat to review the lister's quotations. The question,
    strikes and omissions are outside Lean under claude-67's provisional
@@ -174,7 +178,7 @@
     :else
     (let [request (assoc (seats/row-context mission-id benefits titles reading)
                          :kind :conditions-judge :to seat-id :text text
-                         :listing (select-keys listing [:text-hash :lister :conditions :none]))]
+                         :listing (listing-subject listing))]
       (assoc request :prompt (judgment-prompt request)))))
 
 (defn- listed-number? [conditions n]
@@ -260,3 +264,52 @@
                       :list {:text-hash text-hash :lister lister :judge judge
                              :receipt receipt :conditions kept}})))]
     (assoc result :exchange exchange)))
+
+(defn- return-text [{:keys [conditions none]} {:keys [struck left-out]}]
+  (str "A different seat judged your list. Here is the list as you gave it:\n"
+       (if (seq conditions)
+         (apply str (map-indexed (fn [i condition] (str "Passage " (inc i) ":\n" (:words condition) "\n"))
+                                 conditions))
+         (str "You gave an empty list. Your reason:\n" none "\n"))
+       "\nWhat the judge struck and why:\n"
+       (if (seq struck)
+         (apply str
+                (for [{:keys [condition why same-as reason]} struck]
+                  (str (:words condition) "\n"
+                       (case why
+                         :repeat (str "Repeats:\n" same-as "\n")
+                         :not-a-condition "Not a condition of the whole mission.\n")
+                       "The judge's reason:\n" reason "\n")))
+         "Nothing.\n")
+       "\nWhat the judge says is left out:\n"
+       (apply str (for [{:keys [words reason]} left-out]
+                    (str words "\nThe judge's reason:\n" reason "\n")))
+       "\nGive the whole list again, not only the changes. Follow the file where you disagree with the judge.\n\n"))
+
+(defn conditions-again-request
+  "Return a named omission to the original lister under claude-67's
+   provisional item 25 ruling, 2026-12-31 21:24 UTC. This question is
+   outside Lean. The answer still goes through read-conditions."
+  [request listing judgment]
+  (let [sent (get-in listing [:exchange :request])
+        judged (get-in judgment [:exchange :request])
+        context (seats/mission-context request)
+        hash (get-in request [:reading :content-sha256])]
+    (cond
+      (not (and (= :left-out (:kind judgment)) (seq (:left-out judgment)))) {:refusal :not-left-out}
+      (not= (:to request) (:lister listing) (get-in judged [:listing :lister]))
+      {:refusal :wrong-lister}
+      (not (and (string? (:text request)) (string? (:text judged))
+                (= hash (:text-hash listing) (get-in judged [:reading :content-sha256])
+                   (get-in judged [:listing :text-hash]) (host/sha256 (bytes-of (:text request)))
+                   (host/sha256 (bytes-of (:text judged))))))
+      {:refusal :text-hash}
+      (not= (:listing judged) (listing-subject listing)) {:refusal :wrong-listing}
+      ;; A later round has its own prompt. Compare the sent mission and
+      ;; seat, then insert just this judgment into the first question.
+      (or (not= (dissoc sent :text :prompt) (dissoc request :text :prompt))
+          (not= (:mission-id request) (:mission-id judged))
+          (not (str/starts-with? (:prompt request) context))) {:refusal :wrong-request}
+      :else
+      (assoc request :prompt (str context (return-text listing judgment)
+                                  (subs (:prompt request) (count context)))))))
