@@ -14,8 +14,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
   - *record check*: a stored record is checked again, or altered and rejected.
   - *law on fixtures* or *on live inputs*: a Lean theorem tried on a few cases, which does not prove it for the code.
   - *hand-worked value*: worked out from the definition, not proved in the Lean.
-- **Where the rows come from:** 309 are carried over from the table of 30 December, 14 are new. A script checked that every declaration, function and test named here exists; it does not check meaning. For 182 of the carried rows a named test has been edited since. I have not re-read those tests one by one, so their words in the Test column date from 30 December.
-- **One row follows an older Lean text:** `SelectionRunRecord.relevant`. When two records of one mission conflict, the build may name the wrong benefit of a set. The refusal itself is right. The fix follows V-LEAN-65.
+- **Where the rows come from:** 308 are carried over from the table of 30 December, 15 are new or rewritten. A script checked that every declaration, function and test named here exists; it does not check meaning. For 182 of the carried rows a named test has been edited since. I have not re-read those tests one by one, so their words in the Test column date from 30 December.
 - **Replaced:** `revise`, `reason`, `dispose`, `Account`, `Disposition` and `linkedCandidates` of `SelectionBenefitRequired` have no function any more; `WholeClickUnnamed.entry` and `dispose` took their place.
 - **Differs from the Lean by ruling:** the budget test, see `SelectionLumped.run`.
 - **No row:** `SelectionDraw` (`mission-inputs/draw!` reads a draw, but by ruling nothing is built on one). Other definitions without a function, and theorems no test exercises, are listed as of 30 December in `~/storage/c77/layer1-correspondence.md`, part (a).
@@ -436,7 +435,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 | `own` | V-LEAN-59 | `mission-run-record/own` | `mission-run-record-test/foreign-reading-and-once`, Lean value | built |  |
 | `reports` | V-LEAN-59 | `mission-run-record/reports` | `mission-run-record-test/foreign-reading-and-once`, Lean value<br>`whole-click-test/dated-and-undated`, law on fixtures | built |  |
 | `oneReport` (theorem) | V-LEAN-59 | `mission-run-record/reports` | `mission-run-record-test/foreign-reading-and-once`, law on fixtures | built |  |
-| `relevant` | V-LEAN-59 | `mission-run-record/relevant` | `mission-run-record-test/relevant-and-ignored`, hand-worked value | built to the verified version; V-LEAN-65 pending | **the build still labels a conflict with the first name in the set**; the corrected label (item 21) follows once V-LEAN-65 passes |
+| `relevant`, `conflictLabel` | V-LEAN-71 | `mission-run-record/relevant` | `mission-run-record-test/conflict-labels`, Lean value (`Example.conflictingBenefit`, `Example.splitBenefits`) and hand-worked values | built | the benefit named is the first whose own records disagree; if none does, the first one mentioned at that time |
 
 ### `SelectionMissionEvidence.lean`
 
