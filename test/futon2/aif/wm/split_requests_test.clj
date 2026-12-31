@@ -1,9 +1,11 @@
 (ns futon2.aif.wm.split-requests-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.pattern-catalogue :as library]
+            [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.split-requests :as requests]))
 
 ;; LifecycleSplit.Example.plan and initial, 1a1bc4ca06. The example
@@ -233,3 +235,208 @@
         (is (= answer (:report result))))
       (is (= {:request q :reply (:result reply) :agent-id "judge" :job-id "review-job"}
              (:exchange result))))))
+
+;; The Lean examples use "hash" as a placeholder. Pin their actual text
+;; in both the saved row and the fitted pattern for the byte check.
+(def ^:private draft-hash (host/sha256 (.getBytes ^String (:text example/plan) "UTF-8")))
+(def ^:private draft-reading {:source {:path "a" :sha256 draft-hash}
+                              :content-sha256 draft-hash :receipt "receipt"})
+(def ^:private draft-library
+  (update catalogue :patterns conj
+          {:id "split" :hash "split-v1" :path "split.flexiarg"
+           :if "There are two facts." :however "Both are needed."
+           :because "Each needs its own check." :then "Show both facts."}))
+
+(defn- pinned-ledger [ledger]
+  (update-in ledger [:saved :mission :rows]
+             #(mapv (fn [r] (assoc-in r [:hole :place :reading] draft-reading)) %)))
+
+(defn- pinned-fit [p]
+  (assoc-in (:fit p) [0 :reading] draft-reading))
+
+(defn- ask-draft [ledger id fit]
+  (requests/split-draft-request "a" [:single "x"] {"x" "Both facts"} "Both" ledger id fit draft-library))
+
+(def ^:private first-ledger (pinned-ledger example/initial))
+(def ^:private first-fit (pinned-fit example/plan))
+(def ^:private draft-request (ask-draft first-ledger "initial" first-fit))
+(def ^:private draft-report
+  {:text-sha256 draft-hash :assembly example/assembly
+   :parts [{:id "A" :statement "Show true" :delivers [2] :who :seat :needs []}
+           {:id "B" :statement "Show false" :delivers [1] :who :seat :needs []}]})
+
+(defn- draft-job [answer]
+  (assoc (job answer) :job-id "draft-job" :agent-id "author"))
+
+(defn- draft [q answer]
+  (requests/drafted-proposal q (draft-job answer)))
+
+(defn- approved-draft [p]
+  (let [answer (assoc report :text-sha256 draft-hash
+                      :parts (mapv #(assoc %1 :id (:id %2)) (:parts report) (:parts p)))]
+    (:proposal (requests/reviewed-proposal (ask p "judge") p (job answer) :low))))
+
+(deftest drafting-example-plan-before-and-after-review
+  (let [result (draft draft-request draft-report)
+        p (:proposal result)
+        expected (-> proposal
+                     (assoc :parent (get-in first-ledger [:saved :mission :rows 0]) :fit first-fit))
+        checks (split/eligibility first-ledger p)
+        reviewed (approved-draft p)]
+    (is (= "author" (:to draft-request)))
+    (is (= [false true] (:facts draft-request)))
+    (is (= expected p))
+    (is (= [1/10 1/10] (mapv :share (:parts p))))
+    (is (= [#{true} #{false}] (mapv :goal (:parts p))))
+    (is (= {:request draft-request :agent-id "author" :job-id "draft-job"
+            :reply (:result (draft-job draft-report))} (:exchange result)))
+    (is (= #{:review :votes :feasibility} (:failed checks)))
+    (is (= #{:missing} (:review checks)))
+    (is (= #{} (:failed (split/eligibility first-ledger reviewed))))
+    (is (split/accepts? first-ledger reviewed))
+    (is (= 1/4 (split/after reviewed)))))
+
+(deftest nested-draft-reserves-the-first-splits-names
+  ;; LifecycleNestedSplit.Nested.one and two, with the same byte pin.
+  (let [start (pinned-ledger example/nested-start)
+        outer (assoc example/outer-plan :parent (get-in start [:saved :mission :rows 0])
+                     :fit (pinned-fit example/outer-plan))
+        one (split/split start outer)
+        q (ask-draft one "A" (pinned-fit example/inner-plan))
+        answer (assoc draft-report :assembly "Combine the facts"
+                      :parts [{:id "X" :statement "X" :delivers [1] :who :seat :needs []}
+                              {:id "Y" :statement "Y" :delivers [2] :who :seat :needs []}])
+        p (:proposal (draft q answer))
+        reused (:proposal (draft q (assoc-in answer [:parts 0 :id] "B")))]
+    (is (= [true] (mapv :accepted (:splits one))))
+    (is (= ["A" "B" "initial"] (:used q)))
+    (is (str/includes? (:prompt q) "Names already taken: A, B, initial."))
+    (is (= [0 1] (:facts q)))
+    (is (= [3/4 2/3] (mapv :share (:parts p))))
+    (is (= [#{0} #{1}] (mapv :goal (:parts p))))
+    (is (= #{:review :votes :feasibility} (:failed (split/eligibility one p))))
+    (is (split/accepts? one (approved-draft p)))
+    (is (= "B" (get-in reused [:parts 0 :id])))
+    (is (= {0 {:id "B" :failed #{:used}}} (:parts (split/eligibility one reused))))
+    (is (false? (split/accepts? one (approved-draft reused))))))
+
+(deftest shares-and-needs-stay-in-draft-order
+  (let [ledger (assoc-in first-ledger [:saved :mission :rows 0 :belief] 1/2)
+        q (ask-draft ledger "initial" first-fit)
+        answer (assoc-in draft-report [:parts 1 :needs] ["A"])
+        p (:proposal (draft q answer))
+        later (:proposal (draft q (assoc-in draft-report [:parts 0 :needs] ["B"])))
+        single (:proposal (draft q (update draft-report :parts pop)))]
+    (is (= [3/4 2/3] (mapv :share (:parts p))))
+    (is (= [[] ["A"]] (mapv :needs (:parts p))))
+    (is (split/accepts? ledger (approved-draft p)))
+    (is (= [["B"] []] (mapv :needs (:parts later))))
+    (is (= #{:earlier} (:failed (split/eligibility ledger (approved-draft later)))))
+    (is (= [1/2] (mapv :share (:parts single))))
+    (is (contains? (:failed (split/eligibility ledger single)) :size))))
+
+(deftest draft-question-shows-the-union-and-only-narrow-statements
+  (let [crumb {:before {:id "initial"} :after {:id "initial"}
+               :observation {:proposal "Only true." :verdict :inadequate :evidence {:hole-id "initial"}}}
+        trail [[:typing crumb #{false} :inadequate]
+               [:typing (assoc-in crumb [:observation :proposal] "No omissions.") #{} :inadequate]
+               [:typing (assoc-in crumb [:before :id] "another") #{false} :inadequate]]
+        ledger (-> first-ledger
+                   (assoc-in [:saved :trail] trail)
+                   (assoc-in [:saved :mission :want-of "initial"] #{"a" false}))
+        q (ask-draft ledger "initial" first-fit)
+        prompt (:prompt q)
+        sections ["Its present statement: Show both facts" "Pattern split" "IF: There are two facts."
+                  "HOWEVER: Both are needed." "BECAUSE: Each needs its own check." "THEN: Show both facts."
+                  ": Both\n" "What this hole has to deliver:"
+                  "1. the whole of this mission, as its file states it\n2. false\n3. true"
+                  "Earlier statement, judged too narrow: Only true. It left out: false."
+                  "Names already taken: initial, another."
+                  "Read these patterns about splitting before you draft."
+                  "blueprints/a — z.flexiarg" "blueprints/m — nested/m.flexiarg" "blueprints/z — a.flexiarg"
+                  "Divide this hole into parts" ":text-sha256" ":no-split"]]
+    (is (= ["a" false true] (:facts q)))
+    (is (every? #(str/includes? prompt %) sections))
+    (let [positions (map #(str/index-of prompt %) sections)]
+      (is (and (every? some? positions) (apply < positions))))
+    (doseq [hidden ["No omissions." "which of them this split fails" "1/100" "1/10" "other.flexiarg"]]
+      (is (not (str/includes? prompt hidden))))
+    (is (= #{:parent :fit :text :facts :used :blueprints :kind :to :mission-id :benefits
+             :titles :reading :row-id :typing :prompt} (set (keys q))))))
+
+(deftest draft-resolvers-follow-the-parent
+  (let [operator (assoc-in first-ledger [:saved :mission :rows 0 :hole :resolver] {:kind :operator})
+        q (ask-draft operator "initial" first-fit)
+        answer (update draft-report :parts #(mapv (fn [p] (dissoc p :who)) %))
+        p (:proposal (draft q answer))
+        mixed (:proposal (draft draft-request (assoc-in draft-report [:parts 1 :who] :operator)))]
+    (is (str/includes? (:prompt q) "Every part is the operator's."))
+    (is (not (str/includes? (:prompt q) ":who")))
+    (is (= [{:kind :operator} {:kind :operator}] (mapv :resolver (:parts p))))
+    (is (= :unknown-key (:refusal (draft q draft-report))))
+    (is (= [{:kind :agent :identity "agent"} {:kind :operator}] (mapv :resolver (:parts mixed))))))
+
+(deftest draft-refusals-before-any-question
+  (let [args ["a" [:single "x"] {} "Both" first-ledger "initial" first-fit draft-library]]
+    (doseq [[bad reason] [[(assoc args 5 "absent") :unknown-row]
+                          [(assoc-in args [4 :saved :mission :rows 0 :hole :typing] {:kind :untyped}) :missing-statement]
+                          [(assoc args 6 nil) :no-fit]
+                          [(assoc-in args [6 1] :does-not) :no-fit]
+                          [(assoc-in args [6 0 :row-id] "other") :wrong-row]
+                          [(assoc args 3 "Both.") :text-hash]
+                          [(assoc-in args [6 0 :reading :content-sha256] "wrong") :text-hash]
+                          [(assoc-in args [6 0 :pattern 0] "other") :unknown-pattern]
+                          [(assoc-in args [6 0 :pattern 1] "old") :unknown-pattern]
+                          [(assoc-in args [6 0 :fitter] " ") :unnamed-fitter]
+                          [(-> args (assoc-in [4 :saved :mission :want-of "initial"] #{true})
+                               (assoc-in [6 0 :square :then] #{true})) :too-few-facts]
+                          [(assoc-in args [4 :saved :mission :rows 0 :belief] nil) :missing-belief]]]
+      (let [result (apply requests/split-draft-request bad)]
+        (is (= reason (:refusal result)))
+        (is (nil? (:prompt result)))))))
+
+(deftest draft-job-identity-and-no-split
+  (let [answer {:text-sha256 draft-hash :no-split "  The checks must run together.\n"}
+        result (draft draft-request answer)
+        wrong (requests/drafted-proposal draft-request (assoc (draft-job draft-report) :agent-id "another"))]
+    (is (= {:no-split (:no-split answer)
+            :exchange {:request draft-request :job-id "draft-job" :agent-id "author"
+                       :reply (:result (draft-job answer))}} result))
+    (is (= :wrong-seat (:refusal wrong)))
+    (is (= "another" (get-in wrong [:exchange :agent-id])))
+    (is (nil? (:proposal wrong)))))
+
+(deftest draft-proposer-comes-from-the-job
+  ;; Isolate the source after the job reader's seat check. A real job
+  ;; from the wrong seat is refused by draft-job-identity-and-no-split.
+  (let [reply (assoc (draft-job draft-report) :agent-id "answering-seat")
+        checked (seats/read-reply (assoc draft-request :to "answering-seat") reply)]
+    (with-redefs [seats/read-reply (fn [_ _] checked)]
+      (is (= "answering-seat" (get-in (requests/drafted-proposal draft-request reply)
+                                     [:proposal :proposer]))))))
+
+(deftest bad-drafts-keep-their-exchange
+  (doseq [[bad reason] [[(dissoc draft-report :text-sha256) :missing-key]
+                        [(assoc draft-report :text-sha256 "other") :text-hash]
+                        [(dissoc draft-report :assembly) :missing-key]
+                        [(assoc draft-report :assembly " ") :blank-assembly]
+                        [(dissoc draft-report :parts) :missing-key]
+                        [(assoc draft-report :parts "two") :invalid-parts]
+                        [(assoc draft-report :no-split "No.") :unknown-key]
+                        [{:text-sha256 draft-hash :no-split " "} :blank-no-split]
+                        [(assoc-in draft-report [:parts 0] nil) :invalid-part]
+                        [(assoc-in draft-report [:parts 0 :extra] 1) :unknown-key]
+                        [(assoc-in draft-report [:parts 0 :id] "") :blank-id]
+                        [(assoc-in draft-report [:parts 0 :statement] nil) :blank-statement]
+                        [(assoc-in draft-report [:parts 0 :who] "seat") :invalid-who]
+                        [(assoc-in draft-report [:parts 0 :needs] [:A]) :invalid-needs]
+                        [(assoc-in draft-report [:parts 0 :needs] "A") :invalid-needs]]]
+    (let [result (draft draft-request bad)]
+      (is (= reason (:refusal result)))
+      (is (= (:result (draft-job bad)) (get-in result [:exchange :reply])))
+      (is (nil? (:proposal result)))))
+  (doseq [key [:id :statement :who :delivers :needs]]
+    (let [result (draft draft-request (update-in draft-report [:parts 1] dissoc key))]
+      (is (= [:missing-key key] ((juxt :refusal :key) result)))))
+  (doseq [bad [[] [0] [3] [1 "2"] [1/2] nil '(1)]]
+    (is (= :invalid-delivers (:refusal (draft draft-request (assoc-in draft-report [:parts 0 :delivers] bad)))))))
