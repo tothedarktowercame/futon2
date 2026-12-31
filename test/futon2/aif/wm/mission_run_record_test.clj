@@ -46,7 +46,7 @@
     (is (= [42 50 92] ((juxt :original :added :budget) a)))
     (is (= [fixture/ready-row] (:rows a)))
     (is (= f/first-account (:account a)))
-    (is (= [2 1 0 0 0 2 0] (:counts a)))
+    (is (= [2 1 0 0 0 0 2] (:counts a)))
     (is (= [[0 2] [1 0] [2 0] [3 0] [4 0]] (:support a)))
     (is (= [[[0] [1 2]]] (:profiles a)))
     (is (= [[0 1] [0 2]] (mapv :pair (:alternatives a))))
@@ -166,7 +166,7 @@
     (let [result (checked (assoc one :records conflict :budget budget) :decoder 1)]
       (is (= ["x" "a" 1 [:started :backlog]] (:why result)))
       (is (= f/first-account (get-in result [:context :account])))
-      (is (= [2 1 0 0 0 2 0] (get-in result [:context :counts])))
+      (is (= [2 1 0 0 0 0 2] (get-in result [:context :counts])))
       (is (nil? (run/selected result)))))
   (doseq [b ["z" "y"]]
     (let [result (checked (assoc one :records (mapv #(assoc % :about [b]) conflict)) :finished 3)]
@@ -206,8 +206,8 @@
 (deftest unpicked-and-ignored
   ;; SelectionRunRecord.failure checks every candidate, including one
   ;; that no row reaches. Ignored stamps are listed even on a decoder failure.
-  (let [raw (assoc two :roster [m/d (assoc fixture/single-c :facts [:not-ready 0 0])
-                                m/e m/a m/b])
+  (let [raw (assoc two :roster [m/empty-d (assoc fixture/single-c :facts [:not-ready 0 0])
+                                m/e m/a m/empty-b])
         history (into (mapv #(assoc % :about ["z"]) conflict)
                       (map #(assoc % :mission "c" :about ["y"]) conflict))
         result (checked (assoc raw :records history) :decoder 1)]

@@ -20,7 +20,7 @@
   {:id id :status status :unblocks 0 :cone 0})
 
 (deftest dispositions
-  ;; SelectionMissionField.reason, SelectionBenefitRequired.revise and
+  ;; SelectionMissionField.reason, WholeClickUnnamed.unnamedCandidate and
   ;; SelectionBenefitUnrealised.dispose and deliveryKeepsCandidate.
   ;; Delivery supplies a need but does not state the benefit.
   (let [field {:status :ok
@@ -37,9 +37,9 @@
     (is (every? (comp false? :delivered) roster))
     (is (= ["a" "b" "c" "d" "e" "f" "g" "h"] (:candidates pub)))
     (is (= [:candidate :candidate :delivered :out-of-scope :unpinned
-            [:waiting "absent"] :no-benefit-stated :candidate]
+            [:waiting "absent"] :candidate :candidate]
            (mapv :status account)))
-    (is (= [3 1 1 1 1 1 0] (menu/counts account)))
+    (is (= [4 1 1 1 1 0 0] (menu/counts account)))
     (is (= [:set ["x" "z"]] (:kind (second roster))))
     (is (nil? (:link (second roster))))
     (is (= ["x" "z"] (:remaining (second account))))
@@ -63,12 +63,13 @@
 (deftest relations-and-rank
   ;; SelectionMissionField.rankKey, lastRank and SelectionGOverCascades.pickEnding.
   (let [field {:status :ok :entries (mapv entry-row ["c" "b" "a"])
-               :links {"a" (reading "x") "b" (reading "y") "c" (reading "z")}}
+               :links {"a" (reading "x") "c" (reading "z")}}
         priority [{:target :b :pass-rank 99 :relation :associated}
                   {:target :a :pass-rank 7 :relation :focus}]
         giraffe (inputs/giraffe-inputs [] priority)
         {:keys [pub roster stated relation focus]} (:inputs (inputs/assemble "root" field giraffe))
         ledger (menu/intake (:account (menu/dispose pub roster stated)))]
+    (is (= :none (:kind (menu/at-target ledger 2))))
     (is (= [2 1 nil] (mapv #(menu/rank ledger %) [1 2 3])))
     (is (= [7 99 nil] (mapv #(:pass-rank (menu/at-target ledger %)) [1 2 3])))
     (is (= [2 1 3] (mapv #(menu/rank-key ledger %) [1 2 3])))
@@ -224,10 +225,10 @@
                :unlabelled ["e"]}
         report (:outside-lean-record (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))
         lines (:dispositions report)]
-    (is (= [1 0 2 0 0 1 0] (:counts report)))
+    (is (= [2 0 2 0 0 0 0] (:counts report)))
     (is (= {:count 1 :ids ["b"]} (get-in lines [:out-of-scope :reasons :closed])))
     (is (= {:count 1 :ids ["a"]} (get-in lines [:candidate :reasons :single])))
-    (is (= {:count 1 :ids ["e"]} (get-in lines [:no-benefit-stated :reasons :no-benefit-stated])))
+    (is (= {:count 1 :ids ["e"]} (get-in lines [:candidate :reasons :none])))
     (is (= {:count 1 :reasons {:invented {:count 1 :ids ["c"]}}} (:unruled report)))
     (is (= 4 (+ (get-in report [:unruled :count]) (reduce + (map :count (vals lines))))))
     (is (= {:open 3 :closed 1 :files 4 :unlabelled ["e"]}

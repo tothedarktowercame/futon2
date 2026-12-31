@@ -48,8 +48,11 @@
 (defn- list-heading [total]
   (str total " alternatives" (when (> total 5) ", showing the five lowest by G") "."))
 
-(defn- benefit-name [[kind ids]]
-  (if (= :set kind) (str/join ", " ids) ids))
+(defn- benefit-name [link]
+  (cond
+    (= :none link) "no benefit named yet, starting belief"
+    (= :set (first link)) (str/join ", " (second link))
+    :else (second link)))
 
 (defn- starting? [alternative]
   (contains? #{:prior :stored :set} (first (:reading alternative))))
@@ -62,6 +65,9 @@
     (step :belief "Starting beliefs" "SelectionMissionReading.readAt"
           {:readings (mapv #(select-keys % [:link :reading]) starting)}
           (str "The run starts with a belief about whether each benefit has reached working capability. "
+               (when (and (some #(= :none (:link %)) starting)
+                          (not-any? #(= :none (:link %)) shown))
+                 "For an alternative with no benefit named yet, starting belief is the uniform prior. ")
                "The record keeps the starting probability only where no report changed it."
                (when (seq alternatives)
                  (str "\n" (count starting) " of " (count alternatives) " alternatives kept it."
@@ -97,6 +103,7 @@
         description (cond
                       (= :updated (first (when (vector? origin) origin)))
                       (str "after " (second origin) (if (= 1 (second origin)) " report" " reports"))
+                      (= :none link) "uniform prior"
                       (= :prior origin) "starting belief retained"
                       (= :stored origin) "stored belief retained"
                       (= :set origin) "one starting belief for the set"
@@ -218,6 +225,8 @@
   (let [{:keys [comparison outcome]} (:record run)
         {:keys [masses eligible tied used]} comparison
         draw (setting run :draw)
+        priority? (and (some #(= :none (:link %)) alternatives)
+                       (some #(not= :none (:link (get alternatives %))) eligible))
         lines (for [[index {:keys [pair]}] (lowest alternatives)
                     :when (get masses index)]
                 (str (label names pair) " — mass " (number-text (get masses index))
@@ -227,7 +236,9 @@
             comparison (assoc :comparison comparison)
             (some? draw) (assoc :draw draw))
           (str (when comparison
-                 "Each alternative has a weight, called mass, that falls as its G rises. The greatest mass wins, if it beats stopping. A tie needs a draw.\n")
+                 (str (when priority?
+                        "Missions naming a benefit go first because at least one beats stopping. The others get no mass.\n")
+                      "Among alternatives with the same positive weight, mass falls as G rises. The greatest mass wins, if it beats stopping. A tie needs a draw.\n"))
                (when comparison
                  (str (count eligible) " of " (count alternatives) " beat stopping. "
                       (count tied) " in first place.\n"

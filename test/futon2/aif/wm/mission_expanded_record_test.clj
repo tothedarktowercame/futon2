@@ -7,10 +7,10 @@
             [futon2.aif.wm.mission-record-test :as f]))
 
 ;; SelectionExpandedExplanation.Example.first, short and single. The
-;; publication, roster and account are the hand-written unit 12 fixture.
+;; unit 12 control uses empty sets on b and d to keep the same candidates.
 (def first-input (assoc f/first-input :budget 92 :draw 0 :sources {"a" [] "c" []} :unread-count 0))
 (def single-c (assoc m/c :link "y" :kind [:single "y"]))
-(def single-input (assoc first-input :roster [m/d single-c m/e m/a m/b]
+(def single-input (assoc first-input :roster [m/empty-d single-c m/e m/a m/empty-b]
                          :draw nil :sources {"a" [] "c" []}))
 (def ready-row {:index 0 :patterns [:only-what-can-start-now] :steps [:ready-gate]
                 :survivors [1 2] :tied [1 2] :ordered false :rank false})
@@ -33,7 +33,7 @@
         [a c] (:alternatives record)
         extra (:outside-lean-record record)]
     (is (= {:ref {:path "run" :sha256 "hash"} :account f/first-account
-            :counts [2 1 0 0 0 2 0] :support [[0 2] [1 0] [2 0] [3 0] [4 0]]
+            :counts [2 1 0 0 0 0 2] :support [[0 2] [1 0] [2 0] [3 0] [4 0]]
             :profiles [[[0] [1 2]]] :rows [ready-row]
             :alternatives [{:pair [0 1] :link [:single "x"] :reading [:prior 3/5] :novelty 1/4}
                            {:pair [0 2] :link [:set ["y" "z"]] :reading [:set 3/5] :novelty 1/4}]
@@ -66,7 +66,7 @@
     (is (= {:refusal [:over-budget 92 91]} (:outcome record)))
     (is (= [42 50 91] ((juxt :original :added :budget) record)))
     (is (= f/first-account (:account record)))
-    (is (= [2 1 0 0 0 2 0] (:counts record)))
+    (is (= [2 1 0 0 0 0 2] (:counts record)))
     (is (= [[0 2] [1 0] [2 0] [3 0] [4 0]] (:support record)))
     (is (= [[[0] [1 2]]] (:profiles record)))
     (is (= [nil nil nil nil] ((juxt :rows :alternatives :comparison :ranking) record)))
@@ -113,7 +113,7 @@
                :ranking (assoc-in r [:ranking 4] 1)}]
     (doseq [[field changed] edits]
       (is (contains? (:failures (expanded/check first-input changed)) field) (str field)))
-    (is (= #{:alternatives}
+    (is (= #{:alternatives :live}
            (:failures (expanded/check first-input (update r :alternatives pop)))))
     (doseq [path [[:alternatives 0 :risk] [:alternatives 0 :g] [:stop-g]
                   [:comparison :masses 1] [:ranking 5 0 1]]]
@@ -144,10 +144,10 @@
 
 (deftest reached-stages
   ;; SelectionExpandedExplanation.reached, components, compare and ranking.
-  (let [empty-field (checked (assoc first-input :roster [m/d m/c m/e m/a m/b]
+  (let [empty-field (checked (assoc first-input :roster [m/empty-d m/c m/e m/a m/empty-b]
                                     :stated (constantly true)))
-        empty-menu (checked (assoc first-input :roster [m/d (assoc m/c :facts [:not-ready 0 0])
-                                                       m/e (assoc m/a :facts [:not-ready 0 0]) m/b]))
+        empty-menu (checked (assoc first-input :roster [m/empty-d (assoc m/c :facts [:not-ready 0 0])
+                                                       m/e (assoc m/a :facts [:not-ready 0 0]) m/empty-b]))
         missing (checked (assoc first-input :promised #{"a"}))
         refused (checked (assoc first-input :preference [0 0 0 0 1]))
         failed-draw (checked (assoc first-input :draw nil))
@@ -204,7 +204,7 @@
 (deftest structural-rows
   ;; SelectionExpandedExplanation.structural, noHead and everyTied.
   ;; A supplied complete menu has a dead gate and two identical ready rows.
-  (let [base (menu/menu m/pub m/rs m/s 92)
+  (let [base (menu/menu m/pub m/named-rs m/s 92)
         policy {:patterns [:only-what-can-start-now] :steps [:ready-gate]}
         rows [{:patterns [:find-out-before-building] :steps [[:gate :undetermined]]} policy policy]
         args (assoc first-input :budget 500)]
@@ -255,7 +255,7 @@
 
 (deftest full-examples
   ;; SelectionCandidateReading.Example.shape and compiled. Unit 11
-  ;; takes the earlier ledger directly. Unit 13 excludes unlinked b, so
+  ;; takes the earlier ledger directly. Unit 13 excludes the empty set on b, so
   ;; this case checks Full on its own rather than changing the live run.
   (let [unit-11 {:account [{:row m/a :status :candidate}
                            {:row m/b :status :candidate}

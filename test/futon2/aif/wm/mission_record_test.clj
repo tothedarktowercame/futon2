@@ -6,29 +6,29 @@
             [futon2.aif.wm.mission-menu-test :as fixture]))
 
 ;; SelectionExplanation.Example.first and second. The publication and
-;; roster are the hand-written SelectionMissionField.Example fixtures.
+;; roster use the empty-set controls for b and d to keep the same candidates.
 (def first-input
-  {:pub fixture/pub :roster fixture/rs :stated (constantly false) :budget 42
+  {:pub fixture/pub :roster fixture/named-rs :stated (constantly false) :budget 42
    :store (constantly nil) :observations (constantly []) :promised (constantly false)
    :kernel (fn [[avail _ _] pending?] (if (= pending? (= avail :pending)) 3/4 1/4))
    :temperature 1 :draw nil :focus 1 :relation (fn [_ _] :focus)
    :preference [11/23 7/23 1/23 1/23 3/23]})
 
 (def second-input
-  (assoc first-input :pub fixture/pub-six :roster fixture/roster :stated fixture/stated-x :budget 24))
+  (assoc first-input :pub fixture/pub-six :roster fixture/named-roster :stated fixture/stated-x :budget 24))
 
 (def first-account
   [{:row fixture/a :status :candidate :remaining ["x"]}
-   {:row fixture/b :status :no-benefit-stated :remaining []}
+   {:row fixture/empty-b :status [:benefit-realised []] :remaining []}
    {:row fixture/c :status :candidate :remaining ["y" "z"]}
-   {:row fixture/d :status :no-benefit-stated :remaining []}
+   {:row fixture/empty-d :status [:benefit-realised []] :remaining []}
    {:row fixture/e :status :delivered :remaining []}])
 
 (def second-account
   [{:row fixture/a :status [:benefit-realised ["x"]] :remaining []}
-   {:row fixture/b :status :no-benefit-stated :remaining []}
+   {:row fixture/empty-b :status [:benefit-realised []] :remaining []}
    {:row fixture/c :status :candidate :remaining ["y" "z"]}
-   {:row fixture/d :status :no-benefit-stated :remaining []}
+   {:row fixture/empty-d :status [:benefit-realised []] :remaining []}
    {:row fixture/delivered-x :status :delivered :remaining []}
    {:row fixture/f :status [:benefit-realised ["x"]] :remaining []}])
 
@@ -57,7 +57,7 @@
         row (first (:rows record))]
     (is explanation?)
     (is (= {:ref {:path "run" :sha256 "hash"}
-            :account first-account :counts [2 1 0 0 0 2 0]
+            :account first-account :counts [2 1 0 0 0 0 2]
             :support [[0 2] [1 0] [2 0] [3 0] [4 0]]
             :profiles [[[0] [1 2]]]
             :rows [{:index 0 :patterns #{0} :steps [:ready-gate] :rank false
@@ -89,7 +89,7 @@
     (is (= [:set 3/5] (get-in chosen [:rows 0 :reading])))
     (doseq [r [chosen refused]]
       (is (= second-account (:account r)))
-      (is (= [1 1 0 0 0 2 2] (:counts r)))
+      (is (= [1 1 0 0 0 0 4] (:counts r)))
       (is (= [[0 1] [1 0] [2 0] [3 0] [4 0]] (:support r)))
       (is (= [[[0] [1]]] (:profiles r)))
       (encloses (:stop-g r) 203688192726104/100000000000000))
