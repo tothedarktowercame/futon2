@@ -1,12 +1,17 @@
 (ns futon2.aif.wm.seat-jobs-test
   (:require [clojure.data.json :as json]
+            [clojure.java.shell :as shell]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.seat-jobs :as jobs]
+            [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.seat-requests-test :as replies])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress]
-           [java.nio.charset StandardCharsets]))
+           [java.nio.charset StandardCharsets]
+           [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]))
 
 ;; futon3c/src/futon3c/transport/http.clj:7334–7352,7387–7406,7536–7544
 ;; and :8422–8430,3128–3154,14722–14738. A nil response drops the connection.
@@ -224,3 +229,179 @@
       (is (= :non-loopback (:refusal (jobs/send! request origin 100))))
       (is (= :non-loopback (:refusal (jobs/await-reply "job-writer" origin 100 1))))
       (is (= :non-loopback (:refusal (jobs/typing! request "reader" origin 100 1)))))))
+
+(def ^:private work-question @#'replies/work-question)
+(def ^:private judge-answer (job "judge" @#'replies/work-judgment))
+(def ^:private missing-sha (apply str (repeat 40 "0")))
+
+(defn- git! [repo & args]
+  (let [{:keys [exit out err]} (apply shell/sh "git" "-C" repo
+                                      "-c" "user.name=Test" "-c" "user.email=test@example.invalid"
+                                      "-c" "commit.gpgsign=false" "-c" "tag.gpgsign=false" args)]
+    (when-not (zero? exit) (throw (ex-info err {:args args})))
+    (str/trim out)))
+
+(defn- with-repo [test-fn]
+  (let [dir (Files/createTempDirectory "work repo " (make-array FileAttribute 0))
+        repo (str dir)]
+    (try
+      (git! repo "init" "-b" "main")
+      (spit (str repo "/example") "One file.")
+      (git! repo "add" "--" "example")
+      (git! repo "commit" "-m" "First")
+      (git! repo "branch" "review/first")
+      (git! repo "tag" "-a" "annotated" "-m" "A tag")
+      (git! repo "switch" "--detach")
+      (git! repo "commit" "--allow-empty" "-m" "Detached")
+      (let [sha #(git! repo "rev-parse" "--verify" "--end-of-options" %)]
+        (test-fn {:repo repo :commit (sha "main") :tree (sha "main^{tree}")
+                  :blob (sha "main:example") :tag (sha "annotated") :detached (sha "HEAD")}))
+      (finally
+        (doseq [file (reverse (file-seq (.toFile dir)))]
+          (Files/delete (.toPath file)))))))
+
+(defn- work-reply [repo commit]
+  (job "worker" (assoc @#'replies/work-report :artifact {:repo repo :commit commit})))
+
+(defn- post [question]
+  ["POST" "/api/alpha/bell"
+   {:agent-id (:to question) :prompt (:prompt question) :caller "http-caller" :mode "work"}])
+
+(defn- read-call [seat]
+  ["GET" (str "/api/alpha/invoke/jobs/job-" seat) nil])
+
+(def ^:private work-calls [(post work-question) (read-call "worker")])
+
+(defn- work-agency [worker judge]
+  (fn [[method path payload :as call]]
+    (cond
+      (and (= method "POST") (= path "/api/alpha/bell"))
+      [202 {:ok true :accepted true :job-id (str "job-" (:agent-id payload)) :state "queued"}]
+      (= call (read-call "worker")) (completed worker)
+      (= call (read-call "judge")) (completed judge)
+      :else [404 {:ok false}])))
+
+(defn- fill [base]
+  (jobs/fill! work-question "judge" base 3000 1500 5))
+
+(defn- grounded-work [reply branches]
+  (assoc-in (seats/read-work work-question reply) [:exchange :branches] branches))
+
+(deftest fill-sends-in-order-and-uses-separate-deadlines
+  (with-repo
+    (fn [{:keys [repo commit detached]}]
+      (doseq [[sha branches] [[commit ["main" "review/first"]] [detached []]]]
+        (let [reply (work-reply repo sha)
+              work (grounded-work reply branches)
+              question (seats/work-judge-request work-question work "judge")
+              judgment (seats/read-work-judgment question judge-answer)
+              expected (seats/fill-observation work judgment)
+              deadlines (atom [])
+              await jobs/await-reply]
+          (with-agency (work-agency reply judge-answer)
+            (fn [base calls]
+              (with-redefs [jobs/await-reply (fn [id origin deadline pause]
+                                               (swap! deadlines conj [id deadline])
+                                               (await id origin deadline pause))]
+                (let [result (fill base)
+                      prompt (get-in result [:record :judge :request :prompt])]
+                  (is (= expected result))
+                  (is (= branches (get-in result [:record :work :branches])))
+                  (is (= #{:cost} (:missing result)))
+                  (is (not (contains? result :verdict)))
+                  (is (not (contains? (:observation result) :cost)))
+                  (is (= [["job-worker" 3000] ["job-judge" 1500]] @deadlines))
+                  (is (= (conj work-calls (post question) (read-call "judge")) @calls))
+                  (doseq [text [repo sha (get-in work-question [:typing :statement])]]
+                    (is (str/includes? prompt text)))
+                  (is (not (str/includes? prompt (:what @#'replies/work-report)))))))))))))
+
+(deftest fill-same-seat-sends-nothing
+  (with-agency (constantly nil)
+    (fn [base calls]
+      (is (= {:refusal :same-seat} (jobs/fill! work-question "worker" base 500 1000 1)))
+      (is (= [] @calls)))))
+
+(deftest not-done-keeps-the-reason
+  (let [reason "The source is unavailable."
+        reply (job "worker" {:text-sha256 @#'replies/exercise-hash :not-done reason})]
+    (with-agency (work-agency reply nil)
+      (fn [base calls]
+        (let [result (fill base)]
+          (is (= [:not-done reason nil] ((juxt :kind :not-done :refusal) result)))
+          (is (= {:work (:exchange (seats/read-work work-question reply))} (:record result)))
+          (is (= work-calls @calls)))))))
+
+(deftest bad-objects-stop-before-judgment
+  (with-repo
+    (fn [{:keys [repo commit tree tag blob]}]
+      (doseq [[path sha reason] [[repo missing-sha :no-such-commit]
+                                 [repo tree :not-a-commit] [repo tag :not-a-commit]
+                                 [repo blob :not-a-commit]
+                                 [(str repo "/absent") commit :no-such-repo]
+                                 [(str repo "/.git") commit :no-such-repo]]]
+        (testing (str reason " " sha)
+          (let [reply (work-reply path sha)]
+            (with-agency (work-agency reply judge-answer)
+              (fn [base calls]
+                (let [result (fill base)]
+                  (is (= reason (:refusal result)))
+                  (is (= {:work (:exchange (seats/read-work work-question reply))} (:record result)))
+                  (is (= work-calls @calls)))))))))))
+
+(deftest git-errors-and-hangs-stop-before-judgment
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [reply (work-reply repo commit)]
+        (doseq [[command reason] [[["false"] :git-error] [["sleep" "2"] :git-timeout]]]
+          (with-agency (work-agency reply judge-answer)
+            (fn [base calls]
+              (with-redefs [jobs/git-timeout-ms 50
+                            jobs/start-git (fn [_ _] (.start (ProcessBuilder. ^java.util.List command)))]
+                (let [result (fill base)]
+                  (is (= reason (:refusal result)))
+                  (is (= "job-worker" (get-in result [:record :work :job-id])))
+                  (is (= (:result reply) (get-in result [:record :work :reply])))
+                  (is (= work-calls @calls)))))))))))
+
+(deftest worker-deadline-leaves-the-job-alone
+  (let [running (assoc (job "worker" {}) :state "running")]
+    (with-agency (work-agency running nil)
+      (fn [base calls]
+        ;; The pause covers the entire remaining deadline, so exactly one read.
+        (let [result (jobs/fill! work-question "judge" base 300 1500 300)]
+          (is (= :deadline (:refusal result)))
+          (is (= "job-worker" (get-in result [:record :work :job-id])))
+          (is (= (:result running) (get-in result [:record :work :reply])))
+          (is (= work-calls @calls)))))))
+
+(deftest dropped-judge-post-keeps-the-worker
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [reply (work-reply repo commit)
+            answer (work-agency reply nil)
+            work (grounded-work reply ["main" "review/first"])
+            question (seats/work-judge-request work-question work "judge")]
+        (with-agency (fn [call] (when-not (= (post question) call) (answer call)))
+          (fn [base calls]
+            (let [result (fill base)]
+              (is (= :send-unknown (:refusal result)))
+              (is (= (:exchange work) (get-in result [:record :work])))
+              (is (= {:request question} (get-in result [:record :judge])))
+              (is (= (conj work-calls (post question)) @calls)))))))))
+
+(deftest fill-uses-the-job-seat
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [reply (work-reply repo commit)
+            work (grounded-work reply ["main" "review/first"])
+            question (seats/work-judge-request work-question work "judge")]
+        (doseq [[worker judge key expected] [[(assoc reply :agent-id "other") judge-answer :work work-calls]
+                                              [reply (assoc judge-answer :agent-id "other") :judge
+                                               (conj work-calls (post question) (read-call "judge"))]]]
+          (with-agency (work-agency worker judge)
+            (fn [base calls]
+              (let [result (fill base)]
+                (is (= :wrong-seat (:refusal result)))
+                (is (= "other" (get-in result [:record key :agent-id])))
+                (is (= expected @calls))))))))))
