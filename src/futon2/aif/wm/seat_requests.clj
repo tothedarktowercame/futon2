@@ -575,7 +575,7 @@
 (defn- fitted-answer [fits proposal judgment]
   (let [fitter (:exchange fits)
         judge (:exchange judgment)
-        fitted (merge proposal
+        fitted (merge (dissoc proposal :statement)
                       (select-keys (:request fitter) [:reading :row-id])
                       {:fitter (:agent-id fitter) :judge (:agent-id judge)
                        :joint (get-in judgment [:report :joint])})]

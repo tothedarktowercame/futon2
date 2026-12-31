@@ -376,9 +376,9 @@
         first-answer (judge-fit fits 0 "reader" :fits)
         second-answer (judge-fit fits 1 "other-reader" :does-not)
         result (seats/fits-answer fits [first-answer second-answer])
-        fitted (dissoc example/pattern :verdict)
-        other (assoc fitted :pattern ["other" "other-v1"] :judge "other-reader"
-                     :statement (:statement second-proposal))]
+        ;; VerdictOn.fit holds the statement and verdict beside the pattern.
+        fitted (dissoc example/pattern :verdict :statement)
+        other (assoc fitted :pattern ["other" "other-v1"] :judge "other-reader")]
     (is (= [:fit [[fitted example/statement :fits]
                   [other (:statement second-proposal) :does-not]]]
            (:answer result)))
@@ -488,7 +488,12 @@
         (is (= (mapv :exchange bad) (get-in result [:record :judges])))))
     (is (= :missing-judgment (:refusal (seats/fits-answer fits [a]))))
     (is (= :extra-judgment (:refusal (seats/fits-answer fits [a b a]))))
-    (is (= :no-judgment (:refusal (seats/fits-answer fits [a nil]))))))
+    (is (= :no-judgment (:refusal (seats/fits-answer fits [a nil]))))
+    (let [unread (seats/read-fit-judgment (seats/fit-judge-request fits 1 "other-reader")
+                                          (assoc (job "other-reader" fit-judgment) :state "failed"))
+          result (seats/fits-answer fits [a unread])]
+      (is (= {:refusal :job-not-done :position 1} (select-keys result [:refusal :position :answer])))
+      (is (= (:exchange a) (get-in result [:record :judges 0]))))))
 
 (deftest fit-only-replies-have-exact-keys
   (let [question (seats/fit-judge-request (read-batch batch) 0 "reader")]

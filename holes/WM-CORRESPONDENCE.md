@@ -938,6 +938,9 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `WholeClick.others_untouched` | `saved-store/write!` | the same test: the other mission's bytes do not change |
 | `WholeClickTotal.Consistent` (a saved state is filed under its own id) | `saved-store/encode`, `saved-store/decode` | `saved-store-test/damaged-file-is-named-and-untouched` |
 | `LifecycleClick.VerdictOn` (`typing`) | `seat-requests/typing-verdict` | `seat-requests-test/replies-give-the-example-verdict-and-write`: the example's verdict and both its writes |
+| `LifecycleClick.VerdictOn` (`fit`) at dd1120b2f7 (V-LEAN-76) | `seat-requests/fits-request`, `read-fits`, `fit-judge-request`, `read-fit-judgment`, `fits-answer`; **no click calls them yet** | `seat-requests-test/two-fits-in-seat-order`: two fits with two judges, in order; `judgments-must-belong-to-their-fit`: swapped, missing or unread judgments give no answer |
+| `LifecycleClick.VerdictOn` (`noneFits`), `LifecycleClick.noneAnswer` | the same, for none fits; **no click calls them yet** | `seat-requests-test/none-answer-retains-the-tension`, `seat-requests-test/empty-is-not-none` |
+| `LifecycleClick.answered` (by hash; the set comes from the caller) | `seat-requests/fits-request` names those patterns in the question | `seat-requests-test/answered-hashes-include-accepted-patterns` |
 | `LifecycleFirstFit.judge_differs` | `seat-requests/judge-request` | `seat-requests-test/same-seat-gets-no-request`: refused before a question exists |
 | `LifecycleClick.canFill` | `seat-requests/work-request` | `seat-requests-test/work-only-on-an-eligible-typed-row` |
 | `LifecycleTurn.HoleObservation` | `seat-requests/fill-observation`, all but the cost (below) | `seat-requests-test/exercise-fill-observations` |
