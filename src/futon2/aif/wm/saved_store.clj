@@ -1,15 +1,21 @@
 (ns futon2.aif.wm.saved-store
   "Provisional disk representation for WholeClick.Store, LifecycleClick.Saved
    and resume, and the saved-id clause of WholeClickTotal.Consistent.
-   Lean says nothing about disk. The directory is always supplied by the caller.
+   WholeClick.store' replaces only the chosen entry on work. Lean says nothing
+   about disk, locks, temporary files or stale writers. The directory is
+   always supplied by the caller. Compare only the chosen mission with its
+   previous value, so unrelated work cannot discard a completed step.
    On 2026-12-31 the live mission field had 375 IDs, of which 0 failed the
    filename checks with the .edn suffix."
   (:require [clojure.edn :as edn]
             [clojure.string :as str])
   (:import [java.io IOException PushbackReader StringReader]
            [java.nio ByteBuffer]
+           [java.nio.channels FileChannel]
            [java.nio.charset CharacterCodingException StandardCharsets]
-           [java.nio.file DirectoryIteratorException Files NoSuchFileException Path]))
+           [java.nio.file DirectoryIteratorException Files LinkOption NoSuchFileException
+            Path StandardCopyOption StandardOpenOption]
+           [java.nio.file.attribute FileAttribute]))
 
 (def ^:private marker :wm/saved-mission-provisional-1)
 
@@ -130,3 +136,86 @@
       (catch IOException _ {:refusal :saved-store :failures [{:file (str dir) :refusal :directory}]})
       (catch DirectoryIteratorException _
         {:refusal :saved-store :failures [{:file (str dir) :refusal :directory}]}))))
+
+;; FileLock rejects overlapping locks in one JVM instead of waiting for them.
+(defonce ^:private writer-lock (Object.))
+
+(defn- write-temp! [^Path temp ^String text]
+  (with-open [channel (FileChannel/open temp (into-array StandardOpenOption
+                                                         [StandardOpenOption/WRITE]))]
+    (let [buffer (ByteBuffer/wrap (.getBytes text StandardCharsets/UTF_8))]
+      (while (.hasRemaining buffer)
+        (.write channel buffer))
+      (.force channel true))))
+
+(defn- force-directory! [^Path dir]
+  (with-open [channel (FileChannel/open dir (into-array StandardOpenOption
+                                                        [StandardOpenOption/READ]))]
+    (.force channel true)))
+
+(defn- publish! [^Path dir ^Path target filename text saved phase]
+  (vreset! phase :temporary-file)
+  (let [temp (Files/createTempFile dir ".saved-" ".tmp" (make-array FileAttribute 0))]
+    (try
+      (vreset! phase :write)
+      (write-temp! temp text)
+      (vreset! phase :read-back)
+      (if (= (shape saved) (shape (read-file temp filename)))
+        (do
+          (vreset! phase :move)
+          (Files/move temp target (into-array StandardCopyOption
+                                              [StandardCopyOption/ATOMIC_MOVE
+                                               StandardCopyOption/REPLACE_EXISTING]))
+          (vreset! phase :force-directory)
+          (force-directory! dir)
+          (vreset! phase :after-move)
+          {:status :written :file filename})
+        {:refusal :read-back})
+      (finally
+        (when-not (#{:force-directory :after-move} @phase)
+          (Files/deleteIfExists temp))))))
+
+(defn- compare-and-write! [^Path dir filename previous id saved text phase]
+  (vreset! phase :read)
+  (let [target (.resolve dir filename)
+        absent? (Files/notExists target (into-array LinkOption [LinkOption/NOFOLLOW_LINKS]))
+        current (when-not absent? (read-file target filename))
+        old (get previous id)]
+    (cond
+      (and (not absent?) (not (contains? current :mission))) current
+      (or (not= (contains? previous id) (some? current))
+          (not= (shape old) (shape current)))
+      {:refusal :stale}
+      (= (shape old) (shape saved)) {:status :unchanged :file filename}
+      :else (publish! dir target filename text saved phase))))
+
+(defn write!
+  "Publish the work record's after value under its ID. A refusal returns the
+   entire unsaved value. A :force-directory or :after-move refusal means the
+   replacement already happened. Only the chosen entry is compared."
+  [dir previous result]
+  (let [{:keys [kind id after]} (:record result)]
+    (if (not= :work kind)
+      {:status :nothing-to-save}
+      (let [filename (str id ".edn")
+            phase (volatile! :encode)
+            refuse (fn [check] {:status :refused :file filename :refusal check :unsaved after})]
+        (try
+          (let [text (encode id after)]
+            (if-not (string? text)
+              (refuse (:refusal text))
+              (let [directory (Path/of (str dir) (make-array String 0))]
+                (vreset! phase :directory)
+                (Files/createDirectories directory (make-array FileAttribute 0))
+                (vreset! phase :lock)
+                (locking writer-lock
+                  (with-open [channel (FileChannel/open (.resolve directory ".saved-store.lock")
+                                                        (into-array StandardOpenOption
+                                                                    [StandardOpenOption/CREATE
+                                                                     StandardOpenOption/WRITE]))
+                              _lock (.lock channel)]
+                    (let [outcome (compare-and-write! directory filename previous id after text phase)]
+                      (if-let [check (:refusal outcome)]
+                        (refuse check)
+                        outcome)))))))
+          (catch Exception _ (refuse @phase)))))))
