@@ -19,7 +19,10 @@
       :type-hole (str "judge the statement for the hole \"" id "\" from pattern " (first (nth action 2)))
       :write-pattern (str "write a pattern for the hole \"" id "\"")
       :attempt-fill (str "do the work for the hole \"" id "\"")
+      :returned "return the mission to you"
+      :missing-pattern (str "stop because the full pattern for the hole \"" id "\" is missing")
       (case action
+        :hand-over "hand the choice to the hole"
         :stop "stop, and hand the mission back to the operator"
         :done "nothing, the mission is delivered"
         (pr-str action)))))
@@ -142,15 +145,14 @@
                          (judgment-text false (get-in answer [1 :judgment]))))))
     "No result is recorded."))
 
-(defn- tie-text [when-chosen {:keys [tied actions]}]
+(defn- tie-text [layer tied]
   (when (seq tied)
     (let [label (fn [action]
                   (if (and (vector? action) (= :type-hole (first action)))
                     (first (nth action 2))
-                    (action-text action)))
-          listed (filter tied (map :action actions))]
-      (str "The " when-chosen " choice was tied, taken in listed order: "
-           (str/join ", " (map label listed)) "."))))
+                    (action-text action)))]
+      (str "The " layer " choice was tied, taken in listed order: "
+           (str/join ", " (map label tied)) "."))))
 
 (defn- branch-text [branches]
   (cond
@@ -197,7 +199,7 @@
          (get-in answer [1 0 :pattern 0]) " in " pattern-file
          ". Nobody has judged it yet.")))
 
-(defn- move-text [n {:keys [record artifact not-done saved? next-choice pattern]}]
+(defn- move-text [n {:keys [record artifact not-done saved? pattern]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) ".\n"
          (str/join "\n" (concat (if pattern [pattern]
@@ -206,14 +208,15 @@
          (when not-done
            (str "\nThe worker's reason: " not-done
                 "\nThis reason is kept in the click's files, not with the mission."))
-         (when-let [tie (tie-text "next" next-choice)] (str "\n" tie))
+         (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
+         (when-let [tie (tie-text "hole" (:hole-ties record))] (str "\n" tie))
          (when artifact
            (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) ".\n"
                 (location-text artifact)))
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
-  (remove #(= :conditions (first %)) (:trail before)))
+  (remove #(#{:conditions :returned} (first %)) (:trail before)))
 
 ;; Display only. The saved list keeps the file's words with their markers.
 (defn- one-line [words]
@@ -248,23 +251,61 @@
       (if (nil? issue)
         (when-let [judged (get-in before [:trail 0 1])]
           (list-text judged))
-        (when-let [reason (list-reasons issue)]
+        (if-let [reason (list-reasons issue)]
           (str "The list of conditions given for this mission was not used: " reason
-               ". It starts as one thing to deliver, the whole of the mission."))))))
+               ". It starts as one thing to deliver, the whole of the mission.")
+          ;; :no-list is also the issue of a saved mission given no list.
+          (when (and (= :no-list issue) before (empty? (:trail before)))
+            (str "No list of this mission's conditions was supplied, "
+                 "so it runs as one thing to deliver, the whole of the mission.")))))))
+
+(defn- return-text [reasons]
+  (let [cause (fn [reason]
+                (case reason
+                  :operator "it needs you"
+                  :not-better "another attempt is judged not better than stopping"
+                  :nothing-to-ask "there is nothing to ask about it"
+                  (str "it waits for the hole " (pr-str (second reason)))))]
+    (str "The click returned the mission to you."
+         (apply str (for [[id causes] reasons]
+                      (str "\nThe hole " (pr-str id) ": " (str/join "; " (map cause causes)) "."))))))
+
+(defn- unattempted-text
+  "claude-67, 21:25 UTC 2026-12-31. A click that spends its moves on a new
+   pattern says that no work was attempted on that hole."
+  [moves]
+  (let [actions (map (comp :action :record) moves)
+        attempted (set (keep (fn [[kind id]] (when (= :attempt-fill kind) id)) actions))
+        after (get-in (last moves) [:record :after])
+        written (distinct (mapcat (fn [{:keys [record]}]
+                                    (for [entry (drop (count (get-in record [:before :trail]))
+                                                      (get-in record [:after :trail]))
+                                          :when (= :written (first entry))]
+                                      (second (:action record))))
+                                  moves))]
+    (apply str
+           (for [id written
+                 :when (not (attempted id))
+                 :let [row (some #(when (= id (get-in % [:hole :id])) %)
+                                 (get-in after [:mission :rows]))]]
+             (str "\nA pattern was written for the hole " (pr-str id) " in this click. "
+                  (if (= :typed (get-in row [:hole :typing :kind]))
+                    "The hole has an accepted statement, but its work is still pending: no attempt was made."
+                    "The hole has no accepted statement yet, and no attempt at its work was made."))))))
 
 (defn- ending-text
-  "One sentence per ending. Endings outside the Lean's three say so.
-   BEFORE is the state at the start of this click."
-  [before {:keys [kind moves length action refusal reason why unknown commit step class message] :as ending}]
+  "The four WholeClick endings and the frame's other outcomes."
+  [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
   (let [outside " This ending is not one of the Lean's."]
     (case kind
       :delivered (delivery-text (:recorded-moves ending))
-      :stop (if (zero? moves)
-              (str (if (seq (earlier-results before)) "Chosen again" "Chosen")
-                   ", no move made, stopped. The click judged that stopping was better than any work on this mission.")
-              "Stopped. The click judged that stopping was better than any further work on this mission.")
-      :planned-length (str "The click reached its planned length of " (counted length "move")
-                           ". Its next choice would have been: " (action-text action) ".")
+      :missing-pattern (str "The mission has an accepted fit whose full pattern was not kept, "
+                            "so the click stopped before asking about " (first (:key ending))
+                            " for the hole " (pr-str (:row ending)) ".")
+      :returned (return-text (:reasons ending))
+      :length-reached (str "The click reached its planned length of " (counted length "move")
+                           ". Its next choice would have been: " (action-text action) "."
+                           (unattempted-text (:recorded-moves ending)))
       :no-mission "Layer 1 chose no mission. No move was made."
       :unknown-cost (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
                          "), so no result was recorded. The work is kept: commit " commit
@@ -273,7 +314,10 @@
                          "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
                          (str "No usable answer came back: " (pr-str refusal) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
-      :refused (str "The click refused to go on: " (pr-str refusal) "." outside)
+      :refused (str "The click refused to go on: " (pr-str refusal) "." outside
+                    (when (and (= :returned (:ended ending)) (:reasons ending))
+                      (str "\n" (return-text (:reasons ending))
+                           "\nThis return is not recorded as saved.")))
       :not-built (if (= :write-pattern reason)
                    (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
                    (str "The mission needs a step that is not built yet: " (pr-str reason) "." outside))
@@ -287,7 +331,6 @@
    whether its save was confirmed."
   [{:keys [mission saved] :as ending} before moves]
   (let [earlier (count (earlier-results before))
-        made (or (:moves ending) (count moves))
         kept (filter :saved? moves)]
     (str/join
      "\n\n"
@@ -296,10 +339,8 @@
       (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
-      (when-let [tie (tie-text "first" (:initial-choice ending))]
-        [tie])
       (map-indexed #(move-text (inc %1) %2) moves)
-      [(str "How it ended: " (ending-text before (assoc ending :moves made :recorded-moves moves)))]
+      [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves)))]
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])
       (cond
@@ -321,7 +362,6 @@
                   (if-let [record (read-edn (io/file path "record.edn"))]
                     (recur (inc n)
                            (conj found {:record record
-                                        :next-choice (:decision (read-edn (io/file path "next.edn")))
                                         :not-done (:not-done (read-edn (io/file path "seats.edn")))
                                         :pattern (when (= :write-pattern (first (:action record)))
                                                    (pattern-text (peek (get-in record [:after :trail]))
@@ -334,7 +374,6 @@
                                                       (merge artifact (select-keys work [:branches :changed :closed-set :merged]))))}))
                     found)))
         decision (read-edn (io/file dir "decision.edn"))]
-    (page (merge {:initial-choice (:decision decision)}
-                 (when-let [id (get-in decision [:row :id])] {:mission id})
+    (page (merge (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn")))
           (:before decision) moves)))

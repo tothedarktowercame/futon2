@@ -25,9 +25,14 @@
 (defn- write-text [^Path dir filename text]
   (spit (.toFile (.resolve dir filename)) text :encoding "UTF-8"))
 
-(defn- work [saved]
-  (let [id (get-in saved [:mission :entry :id])]
-    {:record {:kind :work :id id :after saved} :store {id saved}}))
+(defn- work
+  ([saved] (work saved []))
+  ([saved patterns]
+   (let [id (get-in saved [:mission :entry :id])]
+     {:record {:kind :work :id id :after saved :patterns patterns} :store {id saved}})))
+
+(defn- encode [id saved]
+  (store/encode id saved []))
 
 (defn- bytes-of [^Path path]
   (vec (Files/readAllBytes path)))
@@ -40,26 +45,29 @@
     (fn [dir]
       (let [peer (assoc-in example/fresh [:mission :entry :id] "b")
             path (.resolve dir "b.edn")]
-        (write-text dir "b.edn" (str (store/encode "b" peer) "\n"))
+        (write-text dir "b.edn" (str (encode "b" peer) "\n"))
         (let [original (bytes-of path)
               first-read (:saved (store/read-store dir))]
           (is (= example/fresh (:saved (lifecycle/resume example/x "a" (get first-read "a")))))
-          (loop [memory {"b" peer} verdicts [example/fit-reply example/v1 example/v2]]
+          (loop [memory {:saved {"b" peer} :patterns {"b" []}} verdicts [example/fit-reply example/v1 example/v2]]
             (when-let [verdict (first verdicts)]
-              (let [disk (:saved (store/read-store dir))
-                    expected (whole/click (assoc example/input :saved memory) (constantly verdict) 1)
-                    actual (whole/click (assoc example/input :saved disk) (constantly verdict) 1)]
+              (let [disk (select-keys (store/read-store dir) [:saved :patterns])
+                    expected (whole/click (merge example/input memory) (constantly verdict) 1)
+                    actual (whole/click (merge example/input disk) (constantly verdict) 1)
+                    trace (get-in actual [:record :trace])]
                 (is (= memory disk))
                 (is (= (:record expected) (:record actual)))
                 (is (= (:store expected) (:store actual)))
-                (is (= {:status :written :file "a.edn"} (store/write! dir disk (work (get-in actual [:record :trace :last])))))
+                (is (= {:status :written :file "a.edn"} (store/write! dir disk (work (:last trace) (:patterns trace)))))
                 (is (= original (bytes-of path)))
-                (let [read-back (:saved (store/read-store dir))]
-                  (is (= (:store expected) read-back))
-                  (is (vector? (get-in read-back ["a" :trail])))
-                  (is (= (lifecycle/typing-belief (get memory "a" example/fresh) "initial")
-                         (lifecycle/typing-belief (get disk "a" example/fresh) "initial")))
-                  (recur (:store expected) (next verdicts)))))))))))
+                (let [read-back (select-keys (store/read-store dir) [:saved :patterns])
+                      next-memory {:saved (:store expected)
+                                   :patterns (assoc (:patterns memory) "a" (get-in expected [:record :trace :patterns]))}]
+                  (is (= next-memory read-back))
+                  (is (vector? (get-in read-back [:saved "a" :trail])))
+                  (is (= (lifecycle/typing-belief (get-in memory [:saved "a"] example/fresh) "initial")
+                         (lifecycle/typing-belief (get-in disk [:saved "a"] example/fresh) "initial")))
+                  (recur next-memory (next verdicts)))))))))))
 
 (def ^:private id "M-象-cascade")
 
@@ -80,9 +88,9 @@
   (with-directory
     (fn [dir]
       (let [filename (str id ".edn")
-            text (store/encode id two-rows)]
+            text (encode id two-rows)]
         (is (string? text))
-        (is (= two-rows (store/decode filename text)))
+        (is (= {:saved two-rows :patterns []} (store/decode filename text)))
         (write-text dir filename text)
         (let [saved (get-in (store/read-store dir) [:saved id])
               rows (get-in saved [:mission :rows])
@@ -105,43 +113,43 @@
 
 (deftest repeated-row-ids-are-refused
   (let [saved (assoc-in two-rows [:mission :rows 1 :hole :id] "initial")
-        text (str/replace (store/encode id two-rows) ":id \"other\"" ":id \"initial\"")]
-    (is (= {:mission-id id :refusal :row-ids} (store/encode id saved)))
+        text (str/replace (encode id two-rows) ":id \"other\"" ":id \"initial\"")]
+    (is (= {:mission-id id :refusal :row-ids} (encode id saved)))
     (is (= {:file (str id ".edn") :refusal :row-ids} (store/decode (str id ".edn") text)))))
 
 (deftest printer-settings-do-not-change-text
   (let [saved (assoc two-rows :extra (with-meta {:future/title "text"} {:note "hidden"}))
-        ordinary (store/encode id saved)]
+        ordinary (encode id saved)]
     (is (string? ordinary))
     (is (= ordinary
            (binding [*print-length* 1 *print-level* 1 *print-meta* true
                      *print-namespace-maps* true *print-dup* true *print-readably* false]
-             (store/encode id saved))))))
+             (encode id saved))))))
 
 (deftest encode-refuses-lossy-values
   (doseq [value [identity (seq [1 2]) (float 1.5) (str (char 0xd800))]]
     (is (= {:mission-id id :refusal :round-trip}
-           (store/encode id (update two-rows :trail conj [:extra value])))))
-  (is (= :entry-id (:refusal (store/encode "wrong" two-rows))))
-  (is (= :trail (:refusal (store/encode id (update two-rows :trail seq))))))
+           (encode id (update two-rows :trail conj [:extra value])))))
+  (is (= :entry-id (:refusal (encode "wrong" two-rows))))
+  (is (= :trail (:refusal (encode id (update two-rows :trail seq))))))
 
 (deftest filename-boundaries
   (doseq [bad [nil 1 "" ".hidden" "a/b" "a\\b" (str "a" (char 0))
                (str (apply str (repeat 83 "象")) "abc")]]
     (is (= {:mission-id bad :refusal :mission-id}
-           (store/encode bad (assoc-in two-rows [:mission :entry :id] bad)))))
+           (encode bad (assoc-in two-rows [:mission :entry :id] bad)))))
   (let [limit (str (apply str (repeat 83 "象")) "ab")]
-    (is (string? (store/encode limit (assoc-in two-rows [:mission :entry :id] limit))))))
+    (is (string? (encode limit (assoc-in two-rows [:mission :entry :id] limit))))))
 
 (deftest absent-directory-and-ignored-names
   (with-directory
     (fn [dir]
       (let [absent (.resolve dir "absent")]
-        (is (= {:saved {} :ignored []} (store/read-store absent)))
+        (is (= {:saved {} :patterns {} :ignored []} (store/read-store absent)))
         (is (not (.exists (.toFile absent)))))
       (doseq [name [".hidden.edn" ".temp" "notes.txt" "other" "old.EDN"]]
         (write-text dir name "broken"))
-      (is (= {:saved {} :ignored ["notes.txt" "old.EDN" "other"]} (store/read-store dir))))))
+      (is (= {:saved {} :patterns {} :ignored ["notes.txt" "old.EDN" "other"]} (store/read-store dir))))))
 
 (deftest unreadable-entry-is-a-failure
   (with-directory
@@ -150,7 +158,7 @@
       (is (= [{:file "a.edn" :refusal :read}] (:failures (store/read-store dir)))))))
 
 (defn- envelope [saved]
-  (pr-str {:form :wm/saved-mission-provisional-1 :mission-id "a" :saved saved}))
+  (pr-str {:form :wm/saved-mission-provisional-2 :mission-id "a" :saved saved :patterns []}))
 
 (deftest damaged-file-is-named-and-untouched
   (with-directory
@@ -163,7 +171,7 @@
                               [:edn "{:broken"]
                               [:edn "#unknown 1"]
                               [:envelope "[]"]
-                              [:form (str/replace good "provisional-1" "provisional-2")]
+                              [:form (str/replace good "provisional-2" "provisional-1")]
                               [:mission-id (str/replace good ":mission-id \"a\"" ":mission-id \"a/b\"")]
                               [:filename (str/replace good ":mission-id \"a\"" ":mission-id \"b\"")]
                               [:entry-id (envelope (assoc-in example/fresh [:mission :entry :id] "b"))]
@@ -183,7 +191,7 @@
 (deftest all-failures-without-a-partial-store
   (with-directory
     (fn [dir]
-      (write-text dir "a.edn" (store/encode "a" example/fresh))
+      (write-text dir "a.edn" (encode "a" example/fresh))
       (write-text dir "b.edn" "[]")
       (write-text dir "c.edn" "nil nil")
       (write-text dir "notes" "ignored")
@@ -206,23 +214,23 @@
     (fn [dir]
       (let [path (.resolve dir "a.edn")
             options (make-array java.nio.file.LinkOption 0)]
-        (write-text dir "a.edn" (str (store/encode "a" example/typed) "\n"))
+        (write-text dir "a.edn" (str (encode "a" example/typed) "\n"))
         (Files/setLastModifiedTime path (FileTime/fromMillis 1000000))
         (let [before (bytes-of path)
               time (Files/getLastModifiedTime path options)
-              previous (:saved (store/read-store dir))]
+              previous (store/read-store dir)]
           (is (= {:status :unchanged :file "a.edn"} (store/write! dir previous (work example/typed))))
           (is (= before (bytes-of path)))
           (is (= time (Files/getLastModifiedTime path options))))))))
 
 (defn- refused [check saved]
-  {:status :refused :file "a.edn" :refusal check :unsaved saved})
+  {:status :refused :file "a.edn" :refusal check :unsaved saved :patterns []})
 
 (deftest compare-only-the-chosen-entry
   (with-directory
     (fn [dir]
       (let [peer (assoc-in example/typed [:mission :entry :id] "b")
-            previous (:saved (store/read-store dir))]
+            previous (store/read-store dir)]
         (is (= :written (:status (store/write! dir previous (work peer)))))
         (is (= :written (:status (store/write! dir previous (work example/typed)))))
         (is (= {"a" example/typed "b" peer} (:saved (store/read-store dir))))))))
@@ -233,11 +241,11 @@
       (let [path (.resolve dir "a.edn")
             next-step (work example/filled)]
         (store/write! dir {} (work example/typed))
-        (let [previous (:saved (store/read-store dir))]
+        (let [previous (store/read-store dir)]
           (is (= (refused :stale example/filled) (store/write! dir {} next-step)))
           (is (= (refused :stale example/typed) (store/write! dir {} (work example/typed))))
-          (is (= previous (:saved (store/read-store dir))))
-          (write-text dir "a.edn" (store/encode "a" example/fresh))
+          (is (= previous (store/read-store dir)))
+          (write-text dir "a.edn" (encode "a" example/fresh))
           (is (= (refused :stale example/filled) (store/write! dir previous next-step)))
           (is (= example/fresh (get-in (store/read-store dir) [:saved "a"])))
           (write-text dir "a.edn" "{:broken")
@@ -263,8 +271,8 @@
             l (assoc example/typed :extra '(1 2))]
         (is (= v l))
         (is (= :written (:status (store/write! dir {} (work v)))))
-        (is (= (refused :stale l) (store/write! dir {"a" l} (work l))))
-        (is (= :written (:status (store/write! dir {"a" v} (work l)))))
+        (is (= (refused :stale l) (store/write! dir {:saved {"a" l} :patterns {"a" []}} (work l))))
+        (is (= :written (:status (store/write! dir {:saved {"a" v} :patterns {"a" []}} (work l)))))
         (is (list? (get-in (store/read-store dir) [:saved "a" :extra])))))))
 
 (deftest filesystem-errors-return-the-state
@@ -282,7 +290,7 @@
     (fn [dir]
       (store/write! dir {} (work example/typed))
       (write-text dir ".other.tmp" "other writer")
-      (let [previous (:saved (store/read-store dir))
+      (let [previous (store/read-store dir)
             names (names-in dir)
             original @#'store/write-temp!
             fail (fn [temp text]
@@ -291,7 +299,7 @@
         (with-redefs-fn {#'store/write-temp! fail}
           #(is (= (refused :write example/filled)
                   (store/write! dir previous (work example/filled)))))
-        (is (= previous (:saved (store/read-store dir))))
+        (is (= previous (store/read-store dir)))
         (is (= names (names-in dir)))
         (is (= "other writer" (slurp (.toFile (.resolve dir ".other.tmp")))))))))
 
@@ -299,17 +307,17 @@
   (with-directory
     (fn [dir]
       (store/write! dir {} (work example/typed))
-      (let [previous (:saved (store/read-store dir))
+      (let [previous (store/read-store dir)
             saved (assoc example/filled :future [1 2])
             altered (assoc saved :future '(1 2))
             original @#'store/write-temp!
             corrupt (fn [^Path temp text]
                       (original temp text)
-                      (spit (.toFile temp) (store/encode "a" altered) :encoding "UTF-8"))]
+                      (spit (.toFile temp) (encode "a" altered) :encoding "UTF-8"))]
         (is (= saved altered))
         (with-redefs-fn {#'store/write-temp! corrupt}
           #(is (= (refused :read-back saved) (store/write! dir previous (work saved)))))
-        (is (= previous (:saved (store/read-store dir))))
+        (is (= previous (store/read-store dir)))
         (is (= #{"a.edn" ".saved-store.lock"} (names-in dir)))))))
 
 (deftest directory-force-failure-is-after-move
@@ -333,7 +341,7 @@
   (with-directory
     (fn [dir]
       (let [states [example/typed example/filled]
-            previous (:saved (store/read-store dir))
+            previous (store/read-store dir)
             inside (promise)
             release (promise)
             started (promise)
@@ -375,7 +383,7 @@
   (with-directory
     (fn [dir]
       (let [states [example/typed example/filled]
-            previous (:saved (store/read-store dir))
+            previous (store/read-store dir)
             processes (mapv (fn [_] (start-child child-code)) states)]
         (try
           (let [inputs (mapv #(io/writer (.getOutputStream ^Process %)) processes)
@@ -417,19 +425,19 @@
             reply (assoc lifecycle/fit-yes :words "The \"象\" passage fits.\nThe second citation agrees.")
             fit [:fit [[pattern example/q reply]]]
             first-click (whole/click example/input (constantly fit) 1)
-            memory (:store first-click)
-            before (get memory "a")]
-        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work before))))
-        (let [disk (:saved (read-in-second-jvm dir))
-              state (get disk "a")
+            memory {:saved (:store first-click) :patterns {"a" [pattern]}}
+            before (get-in memory [:saved "a"])]
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work before [pattern]))))
+        (let [disk (select-keys (read-in-second-jvm dir) [:saved :patterns])
+              state (get-in disk [:saved "a"])
               note (get-in state [:trail 0 1])
               row (get-in state [:mission :rows 0])
               view ((:view example/input) "a")
               rebuilt (lifecycle/rebuild note row)
               third (assoc rebuilt :judge "third-seat")
               verdict [:typing third (:statement note) "third-receipt" :adequate #{}]
-              expected (whole/click (assoc example/input :saved memory) (constantly verdict) 1)
-              actual (whole/click (assoc example/input :saved disk) (constantly verdict) 1)
+              expected (whole/click (merge example/input memory) (constantly verdict) 1)
+              actual (whole/click (merge example/input disk) (constantly verdict) 1)
               after (get-in actual [:store "a"])]
           (is (= memory disk))
           (is (= (#'store/shape memory) (#'store/shape disk)))
@@ -444,7 +452,7 @@
           (is (= :typed (get-in after [:mission :rows 0 :hole :typing :kind])))
           (is (= (:judge pattern) (get-in after [:trail 0 1 :judge])))
           (is (= "third-seat" (get-in after [:trail 1 1 :observation :evidence :judge])))
-          (is (= {:status :written :file "a.edn"} (store/write! dir disk (work after))))
+          (is (= {:status :written :file "a.edn"} (store/write! dir disk (work after [pattern]))))
           (is (= (:store expected) (:saved (store/read-store dir)))))))))
 
 (deftest a-bad-fit-judge-does-not-block-the-store-or-allow-typing
@@ -479,7 +487,7 @@
             failure {:file "a.edn" :refusal :fit-judgment}
             path (.resolve dir "a.edn")]
         (doseq [state [missing malformed]]
-          (is (= {:mission-id "a" :refusal :fit-judgment} (store/encode "a" state)))
+          (is (= {:mission-id "a" :refusal :fit-judgment} (encode "a" state)))
           (is (= (refused :fit-judgment state) (store/write! dir {} (work state))))
           (write-text dir "a.edn" (envelope state))
           (let [bytes (bytes-of path)]
@@ -500,7 +508,7 @@
                      (apply list entry) (assoc entry 2 []) (assoc entry 2 nil)
                      (assoc entry 3 :unknown) (assoc entry 3 nil)]]
           (let [state (update example/typed :trail conj bad)]
-            (is (= {:mission-id "a" :refusal :typing-omissions} (store/encode "a" state)))
+            (is (= {:mission-id "a" :refusal :typing-omissions} (encode "a" state)))
             (is (= (refused :typing-omissions state) (store/write! dir {} (work state))))
             (write-text dir "a.edn" (envelope state))
             (let [bytes (bytes-of path)]
@@ -513,9 +521,9 @@
                             (assoc-in [:trail 1 4] #{:missing})
                             (assoc-in [:trail 1 5] #{:given}))
               old (update example/typed :trail conj (subvec entry 0 2))]
-          (is (= different (store/decode "a.edn" (store/encode "a" different))))
-          (is (= :fit-judgment (:refusal (store/encode "a" (update-in old [:trail 0 1] dissoc :judgment)))))
-          (is (= :fill-assumptions (:refusal (store/encode "a" (update old :trail conj [:fill]))))))))))
+          (is (= {:saved different :patterns []} (store/decode "a.edn" (encode "a" different))))
+          (is (= :fit-judgment (:refusal (encode "a" (update-in old [:trail 0 1] dissoc :judgment)))))
+          (is (= :fill-assumptions (:refusal (encode "a" (update old :trail conj [:fill]))))))))))
 
 (deftest fills-require-an-explicit-vector-of-strings-on-read-and-write
   (with-directory
@@ -527,7 +535,7 @@
         (doseq [bad [(pop entry) (assoc entry 5 nil) (assoc entry 5 "A1")
                      (assoc entry 5 '("A1")) (assoc entry 5 ["A1" :A5])]]
           (let [state (update example/filled :trail conj bad)]
-            (is (= {:mission-id "a" :refusal :fill-assumptions} (store/encode "a" state)))
+            (is (= {:mission-id "a" :refusal :fill-assumptions} (encode "a" state)))
             (is (= (refused :fill-assumptions state) (store/write! dir {} (work state))))
             (write-text dir "a.edn" (envelope state))
             (let [bytes (bytes-of path)]
@@ -558,7 +566,7 @@
             state (assoc example/fresh :trail [entry])
             failure {:file "a.edn" :refusal :conditions}]
         ;; A changed mission reading does not invalidate the historical list.
-        (is (= state (store/decode "a.edn" (store/encode "a" state))))
+        (is (= {:saved state :patterns []} (store/decode "a.edn" (encode "a" state))))
         (is (= {:status :written :file "a.edn"} (store/write! dir {} (work state))))
         (is (= {"a" state} (:saved (read-in-second-jvm dir))))
         (doseq [trail [[[:other] entry] [entry entry] [(conj entry :extra)] [(list :conditions judged)]
@@ -566,9 +574,62 @@
                        [[:conditions (assoc judged :judge (:lister judged))]]
                        [[:conditions (dissoc judged :receipt)]]]]
           (let [bad (assoc state :trail trail)]
-            (is (= {:mission-id "a" :refusal :conditions} (store/encode "a" bad)))
-            (is (= (refused :conditions bad) (store/write! dir {"a" state} (work bad))))
+            (is (= {:mission-id "a" :refusal :conditions} (encode "a" bad)))
+            (is (= (refused :conditions bad) (store/write! dir {:saved {"a" state} :patterns {"a" []}} (work bad))))
             (is (= failure (store/decode "a.edn" (envelope bad))))
             (write-text dir "a.edn" (envelope bad))
             (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
             (is (= (refused :conditions state) (store/write! dir {} (work state))))))))))
+
+(deftest full-patterns-keep-order-and-repeats-with-a-return
+  (with-directory
+    (fn [dir]
+      (let [p (ffirst (second example/fit-reply))
+            patterns [p (assoc p :predicate #{:other}) p]
+            state (update example/fitted :trail conj [:returned [["initial" [:operator]]]])
+            expected {:saved state :patterns patterns}]
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work state patterns))))
+        (is (= expected (store/decode "a.edn" (slurp (.toFile (.resolve dir "a.edn"))))))
+        (is (= {:saved {"a" state} :patterns {"a" patterns} :ignored []}
+               (read-in-second-jvm dir)))))))
+
+(deftest bad-pattern-carriers-refuse-the-entire-store
+  (with-directory
+    (fn [dir]
+      (let [p (ffirst (second example/fit-reply))
+            state example/fresh
+            filename "a.edn"
+            failure {:file filename :refusal :patterns}]
+        (write-text dir "b.edn" (encode "b" (assoc-in state [:mission :entry :id] "b")))
+        (doseq [bad [nil (list p) [nil] [(dissoc p :row-id)] [(dissoc p :pattern)]
+                     [(assoc p :pattern ["id"])] [(assoc p :pattern ["id" nil])]]]
+          (let [text (pr-str (assoc (edn/read-string (envelope state)) :patterns bad))]
+            (is (= {:mission-id "a" :refusal :patterns} (store/encode "a" state bad)))
+            (is (= (assoc (refused :patterns state) :patterns bad) (store/write! dir {} (work state bad))))
+            (is (= failure (store/decode filename text)))
+            (write-text dir filename text)
+            (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))))))))
+
+(deftest another-process-changing-only-patterns-makes-a-write-stale
+  (with-directory
+    (fn [dir]
+      (let [state example/fitted
+            p (ffirst (second example/fit-reply))
+            _ (store/write! dir {} (work state [p]))
+            previous (store/read-store dir)
+            process (start-child child-code)]
+        (try
+          (with-open [in (io/writer (.getOutputStream process))
+                      out (io/reader (.getInputStream process))]
+            (.write in (str (pr-str [(str dir) previous (work state [p p])]) "\n"))
+            (.flush in)
+            (is (= ":ready" (deref (future (.readLine out)) 20000 nil)))
+            (.write in "go\n")
+            (.flush in)
+            (is (.waitFor process 20 TimeUnit/SECONDS))
+            (is (= {:status :written :file "a.edn"} (edn/read-string (.readLine out)))))
+          (is (= (assoc (refused :stale example/typed) :patterns [p])
+                 (store/write! dir previous (work example/typed [p]))))
+          (is (= {:saved {"a" state} :patterns {"a" [p p]} :ignored []} (store/read-store dir)))
+          (finally
+            (when (.isAlive process) (.destroyForcibly process))))))))

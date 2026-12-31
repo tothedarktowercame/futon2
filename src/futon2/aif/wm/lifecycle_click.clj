@@ -19,6 +19,19 @@
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
 
+(defn append-return
+  "LifecycleClick.appendReturn. Keep the explanation as a trail entry."
+  [saved reasons]
+  (update-in saved [:trail] conj [:returned reasons]))
+
+(defn save-return
+  "LifecycleClick.saveReturn and once at 70c5987089. Suppress only an
+   immediately repeated identical return."
+  [saved reasons]
+  (if (= [:returned reasons] (peek (:trail saved)))
+    saved
+    (append-return saved reasons)))
+
 (defn goals
   "JudgedList.goals. A tick records what the file says, not a held fact."
   [judged]
@@ -697,17 +710,24 @@
 
         (reject saved action :wrong-action (describe verdict))))))
 
+(defn proposed
+  "LifecycleClick.proposed. A write supplies only its usable additions."
+  [view saved action verdict]
+  (if (and (vector? action) (= :write-pattern (first action))
+           (verdict? verdict) (vector? verdict) (= :supply (first verdict)))
+    (additions view saved (second action) (second verdict))
+    []))
+
 (defn next
   "LifecycleClick.next and proposed. Prepend the usable keys of a chosen
    write to the view, without saving that view or assuming a positive fit."
   ([view saved verdict]
    (next view saved (:selected (choose view saved)) verdict))
   ([view saved action verdict]
-   (if (and (vector? action) (= :write-pattern (first action))
-            (verdict? verdict) (vector? verdict) (= :supply (first verdict)))
-     (let [patterns (additions view saved (second action) (second verdict))]
-       (update-in view [:library] #(into (mapv :pattern patterns) %)))
-     view)))
+   (let [patterns (proposed view saved action verdict)]
+     (if (seq patterns)
+       (update-in view [:library] #(into (mapv :pattern patterns) %))
+       view))))
 
 (defn click
   "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision sees the view and Saved before the answer."

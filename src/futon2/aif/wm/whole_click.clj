@@ -1,10 +1,10 @@
 (ns futon2.aif.wm.whole-click
-  "WholeClick.ClickInputOn. The input supplies Raw, a mission reading and
+  "WholeClick.ClickInputOn at 70c5987089, with item 56 at b000c54228. The input supplies Raw, a mission reading and
    a starting fact and optional judged list per id, and saved missions. Replies enter only
    after each decision. An unnamed mission starts by fitting its initial hole.
    Until there is a separate rule for
    recording a benefit name, it stays unnamed even after an accepted typing."
-  (:require [futon2.aif.generic.trial :as engine]
+  (:require [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.host-reads :as host]
@@ -86,11 +86,27 @@
          (not= id (get-in saved [:mission :entry :id])) {:kind :error :why [:wrong-saved-id id]}
          :else {:kind :work :start input :before saved})))))
 
+(def planned-length
+  "WholeClick.plannedLength. A shorter run only limits the moves taken."
+  {:value 4 :reason "Fit, type, attempt, one more move. Provisional."})
+
+(defn plan
+  "WholeClick.plan. Use the full horizon even for the last move."
+  [saved view patterns]
+  (move/decide-move view saved patterns (:value planned-length)))
+
+(defn- action-of [{:keys [kind action row key reasons]}]
+  (case kind
+    :act action
+    :held-already :done
+    :missing-pattern [:missing-pattern row key]
+    :returned [:returned reasons]))
+
 (defn decision-for-target
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
    request a reading. Only its own starting fact is read, and only when it
    has no saved state. Keep the local trial beside its chosen action."
-  [{:keys [text view saved fact conditions] :as input} result target]
+  [{:keys [text view saved fact conditions patterns] :as input} result target]
   (if-let [row (lookup input target)]
     (let [id (:id row)
           reading (text id)
@@ -108,11 +124,12 @@
             (not= (:text-hash current) (get-in handoff [:start :text :content-sha256]))
             {:kind :error :run result :why [:stale-reading (:id row)]}
             :else
-            (let [decision (lifecycle/choose current (:before handoff))]
-              (if-let [cause (:build-error decision)]
-                (assoc (outside [:lifecycle-build-error cause]) :run result)
+            (let [supply (if patterns (or (patterns id) []) [])
+                  decision (plan (:before handoff) current supply)]
+              (if-let [cause (:refusal decision)]
+                (assoc (outside [:plan-refusal cause]) :run result)
                 (assoc handoff :run result :target target :row row :view current
-                       :action (:selected decision) :decision decision)))))
+                       :patterns supply :action (action-of decision) :decision decision)))))
         (assoc handoff :run result)))
     {:kind :error :run result :why [:missing-target target]}))
 
@@ -138,68 +155,78 @@
     :work [:work (or id (:id row)) action]
     :outside-lean :outside-lean))
 
-(def planned-length
-  "WholeClick.plannedLength. The caller can supply a different run length."
-  {:value 4 :reason "Fit, type, attempt, one more move. Provisional."})
+(defn extend-patterns
+  "WholeClick.extend. A fit supplies every pattern, even a refused one.
+   A write supplies its proposed additions. Earlier matches stay first."
+  [patterns saved view action verdict]
+  (into patterns (if (and (vector? verdict) (= :fit (first verdict)))
+                   (map first (second verdict))
+                   (lifecycle/proposed view saved action verdict))))
 
 (defn step
-  "WholeClick.step and LifecycleClick.next. Use the already scored action.
-   The caller can save the move before asking for the next answer."
-  [saved view decision verdict]
-  (let [action (:selected decision)]
-    (cond
-      (:build-error decision) (outside [:lifecycle-build-error (:build-error decision)])
-      (not (lifecycle/verdict? verdict)) (outside :invalid-verdict)
-      :else
-      {:move {:action action :verdict verdict :before saved
-              :after (lifecycle/apply view saved action verdict)}
-       :decision decision
-       :view (lifecycle/next view saved action verdict)})))
+  "WholeClick.step. Apply the planned action once and retain both tie lists.
+   The caller carries the new view and extends the supply separately."
+  [saved view {:keys [action plan-ties hole-ties] :as decision} verdict]
+  (let [{:keys [error] :as next} (move/step view saved action verdict)]
+    (if error
+      (outside error)
+      {:move {:action action :verdict verdict :before saved :after (:saved next)
+              :plan-ties plan-ties :hole-ties hole-ties}
+       :decision decision :view (:view next)})))
+
+(defn- tie-counts [moves]
+  (let [plan-ties (count (filter (comp seq :plan-ties) moves))
+        hole-ties (count (filter (comp seq :hole-ties) moves))]
+    (cond-> {:plan-ties plan-ties :hole-ties hole-ties :tie-order :listed-order}
+      (pos? (+ plan-ties hole-ties)) (assoc :tie-note "Tied, taken in listed order."))))
 
 (defn drive
-  "WholeClick.drive. A standalone trace has :list-issue :no-list.
-   Supply a first decision only when decide already made
-   it. At the boundary, delivery takes precedence over reaching the length.
-   A stop has a certificate but consumes neither a reply nor a move."
-  ([reply n saved view]
-   (drive reply n saved view nil))
-  ([reply n saved view first-decision]
+  "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
+   A direct drive has :list-issue :no-list. Ties are taken in listed order.
+   The last state precedes any saved return."
+  ([reply n saved view] (drive reply n saved view []))
+  ([reply n saved view patterns] (drive reply n saved view patterns nil))
+  ([reply n saved view patterns first-decision]
    (when-not (and (nat-int? n) (fn? reply))
      (throw (ex-info "Expected a natural length and a reply function" {:length n})))
-   (loop [trace {:moves [] :decisions [] :last saved :view view :list-issue :no-list}
+   (loop [trace {:moves [] :decisions [] :last saved :view view
+                 :patterns patterns :list-issue :no-list}
           initial first-decision]
-     (let [{:keys [last view moves]} trace]
+     (let [{:keys [last view moves patterns]} trace
+           trace (merge trace (tie-counts moves))]
        (cond
          (lifecycle/delivered last) (assoc trace :ending :delivered)
          (= n (count moves)) (assoc trace :ending [:length-reached n])
          :else
-         (let [decision (or initial (lifecycle/choose view last))
-               action (:selected decision)]
+         (let [decision (or initial (plan last view patterns))]
            (cond
-             (:build-error decision)
-             (assoc trace :ending (outside [:lifecycle-build-error (:build-error decision)]))
+             (:refusal decision)
+             (assoc trace :ending (outside [:plan-refusal (:refusal decision)]))
 
-             (= :stop action)
-             (assoc trace :ending :stopped :stop-decision decision)
+             (not= :act (:kind decision))
+             (assoc trace :ending (action-of decision) :end-decision decision)
 
              :else
-             (let [result (step last view decision (reply last view action))]
+             (let [action (:action decision)
+                   verdict (reply last view action)
+                   result (step last view decision verdict)]
                (if (:move result)
                  (recur (-> trace
                             (update :moves conj (:move result))
                             (update :decisions conj decision)
-                            (assoc :last (get-in result [:move :after]) :view (:view result)))
+                            (assoc :last (get-in result [:move :after]) :view (:view result)
+                                   :patterns (extend-patterns patterns last view action verdict)))
                         nil)
                  (assoc trace :ending result))))))))))
 
 (defn complete
-  "WholeClick.complete. A work record retains the first action and the trace.
-   A failure during work keeps the prefix and is explicitly outside Lean."
+  "WholeClick.complete. Reuse the initial result and keep the prefix on error."
   ([decision reply] (complete decision reply (:value planned-length)))
-  ([{:keys [kind run row before action view decision] :as selected} reply n]
+  ([{:keys [kind run row before action view decision patterns] :as selected} reply n]
    (if (= :work kind)
-     (let [trace (drive reply n before view decision)
-           record {:kind :work :run run :id (:id row) :action action :length n :trace trace}]
+     (let [trace (drive reply n before view patterns decision)
+           record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
+                         (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note]))]
        (if (= :outside-lean (get-in trace [:ending :kind]))
          (merge record (:ending trace))
          record))
@@ -210,10 +237,21 @@
   [store id moves]
   (reduce (fn [st move] (assoc st id (:after move))) store moves))
 
+(defn close-store
+  "WholeClick.closeStore. At the final checkpoint a return is saved even
+   if no move was taken. The trace itself keeps the pre-return state."
+  [store id {:keys [moves last ending]} k]
+  (if (and (<= (count moves) k) (vector? ending) (= :returned (first ending)))
+    (assoc store id (lifecycle/save-return last (second ending)))
+    store))
+
 (defn store-at
   "WholeClick.storeAt and checkpoint. A short run saturates at its last move."
   [store record k]
-  (save-moves store (:id record) (take k (get-in record [:trace :moves]))))
+  (if-let [trace (:trace record)]
+    (let [id (:id record)]
+      (close-store (save-moves store id (take k (:moves trace))) id trace k))
+    store))
 
 (defn click
   "WholeClick.click. Select once and carry the selected mission to its ending."
@@ -242,34 +280,32 @@
         answer))))
 
 (defn replay
-  "WholeClick.replay. Replay the verdicts on one mission without selecting
-   another. For a whole record, also recompute the original selection and
-   the final boundary test. Neither form calls a seat."
-  ([id verdicts store saved view]
-   (let [trace (drive (recorded-replies verdicts) (count verdicts) saved view)]
-     [(save-moves store id (:moves trace)) (:last trace) (:view trace)]))
-  ([input n verdicts]
-   (click input (recorded-replies verdicts) n)))
-
-(defn- certificate-valid? [decision]
-  (and (map? (:trial decision))
-       (= :valid (get-in decision [:certificate :run]))
-       (= :valid (:run (engine/check-record (:trial decision))))))
+  "WholeClick.replay. Apply recorded [action verdict] pairs without choosing.
+   Return the prefix store, saved state and view, before any closing return."
+  [id pairs store saved view]
+  (reduce (fn [[store saved view] [action verdict]]
+            (let [result (move/step view saved action verdict)]
+              (if (:error result)
+                (reduced result)
+                [(assoc store id (:saved result)) (:saved result) (:view result)])))
+          [store saved view] pairs))
 
 (defn- trace-failures [expected trace]
   (let [fields (into (set (keys expected)) (keys trace))
         differences (set (remove #(= (find expected %) (find trace %)) fields))
-        decisions (cond-> (:decisions trace) (:stop-decision trace) (conj (:stop-decision trace)))]
+        decisions (cond-> (:decisions trace) (:end-decision trace) (conj (:end-decision trace)))]
     (cond-> differences
       (not= (count (:moves trace)) (count (:decisions trace))) (conj :moves)
-      (not (every? certificate-valid? decisions)) (conj :certificate)
+      (not (every? move/certificates-valid? decisions)) (conj :certificate)
       (= :outside-lean (get-in expected [:ending :kind])) (conj :outside-lean))))
 
 (defn check-trace
-  "Check a standalone drive against its original state, view and length."
-  ([n saved view trace] (check-trace n saved view trace :no-list))
-  ([n saved view trace expected-issue]
-   (let [expected (assoc (drive (recorded-replies (map :verdict (:moves trace))) n saved view)
+  "Replan once per decision from the original supply, then check the
+   stored certificates. The default is an empty supply and no list."
+  ([n saved view trace] (check-trace n saved view [] trace :no-list))
+  ([n saved view trace expected-issue] (check-trace n saved view [] trace expected-issue))
+  ([n saved view patterns trace expected-issue]
+   (let [expected (assoc (drive (recorded-replies (map :verdict (:moves trace))) n saved view patterns)
                          :list-issue expected-issue)
          failures (trace-failures expected trace)]
      {:valid? (empty? failures) :failures failures})))
@@ -281,7 +317,7 @@
   ([input result] (check input (:value planned-length) result))
   ([input n {:keys [record store] :as result}]
    (let [trace (:trace record)
-         expected (replay input n (map :verdict (:moves trace)))
+         expected (click input (recorded-replies (map :verdict (:moves trace))) n)
          actual (:record expected)
          fields (into (set (keys actual)) (keys record))
          failures (set (remove #(= (find actual %) (find record %)) fields))
