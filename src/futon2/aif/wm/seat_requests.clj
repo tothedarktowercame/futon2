@@ -32,6 +32,10 @@
          "Nothing has yet been written down about what filling it would mean.")
        "\n"))
 
+(def ^:private collected
+  "Agency's caller here is not a seat, so a bell to it fails."
+  "Your answer is read from this job when it ends. Send no bell or whistle.\n")
+
 (defn fit-request
   "Keep the text and catalogue for the verdict, outside the prompt. The
    benefits are those of the mission's roster row, as StartInput has them."
@@ -53,6 +57,7 @@
                 "That no pattern fits is as good an answer as a pattern.\n"
                 "The pattern file must have exactly one each of IF, HOWEVER, BECAUSE and THEN. "
                 "Its ID is on its @flexiarg or @arg line.\n\n"
+                collected
                 "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                 ":text-sha256 the hash of the bytes you read, a string\n"
                 ":pattern-id the pattern's ID, a string\n"
@@ -198,6 +203,7 @@
                     "2. Is the statement adequate? Would work that does what this statement says realise "
                     "the benefit this hole stands for (for a part of a split: its share of the parent's "
                     "statement), and could a seat other than the worker check that it had been done?\n\n"
+                    collected
                     "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                     ":text-sha256 the hash of the bytes you read, a string\n"
                     ":verdict :fits, :does-not or :could-not-say (question 1)\n"

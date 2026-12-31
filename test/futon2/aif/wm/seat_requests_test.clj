@@ -60,6 +60,7 @@
     (is (str/includes? (:prompt judging) phrase) phrase))
   (is (not (str/includes? (:prompt judging) "writer")))
   (doseq [prompt [(:prompt request) (:prompt judging)]]
+    (is (str/includes? prompt "Send no bell or whistle."))
     (is (str/includes? prompt "Read only"))
     (is (str/includes? prompt "Change nothing")))
   (is (str/includes? (:prompt judging) "/home/joe/storage/reader/"))
