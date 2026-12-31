@@ -41,7 +41,7 @@
                                            "the store gives no single wording for it"))))
          "\n")))
 
-(defn- context [{:keys [mission-id benefits titles reading row-id typing]}]
+(defn context [{:keys [mission-id benefits titles reading row-id typing]}]
   (str "Mission " mission-id "\n"
        (purpose benefits titles)
        "Read " (get-in reading [:source :path]) "\n"
@@ -52,11 +52,11 @@
          "Nothing has yet been written down about what filling it would mean.")
        "\n"))
 
-(def ^:private collected
+(def collected
   "Agency's caller here is not a seat, so a bell to it fails."
   "Your answer is read from this job when it ends. Send no bell or whistle.\n")
 
-(defn- row-context [mission-id benefits titles reading row]
+(defn row-context [mission-id benefits titles reading row]
   {:mission-id mission-id :benefits benefits :titles (select-keys titles (codes benefits))
    :reading reading :row-id (get-in row [:hole :id]) :typing (get-in row [:hole :typing])})
 
@@ -84,7 +84,7 @@
                   {:refusal :unreadable})
               (catch Exception _ {:refusal :unreadable}))))))))
 
-(defn- field-error [report required]
+(defn field-error [report required]
   (or (some (fn [key] (when-not (contains? required key)
                         {:refusal :unknown-key :key key}))
             (keys report))
@@ -92,7 +92,7 @@
                         {:refusal :missing-key :key key}))
             required)))
 
-(defn- read-reply [request {:keys [job-id agent-id state result]}]
+(defn read-reply [request {:keys [job-id agent-id state result]}]
   (let [exchange {:request request :reply result :job-id job-id :agent-id agent-id}
         response (cond
                    (not (#{"done" :done} state)) {:refusal :job-not-done}
@@ -102,7 +102,7 @@
                    :else (block result))]
     (assoc response :exchange exchange)))
 
-(defn- checked-report [request response required]
+(defn checked-report [request response required]
   (let [report (:report response)]
     (if (:refusal response)
       response
@@ -137,7 +137,7 @@
     (str/join "\n" (for [[fact span] cite]
                      (str (pr-str fact) " " (pr-str span) ": " (passage bytes span))))))
 
-(def ^:private adequacy-question
+(def adequacy-question
   (str "Is the statement adequate? Would work that does what this statement says realise "
        "the benefit this hole stands for (for a part of a split: its share of the parent's "
        "statement), and could a seat other than the worker check that it had been done?\n\n"))
@@ -213,7 +213,7 @@
           (when-not (and (string? commit) (re-matches #"[0-9a-f]{40}" commit))
             {:refusal :invalid-commit})))))
 
-(defn- written? [value]
+(defn written? [value]
   (and (string? value) (not (str/blank? value))))
 
 (defn read-work
