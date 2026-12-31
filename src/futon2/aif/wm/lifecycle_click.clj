@@ -19,27 +19,64 @@
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
 
-(defn fresh
-  "LifecycleClick.fresh and freshGoal. The caller supplies the particular
-   fact owed by the sole starting row."
-  [input fact]
+(defn goals
+  "JudgedList.goals. A tick records what the file says, not a held fact."
+  [judged]
+  (into #{} (comp (remove :ticked) (map :fact)) (:conditions judged)))
+
+(defn- quoted-condition? [{:keys [words place ticked] :as condition}]
+  (and (map? condition) (= #{:words :place :ticked :fact} (set (keys condition)))
+       (string? words) (boolean? ticked)
+       (vector? place) (= 2 (count place)) (every? integer? place)))
+
+(defn- judged-list? [{:keys [text-hash lister judge receipt conditions] :as judged}]
+  (and (map? judged) (= #{:text-hash :lister :judge :receipt :conditions} (set (keys judged)))
+       (every? string? [text-hash lister judge receipt])
+       (vector? conditions) (every? quoted-condition? conditions)))
+
+(defn list-issue
+  "JudgedList.issue and enough. Only the carrier is checked here beyond
+   the Lean's tests. The seats own the quotations and their byte spans."
+  [{:keys [lister judge conditions] :as judged} text-hash]
+  (cond
+    (not (judged-list? judged)) :invalid-conditions
+    (not= text-hash (:text-hash judged)) :wrong-text
+    (empty? lister) :unnamed-lister
+    (empty? judge) :unnamed-judge
+    (= lister judge) :same-seat
+    (not= (count conditions) (count (set (map :fact conditions)))) :duplicate-fact
+    (< (count (goals judged)) 2) :fewer-than-two-open))
+
+(defn fresh-for
+  "LifecycleClick.freshFor. Start with one row and no held facts."
+  [input goal]
   (let [mission (start/start input)]
     (if (:refusal mission)
       mission
       (let [id (get-in mission [:rows 0 :hole :id])]
-        {:mission (assoc mission :want-of {id #{fact}}) :trail []}))))
+        {:mission (assoc mission :want-of {id goal}) :trail []}))))
+
+(defn fresh
+  "LifecycleClick.fresh and freshGoal. Start with the caller's single fact."
+  [input fact]
+  (fresh-for input #{fact}))
 
 (defn resume
-  "LifecycleClick.resumeOn. A saved pair keeps its goals and trail even
-   when the source digest changes. Only a fresh mission needs a fact."
-  [input fact saved]
-  (cond
-    saved {:saved saved :source-changed? (:source-changed? (start/initial (:mission saved) input))}
-    (nil? fact) {:refusal [:missing-fact (:id input)]}
-    :else (let [initial (fresh input fact)]
-            (if (:refusal initial)
-              initial
-              {:saved initial :source-changed? false}))))
+  "LifecycleClick.resumeOn. A save takes precedence over any new list.
+   Only a fresh start without a usable list needs the single fact."
+  ([input fact saved] (resume input fact saved nil))
+  ([input fact saved judged]
+   (if saved
+     {:saved saved :source-changed? (:source-changed? (start/initial (:mission saved) input))}
+     (let [issue (if (nil? judged) :no-list (list-issue judged (get-in input [:text :content-sha256])))
+           initial (cond
+                     (= :invalid-conditions issue) {:refusal issue}
+                     (nil? issue) (assoc (fresh-for input (goals judged)) :trail [[:conditions judged]])
+                     (nil? fact) {:refusal [:missing-fact (:id input)]}
+                     :else (fresh input fact))]
+       (if (:refusal initial)
+         initial
+         {:saved initial :source-changed? false})))))
 
 (defn finish
   "LifecycleClick.finish. Credit precisely the facts held now, including

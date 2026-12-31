@@ -247,7 +247,7 @@
                {:action [:attempt-fill "initial"] :verdict v2 :before typed :after filled}]]
     (is (= {:value 4 :reason "Fit, type, attempt, one more move. Provisional."} whole/planned-length))
     (is (= {:kind :work :run (run/run source) :id "a" :action [:fit-row "initial"] :length 4
-            :trace {:moves moves :last filled :view local/view :ending :delivered}}
+            :trace {:moves moves :last filled :view local/view :ending :delivered :list-issue :no-list}}
            (update record :trace dissoc :decisions)))
     (is (= (mapv :action moves) (mapv :selected (:decisions trace))))
     (is (every? #(= :valid (get-in % [:certificate :run])) (:decisions trace)))
@@ -264,7 +264,7 @@
   (let [d (assoc (whole/decide input) :before filled :action :done :decision {:selected :done :actions []})
         record (whole/complete d (fn [& _] (throw (ex-info "Unexpected reply" {}))))]
     (is (= :done (:action record)))
-    (is (= {:moves [] :decisions [] :last filled :view local/view :ending :delivered} (:trace record)))
+    (is (= {:moves [] :decisions [] :last filled :view local/view :ending :delivered :list-issue :no-list} (:trace record)))
     (is (= {"a" filled} (whole/store-at {"a" filled} record 4)))))
 
 (deftest failed-run
@@ -396,7 +396,7 @@
         (is (nil? (get-in record [:comparison :used])))
         (is (= {:kind :work :run (run/run source) :id "b" :action [:fit-row "initial"]
                 :length 1 :trace {:moves [{:action [:fit-row "initial"] :verdict v :before before :after saved}]
-                                  :last saved :view local/view :ending [:length-reached 1]}}
+                                  :last saved :view local/view :ending [:length-reached 1] :list-issue :no-list}}
                (update (:record result) :trace dissoc :decisions)))
         (is (= (assoc (:saved i) "b" saved) (:store result) (whole/store' i (constantly v) 1)))
         (is (= {:valid? true :failures #{}} (whole/check i 1 result)))))))
@@ -911,21 +911,28 @@
 
 (deftest counterexample
   ;; WholeClickStartingFact.Example.Conditions.counterexample. Supply
-  ;; the open goal and the ticked fact directly, without a judged list.
-  (let [start (-> fresh (assoc-in [:mission :want-of "initial"] #{0 1})
-                  (assoc-in [:mission :stated] #{2}))
+  ;; the list to a fresh mission. The tick remains a quotation.
+  (let [start (assoc (lifecycle/fresh-for x #{0 1}) :trail [[:conditions local/judged-list]])
         pattern (pattern-for 0)
         answer (fn [_ _ action]
                  (case (first action)
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
                    :type-hole [:typing pattern "Name" "review" :adequate #{}]
                    :attempt-fill [:fill "Name" evidence []]))
-        i (assoc input :saved {"a" start})
+        view (assoc local/view :text "Name required. Proof required. [x] Date recorded.")
+        i (assoc input :conditions {"a" local/judged-list} :fact {"a" 0} :view (constantly view))
         result (whole/click i answer)
         trace (get-in result [:record :trace])
         moves (:moves trace)
         typed (:after (second moves))
         [_ crumb omitted said found covered] (peek (:trail typed))]
+    (is (= :no-list (whole/start-issue input "a")))
+    (is (= {"initial" #{0}} (get-in (whole/decide (dissoc i :conditions)) [:before :mission :want-of])))
+    (is (= start (:before (whole/decide i)) (:before (first moves))))
+    (is (= [[:conditions local/judged-list] [:fitted (note-for 0 "Name") :fits]]
+           (get-in moves [0 :after :trail])))
+    (is (= #{1} (lifecycle/missing (:after (first moves)) "initial" pattern)))
+    (is (= #{0} (lifecycle/part-facts (:after (first moves)) "initial" pattern #{1})))
     (is (= [local/fitting local/typing] (mapv :action (take 2 moves))))
     (is (= [#{} :adequate #{1} #{0}] [omitted said found covered]))
     (is (= :inadequate (get-in crumb [:observation :verdict])))
@@ -934,7 +941,98 @@
     (is (not (lifecycle/delivered typed)))
     (is (= [:length-reached 4] (:ending trace)))
     (is (= [local/fitting local/typing local/fitting local/fitting] (mapv :action moves)))
-    (is (= #{2} (lifecycle/finish (:last trace))))
+    (is (= #{} (lifecycle/finish (:last trace))))
     (is (not (lifecycle/delivered (:last trace))))
-    (is (= trace (whole/drive answer 4 start local/view)))
+    (is (nil? (:list-issue trace)))
+    (is (= (assoc trace :list-issue :no-list) (whole/drive answer 4 start view)))
     (is (:valid? (whole/check i result)))))
+
+(deftest fallback
+  ;; WholeClickStartingFact.fallback. The decision, all moves and the
+  ;; saved state agree with the single-fact run for every list issue.
+  (let [plain (whole/click input replies)
+        decision (whole/decide input)]
+    (doseq [[reason judged] local/list-issues]
+      (let [i (assoc input :conditions {"a" judged})
+            result (whole/click i replies)]
+        (is (= reason (whole/start-issue i "a") (get-in result [:record :trace :list-issue])))
+        (is (= decision (whole/decide i)))
+        (is (= plain (assoc-in result [:record :trace :list-issue] :no-list)))
+        (is (:valid? (whole/check i result)))))
+    (let [bad (assoc input :conditions {"a" (dissoc local/judged-list :receipt)})
+          result (whole/click bad replies)]
+      (is (= [:outside-lean :invalid-conditions] ((juxt :kind :reason) (:record result))))
+      (is (= {} (:store result))))))
+
+(deftest resumed-with
+  ;; resumedWith and startIssue. A new list is never examined for a
+  ;; saved mission, even when its text or judges would fail the tests.
+  (let [i (assoc input :saved {"a" fitted})
+        plain (whole/click i replies)
+        decision (whole/decide i)]
+    (doseq [judged [local/judged-list (assoc local/judged-list :text-hash "bad")]]
+      (let [with-list (assoc i :conditions {"a" judged} :fact #(throw (ex-info "Unexpected fact" {:id %})))]
+        (with-redefs [lifecycle/list-issue (fn [& _] (throw (ex-info "Unexpected list test" {})))]
+          (is (= decision (whole/decide with-list)))
+          (is (= :already-saved (whole/start-issue with-list "a")))
+          (is (= (assoc-in plain [:record :trace :list-issue] :already-saved)
+                 (whole/click with-list replies))))))
+    (is (= :no-list (whole/start-issue i "a")))
+    ;; The current text can differ from the reading inside the save.
+    (let [changed (assoc-in fitted [:mission :rows 0 :hole :place :reading :content-sha256] "old")
+          latest (assoc i :saved {"a" changed} :conditions {"a" local/judged-list})]
+      (is (= :already-saved (whole/start-issue latest "a")))
+      (is (= changed (:before (whole/decide latest)))))))
+
+(deftest shared
+  ;; selectedFact, sameClick and shared. The callbacks may only receive a.
+  (let [seen (atom [])
+        callback (fn [kind value]
+                   (fn [id]
+                     (swap! seen conj [kind id])
+                     (when-not (= id "a") (throw (ex-info "Unexpected mission" {:id id})))
+                     value))
+        chosen (assoc input :fact (callback :fact "a") :conditions (callback :list nil))
+        other (assoc input :fact {"a" "a" "b" 42} :conditions {"b" local/judged-list})]
+    (is (= (whole/decide other) (whole/decide chosen)))
+    (is (= (whole/click other replies) (whole/click chosen replies)))
+    (is (= [[:list "a"] [:fact "a"] [:list "a"] [:fact "a"]] @seen))
+    (is (= (whole/store' other replies) (whole/store' chosen replies)))
+    (let [listed (assoc chosen :conditions (callback :list local/judged-list)
+                        :fact #(throw (ex-info "Unexpected fact" {:id %})))]
+      (is (= {"initial" #{0 1}} (get-in (whole/decide listed) [:before :mission :want-of]))))))
+
+(deftest listed-delivery
+  ;; listedDelivery. The passing fill supplies the two open facts only.
+  (let [pattern (assoc-in (pattern-for 0) [:square :then] #{0 1})
+        view (assoc local/view :text "Name required. Proof required. [x] Date recorded.")
+        i (assoc input :conditions {"a" local/judged-list} :fact nil :view (constantly view))
+        answer (fn [_ _ action]
+                 (case (first action)
+                   :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
+                   :type-hole [:typing pattern "Name" "review" :adequate #{}]
+                   :attempt-fill [:fill "Name" evidence []]))
+        result (round-trip (whole/click i answer))
+        trace (get-in result [:record :trace])
+        start (get-in trace [:moves 0 :before])
+        changed (assoc-in trace [:moves 0 :before :trail 0 1 :receipt] "changed")]
+    (is (= [local/fitting local/typing local/fill] (mapv :action (:moves trace))))
+    (is (= :delivered (:ending trace)))
+    (is (= #{0 1} (lifecycle/finish (:last trace))))
+    (is (= [[:conditions local/judged-list]] (:trail start)))
+    (is (= (:last trace) (get-in result [:store "a"])))
+    (is (nil? (:list-issue trace)))
+    (is (:valid? (whole/check i result)))
+    (is (:valid? (whole/check-trace 4 start view trace nil)))
+    (is (false? (:valid? (whole/check-trace 4 start view trace))))
+    (doseq [bad [changed (assoc trace :list-issue :wrong-text) (dissoc trace :list-issue)]]
+      (is (false? (:valid? (whole/check i (assoc-in result [:record :trace] bad)))))
+      (is (false? (:valid? (whole/check-trace 4 start view bad nil)))))
+    (is (false? (:valid? (whole/check (assoc i :conditions {"a" (assoc local/judged-list :receipt "other")})
+                                      result))))))
+
+(deftest conditions-are-not-typing-evidence
+  ;; WholeClickDelivered.pending reads the breadcrumb, not the quotation.
+  (doseq [s [fresh fitted typed]]
+    (is (= (whole/pending s)
+           (whole/pending (update s :trail #(into [[:conditions local/judged-list]] %)))))))

@@ -5,6 +5,7 @@
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-start-test :as fixture]))
 
@@ -1199,3 +1200,89 @@
     (is (= #{:unit :extra} (due wide) (click/finish done)))
     (is (= #{0 1} (due two)))
     (is (= #{0} (click/finish two)))))
+
+;; WholeClickStartingFact.Example.Conditions.list. The Lean uses Fin 3
+;; here, while the seat's live reader supplies the words as facts.
+(def judged-list
+  {:text-hash "hash" :lister "lister" :judge "reviewer" :receipt "list receipt"
+   :conditions [{:words "Name required." :place [0 14] :ticked false :fact 0}
+                {:words "Proof required." :place [15 30] :ticked false :fact 1}
+                {:words "[x] Date recorded." :place [31 49] :ticked true :fact 2}]})
+
+(def list-issues
+  [[:wrong-text (assoc judged-list :text-hash "other")]
+   [:unnamed-lister (assoc judged-list :lister "")]
+   [:unnamed-judge (assoc judged-list :judge "")]
+   [:same-seat (assoc judged-list :judge "lister")]
+   [:duplicate-fact (assoc-in judged-list [:conditions 2 :fact] 0)]
+   [:fewer-than-two-open (assoc-in judged-list [:conditions 1 :ticked] true)]])
+
+(deftest usable-and-read-list
+  ;; JudgedList.enough, readList and resumeOpen.
+  (let [input (first fixture/fixtures)
+        s (:saved (click/resume input nil nil judged-list))]
+    (is (nil? (click/list-issue judged-list "hash")))
+    (is (= #{0 1} (click/goals judged-list)))
+    (is (= {"initial" #{0 1}} (get-in s [:mission :want-of])))
+    (is (= #{} (click/finish s)))
+    (is (not (click/delivered s)))
+    (is (= [[:conditions judged-list]] (:trail s)))
+    (is (= s (edn/read-string (pr-str s))))
+    (is (= s (:saved (click/resume input :unused nil judged-list))))
+    (is (= typed (:saved (click/resume input nil typed judged-list))))
+    (is (= typed (:saved (click/resume input nil typed {:malformed true}))))
+    (is (= {:refusal [:missing-fact (:id input)]} (click/resume input nil nil nil)))
+    ;; Judgments of words and spans belong to the seats.
+    (is (nil? (click/list-issue (-> judged-list (assoc :receipt "")
+                                   (assoc-in [:conditions 0 :words] "")
+                                   (assoc-in [:conditions 0 :place] [999 1])
+                                   (assoc-in [:conditions 1 :place] [999 1])) "hash")))))
+
+(deftest issue-order
+  ;; Each issue alone and the pairs in JudgedList.issue. A duplicate
+  ;; between an open condition and a tick is still a duplicate.
+  (let [input (first fixture/fixtures)]
+    (doseq [[reason judged] list-issues]
+      (is (= reason (click/list-issue judged "hash")))
+      (is (= fresh (:saved (click/resume input :unit nil judged)))))
+    (doseq [[reason judged] [[:wrong-text (assoc judged-list :text-hash "other" :lister "")]
+                             [:unnamed-lister (assoc judged-list :lister "" :judge "")]
+                             [:unnamed-judge (assoc judged-list :judge "" :conditions [])]
+                             [:same-seat (assoc judged-list :judge "lister" :conditions [])]
+                             [:duplicate-fact (-> judged-list (assoc-in [:conditions 2 :fact] 0)
+                                                  (assoc-in [:conditions 1 :ticked] true))]
+                             [:fewer-than-two-open (update judged-list :conditions
+                                                          #(vector (first %) (last %)))]]]
+      (is (= reason (click/list-issue judged "hash"))))
+    (doseq [bad [false {} (dissoc judged-list :receipt) (assoc judged-list :extra true)
+                 (assoc judged-list :conditions nil)
+                 (update-in judged-list [:conditions 0] dissoc :fact)
+                 (assoc-in judged-list [:conditions 1 :ticked] 1)
+                 (assoc-in judged-list [:conditions 0 :place] [0])]]
+      (is (= :invalid-conditions (click/list-issue bad "hash")))
+      (is (= {:refusal :invalid-conditions} (click/resume input :unit nil bad))))))
+
+(deftest readers
+  ;; WholeClickStartingFact.readers. The narrow reader is outside
+  ;; this packet. Compare the other five and the fit readers directly.
+  (let [condition [:conditions judged-list]
+        row (get-in fresh [:mission :rows 0])
+        refused (:saved (click/click view fitted decline))
+        requested (:saved (click/click view fresh none-answer))
+        accepted (:saved (click/click view fitted accept))]
+    (is (= [] (split/mentioned condition)))
+    (doseq [s [fresh fitted refused requested accepted]]
+      (let [t (update s :trail #(into [condition] %))]
+        (is (= (click/judgments (:trail s)) (click/judgments (:trail t))))
+        (is (= (click/typing-belief s "initial") (click/typing-belief t "initial")))
+        (is (= (click/refused "initial" "hash" s) (click/refused "initial" "hash" t)))
+        (is (= (click/needs-write? "initial" "hash" (:trail s))
+               (click/needs-write? "initial" "hash" (:trail t))))
+        (is (= (mapcat split/mentioned (:trail s)) (mapcat split/mentioned (:trail t))))
+        (is (= (split/used {:saved s}) (split/used {:saved t})))
+        (is (= (click/answered "initial" "hash" s) (click/answered "initial" "hash" t)))
+        (is (= (click/askable? view s "initial" p) (click/askable? view t "initial" p)))
+        (is (= (click/fits-in-hand view s row) (click/fits-in-hand view t row)))
+        (is (= (click/held-fit? view s "initial" p "proposal")
+               (click/held-fit? view t "initial" p "proposal")))
+        (is (= (click/actions view s) (click/actions view t)))))))
