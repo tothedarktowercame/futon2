@@ -5,7 +5,7 @@
    The seats supply the judgments. LifecycleFirstFit checks the verdict
    and decides eligibility. Work and judgment supply a partial fill
    observation. The frame still owes the cost and must ground the commit
-   before asking a judge. The caller supplies the assumed rows and the
+   before asking a judge. LifecycleClick.assumed supplies the rows and the
    judge names them in LifecycleClick.VerdictOn.fill at 1a1bc4ca06.
 
    The separate fitRow functions implement LifecycleClick.VerdictOn.fit
@@ -154,13 +154,10 @@
 (def ^:private provisional-work-instructions
   "Work on a new branch in a worktree under /home/joe/worktrees/<repo>/. Commit there. Push nothing, merge nothing and do not edit the mission file. Reload or restart nothing that is running.\n")
 
-(defn- assumed-rows [rows ids]
-  (mapv (fn [id]
-          (let [row (first (filter #(= id (get-in % [:hole :id])) rows))
-                {:keys [kind statement]} (get-in row [:hole :typing])]
-            (when (and (#{:typed :filled} kind) (string? statement) (not (str/blank? statement)))
-              {:id id :statement statement})))
-        ids))
+(defn- assumed-rows [saved row]
+  (let [rows (get-in saved [:mission :rows])
+        statements (into {} (map (fn [r] [(get-in r [:hole :id]) (get-in r [:hole :typing :statement])])) rows)]
+    (mapv (fn [id] {:id id :statement (get statements id)}) (click/assumed saved row))))
 
 (defn- assumed-text [assumed]
   (when (seq assumed)
@@ -170,21 +167,18 @@
 
 (defn work-request
   "Ask about the saved row's statement when LifecycleClick.canFill holds.
-   The caller supplies the ordered ids from LifecycleClick.assumed."
-  [mission-id benefits titles text reading rows row-id assumed seat-id]
-  (let [row (first (filter #(= row-id (get-in % [:hole :id])) rows))
-        valid-ids? (and (vector? assumed) (every? string? assumed))
-        assumptions (when valid-ids? (assumed-rows rows assumed))
-        missing (when valid-ids? (.indexOf ^java.util.List assumptions nil))]
+   The question and the click use LifecycleClick.assumed on the same saved state."
+  [mission-id benefits titles text reading saved row-id seat-id]
+  (let [rows (get-in saved [:mission :rows])
+        row (first (filter #(= row-id (get-in % [:hole :id])) rows))]
     (cond
       (nil? row) {:refusal :unknown-row :row-id row-id}
       (not= :typed (get-in row [:hole :typing :kind])) {:refusal :not-typed :row-id row-id}
-      (not (click/can-fill? rows row row-id)) {:refusal :cannot-fill :row-id row-id}
+      (not (click/can-fill? saved row row-id)) {:refusal :cannot-fill :row-id row-id}
       (not (string? (get-in row [:hole :typing :statement]))) {:refusal :missing-statement :row-id row-id}
-      (not valid-ids?) {:refusal :invalid-assumed}
-      (not= -1 missing) {:refusal :unknown-assumed :id (nth assumed missing)}
       :else
-      (let [request (assoc (row-context mission-id benefits titles reading row)
+      (let [assumptions (assumed-rows saved row)
+            request (assoc (row-context mission-id benefits titles reading row)
                            :kind :work :to seat-id :text text :assumed assumptions)]
         (assoc request :prompt
                (str (context request)

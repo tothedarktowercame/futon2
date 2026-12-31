@@ -141,7 +141,7 @@
           :type-hole (do (vreset! phase :typing)
                          (ask-adequacy! input decision hole-row text options))
           :attempt-fill (let [request (seats/work-request (:id row) (:kind row) (:titles input)
-                                                          text reading rows row-id (:worker options))]
+                                                          text reading before row-id (:worker options))]
                           (vreset! phase :fill)
                           (ask-fill! options request)))))))
 

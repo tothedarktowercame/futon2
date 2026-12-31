@@ -33,13 +33,13 @@
 (defn- reply [agent report]
   (#'replies/job agent report))
 
-(defn- work-handler [typing hash {:keys [artifact value]}]
+(defn- work-handler [typing hash {:keys [artifact value assumed] :or {assumed []}}]
   (let [worker (case value
                  :timeout (assoc (reply "worker" {}) :state "running")
                  :not-done (reply "worker" {:text-sha256 hash :not-done "No source."})
                  (reply "worker" {:text-sha256 hash :artifact artifact :what "Work recorded."}))
         judge (reply "judge" {:text-sha256 hash :value (if (= value :unmetered) :passing-witness value)
-                              :evidence :external-judgment :receipt "note.md"})
+                              :evidence :external-judgment :receipt "note.md" :assumed assumed})
         measured? (#{:passing-witness :recorded-mismatch} value)
         work (if measured? (#'server/answered worker @#'server/codex20) worker)
         review (if measured? (#'server/answered judge @#'server/codex60) judge)
@@ -50,6 +50,14 @@
               (str/ends-with? path "/invoke/jobs"))
         (fill call)
         (typing call)))))
+
+(defn- work-sequence [typing hash fills]
+  (let [handlers (mapv #(work-handler typing hash %) fills)
+        index (atom -1)]
+    (fn [[method _ payload :as call]]
+      (when (and (= method "POST") (= "worker" (:agent-id payload)))
+        (swap! index inc))
+      ((nth handlers @index) call))))
 
 (defn- fit-handler [hash response]
   (let [votes (or (:votes response) [(or (:verdict response) :fits)])
@@ -104,7 +112,10 @@
                    (assoc-in [:pub :sources 0 1] pin)
                    (assoc-in [:roster 1 :pin] pin))
            typing (fit-handler hash judge-response)
-           handler (if fill (work-handler typing hash fill) typing)
+           handler (cond
+                     (vector? fill) (work-sequence typing hash fill)
+                     fill (work-handler typing hash fill)
+                     :else typing)
            reads (atom [])
            library (atom [])]
        (#'server/with-agency
@@ -197,6 +208,7 @@
            (is (= :done (:action (move-file ending 3 "next.edn"))))
            (is (= :filled (get-in after ["a" :mission :rows 0 :hole :typing :kind])))
            (is (= :low (get-in fill [:verdict 2 :cost])))
+           (is (= [] (get-in fill [:verdict 3]) (get-in after ["a" :trail 3 5])))
            (is (= 31985 (get-in (move-file ending 3 "seats.edn") [:record :step-cost :tokens])))
            (is (= entry/provisional (read-edn ending "provisional.edn")))
            (doseq [n [1 2 3]]
@@ -448,9 +460,9 @@
 
 (deftest measured-level-boundaries
   (doseq [[tokens level] [[60000 :low] [60001 :medium] [130000 :medium] [130001 :high]]]
-    (let [answer {:statement "Statement" :observation {:value :passing-witness}
+    (let [answer {:statement "Statement" :observation {:value :passing-witness} :assumed []
                   :record {:step-cost {:tokens tokens}}}]
-      (is (= [:fill "Statement" {:value :passing-witness :cost level}]
+      (is (= [:fill "Statement" {:value :passing-witness :cost level} []]
              (seats/fill-verdict answer 60000 130000)))))
   (is (nil? (seats/fill-verdict {:record {:step-cost {:unknown #{:author}}}} 60000 130000))))
 
@@ -982,7 +994,7 @@
   (let [page (fn [merged]
                (ending/page {:kind :delivered} nil
                             [{:record {:action [:attempt-fill "initial"] :before {:trail []}
-                                       :after {:trail []} :verdict [:fill "initial" {:value :passing-witness}]}
+                                       :after {:trail []} :verdict [:fill "initial" {:value :passing-witness} []]}
                               :artifact {:repo "r" :commit "abc" :branches ["work"] :changed ["f"]
                                          :merged merged}
                               :saved? true}]))
@@ -990,3 +1002,93 @@
     (is (str/includes? (page {:unknown :no-main-branch}) (str "The mission is delivered. " unsure)))
     (is (str/includes? (page false) "The mission is delivered on branch work, not merged."))
     (is (not-any? #(str/includes? (page %) unsure) [true false]))))
+
+;; NeedsExample.overlap, using the loopback fixture's own reading and
+;; mission id. The row statements come from LifecycleHoleRows.Apparatus.
+(defn- overlap [input]
+  (let [reading ((:text input) "a")
+        rows (mapv #(assoc-in % [:hole :place :reading] reading) @#'replies/apparatus-rows)]
+    (-> fixture/fresh
+        (assoc-in [:mission :rows] (assoc-in rows [0 :belief] 1/2))
+        (assoc-in [:mission :want-of] {"A1" #{0} "A5" #{2} "A9" #{0 1}}))))
+
+(defn- with-overlap [named test-fn]
+  (#'server/with-repo
+   (fn [repo]
+     (let [artifact (select-keys repo [:repo :commit])]
+       (with-click {:fill [{:artifact artifact :value :recorded-mismatch}
+                           {:artifact artifact :value :passing-witness :assumed named}]}
+         (fn [{:keys [options input calls]}]
+           (seed! options "a" (overlap input))
+           (let [ending (entry/click! (assoc options :length 3))]
+             (test-fn options ending (mapv #(get-in % [2 :prompt]) (posts calls))))))))))
+
+(deftest overlap-open-and-done-across-a-second-jvm
+  (with-overlap ["A1"]
+    (fn [options result prompts]
+      (let [failed (move-file result 1 "record.edn")
+            passed (move-file result 2 "record.edn")
+            pending (:after passed)
+            disk (get-in (#'disk/read-in-second-jvm (saved-dir options)) [:saved "a"])
+            page (slurp (io/file (:directory result) "ending.txt"))
+            observation (get-in passed [:verdict 2])
+            a1 [:attempt-fill "A1"]
+            view (:view (read-edn result "decision.edn"))
+            ;; overlapDone is a direct apply. The click chose to stop.
+            verdict [:fill @#'replies/a1-statement (assoc observation :hole-id "A1") []]
+            done (lifecycle/apply view disk a1 verdict)
+            last-page (ending/page {:kind :delivered :mission "a"} disk
+                                   [{:record {:action a1 :before disk :after done :verdict verdict}
+                                     :saved? true}])]
+        (is (= [:stop 2] ((juxt :kind :moves) result)))
+        (is (:valid? (read-edn result "run-check.edn")))
+        (is (= [a1 [:attempt-fill "A9"]] (mapv :action [failed passed])))
+        (is (= 1/10 (lifecycle/prior (:after failed) a1)))
+        (is (= (:after failed) (:before passed)))
+        (is (= [:fill @#'replies/a9-statement observation 1/2 9/10 ["A1"]]
+               (peek (:trail pending))))
+        (is (= :filled (get-in pending [:mission :rows 2 :hole :typing :kind])))
+        (is (= pending disk (get (saved options) "a")))
+        (is (= #{} (lifecycle/finish disk)))
+        (is (not (lifecycle/delivered disk)))
+        (is (= :stop (:selected (lifecycle/choose view disk))))
+        (is (= 4 (count prompts)))
+        (doseq [prompt (drop 2 prompts)]
+          (is (str/includes? prompt (str "A1: " @#'replies/a1-statement))))
+        (is (str/includes? page "It is done, and not counted yet: it takes the hole \"A1\" for granted, and that hole is not settled."))
+        (is (not (str/includes? page "now counts")))
+        (is (= #{0 1} (lifecycle/finish done)))
+        (is (lifecycle/delivered done))
+        (is (str/includes? last-page "The earlier work on the hole \"A9\" now counts."))
+        (is (not (str/includes? last-page "not counted yet")))))))
+
+(deftest wrong-assumptions-keep-the-judges-answer
+  (with-overlap ["A5"]
+    (fn [options result _]
+      (let [{:keys [before after verdict action]} (move-file result 2 "record.edn")
+            page (slurp (io/file (:directory result) "ending.txt"))]
+        (is (= [:attempt-fill "A9"] action))
+        (is (= ["A5"] (nth verdict 3)))
+        (is (= [:rejected action :invalid-fill verdict] (peek (:trail after))))
+        (is (= (:mission before) (:mission after)))
+        (is (= 1/2 (get-in after [:mission :rows 2 :belief])))
+        (is (= after (get (saved options) "a")))
+        (is (str/includes? page "the judge's answer did not fit the work: The judge was to name \"A1\" and named \"A5\"."))))))
+
+(deftest page-names-only-distinct-open-needs
+  (let [row (first (get-in fixture/typed [:mission :rows]))
+        a1 (assoc-in row [:hole :id] "A1")
+        a5 (assoc-in row [:hole :id] "A5")
+        a9 (assoc (assoc-in row [:hole :id] "A9") :needs ["A5" "A1" "A5"])
+        before (assoc fixture/fresh :mission (assoc (:mission fixture/fresh)
+                                                   :rows [a1 a5 a9] :want-of {"A1" #{0} "A5" #{1} "A9" #{2}}))
+        action [:attempt-fill "A9"]
+        verdict [:fill fixture/q (assoc fixture/evidence :hole-id "A9") ["A5" "A1" "A5"]]
+        after (lifecycle/apply {} before action verdict)
+        page (fn [state]
+               (ending/page {:kind :stop :mission "a"} before
+                            [{:record {:action action :before before :after state :verdict verdict}
+                              :saved? true}]))]
+    (is (str/includes? (page after) "takes the holes \"A5\", \"A1\" for granted"))
+    (is (str/includes? (page (assoc-in after [:mission :stated] #{1})) "takes the hole \"A1\" for granted"))
+    (is (not (str/includes? (page (assoc-in after [:mission :stated] #{2})) "not counted yet")))))

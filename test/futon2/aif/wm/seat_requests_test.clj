@@ -38,10 +38,13 @@
           :resolver {:kind :agent :identity "agent"}
           :typing {:kind :typed :statement exercise-statement}}
    :scope :in-scope :needs [] :belief 1/2})
+(defn- saved [rows]
+  {:mission {:rows rows :stated #{} :want-of {}} :trail []})
+
 (defn- ask-worker [rows id]
   (seats/work-request exercise-id [:single "R-K9"]
                       {"R-K9" "People who run the stack can read the current state on a page"}
-                      "Today's mission text" exercise-reading rows id [] "worker"))
+                      "Today's mission text" exercise-reading (saved rows) id "worker"))
 
 (def ^:private work-question (ask-worker [exercise-row] "initial"))
 (def ^:private artifact {:repo "/home/joe/code/futon2" :commit "0123456789abcdef0123456789abcdef01234567"})
@@ -56,7 +59,7 @@
                         [(assoc-in exercise-row [:hole :typing] {:kind :untyped}) :not-typed]
                         [(assoc-in exercise-row [:hole :typing :kind] :filled) :not-typed]
                         [(assoc exercise-row :scope :out-of-scope) :cannot-fill]]]
-    (is (not (click/can-fill? [row] row "initial")))
+    (is (not (click/can-fill? (saved [row]) row "initial")))
     (is (= {:refusal reason :row-id "initial"} (ask-worker [row] "initial"))))
   (is (= {:refusal :unknown-row :row-id "other"} (ask-worker [exercise-row] "other")))
   (is (= :missing-statement
@@ -151,7 +154,12 @@
     (let [report (assoc work-judgment :value value :evidence evidence)
           judgment (seats/read-work-judgment work-judge (job "judge" report))
           {:keys [statement observation] :as result} (seats/fill-observation work-answer judgment)
-          complete (assoc observation :cost :medium)]
+          complete (assoc observation :cost :medium)
+          verdict (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 60001)
+                                     60000 130000)
+          after (click/apply {} (saved [exercise-row]) [:attempt-fill "initial"] verdict)
+          row (get-in after [:mission :rows 0])
+          passed? (= :passing-witness value)]
       (is (= {:record {:work (:exchange work-answer) :judge (:exchange judgment)
                        :provisional #{:instrument}}
               :statement exercise-statement
@@ -162,9 +170,10 @@
               :missing #{:cost}}
              result))
       (is (nil? (seats/fill-verdict result 60000 130000)))
-      (is (= [:fill statement complete []]
-             (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 60001)
-                                 60000 130000))))))
+      (is (= [:fill statement complete []] verdict))
+      (is (= (if passed? :filled :typed) (get-in row [:hole :typing :kind])))
+      (is (= (if passed? 9/10 1/10) (:belief row)))
+      (is (= [[:fill statement complete 1/2 (:belief row) []]] (:trail after))))))
 
 ;; LifecycleHoleRows.Apparatus at 1a1bc4ca06, lines 42–60.
 (def ^:private apparatus-hash "b995a10f9dcbf06a32f78ced897834408b437ac823b9912ca74611d7a230afc7")
@@ -190,10 +199,10 @@
            :typing {:kind :typed :statement a9-statement}}
     :scope :in-scope :needs ["A1"] :belief 1/2}])
 
-(defn- ask-a9 [rows ids]
-  (seats/work-request "M-mission-apparatus" :none {} "" apparatus-reading rows "A9" ids "worker"))
+(defn- ask-a9 [rows]
+  (seats/work-request "M-mission-apparatus" :none {} "" apparatus-reading (saved rows) "A9" "worker"))
 
-(def ^:private a9-question (ask-a9 apparatus-rows ["A1"]))
+(def ^:private a9-question (ask-a9 apparatus-rows))
 (def ^:private a9-work (assoc work-report :text-sha256 apparatus-hash))
 (def ^:private a9-judgment (assoc work-judgment :text-sha256 apparatus-hash :assumed ["A1"]))
 
@@ -219,17 +228,20 @@
 
 (deftest assumed-statements-follow-the-given-order
   (let [words "First line.\n象 on the second line."
-        rows (assoc-in apparatus-rows [1 :hole :typing] {:kind :filled :statement words})
-        request (ask-a9 rows ["A5" "A1" "A5"])
+        rows (-> apparatus-rows
+                 (assoc-in [1 :scope] :in-scope)
+                 (assoc-in [1 :hole :typing] {:kind :filled :statement words})
+                 (assoc-in [1 :needs] ["A1"])
+                 (assoc-in [2 :needs] ["A5" "A1" "A5"]))
+        request (ask-a9 rows)
         answer (seats/read-work request (job "worker" a9-work))
         judge (seats/work-judge-request request answer "judge")
         lines (str "A5: " words "\nA1: " a1-statement "\nA5: " words "\n")]
     (is (= ["A5" "A1" "A5"] (mapv :id (:assumed request))))
     (is (str/includes? (:prompt request) lines))
     (is (str/includes? (:prompt judge) lines))
-    (is (= {:refusal :unknown-assumed :id "A5"} (ask-a9 apparatus-rows ["A1" "A5"])))
-    (is (= {:refusal :unknown-assumed :id "missing"} (ask-a9 rows ["missing"])))
-    (is (= {:refusal :invalid-assumed} (ask-a9 rows nil)))))
+    (is (= :cannot-fill (:refusal (ask-a9 (assoc-in rows [2 :needs] ["missing"])))))
+    (is (= :cannot-fill (:refusal (ask-a9 (assoc-in apparatus-rows [2 :needs] ["A5"])))))))
 
 (deftest the-judges-list-is-carried-verbatim
   ;; NeedsExample.savedReading names A1. wrongAssumptions belongs to

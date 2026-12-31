@@ -1,8 +1,8 @@
 (ns futon2.aif.wm.click-ending
   "The last page of a click in plain words: which mission was chosen, what each
    move did, and how the click ended (WholeClick.Ending). Every statement is
-   copied from the click's files. The page is outside Lean. Nothing is scored
-   or decided here."
+   drawn from the click's files. The page is outside Lean. It asks LifecycleClick
+   which rows are settled and scores or decides nothing."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -55,7 +55,39 @@
              :does-not "\nThe judge answered yes to all three questions, but said that it does not fit."
              :could-not-say "\nThe judge answered yes to all three questions, but could not say whether it fits.")))))
 
-(defn- entry-text [[tag value verdict answer posterior]]
+(defn- row-id [row]
+  (get-in row [:hole :id]))
+
+(defn- row-for [saved id]
+  (first (filter #(= id (row-id %)) (get-in saved [:mission :rows]))))
+
+(defn- pending-text [after id assumptions]
+  (when (and (seq assumptions) (not (lifecycle/settled? after (row-for after id))))
+    (let [open (remove #(lifecycle/settled? after (row-for after %)) (distinct assumptions))
+          one? (= 1 (count open))]
+      (when (seq open)
+        (str "\nIt is done, and not counted yet: it takes " (if one? "the hole " "the holes ")
+             (str/join ", " (map pr-str open)) " for granted, and "
+             (if one? "that hole is not settled." "those holes are not settled."))))))
+
+(defn- names-text [ids]
+  (if (seq ids) (str/join ", " (map pr-str ids)) "no holes"))
+
+(defn- assumption-error [before action answer]
+  (when (and (vector? answer) (= :fill (first answer)))
+    (let [expected (lifecycle/assumed before (row-for before (second action)))
+          named (nth answer 3 nil)]
+      (when (not= expected named)
+        (str "The judge was to name " (names-text expected) " and named " (names-text named) ".")))))
+
+(defn- newly-settled-text [before after]
+  (for [row (get-in before [:mission :rows])
+        :when (and (= :filled (get-in row [:hole :typing :kind]))
+                   (not (lifecycle/settled? before row))
+                   (lifecycle/settled? after (row-for after (row-id row))))]
+    (str "The earlier work on the hole " (pr-str (row-id row)) " now counts.")))
+
+(defn- entry-text [before after [tag value verdict answer posterior assumptions]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
                  (case verdict
@@ -72,7 +104,9 @@
     :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
-               " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior ".")
+               " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior "."
+               (when (= :passing-witness (:value verdict))
+                 (pending-text after (:hole-id verdict) assumptions)))
     :rejected (let [pattern (when (vector? answer) (get-in answer [1 :pattern 0]))]
                 (if (and (= :attempt-fill (first value)) (= :nothing answer))
                   ;; The Lean files a missing result under wrongAction. No
@@ -80,7 +114,10 @@
                   "The worker reported that the work was not done. No other seat was asked to judge it, and the hole is still unfilled."
                   (str (when pattern (str "Pattern " pattern ". "))
                        "The click refused the answer because "
-                       (get reasons verdict (pr-str verdict)) "."
+                       (if-let [difference (when (= :invalid-fill verdict)
+                                             (assumption-error before value answer))]
+                         (str "the judge's answer did not fit the work: " difference)
+                         (str (get reasons verdict (pr-str verdict)) "."))
                        (when (and (= :invalid-fit-judge verdict) (vector? answer) (= :fit (first answer)))
                          (judgment-text false (get-in answer [1 :judgment]))))))
     "No result is recorded."))
@@ -132,7 +169,8 @@
 (defn- move-text [n {:keys [record artifact not-done saved? next-choice]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) ".\n"
-         (str/join "\n" (map entry-text entries))
+         (str/join "\n" (concat (map (partial entry-text (:before record) (:after record)) entries)
+                                 (newly-settled-text (:before record) (:after record))))
          (when not-done
            (str "\nThe worker's reason: " not-done
                 "\nThis reason is kept in the click's files, not with the mission."))
