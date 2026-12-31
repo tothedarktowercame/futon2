@@ -5,6 +5,7 @@
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-fit-test :as fixture]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.plan-observation :as observation]
@@ -801,3 +802,68 @@
     (is (= 1/2 (adequate full) (adequate small)))
     (is (= 41/50 (adequate wrong)))
     (is (= 19/30 (choice/adequate 2/3)))))
+
+;; OmissionExample.startTwo and narrowTyping. A later fit has its own key.
+(def request-start (assoc-in ex/fresh [:mission :want-of "initial"] #{true false}))
+(def request-pattern
+  (assoc ex/p :square {:if #{} :however #{true} :because #{} :then #{true}}
+         :cite {true {:start-byte 0 :end-byte 14}}))
+(def request-fit [:fit [[request-pattern "proposal" click/fit-yes]]])
+(def request-fitted (:saved (click/click ex/view request-start request-fit)))
+(defn- declined [omitted]
+  (:saved (click/click ex/view request-fitted
+                       [:typing request-pattern "proposal" "receipt" :inadequate omitted])))
+
+(deftest request-chances
+  ;; freshRequestChance, freshPrediction and requestBounds. The other
+  ;; row's latest judgment and the fill scalar cannot move this request.
+  (let [refused (declined #{false})
+        change-belief #(assoc-in refused [:trail 1 1 :posterior-adequate] %)
+        other-entry (assoc-in (peek (:trail refused)) [1 :before :id] "other")
+        other (assoc request-start :trail [other-entry])
+        other-last (update refused :trail conj other-entry)
+        just-handed (assoc handed :squares #{0})]
+    (doseq [s [request-start other (assoc-in request-start [:mission :rows 0 :belief] 1/10)]]
+      (is (= 1/4 (choice/request-chance s "initial")))
+      (let [predict (choice/forecast ex/view s)]
+        (doseq [start [#{} #{true} #{false} #{true false}]
+                partial [observation/partial-start handed just-handed]]
+          (is (= (if (= partial just-handed)
+                   (merge-with + {start 3/4} {#{true false} 1/4})
+                   {start 1})
+                 (predict partial start))))))
+    (is (= 1/20 (choice/request-chance (change-belief -1) "initial")))
+    (is (= 9/20 (choice/request-chance (change-belief 2) "initial")))
+    ;; SituatedSplitRow.Example.nextRequest, request branch only.
+    (doseq [s [refused (declined #{}) other-last]]
+      (is (= 1/10 (click/typing-belief s "initial")))
+      (is (= 9/100 (choice/request-chance s "initial")))
+      (is (= {#{} 91/100 #{true false} 9/100}
+             (choice/predict ex/view s just-handed #{}))))))
+
+(deftest fit-after-refusal
+  ;; Known gap in chanceOf (V-LEAN-95). A fit in hand still uses added
+  ;; even after a refusal on the same row.
+  (let [alt (assoc request-pattern :pattern (:pattern ex/alt))
+        s (:saved (click/click ex/enlarged (declined #{false}) [:fit [[alt "proposal" click/fit-yes]]]))]
+    (is (= 9/100 (choice/request-chance s "initial")))
+    (is (= #{} (choice/requests ex/enlarged s)))
+    (is (= {#{} 3/4 #{true} 1/4}
+           (choice/predict ex/enlarged s (assoc handed :squares #{0}) #{})))))
+
+(deftest request-gap
+  ;; P-L23-31a calculated these differences, not a Lean theorem.
+  ;; The same price normalizer cancels from both G values. The difference
+  ;; is log 2 - H(.1) + 2(H(q) + q log 9), with q = .25 or .09.
+  (doseq [[s gap] [[request-start 2.591347] [(declined #{false}) 1.368640]]]
+    (let [result (choice/choose-mission ex/view s 4)
+          plans (by-plan result)
+          hand (:full-g (plans (plan-at 4)))
+          request (:full-g (plans (plan-at 4 0)))]
+      (is (= :valid (get-in result [:certificate :run])))
+      (is (close-to? (real/add-interval hand (real/negate-interval request)) gap))))
+  (let [s (declined #{false})
+        full (control-model ex/view s 4 #'choice/full-state)
+        small (choice/mission-model ex/view s 4)]
+    (compare-models full small)
+    (is (= (:selected (#'choice/decide full)) (:selected (choice/choose-mission ex/view s 4))))))

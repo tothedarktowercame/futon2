@@ -7,6 +7,8 @@
    belief 1/10 loses to stop and contributes nothing.
    Mission entries come from offered notes and requests, with no supplied
    catalogue. A request stands for finding, typing and filling its goal.
+   It uses the row's saved typing belief. A fit in hand still uses the
+   fresh chance, even after a refusal on that row (SituatedFitRow.chanceOf).
    SituatedSmallState.sameChoice is for the initial reading only. A click
    plans afresh at each move. After an adequate reading, repeating the
    square predicts 41/50 in the full model and 1/2 with a fresh draw.
@@ -217,6 +219,19 @@
   [entries index]
   (get-in entries [index :square :then]))
 
+(defn request-chance
+  "SituatedFitRow.requestChance. Bound the last typing belief for this
+   row and use the fresh fill prior."
+  [saved id]
+  (chance 1 (max 0 (min 1 (click/typing-belief saved id))) 1/2))
+
+(defn chance-of
+  "SituatedFitRow.chanceOf. A fit in hand retains the fresh chance."
+  [saved entry]
+  (if (= :request (:kind entry))
+    (request-chance saved (owner entry))
+    (added)))
+
 (defn- entry-names [entries]
   (mapv (fn [entry]
           {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
@@ -236,7 +251,8 @@
                      [[:row id] {:rate (rate saved id)
                                  :goal (get-in saved [:mission :want-of id] #{})}])
                    (for [index (:squares partial)]
-                     [[:square index] {:rate (added) :goal (yields entries index)}]))))))
+                     [[:square index] {:rate (chance-of saved (get entries index))
+                                       :goal (yields entries index)}]))))))
 
 (defn weight
   "SituatedHandOver.weight. The successful units pass and all others fail."
