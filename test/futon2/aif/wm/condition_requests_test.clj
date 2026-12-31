@@ -348,3 +348,54 @@
       (with-redefs [seats/read-reply (constantly verified)]
         (let [result (conditions/read-conditions-judgment (assoc question :to "other") reply)]
           (is (= "reviewer" (or (:judge result) (get-in result [:list :judge])))))))))
+
+(deftest the-return-question-preserves-the-first-question-and-the-judges-words
+  (let [reason "  The report needs limits.\n象  "
+        missed (assoc (passage "The report gives limits.") :reason reason)
+        result (review (assoc judgment :left-out [missed]))
+        again (conditions/conditions-again-request model-request listing result)
+        context (seats/mission-context model-request)
+        prompt (:prompt again)]
+    (is (= (dissoc model-request :prompt) (dissoc again :prompt)))
+    (is (str/starts-with? prompt (str context "A different seat judged your list.")))
+    (is (str/ends-with? prompt (subs (:prompt model-request) (count context))))
+    (doseq [[i words] (map-indexed vector passages)]
+      (is (str/includes? prompt (str "Passage " (inc i) ":\n" words "\n"))))
+    (doseq [phrase [(:reason repeat-strike) (:reason optional-strike) (:words missed) reason
+                    (str "Repeats:\n" (first passages)) "Give the whole list again, not only the changes."
+                    "Follow the file where you disagree with the judge."]]
+      (is (str/includes? prompt phrase)))
+    (is (= (:conditions listing)
+           (:conditions (conditions/read-conditions again (job (report again (mapv passage passages)))))))
+    (is (= again (conditions/conditions-again-request model-request
+                                                     (update-in listing [:exchange :request] dissoc :text)
+                                                     result)))))
+
+(deftest only-an-omission-on-this-list-can-go-back
+  (let [missed (assoc (passage "The report gives limits.") :reason "It can fail separately.")
+        result (review (assoc judgment :left-out [missed]))]
+    (doseq [[reason request list decision]
+            [[:not-left-out model-request listing (review judgment)]
+             [:not-left-out model-request listing (assoc result :left-out [])]
+             [:wrong-listing model-request (update listing :conditions pop) result]
+             [:wrong-lister model-request (assoc listing :lister "other") result]
+             [:wrong-lister (assoc model-request :to "other") listing result]
+             [:wrong-lister model-request listing (assoc-in result [:exchange :request :listing :lister] "other")]
+             [:text-hash (assoc model-request :text "new") listing result]
+             [:text-hash model-request (assoc listing :text-hash "other") result]
+             [:text-hash model-request listing (assoc-in result [:exchange :request :text] "other")]
+             [:wrong-request (assoc model-request :mission-id "other") listing result]
+             [:wrong-request model-request listing (assoc-in result [:exchange :request :mission-id] "other")]]]
+      (is (= {:refusal reason} (conditions/conditions-again-request request list decision))))))
+
+(deftest an-empty-list-can-be-returned-for-an-omission
+  (let [empty (conditions/read-conditions model-request
+                                          (job (assoc (report model-request []) :none "No criteria.")))
+        q (judge-question model-request empty "reviewer")
+        missed (assoc (passage "The report gives limits.") :reason "The report needs limits.")
+        reply (assoc judgment :strikes [] :left-out [missed])
+        decision (conditions/read-conditions-judgment q (review-job reply))
+        again (conditions/conditions-again-request model-request empty decision)]
+    (is (str/includes? (:prompt again) "You gave an empty list. Your reason:\nNo criteria."))
+    (is (str/includes? (:prompt again) "What the judge struck and why:\nNothing."))
+    (is (str/includes? (:prompt again) (:words missed)))))
