@@ -1,0 +1,273 @@
+(ns futon2.aif.wm.lifecycle-split
+  "LifecycleSplit. A Ledger is {:saved SavedOn :splits [Entry ...]}.
+   A Proposal holds :parent, :proposer, :assembly, :review and :parts.
+   The review and the votes are supplied together. A Part's bare vote
+   identifies neither its author nor the text judged. Only the parent
+   observation carries evidence. Work keeps the parts, and restored
+   reads one completed parent back without recursively restoring ancestors."
+  (:require [clojure.set :as set]
+            [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-first-step :as step]))
+
+(defn- rational-value? [x]
+  (or (integer? x) (ratio? x)))
+
+(defn- resolver? [r]
+  (or (= {:kind :operator} r)
+      (and (= #{:kind :identity} (set (keys r)))
+           (= :agent (:kind r)) (string? (:identity r)))))
+
+(defn- pin? [pin]
+  (and (map? pin) (= #{:path :sha256} (set (keys pin)))
+       (string? (:path pin)) (string? (:sha256 pin))))
+
+(defn- place? [{:keys [reading span] :as place}]
+  (and (map? place) (= #{:reading :span} (set (keys place)))
+       (map? reading) (= #{:source :content-sha256 :receipt} (set (keys reading)))
+       (pin? (:source reading)) (string? (:content-sha256 reading))
+       (or (string? (:receipt reading)) (pin? (:receipt reading)))
+       (vector? span) (= 2 (count span)) (every? nat-int? span)))
+
+(defn- row? [{:keys [hole scope needs belief] :as row}]
+  (let [{:keys [id place resolver typing]} hole]
+    (and (map? row) (= #{:hole :scope :needs :belief} (set (keys row)))
+         (#{:in-scope :set-aside} scope)
+         (or (nil? needs) (and (sequential? needs) (every? string? needs)))
+         (or (nil? belief) (rational-value? belief))
+         (map? hole) (= #{:id :place :resolver :typing} (set (keys hole)))
+         (string? id) (place? place)
+         (map? resolver) (resolver? resolver)
+         (case (:kind typing)
+           :untyped (= {:kind :untyped} typing)
+           (:typed :filled) (and (map? typing) (= #{:kind :statement} (set (keys typing)))
+                                 (string? (:statement typing)))
+           false))))
+
+(defn- vote [part]
+  (:vote part))
+
+(defn- part? [{:keys [id statement resolver goal share] :as part}]
+  (and (map? part) (= #{:id :statement :resolver :goal :share :vote} (set (keys part)))
+       (string? id) (string? statement) (map? resolver) (resolver? resolver)
+       (set? goal) (rational-value? share)
+       (contains? #{nil :adequate :inadequate} (vote part))))
+
+(defn proposal?
+  "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
+   A review has the same HoleObservation shape as a fill verdict."
+  [{:keys [parent proposer assembly review parts] :as p}]
+  (and (map? p) (= #{:parent :proposer :assembly :review :parts} (set (keys p)))
+       (row? parent) (string? proposer) (string? assembly)
+       (or (nil? review) (click/verdict? [:fill "" review]))
+       (sequential? parts) (every? part? parts)))
+
+(defn posterior
+  "Part.posterior, using TypingVerdict.asObservationValue."
+  [{:keys [share] :as part}]
+  (case (vote part)
+    nil share
+    :adequate (click/update share :passing-witness)
+    :inadequate (click/update share :recorded-mismatch)))
+
+(defn before "LifecycleSplit.before." [p]
+  (reduce *' 1 (map :share (:parts p))))
+
+(defn- posteriors [{:keys [review parts]}]
+  (mapv (if review posterior :share) parts))
+
+(defn after "LifecycleSplit.after. Without a review, votes have no effect." [p]
+  (reduce *' 1 (posteriors p)))
+
+(defn mentioned
+  "LifecycleSplit.mentioned. Include both sides of a rejected click."
+  [[kind entry verdict]]
+  (case kind
+    :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
+             (get-in entry [:observation :evidence :hole-id])]
+    :fill [(:hole-id verdict)]
+    :rejected (cond-> []
+                (vector? entry) (conj (second entry))
+                (vector? verdict) (conj (case (first verdict)
+                                          :fill (get-in verdict [2 :hole-id])
+                                          :typing (get-in verdict [1 :fit :row-id]))))))
+
+(defn- row-id [r] (get-in r [:hole :id]))
+
+(defn used
+  "LifecycleSplit.used. Rejected proposals also reserve their identifiers."
+  [{:keys [saved splits]}]
+  (vec (concat (map row-id (get-in saved [:mission :rows]))
+               (mapcat mentioned (:trail saved))
+               (mapcat (fn [{:keys [proposal]}]
+                         (cons (row-id (:parent proposal)) (map :id (:parts proposal))))
+                       splits))))
+
+(defn ancestor?
+  "LifecycleSplit.ancestor. Positive-length reachability through accepted edges."
+  [{:keys [splits]} from to]
+  (let [edges (reduce (fn [m {:keys [accepted proposal]}]
+                        (if accepted
+                          (update m (row-id (:parent proposal)) into (map :id (:parts proposal)))
+                          m))
+                      {} splits)]
+    (loop [pending (seq (edges from)) seen #{}]
+      (if-let [id (first pending)]
+        (cond
+          (= id to) true
+          (seen id) (recur (next pending) seen)
+          :else (recur (concat (edges id) (next pending)) (conj seen id)))
+        false))))
+
+(defn- goal [saved id]
+  (get-in saved [:mission :want-of id] #{}))
+
+(defn- part-failures
+  "Valid.parts. Compare whole goals, including those of set-aside rows."
+  [reserved current ancestors operator? {:keys [id statement share goal resolver]}]
+  (cond-> #{}
+    (empty? id) (conj :id)
+    (contains? reserved id) (conj :used)
+    (empty? statement) (conj :statement)
+    (neg? share) (conj :lower-bound)
+    (> share 1) (conj :upper-bound)
+    (empty? goal) (conj :goal)
+    (and operator? (not= :operator (:kind resolver))) (conj :resolver)
+    (contains? current goal) (conj :current-goal)
+    (contains? ancestors goal) (conj :ancestor-goal)))
+
+(defn- approval-failures
+  "LifecycleSplit.approved. JudgeIndependent covers the author and provenance."
+  [{:keys [review proposer parent parts]}]
+  (cond-> #{}
+    (nil? review) (conj :review)
+    (and review (not= proposer (:author review))) (conj :author)
+    (and review (empty? (:judge review))) (conj :judge)
+    (and review (not (step/independent? review))) (conj :independent)
+    (and review (not= (row-id parent) (:hole-id review))) (conj :hole-id)
+    (and review (not= (:instrument step/provisional) (:instrument review))) (conj :instrument)
+    (and review (not= :passing-witness (:value review))) (conj :value)
+    (not-every? #(= :adequate (vote %)) parts) (conj :votes)))
+
+(defn approved?
+  "LifecycleSplit.approved on a well-formed proposal."
+  [p]
+  (empty? (approval-failures p)))
+
+(defn- unique? [xs] (= (count xs) (count (set xs))))
+
+(defn eligibility
+  "LifecycleSplit.Valid and approved. :failed names the conditions, :parts
+   maps failing zero-based positions to their id and clauses. Strict growth
+   is a separate requirement of accepts."
+  [{:keys [saved splits] :as ledger} {:keys [parent proposer assembly parts] :as p}]
+  (if-not (proposal? p)
+    {:error :invalid-proposal}
+    (let [rows (get-in saved [:mission :rows])
+          id (row-id parent)
+          reserved (set (used ledger))
+          current (set (map #(goal saved (row-id %)) rows))
+          ancestors (set (for [{:keys [original proposal]} splits
+                               :let [old-id (row-id (:parent proposal))]
+                               :when (ancestor? ledger old-id id)]
+                           (goal original old-id)))
+          operator? (= :operator (get-in parent [:hole :resolver :kind]))
+          details (into {} (keep-indexed
+                            (fn [i part]
+                              (let [failed (part-failures reserved current ancestors operator? part)]
+                                (when (seq failed) [i {:id (:id part) :failed failed}])))
+                            parts))
+          approval (approval-failures p)
+          failed (cond-> approval
+                   (not (and (= :in-scope (:scope parent)) (some #{parent} rows))) (conj :available)
+                   (not= :typed (get-in parent [:hole :typing :kind])) (conj :typed)
+                   (not= (:belief parent) (before p)) (conj :prior)
+                   (empty? assembly) (conj :assembly)
+                   (empty? proposer) (conj :proposer)
+                   (not (unique? (map row-id rows))) (conj :unique)
+                   (< (count parts) 2) (conj :size)
+                   (not (unique? (map :id parts))) (conj :ids)
+                   (not (unique? (map :goal parts))) (conj :distinct)
+                   (seq details) (conj :parts)
+                   (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
+                   (conj :covers))]
+      {:failed failed :parts details :approval approval})))
+
+(defn accepts?
+  "LifecycleSplit.accepts and rise. Equality at either endpoint is insufficient."
+  [ledger p]
+  (and (= #{} (:failed (eligibility ledger p))) (< (before p) (after p))))
+
+(defn child
+  "LifecycleSplit.child. The inherited place is the parent's own."
+  [p {:keys [id resolver statement] :as part}]
+  {:hole {:id id :place (get-in p [:parent :hole :place]) :resolver resolver
+          :typing {:kind :typed :statement statement}}
+   :scope :in-scope :needs [] :belief (posterior part)})
+
+(defn- install
+  "LifecycleSplit.install, replace and goals. Keep the parent goal and every
+   unrelated goal. The children occupy the parent's original position."
+  [saved {:keys [parent parts] :as p}]
+  (let [id (row-id parent)
+        children (mapv #(child p %) parts)]
+    (-> saved
+        (update-in [:mission :rows]
+                   #(into [] (mapcat (fn [row] (if (= id (row-id row)) children [row]))) %))
+        (update-in [:mission :want-of] into (map (juxt :id :goal) parts)))))
+
+(defn split
+  "LifecycleSplit.split and rejected. A malformed Proposal leaves the ledger
+   intact. Every well-formed proposal adds one Entry, even on refusal."
+  [{:keys [saved] :as ledger} p]
+  (if-not (proposal? p)
+    (assoc ledger :error :invalid-proposal)
+    (let [accepted (accepts? ledger p)
+          entry {:original saved :proposal p :accepted accepted :posteriors (posteriors p)}]
+      (-> ledger
+          (assoc :saved (if accepted (install saved p) saved))
+          (update :splits conj entry)))))
+
+(defn belief
+  "LifecycleSplit.belief. Use the click's fill prior, including its fallback."
+  [saved p]
+  (reduce *' 1 (map #(click/prior saved [:attempt-fill (:id %)]) (:parts p))))
+
+(defn complete?
+  "LifecycleSplit.complete. Every direct part must have an in-scope filled row."
+  [saved p]
+  (let [filled (set (for [r (get-in saved [:mission :rows])
+                          :when (and (= :in-scope (:scope r))
+                                     (= :filled (get-in r [:hole :typing :kind])))]
+                      (row-id r)))]
+    (every? #(contains? filled (:id %)) (:parts p))))
+
+(defn parent-now
+  "LifecycleSplit.parentNow and filled_iff."
+  [saved {:keys [parent] :as p}]
+  (if (complete? saved p)
+    (cond-> (assoc parent :belief (belief saved p))
+      (= :typed (get-in parent [:hole :typing :kind])) (assoc-in [:hole :typing :kind] :filled))
+    parent))
+
+(defn restored
+  "LifecycleSplit.restored. Return a view with the completed parent first."
+  [saved p]
+  (if (complete? saved p)
+    (let [ids (set (map :id (:parts p)))]
+      (update-in saved [:mission :rows]
+                 #(into [(parent-now saved p)] (remove (comp ids row-id)) %)))
+    saved))
+
+(defn work
+  "LifecycleSplit.work and keepsRecord. Preserve the click's error or build
+   error alongside the unchanged ledger if the click cannot run."
+  [ledger verdict]
+  (let [result (click/click (:saved ledger) verdict)]
+    (if (:decision result)
+      (assoc ledger :saved (:saved result))
+      (merge ledger result))))
+
+(defn check
+  "Replay a split against the complete resulting ledger."
+  [ledger proposal result]
+  (and (proposal? proposal) (= (split ledger proposal) result)))
