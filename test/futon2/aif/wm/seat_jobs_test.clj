@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.seat-requests-test :as replies])
@@ -472,6 +473,28 @@
 
 (defn- measure-window [first-reply second-reply]
   (list-response [previous60 second-reply first-reply previous20]))
+
+(deftest a9-pass-carries-a1-through-the-loopback-server
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [question @#'replies/a9-question
+            worker (answered (job "worker" (assoc @#'replies/a9-work :artifact {:repo repo :commit commit})) codex20)
+            judge (answered (job "judge" @#'replies/a9-judgment) codex60)]
+        (with-agency (with-window (work-agency worker judge) (measure-window worker judge))
+          (fn [base calls]
+            (let [result (jobs/fill! question "judge" base 3000 1500 5)
+                  verdict (seats/fill-verdict result 60000 130000)
+                  prompts (mapv #(get-in % [2 :prompt]) (filter #(= "POST" (first %)) @calls))]
+              (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))
+              (is (= 2 (count prompts)))
+              (doseq [prompt prompts]
+                (is (str/includes? prompt (str "A1: " @#'replies/a1-statement))))
+              (is (= ["A1"] (:assumed result)))
+              (is (= [:fill @#'replies/a9-statement
+                      {:hole-id "A9" :instrument (:instrument step/provisional)
+                       :value :passing-witness :artifact-revision commit
+                       :author "worker" :judge "judge" :evidence [:external-judgment "note.md"]
+                       :cost :low} ["A1"]] verdict)))))))))
 
 (deftest fill-measures-without-making-a-verdict
   (with-repo

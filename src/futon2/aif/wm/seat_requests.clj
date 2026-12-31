@@ -5,7 +5,8 @@
    The seats supply the judgments. LifecycleFirstFit checks the verdict
    and decides eligibility. Work and judgment supply a partial fill
    observation. The frame still owes the cost and must ground the commit
-   before asking a judge.
+   before asking a judge. The caller supplies the assumed rows and the
+   judge names them in LifecycleClick.VerdictOn.fill at 1a1bc4ca06.
 
    The separate fitRow functions implement LifecycleClick.VerdictOn.fit
    and noneFits at f081619236. They only construct requests and read replies.
@@ -153,20 +154,41 @@
 (def ^:private provisional-work-instructions
   "Work on a new branch in a worktree under /home/joe/worktrees/<repo>/. Commit there. Push nothing, merge nothing and do not edit the mission file. Reload or restart nothing that is running.\n")
 
+(defn- assumed-rows [rows ids]
+  (mapv (fn [id]
+          (let [row (first (filter #(= id (get-in % [:hole :id])) rows))
+                {:keys [kind statement]} (get-in row [:hole :typing])]
+            (when (and (#{:typed :filled} kind) (string? statement) (not (str/blank? statement)))
+              {:id id :statement statement})))
+        ids))
+
+(defn- assumed-text [assumed]
+  (when (seq assumed)
+    (str "This work may take the following for granted. Their work is not counted as done yet:\n"
+         (str/join "\n" (map (fn [{:keys [id statement]}] (str id ": " statement)) assumed))
+         "\n")))
+
 (defn work-request
-  "Ask about the saved row's statement only when LifecycleClick.canFill holds."
-  [mission-id benefits titles text reading rows row-id seat-id]
-  (let [row (first (filter #(= row-id (get-in % [:hole :id])) rows))]
+  "Ask about the saved row's statement when LifecycleClick.canFill holds.
+   The caller supplies the ordered ids from LifecycleClick.assumed."
+  [mission-id benefits titles text reading rows row-id assumed seat-id]
+  (let [row (first (filter #(= row-id (get-in % [:hole :id])) rows))
+        valid-ids? (and (vector? assumed) (every? string? assumed))
+        assumptions (when valid-ids? (assumed-rows rows assumed))
+        missing (when valid-ids? (.indexOf ^java.util.List assumptions nil))]
     (cond
       (nil? row) {:refusal :unknown-row :row-id row-id}
       (not= :typed (get-in row [:hole :typing :kind])) {:refusal :not-typed :row-id row-id}
       (not (click/can-fill? rows row row-id)) {:refusal :cannot-fill :row-id row-id}
       (not (string? (get-in row [:hole :typing :statement]))) {:refusal :missing-statement :row-id row-id}
+      (not valid-ids?) {:refusal :invalid-assumed}
+      (not= -1 missing) {:refusal :unknown-assumed :id (nth assumed missing)}
       :else
       (let [request (assoc (row-context mission-id benefits titles reading row)
-                           :kind :work :to seat-id :text text)]
+                           :kind :work :to seat-id :text text :assumed assumptions)]
         (assoc request :prompt
                (str (context request)
+                    (assumed-text assumptions)
                     "Do the work this statement calls for. Another seat will judge your commit "
                     "against the statement. It sees the commit, with its message, and not your reply here.\n"
                     "Not done, and why, is as good an answer as a commit.\n"
@@ -213,7 +235,7 @@
               (assoc checked :kind :work)))))
 
 (defn- judgment-subject [request work]
-  (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing])
+  (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing :assumed])
          :artifact (get-in work [:report :artifact])))
 
 (defn work-judge-request
@@ -225,10 +247,12 @@
     (= :not-done (:kind work)) {:refusal :not-done}
     (not= :work (:kind work)) {:refusal :no-work}
     :else
-    (let [{:keys [artifact] :as subject} (judgment-subject request work)]
+    (let [{:keys [artifact assumed] :as subject} (judgment-subject request work)]
       (assoc subject :kind :work-judge :to seat-id
              :prompt
              (str (context subject)
+                  (assumed-text assumed)
+                  (when (seq assumed) "Judge the work as if they were done.\n")
                   "Repository: " (:repo artifact) "\nCommit: " (:commit artifact) "\n"
                   "Inspect the revision itself with git show, never the checkout. "
                   "To run it, use a copy of that revision in a scratch directory under /tmp, "
@@ -243,16 +267,21 @@
                   ":value :passing-witness or :recorded-mismatch\n"
                   ":evidence :external-judgment if you read and reasoned about the work, "
                   "or :independent-replay if you ran it again yourself\n"
-                  ":receipt the path of your note, a nonblank string")))))
+                  ":receipt the path of your note, a nonblank string\n"
+                  ":assumed the ids of the holes you were told to take for granted, in the order listed, "
+                  "as a vector of strings; [] if none were listed")))))
 
 (defn read-work-judgment
-  "Read the judge's answer and the origin of its evidence."
+  "Keep the judge's list in order. Only LifecycleClick.apply compares it
+   with the assumptions for the row."
   [request reply]
   (let [response (read-reply request reply)
         {:keys [report refusal] :as checked}
-        (checked-report request response #{:text-sha256 :value :evidence :receipt})]
+        (checked-report request response #{:text-sha256 :value :evidence :receipt :assumed})]
     (cond
       refusal checked
+      (not (and (vector? (:assumed report)) (every? string? (:assumed report))))
+      (assoc checked :refusal :invalid-assumed)
       (not (#{:passing-witness :recorded-mismatch} (:value report)))
       (assoc checked :refusal :invalid-value)
       (not (#{:external-judgment :independent-replay} (:evidence report)))
@@ -281,6 +310,7 @@
       :else
       {:record {:work worker :judge judge :provisional #{:instrument}}
        :statement (get-in request [:typing :statement])
+       :assumed (:assumed report)
        :observation {:hole-id (:row-id request)
                      :instrument (:instrument step/provisional)
                      :value (:value report)
@@ -292,12 +322,13 @@
 (defn fill-verdict
   "Add the measured step cost to a complete fill observation. Only a
    measured total can supply a level. The limits belong to the caller."
-  [{:keys [statement observation record]} low medium]
+  [{:keys [statement observation assumed record]} low medium]
   (when-let [tokens (get-in record [:step-cost :tokens])]
     [:fill statement (assoc observation :cost (cond
                                                  (<= tokens low) :low
                                                  (<= tokens medium) :medium
-                                                 :else :high))]))
+                                                 :else :high))
+     assumed]))
 
 (defn fits-request
   "Ask for every fit of this row. Answered hashes include accepted fits
