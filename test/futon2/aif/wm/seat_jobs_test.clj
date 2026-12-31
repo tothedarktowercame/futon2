@@ -226,7 +226,9 @@
   (jobs/fill! work-question "judge" base 3000 1500 5))
 
 (defn- grounded-work [reply branches]
-  (assoc-in (seats/read-work work-question reply) [:exchange :branches] branches))
+  (let [work (seats/read-work work-question reply)]
+    (update work :exchange assoc :branches branches :artifact (get-in work [:report :artifact])
+            :changed [] :merged (boolean (seq branches)))))
 
 (defn- unmeasured [reply]
   {:job-id (:job-id reply) :unknown :no-usage})
@@ -303,7 +305,7 @@
     (fn [{:keys [repo commit]}]
       (spit (str repo "/.git/refs/heads/broken") "not a sha\n")
       (is (str/includes? (:err (shell/sh "git" "-C" repo "for-each-ref" "refs/heads")) "broken"))
-      (is (= {:branches ["main" "review/first"]}
+      (is (= {:branches ["main" "review/first"] :changed [] :merged true}
              (jobs/read-commit {:repo repo :commit commit}))))))
 
 (deftest git-errors-and-hangs-stop-before-judgment
@@ -721,3 +723,83 @@
             (is (= {:refusal reason} refused))
             (is (= refused (jobs/adequacy! refused base 2000 5)))))
         (is (empty? @calls))))))
+
+(deftest branch-diff-and-ancestry-follow-the-common-repository
+  (with-repo
+    (fn [{:keys [repo]}]
+      (let [primary (str repo "/futon2")
+            linked (str repo "/worker")
+            inside ["generic/src/futon2/a.clj" "src/futon2/aif/wm/b.clj"]
+            files (into inside ["generic/src/futon2x/a.clj" "src/futon2/aif/wm-old/b.clj"
+                                "test/other.clj" "two\nlines"])]
+        (.mkdir (java.io.File. primary))
+        (git! primary "init" "-b" "main")
+        (git! primary "commit" "--allow-empty" "-m" "Base")
+        (git! primary "worktree" "add" "-b" "worker" "--" linked "main")
+        (doseq [path files]
+          (let [file (java.io.File. linked path)]
+            (.mkdirs (.getParentFile file))
+            (spit file "New work.")))
+        (git! linked "add" "--" ".")
+        (git! linked "commit" "-m" "Work on a linked branch")
+        (let [sha (git! linked "rev-parse" "HEAD")
+              read-location #(jobs/read-commit {:repo % :commit sha})]
+          (git! primary "branch" "also" sha)
+          (doseq [dir [primary linked]]
+            (is (= {:branches ["also" "worker"] :changed (vec (sort files))
+                    :closed-set inside :merged false}
+                   (read-location dir))))
+          (git! primary "branch" "-m" "main" "master")
+          (is (false? (:merged (read-location linked))))
+          (git! primary "update-ref" "refs/heads/master" sha)
+          (is (= {:branches ["also" "master" "worker"] :changed [] :closed-set [] :merged true}
+                 (read-location linked))))))))
+
+(deftest no-main-is-unknown-not-an-empty-diff
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (git! repo "branch" "-m" "main" "release")
+      (let [unknown {:unknown :no-main-branch}]
+        (is (= {:branches ["release" "review/first"] :changed unknown :merged unknown}
+               (jobs/read-commit {:repo repo :commit commit})))))))
+
+(deftest failed-location-checks-keep-the-commit-and-ask-the-judge
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [start @#'jobs/start-git
+            reply (work-reply repo commit)]
+        (doseq [[operation command reason] [["merge-base" ["false"] :git-error]
+                                            ["diff" ["false"] :git-error]
+                                            ["merge-base" ["sleep" "2"] :git-timeout]]]
+          (with-agency (work-agency reply judge-answer)
+            (fn [base calls]
+              (with-redefs [jobs/git-timeout-ms 200
+                            jobs/start-git (fn [repo args]
+                                             (if (= operation (first args))
+                                               (.start (ProcessBuilder. ^java.util.List command))
+                                               (start repo args)))]
+                (let [result (fill base)
+                      work (get-in result [:record :work])]
+                  (is (= commit (get-in work [:artifact :commit])))
+                  (is (= ["main" "review/first"] (:branches work)))
+                  (is (= {:unknown reason} (:changed work) (:merged work)))
+                  (is (= commit (get-in result [:observation :artifact-revision])))
+                  (is (= ["POST" "GET" "POST" "GET"] (mapv first @calls))))))))))))
+
+(deftest a-file-moved-out-of-the-closed-set-is-still-named
+  ;; With rename detection git would name only the new place.
+  (with-repo
+    (fn [{:keys [repo]}]
+      (let [primary (str repo "/futon2")
+            old "src/futon2/aif/wm/step.clj"
+            source (java.io.File. primary old)]
+        (.mkdirs (.getParentFile source))
+        (spit source "One line.\nAnother line.\n")
+        (git! primary "init" "-b" "main")
+        (git! primary "add" "--" ".")
+        (git! primary "commit" "-m" "Base")
+        (git! primary "switch" "-c" "worker")
+        (git! primary "mv" old "step.clj")
+        (git! primary "commit" "-m" "Move a file out")
+        (is (= {:branches ["worker"] :changed [old "step.clj"] :closed-set [old] :merged false}
+               (jobs/read-commit {:repo primary :commit (git! primary "rev-parse" "HEAD")})))))))

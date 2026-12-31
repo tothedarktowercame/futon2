@@ -173,6 +173,7 @@
            (is (= 2 @runs))
            (is (:valid? (read-edn ending "layer-1-check.edn")))
            (is (= [[(:paths options) {"e" other}]] @reads))
+           (is (= 0 (:ties ending)))
            (is (= [:delivered 3 "a.edn"] ((juxt :kind :moves :saved) ending)))
            (is (= ending (read-edn ending "ending.edn")))
            (is (= {:valid? true :failures #{}} (read-edn ending "run-check.edn")))
@@ -358,7 +359,7 @@
         (with-redefs [catalogue/read-library (fn [_] (throw failure))]
           (is (identical? failure (try (entry/click! options) (catch Exception e e))))
           (let [dir (first (.listFiles (io/file (:root options) "clicks")))]
-            (is (= {:kind :exception :step :catalogue :directory (str dir)
+            (is (= {:kind :exception :step :catalogue :directory (str dir) :ties 0
                     :class "clojure.lang.ExceptionInfo" :message "read failed"}
                    (read-edn {:directory dir} "ending.edn")))
             (is (empty? @calls))))))))
@@ -524,6 +525,8 @@
         (is (= (get-in (move-file ending 2 "record.edn") [:after]) (get (saved options) "a")))
         (is (not (.exists (io/file (:directory ending) "moves/3/record.edn"))))))))
 
+(declare says?)
+
 (deftest unknown-cost-preserves-the-commit-without-a-verdict
   (with-run :unmetered
     (fn [{:keys [options commit]}]
@@ -532,6 +535,9 @@
         (is (= {:author :no-usage :judge :no-usage} (:unknown ending)))
         (is (= commit (:commit ending)))
         (is (= ["main" "review/first"] (:branches ending)))
+        (is (true? (:merged ending)))
+        (says? ending "The work is on branches main, review/first. 0 files changed."
+               "Already merged at the time of the check.")
         (is (= :typed (get-in (saved options) ["a" :mission :rows 0 :hole :typing :kind])))
         (is (= 2 (count (get-in (saved options) ["a" :trail]))))
         (is (not (.exists (io/file (:directory ending) "moves/3/record.edn"))))))))
@@ -643,7 +649,9 @@
     (fn [{:keys [options commit]}]
       (let [ending (entry/click! (dissoc options :length))]
         (says? ending "is now the hole's statement." "to match the statement, and the hole is filled."
-               (str "Commit judged: " commit) "The mission is delivered")
+               (str "Commit judged: " commit) "The mission is delivered."
+               "The work is on branches main, review/first. 0 files changed."
+               "Already merged at the time of the check." "No hole in it needs more work.")
         (is (not (str/includes? (ending-page ending) "None of its holes changed"))))))
   (with-run :recorded-mismatch
     (fn [{:keys [options]}]
@@ -704,8 +712,36 @@
         (is (= #{[:type-hole "initial" ["press" "press-v1"]]
                  [:type-hole "initial" ["other" "other-v1"]]} (:tied choice)))
         (is (= [:type-hole "initial" ["press" "press-v1"]] (:selected choice)))
-        (says? ending "The next choice was a tie between press, other."
-               "The first in order was taken: press.")))))
+        (is (= :planned-length (:kind ending)))
+        (is (= 1 (:ties ending) (:ties (read-edn ending "ending.edn"))))
+        (says? ending "The next choice was tied, taken in listed order: press, other.")))))
+
+(deftest the-first-choice-counts-on-resume
+  (with-click {:votes [:fits :fits]}
+    (fn [{:keys [options]}]
+      (entry/click! options)
+      (let [ending (entry/click! options)
+            first-choice (:decision (read-edn ending "decision.edn"))]
+        (is (= 2 (count (:tied first-choice))))
+        (is (= 1 (:ties ending) (:ties (read-edn ending "ending.edn"))))
+        (says? ending "The first choice was tied, taken in listed order: press, other.")))))
+
+(deftest interruption-after-a-tied-choice-keeps-the-count
+  (with-click {:votes [:fits :fits]}
+    (fn [{:keys [options]}]
+      (with-redefs [jobs/adequacy! (fn [& _] (throw (Error. "interrupted")))]
+        (is (thrown? Error (entry/click! (assoc options :length 2)))))
+      (let [dir (first (.listFiles (io/file (:root options) "clicks")))
+            result (read-edn {:directory dir} "ending.edn")]
+        (is (= [:exception 1] ((juxt :kind :ties) result)))))))
+
+(deftest tie-uses-the-listed-order
+  (let [actions (mapv #(vector :type-hole "initial" [% "v1"]) ["z" "b" "a"])
+        choice {:actions (mapv #(hash-map :action %) actions)
+                :selected (first actions) :tied (set actions)}
+        page (ending/page {:kind :planned-length :length 0 :action (first actions)
+                           :initial-choice choice} nil [])]
+    (is (str/includes? page "The first choice was tied, taken in listed order: z, b, a."))))
 
 (deftest a-fit-that-denies-its-own-grounds-is-never-typed
   ;; EligibleIndex needs JointFit. The saved note drops the judge's three answers.
@@ -746,7 +782,8 @@
 
 (deftest every-refusal-and-unsure-fit-is-readable
   (let [reasons [:wrong-action :outside-library :no-usable-pattern :wrong-row
-                 :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit]
+                 :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit
+                 :invalid-judge]
         trail (into [[:fitted {:pattern ["press" "v1"]} :could-not-say]]
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
                     (conj reasons :future-reason))
@@ -755,7 +792,7 @@
                           nil [{:record record :saved? true}])]
     (is (str/includes? page "could not say whether it fits"))
     (is (str/includes? page ":future-reason"))
-    (is (= 10 (count (re-seq #"The click refused the answer" page))))
+    (is (= 11 (count (re-seq #"The click refused the answer" page))))
     (doseq [reason reasons] (is (not (str/includes? page (str reason)))))))
 
 (deftest custom-library-supplies-the-view-and-the-fitter
@@ -782,3 +819,63 @@
                                          (get-in move [:after :trail 0 2])]))
               (is (str/includes? (get-in (first (posts calls)) [2 :prompt])
                                  (str "Pattern library: " root))))))))))
+
+(deftest page-names-unmerged-work-and-its-closed-files
+  (#'server/with-repo
+   (fn [{:keys [repo]}]
+     (let [primary (str repo "/futon2")
+           file "src/futon2/aif/wm/example.clj"
+           git #'server/git!]
+       (.mkdir (io/file primary))
+       (git primary "init" "-b" "main")
+       (git primary "commit" "--allow-empty" "-m" "Base")
+       (git primary "switch" "-c" "work")
+       (.mkdirs (.getParentFile (io/file primary file)))
+       (spit (io/file primary file) "New code.")
+       (spit (io/file primary "notes") "Outside.")
+       (git primary "add" "--" ".")
+       (git primary "commit" "-m" "Work")
+       (let [artifact {:repo primary :commit (git primary "rev-parse" "HEAD")}]
+         (doseq [value [:passing-witness :unmetered]]
+           (with-click {:fill {:artifact artifact :value value}}
+             (fn [{:keys [options]}]
+               (let [ending (entry/click! (dissoc options :length))
+                     work (get-in (move-file ending 3 "seats.edn") [:record :work])]
+                 (is (= {:branches ["work"] :changed ["notes" file] :merged false :closed-set [file]}
+                        (select-keys work [:branches :changed :merged :closed-set])))
+                 (says? ending "The work is on branch work. 2 files changed."
+                        "Not merged at the time of the check."
+                        (str "This work changes the War Machine's own code: " file "."))
+                 (if (= :passing-witness value)
+                   (do (is (= :delivered (:kind ending)))
+                       (says? ending "The mission is delivered on branch work, not merged."
+                              "No hole in it needs more work."))
+                   (is (= :unknown-cost (:kind ending)))))))))))))
+
+(deftest page-distinguishes-no-branch-from-unknown
+  (let [unknown {:unknown :git-timeout}
+        page (fn [fields]
+               (ending/page (merge {:kind :no-verdict :refusal :deadline :commit "abc"} fields)
+                            nil []))]
+    (is (str/includes? (page {:branches [] :changed ["f"] :merged false})
+                       "The work is on no local branch. 1 file changed. Not merged"))
+    (let [text (page {:branches unknown :changed unknown :merged unknown :closed-set unknown})]
+      (doseq [phrase ["branches could not be determined"
+                      "The number of files changed could not be determined."
+                      "Whether it was merged could not be determined."
+                      "Whether this work changes the War Machine's own code could not be determined."]]
+        (is (str/includes? text phrase)))
+      (is (not (str/includes? text "0 files changed"))))))
+
+(deftest a-delivery-does-not-hide-that-its-merge-is-unknown
+  (let [page (fn [merged]
+               (ending/page {:kind :delivered} nil
+                            [{:record {:action [:attempt-fill "initial"] :before {:trail []}
+                                       :after {:trail []} :verdict [:fill "initial" {:value :passing-witness}]}
+                              :artifact {:repo "r" :commit "abc" :branches ["work"] :changed ["f"]
+                                         :merged merged}
+                              :saved? true}]))
+        unsure "Whether all its work is merged could not be determined."]
+    (is (str/includes? (page {:unknown :no-main-branch}) (str "The mission is delivered. " unsure)))
+    (is (str/includes? (page false) "The mission is delivered on branch work, not merged."))
+    (is (not-any? #(str/includes? (page %) unsure) [true false]))))
