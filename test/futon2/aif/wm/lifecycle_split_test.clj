@@ -414,6 +414,157 @@
       (is (apply distinct? ids))
       (is (= (second (rows passed)) (last (rows nested)))))))
 
+;; LifecycleNestedSplit.Nested.root, start, outer and inner.
+(def nested-start (assoc-in initial [:saved :mission :want-of "initial"] #{0 1 2}))
+(def nested-a (part "A" "A" #{0 1} 1/10))
+(def nested-b (part "B" "B" #{2} 1/10))
+(def nested-x (part "X" "X" #{0} 3/4))
+(def nested-y (part "Y" "Y" #{1} 2/3))
+(def outer-plan {:parent whole :proposer "author" :assembly "Combine the facts"
+                 :review (ballot "initial" "Combine the facts" :adequate)
+                 :parts [nested-a nested-b]})
+(def nested-a-row (-> whole (assoc :belief 1/2)
+                      (assoc-in [:hole :id] "A")
+                      (assoc-in [:hole :typing :statement] "A")))
+(def nested-b-row (-> nested-a-row (assoc-in [:hole :id] "B")
+                      (assoc-in [:hole :typing :statement] "B")))
+(def inner-plan (assoc outer-plan :parent nested-a-row
+                       :review (ballot "A" "Combine the facts" :adequate)
+                       :parts [nested-x nested-y]))
+
+(defn- parent-prior [saved id]
+  (click/prior saved [:attempt-fill id]))
+
+(defn- check-entry [ledger n id expected filled?]
+  ;; read_filled_iff and product. The suffix after n supplies the parts.
+  (let [entry (nth (:splits ledger) n)
+        before (split/at-entry ledger n)
+        view (split/roll entry before)
+        parent (first (get-in view [:mission :rows]))]
+    (is (= id (get-in parent [:hole :id])))
+    (is (= filled? (fit/filled? parent) (split/complete? before (:proposal entry))))
+    (is (= expected (:belief parent) (parent-prior view id)
+           (split/belief before (:proposal entry))))
+    (is (= view (split/read-all (update ledger :splits #(drop n %)))))
+    (is (= (:trail (:saved ledger)) (:trail view)))))
+
+(deftest nested-readings
+  ;; Nested.first, oneRows, second, rows, choices, scores, order, stages
+  ;; and parentsFilled. Every decision is from the active click trial.
+  (let [one (split/split nested-start outer-plan)
+        two (split/split one inner-plan)
+        saved (:saved two)
+        d1 (click/choose saved)
+        first-click (split/work two (pass nested-y))
+        d2 (click/choose (:saved first-click))
+        second-click (split/work first-click (pass nested-x))
+        d3 (click/choose (:saved second-click))
+        end-step (split/work second-click (pass nested-b))
+        first-scores (fixture/by-action d1)
+        ;; Nested.sx and sy, evaluated from the two closed forms.
+        sx 1.4414146593340798
+        sy 1.4350717194441036]
+    (is (split/accepts? nested-start outer-plan))
+    (is (split/accepts? one inner-plan))
+    (is (= [true true] (mapv :accepted (:splits two))))
+    (is (= [nested-a-row nested-b-row] (get-in one [:saved :mission :rows])))
+    (is (= {"initial" #{0 1 2} "A" #{0 1} "B" #{2}} (get-in one [:saved :mission :want-of])))
+    (is (= [["X" "X" 27/28] ["Y" "Y" 18/19] ["B" "B" 1/2]]
+           (mapv #(vector (get-in % [:hole :id]) (get-in % [:hole :typing :statement]) (:belief %))
+                 (get-in saved [:mission :rows]))))
+    (is (= {"initial" #{0 1 2} "A" #{0 1} "B" #{2} "X" #{0} "Y" #{1}}
+           (get-in saved [:mission :want-of])))
+    (is (= #{} (get-in saved [:mission :stated])))
+    (is (= [[:attempt-fill "Y"] [:attempt-fill "X"] [:attempt-fill "B"]]
+           (mapv :selected [d1 d2 d3])))
+    (is (= [:valid :valid :valid] (mapv #(get-in % [:certificate :run]) [d1 d2 d3])))
+    (doseq [[action expected] [[[:attempt-fill "Y"] sy] [[:attempt-fill "X"] sx]
+                               [[:attempt-fill "B"] 1.6468388133737677] [:stop 2.70805020110221]]]
+      (is (fixture/encloses? (:g (first-scores action)) expected)))
+    (let [[y x b stop] (mapv #(:g (first-scores %))
+                             [[:attempt-fill "Y"] [:attempt-fill "X"] [:attempt-fill "B"] :stop])]
+      (is (< (:hi y) (:lo x) (:hi x) (:lo b) (:hi b) (:lo stop))))
+    (is (= (:saved nested-start) (split/read-all nested-start)))
+    (is (= 1/100 (parent-prior (split/read-all nested-start) "initial")))
+    (is (= (:saved one) (split/at-entry one 0)))
+    (check-entry one 0 "initial" 1/4 false)
+    ;; nestedProduct. Each entry is tested against its own suffix, even
+    ;; after the outer reading has removed the inner parent.
+    (doseq [[ledger root-value inner-value inner-filled? outer-filled?]
+            [[two 243/532 243/266 false false]
+             [first-click 2187/4564 2187/2282 false false]
+             [second-click 19683/39772 19683/19886 true false]
+             [end-step 177147/198860 19683/19886 true true]]]
+      (let [view (split/read-all ledger)
+            inner-view (split/at-entry ledger 0)]
+        (is (= (:saved ledger) (split/at-entry ledger 1)))
+        (check-entry ledger 1 "A" inner-value inner-filled?)
+        (check-entry ledger 0 "initial" root-value outer-filled?)
+        (is (= root-value (parent-prior view "initial")))
+        (is (= inner-value (parent-prior inner-view "A")))
+        (is (= root-value (* inner-value (parent-prior inner-view "B"))))
+        (is (= inner-value (* (parent-prior (:saved ledger) "X")
+                              (parent-prior (:saved ledger) "Y"))))))
+    (is (= ["initial" "A" "X" "Y" "B"]
+           (mapv #(get-in % [:hole :id]) (get-in (split/read-all two) [:mission :rows]))))
+    (is (= ["initial" "A" "B"]
+           (mapv #(get-in % [:hole :id]) (get-in (split/read-all second-click) [:mission :rows]))))
+    (is (click/delivered (:saved end-step)))
+    (is (= [(-> nested-a-row (assoc :belief 19683/19886) (assoc-in [:hole :typing :kind] :filled))
+            (-> nested-b-row (assoc :belief 9/10) (assoc-in [:hole :typing :kind] :filled))]
+           (get-in (split/at-entry end-step 0) [:mission :rows])))
+    (is (= [(-> whole (assoc :belief 177147/198860) (assoc-in [:hole :typing :kind] :filled))]
+           (get-in (split/read-all end-step) [:mission :rows])))
+    ;; The view cannot change the active ledger or the next choice.
+    (let [original (edn/read-string (pr-str two))]
+      (split/read-all two)
+      (is (= original two))
+      (is (= d1 (click/choose (:saved two))))
+      (is (= first-click (split/work two (pass nested-y)))))))
+
+(deftest rejected-between-splits
+  ;; roll on a refusal is identity. V-LEAN-67 answer 7 gives no theorem
+  ;; for this history as a whole. The refusal reserves fresh U and V.
+  (let [one (split/split nested-start outer-plan)
+        proposal (assoc inner-plan :review nil
+                        :parts [(part "U" "U" #{0} 3/4) (part "V" "V" #{1} 2/3)])
+        refused (split/split one proposal)
+        two (split/split refused inner-plan)]
+    (is (= [true false true] (mapv :accepted (:splits two))))
+    (is (= (split/read-all one) (split/read-all refused)))
+    (doseq [[ledger expected] (map vector (reductions split/work two (map pass [nested-y nested-x nested-b]))
+                                   [243/532 2187/4564 19683/39772 177147/198860])]
+      (let [before (split/at-entry ledger 1)]
+        (is (= before (split/roll (second (:splits ledger)) before)
+               (split/at-entry ledger 0)))
+        (is (= expected (parent-prior (split/read-all ledger) "initial")))))))
+
+(deftest open-parent-settled-by-coverage
+  ;; V-LEAN-67 answer 6. The click chooses Y first, so prepare X and B
+  ;; filled with apply. This exercises the reader on a supplied state.
+  (let [one (split/split nested-start outer-plan)
+        x (assoc nested-x :goal #{0 1 3})
+        y (assoc nested-y :goal #{4})
+        inner (assoc inner-plan :parts [x y])
+        two (split/split one inner)
+        saved (:saved two)
+        prepared (-> saved (click/apply [:attempt-fill "X"] (pass x))
+                     (click/apply [:attempt-fill "B"] (pass nested-b)))
+        ledger (assoc two :saved prepared)
+        middle (split/at-entry ledger 0)
+        view (split/read-all ledger)]
+    (is (= [true true] (mapv :accepted (:splits two))))
+    (is (= [:attempt-fill "Y"] (:selected (click/choose saved))))
+    (is (= #{0 1 2 3} (click/finish prepared)))
+    (is (false? (click/delivered prepared)))
+    (is (false? (split/complete? prepared inner)))
+    (is (= :typed (get-in middle [:mission :rows 0 :hole :typing :kind])))
+    (is (click/settled? middle (first (get-in middle [:mission :rows]))))
+    (is (split/complete? middle outer-plan))
+    (is (= ["initial" "X" "Y"] (mapv #(get-in % [:hole :id]) (get-in view [:mission :rows]))))
+    (is (fit/filled? (first (get-in view [:mission :rows]))))
+    (is (= [[:attempt-fill "Y"] :stop] (click/actions prepared)))))
+
 (deftest nested
   ;; V-LEAN-60 answer 4. Completion is direct, and work never restores A.
   (let [ledger (assoc-in initial [:saved :mission :want-of "initial"] #{0 1 2})
@@ -475,6 +626,7 @@
     (is (click/delivered done))
     (is (split/complete? done proposal))
     (is (= 3003/171760 (split/belief done proposal)))
+    (is (= (split/restored done proposal) (split/read-all (assoc installed :saved done))))
     (is (= [(-> parent (assoc :belief 3003/171760) (assoc-in [:hole :typing :kind] :filled))]
            (get-in (split/restored done proposal) [:mission :rows])))
     (is (click/settled? aside (get-in aside [:mission :rows 1])))
