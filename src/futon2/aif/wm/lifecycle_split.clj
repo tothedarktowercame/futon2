@@ -233,13 +233,14 @@
   (reduce *' 1 (map #(click/prior saved [:attempt-fill (:id %)]) (:parts p))))
 
 (defn complete?
-  "LifecycleSplit.complete. Every direct part must have an in-scope filled row."
+  "LifecycleSplit.complete. Every direct part must have an in-scope settled row."
   [saved p]
-  (let [filled (set (for [r (get-in saved [:mission :rows])
-                          :when (and (= :in-scope (:scope r))
-                                     (= :filled (get-in r [:hole :typing :kind])))]
-                      (row-id r)))]
-    (every? #(contains? filled (:id %)) (:parts p))))
+  (let [held (click/finish saved)
+        settled (set (for [r (get-in saved [:mission :rows])
+                           :when (and (= :in-scope (:scope r))
+                                      (click/settled? saved r held))]
+                       (row-id r)))]
+    (every? #(contains? settled (:id %)) (:parts p))))
 
 (defn parent-now
   "LifecycleSplit.parentNow and filled_iff."

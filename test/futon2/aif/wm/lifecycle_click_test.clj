@@ -57,6 +57,9 @@
     (is (= [true #{:unit} :delivered]
            [(click/delivered done) (click/finish done) (start/report (:mission done) #{:unit})]))
     (is (false? (click/delivered empty-want)))
+    (is (= [typing :stop] (click/actions empty-want)))
+    (is (click/delivered (assoc-in fresh [:mission :rows] [])))
+    (is (click/delivered (assoc-in fresh [:mission :rows 0 :scope] :set-aside)))
     (is (= #{} (click/finish empty-want)))
     (is (= :delivered (start/report (:mission empty-want) (click/finish empty-want))))
     (is (= :done (:selected (click/choose (assoc-in fresh [:mission :rows 0 :scope] :set-aside)))))
@@ -64,7 +67,7 @@
                                                   {:kind :operator})))))))
 
 (deftest mixed-priors
-  ;; No Lean instance covers this menu. directG gives each action its own
+  ;; previous, directG. This menu gives each action its own
   ;; direct value, using retryScore at 1/10 and LifecycleFirstStep.scores at 1/2.
   (let [other (assoc-in (get-in fresh [:mission :rows 0]) [:hole :id] "other")
         mixed (-> typed (assoc-in [:mission :rows 0 :belief] 1/10)
@@ -148,7 +151,7 @@
     (is (= 0 (:f (scores action)) (:f (scores :stop))))))
 
 (deftest run-two
-  ;; run_two, unnamed_run, typingChoice, fillChoice, Wins and two.
+  ;; previous, run_two, unnamed_run, typingChoice, fillChoice, Wins and two.
   ;; The decimals evaluate typeG and stopG, then normalize exp(-G).
   (doseq [[input link] (map vector fixture/fixtures [[:single "x"] [:set ["y" "z"]] nil])]
     (let [before (:saved (click/resume input nil))
@@ -218,10 +221,14 @@
         blocked (assoc-in two [:mission :rows 0 :hole :typing] {:kind :filled :statement "checked"})
         other-verdict (assoc-in accept [1 :fit :row-id] "other")
         result (click/click blocked other-verdict)]
-    (is (= [[:type-hole "other"] :stop] (click/actions blocked)))
-    (is (= [:type-hole "other"] (get-in result [:decision :selected])))
-    (is (= (assoc blocked :trail [[:rejected [:type-hole "other"] other-verdict]]) (:saved result)))
-    (is (false? (click/delivered (:saved result))))
+    (is (= [:stop] (click/actions blocked)))
+    (is (= :done (get-in result [:decision :selected])))
+    (is (= blocked (:saved result)))
+    (is (click/delivered (:saved result)))
+    (is (click/settled? blocked other))
+    (is (fit/no-eligible? (:mission blocked) "Name required." [] [(get-in other-verdict [1 :fit])]))
+    (is (= #{:unit} (click/finish blocked)))
+    (is (= :delivered (start/report (:mission blocked) (click/finish blocked))))
     (is (= #{:goal-outstanding :outstanding :distinct}
            (:failed (fit/eligibility (:mission blocked) "Name required." [] (get-in other-verdict [1 :fit])))))
     (is (= #{:distinct} (:failed (fit/eligibility (:mission two) "Name required." [] (get-in other-verdict [1 :fit])))))
@@ -233,7 +240,7 @@
     (is (= [] (click/judgments (:trail (:saved result)))))))
 
 (deftest fresh-agreement
-  ;; freshGoal, oneEligible, sameTrial and agreement. The only difference
+  ;; freshOpen, freshGoal, oneEligible, sameTrial and agreement. The only difference
   ;; in the typed and filled states is which fact the row owes.
   (doseq [input fixture/fixtures]
     (let [fact {:realisation (:id input)}
@@ -247,6 +254,8 @@
           second-click (click/click (:saved first-click) passing)
           old-first (click/click old v)
           old-second (click/click (:saved old-first) passing)]
+      (is (false? (click/delivered initial)))
+      (is (false? (click/settled? initial (first (get-in initial [:mission :rows])))))
       (is (= (assoc-in old [:mission :want-of] {"initial" #{fact}}) initial))
       (is (fit/distinct-goals? (:mission initial)))
       (is (= #{} (:failed (fit/eligibility (:mission initial) "Name required." [] (get-in supplied [1 :fit])))))
@@ -259,7 +268,7 @@
       (is (= #{fact} (click/finish (:saved second-click)))))))
 
 (deftest delivered-second
-  ;; TwoRows.before, available, typed, filled and deliveredSecond.
+  ;; previous, TwoRows.before, available, typed, filled and deliveredSecond.
   (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
         before {:mission (assoc example/two :rows [done example/other]) :trail []}
         judgment (assoc-in (example/verdict :adequate) [1 :fit] example/second-pattern)
@@ -299,16 +308,16 @@
         (is (= goals (get-in after [:mission :want-of])))))))
 
 (deftest finish-and-report
-  ;; finish and agrees. A shared fact remains outstanding until both
-  ;; in-scope rows are filled. A set-aside row cannot withhold a fact.
+  ;; finish and agrees. The first filled row supplies 0 and 1. Only 2
+  ;; remains outstanding. Setting aside the other row does not supply 2.
   (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
         partial {:mission (assoc example/two :rows [done example/other]
                                  :want-of {"initial" #{0 1} "other" #{1 2}}) :trail []}
         complete (assoc-in partial [:mission :rows 1 :hole :typing] {:kind :filled :statement "done"})
         aside (assoc-in partial [:mission :rows 1 :scope] :set-aside)]
-    (doseq [[saved credited delivered report] [[partial #{0} false [:partial #{"initial" "other"}]]
+    (doseq [[saved credited delivered report] [[partial #{0 1} false [:partial #{"other"}]]
                                              [complete #{0 1 2} true :delivered]
-                                             [aside #{0 1 2} true :delivered]]]
+                                             [aside #{0 1} true :delivered]]]
       (is (= credited (click/finish saved)))
       (is (= delivered (click/delivered saved)))
       (is (= report (start/report (:mission saved) (click/finish saved)))))))
@@ -338,7 +347,7 @@
          (click/apply typed fill failing))))
 
 (deftest run-failed-fill
-  ;; run_failed_fill, retryScore and retryOrder. Evaluate
+  ;; previous, run_failed_fill, retryScore and retryOrder. Evaluate
   ;; .18 log(27/40) + .82 log(123/10) - .9 log(.9) - .1 log(.1).
   (let [one (:saved (click/click fresh accept))
         failed (:saved (click/click one failing))
@@ -433,3 +442,98 @@
     (is (false? (:valid? (click/check fresh decline result))))
     (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
       (is (= {:build-error [:trial :invalid-certificate] :saved fresh} (click/click fresh accept))))))
+
+(deftest covered
+  ;; Covered.ties and stuck. The build's row order supplies the two
+  ;; minimisers assumed by the theorem.
+  (let [initial {:mission example/two :trail []}
+        offer (-> (example/verdict :adequate)
+                  (assoc-in [1 :fit :square :then] #{0 1})
+                  (assoc-in [1 :fit :statement] "Check both facts")
+                  (assoc-in [1 :receipt] "review"))
+        witness [:fill "Check both facts" pass]
+        one (click/click initial offer)
+        two (click/click (:saved one) witness)
+        done (:saved two)
+        other-typing [:type-hole "other"]]
+    (doseq [[result first-action] [[one typing] [two fill]]]
+      (let [decision (:decision result)
+            scores (by-action decision)
+            g (:g (scores first-action))]
+        (is (= #{first-action other-typing :stop} (set (keys scores))))
+        (is (= #{first-action other-typing} (:tied decision)))
+        (is (= first-action (:selected decision)))
+        (is (= g (:g (scores other-typing))))
+        (is (encloses? g 1.6468388133737677))
+        (is (encloses? (:g (scores :stop)) 2.70805020110221))
+        (is (< (:hi g) (get-in scores [:stop :g :lo])))))
+    (is (= [false false true] (mapv click/delivered [initial (:saved one) done])))
+    (is (= [:stop] (click/actions done)))
+    (is (= :done (:selected (click/choose done))))
+    (is (= example/other (get-in done [:mission :rows 1])))
+    (is (click/settled? done example/other))
+    (is (= #{0 1} (click/finish done)))
+    (is (= {1 ["initial"]} (click/sources done example/other)))
+    (is (= done (:saved (click/click done offer))))
+    ;; These order controls are observations of the build, outside stuck.
+    (let [swapped (update-in initial [:mission :rows] rseq)
+          rejected (click/click swapped offer)
+          wrong-row (assoc-in (example/verdict :adequate) [1 :fit] example/second-pattern)]
+      (is (= other-typing (get-in rejected [:decision :selected])))
+      (is (= (assoc swapped :trail [[:rejected other-typing offer]]) (:saved rejected)))
+      (is (false? (click/delivered (:saved rejected))))
+      (is (= (assoc initial :trail [[:rejected typing wrong-row]])
+             (:saved (click/click initial wrong-row)))))))
+
+(deftest held-sources
+  ;; sources, agrees and noWork. Fact 0 is stated, 1 has two filled
+  ;; witnesses, and 2 has both kinds. The set-aside row supplies nothing.
+  (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
+        second-done (assoc-in done [:hole :id] "second")
+        aside (-> done (assoc :scope :set-aside) (assoc-in [:hole :id] "aside"))
+        waiting (assoc-in example/other [:hole :typing] {:kind :typed :statement "proposal"})
+        saved {:mission (assoc example/two :rows [done second-done aside waiting]
+                              :stated #{0 2 :unused}
+                              :want-of {"initial" #{1 2} "second" #{1}
+                                        "aside" #{1 3} "other" #{0 1 2}})
+               :trail []}]
+    (is (= #{0 1 2 :unused} (click/finish saved)))
+    (is (= {0 :stated 1 ["initial" "second"] 2 :stated} (click/sources saved waiting)))
+    (is (false? (click/settled? saved aside)))
+    (is (nil? (click/sources saved aside)))
+    (is (click/settled? saved waiting))
+    (is (= :delivered (start/report (:mission saved) (click/finish saved))))
+    (is (click/delivered saved))
+    (is (= [:stop] (click/actions saved)))
+    (is (= :done (:selected (click/choose saved))))
+    (let [outstanding (assoc-in saved [:mission :want-of "other"] #{3})]
+      (is (false? (click/delivered outstanding)))
+      (is (= [[:attempt-fill "other"] :stop] (click/actions outstanding))))
+    ;; Stated facts alone settle both original rows without work.
+    (let [stated {:mission (assoc example/two :stated #{0 1}) :trail []}]
+      (is (click/delivered stated))
+      (is (= #{0 1} (click/finish stated)))
+      (is (= [:stop] (click/actions stated)))
+      (is (= {:decision {:selected :done :actions []} :saved stated}
+             (click/click stated :nothing))))
+    ;; apply still accepts an explicitly supplied action outside the menu.
+    (let [covered (assoc-in typed [:mission :stated] #{:unit})]
+      (is (= [:stop] (click/actions covered)))
+      (is (= :filled (get-in (click/apply covered fill passing) [:mission :rows 0 :hole :typing :kind]))))))
+
+(deftest previous-menu
+  ;; previous, typeG and stopG. A set-aside row supplies no facts.
+  ;; The other row remains available, with the original scores.
+  (let [aside (assoc-in fresh [:mission :rows 0 :scope] :set-aside)
+        aside-filled (assoc-in aside [:mission :rows 0 :hole :typing] {:kind :filled :statement "old"})
+        still-open (-> aside-filled
+                       (update-in [:mission :rows] conj example/other)
+                       (assoc-in [:mission :want-of "other"] #{:unit}))]
+    (doseq [s [aside aside-filled (assoc-in fresh [:mission :rows] [])]]
+      (is (click/delivered s))
+      (is (= [:stop] (click/actions s)))
+      (is (= :done (:selected (click/choose s)))))
+    (is (false? (click/delivered still-open)))
+    (is (= [[:type-hole "other"] :stop] (click/actions still-open)))
+    (assert-decision (click/choose still-open) [:type-hole "other"] 1.6468388133737677
+                     0.7429219750045885 0.2570780249954116)))
