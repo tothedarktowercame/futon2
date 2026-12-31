@@ -1050,6 +1050,27 @@ existing flag) and is not taken, because it moves no belief about the mission.
 he would rather see realised); feasibility is a belief (can this be done), moved by the
 skim; G's risk term then weighs the one by the other.
 
+**The preferences are too weak (found 2026-12-31 by the cost calculation D-L23-5 and
+the forecast unit, as recorded by claude-77; calculations, the second awaiting
+verification).** Three effects of the placeholder preference tables (plan item E1):
+- *The machine never stops a hopeless attempt, even with real cost.* The preference
+  gives no penalty for high cost (high, medium and over budget weigh the same) and a
+  failed attempt weighs the same as not trying. At belief zero trying still scores
+  2.569 against 2.708 for stopping.
+- *An uncertain result is preferred to a completed goal.* In the plan's forecast a
+  pattern that completes the goal for certain scores worse than one with a one-in-four
+  chance; the best chance is two in three. Completing the goal weighs 2 against 1,
+  which is small beside what an uncertain reading is worth.
+- *Part of a goal counts for nothing.* The preference asks whether all wanted facts are
+  held, so a pattern giving one of two wanted facts ties with one giving an unwanted
+  fact. There is also no smallest rise that a split must bring, so the rising-belief
+  condition does not by itself bound the splits.
+*Open with Joe, as orderings and one principle, not numbers:* (i) high cost is worse
+than low, and a failed attempt is worse than not trying; (ii) each wanted fact held
+counts, all of them most; (iii) the preference for completing the goal exceeds the most
+one reading can tell the machine, so a sure completion beats an uncertain one. A
+read-only calculation of what each does to the scores is queued (6d).
+
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
 register "or a delivered mission's single link names it"
