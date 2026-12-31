@@ -108,10 +108,13 @@
         :else (result-for saved (move/choose view saved horizon))))))
 
 (defn step
-  "SituatedMove.step. Apply the given action and use it for the next view."
+  "SituatedMove.step. Apply the given action and use it for the next view.
+   A malformed answer is an error, as in lifecycle-click/click."
   [view saved action verdict]
-  {:saved (click/apply view saved action verdict)
-   :view (click/next view saved action verdict)})
+  (if-not (click/verdict? verdict)
+    {:error :invalid-verdict :saved saved}
+    {:saved (click/apply view saved action verdict)
+     :view (click/next view saved action verdict)}))
 
 (defn check
   "Recompute the result and independently check any stored decision."
