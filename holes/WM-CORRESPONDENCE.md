@@ -450,7 +450,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 
 ## Layers 2 and 3 on a mission, and the whole click (claude-78)
 
-Code: futon2 main `68c967838`; the `LifecycleSplit` and `LifecycleNestedSplit` rows at `e9e9b8d36`, the `CascadeBuildPlanPreference`, `SituatedTypingChoice` and `SituatedMissionTrial` rows at `195f2f40b`, the ruling 29 B rows at `bd742ae13`. Line numbers are those of `7ddfb0645`. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
+Code: futon2 main `68c967838`; the `LifecycleSplit` and `LifecycleNestedSplit` rows at `e9e9b8d36`, the `CascadeBuildPlanPreference`, `SituatedTypingChoice` and `SituatedMissionTrial` rows at `195f2f40b`, the ruling 29 B rows at `bd742ae13`, `feedEnding` and `Example.renumbered` at `fcb21c032`. Line numbers are those of `fcb21c032`. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
 
 - **How it was made:** a script matched each Lean declaration to the function with the same name or whose docstring cites it, and to the tests whose comments cite it. I corrected the wrong matches by hand. It is a reading, not a proof that the two agree.
 - **Checked by:** "names it" means the test's comment cites the declaration and checks a Lean value, refusal or law. "calls it" means the test only calls the function. An empty cell means neither was found: a private function reached through its caller, or a gap.
@@ -787,22 +787,22 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `ClickInput`:22 | `whole_click/click-input` 175 | `live-reading-boundary` whole_click_test:583, names it |
-| `Failure`:27 | `whole_click/row-to-start` 57 | `errors-preserve-store` whole_click_test:507, names it |
-| `Decision`:35 | `whole_click/decision-for-target` 74<br>`whole_click/kind` 101 | `ordered-failures` whole_click_test:85<br>`named-field` whole_click_test:135<br>`released-need` whole_click_test:293, calls it |
-| `lookup`:41 | `whole_click/lookup` 47 | `fixture-decision` whole_click_test:54, names it |
-| `decide`:44 | `whole_click/decide` 89 | `ordered-failures` whole_click_test:85<br>`live-reading-boundary` whole_click_test:583, names it |
-| `ClickRecord`:63 | `whole_click/kind` 101 | `named-field` whole_click_test:135<br>`released-need` whole_click_test:293<br>`fresh-peer` whole_click_test:335, calls it |
-| `complete`:69 | `whole_click/complete` 111 | `errors-preserve-store` whole_click_test:507, names it |
-| `click`:77 | `whole_click/click` 129 | `named-field` whole_click_test:135<br>`fixture-clicks` whole_click_test:202<br>`three-passages-through-whole-click` whole_click_test:219, calls it |
-| `store'`:79 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:507, names it |
-| `Decision.kind`:89 | `whole_click/kind` 101 | `named-field` whole_click_test:135<br>`released-need` whole_click_test:293<br>`fresh-peer` whole_click_test:335, calls it |
-| `ClickRecord.kind`:94 | `whole_click/kind` 101 | `named-field` whole_click_test:135<br>`released-need` whole_click_test:293<br>`fresh-peer` whole_click_test:335, calls it |
-| `exactly_one`:99 (theorem) | `whole_click/check` 143 | `others-and-verdict-independence` whole_click_test:522, names it |
-| `noMission`:106 (theorem) |  | `no-mission` whole_click_test:409, names it |
-| `others_untouched`:111 (theorem) | `whole_click/next-store` 124 | `others-and-verdict-independence` whole_click_test:522, names it |
-| `chosen_is_layer1`:120 (theorem) | `whole_click/decision-for-target` 74 | `ordered-failures` whole_click_test:85, calls it |
-| `worked`:135 (theorem) | `whole_click/check` 143 | `named-field` whole_click_test:135<br>`mixed-record-check` whole_click_test:163<br>`fixture-clicks` whole_click_test:202, calls it |
+| `ClickInput`:22 | `whole_click/click-input` 175 | `live-reading-boundary` whole_click_test:632, names it |
+| `Failure`:27 | `whole_click/row-to-start` 57 | `errors-preserve-store` whole_click_test:556, names it |
+| `Decision`:35 | `whole_click/decision-for-target` 74<br>`whole_click/kind` 101 | `ordered-failures` whole_click_test:86<br>`named-field` whole_click_test:136<br>`released-need` whole_click_test:294, calls it |
+| `lookup`:41 | `whole_click/lookup` 47 | `fixture-decision` whole_click_test:55, names it |
+| `decide`:44 | `whole_click/decide` 89 | `ordered-failures` whole_click_test:86<br>`live-reading-boundary` whole_click_test:632, names it |
+| `ClickRecord`:63 | `whole_click/kind` 101 | `named-field` whole_click_test:136<br>`released-need` whole_click_test:294<br>`fresh-peer` whole_click_test:384, calls it |
+| `complete`:69 | `whole_click/complete` 111 | `errors-preserve-store` whole_click_test:556, names it |
+| `click`:77 | `whole_click/click` 129 | `named-field` whole_click_test:136<br>`fixture-clicks` whole_click_test:203<br>`three-passages-through-whole-click` whole_click_test:220, calls it |
+| `store'`:79 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:556, names it |
+| `Decision.kind`:89 | `whole_click/kind` 101 | `named-field` whole_click_test:136<br>`released-need` whole_click_test:294<br>`fresh-peer` whole_click_test:384, calls it |
+| `ClickRecord.kind`:94 | `whole_click/kind` 101 | `named-field` whole_click_test:136<br>`released-need` whole_click_test:294<br>`fresh-peer` whole_click_test:384, calls it |
+| `exactly_one`:99 (theorem) | `whole_click/check` 143 | `others-and-verdict-independence` whole_click_test:571, names it |
+| `noMission`:106 (theorem) |  | `no-mission` whole_click_test:458, names it |
+| `others_untouched`:111 (theorem) | `whole_click/next-store` 124 | `others-and-verdict-independence` whole_click_test:571, names it |
+| `chosen_is_layer1`:120 (theorem) | `whole_click/decision-for-target` 74 | `ordered-failures` whole_click_test:86, calls it |
+| `worked`:135 (theorem) | `whole_click/check` 143 | `named-field` whole_click_test:136<br>`mixed-record-check` whole_click_test:164<br>`fixture-clicks` whole_click_test:203, calls it |
 
 - Example declarations cited by a test: 7 of 26.
 - No row (4; abbreviations, fixtures, proof steps, and theorems no test cites): `MissionId`, `Store`, `click_total`, `Case`.
@@ -811,17 +811,19 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `mark`:19 | `whole_click/mark` 15 | `saved-delivery-feed` whole_click_test:187<br>`refused-typing-failed-fill-and-partial-fill` whole_click_test:479, calls it |
+| `mark`:19 | `whole_click/mark` 15 | `saved-delivery-feed` whole_click_test:188<br>`refused-typing-failed-fill-and-partial-fill` whole_click_test:528, calls it |
 | `pending`:23 | `whole_click/pending` 23 |  |
-| `feed`:26 | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:187<br>`rejects-retired-peer` whole_click_test:369<br>`set-delivery-does-not-supply-members` whole_click_test:398, calls it |
-| `feed_idem`:31 (theorem) | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:187, names it |
-| `feed_keeps`:34 (theorem) | `whole_click/mark` 15 | `saved-delivery-feed` whole_click_test:187, names it |
-| `feed_none`:37 (theorem) | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:187, names it |
-| `feed_only_delivered`:41 (theorem) | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:187, names it |
-| `ready`:48 | `whole_click/ready` 42 | `delivered-never-chosen` whole_click_test:383<br>`no-mission` whole_click_test:409, names it |
-| `click`:49 | `whole_click/click` 129 | `named-field` whole_click_test:135<br>`fixture-clicks` whole_click_test:202<br>`three-passages-through-whole-click` whole_click_test:219, calls it |
-| `store'`:50 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:507, names it |
-| `delivered_never_chosen`:84 (theorem) | `whole_click/click` 129 | `delivered-never-chosen` whole_click_test:383, names it |
+| `feed`:26 | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:188<br>`rejects-retired-peer` whole_click_test:418<br>`set-delivery-does-not-supply-members` whole_click_test:447, calls it |
+| `feed_idem`:31 (theorem) | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:188, names it |
+| `feed_keeps`:34 (theorem) | `whole_click/mark` 15 | `saved-delivery-feed` whole_click_test:188, names it |
+| `feed_none`:37 (theorem) | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:188, names it |
+| `feed_only_delivered`:41 (theorem) | `whole_click/feed` 29 | `saved-delivery-feed` whole_click_test:188, names it |
+| `feedEnding` (theorem, at `5243359886`, V-LEAN-74) | `whole_click/feed` 29<br>`mission_run_record/numbered` 152 | `renumbered` whole_click_test:350, names it |
+| `Example.renumbered` (theorem, at `5243359886`, V-LEAN-74) | `mission_run_record/numbered` 152 | `renumbered` whole_click_test:350, names it |
+| `ready`:48 | `whole_click/ready` 42 | `delivered-never-chosen` whole_click_test:432<br>`no-mission` whole_click_test:458, names it |
+| `click`:49 | `whole_click/click` 129 | `named-field` whole_click_test:136<br>`fixture-clicks` whole_click_test:203<br>`three-passages-through-whole-click` whole_click_test:220, calls it |
+| `store'`:50 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:556, names it |
+| `delivered_never_chosen`:84 (theorem) | `whole_click/click` 129 | `delivered-never-chosen` whole_click_test:432, names it |
 
 - Example declarations cited by a test: 24 of 59.
 - No row (2; abbreviations, fixtures, proof steps, and theorems no test cites): `candidate`, `available`.
@@ -830,12 +832,12 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `refusedTyping`:26 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:479, names it |
-| `failedFill`:37 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:479, names it |
-| `partialFill`:72 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:479, names it |
-| `operatorAnswer`:84 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:479, names it |
-| `dated`:90 (theorem) |  | `dated-and-undated` whole_click_test:465, names it |
-| `undated`:95 (theorem) |  | `dated-and-undated` whole_click_test:465, names it |
+| `refusedTyping`:26 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:528, names it |
+| `failedFill`:37 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:528, names it |
+| `partialFill`:72 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:528, names it |
+| `operatorAnswer`:84 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:528, names it |
+| `dated`:90 (theorem) |  | `dated-and-undated` whole_click_test:514, names it |
+| `undated`:95 (theorem) |  | `dated-and-undated` whole_click_test:514, names it |
 
 - Example declarations cited by a test: 5 of 16.
 - No row (1; abbreviations, fixtures, proof steps, and theorems no test cites): `sameFeed`.
@@ -853,31 +855,31 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 |---|---|---|
 | `entry`:21 | `mission_menu/entry` 89 | `unnamed-dispositions` mission_menu_test:70<br>`unnamed-need` mission_menu_test:85, names it |
 | `dispose`:25 | `mission_menu/dispose` 101 | `published-controls` mission_menu_test:47<br>`unnamed-dispositions` mission_menu_test:70, names it |
-| `menu`:28 | `mission_menu/menu` 463 | `unnamed-prior` mission_classes_test:305, names it |
+| `menu`:28 | `mission_menu/menu` 463 | `unnamed-prior` mission_classes_test:314, names it |
 | `unnamedCandidate`:34 (theorem) |  | `unnamed-dispositions` mission_menu_test:70, names it |
-| `prior`:39 (theorem) | `mission_run_record/beliefs` 165 | `unnamed-prior` mission_classes_test:305, names it |
-| `priority`:55 | `mission_classes/eligible-classes` 168 | `priority-and-ordinary` mission_classes_test:329, names it |
-| `habit`:57 | `mission_classes/weights` 179 | `mixed-record-check` whole_click_test:163, names it |
-| `ordinary`:60 (theorem) |  | `priority-and-ordinary` mission_classes_test:329<br>`named-field` mission_classes_test:394, names it |
-| `unnamed_scores_lower`:68 (theorem) |  | `priority-and-ordinary` mission_classes_test:329, names it |
-| `namedWins`:87 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:329, names it |
-| `unnamedWins`:93 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:329, names it |
-| `named`:128 | `mission_classes/separate-mixed` 92 | `shared-key` mission_classes_test:360, names it |
-| `sameTarget`:130 (theorem) |  | `shared-key` mission_classes_test:360, names it |
-| `weights`:137 | `mission_classes/weights` 179 | `shared-key` mission_classes_test:360, names it |
+| `prior`:39 (theorem) | `mission_run_record/beliefs` 178 | `unnamed-prior` mission_classes_test:314, names it |
+| `priority`:55 | `mission_classes/eligible-classes` 168 | `priority-and-ordinary` mission_classes_test:338, names it |
+| `habit`:57 | `mission_classes/weights` 179 | `mixed-record-check` whole_click_test:164, names it |
+| `ordinary`:60 (theorem) |  | `priority-and-ordinary` mission_classes_test:338<br>`named-field` mission_classes_test:403, names it |
+| `unnamed_scores_lower`:68 (theorem) |  | `priority-and-ordinary` mission_classes_test:338, names it |
+| `namedWins`:87 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:338, names it |
+| `unnamedWins`:93 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:338, names it |
+| `named`:128 | `mission_classes/separate-mixed` 92 | `shared-key` mission_classes_test:369, names it |
+| `sameTarget`:130 (theorem) |  | `shared-key` mission_classes_test:369, names it |
+| `weights`:137 | `mission_classes/weights` 179 | `shared-key` mission_classes_test:369, names it |
 | `outcome`:138 | `mission_classes/choose` 226 |  |
-| `noUnnamed`:143 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:329, names it |
-| `comparison`:164 | `mission_classes/eligible-classes` 168 | `shared-key` mission_classes_test:360<br>`mixed-record-check` whole_click_test:163, names it |
-| `alternative`:175 | `mission_expanded_record/alternative` 32 | `fixture-decision` whole_click_test:54, reached through the run |
-| `explain`:191 | `mission_expanded_record/explain` 154 | `mixed-record-check` whole_click_test:163, names it |
-| `run`:224 | `mission_run_record/run` 207 | `fixture-decision` whole_click_test:54, names it |
-| `lookup`:233 | `whole_click/lookup` 47 | `unnamed-prior` mission_classes_test:305<br>`fixture-decision` whole_click_test:54, names it |
-| `hand`:236 | `whole_click/row-to-start` 57 | `ordered-failures` whole_click_test:85, calls it |
-| `decide`:249 | `whole_click/decide` 89 | `fixture-decision` whole_click_test:54<br>`ordered-failures` whole_click_test:85<br>`fixture-click3` whole_click_test:244, calls it |
-| `click`:260 | `whole_click/click` 129 | `named-field` mission_classes_test:394<br>`fixture-clicks` whole_click_test:202<br>`three-passages-through-whole-click` whole_click_test:219, calls it |
-| `store'`:261 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:507, names it |
-| `firstAction`:266 (theorem) |  | `fixture-click3` whole_click_test:244, names it |
-| `named_field`:271 (theorem) |  | `named-field` mission_classes_test:394<br>`named-field` whole_click_test:135, names it |
+| `noUnnamed`:143 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:338, names it |
+| `comparison`:164 | `mission_classes/eligible-classes` 168 | `shared-key` mission_classes_test:369<br>`mixed-record-check` whole_click_test:164, names it |
+| `alternative`:175 | `mission_expanded_record/alternative` 32 | `fixture-decision` whole_click_test:55, reached through the run |
+| `explain`:191 | `mission_expanded_record/explain` 154 | `mixed-record-check` whole_click_test:164, names it |
+| `run`:224 | `mission_run_record/run` 222 | `fixture-decision` whole_click_test:55, names it |
+| `lookup`:233 | `whole_click/lookup` 47 | `unnamed-prior` mission_classes_test:314<br>`fixture-decision` whole_click_test:55, names it |
+| `hand`:236 | `whole_click/row-to-start` 57 | `ordered-failures` whole_click_test:86, calls it |
+| `decide`:249 | `whole_click/decide` 89 | `fixture-decision` whole_click_test:55<br>`ordered-failures` whole_click_test:86<br>`fixture-click3` whole_click_test:245, calls it |
+| `click`:260 | `whole_click/click` 129 | `named-field` mission_classes_test:403<br>`fixture-clicks` whole_click_test:203<br>`three-passages-through-whole-click` whole_click_test:220, calls it |
+| `store'`:261 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:556, names it |
+| `firstAction`:266 (theorem) |  | `fixture-click3` whole_click_test:245, names it |
+| `named_field`:271 (theorem) |  | `named-field` mission_classes_test:403<br>`named-field` whole_click_test:136, names it |
 
 - Example declarations cited by a test: 17 of 46.
 - No row (4; abbreviations, fixtures, proof steps, and theorems no test cites): `sameScore`, `namedOnly`, `reach`, `y`.
