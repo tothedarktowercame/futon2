@@ -89,6 +89,38 @@
                       host/observe-repo-head (constantly {:head "fixture"})]
           (is (= differs (:stored-differs-ids (choice/entry-choice! {})))))))))
 
+(deftest skipped-files-are-counted
+  (let [root (.toFile (java.nio.file.Files/createTempDirectory
+                       "wm-skipped" (make-array java.nio.file.attribute.FileAttribute 0)))
+        write (fn [& names]
+                (let [file (apply io/file root names)]
+                  (io/make-parents file)
+                  (spit file "Status: OPEN")))]
+    (try
+      (.mkdirs (io/file root "a" ".git"))
+      (write "a" "holes" "M-one.md")
+      (write "a" "holes" "missions" "M-two.md")
+      (write "a" "holes" "missions" "M-two.report.md")
+      (write "a" "holes" "notes.md")
+      (write "a" "holes" "missions" "evidence" "M-copy.md")
+      (write "a" "holes" "labs" "runs" "holes" "missions" "M-copy.v2.md")
+      (write "not-a-checkout" "holes" "deep" "M-ignored.md")
+      (let [scan (registry/load-missions-from-files root)
+            field (entry/field-reading {:missions scan :stored [] :graph (:graph (fixture))})
+            data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
+        (is (= ["M-one" "M-two"] (sort (map :id (:missions scan)))))
+        (is (= {:dotted-id 1 :deeper 2} (:skipped scan) (:skipped field)
+               (get-in data [:outside-lean-record :skipped])))
+        ;; A count that cannot be taken is absent. The missions are still read.
+        (with-redefs-fn {#'registry/deeper-count
+                         (fn [_] (throw (java.io.UncheckedIOException.
+                                         (java.nio.file.NoSuchFileException. "gone"))))}
+          #(is (= [2 {:dotted-id 1 :deeper nil}]
+                  ((juxt (comp count :missions) :skipped)
+                   (registry/load-missions-from-files root))))))
+      (finally
+        (doseq [file (reverse (file-seq root))] (io/delete-file file))))))
+
 (deftest labels-through-assembly
   (let [repo (.toFile (java.nio.file.Files/createTempDirectory
                        "wm-labels" (make-array java.nio.file.attribute.FileAttribute 0)))

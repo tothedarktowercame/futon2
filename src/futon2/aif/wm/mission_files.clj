@@ -7,6 +7,7 @@
   (:import [java.io File]
            [java.net URI]
            [java.net.http HttpClient HttpRequest HttpResponse$BodyHandlers]
+           [java.nio.file FileVisitOption Files Path]
            [java.time Duration]))
 
 (def default-code-root
@@ -110,41 +111,71 @@
   [repo]
   (primary-checkout? repo))
 
+(defn- deeper-count
+  "How many M-*.md files lie below holes/ other than directly in it or in
+   holes/missions/. They are run copies, drafts and evidence, not missions
+   (claude-67, 2026-12-31). Names are counted; no such file is opened.
+   Symbolic links are not followed."
+  [holes]
+  (let [root (.toPath (io/file holes))
+        direct #{root (.resolve root "missions")}]
+    (with-open [paths (Files/walk root (make-array FileVisitOption 0))]
+      (count (filter (fn [^Path path]
+                       (and (re-matches #"M-.*\.md" (str (.getFileName path)))
+                            (not (direct (.getParent path)))
+                            (.isFile (.toFile path))))
+                     (iterator-seq (.iterator paths)))))))
+
+(defn- deeper-total
+  "The sum over primary repos, or nil when a directory cannot be walked,
+   for example because it was removed meanwhile. This is information only
+   and never stops a read."
+  [repos]
+  (try
+    (transduce (comp (map #(io/file % "holes"))
+                     (filter #(.isDirectory ^File %))
+                     (map deeper-count))
+               + repos)
+    (catch java.io.IOException _ nil)
+    (catch java.io.UncheckedIOException _ nil)))
+
 (defn load-missions-from-repos
   "Shared file reader for explicit primary repo roots. Uses the registry's
-   path fences, status label and ID dedupe; never reads substrate."
+   path fences, status label and ID dedupe; never reads substrate. :skipped
+   counts the files that are not missions: companion documents, whose id
+   has a dot, and files deeper under holes/."
   [repos]
-  (let [;; The contract admits M-*.md directly in holes/ or holes/missions/.
-         ;; Enumerate exactly those two directories in each primary checkout.
-         ;; Walking all of ~/code traversed build trees, worktrees and node_modules before filtering
-         ;; them out, turning a single construction lookup into minutes of IO.
-         mission-files (->> repos
-                            (map io/file)
-                            (filter #(.isDirectory ^File %))
-                            (filter mission-scan-repo?)
-                            (mapcat #(vector (io/file % "holes")
-                                             (io/file % "holes" "missions")))
-                            (filter #(.isDirectory ^File %))
-                            (mapcat #(or (.listFiles ^File %)
-                                         (make-array File 0))))
-         missions (->> mission-files
-                       (filter #(.isFile %))
-                       (map #(.getAbsolutePath %))
-                       (filter #(and (= 1 (count (re-seq #"/holes/" %)))
-                                     (re-matches mission-path-pattern %)))
-                       (remove sandbox-path?)
-                       ;; Keep cross-repo and known-copy exclusions alongside
-                       ;; the structural repository filter above.
-                       (remove non-primary-path?)
-                       ;; Resolve duplicate IDs among admitted checkouts
-                       ;; by path length, then alphabetically. This
-                       ;; heuristic is not evidence of checkout authority.
-                       (sort-by (juxt count identity))
-                       (map mission-doc->entry)
-                       (remove #(derived-mission-id? (:id %)))
-                       (dedupe-by-id)
-                       vec)]
-    {:missions missions}))
+  (let [primary (->> repos
+                     (map io/file)
+                     (filter #(.isDirectory ^File %))
+                     (filter mission-scan-repo?))
+        ;; The contract admits M-*.md directly in holes/ or holes/missions/.
+        ;; Enumerate exactly those two directories in each primary checkout.
+        ;; Walking all of ~/code traversed build trees, worktrees and node_modules before filtering
+        ;; them out, turning a single construction lookup into minutes of IO.
+        mission-files (->> primary
+                           (mapcat #(vector (io/file % "holes")
+                                            (io/file % "holes" "missions")))
+                           (filter #(.isDirectory ^File %))
+                           (mapcat #(or (.listFiles ^File %)
+                                        (make-array File 0))))
+        paths (->> mission-files
+                   (filter #(.isFile %))
+                   (map #(.getAbsolutePath %))
+                   (filter #(and (= 1 (count (re-seq #"/holes/" %)))
+                                 (re-matches mission-path-pattern %)))
+                   (remove sandbox-path?)
+                   ;; Keep cross-repo and known-copy exclusions alongside
+                   ;; the structural repository filter above.
+                   (remove non-primary-path?)
+                   ;; Resolve duplicate IDs among admitted checkouts
+                   ;; by path length, then alphabetically. This
+                   ;; heuristic is not evidence of checkout authority.
+                   (sort-by (juxt count identity)))
+        {companions true documents false} (group-by (comp derived-mission-id? mission-id-from-path) paths)]
+    {:missions (vec (dedupe-by-id (map mission-doc->entry documents)))
+     :skipped {:dotted-id (count companions)
+               :deeper (deeper-total primary)}}))
 
 (defn load-missions-from-files
   "Read mission files from primary checkouts under code-root through the

@@ -304,7 +304,7 @@
         account (assoc :outside-lean-record
                        (merge (disposition-report (:entries field) account)
                               (select-keys (:counts field) [:files :open :closed])
-                              (select-keys field [:unlabelled :stored-differs :no-stored-record])))))))
+                              (select-keys field [:skipped :unlabelled :stored-differs :no-stored-record])))))))
 
 (defn read-inputs!
   "SelectionRunRecord.Raw at the reader boundary. Keep the file digest

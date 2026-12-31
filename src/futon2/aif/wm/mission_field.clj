@@ -29,9 +29,11 @@
 
 (defn project-field
   "Project the union of file and registry rows. A stored-only id lacks a
-   current source. Compare path and digest for information only."
+   current source. Compare path and digest for information only. Keep the
+   file reader's :skipped counts when it supplies them."
   [population stored]
-  (let [population (if (map? population) (:missions population) population)
+  (let [skipped (when (map? population) (:skipped population))
+        population (if (map? population) (:missions population) population)
         stored (if (map? stored) (:missions stored) stored)
         files (into {} (map (juxt :id identity)) population)
         registry (into {} (map (juxt :id identity)) stored)
@@ -42,6 +44,7 @@
       (let [file-ids (filter files ids)
             closed (count (filter #(= :closed (:tag %)) entries))]
         (assoc checked :entries entries
+               :skipped skipped
                :counts {:files (count file-ids) :closed closed
                         :open (- (count file-ids) closed)}
                :unlabelled (filterv #(:unlabelled? (files %)) file-ids)
