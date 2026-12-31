@@ -27,7 +27,7 @@ record against the Lean.
 | Mission text | The authority, read at the time of work | Mission files in the repos | Joe and agents, as ordinary work |
 | Benefit | What doing the mission is for. A mission naming none is open and its first step is to name one; a mission whose benefit is already realised has nothing left to do | Benefit links in the store graph; the Hazel benefit form | Outside the machine |
 | Hole | An unrealised benefit, or a part of one, as it gets typed during the work: untyped, typed or filled. Joe 2026-12-30: an identified hole means "that benefit has not been realized". No list of holes is prepared or read in advance | Hazel, written as the work proceeds | Layer 2, judged by a seat that did not propose it |
-| Breadcrumb | One step of typing a hole, from an informal statement to a clear statement of what is to be built by VERIFY | Hazel (reading: beside the mission's reading, not in the mission file) | Layer 2, judged by a seat that did not propose it |
+| Breadcrumb | One step of typing a hole, from an informal statement to a clear statement of what is to be built by VERIFY | Hazel, not the mission file (my reading) | Layer 2, judged by a seat that did not propose it |
 | Cascade | Fitted patterns that explain the plan. It grows beside the breadcrumbs; neither is derived from the other | The run record | Layer 2 |
 | Giraffe ranking | What Joe thinks is important. Information the choice reads, not an order it follows | Giraffe's published run | Giraffe |
 
@@ -48,7 +48,7 @@ advance, tables written into mission files, the word "residual".
 - **Refusals are for things that are wrong**, for example a record that fails its
   check. Every refusal is listed here with the
   number of live missions it stops today.
-- **Live field only.** Nobody writes a table, declaration or reading into a file to
+- **Live field only.** Nobody writes a table, declaration or hole list into a file to
   make a run pass.
 - **The operator is not a step.** A hole goes to Joe only when no procedure resolves it.
 - **Old code is moved out of the way**, not preserved and not catalogued.
