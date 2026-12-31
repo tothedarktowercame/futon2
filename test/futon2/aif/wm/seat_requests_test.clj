@@ -38,18 +38,10 @@
           :resolver {:kind :agent :identity "agent"}
           :typing {:kind :typed :statement exercise-statement}}
    :scope :in-scope :needs [] :belief 1/2})
-(def ^:private exercise-saved
-  {:mission {:entry {:id exercise-id :link [:single "R-K9"] :needs [] :delivered false :in-scope true}
-             :rows [exercise-row] :stated #{}
-             :want-of {"initial" #{"The run records each handoff when it dispatches the work."
-                                   "The run can reconstruct the exchange from those records alone."
-                                   "Each lane records its output against the handoff when it returns the work."}}}
-   :trail []})
-
 (defn- ask-worker [rows id]
   (seats/work-request exercise-id [:single "R-K9"]
                       {"R-K9" "People who run the stack can read the current state on a page"}
-                      "Today's mission text" exercise-reading rows id "worker"))
+                      "Today's mission text" exercise-reading rows id [] "worker"))
 
 (def ^:private work-question (ask-worker [exercise-row] "initial"))
 (def ^:private artifact {:repo "/home/joe/code/futon2" :commit "0123456789abcdef0123456789abcdef01234567"})
@@ -57,7 +49,7 @@
 (def ^:private work-answer (seats/read-work work-question (job "worker" work-report)))
 (def ^:private work-judge (seats/work-judge-request work-question work-answer "judge"))
 (def ^:private work-judgment
-  {:text-sha256 exercise-hash :value :passing-witness :evidence :external-judgment :receipt "note.md"})
+  {:text-sha256 exercise-hash :value :passing-witness :evidence :external-judgment :receipt "note.md" :assumed []})
 
 (deftest work-only-on-an-eligible-typed-row
   (doseq [[row reason] [[(assoc-in exercise-row [:hole :resolver :kind] :operator) :cannot-fill]
@@ -145,37 +137,121 @@
                           [[:artifact :repo] "/other"]
                           [[:reading :content-sha256] "different"]
                           [[:row-id] "another"]
+                          [[:assumed] [{:id "A1" :statement "Changed."}]]
                           [[:typing :statement] "other statement"]]]
       (is (= {:refusal :wrong-request}
              (seats/fill-observation work-answer
                                      (assoc-in judgment (into [:exchange :request] path) value)))))))
 
 (deftest exercise-fill-observations
-  ;; LifecycleClick.fillClick, run_two and run_failed_fill. The cost is
-  ;; supplied only here to exercise the two complete verdicts.
-  (doseq [[value evidence kind belief] [[:passing-witness :external-judgment :filled 9/10]
-                                        [:recorded-mismatch :independent-replay :typed 1/10]]]
+  ;; The frame adds cost only after measurement. The assumption list
+  ;; is supplied by the judgment even when it is empty.
+  (doseq [[value evidence] [[:passing-witness :external-judgment]
+                            [:recorded-mismatch :independent-replay]]]
     (let [report (assoc work-judgment :value value :evidence evidence)
           judgment (seats/read-work-judgment work-judge (job "judge" report))
           {:keys [statement observation] :as result} (seats/fill-observation work-answer judgment)
-          complete (assoc observation :cost :medium)
-          action [:attempt-fill "initial"]
-          view {:text-hash exercise-hash :library []}
-          after (click/apply view exercise-saved action [:fill statement complete])]
+          complete (assoc observation :cost :medium)]
       (is (= {:record {:work (:exchange work-answer) :judge (:exchange judgment)
                        :provisional #{:instrument}}
               :statement exercise-statement
+              :assumed []
               :observation {:hole-id "initial" :instrument (:instrument step/provisional)
                             :value value :artifact-revision (:commit artifact)
                             :author "worker" :judge "judge" :evidence [evidence "note.md"]}
               :missing #{:cost}}
              result))
-      (is (= {:error :invalid-verdict :saved exercise-saved}
-             (click/apply view exercise-saved action [:fill statement observation])))
-      (is (= {:kind kind :statement exercise-statement}
-             (get-in after [:mission :rows 0 :hole :typing])))
-      (is (= belief (get-in after [:mission :rows 0 :belief])))
-      (is (= [[:fill exercise-statement complete 1/2 belief]] (:trail after))))))
+      (is (nil? (seats/fill-verdict result 60000 130000)))
+      (is (= [:fill statement complete []]
+             (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 60001)
+                                 60000 130000))))))
+
+;; LifecycleHoleRows.Apparatus at 1a1bc4ca06, lines 42–60.
+(def ^:private apparatus-hash "b995a10f9dcbf06a32f78ced897834408b437ac823b9912ca74611d7a230afc7")
+(def ^:private apparatus-reading
+  {:source {:path "futon0/holes/missions/M-mission-apparatus.md" :sha256 apparatus-hash}
+   :content-sha256 apparatus-hash :receipt "example"})
+
+(def ^:private a1-statement
+  "a mission's holes and its fitted patterns are written in the mission file in a form a program reads; the watcher that already ingests the file carries them to the store; nothing else is written by hand.")
+(def ^:private a9-statement
+  "one command takes a mission file, a bid to exit the file's first lifecycle phase without a Met exit line (who bids, the construction offered, the criteria it is claimed to satisfy, the lines cited), and one judgment on that bid (Met or Not met, who judged); it writes that phase's exit line and the status line together and nothing else; it never requires the operator; the judgment is a separate act from the bid and no phase is an exception; for IDENTIFY the written gap is the bid, and the judgment is the act of taking the mission on into MAP: whoever takes it on is agreeing that the gap exists (Joe 2026-12-29); it refuses an IDENTIFY Met when the gap has no cited location for what exists and what is missing, or when the file has no benefit reading; it refuses any Met while a hole in scope lacks its statement, refuses INSTANTIATE Met while a hole in scope is not filled, refuses when the file changed since it was read, and refuses a phase other than the first unmet one; the mission file is its only state; a mission whose file changed after its last exit line is listed by the existing status check.")
+
+(def ^:private apparatus-rows
+  [{:hole {:id "A1" :place {:reading apparatus-reading :span [44113 44810]}
+           :resolver {:kind :agent :identity "claude-67"}
+           :typing {:kind :typed :statement a1-statement}}
+    :scope :in-scope :needs [] :belief 1/10}
+   {:hole {:id "A5" :place {:reading apparatus-reading :span [46726 47168]}
+           :resolver {:kind :operator} :typing {:kind :untyped}}
+    :scope :set-aside :needs [] :belief nil}
+   {:hole {:id "A9" :place {:reading apparatus-reading :span [48640 50894]}
+           :resolver {:kind :agent :identity "claude-67"}
+           :typing {:kind :typed :statement a9-statement}}
+    :scope :in-scope :needs ["A1"] :belief 1/2}])
+
+(defn- ask-a9 [rows ids]
+  (seats/work-request "M-mission-apparatus" :none {} "" apparatus-reading rows "A9" ids "worker"))
+
+(def ^:private a9-question (ask-a9 apparatus-rows ["A1"]))
+(def ^:private a9-work (assoc work-report :text-sha256 apparatus-hash))
+(def ^:private a9-judgment (assoc work-judgment :text-sha256 apparatus-hash :assumed ["A1"]))
+
+(deftest empty-assumptions-preserve-the-worker-prompt
+  ;; SHA-256 of the UTF-8 prompt on main 3e641477a for the same exercise.
+  (is (= "935d684b3aca429f2041d035dcb0fb10bf7b0a3428f0542906c31e2cbc4dd3e4"
+         (host/sha256 (.getBytes ^String (:prompt work-question) StandardCharsets/UTF_8))))
+  (is (= [] (:assumed work-question) (:assumed work-judge)))
+  (is (not (str/includes? (:prompt work-judge) "take the following for granted")))
+  (is (str/includes? (:prompt work-judge) "as a vector of strings; [] if none were listed")))
+
+(deftest a9-questions-name-the-same-assumed-hole
+  (let [work (seats/read-work a9-question (job "worker" a9-work))
+        judge (seats/work-judge-request a9-question work "judge")
+        lines (str "Its present statement: " a9-statement "\n"
+                   "This work may take the following for granted. Their work is not counted as done yet:\n"
+                   "A1: " a1-statement "\n")]
+    (is (= [{:id "A1" :statement a1-statement}] (:assumed a9-question) (:assumed judge)))
+    (is (str/includes? (:prompt a9-question) lines))
+    (is (str/includes? (:prompt judge) (str lines "Judge the work as if they were done.\n")))
+    (is (str/includes? (:prompt judge) ":assumed the ids of the holes you were told to take for granted, in the order listed, as a vector of strings; [] if none were listed"))
+    (is (not (str/includes? (:prompt judge) (:what a9-work))))))
+
+(deftest assumed-statements-follow-the-given-order
+  (let [words "First line.\n象 on the second line."
+        rows (assoc-in apparatus-rows [1 :hole :typing] {:kind :filled :statement words})
+        request (ask-a9 rows ["A5" "A1" "A5"])
+        answer (seats/read-work request (job "worker" a9-work))
+        judge (seats/work-judge-request request answer "judge")
+        lines (str "A5: " words "\nA1: " a1-statement "\nA5: " words "\n")]
+    (is (= ["A5" "A1" "A5"] (mapv :id (:assumed request))))
+    (is (str/includes? (:prompt request) lines))
+    (is (str/includes? (:prompt judge) lines))
+    (is (= {:refusal :unknown-assumed :id "A5"} (ask-a9 apparatus-rows ["A1" "A5"])))
+    (is (= {:refusal :unknown-assumed :id "missing"} (ask-a9 rows ["missing"])))
+    (is (= {:refusal :invalid-assumed} (ask-a9 rows nil)))))
+
+(deftest the-judges-list-is-carried-verbatim
+  ;; NeedsExample.savedReading names A1. wrongAssumptions belongs to
+  ;; apply, so even a different list must reach it as supplied.
+  (let [work (seats/read-work a9-question (job "worker" a9-work))
+        judge (seats/work-judge-request a9-question work "judge")]
+    (doseq [ids [["A1"] [] ["A1" "A1"] ["A5"] ["A5" "A1"]]]
+      (let [answer (seats/read-work-judgment judge (job "judge" (assoc a9-judgment :assumed ids)))
+            result (seats/fill-observation work answer)
+            observation (:observation result)]
+        (is (= :work-judgment (:kind answer)))
+        (is (= ids (:assumed result)))
+        (is (not (contains? observation :assumed)))
+        (is (= [:fill a9-statement (assoc observation :cost :low) ids]
+               (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 100) 60000 130000)))
+        (is (= {:refusal :wrong-request}
+               (seats/fill-observation work (assoc-in answer [:exchange :request :assumed] []))))))
+    (doseq [ids ["A1" '("A1") nil [:A1]]]
+      (is (= :invalid-assumed (:refusal (seats/read-work-judgment judge (job "judge" (assoc a9-judgment :assumed ids)))))))
+    (is (= {:refusal :missing-key :key :assumed}
+           (select-keys (seats/read-work-judgment judge (job "judge" (dissoc a9-judgment :assumed)))
+                        [:refusal :key])))))
 
 (defn- ask-fits [hashes]
   (seats/fits-request "a" [:single "Jobs"] {"Jobs" "Jobs run on time"}
