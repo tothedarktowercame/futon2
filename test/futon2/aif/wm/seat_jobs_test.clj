@@ -3,6 +3,7 @@
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm.condition-requests :as questions]
             [futon2.aif.wm.condition-requests-test :as conditions]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
@@ -1237,3 +1238,179 @@
       (let [refused {:refusal :text-hash}]
         (is (= refused (jobs/list-conditions! refused base 2000 5)))
         (is (empty? @calls))))))
+
+(def ^:private initial-list (assoc conditions/answer :conditions (subvec conditions/entries 0 2)))
+(def ^:private strike {:number 2 :why :not-a-condition :reason "  It is only a step.\n象  "})
+(def ^:private omission (assoc (last conditions/entries) :reason "  The date is required.\nCheck the box.  "))
+(def ^:private first-judgment
+  {:text-sha256 (:text-sha256 initial-list) :strikes [strike] :left-out [omission] :receipt "first.md"})
+(def ^:private final-judgment
+  (assoc first-judgment :strikes [] :left-out [] :receipt "final.md"))
+(def ^:private two-rounds [initial-list first-judgment conditions/answer final-judgment])
+
+(defn- question-job [i report]
+  (let [seat (if (even? i) "lister" "reviewer")
+        id (str "job-" i)
+        meter (metered id seat seat (format "14:0%d:00" (inc i)) (format "14:0%d:30" (inc i))
+                       (* 100 (inc i)) 0 (* 10 (inc i)))]
+    (answered (assoc (job seat report) :job-id id) meter)))
+
+(defn- conditions-agency [reports failure position]
+  (let [jobs (mapv question-job (range) reports)
+        previous (mapv #(metered (str "earlier-" %) % % "13:00:00" "13:00:30" 0 0 0)
+                       ["lister" "reviewer"])
+        index (atom -1)]
+    (with-window
+      (fn [[method path]]
+        (if (= "POST" method)
+          (let [i (swap! index inc)
+                id (str "job-" i)]
+            (if (and (= i position) (= failure :send-unknown))
+              [503 {:job-id id}]
+              [202 {:job-id id}]))
+          (let [i @index
+                reply (get jobs i)]
+            (if (= path (str "/api/alpha/invoke/jobs/job-" i))
+              (completed (if (= i position)
+                           (case failure
+                             :deadline (assoc reply :state "running")
+                             :wrong-seat (assoc reply :agent-id "another")
+                             :no-block (assoc reply :result "No answer block")
+                             :unknown (dissoc reply :usage)
+                             reply)
+                           reply))
+              [404 {}]))))
+      (list-response (into previous jobs)))))
+
+(defn- settle [reports limit failure position]
+  (with-agency (conditions-agency reports failure position)
+    (fn [base calls]
+      (let [result (jobs/settle-conditions! conditions/request "reviewer" limit base 450 10)
+            posts (filterv #(= "POST" (first %)) @calls)
+            exchanges (mapcat #(keep % [:lister :judge]) (get-in result [:record :rounds]))]
+        (is (= (count posts) (count exchanges)))
+        (is (= (mapv #(str "job-" %) (range (count posts))) (mapv :job-id exchanges)))
+        (is (= (mapv #(get-in % [2 :prompt]) posts) (mapv #(get-in % [:request :prompt]) exchanges)))
+        (doseq [exchange exchanges]
+          (is (not (contains? (:request exchange) :text)))
+          (is (= (:reading conditions/request) (get-in exchange [:request :reading]))))
+        (is (not (str/includes? (pr-str (:record result)) conditions/text)))
+        [result posts]))))
+
+(deftest a-list-is-judged-in-one-round
+  (let [[result posts] (settle [conditions/answer final-judgment] 1 nil nil)
+        listing (questions/read-conditions conditions/request (question-job 0 conditions/answer))
+        q (questions/conditions-judge-request "a" [:single "x"] (:titles conditions/request)
+                                               conditions/text (:reading conditions/request) listing "reviewer")
+        expected (questions/read-conditions-judgment q (question-job 1 final-judgment))
+        record (:record result)]
+    (is (= [(post conditions/request) (post q)] posts))
+    (is (= {:kind :judged-list :list (:list expected)} (dissoc result :record)))
+    (is (= [1 0 {:tokens 330}] ((juxt :returns :returned :step-cost) record)))
+    (is (= (dissoc listing :exchange) (get-in record [:rounds 0 :lister :listing])))
+    (is (= {:listing-round 1} (select-keys (get-in record [:rounds 0 :judge :request]) [:listing-round :listing])))
+    (is (nil? (lifecycle/list-issue (:list result) (:text-sha256 initial-list))))))
+
+(deftest the-second-list-alone-is-judged-with-both-rounds-kept
+  (let [[result posts] (settle two-rounds 1 nil nil)
+        {:keys [rounds returns returned step-cost]} (:record result)
+        [a b] rounds
+        again (get-in posts [2 2 :prompt])
+        second-judge (get-in posts [3 2 :prompt])]
+    (is (= ["lister" "reviewer" "lister" "reviewer"] (mapv #(get-in % [2 :agent-id]) posts)))
+    (is (= [1 1 {:tokens 770}] [returns returned step-cost]))
+    (is (= 2 (count rounds)))
+    (is (= [1 2] (mapv #(get-in % [:judge :request :listing-round]) rounds)))
+    (is (= [2 3] (mapv #(count (get-in % [:lister :listing :conditions])) rounds)))
+    (is (= (get-in b [:lister :listing :conditions]) (get-in result [:list :conditions])))
+    (is (= "final.md" (get-in result [:list :receipt])))
+    (is (= [(:reason strike)] (mapv :reason (get-in a [:judge :struck]))))
+    (is (= [(:reason omission)] (mapv :reason (get-in a [:judge :left-out]))))
+    (doseq [piece [(:words omission) (:reason omission) (:reason strike) "Proof required."
+                   "Give the whole list again, not only the changes."]]
+      (is (str/includes? again piece)))
+    (is (str/includes? second-judge "Passage 3, marked done in the file:"))
+    (is (not (str/includes? second-judge (:reason strike))))
+    (is (= :judged-list (:kind result)))))
+
+(deftest the-return-limit-stops-at-the-last-omission
+  (let [second (assoc first-judgment :left-out [(assoc omission :reason "Still missing.")])
+        reports [initial-list first-judgment initial-list second]]
+    (doseq [limit [0 1]]
+      (let [[result posts] (settle reports limit nil nil)
+            record (:record result)
+            rounds (:rounds record)]
+        (is (= (* 2 (inc limit)) (count posts)))
+        (is (= :still-left-out (:refusal result)))
+        (is (not (contains? result :list)))
+        (is (= [limit limit (inc limit)] [(:returns record) (:returned record) (count rounds)]))
+        (is (= (:left-out result) (get-in (last rounds) [:judge :left-out])))
+        (is (= (if (zero? limit) (:reason omission) "Still missing.")
+               (get-in result [:left-out 0 :reason])))))))
+
+(deftest a-second-empty-list-is-still-judged
+  (let [empty (assoc initial-list :conditions [] :none "No criteria after all.")
+        [result posts] (settle [initial-list first-judgment empty final-judgment] 1 nil nil)]
+    (is (= 4 (count posts)))
+    (is (= :judged-list (:kind result)))
+    (is (= [] (get-in result [:list :conditions])))
+    (is (= "No criteria after all." (get-in result [:record :rounds 1 :lister :listing :none])))
+    (is (str/includes? (get-in posts [3 2 :prompt]) "No criteria after all."))
+    (is (= :fewer-than-two-open (lifecycle/list-issue (:list result) (:text-sha256 initial-list))))))
+
+(deftest every-failed-question-stops-with-its-role-and-round
+  (doseq [i (range 4) reason [:send-unknown :deadline :no-block :wrong-seat]]
+    (let [[result posts] (settle two-rounds 1 reason i)
+          n (inc (quot i 2))
+          role (if (even? i) :lister :judge)
+          rounds (get-in result [:record :rounds])
+          exchange (get-in (last rounds) [role])]
+      (is (= [reason role n] ((juxt :refusal :role :round) result)))
+      (is (= (inc i) (count posts)))
+      (is (= n (count rounds)))
+      (is (= (dec n) (get-in result [:record :returned])))
+      (is (not (contains? result :list)))
+      (is (= (str "job-" i) (:job-id exchange)))
+      (is (= (if (= reason :send-unknown) nil
+                 (if (= reason :no-block) "No answer block" (:result (question-job i (two-rounds i)))))
+             (:reply exchange)))
+      (is (every? :listing (map :lister (butlast rounds))))
+      (is (every? :left-out (map :judge (butlast rounds))))
+      (when (even? i) (is (not (contains? (last rounds) :judge)))))))
+
+(deftest bad-seats-and-bad-limits-are-refused-before-the-first-post
+  (with-agency (constantly nil)
+    (fn [base calls]
+      (doseq [[q judge limit reason] [[conditions/request "lister" 1 :same-seat]
+                                     [conditions/request " " 1 :unnamed-seat]
+                                     [(assoc conditions/request :to "") "reviewer" 1 :unnamed-seat]
+                                     [conditions/request "reviewer" nil :invalid-returns]
+                                     [conditions/request "reviewer" -1 :invalid-returns]
+                                     [conditions/request "reviewer" 1.5 :invalid-returns]
+                                     [{:refusal :text-hash} "reviewer" 1 :text-hash]]]
+        (let [result (jobs/settle-conditions! q judge limit base 500 5)]
+          (is (= reason (:refusal result)))
+          (is (= [] (get-in result [:record :rounds])))
+          (is (= 0 (get-in result [:record :returned])))))
+      (is (empty? @calls)))))
+
+(deftest unknown-cost-does-not-withhold-a-judged-list
+  (let [[result posts] (settle two-rounds 1 :unknown 3)]
+    (is (= 4 (count posts)))
+    (is (= :judged-list (:kind result)))
+    (is (= 3 (count (get-in result [:list :conditions]))))
+    (is (= {:known {[1 :lister] 110 [1 :judge] 220 [2 :lister] 220}
+            :unknown {[2 :judge] :no-usage}}
+           (get-in result [:record :step-cost])))))
+
+(deftest each-return-uses-the-first-question-and-the-latest-judgment
+  (let [next (assoc first-judgment :left-out [(assoc omission :reason "Second reason.")])
+        [result posts] (settle [initial-list first-judgment initial-list next conditions/answer final-judgment]
+                               2 nil nil)
+        prompt (get-in posts [4 2 :prompt])]
+    (is (= [:judged-list 2 3] [(:kind result) (get-in result [:record :returned])
+                                (count (get-in result [:record :rounds]))]))
+    (is (= 6 (count posts)))
+    (is (= 1 (count (re-seq #"A different seat judged your list" prompt))))
+    (is (str/includes? prompt "Second reason."))
+    (is (not (str/includes? prompt (:reason omission))))))

@@ -1287,26 +1287,34 @@
                (click/held-fit? view t "initial" p "proposal")))
         (is (= (click/actions view s) (click/actions view t)))))))
 
-(deftest once
-  ;; LifecycleClick.once. Only an immediately repeated equal return
-  ;; is suppressed. An intervening entry permits the same return again.
+(deftest return-readers
+  ;; returnJudgments through returnHeld, returnPrefix and returnMentioned.
+  ;; returnParent and returnNarrow: preserve the leading conditions and
+  ;; the complete typing entries. Neither has a separate reader here.
   (let [reason [["initial" [:not-better]]]
-        other [["initial" [:operator]]]
-        saved (click/save-return fitted reason)
-        between (update saved :trail conj [:conditions judged-list])]
-    (is (= (click/append-return fitted reason) saved))
-    (is (= saved (click/save-return saved reason)))
-    (is (= (click/append-return saved other) (click/save-return saved other)))
-    (is (= (click/append-return between reason) (click/save-return between reason)))
-    (is (= [] (split/mentioned [:returned reason])))
-    (is (= (split/used {:saved fitted}) (split/used {:saved saved})))
-    (is (= (click/judgments (:trail fitted)) (click/judgments (:trail saved))))
-    (is (= (click/typing-belief fitted "initial") (click/typing-belief saved "initial")))
-    (is (= (click/refused "initial" "hash" fitted) (click/refused "initial" "hash" saved)))
-    (is (= (click/needs-write? "initial" "hash" (:trail fitted))
-           (click/needs-write? "initial" "hash" (:trail saved))))
-    (is (= (click/held-fit? view fitted "initial" p "proposal")
-           (click/held-fit? view saved "initial" p "proposal")))))
+        listed (:saved (click/resume (first fixture/fixtures) nil nil judged-list))
+        declined (click/apply view fitted typing decline)
+        requested (click/apply view fresh fitting none-answer)
+        failed (click/apply view typed fill failing)]
+    (doseq [s [listed fitted declined requested failed] held-result [false true]]
+      (let [saved (click/append-return s reason held-result)
+            entry [:returned reason held-result]
+            row (get-in s [:mission :rows 0])]
+        (is (= (conj (:trail s) entry) (:trail saved)))
+        (is (= saved (edn/read-string (pr-str saved))))
+        (is (= (:mission s) (:mission saved)))
+        (is (= [] (split/mentioned entry)))
+        (is (= (split/used {:saved s}) (split/used {:saved saved})))
+        (is (= (click/judgments (:trail s)) (click/judgments (:trail saved))))
+        (is (= (click/typing-belief s "initial") (click/typing-belief saved "initial")))
+        (is (= (click/refused "initial" "hash" s) (click/refused "initial" "hash" saved)))
+        (is (= (click/needs-write? "initial" "hash" (:trail s))
+               (click/needs-write? "initial" "hash" (:trail saved))))
+        (is (= (click/fits-in-hand view s row) (click/fits-in-hand view saved row)))
+        (is (= (click/offer view s row) (click/offer view saved row)))
+        (is (= (click/actions view s) (click/actions view saved)))
+        (is (= (click/held-fit? view s "initial" p "proposal")
+               (click/held-fit? view saved "initial" p "proposal")))))))
 
 (def report
   [:not-done {:row "initial" :statement "proposal" :worker "worker"
@@ -1397,7 +1405,7 @@
                (assoc-in entry [1 :row] "other") (assoc-in entry [1 :statement] "other")
                (assoc-in failed [2 :hole-id] "other") (assoc failed 1 "other")
                [:rejected fill :invalid-fill report] [:fill "proposal" pass 1/2 9/10 []]
-               (assoc-in cutoff [1 :before :id] "other") omitted failed [:returned []]]
+               (assoc-in cutoff [1 :before :id] "other") omitted failed [:returned [] false]]
         saved (assoc typed :trail trail)]
     (is (= :inadequate (get-in omitted [1 :observation :verdict])))
     (is (= :adequate (nth omitted 3)))
@@ -1584,7 +1592,7 @@
         reported (click/apply view accepted fill report)
         refused (click/apply view old typing accept)
         extra (-> reported (update :trail conj [:conditions judged-list])
-                  (click/save-return [["initial" [:not-better]]]))]
+                  (click/append-return [["initial" [:not-better]]] true))]
     (doseq [s [fresh fitted old accepted passed declined failed reported refused extra]]
       (let [judgments (filter #(= "initial" (get-in % [:before :id])) (click/judgments (:trail s)))
             hash (get-in s [:mission :rows 0 :hole :place :reading :content-sha256])]

@@ -22,17 +22,10 @@
             [futon2.aif.wm.lifecycle-start :as start]))
 
 (defn append-return
-  "LifecycleClick.appendReturn. Keep the explanation as a trail entry."
-  [saved reasons]
-  (update-in saved [:trail] conj [:returned reasons]))
-
-(defn save-return
-  "LifecycleClick.saveReturn and once at 70c5987089. Suppress only an
-   immediately repeated identical return."
-  [saved reasons]
-  (if (= [:returned reasons] (peek (:trail saved)))
-    saved
-    (append-return saved reasons)))
+  "LifecycleClick.appendReturn at 82cecabe99. Each return records whether
+   this click held an attempt result, even if the reasons repeat."
+  [saved reasons held-result]
+  (update-in saved [:trail] conj [:returned reasons held-result]))
 
 (defn goals
   "JudgedList.goals. A tick records what the file says, not a held fact."

@@ -335,6 +335,77 @@
            exchange (update (:exchange result) :request dissoc :text)]
        (assoc result :exchange exchange :record (assoc (:record result) :lister exchange))))))
 
+(defn- conditions-cost [rounds]
+  (let [costs (for [[index round] (map-indexed vector rounds)
+                    [role exchange] round]
+                [[(inc index) role] (:cost exchange)])
+        known (into {} (keep (fn [[key cost]] (when (:tokens cost) [key (:tokens cost)]))) costs)
+        unknown (into {} (keep (fn [[key cost]] (when (:unknown cost) [key (:unknown cost)]))) costs)]
+    (if (seq unknown)
+      {:known known :unknown unknown}
+      {:tokens (reduce + (vals known))})))
+
+(defn- settled [returns rounds outcome]
+  (assoc outcome :record {:rounds rounds :returns returns :returned (max 0 (dec (count rounds)))
+                          :step-cost (conditions-cost rounds)}))
+
+(defn- conditions-round! [request judge n base deadline-ms pause-ms]
+  (let [listing (list-conditions! request base deadline-ms pause-ms)
+        lister (:exchange listing)
+        round {:lister (if (:refusal listing) lister
+                           (assoc lister :listing (dissoc listing :exchange :record)))}]
+    (if (:refusal listing)
+      {:round round :outcome (assoc (select-keys listing [:refusal]) :role :lister :round n)}
+      (let [{:keys [mission-id benefits titles text reading]} request
+            question (conditions/conditions-judge-request mission-id benefits titles text reading listing judge)
+            judgment (single-seat! :judge question
+                                   (fn [q job _cost] (conditions/read-conditions-judgment q job))
+                                   base deadline-ms pause-ms)
+            exchange (when-let [x (:exchange judgment)]
+                       (-> x
+                           (update :request dissoc :text :listing)
+                           (assoc-in [:request :listing-round] n)
+                           (merge (select-keys judgment [:kind :struck :left-out :receipt]))))]
+        {:round (cond-> round exchange (assoc :judge exchange))
+         :listing listing :judgment judgment
+         :outcome (when (:refusal judgment)
+                    {:refusal (:refusal judgment) :role :judge :round n})}))))
+
+(defn settle-conditions!
+  "Ask for and judge a list, returning named omissions to the lister at
+   most returns times. LifecycleClick.JudgedList at b000c54228 determines
+   the list's shape. The questions, returns and token costs are outside
+   Lean under claude-67's provisional item 25 ruling of 2026-12-31 21:24 UTC.
+   The caller supplies the limit. Unknown cost does not withhold a list.
+   No click calls this function. Record each listing once, referenced by
+   its round from the judge's request. Cost keys are [round role]."
+  ([request judge returns]
+   (settle-conditions! request judge returns default-base default-deadline-ms default-pause-ms))
+  ([request judge returns base deadline-ms pause-ms]
+   (let [refusal (cond
+                   (:refusal request) (:refusal request)
+                   (not (and (integer? returns) (<= 0 returns))) :invalid-returns
+                   (not (and (seats/written? (:to request)) (seats/written? judge))) :unnamed-seat
+                   (= (:to request) judge) :same-seat)]
+     (if refusal
+       (settled returns [] {:refusal refusal})
+       (loop [question request rounds []]
+         (let [n (inc (count rounds))
+               {:keys [round listing judgment outcome]}
+               (conditions-round! question judge n base deadline-ms pause-ms)
+               history (conj rounds round)]
+           (cond
+             outcome (settled returns history outcome)
+             (= :judged-list (:kind judgment))
+             (settled returns history (select-keys judgment [:kind :list]))
+             (> n returns)
+             (settled returns history {:refusal :still-left-out :left-out (:left-out judgment)})
+             :else
+             (let [again (conditions/conditions-again-request request listing judgment)]
+               (if (:refusal again)
+                 (settled returns history {:refusal (:refusal again) :role :lister :round (inc n)})
+                 (recur again history))))))))))
+
 (defn split-draft!
   "Ask the fitter for an unreviewed proposal. LifecycleSplit.Proposal and
    Fitted at 1a1bc4ca06 identify the proposer. Transport and token costs

@@ -142,23 +142,37 @@
     (is (false? (:valid? (run/check empty-feed result))))))
 
 (deftest next-choice
-  ;; SelectionFeasibilityClicks.first, second, failedFirst, afterFailure,
-  ;; and the operator-only row. Supply the Lean saves, including the bit.
+  ;; SelectionFeasibilityClicks.first, failedFirst, afterFailure, afterOperator.
+  ;; The second click takes the actual store written by the first one.
   (let [operator (assoc-in w/fresh [:mission :rows 0 :hole :resolver] {:kind :operator})
         input (assoc w/input :raw pair)]
-    (is (= "a" (get-in (whole/decide input) [:row :id])))
-    (doseq [[saved q score] [[(update w/typed :trail conj failed after-result) 5/7 3.114063]
-                             [(update w/typed :trail conj report after-result) 5/7 3.114063]
-                             [(update operator :trail conj no-result) 3/5 3.123302]]]
-      (let [i (assoc input :saved {"a" saved})
-            decision (whole/decide i)
-            result (:run decision)
-            [first peer] (get-in result [:record :alternatives])]
-        (is (= "f" (get-in decision [:row :id])))
-        (is (= [2/11 2/3] (mapv :chance [first peer])))
-        (is (= q (second (:reading first))))
-        (is (< (Math/abs (- (double (get-in first [:g :lo])) score)) 0.0000005))
-        (is (:valid? (run/check (:raw (whole/ready i)) result)))))))
+    (doseq [[i reply kind q score] [[input w/misses :fill 5/7 3.114063]
+                                  [input (fn [s v action]
+                                           (if (= :attempt-fill (first action))
+                                             w/worker-report (w/replies s v action)))
+                                   :not-done 5/7 3.114063]
+                                  [(assoc input :saved {"a" operator}) w/replies
+                                   :return-without-attempt 3/5 3.123302]]]
+      (let [one (whole/click i reply)
+            next-input (assoc input :saved (:store one))
+            two (whole/click next-input (constantly :nothing) 1)
+            result (get-in two [:record :run])
+            [initial peer] (get-in result [:record :alternatives])
+            readings (get-in result [:outside-lean-record :feasibility])]
+        (is (= "a" (get-in one [:record :id])))
+        (is (= :returned (first (get-in one [:record :trace :ending]))))
+        (is (= (not= kind :return-without-attempt) (peek (peek (get-in one [:store "a" :trail])))))
+        (is (= "f" (get-in two [:record :id])))
+        (is (= [2/11 2/3] (mapv :chance [initial peer])))
+        (is (= ["a" "f"] (mapv :id readings)))
+        (is (= [[kind :recorded-mismatch]]
+               (mapv (juxt :kind :value) (:readings (first readings)))))
+        (is (= [] (:readings (second readings))))
+        (is (= q (second (:reading initial))))
+        (is (< (Math/abs (- (double (get-in initial [:g :lo])) score)) 0.0000005))
+        (is (:valid? (whole/check i one)))
+        (is (:valid? (whole/check next-input 1 two)))
+        (is (:valid? (run/check (:raw (whole/ready next-input)) result)))))))
 
 (deftest failed-alone
   ;; SelectionFeasibilityClicks.afterFailure and SelectionFeasibility.failedAny.

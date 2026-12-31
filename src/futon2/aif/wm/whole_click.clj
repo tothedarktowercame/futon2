@@ -253,12 +253,21 @@
   [store id moves]
   (reduce (fn [st move] (assoc st id (:after move))) store moves))
 
+(defn held-result?
+  "WholeClick.MoveOn.heldResult at 82cecabe99. An attempt holds a result
+   when it records a fill of either verdict or a worker's report."
+  [{:keys [action after]}]
+  (and (vector? action)
+       (= :attempt-fill (first action))
+       (contains? #{:fill :not-done} (first (peek (:trail after))))))
+
 (defn close-store
-  "WholeClick.closeStore. At the final checkpoint a return is saved even
-   if no move was taken. The trace itself keeps the pre-return state."
+  "WholeClick.closeStore and TraceOn.saved. At the final checkpoint append
+   every return. Only this trace's moves count, so a return without moves
+   records false. The trace itself keeps the pre-return state."
   [store id {:keys [moves last ending]} k]
   (if (and (<= (count moves) k) (vector? ending) (= :returned (first ending)))
-    (assoc store id (lifecycle/save-return last (second ending)))
+    (assoc store id (lifecycle/append-return last (second ending) (boolean (some held-result? moves))))
     store))
 
 (defn store-at

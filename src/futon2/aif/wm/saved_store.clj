@@ -79,7 +79,14 @@
                              (set? (nth entry 4))
                              (set? (nth entry 5))))))
             (:trail saved)) :typing-omissions
-      ;; Keep :returned entries as given. Their contents will change in P-L1-28b.
+      ;; EntryOn.returned at 82cecabe99. An older entry does not say whether
+      ;; its click held an attempt's result, and no value is supplied for it.
+      (some (fn [entry]
+              (and (sequential? entry) (= :returned (first entry))
+                   (not (and (vector? entry) (= 3 (count entry))
+                             (vector? (nth entry 1))
+                             (boolean? (nth entry 2))))))
+            (:trail saved)) :return-held-result
       (some (fn [[index entry]]
               (when (and (sequential? entry) (= :conditions (first entry)))
                 (let [judged (second entry)]
