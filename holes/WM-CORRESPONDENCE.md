@@ -455,7 +455,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 
 ## Layers 2 and 3 on a mission, and the whole click (claude-78)
 
-Code: futon2 main `5dc0aab45`, and its line numbers. The Lean commit is in each heading. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
+Code: futon2 main `3d2846c02`, and its line numbers. The Lean commit is in each heading. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
 
 - **How it was made:** a script matched each Lean declaration to the function with the same name or whose docstring cites it, and to the tests whose comments cite it. I corrected the wrong matches by hand. It is a reading, not a proof that the two agree.
 - **Checked by:** "names it" means the test's comment cites the declaration and checks a Lean value, refusal or law. "calls it" means the test only calls the function. An empty cell means neither was found: a private function reached through its caller, or a gap.
@@ -470,7 +470,7 @@ Code: futon2 main `5dc0aab45`, and its line numbers. The Lean commit is in each 
 | `CitedFit`:38 | `lifecycle_first_fit/cited-conditions` 144<br>`lifecycle_first_fit/row-conditions` 134 | `outstanding-goals` lifecycle_first_fit_test:125, names it |
 | `proposal`:94 | `lifecycle_first_fit/proposal` 210 |  |
 | `rejected_pattern`:124 (theorem) |  | `written-and-rejected` lifecycle_first_fit_test:58, names it |
-| `facts`:147 | `lifecycle_first_fit/facts` 16 | `held-sources` lifecycle_click_test:657<br>`previous-menu` lifecycle_click_test:693, names it |
+| `facts`:147 | `lifecycle_first_fit/facts` 16 | `held-sources` lifecycle_click_test:660<br>`previous-menu` lifecycle_click_test:696, names it |
 | `question`:149 | `lifecycle_first_fit/question` 97 | `latest-question` lifecycle_first_fit_test:88, names it |
 | `asked`:152 | `lifecycle_first_fit/asked` 102 | `latest-question` lifecycle_first_fit_test:88, names it |
 | `openQuestion`:155 | `lifecycle_first_fit/open-question?` 107 | `latest-question` lifecycle_first_fit_test:88, names it |
@@ -491,123 +491,133 @@ Code: futon2 main `5dc0aab45`, and its line numbers. The Lean commit is in each 
 - Example declarations cited by a test: 22 of 43.
 - No row (34; abbreviations, fixtures, proof steps, and theorems no test cites): `judge_differs`, `needs_citation`, `past_end`, `ofHoleFit`, `fromPatternInput`, `openRow`, `start_has_fit`, `judged`, `firstTyping`, `typed_after`, `rejected_unchanged`, `citedRecord`, `Catalogue`, `Index`, `noCitedFit_implies`, `appended`, `newPatterns_then_fit`, `newPattern_then_fit`, `addedSquare`, `sequence`, `weight`, `validWrite`, `after`, `rejectedWrite`, `refusalQuestion`, `refusedAgain`, `otherQuestion`, `acceptedWrite`, `otherGoal`, `others`, `sameHeld`, `partialReport`, `noRetyping`, `typedFit`.
 
-### `LifecycleClick.lean` at mathlib4 `c409f86ef3` (V-LEAN-79)
+### `LifecycleClick.lean` at mathlib4 `f081619236` (V-LEAN-89)
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `Action`:33 | `lifecycle_click/actions` 224 | `saved-and-actions` lifecycle_click_test:60<br>`agrees` lifecycle_click_test:77<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `VerdictOn`:51 | `lifecycle_click/verdict?` 365 |  |
-| `citation`:66 | `lifecycle_click/citation` 87 | `same-write` lifecycle_click_test:216<br>`note-alias` lifecycle_click_test:350, names it |
-| `note`:86 | `lifecycle_click/note` 92 | `note-alias` lifecycle_click_test:350, names it |
-| `sameFacts`:97 (theorem) | `lifecycle_click/note` 92 | `note-alias` lifecycle_click_test:350, names it |
-| `key`:106 | `lifecycle_click/citation` 87<br>`lifecycle_click/listed-pattern?` 152 | `typing-conditions` lifecycle_click_test:412, names it |
-| `Answer`:113 | `lifecycle_click/describe` 387 | `rejection-answers` lifecycle_click_test:317, names it |
-| `EntryOn`:123 | `lifecycle_click/apply` 465 | `held-sources` lifecycle_click_test:657, calls it |
-| `SavedOn`:131 | `lifecycle_click/resume` 27 | `saved-and-actions` lifecycle_click_test:60<br>`run-two` lifecycle_click_test:165, calls it |
-| `Verdict`:135 | `lifecycle_click/verdict?` 365 |  |
-| `Saved`:137 | `lifecycle_click/resume` 27<br>`lifecycle_click/check` 526 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `judgments`:139 | `lifecycle_click/judgments` 291 | `same-write` lifecycle_click_test:216, calls it |
-| `typingBelief`:144 | `lifecycle_click/typing-belief` 296 | `run-two` lifecycle_click_test:165<br>`delivered-second` lifecycle_click_test:607, calls it |
-| `fresh`:150 | `lifecycle_click/fresh` 17 | `supplied-fact-agreement` lifecycle_click_test:196, calls it |
-| `freshGoal`:154 (theorem) | `lifecycle_click/fresh` 17 | `supplied-fact-agreement` lifecycle_click_test:196, names it |
-| `resume`:159 | `lifecycle_click/resume` 27 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `settled`:164 | `lifecycle_click/settled?` 45 | `covered` lifecycle_click_test:576, calls it |
-| `delivered`:169 | `lifecycle_click/delivered` 54 | `agrees` lifecycle_click_test:77<br>`run-two` lifecycle_click_test:165<br>`supplied-fact-agreement` lifecycle_click_test:196, calls it |
-| `finish`:173 | `lifecycle_click/finish` 36 | `finish-and-report` lifecycle_click_test:632, names it |
-| `sources`:175 (theorem) | `lifecycle_click/sources` 62 | `held-sources` lifecycle_click_test:657, names it |
-| `agrees`:183 (theorem) | `lifecycle_click/delivered` 54 | `agrees` lifecycle_click_test:77<br>`finish-and-report` lifecycle_click_test:632<br>`held-sources` lifecycle_click_test:657, names it |
-| `filledDone`:201 (theorem) | `lifecycle_click/settled?` 45 | `covered` lifecycle_click_test:576, calls it |
-| `canFill`:205 | `lifecycle_click/can-fill?` 76 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `needsWrite`:210 | `lifecycle_click/needs-write?` 115 | `written-fit` lifecycle_click_test:255, calls it |
-| `listedPattern`:226 | `lifecycle_click/listed-pattern?` 152 |  |
-| `answered`:230 | `lifecycle_click/answered` 143 | `written-fit` lifecycle_click_test:255<br>`answered-and-renamed` lifecycle_click_test:300<br>`invalid-fit-judge` lifecycle_click_test:435, calls it |
-| `askable`:236 | `lifecycle_click/askable?` 159 | `answered-and-renamed` lifecycle_click_test:300<br>`rejection-answers` lifecycle_click_test:317<br>`invalid-fit-judge` lifecycle_click_test:435, calls it |
-| `fitsInHand`:245 | `lifecycle_click/fits-in-hand` 195 | `offers-and-new-text` lifecycle_click_test:234<br>`same-eligibility` lifecycle_click_test:367<br>`bad-note-in-trail` lifecycle_click_test:456, calls it |
-| `sameEligibility`:257 (theorem) | `lifecycle_click/rebuild` 104 | `same-eligibility` lifecycle_click_test:367, names it |
-| `menu`:318 | `lifecycle_click/menu` 210 | `mixed-priors` lifecycle_click_test:95<br>`held-sources` lifecycle_click_test:657, names it |
-| `actions`:324 | `lifecycle_click/actions` 224 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `offers`:326 (theorem) | `lifecycle_click/actions` 224 | `offers-and-new-text` lifecycle_click_test:234, names it |
-| `noWork`:339 (theorem) | `lifecycle_click/actions` 224 | `held-sources` lifecycle_click_test:657, names it |
-| `Work`:348 | `lifecycle_click/actions` 224 | `saved-and-actions` lifecycle_click_test:60<br>`agrees` lifecycle_click_test:77<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `idle`:349 | `lifecycle_click/actions` 224 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `prior`:351 | `lifecycle_click/prior` 233 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `direct`:355 | `lifecycle_click/direct` 241 | `saved-and-actions` lifecycle_click_test:60<br>`mixed-priors` lifecycle_click_test:95, names it |
-| `channel`:361 | `lifecycle_click/channel` 247 |  |
-| `forecast`:365 | `lifecycle_click/forecast` 253 | `saved-and-actions` lifecycle_click_test:60<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `trial`:380 | `lifecycle_click/trial` 269 | `decision-and-check` lifecycle_click_test:624, names it |
-| `G`:383 | `lifecycle_click/choose` 275 | `run-failed-fill` lifecycle_click_test:479<br>`zero-score` lifecycle_click_test:647, names it |
-| `directG`:385 (theorem) | `lifecycle_click/trial` 269 | `mixed-priors` lifecycle_click_test:95, names it |
-| `sameScore`:412 (theorem) |  | `offers-and-new-text` lifecycle_click_test:234, names it |
-| `fitScore`:417 (theorem) |  | `offers-and-new-text` lifecycle_click_test:234, names it |
-| `tiedTyping`:422 (theorem) |  | `two-fits` lifecycle_click_test:279, names it |
-| `minimum`:427 (theorem) | `lifecycle_click/choose` 275 | `mixed-priors` lifecycle_click_test:95, names it |
-| `best`:432 | `lifecycle_click/choose` 275 | `saved-and-actions` lifecycle_click_test:60<br>`agrees` lifecycle_click_test:77<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `decision`:434 | `lifecycle_click/choose` 275 | `saved-and-actions` lifecycle_click_test:60<br>`agrees` lifecycle_click_test:77<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `choose`:438 | `lifecycle_click/choose` 275 | `decision-and-check` lifecycle_click_test:624, names it |
-| `previous`:468 (theorem) | `lifecycle_click/answered` 143 | `offers-and-new-text` lifecycle_click_test:234<br>`previous-menu` lifecycle_click_test:693, names it |
-| `selected`:501 (theorem) | `lifecycle_click/choose` 275 | `saved-and-actions` lifecycle_click_test:60<br>`agrees` lifecycle_click_test:77<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `chooses`:526 (theorem) | `lifecycle_click/choose` 275 | `saved-and-actions` lifecycle_click_test:60<br>`agrees` lifecycle_click_test:77<br>`mixed-priors` lifecycle_click_test:95, calls it |
-| `update`:533 | `lifecycle_click/update` 305 | `run-failed-fill` lifecycle_click_test:479, calls it |
-| `marginal`:538 (theorem) | `lifecycle_click/update` 305 | `run-failed-fill` lifecycle_click_test:479, calls it |
-| `writeFill`:542 | `lifecycle_click/write-fill` 335 |  |
-| `usable`:546 | `lifecycle_click/usable?` 404 |  |
-| `additions`:550 | `lifecycle_click/additions` 415 | `written-fit` lifecycle_click_test:255, calls it |
-| `proposed`:555 | `lifecycle_click/additions` 415 | `written-fit` lifecycle_click_test:255, calls it |
-| `rendered`:560 | `lifecycle_click/describe` 387 | `blocked-second` lifecycle_click_test:508, calls it |
-| `supplied`:563 | `lifecycle_click/describe` 387 | `blocked-second` lifecycle_click_test:508, calls it |
-| `describe`:566 | `lifecycle_click/describe` 387 | `rejection-answers` lifecycle_click_test:317, names it |
-| `keys`:574 | `lifecycle_click/usable?` 404<br>`lifecycle_click/next` 504 | `written-fit` lifecycle_click_test:255, calls it |
-| `recordFit`:576 | `lifecycle_click/record-fit` 420 | `rejection-answers` lifecycle_click_test:317, names it |
-| `heldFit`:587 | `lifecycle_click/held-fit?` 439 | `separate-judges` lifecycle_click_test:391<br>`bad-note-in-trail` lifecycle_click_test:456, calls it |
-| `apply`:591 | `lifecycle_click/apply` 465 | `rejection-answers` lifecycle_click_test:317<br>`held-sources` lifecycle_click_test:657, names it |
-| `applyTyping`:626 (theorem) | `lifecycle_click/apply` 465 | `held-sources` lifecycle_click_test:657, calls it |
-| `sameWrite`:644 (theorem) |  | `same-write` lifecycle_click_test:216, names it |
-| `refusedTyping`:658 (theorem) | `lifecycle_click/apply` 465 | `two-fits` lifecycle_click_test:279, names it |
-| `refusedFitAgain`:667 (theorem) |  | `answered-and-renamed` lifecycle_click_test:300, names it |
-| `refusedName`:674 (theorem) |  | `answered-and-renamed` lifecycle_click_test:300, names it |
-| `acceptedFit`:690 (theorem) |  | `retained-fit` lifecycle_click_test:527, names it |
-| `listedAgain`:695 (theorem) |  | `rejection-answers` lifecycle_click_test:317, names it |
-| `noRetyping`:734 (theorem) |  | `two-fits` lifecycle_click_test:279, names it |
-| `inHand_iff`:751 (theorem) |  | `retained-fit` lifecycle_click_test:527, names it |
-| `collision`:808 (theorem) |  | `blocked-second` lifecycle_click_test:508<br>`two-rows-retained-fit` lifecycle_click_test:539, names it |
-| `answeredAfter`:830 (theorem) |  | `answered-and-renamed` lifecycle_click_test:300, names it |
-| `batchAnswered`:852 (theorem) |  | `answered-and-renamed` lifecycle_click_test:300, names it |
-| `click`:874 | `lifecycle_click/click` 516 | `separate-judges` lifecycle_click_test:391, names it |
-| `next`:876 | `lifecycle_click/next` 504 | `written-fit` lifecycle_click_test:255, calls it |
-| `writes`:879 (theorem) |  | `written-fit` lifecycle_click_test:255, names it |
-| `noRestoredFit`:887 (theorem) |  | `written-fit` lifecycle_click_test:255, names it |
-| `nextFit`:925 (theorem) |  | `written-fit` lifecycle_click_test:255, names it |
-| `afterInadequate`:944 (theorem) |  | `two-fits` lifecycle_click_test:279, names it |
-| `clickPattern`:953 (theorem) | `lifecycle_click/click` 516 | `same-write` lifecycle_click_test:216, names it |
-| `clickKeeps`:984 (theorem) | `lifecycle_click/click` 516 | `supplied-fact-agreement` lifecycle_click_test:196, names it |
-| `click_total`:1007 (theorem) | `lifecycle_click/click` 516 | `run-two` lifecycle_click_test:165, calls it |
-| `half`:1079 (theorem) | `lifecycle_click/direct` 241 | `saved-and-actions` lifecycle_click_test:60, names it |
-| `two`:1089 (theorem) |  | `held-sources` lifecycle_click_test:657, names it |
-| `newText`:1189 (theorem) |  | `offers-and-new-text` lifecycle_click_test:234, names it |
-| `freshFitting`:1226 (theorem) |  | `run-two` lifecycle_click_test:165, names it |
-| `fillClick`:1234 (theorem) | `lifecycle_click/apply` 465 | `written-fit` lifecycle_click_test:255<br>`two-fits` lifecycle_click_test:279<br>`answered-and-renamed` lifecycle_click_test:300, calls it |
-| `fittedOne`:1247 (theorem) |  | `run-two` lifecycle_click_test:165, names it |
-| `typedChoice`:1256 (theorem) |  | `run-two` lifecycle_click_test:165, names it |
-| `noteAlias`:1270 (theorem) |  | `note-alias` lifecycle_click_test:350, names it |
-| `predicateMatters`:1286 (theorem) |  | `typing-conditions` lifecycle_click_test:412, names it |
-| `separateJudges`:1294 (theorem) |  | `separate-judges` lifecycle_click_test:391, names it |
-| `selfJudged`:1322 (theorem) |  | `typing-conditions` lifecycle_click_test:412, names it |
-| `run_two`:1341 (theorem) |  | `run-two` lifecycle_click_test:165, names it |
-| `writtenFit`:1405 (theorem) |  | `written-fit` lifecycle_click_test:255, names it |
-| `twoFits`:1456 (theorem) |  | `two-fits` lifecycle_click_test:279, names it |
-| `anotherGoal`:1523 (theorem) |  | `blocked-second` lifecycle_click_test:508, names it |
-| `unnamed_run`:1570 (theorem) |  | `run-two` lifecycle_click_test:165, names it |
-| `wrong_hole`:1577 (theorem) |  | `wrong-hole` lifecycle_click_test:495, names it |
-| `sharedGoal`:1585 (theorem) |  | `blocked-second` lifecycle_click_test:508, names it |
-| `blockedSecond`:1602 (theorem) |  | `blocked-second` lifecycle_click_test:508, names it |
-| `sameTrial`:2000 (theorem) | `lifecycle_click/trial` 269 | `supplied-fact-agreement` lifecycle_click_test:196, names it |
-| `oneEligible`:2037 (theorem) |  | `supplied-fact-agreement` lifecycle_click_test:196, names it |
-| `agreement`:2057 (theorem) |  | `supplied-fact-agreement` lifecycle_click_test:196, names it |
-| `resume_run`:2107 (theorem) |  | `run-two` lifecycle_click_test:165, names it |
+| `Action`:44 | `lifecycle_click/actions` 255 | `saved-and-actions` lifecycle_click_test:61<br>`agrees` lifecycle_click_test:78<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `FitReply`:62 | `lifecycle_click/fit-reply?` 99 | `denied-and-cautious` lifecycle_click_test:713, names it |
+| `FitReply.read`:72 | `lifecycle_click/read-fit-reply` 106 | `denied-and-cautious` lifecycle_click_test:713, calls it |
+| `FitReply.fits`:79 | `lifecycle_click/fit-yes` 95 | `run-two` lifecycle_click_test:166<br>`supplied-fact-agreement` lifecycle_click_test:197<br>`written-fit` lifecycle_click_test:257, calls it |
+| `FitReply.yes`:82 (theorem) |  | `denied-and-cautious` lifecycle_click_test:713, names it |
+| `VerdictOn`:95 | `lifecycle_click/verdict?` 396 | `malformed-fit-replies` lifecycle_click_test:785, calls it |
+| `citation`:110 | `lifecycle_click/citation` 90 | `same-write` lifecycle_click_test:217<br>`note-alias` lifecycle_click_test:352, names it |
+| `note`:137 | `lifecycle_click/note` 123 | `note-alias` lifecycle_click_test:352<br>`stored-verdict-and-judgment` lifecycle_click_test:771, names it |
+| `sameFacts`:152 (theorem) | `lifecycle_click/note` 123 | `note-alias` lifecycle_click_test:352, names it |
+| `key`:161 | `lifecycle_click/citation` 90<br>`lifecycle_click/listed-pattern?` 186 | `typing-conditions` lifecycle_click_test:414, names it |
+| `Answer`:168 | `lifecycle_click/describe` 418 | `rejection-answers` lifecycle_click_test:319, names it |
+| `EntryOn`:178 | `lifecycle_click/apply` 496 | `held-sources` lifecycle_click_test:660, calls it |
+| `SavedOn`:186 | `lifecycle_click/resume` 27 | `saved-and-actions` lifecycle_click_test:61<br>`run-two` lifecycle_click_test:166, calls it |
+| `Verdict`:190 | `lifecycle_click/verdict?` 396 | `malformed-fit-replies` lifecycle_click_test:785, calls it |
+| `Saved`:192 | `lifecycle_click/resume` 27<br>`lifecycle_click/check` 557 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `judgments`:194 | `lifecycle_click/judgments` 322 | `same-write` lifecycle_click_test:217, calls it |
+| `typingBelief`:199 | `lifecycle_click/typing-belief` 327 | `run-two` lifecycle_click_test:166<br>`delivered-second` lifecycle_click_test:610, calls it |
+| `fresh`:205 | `lifecycle_click/fresh` 17 | `supplied-fact-agreement` lifecycle_click_test:197, calls it |
+| `freshGoal`:209 (theorem) | `lifecycle_click/fresh` 17 | `supplied-fact-agreement` lifecycle_click_test:197, names it |
+| `resumeOn`:214 | `lifecycle_click/resume` 27 | `saved-and-actions` lifecycle_click_test:61<br>`run-two` lifecycle_click_test:166, calls it |
+| `resume`:217 | `lifecycle_click/resume` 27 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `settled`:221 | `lifecycle_click/settled?` 48 | `covered` lifecycle_click_test:579, calls it |
+| `delivered`:226 | `lifecycle_click/delivered` 57 | `agrees` lifecycle_click_test:78<br>`run-two` lifecycle_click_test:166<br>`supplied-fact-agreement` lifecycle_click_test:197, calls it |
+| `finish`:230 | `lifecycle_click/finish` 39 | `finish-and-report` lifecycle_click_test:635, names it |
+| `sources`:232 (theorem) | `lifecycle_click/sources` 65 | `held-sources` lifecycle_click_test:660, names it |
+| `agrees`:240 (theorem) | `lifecycle_click/delivered` 57 | `agrees` lifecycle_click_test:78<br>`finish-and-report` lifecycle_click_test:635<br>`held-sources` lifecycle_click_test:660, names it |
+| `filledDone`:258 (theorem) | `lifecycle_click/settled?` 48 | `covered` lifecycle_click_test:579, calls it |
+| `canFill`:277 | `lifecycle_click/can-fill?` 79 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `needsWrite`:346 | `lifecycle_click/needs-write?` 147 | `written-fit` lifecycle_click_test:257, calls it |
+| `listedPattern`:362 | `lifecycle_click/listed-pattern?` 186 |  |
+| `answered`:366 | `lifecycle_click/answered` 177 | `stored-verdict-and-judgment` lifecycle_click_test:771, names it |
+| `askable`:372 | `lifecycle_click/askable?` 193 | `answered-and-renamed` lifecycle_click_test:302<br>`rejection-answers` lifecycle_click_test:319<br>`invalid-fit-judge` lifecycle_click_test:437, calls it |
+| `fitsInHand`:381 | `lifecycle_click/fits-in-hand` 226 | `offers-and-new-text` lifecycle_click_test:236<br>`same-eligibility` lifecycle_click_test:369<br>`bad-note-in-trail` lifecycle_click_test:459, calls it |
+| `sameEligibility`:393 (theorem) | `lifecycle_click/rebuild` 136 | `same-eligibility` lifecycle_click_test:369, names it |
+| `menu`:454 | `lifecycle_click/menu` 241 | `mixed-priors` lifecycle_click_test:96<br>`held-sources` lifecycle_click_test:660, names it |
+| `actions`:460 | `lifecycle_click/actions` 255 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `offers`:497 (theorem) | `lifecycle_click/actions` 255 | `offers-and-new-text` lifecycle_click_test:236, names it |
+| `noWork`:510 (theorem) | `lifecycle_click/actions` 255 | `held-sources` lifecycle_click_test:660, names it |
+| `Work`:519 | `lifecycle_click/actions` 255 | `saved-and-actions` lifecycle_click_test:61<br>`agrees` lifecycle_click_test:78<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `idle`:520 | `lifecycle_click/actions` 255 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `prior`:522 | `lifecycle_click/prior` 264 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `direct`:526 | `lifecycle_click/direct` 272 | `saved-and-actions` lifecycle_click_test:61<br>`mixed-priors` lifecycle_click_test:96, names it |
+| `channel`:532 | `lifecycle_click/channel` 278 |  |
+| `forecast`:536 | `lifecycle_click/forecast` 284 | `saved-and-actions` lifecycle_click_test:61<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `trialOn`:539 | `lifecycle_click/trial-on` 291 |  |
+| `trial`:551 | `lifecycle_click/trial` 300 | `decision-and-check` lifecycle_click_test:627, names it |
+| `G`:554 | `lifecycle_click/choose` 306 | `run-failed-fill` lifecycle_click_test:482<br>`zero-score` lifecycle_click_test:650, names it |
+| `directG`:556 (theorem) | `lifecycle_click/trial` 300 | `mixed-priors` lifecycle_click_test:96, names it |
+| `sameScore`:583 (theorem) |  | `offers-and-new-text` lifecycle_click_test:236, names it |
+| `fitScore`:588 (theorem) |  | `offers-and-new-text` lifecycle_click_test:236, names it |
+| `tiedTyping`:593 (theorem) |  | `two-fits` lifecycle_click_test:281, names it |
+| `minimum`:598 (theorem) | `lifecycle_click/choose` 306 | `mixed-priors` lifecycle_click_test:96, names it |
+| `best`:603 | `lifecycle_click/choose` 306 | `saved-and-actions` lifecycle_click_test:61<br>`agrees` lifecycle_click_test:78<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `decision`:605 | `lifecycle_click/choose` 306 | `saved-and-actions` lifecycle_click_test:61<br>`agrees` lifecycle_click_test:78<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `choose`:609 | `lifecycle_click/choose` 306 | `decision-and-check` lifecycle_click_test:627, names it |
+| `previous`:639 (theorem) | `lifecycle_click/answered` 177 | `offers-and-new-text` lifecycle_click_test:236<br>`previous-menu` lifecycle_click_test:696, names it |
+| `selected`:672 (theorem) | `lifecycle_click/choose` 306 | `saved-and-actions` lifecycle_click_test:61<br>`agrees` lifecycle_click_test:78<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `chooses`:697 (theorem) | `lifecycle_click/choose` 306 | `saved-and-actions` lifecycle_click_test:61<br>`agrees` lifecycle_click_test:78<br>`mixed-priors` lifecycle_click_test:96, calls it |
+| `update`:704 | `lifecycle_click/update` 336 | `run-failed-fill` lifecycle_click_test:482, calls it |
+| `marginal`:709 (theorem) | `lifecycle_click/update` 336 | `run-failed-fill` lifecycle_click_test:482, calls it |
+| `writeFill`:713 | `lifecycle_click/write-fill` 366 |  |
+| `usable`:717 | `lifecycle_click/usable?` 435 |  |
+| `additions`:721 | `lifecycle_click/additions` 446 | `written-fit` lifecycle_click_test:257, calls it |
+| `proposed`:726 | `lifecycle_click/additions` 446 | `written-fit` lifecycle_click_test:257, calls it |
+| `rendered`:731 | `lifecycle_click/describe` 418 | `invalid-judge-and-batch` lifecycle_click_test:755, names it |
+| `supplied`:734 | `lifecycle_click/describe` 418 | `blocked-second` lifecycle_click_test:511, calls it |
+| `describe`:737 | `lifecycle_click/describe` 418 | `rejection-answers` lifecycle_click_test:319, names it |
+| `keys`:745 | `lifecycle_click/usable?` 435<br>`lifecycle_click/next` 535 | `written-fit` lifecycle_click_test:257, calls it |
+| `recordFit`:747 | `lifecycle_click/record-fit` 451 | `rejection-answers` lifecycle_click_test:319, names it |
+| `heldFit`:759 | `lifecycle_click/held-fit?` 471 | `separate-judges` lifecycle_click_test:393<br>`bad-note-in-trail` lifecycle_click_test:459, calls it |
+| `apply`:763 | `lifecycle_click/apply` 496 | `rejection-answers` lifecycle_click_test:319<br>`held-sources` lifecycle_click_test:660, names it |
+| `applyTyping`:798 (theorem) | `lifecycle_click/apply` 496 | `held-sources` lifecycle_click_test:660, calls it |
+| `sameWrite`:816 (theorem) |  | `same-write` lifecycle_click_test:217, names it |
+| `refusedTyping`:830 (theorem) | `lifecycle_click/apply` 496 | `two-fits` lifecycle_click_test:281, names it |
+| `refusedFitAgain`:839 (theorem) |  | `answered-and-renamed` lifecycle_click_test:302, names it |
+| `refusedName`:846 (theorem) |  | `answered-and-renamed` lifecycle_click_test:302, names it |
+| `acceptedFit`:862 (theorem) |  | `retained-fit` lifecycle_click_test:530, names it |
+| `invalidJudge`:868 (theorem) |  | `invalid-fit-judge` lifecycle_click_test:437<br>`invalid-judge-and-batch` lifecycle_click_test:755, names it |
+| `listedAgain`:879 (theorem) |  | `rejection-answers` lifecycle_click_test:319, names it |
+| `invalidSaved`:884 (theorem) |  | `denied-and-cautious` lifecycle_click_test:713, names it |
+| `noRetyping`:934 (theorem) |  | `two-fits` lifecycle_click_test:281, names it |
+| `denied`:952 (theorem) |  | `denied-and-cautious` lifecycle_click_test:713, names it |
+| `inHand_iff`:975 (theorem) |  | `retained-fit` lifecycle_click_test:530, names it |
+| `collision`:1034 (theorem) |  | `blocked-second` lifecycle_click_test:511<br>`two-rows-retained-fit` lifecycle_click_test:542, names it |
+| `answeredAfter`:1056 (theorem) |  | `answered-and-renamed` lifecycle_click_test:302, names it |
+| `batchAnswered`:1078 (theorem) |  | `answered-and-renamed` lifecycle_click_test:302, names it |
+| `click`:1100 | `lifecycle_click/click` 547 | `separate-judges` lifecycle_click_test:393, names it |
+| `next`:1102 | `lifecycle_click/next` 535 | `written-fit` lifecycle_click_test:257, calls it |
+| `writes`:1105 (theorem) |  | `written-fit` lifecycle_click_test:257, names it |
+| `noRestoredFit`:1113 (theorem) |  | `written-fit` lifecycle_click_test:257, names it |
+| `nextFit`:1153 (theorem) |  | `written-fit` lifecycle_click_test:257, names it |
+| `afterInadequate`:1172 (theorem) |  | `two-fits` lifecycle_click_test:281, names it |
+| `clickPattern`:1181 (theorem) | `lifecycle_click/click` 547 | `same-write` lifecycle_click_test:217, names it |
+| `clickKeeps`:1212 (theorem) | `lifecycle_click/click` 547 | `supplied-fact-agreement` lifecycle_click_test:197, names it |
+| `click_total`:1235 (theorem) | `lifecycle_click/click` 547 | `run-two` lifecycle_click_test:166, calls it |
+| `half`:1307 (theorem) | `lifecycle_click/direct` 272 | `saved-and-actions` lifecycle_click_test:61, names it |
+| `two`:1317 (theorem) |  | `held-sources` lifecycle_click_test:660<br>`words-work` lifecycle_click_test:740, names it |
+| `newText`:1417 (theorem) |  | `offers-and-new-text` lifecycle_click_test:236, names it |
+| `freshFitting`:1454 (theorem) |  | `run-two` lifecycle_click_test:166, names it |
+| `fillClick`:1462 (theorem) | `lifecycle_click/apply` 496 | `written-fit` lifecycle_click_test:257<br>`two-fits` lifecycle_click_test:281<br>`answered-and-renamed` lifecycle_click_test:302, calls it |
+| `fittedOne`:1475 (theorem) |  | `run-two` lifecycle_click_test:166, names it |
+| `deniedThen`:1497 (theorem) |  | `denied-and-cautious` lifecycle_click_test:713, names it |
+| `typedChoice`:1521 (theorem) |  | `run-two` lifecycle_click_test:166, names it |
+| `noteAlias`:1535 (theorem) |  | `note-alias` lifecycle_click_test:352, names it |
+| `predicateMatters`:1551 (theorem) |  | `typing-conditions` lifecycle_click_test:414, names it |
+| `separateJudges`:1559 (theorem) |  | `separate-judges` lifecycle_click_test:393, names it |
+| `selfJudged`:1587 (theorem) |  | `typing-conditions` lifecycle_click_test:414, names it |
+| `run_two`:1606 (theorem) |  | `run-two` lifecycle_click_test:166, names it |
+| `writtenFit`:1670 (theorem) |  | `written-fit` lifecycle_click_test:257, names it |
+| `twoFits`:1722 (theorem) |  | `two-fits` lifecycle_click_test:281, names it |
+| `anotherGoal`:1789 (theorem) |  | `blocked-second` lifecycle_click_test:511, names it |
+| `unnamed_run`:1836 (theorem) |  | `run-two` lifecycle_click_test:166, names it |
+| `wrong_hole`:1843 (theorem) |  | `wrong-hole` lifecycle_click_test:498, names it |
+| `sharedGoal`:1851 (theorem) |  | `blocked-second` lifecycle_click_test:511, names it |
+| `blockedSecond`:1868 (theorem) |  | `blocked-second` lifecycle_click_test:511, names it |
+| `sameTrial`:2266 (theorem) | `lifecycle_click/trial` 300 | `supplied-fact-agreement` lifecycle_click_test:197, names it |
+| `oneEligible`:2310 (theorem) |  | `supplied-fact-agreement` lifecycle_click_test:197, names it |
+| `agreement`:2330 (theorem) |  | `supplied-fact-agreement` lifecycle_click_test:197, names it |
+| `resume_run`:2380 (theorem) |  | `run-two` lifecycle_click_test:166, names it |
 
-- Example declarations cited by a test: 19 of 31.
-- **Stricter than this Lean:** a fit whose judge is empty or is its fitter is refused as `:invalid-judge` (test `invalid-fit-judge`). The Lean repair is being written.
-- No row (60; abbreviations, fixtures, proof steps, and theorems no test cites): `ViewOn`, `View`, `MoveFor`, `Citation`, `FitNote`, `spansFor`, `spanFacts`, `Rejection`, `Entry`, `freshOpen`, `refused`, `single`, `only`, `offer`, `trialOn`, `scoreOn`, `choose_eq`, `ready`, `sameActions`, `unchanged`, `answeredPersists`, `afterFit`, `inHand`, `lastFit`, `beforeOtherFill`, `fitKeeps`, `clickTyping`, `fillKeeps`, `done_stays`, `retryG`, `Wins`, `state`, `fillChoice`, `evidence`, `passage`, `patternOn`, `pattern`, `catalogue`, `seen`, `proposal`, `judge`, `eligible`, `askChoice`, `fitReply`, `fitted`, `first`, `second`, `alternative`, `enlarged`, `retry`, `noneAnswer`, `supply`, `altReply`, `altNote`, `both`, `alternate`, `altTyping`, `twoRows`, `oneView`, `oneProposal`.
+- Example declarations cited by a test: 19 of 34.
+- **Not built, on purpose:** the needs rule in this file (`waits`, `met`, `assumed`, `waitingNeed`). It is held until its credit repair is verified. A row with needs follows the older menu.
+- No row (73; abbreviations, fixtures, proof steps, and theorems no test cites): `ViewOn`, `View`, `MoveFor`, `FitReply.doesNot`, `FitReply.cautious`, `Citation`, `FitNote`, `spansFor`, `spanFacts`, `Rejection`, `Entry`, `freshOpen`, `met`, `assumed`, `waitingNeed`, `waits`, `waitsOld`, `sameWaiting`, `blocked`, `unavailableNeed`, `laterNeed`, `mutualNeeds`, `refused`, `single`, `only`, `offer`, `freshMenu`, `scoreOn`, `choose_eq`, `ready`, `sameActions`, `unchanged`, `answeredPersists`, `afterFit`, `inHand`, `lastFit`, `beforeOtherFill`, `fitKeeps`, `clickTyping`, `fillKeeps`, `done_stays`, `retryG`, `Wins`, `state`, `fillChoice`, `evidence`, `passage`, `patternOn`, `pattern`, `catalogue`, `seen`, `proposal`, `judge`, `eligible`, `askChoice`, `fitReply`, `fitted`, `first`, `second`, `badFitJudges`, `alternative`, `enlarged`, `retry`, `noneAnswer`, `supply`, `altReply`, `altNote`, `both`, `alternate`, `altTyping`, `twoRows`, `oneView`, `oneProposal`.
 
 ### Ruling 29 B: after a failed fill a click stops, at mathlib4 `c4f17d0648` (V-LEAN-72)
 
@@ -631,15 +641,15 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `LifecycleFirstStep.typeG`:97 | `lifecycle_first_step/decide` 133 | `scores-and-selection` lifecycle_first_step_test:21, checks it without naming it |
 | `LifecycleFirstStep.stopG`:98 | `lifecycle_first_step/decide` 133 | `scores-and-selection` lifecycle_first_step_test:21, checks it without naming it |
 | `LifecycleFirstStep.scores`:106 (theorem) | `lifecycle_first_step/decide` 133 | `scores-and-selection` lifecycle_first_step_test:21, names it |
-| `LifecycleClick.retryScore`:658 (theorem) | `lifecycle_click/choose` 275 | `mixed-priors` lifecycle_click_test:95<br>`run-failed-fill` lifecycle_click_test:479, names it |
-| `LifecycleClick.retryOrder`:678 (theorem) | `lifecycle_click/choose` 275 | `run-failed-fill` lifecycle_click_test:479, names it |
-| `LifecycleClick.zeroScore`:693 (theorem) | `lifecycle_click/choose` 275 | `zero-score` lifecycle_click_test:647, names it |
-| `LifecycleClick.zeroOrder`:718 (theorem) | `lifecycle_click/choose` 275 | `zero-score` lifecycle_click_test:647, names it |
-| `LifecycleClick.freshWins`:755 (theorem) | `lifecycle_click/choose` 275 | `mixed-priors` lifecycle_click_test:95, names it |
-| `LifecycleClick.run_failed_fill`:1048 (theorem) | `lifecycle_click/choose` 275 | `run-failed-fill` lifecycle_click_test:479, names it |
-| `LifecycleSplit.Example.afterMismatch`:779 (theorem) | `lifecycle_click/choose` 275 | `stable-work` lifecycle_split_test:498, names it |
-| `LifecycleNestedSplit.Nested.oldFirst`:315 (theorem) | `lifecycle_split/work` 434 | `nested-readings` lifecycle_split_test:564, names it |
-| `WholeClick.Example.failedRun`:533 (theorem) | `click_entry/click!` 330 | `failed-fill-stops-with-moves-left` click_entry_test:476, names it |
+| `LifecycleClick.retryScore`:658 (theorem) | `lifecycle_click/choose` 306 | `mixed-priors` lifecycle_click_test:96<br>`run-failed-fill` lifecycle_click_test:482, names it |
+| `LifecycleClick.retryOrder`:678 (theorem) | `lifecycle_click/choose` 306 | `run-failed-fill` lifecycle_click_test:482, names it |
+| `LifecycleClick.zeroScore`:693 (theorem) | `lifecycle_click/choose` 306 | `zero-score` lifecycle_click_test:650, names it |
+| `LifecycleClick.zeroOrder`:718 (theorem) | `lifecycle_click/choose` 306 | `zero-score` lifecycle_click_test:650, names it |
+| `LifecycleClick.freshWins`:755 (theorem) | `lifecycle_click/choose` 306 | `mixed-priors` lifecycle_click_test:96, names it |
+| `LifecycleClick.run_failed_fill`:1048 (theorem) | `lifecycle_click/choose` 306 | `run-failed-fill` lifecycle_click_test:482, names it |
+| `LifecycleSplit.Example.afterMismatch`:779 (theorem) | `lifecycle_click/choose` 306 | `stable-work` lifecycle_split_test:499, names it |
+| `LifecycleNestedSplit.Nested.oldFirst`:315 (theorem) | `lifecycle_split/work` 436 | `nested-readings` lifecycle_split_test:565, names it |
+| `WholeClick.Example.failedRun`:533 (theorem) | `click_entry/click!` 330 | `failed-fill-stops-with-moves-left` click_entry_test:483, names it |
 
 - The three weights (4, 1/2, 1/2) are provisional, with no source for the values.
 
@@ -649,70 +659,70 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 |---|---|---|
 | `Part`:18 | `lifecycle_split/part?` 65 | `feasibility-controls-posterior` lifecycle_split_test:273, names it |
 | `Proposal`:31 | `lifecycle_split/proposal?` 76 | `malformed` lifecycle_split_test:411, names it |
-| `Part.posterior`:42 | `lifecycle_split/posterior` 87 | `feasibility-controls-posterior` lifecycle_split_test:273, names it |
-| `cut`:48 | `lifecycle_split/cut` 92 | `exact-shares` lifecycle_split_test:55, names it |
-| `ratios`:50 | `lifecycle_split/ratios` 97 | `exact-shares` lifecycle_split_test:55, names it |
-| `shares`:56 | `lifecycle_split/shares` 124<br>`lifecycle_split/exact-root` 105 | `exact-shares` lifecycle_split_test:55<br>`mixed-and-rise` lifecycle_split_test:286<br>`stable-work` lifecycle_split_test:498, names it |
-| `shares_product`:76 (theorem) | `lifecycle_split/shares` 124 | `exact-shares` lifecycle_split_test:55, names it |
-| `shares_inside`:87 (theorem) | `lifecycle_split/shares` 124 | `exact-shares` lifecycle_split_test:55, names it |
-| `shares_equal`:117 (theorem) | `lifecycle_split/shares` 124 | `exact-shares` lifecycle_split_test:55, names it |
-| `before`:122 | `lifecycle_split/before` 140 | `mixed-and-rise` lifecycle_split_test:286, names it |
-| `after`:123 | `lifecycle_split/after` 146 | `stable-work` lifecycle_split_test:498<br>`nested-readings` lifecycle_split_test:564, names it |
-| `child`:128 | `lifecycle_split/child` 345 | `history` lifecycle_split_test:441, names it |
-| `BuiltOK`:135 | `lifecycle_split/built-failures` 289 | `refused-builds` lifecycle_split_test:793, names it |
-| `replace`:139 | `lifecycle_split/install` 355 |  |
-| `goals`:142 | `lifecycle_split/install` 355 | `valid-conditions` lifecycle_split_test:360, names it |
-| `install`:145 | `lifecycle_split/install` 355 |  |
-| `Entry`:148 | `lifecycle_split/split` 366 | `malformed` lifecycle_split_test:411, names it |
-| `mentioned`:158 | `lifecycle_split/mentioned` 149 | `history` lifecycle_split_test:441<br>`mentioned-answers` lifecycle_split_test:460, names it |
-| `used`:170 | `lifecycle_split/used` 170 | `history` lifecycle_split_test:441<br>`mentioned-answers` lifecycle_split_test:460, names it |
-| `ancestor`:174 | `lifecycle_split/ancestor?` 179 | `history` lifecycle_split_test:441, names it |
-| `Fitted`:180 | `lifecycle_split/fitted-failures` 272 | `refused-fits` lifecycle_split_test:117<br>`restated-fit` lifecycle_split_test:137, names it |
-| `Valid`:188 | `lifecycle_split/part-failures` 198<br>`lifecycle_split/eligibility` 301 | `refused-fits` lifecycle_split_test:117<br>`mixed-and-rise` lifecycle_split_test:286<br>`valid-conditions` lifecycle_split_test:360, names it |
-| `observedBy`:209 | `lifecycle_split/observed-by` 212 | `refused-votes` lifecycle_split_test:220<br>`refused-readings` lifecycle_split_test:252, names it |
-| `voteOK`:216 | `lifecycle_split/vote-failures` 222 | `refused-votes` lifecycle_split_test:220, names it |
-| `approved`:221 | `lifecycle_split/approved?` 265<br>`lifecycle_split/approval-failures` 253<br>`lifecycle_split/feasibility-failures` 234 | `refusals` lifecycle_split_test:196<br>`refused-votes` lifecycle_split_test:220<br>`refused-readings` lifecycle_split_test:252, names it |
-| `accepts`:227 | `lifecycle_split/accepts?` 340 | `accepted-plan` lifecycle_split_test:79<br>`refused-votes` lifecycle_split_test:220<br>`mixed-and-rise` lifecycle_split_test:286, calls it |
-| `split`:230 | `lifecycle_split/split` 366 | `restated-fit` lifecycle_split_test:137<br>`one-negative-reading` lifecycle_split_test:324<br>`stalled-sibling` lifecycle_split_test:845, names it |
-| `belief`:235 | `lifecycle_split/belief` 378 | `stable-work` lifecycle_split_test:498<br>`stalled-sibling` lifecycle_split_test:845, names it |
-| `complete`:238 | `lifecycle_split/complete?` 383 | `settled-part` lifecycle_split_test:719, names it |
-| `parentNow`:241 | `lifecycle_split/parent-now` 393 | `settled-part` lifecycle_split_test:719, names it |
-| `restored`:246 | `lifecycle_split/restored` 401 | `settled-part` lifecycle_split_test:719, names it |
-| `work`:253 | `lifecycle_split/work` 434 | `rows-and-scores` lifecycle_split_test:148<br>`stable-work` lifecycle_split_test:498<br>`nested` lifecycle_split_test:687, names it |
-| `keepsRecord`:258 (theorem) | `lifecycle_split/work` 434 | `rows-and-scores` lifecycle_split_test:148<br>`malformed` lifecycle_split_test:411<br>`stable-work` lifecycle_split_test:498, calls it |
-| `install_unique`:262 (theorem) | `lifecycle_split/install` 355 | `stable-work` lifecycle_split_test:498, names it |
-| `claim`:285 |  | `stable-work` lifecycle_split_test:498, names it |
-| `Stable`:290 |  | `stable-work` lifecycle_split_test:498, names it |
-| `preserves`:304 (theorem) |  | `stable-work` lifecycle_split_test:498, names it |
-| `work_step`:367 (theorem) | `lifecycle_split/work` 434 | `stable-work` lifecycle_split_test:498, names it |
-| `work_list`:374 (theorem) | `lifecycle_split/work` 434 | `stable-work` lifecycle_split_test:498, names it |
-| `part_statements`:384 (theorem) |  | `stable-work` lifecycle_split_test:498, names it |
-| `agreesWithSplit`:392 (theorem) |  | `row-order` lifecycle_split_test:483, names it |
+| `Part.posterior`:42 | `lifecycle_split/posterior` 89 | `feasibility-controls-posterior` lifecycle_split_test:273, names it |
+| `cut`:48 | `lifecycle_split/cut` 94 | `exact-shares` lifecycle_split_test:55, names it |
+| `ratios`:50 | `lifecycle_split/ratios` 99 | `exact-shares` lifecycle_split_test:55, names it |
+| `shares`:56 | `lifecycle_split/shares` 126<br>`lifecycle_split/exact-root` 107 | `exact-shares` lifecycle_split_test:55<br>`mixed-and-rise` lifecycle_split_test:286<br>`stable-work` lifecycle_split_test:499, names it |
+| `shares_product`:76 (theorem) | `lifecycle_split/shares` 126 | `exact-shares` lifecycle_split_test:55, names it |
+| `shares_inside`:87 (theorem) | `lifecycle_split/shares` 126 | `exact-shares` lifecycle_split_test:55, names it |
+| `shares_equal`:117 (theorem) | `lifecycle_split/shares` 126 | `exact-shares` lifecycle_split_test:55, names it |
+| `before`:122 | `lifecycle_split/before` 142 | `mixed-and-rise` lifecycle_split_test:286, names it |
+| `after`:123 | `lifecycle_split/after` 148 | `stable-work` lifecycle_split_test:499<br>`nested-readings` lifecycle_split_test:565, names it |
+| `child`:128 | `lifecycle_split/child` 347 | `history` lifecycle_split_test:442, names it |
+| `BuiltOK`:135 | `lifecycle_split/built-failures` 291 | `refused-builds` lifecycle_split_test:794, names it |
+| `replace`:139 | `lifecycle_split/install` 357 |  |
+| `goals`:142 | `lifecycle_split/install` 357 | `valid-conditions` lifecycle_split_test:360, names it |
+| `install`:145 | `lifecycle_split/install` 357 |  |
+| `Entry`:148 | `lifecycle_split/split` 368 | `malformed` lifecycle_split_test:411, names it |
+| `mentioned`:158 | `lifecycle_split/mentioned` 151 | `history` lifecycle_split_test:442<br>`mentioned-answers` lifecycle_split_test:461, names it |
+| `used`:170 | `lifecycle_split/used` 172 | `history` lifecycle_split_test:442<br>`mentioned-answers` lifecycle_split_test:461, names it |
+| `ancestor`:174 | `lifecycle_split/ancestor?` 181 | `history` lifecycle_split_test:442, names it |
+| `Fitted`:180 | `lifecycle_split/fitted-failures` 274 | `refused-fits` lifecycle_split_test:117<br>`restated-fit` lifecycle_split_test:137, names it |
+| `Valid`:188 | `lifecycle_split/part-failures` 200<br>`lifecycle_split/eligibility` 303 | `refused-fits` lifecycle_split_test:117<br>`mixed-and-rise` lifecycle_split_test:286<br>`valid-conditions` lifecycle_split_test:360, names it |
+| `observedBy`:209 | `lifecycle_split/observed-by` 214 | `refused-votes` lifecycle_split_test:220<br>`refused-readings` lifecycle_split_test:252, names it |
+| `voteOK`:216 | `lifecycle_split/vote-failures` 224 | `refused-votes` lifecycle_split_test:220, names it |
+| `approved`:221 | `lifecycle_split/approved?` 267<br>`lifecycle_split/approval-failures` 255<br>`lifecycle_split/feasibility-failures` 236 | `refusals` lifecycle_split_test:196<br>`refused-votes` lifecycle_split_test:220<br>`refused-readings` lifecycle_split_test:252, names it |
+| `accepts`:227 | `lifecycle_split/accepts?` 342 | `accepted-plan` lifecycle_split_test:79<br>`refused-votes` lifecycle_split_test:220<br>`mixed-and-rise` lifecycle_split_test:286, calls it |
+| `split`:230 | `lifecycle_split/split` 368 | `restated-fit` lifecycle_split_test:137<br>`one-negative-reading` lifecycle_split_test:324<br>`stalled-sibling` lifecycle_split_test:846, names it |
+| `belief`:235 | `lifecycle_split/belief` 380 | `stable-work` lifecycle_split_test:499<br>`stalled-sibling` lifecycle_split_test:846, names it |
+| `complete`:238 | `lifecycle_split/complete?` 385 | `settled-part` lifecycle_split_test:720, names it |
+| `parentNow`:241 | `lifecycle_split/parent-now` 395 | `settled-part` lifecycle_split_test:720, names it |
+| `restored`:246 | `lifecycle_split/restored` 403 | `settled-part` lifecycle_split_test:720, names it |
+| `work`:253 | `lifecycle_split/work` 436 | `rows-and-scores` lifecycle_split_test:148<br>`stable-work` lifecycle_split_test:499<br>`nested` lifecycle_split_test:688, names it |
+| `keepsRecord`:258 (theorem) | `lifecycle_split/work` 436 | `rows-and-scores` lifecycle_split_test:148<br>`malformed` lifecycle_split_test:411<br>`stable-work` lifecycle_split_test:499, calls it |
+| `install_unique`:262 (theorem) | `lifecycle_split/install` 357 | `stable-work` lifecycle_split_test:499, names it |
+| `claim`:285 |  | `stable-work` lifecycle_split_test:499, names it |
+| `Stable`:290 |  | `stable-work` lifecycle_split_test:499, names it |
+| `preserves`:304 (theorem) |  | `stable-work` lifecycle_split_test:499, names it |
+| `work_step`:367 (theorem) | `lifecycle_split/work` 436 | `stable-work` lifecycle_split_test:499, names it |
+| `work_list`:374 (theorem) | `lifecycle_split/work` 436 | `stable-work` lifecycle_split_test:499, names it |
+| `part_statements`:384 (theorem) |  | `stable-work` lifecycle_split_test:499, names it |
+| `agreesWithSplit`:392 (theorem) |  | `row-order` lifecycle_split_test:484, names it |
 | `listed`:411 (theorem) |  | `accepted-plan` lifecycle_split_test:79, names it |
-| `unchanged`:422 (theorem) | `lifecycle_split/work` 434 | `accepted-plan` lifecycle_split_test:79<br>`row-order` lifecycle_split_test:483, names it |
-| `keepsGoals`:432 (theorem) |  | `accepted-plan` lifecycle_split_test:79<br>`row-order` lifecycle_split_test:483, names it |
-| `filled_iff`:455 (theorem) | `lifecycle_split/parent-now` 393 | `rows-and-scores` lifecycle_split_test:148<br>`settled-part` lifecycle_split_test:719, names it |
-| `heldFacts`:462 (theorem) |  | `rows-and-scores` lifecycle_split_test:148<br>`settled-part` lifecycle_split_test:719, names it |
-| `part_moves`:470 (theorem) | `lifecycle_split/posterior` 87 | `mixed-and-rise` lifecycle_split_test:286, names it |
-| `growth`:488 (theorem) | `lifecycle_split/eligibility` 301 | `accepted-plan` lifecycle_split_test:79<br>`cited-split` lifecycle_split_test:102<br>`refused-fits` lifecycle_split_test:117, calls it |
+| `unchanged`:422 (theorem) | `lifecycle_split/work` 436 | `accepted-plan` lifecycle_split_test:79<br>`row-order` lifecycle_split_test:484, names it |
+| `keepsGoals`:432 (theorem) |  | `accepted-plan` lifecycle_split_test:79<br>`row-order` lifecycle_split_test:484, names it |
+| `filled_iff`:455 (theorem) | `lifecycle_split/parent-now` 395 | `rows-and-scores` lifecycle_split_test:148<br>`settled-part` lifecycle_split_test:720, names it |
+| `heldFacts`:462 (theorem) |  | `rows-and-scores` lifecycle_split_test:148<br>`settled-part` lifecycle_split_test:720, names it |
+| `part_moves`:470 (theorem) | `lifecycle_split/posterior` 89 | `mixed-and-rise` lifecycle_split_test:286, names it |
+| `growth`:488 (theorem) | `lifecycle_split/eligibility` 303 | `accepted-plan` lifecycle_split_test:79<br>`cited-split` lifecycle_split_test:102<br>`refused-fits` lifecycle_split_test:117, calls it |
 | `readings`:541 |  | `refused-readings` lifecycle_split_test:252<br>`mixed-and-rise` lifecycle_split_test:286, names it |
-| `rise`:544 (theorem) | `lifecycle_split/accepts?` 340 | `mixed-and-rise` lifecycle_split_test:286, names it |
-| `noRise`:551 (theorem) | `lifecycle_split/accepts?` 340 | `refusals` lifecycle_split_test:196<br>`mixed-and-rise` lifecycle_split_test:286, names it |
-| `adequacyOnly`:556 (theorem) | `lifecycle_split/posterior` 87 | `refusals` lifecycle_split_test:196<br>`feasibility-controls-posterior` lifecycle_split_test:273, names it |
-| `mismatch`:565 (theorem) | `lifecycle_split/accepts?` 340 | `mixed-and-rise` lifecycle_split_test:286<br>`one-negative-reading` lifecycle_split_test:324<br>`stable-work` lifecycle_split_test:498, names it |
+| `rise`:544 (theorem) | `lifecycle_split/accepts?` 342 | `mixed-and-rise` lifecycle_split_test:286, names it |
+| `noRise`:551 (theorem) | `lifecycle_split/accepts?` 342 | `refusals` lifecycle_split_test:196<br>`mixed-and-rise` lifecycle_split_test:286, names it |
+| `adequacyOnly`:556 (theorem) | `lifecycle_split/posterior` 89 | `refusals` lifecycle_split_test:196<br>`feasibility-controls-posterior` lifecycle_split_test:273, names it |
+| `mismatch`:565 (theorem) | `lifecycle_split/accepts?` 342 | `mixed-and-rise` lifecycle_split_test:286<br>`one-negative-reading` lifecycle_split_test:324<br>`stable-work` lifecycle_split_test:499, names it |
 | `allMismatch`:575 (theorem) |  | `mixed-and-rise` lifecycle_split_test:286, names it |
 | `unjudged`:600 (theorem) |  | `refusals` lifecycle_split_test:196, names it |
 | `selfJudged`:604 (theorem) |  | `refused-votes` lifecycle_split_test:220, names it |
 | `reserved`:610 (theorem) |  | `part-conditions` lifecycle_split_test:392, names it |
-| `rejected`:614 (theorem) | `lifecycle_split/split` 366 | `retry` lifecycle_split_test:336<br>`history` lifecycle_split_test:441<br>`mentioned-answers` lifecycle_split_test:460, names it |
+| `rejected`:614 (theorem) | `lifecycle_split/split` 368 | `retry` lifecycle_split_test:336<br>`history` lifecycle_split_test:442<br>`mentioned-answers` lifecycle_split_test:461, names it |
 | `citedSplit`:618 (theorem) |  | `cited-split` lifecycle_split_test:102, names it |
 | `noFit`:633 (theorem) |  | `refused-fits` lifecycle_split_test:117, names it |
 | `wrongRow`:640 (theorem) |  | `refused-fits` lifecycle_split_test:117, names it |
 | `outsideText`:649 (theorem) |  | `refused-fits` lifecycle_split_test:117, names it |
-| `builtFacts`:660 (theorem) | `lifecycle_split/child` 345 | `partial-delivery` lifecycle_split_test:755, names it |
-| `builtIdle`:674 (theorem) |  | `partial-delivery` lifecycle_split_test:755, names it |
-| `openSibling`:690 (theorem) |  | `partial-delivery` lifecycle_split_test:755, names it |
-| `badBuild`:698 (theorem) |  | `refused-builds` lifecycle_split_test:793, names it |
+| `builtFacts`:660 (theorem) | `lifecycle_split/child` 347 | `partial-delivery` lifecycle_split_test:756, names it |
+| `builtIdle`:674 (theorem) |  | `partial-delivery` lifecycle_split_test:756, names it |
+| `openSibling`:690 (theorem) |  | `partial-delivery` lifecycle_split_test:756, names it |
+| `badBuild`:698 (theorem) |  | `refused-builds` lifecycle_split_test:794, names it |
 
 - Example declarations cited by a test: 25 of 60.
 - Example declarations are checked by value in the tests named above (`acceptedPlan`, `controls`, `halfShares`, `mixed`, `refusedVotes`, `refusedReadings`, `deliveredBoth`).
@@ -723,12 +733,12 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `roll`:22 | `lifecycle_split/roll` 410 | `nested-readings` lifecycle_split_test:564<br>`rejected-between-splits` lifecycle_split_test:644, names it |
-| `readAll`:29 | `lifecycle_split/read-all` 421 | `nested-readings` lifecycle_split_test:564, names it |
-| `atEntry`:32 | `lifecycle_split/at-entry` 428 | `nested-readings` lifecycle_split_test:564, names it |
-| `read_filled_iff`:35 (theorem) | `lifecycle_split/roll` 410 | `nested-readings` lifecycle_split_test:564, names it |
-| `product`:62 (theorem) | `lifecycle_split/roll` 410 | `nested-readings` lifecycle_split_test:564, names it |
-| `nestedProduct`:71 (theorem) | `lifecycle_split/read-all` 421 | `nested-readings` lifecycle_split_test:564, names it |
+| `roll`:22 | `lifecycle_split/roll` 412 | `nested-readings` lifecycle_split_test:565<br>`rejected-between-splits` lifecycle_split_test:645, names it |
+| `readAll`:29 | `lifecycle_split/read-all` 423 | `nested-readings` lifecycle_split_test:565, names it |
+| `atEntry`:32 | `lifecycle_split/at-entry` 430 | `nested-readings` lifecycle_split_test:565, names it |
+| `read_filled_iff`:35 (theorem) | `lifecycle_split/roll` 412 | `nested-readings` lifecycle_split_test:565, names it |
+| `product`:62 (theorem) | `lifecycle_split/roll` 412 | `nested-readings` lifecycle_split_test:565, names it |
+| `nestedProduct`:71 (theorem) | `lifecycle_split/read-all` 423 | `nested-readings` lifecycle_split_test:565, names it |
 
 - Example declarations are checked by value in `nested-readings` (`first`, `oneRows`, `second`, `rows`, `choices`, `scores`, `order`, `stages`, `parentsFilled`).
 - The reading is a view: nothing saves it, and the click never sees it.
@@ -893,7 +903,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 |---|---|---|
 | `requests`:28 | `plan_typing_choice/requests` 199 | `fresh-plans` plan_typing_choice_test:635<br>`mixed-plans` plan_typing_choice_test:655, checks it without naming it |
 | `offered`:32 (theorem) | `plan_typing_choice/requests` 199 | `fresh-plans` plan_typing_choice_test:635, checks it without naming it |
-| `InHand`:41 | `plan_typing_choice/in-hand` 207<br>`lifecycle_click/fit-notes` 176 | `saved-hand-only` plan_typing_choice_test:698, checks it without naming it |
+| `InHand`:41 | `plan_typing_choice/in-hand` 207<br>`lifecycle_click/fit-notes` 207 | `saved-hand-only` plan_typing_choice_test:698, checks it without naming it |
 | `separate`:47 (theorem) | `plan_typing_choice/requests` 199 | `saved-hand-only` plan_typing_choice_test:698, names it |
 | `Entry`:60 | `plan_typing_choice/mission-entries` 221 | `mixed-plans` plan_typing_choice_test:655, checks it without naming it |
 | `owner`:63 | `plan_typing_choice/owner` 231<br>`plan_typing_choice/good?` 51 | `request-constraints` plan_typing_choice_test:686, names it |
@@ -908,7 +918,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `order`:169 (theorem) | `plan_typing_choice/in-hand` 207<br>`plan_typing_choice/mission-entries` 221 | `mixed-plans` plan_typing_choice_test:655, names it |
 | `Example.freshRequest`:211 (theorem) | `plan_typing_choice/requests` 199 | `fresh-plans` plan_typing_choice_test:635, names it |
 | `Example.freshPlans`:234 (theorem) | `plan_typing_choice/choose-mission` 535 | `fresh-plans` plan_typing_choice_test:635, names it |
-| `Example.mixedMenu`:319 (theorem) | `lifecycle_click/actions` 224 | `mixed-plans` plan_typing_choice_test:655, names it |
+| `Example.mixedMenu`:319 (theorem) | `lifecycle_click/actions` 255 | `mixed-plans` plan_typing_choice_test:655, names it |
 | `Example.twoEntries`:339 (theorem) | `plan_typing_choice/mission-entries` 221 | `mixed-plans` plan_typing_choice_test:655, names it |
 | `Example.noFills`:354 (theorem) | `plan_typing_choice/attempts` 170 | `fresh-plans` plan_typing_choice_test:635<br>`mixed-plans` plan_typing_choice_test:655, names it |
 
@@ -927,10 +937,10 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `planOffered`:72 (theorem) | `plan_next_move/winners` 27 | `fresh-shape-and-one-fit` plan_next_move_test:30<br>`greatest-first-mass` plan_next_move_test:55, names it, in `decision` |
 | `order`:94 (theorem) | `plan_next_move/choose` 48 | `ordered-requests` plan_next_move_test:42, names it |
 | `holeMenu`:117 | `plan_next_move/hand-over` 36 | `restricted-trial` plan_next_move_test:94, names it |
-| `holeTies`:121 | `plan_next_move/hand-over` 36<br>`lifecycle_click/trial-on` 260 | `hand-and-return` plan_next_move_test:69, checks it without naming it |
-| `sameScore`:133 (theorem) | `lifecycle_click/trial-on` 260 | `hand-and-return` plan_next_move_test:69<br>`restricted-trial` plan_next_move_test:94, names it |
+| `holeTies`:121 | `plan_next_move/hand-over` 36<br>`lifecycle_click/trial-on` 291 | `hand-and-return` plan_next_move_test:69, checks it without naming it |
+| `sameScore`:133 (theorem) | `lifecycle_click/trial-on` 291 | `hand-and-return` plan_next_move_test:69<br>`restricted-trial` plan_next_move_test:94, names it |
 | `noAttempt`:173 (theorem) | `plan_next_move/hand-over` 36 | `hand-and-return` plan_next_move_test:69, names it |
-| `ordered`:186 | `lifecycle_click/actions` 224<br>`plan_next_move/ordered` 22 | `tie-order` plan_next_move_test:108, names it |
+| `ordered`:186 | `lifecycle_click/actions` 255<br>`plan_next_move/ordered` 22 | `tie-order` plan_next_move_test:108, names it |
 | `first`:196 | `plan_next_move/ordered` 22 | `ordered-requests` plan_next_move_test:42<br>`tie-order` plan_next_move_test:108, names it |
 | `writes`:205 | `plan_next_move/writes` 32 | `writes-wait` plan_next_move_test:81, names it |
 | `handOver`:209 | `plan_next_move/hand-over` 36 | `writes-wait` plan_next_move_test:81, names it |
@@ -948,56 +958,57 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 - The masses in the tests are calculated in V-LEAN-85, not proved.
 - No row (18; proof steps and fixtures): `greatest`, `someMove`, `typing`, `winnersFor`, `named`, `idle`, `holeNonempty`, `holeSelected`, `covers`, `member`, `addition`, `firstMiss`, `planNonempty`, `planKind`, `handChosen`, `handReturns`, `holeOrder`, `oneInHand`.
 
-### `WholeClick.lean` at mathlib4 `dd1120b2f7` (V-LEAN-76)
+### `WholeClick.lean` at mathlib4 `f081619236` (V-LEAN-86, V-LEAN-89)
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `ClickInput`:26 | `whole_click/click-input` 286 | `live-reading-boundary` whole_click_test:768, names it |
-| `Failure`:32 | `whole_click/row-to-start` 59 | `errors-preserve-store` whole_click_test:668, names it |
-| `Decision`:40 | `whole_click/decision-for-target` 76<br>`whole_click/kind` 109 | `ordered-failures` whole_click_test:87<br>`named-field` whole_click_test:142<br>`released-need` whole_click_test:406, calls it |
-| `lookup`:46 | `whole_click/lookup` 49 | `fixture-decision` whole_click_test:56, names it |
-| `decide`:49 | `whole_click/decide` 97 | `ordered-failures` whole_click_test:87<br>`live-reading-boundary` whole_click_test:768, names it |
-| `plannedLength`:69 | `whole_click/planned-length` 119 | `fixture-clicks` whole_click_test:229, calls it |
-| `drive`:100 | `whole_click/drive` 137 | `choice-order` whole_click_test:317, names it |
-| `saveMoves`:111 | `whole_click/save-moves` 185 |  |
-| `replay`:115 | `whole_click/replay` 214 | `fixture-clicks` whole_click_test:229, calls it |
-| `bounded`:145 (theorem) |  | `bounded` whole_click_test:291, names it |
-| `lengthExact`:169 (theorem) |  | `bounded` whole_click_test:291, names it |
-| `shortStop`:185 (theorem) |  | `failed-run` whole_click_test:261<br>`bounded` whole_click_test:291, names it |
-| `ClickRecord`:230 | `whole_click/kind` 109 | `named-field` whole_click_test:142<br>`released-need` whole_click_test:406<br>`fresh-peer` whole_click_test:496, calls it |
-| `complete`:235 | `whole_click/complete` 172 | `errors-preserve-store` whole_click_test:668, names it |
-| `click`:241 | `whole_click/click` 195 | `named-field` whole_click_test:142<br>`fixture-clicks` whole_click_test:229<br>`three-passages-through-whole-click` whole_click_test:334, calls it |
-| `storeAt`:244 | `whole_click/store-at` 190 | `fixture-clicks` whole_click_test:229<br>`already-delivered` whole_click_test:253, calls it |
-| `store'`:249 | `whole_click/store'` 202 | `errors-preserve-store` whole_click_test:668, names it |
-| `Decision.kind`:257 | `whole_click/kind` 109 | `named-field` whole_click_test:142<br>`released-need` whole_click_test:406<br>`fresh-peer` whole_click_test:496, calls it |
-| `ClickRecord.kind`:262 | `whole_click/kind` 109 | `named-field` whole_click_test:142<br>`released-need` whole_click_test:406<br>`fresh-peer` whole_click_test:496, calls it |
-| `exactly_one`:267 (theorem) | `whole_click/check` 245 | `others-and-verdict-independence` whole_click_test:683, names it |
-| `noMission`:274 (theorem) |  | `no-mission` whole_click_test:570, names it |
-| `others_untouched`:283 (theorem) |  | `others-and-verdict-independence` whole_click_test:683, names it |
-| `checkpoint`:292 (theorem) | `whole_click/store-at` 190 | `fixture-clicks` whole_click_test:229, names it |
-| `chosen_is_layer1`:300 (theorem) | `whole_click/decision-for-target` 76 | `ordered-failures` whole_click_test:87, calls it |
-| `worked`:315 (theorem) | `whole_click/check` 245 | `named-field` whole_click_test:142<br>`mixed-record-check` whole_click_test:170<br>`fixture-clicks` whole_click_test:229, calls it |
+| `ClickInputOn`:29 | `whole_click/click-input` 291 | `distinct-starting-facts` whole_click_test:865, names it |
+| `Failure`:36 | `whole_click/row-to-start` 60 | `errors-preserve-store` whole_click_test:678, names it |
+| `lookup`:50 | `whole_click/lookup` 50 | `fixture-decision` whole_click_test:56, names it |
+| `decide`:53 | `whole_click/decide` 102 | `ordered-failures` whole_click_test:87<br>`live-reading-boundary` whole_click_test:778<br>`only-the-chosen-mission-needs-a-fact` whole_click_test:894, names it |
+| `plannedLength`:73 | `whole_click/planned-length` 124 | `fixture-clicks` whole_click_test:238, calls it |
+| `drive`:104 | `whole_click/drive` 142 | `choice-order` whole_click_test:326, names it |
+| `saveMoves`:115 | `whole_click/save-moves` 190 |  |
+| `replay`:119 | `whole_click/replay` 219 | `fixture-clicks` whole_click_test:238, calls it |
+| `bounded`:149 (theorem) |  | `bounded` whole_click_test:300, names it |
+| `lengthExact`:173 (theorem) |  | `bounded` whole_click_test:300, names it |
+| `shortStop`:189 (theorem) |  | `failed-run` whole_click_test:270<br>`bounded` whole_click_test:300, names it |
+| `complete`:239 | `whole_click/complete` 177 | `errors-preserve-store` whole_click_test:678, names it |
+| `click`:245 | `whole_click/click` 200 | `named-field` whole_click_test:151<br>`fixture-clicks` whole_click_test:238<br>`three-passages-through-whole-click` whole_click_test:343, calls it |
+| `storeAt`:248 | `whole_click/store-at` 195 | `fixture-clicks` whole_click_test:238<br>`already-delivered` whole_click_test:262, calls it |
+| `store'`:253 | `whole_click/store'` 207 | `errors-preserve-store` whole_click_test:678, names it |
+| `exactly_one`:271 (theorem) | `whole_click/check` 250 | `others-and-verdict-independence` whole_click_test:693, names it |
+| `noMission`:278 (theorem) |  | `no-mission` whole_click_test:580, names it |
+| `others_untouched`:287 (theorem) |  | `others-and-verdict-independence` whole_click_test:693, names it |
+| `checkpoint`:296 (theorem) | `whole_click/store-at` 195 | `fixture-clicks` whole_click_test:238, names it |
+| `chosen_is_layer1`:304 (theorem) | `whole_click/decision-for-target` 78 | `ordered-failures` whole_click_test:87, calls it |
+| `worked`:319 (theorem) | `whole_click/check` 250 | `named-field` whole_click_test:151<br>`mixed-record-check` whole_click_test:179<br>`fixture-clicks` whole_click_test:238, calls it |
+| `ClickInput`:332 | `whole_click/click-input` 291 | `live-reading-boundary` whole_click_test:778, names it |
+| `Decision`:333 | `whole_click/decision-for-target` 78<br>`whole_click/kind` 114 | `ordered-failures` whole_click_test:87<br>`named-field` whole_click_test:151<br>`released-need` whole_click_test:416, calls it |
+| `ClickRecord`:337 | `whole_click/kind` 114 | `named-field` whole_click_test:151<br>`released-need` whole_click_test:416<br>`fresh-peer` whole_click_test:506, calls it |
+| `Decision.work`:338 | `whole_click/decision-for-target` 78 | `ordered-failures` whole_click_test:87, calls it |
+| `ClickRecord.kind`:339 | `whole_click/kind` 114 | `named-field` whole_click_test:151<br>`released-need` whole_click_test:416<br>`fresh-peer` whole_click_test:506, calls it |
 
-- Example declarations cited by a test: 13 of 51.
-- No row (15; abbreviations, fixtures, proof steps, and theorems no test cites): `MissionId`, `Store`, `Reply`, `Move`, `step`, `Ending`, `Ending.advance`, `Trace`, `replay_prefix`, `untouched`, `emptyLast`, `savedLast`, `click_total`, `Case`, `failed`.
+- Example declarations cited by a test: 20 of 63.
+- No row (26; abbreviations, fixtures, proof steps, and theorems no test cites): `MissionId`, `StoreOn`, `DecisionOn`, `ReplyOn`, `MoveOn`, `step`, `Ending`, `Ending.advance`, `TraceOn`, `replay_prefix`, `untouched`, `emptyLast`, `savedLast`, `ClickRecordOn`, `click_total`, `Case`, `DecisionOn.kind`, `ClickRecordOn.kind`, `failed`, `Store`, `Reply`, `Move`, `Trace`, `Decision.error`, `Move.action`, `Move.verdict`.
 
 ### `WholeClickDelivered.lean` at mathlib4 `98e898ab67` (V-LEAN-62)
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `mark`:19 | `whole_click/mark` 17 | `saved-delivery-feed` whole_click_test:194<br>`refused-typing-failed-fill-and-partial-fill` whole_click_test:640, calls it |
-| `pending`:23 | `whole_click/pending` 25 |  |
-| `feed`:26 | `whole_click/feed` 31 | `saved-delivery-feed` whole_click_test:194<br>`rejects-retired-peer` whole_click_test:530<br>`set-delivery-does-not-supply-members` whole_click_test:559, calls it |
-| `feed_idem`:31 (theorem) | `whole_click/feed` 31 | `saved-delivery-feed` whole_click_test:194, names it |
-| `feed_keeps`:34 (theorem) | `whole_click/mark` 17 | `saved-delivery-feed` whole_click_test:194, names it |
-| `feed_none`:37 (theorem) | `whole_click/feed` 31 | `saved-delivery-feed` whole_click_test:194, names it |
-| `feed_only_delivered`:41 (theorem) | `whole_click/feed` 31 | `saved-delivery-feed` whole_click_test:194, names it |
-| `feedEnding` (theorem, at `5243359886`, V-LEAN-74) | `whole_click/feed` 31<br>`mission_run_record/numbered` 152 | `renumbered` whole_click_test:462, names it |
-| `Example.renumbered` (theorem, at `5243359886`, V-LEAN-74) | `mission_run_record/numbered` 152 | `renumbered` whole_click_test:462, names it |
-| `ready`:48 | `whole_click/ready` 44 | `delivered-never-chosen` whole_click_test:544<br>`no-mission` whole_click_test:570, names it |
-| `click`:49 | `whole_click/click` 195 | `named-field` whole_click_test:142<br>`fixture-clicks` whole_click_test:229<br>`three-passages-through-whole-click` whole_click_test:334, calls it |
-| `store'`:50 | `whole_click/store'` 202 | `errors-preserve-store` whole_click_test:668, names it |
-| `delivered_never_chosen`:84 (theorem) | `whole_click/click` 195 | `delivered-never-chosen` whole_click_test:544, names it |
+| `mark`:19 | `whole_click/mark` 18 | `saved-delivery-feed` whole_click_test:203<br>`refused-typing-failed-fill-and-partial-fill` whole_click_test:650, calls it |
+| `pending`:23 | `whole_click/pending` 26 |  |
+| `feed`:26 | `whole_click/feed` 32 | `saved-delivery-feed` whole_click_test:203<br>`rejects-retired-peer` whole_click_test:540<br>`set-delivery-does-not-supply-members` whole_click_test:569, calls it |
+| `feed_idem`:31 (theorem) | `whole_click/feed` 32 | `saved-delivery-feed` whole_click_test:203, names it |
+| `feed_keeps`:34 (theorem) | `whole_click/mark` 18 | `saved-delivery-feed` whole_click_test:203, names it |
+| `feed_none`:37 (theorem) | `whole_click/feed` 32 | `saved-delivery-feed` whole_click_test:203, names it |
+| `feed_only_delivered`:41 (theorem) | `whole_click/feed` 32 | `saved-delivery-feed` whole_click_test:203, names it |
+| `feedEnding` (theorem, at `5243359886`, V-LEAN-74) | `whole_click/feed` 32<br>`mission_run_record/numbered` 152 | `renumbered` whole_click_test:472, names it |
+| `Example.renumbered` (theorem, at `5243359886`, V-LEAN-74) | `mission_run_record/numbered` 152 | `renumbered` whole_click_test:472, names it |
+| `ready`:48 | `whole_click/ready` 45 | `delivered-never-chosen` whole_click_test:554<br>`no-mission` whole_click_test:580, names it |
+| `click`:49 | `whole_click/click` 200 | `named-field` whole_click_test:151<br>`fixture-clicks` whole_click_test:238<br>`three-passages-through-whole-click` whole_click_test:343, calls it |
+| `store'`:50 | `whole_click/store'` 207 | `errors-preserve-store` whole_click_test:678, names it |
+| `delivered_never_chosen`:84 (theorem) | `whole_click/click` 200 | `delivered-never-chosen` whole_click_test:554, names it |
 
 - Example declarations cited by a test: 24 of 59.
 - No row (2; abbreviations, fixtures, proof steps, and theorems no test cites): `candidate`, `available`.
@@ -1006,12 +1017,12 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `refusedTyping`:26 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:640, names it |
-| `failedFill`:37 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:640, names it |
-| `partialFill`:72 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:640, names it |
-| `operatorAnswer`:84 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:640, names it |
-| `dated`:90 (theorem) |  | `dated-and-undated` whole_click_test:626, names it |
-| `undated`:95 (theorem) |  | `dated-and-undated` whole_click_test:626, names it |
+| `refusedTyping`:26 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:650, names it |
+| `failedFill`:37 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:650, names it |
+| `partialFill`:72 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:650, names it |
+| `operatorAnswer`:84 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:650, names it |
+| `dated`:90 (theorem) |  | `dated-and-undated` whole_click_test:636, names it |
+| `undated`:95 (theorem) |  | `dated-and-undated` whole_click_test:636, names it |
 
 - Example declarations cited by a test: 5 of 16.
 - No row (1; abbreviations, fixtures, proof steps, and theorems no test cites): `sameFeed`.
@@ -1033,7 +1044,7 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 | `unnamedCandidate`:34 (theorem) |  | `unnamed-dispositions` mission_menu_test:70, names it |
 | `prior`:39 (theorem) | `mission_run_record/beliefs` 178 | `unnamed-prior` mission_classes_test:314, names it |
 | `priority`:55 | `mission_classes/eligible-classes` 168 | `priority-and-ordinary` mission_classes_test:338, names it |
-| `habit`:57 | `mission_classes/weights` 179 | `mixed-record-check` whole_click_test:170, names it |
+| `habit`:57 | `mission_classes/weights` 179 | `mixed-record-check` whole_click_test:179, names it |
 | `ordinary`:60 (theorem) |  | `priority-and-ordinary` mission_classes_test:338<br>`named-field` mission_classes_test:403, names it |
 | `unnamed_scores_lower`:68 (theorem) |  | `priority-and-ordinary` mission_classes_test:338, names it |
 | `namedWins`:87 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:338, names it |
@@ -1043,17 +1054,17 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 | `weights`:137 | `mission_classes/weights` 179 | `shared-key` mission_classes_test:369, names it |
 | `outcome`:138 | `mission_classes/choose` 226 |  |
 | `noUnnamed`:143 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:338, names it |
-| `comparison`:164 | `mission_classes/eligible-classes` 168 | `shared-key` mission_classes_test:369<br>`mixed-record-check` whole_click_test:170, names it |
+| `comparison`:164 | `mission_classes/eligible-classes` 168 | `shared-key` mission_classes_test:369<br>`mixed-record-check` whole_click_test:179, names it |
 | `alternative`:175 | `mission_expanded_record/alternative` 32 | `fixture-decision` whole_click_test:56, reached through the run |
-| `explain`:191 | `mission_expanded_record/explain` 154 | `mixed-record-check` whole_click_test:170, names it |
+| `explain`:191 | `mission_expanded_record/explain` 154 | `mixed-record-check` whole_click_test:179, names it |
 | `run`:224 | `mission_run_record/run` 222 | `fixture-decision` whole_click_test:56, names it |
-| `lookup`:233 | `whole_click/lookup` 49 | `unnamed-prior` mission_classes_test:314<br>`fixture-decision` whole_click_test:56, names it |
-| `hand`:236 | `whole_click/row-to-start` 59 | `ordered-failures` whole_click_test:87, calls it |
-| `decide`:249 | `whole_click/decide` 97 | `fixture-decision` whole_click_test:56<br>`ordered-failures` whole_click_test:87<br>`fixture-click3` whole_click_test:360, calls it |
-| `click`:260 | `whole_click/click` 195 | `named-field` mission_classes_test:403<br>`fixture-clicks` whole_click_test:229<br>`three-passages-through-whole-click` whole_click_test:334, calls it |
-| `store'`:261 | `whole_click/store'` 202 | `errors-preserve-store` whole_click_test:668, names it |
-| `firstAction`:266 (theorem) |  | `fixture-click3` whole_click_test:360, names it |
-| `named_field`:271 (theorem) |  | `named-field` mission_classes_test:403<br>`named-field` whole_click_test:142, names it |
+| `lookup`:233 | `whole_click/lookup` 50 | `unnamed-prior` mission_classes_test:314<br>`fixture-decision` whole_click_test:56, names it |
+| `hand`:236 | `whole_click/row-to-start` 60 | `ordered-failures` whole_click_test:87, calls it |
+| `decide`:249 | `whole_click/decide` 102 | `fixture-decision` whole_click_test:56<br>`ordered-failures` whole_click_test:87<br>`fixture-click3` whole_click_test:369, calls it |
+| `click`:260 | `whole_click/click` 200 | `named-field` mission_classes_test:403<br>`fixture-clicks` whole_click_test:238<br>`three-passages-through-whole-click` whole_click_test:343, calls it |
+| `store'`:261 | `whole_click/store'` 207 | `errors-preserve-store` whole_click_test:678, names it |
+| `firstAction`:266 (theorem) |  | `fixture-click3` whole_click_test:369, names it |
+| `named_field`:271 (theorem) |  | `named-field` mission_classes_test:403<br>`named-field` whole_click_test:151, names it |
 
 - Example declarations cited by a test: 17 of 46.
 - No row (4; abbreviations, fixtures, proof steps, and theorems no test cites): `sameScore`, `namedOnly`, `reach`, `y`.
@@ -1073,13 +1084,10 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `WholeClick.store'` | `saved-store/write!` replaces the chosen mission's file | the same test: the store on disk equals `store'` |
 | `WholeClick.others_untouched` | `saved-store/write!` | the same test: the other mission's bytes do not change |
 | `WholeClickTotal.Consistent` (a saved state is filed under its own id) | `saved-store/encode`, `saved-store/decode` | `saved-store-test/damaged-file-is-named-and-untouched` |
-| `LifecycleClick.VerdictOn` (`fit`) at f081619236 (V-LEAN-89) | `seat-requests/fits-request`, `read-fits`, `fit-judge-request`, `read-fit-judgment`, `fits-answer`; sent by `seat-jobs/fits!`; called by `click-entry/click!` for a fit move | `seat-requests-test/two-fits-in-seat-order`: two fits with two judges, in order; `judgments-must-belong-to-their-fit`: swapped, missing or unread judgments give no answer; `seat-jobs-test/two-fits-go-to-one-judge-in-order`, `seat-jobs-test/failed-second-judge-stops-without-a-partial-answer` |
-| `LifecycleClick.FitReply`, its five fields as given; read only by `lifecycle-click/read-fit-reply` (f081619236, V-LEAN-89) | `seat-requests/fit-judge-request` asks for the words, `read-fit-judgment` and `fits-answer` hand the reply on whole. Nonblank words are the frame's own rule | `seat-jobs-test/three-judgments-keep-their-words-and-stated-verdicts`, `seat-requests-test/fit-words-are-required-and-nonblank` |
-| `LifecycleClick.Example.denied`, `deniedThen` (f081619236, V-LEAN-89) | `click-entry/click!`; `click-ending/page` gives the words and says when verdict and answers disagree | `click-entry-test/a-fit-that-denies-its-own-grounds-is-never-typed`: for each question, saved as does-not, untyped, read back in a second JVM, named as answered in the next click; `page-keeps-the-words-and-reports-both-directions-of-disagreement` |
-| `LifecycleClick.invalidFitJudge` (25f9208733, V-LEAN-86) | `click-entry/click!` refuses an unnamed seat, or fitter and judge the same, before any reading or question | `click-entry-test/missing-arguments-and-same-seat-precede-all-io`, `a-denial-by-an-invalid-judge-counts-for-nothing-on-the-page` |
+| `LifecycleClick.VerdictOn` (`fit`) at dd1120b2f7 (V-LEAN-76) | `seat-requests/fits-request`, `read-fits`, `fit-judge-request`, `read-fit-judgment`, `fits-answer`; sent by `seat-jobs/fits!`; called by `click-entry/click!` for a fit move | `seat-requests-test/two-fits-in-seat-order`: two fits with two judges, in order; `judgments-must-belong-to-their-fit`: swapped, missing or unread judgments give no answer; `seat-jobs-test/two-fits-go-to-one-judge-in-order`, `seat-jobs-test/failed-second-judge-stops-without-a-partial-answer`; `click-entry-test/a-fit-that-denies-its-own-grounds-is-never-typed`: the saved note does not hold the judge's three joint answers, so "fits" with a "no" among them is refused when read (a Lean gap, claude-79 item 18) |
 | `LifecycleClick.VerdictOn` (`noneFits`), `LifecycleClick.noneAnswer` | the same, for none fits; called by `click-entry/click!`; the write-a-pattern move that follows is not built and ends the click | `seat-requests-test/none-answer-retains-the-tension`, `seat-requests-test/empty-is-not-none`, `seat-jobs-test/no-fit-sends-only-the-fitter-question`, `click-entry-test/none-fits-leads-to-a-write-without-another-question` |
 | `LifecycleClick.VerdictOn` (`typing`, its verdict and receipt), `LifecycleHole.TypingVerdict` at c409f86ef3 (V-LEAN-79) | `seat-requests/adequacy-request`, `read-adequacy`; sent by `seat-jobs/adequacy!`; `click-entry/click!` builds the typing answer from the saved fit, asking this click’s judge and taking the name from the job | `seat-jobs-test/adequacy-is-one-question-with-one-measured-judge`, `seat-jobs-test/rejected-adequacy-requests-never-reach-agency`, `click-entry-test/typing-uses-this-clicks-judge-and-no-fitter`, `typing-uses-the-judge-from-the-job`, `the-earlier-fitter-cannot-judge-the-statement` |
-| `LifecycleClick.FitNote`, `heldFit`, `sameEligibility` and its `judgment`, at f081619236 (V-LEAN-89) | `saved-store/write!` and `read-store` carry the full reading and separate span sets. `lifecycle-click/rebuild` restores the fit. Its judge stays in the note. A fitted entry whose judgment is missing or unreadable refuses the file as `:fit-judgment` | `saved-store-test/saved-corners-and-reading-survive-a-second-jvm`, `a-bad-fit-judge-does-not-block-the-store-or-allow-typing`, `unreadable-fit-judgments-refuse-the-file-on-read-and-write`, `a-readable-disagreement-and-rejected-notes-survive` |
+| `LifecycleClick.FitNote`, `heldFit`, `sameEligibility` at c409f86ef3 (V-LEAN-79) | `saved-store/write!` and `read-store` carry the full reading and separate span sets. `lifecycle-click/rebuild` restores the fit. Its judge stays in the note | `saved-store-test/saved-corners-and-reading-survive-a-second-jvm`, `a-bad-fit-judge-does-not-block-the-store-or-allow-typing` |
 | `LifecycleClick.answered` (by hash; the set comes from the caller) | `seat-requests/fits-request` names those patterns in the question | `seat-requests-test/answered-hashes-include-accepted-patterns` |
 | `LifecycleFirstFit.judge_differs` | `seat-requests/fit-judge-request`, `seat-requests/adequacy-request` | `seat-requests-test/fitter-cannot-judge-even-with-a-claimed-name`: refused before a question exists |
 | `LifecycleClick.canFill` | `seat-requests/work-request` | `seat-requests-test/work-only-on-an-eligible-typed-row` |
