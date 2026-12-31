@@ -5,9 +5,12 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-test :as plan]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
-            [futon2.aif.wm.seat-requests-test :as replies])
+            [futon2.aif.wm.seat-requests-test :as replies]
+            [futon2.aif.wm.split-requests-test :as review])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress]
            [java.nio.charset StandardCharsets]
@@ -872,3 +875,121 @@
         (git! primary "commit" "-m" "Move a file out")
         (is (= {:branches ["worker"] :changed [old "step.clj"] :closed-set [old] :merged false}
                (jobs/read-commit {:repo primary :commit (git! primary "rev-parse" "HEAD")})))))))
+
+;; LifecycleSplit.Example.plan, mixedPlan and votesOnly at 1a1bc4ca06.
+;; The loopback server stands in for Agency. The draft has no meter here.
+(def ^:private split-question @#'review/with-reading)
+(def ^:private draft @#'review/proposal)
+(def ^:private split-report (assoc @#'review/report :fails @#'review/failures))
+(def ^:private split-previous (assoc previous60 :agent-id "judge"))
+
+(defn- split-job [report]
+  (answered (job "judge" report) codex60))
+
+(defn- review-split [base]
+  (jobs/split-review! split-question 60000 130000 base 2000 5))
+
+(deftest split-review-measures-only-the-judge-at-both-limits
+  (doseq [[tokens level] [[60000 :low] [60001 :medium] [130000 :medium] [130001 :high]]]
+    (let [reply (assoc (split-job split-report) :usage
+                       (update (:usage split-previous) :output_tokens + tokens))
+          window [reply split-previous]]
+      (with-agency (with-window (work-agency nil reply) (list-response window))
+        (fn [base calls]
+          (let [{:keys [proposal exchange record blueprints]} (review-split base)
+                observations (into [(get-in proposal [:review :evidence])]
+                                   (mapcat #(vector (get-in % [:vote :evidence]) (:feasibility %))
+                                           (:parts proposal)))]
+            (is (= [(post split-question) (read-call "judge") ["GET" "/api/alpha/invoke/jobs" nil]] @calls))
+            (is (= {:request split-question :job-id (:job-id reply) :agent-id (:agent-id reply)
+                    :reply (:result reply) :cost (jobs/token-cost reply window)}
+                   exchange))
+            (is (= {:judge exchange :step-cost {:judge tokens :instrument 0 :tokens tokens}} record))
+            (is (= {:given (mapv #(select-keys % [:id :hash]) (:blueprints split-question))
+                    :fails (:fails split-report)} blueprints))
+            (is (= ["initial" "A" "A" "B" "B"] (mapv :hole-id observations)))
+            (is (= (repeat 5 level) (map :cost observations)))
+            (is (= (repeat 5 (:agent-id reply)) (map :judge observations)))
+            (is (= (repeat 5 (:proposer draft)) (map :author observations)))
+            (is (= true (split/accepts? plan/initial plan/plan) (split/accepts? plan/initial proposal)))))))))
+
+(deftest negative-split-answers-reach-the-checker
+  (doseq [[report expected] [[(assoc-in split-report [:parts 1 :can-be-done] false) #{:feasibility}]
+                             [(assoc split-report :assembly :inadequate) #{:review}]
+                             [(assoc-in split-report [:parts 0 :adequacy] :inadequate) #{:votes}]
+                             [(update split-report :parts #(mapv (fn [p] (assoc p :can-be-done false)) %))
+                              #{:feasibility}]]]
+    (let [reply (split-job report)]
+      (with-agency (with-window (work-agency nil reply) (list-response [split-previous reply]))
+        (fn [base calls]
+          (let [{:keys [proposal refusal]} (review-split base)
+                checks (split/eligibility plan/initial proposal)]
+            (is (nil? refusal))
+            (is (= expected (:failed checks)))
+            (is (false? (split/accepts? plan/initial proposal)))
+            (is (= [(post split-question) (read-call "judge") ["GET" "/api/alpha/invoke/jobs" nil]] @calls))
+            (is (= (mapv :can-be-done (:parts report))
+                   (mapv #(= :passing-witness (get-in % [:feasibility :value])) (:parts proposal))))
+            ;; votesOnly has absent feasibility. The wire format always asks
+            ;; for a boolean, so test that control by taking just the votes.
+            (let [votes-only (update proposal :parts #(mapv (fn [p] (assoc p :feasibility nil)) %))]
+              (is (= 1/100 (split/after votes-only)))
+              (is (false? (split/accepts? plan/initial votes-only))))))))))
+
+(deftest unknown-split-cost-keeps-the-whole-answer-and-its-refusal
+  (let [reply (job "judge" split-report)]
+    (doseq [[reason bad] [[:missing-cost reply]
+                          [:wrong-parts (job "judge" (update split-report :parts pop))]
+                          [:invalid-can-be-done (job "judge" (assoc-in split-report [:parts 0 :can-be-done] "yes"))]
+                          [:blank-words (job "judge" (assoc-in split-report [:fails 0 :words] " "))]
+                          [:missing-key (job "judge" (dissoc split-report :receipt))]
+                          [:blank-receipt (job "judge" (assoc split-report :receipt ""))]
+                          [:text-hash (job "judge" (assoc split-report :text-sha256 "other"))]
+                          [:wrong-seat (assoc reply :agent-id "another")]
+                          [:job-not-done (assoc reply :state "failed")]
+                          [:unreadable (assoc reply :result "~~~edn\n{\n~~~")]]]
+      (with-agency (work-agency nil bad)
+        (fn [base calls]
+          (let [result (review-split base)
+                exchange {:request split-question :reply (:result bad) :job-id (:job-id bad)
+                          :agent-id (:agent-id bad) :cost (unmeasured bad)}]
+            (is (= reason (:refusal result)))
+            (is (nil? (:proposal result)))
+            (is (= exchange (:exchange result)))
+            (is (= {:judge exchange :step-cost {:unknown #{:judge} :instrument 0}} (:record result)))
+            (is (= [(post split-question) (read-call "judge")] @calls))))))))
+
+(deftest split-review-never-reposts-after-a-send-failure
+  (doseq [[response reason id] [[nil :send-unknown nil]
+                               [[503 {:job-id "assigned"}] :send-unknown "assigned"]
+                               [[400 {}] :bad-request nil]
+                               [[404 {}] :unregistered-seat nil]]]
+    (with-agency (constantly response)
+      (fn [base calls]
+        (let [result (review-split base)]
+          (is (= reason (:refusal result)))
+          (is (= id (get-in result [:record :judge :job-id])))
+          (is (= split-question (get-in result [:record :judge :request])))
+          (is (= :no-usage (get-in result [:record :judge :cost :unknown])))
+          (is (= [(post split-question)] @calls)))))))
+
+(deftest split-review-deadline-keeps-the-job-and-last-reply
+  (let [running (assoc (job "judge" split-report) :state "running")]
+    (with-agency (work-agency nil running)
+      (fn [base calls]
+        (let [result (jobs/split-review! split-question 60000 130000 base 350 10)
+              exchange (get-in result [:record :judge])]
+          (is (= :deadline (:refusal result)))
+          (is (= "job-judge" (:job-id exchange)))
+          (is (= (:result running) (:reply exchange)))
+          (is (= (unmeasured running) (:cost exchange)))
+          (is (= [(post split-question)] (filterv #(= "POST" (first %)) @calls)))
+          (is (every? #(= (read-call "judge") %) (rest @calls))))))))
+
+(deftest split-review-refused-before-sending
+  (with-agency (constantly nil)
+    (fn [base calls]
+      (let [refused (@#'review/ask draft (:proposer draft))]
+        (is (= {:refusal :same-seat} refused))
+        (is (= refused (jobs/split-review! refused 60000 130000 base 2000 5)))
+        (is (empty? @calls))))))

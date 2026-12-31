@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.seat-jobs
-  "Ask for fits, an adequacy judgment or a partial fill observation.
+  "Ask for fits, an adequacy judgment, a split review or a partial fill observation.
    Agency handles transport. Seat-requests owns reply content. The frame
    checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
@@ -8,7 +8,8 @@
    It runs no instrument of its own, so the instrument cost is zero."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
-            [futon2.aif.wm.seat-requests :as seats])
+            [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.split-requests :as splits])
   (:import [java.io File IOException]
            [java.lang ProcessBuilder$Redirect]
            [java.net InetAddress ProxySelector URI URLEncoder]
@@ -229,7 +230,7 @@
       (unknown :intervening-job)
       :else (difference job previous))))
 
-(defn- ask! [request read-answer base deadline-ms pause-ms]
+(defn- ask-job! [request base deadline-ms pause-ms]
   (let [id (send! request base deadline-ms)]
     (if (:refusal id)
       (assoc id :exchange (assoc (select-keys id [:job-id]) :request request))
@@ -238,8 +239,14 @@
           (let [last-job (:last-job reply)]
             (assoc reply :exchange {:request request :job-id id
                                     :agent-id (:agent-id last-job) :reply (:result last-job)}))
-          (assoc-in (read-answer request reply) [:exchange :meter]
-                    (select-keys reply [:job-id :agent-id :session-id :started-at :finished-at :usage])))))))
+          {:job reply})))))
+
+(defn- ask! [request read-answer base deadline-ms pause-ms]
+  (let [{:keys [job] :as result} (ask-job! request base deadline-ms pause-ms)]
+    (if job
+      (assoc-in (read-answer request job) [:exchange :meter]
+                (select-keys job [:job-id :agent-id :session-id :started-at :finished-at :usage]))
+      result)))
 
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
@@ -271,6 +278,19 @@
            (assoc exchanges :step-cost (step-cost (get-in exchanges [author-key :cost])
                                                   (get-in exchanges [:judge :cost]))))))
 
+(defn- single-review! [request read-answer base deadline-ms pause-ms]
+  (if (:refusal request)
+    request
+    (let [{:keys [job exchange] :as outcome} (ask-job! request base deadline-ms pause-ms)
+          cost (token-cost (or job (select-keys exchange [:job-id :agent-id]))
+                           (meter-window base [job]))
+          result (if job (read-answer request job cost) outcome)
+          judge (assoc (:exchange result) :cost cost)
+          step (if-let [tokens (:tokens cost)]
+                 {:judge tokens :instrument 0 :tokens tokens}
+                 {:unknown #{:judge} :instrument 0})]
+      (assoc result :exchange judge :record {:judge judge :step-cost step}))))
+
 (defn adequacy!
   "Ask one seat about an accepted fit's statement. Keep the judgment pieces
    and the exchange, including the sole judge's cost. Lean does not
@@ -278,17 +298,22 @@
   ([request]
    (adequacy! request default-base default-deadline-ms default-pause-ms))
   ([request base deadline-ms pause-ms]
-   (if (:refusal request)
-     request
-     (let [{:keys [exchange] :as result} (ask! request seats/read-adequacy base deadline-ms pause-ms)
-           meter (:meter exchange)
-           job (or meter (select-keys exchange [:job-id :agent-id]))
-           cost (token-cost job (meter-window base [meter]))
-           judge (assoc (dissoc exchange :meter) :cost cost)
-           step (if-let [tokens (:tokens cost)]
-                  {:judge tokens :instrument 0 :tokens tokens}
-                  {:unknown #{:judge} :instrument 0})]
-       (assoc result :exchange judge :record {:judge judge :step-cost step})))))
+   (single-review! request (fn [q job _cost] (seats/read-adequacy q job))
+                   base deadline-ms pause-ms)))
+
+(defn split-review!
+  "Ask one judge about a split. LifecycleSplit.approved at 1a1bc4ca06
+   uses the assembly review, part votes and feasibility observations.
+   Transport and token accounting are outside Lean. Only the reviewing
+   job supplies the cost level. No click calls this function yet."
+  ([request low medium]
+   (split-review! request low medium default-base default-deadline-ms default-pause-ms))
+  ([request low medium base deadline-ms pause-ms]
+   (single-review! request
+                   (fn [q job cost]
+                     (splits/reviewed-proposal q (:proposal q) job
+                                               (seats/cost-level (:tokens cost) low medium)))
+                   base deadline-ms pause-ms)))
 
 (defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
   (if (:refusal request)
