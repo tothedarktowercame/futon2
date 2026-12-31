@@ -1087,6 +1087,22 @@ mission could otherwise never be delivered); 5b structure among parts; 5c split 
 action of the plan trial; 5d the search inside a click and its fuel. Entry 4b (several
 rows, each owing its own facts) passed V-LEAN-58.
 
+**Found at 14:09 UTC 12-31, and ruled (queue block of that time).**
+- *The click does not yet choose by the plan.* `LifecycleClick` chooses with its own
+  one-step trial, in which typing has one fixed score whatever the pattern; the results
+  that typing beats handing over and that patterns score differently are about the
+  plan's trial, and no theorem joins the two. Taken as a defect: queue entry 13 makes
+  the click's choice the first move of the plan's trial.
+- *A split raised the belief with no work done* (5a, verified): a hole believed at 1/100
+  went to 1/4 when its split was judged adequate, and splitting again raised it further,
+  so splitting beat doing the work. Ruled: adequacy moves no belief; the judge gives a
+  second reading for each part, whether it can be done as stated, and only that moves
+  it. A split into parts no easier than the whole is then refused (unit 5a3).
+- *After a failed fill* (entry 6): only a pass fills a hole; a rebuttal is an argument the
+  judge reads before judging again, and the second verdict replaces the first.
+- 5e (a hole whose goal is already held does not hold up delivery) is written and in
+  verification.
+
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
 register "or a delivered mission's single link names it"
