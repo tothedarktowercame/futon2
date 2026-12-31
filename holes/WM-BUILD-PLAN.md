@@ -848,7 +848,16 @@ states a need, so the sorts on unblocks and cone separate nothing. Layer 1 never
 what a mission says. The library has about twenty task-selection patterns
 (`futon3/library/task-selection/`). The same holds lower down: fresh holes all start at
 one half with identical forecasts (`LifecycleHoleChoice.tied`).
-*Proposed (mine, not agreed):* layer 1 uses the S1 mechanism. A selection pattern fits a
+**Joe on this (2026-12-31):** "we need to be selecting things in a way that can
+sufficiently differentiate what to do ... just imagine someone who's indecisive and
+can't decide what to do, It basically recreates the dark room problem because then
+they'll just sit there doing nothing And ... doing some arbitrary tie ... where you
+don't care what you do is like ... a second order dark room problem so you act but
+without understanding why". So neither refusing at a tie nor choosing arbitrarily is
+acceptable; the choice has to be differentiated. He also said the earlier live runs are
+not to be trusted. Note (mine): the counts above are from the layer 1 built this week
+from Lean units 1 to 21, not from the old system, so the weakness is in that Lean.
+*Proposed (mine; agreed in direction, the mechanism not yet confirmed):* layer 1 uses the S1 mechanism. A selection pattern fits a
 mission by citing passages of its text, judged by a second seat; the fit is evidence
 about that mission and is kept in its saved state (L2). The "extension" at a tie is then
 reading the tied missions against the selection patterns.
