@@ -314,7 +314,7 @@ shown working on an example (rule in section 3).
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
 | A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Done (Lean verified; Clojure merged `e9e8b374f`) | |
 | A5 | Whole click as one function from the field, with a store of saved states | 3 | Done (Lean verified `c69b562472`; Clojure merged `c38c676af`) | Its inputs are listed in section 4b |
-| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure written (packet 20), under review. Question 1 in section 6 comes from its live run | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
+| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure merged (packet 20, `305181061`; reviewed by claude-77: 38 tests on the merged tree, live numbers from the seat's record). Question 1 in section 6 comes from its live run | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Layer 1 Lean done and verified (`WholeClickUnnamed`, `ec57726bfb`): named and unnamed missions score the same at the prior, so the order comes from the habit: while any mission with a named benefit scores below stopping, no unnamed mission is chosen. Open: a benefit named in the first step does not yet reach layer 1 at the next click | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
@@ -541,7 +541,20 @@ Asked one at a time, in this order. Each quotes the line it is about.
    benefit realises it for all that name it; (b) a delivered mission releases missions
    that *need* its benefit, and missions that *name* the same benefit stay until the
    register says the benefit is realised.
-2. to 8. From the survey of the gaps in section 0a against the literature (in hand).
+   Live counts by benefit, one mission delivered alone (packet 20 record): R-K6 23 of
+   23 others leave; R-K4 29 of 29; B08 9 of 43; B10 2 of 36; B12 2 of 22. Only missions
+   linked to that single benefit leave; none with a set does. In the six-click run 34
+   missions left the choice and 3 were worked on.
+2. **A mission already started.** Layer 1 draws afresh at each click among
+   alternatives of equal mass (`SelectionDecision`, the sealed draw among distinct tied
+   alternatives). The Lean gives no preference to a mission whose saved state shows work
+   begun. On the live field ties occur: once the winner is delivered,
+   `M-essays-edit-cycle` and `M-prior-mathematics` tie, so the next click can pick the
+   other while the first is typed and not filled. Is a started mission continued, or is
+   each click a fresh choice? (To be checked against the survey: whether the saved
+   state's beliefs already separate the two after one step, which would make the tie
+   occur only before any work.)
+3. to 8. From the survey of the gaps in section 0a against the literature (in hand).
 
 Later, not blocking: the grounds for closing a mission whose benefit is not a
 technical capability (D2), and the paper's own words.
