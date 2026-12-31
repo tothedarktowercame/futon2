@@ -62,18 +62,18 @@
        (every? #(and (or (integer? %) (ratio? %)) (<= 0 %)) (vals row))
        (= 1 (reduce +' (vals row)))))
 
-(defn- finish-row [q facts selected start]
-  (let [row (q selected start)]
+(defn- finish-row [q facts partial start]
+  (let [row (q partial start)]
     (cond
       (= :refused (:status row)) row
       (and (distribution? row)
            (every? #(and (set? %) (set/subset? % facts)) (keys row)))
       (into {} (filter (comp pos? val)) row)
-      :else {:status :refused :reason :invalid-q :input [selected start]})))
+      :else {:status :refused :reason :invalid-q :input [(:squares partial) start]})))
 
 (defn- destinations [q facts {:keys [finish partial] :as source} move]
   (let [next-partial (plan/step move partial)
-        row (finish-row q facts (:squares next-partial) finish)]
+        row (finish-row q facts next-partial finish)]
     (if (= :refused (:status row))
       row
       (mapv (fn [[target mass]]
@@ -95,14 +95,19 @@
                         current edges))))
           support actions))
 
+(defn- square-prediction [q]
+  (fn [partial start] (q (:squares partial) start)))
+
 (defn closed-states
   "Least ClosedTrial.Closed initial/step support, in discovery order.
   Every hidden assignment has positive initial mass and transitions preserve
   it. Close the other three coordinates once and expand the hidden bits
   only after checking capacity. All moves count, including masked policies.
-  The supplied q is evaluated afresh for this catalogue, never across pins."
-  [{:keys [facts squares sigma0 q capacity]}]
-  (let [initial (finish-row q facts #{} sigma0)
+  The supplied q is evaluated afresh for this catalogue, never across pins.
+  A phase-sensitive :end-prediction receives the complete partial build."
+  [{:keys [facts squares sigma0 q end-prediction capacity]}]
+  (let [q (or end-prediction (square-prediction q))
+        initial (finish-row q facts plan/partial-start sigma0)
         actions (moves squares)
         bits (power-of-two (count squares))]
     (if (= :refused (:status initial))
@@ -142,7 +147,9 @@
                               zero-row block)]))]
     (mapv #(rows [(:start %) (:partial %)]) states)))
 
-(defn- transitions [states actions q facts]
+(defn transitions
+  "SituatedBuildKernel. Use the same partial-build prediction as closure."
+  [states actions q facts]
   ;; Independently check Closed.step when indexing positive destinations.
   (let [index (zipmap states (range))
         zero-row (vec (repeat (count states) 0))]
@@ -195,10 +202,10 @@
       (if (= :refused (:status states))
         states
         (let [actions (moves squares)
-              initial (finish-row q facts #{} sigma0)
+              initial (finish-row (square-prediction q) facts plan/partial-start sigma0)
               hidden-mass (/ 1 (power-of-two (count squares)))
               D (mapv #(initial-mass sigma0 initial hidden-mass %) states)
-              B (transitions states actions q facts)]
+              B (transitions states actions (square-prediction q) facts)]
           (cond
             ;; Nonnegative D has total one iff no positive initial mass
             ;; was lost. Closed.read holds by the identity outcome embedding.
