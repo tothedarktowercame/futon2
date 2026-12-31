@@ -349,6 +349,14 @@
                   (is (= {:work (:exchange (seats/read-work work-question reply))} (:record result)))
                   (is (= work-calls @calls)))))))))))
 
+(deftest a-git-warning-is-not-a-branch
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (spit (str repo "/.git/refs/heads/broken") "not a sha\n")
+      (is (str/includes? (:err (shell/sh "git" "-C" repo "for-each-ref" "refs/heads")) "broken"))
+      (is (= {:branches ["main" "review/first"]}
+             (jobs/read-commit {:repo repo :commit commit}))))))
+
 (deftest git-errors-and-hangs-stop-before-judgment
   (with-repo
     (fn [{:keys [repo commit]}]

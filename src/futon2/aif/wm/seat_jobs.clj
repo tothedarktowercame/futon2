@@ -8,6 +8,7 @@
             [clojure.string :as str]
             [futon2.aif.wm.seat-requests :as seats])
   (:import [java.io File IOException]
+           [java.lang ProcessBuilder$Redirect]
            [java.net InetAddress ProxySelector URI URLEncoder]
            [java.net.http HttpClient HttpClient$Redirect HttpClient$Version
             HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
@@ -169,8 +170,13 @@
 
 (defn- start-git [repo args]
   (let [command (into ["git" "--no-pager" "--no-optional-locks" "--no-replace-objects" "-C" repo] args)
-        builder (doto (ProcessBuilder. ^java.util.List command) (.redirectErrorStream true))
+        builder (ProcessBuilder. ^java.util.List command)
         env (.environment builder)]
+    ;; Only the repository check reads git's messages. Elsewhere a warning
+    ;; would be taken for an answer, such as a branch name.
+    (if (= "rev-parse" (first args))
+      (.redirectErrorStream builder true)
+      (.redirectError builder ProcessBuilder$Redirect/DISCARD))
     ;; Resolve the named repository, independent of the caller's Git context.
     (doseq [key ["GIT_DIR" "GIT_WORK_TREE" "GIT_COMMON_DIR" "GIT_OBJECT_DIRECTORY"
                  "GIT_ALTERNATE_OBJECT_DIRECTORIES" "GIT_NAMESPACE"]]
