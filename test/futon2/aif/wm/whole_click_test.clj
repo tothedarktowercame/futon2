@@ -131,7 +131,7 @@
 (def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
 (defn fit-first [i]
   (assoc i :saved (:store (whole/click i (constantly fit-reply) 1))))
-(def v2 [:fill q evidence])
+(def v2 [:fill q evidence []])
 (def before-hole
   {:id "initial" :place {:reading reading :span [0 0]}
    :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}})
@@ -146,7 +146,7 @@
   {:mission (-> (:mission fresh)
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
                 (assoc-in [:rows 0 :belief] 9/10))
-   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10])})
+   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10 []])})
 
 (deftest named-field
   ;; WholeClickUnnamed.named_field. Main's named-only record and store.
@@ -223,7 +223,7 @@
 
 (defn misses [saved view action]
   (if (= :attempt-fill (first action))
-    [:fill q (assoc evidence :value :recorded-mismatch)]
+    [:fill q (assoc evidence :value :recorded-mismatch) []]
     (replies saved view action)))
 
 (def alternative (assoc (pattern-for "a") :pattern (:pattern local/alt)))
@@ -650,7 +650,7 @@
 (deftest refused-typing-failed-fill-and-partial-fill
   ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
   (let [refused (:saved (lifecycle/click local/view fitted (assoc v1 4 :inadequate)))
-        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch)]))
+        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch) []]))
         other (assoc-in (first (get-in fresh [:mission :rows])) [:hole :id] "other")
         two (-> typed (update-in [:mission :rows] conj other)
                 (assoc-in [:mission :want-of "other"] #{"a"}))
@@ -829,20 +829,20 @@
 
 (deftest two-facts
   ;; WholeClick.Example.TwoFacts.firstMove, secondMove, both, whole and
-  ;; WholeClickDelivered.TwoFacts.once. The needs rule is held. Leave
-  ;; needs empty and put "other" first to settle the tied attempts.
+  ;; WholeClickDelivered.TwoFacts.once. The first row waits for "other".
   (let [other (-> (get-in typed [:mission :rows 0])
                   (assoc-in [:hole :id] "other")
                   (assoc-in [:hole :typing :statement] "Show the other fact"))
         initial (-> typed
                     (assoc :trail [])
-                    (update-in [:mission :rows] #(into [other] %))
+                    (assoc-in [:mission :rows 0 :needs] ["other"])
+                    (update-in [:mission :rows] conj other)
                     (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
         i (assoc input :saved {"a" initial} :fact #(= "a" %)
                  :view (constantly (assoc local/view :library [])))
         reply (fn [_ _ action]
                 (if (= [:attempt-fill "other"] action)
-                  [:fill "Show the other fact" (assoc evidence :hole-id "other")]
+                  [:fill "Show the other fact" (assoc evidence :hole-id "other") []]
                   v2))
         result (whole/click i reply 4)
         trace (get-in result [:record :trace])
@@ -850,8 +850,8 @@
         last-state (:last trace)
         next-input (assoc i :saved (:store result))
         next-run (whole/click next-input (constantly :nothing) 1)]
-    (is (= #{[:attempt-fill "initial"] [:attempt-fill "other"]}
-           (get-in trace [:decisions 0 :tied])))
+    (is (= [[:attempt-fill "other"] :stop] (lifecycle/actions local/view initial)))
+    (is (nil? (get-in trace [:decisions 0 :tied])))
     (is (= [[:attempt-fill "other"] [:attempt-fill "initial"]] (mapv :action steps)))
     (is (= [#{false} #{true false}] (mapv (comp lifecycle/finish :after) steps)))
     (is (= [false true] (mapv (comp lifecycle/delivered :after) steps)))

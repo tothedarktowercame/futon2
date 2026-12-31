@@ -7,7 +7,7 @@
    previous value, so unrelated work cannot discard a completed step.
    On 2026-12-31 the live mission field had 375 IDs, of which 0 failed the
    filename checks with the .edn suffix.
-   A fitted entry must carry a readable FitReply. LifecycleClick.refused
+   A fill must carry its ordered assumptions. A fitted entry must carry a readable FitReply. LifecycleClick.refused
    handles a difference between the entry verdict and the judgment."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
@@ -41,6 +41,12 @@
       (not (or (empty? (:rows mission))
                (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
       (not (vector? (:trail saved))) :trail
+      (some (fn [entry]
+              (when (and (sequential? entry) (= :fill (first entry)))
+                (let [ids (nth entry 5 nil)]
+                  (not (and (vector? entry) (= 6 (count entry))
+                            (vector? ids) (every? string? ids))))))
+            (:trail saved)) :fill-assumptions
       (some (fn [entry]
               (and (vector? entry) (= :fitted (first entry))
                    (nil? (lifecycle/read-fit-reply (get-in entry [1 :judgment])))))

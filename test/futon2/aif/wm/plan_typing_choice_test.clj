@@ -468,7 +468,8 @@
         row (get-in s [:mission :rows 1])]
     (is (= #{"other"} (choice/attempts view s)))
     (is (= #{"other"} (choice/attempts view (update-in s [:mission :rows] conj row))))
-    (is (= #{"other"} (choice/attempts view (assoc-in s [:mission :rows 1 :needs] ["waiting"]))))
+    ;; LifecycleClick.waitingNeed: an absent row cannot supply the need.
+    (is (= #{} (choice/attempts view (assoc-in s [:mission :rows 1 :needs] ["waiting"]))))
     (doseq [excluded [(assoc-in s [:mission :rows 1 :hole :typing :kind] :filled)
                       (assoc-in s [:mission :stated] #{1})
                       (assoc-in s [:mission :rows 1 :hole :resolver] {:kind :operator})

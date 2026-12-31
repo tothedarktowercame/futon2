@@ -60,18 +60,18 @@
        (#{:adequate :inadequate} verdict)
        (or (nil? pattern)
            (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
-       (click/verdict? [:fill proposal evidence])))
+       (string? proposal) (click/observation? evidence)))
 
 (defn- part? [{:keys [id statement resolver goal share] :as part}]
   (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility :built} (set (keys part)))
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
        (or (nil? (:vote part)) (vote? (:vote part)))
-       (or (nil? (:feasibility part)) (click/verdict? [:fill statement (:feasibility part)]))
+       (or (nil? (:feasibility part)) (click/observation? (:feasibility part)))
        (let [built (:built part)]
          (or (nil? built)
              (and (vector? built) (= 2 (count built))
-                  (click/verdict? (into [:fill] built)))))))
+                  (string? (first built)) (click/observation? (second built)))))))
 
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
@@ -149,21 +149,21 @@
   (reduce *' 1 (posteriors p)))
 
 (defn mentioned
-  "LifecycleSplit.mentioned. Reserve both the attempted and cited ids."
-  [[kind entry detail answer]]
+  "LifecycleSplit.mentioned. Reserve the attempted, cited and assumed ids."
+  [[kind entry detail answer _posterior assumptions]]
   (case kind
     :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
              (get-in entry [:observation :evidence :hole-id])]
-    :fill [(:hole-id detail)]
+    :fill (into [(:hole-id detail)] assumptions)
     (:none-fits :written :fitted) [(:row entry)]
     :rejected
     (let [action (when (vector? entry) [(second entry)])
-          [tag data observation] (when (vector? answer) answer)]
+          [tag data observation assumed] (when (vector? answer) answer)]
       (into (vec action)
             (case tag
               (:typing :unjudged :fit) [(:row data)]
               :batch (mapv (comp :row first) data)
-              :fill [(:hole-id observation)]
+              :fill (into [(:hole-id observation)] assumed)
               :supply (mapv :row data)
               [])))))
 
@@ -385,10 +385,10 @@
 (defn complete?
   "LifecycleSplit.complete. Every direct part must have an in-scope settled row."
   [saved p]
-  (let [held (click/finish saved)
+  (let [credit (fit/credit (:mission saved))
         settled (set (for [r (get-in saved [:mission :rows])
                            :when (and (= :in-scope (:scope r))
-                                      (click/settled? saved r held))]
+                                      (click/settled? saved r credit))]
                        (row-id r)))]
     (every? #(contains? settled (:id %)) (:parts p))))
 

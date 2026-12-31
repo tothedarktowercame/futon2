@@ -5,10 +5,10 @@
    FitNote keeps the full reading and three separate sets of spans.
    The fit judge and the statement judge may differ. A saved fit keeps
    the judge's reply. Only an independent positive judgment can support
-   typing. The current menu still awaits the repair to waits."
+   typing. A fill names its assumptions in order and earns credit only
+   when its needs are settled."
   (:refer-clojure :exclude [apply next update])
-  (:require [clojure.set :as set]
-            [futon2.aif.generic.belief :as belief]
+  (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -38,7 +38,7 @@
 
 (defn finish
   "LifecycleClick.finish. Credit precisely the facts held now, including
-   stated facts and shared goals of filled rows."
+   stated facts and shared goals of credited rows."
   [saved]
   (fit/facts (:mission saved)))
 
@@ -46,44 +46,70 @@
   (get-in saved [:mission :want-of (get-in row [:hole :id])] #{}))
 
 (defn settled?
-  "LifecycleClick.settled and filledDone. An unfilled row needs a nonempty
-   goal covered by held facts. Scope matters to Filled and to delivery."
-  ([saved row] (settled? saved row (finish saved)))
-  ([saved row held]
-   (let [wanted (goal saved row)]
-     (or (fit/filled? row)
-         (and (not (empty? wanted)) (set/subset? wanted held))))))
+  "LifecycleClick.settled. A row is credited or its nonempty goal is held."
+  ([saved row] (settled? saved row (fit/credit (:mission saved))))
+  ([_saved row credit] (contains? (:settled credit) row)))
 
 (defn delivered
-  "LifecycleClick.delivered and agrees. Every in-scope row must be settled.
-   Agreement with the plan report assumes nonempty in-scope goals."
+  "LifecycleClick.delivered. Every in-scope row must be settled."
   [saved]
-  (let [held (finish saved)]
-    (every? #(or (not= :in-scope (:scope %)) (settled? saved % held))
+  (let [credit (fit/credit (:mission saved))]
+    (every? #(or (not= :in-scope (:scope %)) (settled? saved % credit))
             (get-in saved [:mission :rows]))))
 
 (defn sources
   "LifecycleClick.sources for a listed, settled row. Give each wanted fact
-   its stated source first, otherwise the ids of all filled witnesses in
+   its stated source first, otherwise the ids of all credited witnesses in
    row order. Return nil outside the theorem's premises. Store nothing."
   [saved row]
-  (let [{:keys [rows stated]} (:mission saved)]
-    (when (and (some #{row} rows) (settled? saved row))
-      (let [filled (filter fit/filled? rows)]
-        (into {} (for [fact (goal saved row)]
-                   [fact (if (contains? stated fact)
-                           :stated
-                           (mapv #(get-in % [:hole :id])
-                                 (filter #(contains? (goal saved %) fact) filled)))]))))))
+  (let [{:keys [rows stated] :as mission} (:mission saved)
+        credit (fit/credit mission)]
+    (when (settled? saved row credit)
+      (into {} (for [fact (goal saved row)]
+                 [fact (if (contains? stated fact)
+                         :stated
+                         (vec (for [r rows
+                                    :when (and (contains? (:credited credit) r)
+                                               (contains? (goal saved r) fact))]
+                                (get-in r [:hole :id]))))])))))
+
+(defn- assumptions [rows row met]
+  (let [ids (mapv #(get-in % [:hole :id]) rows)
+        index (.indexOf ids (get-in row [:hole :id]))
+        position (if (neg? index) (count ids) index)
+        typed (into #{} (for [r rows
+                              :when (and (= :in-scope (:scope r))
+                                         (not= :untyped (get-in r [:hole :typing :kind])))]
+                          (get-in r [:hole :id])))]
+    (filterv #(and (not (contains? met %))
+                   (< (.indexOf ids %) position)
+                   (contains? typed %))
+             (:needs row))))
+
+(defn assumed
+  "LifecycleClick.assumed. Keep the order and repetitions of unmet needs
+   that name earlier, in-scope rows with a typing, even an uncredited fill."
+  [saved row]
+  (let [mission (:mission saved)]
+    (assumptions (:rows mission) row (:met (fit/credit mission)))))
+
+(defn- waiting-need? [saved row]
+  (when (seq (:needs row))
+    (let [mission (:mission saved)
+          met (:met (fit/credit mission))
+          available (into met (assumptions (:rows mission) row met))]
+      (not-every? available (:needs row)))))
 
 (defn can-fill?
-  "LifecycleClick.canFill. An absent scalar takes the default prior."
-  [rows {:keys [scope hole] :as row} id]
-  (and (some #(= row %) rows)
+  "LifecycleClick.canFill. Every need must be met or assumable.
+   An absent scalar takes the default prior."
+  [saved {:keys [scope hole] :as row} id]
+  (and (some #(= row %) (get-in saved [:mission :rows]))
        (= :in-scope scope)
        (not= :operator (get-in hole [:resolver :kind]))
        (= id (:id hole))
-       (= :typed (get-in hole [:typing :kind]))))
+       (= :typed (get-in hole [:typing :kind]))
+       (not (waiting-need? saved row))))
 
 (declare judgments)
 
@@ -247,7 +273,7 @@
                                     (cond
                                       (skip? row) []
                                       (step/can-work? rows row) (ask row)
-                                      (can-fill? rows row id) [[:attempt-fill id]]
+                                      (can-fill? saved row id) [[:attempt-fill id]]
                                       :else [])))
                                 rows)))
           :stop)))
@@ -255,8 +281,8 @@
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
   [view saved]
-  (let [held (finish saved)]
-    (menu saved #(settled? saved % held) (partial offer view saved))))
+  (let [credit (fit/credit (:mission saved))]
+    (menu saved #(settled? saved % credit) (partial offer view saved))))
 
 (defn- find-row [saved id]
   (first (filter #(= id (get-in % [:hole :id])) (get-in saved [:mission :rows]))))
@@ -342,7 +368,7 @@
         total (+ yes (* (- 1 k) (- 1 b)))]
     (if (zero? total) 0 (/ yes total))))
 
-(defn- observation?
+(defn observation?
   "LifecycleTurn.HoleObservation and EvidenceProvenance. Check the carrier
    here. Independence, the named hole and the instrument are judged later."
   [{:keys [hole-id instrument value cost artifact-revision author judge evidence] :as o}]
@@ -373,8 +399,9 @@
                                       (mapv #(if (= id (get-in % [:hole :id])) row %) rows)))
         (update-in [:trail] conj entry))))
 
-(defn- fill-row [saved row id statement evidence]
-  (when (and (can-fill? (get-in saved [:mission :rows]) row id)
+(defn- fill-row [saved row id statement evidence assumptions]
+  (when (and (can-fill? saved row id)
+             (= assumptions (assumed saved row))
              (= statement (get-in row [:hole :typing :statement]))
              (= id (:hole-id evidence))
              (step/independent? evidence)
@@ -383,7 +410,7 @@
           posterior (update b (:value evidence))
           next-row (cond-> (assoc row :belief posterior)
                      (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))]
-      (write-fill saved next-row [:fill statement evidence b posterior]))))
+      (write-fill saved next-row [:fill statement evidence b posterior assumptions]))))
 
 (defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
@@ -412,7 +439,8 @@
                                (= #{:tension :fitter :text-hash} (set (keys data)))
                                (every? string? (vals data))))
              :supply (and (= 2 (count v)) (vector? (second v)) (every? fitted? (second v)))
-             :fill (and (= 3 (count v)) (string? (second v)) (observation? (nth v 2)))
+             :fill (and (= 4 (count v)) (string? (second v)) (observation? (v 2))
+                        (vector? (v 3)) (every? string? (v 3)))
              false))))
 
 (defn describe
@@ -527,7 +555,7 @@
         [:attempt-fill :fill]
         (let [row (find-row saved id)]
           (if (and row (= id (:hole-id evidence)))
-            (or (fill-row saved row id data evidence) (reject saved action :invalid-fill verdict))
+            (or (fill-row saved row id data evidence (verdict 3)) (reject saved action :invalid-fill verdict))
             (reject saved action :wrong-row verdict)))
 
         (reject saved action :wrong-action (describe verdict))))))

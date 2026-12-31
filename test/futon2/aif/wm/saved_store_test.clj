@@ -487,6 +487,25 @@
             (is (= (refused :fit-judgment example/fitted) (store/write! dir {} (work example/fitted))))
             (is (= bytes (bytes-of path)))))))))
 
+(deftest fills-require-an-explicit-vector-of-strings-on-read-and-write
+  (with-directory
+    (fn [dir]
+      (let [entry (peek (:trail example/filled))
+            path (.resolve dir "a.edn")
+            failure {:file "a.edn" :refusal :fill-assumptions}]
+        (is (= [] (nth entry 5)))
+        (doseq [bad [(pop entry) (assoc entry 5 nil) (assoc entry 5 "A1")
+                     (assoc entry 5 '("A1")) (assoc entry 5 ["A1" :A5])]]
+          (let [state (update example/filled :trail conj bad)]
+            (is (= {:mission-id "a" :refusal :fill-assumptions} (store/encode "a" state)))
+            (is (= (refused :fill-assumptions state) (store/write! dir {} (work state))))
+            (write-text dir "a.edn" (envelope state))
+            (let [bytes (bytes-of path)]
+              (is (= failure (store/decode "a.edn" (envelope state))))
+              (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
+              (is (= (refused :fill-assumptions example/filled) (store/write! dir {} (work example/filled))))
+              (is (= bytes (bytes-of path))))))))))
+
 (deftest a-readable-disagreement-and-rejected-notes-survive
   (with-directory
     (fn [dir]
