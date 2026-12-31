@@ -32,6 +32,7 @@
     futon2.aif.wm.plan-next-move
     futon2.aif.wm.plan-move
     futon2.aif.wm.plan-steps
+    futon2.aif.wm.hole-steps
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
     futon2.aif.wm.saved-store
