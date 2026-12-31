@@ -506,32 +506,86 @@
 (defn- remove-checked-clause [clauses clause]
   (disj clauses clause))
 
-(defn ^{:spec/lean "DarkTower.AIF.TrialRecord.Valid"} check-record
-  "Check the structural TrialRecord clauses presently available. Returns
-  :invalid-record for a failed structural clause, and otherwise refuses
-  :record-validation-incomplete with the unproved TrialRecord.Valid clauses.
-  It never silently treats unchecked clauses as true."
+(defn- count-fields [record]
+  (let [whole (:wholeCounts record)
+        a (:aBefore whole)
+        c (:cBefore whole)
+        d (:dBefore record)
+        e (:eBefore record)
+        states (when (vector? d) (count d))
+        outcomes (when (vector? c) (count c))
+        row? #(and (vector? %) (every? number? %))
+        usable? #(and (row? %) (or (empty? %) (not (zero? (reduce +' 0 %)))))]
+    (cond-> []
+      ;; RationalCheckTrial.lean:301–304 QWholeCounts.aBefore, aAfter, cBefore, cAfter
+      (not (and (vector? a) (every? usable? a)
+                (or (nil? states) (<= states (count a)))
+                (or (nil? outcomes) (every? #(<= outcomes (count %)) (take (or states 0) a)))))
+      (conj :aBefore)
+      (not (and (vector? (:aAfter whole)) (every? row? (:aAfter whole))
+                (<= (or states 0) (count (:aAfter whole)))
+                (every? #(<= (or outcomes 0) (count %)) (take (or states 0) (:aAfter whole)))))
+      (conj :aAfter)
+      (not (usable? c)) (conj :cBefore)
+      (not (row? (:cAfter whole))) (conj :cAfter)
+      ;; RationalCheckTrial.lean:327–330 QTrialRecord.dBefore, dAfter, eBefore, eAfter
+      (not (usable? d)) (conj :dBefore)
+      (not (row? (:dAfter record))) (conj :dAfter)
+      (not (row? e)) (conj :eBefore)
+      (not (row? (:eAfter record))) (conj :eAfter)
+      ;; RationalCheckTrial.lean:311–313 QTrialRecord.stop, step, rcv
+      (not (and (integer? (:stop record)) (vector? (:step record))
+                (<= 0 (:stop record)) (< (:stop record) (count (:step record))))) (conj :stop)
+      (not (and (vector? (:step record))
+                (every? #(or (nil? %) (and (map? %) (vector? (:A %)))) (:step record))))
+      (conj :step)
+      (not (and (vector? (:rcv record)) (or (seq (:rcv record)) (zero? (or states 0))))) (conj :rcv)
+      ;; RationalCheckTrial.lean:108 QRcv.soft.ℓ
+      (and (vector? (:rcv record))
+           (some #(and (= :soft (:kind %))
+                       (not (and (row? (:l %)) (<= (or outcomes 0) (count (:l %))))))
+                 (:rcv record))) (conj :l)
+      ;; RationalCheckTrial.lean:316 QTrialRecord.smoothed
+      (not (and (vector? (:smoothed record))
+                (every? #(or (nil? %) (and (row? %) (<= (or states 0) (count %))))
+                        (:smoothed record)))) (conj :smoothed)
+      ;; RationalCheckTrial.lean:317–323 QTrialRecord learning rates
+      true (into (remove #(number? (get record %)) [:etaA :etaC :etaE :omegaA :omegaC :omegaD :omegaE])))))
+
+(defn- count-failure [record run-verdict exception]
+  (assoc (dissoc run-verdict :reads-as :soundness)
+         :counts {:QCountsValid :invalid
+                  :errors (run-record/fault-errors exception
+                                                    #(when-not (and (instance? ArithmeticException exception)
+                                                                    (#{"integer overflow" "long overflow"}
+                                                                     (ex-message exception)))
+                                                       (count-fields record)))}))
+
+(defn- check-record*
   [record]
   {:pre [(or (map? record) (vector? record))] :post [(map? %)]}
   (if (and (map? record) (contains? record :delta) (contains? record :delta-l))
-    (let [run-verdict (run-record/check-run-valid record)
-          counts-verdict (run-record/check-counts-valid record)
-          verdict (assoc run-verdict :counts
-                         (if (= :refused (:status counts-verdict))
-                           counts-verdict
-                           {:QCounts (:QCounts counts-verdict)
-                            :QLearn (:QLearn counts-verdict)
-                            :QCountsValid (:QCountsValid counts-verdict)
-                            :errors (:errors counts-verdict)}))]
-      (if (and (= :valid (:run verdict))
-               (= :valid (get-in verdict [:counts :QCountsValid])))
-        (assoc verdict :reads-as (str "TrialRecord.Valid at 3δ"
-                                      (when (some #(= :soft (:kind %)) (:rcv record))
-                                        ", soft receipts checked at δ/12"))
-               :soundness (if (= :first-state-uncertainty (:testStatistic record))
-                            "DarkTower.AIF.QTrialRecord.checkFirst_sound"
-                            "DarkTower.AIF.QTrialRecord.check_sound"))
-        verdict))
+    (let [run-verdict (run-record/check-run-valid record)]
+      (run-record/checked-result
+       (fn []
+         (let [counts-verdict (run-record/check-counts-valid record)
+               verdict (assoc run-verdict :counts
+                              (if (= :refused (:status counts-verdict))
+                                counts-verdict
+                                {:QCounts (:QCounts counts-verdict)
+                                 :QLearn (:QLearn counts-verdict)
+                                 :QCountsValid (:QCountsValid counts-verdict)
+                                 :errors (:errors counts-verdict)}))]
+           (if (and (= :valid (:run verdict))
+                    (= :valid (get-in verdict [:counts :QCountsValid])))
+             (assoc verdict :reads-as (str "TrialRecord.Valid at 3δ"
+                                           (when (some #(= :soft (:kind %)) (:rcv record))
+                                             ", soft receipts checked at δ/12"))
+                    :soundness (if (= :first-state-uncertainty (:testStatistic record))
+                                 "DarkTower.AIF.QTrialRecord.checkFirst_sound"
+                                 "DarkTower.AIF.QTrialRecord.check_sound"))
+             verdict)))
+       #(count-failure record run-verdict %)))
     (let [errors (if (map? record)
                    (concat (structural-record-errors record)
                            (run-record/soft-record-errors record))
@@ -544,6 +598,31 @@
                  {:shape-checked [:stop :record-fields]
                   :checked checked
                   :unchecked (reduce remove-checked-clause lean-valid-clauses checked)})))))
+
+(defn- structural-fields [record]
+  (cond-> []
+    (not (map? record)) (conj :record)
+    ;; RunRecord.lean:389–390 TrialRecord.step and rcv
+    (not (and (vector? (:step record))
+              (every? #(or (nil? %) (map? %)) (:step record)))) (conj :step)
+    (not (vector? (:rcv record))) (conj :rcv)
+    ;; StepRecord.lean:143 StepRecord.D
+    (and (vector? (:step record))
+         (some #(and (= :soft (:received-kind %)) (not (vector? (:D %)))) (:step record)))
+    (conj :D)))
+
+(defn ^{:spec/lean "DarkTower.AIF.TrialRecord.Valid"} check-record
+  "Check the structural TrialRecord clauses presently available. Returns
+  :invalid-record for a failed structural clause, and otherwise refuses
+  :record-validation-incomplete with the unproved TrialRecord.Valid clauses.
+  A thrown count check preserves the run verdict and names the count fault."
+  [record]
+  (run-record/checked-result
+   #(check-record* record)
+   (fn [e]
+     {:status :refused :reason :invalid-record
+      :errors (run-record/fault-errors e #(structural-fields record))
+      :checked #{} :unchecked lean-valid-clauses})))
 
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
   "Stop a trial and assemble its exact rational record. Count-sourced trials
