@@ -84,27 +84,35 @@
 
 (def ^:private fuel 12)
 
-(defn first-step
-  "LifecycleFirstStep.base, firstStep and projection. LifecycleTurnModel.trial
-   uses a uniform habit, one step, temperature one and zero novelty."
-  [state]
-  (let [offered (vec (sort-by pr-str (actions state)))
-        pref (mapv preference observations)]
+(defn transition-matrix
+  "LifecycleTurnModel.transition, one distribution per source state."
+  [action]
+  (mapv (fn [s] (mapv #(transition action s %) states)) states))
+
+(defn trial-model
+  "LifecycleTurnModel.trial. The two lifecycle trials share the likelihood,
+   preference, uniform habit, horizon, temperature and zero novelty."
+  [offered transitions belief]
+  (let [pref (mapv preference observations)]
     {:states states :observations observations :actions offered
      :A (mapv (fn [s] (mapv #(likelihood s %) observations)) states)
-     :B (mapv (fn [a] (mapv (fn [s] (mapv #(transition a s %) states)) states)) offered)
-     :D (mapv #(initial (:adequacy provisional) %) states)
+     :B transitions :D (mapv #(initial belief %) states)
      :C [pref pref] :preference-extension :repeat-last
      :E {:policies (mapv vector (range (count offered))) :weights (vec (repeat (count offered) 1))}
      :horizon 1 :beta-prior 1 :delta-beta 0 :record-options {:fuel fuel :n 256}}))
 
-(defn decide
+(defn first-step
+  "LifecycleFirstStep.base, firstStep and projection."
+  [state]
+  (let [offered (vec (sort-by pr-str (actions state)))]
+    (trial-model offered (mapv transition-matrix offered) (:adequacy provisional))))
+
+(defn run-trial
   "LifecycleFirstStep.obs, G, free, policyG, mass and selected. Read the
    no-verdict low-cost cell, then seal the horizon with the same observation.
    Selects permits equal leaders, so retain every certified maximum."
-  [state]
-  (let [model (first-step state)
-        offered (:actions model)
+  [model]
+  (let [offered (:actions model)
         obs {:kind :said :value 0}
         started (engine/begin model)
         first-turn (if (:reason started) started (engine/step fuel started obs))
@@ -113,7 +121,7 @@
         finished (if (:reason last-turn) last-turn (engine/finish (:state last-turn)))
         selection (:action active)]
     (if (= :valid (get-in finished [:verdict :run]))
-      {:state state :provisional provisional
+      {:provisional provisional
        :actions (mapv (fn [action g f mass]
                         {:action action :g (select-keys g [:lo :hi]) :f (:value f) :mass mass})
                       offered (:G active) (get-in finished [:record :step 0 :F])
@@ -123,6 +131,12 @@
                    :selected-tied (set (map offered (:actions selection))))
        :trial (:record finished) :certificate (:verdict finished)}
       {:refusal [:trial (or (:reason finished) :invalid-certificate)]})))
+
+(defn decide
+  "Run the first-step model and retain the state for replay."
+  [state]
+  (let [result (run-trial (first-step state))]
+    (if (:refusal result) result (assoc result :state state))))
 
 (defn check
   "Rebuild LifecycleFirstStep.firstStep and Selects from the stored state.
