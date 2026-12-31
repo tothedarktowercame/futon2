@@ -157,30 +157,87 @@ In hand 2026-12-31: 64 files being relabelled (packet S-LABEL-1); 19 files in
 Also with Joe's word: the same label in the mission files and in their
 reflection in substrate 2, so the two categories are read and not inferred.
 
-## 5. Order of work
+## 5. Everything still to do, in order
 
-Each step ends with what a live click would then do.
+This is the whole list. Anything agreed but not yet in the Lean or the build is on it;
+if it is not here it is not planned. Nothing on it waits for a confirmation: where a
+choice has not been made, the choice I will build to is written in the last column and
+marked provisional, and Joe changes it by saying so. Each item is done when it is
+shown working on an example (rule in section 3).
 
-0. **Field reader and Lean**: two categories as in section 4a; remove the wants test;
-   a mission with no benefit named is open and its first step is to name the benefit;
-   re-run the count. *Click: unchanged.*
-1. **Lean**: layers 2 and 3 start a mission from its text and its benefit, with one
-   untyped hole (the benefit not yet realised), and type it step by step; no table,
-   stored hole file or checkbox is read; layer 1's choice hands down to layer 2. Joe
-   sees the change before it is written. *Click: unchanged.*
-2. **Build**: layers 2 and 3 follow that Lean; the table-in-file reader is removed.
-   *Click: unchanged, but a read-only run goes through three layers.*
-3. (merged into 2)
-3a. **Lean, the whole click, run**: one total statement from inputs to a record with a
-   step, composed of layer 1's run, the start and the first step; and the worked run
-   of several clicks on an example mission, executed in Lean, breadcrumbs shown after
-   each click. *Click: unchanged.*
-4. **Wire** layer 1 to the click (Joe, 2026-12-31: steps up to the fill are "fairly
-   procedural"; taken as his agreement). *Click: chooses a mission,
-   plans, attempts one hole, writes three records that check.*
-5. **Move the old code out** of the source roots in one commit, with Joe's word.
-6. **Correspondence table** for the paper: claim, Lean statement, function, test.
-   Layer 1's part exists.
+**Stage A. One click works end to end on the live field (one hole per mission).**
+
+| # | Item | Where agreed | State | Built to |
+|---|---|---|---|---|
+| A1 | Open/closed field reader | 4a | Done | |
+| A2 | Starting state of a mission | 5a | Lean and Clojure done | |
+| A3 | First step: type the hole | 5a | Lean and Clojure done | |
+| A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Lean done and verified; Clojure in hand | |
+| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean being written | |
+| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Not started | Layer 1 reads `delivered` of the saved state |
+| A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Lean for the start done; layer 1 still excludes them | They score below every mission with a named benefit |
+| A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
+| A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
+| A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Not started | Server makes it before the field is read |
+| A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
+| A12 | Move the old code out of the source roots, one commit | CLAUDE.md | Not started | After A11 runs once |
+
+**Stage B. A mission is many holes (section 5c).**
+
+| # | Item | Where agreed | State | Built to |
+|---|---|---|---|---|
+| B1 | Repeated rejection is bounded: running out of search is an action | 5c rule 3 | Not started | Fuel counts attempts on a hole; at the bound the machine chooses among fill what is typed, stop, or a question to Joe, by G |
+| B2 | A hole splits into holes, as a judged typing step | 5c rule 1 | Not started | Joe's three rules of 12-27, taken as the specification from today |
+| B3 | Bank the partial: fill what can be filled, the rest is a new hole | 5c rule 2 | Not started | Same |
+| B4 | A hole is typed more than once, each time more definite | 5c | Not started | Each accepted typing must be judged more definite than the last |
+| B5 | Fuel governs the recursion of splitting and retyping; not a token budget | 5c | Named in Lean, rule unwritten | One number per mission click, provisional |
+| B6 | Dependent holes: a hole that needs an unfilled hole | Joe 12-2x ("waits") | Lean allows typing it | It may be typed; it is not filled until what it needs is filled |
+| B7 | Several benefits of one mission are separate holes | 5a s.6 | One hole holds all the names | Split at the first typing step |
+| B8 | Typed statements and breadcrumbs kept in Hazel | 2, 5c | Not started | After B2 to B4 run on an example |
+
+**Stage C. The plan explains itself (patterns beside the breadcrumbs).**
+
+| # | Item | Where agreed | State | Built to |
+|---|---|---|---|---|
+| C1 | Layer 2 fits patterns to the mission as it types: the cascade grows beside the breadcrumbs, neither derived from the other | design doc 12-28, sentences 1 to 4 | Lean has squares and fits for the older hand-over only; a fresh mission can fit none | A pattern covers a region of the mission, not one hole |
+| C2 | Plan level and action level work on each other (hand down, estimate back up) for a mission with several holes | 5c | Stated for the older hand-over | Reconnected to the saved state of B |
+| C3 | What the machine learns from one click to the next (counts) | design doc | Stated for the older path | Carried in the saved state |
+| C4 | A hole only Joe can resolve becomes a question to him | Joe's rulings | Lean has the action | Code `:operator-error`; never a required step |
+| C5 | Lifecycle phases (IDENTIFY to DOCUMENT) and their exits, in terms of holes | design doc | Exit reader built; not tied to holes | Provisional: a phase exit is a hole like any other |
+
+**Stage D. Closing.**
+
+| # | Item | Where agreed | State | Built to |
+|---|---|---|---|---|
+| D1 | The machine closes a mission on technical grounds | 5b | Not started | Benefit marked technical in its statement; DOCUMENT records the built capability; the machine sets the label CLOSED |
+| D2 | Grounds for closing other missions | Joe, deferred | Joe's, later | Until then Joe closes them |
+
+**Stage E. Layer 1's own unfinished parts.**
+
+| # | Item | State | Built to |
+|---|---|---|---|
+| E1 | Preferred outcome spread uses placeholder numbers | Provisional constants | Kept provisional and listed; Joe's to set |
+| E2 | Two of five choice patterns cannot fire: four facts have no source | Flags false | Removed from the menu until a source exists, and said so in the record |
+| E3 | Pattern vocabulary for choosing is 5 of the library's 21 | Stated | The 5, listed as a limit |
+| E4 | A mission linked to several benefits reads the prior, not its members' evidence | Stated | Fixed by B7 |
+| E5 | Requirements text rejects a drawn tie that the choice allows | Text conflict | Text changed to allow a sealed draw |
+| E6 | Relations between alternatives are almost all unrecorded (127 of 129) | Scored as not yet evaluated | Kept, listed as a limit |
+| E7 | Build limits not in the Lean (class limit 32, comparison tolerance, uncertified class action) | Listed | Stated in the Lean or listed in the paper table |
+| E8 | Whether excursions and tickets are in the field | Missions only | Missions only, provisional |
+
+**Stage F. For the submission.**
+
+| # | Item | State |
+|---|---|---|
+| F1 | Table: paper claim, Lean statement, function, test | Layer 1 part exists; rest follows each stage |
+| F2 | The worked example of several clicks on one mission, for the paper | Traces exist for one hole (A4) |
+| F3 | The five test files that test new code through old code | Listed; cleaned at A12 |
+| F4 | One status label in substrate 2's reflection of the missions | Not started |
+| F5 | The launcher's gates (Giraffe pin, tripwires) | Joe's files; kept as they are unless he says |
+
+With two weeks: A is the target for a working click; B1 is inside A because a click
+must not loop; B2 to B4 next, because without them a mission is one hole; C and D as
+time allows, and whatever is not done is listed in F1 as a stated limit, not hidden.
 
 ## 5a. Starting a mission (Joe, 2026-12-31)
 
@@ -246,12 +303,7 @@ listed as intended or not decided, so as to get on with building. The one-hole c
 - Not yet stated in Lean or built: how the machine tells that a benefit is a technical
   capability, and the check that DOCUMENT records it.
 
-## 6. Not decided (Joe's to settle; one at a time)
+## 6. Joe's to settle, later
 
-- For benefits that are not technical capabilities (socio-technical, user-oriented):
-  what grounds show the benefit realised. Deferred by Joe, 2026-12-31, until the rest
-  runs. It may need a fourth layer.
-- Whether the field includes excursions and tickets as well as missions.
-- What layer 1's preferred outcome spread should be based on.
-- What ties a fitted pattern to particular breadcrumb steps.
-- Whether the launcher's gates stay as conditions of clicking.
+Only what no provisional choice can stand in for: the grounds for closing a mission
+whose benefit is not a technical capability (D2), and the paper's own words.
