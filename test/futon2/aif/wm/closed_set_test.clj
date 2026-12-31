@@ -9,6 +9,7 @@
 
 (def entries
   '[futon2.aif.wm.benefit-observations
+    futon2.aif.wm.click-entry
     futon2.aif.wm.click-steps
     futon2.aif.wm.entry-choice
     futon2.aif.wm.entry-field
@@ -40,7 +41,7 @@
 
 (def allowed #{})
 
-(def ^:private allowed-writers #{})
+(def ^:private allowed-writers #{'futon2.aif.wm.click-entry})
 (def ^:private writer 'futon2.aif.wm.saved-store/write!)
 
 (defn- root [lib]
@@ -227,7 +228,7 @@
 
 (deftest no-unlisted-file-names-the-store
   (is (< 100 (count (source-files))))
-  (is (= #{} (store-mentions (source-files)))))
+  (is (= #{"click_entry.clj"} (store-mentions (source-files)))))
 
 ;; A12 moves these authored clauses. Both mention the jobs route in prose.
 (def ^:private a12-agency-mentions
