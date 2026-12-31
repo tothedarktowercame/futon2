@@ -16,17 +16,15 @@
   (let [{:keys [mission mission-sha benefit-pins field-run]} choice
         row (some #(when (= mission (:id %)) %) (:rows field))
         pins (:pins row)
-        reading (get-in field [:links mission])
-        link (candidates/link-reading reading)]
+        reading (get-in field [:links mission])]
     (cond
       (or (not (map? choice)) (nil? mission)) (refusal :no-choice)
-      (and (= :ok (:status field)) (= :no-hand-down-for-set (:reason link)))
-      (assoc (refusal :no-hand-down-for-set) :why (:why link))
       (or (not= :ok (:status field)) (not (contains? (:selectable field) mission))
           (nil? row)) (refusal :not-selectable)
       (or (nil? mission-sha) (not= mission-sha (:mission-sha256 pins)))
       (refusal :mission-sha-mismatch)
-      (or (empty? benefit-pins) (not= benefit-pins (:edges pins) (:edges reading)))
+      (or (empty? benefit-pins) (not= benefit-pins (:edges pins) (:edges reading))
+          (not-every? candidates/digests? benefit-pins))
       (refusal :benefit-pins-mismatch)
       (not (identical? field field-run)) (refusal :other-field-read)
       :else {:status :ok})))
@@ -36,12 +34,11 @@
   [_field]
   (refusal :no-layer-1-chooser))
 
-(defn- field-counts [{:keys [entries counts selectable pins]}]
+(defn- field-counts [{:keys [entries counts selectable]}]
   (when (and entries counts)
     {:ids (count entries)
      :admitted (:admitted counts)
-     :selectable (count selectable)
-     :selectable-with-p1 (count (filter #(= :ok (get-in pins [:p1 % :status])) selectable))}))
+     :selectable (count selectable)}))
 
 (defn entry-choice!
   "Read K64 once. Ignore all caller options. Retain the observed futon0 HEAD

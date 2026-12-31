@@ -35,9 +35,8 @@
    :flags {:reason "No reader for placed work, unmet need, later item or non-work placement."
            :value [false false false false]}
    :reach {:reason "No reach source. The five compiled steps do not inspect reach." :value 1}
-   :scope {:reason "Every open file is in scope. Closed files stay published outside scope." :source "File label"}
-   :delivery {:reason "Filled in-scope holes stand in for an owner's delivery report."
-              :source "Field input tables, excluding closed missions"}
+   :scope {:reason "The file label supplies scope. Open files are in scope and closed files stay published." :source "File label"}
+   :delivery {:reason "no source for mission delivery; closed is not delivered" :value false}
    :needs {:reason "Only explicit mission needs are available." :source "Field needs reading"}
    :benefit-links {:reason "Use distinct benefits, retaining sets." :source "Field edges"}
    :stated {:reason "no source for benefit realisation; closed is not delivered" :value false}
@@ -217,8 +216,7 @@
      :kind (kind names) :link (when (= 1 (count names)) (first names))
      :in-scope (candidates/in-scope-reading entry)
      :needs (candidates/needs-reading entry)
-     :delivered (and (not= :closed (:tag entry))
-                     (candidates/delivered-reading (get-in field [:input-tables id])))
+     :delivered (get-in provisional [:delivery :value])
      :facts (:facts order) :rank (:rank priority) :pass-rank (:pass-rank priority)
      :extra (get-in provisional [:flags :value]) :reach (get-in provisional [:reach :value])}))
 

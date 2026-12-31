@@ -21,13 +21,13 @@
 
 ;; Synthetic K64 result for the mechanism tests only.
 (def pins {:mission-sha256 "fixture-mission"
-           :edges [{:benefit "fixture-benefit" :builds "fixture-build" :of "fixture-of"}]})
+           :edges [{:benefit "fixture-benefit" :builds (apply str (repeat 64 "b")) :of (apply str (repeat 64 "c"))}]})
 (def fixture
   {:status :ok :entries [{:id "M-x" :tag :admitted} {:id "M-y" :tag :admitted}]
    :counts {:admitted 2 :selectable 1}
    :links {"M-x" {:edges (:edges pins)} "M-y" {:edges (:edges pins)}}
    :rows [{:id "M-x" :pins pins} {:id "M-y" :pins pins :delivered true}]
-   :selectable #{"M-x"} :pins {:p1 {"M-x" {:status :ok} "M-y" {:status :ok}}}})
+   :selectable #{"M-x"}})
 
 (def matching {:mission "M-x" :mission-sha (:mission-sha256 pins)
                :benefit-pins (:edges pins) :field-run fixture})
@@ -60,10 +60,11 @@
     (doseq [[edges expected]
             [[[] {:status :refused :reason :no-entry-field-choice :detail :not-selectable}]
              [[x] {:status :ok}] [[x other-path] {:status :ok}]
-             [[y x] {:status :refused :reason :no-entry-field-choice :detail :no-hand-down-for-set
-                     :why "no hand-down for a set of benefits is stated in the Lean"}]]]
+             [[y x] {:status :ok}]
+             [[x (assoc y :of nil)] {:status :refused :reason :no-entry-field-choice
+                                      :detail :not-selectable}]]]
       (let [links {"A" {:edges edges}}
-            field (assoc (candidates/mission-rows [entry] links {}) :status :ok :links links)
+            field (assoc (candidates/mission-rows [entry] links) :status :ok :links links)
             choice {:mission "A" :mission-sha digest :benefit-pins edges :field-run field}]
         (is (= expected (choice/choice-ok? field choice)))
         (when (= :ok (:status expected))
@@ -72,7 +73,7 @@
 
 (def expected-details
   {:detail :no-layer-1-chooser :futon0-sha "fixture-head"
-   :counts {:ids 2 :admitted 2 :selectable 1 :selectable-with-p1 1}})
+   :counts {:ids 2 :admitted 2 :selectable 1}})
 
 (defn- check-ingress [opts invoke reason]
   (let [calls (atom [])

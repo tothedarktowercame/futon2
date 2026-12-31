@@ -7,8 +7,7 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-run-record :as run-record]
-            [futon2.aif.wm.store-graph :as store]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]))
+            [futon2.aif.wm.store-graph :as store]))
 
 (defn- digest [value]
   (host/sha256 (.getBytes ^String value "UTF-8")))
@@ -19,15 +18,12 @@
      :source {:path path :sha256 (digest id)}}))
 
 (defn- fixture []
-  (let [text (slurp (io/resource "fixtures/wm-p1/M-mission-bookkeeping.md") :encoding "UTF-8")
-        open (-> (mission "M-open" :open)
-                 (assoc-in [:source :sha256] (digest text)))
+  (let [open (mission "M-open" :open)
         closed (mission "M-closed" :closed)
         unlinked (mission "M-unlinked" :open)
         scan [open closed unlinked]]
     {:missions {:missions scan}
      :stored {:missions (conj scan (mission "M-gone" :open))}
-     :p1 {"M-open" (p1/read-hole-table {:path (:path open) :text text})}
      :graph {:status :ok :targets #{"B"}
              :builds [{:item "m-open" :capability "C" :sha256 (digest "build")}]
              :enlarges [{:from "C" :to "B" :sign :plus :sha256 (digest "up")}]
@@ -54,25 +50,44 @@
             "M-unlinked" {:edges []}} (:links result)))
     (is (not (contains? (:pins result) :log-hashes)))
     (is (= (get-in entries ["M-open" :source]) (get-in result [:pins :sources "M-open"])))
-    (is (= :ok (get-in result [:pins :p1 "M-open" :status])))
+    (is (not (contains? (:pins result) :p1)))
     (is (= :duplicate-id (:reason (entry/field-reading
                                   (update-in (fixture) [:missions :missions] conj
                                              (mission "M-closed" :closed))))))))
 
-(deftest mismatched-source
-  (let [changed (-> (fixture)
-                    (update-in [:missions :missions] conj (mission "M-stable" :open))
-                    (update-in [:graph :builds] conj
-                               {:item "m-stable" :capability "B" :sha256 (digest "stable")})
-                    (assoc-in [:p1 "M-open" :reading :content-sha256] (digest "changed"))
-                    (assoc-in [:p1 "M-unlinked"] {:status :refused :reason :missing-breadcrumbs
-                                                  :reading {:content-sha256 (digest "changed")}}))
-        field (entry/field-reading changed)
-        data (inputs/assemble "/fixtures" field (inputs/giraffe-inputs [] []))
-        ids ["M-open" "M-unlinked"]]
-    (is (= {:status :refused :reason :source-changed-during-read :ids ids} field))
-    (is (= {:stage :reader :lean-record? false :refusal [:field :source-changed-during-read ids]}
-           (run-record/run (or (:inputs data) data))))))
+(deftest files-without-table-dependency
+  (let [root (.toFile (java.nio.file.Files/createTempDirectory
+                       "wm-read" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (io/file root "repo")
+        file (io/file repo "holes" "M-open.md")
+        other (io/file repo "holes" "M-other.md")
+        graph (:graph (fixture))]
+    (try
+      (.mkdirs (io/file repo ".git"))
+      (io/make-parents file)
+      (with-redefs [registry/load-missions (constantly {:missions []})]
+        (doseq [text ["Status: OPEN\n## Breadcrumbs\n### Breadcrumb H — filled — work\nResolver: agent a\nScope: in scope\nNeeds: none\nStatement: a fact\n"
+                      "Status: OPEN\n## Breadcrumbs\n### Breadcrumb broken\n"]]
+          (spit file text)
+          (with-redefs-fn {#'entry/read-graph (constantly graph)}
+            (fn []
+              (let [field (entry/read-field! root)
+                    data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
+                (is (= #{"M-open"} (:selectable field)))
+                (is (false? (get-in data [:inputs :roster 0 :delivered])))
+                (is (= [1 0 0 0 0 0 0] (get-in data [:outside-lean-record :counts])))
+                (is (not (contains? field :input-tables)))))))
+        (spit other "Status: OPEN")
+        (with-redefs-fn {#'entry/read-graph (fn [] (spit file "changed") (io/delete-file other) graph)}
+          (fn []
+            (let [field (entry/read-field! root)
+                  data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))
+                  ids ["M-open" "M-other"]]
+              (is (= {:status :refused :reason :source-changed-during-read :ids ids} field))
+              (is (= {:stage :reader :lean-record? false :refusal [:field :source-changed-during-read ids]}
+                     (run-record/run data)))))))
+      (finally
+        (doseq [path (reverse (file-seq root))] (io/delete-file path))))))
 
 (deftest stale-and-absent-store
   (let [fixture (fixture)
@@ -216,12 +231,12 @@
                                      graph)
                  #'host/clusion-id :id}
         inputs (fixture)
-        tables (into {} (for [m (get-in inputs [:missions :missions])]
-                          [(:path m) (get-in inputs [:p1 (:id m)])]))]
+        digests (into {} (for [{:keys [source]} (get-in inputs [:missions :missions])]
+                           [(:path source) (:sha256 source)]))]
     (with-redefs-fn (assoc readers
                            #'registry/load-missions-from-files (constantly (:missions inputs))
                            #'registry/load-missions (constantly (:stored inputs))
-                           #'entry/read-p1 tables)
+                           #'entry/source-digest digests)
       (fn []
         (let [result (entry/read-field!)]
           (is (= 1 @calls))
@@ -233,7 +248,7 @@
     (with-redefs-fn (assoc readers
                            #'registry/load-missions-from-files (constantly (:missions inputs))
                            #'registry/load-missions (constantly (:stored inputs))
-                           #'entry/read-p1 tables
+                           #'entry/source-digest digests
                            #'host/clusion-id (fn [r] (if (= :cascade/builds (first (:type-revision r)))
                                                        (str "arxana:clusion:sha256:" (digest "other"))
                                                        (:id r))))

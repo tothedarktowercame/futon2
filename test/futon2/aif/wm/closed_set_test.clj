@@ -21,6 +21,9 @@
     futon2.aif.wm.mission-classes
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
+    futon2.aif.wm.lifecycle-entry
+    futon2.aif.wm.lifecycle-start
+    futon2.aif.wm.lifecycle-first-step
     futon2.aif.wm.lifecycle-exit-order
     futon2.aif.wm.lifecycle-exit-step
     futon2.aif.wm.lifecycle-hole-choice])
@@ -171,8 +174,9 @@
 (defn audit
   "Optionally include one additional [namespace source] in memory."
   ([] (audit nil))
-  ([[extra text]]
-   (loop [pending (cond-> entries extra (conj extra)) seen #{} edges #{} errors []]
+  ([extra] (audit entries extra))
+  ([roots [extra text]]
+   (loop [pending (cond-> roots extra (conj extra)) seen #{} edges #{} errors []]
      (if-let [lib (first pending)]
        (if (seen lib)
          (recur (rest pending) seen edges errors)
@@ -203,3 +207,23 @@
       (is (contains? (:namespaces result) lib))
       (is (empty? (:errors result)))
       (is (= allowed (:edges result))))))
+
+(def ^:private field-entries
+  '[futon2.aif.wm.lifecycle-entry futon2.aif.wm.entry-choice
+    futon2.aif.wm.entry-field futon2.aif.wm.mission-inputs
+    futon2.aif.wm.mission-run-record])
+
+(def ^:private table-namespaces
+  '#{futon2.aif.wm.lifecycle-hole-table futon2.aif.wm.lifecycle-hole-lines
+     futon2.aif.wm.lifecycle-write-back})
+
+(defn- table-dependencies [extra]
+  (set/intersection table-namespaces (:namespaces (audit field-entries extra))))
+
+(deftest no-table-in-layer-one
+  (let [found (table-dependencies nil)]
+    (is (empty? found) (pr-str found)))
+  (doseq [lib table-namespaces]
+    (let [plant ['futon2.aif.wm.planted
+                 (str "(ns futon2.aif.wm.planted (:require [" lib " :as planted]))")]]
+      (is (contains? (table-dependencies plant) lib)))))
