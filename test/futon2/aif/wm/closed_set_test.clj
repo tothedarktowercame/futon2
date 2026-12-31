@@ -21,6 +21,7 @@
     futon2.aif.wm.mission-classes
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
+    futon2.aif.wm.whole-click
     futon2.aif.wm.lifecycle-click
     futon2.aif.wm.lifecycle-entry
     futon2.aif.wm.lifecycle-start
@@ -210,7 +211,7 @@
       (is (= allowed (:edges result))))))
 
 (def ^:private field-entries
-  '[futon2.aif.wm.lifecycle-click futon2.aif.wm.lifecycle-entry futon2.aif.wm.entry-choice
+  '[futon2.aif.wm.whole-click futon2.aif.wm.lifecycle-click futon2.aif.wm.lifecycle-entry futon2.aif.wm.entry-choice
     futon2.aif.wm.entry-field futon2.aif.wm.mission-inputs
     futon2.aif.wm.mission-run-record])
 
