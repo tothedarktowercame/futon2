@@ -1,14 +1,18 @@
 (ns futon2.aif.wm.split-requests
-  "Pure questions and replies for LifecycleSplit.approved at 1a1bc4ca06.
+  "Pure draft and review questions for LifecycleSplit at 1a1bc4ca06.
    Lean does not specify how a question reaches a seat. Nothing is sent
    or applied here. LifecycleSplit.Valid and the rise test belong to the
    split checker, which also decides what to do with a negative answer.
    Claude-67's provisional ruling 53 (2026-12-31) adds blueprint reading
    and the judge's comments outside Lean. Neither enters approval or scoring."
-  (:require [clojure.string :as str]
+  (:require [clojure.set :as set]
+            [clojure.string :as str]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.pattern-catalogue :as library]
-            [futon2.aif.wm.seat-requests :as seats]))
+            [futon2.aif.wm.seat-requests :as seats])
+  (:import [java.nio.charset StandardCharsets]))
 
 (defn- part-text [{:keys [id statement goal resolver needs]}]
   (str "Part " id "\n"
@@ -23,11 +27,9 @@
        (sort-by :id)
        (mapv #(select-keys % [:id :hash :path]))))
 
-(defn- blueprint-text [reading]
+(defn- blueprint-text [reading instruction]
   (when (seq reading)
-    (str "Read these patterns about splitting before you answer. "
-         "Say in words which of them this split fails, if any. "
-         "This does not decide your other answers.\n"
+    (str instruction "\n"
          "Pattern library: " library/default-library-root "\n"
          "Each pattern and its file in that directory:\n"
          (str/join "\n" (map (fn [{:keys [id path]}] (str id " — " path)) reading))
@@ -45,7 +47,10 @@
        "If every part were done as stated, would the hole's present statement be met, "
        "in the way this text says?\n\n"
        (str/join "\n" (map part-text (:parts proposal))) "\n"
-       (blueprint-text blueprints)
+       (blueprint-text blueprints
+                       (str "Read these patterns about splitting before you answer. "
+                            "Say in words which of them this split fails, if any. "
+                            "This does not decide your other answers."))
        "For each part, answer both questions in order.\n"
        seats/adequacy-question
        "Can this part be done as it is stated, now, with what exists? Look before you answer. "
@@ -153,3 +158,137 @@
                         :fails (:fails report)}
            :proposal (assoc proposal :review review
                             :parts (mapv (partial reviewed-part evidence) parts (:parts report)))})))))
+
+(defn- earlier-statements [mission-id row-id trail]
+  (for [[tag crumb omitted] trail
+        :when (and (= :typing tag) (= row-id (get-in crumb [:before :id]))
+                   (= :inadequate (get-in crumb [:observation :verdict])) (seq omitted))]
+    (str "Earlier statement, judged too narrow: " (get-in crumb [:observation :proposal])
+         " It left out: "
+         (str/join "; " (map #(seats/wanted-fact-text mission-id %) (sort-by pr-str omitted)))
+         ".\n")))
+
+(def ^:private draft-task
+  (str "Divide this hole into parts that can be done and checked one at a time. "
+       "Together the parts must deliver every listed item. "
+       "Do not divide for its own sake: each part must be easier to do or to check than the whole. "
+       "For each part write what is true when it is done, so that a seat other than the worker can check it. "
+       "Say which earlier parts it needs, if any. No two parts may deliver exactly the same items, "
+       "and none may deliver exactly what the whole hole or another open hole delivers. "
+       "A different seat will judge whether the parts together meet the hole's statement, "
+       "whether each is adequate, and whether each can be done now with what exists. "
+       "If you see no such division, say so."))
+
+(defn- operator? [parent]
+  (= :operator (get-in parent [:hole :resolver :kind])))
+
+(defn- draft-question [{:keys [mission-id row-id text parent fit facts used blueprints] :as request}
+                       pattern trail]
+  (let [earlier (earlier-statements mission-id row-id trail)]
+    (str (seats/context request)
+         "Read only. Change nothing.\n\n"
+         "You fitted this pattern to this hole, and a judge agreed that it fits. "
+         "It is the reason for dividing the hole.\n"
+         "Pattern " (:id pattern) "\n"
+         "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
+         "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)
+         "\n\nCited passages (UTF-8 byte offsets, end exclusive):\n"
+         (seats/citations text (:cite (first fit))) "\n\n"
+         (seats/wanted-text mission-id facts)
+         (when (seq earlier)
+           (str (apply str earlier) "You may use an earlier statement for a part.\n\n"))
+         "Names already taken: " (str/join ", " used) ". Give the parts new names.\n\n"
+         (blueprint-text blueprints "Read these patterns about splitting before you draft.")
+         draft-task "\n\n"
+         (when (operator? parent) "Every part is the operator's.\n")
+         seats/collected
+         "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+         ":text-sha256 the hash of the mission bytes you read, a string\n"
+         ":assembly why the parts together meet the hole's statement, in words\n"
+         ":parts a vector in order, one map per part with exactly these keys:\n"
+         "  :id a new name, a string\n"
+         "  :statement what is true when this part is done, a string\n"
+         "  :delivers a vector of numbers from the list, at least one\n"
+         (when-not (operator? parent) "  :who :seat or :operator\n")
+         "  :needs a vector of earlier part ids, [] if none\n"
+         "If there is no such division, give only :text-sha256 and :no-split, your reason in words.")))
+
+(defn split-draft-request
+  "Ask the fitter to divide a row with a statement. The ledger supplies
+   the parent, goals, earlier statements and reserved names. The request
+   keeps only what the draft needs, outside the transport protocol."
+  [mission-id benefits titles text ledger row-id fit catalogue]
+  (let [saved (:saved ledger)
+        parent (first (filter #(= row-id (get-in % [:hole :id])) (get-in saved [:mission :rows])))
+        reading (get-in parent [:hole :place :reading])
+        [fitted verdict] fit
+        pattern (some #(when (= (:pattern fitted) [(:id %) (:hash %)]) %) (:patterns catalogue))
+        facts (set/union (get-in saved [:mission :want-of row-id] #{}) (get-in fitted [:square :then]))]
+    (cond
+      (nil? parent) {:refusal :unknown-row :row-id row-id}
+      (not (seats/written? (get-in parent [:hole :typing :statement]))) {:refusal :missing-statement}
+      (or (nil? fitted) (not= :fits verdict)) {:refusal :no-fit}
+      (not= row-id (:row-id fitted)) {:refusal :wrong-row}
+      (or (not (string? text))
+          (not= (:content-sha256 reading) (get-in fitted [:reading :content-sha256])
+                (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8)))) {:refusal :text-hash}
+      (nil? pattern) {:refusal :unknown-pattern}
+      (not (seats/written? (:fitter fitted))) {:refusal :unnamed-fitter}
+      (< (count facts) 2) {:refusal :too-few-facts}
+      (nil? (:belief parent)) {:refusal :missing-belief}
+      :else
+      (let [request (assoc (seats/row-context mission-id benefits titles reading parent)
+                           :kind :split-draft :to (:fitter fitted) :text text :parent parent
+                           :fit fit :facts (vec (sort-by pr-str facts))
+                           :used (vec (distinct (split/used ledger)))
+                           :blueprints (blueprint-reading catalogue))]
+        (assoc request :prompt (draft-question request pattern (:trail saved)))))))
+
+(defn- draft-part-error [{:keys [parent facts]} part]
+  (let [operator (operator? parent)
+        fields (cond-> #{:id :statement :delivers :needs} (not operator) (conj :who))
+        {:keys [id statement delivers who needs]} part]
+    (if-not (map? part)
+      {:refusal :invalid-part}
+      (or (seats/field-error part fields)
+          (cond
+            (not (seats/written? id)) {:refusal :blank-id}
+            (not (seats/written? statement)) {:refusal :blank-statement}
+            (not (and (vector? delivers) (seq delivers)
+                      (every? #(and (integer? %) (<= 1 % (count facts))) delivers)))
+            {:refusal :invalid-delivers}
+            (and (not operator) (not (#{:seat :operator} who))) {:refusal :invalid-who}
+            (not (and (vector? needs) (every? string? needs))) {:refusal :invalid-needs})))))
+
+(defn- drafted-part [{:keys [parent facts]} {:keys [id statement delivers who needs]} share]
+  {:id id :statement statement :needs needs :share share
+   :resolver (if (= :seat who) (get-in parent [:hole :resolver]) {:kind :operator})
+   :goal (into #{} (map #(nth facts (dec %))) delivers)
+   :vote nil :feasibility nil :built nil})
+
+(defn drafted-proposal
+  "Read one draft or a reason for declining. Check the reply's form only.
+   LifecycleSplit.Valid checks availability, typing, prior, size, reused
+   and duplicate names, repeated goals, resolver restrictions, coverage,
+   fit, allocation, built work and the order of dependencies."
+  [request reply]
+  (let [response (seats/read-reply request reply)
+        declined? (contains? (:report response) :no-split)
+        required (if declined? #{:text-sha256 :no-split} #{:text-sha256 :assembly :parts})
+        {:keys [report refusal exchange] :as checked} (seats/checked-report request response required)
+        {:keys [assembly parts no-split]} report]
+    (cond
+      refusal checked
+      declined? (if (seats/written? no-split)
+                  {:no-split no-split :exchange exchange}
+                  (assoc checked :refusal :blank-no-split))
+      (not (seats/written? assembly)) (assoc checked :refusal :blank-assembly)
+      (not (vector? parts)) (assoc checked :refusal :invalid-parts)
+      :else
+      (if-let [error (some (partial draft-part-error request) parts)]
+        (merge checked error)
+        (let [shares (split/shares (get-in request [:parent :belief]) (count parts))]
+          {:proposal (assoc (select-keys request [:parent :text :fit])
+                            :proposer (:agent-id exchange) :assembly assembly :review nil
+                            :parts (mapv (partial drafted-part request) parts shares))
+           :exchange exchange})))))

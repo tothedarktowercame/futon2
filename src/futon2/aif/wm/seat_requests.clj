@@ -132,7 +132,7 @@
         (catch CharacterCodingException _ unreadable))
       unreadable)))
 
-(defn- citations [^String text cite]
+(defn citations [^String text cite]
   (let [bytes (.getBytes text StandardCharsets/UTF_8)]
     (str/join "\n" (for [[fact span] cite]
                      (str (pr-str fact) " " (pr-str span) ": " (passage bytes span))))))
@@ -457,7 +457,7 @@
     "the whole of this mission, as its file states it"
     (pr-str fact)))
 
-(defn- wanted-text [mission-id wanted]
+(defn wanted-text [mission-id wanted]
   (str "What this hole has to deliver:\n"
        (str/join "\n"
                  (map-indexed (fn [n fact]
