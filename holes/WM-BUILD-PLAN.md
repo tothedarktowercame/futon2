@@ -98,20 +98,29 @@ confusing." A mission is **open** or **closed**. Nothing else is a category.
 - The reader reports two numbers, open and closed, and they add up to the number of
   mission files.
 
-How the 377 files of 2026-12-30 fall under this:
+**Counted on the live field, 2026-12-31, after the reader was changed** (futon2
+`1cc045a65`; record `~/storage/c77/p15-result.md`):
 
-| Count | What the file says | Category |
-|---:|---|---|
-| 171 | Open, names a benefit | Open |
-| 6 | Open, no benefit named | Open; first step is to name the benefit |
-| 15 | Open, was excluded by the retired wants test | Open |
-| 5 | Status line the old reader did not understand | Open, unless the file says it is done |
-| 2 | Draft | Open (reading) |
-| 9 | Marked as waiting on Joe | Open (reading): the next hole is a question for Joe |
-| 143 | Complete | Closed |
-| 12 | Superseded or abandoned; the status line names what replaced it | Closed |
-| 12 | "OPEN — parked" (all in futon3c, last touched 2026-09-30) | Unsorted until read; list given to Joe 2026-12-31 |
-| 2 | Registry name with no mission file | Not a mission; registry entries to tidy |
+| | Missions |
+|---|---:|
+| Mission files in the field | 375 |
+| OPEN | 220 |
+| CLOSED | 155 |
+| Open and layer 1 can choose it today | 209 |
+| Open, no benefit named (first step is to name one; not yet built) | 11 |
+
+The 11: M-arxana-demos, M-axolotl, M-benefit-probing, M-futon-clean, M-joe-reflection,
+M-latex-wysiwyg, M-lean-parallel-ports, M-mission-apparatus, M-mission-bookkeeping,
+M-pattern-donkey, M-teletype-switchover.
+
+Not missions, and not counted: 17 companion documents (a dot in the file name), 38
+copies and drafts in deeper folders, 2 stored names with no file. One file,
+`M-lean-parallel-ports` in Rob's `mfuton-share`, is labelled DRAFT; it is counted as
+open and we do not edit it.
+
+Before the change 171 could be chosen. The 38 that entered had been kept out as parked
+(12), no checkbox or criteria heading (11), waiting on Joe (9), "no wants" (3) and an
+unrecognised status word (3).
 
 Joe, 2026-12-31: "there is one reason for refusal It's closed full stop everything else
 is available until such time as it's closed." A third value, **unsorted**, is allowed
