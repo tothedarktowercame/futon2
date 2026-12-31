@@ -104,7 +104,19 @@ after it is free text. On 2026-12-31, of 430 `M-` files on disk, 347 already beg
 that way and 83 begin with another word (COMPLETE, SUPERSEDED, a phase name, DRAFT, or
 no status line).
 
-Later, with Joe's word: one consistent status label in the mission files and in their
+**When a mission is closed** (Joe 2026-12-31: criteria "easy enough that we can sort
+them"): the file says it is complete, done, delivered, superseded, folded into
+something else, abandoned, archived or will not be done. Everything else is open,
+including draft, parked, waiting on Joe and any phase name. A mistake is corrected by
+changing the one word.
+
+**Keeping it sorted.** A check fails when a mission file's status line does not begin
+with OPEN or CLOSED. The field reader reads only that word.
+
+In hand 2026-12-31: 64 files being relabelled (packet S-LABEL-1); 19 files in
+`mfuton-share` are Rob's and are not edited.
+
+Also with Joe's word: the same label in the mission files and in their
 reflection in substrate 2, so the two categories are read and not inferred.
 
 ## 5. Order of work
