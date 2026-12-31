@@ -5,7 +5,8 @@
             [futon2.aif.wm.lifecycle-click-test :as fixture]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
-            [futon2.aif.wm.lifecycle-split :as split]))
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-start-test :as start]))
 
 ;; LifecycleSplit.Example.initial, whole, a, b and plan.
 (def whole (-> example/typed-row
@@ -50,6 +51,124 @@
 
 (defn- with-parent [parent]
   [(assoc-in initial [:saved :mission :rows 0] parent) (assoc plan :parent parent)])
+
+;; LifecycleSplit.Refusal.conditions, listedStart, onList and refusedOnList.
+(def conditions
+  {:text-hash "hash" :lister "lister" :judge "reviewer" :receipt "list receipt"
+   :conditions [{:words "Name" :place [0 4] :ticked false :fact true}
+                {:words "required." :place [5 14] :ticked false :fact false}]})
+
+(def listed-start (:saved (click/resume (first start/fixtures) true nil conditions)))
+(def narrow-pattern
+  (assoc fixture/p :square {:if #{} :however #{true} :because #{} :then #{true}}
+         :cite {true {:start-byte 0 :end-byte 14}}))
+
+(defn- refuse-one [saved]
+  (let [fitted (click/apply fixture/view saved fixture/fitting
+                            [:fit [[narrow-pattern "One fact" click/fit-yes]]])]
+    (click/apply fixture/view fitted fixture/typing
+                 [:typing narrow-pattern "One fact" "receipt" :inadequate #{false}
+                  "This omits the second fact."])))
+
+(deftest refusal-on-list
+  ;; refusalOnList, askOnList, missingList, noSplitAtStart and noEarlyAsk.
+  (let [row (get-in listed-start [:mission :rows 0])
+        refused (refuse-one listed-start)
+        without (assoc listed-start :trail [])
+        missing (refuse-one without)
+        observation (assoc-in (fixture/expected-observation "One fact" :inadequate ["name" "name-v1"])
+                              [:evidence :evidence] [:external-judgment "receipt"])
+        crumb (second (fixture/expected-typing (first start/fixtures) observation 1/10 {:kind :untyped}))]
+    (is (= [[:conditions conditions]
+            [:fitted (click/note narrow-pattern "One fact") :fits]
+            [:typing crumb #{false} :inadequate #{false} #{true} "This omits the second fact."]]
+           (:trail refused)))
+    (is (= (:mission listed-start) (:mission refused)))
+    (is (= [["One fact" {:row "initial" :name "name" :hash "name-v1" :text-hash "hash"} "judge" #{true}]]
+           (click/narrow fixture/view refused row)))
+    (doseq [s [listed-start without (click/fresh (first start/fixtures) true)]]
+      (is (false? (click/may-split? fixture/view s row)))
+      (is (false? (split/can-ask? fixture/view s row))))
+    (is (true? (click/may-split? fixture/view refused row)))
+    (is (true? (split/can-ask? fixture/view refused row)))
+    (is (true? (click/may-split? fixture/view missing row)))
+    (is (false? (split/can-ask? fixture/view missing row)))
+    (is (= [fixture/fitting :stop] (click/actions fixture/view refused)))
+    (doseq [s [(assoc-in refused [:trail 0 1 :text-hash] "old")
+               (assoc-in refused [:trail 0 1 :lister] "reviewer")
+               (assoc-in refused [:mission :want-of "initial"] #{true false :extra})
+               (update refused :trail #(into [[:returned [] false]] %))]]
+      (is (true? (click/may-split? fixture/view s row)))
+      (is (false? (split/can-ask? fixture/view s row))))
+    (doseq [r [(assoc-in row [:hole :resolver] {:kind :operator}) (assoc row :scope :set-aside)]]
+      (let [s (assoc-in refused [:mission :rows 0] r)]
+        (is (true? (click/may-split? fixture/view s r)))
+        (is (false? (split/can-ask? fixture/view s r)))))
+    (let [other (assoc-in row [:hole :id] "other")
+          s (-> refused (assoc-in [:mission :rows 0] other)
+                (assoc-in [:mission :want-of "other"] #{true false})
+                (assoc-in [:trail 2 1 :before :id] "other"))]
+      (is (true? (click/may-split? fixture/view s other)))
+      (is (false? (split/can-ask? fixture/view s other))))
+    (is (false? (click/may-split? fixture/view refused (assoc row :belief 1/10))))
+    (is (false? (click/may-split? fixture/view (assoc-in refused [:mission :stated] #{true false}) row)))
+    (doseq [r [(assoc-in row [:hole :place :reading :content-sha256] "old")
+               (assoc-in row [:hole :typing] {:kind :typed :statement "One fact"})]]
+      (is (false? (click/may-split? fixture/view (assoc-in refused [:mission :rows 0] r) r))))))
+
+(deftest listed-parent
+  ;; parentStatement, parentQuote, fromList and listedParent.
+  (let [row (get-in listed-start [:mission :rows 0])
+        tick {:words "Already done." :place [15 28] :ticked true :fact :done}
+        judged (update conditions :conditions conj tick)
+        saved (:saved (click/resume (first start/fixtures) true nil judged))]
+    (is (= judged (split/parent-statement saved row)))
+    (is (= tick (split/parent-quote saved row [15 28])))
+    (is (nil? (split/parent-quote saved row [0 14])))
+    (is (= #{true false} (get-in saved [:mission :want-of "initial"])))
+    (doseq [[belief prior] [[nil 1/2] [1/2 1/2] [1/10 1/10]]]
+      (let [r (assoc row :belief belief)
+            s (assoc-in saved [:mission :rows 0] r)
+            parent (split/from-list r judged)]
+        (is (= {:kind :typed :statement "Name\nrequired.\nAlready done."} (get-in parent [:hole :typing])))
+        (is (= prior (:belief parent) (click/prior s fixture/fill)))
+        (is (= (dissoc r :belief) (dissoc (assoc-in parent [:hole :typing] {:kind :untyped}) :belief)))
+        (is (true? (split/parent-on? s r parent)))))
+    (is (nil? (split/parent-statement (update saved :trail #(into [[:returned [] false]] %)) row)))
+    (is (nil? (split/parent-statement saved (assoc-in row [:hole :id] "other"))))
+    (is (nil? (split/parent-statement saved (assoc-in row [:hole :place :reading :content-sha256] "old"))))))
+
+(deftest install-listed-parent
+  ;; Valid.available and Valid.starting. The proposal keeps the typed
+  ;; parent. parentNow fills that statement when the two parts settle.
+  (let [saved (refuse-one listed-start)
+        row (get-in saved [:mission :rows 0])
+        parent (split/from-list row conditions)
+        proposal (assoc (plan-for parent assembly #{true false}
+                                  [(assoc a :share 3/4) (assoc b :share 2/3)])
+                        :text (:text fixture/view))
+        ledger {:saved saved}
+        installed (split/split ledger proposal)
+        entry (get-in installed [:saved :splits 0])
+        first-fill (split/work view installed (pass a))
+        done (:saved (split/work view first-fill (pass b)))]
+    (is (= 1/2 (split/before proposal) (click/prior saved fixture/fill)))
+    (is (= #{} (:failed (split/eligibility ledger proposal))))
+    (is (true? (:accepted entry)))
+    (is (= saved (:original entry)))
+    (is (= parent (get-in entry [:proposal :parent])))
+    (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in installed [:saved :mission :rows]))))
+    (is (= ["initial" "A" "B"] (mapv #(get-in % [:hole :id]) (get-in done [:mission :rows]))))
+    (is (= (-> parent (assoc :belief 19683/19886) (assoc-in [:hole :typing :kind] :filled))
+           (get-in done [:mission :rows 0])))
+    (is (click/delivered done))
+    (doseq [[p failures] [[(assoc-in proposal [:parent :hole :typing :statement] "Name") #{:available}]
+                          [(assoc proposal :parent row) #{:typed}]
+                          [(assoc-in proposal [:parent :belief] 1/10) #{:available :prior}]]]
+      (is (= failures (:failed (split/eligibility ledger p))))
+      (is (false? (split/accepts? ledger p))))
+    (let [changed (assoc-in ledger [:saved :mission :want-of "initial"] #{true})]
+      (is (contains? (:failed (split/eligibility changed proposal)) :available)))))
 
 (deftest exact-shares
   ;; shares, halfShares, shares_equal and ratios. The final square root
@@ -914,11 +1033,6 @@
     (is (= ["initial" "A1" "A9" "A1"] (split/mentioned accepted)))
     (is (= ["other" "initial" "A1" "A9" "A1"] (split/mentioned rejected)))))
 
-(defn- names-present? [saved]
-  (let [rows (get-in saved [:mission :rows])
-        ids (set (map #(get-in % [:hole :id]) rows))]
-    (every? ids (mapcat :needs rows))))
-
 (deftest no-later
   ;; Valid.earlier, parentNotSelf, noLater. The outside name exists,
   ;; but a part cannot take it as a need of its own.
@@ -937,11 +1051,23 @@
                      {:accepted false :original (:saved ledger) :proposal p
                       :posteriors (mapv split/posterior (:parts p))})
                (get-in result [:saved :splits])))))
-    ;; An inherited name need not be present. namesAfter has a premise.
+    ;; dangling. All existing needs must be named before the split.
     (let [[ledger p] (with-parent (assoc whole :needs ["missing"]))
           result (split/split ledger p)]
-      (is (split/accepts? ledger p))
-      (is (= [["missing"] ["missing"]] (mapv :needs (get-in result [:saved :mission :rows])))))))
+      (is (= #{:names-present} (:failed (split/eligibility ledger p))))
+      (is (false? (get-in result [:saved :splits 0 :accepted])))
+      (is (= (get-in ledger [:saved :mission]) (get-in result [:saved :mission]))))))
+
+(deftest dangling
+  (doseq [scope [:in-scope :set-aside]]
+    (let [other (-> whole (assoc :scope scope :needs ["missing"])
+                    (assoc-in [:hole :id] "other"))
+          ledger (-> initial (update-in [:saved :mission :rows] conj other)
+                     (assoc-in [:saved :mission :want-of "other"] #{:other}))]
+      (is (false? (split/names-present? (:saved ledger))))
+      (is (= #{:names-present} (:failed (split/eligibility ledger plan))))
+      (is (false? (split/accepts? ledger plan)))
+      (is (split/accepts? (assoc-in ledger [:saved :mission :rows 1 :needs] ["initial"]) plan)))))
 
 (deftest routed-and-restored-needs
   ;; routed and restoredNeeds. eraseDups removes repeats even for
@@ -978,8 +1104,8 @@
     (is (split/check prior p installed))
     (is (= [true true] (mapv :accepted (get-in installed [:saved :splits]))))
     (is (= [[] ["X"] ["X" "Y"]] (mapv :needs (get-in s [:mission :rows]))))
-    (is (names-present? (:saved prior)))
-    (is (names-present? s))
+    (is (split/names-present? (:saved prior)))
+    (is (split/names-present? s))
     (is (= [x y b :stop] (click/actions view s)))
     (is (= [[:fit-row "X"] :stop] (click/actions view before-x)))
     (is (= [y b :stop] (click/actions view after-x)))
@@ -1036,7 +1162,7 @@
     (is (= [true true] (mapv :accepted (get-in two [:saved :splits]))))
     (is (= [[] ["Z" "Z"] ["Z" "Z" "X" "X"] ["Z" "Z"]]
            (mapv :needs (get-in saved [:mission :rows]))))
-    (is (every? names-present? [(:saved start) (:saved one) saved]))
+    (is (every? split/names-present? [(:saved start) (:saved one) saved]))
     (is (= 243/266 (click/belief saved inner)))
     (is (= 243/532 (parent-prior (split/read-all two) "initial")))
     (is (= two (edn/read-string (pr-str two))))

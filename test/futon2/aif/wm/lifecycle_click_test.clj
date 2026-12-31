@@ -1021,6 +1021,40 @@
         (is (= (click/choose view plain) (click/choose view result)))
         (is (= ["name-v1"] (click/refused "initial" "hash" result)))))))
 
+(deftest narrow-history
+  ;; narrowAfterAdequate, narrowAfterRefusal and noSinglePart. These
+  ;; entries are a supplied history, so a later judgment can reuse a key.
+  (let [row (get-in fresh [:mission :rows 0])
+        entry (fn [q key]
+                [:typing (second (expected-typing (first fixture/fixtures)
+                                                  (expected-observation q :inadequate key)
+                                                  1/10 {:kind :untyped}))
+                 #{false} :inadequate #{false} #{true} "reason"])
+        a (entry "One" ["name" "name-v1"])
+        b (entry "Two" ["other" "other-v1"])
+        first-part ["One" {:row "initial" :name "name" :hash "name-v1" :text-hash "hash"} "judge" #{true}]
+        second-part ["Two" {:row "initial" :name "other" :hash "other-v1" :text-hash "hash"} "judge" #{true}]
+        adequate (expected-typing (first fixture/fixtures) positive 9/10 {:kind :typed :statement "proposal"})
+        read-parts (fn [trail] (click/narrow view (assoc fresh :trail trail) row))]
+    (is (= [] (read-parts [a adequate])))
+    (is (= [second-part] (read-parts [a adequate b])))
+    (is (= [first-part second-part] (read-parts [a b])))
+    (is (= [first-part second-part] (read-parts [a (assoc-in adequate [1 :before :id] "other") b])))
+    (is (= [first-part] (read-parts [(assoc a 2 #{} 3 :adequate)])))
+    (is (= [first-part] (read-parts [(assoc a 4 #{})])))
+    (doseq [ignored [(assoc-in a [1 :before :id] "other")
+                     (assoc-in a [1 :observation :evidence :artifact-revision] "old")
+                     (assoc-in a [1 :observation :pattern] nil)
+                     (assoc a 2 #{true}) (assoc a 4 #{true})
+                     (assoc a 5 #{}) (assoc a 2 #{} 4 #{})
+                     (assoc a 2 #{true} 4 #{} 5 #{true})]]
+      (is (= [] (read-parts [ignored]))))
+    ;; A singleton history concerns the facts at judgment time, even
+    ;; if a later change enlarged the current goal.
+    (let [one (click/apply view fitted typing (assoc accept 5 #{:unit}))]
+      (is (= [] (click/narrow view one row)))
+      (is (= [] (click/narrow view (assoc-in one [:mission :want-of "initial"] #{:unit :extra}) row))))))
+
 (deftest singleton-mismatch
   ;; WholeClickStartingFact.Example.Conditions.singletonMismatch.
   (let [s (click/fresh (first fixture/fixtures) false)
