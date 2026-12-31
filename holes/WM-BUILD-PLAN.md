@@ -44,6 +44,36 @@ mission, splitting, and the rule that ends the search. Nothing is built beside t
 three layers. The one-hole click written earlier today (sections 5a, items A2 to A5)
 is kept only as far as the join uses it; section 5c says where it went wrong.
 
+## 0a. The specification as it stands in the Lean, end to end (read 2026-12-31)
+
+Source: a declaration-by-declaration reading by codex-43 at mathlib4 `46595732a4`
+(`~/storage/codex-43/D-L23-1/REPORT.md`), which I read in full. This section says what
+the Lean states, not what was intended. Each gap is marked against the declaration it
+sits in.
+
+| Step of a run | What the Lean states | Where | Gap, in that declaration |
+|---|---|---|---|
+| Layer 1 chooses a mission | Constructs cascades of selection patterns over the live field, scores each by G, chooses by mass with a draw for ties, within a work limit, and writes a record a checker reads | `Selection*.lean`, units 1 to 21 | Missions with no benefit named are excluded (`SelectionBenefitRequired.revise`) |
+| The mission is handed to layer 2 | Nothing. Layer 2 takes a `Mission` with its table of holes, held facts and what each hole would add (`wantOf`) as given | `LifecyclePlanBoundary` | No declaration builds a `Mission` from a chosen mission. `LifecycleStart` (today) builds one with a single untyped hole |
+| Layer 2 plans | A trial whose moves are: add a pattern square, add a joining of two squares, or hand over the cascade built so far. A square fits a hole when its three inputs are facts already held and its result is exactly what the hole would add | `AIF/CascadeBuild`, `LifecyclePatternInput`, `AIF/HoleSquareFit` | A layer 2 move does not change the mission's holes: it does not type, retype or split one. On a fresh mission no square fits, because no fact is held yet (`LifecycleStart.no_fit`) |
+| Layer 2 hands down to layer 3 | Installs a starting belief and a habit over which hole to work | `LifecycleHoleFamilyRun`, `LifecycleHoleProductHand` | The worked witness reaches only the first slot, on made-up inputs |
+| Layer 3 chooses and acts on a hole | A trial over: work one hole (type it if untyped, fill it if typed) or return. Sent to a worker, judged by a different seat, belief updated, fill written back | `LifecycleHoleChoice`, `LifecycleHoleDispatch`, `LifecycleTurn`, `LifecycleWriteBack` | The concrete trial is fixed to two example holes |
+| A hole is typed more than once | Forbidden in the rule for new work: `second_typing_refused`. The older, looser history allows it without asking that the new statement be more definite | `LifecycleHoleWork`, `LifecycleHole` | Progressive typing of one hole is not stated |
+| A hole is split | `splitHole` replaces the hole by given parts and keeps beliefs. It is not an action any trial can choose, it does not keep the parent, and it asks for no judgment | `LifecycleProperties` | Splitting as a judged, chosen step is not stated |
+| Part of a fill passes | Nothing: a fill passes or does not | `LifecycleTurn` | Banking a partial is not stated |
+| A failed fill sends work back to the plan | The opposite is proved: a fill outcome leaves the belief in the typing unchanged (`fill_outcome_typingBelief_unchanged`) | `LifecycleTurn` | The plan does not learn from a failed fill |
+| Layer 3 reports up to layer 2 | A message of which facts are now held; the plan reads it as evidence | `LifecycleHoleAscent`, `LifecycleHoleProductMessage` | Only the first slot is witnessed |
+| The search ends | Horizons bound the number of moves; token cost is counted | `AIF/CascadeBuildTermination` | No fuel for splitting or retyping; no rule for what happens when it runs out |
+| A question goes to Joe | A request tied to a hole, with what was considered, and a ledger of answers | `LifecycleTurn`, `LifecycleAnswerRule` | Not derived from running out; no statement that the rest goes on meanwhile |
+| The mission is delivered, and layer 1 sees it | Delivered when no in-scope hole's addition is missing; `WholeClickDelivered` (today) feeds that back to layer 1 | `LifecyclePlanBoundary`, `WholeClickDelivered` | — |
+
+In one sentence: each of the three layers is stated as an active inference trial, and
+layer 1 is stated end to end; layers 2 and 3 are stated on a table of holes that is
+given, and nothing in the Lean makes that table grow from a benefit by typing and
+splitting. That growth is what the design document
+(`excursions/E-wm-lifecycle-breadcrumbs.md`) describes and marked on 2026-12-27/28 as
+intended or under test. It is the part to complete, in the declarations named above.
+
 ## 1. What one click does
 
 1. **Layer 1 chooses a mission** from the live field of mission files, and explains
