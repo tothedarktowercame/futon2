@@ -314,7 +314,7 @@
       (let [ending (entry/click! options)]
         (is (= :saved-store (:refusal ending)))
         (is (= [{:file "a.edn" :refusal :edn}] (:failures ending)))
-        (is (= #{"ending.edn"} (filenames (:directory ending))))
+        (is (= #{"ending.edn" "ending.txt"} (filenames (:directory ending))))
         (is (= 1 (count @reads)))
         (is (empty? @library))
         (is (empty? @calls))))))
@@ -359,7 +359,7 @@
           (let [ending (entry/click! options)]
             (is (= kind (:kind ending)))
             (is (= reason (or (:why ending) (:reason ending))))
-            (is (= #{"decision.edn" "layer-1.txt" "provisional.edn" "ending.edn"}
+            (is (= #{"decision.edn" "layer-1.txt" "provisional.edn" "ending.edn" "ending.txt"}
                    (filenames (:directory ending)))))))
       (is (empty? @library))
       (is (empty? @calls))
@@ -574,3 +574,66 @@
           (let [ending (entry/click! (dissoc options :length))]
             (is (= :delivered (:kind ending)))
             (is (= [{} {"a" (:after (move-file ending 1 "record.edn"))}] @previous))))))))
+
+(defn- ending-page [ending]
+  (slurp (io/file (:directory ending) "ending.txt")))
+
+(defn- says? [ending & parts]
+  (let [page (ending-page ending)]
+    (doseq [part parts] (is (str/includes? page part) page))))
+
+(deftest a-click-without-a-move-says-so
+  ;; WholeClick.bounded's stop with no move made, on a mission with saved results.
+  (with-click {:adequacy :inadequate}
+    (fn [{:keys [options calls]}]
+      (entry/click! options)
+      (let [before (saved options)
+            asked (count (posts calls))]
+        (with-redefs [lifecycle/choose (constantly {:selected :stop})]
+          (let [ending (entry/click! options)]
+            (is (= [:stop 0] ((juxt :kind :moves) ending)))
+            (is (= before (saved options)))
+            (is (= asked (count (posts calls))))
+            (says? ending "Mission chosen: a" "already saved 1 result for this mission"
+                   "Chosen, no move made, stopped." "Nothing was saved for this mission")))))))
+
+(deftest the-ending-page-tells-each-result-apart
+  (with-click {:adequacy :inadequate}
+    (fn [{:keys [options]}]
+      (says? (entry/click! options) "Pattern press was judged to fit. The statement was judged inadequate"
+             "planned length of 1 move." "None of its holes changed.")))
+  (with-click {:verdict :does-not :joint {:tension true :ground false :result false}}
+    (fn [{:keys [options]}]
+      (says? (entry/click! options) "Pattern press was judged not to fit.")))
+  (with-click :no-fit
+    (fn [{:keys [options]}]
+      (says? (entry/click! options) "The fitter found no pattern that fits.")))
+  (with-run :passing-witness
+    (fn [{:keys [options commit]}]
+      (let [ending (entry/click! (dissoc options :length))]
+        (says? ending "is now the hole's statement." "to match the statement, and the hole is filled."
+               (str "Commit judged: " commit) "The mission is delivered")
+        (is (not (str/includes? (ending-page ending) "None of its holes changed"))))))
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (says? (entry/click! (assoc options :length 2))
+             "not to match the statement, so the hole is still unfilled." "now 1/10.")))
+  (with-run :not-done
+    (fn [{:keys [options]}]
+      (says? (entry/click! (assoc options :length 2)) "the work was not done")))
+  (with-run :unmetered
+    (fn [{:keys [options commit]}]
+      (says? (entry/click! (dissoc options :length)) "could not be measured" (str "commit " commit)
+             "not one of the Lean's"))))
+
+(deftest a-result-that-was-not-saved-is-not-called-saved
+  (with-click {}
+    (fn [{:keys [options]}]
+      (with-redefs [store/write! (fn [& _] {:refusal :stale-previous})]
+        (let [ending (entry/click! options)]
+          (says? ending "This result is not recorded as saved." "The click refused to go on: :stale-previous"
+                 "Nothing was saved for this mission")))
+      (with-redefs [jobs/typing! (fn [& _] (throw (Error. "interrupted")))]
+        (is (thrown? Error (entry/click! options))))
+      (let [dir (last (sort (.listFiles (io/file (:root options) "clicks"))))]
+        (says? {:directory dir} "Mission chosen: a" "failed at the step :typing")))))
