@@ -8,8 +8,10 @@
    On 2026-12-31 the live mission field had 375 IDs, of which 0 failed the
    filename checks with the .edn suffix.
    A fill must carry its ordered assumptions. A typing must carry the
-   omissions and the stated verdict. A fitted entry needs a readable FitReply. LifecycleClick.refused
-   handles a difference between the entry verdict and the judgment."
+   judge's omissions and stated verdict, the omissions found by comparison
+   and the covered facts. A fitted entry needs a readable FitReply.
+   LifecycleClick.refused handles a difference between the entry verdict
+   and the judgment."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle])
@@ -54,9 +56,11 @@
             (:trail saved)) :fit-judgment
       (some (fn [entry]
               (and (sequential? entry) (= :typing (first entry))
-                   (not (and (vector? entry) (= 4 (count entry))
+                   (not (and (vector? entry) (= 6 (count entry))
                              (set? (nth entry 2))
-                             (#{:adequate :inadequate} (nth entry 3))))))
+                             (#{:adequate :inadequate} (nth entry 3))
+                             (set? (nth entry 4))
+                             (set? (nth entry 5))))))
             (:trail saved)) :typing-omissions)))
 
 (defn- read-form [text]

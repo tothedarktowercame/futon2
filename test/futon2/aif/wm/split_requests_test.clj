@@ -346,9 +346,11 @@
 (deftest draft-question-shows-the-union-and-only-narrow-statements
   (let [crumb {:before {:id "initial"} :after {:id "initial"}
                :observation {:proposal "Only true." :verdict :inadequate :evidence {:hole-id "initial"}}}
-        trail [[:typing crumb #{false} :inadequate]
-               [:typing (assoc-in crumb [:observation :proposal] "No omissions.") #{} :inadequate]
-               [:typing (assoc-in crumb [:before :id] "another") #{false} :inadequate]]
+        trail [[:typing crumb #{false} :inadequate #{false} #{true}]
+               [:typing (assoc-in crumb [:observation :proposal] "By comparison.") #{} :adequate #{"a"} #{true}]
+               [:typing (assoc-in crumb [:observation :proposal] "Both sources.") #{false} :inadequate #{"a" false} #{}]
+               [:typing (assoc-in crumb [:observation :proposal] "No omissions.") #{} :inadequate #{} #{}]
+               [:typing (assoc-in crumb [:before :id] "another") #{false} :inadequate #{} #{}]]
         ledger (-> first-ledger
                    (assoc-in [:saved :trail] trail)
                    (assoc-in [:saved :mission :want-of "initial"] #{"a" false}))
@@ -358,7 +360,9 @@
                   "HOWEVER: Both are needed." "BECAUSE: Each needs its own check." "THEN: Show both facts."
                   ": Both\n" "What this hole has to deliver:"
                   "1. the whole of this mission, as its file states it\n2. false\n3. true"
-                  "Earlier statement, judged too narrow: Only true. It left out: false."
+                  "Earlier statement, judged too narrow: Only true. It left out: false. It would give: true."
+                  "Earlier statement, judged too narrow: By comparison. It left out: the whole of this mission, as its file states it. It would give: true."
+                  "Earlier statement, judged too narrow: Both sources. It left out: the whole of this mission, as its file states it; false."
                   "Names already taken: initial, another."
                   "Read these patterns about splitting before you draft."
                   "blueprints/a — z.flexiarg" "blueprints/m — nested/m.flexiarg" "blueprints/z — a.flexiarg"

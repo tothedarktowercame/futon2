@@ -160,13 +160,17 @@
                             :parts (mapv (partial reviewed-part evidence) parts (:parts report)))})))))
 
 (defn- earlier-statements [mission-id row-id trail]
-  (for [[tag crumb omitted] trail
-        :when (and (= :typing tag) (= row-id (get-in crumb [:before :id]))
-                   (= :inadequate (get-in crumb [:observation :verdict])) (seq omitted))]
-    (str "Earlier statement, judged too narrow: " (get-in crumb [:observation :proposal])
-         " It left out: "
-         (str/join "; " (map #(seats/wanted-fact-text mission-id %) (sort-by pr-str omitted)))
-         ".\n")))
+  (let [facts-text (fn [facts]
+                     (str/join "; " (map #(seats/wanted-fact-text mission-id %) (sort-by pr-str facts))))]
+    (for [[tag crumb omitted _said found covered] trail
+          :when (and (= :typing tag) (= row-id (get-in crumb [:before :id]))
+                     (= :inadequate (get-in crumb [:observation :verdict])))
+          :let [missing (set/union omitted found)]
+          :when (seq missing)]
+      (str "Earlier statement, judged too narrow: " (get-in crumb [:observation :proposal])
+           " It left out: " (facts-text missing) "."
+           (when (seq covered) (str " It would give: " (facts-text covered) "."))
+           "\n"))))
 
 (def ^:private draft-task
   (str "Divide this hole into parts that can be done and checked one at a time. "

@@ -493,8 +493,9 @@
       (let [entry (peek (:trail example/typed))
             path (.resolve dir "a.edn")
             failure {:file "a.edn" :refusal :typing-omissions}]
-        (is (= [#{} :adequate] (subvec entry 2)))
-        (doseq [bad [(subvec entry 0 2) (pop entry) (conj entry :extra)
+        (is (= [#{} :adequate #{} #{}] (subvec entry 2)))
+        (doseq [bad [(subvec entry 0 2) (subvec entry 0 4) (pop entry) (conj entry :extra)
+                     (assoc entry 4 []) (assoc entry 4 nil) (assoc entry 5 []) (assoc entry 5 nil)
                      (apply list entry) (assoc entry 2 []) (assoc entry 2 nil)
                      (assoc entry 3 :unknown) (assoc entry 3 nil)]]
           (let [state (update example/typed :trail conj bad)]
@@ -506,7 +507,10 @@
               (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
               (is (= (refused :typing-omissions example/typed) (store/write! dir {} (work example/typed))))
               (is (= bytes (bytes-of path))))))
-        (let [different (assoc-in example/typed [:trail 1 2] #{false})
+        (let [different (-> example/typed
+                            (assoc-in [:trail 1 2] #{false})
+                            (assoc-in [:trail 1 4] #{:missing})
+                            (assoc-in [:trail 1 5] #{:given}))
               old (update example/typed :trail conj (subvec entry 0 2))]
           (is (= different (store/decode "a.edn" (store/encode "a" different))))
           (is (= :fit-judgment (:refusal (store/encode "a" (update-in old [:trail 0 1] dissoc :judgment)))))

@@ -141,7 +141,7 @@
    :trail [[:fitted (note-for "a" q) :fits]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
-                     :threshold {:owner "joe" :value 4/5} :after typed-hole} #{} :adequate]]})
+                     :threshold {:owner "joe" :value 4/5} :after typed-hole} #{} :adequate #{} #{}]]})
 (def filled
   {:mission (-> (:mission fresh)
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
@@ -344,7 +344,7 @@
   ;; LifecycleClick.SavedOn, clickKeeps and resume_run. A supplied
   ;; multi-fact fit on the ordinary whole-click start, with three citations.
   (let [v (-> v1
-              (assoc-in [1 :square] {:if #{0} :however #{1} :because #{2} :then #{3 4}})
+              (assoc-in [1 :square] {:if #{0} :however #{1} :because #{2} :then #{"a" 3 4}})
               (assoc-in [1 :cite] {0 {:start-byte 0 :end-byte 6}
                                         1 {:start-byte 7 :end-byte 14}
                                         2 {:start-byte 15 :end-byte 21}}))
@@ -355,14 +355,14 @@
         restored (edn/read-string (pr-str store))
         next-input (assoc i :saved restored)
         two (whole/click next-input (constantly v2) 1)]
-    (is (= {"initial" #{3 4}} (get-in store ["a" :mission :want-of])))
+    (is (= {"initial" #{"a" 3 4}} (get-in store ["a" :mission :want-of])))
     (is (= :typed (get-in store ["a" :mission :rows 0 :hole :typing :kind])))
     (is (= v (get-in one [:record :trace :moves 0 :verdict])))
     (is (= store restored))
     (is (= two (whole/click (assoc i :saved store) (constantly v2) 1)))
     (is (= [:attempt-fill "initial"] (get-in two [:record :action])))
     (is (= :delivered (get-in two [:record :trace :ending])))
-    (is (= {"initial" #{3 4}} (get-in two [:store "a" :mission :want-of])))
+    (is (= {"initial" #{"a" 3 4}} (get-in two [:store "a" :mission :want-of])))
     (is (:valid? (whole/check fitted-input 1 one)))
     (is (:valid? (whole/check next-input 1 two)))))
 
@@ -908,3 +908,33 @@
   (is (= :no-mission (get-in (whole/click (dissoc (assoc input :raw (assoc raw :roster [])) :fact)
                                           (constantly :nothing) 1)
                              [:record :kind]))))
+
+(deftest counterexample
+  ;; WholeClickStartingFact.Example.Conditions.counterexample. Supply
+  ;; the open goal and the ticked fact directly, without a judged list.
+  (let [start (-> fresh (assoc-in [:mission :want-of "initial"] #{0 1})
+                  (assoc-in [:mission :stated] #{2}))
+        pattern (pattern-for 0)
+        answer (fn [_ _ action]
+                 (case (first action)
+                   :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
+                   :type-hole [:typing pattern "Name" "review" :adequate #{}]
+                   :attempt-fill [:fill "Name" evidence []]))
+        i (assoc input :saved {"a" start})
+        result (whole/click i answer)
+        trace (get-in result [:record :trace])
+        moves (:moves trace)
+        typed (:after (second moves))
+        [_ crumb omitted said found covered] (peek (:trail typed))]
+    (is (= [local/fitting local/typing] (mapv :action (take 2 moves))))
+    (is (= [#{} :adequate #{1} #{0}] [omitted said found covered]))
+    (is (= :inadequate (get-in crumb [:observation :verdict])))
+    (is (= #{0 1} (get-in typed [:mission :want-of "initial"])))
+    (is (= 1/10 (lifecycle/typing-belief typed "initial")))
+    (is (not (lifecycle/delivered typed)))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= [local/fitting local/typing local/fitting local/fitting] (mapv :action moves)))
+    (is (= #{2} (lifecycle/finish (:last trace))))
+    (is (not (lifecycle/delivered (:last trace))))
+    (is (= trace (whole/drive answer 4 start local/view)))
+    (is (:valid? (whole/check i result)))))
