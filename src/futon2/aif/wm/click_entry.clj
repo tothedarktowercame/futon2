@@ -1,12 +1,12 @@
 (ns futon2.aif.wm.click-entry
   "One click in a fresh directory. The mission is chosen once. The repeated
-   moves follow claude-67's entry 17, whose Lean is being written and is
-   not yet verified. Layer 1's record is checked before any seat is asked.
+   moves follow WholeClick.drive. Layer 1's record is checked before any seat is asked.
    Each move checks and saves its own result before the next choice. Only the saved beliefs carry learning between moves."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.set :as set]
             [clojure.string :as str]
+            [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
@@ -300,10 +300,13 @@
           (let [ending (merge {:directory (str dir) :jobs [] :moves 0} (run-click! dir phase options))]
             (vreset! phase :ending)
             (write-edn! dir "ending.edn" ending)
+            (vreset! phase :ending-page)
+            (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
             ending)
           (catch Throwable e
             (try
               (write-edn! dir "ending.edn" {:kind :exception :step @phase :directory (str dir)
                                             :class (.getName (class e)) :message (ex-message e)})
+              (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
               (catch Throwable secondary (.addSuppressed e secondary)))
             (throw e)))))))
