@@ -194,7 +194,7 @@
                      (str (pr-str fact) " " (pr-str span) ": " (passage bytes span))))))
 
 (def ^:private adequacy-question
-  (str "2. Is the statement adequate? Would work that does what this statement says realise "
+  (str "Is the statement adequate? Would work that does what this statement says realise "
        "the benefit this hole stands for (for a part of a split: its share of the parent's "
        "statement), and could a seat other than the worker check that it had been done?\n\n"))
 
@@ -231,7 +231,7 @@
                     "\nThere are two questions. Answer both, whatever the first answer is.\n"
                     "1. Does the pattern fit? Do the cited passages say these facts, and are the "
                     "facts what the pattern's IF, HOWEVER and BECAUSE speak of?\n"
-                    adequacy-question
+                    "2. " adequacy-question
                     collected
                     "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                     ":text-sha256 the hash of the bytes you read, a string\n"

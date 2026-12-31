@@ -556,7 +556,7 @@
                     "Press busy." example/statement "Take the pattern as fitting"
                     "Send no bell or whistle." @#'seats/adequacy-question]]
       (is (str/includes? prompt phrase) phrase))
-    (doseq [phrase ["Does the pattern fit?" ":joint" ":verdict" "Not in the prompt."]]
+    (doseq [phrase ["Does the pattern fit?" "2. Is" ":joint" ":verdict" "Not in the prompt."]]
       (is (not (str/includes? prompt phrase)) phrase))))
 
 (deftest adequacy-judge-comes-from-the-job
