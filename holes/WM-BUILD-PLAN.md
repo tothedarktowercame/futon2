@@ -654,7 +654,13 @@ and a check for a question already pending.
 **S7. A tie between plan actions.** `AIF/Turn:482–483`: "With ties, this holds of each
 of the tied actions." (a) A recorded draw, as layer 1 has (`SelectionDecision.drawAt`).
 (b) A fixed order, with its lasting bias. *Decided provisionally: (a)*, because it is
-what layer 1 already does and the three layers follow one scheme. Lean unit P-L23-8.
+what layer 1 already does and the three layers follow one scheme. Lean:
+`AIF/TurnDraw.lean` (mathlib4 `5156acdb5d`, codex-33; verification V-LEAN-49 running):
+layer 1's draw applied to the actions tied under `Turn.Selects`; one maximal action
+needs no draw, a tie with no draw gives no choice, a tie with a valid draw always
+chooses. Still open in the same place: no plan or hole trial calls it yet (they go
+through `SelectsFrom`), and a run needs a certified test that two masses are exactly
+equal before it may draw.
 
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
