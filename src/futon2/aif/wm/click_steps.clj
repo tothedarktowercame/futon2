@@ -2,7 +2,9 @@
   "Read layer 1 of a SelectionRunRecord without rerunning the inference.
    Only the prose shortens lists and rounds numbers. A missing reading is
    recorded as absent, never inferred from another part of the run."
-  (:require [clojure.string :as str])
+  (:require [clojure.set :as set]
+            [clojure.string :as str]
+            [futon2.aif.wm.mission-choice :as mission-choice])
   (:import [java.util Locale]))
 
 (defn- decimal [x]
@@ -60,7 +62,7 @@
     (step :belief "Starting beliefs" "SelectionMissionReading.readAt"
           {:readings (mapv #(select-keys % [:link :reading]) starting)}
           (str "The run starts with a belief about whether each benefit has reached working capability. "
-               "The record gives the starting probability only where it stayed unchanged."
+               "The record keeps the starting probability only where no report changed it."
                (when (seq alternatives)
                  (str "\n" (count starting) " of " (count alternatives) " alternatives kept it."
                       (when (> (count alternatives) 5) " Showing only the five lowest by G.")
@@ -91,7 +93,7 @@
                (when (seq lines) (str "\n" (str/join "\n" lines))))
           [:individual-start-records])))
 
-(defn- reading-line [{:keys [link reading]}]
+(defn- reading-line [names {:keys [pair link reading]}]
   (let [[origin q] reading
         description (cond
                       (= :updated (first (when (vector? origin) origin)))
@@ -100,10 +102,10 @@
                       (= :stored origin) "stored belief retained"
                       (= :set origin) "one starting belief for the set"
                       :else "no linked benefit")]
-    (str (benefit-name link)
-         " — " (decimal q) " (" description ")")))
+    (str (mission names (second pair)) " — " (when link (benefit-name link))
+         " " (decimal q) " (" description ")")))
 
-(defn- update-step [run alternatives]
+(defn- update-step [run names alternatives]
   (let [readings (mapv #(select-keys % [:pair :link :reading]) alternatives)
         links (set (map (comp second :link) alternatives))
         shown (if (> (count alternatives) 5) (map second (lowest alternatives)) alternatives)
@@ -112,9 +114,10 @@
           {:readings readings :calibration calibration}
           (str "The run uses reports of starts to update its beliefs. "
                "Each number gives the probability that the benefit is still below the level of a working capability.\n"
-               "Provisional assumption — a start reports work still pending. Reliability " (decimal calibration) ".\n"
+               "Provisional assumption — while a benefit is pending, a report says so with probability "
+               (decimal calibration) ". A start counts as such a report.\n"
                (list-heading (count alternatives))
-               (when-let [lines (seq (distinct (map reading-line (filter :reading shown))))]
+               (when-let [lines (seq (distinct (map (partial reading-line names) (filter :reading shown))))]
                  (str "\n" (str/join "\n" lines))))
           (cond-> [:full-beliefs]
             (some #(not (contains? links (first %)))
@@ -139,6 +142,22 @@
   (str "Row " (:index row) " — " (str/join ", " (map words (:patterns row)))
        ". " (count (:survivors row)) " remain, " (count (:tied row)) " in first place."))
 
+(defn- status-text [n status]
+  (case status
+    :delivered (str n " already delivered")
+    :out-of-scope (str n " out of scope")
+    :unpinned (str n " without a fixed version of the text")
+    :waiting (str n " waiting on another mission")
+    :no-benefit-stated (str n " with no benefit named")
+    :benefit-realised (str n " whose benefit is already reached")))
+
+(defn- field-line [account]
+  (let [totals (frequencies (map (fn [{:keys [status]}] (if (vector? status) (first status) status))
+                                 account))]
+    (str (count account) " missions on the list. " (:candidate totals 0) " can be considered."
+         (when-let [others (seq (sort-by key (dissoc totals :candidate)))]
+           (str " Left out — " (str/join ", " (for [[status n] others] (status-text n status))) ".")))))
+
 (defn- policies [record names alternatives]
   (let [rows (:rows record)
         pairs (mapv :pair alternatives)
@@ -146,8 +165,10 @@
                 (keep #(get rows %) (distinct (map (comp first :pair second) (lowest alternatives))))
                 rows)]
     (step :policies "Patterns and alternatives" "SelectionExpandedExplanation.structural"
-          {:rows rows :pairs pairs :missions names}
-          (str "Each row applies its patterns to the field. Each mission in first place on that row becomes a separate alternative.\n"
+          {:rows rows :pairs pairs :missions names
+           :account (mapv (fn [entry] [(get-in entry [:row :id]) (:status entry)]) (:account record))}
+          (str (field-line (:account record)) "\n"
+               "Each row applies its patterns to the field. Each mission in first place on that row becomes a separate alternative.\n"
                (count rows) " rows. " (count pairs) " alternatives."
                (when (seq shown) (str "\n" (str/join "\n" (map row-line shown))))
                (when (seq pairs)
@@ -174,9 +195,17 @@
     (some? draw) (str "The draw " (decimal draw) " was not used.")
     :else "No draw was supplied."))
 
+(def ^:private pattern-names
+  "SelectionDecision.tag, read backwards."
+  (set/map-invert mission-choice/tags))
+
+(defn- pattern-text [patterns]
+  (str/join ", " (map (comp words pattern-names) patterns)))
+
 (defn- ending [names {:keys [outcome alternative refusal]}]
   (case outcome
-    :chosen (str "Chosen mission " (mission names (first alternative)) ".")
+    :chosen (str "Chosen mission " (mission names (first alternative))
+                 ", by these patterns — " (pattern-text (second alternative)) ".")
     :stop-epoch "The run stopped. No alternative beat stopping."
     :abstain-empty-field "The run ended with an empty field."
     (case (first refusal)
@@ -199,7 +228,7 @@
             comparison (assoc :comparison comparison)
             (some? draw) (assoc :draw draw))
           (str (when comparison
-                 "Only alternatives that beat stopping can win. The greatest individual weight, called mass, wins. A tie needs a draw.\n")
+                 "Each alternative has a weight, called mass, that falls as its G rises. The greatest mass wins, if it beats stopping. A tie needs a draw.\n")
                (when comparison
                  (str (count eligible) " of " (count alternatives) " beat stopping. "
                       (count tied) " in first place.\n"
@@ -207,8 +236,8 @@
                       (when (> (count tied) 1)
                         (str "Tied alternatives — "
                              (str/join ", " (for [[target patterns] (take 5 (sort tied))]
-                                              (str (mission names target) " (patterns "
-                                                   (str/join ", " patterns) ")"))) ".\n"))
+                                              (str (mission names target) " ("
+                                                   (pattern-text patterns) ")"))) ".\n"))
                       (draw-text draw used) "\n"))
                (ending names outcome))
           (cond-> []
@@ -262,7 +291,7 @@
       (conj initial (preference run stop-g) (budget-ending record))
 
       (#{:missing :refused} (first (:refusal outcome)))
-      (conj initial (update-step run alternatives) (preference run stop-g)
+      (conj initial (update-step run names alternatives) (preference run stop-g)
             (policies record names alternatives)
             (-> (scores names alternatives)
                 (assoc-in [:values :outcome] outcome)
@@ -273,7 +302,7 @@
             (choice run names alternatives))
 
       :else
-      (conj initial (update-step run alternatives) (preference run stop-g)
+      (conj initial (update-step run names alternatives) (preference run stop-g)
             (policies record names alternatives) (scores names alternatives)
             (choice run names alternatives)))))
 

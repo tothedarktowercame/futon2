@@ -44,7 +44,8 @@
               :stop-g (:stop-g record)}
              (:preference v)))
       (is (= {:rows (:rows record) :pairs (mapv :pair alternatives)
-              :missions (mapv #(get-in record [:account % :row :id]) [0 2])}
+              :missions (mapv #(get-in record [:account % :row :id]) [0 2])
+              :account (mapv (juxt (comp :id :row) :status) (:account record))}
              (:policies v)))
       (is (= (mapv #(select-keys % [:pair :risk :novelty :g]) alternatives)
              (get-in v [:g :scores])))
@@ -68,7 +69,8 @@
     (is (= 3/4 (get-in two [:update :calibration])))
     (is (= [{:link [:single "x"] :reading [:prior 3/5]}]
            (get-in two [:belief :readings])))
-    (is (= {:rows [expanded/ready-row] :pairs [[0 1] [0 2]] :missions ["a" "c"]} (:policies one)))
+    (is (= {:rows [expanded/ready-row] :pairs [[0 1] [0 2]] :missions ["a" "c"]}
+           (dissoc (:policies one) :account)))
     (is (= {:outcome :chosen :receipt [92 92] :alternative [1 [0]] :indices #{0}
             :tied #{[1 [0]] [2 [0]]} :used 0} (get-in one [:choice :outcome])))
     (is (= {:outcome :chosen :receipt [92 92] :alternative [2 [0]] :indices #{1}
@@ -118,14 +120,28 @@
                      [6 2 4 3 1 5])
         edited (-> result
                    (assoc-in [:record :alternatives] scores)
-                   (assoc-in [:record :comparison :masses] (vec (repeat 6 {:lo 1/6 :hi 1/6}))))
+                   (assoc-in [:record :comparison :masses] (mapv #(hash-map :lo % :hi %) [6/10 2/10 4/10 3/10 1/10 5/10])))
         reading (steps/steps edited)
         score-step (nth reading 5)]
     (is (= 6 (count (get-in score-step [:values :scores]))))
     (is (= [6 2 4 3 1 5] (mapv #(get-in % [:g :lo]) (get-in score-step [:values :scores]))))
     (is (str/includes? (:text score-step) "6 alternatives"))
     (is (= ["1.0000" "2.0000" "3.0000" "4.0000" "5.0000"]
-           (mapv second (re-seq #"G (\d+\.\d+)" (:text score-step)))))))
+           (mapv second (re-seq #"G (\d+\.\d+)" (:text score-step)))))
+    ;; Each alternative is printed beside its own mass, not its place in the list.
+    (is (= ["0.1000" "0.2000" "0.3000" "0.4000" "0.5000"]
+           (mapv second (re-seq #"mass (\d+\.\d+)" (:text (peek reading))))))))
+
+(deftest a-reader-can-follow-a-mission-through-the-page
+  (let [tied (steps/steps (run/run fixture/one))
+        text (into {} (map (juxt :part :text)) (steps/steps (run/run fixture/two)))]
+    (is (str/includes? (:update text) "a — x 0.6000 (starting belief retained)"))
+    (is (str/includes? (:update text) "c — y 0.7143 (after 1 report)"))
+    (is (str/includes? (:policies text) "2 can be considered."))
+    (is (str/includes? (:policies text) "with no benefit named"))
+    (is (str/includes? (:choice text) "Chosen mission c, by these patterns — only what can start now."))
+    (is (str/includes? (:text (peek tied))
+                       "Tied alternatives — a (only what can start now), c (only what can start now)."))))
 
 (deftest endings
   (let [one fixture/one
