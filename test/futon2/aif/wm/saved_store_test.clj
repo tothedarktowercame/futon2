@@ -102,9 +102,11 @@
           (is (ratio? (first (get-in trail [3 1 :index [1 2]]))))
           (is (= (last trail) (first (rseq trail)))))))))
 
-(deftest duplicate-hole-ids-are-kept
-  (let [saved (assoc-in two-rows [:mission :rows 1 :hole :id] "initial")]
-    (is (= saved (store/decode (str id ".edn") (store/encode id saved))))))
+(deftest repeated-row-ids-are-refused
+  (let [saved (assoc-in two-rows [:mission :rows 1 :hole :id] "initial")
+        text (str/replace (store/encode id two-rows) ":id \"other\"" ":id \"initial\"")]
+    (is (= {:mission-id id :refusal :row-ids} (store/encode id saved)))
+    (is (= {:file (str id ".edn") :refusal :row-ids} (store/decode (str id ".edn") text)))))
 
 (deftest printer-settings-do-not-change-text
   (let [saved (assoc two-rows :extra (with-meta {:future/title "text"} {:note "hidden"}))
