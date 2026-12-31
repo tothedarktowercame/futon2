@@ -134,7 +134,9 @@
             first-click (whole/click (assoc input :saved {"e" other}) (:verdict first-move))
             separate (lifecycle/click (get-in first-click [:store "a"]) (:verdict second-move))
             after (saved options)]
-        (is (= 1 @runs))
+        ;; One choice, and one replay of it by layer 1's own check.
+        (is (= 2 @runs))
+        (is (:valid? (read-edn ending "layer-1-check.edn")))
         (is (= [[(:paths options) {"e" other}]] @reads))
         (is (= :delivered (:kind ending)))
         (is (= ending (read-edn ending "ending.edn")))
@@ -224,12 +226,25 @@
                                     (apply check args))]
           (let [ending (entry/click! options)
                 decision (read-edn ending "decision.edn")]
-            (is (= [1 1] @before-check))
-            (is (= #{"decision.edn" "layer-1.txt" "provisional.edn" "moves"} @before-post))
+            (is (= [1 2] @before-check))
+            (is (= #{"decision.edn" "layer-1.txt" "layer-1-check.edn" "provisional.edn" "moves"} @before-post))
             (is (= 1 (count @reads)))
             (is (= (steps/page (steps/steps (:run decision)))
                    (slurp (io/file (:directory ending) "layer-1.txt"))))
             (is (= (:action decision) (get-in (move-file ending 1 "record.edn") [:action])))))))))
+
+(deftest an-altered-layer-1-record-stops-before-any-seat
+  ;; SelectionRunRecord.Valid. The stored run has lost what each score came from.
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [decide whole/decide]
+        (with-redefs [whole/decide #(assoc-in (decide %) [:run :contributors] {})]
+          (let [ending (entry/click! options)]
+            (is (= [:refused :invalid-layer-1-check "a"] ((juxt :kind :refusal :mission) ending)))
+            (is (false? (:valid? (read-edn ending "layer-1-check.edn"))))
+            (is (empty? @calls))
+            (is (not (.exists (io/file (:directory ending) "moves"))))
+            (is (not (.exists (saved-dir options))))))))))
 
 (deftest failed-check-never-saves
   (with-click {}

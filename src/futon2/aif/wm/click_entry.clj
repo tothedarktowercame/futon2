@@ -1,8 +1,8 @@
 (ns futon2.aif.wm.click-entry
   "One click in a fresh directory. The mission is chosen once. The repeated
    moves follow claude-67's entry 17, whose Lean is being written and is
-   not yet verified. Each move checks and saves its own result before the
-   next choice. Only the saved beliefs carry learning between moves."
+   not yet verified. Layer 1's record is checked before any seat is asked.
+   Each move checks and saves its own result before the next choice. Only the saved beliefs carry learning between moves."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.set :as set]
@@ -11,6 +11,7 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
@@ -24,7 +25,7 @@
 
 (def provisional
   {:length {:value 3 :reason "claude-67, 2026-12-31 15:10 UTC. A typing, a fill and one further attempt."}
-   :low {:value 60000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded first tercile (57,099) of 83 measured single-seat Codex jobs, none a fill. Replace with measured fills."}
+   :low {:value 60000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded first tercile (57,099) of 83 measured single-seat Codex jobs, none a fill. A fill's cost adds its worker and its judge. Replace with measured fills."}
    :medium {:value 130000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded second tercile (131,475) of the same 83 jobs. Replace with measured fills."}})
 
 (defn- settings [options]
@@ -242,6 +243,15 @@
                        (inc n) (assoc progress :saved (:saved move))))
               (merge progress (dissoc move :jobs)))))))))
 
+(defn- check-choice!
+  "SelectionRunRecord.Valid on the run that chose this mission. The check
+   replays layer 1 from the same reading of the field. It chooses nothing."
+  [dir phase input decision]
+  (vreset! phase :layer-1-check)
+  (let [checked (run/check (:raw (whole/ready input)) (:run decision))]
+    (write-edn! dir "layer-1-check.edn" checked)
+    checked))
+
 (defn- run-click! [dir phase {:keys [paths root] :as options}]
   (let [saved-dir (io/file root "saved")
         previous (store/read-store saved-dir)]
@@ -266,8 +276,11 @@
             (= :none (get-in decision [:row :kind]))
             {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
              :action (:action decision)}
-            :else (assoc (work! dir phase input decision options limits)
-                         :mission (get-in decision [:row :id]))))))))
+            :else
+            (assoc (if (:valid? (check-choice! dir phase input decision))
+                     (work! dir phase input decision options limits)
+                     {:kind :refused :refusal :invalid-layer-1-check})
+                   :mission (get-in decision [:row :id]))))))))
 
 (defn click!
   "Run one click and return the ending also written to ending.edn.
