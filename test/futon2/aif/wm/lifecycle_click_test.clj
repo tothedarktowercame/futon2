@@ -8,7 +8,6 @@
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-start-test :as fixture]))
 
-(def typing [:type-hole "initial"])
 (def fill [:attempt-fill "initial"])
 
 (defn expected-state
@@ -31,18 +30,45 @@
 (defn by-action [decision]
   (into {} (map (juxt :action identity)) (:actions decision)))
 
+(defn pattern [reading]
+  {:pattern ["name" "name-v1"] :reading reading :row-id "initial"
+   :square {:if #{} :however #{:unit} :because #{} :then #{:unit}}
+   :cite {:unit {:start-byte 0 :end-byte 14}}
+   :fitter "author" :judge "judge" :joint {:tension true :ground true :result true}})
+
+(defn typing-verdict [reading statement verdict]
+  [:typing (pattern reading) statement "adequacy-review" verdict])
+
+(def p (pattern (:text (first fixture/fixtures))))
+(def alt (assoc p :pattern ["name-alt" "name-v2"]))
+(def view {:text "Name required." :text-hash "hash" :library [(:pattern p)]})
+(def enlarged (update view :library #(into [(:pattern alt)] %)))
+(def fitting [:fit-row "initial"])
+(def writing [:write-pattern "initial"])
+(def typing [:type-hole "initial" ["name" "name-v1"]])
+(def typing-alt [:type-hole "initial" ["name-alt" "name-v2"]])
+(def fit-reply [:fit [[p "proposal" :fits]]])
+(def accept [:typing p "proposal" "adequacy-review" :adequate])
+(def decline (assoc accept 4 :inadequate))
+(def retry (assoc accept 1 alt))
+(def none-answer [:none-fits {:tension "no matching tension" :fitter "author" :text-hash "hash"}])
+(def cited {:row "initial" :pattern ["name" "name-v1"] :text-hash "hash"})
+(def note (assoc cited :fitter "author" :judge "judge" :statement "proposal"
+                 :then #{:unit} :spans {:if #{} :however #{[:unit 0 14]} :because #{}}))
+(def fitted (assoc fresh :trail [[:fitted note :fits]]))
+
 (deftest saved-and-actions
   ;; Saved, resume, actions, idle, prior, canFill, half and direct.
   (is (= {:saved fresh :source-changed? false} (click/resume (first fixture/fixtures) nil)))
   (is (= {:saved typed :source-changed? true}
          (click/resume (assoc-in (first fixture/fixtures) [:text :content-sha256] "updated") typed)))
-  (is (= [typing :stop] (click/actions fresh)))
-  (is (= [fill :stop] (click/actions typed)))
+  (is (= [fitting :stop] (click/actions view fresh)))
+  (is (= [fill :stop] (click/actions view typed)))
   (is (= 1/2 (click/prior fresh typing) (click/prior typed :stop)))
   (let [missing (assoc-in typed [:mission :rows 0 :belief] nil)]
-    (is (= [fill :stop] (click/actions missing)))
+    (is (= [fill :stop] (click/actions view missing)))
     (is (= 1/2 (click/prior missing fill)))
-    (is (= fill (:selected (click/choose missing)))))
+    (is (= fill (:selected (click/choose view missing)))))
   (is (= [0 0 0 1] (:D (click/direct -1))))
   (is (= [0 1 0 0] (:D (click/direct 2))))
   (is (= [1/2 0 1/2 0] (click/forecast fresh typing)))
@@ -57,13 +83,13 @@
     (is (= [true #{:unit} :delivered]
            [(click/delivered done) (click/finish done) (start/report (:mission done) #{:unit})]))
     (is (false? (click/delivered empty-want)))
-    (is (= [typing :stop] (click/actions empty-want)))
+    (is (= [fitting :stop] (click/actions view empty-want)))
     (is (click/delivered (assoc-in fresh [:mission :rows] [])))
     (is (click/delivered (assoc-in fresh [:mission :rows 0 :scope] :set-aside)))
     (is (= #{} (click/finish empty-want)))
     (is (= :delivered (start/report (:mission empty-want) (click/finish empty-want))))
-    (is (= :done (:selected (click/choose (assoc-in fresh [:mission :rows 0 :scope] :set-aside)))))
-    (is (= :stop (:selected (click/choose (assoc-in fresh [:mission :rows 0 :hole :resolver]
+    (is (= :done (:selected (click/choose view (assoc-in fresh [:mission :rows 0 :scope] :set-aside)))))
+    (is (= :stop (:selected (click/choose view (assoc-in fresh [:mission :rows 0 :hole :resolver]
                                                   {:kind :operator})))))))
 
 (deftest mixed-priors
@@ -73,29 +99,29 @@
         mixed (-> typed (assoc-in [:mission :rows 0 :belief] 1/10)
                   (update-in [:mission :rows] conj other)
                   (assoc-in [:mission :want-of "other"] #{:unit}))
-        result (click/choose mixed)
+        result (click/choose view mixed)
         scores (by-action result)]
-    (is (= [fill [:type-hole "other"] :stop] (click/actions mixed)))
+    (is (= [fill [:fit-row "other"] :stop] (click/actions view mixed)))
     (is (= 1/10 (click/prior mixed fill)))
     (is (= [1/10 0 9/10 0] (click/forecast mixed fill)))
-    (is (= [0 1/2 0 1/2] (:D (click/trial mixed))))
-    (is (= (vec (repeat 4 [1/10 0 9/10 0])) (get-in (click/trial mixed) [:B 0])))
+    (is (= [0 1/2 0 1/2] (:D (click/trial view mixed))))
+    (is (= (vec (repeat 4 [1/10 0 9/10 0])) (get-in (click/trial view mixed) [:B 0])))
     (is (= :valid (get-in result [:certificate :run])))
-    (is (= [:type-hole "other"] (:selected result)))
+    (is (= [:fit-row "other"] (:selected result)))
     (is (encloses? (:g (scores fill)) 2.975897570545463))
-    (is (encloses? (:g (scores [:type-hole "other"])) 2.088722583458065))
+    (is (encloses? (:g (scores [:fit-row "other"])) 2.088722583458065))
     (is (encloses? (:g (scores :stop)) 2.803360380906535))
     ;; minimum permits either equal leader. The build takes the earlier row.
-    (let [tie (click/choose (assoc-in mixed [:mission :rows 0 :belief] 1/2))]
+    (let [tie (click/choose view (assoc-in mixed [:mission :rows 0 :belief] 1/2))]
       (is (= fill (:selected tie)))
-      (is (= #{fill [:type-hole "other"]} (:tied tie)))
+      (is (= #{fill [:fit-row "other"]} (:tied tie)))
       (is (= :build-row-order (:tie-order tie))))))
 
 (deftest uncertified
   (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
-    (is (= {:saved fresh :build-error [:trial :invalid-certificate]} (click/choose fresh)))
+    (is (= {:saved fresh :build-error [:trial :invalid-certificate]} (click/choose view fresh)))
     (is (= {:actions [] :selected :done}
-           (click/choose (assoc-in typed [:mission :rows 0 :hole :typing :kind] :filled))))))
+           (click/choose view (assoc-in typed [:mission :rows 0 :hole :typing :kind] :filled))))))
 
 ;; LifecycleClick.evidence and proposal, with LifecycleTurn.Examples.obs.
 (def pass
@@ -104,17 +130,6 @@
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
 (def mismatch (assoc pass :value :recorded-mismatch))
-(defn typing-verdict
-  "LifecycleClick.Example.pattern and proposal."
-  [reading statement verdict]
-  [:typing {:text "Name required."
-            :fit {:pattern ["name" "name-v1"] :reading reading :row-id "initial"
-                  :square {:if #{} :however #{:unit} :because #{} :then #{:unit}}
-                  :cite {:unit {:start-byte 0 :end-byte 14}}
-                  :statement statement :fitter "author" :judge "judge" :verdict :fits
-                  :joint {:tension true :ground true :result true}}
-            :receipt "adequacy-review" :verdict verdict}])
-
 (defn expected-observation [statement verdict pattern]
   {:proposal statement :verdict verdict :pattern pattern
    :evidence {:hole-id "initial" :cost :low :artifact-revision "hash"
@@ -122,9 +137,6 @@
               :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
               :author "author" :judge "judge" :evidence [:external-judgment "adequacy-review"]}})
 
-(def accept (typing-verdict (:text (first fixture/fixtures)) "proposal" :adequate))
-(def decline (typing-verdict (:text (first fixture/fixtures)) "proposal" :inadequate))
-(def retry (assoc-in accept [1 :fit :pattern] ["name-alt" "name-v1"]))
 (def positive (expected-observation "proposal" :adequate ["name" "name-v1"]))
 (def negative (expected-observation "proposal" :inadequate ["name" "name-v1"]))
 (def passing [:fill "proposal" pass])
@@ -151,161 +163,312 @@
     (is (= 0 (:f (scores action)) (:f (scores :stop))))))
 
 (deftest run-two
-  ;; previous, run_two, unnamed_run, typingChoice, fillChoice, Wins and two.
-  ;; The decimals evaluate typeG and stopG, then normalize exp(-G).
+  ;; freshFitting, fittedOne, typedChoice, run_two, unnamed_run and resume_run.
   (doseq [[input link] (map vector fixture/fixtures [[:single "x"] [:set ["y" "z"]] nil])]
-    (let [before (:saved (click/resume input nil))
-          judgment (typing-verdict (:text input) "proposal" :adequate)
-          one (click/click before judgment)
-          two (click/click (:saved one) passing)
-          statement {:kind :typed :statement "proposal"}
-          crumb (expected-typing input positive 9/10 statement)]
-      (is (= (expected-state input link {:kind :untyped} 1/2 []) before))
-      (is (= (expected-state input link statement 1/2 [crumb]) (:saved one)))
+    (let [start (:saved (click/resume input nil))
+          pattern (pattern (:text input))
+          reply [:fit [[pattern "proposal" :fits]]]
+          proposal [:typing pattern "proposal" "adequacy-review" :adequate]
+          one (click/click view start reply)
+          two (click/click view (:saved one) proposal)
+          three (click/click view (:saved two) passing)
+          crumb (expected-typing input positive 9/10 {:kind :typed :statement "proposal"})
+          trail [[:fitted note :fits] crumb]]
+      (is (= (expected-state input link {:kind :untyped} 1/2 [[:fitted note :fits]]) (:saved one)))
+      (is (= (expected-state input link {:kind :typed :statement "proposal"} 1/2 trail) (:saved two)))
       (is (= (expected-state input link {:kind :filled :statement "proposal"} 9/10
-                             [crumb [:fill "proposal" pass 1/2 9/10]]) (:saved two)))
-      (when (nil? link)
-        (is (= :name-benefit (second (start/starting-hole input)))))
-      (is (= 1/2 (click/typing-belief before "initial")))
-      (is (= 9/10 (click/typing-belief (:saved one) "initial")
-             (click/typing-belief (:saved two) "initial")))
-      (is (= [false true] (mapv (comp click/delivered :saved) [one two])))
-      (assert-decision (:decision one) typing typing 2.088722583458065 0.6714251324423679 0.3285748675576321)
-      (assert-decision (:decision two) fill fill 2.088722583458065 0.6714251324423679 0.3285748675576321)
-      (is (= {:valid? true :failures #{}} (click/check before judgment one)
-             (click/check (:saved one) passing two))))))
+                             (conj trail [:fill "proposal" pass 1/2 9/10])) (:saved three)))
+      (is (= 9/10 (click/typing-belief (:saved two) "initial")))
+      (is (= 1/2 (click/prior (:saved two) fill)))
+      (is (= [false false true] (mapv #(click/delivered (:saved %)) [one two three])))
+      (doseq [[before answer result action] [[start reply one fitting]
+                                             [(:saved one) proposal two typing]
+                                             [(:saved two) passing three fill]]]
+        (assert-decision (:decision result) action action 2.088722583458065
+                         0.6714251324423679 0.3285748675576321)
+        (let [restored (edn/read-string (pr-str before))]
+          (is (= before restored))
+          (is (= result (click/click view restored answer)))
+          (is (= {:valid? true :failures #{}} (click/check view restored answer result)))))
+      (is (= (:saved three) (:saved (click/click view (:saved three) :nothing)))))))
 
-(deftest exhausted-and-reopened
-  ;; exhausted, reopened, clickPattern and refusedTyping.
-  (let [a (:saved (click/click fresh decline))
-        again (click/click a accept)
-        rejected [:rejected typing accept]
-        trail (conj (:trail a) rejected)
-        entry (get-in accept [1 :fit])
-        alternative (get-in retry [1 :fit])]
-    (is (= typing (get-in again [:decision :selected])))
-    (is (= (assoc a :trail trail) (:saved again)))
-    (is (= [(second (first (:trail a)))] (click/judgments trail)))
-    (is (true? (fit/no-eligible? (:mission a) "Name required." (click/judgments trail) [entry])))
-    (is (false? (fit/no-eligible? (:mission a) "Name required." (click/judgments trail) [alternative entry])))
-    (is (= #{:fresh} (:failed (fit/eligibility (:mission a) "Name required." (click/judgments trail) entry))))
-    (let [reopened (:saved (click/click (:saved again) retry))]
-      (is (= ["name-alt" "name-v1"] (get-in reopened [:trail 2 1 :observation :pattern])))
-      (is (= :typed (get-in reopened [:mission :rows 0 :hole :typing :kind])))
-      (is (= 2 (count (click/judgments (:trail reopened))))))))
+(deftest supplied-fact-agreement
+  ;; freshGoal, oneEligible, agreement, sameTrial and clickKeeps.
+  (let [initial (click/fresh (first fixture/fixtures) :fact)
+        pattern (assoc p :square {:if #{} :however #{:fact} :because #{} :then #{:fact}}
+                         :cite {:fact {:start-byte 0 :end-byte 14}})
+        first-click (click/click view initial [:fit [[pattern "proposal" :fits]]])
+        second-click (click/click view (:saved first-click) (assoc accept 1 pattern))
+        third-click (click/click view (:saved second-click) passing)
+        states [initial (:saved first-click) (:saved second-click) (:saved third-click)]]
+    (is (= {"initial" #{:fact}} (get-in initial [:mission :want-of])))
+    (is (= (click/trial view fresh) (click/trial view initial)))
+    (is (= (click/trial view fitted) (click/trial view (:saved first-click))))
+    (is (= [typing fill] (mapv #(get-in % [:decision :selected]) [second-click third-click])))
+    (is (= (assoc note :then #{:fact} :spans {:if #{} :however #{[:fact 0 14]} :because #{}})
+           (get-in first-click [:saved :trail 0 1])))
+    (is (= 9/10 (click/typing-belief (:saved second-click) "initial")))
+    (is (= #{:fact} (click/finish (:saved third-click))))
+    (is (click/delivered (:saved third-click)))
+    (is (every? #(fit/distinct-goals? (:mission %)) states))))
 
-(deftest refusal-bound
-  ;; Refusals, afterRefusal and refusalBound. Repeated attempts are rejected
-  ;; entries, so they cannot increase the number of judged refusals.
-  (let [verdicts [decline (assoc-in decline [1 :fit :pattern] ["name-alt" "name-v1"])
-                  (assoc-in decline [1 :fit :pattern] ["name" "name-v2"])]
-        catalogue (mapv #(get-in % [1 :fit]) verdicts)
-        states (reductions #(-> (click/click %1 %2) :saved) fresh (concat verdicts verdicts))]
-    (doseq [[saved expected] (map vector states [[#{} #{} #{}] [#{:fresh} #{} #{}]
-                                                  [#{:fresh} #{:fresh} #{}] [#{:fresh} #{:fresh} #{:fresh}]])]
-      (is (= expected (mapv #(:failed (fit/eligibility (:mission saved) "Name required."
-                                                       (click/judgments (:trail saved)) %)) catalogue))))
-    (let [last-state (last states)
-          judgments (click/judgments (:trail last-state))]
-      (is (= [1/10 1/10 1/10] (mapv :posterior-adequate judgments)))
-      (is (= [:typing :typing :typing :rejected :rejected :rejected]
-             (mapv first (:trail last-state))))
-      (is (= (:mission fresh) (:mission last-state)))
-      (is (true? (fit/no-eligible? (:mission last-state) "Name required." judgments catalogue))))))
+(deftest same-write
+  ;; sameWrite and clickPattern. The only possible fitted witness is the
+  ;; one checked by the writer, including its separate citation corners.
+  (let [row (get-in fresh [:mission :rows 0])
+        result (:saved (click/click view fitted accept))
+        written (fit/write (:mission fresh) []
+                           [:typing {:text "Name required."
+                                     :fit (assoc p :statement "proposal" :verdict :fits)
+                                     :verdict :adequate :receipt "adequacy-review"}])]
+    (is (= p (click/rebuild note row)))
+    (is (= (:mission written) (:mission result)))
+    (is (= (:breadcrumbs written) (click/judgments (:trail result))))
+    (is (= [{:row "initial" :pattern ["name" "name-v1"] :text-hash "hash"
+             :fitter "author" :judge "judge" :statement "proposal" :then #{:unit}
+             :spans {:if #{} :however #{[:unit 0 14]} :because #{}}}]
+           (mapv second (:trail fitted))))))
 
-(deftest blocked-second-and-other-row
-  ;; blockedSecond and sharedGoal. The pending row has the same sole goal.
+(deftest offers-and-new-text
+  ;; offers, newText, previous and unchanged.
+  (let [row (get-in fresh [:mission :rows 0])
+        requested (:saved (click/click view fresh none-answer))
+        changed (assoc view :text "A new page" :text-hash "new")]
+    (is (= [fitting :stop] (click/actions view fresh)))
+    (is (= [writing :stop] (click/actions view requested)))
+    (is (= [typing :stop] (click/actions view fitted)))
+    (is (= [(:pattern p)] (click/fits-in-hand view fitted row)))
+    (is (= [] (click/fits-in-hand (assoc view :library []) fitted row)))
+    (doseq [s [requested fitted]]
+      (is (= [fitting] (click/offer changed s row)))
+      (is (= [fitting :stop] (click/actions changed s))))
+    (is (= [fitting :stop] (click/actions (assoc view :library []) fresh)))
+    (is (= [:none-fits {:row "initial" :text-hash "hash" :fitter "author" :tension "no matching tension"}]
+           (peek (:trail requested))))
+    ;; sameScore and fitScore.
+    (is (= (mapv :g (:actions (click/choose view fresh)))
+           (mapv :g (:actions (click/choose view fitted)))
+           (mapv :g (:actions (click/choose view requested)))))))
+
+(deftest written-fit
+  ;; writtenFit, writes, nextFit and noRestoredFit.
+  (let [requested (:saved (click/click view fresh none-answer))
+        supply [:supply [alt]]
+        written (:saved (click/click view requested supply))
+        next-view (click/next view requested supply)
+        reply [:fit [[alt "proposal" :fits]]]
+        named (:saved (click/click next-view written reply))
+        typed (:saved (click/click next-view named retry))]
+    (is (= enlarged next-view))
+    (is (= view (click/next view fresh supply)))
+    (is (= [:written {:row "initial" :text-hash "hash" :patterns [["name-alt" "name-v2"]]}]
+           (peek (:trail written))))
+    (is (= [fitting writing fitting typing-alt fill]
+           (mapv (fn [[v s]] (:selected (click/choose v s)))
+                 [[view fresh] [view requested] [next-view written] [next-view named] [next-view typed]])))
+    (is (empty? (click/answered "initial" "hash" written)))
+    (is (not (click/needs-write? "initial" "hash" (:trail written))))
+    (is (click/needs-write? "initial" "hash" (conj (:trail written) (peek (:trail requested)))))
+    (is (click/delivered (:saved (click/click next-view typed passing))))
+    (let [refused (click/apply view requested fitting [:fit [[p "proposal" :does-not]]])]
+      (is (= [] (click/additions view refused "initial" [p])))
+      (is (= view (click/next view refused [:supply [p]]))))))
+
+(deftest two-fits
+  ;; twoFits, tiedTyping, afterInadequate, noRetyping and refusedTyping.
+  (let [reply [:fit [[p "proposal" :fits] [alt "proposal" :fits]]]
+        both (:saved (click/click enlarged fresh reply))
+        decision (click/choose enlarged both)
+        refused (:saved (click/click enlarged both decline))
+        next (:saved (click/click enlarged refused retry))]
+    (is (= [typing typing-alt :stop] (click/actions enlarged both)))
+    (is (= #{typing typing-alt} (:tied decision)))
+    (is (= :build-row-order (:tie-order decision)))
+    (is (= typing (:selected decision)))
+    (is (= (:g ((by-action decision) typing)) (:g ((by-action decision) typing-alt))))
+    (is (= ["name-v1"] (click/refused "initial" "hash" refused)))
+    (is (= 1/10 (click/typing-belief refused "initial")))
+    (is (= [typing-alt :stop] (click/actions enlarged refused)))
+    (is (= [:rejected typing :refused-before [:unjudged cited "author"]]
+           (peek (:trail (click/apply enlarged refused typing accept)))))
+    (is (= [fill :stop] (click/actions enlarged next)))
+    (is (= 9/10 (click/typing-belief next "initial")))
+    (is (= 1/2 (click/prior next fill)))))
+
+(deftest answered-and-renamed
+  ;; batchAnswered, refusedFitAgain, refusedName and answeredAfter.
+  (let [renamed (assoc p :pattern ["renamed" "name-v1"])
+        v (update view :library conj (:pattern renamed))
+        reply [:fit [[p "proposal" :does-not] [renamed "proposal" :fits]]]
+        state (:saved (click/click v fresh reply))
+        expected [:rejected fitting :refused-before [:unjudged (assoc cited :pattern ["renamed" "name-v1"]) "author"]]]
+    (is (= [[:fitted note :does-not] expected] (:trail state)))
+    (is (false? (click/askable? v state "initial" renamed)))
+    (is (= expected (peek (:trail (click/apply v state fitting [:fit [[renamed "proposal" :fits]]])))))
+    (is (= [] (click/answered "other" "hash" state) (click/answered "initial" "new" state)))
+    (doseq [action [fitting writing typing fill :stop :done]
+            answer [fit-reply none-answer accept [:supply [alt]] passing :nothing]]
+      (is (some #{"name-v1"} (click/answered "initial" "hash" (click/apply v state action answer)))))
+    (is (= [[:fitted note :fits] expected]
+           (:trail (click/apply v fresh fitting [:fit [[p "proposal" :fits] [renamed "proposal" :fits]]]))))))
+
+(deftest rejection-answers
+  ;; apply, recordFit and describe. Each Answer is literal plain data.
+  (let [unlisted (assoc view :library [])
+        wrong (assoc p :row-id "other")
+        invalid (assoc-in p [:joint :result] false)
+        bad-reading (assoc-in none-answer [1 :text-hash] "old")
+        other-fill (assoc-in passing [2 :hole-id] "other")
+        rendered [:typing cited "proposal" "author" "judge" "adequacy-review" :adequate]
+        unjudged [:unjudged cited "author"]]
+    (doseq [[v s action answer reason expected]
+            [[view fresh fitting accept :wrong-action rendered]
+             [view fresh :stop fit-reply :wrong-action [:batch [[note :fits]]]]
+             [view fresh fitting :nothing :wrong-action :nothing]
+             [unlisted fresh fitting fit-reply :outside-library [:fit note :fits]]
+             [view fresh fitting [:fit [[invalid "proposal" :fits]]] :ineligible [:fit note :fits]]
+             [view fitted writing [:supply [p]] :no-usable-pattern [:supply [cited]]]
+             [view fresh fitting [:fit [[wrong "proposal" :fits]]] :wrong-row
+              [:fit (assoc note :row "other") :fits]]
+             [view typed fill other-fill :wrong-row other-fill]
+             [view typed fill (assoc passing 1 "wrong") :invalid-fill (assoc passing 1 "wrong")]
+             [view fitted fitting fit-reply :refused-before unjudged]
+             [view fresh fitting bad-reading :invalid-reading bad-reading]
+             [view fresh typing accept :no-fit-in-hand rendered]
+             [view fresh fitting [:fit []] :empty-fit [:batch []]]]]
+      (let [after (click/apply v s action answer)]
+        (is (= (:mission s) (:mission after)))
+        (is (= (conj (:trail s) [:rejected action reason expected]) (:trail after)))
+        (is (= after (edn/read-string (pr-str after))))
+        (is (not-any? #(and (map? %) (contains? % :square)) (tree-seq coll? seq (:trail after))))))
+    (let [declined (click/apply unlisted fresh fitting fit-reply)]
+      (is (= ["name-v1"] (click/refused "initial" "hash" declined)))
+      (is (false? (click/askable? view declined "initial" p))))))
+
+(deftest note-alias
+  ;; V-LEAN-76 finding 3. The old union was equal. Here moving the only
+  ;; citation from HOWEVER to IF changes the note and invalidates the fit.
+  (let [changed (assoc p :square {:if #{:unit} :however #{} :because #{} :then #{:unit}})
+        alternate (assoc accept 1 changed)
+        rejected (click/apply view fitted typing alternate)]
+    (is (not= note (click/note changed "proposal")))
+    (is (= {:if #{[:unit 0 14]} :however #{} :because #{}}
+           (:spans (click/note changed "proposal"))))
+    (is (= [:rejected typing :no-fit-in-hand
+            [:typing cited "proposal" "author" "judge" "adequacy-review" :adequate]]
+           (peek (:trail rejected))))
+    (is (= (:mission fitted) (:mission rejected)))
+    (is (= [:type-hole "initial" ["name" "name-v1"]] (:selected (click/choose view rejected))))))
+
+(deftest invalid-carriers
+  (doseq [answer [[:typing {}] [:typing p "q" "receipt" :unknown]
+                  [:fit [[(assoc p :statement "extra") "q" :fits]]]
+                  [:fit [[(assoc-in p [:square :then] #{identity}) "q" :fits]]]
+                  [:fit [[p "q" :unknown]]] [:none-fits {:tension "t"}]
+                  [:supply [(dissoc p :joint)]] [:fill "q" {}]]]
+    (is (= {:error :invalid-verdict :saved fitted} (click/click view fitted answer)))
+    (is (= {:error :invalid-verdict :saved fitted} (click/apply view fitted typing answer)))))
+
+(deftest run-failed-fill
+  ;; run_failed_fill, retryScore and retryOrder. At 1/10 the attempt's
+  ;; G is .18 log(297/400) + .82 log(1353/50) - .9 log(.9) - .1 log(.1).
+  (let [one (:saved (click/click view fitted accept))
+        failed (:saved (click/click view one failing))]
+    (is (= (conj (:trail one) [:fill "proposal" mismatch 1/2 1/10]) (:trail failed)))
+    (is (= 1/10 (click/prior failed fill)))
+    (assert-decision (click/choose view failed) :stop fill 2.975897570545463
+                     0.4569723907031656 0.5430276092968345)
+    (is (= failed (:saved (click/click view failed :nothing))))
+    (is (= 1/2 (click/update 1/10 :passing-witness)))
+    (is (= 1/2 (click/prior (click/apply view failed fill passing) fill)))
+    (is (click/delivered (click/apply view failed fill passing)))
+    (is (= (click/click view failed :nothing)
+           (click/click view (edn/read-string (pr-str failed)) :nothing)))))
+
+(deftest wrong-hole
+  ;; wrong_hole. A passing answer for a different id does not fill the row.
+  (let [reply (assoc-in passing [2 :hole-id] "other")
+        result (:saved (click/click view typed reply))]
+    (is (= (:mission typed) (:mission result)))
+    (is (= [[:rejected fill :wrong-row reply]] (:trail result)))
+    (is (= (click/click view result passing)
+           (click/click view (edn/read-string (pr-str result)) passing)))
+    (doseq [bad [(assoc pass :judge "author") (assoc pass :evidence :author-assertion)
+                 (assoc-in pass [:instrument :revision] "another")]]
+      (is (= [:rejected fill :invalid-fill [:fill "proposal" bad]]
+             (peek (:trail (click/apply view typed fill [:fill "proposal" bad]))))))))
+
+(deftest blocked-second
+  ;; anotherGoal, collision, blockedSecond and sharedGoal.
   (let [other (assoc-in (get-in fresh [:mission :rows 0]) [:hole :id] "other")
-        two (-> fresh (update-in [:mission :rows] conj other)
-                (assoc-in [:mission :want-of "other"] #{:unit}))
-        blocked (assoc-in two [:mission :rows 0 :hole :typing] {:kind :filled :statement "checked"})
-        other-verdict (assoc-in accept [1 :fit :row-id] "other")
-        result (click/click blocked other-verdict)]
-    (is (= [:stop] (click/actions blocked)))
-    (is (= :done (get-in result [:decision :selected])))
-    (is (= blocked (:saved result)))
-    (is (click/delivered (:saved result)))
-    (is (click/settled? blocked other))
-    (is (fit/no-eligible? (:mission blocked) "Name required." [] [(get-in other-verdict [1 :fit])]))
-    (is (= #{:unit} (click/finish blocked)))
-    (is (= :delivered (start/report (:mission blocked) (click/finish blocked))))
-    (is (= #{:goal-outstanding :outstanding :distinct}
-           (:failed (fit/eligibility (:mission blocked) "Name required." [] (get-in other-verdict [1 :fit])))))
-    (is (= #{:distinct} (:failed (fit/eligibility (:mission two) "Name required." [] (get-in other-verdict [1 :fit])))))
-    (let [different (assoc-in two [:mission :want-of "initial"] #{:another})]
-      (is (= #{} (:failed (fit/eligibility (:mission different) "Name required." [] (get-in other-verdict [1 :fit])))))
-      (is (= (assoc different :trail [[:rejected typing other-verdict]])
-             (:saved (click/click different other-verdict)))))
-    (is (= (assoc two :trail [[:rejected typing other-verdict]]) (:saved (click/click two other-verdict))))
-    (is (= [] (click/judgments (:trail (:saved result)))))))
+        both (-> fresh (update-in [:mission :rows] conj other)
+                 (assoc-in [:mission :want-of "other"] #{:unit}))
+        blocked (assoc-in both [:mission :rows 0 :hole :typing] {:kind :filled :statement "checked"})]
+    (doseq [s [both (assoc-in both [:mission :want-of "initial"] #{})]]
+      (let [rejected (:saved (click/click view s fit-reply))]
+        (is (= [[:rejected fitting :ineligible [:fit note :fits]]] (:trail rejected)))
+        (is (= [] (click/fits-in-hand view rejected (get-in s [:mission :rows 0]))))
+        (is (not (click/askable? view rejected "initial" p)))))
+    (is (= [:stop] (click/actions view blocked)))
+    (is (= :done (:selected (click/choose view blocked))))
+    (is (= blocked (:saved (click/click view blocked accept))))
+    (is (click/delivered blocked))))
 
-(deftest fresh-agreement
-  ;; freshOpen, freshGoal, oneEligible, sameTrial and agreement. The only difference
-  ;; in the typed and filled states is which fact the row owes.
-  (doseq [input fixture/fixtures]
-    (let [fact {:realisation (:id input)}
-          initial (click/fresh input fact)
-          old (:saved (click/resume input nil))
-          v (typing-verdict (:text input) "proposal" :adequate)
-          supplied (-> v (assoc-in [1 :fit :square :however] #{fact})
-                       (assoc-in [1 :fit :square :then] #{fact})
-                       (assoc-in [1 :fit :cite] {fact {:start-byte 0 :end-byte 14}}))
-          first-click (click/click initial supplied)
-          second-click (click/click (:saved first-click) passing)
-          old-first (click/click old v)
-          old-second (click/click (:saved old-first) passing)]
-      (is (false? (click/delivered initial)))
-      (is (false? (click/settled? initial (first (get-in initial [:mission :rows])))))
-      (is (= (assoc-in old [:mission :want-of] {"initial" #{fact}}) initial))
-      (is (fit/distinct-goals? (:mission initial)))
-      (is (= #{} (:failed (fit/eligibility (:mission initial) "Name required." [] (get-in supplied [1 :fit])))))
-      (doseq [[a b delivered] [[first-click old-first false] [second-click old-second true]]]
-        (is (= (:decision b) (:decision a)))
-        (is (= (get-in b [:saved :mission :rows]) (get-in a [:saved :mission :rows])))
-        (is (= (get-in b [:saved :trail]) (get-in a [:saved :trail])))
-        (is (= delivered (click/delivered (:saved a)) (click/delivered (:saved b))))
-        (is (= 9/10 (click/typing-belief (:saved a) "initial"))))
-      (is (= #{fact} (click/finish (:saved second-click)))))))
+(deftest covered
+  ;; Covered.ties and stuck. First row wins the ties in this build's order.
+  (let [initial {:mission example/two :trail []}
+        pattern (-> example/pattern (dissoc :statement :verdict) (assoc-in [:square :then] #{0 1}))
+        v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
+        reply [:fit [[pattern "Check both facts" :fits]]]
+        proposal [:typing pattern "Check both facts" "review" :adequate]
+        one (click/click v initial reply)
+        two (click/click v (:saved one) proposal)
+        three (click/click v (:saved two) [:fill "Check both facts" pass])
+        done (:saved three)
+        other [:fit-row "other"]]
+    (doseq [[result first-action] [[one fitting] [three fill]]]
+      (let [decision (:decision result)
+            scores (by-action decision)]
+        (is (= #{first-action other} (:tied decision)))
+        (is (= first-action (:selected decision)))
+        (is (= (:g (scores first-action)) (:g (scores other))))
+        (is (encloses? (:g (scores first-action)) 2.088722583458065))))
+    (is (= [false false true] (mapv #(click/delivered (:saved %)) [one two three])))
+    (is (= [:stop] (click/actions v done)))
+    (is (= :done (:selected (click/choose v done))))
+    (is (= example/other (get-in done [:mission :rows 1])))
+    (is (click/settled? done example/other))
+    (is (= #{0 1} (click/finish done)))
+    (is (= done (:saved (click/click v done proposal))))
+    (let [swapped (update-in initial [:mission :rows] reverse)
+          rejected (:saved (click/click v swapped reply))]
+      (is (= [:rejected other :wrong-row [:fit (click/note pattern "Check both facts") :fits]]
+             (peek (:trail rejected)))))))
 
 (deftest delivered-second
-  ;; previous, TwoRows.before, available, typed, filled and deliveredSecond.
-  (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
-        before {:mission (assoc example/two :rows [done example/other]) :trail []}
-        judgment (assoc-in (example/verdict :adequate) [1 :fit] example/second-pattern)
-        witness (assoc pass :hole-id "other")
-        first-click (click/click before judgment)
-        second-click (click/click (:saved first-click) [:fill example/statement witness])
-        typed-other (assoc-in example/other [:hole :typing] {:kind :typed :statement example/statement})
-        filled-other (-> typed-other (assoc-in [:hole :typing :kind] :filled) (assoc :belief 9/10))]
-    (is (= {:failed #{} :row example/other}
-           (fit/eligibility (:mission before) example/text [] example/second-pattern)))
-    (is (= [done typed-other] (get-in first-click [:saved :mission :rows])))
-    (is (= {"initial" #{0} "other" #{2}} (get-in first-click [:saved :mission :want-of])))
-    (is (= [done filled-other] (get-in second-click [:saved :mission :rows])))
-    (is (= 9/10 (click/typing-belief (:saved first-click) "other")))
-    (is (= [false false true] (mapv click/delivered [before (:saved first-click) (:saved second-click)])))
-    (is (= [#{0} #{0} #{0 2}] (mapv click/finish [before (:saved first-click) (:saved second-click)])))
-    (doseq [[result action] [[first-click [:type-hole "other"]] [second-click [:attempt-fill "other"]]]]
-      (assert-decision (:decision result) action action 2.088722583458065 0.6714251324423679 0.3285748675576321))))
+  ;; TwoRows.deliveredSecond and wrongRow, with the original first row filled.
+  (let [before {:mission (assoc-in example/two [:rows 0 :hole :typing] {:kind :filled :statement "checked"})
+                :trail []}
+        pattern (dissoc example/second-pattern :statement :verdict)
+        v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
+        reply [:fit [[pattern example/statement :fits]]]
+        one (:saved (click/click v before reply))
+        two (:saved (click/click v one [:typing pattern example/statement example/receipt :adequate]))
+        three (:saved (click/click v two [:fill example/statement (assoc pass :hole-id "other")]))]
+    (is (= [[:fit-row "other"] :stop] (click/actions v before)))
+    (is (= [[:type-hole "other" (:pattern pattern)] :stop] (click/actions v one)))
+    (is (= [[:attempt-fill "other"] :stop] (click/actions v two)))
+    (is (= 9/10 (click/prior three [:attempt-fill "other"])))
+    (is (click/delivered three))
+    (is (= #{0 2} (click/finish three)))))
 
-(deftest click-keeps-goals
-  ;; clickKeeps, keepsGoals and fillKeeps, with two distinct goals.
-  (let [before {:mission example/two :trail []}
-        typed-state {:mission example/typed-two :trail [[:typing example/accepted]]}
-        accepted (example/verdict :adequate)
-        refused (example/verdict :inadequate)
-        ineligible (assoc-in accepted [1 :fit :square :then] #{1})]
-    (doseq [[s v kind goals] [[before accepted :typing {"initial" #{2} "other" #{1}}]
-                              [before refused :typing {"initial" #{0} "other" #{1}}]
-                              [before ineligible :rejected {"initial" #{0} "other" #{1}}]
-                              [typed-state [:fill example/statement pass] :fill {"initial" #{2} "other" #{1}}]
-                              [typed-state [:fill example/statement mismatch] :fill {"initial" #{2} "other" #{1}}]
-                              [before :nothing :rejected {"initial" #{0} "other" #{1}}]]]
-      (let [after (:saved (click/click s v))]
-        (is (fit/distinct-goals? (:mission s)))
-        (is (fit/distinct-goals? (:mission after)))
-        (is (= kind (first (peek (:trail after)))))
-        (is (= goals (get-in after [:mission :want-of])))))))
+(deftest decision-and-check
+  (let [result (click/click view fitted accept)]
+    (is (= {:valid? true :failures #{}} (click/check view fitted accept result)))
+    (is (= #{:saved} (:failures (click/check view fitted accept
+                                             (assoc-in result [:saved :mission :rows 0 :belief] 1/10)))))
+    (is (= #{:decision} (:failures (click/check view fitted accept (assoc-in result [:decision :selected] :stop)))))
+    (is (false? (:valid? (click/check (assoc view :library []) fitted accept result))))))
 
 (deftest finish-and-report
   ;; finish and agrees. The first filled row supplies 0 and 1. Only 2
@@ -322,178 +485,15 @@
       (is (= delivered (click/delivered saved)))
       (is (= report (start/report (:mission saved) (click/finish saved)))))))
 
-(deftest run-rejected
-  ;; run_rejected. A valid inadequate typing is a typing entry.
-  (let [a (:saved (click/click fresh decline))
-        b (:saved (click/click a retry))
-        c (:saved (click/click b passing))
-        input (first fixture/fixtures)
-        refused (expected-typing input negative 1/10 {:kind :untyped})
-        accepted (expected-typing input (expected-observation "proposal" :adequate ["name-alt" "name-v1"])
-                                  9/10 {:kind :typed :statement "proposal"})]
-    (is (= (assoc fresh :trail [refused]) a))
-    (is (= 1/10 (click/typing-belief a "initial")))
-    (is (= 9/10 (click/typing-belief b "initial")))
-    (is (= 1/2 (click/typing-belief c "other")))
-    (is (= typing (:selected (click/choose a))))
-    (is (= [refused accepted [:fill "proposal" pass 1/2 9/10]] (:trail c)))
-    (is (click/delivered c))))
-
-(deftest mismatch-keeps-typing
-  ;; fillClick, recordedMismatch. Only the scalar changes.
-  (is (= (expected-state (first fixture/fixtures) [:single "x"]
-                         {:kind :typed :statement "proposal"} 1/10
-                         [[:fill "proposal" mismatch 1/2 1/10]])
-         (click/apply typed fill failing))))
-
-(deftest run-failed-fill
-  ;; run_failed_fill, retryScore and retryOrder. Evaluate
-  ;; .18 log(297/400) + .82 log(1353/50) - .9 log(.9) - .1 log(.1).
-  (let [one (:saved (click/click fresh accept))
-        failed (:saved (click/click one failing))
-        crumb (expected-typing (first fixture/fixtures) positive 9/10
-                               {:kind :typed :statement "proposal"})]
-    (is (= (expected-state (first fixture/fixtures) [:single "x"] {:kind :typed :statement "proposal"}
-                           1/10 [crumb [:fill "proposal" mismatch 1/2 1/10]]) failed))
-    (assert-decision (click/choose failed) :stop fill 2.975897570545463 0.4569723907031656 0.5430276092968345)
-    (is (= failed (:saved (click/click failed :nothing))))
-    (is (= 1/2 (click/update 1/10 :passing-witness)))
-    (is (= 9/10 (get-in (click/click (assoc-in one [:mission :rows 0 :belief] nil) passing)
-                         [:saved :mission :rows 0 :belief])))
-    (is (= 1/10 (click/update 1/2 :recorded-mismatch)))
-    (is (= 9/10 (click/update 1/2 :passing-witness)))
-    ;; Apply still accepts a supplied action below the typing threshold.
-    (let [after (click/apply failed fill passing)]
-      (is (= 1/2 (get-in after [:mission :rows 0 :belief])))
-      (is (click/delivered after)))))
-
 (deftest zero-score
   ;; zeroScore and zeroOrder. G = log(33/2) + .7 log(2).
   (let [saved (assoc-in typed [:mission :rows 0 :belief] 0)
-        decision (click/choose saved)
+        decision (click/choose view saved)
         scores (by-action decision)]
-    (is (= [fill :stop] (click/actions saved)))
+    (is (= [fill :stop] (click/actions view saved)))
     (is (= :stop (:selected decision)))
     (is (encloses? (:g (scores fill)) 3.2885634072984966))
     (is (encloses? (:g (scores :stop)) 2.803360380906535))))
-
-(deftest wrong-hole-and-invalid-receipts
-  ;; wrong_hole and the rejection branch of apply.
-  (let [one (:saved (click/click fresh accept))
-        changes [[:judge "author"] [:evidence :author-assertion]
-                 [:instrument (assoc (:instrument pass) :revision "other")]
-                 [:instrument (assoc (:instrument pass) :reliability 1)]
-                 [:hole-id "other"]]]
-    (doseq [[key value] changes]
-      (let [bad-fill (assoc-in passing [2 key] value)]
-        (is (= (update-in one [:trail] conj [:rejected fill bad-fill])
-               (:saved (click/click one bad-fill))))))
-    (doseq [[before action verdict] [[fresh typing (assoc-in accept [1 :fit :judge] "author")]
-                                     [fresh typing (assoc-in accept [1 :fit :verdict] :does-not)]
-                                     [fresh typing (assoc-in accept [1 :fit :cite :unit :end-byte] 15)]
-                                     [fresh typing passing] [fresh typing :nothing]
-                                     [one fill [:fill "other" pass]] [one fill accept] [one fill :nothing]
-                                     [one typing accept] [fresh fill passing]
-                                     [fresh [:type-hole "other"] accept] [one [:attempt-fill "other"] passing]
-                                     [fresh :stop accept]]]
-      (is (= (update-in before [:trail] conj [:rejected action verdict])
-             (click/apply before action verdict))))
-    (doseq [[before action verdict] [[fresh typing accept] [one fill passing]]
-            [path value] [[[:scope] :set-aside] [[:hole :resolver] {:kind :operator}]]]
-      (let [unavailable (assoc-in before (into [:mission :rows 0] path) value)]
-        (is (= (update-in unavailable [:trail] conj [:rejected action verdict])
-               (click/apply unavailable action verdict)))))
-    (doseq [bad [nil [] :empty [:typing {}] [:fill "proposal"] [:fill "proposal" (dissoc pass :judge)]
-                 [:typing {:proposal "proposal" :verdict :adequate :evidence pass}]
-                 (update-in accept [1 :fit] dissoc :pattern)
-                 (update-in accept [1 :fit :cite] dissoc :unit)
-                 (assoc-in accept [1 :verdict] :unknown) (assoc-in passing [2 :value] :unknown)]]
-      (is (= {:error :invalid-verdict :saved one} (click/click one bad) (click/apply one fill bad))))))
-
-(deftest done-stays
-  ;; done_stays, delivered and apply on stop with nothing.
-  (let [complete (:saved (click/click typed passing))
-        aside (assoc-in fresh [:mission :rows 0 :scope] :set-aside)
-        operator (assoc-in fresh [:mission :rows 0 :hole :resolver] {:kind :operator})]
-    (doseq [verdict [accept passing :nothing]]
-      (is (= {:decision {:selected :done :actions []} :saved complete}
-             (click/click complete verdict))))
-    (is (= {:decision {:selected :done :actions []} :saved aside} (click/click aside :nothing)))
-    (is (= :stop (get-in (click/click operator :nothing) [:decision :selected])))
-    (is (= operator (:saved (click/click operator :nothing))))
-    (is (= typing (:selected (click/choose (assoc-in fresh [:mission :entry :delivered] true)))))))
-
-(deftest resume-run
-  ;; resume_run, also replay a failed fill and a rejected receipt.
-  (let [input (first fixture/fixtures)
-        one (:saved (click/click fresh accept))]
-    (doseq [before [one (:saved (click/click one failing))
-                    (:saved (click/click one [:fill "wrong" pass]))]]
-      (let [saved (edn/read-string (pr-str before))
-            resumed (click/resume input saved)]
-        (is (= before saved (:saved resumed)))
-        (is (= (click/click before passing) (click/click (:saved resumed) passing)))))))
-
-(deftest decision-and-check
-  ;; click = apply s (choose s) v. The receipt is absent from the trial.
-  (let [result (click/click fresh accept)
-        choose click/choose
-        seen (atom [])]
-    (with-redefs [click/choose (fn [saved] (swap! seen conj saved) (choose saved))]
-      (click/click fresh accept)
-      (click/click fresh :nothing))
-    (is (= [fresh fresh] @seen))
-    (is (= (:decision result) (:decision (click/click fresh decline))
-           (:decision (click/click fresh :nothing))))
-    (is (= {:valid? false :failures #{:saved}}
-           (click/check fresh accept (assoc-in result [:saved :mission :rows 0 :belief] 1/10))))
-    (is (= {:valid? false :failures #{:decision}}
-           (click/check fresh accept (update-in result [:decision :actions 0 :g :lo] inc))))
-    (is (false? (:valid? (click/check fresh decline result))))
-    (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
-      (is (= {:build-error [:trial :invalid-certificate] :saved fresh} (click/click fresh accept))))))
-
-(deftest covered
-  ;; Covered.ties and stuck. The build's row order supplies the two
-  ;; minimisers assumed by the theorem.
-  (let [initial {:mission example/two :trail []}
-        offer (-> (example/verdict :adequate)
-                  (assoc-in [1 :fit :square :then] #{0 1})
-                  (assoc-in [1 :fit :statement] "Check both facts")
-                  (assoc-in [1 :receipt] "review"))
-        witness [:fill "Check both facts" pass]
-        one (click/click initial offer)
-        two (click/click (:saved one) witness)
-        done (:saved two)
-        other-typing [:type-hole "other"]]
-    (doseq [[result first-action] [[one typing] [two fill]]]
-      (let [decision (:decision result)
-            scores (by-action decision)
-            g (:g (scores first-action))]
-        (is (= #{first-action other-typing :stop} (set (keys scores))))
-        (is (= #{first-action other-typing} (:tied decision)))
-        (is (= first-action (:selected decision)))
-        (is (= g (:g (scores other-typing))))
-        (is (encloses? g 2.088722583458065))
-        (is (encloses? (:g (scores :stop)) 2.803360380906535))
-        (is (< (:hi g) (get-in scores [:stop :g :lo])))))
-    (is (= [false false true] (mapv click/delivered [initial (:saved one) done])))
-    (is (= [:stop] (click/actions done)))
-    (is (= :done (:selected (click/choose done))))
-    (is (= example/other (get-in done [:mission :rows 1])))
-    (is (click/settled? done example/other))
-    (is (= #{0 1} (click/finish done)))
-    (is (= {1 ["initial"]} (click/sources done example/other)))
-    (is (= done (:saved (click/click done offer))))
-    ;; These order controls are observations of the build, outside stuck.
-    (let [swapped (update-in initial [:mission :rows] rseq)
-          rejected (click/click swapped offer)
-          wrong-row (assoc-in (example/verdict :adequate) [1 :fit] example/second-pattern)]
-      (is (= other-typing (get-in rejected [:decision :selected])))
-      (is (= (assoc swapped :trail [[:rejected other-typing offer]]) (:saved rejected)))
-      (is (false? (click/delivered (:saved rejected))))
-      (is (= (assoc initial :trail [[:rejected typing wrong-row]])
-             (:saved (click/click initial wrong-row)))))))
 
 (deftest held-sources
   ;; sources, agrees and noWork. Fact 0 is stated, 1 has two filled
@@ -514,22 +514,22 @@
     (is (click/settled? saved waiting))
     (is (= :delivered (start/report (:mission saved) (click/finish saved))))
     (is (click/delivered saved))
-    (is (= [:stop] (click/actions saved)))
-    (is (= :done (:selected (click/choose saved))))
+    (is (= [:stop] (click/actions view saved)))
+    (is (= :done (:selected (click/choose view saved))))
     (let [outstanding (assoc-in saved [:mission :want-of "other"] #{3})]
       (is (false? (click/delivered outstanding)))
-      (is (= [[:attempt-fill "other"] :stop] (click/actions outstanding))))
+      (is (= [[:attempt-fill "other"] :stop] (click/actions view outstanding))))
     ;; Stated facts alone settle both original rows without work.
     (let [stated {:mission (assoc example/two :stated #{0 1}) :trail []}]
       (is (click/delivered stated))
       (is (= #{0 1} (click/finish stated)))
-      (is (= [:stop] (click/actions stated)))
+      (is (= [:stop] (click/actions view stated)))
       (is (= {:decision {:selected :done :actions []} :saved stated}
-             (click/click stated :nothing))))
+             (click/click view stated :nothing))))
     ;; apply still accepts an explicitly supplied action outside the menu.
     (let [covered (assoc-in typed [:mission :stated] #{:unit})]
-      (is (= [:stop] (click/actions covered)))
-      (is (= :filled (get-in (click/apply covered fill passing) [:mission :rows 0 :hole :typing :kind]))))))
+      (is (= [:stop] (click/actions view covered)))
+      (is (= :filled (get-in (click/apply view covered fill passing) [:mission :rows 0 :hole :typing :kind]))))))
 
 (deftest previous-menu
   ;; previous, typeG and stopG. A set-aside row supplies no facts.
@@ -541,9 +541,9 @@
                        (assoc-in [:mission :want-of "other"] #{:unit}))]
     (doseq [s [aside aside-filled (assoc-in fresh [:mission :rows] [])]]
       (is (click/delivered s))
-      (is (= [:stop] (click/actions s)))
-      (is (= :done (:selected (click/choose s)))))
+      (is (= [:stop] (click/actions view s)))
+      (is (= :done (:selected (click/choose view s)))))
     (is (false? (click/delivered still-open)))
-    (is (= [[:type-hole "other"] :stop] (click/actions still-open)))
-    (assert-decision (click/choose still-open) [:type-hole "other"] [:type-hole "other"] 2.088722583458065
+    (is (= [[:fit-row "other"] :stop] (click/actions view still-open)))
+    (assert-decision (click/choose view still-open) [:fit-row "other"] [:fit-row "other"] 2.088722583458065
                      0.6714251324423679 0.3285748675576321)))

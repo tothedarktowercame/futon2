@@ -1,8 +1,10 @@
 (ns futon2.aif.wm.lifecycle-click
   "LifecycleClick.SavedOn carries a mission and its ordered trail as EDN.
    A click can use several facts with separate citations. Typing goes
-   only through LifecycleFirstFit.write."
-  (:refer-clojure :exclude [apply update])
+   only through LifecycleFirstFit.write. The view is supplied afresh.
+   Unlike the merged Lean note at dd1120b2f7, the three span sets stay
+   separate. This can only refuse more matches, never accept more."
+  (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.trial :as engine]
@@ -78,21 +80,145 @@
        (= id (:id hole))
        (= :typed (get-in hole [:typing :kind]))))
 
-(defn actions
-  "LifecycleClick.Action, actions, Work and idle. Enumerate in row order,
-   including stop once. noWork excludes a settled id when row ids are
-   unique. resume itself does not check uniqueness."
-  [saved]
-  (let [rows (get-in saved [:mission :rows])
-        held (finish saved)]
-    (conj (vec (distinct (keep (fn [row]
-                                 (let [id (get-in row [:hole :id])]
-                                   (cond
-                                     (settled? saved row held) nil
-                                     (step/can-work? rows row) [:type-hole id]
-                                     (can-fill? rows row id) [:attempt-fill id])))
-                               rows)))
+(declare judgments)
+
+(defn citation
+  "LifecycleClick.citation. Keep only the row, key and content hash."
+  [{:keys [row-id pattern reading]}]
+  {:row row-id :pattern pattern :text-hash (:content-sha256 reading)})
+
+(defn note
+  "LifecycleClick.note. Keep the three span sets apart. Unlike the merged
+   Lean note at dd1120b2f7, this can refuse more matches, never accept more."
+  [{:keys [square cite fitter judge] :as fitted} statement]
+  (let [span (fn [fact]
+               (let [{:keys [start-byte end-byte]} (cite fact)]
+                 [fact start-byte end-byte]))]
+    (assoc (citation fitted) :fitter fitter :judge judge :statement statement
+           :then (:then square)
+           :spans (into {} (for [corner [:if :however :because]]
+                             [corner (into #{} (map span) (square corner))])))))
+
+(defn rebuild
+  "LifecycleClick.fitsInHand. The row supplies the only eligible reading,
+   and eligibility requires all three joint judgments. Rebuild the cited
+   square without searching the library or storing a function."
+  [{:keys [row pattern spans then fitter judge]} current-row]
+  {:row-id row :pattern pattern :reading (get-in current-row [:hole :place :reading])
+   :fitter fitter :judge judge :joint {:tension true :ground true :result true}
+   :square (assoc (update-vals spans #(into #{} (map first) %)) :then then)
+   :cite (into {} (for [[fact start end] (mapcat identity (vals spans))]
+                    [fact {:start-byte start :end-byte end}]))})
+
+(defn needs-write?
+  "LifecycleClick.needsWrite. The latest relevant request or write wins."
+  [id hash trail]
+  (= :none-fits
+     (some (fn [[tag data]]
+             (when (and (#{:none-fits :written} tag) (= id (:row data)) (= hash (:text-hash data)))
+               tag))
+           (rseq trail))))
+
+(defn- cited-hash [id hash data]
+  (when (and (= id (:row data)) (= hash (:text-hash data)))
+    (second (:pattern data))))
+
+(defn refused
+  "LifecycleClick.refused. A refusal follows a hash through renaming."
+  [id hash saved]
+  (into []
+        (keep (fn [[tag data reason answer]]
+                (case tag
+                  :typing (let [obs (:observation data)]
+                            (when (and (= id (get-in data [:before :id]))
+                                       (= hash (get-in obs [:evidence :artifact-revision]))
+                                       (= :inadequate (:verdict obs)))
+                              (second (:pattern obs))))
+                  :fitted (when (not= :fits reason) (cited-hash id hash data))
+                  :rejected (when (and (= [:fit-row id] data)
+                                       (#{:ineligible :outside-library} reason)
+                                       (= :fit (first answer)))
+                              (cited-hash id hash (second answer)))
+                  nil)))
+        (:trail saved)))
+
+(defn answered
+  "LifecycleClick.answered. Include previous positive fits as well as refusals."
+  [id hash saved]
+  (into (refused id hash saved)
+        (keep (fn [[tag data verdict]]
+                (when (and (= :fitted tag) (= :fits verdict))
+                  (cited-hash id hash data))))
+        (:trail saved)))
+
+(defn listed-pattern?
+  "LifecycleClick.listedPattern. Match the row, current text and whole key."
+  [view id fitted]
+  (and (= id (:row-id fitted))
+       (= (:text-hash view) (get-in fitted [:reading :content-sha256]))
+       (some #{(:pattern fitted)} (:library view))))
+
+(defn askable?
+  "LifecycleClick.askable. A new name does not reopen a judged hash."
+  [view saved id fitted]
+  (and (listed-pattern? view id fitted)
+       (not (some #{(second (:pattern fitted))} (answered id (:text-hash view) saved)))))
+
+(defn- entry [fitted statement]
+  (assoc fitted :statement statement :verdict :fits))
+
+(defn- eligible-row [view saved fitted statement]
+  (let [{:keys [row failed]} (fit/eligibility (:mission saved) (:text view)
+                                               (judgments (:trail saved)) (entry fitted statement))]
+    (when (and row (empty? failed)) row)))
+
+(defn fits-in-hand
+  "LifecycleClick.fitsInHand. Recheck each positive note against the current
+   view, row, trail and goal. The three separate corners fix the witness."
+  [view saved row]
+  (let [id (get-in row [:hole :id])
+        blocked (set (refused id (:text-hash view) saved))]
+    (into []
+          (keep (fn [[tag data verdict]]
+                  (when (and (= :fitted tag) (= :fits verdict)
+                             (= id (:row data)) (= (:text-hash view) (:text-hash data))
+                             (not (blocked (second (:pattern data)))))
+                    (let [fitted (rebuild data row)]
+                      (when (and (listed-pattern? view id fitted)
+                                 (= data (note fitted (:statement data)))
+                                 (= row (eligible-row view saved fitted (:statement data))))
+                        (:pattern data))))))
+          (:trail saved))))
+
+(defn offer
+  "LifecycleClick.offer. A usable positive hand takes precedence over a write."
+  [view saved row]
+  (let [id (get-in row [:hole :id])
+        hand (fits-in-hand view saved row)]
+    (cond
+      (seq hand) (mapv #(vector :type-hole id %) hand)
+      (needs-write? id (:text-hash view) (:trail saved)) [[:write-pattern id]]
+      :else [[:fit-row id]])))
+
+(defn menu
+  "LifecycleClick.menu. Preserve row and trail order for this build's ties."
+  [saved skip? ask]
+  (let [rows (get-in saved [:mission :rows])]
+    (conj (vec (distinct (mapcat (fn [row]
+                                  (let [id (get-in row [:hole :id])]
+                                    (cond
+                                      (skip? row) []
+                                      (step/can-work? rows row) (ask row)
+                                      (can-fill? rows row id) [[:attempt-fill id]]
+                                      :else [])))
+                                rows)))
           :stop)))
+
+(defn actions
+  "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
+  [view saved]
+  (let [held (finish saved)]
+    (menu saved #(settled? saved % held) (partial offer view saved))))
 
 (defn- find-row [saved id]
   (first (filter #(= id (get-in % [:hole :id])) (get-in saved [:mission :rows]))))
@@ -112,9 +238,10 @@
     (step/trial-model offered (mapv step/transition-matrix offered) (max 0 (min 1 b)))))
 
 (defn channel
-  "LifecycleClick.channel. Both work actions use the attempt channel."
+  "LifecycleClick.channel. All four work actions use the attempt channel."
   [action]
-  (if (vector? action) :attempt :return-to-operator))
+  (if (and (vector? action) (#{:fit-row :type-hole :write-pattern :attempt-fill} (first action)))
+    :attempt :return-to-operator))
 
 (defn forecast
   "LifecycleClick.forecast and PolicyRollout.rolloutState at one step."
@@ -127,8 +254,8 @@
   "LifecycleClick.trial, sameTrial and directG. Each action installs its own forecast
    from every source state. The shared initial belief is the base prior.
    sameTrial assumes equal rows and matching settlement flags."
-  [saved]
-  (let [offered (actions saved)
+  [view saved]
+  (let [offered (actions view saved)
         transitions (mapv (fn [action]
                             (vec (repeat (count step/states) (forecast saved action))))
                           offered)]
@@ -138,10 +265,10 @@
   "LifecycleClick.minimum, best, choose, selected and chooses. Common F,
    uniform habit and unit temperature equate least G with largest mass.
    Ties use this build's row order, not a Lean preference."
-  [saved]
+  [view saved]
   (if (delivered saved)
     {:selected :done :actions []}
-    (let [model (trial saved)
+    (let [model (trial view saved)
           decision (step/run-trial model)
           selected (:selected decision)]
       (cond
@@ -194,16 +321,6 @@
                 (#{:independent-replay :external-judgment} (first evidence))
                 (string? (second evidence))))))
 
-(defn verdict?
-  "LifecycleClick.Verdict. A malformed input is distinct from a rejected receipt."
-  [v]
-  (or (= :nothing v)
-      (and (vector? v)
-           (case (first v)
-             :typing (empty? (fit/verdict-errors v))
-             :fill (and (= 3 (count v)) (string? (second v)) (observation? (nth v 2)))
-             false))))
-
 (defn- write-fill
   "LifecycleClick.writeFill. Replace matching rows and append the fill,
    preserving the roster, goals and earlier trail."
@@ -226,46 +343,173 @@
                      (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))]
       (write-fill saved next-row [:fill statement evidence b posterior]))))
 
+(defn- fitted?
+  "Check the FittedPattern carrier with the existing first-fit validator."
+  [p]
+  (and (map? p) (not (record? p))
+       (not-any? #(contains? p %) [:statement :verdict])
+       (empty? (fit/verdict-errors
+                [:typing {:text "" :fit (entry p "") :receipt "" :verdict :adequate}]))))
+
+(defn verdict?
+  "LifecycleClick.VerdictOn. Separate malformed answers from judged refusals."
+  [v]
+  (or (= :nothing v)
+      (and (vector? v)
+           (case (first v)
+             :typing (and (= 5 (count v)) (fitted? (second v))
+                          (string? (v 2)) (string? (v 3)) (#{:adequate :inadequate} (v 4)))
+             :fit (and (= 2 (count v)) (vector? (second v))
+                       (every? (fn [answer]
+                                 (and (vector? answer) (= 3 (count answer))
+                                      (fitted? (first answer)) (string? (second answer))
+                                      (#{:fits :does-not :could-not-say} (answer 2))))
+                               (second v)))
+             :none-fits (let [data (second v)]
+                          (and (= 2 (count v)) (map? data)
+                               (= #{:tension :fitter :text-hash} (set (keys data)))
+                               (every? string? (vals data))))
+             :supply (and (= 2 (count v)) (vector? (second v)) (every? fitted? (second v)))
+             :fill (and (= 3 (count v)) (string? (second v)) (observation? (nth v 2)))
+             false))))
+
+(defn describe
+  "LifecycleClick.describe, rendered and supplied. Rejections hold only
+   the plain Answer, with no fitted patterns or reading functions."
+  [v]
+  (case (if (vector? v) (first v) v)
+    :typing (let [[_ p statement receipt verdict] v]
+              [:typing (citation p) statement (:fitter p) (:judge p) receipt verdict])
+    :fit [:batch (mapv (fn [[p q d]] [(note p q) d]) (second v))]
+    :supply [:supply (mapv citation (second v))]
+    v))
+
+(defn- reject [saved action reason answer]
+  (update-in saved [:trail] conj [:rejected action reason answer]))
+
+(defn- unjudged [p]
+  [:unjudged (citation p) (:fitter p)])
+
+(defn usable?
+  "LifecycleClick.usable. New keys need the current reading and an
+   unanswered hash. A supply is not itself a fit judgment."
+  [view saved id p]
+  (and (= (:text-hash view) (get-in p [:reading :content-sha256]))
+       (= id (:row-id p))
+       (some #(and (= id (get-in % [:hole :id]))
+                   (= (:reading p) (get-in % [:hole :place :reading])))
+             (get-in saved [:mission :rows]))
+       (not (some #{(second (:pattern p))} (answered id (:text-hash view) saved)))))
+
+(defn additions
+  "LifecycleClick.additions. Preserve the order of usable supplied patterns."
+  [view saved id patterns]
+  (filterv #(usable? view saved id %) patterns))
+
+(defn record-fit
+  "LifecycleClick.recordFit. Test each answer against the trail so far.
+   Only a positive verdict needs an eligible row."
+  [view id saved [p q d]]
+  (let [action [:fit-row id]
+        data (note p q)
+        answer [:fit data d]]
+    (cond
+      (some #{(second (:pattern p))} (answered id (:text-hash view) saved))
+      (reject saved action :refused-before (unjudged p))
+
+      (not (listed-pattern? view id p))
+      (reject saved action (if (= id (:row-id p)) :outside-library :wrong-row) answer)
+
+      (and (= :fits d) (not (eligible-row view saved p q)))
+      (reject saved action :ineligible answer)
+
+      :else (update-in saved [:trail] conj [:fitted data d]))))
+
+(defn held-fit?
+  "LifecycleClick.heldFit. Require the exact positive note and statement."
+  [view saved id p q]
+  (and (listed-pattern? view id p)
+       (some #{[:fitted (note p q) :fits]} (:trail saved))
+       (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
+
+(defn- type-hole [view saved [_ id key :as action] [_ p q receipt verdict :as v]]
+  (cond
+    (and (= key (:pattern p)) (held-fit? view saved id p q) (eligible-row view saved p q))
+    (let [{:keys [mission breadcrumbs]}
+          (fit/write (:mission saved) (judgments (:trail saved))
+                     [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict verdict}])]
+      (-> saved (assoc :mission mission) (update-in [:trail] conj [:typing (first breadcrumbs)])))
+
+    (some #{(second (:pattern p))} (refused id (:text-hash view) saved))
+    (reject saved action :refused-before (unjudged p))
+
+    :else (reject saved action :no-fit-in-hand (describe v))))
+
 (defn apply
-  "LifecycleClick.apply, applyTyping, refusedTyping and fillClick. A valid but inapplicable
-   verdict appends a rejection. A malformed input leaves even the trail intact."
-  [saved action verdict]
+  "LifecycleClick.apply. Malformed input leaves even the trail intact.
+   A well-formed refusal records the reason and the rendered answer."
+  [view saved action verdict]
   (cond
     (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
     :else
     (let [[kind id] (when (vector? action) action)
-          tag (when (vector? verdict) (first verdict))
-          result (cond
-                   (and (= :type-hole kind) (= :typing tag)
-                        (= id (get-in verdict [1 :fit :row-id])))
-                   (let [{:keys [mission breadcrumbs]}
-                         (fit/write (:mission saved) (judgments (:trail saved)) verdict)]
-                     (when-let [crumb (first breadcrumbs)]
-                       (-> saved
-                           (assoc :mission mission)
-                           (update-in [:trail] conj [:typing crumb]))))
+          [tag data evidence] (when (vector? verdict) verdict)]
+      (case [kind tag]
+        [:fit-row :fit]
+        (if (empty? data)
+          (reject saved action :empty-fit (describe verdict))
+          (reduce (partial record-fit view id) saved data))
 
-                   (and (= :attempt-fill kind) (= :fill tag))
-                   (when-let [row (find-row saved id)]
-                     (fill-row saved row id (second verdict) (nth verdict 2))))]
-      (or result (update-in saved [:trail] conj [:rejected action verdict])))))
+        [:type-hole :typing] (type-hole view saved action verdict)
+
+        [:fit-row :none-fits]
+        (if (and (= (:text-hash data) (:text-hash view))
+                 (seq (:tension data)) (seq (:fitter data)))
+          (update-in saved [:trail] conj [:none-fits (assoc data :row id)])
+          (reject saved action :invalid-reading (describe verdict)))
+
+        [:write-pattern :supply]
+        (let [patterns (additions view saved id data)]
+          (if (seq patterns)
+            (update-in saved [:trail] conj
+                       [:written {:row id :text-hash (:text-hash view) :patterns (mapv :pattern patterns)}])
+            (reject saved action :no-usable-pattern (describe verdict))))
+
+        [:attempt-fill :fill]
+        (let [row (find-row saved id)]
+          (if (and row (= id (:hole-id evidence)))
+            (or (fill-row saved row id data evidence) (reject saved action :invalid-fill verdict))
+            (reject saved action :wrong-row verdict)))
+
+        (reject saved action :wrong-action (describe verdict))))))
+
+(defn next
+  "LifecycleClick.next and proposed. Prepend the usable keys of a chosen
+   write to the view, without saving that view or assuming a positive fit."
+  [view saved verdict]
+  (let [action (:selected (choose view saved))]
+    (if (and (vector? action) (= :write-pattern (first action))
+             (verdict? verdict) (vector? verdict) (= :supply (first verdict)))
+      (let [patterns (additions view saved (second action) (second verdict))]
+        (update-in view [:library] #(into (mapv :pattern patterns) %)))
+      view)))
 
 (defn click
-  "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision only sees Saved."
-  [saved verdict]
+  "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision sees the view and Saved before the answer."
+  [view saved verdict]
   (if-not (verdict? verdict)
     {:error :invalid-verdict :saved saved}
-    (let [decision (choose saved)]
+    (let [decision (choose view saved)]
       (if (:build-error decision)
         decision
-        {:decision decision :saved (apply saved (:selected decision) verdict)}))))
+        {:decision decision :saved (apply view saved (:selected decision) verdict)}))))
 
 (defn check
   "Rebuild the decision and the next Saved from the original pair and
    verdict. Verify the engine's stored certificate for a scored decision."
-  [saved verdict result]
-  (let [expected (click saved verdict)
+  [view saved verdict result]
+  (let [expected (click view saved verdict)
         failures (into #{} (filter #(not= (get result %) (get expected %)))
                        (set (concat (keys result) (keys expected))))
         trial-record (get-in result [:decision :trial])]

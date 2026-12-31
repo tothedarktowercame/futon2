@@ -136,17 +136,23 @@
   (reduce *' 1 (posteriors p)))
 
 (defn mentioned
-  "LifecycleSplit.mentioned. Include both sides of a rejected click."
-  [[kind entry verdict]]
+  "LifecycleSplit.mentioned. Reserve both the attempted and cited ids."
+  [[kind entry detail answer]]
   (case kind
     :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
              (get-in entry [:observation :evidence :hole-id])]
-    :fill [(:hole-id verdict)]
-    :rejected (cond-> []
-                (vector? entry) (conj (second entry))
-                (vector? verdict) (conj (case (first verdict)
-                                          :fill (get-in verdict [2 :hole-id])
-                                          :typing (get-in verdict [1 :fit :row-id]))))))
+    :fill [(:hole-id detail)]
+    (:none-fits :written :fitted) [(:row entry)]
+    :rejected
+    (let [action (when (vector? entry) [(second entry)])
+          [tag data observation] (when (vector? answer) answer)]
+      (into (vec action)
+            (case tag
+              (:typing :unjudged :fit) [(:row data)]
+              :batch (mapv (comp :row first) data)
+              :fill [(:hole-id observation)]
+              :supply (mapv :row data)
+              [])))))
 
 (defn- row-id [r] (get-in r [:hole :id]))
 
@@ -380,8 +386,8 @@
 (defn work
   "LifecycleSplit.work, keepsRecord, work_step and work_list. Preserve the click's error or build
    error alongside the unchanged ledger if the click cannot run."
-  [ledger verdict]
-  (let [result (click/click (:saved ledger) verdict)]
+  [view ledger verdict]
+  (let [result (click/click view (:saved ledger) verdict)]
     (if (:decision result)
       (assoc ledger :saved (:saved result))
       (merge ledger result))))

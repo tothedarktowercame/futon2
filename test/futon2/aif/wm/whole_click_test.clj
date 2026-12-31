@@ -11,6 +11,7 @@
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
 
@@ -39,7 +40,7 @@
                 (assoc :roster [b])))
 (def after (assoc raw :roster [e (assoc a :delivered true) b]))
 (def reading {:source pin :content-sha256 "hash" :receipt "receipt"})
-(def input {:raw raw :text (constantly reading) :saved {}})
+(def input {:raw raw :text (constantly reading) :view (constantly local/view) :saved {}})
 (def x {:id "a" :text reading :benefits [:single "x"]})
 (def fresh
   {:mission {:entry {:id "a" :link [:single "x"] :needs [] :delivered false :in-scope true}
@@ -58,7 +59,7 @@
         result (whole/decide (assoc input :text #(do (swap! read-ids conj %) reading)))
         record (get-in result [:run :record])]
     (is (= ["a"] @read-ids))
-    (is (= {:kind :work :target 1 :row a :start x :before fresh :action [:type-hole "initial"]}
+    (is (= {:kind :work :target 1 :row a :start x :before fresh :action [:fit-row "initial"]}
            (select-keys result [:kind :target :row :start :before :action])))
     (is (= :valid (get-in result [:decision :certificate :run])))
     (is (= a (whole/lookup input 1)))
@@ -117,6 +118,10 @@
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
 (def v1 (local/typing-verdict reading q :adequate))
+(def fit-reply [:fit [[(local/pattern reading) q :fits]]])
+(def fitted (assoc fresh :trail [[:fitted (assoc local/note :statement q) :fits]]))
+(defn fit-first [i]
+  (assoc i :saved (:store (whole/click i fit-reply))))
 (def v2 [:fill q evidence])
 (def before-hole
   {:id "initial" :place {:reading reading :span [0 0]}
@@ -124,7 +129,8 @@
 (def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
 (def typed
   {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
-   :trail [[:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
+   :trail [[:fitted (assoc local/note :statement q) :fits]
+           [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
                      :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
 (def filled
@@ -139,7 +145,7 @@
                       :pub {:ref {:path "run" :sha256 "hash"}
                             :candidates ["a"] :sources [["a" pin]]})
         i (assoc input :raw source)
-        result (whole/click i v1)
+        result (whole/click i fit-reply)
         record (get-in result [:record :run :record])
         g {:lo 108894982145259/140737488355328 :hi 108894982145339/140737488355328}]
     (is (= {:ref {:path "run" :sha256 "hash"}
@@ -157,9 +163,9 @@
                       :indices #{0} :tied #{[1 [0]]} :used nil}
             :ranking [1 2 false false 1 [[0 g]]]}
            (dissoc record :outside-lean-record)))
-    (is (= {"a" typed} (:store result)))
-    (is (= [:work "a" [:type-hole "initial"]] (whole/kind (:record result))))
-    (is (:valid? (whole/check i v1 result)))))
+    (is (= {"a" fitted} (:store result)))
+    (is (= [:work "a" [:fit-row "initial"]] (whole/kind (:record result))))
+    (is (:valid? (whole/check i fit-reply result)))))
 
 (deftest mixed-record-check
   ;; WholeClickUnnamed.weights, comparison and explain. An interval
@@ -203,58 +209,55 @@
 (deftest fixture-clicks
   ;; WholeClickUnnamed.Example.fixture_click1, fixture_click2 and resultAfter.
   (let [selection (run/run raw)
-        one (round-trip (whole/click input v1))
+        fitted-input (fit-first input)
+        one (round-trip (whole/click fitted-input v1))
         i2 (assoc input :saved (:store one))
         two (round-trip (whole/click i2 v2))]
-    (is (= {:kind :work :run selection :id "a" :action [:type-hole "initial"] :verdict v1
-            :before fresh :after typed :delivered false} (:record one)))
-    (is (= {"a" typed} (:store one) (whole/store' input v1)))
+    (is (= {:kind :work :run selection :id "a" :action [:type-hole "initial" ["name" "name-v1"]] :verdict v1
+            :before fitted :after typed :delivered false} (:record one)))
+    (is (= {"a" typed} (:store one) (whole/store' fitted-input v1)))
     (is (= {:kind :work :run (run/run (assoc raw :pending #{"a"})) :id "a" :action [:attempt-fill "initial"] :verdict v2
             :before typed :after filled :delivered true} (:record two)))
     (is (= {"a" filled} (:store two) (whole/store' i2 v2)))
     (is (= 1 (run/selected (get-in two [:record :run]))))
     (is (= [120 120] (get-in two [:record :run :record :outcome :receipt])))
     (is (nil? (get-in two [:record :run :record :comparison :used])))
-    (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))))
+    (is (= {:valid? true :failures #{}} (whole/check fitted-input v1 one) (whole/check i2 v2 two)))))
 
 (deftest three-passages-through-whole-click
   ;; LifecycleClick.SavedOn, clickKeeps and resume_run. A supplied
   ;; multi-fact fit on the ordinary whole-click start, with three citations.
   (let [v (-> v1
-              (assoc-in [1 :text] "First.\nSecond.\nThird.")
-              (assoc-in [1 :fit :square] {:if #{0} :however #{1} :because #{2} :then #{3 4}})
-              (assoc-in [1 :fit :cite] {0 {:start-byte 0 :end-byte 6}
+              (assoc-in [1 :square] {:if #{0} :however #{1} :because #{2} :then #{3 4}})
+              (assoc-in [1 :cite] {0 {:start-byte 0 :end-byte 6}
                                         1 {:start-byte 7 :end-byte 14}
                                         2 {:start-byte 15 :end-byte 21}}))
-        one (whole/click input v)
+        i (assoc input :view (constantly (assoc local/view :text "First.\nSecond.\nThird.")))
+        fitted-input (assoc i :saved (:store (whole/click i [:fit [[(second v) q :fits]]])))
+        one (whole/click fitted-input v)
         store (:store one)
         restored (edn/read-string (pr-str store))
-        next-input (assoc input :saved restored)
+        next-input (assoc i :saved restored)
         two (whole/click next-input v2)]
     (is (= {"initial" #{3 4}} (get-in store ["a" :mission :want-of])))
     (is (= :typed (get-in store ["a" :mission :rows 0 :hole :typing :kind])))
     (is (= v (get-in one [:record :verdict])))
     (is (= store restored))
-    (is (= two (whole/click (assoc input :saved store) v2)))
+    (is (= two (whole/click (assoc i :saved store) v2)))
     (is (= [:attempt-fill "initial"] (get-in two [:record :action])))
     (is (true? (get-in two [:record :delivered])))
     (is (= {"initial" #{3 4}} (get-in two [:store "a" :mission :want-of])))
-    (is (:valid? (whole/check input v one)))
+    (is (:valid? (whole/check fitted-input v one)))
     (is (:valid? (whole/check next-input v2 two)))))
 
 (deftest fixture-click3
   ;; WholeClickUnnamed.Example.accounts, costs, resultLone, resultLast,
   ;; fixture_click3, only_b, unnamed_today and firstAction.
   (let [statement "The benefit is a reproducible check"
-        v (local/typing-verdict reading statement :adequate)
+        v [:fit [[(local/pattern reading) statement :fits]]]
         before (-> fresh (assoc-in [:mission :entry :id] "b")
                    (assoc-in [:mission :entry :link] nil))
-        hole (assoc before-hole :typing {:kind :typed :statement statement})
-        saved {:mission (assoc-in (:mission before) [:rows 0 :hole] hole)
-               :trail [[:typing {:before before-hole :after hole
-                                 :observation (local/expected-observation statement :adequate ["name" "name-v1"])
-                                 :prior-adequate 1/2 :posterior-adequate 9/10
-                                 :threshold {:owner "joe" :value 4/5}}]]}
+        saved (assoc before :trail [[:fitted (assoc local/note :statement statement) :fits]])
         lone [{:row b :status :candidate :remaining []}]
         last-account (into [{:row finished-a :status :delivered :remaining ["x"]}]
                            (conj lone {:row e :status :delivered :remaining []}))]
@@ -274,7 +277,7 @@
         (is (= [[0 1]] (mapv :pair (:alternatives record))))
         (is (= 1 (run/selected selection)))
         (is (nil? (get-in record [:comparison :used])))
-        (is (= {:kind :work :run (run/run source) :id "b" :action [:type-hole "initial"]
+        (is (= {:kind :work :run (run/run source) :id "b" :action [:fit-row "initial"]
                 :verdict v :before before :after saved :delivered false} (:record result)))
         (is (= (assoc (:saved i) "b" saved) (:store result) (whole/store' i v)))
         (is (= {:valid? true :failures #{}} (whole/check i v result)))))))
@@ -295,12 +298,12 @@
   ;; waiting, preChoice, store4, available, xAvailable, released, pair4,
   ;; cost4, score4, selected4 and freshD. Target 1 is assigned afresh.
   (let [i (assoc input :raw raw4)
-        one (whole/click i v1)
+        one (whole/click (fit-first i) v1)
         second-input (assoc i :saved (:store one))
         two (whole/click second-input v2)
         next-input (assoc i :saved (:store two))
         fed (:raw (whole/ready next-input))
-        three (whole/click next-input v1)
+        three (whole/click next-input fit-reply)
         selection (get-in three [:record :run])
         record (:record selection)]
     (doseq [result [one two]]
@@ -319,11 +322,11 @@
     (is (= [:prior 3/5] (get-in record [:alternatives 0 :reading])))
     (is (encloses? (get-in record [:alternatives 0 :g]) 0.7737453852408709))
     (is (= 1 (run/selected selection)))
-    (is (= [:work "d" [:type-hole "initial"]] (whole/kind (:record three))))
+    (is (= [:work "d" [:fit-row "initial"]] (whole/kind (:record three))))
     (is (= [] (get-in three [:record :before :trail])))
     (is (= 1/2 (get-in three [:record :before :mission :rows 0 :belief])))
     (is (= {"a" filled "d" (get-in three [:record :after])} (:store three)))
-    (is (= {:valid? true :failures #{}} (whole/check next-input v1 three)))
+    (is (= {:valid? true :failures #{}} (whole/check next-input fit-reply three)))
     (is (= raw4 (:raw next-input)))
     (is (= {"a" filled} (:saved next-input)))))
 
@@ -349,7 +352,7 @@
 
 (deftest renumbered
   ;; renumbered, feedEnding, SelectionRunRecord.sameEnding and reordered.
-  (let [one (whole/click input v1)
+  (let [one (whole/click (fit-first input) v1)
         two (whole/click (assoc input :saved (:store one)) v2)
         fed (:raw (whole/ready (assoc input :raw three :saved (:store two))))
         before (:account (run/dispose three))
@@ -393,7 +396,7 @@
                {:row empty-b :status [:benefit-realised []] :remaining []}
                {:row e :status :delivered :remaining []}
                {:row f :status :candidate :remaining ["x"]}]
-        one (whole/click input v1)
+        one (whole/click (fit-first input) v1)
         two (whole/click (assoc input :saved (:store one)) v2)
         next-input (assoc i :saved (:store two))
         fed (:raw (whole/ready next-input))]
@@ -410,7 +413,7 @@
         (is (= [[0 1]] (mapv :pair (:alternatives record))))
         (is (= [39 39] (get-in record [:outcome :receipt])))
         (is (= 1 (run/selected selection)))
-        (is (= [:work "f" [:type-hole "initial"]] (whole/kind (:record result))))
+        (is (= [:work "f" [:fit-row "initial"]] (whole/kind (:record result))))
         (is (= [] (get-in result [:record :before :trail])))
         (is (= filled (get-in result [:store "a"])))
         (is (:valid? (whole/check next-input v result)))))))
@@ -440,7 +443,7 @@
     (is (= "a" (get-in (whole/decide i) [:row :id])))
     (doseq [v [v1 v2 :nothing]]
       (let [result (whole/click saved v)]
-        (is (= [:work "b" [:type-hole "initial"]] (whole/kind (:record result))))
+        (is (= [:work "b" [:fit-row "initial"]] (whole/kind (:record result))))
         (is (= filled (get-in result [:store "a"])))
         (is (:valid? (whole/check saved v result)))))))
 
@@ -486,7 +489,7 @@
   ;; WholeClickDelivered.Example.afterFirst, Peers.nextInput and readings.
   ;; WholeClickEvidence.Peers.value, scores, tiedMass, lower and nextChoice.
   (let [base (assoc raw-peer :relation (constantly [:other 0]) :budget 92)
-        first-click (whole/click input v1)
+        first-click (whole/click (fit-first input) v1)
         changed (whole/feed (:store first-click) base)
         before (run/run base)
         after (run/run changed)
@@ -527,13 +530,13 @@
 
 (deftest refused-typing-failed-fill-and-partial-fill
   ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
-  (let [refused (:saved (lifecycle/click fresh (local/typing-verdict reading q :inadequate)))
-        failed (:saved (lifecycle/click typed [:fill q (assoc evidence :value :recorded-mismatch)]))
+  (let [refused (:saved (lifecycle/click local/view fitted (local/typing-verdict reading q :inadequate)))
+        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch)]))
         other (assoc-in (first (get-in fresh [:mission :rows])) [:hole :id] "other")
         two (-> typed (update-in [:mission :rows] conj other)
                 (assoc-in [:mission :want-of "other"] #{:unit}))
-        partial (:saved (lifecycle/click two v2))]
-    (is (= :inadequate (get-in refused [:trail 0 1 :observation :verdict])))
+        partial (:saved (lifecycle/click local/view two v2))]
+    (is (= :inadequate (get-in refused [:trail 1 1 :observation :verdict])))
     (is (not= fresh refused))
     (is (= (whole/feed {"a" fresh} raw) (whole/feed {"a" refused} raw)))
     (is (= :fill (first (peek (:trail failed)))))
@@ -547,7 +550,7 @@
     (is (= b (:row (whole/decide (assoc input :saved {"a" partial})))))
     ;; A separate outstanding goal still gives WholeClickEvidence.partialFill.
     (let [distinct-goals (assoc-in two [:mission :want-of "other"] #{:other})
-          open (:saved (lifecycle/click distinct-goals v2))]
+          open (:saved (lifecycle/click local/view distinct-goals v2))]
       (is (false? (lifecycle/delivered open)))
       (is (= (whole/feed {"a" distinct-goals} raw) (whole/feed {"a" open} raw))))
     (is (= (whole/feed {"a" typed} raw)
@@ -579,11 +582,11 @@
     (with-redefs [whole/decide (fn [value] (swap! seen conj value) (decide value))]
       (doseq [v [v1 v2 :nothing]]
         (let [result (whole/click i v)]
-          (is (= [:work "a" [:type-hole "initial"]] (whole/kind (:record result))))
+          (is (= [:work "a" [:fit-row "initial"]] (whole/kind (:record result))))
           (is (= others (dissoc (:store result) "a"))))))
     (is (= [i i i] @seen))
-    (is (= [:work "a" [:type-hole "initial"]] (whole/kind (whole/decide i))))
-    (is (= (assoc others "a" typed) (:store (whole/click i v1))))))
+    (is (= [:work "a" [:fit-row "initial"]] (whole/kind (whole/decide i))))
+    (is (= (assoc others "a" fitted) (:store (whole/click i fit-reply))))))
 
 (deftest outside-lean
   (let [store {"a" typed}]
@@ -623,7 +626,7 @@
   (let [titles {"x" "The benefit"}
         i (with-redefs [inputs/read-inputs! (constantly {:inputs raw :titles titles})]
             (whole/read-input! {} {}))
-        supplied (assoc i :text (constantly reading))]
+        supplied (assoc i :text (constantly reading) :view (constantly local/view))]
     (is (= titles (:titles i)))
     (is (= raw (:raw i)))
     (is (= (whole/decide input) (whole/decide supplied)))
@@ -641,7 +644,8 @@
         store {"a" typed}]
     (try
       (Files/write path bytes (make-array java.nio.file.OpenOption 0))
-      (with-redefs [inputs/read-inputs! (constantly {:inputs submitted})]
+      (with-redefs [inputs/read-inputs! (constantly {:inputs submitted})
+                    catalogue/read-library (constantly {:patterns []})]
         (let [i (whole/read-input! {} store)]
           (is (= {:source source :content-sha256 (:sha256 source) :receipt (get-in raw [:pub :ref])}
                  ((:text i) "a")))
@@ -656,6 +660,21 @@
                    (dissoc (:record missing) :run)))
             (is (= store (:store missing))))))
       (finally (Files/deleteIfExists path)))))
+
+(deftest one-library-per-input
+  (let [calls (atom 0)
+        source (assoc pin :path (str (Files/createTempFile "view" ".md"
+                                                  (make-array java.nio.file.attribute.FileAttribute 0))))
+        file (java.io.File. (:path source))]
+    (try
+      (spit file "text")
+      (with-redefs [catalogue/read-library (fn [] (swap! calls inc)
+                                             {:patterns [{:id "p" :hash "h"}]})]
+        (let [i (whole/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
+          (is (zero? @calls))
+          (is (= [["p" "h"]] (:library ((:view i) "a")) (:library ((:view i) "b"))))
+          (is (= 1 @calls))))
+      (finally (.delete file)))))
 
 (deftest reader-refusal
   (with-redefs [inputs/read-inputs! (constantly {:refusal [:field :links-unread]})]

@@ -1,14 +1,15 @@
 (ns futon2.aif.wm.whole-click
   "WholeClickUnnamed. The input supplies Raw, a mission reading function and a
    map of saved missions. The verdict enters only after the decision. An unnamed
-   mission starts by typing its initial hole. Until there is a separate rule for
+   mission starts by fitting its initial hole. Until there is a separate rule for
    recording a benefit name, it stays unnamed even after an accepted typing."
   (:require [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
-            [futon2.aif.wm.mission-run-record :as run])
+            [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.pattern-catalogue :as catalogue])
   (:import [java.io IOException]
            [java.nio.file Files Path]))
 
@@ -74,15 +75,21 @@
 (defn decision-for-target
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
    request a reading. Keep the local trial beside its chosen action."
-  [{:keys [text saved] :as input} result target]
+  [{:keys [text view saved] :as input} result target]
   (if-let [row (lookup input target)]
     (let [handoff (row-to-start row (text (:id row)) saved)]
       (if (= :work (:kind handoff))
-        (let [decision (lifecycle/choose (:before handoff))]
-          (if-let [cause (:build-error decision)]
-            (assoc (outside [:lifecycle-build-error cause]) :run result)
-            (assoc handoff :run result :target target :row row
-                   :action (:selected decision) :decision decision)))
+        (let [current (view (:id row))]
+          (cond
+            (:refusal current) (assoc (outside (:refusal current)) :run result)
+            (not= (:text-hash current) (get-in handoff [:start :text :content-sha256]))
+            {:kind :error :run result :why [:stale-reading (:id row)]}
+            :else
+            (let [decision (lifecycle/choose current (:before handoff))]
+              (if-let [cause (:build-error decision)]
+                (assoc (outside [:lifecycle-build-error cause]) :run result)
+                (assoc handoff :run result :target target :row row :view current
+                       :action (:selected decision) :decision decision)))))
         (assoc handoff :run result)))
     {:kind :error :run result :why [:missing-target target]}))
 
@@ -111,12 +118,12 @@
 (defn complete
   "WholeClick.complete. Apply a valid verdict only to a work decision.
    The record contains neither a reading function nor a store lookup."
-  [{:keys [kind run row before action] :as decision} verdict]
+  [{:keys [kind run row before action view] :as decision} verdict]
   (cond
     (= :outside-lean kind) decision
     (not (lifecycle/verdict? verdict)) (assoc (outside :invalid-verdict) :run run)
     (= :work kind)
-    (let [after (lifecycle/apply before action verdict)]
+    (let [after (lifecycle/apply view before action verdict)]
       {:kind :work :run run :id (:id row) :action action :verdict verdict
        :before before :after after :delivered (lifecycle/delivered after)})
     :else decision))
@@ -152,7 +159,7 @@
         failures (set (remove #(= (find actual %) (find record %)) keys-to-check))
         selection (run/check (:raw (ready input)) (:run record))
         local (when (= :work (:kind actual))
-                (lifecycle/check (:before actual) verdict
+                (lifecycle/check ((:view input) (:id actual)) (:before actual) verdict
                                  {:saved (:after record) :decision (:decision result)}))
         failures (cond-> failures
                    (not= (:store expected) (:store result)) (conj :store)
@@ -172,6 +179,17 @@
     (catch IOException _
       {:refusal [:mission-reading-unavailable id]})))
 
+(defn- read-view
+  "WholeClick.ClickInput.view. Use the actual bytes and the run's library.
+   The caller checks the digest against the selected reading."
+  [id pin library]
+  (try
+    (let [bytes (Files/readAllBytes (Path/of (:path pin) (make-array String 0)))]
+      {:text (String. bytes java.nio.charset.StandardCharsets/UTF_8)
+       :text-hash (host/sha256 bytes) :library @library})
+    (catch IOException _
+      {:refusal [:mission-reading-unavailable id]})))
+
 (defn click-input
   "Build WholeClick.ClickInput from a mission-inputs/read-inputs! result.
    Keep the reading lazy and use the publication reference as receipt.
@@ -180,9 +198,11 @@
   [data saved]
   (let [raw (or (:inputs data) data)
         {:keys [sources ref]} (:pub raw)
-        pins (into {} (reverse sources))]
+        pins (into {} (reverse sources))
+        library (delay (mapv (juxt :id :hash) (:patterns (catalogue/read-library))))]
     {:raw raw :saved saved :titles (:titles data)
-     :text (fn [id] (when-let [pin (pins id)] (read-text id pin ref)))}))
+     :text (fn [id] (when-let [pin (pins id)] (read-text id pin ref)))
+     :view (fn [id] (when-let [pin (pins id)] (read-view id pin library)))}))
 
 (defn read-input!
   "Read the field once. The caller supplies the in-memory store."
