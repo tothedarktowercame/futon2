@@ -1065,6 +1065,10 @@ verification).** Three effects of the placeholder preference tables (plan item E
   pattern that completes the goal for certain scores worse than one with a one-in-four
   chance; the best chance is two in three. Completing the goal weighs 2 against 1,
   which is small beside what an uncertain reading is worth.
+  *Correction (codex-43 via claude-77, 12:47 UTC 12-31):* the arithmetic stands, but the
+  judging instrument as written never gives a certain result, so "certain loses to
+  uncertain" cannot arise in a run today. What can arise: an unwanted fact forecast at
+  0.45 beats completing the goal forecast at 0.05.
 - *Part of a goal counts for nothing.* The preference asks whether all wanted facts are
   held, so a pattern giving one of two wanted facts ties with one giving an unwanted
   fact. There is also no smallest rise that a split must bring, so the rising-belief
