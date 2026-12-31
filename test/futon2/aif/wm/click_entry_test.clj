@@ -70,15 +70,16 @@
                                      result)
                                    :job-id (str "job-reader-" n))))
                         (range) (if (#{:running :bad-judge} response) [response] votes))
-        review (reply "reader" {:text-sha256 hash :receipt example/receipt
-                                :adequacy (or (:adequacy response) :adequate)})
+        review (fn [agent]
+                 (reply agent {:text-sha256 hash :receipt example/receipt
+                               :adequacy (or (:adequacy response) :adequate)}))
         id (atom 0)
         posted (atom {})]
     (fn [[method path payload]]
       (if (= "POST" method)
         (let [result (cond
                        (= "writer" (:agent-id payload)) (do (reset! id 0) fit)
-                       (str/includes? (:prompt payload) "Is the statement adequate?") review
+                       (str/includes? (:prompt payload) "Is the statement adequate?") (review (:agent-id payload))
                        :else (nth judgments (dec (swap! id inc))))
               job-id (:job-id result)]
           (swap! posted assoc (str "/api/alpha/invoke/jobs/" job-id) result)
@@ -677,20 +678,59 @@
       (let [dir (last (sort (.listFiles (io/file (:root options) "clicks"))))]
         (says? {:directory dir} "Mission chosen: a" "failed at the step :fit")))))
 
-(deftest typing-uses-the-saved-judge-and-no-fitter
+(deftest typing-uses-this-clicks-judge-and-no-fitter
+  ;; heldFit matches the note with its original judge, even when the
+  ;; statement is judged by someone else on the next click.
   (with-click {}
     (fn [{:keys [options calls]}]
       (let [first (entry/click! options)
             saved-fit (get (saved options) "a")
             second (entry/click! (assoc options :judge "a-new-seat"))
-            move (when (= :planned-length (:kind second)) (move-file second 1 "record.edn"))]
+            move (when (= :planned-length (:kind second)) (move-file second 1 "record.edn"))
+            trail (get-in (saved options) ["a" :trail])]
         (is (= :planned-length (:kind second)))
         (is (= (:after (move-file first 1 "record.edn")) saved-fit (:before move)))
         (is (= [:type-hole "initial" ["press" "press-v1"]] (:action move)))
-        (is (= ["writer" "reader" "reader"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
-        (is (= "reader" (get-in move [:verdict 1 :judge])))
+        (is (= ["writer" "reader" "a-new-seat"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (= "a-new-seat" (get-in move [:verdict 1 :judge])
+               (get-in trail [1 1 :observation :evidence :judge])))
+        (is (= "reader" (get-in trail [0 1 :judge])))
+        (is (= (:trail saved-fit) (subvec trail 0 1)))
         (is (= example/statement (get-in move [:verdict 2])))
-        (is (= :typed (get-in move [:after :mission :rows 0 :hole :typing :kind])))))))
+        (is (= :typed (get-in move [:after :mission :rows 0 :hole :typing :kind])))
+        (is (and (= :planned-length (:kind second)) (:valid? (read-edn second "run-check.edn"))))))))
+
+(deftest typing-uses-the-judge-from-the-job
+  ;; Isolate the entry's source of the name after the reply reader has
+  ;; checked the seat. The real reader rejects a mismatched job.
+  (with-click {}
+    (fn [{:keys [options]}]
+      (entry/click! options)
+      (with-redefs [jobs/adequacy! (fn [request & _]
+                                     (let [exchange {:request request :agent-id "answering-seat"}]
+                                       {:kind :adequacy-judgment :judge (:agent-id exchange)
+                                        :adequacy :adequate :receipt example/receipt
+                                        :exchange exchange :record {:judge exchange}}))]
+        (let [second (entry/click! (assoc options :judge "requested-seat"))
+              move (move-file second 1 "record.edn")]
+          (is (= "answering-seat" (get-in move [:verdict 1 :judge])
+                 (get-in move [:after :trail 1 1 :observation :evidence :judge]))))))))
+
+(deftest the-earlier-fitter-cannot-judge-the-statement
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (entry/click! options)
+      (let [file (io/file (saved-dir options) "a.edn")
+            bytes (vec (Files/readAllBytes (.toPath file)))
+            sent @calls
+            second (entry/click! (assoc options :fitter "reader" :judge "writer"))]
+        (is (= [:no-verdict :same-seat] ((juxt :kind :refusal) second)))
+        (is (= :same-seat (:refusal (move-file second 1 "seats.edn"))))
+        (is (= sent @calls))
+        (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+        (is (not (.exists (io/file (:directory second) "moves/1/write.edn"))))
+        (says? second "The judge for this click was the fitter of the saved pattern."
+               "No question was sent." "Nothing was saved for this mission")))))
 
 (deftest inadequate-statement-leaves-the-next-choice-to-the-click
   (with-click {:adequacy :inadequate}

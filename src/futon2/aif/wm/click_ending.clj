@@ -129,7 +129,9 @@
       :unknown-cost (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
                          "), so no result was recorded. The work is kept: commit " commit
                          ". " (location-text ending) outside)
-      :no-verdict (str "No usable answer came back: " (pr-str refusal) "."
+      :no-verdict (str (if (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
+                         "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
+                         (str "No usable answer came back: " (pr-str refusal) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside)
       :not-built (str "The mission needs a step that is not built yet: "

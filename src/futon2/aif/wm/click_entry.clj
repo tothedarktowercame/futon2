@@ -109,20 +109,21 @@
           (:trail before))))
 
 (defn- ask-adequacy! [input {:keys [view before row action]} hole-row text
-                      {:keys [base deadline-ms pause-ms]}]
-  ;; At dd1120b2f7 heldFit requires the note's own judge. P-L23-21
-  ;; will give the adequacy judge a separate identity.
+                      {:keys [judge base deadline-ms pause-ms]}]
+  ;; LifecycleClick.heldFit at c409f86ef3 retains the original fit judge.
+  ;; Ask this click's judge and use the answering seat for the typing.
   (if-let [note (held-note view before hole-row (nth action 2))]
     (let [fitted (lifecycle/rebuild note hole-row)
           statement (:statement note)
           request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
-                                          @(:catalogue input) fitted statement (:judge note))
+                                          @(:catalogue input) fitted statement judge)
           result (jobs/adequacy! request (or base @#'jobs/default-base)
                                  (or deadline-ms @#'jobs/default-deadline-ms)
                                  (or pause-ms @#'jobs/default-pause-ms))]
       (if (:refusal result)
         result
-        (assoc result :answer [:typing fitted statement (:receipt result) (:adequacy result)])))
+        (assoc result :answer [:typing (assoc fitted :judge (:judge result))
+                               statement (:receipt result) (:adequacy result)])))
     {:refusal :no-fit-in-hand}))
 
 (defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request]

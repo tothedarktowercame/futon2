@@ -362,10 +362,10 @@
      (read-line)
      (prn (store/write! dir previous result)))")
 
-(defn- start-writer []
+(defn- start-child [code]
   (let [java (str (io/file (System/getProperty "java.home") "bin" "java"))
         command [java "-XX:ActiveProcessorCount=1" "-cp" (System/getProperty "java.class.path")
-                 "clojure.main" "-e" child-code]]
+                 "clojure.main" "-e" code]]
     (-> (ProcessBuilder. ^java.util.List command)
         (.redirectError ProcessBuilder$Redirect/INHERIT)
         (.start))))
@@ -375,7 +375,7 @@
     (fn [dir]
       (let [states [example/typed example/filled]
             previous (:saved (store/read-store dir))
-            processes (mapv (fn [_] (start-writer)) states)]
+            processes (mapv (fn [_] (start-child child-code)) states)]
         (try
           (let [inputs (mapv #(io/writer (.getOutputStream ^Process %)) processes)
                 outputs (mapv #(io/reader (.getInputStream ^Process %)) processes)]
@@ -392,3 +392,78 @@
           (finally
             (doseq [^Process process processes]
               (when (.isAlive process) (.destroyForcibly process)))))))))
+
+(defn- read-in-second-jvm [dir]
+  (let [code "(require '[futon2.aif.wm.saved-store :as store])
+              (prn (store/read-store (read-line)))"
+        process (start-child code)]
+    (try
+      (with-open [in (io/writer (.getOutputStream process))]
+        (.write in (str dir "\n")))
+      (when-not (.waitFor process 20 TimeUnit/SECONDS)
+        (throw (ex-info "Saved-state reader timed out" {})))
+      (is (zero? (.exitValue process)))
+      (edn/read-string (slurp (.getInputStream process)))
+      (finally
+        (when (.isAlive process) (.destroyForcibly process))))))
+
+(deftest saved-corners-and-reading-survive-a-second-jvm
+  ;; FitNote, sameEligibility and heldFit at c409f86ef3. The same fact
+  ;; occurs in IF and HOWEVER, with one shared byte span.
+  (with-directory
+    (fn [dir]
+      (let [pattern (assoc-in (get-in example/fit-reply [1 0 0]) [:square :if] #{:unit})
+            fit [:fit [[pattern example/q :fits]]]
+            first-click (whole/click example/input (constantly fit) 1)
+            memory (:store first-click)
+            before (get memory "a")]
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work before))))
+        (let [disk (:saved (read-in-second-jvm dir))
+              state (get disk "a")
+              note (get-in state [:trail 0 1])
+              row (get-in state [:mission :rows 0])
+              view ((:view example/input) "a")
+              rebuilt (lifecycle/rebuild note row)
+              third (assoc rebuilt :judge "third-seat")
+              verdict [:typing third (:statement note) "third-receipt" :adequate]
+              expected (whole/click (assoc example/input :saved memory) (constantly verdict) 1)
+              actual (whole/click (assoc example/input :saved disk) (constantly verdict) 1)
+              after (get-in actual [:store "a"])]
+          (is (= memory disk))
+          (is (= (#'store/shape memory) (#'store/shape disk)))
+          (is (= example/reading (:reading note)))
+          (is (= #{[:unit 0 14]} (get-in note [:spans :if]) (get-in note [:spans :however])))
+          (is (= #{} (get-in note [:spans :because])))
+          (is (= pattern rebuilt))
+          (is (= [(:pattern pattern)] (lifecycle/fits-in-hand view state row)))
+          (is (lifecycle/held-fit? view state "initial" third example/q))
+          (is (= (:store expected) (:store actual)))
+          (is (= :typed (get-in after [:mission :rows 0 :hole :typing :kind])))
+          (is (= (:judge pattern) (get-in after [:trail 0 1 :judge])))
+          (is (= "third-seat" (get-in after [:trail 1 1 :observation :evidence :judge])))
+          (is (= {:status :written :file "a.edn"} (store/write! dir disk (work after))))
+          (is (= (:store expected) (:saved (store/read-store dir)))))))))
+
+(deftest a-bad-fit-judge-does-not-block-the-store-or-allow-typing
+  (with-directory
+    (fn [dir]
+      (let [view ((:view example/input) "a")
+            note (get-in example/fitted [:trail 0 1])
+            action [:type-hole "initial" (:pattern note)]
+            verdict (assoc-in example/v1 [1 :judge] "third-seat")
+            bad (mapv (fn [id judge]
+                        (-> example/fitted
+                            (assoc-in [:mission :entry :id] id)
+                            (assoc-in [:trail 0 1 :judge] judge)))
+                      ["a" "b"] ["" (:fitter note)])]
+        (doseq [state bad]
+          (is (= :written (:status (store/write! dir {} (work state))))))
+        (let [disk (store/read-store dir)]
+          (is (= {"a" (first bad) "b" (second bad)} (:saved disk)))
+          (doseq [state (vals (:saved disk))]
+            (is (empty? (lifecycle/fits-in-hand view state (get-in state [:mission :rows 0]))))
+            (is (= [:fit-row "initial"] (:selected (lifecycle/choose view state))))
+            (is (not (lifecycle/held-fit? view state "initial" (second verdict) example/q)))
+            (let [after (lifecycle/apply view state action verdict)]
+              (is (= :no-fit-in-hand (get-in after [:trail 1 2])))
+              (is (= (:mission state) (:mission after))))))))))
