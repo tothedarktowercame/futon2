@@ -1196,3 +1196,66 @@
     (is (= 1/10 (lifecycle/typing-belief saved "initial")))
     (is (= [:length-reached 2] (get-in result [:record :trace :ending])))
     (is (:valid? (whole/check i 2 result)))))
+
+(def worker-report (assoc-in local/report [1 :statement] q))
+
+(deftest worker-report-whole
+  ;; WorkerReport.report, nextPlan, whole and resumed.
+  (let [answer (fn [s v action]
+                 (if (= local/fill action) worker-report (replies s v action)))
+        result (whole/click input answer)
+        trace (get-in result [:record :trace])
+        entry [:not-done (assoc (second worker-report) :prior 1/2 :posterior 1/10)]
+        reasons [["initial" [:not-better]]]
+        saved (get-in result [:store "a"])
+        resumed (assoc input :saved (round-trip (:store result)))
+        again (whole/click resumed (fn [& _] (throw (ex-info "Unexpected reply" {}))))]
+    (is (= [local/fitting local/typing local/fill] (mapv :action (:moves trace))))
+    (is (= [:returned reasons] (:ending trace)))
+    (is (= (conj (:trail typed) entry) (get-in trace [:last :trail])))
+    (is (= 1/10 (lifecycle/prior saved local/fill)))
+    (is (= (conj (:trail typed) entry [:returned reasons]) (:trail saved)))
+    (is (= [entry] (lifecycle/worker-history saved (get-in saved [:mission :rows 0]))))
+    (is (= [] (get-in again [:record :trace :moves])))
+    (is (= [:returned reasons] (get-in again [:record :trace :ending])))
+    (is (= (:store result) (:store again)))
+    (is (= [entry] (lifecycle/worker-history (get-in again [:store "a"]) (get-in saved [:mission :rows 0]))))
+    (is (:valid? (whole/check input (round-trip result))))
+    (is (:valid? (whole/check resumed again)))
+    (doseq [[k value] [[:reason "changed"] [:posterior 1/2] [:assumptions ["other"]]]]
+      (is (not (:valid? (whole/check input (assoc-in result [:record :trace :last :trail 2 1 k] value))))))))
+
+(deftest retry-at-half
+  ;; WorkerReport.retryAtHalf uses a prepared open row at 9/10.
+  (let [start (assoc-in typed [:mission :rows 0 :belief] 9/10)
+        state (lifecycle/apply local/view start local/fill worker-report)
+        entry [:not-done (assoc (second worker-report) :prior 9/10 :posterior 1/2)]]
+    (is (= 1/2 (lifecycle/prior state local/fill)))
+    (is (= [entry] (lifecycle/worker-history state (get-in state [:mission :rows 0]))))
+    (is (= local/fill (:action (whole/plan state local/view []))))))
+
+(deftest other-work
+  ;; TwoFacts.otherWork, oneLiveAttempt. Apply the report to other directly.
+  (let [other (-> (get-in typed [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc-in [:hole :typing :statement] "Show the other fact"))
+        free (-> typed (assoc :trail [])
+                 (update-in [:mission :rows] conj other)
+                 (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
+        dependent (assoc-in free [:mission :rows 0 :needs] ["other"])
+        action [:attempt-fill "other"]
+        report [:not-done {:row "other" :statement "Show the other fact" :worker "worker"
+                           :reason "Missing input" :receipt "receipt" :assumptions []}]
+        after (:saved (move/step local/view free action report))
+        waiting (:saved (move/step local/view dependent action report))]
+    (is (= 1/10 (lifecycle/prior after action)))
+    (is (= 1/2 (lifecycle/prior after local/fill)))
+    (is (= (lifecycle/finish free) (lifecycle/finish after) #{}))
+    (is (= (lifecycle/delivered free) (lifecycle/delivered after) false))
+    (is (= (lifecycle/offer local/view free (get-in free [:mission :rows 0]))
+           (lifecycle/offer local/view after (get-in after [:mission :rows 0]))))
+    (is (= local/fill (:action (whole/plan after local/view []))))
+    (is (= ["other"] (lifecycle/waiting-needs waiting (get-in waiting [:mission :rows 0]))))
+    (is (= [action :stop] (lifecycle/actions local/view waiting)))
+    (is (= [["initial" [[:waiting "other"]]] ["other" [:not-better]]]
+           (:reasons (whole/plan waiting local/view []))))))
