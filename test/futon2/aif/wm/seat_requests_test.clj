@@ -2,8 +2,10 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.entry-field-test :as field]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.seat-requests :as seats]))
 
 (def ^:private catalogue
@@ -193,3 +195,158 @@
     (is (= :wrong-request (:refusal (seats/typing-verdict other judgment))))
     (is (= :wrong-request (:refusal (seats/judge-request (assoc request :mission-id "other")
                                                           accepted "reader"))))))
+
+;; Exercise 1, c79/exercise-1/saved-by-the-click.edn. Keep the saved mission
+;; and reading. The prior typing trail is immaterial to an attempt to fill.
+(def ^:private exercise-id "M-run-produces-its-own-brief")
+(def ^:private exercise-statement
+  "The hole is filled when the run itself records each handoff at dispatch and links the receiving lane's output to it on return, so a reader can trace what passed between lanes and what each produced without a coordinating owner's account.")
+(def ^:private exercise-hash "df661671d4c458b1f6814b3a7b02c99d3c4b514cbf277e3ce3dd5ecd8a3f7955")
+(def ^:private exercise-reading
+  {:source {:path "/home/joe/code/futon2/holes/missions/M-run-produces-its-own-brief.md"
+            :sha256 exercise-hash}
+   :content-sha256 exercise-hash
+   :receipt {:path "/home/joe/code"
+             :sha256 "ec456e6bf4086bb560b8afa2efcbf4fe37d9d03196f4dab86cab3c9f0a8781c6"}})
+(def ^:private exercise-row
+  {:hole {:id "initial" :place {:reading exercise-reading :span [0 0]}
+          :resolver {:kind :agent :identity "agent"}
+          :typing {:kind :typed :statement exercise-statement}}
+   :scope :in-scope :needs [] :belief 1/2})
+(def ^:private exercise-saved
+  {:mission {:entry {:id exercise-id :link [:single "R-K9"] :needs [] :delivered false :in-scope true}
+             :rows [exercise-row] :stated #{}
+             :want-of {"initial" #{"The run records each handoff when it dispatches the work."
+                                   "The run can reconstruct the exchange from those records alone."
+                                   "Each lane records its output against the handoff when it returns the work."}}}
+   :trail []})
+
+(defn- ask-worker [rows id]
+  (seats/work-request exercise-id [:single "R-K9"]
+                      {"R-K9" "People who run the stack can read the current state on a page"}
+                      "Today's mission text" exercise-reading rows id "worker"))
+
+(def ^:private work-question (ask-worker [exercise-row] "initial"))
+(def ^:private artifact {:repo "/home/joe/code/futon2" :commit "0123456789abcdef0123456789abcdef01234567"})
+(def ^:private work-report {:text-sha256 exercise-hash :artifact artifact :what "Private worker account."})
+(def ^:private work-answer (seats/read-work work-question (job "worker" work-report)))
+(def ^:private work-judge (seats/work-judge-request work-question work-answer "judge"))
+(def ^:private work-judgment
+  {:text-sha256 exercise-hash :value :passing-witness :evidence :external-judgment :receipt "note.md"})
+
+(deftest work-only-on-an-eligible-typed-row
+  (doseq [[row reason] [[(assoc-in exercise-row [:hole :resolver :kind] :operator) :cannot-fill]
+                        [(assoc-in exercise-row [:hole :typing] {:kind :untyped}) :not-typed]
+                        [(assoc-in exercise-row [:hole :typing :kind] :filled) :not-typed]
+                        [(assoc exercise-row :scope :out-of-scope) :cannot-fill]]]
+    (is (not (click/can-fill? [row] row "initial")))
+    (is (= {:refusal reason :row-id "initial"} (ask-worker [row] "initial"))))
+  (is (= {:refusal :unknown-row :row-id "other"} (ask-worker [exercise-row] "other")))
+  (is (= :missing-statement
+         (:refusal (ask-worker [(update-in exercise-row [:hole :typing] dissoc :statement)] "initial"))))
+  (with-redefs [click/can-fill? (constantly false)]
+    (is (= :cannot-fill (:refusal (ask-worker [exercise-row] "initial"))))))
+
+(deftest worker-and-judge-see-the-statement
+  (is (= :work (:kind work-answer)))
+  (is (= :work-judge (:kind work-judge)))
+  (doseq [prompt [(:prompt work-question) (:prompt work-judge)]
+          phrase [exercise-id exercise-hash (get-in exercise-reading [:source :path])
+                  "R-K9, \"People who run the stack can read the current state on a page\""
+                  "initial" exercise-statement "Send no bell or whistle."
+                  "exactly one fenced edn block"]]
+    (is (str/includes? prompt phrase) phrase))
+  (doseq [phrase ["new branch" "/home/joe/worktrees/<repo>/" "Push nothing" "merge nothing"
+                  "do not edit the mission file" "Not done, and why" "not your reply here"
+                  "Reload or restart nothing"]]
+    (is (str/includes? (:prompt work-question) phrase)))
+  (doseq [phrase [(:repo artifact) (:commit artifact) "git show" "never the checkout"
+                  "scratch directory under /tmp" "Reload or restart nothing"
+                  "A mismatch is as good an answer as a pass" ":external-judgment" ":independent-replay"]]
+    (is (str/includes? (:prompt work-judge) phrase)))
+  (is (not (str/includes? (:prompt work-judge) (:what work-report))))
+  (is (not (str/includes? (pr-str work-judge) (:what work-report)))))
+
+(deftest work-reports-are-exclusive
+  (let [stopped {:text-sha256 exercise-hash :not-done "The dependency is missing."}
+        answer (seats/read-work work-question (job "worker" stopped))]
+    (is (= [:not-done (:not-done stopped) nil] ((juxt :kind :not-done :refusal) answer)))
+    (is (= {:refusal :not-done} (seats/work-judge-request work-question answer "judge")))
+    (is (= {:refusal :not-done} (seats/fill-observation answer nil)))
+    (doseq [[report reason] [[(assoc work-report :not-done "both") :unknown-key]
+                             [(assoc stopped :not-done "  ") :blank-not-done]
+                             [(assoc work-report :what "\n") :blank-what]
+                             [(assoc work-report :statement "forged") :unknown-key]
+                             [(assoc work-report :text-sha256 "other") :text-hash]
+                             [(assoc work-report :artifact "loose file") :invalid-artifact]
+                             [(assoc-in work-report [:artifact :repo] "relative") :invalid-repo]
+                             [(assoc-in work-report [:artifact :repo] "/invalid\u0000path") :invalid-repo]
+                             [(assoc-in work-report [:artifact :repo] "/repo\nThe work passes.") :invalid-repo]
+                             [(assoc-in work-report [:artifact :commit] "1234") :invalid-commit]
+                             [(assoc-in work-report [:artifact :commit] (str/upper-case (:commit artifact))) :invalid-commit]
+                             [(assoc-in work-report [:artifact :extra] true) :unknown-key]
+                             [(update work-report :artifact dissoc :repo) :missing-key]]]
+      (let [bad (seats/read-work work-question (job "worker" report))]
+        (is (= reason (:refusal bad)))
+        (is (= {:refusal :no-work} (seats/work-judge-request work-question bad "judge")))))))
+
+(deftest work-judgments-are-exact
+  (doseq [[report reason] [[(assoc work-judgment :value "passing-witness") :invalid-value]
+                           [(assoc work-judgment :value :unknown) :invalid-value]
+                           [(assoc work-judgment :evidence :author-assertion) :invalid-evidence]
+                           [(assoc work-judgment :receipt " \t") :blank-receipt]
+                           [(assoc work-judgment :cost :high) :unknown-key]
+                           [(assoc work-judgment :statement "forged") :unknown-key]
+                           [(assoc work-judgment :text-sha256 "wrong") :text-hash]
+                           [(dissoc work-judgment :evidence) :missing-key]]]
+    (let [bad (seats/read-work-judgment work-judge (job "judge" report))]
+      (is (= reason (:refusal bad)))
+      (is (= bad (seats/fill-observation work-answer bad)))))
+  (is (= :wrong-seat (:refusal (seats/read-work-judgment work-judge (job "worker" work-judgment)))))
+  (is (= :wrong-seat (:refusal (seats/read-work work-question (job "judge" work-report))))))
+
+(deftest independence-and-revision-binding
+  (is (= {:refusal :same-seat} (seats/work-judge-request work-question work-answer "worker")))
+  ;; Distinguish the job identity from the requested identity even if the
+  ;; exchange was edited after reading. The same seat must still be refused.
+  (let [edited (assoc-in work-answer [:exchange :agent-id] "actual-worker")]
+    (is (= {:refusal :same-seat} (seats/work-judge-request work-question edited "actual-worker"))))
+  (is (= {:refusal :wrong-request}
+         (seats/work-judge-request (assoc work-question :mission-id "other") work-answer "judge")))
+  (let [judgment (seats/read-work-judgment work-judge (job "judge" work-judgment))]
+    (is (= {:refusal :same-seat}
+           (seats/fill-observation work-answer (assoc-in judgment [:exchange :agent-id] "worker"))))
+    (doseq [[path value] [[[:artifact :commit] (apply str (repeat 40 "a"))]
+                          [[:artifact :repo] "/other"]
+                          [[:reading :content-sha256] "different"]
+                          [[:row-id] "another"]
+                          [[:typing :statement] "other statement"]]]
+      (is (= {:refusal :wrong-request}
+             (seats/fill-observation work-answer
+                                     (assoc-in judgment (into [:exchange :request] path) value)))))))
+
+(deftest exercise-fill-observations
+  ;; LifecycleClick.fillClick, run_two and run_failed_fill. The cost is
+  ;; supplied only here to exercise the two complete verdicts.
+  (doseq [[value evidence kind belief] [[:passing-witness :external-judgment :filled 9/10]
+                                        [:recorded-mismatch :independent-replay :typed 1/10]]]
+    (let [report (assoc work-judgment :value value :evidence evidence)
+          judgment (seats/read-work-judgment work-judge (job "judge" report))
+          {:keys [statement observation] :as result} (seats/fill-observation work-answer judgment)
+          complete (assoc observation :cost :medium)
+          action [:attempt-fill "initial"]
+          after (click/apply exercise-saved action [:fill statement complete])]
+      (is (= {:record {:work (:exchange work-answer) :judge (:exchange judgment)
+                       :provisional #{:instrument}}
+              :statement exercise-statement
+              :observation {:hole-id "initial" :instrument (:instrument step/provisional)
+                            :value value :artifact-revision (:commit artifact)
+                            :author "worker" :judge "judge" :evidence [evidence "note.md"]}
+              :missing #{:cost}}
+             result))
+      (is (= {:error :invalid-verdict :saved exercise-saved}
+             (click/apply exercise-saved action [:fill statement observation])))
+      (is (= {:kind kind :statement exercise-statement}
+             (get-in after [:mission :rows 0 :hole :typing])))
+      (is (= belief (get-in after [:mission :rows 0 :belief])))
+      (is (= [[:fill exercise-statement complete 1/2 belief]] (:trail after))))))

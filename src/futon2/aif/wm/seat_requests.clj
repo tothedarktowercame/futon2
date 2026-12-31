@@ -3,12 +3,16 @@
    finite set of facts (mathlib4 6dd29103ce). The fitter names the facts.
    WholeClick is still stated for one fact there, so it has one row.
    The seats supply the judgments. LifecycleFirstFit checks the verdict
-   and decides eligibility."
+   and decides eligibility. Work and judgment supply a partial fill
+   observation. The frame still owes the cost and must ground the commit
+   before asking a judge."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-fit :as first-fit]
+            [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.pattern-catalogue :as catalogue])
-  (:import [java.io PushbackReader StringReader]
+  (:import [java.io File PushbackReader StringReader]
            [java.nio ByteBuffer]
            [java.nio.charset CharacterCodingException StandardCharsets]))
 
@@ -45,16 +49,18 @@
   "Agency's caller here is not a seat, so a bell to it fails."
   "Your answer is read from this job when it ends. Send no bell or whistle.\n")
 
+(defn- row-context [mission-id benefits titles reading row]
+  {:mission-id mission-id :benefits benefits :titles (select-keys titles (codes benefits))
+   :reading reading :row-id (get-in row [:hole :id]) :typing (get-in row [:hole :typing])})
+
 (defn fit-request
   "Keep the text and catalogue for the verdict, outside the prompt. The
    benefits are those of the mission's roster row, as StartInput has them.
    Keep only this mission's titles, outside the Lean verdict."
   [mission-id benefits titles text reading row catalogue refused-ids seat-id]
-  (let [request {:kind :fit :to seat-id :mission-id mission-id
-                 :benefits benefits :titles (select-keys titles (codes benefits)) :text text
-                 :reading reading :row-id (get-in row [:hole :id])
-                 :typing (get-in row [:hole :typing])
-                 :catalogue catalogue :refused-ids refused-ids}]
+  (let [request (assoc (row-context mission-id benefits titles reading row)
+                       :kind :fit :to seat-id :text text
+                       :catalogue catalogue :refused-ids refused-ids)]
     (assoc request :prompt
            (str (context request)
                 "Pattern library: " catalogue/default-library-root "\n"
@@ -265,3 +271,142 @@
                                        :row-id (:row-id request)
                                        :fitter (:agent-id f) :judge (:agent-id j)})
                           :verdict (:adequacy report) :receipt (:receipt report)}]})))
+
+(def ^:private provisional-work-instructions
+  "Work on a new branch in a worktree under /home/joe/worktrees/<repo>/. Commit there. Push nothing, merge nothing and do not edit the mission file. Reload or restart nothing that is running.\n")
+
+(defn work-request
+  "Ask about the saved row's statement only when LifecycleClick.canFill holds."
+  [mission-id benefits titles text reading rows row-id seat-id]
+  (let [row (first (filter #(= row-id (get-in % [:hole :id])) rows))]
+    (cond
+      (nil? row) {:refusal :unknown-row :row-id row-id}
+      (not= :typed (get-in row [:hole :typing :kind])) {:refusal :not-typed :row-id row-id}
+      (not (click/can-fill? rows row row-id)) {:refusal :cannot-fill :row-id row-id}
+      (not (string? (get-in row [:hole :typing :statement]))) {:refusal :missing-statement :row-id row-id}
+      :else
+      (let [request (assoc (row-context mission-id benefits titles reading row)
+                           :kind :work :to seat-id :text text)]
+        (assoc request :prompt
+               (str (context request)
+                    "Do the work this statement calls for. Another seat will judge your commit "
+                    "against the statement. It sees the commit, with its message, and not your reply here.\n"
+                    "Not done, and why, is as good an answer as a commit.\n"
+                    provisional-work-instructions "\n"
+                    collected
+                    "Reply with exactly one fenced edn block containing one map. "
+                    "For :text-sha256 give the hash of the mission bytes you read.\n"
+                    "If done, give exactly {:text-sha256 \"hash\" :artifact {:repo \"absolute path\" "
+                    ":commit \"full 40-character lower-case SHA\"} :what \"one sentence\"}.\n"
+                    "Otherwise give exactly {:text-sha256 \"hash\" :not-done \"why\"}."))))))
+
+(defn- artifact-error [artifact]
+  (let [{:keys [repo commit]} artifact]
+    (if-not (map? artifact)
+      {:refusal :invalid-artifact}
+      (or (field-error artifact #{:repo :commit})
+          (when-not (and (string? repo) (.isAbsolute (File. ^String repo))
+                         ;; The path goes into the judge's prompt. A line break
+                         ;; would let the worker add words of its own there.
+                         (not (re-find #"[\p{Cntrl}\u2028\u2029]" repo)))
+            {:refusal :invalid-repo})
+          (when-not (and (string? commit) (re-matches #"[0-9a-f]{40}" commit))
+            {:refusal :invalid-commit})))))
+
+(defn- written? [value]
+  (and (string? value) (not (str/blank? value))))
+
+(defn read-work
+  "Read a commit or a reason for stopping. Checking that the revision exists
+   belongs to the frame, outside this pure reader."
+  [request reply]
+  (let [response (read-reply request reply)
+        stopped? (contains? (:report response) :not-done)
+        required (if stopped? #{:text-sha256 :not-done} #{:text-sha256 :artifact :what})
+        {:keys [report refusal] :as checked} (checked-report request response required)]
+    (cond
+      refusal checked
+      stopped? (if (written? (:not-done report))
+                 (assoc checked :kind :not-done :not-done (:not-done report))
+                 (assoc checked :refusal :blank-not-done))
+      (not (written? (:what report))) (assoc checked :refusal :blank-what)
+      :else (if-let [error (artifact-error (:artifact report))]
+              (merge checked error)
+              (assoc checked :kind :work)))))
+
+(defn- judgment-subject [request work]
+  (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing])
+         :artifact (get-in work [:report :artifact])))
+
+(defn work-judge-request
+  "Ask about the committed revision, without passing on the worker's account."
+  [request work seat-id]
+  (cond
+    (= seat-id (get-in work [:exchange :agent-id])) {:refusal :same-seat}
+    (not= request (get-in work [:exchange :request])) {:refusal :wrong-request}
+    (= :not-done (:kind work)) {:refusal :not-done}
+    (not= :work (:kind work)) {:refusal :no-work}
+    :else
+    (let [{:keys [artifact] :as subject} (judgment-subject request work)]
+      (assoc subject :kind :work-judge :to seat-id
+             :prompt
+             (str (context subject)
+                  "Repository: " (:repo artifact) "\nCommit: " (:commit artifact) "\n"
+                  "Inspect the revision itself with git show, never the checkout. "
+                  "To run it, use a copy of that revision in a scratch directory under /tmp, "
+                  "and delete the copy afterwards. Reload or restart nothing that is running. "
+                  "Otherwise change nothing except one new note of your own under /home/joe/storage/"
+                  seat-id "/ explaining your judgment.\n\n"
+                  "Does the work at this revision do what the statement says? "
+                  "A mismatch is as good an answer as a pass.\n\n"
+                  collected
+                  "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+                  ":text-sha256 the hash of the mission bytes you read, a string\n"
+                  ":value :passing-witness or :recorded-mismatch\n"
+                  ":evidence :external-judgment if you read and reasoned about the work, "
+                  "or :independent-replay if you ran it again yourself\n"
+                  ":receipt the path of your note, a nonblank string")))))
+
+(defn read-work-judgment
+  "Read the judge's answer and the origin of its evidence."
+  [request reply]
+  (let [response (read-reply request reply)
+        {:keys [report refusal] :as checked}
+        (checked-report request response #{:text-sha256 :value :evidence :receipt})]
+    (cond
+      refusal checked
+      (not (#{:passing-witness :recorded-mismatch} (:value report)))
+      (assoc checked :refusal :invalid-value)
+      (not (#{:external-judgment :independent-replay} (:evidence report)))
+      (assoc checked :refusal :invalid-evidence)
+      (not (written? (:receipt report))) (assoc checked :refusal :blank-receipt)
+      :else (assoc checked :kind :work-judgment))))
+
+(defn fill-observation
+  "LifecycleTurn.HoleObservation up to the missing cost. Keep both exchanges
+   and identify the provisional instrument. No fill verdict can be made yet."
+  [work judgment]
+  (let [worker (:exchange work)
+        judge (:exchange judgment)
+        request (:request worker)
+        asked (:request judge)
+        report (:report judgment)]
+    (cond
+      (:refusal work) work
+      (:refusal judgment) judgment
+      (= :not-done (:kind work)) {:refusal :not-done}
+      (not= :work (:kind work)) {:refusal :no-work}
+      (not= :work-judgment (:kind judgment)) {:refusal :no-judgment}
+      (= (:agent-id worker) (:agent-id judge)) {:refusal :same-seat}
+      (not= (judgment-subject request work) (dissoc asked :kind :to :prompt))
+      {:refusal :wrong-request}
+      :else
+      {:record {:work worker :judge judge :provisional #{:instrument}}
+       :statement (get-in request [:typing :statement])
+       :observation {:hole-id (:row-id request)
+                     :instrument (:instrument step/provisional)
+                     :value (:value report)
+                     :artifact-revision (get-in work [:report :artifact :commit])
+                     :author (:agent-id worker) :judge (:agent-id judge)
+                     :evidence [(:evidence report) (:receipt report)]}
+       :missing #{:cost}})))
