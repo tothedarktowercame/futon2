@@ -869,6 +869,14 @@ stated including degenerate cases, not vacuous, not carrying the whole argument,
 statable on its own, dependencies as explicit hypotheses, split by shared dependency);
 compile the skeleton; only the assembly is proved by the author. It lives under
 `~/notes`, which has no backup class.
+**A blueprints pattern set now exists** (Joe, 2026-12-31: "I would put more credence on
+those because they're battle tested ... maybe we could turn them into a new [futon3]
+blueprints library and suggest those patterns be used and read at this [stage]"):
+`futon3/library/blueprints/` (futon3 `e63c9a5`), ten patterns drafted by me from the
+procedure, status proposed, with the procedure file copied in beside them and a README
+giving the order of use. These are the patterns the plan fits when it splits a hole and
+the checks the judge of a split applies. Not done: I have not registered the set with
+whatever indexes the library for retrieval, and nobody but me has reviewed the drafts.
 *What that adds to the split in the Lean (mine):* a split is not only a list of parts.
 It carries the assembly: the statement that the parts together give the parent's
 statement. The judge's verdict is on that assembly and on each part's statement, and
