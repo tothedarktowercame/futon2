@@ -750,9 +750,11 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 | `outcome`:138 | `mission_classes/choose` 226 |  |
 | `noUnnamed`:143 (theorem) | `mission_classes/choose` 226 | `priority-and-ordinary` mission_classes_test:329, names it |
 | `comparison`:164 | `mission_classes/eligible-classes` 168 | `shared-key` mission_classes_test:360<br>`mixed-record-check` whole_click_test:163, names it |
+| `alternative`:175 | `mission_expanded_record/alternative` 32 | `fixture-decision` whole_click_test:54, reached through the run |
 | `explain`:191 | `mission_expanded_record/explain` 154 | `mixed-record-check` whole_click_test:163, names it |
 | `run`:224 | `mission_run_record/run` 196 | `fixture-decision` whole_click_test:54, names it |
 | `lookup`:233 | `whole_click/lookup` 47 | `unnamed-prior` mission_classes_test:305<br>`fixture-decision` whole_click_test:54, names it |
+| `hand`:236 | `whole_click/row-to-start` 57 | `ordered-failures` whole_click_test:85, calls it |
 | `decide`:249 | `whole_click/decide` 89 | `fixture-decision` whole_click_test:54<br>`ordered-failures` whole_click_test:85<br>`fixture-click3` whole_click_test:244, calls it |
 | `click`:260 | `whole_click/click` 129 | `named-field` mission_classes_test:394<br>`fixture-clicks` whole_click_test:202<br>`three-passages-through-whole-click` whole_click_test:219, calls it |
 | `store'`:261 | `whole_click/store'` 138 | `errors-preserve-store` whole_click_test:507, names it |
@@ -760,4 +762,4 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 | `named_field`:271 (theorem) |  | `named-field` mission_classes_test:394<br>`named-field` whole_click_test:135, names it |
 
 - Example declarations cited by a test: 17 of 46.
-- No row (6; abbreviations, fixtures, proof steps, and theorems no test cites): `sameScore`, `namedOnly`, `reach`, `y`, `alternative`, `hand`.
+- No row (4; abbreviations, fixtures, proof steps, and theorems no test cites): `sameScore`, `namedOnly`, `reach`, `y`.
