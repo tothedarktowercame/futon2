@@ -23,7 +23,7 @@
 
 (defn- part [id statement goal share]
   {:id id :statement statement :resolver {:kind :agent :identity "agent"}
-   :goal goal :share share :vote (ballot id statement :adequate) :built nil
+   :goal goal :share share :needs [] :vote (ballot id statement :adequate) :built nil
    :feasibility (assoc fixture/pass :hole-id id)})
 
 (def a (part "A" "Show true" #{true} 1/10))
@@ -415,6 +415,10 @@
                (dissoc plan :text) (dissoc plan :fit)
                (assoc-in plan [:fit 0 :verdict] :fits)
                (assoc-in plan [:fit 1] click/fit-yes)
+               (update-in plan [:parts 0] dissoc :needs)
+               (assoc-in plan [:parts 0 :needs] nil)
+               (assoc-in plan [:parts 0 :needs] '("A"))
+               (assoc-in plan [:parts 0 :needs] [1])
                (update-in plan [:parts 0] dissoc :built)
                (assoc-in plan [:parts 0 :built] ["q" {}])
                (assoc-in plan [:parts 0 :built] (pass a))
@@ -893,3 +897,132 @@
                   [:fill "proposal" fixture/pass ids]]]
     (is (= ["initial" "A1" "A9" "A1"] (split/mentioned accepted)))
     (is (= ["other" "initial" "A1" "A9" "A1"] (split/mentioned rejected)))))
+
+(defn- names-present? [saved]
+  (let [rows (get-in saved [:mission :rows])
+        ids (set (map #(get-in % [:hole :id]) rows))]
+    (every? ids (mapcat :needs rows))))
+
+(deftest no-later
+  ;; Valid.earlier, parentNotSelf, noLater. The outside name exists,
+  ;; but a part cannot take it as a need of its own.
+  (let [one (split/split nested-start outer-plan)
+        [self-ledger self-plan] (with-parent (assoc whole :needs ["initial"]))]
+    (doseq [[ledger p reason] [[one (assoc-in inner-plan [:parts 0 :needs] ["X"]) :earlier]
+                              [one (assoc-in inner-plan [:parts 0 :needs] ["Y"]) :earlier]
+                              [one (assoc-in inner-plan [:parts 1 :needs] ["missing"]) :earlier]
+                              [one (assoc-in inner-plan [:parts 1 :needs] ["B"]) :earlier]
+                              [self-ledger self-plan :parent-not-self]]]
+      (let [result (split/split ledger p)]
+        (is (= #{reason} (:failed (split/eligibility ledger p))))
+        (is (false? (split/accepts? ledger p)))
+        (is (= (:saved ledger) (:saved result)))
+        (is (= (conj (:splits ledger)
+                     {:accepted false :original (:saved ledger) :proposal p
+                      :posteriors (mapv split/posterior (:parts p))})
+               (:splits result)))))
+    ;; An inherited name need not be present. namesAfter has a premise.
+    (let [[ledger p] (with-parent (assoc whole :needs ["missing"]))
+          result (split/split ledger p)]
+      (is (split/accepts? ledger p))
+      (is (= [["missing"] ["missing"]] (mapv :needs (get-in result [:saved :mission :rows])))))))
+
+(deftest routed-and-restored-needs
+  ;; routed and restoredNeeds. eraseDups removes repeats even for
+  ;; unrelated ids. Missing and explicit empty lines stay distinct.
+  (let [p (assoc-in inner-plan [:parent :hole :id] "P")
+        outside (assoc nested-b-row :needs ["P" "Z" "P"])
+        routed (split/route p outside)]
+    (is (= ["X" "Y" "Z" "X" "Y"] (:needs routed)))
+    (is (= ["P" "Z"] (:needs (split/back p routed))))
+    (is (= ["Z" "P" "W"] (:needs (split/back p (assoc outside :needs ["Z" "X" "Z" "Y" "W"])))))
+    (doseq [line [nil []]]
+      (let [r (assoc outside :needs line)]
+        (is (= r (split/route p r) (split/back p r)))))
+    (is (= [] (:needs (split/child (assoc-in p [:parent :needs] nil) nested-x))))))
+
+(deftest stages-with-needs
+  ;; Nested.dependentOK, installedRows, stagesWithNeeds and reverseNames.
+  ;; beforeX is a menu probe. The later fills may reuse the feasibility
+  ;; revision, as in this Lean example (V-LEAN-87 section 1).
+  (let [one (split/split nested-start outer-plan)
+        prior (assoc-in one [:saved :mission :rows 1 :needs] ["A"])
+        p (assoc-in inner-plan [:parts 1 :needs] ["X"])
+        installed (split/split prior p)
+        s (:saved installed)
+        before-x (assoc-in s [:mission :rows 0 :hole :typing] {:kind :untyped})
+        x [:attempt-fill "X"]
+        y [:attempt-fill "Y"]
+        b [:attempt-fill "B"]
+        after-x (click/apply view s x (pass nested-x))
+        after-y (click/apply view after-x y (pass nested-y))
+        waiting-y (click/apply view s y (assoc (pass nested-y) 3 ["X"]))
+        released-y (click/apply view waiting-y x (pass nested-x))
+        restored (split/restored after-y p)]
+    (is (split/accepts? prior p))
+    (is (split/check prior p installed))
+    (is (= [true true] (mapv :accepted (:splits installed))))
+    (is (= [[] ["X"] ["X" "Y"]] (mapv :needs (get-in s [:mission :rows]))))
+    (is (names-present? (:saved prior)))
+    (is (names-present? s))
+    (is (= [x y b :stop] (click/actions view s)))
+    (is (= [[:fit-row "X"] :stop] (click/actions view before-x)))
+    (is (= [y b :stop] (click/actions view after-x)))
+    (is (= [b :stop] (click/actions view after-y)))
+    (is (= [x b :stop] (click/actions view waiting-y)))
+    (doseq [[state expected] [[before-x [[] [] ["Y"]]]
+                              [s [[] ["X"] ["X" "Y"]]]
+                              [after-x [[] [] ["Y"]]]
+                              [after-y [[] [] []]]
+                              [waiting-y [[] ["X"] ["X" "Y"]]]]]
+      (is (= expected (mapv #(click/assumed state %) (get-in state [:mission :rows])))))
+    (is (= #{} (click/finish waiting-y)))
+    (is (= #{0 1} (click/finish released-y)))
+    (is (= [243/266 2187/2318 19683/19886]
+           (mapv #(split/belief % p) [s after-x after-y])))
+    (is (= ["A"] (get-in restored [:mission :rows 1 :needs])))
+    (is (= restored (split/roll (peek (:splits installed)) after-y)))
+    (is (= ["X" "Y"] (get-in (split/roll (peek (:splits installed)) s) [:mission :rows 3 :needs])))
+    (is (= ["X"] (get-in waiting-y [:trail 0 5])))))
+
+(deftest built-facts-wait-for-credit
+  ;; builtFacts and builtIdle. A built dependent is filled immediately,
+  ;; but its goal only enters finish when the open sibling settles.
+  (let [p (assoc-in plan [:parts 1] (assoc (built-part b) :needs ["A"]))
+        result (split/split initial p)
+        s (:saved result)
+        done (:saved (split/work view result (pass a)))]
+    (is (split/accepts? initial p))
+    (is (fit/filled? (get-in s [:mission :rows 1])))
+    (is (= #{} (click/finish s)))
+    (is (= [[:attempt-fill "A"] :stop] (click/actions view s)))
+    (is (false? (split/complete? s p)))
+    (is (= #{true false} (click/finish done)))
+    (is (click/delivered done))
+    (is (= 81/100 (split/belief done p)))
+    (is (= 1 (count (:trail done))))))
+
+(deftest nested-inherited-needs
+  ;; inherited and namesAfter. The parent A already needs Z twice.
+  ;; X and Y inherit both occurrences, ahead of Y's two own needs.
+  (let [z (assoc-in whole [:hole :id] "Z")
+        root (assoc whole :needs ["Z" "Z"])
+        start (-> nested-start
+                  (assoc-in [:saved :mission :rows] [z root])
+                  (assoc-in [:saved :mission :want-of "Z"] #{:z}))
+        outer (assoc outer-plan :parent root)
+        one (split/split start outer)
+        inner (-> inner-plan
+                  (assoc :parent (get-in one [:saved :mission :rows 1]))
+                  (assoc-in [:parts 1 :needs] ["X" "X"]))
+        two (split/split one inner)
+        saved (:saved two)]
+    (is (= [true true] (mapv :accepted (:splits two))))
+    (is (= [[] ["Z" "Z"] ["Z" "Z" "X" "X"] ["Z" "Z"]]
+           (mapv :needs (get-in saved [:mission :rows]))))
+    (is (every? names-present? [(:saved start) (:saved one) saved]))
+    (is (= 243/266 (split/belief saved inner)))
+    (is (= 243/532 (parent-prior (split/read-all two) "initial")))
+    (is (= two (edn/read-string (pr-str two))))
+    (is (= (:saved one) (get-in two [:splits 1 :original])))
+    (is (= inner (get-in two [:splits 1 :proposal])))))
