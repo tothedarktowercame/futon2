@@ -26,6 +26,7 @@
     futon2.aif.wm.seat-jobs
     futon2.aif.wm.split-requests
     futon2.aif.wm.plan-typing-choice
+    futon2.aif.wm.plan-split-row
     futon2.aif.wm.plan-next-move
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
