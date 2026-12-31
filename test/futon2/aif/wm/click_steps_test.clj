@@ -273,4 +273,9 @@
             "3 — 3 — 0.0300" "4 — 4 — 0.0400"] (lines start)))
     (is (= ["7 — 0.0700 unchanged" "1 — 0.0100 unchanged" "2 — 0.0200 unchanged"
             "3 — 0.0300 unchanged" "4 — 0.0400 unchanged"] (lines after)))
-    (is (= 7 (count (get-in (first (steps/steps edited)) [:values :beliefs]))))))
+    (is (= 7 (count (get-in (first (steps/steps edited)) [:values :beliefs]))))
+    (testing "an entry missing from the beliefs shifts no other mission's numbers"
+      (let [short-list (update-in edited [:outside-lean-record :beliefs] #(vec (rest %)))]
+        (is (= ["7 — 0.0700 unchanged" "2 — 0.0200 unchanged"
+                "3 — 0.0300 unchanged" "4 — 0.0400 unchanged"]
+               (lines (last (first-three short-list)))))))))

@@ -57,10 +57,14 @@
 (defn- refused? [{:keys [start end]}]
   (or (:refusal start) (:refusal end)))
 
-(defn- shown-missions [beliefs outcome alternatives]
-  (let [chosen (when (= :chosen (:outcome outcome)) (first (:alternative outcome)))
+(defn- shown-missions
+  "Match entries by mission id, so that one missing from the beliefs cannot
+   put another mission's numbers on the page."
+  [names beliefs outcome alternatives]
+  (let [by-id (into {} (map (juxt :id identity)) beliefs)
+        chosen (when (= :chosen (:outcome outcome)) (first (:alternative outcome)))
         targets (map (comp second :pair second) (lowest alternatives))
-        scored (keep #(get beliefs (dec %)) (remove nil? (cons chosen targets)))]
+        scored (keep #(by-id (get names (dec %))) (remove nil? (cons chosen targets)))]
     ;; A refused reading has no numeric score and cannot appear in the five.
     (distinct (concat scored (filter refused? beliefs)))))
 
@@ -82,7 +86,9 @@
                               (decimal q) ".")
                  :else "These are the starting probabilities of falling short of working capability.")
                (when (seq shown)
-                 (str "\n" (str/join "\n" (map (partial start-line common?) shown)))))
+                 (str "\nShown are the chosen mission, if there is one, and those with the lowest scores, each with the benefit it is for"
+                      (when-not common? " and its starting probability") ".\n"
+                      (str/join "\n" (map (partial start-line common?) shown)))))
           [])))
 
 (defn- report-count [reports]
@@ -128,7 +134,7 @@
   (let [calibration (setting run :calibration)]
     (step :update "Beliefs after the reports" "SelectionMissionEvidence.readFor"
           {:beliefs beliefs :calibration calibration}
-          (str "A report of work started can change the probability of falling short.\n"
+          (str "A report that work has started is a sign that the benefit is still pending, not yet reached.\n"
                "The run provisionally assumes that while a benefit is pending, the probability of a report of work started is "
                (decimal calibration) "."
                (when (seq shown) (str "\n" (str/join "\n" (map update-line shown)))))
@@ -138,9 +144,9 @@
   (step part title "SelectionMissionEvidence.readFor" {}
         "This run has no recorded mission readings." [:beliefs]))
 
-(defn- first-steps [run alternatives outcome]
+(defn- first-steps [run names alternatives outcome]
   (if-let [beliefs (get-in run [:outside-lean-record :beliefs])]
-    (let [shown (shown-missions beliefs outcome alternatives)]
+    (let [shown (shown-missions names beliefs outcome alternatives)]
       [(belief beliefs shown) (observation run beliefs shown) (update-step run beliefs shown)])
     [(missing-beliefs :belief "Starting beliefs")
      (missing-beliefs :observation "Reports of work started")
@@ -331,7 +337,7 @@
 (defn- finished [run]
   (let [{:keys [account alternatives stop-g outcome] :as record} (:record run)
         names (mission-names account)
-        [start reports updated] (first-steps run alternatives outcome)
+        [start reports updated] (first-steps run names alternatives outcome)
         initial [start reports]]
     (cond
       (= :over-budget (first (:refusal outcome)))
