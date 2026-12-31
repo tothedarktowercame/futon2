@@ -76,7 +76,10 @@
                (when (and (map? square) (empty? corners) (map? cite))
                  (citation-errors square cite)))))
 
-(defn- verdict-errors [verdict]
+(defn verdict-errors
+  "Check the agreed typing verdict and its fitted entry. Empty means
+   well-formed, independently of whether that entry is eligible."
+  [verdict]
   (if (and (vector? verdict) (= 2 (count verdict)) (= :typing (first verdict)))
     (let [{:keys [fit] :as data} (second verdict)]
       (into (field-errors [] data {:text string? :fit map? :verdict #{:adequate :inadequate}

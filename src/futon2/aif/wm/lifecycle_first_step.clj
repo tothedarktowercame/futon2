@@ -158,12 +158,14 @@
 
 (defn- observation-error
   "LifecycleHole.TypingObservation.ValidFor and LifecycleTurn.JudgeIndependent."
-  [before {:keys [proposal verdict evidence]}]
+  [before {:keys [proposal verdict evidence pattern]}]
   (let [{:keys [author judge hole-id value instrument]} evidence
         provenance (:evidence evidence)
         [_ receipt] (when (vector? provenance) provenance)]
     (cond
       (not (string? proposal)) :invalid-proposal
+      (not (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
+      :invalid-pattern
       (not (#{:adequate :inadequate} verdict)) :invalid-verdict
       (not (independent? evidence))
       :independent-judge-required

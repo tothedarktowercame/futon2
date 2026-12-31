@@ -2,6 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-start-test :as fixture]))
@@ -99,8 +100,29 @@
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
 (def mismatch (assoc pass :value :recorded-mismatch))
-(def accept [:typing {:proposal "proposal" :verdict :adequate :evidence pass}])
-(def decline [:typing {:proposal "proposal" :verdict :inadequate :evidence mismatch}])
+(defn typing-verdict
+  "LifecycleClick.Example.pattern and proposal."
+  [reading statement verdict]
+  [:typing {:text "Name required."
+            :fit {:pattern ["name" "name-v1"] :reading reading :row-id "initial"
+                  :square {:if #{} :however #{:unit} :because #{} :then #{:unit}}
+                  :cite {:unit {:start-byte 0 :end-byte 14}}
+                  :statement statement :fitter "author" :judge "judge" :verdict :fits
+                  :joint {:tension true :ground true :result true}}
+            :receipt "adequacy-review" :verdict verdict}])
+
+(defn expected-observation [statement verdict pattern]
+  {:proposal statement :verdict verdict :pattern pattern
+   :evidence {:hole-id "initial" :cost :low :artifact-revision "hash"
+              :value (if (= verdict :adequate) :passing-witness :recorded-mismatch)
+              :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
+              :author "author" :judge "judge" :evidence [:external-judgment "adequacy-review"]}})
+
+(def accept (typing-verdict (:text (first fixture/fixtures)) "proposal" :adequate))
+(def decline (typing-verdict (:text (first fixture/fixtures)) "proposal" :inadequate))
+(def retry (assoc-in accept [1 :fit :pattern] ["name-alt" "name-v1"]))
+(def positive (expected-observation "proposal" :adequate ["name" "name-v1"]))
+(def negative (expected-observation "proposal" :inadequate ["name" "name-v1"]))
 (def passing [:fill "proposal" pass])
 (def failing [:fill "proposal" mismatch])
 
@@ -129,37 +151,97 @@
   ;; The decimals evaluate typeG and stopG, then normalize exp(-G).
   (doseq [[input link] (map vector fixture/fixtures [[:single "x"] [:set ["y" "z"]] nil])]
     (let [before (:saved (click/resume input nil))
-          one (click/click before accept)
+          judgment (typing-verdict (:text input) "proposal" :adequate)
+          one (click/click before judgment)
           two (click/click (:saved one) passing)
           statement {:kind :typed :statement "proposal"}
-          crumb (expected-typing input (second accept) 9/10 statement)]
+          crumb (expected-typing input positive 9/10 statement)]
       (is (= (expected-state input link {:kind :untyped} 1/2 []) before))
       (is (= (expected-state input link statement 1/2 [crumb]) (:saved one)))
       (is (= (expected-state input link {:kind :filled :statement "proposal"} 9/10
                              [crumb [:fill "proposal" pass 1/2 9/10]]) (:saved two)))
+      (when (nil? link)
+        (is (= :name-benefit (second (start/starting-hole input)))))
       (is (= 1/2 (click/typing-belief before "initial")))
       (is (= 9/10 (click/typing-belief (:saved one) "initial")
              (click/typing-belief (:saved two) "initial")))
       (is (= [false true] (mapv (comp click/delivered :saved) [one two])))
       (assert-decision (:decision one) typing 1.6468388133737677 0.7429219750045885 0.2570780249954116)
       (assert-decision (:decision two) fill 1.6468388133737677 0.7429219750045885 0.2570780249954116)
-      (is (= {:valid? true :failures #{}} (click/check before accept one)
+      (is (= {:valid? true :failures #{}} (click/check before judgment one)
              (click/check (:saved one) passing two))))))
+
+(deftest exhausted-and-reopened
+  ;; exhausted, reopened, clickPattern and refusedTyping.
+  (let [a (:saved (click/click fresh decline))
+        again (click/click a accept)
+        rejected [:rejected typing accept]
+        trail (conj (:trail a) rejected)
+        entry (get-in accept [1 :fit])
+        alternative (get-in retry [1 :fit])]
+    (is (= typing (get-in again [:decision :selected])))
+    (is (= (assoc a :trail trail) (:saved again)))
+    (is (= [(second (first (:trail a)))] (click/judgments trail)))
+    (is (true? (fit/no-eligible? (:mission a) "Name required." (click/judgments trail) [entry])))
+    (is (false? (fit/no-eligible? (:mission a) "Name required." (click/judgments trail) [alternative entry])))
+    (is (= #{:fresh} (:failed (fit/eligibility (:mission a) "Name required." (click/judgments trail) entry))))
+    (let [reopened (:saved (click/click (:saved again) retry))]
+      (is (= ["name-alt" "name-v1"] (get-in reopened [:trail 2 1 :observation :pattern])))
+      (is (= :typed (get-in reopened [:mission :rows 0 :hole :typing :kind])))
+      (is (= 2 (count (click/judgments (:trail reopened))))))))
+
+(deftest refusal-bound
+  ;; Refusals, afterRefusal and refusalBound. Repeated attempts are rejected
+  ;; entries, so they cannot increase the number of judged refusals.
+  (let [verdicts [decline (assoc-in decline [1 :fit :pattern] ["name-alt" "name-v1"])
+                  (assoc-in decline [1 :fit :pattern] ["name" "name-v2"])]
+        catalogue (mapv #(get-in % [1 :fit]) verdicts)
+        states (reductions #(-> (click/click %1 %2) :saved) fresh (concat verdicts verdicts))]
+    (doseq [[saved expected] (map vector states [[#{} #{} #{}] [#{:fresh} #{} #{}]
+                                                  [#{:fresh} #{:fresh} #{}] [#{:fresh} #{:fresh} #{:fresh}]])]
+      (is (= expected (mapv #(:failed (fit/eligibility (:mission saved) "Name required."
+                                                       (click/judgments (:trail saved)) %)) catalogue))))
+    (let [last-state (last states)
+          judgments (click/judgments (:trail last-state))]
+      (is (= [1/10 1/10 1/10] (mapv :posterior-adequate judgments)))
+      (is (= [:typing :typing :typing :rejected :rejected :rejected]
+             (mapv first (:trail last-state))))
+      (is (= (:mission fresh) (:mission last-state)))
+      (is (true? (fit/no-eligible? (:mission last-state) "Name required." judgments catalogue))))))
+
+(deftest blocked-second-and-other-row
+  ;; blockedSecond and sharedGoal. The pending row has the same sole goal.
+  (let [other (assoc-in (get-in fresh [:mission :rows 0]) [:hole :id] "other")
+        two (-> fresh (update-in [:mission :rows] conj other)
+                (assoc-in [:mission :want-of "other"] #{:unit}))
+        blocked (assoc-in two [:mission :rows 0 :hole :typing] {:kind :filled :statement "checked"})
+        other-verdict (assoc-in accept [1 :fit :row-id] "other")
+        result (click/click blocked other-verdict)]
+    (is (= [[:type-hole "other"] :stop] (click/actions blocked)))
+    (is (= [:type-hole "other"] (get-in result [:decision :selected])))
+    (is (= (assoc blocked :trail [[:rejected [:type-hole "other"] other-verdict]]) (:saved result)))
+    (is (false? (click/delivered (:saved result))))
+    (is (= #{:goal-outstanding :outstanding}
+           (:failed (fit/eligibility (:mission blocked) "Name required." [] (get-in other-verdict [1 :fit])))))
+    (is (= #{} (:failed (fit/eligibility (:mission two) "Name required." [] (get-in other-verdict [1 :fit])))))
+    (is (= (assoc two :trail [[:rejected typing other-verdict]]) (:saved (click/click two other-verdict))))
+    (is (= [] (click/judgments (:trail (:saved result)))))))
 
 (deftest run-rejected
   ;; run_rejected. A valid inadequate typing is a typing entry.
   (let [a (:saved (click/click fresh decline))
-        b (:saved (click/click a accept))
+        b (:saved (click/click a retry))
         c (:saved (click/click b passing))
         input (first fixture/fixtures)
-        negative (expected-typing input (second decline) 1/10 {:kind :untyped})
-        positive (expected-typing input (second accept) 9/10 {:kind :typed :statement "proposal"})]
-    (is (= (assoc fresh :trail [negative]) a))
+        refused (expected-typing input negative 1/10 {:kind :untyped})
+        accepted (expected-typing input (expected-observation "proposal" :adequate ["name-alt" "name-v1"])
+                                  9/10 {:kind :typed :statement "proposal"})]
+    (is (= (assoc fresh :trail [refused]) a))
     (is (= 1/10 (click/typing-belief a "initial")))
     (is (= 9/10 (click/typing-belief b "initial")))
     (is (= 1/2 (click/typing-belief c "other")))
     (is (= typing (:selected (click/choose a))))
-    (is (= [negative positive [:fill "proposal" pass 1/2 9/10]] (:trail c)))
+    (is (= [refused accepted [:fill "proposal" pass 1/2 9/10]] (:trail c)))
     (is (click/delivered c))))
 
 (deftest mismatch-keeps-typing
@@ -174,7 +256,7 @@
   ;; .18 log(27/40) + .82 log(123/10) - .9 log(.9) - .1 log(.1).
   (let [one (:saved (click/click fresh accept))
         failed (:saved (click/click one failing))
-        crumb (expected-typing (first fixture/fixtures) (second accept) 9/10
+        crumb (expected-typing (first fixture/fixtures) positive 9/10
                                {:kind :typed :statement "proposal"})]
     (is (= (expected-state (first fixture/fixtures) [:single "x"] {:kind :typed :statement "proposal"}
                            1/10 [crumb [:fill "proposal" mismatch 1/2 1/10]]) failed))
@@ -198,14 +280,12 @@
                  [:instrument (assoc (:instrument pass) :reliability 1)]
                  [:hole-id "other"]]]
     (doseq [[key value] changes]
-      (let [bad-type (assoc-in accept [1 :evidence key] value)
-            bad-fill (assoc-in passing [2 key] value)]
-        (is (= (assoc fresh :trail [[:rejected typing bad-type]])
-               (:saved (click/click fresh bad-type))))
+      (let [bad-fill (assoc-in passing [2 key] value)]
         (is (= (update-in one [:trail] conj [:rejected fill bad-fill])
                (:saved (click/click one bad-fill))))))
-    (doseq [[before action verdict] [[fresh typing (assoc-in accept [1 :evidence :value] :recorded-mismatch)]
-                                     [fresh typing (assoc-in decline [1 :evidence :value] :passing-witness)]
+    (doseq [[before action verdict] [[fresh typing (assoc-in accept [1 :fit :judge] "author")]
+                                     [fresh typing (assoc-in accept [1 :fit :verdict] :does-not)]
+                                     [fresh typing (assoc-in accept [1 :fit :cite :unit :end-byte] 15)]
                                      [fresh typing passing] [fresh typing :nothing]
                                      [one fill [:fill "other" pass]] [one fill accept] [one fill :nothing]
                                      [one typing accept] [fresh fill passing]
@@ -219,7 +299,9 @@
         (is (= (update-in unavailable [:trail] conj [:rejected action verdict])
                (click/apply unavailable action verdict)))))
     (doseq [bad [nil [] :empty [:typing {}] [:fill "proposal"] [:fill "proposal" (dissoc pass :judge)]
-                 (update-in accept [1 :evidence] dissoc :instrument)
+                 [:typing {:proposal "proposal" :verdict :adequate :evidence pass}]
+                 (update-in accept [1 :fit] dissoc :pattern)
+                 (update-in accept [1 :fit :cite] dissoc :unit)
                  (assoc-in accept [1 :verdict] :unknown) (assoc-in passing [2 :value] :unknown)]]
       (is (= {:error :invalid-verdict :saved one} (click/click one bad) (click/apply one fill bad))))))
 

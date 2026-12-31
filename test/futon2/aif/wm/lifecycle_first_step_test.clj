@@ -7,7 +7,7 @@
 
 ;; LifecycleFirstStep.exampleVerdict and LifecycleTurn.Examples.obs.
 (def adequate
-  {:proposal "proposal" :verdict :adequate
+  {:proposal "proposal" :verdict :adequate :pattern ["proposal" "proposal-v1"]
    :evidence {:hole-id "initial" :value :passing-witness :cost :low
               :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
               :artifact-revision "commit" :author "author" :judge "judge"
@@ -86,6 +86,9 @@
   ;; LifecycleHole.TypingBreadcrumb.Valid, TypingObservation.ValidFor and JudgeIndependent.
   (let [input (first fixture/fixtures)
         state (start/start input)]
+    (doseq [bad [(dissoc adequate :pattern) (assoc adequate :pattern nil)
+                 (assoc adequate :pattern ["proposal"]) (assoc adequate :pattern ["proposal" 1])]]
+      (is (= {:refusal :invalid-pattern} (step/record input state bad))))
     (doseq [[key value error] [[:judge "author" :independent-judge-required]
                                [:evidence :author-assertion :independent-judge-required]
                                [:hole-id "another" :wrong-hole]

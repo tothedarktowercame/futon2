@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as observations]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
@@ -102,7 +103,7 @@
    :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
-(def v1 [:typing {:proposal q :verdict :adequate :evidence evidence}])
+(def v1 (local/typing-verdict reading q :adequate))
 (def v2 [:fill q evidence])
 (def before-hole
   {:id "initial" :place {:reading reading :span [0 0]}
@@ -110,7 +111,7 @@
 (def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
 (def typed
   {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
-   :trail [[:typing {:before before-hole :observation (second v1)
+   :trail [[:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
                      :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
 (def filled
