@@ -1,7 +1,9 @@
 (ns futon2.aif.wm.lifecycle-click
   "LifecycleClick. Saved carries a mission and its ordered trail as EDN.
    This namespace runs a single in-memory decision and has no writer."
+  (:refer-clojure :exclude [apply update])
   (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
 
@@ -107,3 +109,126 @@
         (set? selected) (assoc decision :selected (first (filter selected (:actions model)))
                                :tied selected :tie-order :build-row-order)
         :else decision))))
+
+(defn typing-belief
+  "LifecycleClick.typingBelief. Use the newest typing for this hole only."
+  [saved id]
+  (or (some (fn [[kind crumb]]
+              (when (and (= :typing kind) (= id (get-in crumb [:before :id])))
+                (:posterior-adequate crumb)))
+            (rseq (:trail saved)))
+      (:adequacy step/provisional)))
+
+(defn update
+  "LifecycleClick.update and marginal. Exact binary Bayes using the
+   provisional instrument and the unclamped claim prior."
+  [b value]
+  (let [k (step/instrument-likelihood (:instrument step/provisional) :holds value)
+        yes (* k b)
+        total (+ yes (* (- 1 k) (- 1 b)))]
+    (if (zero? total) 0 (/ yes total))))
+
+(defn- observation?
+  "LifecycleTurn.HoleObservation and EvidenceProvenance. Check the carrier
+   here. Independence, the named hole and the instrument are judged later."
+  [{:keys [hole-id instrument value cost artifact-revision author judge evidence] :as o}]
+  (and (map? o)
+       (= #{:hole-id :instrument :value :cost :artifact-revision :author :judge :evidence}
+          (set (keys o)))
+       (every? string? [hole-id artifact-revision author judge])
+       (#{:passing-witness :recorded-mismatch} value)
+       (contains? (:cost step/provisional) cost)
+       (map? instrument)
+       (= #{:modality :revision :code-hash :reliability} (set (keys instrument)))
+       (every? string? ((juxt :modality :revision :code-hash) instrument))
+       (or (ratio? (:reliability instrument)) (integer? (:reliability instrument)))
+       (< (:adequacy step/provisional) (:reliability instrument))
+       (<= (:reliability instrument) 1)
+       (or (= :author-assertion evidence)
+           (and (vector? evidence) (= 2 (count evidence))
+                (#{:independent-replay :external-judgment} (first evidence))
+                (string? (second evidence))))))
+
+(defn verdict?
+  "LifecycleClick.Verdict. A malformed input is distinct from a rejected receipt."
+  [v]
+  (or (= :nothing v)
+      (and (vector? v)
+           (case (first v)
+             :typing (let [o (second v)]
+                       (and (= 2 (count v)) (map? o)
+                            (= #{:proposal :verdict :evidence} (set (keys o)))
+                            (string? (:proposal o))
+                            (#{:adequate :inadequate} (:verdict o))
+                            (observation? (:evidence o))))
+             :fill (and (= 3 (count v)) (string? (second v)) (observation? (nth v 2)))
+             false))))
+
+(defn write
+  "LifecycleClick.write and Entry. Replace matching rows and append exactly
+   one entry, preserving the roster, goals and earlier trail."
+  [saved row entry]
+  (let [id (get-in row [:hole :id])]
+    (-> saved
+        (update-in [:mission :rows] (fn [rows]
+                                      (mapv #(if (= id (get-in % [:hole :id])) row %) rows)))
+        (update-in [:trail] conj entry))))
+
+(defn- type-row [saved row observation]
+  (when (step/can-work? (get-in saved [:mission :rows]) row)
+    (let [crumb (step/entry (:hole row) observation)]
+      (when-not (:refusal crumb)
+        (write saved (assoc row :hole (:after crumb)) [:typing crumb])))))
+
+(defn- fill-row [saved row id statement evidence]
+  (when (and (can-fill? (get-in saved [:mission :rows]) row id)
+             (= statement (get-in row [:hole :typing :statement]))
+             (= id (:hole-id evidence))
+             (step/independent? evidence)
+             (= (:instrument step/provisional) (:instrument evidence)))
+    (let [b (prior saved [:attempt-fill id])
+          posterior (update b (:value evidence))
+          next-row (cond-> (assoc row :belief posterior)
+                     (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))]
+      (write saved next-row [:fill statement evidence b posterior]))))
+
+(defn apply
+  "LifecycleClick.apply, typeClick and fillClick. A valid but inapplicable
+   verdict appends a rejection. A malformed input leaves even the trail intact."
+  [saved action verdict]
+  (cond
+    (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
+    (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
+    :else
+    (let [[kind id] (when (vector? action) action)
+          row (find-row saved id)
+          result (when (and row (vector? verdict))
+                   (cond
+                     (and (= :type-hole kind) (= :typing (first verdict)))
+                     (type-row saved row (second verdict))
+                     (and (= :attempt-fill kind) (= :fill (first verdict)))
+                     (fill-row saved row id (second verdict) (nth verdict 2))))]
+      (or result (update-in saved [:trail] conj [:rejected action verdict])))))
+
+(defn click
+  "LifecycleClick.click and click_total. The decision only sees Saved."
+  [saved verdict]
+  (if-not (verdict? verdict)
+    {:error :invalid-verdict :saved saved}
+    (let [decision (choose saved)]
+      (if (:build-error decision)
+        decision
+        {:decision decision :saved (apply saved (:selected decision) verdict)}))))
+
+(defn check
+  "Rebuild the decision and the next Saved from the original pair and
+   verdict. Verify the engine's stored certificate for a scored decision."
+  [saved verdict result]
+  (let [expected (click saved verdict)
+        failures (into #{} (filter #(not= (get result %) (get expected %)))
+                       (set (concat (keys result) (keys expected))))
+        trial-record (get-in result [:decision :trial])]
+    {:valid? (and (empty? failures) (contains? expected :decision)
+                  (or (= :done (get-in expected [:decision :selected]))
+                      (= :valid (:run (engine/check-record trial-record)))))
+     :failures failures}))

@@ -149,16 +149,23 @@
                     (= :valid (:run (engine/check-record (:trial result)))))]
     {:valid? valid? :failures failures}))
 
+(defn independent?
+  "LifecycleTurn.JudgeIndependent on a well-formed observation."
+  [{:keys [author judge evidence]}]
+  (and (not= author judge)
+       (vector? evidence)
+       (#{:independent-replay :external-judgment} (first evidence))))
+
 (defn- observation-error
   "LifecycleHole.TypingObservation.ValidFor and LifecycleTurn.JudgeIndependent."
   [before {:keys [proposal verdict evidence]}]
   (let [{:keys [author judge hole-id value instrument]} evidence
         provenance (:evidence evidence)
-        [origin receipt] (when (vector? provenance) provenance)]
+        [_ receipt] (when (vector? provenance) provenance)]
     (cond
       (not (string? proposal)) :invalid-proposal
       (not (#{:adequate :inadequate} verdict)) :invalid-verdict
-      (or (= author judge) (not (#{:independent-replay :external-judgment} origin)))
+      (not (independent? evidence))
       :independent-judge-required
       (not (and (= 2 (count provenance)) (string? author) (string? judge) (string? receipt)
                 (string? (:artifact-revision evidence)) (contains? (:cost provisional) (:cost evidence))))
@@ -188,7 +195,8 @@
 
 (defn record
   "LifecycleFirstStep.record, strict, typed_then and rejected_then.
-   Only a fresh start can take this step. Return plain data with one breadcrumb."
+   Only a fresh start can take this step. Return :state and :breadcrumbs.
+   LifecycleClick.Saved carries :mission and :trail between clicks."
   [input state observation]
   (if (or (:refusal state) (not= state (start/start input)))
     {:refusal :not-fresh-start}
