@@ -79,8 +79,10 @@
   [{:keys [parent proposer assembly review parts text fit] :as p}]
   (and (map? p) (= #{:parent :proposer :assembly :review :parts :text :fit} (set (keys p)))
        (row? parent) (string? proposer) (string? assembly) (string? text)
+       ;; Proposal.fit is a FittedPattern × Verdict, independent of VerdictOn.fit.
        (or (nil? fit) (and (vector? fit) (= 2 (count fit))
-                           (click/verdict? [:fit [[(first fit) assembly (second fit)]]])))
+                           (click/fitted? (first fit))
+                           (#{:fits :does-not :could-not-say} (second fit))))
        (or (nil? review) (vote? review))
        (sequential? parts) (every? part? parts)))
 

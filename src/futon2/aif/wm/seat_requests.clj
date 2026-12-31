@@ -8,9 +8,9 @@
    before asking a judge.
 
    The separate fitRow functions implement LifecycleClick.VerdictOn.fit
-   and noneFits at dd1120b2f7. They only construct requests and read replies.
+   and noneFits at f081619236. They only construct requests and read replies.
    The separate adequacy question reads the two cases of TypingVerdict at
-   the same pin. Lean does not specify how a question reaches a seat."
+   dd1120b2f7. Lean does not specify how a question reaches a seat."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
@@ -419,7 +419,7 @@
                   ":tension, is there a tension here between the facts under IF and HOWEVER? "
                   ":ground, do the facts under BECAUSE explain that tension? "
                   ":result, does THEN follow here from those three parts?\n"
-                  "Say :fits only if all three are true.\n"
+                  ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n"
                   ":receipt the path of your note, a string")))))
 
 (defn adequacy-request
@@ -470,26 +470,24 @@
              :judge (:agent-id exchange) :exchange exchange})))
 
 (defn read-fit-judgment
-  "Read only the fit verdict and its three joint judgments. LifecycleClick's
-   eligibility needs JointFit, but its saved FitNote does not hold the three
-   answers, so a positive verdict that denies one of them is refused here."
+  "Keep the judge's verdict, words and three answers as given. Even when
+   they disagree, only LifecycleClick.FitReply.read interprets the verdict."
   [request reply]
   (let [response (read-reply request reply)
         {:keys [report refusal] :as checked}
-        (checked-report request response #{:text-sha256 :verdict :joint :receipt})
+        (checked-report request response #{:text-sha256 :verdict :joint :words :receipt})
         joint (:joint report)]
     (cond
       refusal checked
       (not (#{:fits :does-not :could-not-say} (:verdict report))) (assoc checked :refusal :invalid-verdict)
       (not (written? (:receipt report))) (assoc checked :refusal :blank-receipt)
+      (not (written? (:words report))) (assoc checked :refusal :blank-words)
       (not (map? joint)) (assoc checked :refusal :unreadable)
       :else (if-let [error (field-error joint #{:tension :ground :result})]
               (merge checked error)
-              (cond
-                (not-every? boolean? (vals joint)) (assoc checked :refusal :invalid-joint)
-                (and (= :fits (:verdict report)) (not-every? true? (vals joint)))
-                (assoc checked :refusal :contradictory-judgment)
-                :else (assoc checked :kind :fit-judgment))))))
+              (if (every? boolean? (vals joint))
+                (assoc checked :kind :fit-judgment)
+                (assoc checked :refusal :invalid-joint))))))
 
 (defn- judgment-error [fits position judgment]
   (let [{:keys [request agent-id]} (:exchange judgment)]
@@ -503,11 +501,12 @@
 (defn- fitted-answer [fits proposal judgment]
   (let [fitter (:exchange fits)
         judge (:exchange judgment)
+        {:keys [joint words verdict]} (:report judgment)
         fitted (merge (dissoc proposal :statement)
                       (select-keys (:request fitter) [:reading :row-id])
                       {:fitter (:agent-id fitter) :judge (:agent-id judge)
-                       :joint (get-in judgment [:report :joint])})]
-    [fitted (:statement proposal) (get-in judgment [:report :verdict])]))
+                       :joint joint})]
+    [fitted (:statement proposal) (assoc joint :words words :said verdict)]))
 
 (defn fits-answer
   "Return the whole fitRow answer and its exchanges, or a refusal with the

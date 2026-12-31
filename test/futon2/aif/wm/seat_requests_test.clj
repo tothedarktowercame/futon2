@@ -188,7 +188,8 @@
   (assoc first-proposal :pattern-id "other" :statement "Put the jobs in a queue."))
 (def ^:private batch {:text-sha256 "hash" :fits [first-proposal second-proposal]})
 (def ^:private fit-judgment
-  {:text-sha256 "hash" :verdict :fits :joint (:joint example/pattern) :receipt example/receipt})
+  {:text-sha256 "hash" :verdict :fits :joint (:joint example/pattern)
+   :words "The passages address the question." :receipt example/receipt})
 
 (defn- read-batch [report]
   (seats/read-fits batch-request (job "writer" report)))
@@ -247,9 +248,11 @@
         result (seats/fits-answer fits [first-answer second-answer])
         ;; VerdictOn.fit holds the statement and verdict beside the pattern.
         fitted (dissoc example/pattern :verdict :statement)
-        other (assoc fitted :pattern ["other" "other-v1"] :judge "other-reader")]
-    (is (= [:fit [[fitted example/statement :fits]
-                  [other (:statement second-proposal) :does-not]]]
+        other (assoc fitted :pattern ["other" "other-v1"] :judge "other-reader")
+        reply {:tension true :ground true :result true
+               :words "The passages address the question." :said :fits}]
+    (is (= [:fit [[fitted example/statement reply]
+                  [other (:statement second-proposal) (assoc reply :said :does-not)]]]
            (:answer result)))
     (is (= {:fit (update (:exchange fits) :request dissoc :catalogue)
             :judges [(:exchange first-answer) (:exchange second-answer)]}
@@ -258,7 +261,7 @@
     (is (not (contains? (get-in result [:record :fit :request]) :catalogue)))
     (is (= :could-not-say
            (get-in (seats/fits-answer fits [first-answer (judge-fit fits 1 "reader" :could-not-say)])
-                   [:answer 1 1 2])))))
+                   [:answer 1 1 2 :said])))))
 
 (deftest one-fit-and-repeated-fits
   (let [one (read-batch (assoc batch :fits [first-proposal]))
@@ -326,10 +329,11 @@
     (doseq [phrase ["A press is needed." "Jobs clash." "Only one job can run at a time."
                     "Arrange separate slots." "Press busy." example/statement
                     "Another question will ask" ":tension" ":ground" ":result" ":receipt"
+                    ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it"
                     "Send no bell or whistle."]]
       (is (str/includes? prompt phrase) phrase))
     (doseq [phrase ["writer" "Not in the prompt." (:statement second-proposal)
-                    ":adequacy" "Is the statement adequate?"]]
+                    ":adequacy" "Is the statement adequate?" "Say :fits only if all three are true."]]
       (is (not (str/includes? prompt phrase)) phrase))
     (is (not (contains? request :catalogue)))))
 
@@ -386,6 +390,14 @@
                              [:unknown-key (assoc-in fit-judgment [:joint :extra] true)]
                              [:blank-receipt (assoc fit-judgment :receipt " ")]]]
       (is (= reason (:refusal (seats/read-fit-judgment question (job "reader" report))))))))
+
+(deftest fit-words-are-required-and-nonblank
+  (let [question (seats/fit-judge-request (read-batch batch) 0 "reader")
+        read-answer #(seats/read-fit-judgment question (job "reader" %))]
+    (is (= {:refusal :missing-key :key :words}
+           (select-keys (read-answer (dissoc fit-judgment :words)) [:refusal :key])))
+    (doseq [words ["" " \t\n" nil 42 [:words]]]
+      (is (= :blank-words (:refusal (read-answer (assoc fit-judgment :words words))))))))
 
 (def ^:private text-hash (host/sha256 (.getBytes ^String example/text StandardCharsets/UTF_8)))
 

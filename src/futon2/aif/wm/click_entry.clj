@@ -329,12 +329,17 @@
 
 (defn click!
   "Run one click and return the ending also written to ending.edn.
-   Missing arguments and a repeated seat are refused before any I/O."
+   Missing arguments, a seat with no name and a repeated seat are refused
+   before any I/O. LifecycleClick's invalidFitJudge (25f9208733) rejects an
+   unnamed fit judge, and the same bad answer could use up every move."
   [{:keys [root fitter judge worker work-judge] :as options}]
   (if-let [missing (some #(when (nil? (get options %)) %) [:root :paths :fitter :judge :worker :work-judge])]
     {:kind :refused :refusal :missing-argument :key missing}
-    (if (or (= fitter judge) (= worker work-judge))
-      {:kind :refused :refusal :same-seat}
+    (if-let [reason (cond
+                      (not-every? #(and (string? %) (not (str/blank? %)))
+                                  [fitter judge worker work-judge]) :unnamed-seat
+                      (or (= fitter judge) (= worker work-judge)) :same-seat)]
+      {:kind :refused :refusal reason}
       (let [dir (new-directory root)
             phase (volatile! :read-store)
             ties (volatile! 0)]

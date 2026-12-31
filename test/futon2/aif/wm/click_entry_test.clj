@@ -60,7 +60,7 @@
               (reply "writer" {:text-sha256 hash :fits (vec proposals)}))
         judgments (mapv (fn [n vote]
                           (let [report (merge @#'replies/fit-judgment
-                                              (when (map? response) (select-keys response [:joint]))
+                                              (when (map? response) (select-keys response [:joint :words]))
                                               {:text-sha256 hash :verdict vote})
                                 result (reply "reader" report)]
                             (assoc (case vote
@@ -78,7 +78,10 @@
     (fn [[method path payload]]
       (if (= "POST" method)
         (let [result (cond
-                       (= "writer" (:agent-id payload)) (do (reset! id 0) fit)
+                       (= "writer" (:agent-id payload))
+                       (if (and (:none-on-repeat response) (pos? @id))
+                         (reply "writer" {:text-sha256 hash :none-fits "Nothing else fits."})
+                         (do (reset! id 0) fit))
                        (str/includes? (:prompt payload) "Is the statement adequate?") (review (:agent-id payload))
                        :else (nth judgments (dec (swap! id inc))))
               job-id (:job-id result)]
@@ -220,7 +223,8 @@
             record (move-file ending 1 "record.edn")]
         (is (= :planned-length (:kind ending)))
         (is (= (:after record) state))
-        (is (= [[:fitted (lifecycle/note (get-in record [:verdict 1 0 0]) example/statement) :does-not]] (:trail state)))
+        (let [[pattern statement reply] (get-in record [:verdict 1 0])]
+          (is (= [[:fitted (lifecycle/note pattern statement reply) :does-not]] (:trail state))))
         (is (= :untyped (get-in state [:mission :rows 0 :hole :typing :kind])))
         (entry/click! options)
         (is (= 4 (count (posts calls))))
@@ -302,6 +306,9 @@
           (doseq [key [:root :paths :fitter :judge :worker :work-judge]]
             (is (= {:kind :refused :refusal :missing-argument :key key}
                    (entry/click! (dissoc options key)))))
+          (doseq [key [:fitter :judge :worker :work-judge]
+                  name ["" " \t"]]
+            (is (= {:kind :refused :refusal :unnamed-seat} (entry/click! (assoc options key name)))))
           (is (= :same-seat (:refusal (entry/click! (assoc options :judge "writer")))))
           (is (= :same-seat (:refusal (entry/click! (assoc options :work-judge "worker")))))
           (is (= 0 @read-store))
@@ -787,14 +794,75 @@
     (is (str/includes? page "The first choice was tied, taken in listed order: z, b, a."))))
 
 (deftest a-fit-that-denies-its-own-grounds-is-never-typed
-  ;; EligibleIndex needs JointFit. The saved note drops the judge's three answers.
-  (doseq [part [:tension :ground :result]]
-    (with-click {:joint (assoc {:tension true :ground true :result true} part false)}
-      (fn [{:keys [options]}]
-        (let [ending (entry/click! (dissoc options :length))]
-          (is (= [:no-verdict :contradictory-judgment] ((juxt :kind :refusal) ending)))
-          (is (= [{:fit "job-writer" :judges ["job-reader-0"]}] (:jobs ending)))
-          (is (not (.exists (saved-dir options)))))))))
+  ;; LifecycleClick.Example.denied and deniedThen. Put the judgment on
+  ;; disk before checking which actions and questions the next click gets.
+  (doseq [[part question] [[:tension "is there a tension here"]
+                           [:ground "do the grounds explain it"]
+                           [:result "does THEN follow"]]]
+    (let [joint (assoc {:tension true :ground true :result true} part false)
+          words "The evidence stops here.\nThe last step is not established."
+          reply (assoc joint :said :fits :words words)]
+      (with-click {:joint joint :words words :none-on-repeat true}
+        (fn [{:keys [options calls]}]
+          (let [ending (entry/click! options)
+                move (move-file ending 1 "record.edn")
+                state (:after move)
+                note (get-in state [:trail 0 1])
+                view (:view (read-edn ending "decision.edn"))
+                row (get-in state [:mission :rows 0])
+                actions (lifecycle/actions view state)]
+            (is (= :planned-length (:kind ending)))
+            (is (:valid? (read-edn ending "run-check.edn")))
+            (is (= [{:fit "job-writer" :judges ["job-reader-0"]}] (:jobs ending)))
+            (is (= [[:fitted (lifecycle/note (get-in move [:verdict 1 0 0]) example/statement reply)
+                     :does-not]] (:trail state)))
+            (is (= reply (:judgment note)))
+            (is (= :untyped (get-in row [:hole :typing :kind])))
+            (is (= {"a" state} (saved options)
+                   (:saved (#'disk/read-in-second-jvm (saved-dir options)))))
+            (is (= ["press-v1"] (lifecycle/refused "initial" (:text-hash view) state)))
+            (is (empty? (lifecycle/fits-in-hand view state row)))
+            (is (not-any? #(= (:pattern note) (get % 2)) actions))
+            (is (= [:fit-row "initial"] (:action (move-file ending 1 "next.edn"))))
+            (says? ending "Pattern press was judged not to fit."
+                   (str "The judge's reason: " words)
+                   (str "The judge said it fits, but answered no to: " question ". It counts as not fitting."))
+            (let [next (entry/click! options)
+                  prompt (get-in (last (posts calls)) [2 :prompt])]
+              (is (= [:fit-row "initial"] (:action (read-edn next "decision.edn"))))
+              (is (= ["writer" "reader" "writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+              (is (str/includes? prompt "Already answered for this row and text: press\n"))
+              (is (= #{"press-v1"} (get-in (move-file next 1 "seats.edn")
+                                           [:record :fit :request :answered-hashes]))))))))))
+
+(deftest page-keeps-the-words-and-reports-both-directions-of-disagreement
+  (let [words "  \"象\" is the reason.\nA second line.  "
+        note {:pattern ["press" "v1"]}
+        judgment (assoc lifecycle/fit-yes :words words)
+        entries [[:fitted (assoc note :judgment (assoc judgment :said :does-not)) :does-not]
+                 [:fitted (assoc note :judgment (assoc judgment :said :could-not-say)) :could-not-say]
+                 [:fitted (assoc note :judgment (assoc lifecycle/fit-yes :tension false :ground false :result false))
+                  :does-not]
+                 [:rejected [:fit-row "initial"] :invalid-fit-judge [:fit (assoc note :judgment judgment) :fits]]]
+        record {:action [:fit-row "initial"] :before {:trail []} :after {:trail entries}}
+        page (ending/page {:kind :planned-length :length 1 :action [:fit-row "initial"]}
+                          nil [{:record record :saved? true}])]
+    (is (str/includes? page (str "The judge's reason: " words "\nThe judge answered yes to all three questions, but said that it does not fit.")))
+    (is (str/includes? page "The judge answered yes to all three questions, but could not say whether it fits."))
+    (is (str/includes? page "The judge said it fits, but answered no to: is there a tension here; do the grounds explain it; does THEN follow. It counts as not fitting."))
+    (is (str/includes? page (str "the judge of the fit was not named, or was the seat that proposed it.\nThe judge's reason: " words)))
+    (is (= 3 (count (re-seq #"The judge's reason: " page))))))
+
+(deftest a-denial-by-an-invalid-judge-counts-for-nothing-on-the-page
+  ;; invalidFitJudge: the reply is kept, but it is no judgment of the pattern.
+  (let [judgment (assoc lifecycle/fit-yes :ground false)
+        entry [:rejected [:fit-row "initial"] :invalid-fit-judge
+               [:fit {:pattern ["press" "v1"] :judgment judgment} :does-not]]
+        page (ending/page {:kind :planned-length :length 1 :action [:fit-row "initial"]} nil
+                          [{:record {:action [:fit-row "initial"] :before {:trail []} :after {:trail [entry]}}
+                            :saved? true}])]
+    (is (str/includes? page "answered no to: do the grounds explain it."))
+    (is (not (str/includes? page "It counts as not fitting")))))
 
 (deftest failed-second-judge-keeps-every-exchange-without-saving
   (with-click {:votes [:fits :failed]}
@@ -826,8 +894,8 @@
 (deftest every-refusal-and-unsure-fit-is-readable
   (let [reasons [:wrong-action :outside-library :no-usable-pattern :wrong-row
                  :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit
-                 :invalid-judge]
-        trail (into [[:fitted {:pattern ["press" "v1"]} :could-not-say]]
+                 :invalid-fit-judge]
+        trail (into [[:fitted {:pattern ["press" "v1"] :judgment (assoc lifecycle/fit-yes :said :could-not-say)} :could-not-say]]
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
                     (conj reasons :future-reason))
         record {:action [:fit-row "initial"] :before {:trail []} :after {:trail trail}}

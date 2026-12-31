@@ -414,6 +414,7 @@
                (assoc-in plan [:parts 0 :share] 0.1)
                (dissoc plan :text) (dissoc plan :fit)
                (assoc-in plan [:fit 0 :verdict] :fits)
+               (assoc-in plan [:fit 1] click/fit-yes)
                (update-in plan [:parts 0] dissoc :built)
                (assoc-in plan [:parts 0 :built] ["q" {}])
                (assoc-in plan [:parts 0 :built] (pass a))
@@ -464,7 +465,7 @@
         note (click/note p "statement")
         cited (click/citation p)
         rejected (click/apply view (:saved initial) [:fit-row "asked"]
-                              [:fit [[p "statement" :fits]]])]
+                              [:fit [[p "statement" click/fit-yes]]])]
     (is (= ["asked" "initial"] (split/mentioned (peek (:trail rejected)))))
     (is (= ["initial" "asked" "initial"] (split/used (assoc initial :saved rejected))))
     (doseq [[entry expected] [[[:fitted note :fits] ["initial"]]
