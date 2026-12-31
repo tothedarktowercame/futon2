@@ -12,18 +12,27 @@
            [java.nio ByteBuffer]
            [java.nio.charset CharacterCodingException StandardCharsets]))
 
+(defn- codes [benefits]
+  (case (first (when (vector? benefits) benefits))
+    :single [(second benefits)]
+    :set (second benefits)
+    []))
+
 (defn- purpose
-  "LifecycleStart.StartInput.benefits in words."
-  [benefits]
+  "LifecycleStart.StartInput.benefits in words. The titles are outside Lean."
+  [benefits titles]
   (if (= :none benefits)
     "The mission names no benefit.\n"
-    (let [[kind names] benefits]
-      (str "The benefit it is for: "
-           (if (= :single kind) names (str/join "; " names)) "\n"))))
+    (str "The benefit it is for: "
+         (str/join "\n" (for [code (codes benefits)]
+                          (str code ", " (if-let [title (get titles code)]
+                                           (str "\"" title "\"")
+                                           "its wording is not in the store"))))
+         "\n")))
 
-(defn- context [{:keys [mission-id benefits reading row-id typing]}]
+(defn- context [{:keys [mission-id benefits titles reading row-id typing]}]
   (str "Mission " mission-id "\n"
-       (purpose benefits)
+       (purpose benefits titles)
        "Read " (get-in reading [:source :path]) "\n"
        "SHA-256 of the bytes: " (:content-sha256 reading) "\n"
        "A hole is a part of the mission's work that is not done yet. This one is " row-id ". "
@@ -38,10 +47,11 @@
 
 (defn fit-request
   "Keep the text and catalogue for the verdict, outside the prompt. The
-   benefits are those of the mission's roster row, as StartInput has them."
-  [mission-id benefits text reading row catalogue refused-ids seat-id]
+   benefits are those of the mission's roster row, as StartInput has them.
+   Keep only this mission's titles, outside the Lean verdict."
+  [mission-id benefits titles text reading row catalogue refused-ids seat-id]
   (let [request {:kind :fit :to seat-id :mission-id mission-id
-                 :benefits benefits :text text
+                 :benefits benefits :titles (select-keys titles (codes benefits)) :text text
                  :reading reading :row-id (get-in row [:hole :id])
                  :typing (get-in row [:hole :typing])
                  :catalogue catalogue :refused-ids refused-ids}]
@@ -182,7 +192,7 @@
           pattern (pattern-for request pattern-id)]
       (if-not pattern
         {:refusal :unknown-pattern}
-        (assoc (select-keys request [:mission-id :benefits :reading :row-id :typing])
+        (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing])
                :kind :judge :to seat-id :pattern (:pattern fit) :proposal (:report fit)
                :prompt
                (str (context request)

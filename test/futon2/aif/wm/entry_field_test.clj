@@ -255,6 +255,74 @@
   {:id id :type-revision [type 1] :asserted-content content
    :endpoints (mapv (fn [[role target]] {:role role :target {:clusion/id target}}) endpoints)})
 
+;; D-A9-W live query, 2026-12-31. The clusions came from records-by-type
+;; and the two attestations from records-by-ids, both from the v1 load.
+(def recorded-capabilities
+  [{:asserted-content {:capability/id "R-K9"} :endpoints []
+    :id "arxana:clusion:sha256:1117f3c115a3702447419106379756dd6a8deadce379ffeee3b7e152efe7a29d"
+    :type-revision [:cascade/capability 1]}
+   {:asserted-content {:capability/id "B08"} :endpoints []
+    :id "arxana:clusion:sha256:9b110e4e82456851cdf7cc78f6f9f3db0429aa731a92aa4421d74b85c7da0220"
+    :type-revision [:cascade/capability 1]}])
+
+(def recorded-cards
+  [{:producer "cascade capability load v1" :standing :unverified
+    :subject-clusion-id "arxana:clusion:sha256:9b110e4e82456851cdf7cc78f6f9f3db0429aa731a92aa4421d74b85c7da0220"
+    :method {:id "cascade/capability-card" :version 1}
+    :content {:card-title "Public work leads to aligned collaborators and paid work"
+              :from "benefit card"
+              :title "Contributors seeking collaborators or clients can find aligned collaborators and paid work through their public work"
+              :wording "by claude-27, 2026-11-30; read against the card by claude-14 the same day, six corrected"}
+    :coverage :complete :basis :model
+    :id "arxana:attestation:sha256:084056776bf27342f41799782f79348a68ba5b3d265ac4346387d67f612bd4ed"
+    :event-time "2026-11-30T00:00:00.000Z"}
+   {:producer "cascade capability load v1" :standing :unverified
+    :subject-clusion-id "arxana:clusion:sha256:1117f3c115a3702447419106379756dd6a8deadce379ffeee3b7e152efe7a29d"
+    :method {:id "cascade/capability-card" :version 1}
+    :content {:from "what K9 lets its operators do"
+              :title "People who run the stack can read the current state on a page"
+              :wording "by claude-27, 2026-11-30; read with its witness by claude-14 the same day"}
+    :coverage :complete :basis :model
+    :id "arxana:attestation:sha256:076176e2c8409ef7220bb223498905b7ccb2b47920cabeadf1889f1c8873dad3"
+    :event-time "2026-11-30T00:00:00.000Z"}])
+
+(defn field-with-cards [cards]
+  (let [calls (atom [])]
+    (with-redefs [registry/load-missions-from-files (constantly {:missions []})
+                  store/http-ask (fn [query]
+                                   (swap! calls conj (:query/type query))
+                                   (case (:query/type query)
+                                     :records-by-type {:records recorded-capabilities}
+                                     :records-by-ids {:results (mapv #(hash-map :record %) cards)}))
+                  store/read-graph (fn [ask]
+                                     (ask {:query/type :records-by-type})
+                                     (ask {:query/type :records-by-ids})
+                                     {:status :ok :targets #{"B08" "R-K9"}})]
+      (let [result (entry/read-field!)]
+        (is (= [:records-by-type :records-by-ids] @calls))
+        result))))
+
+(deftest newest-card-per-subject
+  (let [[b08 rk9] recorded-cards
+        older (-> b08 (assoc :id "older" :event-time "2026-11-29T00:00:00.000Z")
+                  (assoc-in [:content :title] "Older title"))
+        conflict (-> b08 (assoc :id "conflicting") (assoc-in [:content :title] "Other title"))
+        witness (-> b08 (assoc :id "witness" :event-time "2026-12-01T00:00:00.000Z")
+                    (assoc-in [:method :id] "cascade/witness"))
+        full (get-in b08 [:content :title])
+        other (get-in rk9 [:content :title])]
+    (is (= {"R-K9" other "B08" full}
+           (:titles (field-with-cards [b08 rk9 older witness]))))
+    (is (= {"R-K9" other} (:titles (field-with-cards [rk9]))))
+    (is (= {"R-K9" other}
+           (:titles (field-with-cards [(update b08 :content dissoc :title) rk9]))))
+    (let [result (field-with-cards [older conflict rk9 b08])]
+      (is (= {"R-K9" other} (:titles result)))
+      (is (= {"B08" [full "Other title"]} (:title-conflicts result))))
+    (let [result (field-with-cards [b08 (assoc b08 :id "same-title")])]
+      (is (= {"B08" full} (:titles result)))
+      (is (= {} (:title-conflicts result))))))
+
 (deftest single-graph-read
   (let [calls (atom 0)
         id (fn [value] (str "arxana:clusion:sha256:" (digest value)))

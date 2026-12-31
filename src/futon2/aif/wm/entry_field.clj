@@ -81,6 +81,31 @@
       (swap! records into (map (juxt :id identity) returned))
       answer)))
 
+(defn- newest-titles [cards]
+  ;; Store event times are fixed-width UTC strings with milliseconds.
+  (let [latest (:event-time (last (sort-by :event-time cards)))]
+    (->> cards
+         (filter #(= latest (:event-time %)))
+         (map #(get-in % [:content :title]))
+         (remove str/blank?)
+         distinct
+         sort
+         vec)))
+
+(defn- benefit-titles [records]
+  (let [cards (filter #(= "cascade/capability-card" (get-in % [:method :id]))
+                      (vals records))]
+    (reduce-kv
+     (fn [result subject versions]
+       (let [code (get-in records [subject :asserted-content :capability/id])
+             titles (newest-titles versions)]
+         (cond
+           (or (nil? code) (empty? titles)) result
+           (= 1 (count titles)) (assoc-in result [:titles code] (first titles))
+           :else (assoc-in result [:title-conflicts code] titles))))
+     {:titles {} :title-conflicts {}}
+     (group-by :subject-clusion-id cards))))
+
 (defn- endpoint [record role]
   (some #(when (= role (:role %)) (get-in % [:target :clusion/id])) (:endpoints record)))
 
@@ -110,6 +135,7 @@
         graph (store/read-graph (capture store/http-ask records))]
     (if (= :ok (:status graph))
       (merge (select-keys graph [:status :counts :targets])
+             (benefit-titles @records)
              (edge-pins @records host/clusion-id))
       graph)))
 
@@ -128,8 +154,9 @@
                changed (changed-sources (:entries projected))]
            (if (seq changed)
              {:status :refused :reason :source-changed-during-read :ids changed}
-             (assoc (field-reading {:missions missions :graph graph})
-                    :file-ids (set (map :id (:missions missions))))))))
+             (-> (field-reading {:missions missions :graph graph})
+                 (merge (select-keys graph [:titles :title-conflicts]))
+                 (assoc :file-ids (set (map :id (:missions missions)))))))))
      (catch java.io.FileNotFoundException e
        {:status :refused :reason :source-unavailable :message (.getMessage e)})
      (catch clojure.lang.ExceptionInfo e
