@@ -135,7 +135,11 @@
             (is (= :ok (:status field)))
             (is (= ["M-unlabelled"] (:unlabelled field)))
             (is (= {:files 4 :open 3 :closed 1} (select-keys (:counts field) [:files :open :closed])))
-            (is (= [1 0 1 0 0 2 0] (get-in data [:outside-lean-record :counts])))
+            ;; WholeClickUnnamed.unnamedCandidate includes both open files
+            ;; without links. SelectionRunRecord.Raw.rel covers the closed file too.
+            (is (= [3 0 1 0 0 0 0] (get-in data [:outside-lean-record :counts])))
+            (is (= {:count 4 :ids ["M-closed" "M-invalid" "M-open" "M-unlabelled"]}
+                   (get-in data [:outside-lean-record :relation-defaults])))
             (is (= 4 (count roster)))
             (doseq [{:keys [id pin]} roster]
               (is (= {:path (str (io/file repo "holes" (str id ".md")))

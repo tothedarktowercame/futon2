@@ -51,7 +51,7 @@
    :calibration {:reason "Use the unit 17 witness until calibrated." :value 3/4}
    :focus {:reason "The priority file supplies relations directly. The focus argument is unused."
            :value 0}
-   :relation {:reason "Use the recorded focus or association, otherwise the Lean default."
+   :relation {:reason "Read each mission’s focus or association by id. Use [:other 0] when absent."
               :source "Priority relation"}
    :preference {:reason "Use CascadeCoApplyG.classKernel 1 until a live preference is supplied."
                 :value [11/23 7/23 1/23 1/23 3/23]}
@@ -218,14 +218,15 @@
      :facts (:facts order) :rank (:rank priority) :pass-rank (:pass-rank priority)
      :extra (get-in provisional [:flags :value]) :reach (get-in provisional [:reach :value])}))
 
-(defn- target-relations
-  "SelectionBenefitUnrealised.intake and SelectionMissionField.target.
-   Priority is keyed by mission ID, while the scorer receives numbered targets."
-  [account priority]
-  (let [rows (menu/candidates (menu/intake account))]
-    (into {} (map-indexed (fn [index row]
-                            [(menu/target index) (get-in priority [(:id row) :relation])])
-                          rows))))
+(defn- mission-relations
+  "SelectionRunRecord.Raw.rel. Record the default for every published id
+   lacking a relation, before any choice or delivery changes the account."
+  [entries priority]
+  (let [ids (menu/sort-ids (distinct (map :id entries)))
+        recorded (fn [id] (get-in priority [id :relation]))
+        missing (filterv #(nil? (recorded %)) ids)]
+    {:relations (into {} (map (fn [id] [id (or (recorded id) [:other 0])]) ids))
+     :relation-defaults {:count (count missing) :ids missing}}))
 
 (def ^:private dispositions
   [:candidate :delivered :out-of-scope :waiting :benefit-realised])
@@ -271,8 +272,8 @@
 
 (defn assemble
   "SelectionRunRecord.Raw. Preserve the submitted publication and roster
-   even when disposal fails. Only successful accounts supply the numbered
-   relations and the separate disposition report."
+   even when disposal fails. Relations are keyed by mission id. Only successful accounts
+   supply a disposition report."
   [code-root field giraffe]
   (cond
     (not= :ok (:status field))
@@ -286,18 +287,19 @@
           value (fn [name] (get-in provisional [name :value]))
           stated (constantly (value :stated))
           account (:account (menu/dispose pub roster stated))
-          relations (target-relations account (:priority giraffe))]
+          {:keys [relations relation-defaults]} (mission-relations (:entries field) (:priority giraffe))]
       (cond-> {:inputs {:pub pub :roster roster :stated stated
                         :store (constantly (value :store)) :promised (constantly (value :promised))
                         :pending #{}
-                        :focus (value :focus) :relation (fn [_ target] (relations target))
+                        :focus (value :focus) :relation (fn [id] (get relations id [:other 0]))
                         :preference (value :preference) :temperature (value :temperature)
                         :budget (value :budget) :draw (value :draw) :class-limit (value :class-limit)}
-               :relations relations}
-        account (assoc :outside-lean-record
-                       (merge (disposition-report (:entries field) account)
-                              (select-keys (:counts field) [:files :open :closed])
-                              (select-keys field [:skipped :unlabelled])))))))
+               :relations relations
+               :outside-lean-record {:relation-defaults relation-defaults}}
+        account (update :outside-lean-record merge
+                        (disposition-report (:entries field) account)
+                        (select-keys (:counts field) [:files :open :closed])
+                        (select-keys field [:skipped :unlabelled]))))))
 
 (def ^:private ^SecureRandom random-source (SecureRandom.))
 

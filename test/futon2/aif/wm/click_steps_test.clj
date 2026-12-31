@@ -171,7 +171,7 @@
                                        m/e (assoc m/a :facts [:not-ready 0 0]) m/empty-b])
         stopped (assoc fixture/two :store {"a" {[:capability false :none] 1}
                                             "c" {[:capability false :none] 1}})
-        coincident (assoc expanded/three-input :records [] :slice ["slice" 0]
+        coincident (assoc expanded/three-input :relation (constantly :focus) :records [] :slice ["slice" 0]
                           :preference [1/5 1/10 2/5 1/10 1/5]
                           :store {"x" {[:pending false :none] 1}
                                   "y" {[:pending false :none] 1}

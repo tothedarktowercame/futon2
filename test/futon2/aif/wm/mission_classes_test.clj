@@ -33,13 +33,21 @@
 
 (defn mass-order
   "SelectionLiveInputs.massOrder and SelectionLumped.prefers. Check
-   each unordered member pair in both directions. Equal exact terms
-   establish equality. Otherwise require separated G and member masses."
-  [{:keys [classes rows]}]
+   each pair with equal positive habit. WholeClickUnnamed.habit gives
+   zero mass to unnamed alternatives under priority, even at equal G."
+  [{:keys [classes rows eligible trial]}]
   (let [by-index (into {} (for [class classes, i (:members class)] [i class]))
+        priority? (choice/priority? (map rows eligible))
+        habits (mapv #(choice/weight priority? %) rows)
         n (count rows)]
     (is (= (set (range n)) (set (keys by-index))))
-    (doseq [i (range n) j (range i)]
+    (is (= (mapv (fn [{:keys [members size]}] (* size (habits (first members)))) classes)
+           (mapv :value (get-in trial [:step 0 :E]))))
+    (doseq [i (range n)]
+      (if (zero? (habits i))
+        (is (= {:lo 0 :hi 0} (:mass (rows i))))
+        (is (pos? (get-in rows [i :mass :lo])))))
+    (doseq [i (range n) j (range i) :when (= 1 (habits i) (habits j))]
       (let [a (by-index i) b (by-index j)
             x (:mass (rows i)) y (:mass (rows j))]
         (if (= (lump/terms-of (:key a)) (lump/terms-of (:key b)))
@@ -279,6 +287,7 @@
     (is (= [[0 1] [1 2]] (:pairs result)))
     (is (= [120 120] (:receipt result)))
     (is (= [1 0] (weights result)))
+    (mass-order result)
     (is (= #{0 1} (:eligible result)))
     (is (= #{[1 [0]]} (:tied result)))
     (is (= [1 [0]] (:alternative result)))

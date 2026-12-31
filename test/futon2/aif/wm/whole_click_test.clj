@@ -7,6 +7,7 @@
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]
+            [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
@@ -30,7 +31,7 @@
          :sources [["a" pin] ["b" pin] ["e" pin]]}
    :roster [e a b] :stated (constantly false) :records [] :slice ["slice" 1] :unread-count 7
    :store (constantly nil) :promised (constantly false) :kernel observations/pending-reading
-   :focus 1 :relation (fn [_ _] :focus) :preference [11/23 7/23 1/23 1/23 3/23]
+   :focus 1 :relation (constantly :focus) :preference [11/23 7/23 1/23 1/23 3/23]
    :temperature 1 :draw nil :budget 120})
 (def only-b (-> raw
                 (assoc-in [:pub :candidates] ["b"])
@@ -332,6 +333,54 @@
                   (assoc-in [:pub :sources] [["f" pin] ["a" pin] ["b" pin] ["e" pin]])
                   (assoc :roster [f e a empty-b] :budget 39)))
 
+;; WholeClickDelivered.Example.three. The two clicks that deliver a use
+;; the original one-mission choice, as in the Lean's saved1 and saved2.
+(def third (assoc a :id "g" :link "z" :kind [:single "z"] :rank 4))
+(def three
+  (assoc raw :pub (assoc (:pub raw) :candidates ["g" "a" "f"]
+                         :sources [["a" pin] ["f" pin] ["g" pin]])
+         :roster [third a f] :budget 1000000
+         :relation (fn [id] (if (= id "f") :focus :useful-elsewhere))))
+
+(defn- endings [raw account]
+  (let [numbered (run/numbered raw account)]
+    (mapv #(choice/pick-ending (:focus raw) numbered {:target %})
+          (range 1 (inc (count (menu/candidates (menu/intake account))))))))
+
+(deftest renumbered
+  ;; renumbered, feedEnding, SelectionRunRecord.sameEnding and reordered.
+  (let [one (whole/click input v1)
+        two (whole/click (assoc input :saved (:store one)) v2)
+        fed (:raw (whole/ready (assoc input :raw three :saved (:store two))))
+        before (:account (run/dispose three))
+        after (:account (run/dispose fed))
+        permuted (update three :roster reverse)
+        old (fn [_ target] (if (= target 2) :focus :useful-elsewhere))
+        result (run/run fed)
+        stale (with-redefs [run/numbered (fn [_ _] old)] (run/run fed))
+        score #(get-in % [:record :alternatives 0 :g])]
+    (is (= {"a" filled} (:store two)))
+    (is (= [{:row a :status :candidate :remaining ["x"]}
+            {:row f :status :candidate :remaining ["x"]}
+            {:row third :status :candidate :remaining ["z"]}] before))
+    (is (= (assoc before 0 {:row finished-a :status :delivered :remaining ["x"]}) after))
+    (is (= f (menu/at-target (menu/intake before) 2) (menu/at-target (menu/intake after) 1)))
+    (is (= :focus ((run/numbered three before) 1 2) ((run/numbered fed after) 1 1)))
+    (is (= [:unrelated :focused :unrelated] (endings three before)))
+    (is (= [:focused :unrelated] (endings fed after) (subvec (endings three before) 1)))
+    (is (= :unrelated (choice/pick-ending 1 old {:target 1})))
+    (is (= before (:account (run/dispose permuted))))
+    (is (= (endings three before) (endings permuted before)))
+    (is (= 1 (run/selected result)))
+    (is (= [0 1] (get-in result [:record :alternatives 0 :pair])))
+    (is (encloses? (score result) 0.7737453852408709))
+    ;; With both branches ending unrelated, the law is a point at
+    ;; preference 1/23. Subtract the same novelty of 1/4.
+    (is (encloses? (score stale) (- (Math/log 23) 1/4)))
+    (is (< (:hi (score result)) (:lo (score stale))))
+    (is (:valid? (run/check fed result)))
+    (is (false? (:valid? (run/check fed stale))))))
+
 (deftest fresh-peer
   ;; WholeClickDelivered.Example.rawPeer, peersBefore, peersAfter,
   ;; pairPeer, costPeer, selectedPeer and freshPeer.
@@ -436,7 +485,7 @@
 (deftest after-first-and-peers
   ;; WholeClickDelivered.Example.afterFirst, Peers.nextInput and readings.
   ;; WholeClickEvidence.Peers.value, scores, tiedMass, lower and nextChoice.
-  (let [base (assoc raw-peer :relation (fn [_ _] [:other 0]) :budget 92)
+  (let [base (assoc raw-peer :relation (constantly [:other 0]) :budget 92)
         first-click (whole/click input v1)
         changed (whole/feed (:store first-click) base)
         before (run/run base)
