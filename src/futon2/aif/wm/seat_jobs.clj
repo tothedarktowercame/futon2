@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.seat-jobs
-  "Ask for fits, a proposed pattern, an adequacy judgment, a split draft or review, or a partial fill observation.
+  "Ask for a list of conditions, fits, a proposed pattern, an adequacy judgment, a split draft or review, or a partial fill observation.
    Agency handles transport. The request readers own reply content. The frame
    checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
@@ -8,6 +8,7 @@
    It runs no instrument of its own, so the instrument cost is zero."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
+            [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.split-requests :as splits])
@@ -316,6 +317,23 @@
                                 base deadline-ms pause-ms)
            exchange (update (:exchange result) :request dissoc :catalogue)]
        (assoc result :exchange exchange :record (assoc (:record result) :writer exchange))))))
+
+(defn list-conditions!
+  "Ask once for unjudged quotations. LifecycleClick.QuotedCondition and
+   JudgedList.lister at b000c54228 describe the passages and their lister.
+   Transport and token costs are outside Lean. A list supplies no observation,
+   so unknown cost leaves it intact. Keep the reading and hash in the exchange
+   without repeating the mission text. No click calls this function yet."
+  ([request]
+   (list-conditions! request default-base default-deadline-ms default-pause-ms))
+  ([request base deadline-ms pause-ms]
+   (if (:refusal request)
+     request
+     (let [result (single-seat! :lister request
+                                (fn [q job _cost] (conditions/read-conditions q job))
+                                base deadline-ms pause-ms)
+           exchange (update (:exchange result) :request dissoc :text)]
+       (assoc result :exchange exchange :record (assoc (:record result) :lister exchange))))))
 
 (defn split-draft!
   "Ask the fitter for an unreviewed proposal. LifecycleSplit.Proposal and
