@@ -5,8 +5,8 @@
    Only Part.feasibility updates a share. A split can still be accepted
    with a negative feasibility reading if the product rises. The records
    cannot prove who judged them or what the judge saw. Work keeps the
-   parts, and restored reads one completed parent back without recursively
-   restoring ancestors."
+   parts. The nested reading is a view only. Never save it or give it
+   to the click. An open parent in the view is not an action."
   (:require [clojure.set :as set]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-step :as step]))
@@ -352,6 +352,30 @@
       (update-in saved [:mission :rows]
                  #(into [(parent-now saved p)] (remove (comp ids row-id)) %)))
     saved))
+
+(defn roll
+  "LifecycleNestedSplit.roll, read_filled_iff and product. Rejected entries
+   leave the view alone. For an open split, keep the parts beneath the
+   parent and show their current product on its row."
+  [{:keys [accepted proposal]} saved]
+  (cond
+    (not accepted) saved
+    (complete? saved proposal) (restored saved proposal)
+    :else (let [parent (assoc (:parent proposal) :belief (belief saved proposal))]
+            (update-in saved [:mission :rows] #(into [parent] %)))))
+
+(defn read-all
+  "LifecycleNestedSplit.readAll and nestedProduct. Read the latest split
+   first so each earlier parent sees its parts' current beliefs. This is
+   a view only. Work and the click use the ledger's saved rows alone."
+  [{:keys [saved splits]}]
+  (reduce (fn [view entry] (roll entry view)) saved (reverse splits)))
+
+(defn at-entry
+  "LifecycleNestedSplit.atEntry. The view immediately before rolling
+   entry n, with only the strictly later entries read back."
+  [ledger n]
+  (read-all (update ledger :splits #(drop (inc n) %))))
 
 (defn work
   "LifecycleSplit.work, keepsRecord, work_step and work_list. Preserve the click's error or build
