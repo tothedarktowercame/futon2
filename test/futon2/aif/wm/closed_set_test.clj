@@ -21,6 +21,7 @@
     futon2.aif.wm.mission-classes
     futon2.aif.wm.pattern-catalogue
     futon2.aif.wm.seat-requests
+    futon2.aif.wm.plan-typing-choice
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
     futon2.aif.wm.saved-store
