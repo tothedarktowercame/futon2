@@ -2,9 +2,12 @@
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as observations]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-run-record :as run]
-            [futon2.aif.wm.whole-click :as whole]))
+            [futon2.aif.wm.whole-click :as whole])
+  (:import [java.nio.file Files]))
 
 ;; WholeClick.Example.raw, account, input3 and x.
 (def pin {:path "file" :sha256 "hash"})
@@ -235,3 +238,39 @@
       (let [check (whole/check input v1 (assoc-in result path value))]
         (is (false? (:valid? check)))
         (is (contains? (:failures check) field))))))
+
+(deftest live-reading-boundary
+  ;; WholeClick.ClickInput.text and decide. The same pinned input is used
+  ;; before the edit, after the edit and after the file disappears.
+  (let [path (Files/createTempFile "whole-click" ".md" (make-array java.nio.file.attribute.FileAttribute 0))
+        file (.toFile path)
+        bytes (.getBytes "Status: OPEN\n" "UTF-8")
+        source {:path (str path) :sha256 (host/sha256 bytes)}
+        submitted (-> raw (assoc-in [:pub :sources 0 1] source)
+                      (assoc-in [:roster 1 :pin] source))
+        store {"a" typed}]
+    (try
+      (Files/write path bytes (make-array java.nio.file.OpenOption 0))
+      (with-redefs [inputs/read-inputs! (constantly {:inputs submitted})]
+        (let [i (whole/read-input! {} store)]
+          (is (= {:source source :content-sha256 (:sha256 source) :receipt (get-in raw [:pub :ref])}
+                 ((:text i) "a")))
+          (is (= :work (:kind (whole/decide i))))
+          (spit file "Status: OPEN\nchanged" :encoding "UTF-8")
+          (let [changed (whole/click i v2)]
+            (is (= [:stale-reading "a"] (get-in changed [:record :why])))
+            (is (= store (:store changed))))
+          (Files/delete path)
+          (let [missing (whole/click i v2)]
+            (is (= {:kind :outside-lean :lean-record? false :reason [:mission-reading-unavailable "a"]}
+                   (dissoc (:record missing) :run)))
+            (is (= store (:store missing))))))
+      (finally (Files/deleteIfExists path)))))
+
+(deftest reader-refusal
+  (with-redefs [inputs/read-inputs! (constantly {:refusal [:field :links-unread]})]
+    (let [i (whole/read-input! {} {"a" fresh})
+          result (whole/click i v1)]
+      (is (= [:layer-1 :reader [:field :links-unread]] (get-in result [:record :reason])))
+      (is (= {"a" fresh} (:store result)))
+      (is (false? (get-in result [:record :lean-record?]))))))

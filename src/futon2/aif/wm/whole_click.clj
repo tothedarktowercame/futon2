@@ -3,8 +3,12 @@
    map of saved missions. The verdict enters only after the decision."
   (:require [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-start :as start]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
-            [futon2.aif.wm.mission-run-record :as run]))
+            [futon2.aif.wm.mission-run-record :as run])
+  (:import [java.io IOException]
+           [java.nio.file Files Path]))
 
 (defn lookup
   "WholeClick.lookup. Number candidates in the disposed intake."
@@ -20,9 +24,9 @@
    and LifecycleClick.resume. A missing target is handled before reading text."
   [{:keys [id pin kind]} text store]
   (cond
-    (:refusal text) (outside (:refusal text))
     (= [:set []] kind) {:kind :error :why [:empty-set id]}
     (nil? pin) {:kind :error :why [:missing-pin id]}
+    (:refusal text) (outside (:refusal text))
     (or (not= pin (:source text)) (not= (:sha256 pin) (:content-sha256 text)))
     {:kind :error :why [:stale-reading id]}
     :else
@@ -122,3 +126,29 @@
                    (and local (not (:valid? local))) (conj :lifecycle)
                    (= :outside-lean (:kind actual)) (conj :outside-lean))]
     {:valid? (empty? failures) :failures failures}))
+
+(defn read-text
+  "WholeClick.ClickInput.text. The source pin comes from publication.
+   Hash the bytes read now. A failed read supplies no MissionReading."
+  [id pin receipt]
+  (try
+    (let [bytes (Files/readAllBytes (Path/of (:path pin) (make-array String 0)))]
+      {:source pin :content-sha256 (host/sha256 bytes) :receipt receipt})
+    (catch IOException _
+      {:refusal [:mission-reading-unavailable id]})))
+
+(defn click-input
+  "Build WholeClick.ClickInput from a mission-inputs/read-inputs! result.
+   Keep the reading lazy and use the publication reference as receipt.
+   A failed field read reaches the layer 1 reader ending."
+  [data saved]
+  (let [raw (or (:inputs data) data)
+        {:keys [sources ref]} (:pub raw)
+        pins (into {} (reverse sources))]
+    {:raw raw :saved saved
+     :text (fn [id] (when-let [pin (pins id)] (read-text id pin ref)))}))
+
+(defn read-input!
+  "Read the field once. The caller supplies the in-memory store."
+  [paths saved]
+  (click-input (inputs/read-inputs! paths) saved))
