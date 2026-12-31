@@ -23,7 +23,7 @@
 
 (defn- part [id statement goal share]
   {:id id :statement statement :resolver {:kind :agent :identity "agent"}
-   :goal goal :share share :vote (ballot id statement :adequate)
+   :goal goal :share share :vote (ballot id statement :adequate) :built nil
    :feasibility (assoc fixture/pass :hole-id id)})
 
 (def a (part "A" "Show true" #{true} 1/10))
@@ -414,6 +414,9 @@
                (assoc-in plan [:parts 0 :share] 0.1)
                (dissoc plan :text) (dissoc plan :fit)
                (assoc-in plan [:fit 0 :verdict] :fits)
+               (update-in plan [:parts 0] dissoc :built)
+               (assoc-in plan [:parts 0 :built] ["q" {}])
+               (assoc-in plan [:parts 0 :built] (pass a))
                (update-in plan [:parts 0] dissoc :feasibility)
                (assoc-in plan [:parts 0 :feasibility] :adequate)
                (assoc plan :review fixture/pass)
@@ -744,3 +747,126 @@
     (is (click/settled? aside (get-in aside [:mission :rows 1])))
     (is (false? (split/complete? aside proposal)))
     (is (= parent (split/parent-now aside proposal)))))
+
+(defn- built-part [part]
+  (assoc part :built [(:statement part) (assoc fixture/pass :hole-id (:id part)
+                                              :author "worker" :artifact-revision "built")]))
+
+(deftest partial-delivery
+  ;; builtFacts, builtIdle, openSibling, acceptedCases, startingRows,
+  ;; startingGoals, starts, partialDelivery and Verify.sameAsClick.
+  (let [ready (built-part a)
+        partial (assoc plan :parts [ready b])
+        installed (split/split initial partial)
+        saved (:saved installed)
+        after (:saved (split/work view installed (pass b)))
+        row-a {:hole {:id "A" :place (:place example/hole) :resolver {:kind :agent :identity "agent"}
+                      :typing {:kind :filled :statement "Show true"}}
+               :scope :in-scope :needs [] :belief 9/10}
+        row-b {:hole {:id "B" :place (:place example/hole) :resolver {:kind :agent :identity "agent"}
+                      :typing {:kind :typed :statement "Show false"}}
+               :scope :in-scope :needs [] :belief 1/2}
+        single (-> saved (assoc-in [:mission :rows] [(-> row-a (assoc :belief 1/2)
+                                                          (assoc-in [:hole :typing :kind] :typed))]))
+        clicked (:saved (click/click view single (into [:fill] (:built ready))))]
+    (is (split/accepts? initial partial))
+    (is (= 1/100 (split/before partial)))
+    (is (= 1/4 (split/after partial)))
+    (is (= [1/2 1/2] (get-in installed [:splits 0 :posteriors])))
+    (is (= [row-a row-b] (get-in saved [:mission :rows])))
+    (is (= row-a (split/child partial ready) (get-in clicked [:mission :rows 0])))
+    (is (= [[:fill "Show true" (second (:built ready)) 1/2 9/10]] (:trail clicked)))
+    (is (= {"initial" #{true false} "A" #{true} "B" #{false}} (get-in saved [:mission :want-of])))
+    (is (= #{} (get-in saved [:mission :stated])))
+    (is (= #{true} (click/finish saved)))
+    (is (= [] (:trail saved)))
+    (is (= [[:attempt-fill "B"] :stop] (click/actions view saved)))
+    (is (= [:attempt-fill "B"] (:selected (click/choose view saved))))
+    (is (= 9/20 (split/belief saved partial)))
+    (is (= 81/100 (split/belief after partial)))
+    (is (click/delivered after))
+    (is (= [(-> whole (assoc :belief 81/100) (assoc-in [:hole :typing :kind] :filled))]
+           (get-in (split/restored after partial) [:mission :rows])))
+    (is (= [[:fill "Show false" (:feasibility b) 1/2 9/10]] (:trail after)))
+    (is (split/check initial partial (edn/read-string (pr-str installed))))))
+
+(deftest refused-builds
+  ;; BuiltOK, badBuild and refusesBuiltMismatch.
+  (let [partial (assoc-in plan [:parts 0] (built-part a))]
+    (doseq [[path value reason] [[[:resolver] {:kind :operator} :resolver]
+                                 [[:built 0] "Other statement" :statement]
+                                 [[:built 1 :hole-id] "B" :hole-id]
+                                 [[:built 1 :judge] "worker" :independent]
+                                 [[:built 1 :instrument :revision] "other" :instrument]
+                                 [[:built 1 :value] :recorded-mismatch :value]]]
+      (let [p (assoc-in partial (into [:parts 0] path) value)
+            result (split/split initial p)]
+        (is (= #{:built} (:failed (split/eligibility initial p))))
+        (is (= {0 {:id "A" :failed #{reason}}} (:built (split/eligibility initial p))))
+        (is (= (:saved initial) (:saved result)))
+        (is (= [false] (mapv :accepted (:splits result))))
+        (is (= [1/2 1/2] (get-in result [:splits 0 :posteriors])))))))
+
+(deftest reserved-stop
+  ;; acceptedCases, starts and reservedStop.
+  (let [reserved (assoc-in plan [:parts 1 :resolver] {:kind :operator})
+        installed (split/split initial reserved)
+        saved (:saved installed)
+        after (:saved (split/work view installed (pass a)))]
+    (is (split/accepts? initial reserved))
+    (is (= [[:attempt-fill "A"] :stop] (click/actions view saved)))
+    (is (= [:attempt-fill "A"] (:selected (click/choose view saved))))
+    (is (= {:kind :operator} (get-in after [:mission :rows 1 :hole :resolver])))
+    (is (= [9/10 1/2] (mapv :belief (get-in after [:mission :rows]))))
+    (is (false? (click/delivered after)))
+    (is (= :stop (:selected (click/choose view after))))
+    (is (= after (:saved (click/click view after :nothing))))))
+
+(deftest already-built
+  ;; Verify.done and V-LEAN-73 answer 5. The same observation may be
+  ;; supplied twice. The second update still enters the installed row.
+  (doseq [parts [[(built-part a) (built-part b)]
+                 [(assoc a :built ["Show true" (:feasibility a)])
+                  (assoc b :built ["Show false" (:feasibility b)])]]]
+    (let [p (assoc plan :parts parts)
+          result (split/split initial p)
+          saved (:saved result)]
+      (is (split/accepts? initial p))
+      (is (= [1/2 1/2] (get-in result [:splits 0 :posteriors])))
+      (is (= [9/10 9/10] (mapv :belief (get-in saved [:mission :rows]))))
+      (is (= 1/4 (split/after p)))
+      (is (= 81/100 (split/belief saved p)))
+      (is (= 81/100 (get-in (split/read-all result) [:mission :rows 0 :belief])))
+      (is (click/delivered saved))
+      (is (= :done (:selected (click/choose view saved))))
+      (is (= (:trail (:saved initial)) (:trail saved)))
+      (is (= saved (:saved (click/click view saved :nothing)))))))
+
+(deftest stalled-sibling
+  ;; V-LEAN-73 answer 7, Verify.stalled. The accepted split leaves a
+  ;; low-belief B open. Repeated stops do not improve its belief.
+  (let [[ledger p] (with-parent (assoc whole :belief 1/1000))
+        proposal (assoc p :parts [(built-part (assoc a :share 1001/2000)) (assoc b :share 2/1001)])
+        result (split/split ledger proposal)
+        saved (:saved result)]
+    (is (split/accepts? ledger proposal))
+    (is (= 1001/62828 (split/after proposal)))
+    (is (= [3003/3040 2/113] (mapv :belief (get-in saved [:mission :rows]))))
+    (is (= 3003/171760 (split/belief saved proposal)))
+    (is (false? (click/delivered saved)))
+    (is (= [[:attempt-fill "B"] :stop] (click/actions view saved)))
+    (is (= :stop (:selected (click/choose view saved))))
+    (is (= result (split/work view (split/work view result :nothing) :nothing)))))
+
+(deftest nested-built
+  ;; V-LEAN-73 answer 9, Verify.Inner.immediate, nestedProduct.
+  (let [one (split/split nested-start outer-plan)
+        inner (assoc-in inner-plan [:parts 0] (built-part nested-x))
+        two (split/split one inner)
+        saved (:saved two)]
+    (is (= [true true] (mapv :accepted (:splits two))))
+    (is (= 2187/2318 (parent-prior (split/at-entry two 0) "A")))
+    (is (= 2187/4636 (parent-prior (split/read-all two) "initial")))
+    (is (= #{0} (click/finish saved)))
+    (is (false? (split/complete? saved inner)))
+    (is (= :typed (get-in saved [:mission :rows 1 :hole :typing :kind])))))

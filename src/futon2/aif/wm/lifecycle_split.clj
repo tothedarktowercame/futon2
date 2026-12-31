@@ -4,7 +4,9 @@
    The cited pattern is checked against the parent and supplied text. Its
    library membership, whether IF is held and the text hash are unchecked.
    The assembly review and each part vote are optional typing observations.
-   Only Part.feasibility updates a share. Every part must pass its
+   Only Part.feasibility enters the rise test. A built part installs as
+   filled with a further belief update. The same observation may be used
+   twice, and an open sibling may still lose to stop. Every part must pass its
    feasibility reading, even if a mixed product rises. The records
    cannot prove who judged them or what the judge saw. Work keeps the
    parts. The nested reading is a view only. Never save it or give it
@@ -61,11 +63,15 @@
        (click/verdict? [:fill proposal evidence])))
 
 (defn- part? [{:keys [id statement resolver goal share] :as part}]
-  (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility} (set (keys part)))
+  (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility :built} (set (keys part)))
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
        (or (nil? (:vote part)) (vote? (:vote part)))
-       (or (nil? (:feasibility part)) (click/verdict? [:fill statement (:feasibility part)]))))
+       (or (nil? (:feasibility part)) (click/verdict? [:fill statement (:feasibility part)]))
+       (let [built (:built part)]
+         (or (nil? built)
+             (and (vector? built) (= 2 (count built))
+                  (click/verdict? (into [:fill] built)))))))
 
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
@@ -280,6 +286,18 @@
         (not (set/subset? then covered)) (conj :then-covered)
         (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered)))))
 
+(defn- built-failures
+  "LifecycleSplit.BuiltOK. The builder need not be the proposer."
+  [{:keys [id statement resolver built]}]
+  (let [[q observation] built]
+    (cond-> #{}
+      (and built (= :operator (:kind resolver))) (conj :resolver)
+      (and built (not= q statement)) (conj :statement)
+      (and built (not= id (:hole-id observation))) (conj :hole-id)
+      (and built (not (step/independent? observation))) (conj :independent)
+      (and built (not= (:instrument step/provisional) (:instrument observation))) (conj :instrument)
+      (and built (not= :passing-witness (:value observation))) (conj :value))))
+
 (defn eligibility
   "LifecycleSplit.Valid, allocation and approved. Part, vote and feasibility
    errors name the zero-based position, id and clauses. The assembly review
@@ -298,6 +316,7 @@
           operator? (= :operator (get-in parent [:hole :resolver :kind]))
           details (failures-by-part parts #(part-failures reserved current ancestors operator? %))
           fitted (fitted-failures saved p)
+          built (failures-by-part parts built-failures)
           checks (approval-failures p)
           approval (:approval checks)
           failed (cond-> approval
@@ -313,9 +332,10 @@
                    (not (unique? (map :goal parts))) (conj :distinct)
                    (seq details) (conj :parts)
                    (seq fitted) (conj :fitted)
+                   (seq built) (conj :built)
                    (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
                    (conj :covers))]
-      (assoc checks :failed failed :parts details :fitted fitted))))
+      (assoc checks :failed failed :parts details :fitted fitted :built built))))
 
 (defn accepts?
   "LifecycleSplit.accepts and rise. Equality at either endpoint is insufficient."
@@ -323,11 +343,14 @@
   (and (= #{} (:failed (eligibility ledger p))) (< (before p) (after p))))
 
 (defn child
-  "LifecycleSplit.child. The inherited place is the parent's own."
-  [p {:keys [id resolver statement] :as part}]
-  {:hole {:id id :place (get-in p [:parent :hole :place]) :resolver resolver
-          :typing {:kind :typed :statement statement}}
-   :scope :in-scope :needs [] :belief (posterior part)})
+  "LifecycleSplit.child and builtFacts. A built part gets a second update
+   on installation. The entry and rise retain only the feasibility posterior."
+  [p {:keys [id resolver statement built] :as part}]
+  (let [belief (posterior part)]
+    {:hole {:id id :place (get-in p [:parent :hole :place]) :resolver resolver
+            :typing {:kind (if built :filled :typed) :statement statement}}
+     :scope :in-scope :needs []
+     :belief (if built (click/update belief (:value (second built))) belief)}))
 
 (defn- install
   "LifecycleSplit.install, install_unique, replace and goals. Keep the parent goal and every
