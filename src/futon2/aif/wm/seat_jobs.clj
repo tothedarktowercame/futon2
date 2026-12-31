@@ -1,15 +1,20 @@
 (ns futon2.aif.wm.seat-jobs
-  "Ask two independent seats for LifecycleClick.VerdictOn.typing. Agency
-   handles transport. Seat-requests owns reply content and the verdict.
+  "Ask two independent seats for typing or a partial fill observation.
+   Agency handles transport. Seat-requests owns reply content. The frame
+   checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
    available by ID. A POST of uncertain outcome is never retried."
   (:require [clojure.data.json :as json]
+            [clojure.string :as str]
             [futon2.aif.wm.seat-requests :as seats])
-  (:import [java.net InetAddress ProxySelector URI URLEncoder]
+  (:import [java.io File IOException]
+           [java.lang ProcessBuilder$Redirect]
+           [java.net InetAddress ProxySelector URI URLEncoder]
            [java.net.http HttpClient HttpClient$Redirect HttpClient$Version
             HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
            [java.nio.charset StandardCharsets]
-           [java.time Duration]))
+           [java.time Duration]
+           [java.util.concurrent TimeUnit]))
 
 (def ^:private default-base "http://localhost:7070")
 (def ^:private default-deadline-ms (* 45 60 1000))
@@ -136,6 +141,15 @@
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
 
+(defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
+  (if (:refusal request)
+    (stopped request record)
+    (let [judgment (ask! request read-answer base deadline-ms pause-ms)
+          result (combine first-answer judgment)]
+      (if (:refusal result)
+        (stopped result (assoc record :judge (:exchange judgment)))
+        result))))
+
 (defn typing!
   "Send the fit, then the independent judgment. Return the verdict and both
    exchanges, or stop at the first refusal or no-fit answer with the exchanges
@@ -149,11 +163,110 @@
            record {:fit (update (:exchange fit) :request dissoc :catalogue)}]
        (if (not= :fit (:kind fit))
          (stopped fit record)
-         (let [request (seats/judge-request fit-request fit judge-id)]
-           (if (:refusal request)
-             (stopped request record)
-             (let [judgment (ask! request seats/read-judgment base deadline-ms pause-ms)
-                   result (seats/typing-verdict fit judgment)]
-               (if (:refusal result)
-                 (stopped result (assoc record :judge (:exchange judgment)))
-                 result)))))))))
+         (judge! (seats/judge-request fit-request fit judge-id) fit record
+                 seats/read-judgment seats/typing-verdict base deadline-ms pause-ms))))))
+
+(def ^:private git-timeout-ms 10000)
+
+(defn- start-git [repo args]
+  (let [command (into ["git" "--no-pager" "--no-optional-locks" "--no-replace-objects" "-C" repo] args)
+        builder (ProcessBuilder. ^java.util.List command)
+        env (.environment builder)]
+    ;; Only the repository check reads git's messages. Elsewhere a warning
+    ;; would be taken for an answer, such as a branch name.
+    (if (= "rev-parse" (first args))
+      (.redirectErrorStream builder true)
+      (.redirectError builder ProcessBuilder$Redirect/DISCARD))
+    ;; Resolve the named repository, independent of the caller's Git context.
+    (doseq [key ["GIT_DIR" "GIT_WORK_TREE" "GIT_COMMON_DIR" "GIT_OBJECT_DIRECTORY"
+                 "GIT_ALTERNATE_OBJECT_DIRECTORIES" "GIT_NAMESPACE"]]
+      (.remove env key))
+    (.put env "LC_ALL" "C")
+    (.put env "GIT_TERMINAL_PROMPT" "0")
+    (.put env "GIT_NO_LAZY_FETCH" "1")
+    (.start builder)))
+
+(defn- git [repo args input]
+  (try
+    (let [process (start-git repo args)
+          ;; Drain concurrently so a long list of branches cannot fill the pipe.
+          output (future (slurp (.getInputStream process) :encoding "UTF-8"))]
+      (try
+        (with-open [in (.getOutputStream process)]
+          (when input (.write in (.getBytes ^String input StandardCharsets/UTF_8))))
+        (if (.waitFor process git-timeout-ms TimeUnit/MILLISECONDS)
+          (if-let [text (deref output git-timeout-ms nil)]
+            {:exit (.exitValue process) :text text}
+            {:refusal :git-timeout})
+          {:refusal :git-timeout})
+        (finally
+          (when (.isAlive process) (.destroyForcibly process))
+          (future-cancel output))))
+    (catch InterruptedException _
+      (.interrupt (Thread/currentThread))
+      {:refusal :interrupted})
+    (catch IOException _ {:refusal :git-error})
+    (catch java.util.concurrent.ExecutionException _ {:refusal :git-error})))
+
+(defn- repository-error [repo]
+  (if-not (.isDirectory (File. ^String repo))
+    {:refusal :no-such-repo}
+    (let [{:keys [exit text refusal]} (git repo ["rev-parse" "--is-inside-work-tree"
+                                                 "--is-bare-repository" "--show-prefix"] nil)]
+      (cond
+        refusal {:refusal refusal}
+        (and (= 128 exit) (str/includes? text "not a git repository")) {:refusal :no-such-repo}
+        (not= 0 exit) {:refusal :git-error}
+        ;; A subdirectory must not silently select its parent repository.
+        (not (#{"true\nfalse\n\n" "false\ntrue\n\n"} text)) {:refusal :no-such-repo}))))
+
+(defn- containing-branches [repo commit]
+  (let [{:keys [exit text refusal]}
+        (git repo ["for-each-ref" (str "--contains=" commit) "--format=%(refname:strip=2)"
+                   "--" "refs/heads"] nil)]
+    (cond
+      refusal {:refusal refusal}
+      (not= 0 exit) {:refusal :git-error}
+      :else {:branches (if (empty? text) [] (str/split-lines text))})))
+
+(defn read-commit
+  "Check the exact object named by a validated work report. Batch mode
+   reports a missing object separately from an error and does not peel tags.
+   Local branch membership is evidence for the record, never a requirement."
+  [{:keys [repo commit]}]
+  (or (repository-error repo)
+      (let [{:keys [exit text refusal]}
+            (git repo ["cat-file" "--batch-check=%(objectname) %(objecttype)" "--end-of-options"]
+                 (str commit "\n"))]
+        (cond
+          refusal {:refusal refusal}
+          (not= 0 exit) {:refusal :git-error}
+          (= text (str commit " missing\n")) {:refusal :no-such-commit}
+          (= text (str commit " commit\n")) (containing-branches repo commit)
+          (some #(= text (str commit " " % "\n")) ["blob" "tree" "tag"]) {:refusal :not-a-commit}
+          :else {:refusal :git-error}))))
+
+(defn fill!
+  "Send the work question once, ground its commit, then ask a different
+   seat to judge the work. Deadlines are separate elapsed milliseconds.
+   Keep the containing branches with the work exchange. The observation
+   still lacks cost, so this returns no fill verdict."
+  ([work-request judge-id worker-deadline-ms judge-deadline-ms]
+   (fill! work-request judge-id default-base worker-deadline-ms judge-deadline-ms default-pause-ms))
+  ([work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms]
+   (cond
+     (:refusal work-request) work-request
+     (= judge-id (:to work-request)) {:refusal :same-seat}
+     :else
+     (let [work (ask! work-request seats/read-work base worker-deadline-ms pause-ms)
+           record {:work (:exchange work)}]
+       (if (not= :work (:kind work))
+         (stopped work record)
+         (let [checked (read-commit (get-in work [:report :artifact]))]
+           (if (:refusal checked)
+             (stopped checked record)
+             (let [grounded (update work :exchange merge checked)]
+               (judge! (seats/work-judge-request work-request grounded judge-id)
+                       grounded {:work (:exchange grounded)}
+                       seats/read-work-judgment seats/fill-observation
+                       base judge-deadline-ms pause-ms)))))))))
