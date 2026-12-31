@@ -189,11 +189,33 @@ place, marked provisional.
 | Instrument reliability 9/10, costs, preference 4/15 and 1/15, threshold 4/5, adequacy prior 1/2 | Provisional constants |
 | The verdict: proposed typing with adequate or not, or fill with pass or mismatch, and its evidence (judge is not the author) | The world, after the action (A9) |
 
-The whole click has five named errors, each leaving every saved state unchanged: the
-chosen mission is not in the field, its benefit set is empty, its file has no recorded
-path and hash, the text read differs from the recorded hash, the saved state belongs to
-another mission. The count of live missions each would stop today is owed (asked of the
-build 2026-12-31).
+**No special cases (Joe, 2026-12-31, on hearing of five named errors and two missions
+with no file):** "two missions with no file sounds like an extreme special case and
+I've said basically I don't want to have any more special cases so either those two
+missions are fictions which don't really exist or they should have files"; "having five
+named errors isn't a great plan".
+
+Built to (mine): a mission is a mission file. The two names with no file
+(`M-ukrns-wp`, `M-wm-eat-your-own-tail`) are old entries in the store, not missions;
+the field is read from the files and they do not appear in it. The five named errors
+of `WholeClick` go (item A13): four describe states that cannot arise once the field
+is the files (chosen mission not in the field, empty benefit set, no recorded path and
+hash, saved state of another mission) and are removed from the function, not reported;
+the fifth (the file changed between choosing and reading) is answered by reading the
+field again, not by an error.
+
+## 4c. How the paper gets written (Joe, 2026-12-31)
+
+"you should be able to run it in super slow motion and explain to me exactly what each
+step is doing, and I should be able to say back to you, I understand this is what's
+going on now and then my exact words could go right into the paper, maybe edited down";
+"overnight we really try to get it working and then we spend a couple weeks working on
+it step by step so that I can understand it and see it and verify exactly what's going
+on inside the machine and the redundancy that it uses across layers should help with
+that so that we know which component we're in within which layer".
+
+So: stage A is tonight's target. From 2027-01-01 the work is the slow-motion reading
+(A14, F2), and stages B to E are taken in the order the reading needs them.
 
 ## 5. Everything still to do, in order
 
@@ -218,6 +240,8 @@ shown working on an example (rule in section 3).
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
 | A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Not started | Server makes it before the field is read |
 | A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
+| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Not started | Names in the store with no file are not missions |
+| A14 | Slow motion: a click can be run one step at a time, and at each step the machine says which layer and which part of the active inference it is in (belief, observation, preference, policies, G, choice, update), with the values | Joe 12-31, below | Not started | Each step is a record the build already writes; the slow-motion view prints them in order and waits |
 | A12 | Move the old code out of the source roots, one commit | CLAUDE.md | Not started | After A11 runs once |
 
 **Stage B. A mission is many holes (section 5c).**
@@ -268,7 +292,7 @@ shown working on an example (rule in section 3).
 | # | Item | State |
 |---|---|---|
 | F1 | Table: paper claim, Lean statement, function, test | Layer 1 part exists; rest follows each stage |
-| F2 | The worked example of several clicks on one mission, for the paper | Traces exist for one hole (A4) |
+| F2 | Joe goes through a click in slow motion (A14), layer by layer, and says back what each step does; his words, edited down, are the paper's account. Two weeks from 2027-01-01 | Needs a working click (stage A) |
 | F3 | The five test files that test new code through old code | Listed; cleaned at A12 |
 | F4 | One status label in substrate 2's reflection of the missions | Not started |
 | F5 | The launcher's gates (Giraffe pin, tripwires) | Joe's files; kept as they are unless he says |
