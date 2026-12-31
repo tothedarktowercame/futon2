@@ -531,7 +531,7 @@ Code: futon2 main `9ade07240`, and its line numbers. The Lean commit is in each 
 | `half`:307 (theorem) | `lifecycle_click/direct` 329 | `saved-and-actions` lifecycle_click_test:61, names it |
 | `beats`:323 | `lifecycle_click/beats` 383 | `assume-when` lifecycle_click_test:1043<br>`comparison` lifecycle_click_test:1068, calls it |
 | `assumed`:325 | `lifecycle_click/assumed` 102 | `assume-when` lifecycle_click_test:1043, names it |
-| `waits`:338 | `lifecycle_click/waiting-need?` 111 | `order-conflict-and-untyped-a1` lifecycle_click_test:815, names it |
+| `waits`:338 | `lifecycle_click/waiting-needs` 111 | `order-conflict-and-untyped-a1` lifecycle_click_test:815, names it |
 | `canFill`:341 | `lifecycle_click/can-fill?` 120 | `saved-and-actions` lifecycle_click_test:61, names it |
 | `needsWrite`:411 | `lifecycle_click/needs-write?` 198 | `written-fit` lifecycle_click_test:257, calls it |
 | `listedPattern`:482 | `lifecycle_click/listed-pattern?` 237 |  |
