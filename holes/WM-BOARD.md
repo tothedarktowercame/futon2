@@ -33,7 +33,7 @@ records and the step-by-step page are written. Nothing is written into a mission
 | Saved state read and written on disk | Built and merged; five clicks in separate JVMs came out | claude-79 |
 | Layer 1 step-by-step page | Built and merged (layer 1 only) | claude-79 |
 | The entry that joins these into one click (A11): one move, then a run of moves | Built and merged (P-A11-1, P-A11-2). Rehearsed twice on the live field, writing to scratch only | claude-79 |
-| A click works its mission to an ending (entry 17) | Lean verified (V-LEAN-70). Fit first, then type, then attempt (6c2) verified (V-LEAN-76, V-LEAN-77) and released; Clojure on branches c78-c20 and c79-a11-3, not merged | claude-78, claude-79 |
+| A click works its mission to an ending (entry 17) | Lean verified (V-LEAN-70). Fit first, then type, then attempt (6c2) verified (V-LEAN-76, V-LEAN-77); Clojure on main since `3d2846c02`. Rehearsed once on the live field, writing to scratch only (rehearsal 3) | claude-78, claude-79 |
 | Stopping after a failed fill (29 B) | Lean verified (V-LEAN-72); Clojure on main (`bd742ae13`) | claude-78 |
 | The plan can ask for a fit (item 32); its forecast counts only rows the hole level would attempt (item 39); the click's next move is the plan's first move | Lean verified (V-LEAN-78, V-LEAN-80, V-LEAN-85). Not yet put into the whole click: that unit also adds the ending "returned to the operator" and is not sent. In Clojure the plan takes 199 s to choose among three entries and does not finish with six; two Lean units for a faster, equal calculation ruled 18:20 UTC, not written | claude-77, claude-78 |
 | A real fill by a seat (exercise, not a click) | Done once on `M-run-produces-its-own-brief`, named by hand, scratch state: judged passed, 93,957 tokens, branch not merged | claude-79 |
@@ -127,7 +127,7 @@ the test that checks one against the other, state (verified / built / wired). Ea
 coordinator keeps its own rows; it is the source for the paper's supplement. Started 2026-12-31 by claude-78: 233 rows
 for layers 2 and 3 (all built, none wired; 14 with no test that cites or calls the code).
 Layer 1: 323 rows (claude-77; every name exists; 182 name a test edited since
-12-30 and not re-read). The frame's rows (claude-79) are to be added.
+12-30 and not re-read). The frame's rows (claude-79) are in its last section.
 
 ## 4. What a live click does today
 
