@@ -637,6 +637,7 @@
                                       answer))]
           (let [ending (entry/click! (dissoc options :length))]
             (is (= :text-hash (:refusal ending)))
+            (is (not (contains? ending :text-changed)))
             (is (= 2 (count (posts calls))))
             (is (= 1 (count @reads)))
             (is (= [:fitted] (mapv first (get-in (saved options) ["a" :trail]))))))))))
@@ -2046,3 +2047,276 @@
         (is (= :work (:kind question)))
         (is (= [] (:history question)))
         (is (not (str/includes? (:prompt question) "Old reason.")))))))
+
+(defn- with-new-text
+  "Change only the fixture file between clicks. Refresh the field pins and
+   let the second loopback server answer for the new hash."
+  [{:keys [source input options]} response test-fn]
+  (let [old ((:text input) "a")
+        text (str (slurp source) "\n")
+        _ (spit source text)
+        hash (host/sha256 (.getBytes ^String text "UTF-8"))
+        pin (assoc (:source old) :sha256 hash)
+        raw (-> (:raw input)
+                (assoc-in [:pub :sources 0 1] pin)
+                (assoc-in [:roster 1 :pin] pin))
+        data {:inputs raw :titles (:titles input)}
+        typing (fit-handler hash response)
+        handler (if-let [fill (:fill response)]
+                  (work-handler typing (or (:echo response) hash) fill)
+                  typing)]
+    (#'server/with-agency handler
+      (fn [base calls]
+        (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))]
+          (test-fn (assoc options :base base) calls old hash))))))
+
+(defn- changed-row [reading id kind]
+  {:row id :kind kind :hash (:content-sha256 reading)})
+
+(deftest a-refused-statement-can-be-fitted-again-on-new-text
+  ;; Changed.secondClick. Here the first refusal was of the statement,
+  ;; so the old typing belief is 1/10. Each new judgment uses its own 1/2 prior.
+  (#'server/with-repo
+    (fn [repo]
+      (with-click {:adequacy :inadequate}
+        (fn [{:keys [options] :as fixture}]
+          (let [first-click (entry/click! (assoc options :length 2))
+                prior (get (saved options) "a")]
+            (is (= :length-reached (:kind first-click)))
+            (is (= 1/10 (lifecycle/typing-belief prior "initial")))
+            (is (= :untyped (get-in prior [:mission :rows 0 :hole :typing :kind])))
+            (is (:valid? (read-edn first-click "run-check.edn")))
+            (with-new-text fixture {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+              (fn [opts calls old hash]
+                (let [result (entry/click! (dissoc opts :length))
+                      moves (mapv #(move-file result % "record.edn") [1 2 3])
+                      before (:before (first moves))
+                      current (get-in before [:mission :rows 0 :hole :place :reading])
+                      q (get-in (move-file result 1 "seats.edn") [:record :fit :request])]
+                  (is (= [:delivered 3] ((juxt :kind :moves) result)))
+                  (is (= {:now hash :rows [(changed-row old "initial" :untyped)]}
+                         (:text-changed result) (:text-changed (read-edn result "ending.edn"))))
+                  (is (= hash (:content-sha256 current)))
+                  (is (= current (:reading q)))
+                  (is (= #{} (:answered-hashes q)))
+                  (is (= [:fit-row "initial"] (:action (first moves))))
+                  (is (= [:type-hole "initial" ["press" "press-v1"]] (:action (second moves))))
+                  (is (= [:attempt-fill "initial"] (:action (last moves))))
+                  (is (= [1/10 1/10 9/10 9/10]
+                         (mapv #(lifecycle/typing-belief % "initial") (into [before] (map :after moves)))))
+                  (is (= [1/2 1/2 1/2 9/10]
+                         (mapv #(lifecycle/prior % [:attempt-fill "initial"]) (into [before] (map :after moves)))))
+                  (is (= [:fitted :typing :fitted :typing :fill] (mapv first (get-in (saved opts) ["a" :trail]))))
+                  (is (= 5 (count (posts calls))))
+                  (is (:valid? (read-edn result "run-check.edn")))
+                  (says? result "The mission's file has changed" "The hole \"initial\" is read again"
+                         "Patterns judged on the old text are not used for it."))))))))))
+
+(deftest a-typed-row-keeps-its-statement-and-reading-after-a-new-text
+  ;; Changed.keepStatement. The old statement is the one the work must meet.
+  (#'server/with-repo
+    (fn [repo]
+      (with-click {}
+        (fn [{:keys [options] :as fixture}]
+          (let [first-click (entry/click! (assoc options :length 2))
+                row (get-in (saved options) ["a" :mission :rows 0])]
+            (is (:valid? (read-edn first-click "run-check.edn")))
+            (with-new-text fixture {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+              (fn [opts calls old hash]
+                (let [result (entry/click! opts)
+                      seats (move-file result 1 "seats.edn")
+                      actual (get-in (saved opts) ["a" :mission :rows 0])
+                      expected (-> row (assoc :belief 9/10) (assoc-in [:hole :typing :kind] :filled))]
+                  (is (= [:delivered 1] ((juxt :kind :moves) result)))
+                  (is (= {:now hash :rows [(changed-row old "initial" :typed)]} (:text-changed result)))
+                  (is (= expected actual))
+                  (is (= ["worker" "judge"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+                  (doseq [role [:work :judge]]
+                    (let [q (get-in seats [:record role :request])]
+                      (is (= old (:statement-reading q)))
+                      (is (= hash (get-in q [:reading :content-sha256])))
+                      (is (str/includes? (:prompt q) (str "SHA-256 " (:content-sha256 old)
+                                                         ". The file has changed since.")))))
+                  (is (:valid? (read-edn result "run-check.edn")))
+                  (says? result "The hole \"initial\" keeps its accepted statement.")
+                  (is (not (str/includes? (ending-page result) hash))))))))))))
+
+(deftest old-hash-echo-is-refused-after-a-change
+  (with-click {}
+    (fn [{:keys [options input] :as fixture}]
+      (entry/click! (assoc options :length 2))
+      (let [old (:content-sha256 ((:text input) "a"))
+            file (io/file (saved-dir options) "a.edn")
+            bytes (vec (Files/readAllBytes (.toPath file)))]
+        (with-new-text fixture {:echo old :fill {:value :not-done}}
+          (fn [opts calls _ hash]
+            (let [result (entry/click! opts)]
+              (is (= [:no-verdict :text-hash] ((juxt :kind :refusal) result)))
+              (is (= hash (get-in result [:text-changed :now])))
+              (is (= 1 (count (posts calls))))
+              (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+              (is (= :text-hash (:refusal (move-file result 1 "seats.edn")))))))))))
+
+(deftest a-retry-on-changed-text-keeps-the-reason-and-the-old-statement
+  (with-click {}
+    (fn [{:keys [options input] :as fixture}]
+      (let [old ((:text input) "a")
+            state (-> fixture/typed (assoc-in [:mission :rows 0 :hole :place :reading] old)
+                      (assoc-in [:mission :rows 0 :belief] 9/10))]
+        (seed! options "a" state)
+        (with-new-text fixture {:fill {:value :not-done}}
+          (fn [opts calls _ hash]
+            (let [result (entry/click! opts)
+                  state-after (get (saved opts) "a")
+                  report (peek (:trail state-after))
+                  question (get-in (move-file result 1 "seats.edn") [:record :work :request])]
+              (is (= [:not-done "No source." 1/2] [(first report) (get-in report [1 :reason])
+                                                   (get-in report [1 :posterior])]))
+              (is (= [:attempt-fill "initial"] (:action result)))
+              (is (= old (get-in state-after [:mission :rows 0 :hole :place :reading])))
+              (is (= 1 (count (posts calls))))
+              (is (:valid? (read-edn result "run-check.edn")))
+              ;; The stand-in repeats the job ID, so the second report is
+              ;; refused. Inspect the question that actually reached it.
+              (let [second-click (entry/click! opts)
+                    retry (get-in (move-file second-click 1 "seats.edn") [:record :work :request])]
+                (is (= :repeated-receipt (:refusal second-click)))
+                (is (= (:reading question) (:reading retry)))
+                (is (= (:prompt retry) (get-in (last (posts calls)) [2 :prompt])))
+                (is (= state-after (get (saved opts) "a")))
+                (is (= hash (get-in retry [:reading :content-sha256])))
+                (is (= [report] (:history retry)))
+                (is (str/includes? (:prompt retry) "The file has changed since."))
+                (is (str/includes? (:prompt retry) "In that worker's words:\nNo source."))))))))))
+
+(deftest changed-rows-are-reported-from-disk-before-refresh
+  (with-click {}
+    (fn [{:keys [options input] :as fixture}]
+      (let [old ((:text input) "a")
+            typed (assoc-in (get-in fixture/typed [:mission :rows 0]) [:hole :place :reading] old)
+            untyped (-> (get-in fixture/fresh [:mission :rows 0])
+                        (assoc-in [:hole :id] "other") (assoc-in [:hole :place :reading] old))
+            state (-> fixture/typed (assoc-in [:mission :rows] [untyped typed])
+                      (assoc-in [:mission :want-of "other"] #{"other"}))]
+        (seed! options "a" state)
+        (with-new-text fixture {}
+          (fn [opts calls _ hash]
+            (let [file (io/file (saved-dir opts) "a.edn")
+                  bytes (vec (Files/readAllBytes (.toPath file)))
+                  result (entry/click! (assoc opts :length 0))
+                  rows (get-in (read-edn result "decision.edn") [:before :mission :rows])]
+              (is (= {:now hash :rows [(changed-row old "other" :untyped) (changed-row old "initial" :typed)]}
+                     (:text-changed result)))
+              (is (= hash (get-in rows [0 :hole :place :reading :content-sha256])))
+              (is (= typed (second rows)))
+              (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+              (is (empty? @calls))
+              (is (:valid? (read-edn result "run-check.edn")))
+              (says? result "The hole \"other\" is read again" "The hole \"initial\" keeps its accepted statement.")
+              (is (not (str/includes? (ending-page result) (:content-sha256 old)))))))))))
+
+(deftest zero-move-return-publishes-the-refreshed-state-once
+  (with-click {}
+    (fn [{:keys [options input] :as fixture}]
+      (let [old ((:text input) "a")
+            state (-> fixture/fresh (assoc-in [:mission :rows 0 :hole :place :reading] old)
+                      (assoc-in [:mission :rows 0 :hole :resolver] {:kind :operator}))]
+        (seed! options "a" state)
+        (with-new-text fixture {}
+          (fn [opts calls _ hash]
+            (let [result (entry/click! opts)
+                  disk (#'disk/read-in-second-jvm (saved-dir opts))
+                  after (get-in disk [:saved "a"])
+                  again (entry/click! opts)]
+              (is (= [:returned 0 [["initial" [:operator]]]] ((juxt :kind :moves :reasons) result)))
+              (is (= hash (get-in after [:mission :rows 0 :hole :place :reading :content-sha256])))
+              (is (= [[:returned [["initial" [:operator]]]]] (:trail after)))
+              (is (= disk (store/read-store (saved-dir opts))))
+              (is (= :unchanged (:status (read-edn again "return.edn"))))
+              (is (not (contains? again :text-changed)))
+              (is (empty? @calls))
+              (is (:valid? (read-edn result "run-check.edn")))
+              (is (:valid? (read-edn again "run-check.edn"))))))))))
+
+(deftest zero-move-endings-do-not-publish-refreshed-rows
+  (doseq [delivered? [true false]]
+    (with-click {}
+      (fn [{:keys [options calls input]}]
+        ;; The accepted fit is on the current text. Another untyped row
+        ;; carries the earlier hash. Only the decision may refresh it.
+        (let [first-click (entry/click! options)
+              initial (get (saved options) "a")
+              other (-> (get-in initial [:mission :rows 0])
+                        (assoc-in [:hole :id] "other")
+                        (assoc-in [:hole :place :reading :content-sha256] "old"))
+              state (cond-> (-> initial (update-in [:mission :rows] conj other)
+                                (assoc-in [:mission :want-of "other"] #{"other"}))
+                      delivered? (assoc-in [:mission :stated] #{"a" "other"}))
+              file (io/file (saved-dir options) "a.edn")
+              _ (seed! options "a" state)
+              bytes (vec (Files/readAllBytes (.toPath file)))
+              sent @calls
+              ;; C39's bare handoff, before WholeClickDelivered.ready
+              ;; excludes a delivered save from layer 1.
+              result (if delivered?
+                       (with-redefs [whole/ready identity] (entry/click! options))
+                       (entry/click! options))]
+          (is (:valid? (read-edn first-click "run-check.edn")))
+          (is (= (if delivered? :delivered :missing-pattern) (:kind result)))
+          (is (= 0 (:moves result)))
+          (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+          (is (= sent @calls))
+          (is (= {"a" state} (saved options)))
+          (is (= {:now (:content-sha256 ((:text input) "a"))
+                  :rows [{:row "other" :kind :untyped :hash "old"}]} (:text-changed result)))
+          (is (:valid? (read-edn result "run-check.edn"))))))))
+
+(deftest a-filled-row-keeps-its-work-on-the-page
+  (let [page (ending/page {:kind :length-reached :length 0 :action [:fit-row "a"] :mission "a"
+                           :text-changed {:now "today" :rows [{:row "A" :hash "old" :kind :filled}]}}
+                          fixture/filled [])]
+    (is (str/includes? page "The hole \"A\" keeps its finished work."))
+    (is (not (str/includes? page "today")))
+    (is (not (str/includes? page "old")))))
+
+(deftest changed-refused-first-and-second-click
+  ;; Changed.refusedFirst and secondClick. The fixture repeats a negative
+  ;; fit on the old text. The new text admits the same key afresh.
+  (#'server/with-repo
+    (fn [repo]
+      (with-click {:verdict :does-not}
+        (fn [{:keys [options] :as fixture}]
+          (let [one (entry/click! (dissoc options :length))
+                first-moves (trace one)]
+            (is (= [:length-reached 4] ((juxt :kind :moves) one)))
+            (is (= (repeat 4 [:fit-row "initial"]) (map first first-moves)))
+            (is (= (repeat 4 {:typing 1/2 :fill 1/2}) (map #(nth % 2) first-moves)))
+            (is (:valid? (read-edn one "run-check.edn")))
+            (with-new-text fixture {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+              (fn [opts _ _ _]
+                (let [two (entry/click! (dissoc opts :length))
+                      moves (trace two)]
+                  (is (= [:delivered 3] ((juxt :kind :moves) two)))
+                  (is (= [[:fit-row "initial"] [:type-hole "initial" ["press" "press-v1"]]
+                          [:attempt-fill "initial"]] (mapv first moves)))
+                  (is (= [{:typing 1/2 :fill 1/2} {:typing 9/10 :fill 1/2} {:typing 9/10 :fill 9/10}]
+                         (mapv #(nth % 2) moves)))
+                  (is (:valid? (read-edn two "run-check.edn"))))))))))))
+
+(deftest the-new-pin-still-guards-an-old-statement
+  (with-click {}
+    (fn [{:keys [source options] :as fixture}]
+      (entry/click! (assoc options :length 2))
+      (with-new-text fixture {:fill {:value :not-done}}
+        (fn [opts calls _ hash]
+          (let [decide whole/decide
+                before (saved opts)]
+            (with-redefs [whole/decide (fn [input]
+                                        (let [decision (decide input)]
+                                          (spit source "A third version.")
+                                          decision))]
+              (let [result (entry/click! opts)]
+                (is (= [:no-verdict :text-hash] ((juxt :kind :refusal) result)))
+                (is (= hash (get-in result [:text-changed :now])))
+                (is (empty? @calls))
+                (is (= before (saved opts)))))))))))

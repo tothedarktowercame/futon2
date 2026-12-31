@@ -162,7 +162,11 @@
   (let [[kind row-id] action
         rows (get-in before [:mission :rows])
         hole-row (some #(when (= row-id (get-in % [:hole :id])) %) rows)
-        reading (get-in hole-row [:hole :place :reading])]
+        ;; A typed row can retain an earlier statement reading. Reopen
+        ;; today's pinned file for work, even when the row still names the old one.
+        reading (if (= :attempt-fill kind)
+                  ((:text input) (:id row))
+                  (get-in hole-row [:hole :place :reading]))]
     (vreset! phase :read-text)
     (let [{:keys [text refusal]} (read-mission reading)]
       (if refusal
@@ -429,6 +433,17 @@
     (write-edn! dir "layer-1-check.edn" checked)
     checked))
 
+(defn- text-change
+  "Compare the disk rows before LifecycleClick.refresh with the reading
+   pinned for this click. The report is outside Lean."
+  [saved reading]
+  (let [now (:content-sha256 reading)
+        rows (vec (for [{:keys [hole]} (get-in saved [:mission :rows])
+                        :let [old (get-in hole [:place :reading :content-sha256])]
+                        :when (not= old now)]
+                    {:row (:id hole) :hash old :kind (get-in hole [:typing :kind])}))]
+    (when (seq rows) {:now now :rows rows})))
+
 (defn- run-click! [dir phase {:keys [paths root] :as options} ties published]
   (let [saved-dir (io/file root "saved")
         previous (store/read-store saved-dir)]
@@ -443,8 +458,10 @@
                       (:conditions options) (assoc :conditions (memoize (:conditions options))))
               _ (vreset! phase :decide)
               decision (whole/decide input)
-              issue (when (= :work (:kind decision))
-                      (whole/start-issue input (get-in decision [:row :id])))
+              id (get-in decision [:row :id])
+              issue (when (= :work (:kind decision)) (whole/start-issue input id))
+              changed (when (= :work (:kind decision))
+                        (text-change (get-in previous [:saved id]) (get-in decision [:start :text])))
               limits (settings options)]
           (vreset! phase :decision)
           (write-edn! dir "decision.edn" decision)
@@ -452,7 +469,8 @@
           (write-text! dir "layer-1.txt" (steps/page (steps/steps (:run decision))))
           (vreset! phase :settings)
           (write-edn! dir "provisional.edn" limits)
-          (cond
+          (cond->
+           (cond
             (and (= :outside-lean (:kind decision)) (realized? (:catalogue input))
                  (:refusal @(:catalogue input)))
             {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
@@ -464,7 +482,8 @@
             (assoc (if (:valid? (check-choice! dir phase input decision))
                      (work! dir phase input decision options limits ties issue)
                      {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
-                   :mission (get-in decision [:row :id]))))))))
+                   :mission id))
+            changed (assoc :text-changed changed)))))))
 
 (defn click!
   "Run one click and return the ending also written to ending.edn.
