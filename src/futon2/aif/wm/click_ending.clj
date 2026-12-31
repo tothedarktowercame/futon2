@@ -344,6 +344,16 @@
                       (when message (str ", " message)) "." outside)
       (str "The click ended without a result: " (pr-str (or why reason kind)) "." outside))))
 
+(defn- changed-text [{:keys [rows]}]
+  (str "The mission's file has changed since these holes were last read."
+       (apply str
+              (for [{:keys [row kind]} rows]
+                (str "\nThe hole " (pr-str row) " "
+                     (case kind
+                       :untyped "is read again from the new text. Patterns judged on the old text are not used for it."
+                       :typed "keeps its accepted statement."
+                       :filled "keeps its finished work."))))))
+
 (defn page
   "ENDING is ending.edn. BEFORE is the chosen mission's saved pair at the start,
    or nil. MOVES holds each recorded move's record, any commit judged and
@@ -355,6 +365,7 @@
      "\n\n"
      (concat
       [(if mission (str "Mission chosen: " mission) "No mission is recorded for this click.")]
+      (when-let [change (:text-changed ending)] [(changed-text change)])
       (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])

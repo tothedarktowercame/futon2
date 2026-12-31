@@ -50,13 +50,18 @@
        "Read " (get-in reading [:source :path]) "\n"
        "SHA-256 of the bytes: " (:content-sha256 reading) "\n"))
 
-(defn context [{:keys [row-id typing] :as request}]
+(defn context [{:keys [row-id typing statement-reading] :as request}]
   (str (mission-context request)
        "A hole is a part of the mission's work that is not done yet. This one is " row-id ". "
        (if-let [statement (:statement typing)]
          (str "Its present statement: " statement)
          "Nothing has yet been written down about what filling it would mean.")
-       "\n"))
+       "\n"
+       (when statement-reading
+         (str "This statement was accepted on an earlier text of the mission file, SHA-256 "
+              (:content-sha256 statement-reading)
+              ". The file has changed since. The statement stands as it is written; "
+              "the file is there for context.\n"))))
 
 (def collected
   "Agency's caller here is not a seat, so a bell to it fails."
@@ -210,6 +215,8 @@
 (defn work-request
   "Ask about the saved row's statement when LifecycleClick.canFill holds.
    Read LifecycleClick.assumed and workerHistory from the same saved state.
+   LifecycleClick.reanchorTyped keeps the statement and its reading. When
+   the content changed, name both readings and check replies against today's.
    The worker's question and its transport are outside Lean."
   [mission-id benefits titles text reading saved row-id seat-id]
   (let [rows (get-in saved [:mission :rows])
@@ -222,8 +229,15 @@
       :else
       (let [assumptions (assumed-rows saved row)
             history (click/worker-history saved row)
-            request (assoc (row-context mission-id benefits titles reading row)
-                           :kind :work :to seat-id :text text :assumed assumptions :history history)]
+            original (get-in row [:hole :place :reading])
+            changed? (not= (:content-sha256 original) (:content-sha256 reading))
+            ;; The same bytes at another path are the text the statement was
+            ;; accepted on. Send the seat to the file as it is now.
+            moved? (not= (get-in original [:source :path]) (get-in reading [:source :path]))
+            named (if (or changed? moved?) reading original)
+            request (cond-> (assoc (row-context mission-id benefits titles named row)
+                                   :kind :work :to seat-id :text text :assumed assumptions :history history)
+                      changed? (assoc :statement-reading original))]
         (assoc request :prompt
                (str (context request)
                     (assumed-text assumptions)
@@ -290,7 +304,7 @@
                         :assumptions (mapv :id (:assumed request))}])))
 
 (defn- judgment-subject [request work]
-  (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing :assumed])
+  (assoc (select-keys request [:mission-id :benefits :titles :reading :statement-reading :row-id :typing :assumed])
          :artifact (get-in work [:report :artifact])))
 
 (defn work-judge-request

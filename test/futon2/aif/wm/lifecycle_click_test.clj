@@ -61,8 +61,8 @@
 
 (deftest saved-and-actions
   ;; Saved, resume, actions, idle, prior, canFill, half and direct.
-  (is (= {:saved fresh :source-changed? false} (click/resume (first fixture/fixtures) :unit nil)))
-  (is (= {:saved typed :source-changed? true}
+  (is (= {:saved fresh} (click/resume (first fixture/fixtures) :unit nil)))
+  (is (= {:saved typed}
          (click/resume (assoc-in (first fixture/fixtures) [:text :content-sha256] "updated") :other typed)))
   (is (= [fitting :stop] (click/actions view fresh)))
   (is (= [fill :stop] (click/actions view typed)))
@@ -1418,3 +1418,111 @@
     (is (= (get-in saved [:mission :want-of]) (get-in after [:mission :want-of])))
     (is (= other (get-in after [:mission :rows 1])))
     (is (= (click/offer view saved other) (click/offer view after other) [[:fit-row "other"]]))))
+
+(def revised-input
+  (assoc (first fixture/fixtures) :text {:source {:path "a" :sha256 "hash-2"}
+                                         :content-sha256 "hash-2" :receipt "receipt-2"}))
+
+(deftest reanchor-fields
+  ;; reanchorSame, reanchorTyped, reanchorChanged and reanchorFields.
+  (let [row (-> (get-in fresh [:mission :rows 0])
+                (assoc :scope :set-aside :needs ["A1"] :belief 1/10)
+                (assoc-in [:hole :place :span] [3 9])
+                (assoc-in [:hole :resolver] {:kind :operator}))
+        new-place {:reading (:text revised-input) :span [0 0]}
+        same-hash (assoc revised-input :text {:source {:path "b" :sha256 "hash"}
+                                             :content-sha256 "hash" :receipt "other"})]
+    (is (= row (click/reanchor same-hash row)))
+    (is (= (assoc-in row [:hole :place] new-place) (click/reanchor revised-input row)))
+    (doseq [kind [:typed :filled]]
+      (let [kept (assoc-in row [:hole :typing] {:kind kind :statement "old"})]
+        (is (= kept (click/reanchor revised-input kept)))))
+    ;; V-LEAN-104 §3. Matching hashes allow recording, but Cited checks
+    ;; the whole reading when the caller uses a different receipt.
+    (let [receipt (assoc-in (first fixture/fixtures) [:text :receipt] "new receipt")
+          saved (click/refresh receipt fresh)
+          other (assoc p :reading (:text receipt))
+          fitted (click/apply view saved fitting [:fit [[other "proposal" click/fit-yes]]])]
+      (is (= fresh saved))
+      (is (= [:fitted (click/note other "proposal" click/fit-yes) :fits] (peek (:trail fitted))))
+      (is (= ["name-v1"] (click/answered "initial" "hash" fitted)))
+      (is (= [] (click/fits-in-hand view fitted (get-in saved [:mission :rows 0]))))
+      (is (= :no-fit-in-hand
+             (get-in (click/apply view fitted typing (assoc accept 1 other)) [:trail 1 2]))))))
+
+(deftest refresh-fields
+  ;; refreshSame and refreshIdem. Use two different hashes so that
+  ;; checking just the first row would miss the stale second one.
+  (let [old (assoc-in (need-row "old" ["A1"]) [:hole :typing] {:kind :untyped})
+        current (assoc-in old [:hole :place :reading] (:text revised-input))
+        current (assoc-in current [:hole :id] "current")
+        saved (-> fitted (assoc-in [:mission :rows] [current old])
+                  (assoc-in [:mission :want-of] {"current" #{0} "old" #{1}}))
+        expected (assoc-in saved [:mission :rows 1 :hole :place] {:reading (:text revised-input) :span [0 0]})
+        refreshed (click/refresh revised-input saved)
+        mixed (assoc-in saved [:mission :rows] [(need-row "old" []) current])]
+    (is (= expected refreshed))
+    (is (= refreshed (click/refresh revised-input refreshed)))
+    (is (= mixed (click/refresh revised-input mixed)))
+    (is (= {:saved expected} (click/resume revised-input nil saved {:malformed true})))
+    (is (= {:saved expected} (click/resume revised-input :other saved judged-list)))
+    (is (= (:trail saved) (:trail refreshed)))))
+
+(deftest refresh-facts
+  ;; refreshCredit, refreshFacts, refreshSettled, refreshDelivered, refreshMet,
+  ;; refreshAssumed, refreshPrior and refreshAttempts.
+  (let [filled (assoc-in (need-row "A" []) [:hole :typing :kind] :filled)
+        typed (assoc (need-row "B" ["A"]) :belief 9/10)
+        stale (assoc-in (need-row "C" ["A" "B" "B"]) [:hole :typing] {:kind :untyped})
+        saved (-> fitted (assoc-in [:mission :rows] [filled typed stale])
+                  (assoc-in [:mission :want-of] {"A" #{0} "B" #{1} "C" #{2}})
+                  (assoc-in [:mission :stated] #{3}))
+        result (click/refresh revised-input saved)
+        rows #(get-in % [:mission :rows])
+        attempts #(filterv (fn [action] (and (vector? action) (= :attempt-fill (first action))))
+                           (click/actions view %))]
+    (is (= [filled typed (click/reanchor revised-input stale)] (rows result)))
+    (is (= #{0 3} (click/finish saved) (click/finish result)))
+    (is (= false (click/delivered saved) (click/delivered result)))
+    (is (= #{"A"} (:met (fit/credit (:mission saved))) (:met (fit/credit (:mission result)))))
+    (is (= [[:attempt-fill "B"]] (attempts saved) (attempts result)))
+    (is (= ["B" "B"] (click/assumed result (last (rows result)))))
+    (doseq [[before after] (map vector (rows saved) (rows result))]
+      (let [action [:attempt-fill (get-in before [:hole :id])]]
+        (is (= (click/settled? saved before) (click/settled? result after)))
+        (is (= (click/assumed saved before) (click/assumed result after)))
+        (is (= (click/prior saved action) (click/prior result action)))))))
+
+(deftest reset-refusal-and-question
+  ;; resetRefusal, resetQuestion and oldFitExcluded. Revisit the old hash
+  ;; as well. A refreshed row does not discard any answer.
+  (let [new-view (assoc view :text-hash "hash-2")
+        new-p (assoc p :reading (:text revised-input))
+        ask [:fit [[new-p "proposal" click/fit-yes]]]
+        answer (assoc accept 1 new-p)
+        rejected (click/apply view fresh fitting [:fit [[p "proposal" negative-fit]]])
+        none (click/apply view fresh fitting none-answer)
+        inadequate (click/apply view fitted typing decline)]
+    (doseq [old [rejected none inadequate fitted]]
+      (let [revised (:saved (click/resume revised-input :different old))
+            fitted-new (click/apply new-view revised fitting ask)
+            typed-new (click/apply new-view fitted-new typing answer)]
+        (is (= [] (click/answered "initial" "hash-2" revised)))
+        (is (click/askable? new-view revised "initial" new-p))
+        (is (= [fitting :stop] (click/actions new-view revised)))
+        (is (= :no-fit-in-hand (get-in (peek (:trail (click/apply new-view revised typing accept))) [2])))
+        (is (= [typing :stop] (click/actions new-view fitted-new)))
+        (is (= :typed (get-in typed-new [:mission :rows 0 :hole :typing :kind])))
+        (is (= old (click/refresh (first fixture/fixtures) revised)))))
+    (is (= [writing :stop] (click/actions view none)))
+    (is (= [typing :stop] (click/actions view fitted)))
+    (doseq [old [rejected inadequate]]
+      (is (= ["name-v1"] (click/refused "initial" "hash" old)))
+      (is (not (click/askable? view old "initial" p))))))
+
+(deftest prior-refusal
+  ;; priorRefusal at efbc5a7748. Item 58 will change this rule.
+  (let [old (click/apply view fitted typing decline)
+        resumed (:saved (click/resume revised-input nil old))]
+    (is (= 1/10 (click/typing-belief old "initial") (click/typing-belief resumed "initial")))
+    (is (= 1/2 (click/prior resumed typing)))))

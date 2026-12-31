@@ -707,3 +707,36 @@
     (is (not (str/includes? (pr-str judge) "old-note.md")))
     (is (not (str/includes? (pr-str judge) reason)))
     (is (= [] (:history work-question)))))
+
+(deftest work-questions-name-the-earlier-reading-only-when-the-hash-changes
+  (let [ask (fn [reading]
+              (seats/work-request exercise-id [:single "R-K9"] (:titles work-question)
+                                  (:text work-question) reading (saved [exercise-row]) "initial" "worker"))
+        same (ask (-> exercise-reading (assoc :receipt "new") (assoc-in [:source :revision] "new")))
+        moved (ask (assoc exercise-reading :source {:path "new" :sha256 exercise-hash}))
+        current (assoc exercise-reading :content-sha256 "new-hash" :source {:path "new" :sha256 "new-hash"})
+        worker (ask current)
+        work (seats/read-work worker (job "worker" (assoc work-report :text-sha256 "new-hash")))
+        judge (seats/work-judge-request worker work "judge")
+        notice (str "Its present statement: " exercise-statement "\n"
+                    "This statement was accepted on an earlier text of the mission file, SHA-256 "
+                    exercise-hash ". The file has changed since. The statement stands as it is written; "
+                    "the file is there for context.\n")]
+    (is (= work-question same))
+    (is (= work-judge (seats/work-judge-request same (seats/read-work same (job "worker" work-report)) "judge")))
+    (is (not (contains? same :statement-reading)))
+    ;; A file moved with its bytes unchanged is named where it is now.
+    (is (= (str/replace (:prompt work-question) (get-in exercise-reading [:source :path]) "new")
+           (:prompt moved)))
+    (is (not (contains? moved :statement-reading)))
+    (doseq [q [worker judge]]
+      (is (= current (:reading q)))
+      (is (= exercise-reading (:statement-reading q)))
+      (is (str/includes? (:prompt q) notice))
+      (is (str/includes? (:prompt q) "Read new\nSHA-256 of the bytes: new-hash\n")))
+    (is (= :text-hash (:refusal (seats/read-work worker (job "worker" work-report)))))
+    (is (= :text-hash (:refusal (seats/read-work-judgment judge (job "judge" work-judgment)))))
+    (let [judgment (seats/read-work-judgment judge (job "judge" (assoc work-judgment :text-sha256 "new-hash")))]
+      (is (= exercise-statement (:statement (seats/fill-observation work judgment))))
+      (is (= {:refusal :wrong-request}
+             (seats/fill-observation work (update-in judgment [:exchange :request] dissoc :statement-reading)))))))

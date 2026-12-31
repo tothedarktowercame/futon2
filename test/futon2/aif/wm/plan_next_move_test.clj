@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.plan-next-move-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-fit-test :as fit]
@@ -14,6 +15,9 @@
         action (:selected result)
         menu (click/actions view saved)]
     (is (or (= :done action) (some #{action} menu)))
+    (when-not (= :done action)
+      (is (= menu (:menu result)))
+      (is (= :stop (peek (:menu result)))))
     (doseq [trial (keep result [:plan :hole])]
       (is (= :valid (get-in trial [:certificate :run])))
       (is (every? (set (conj menu :hand-over)) (:tied trial))))
@@ -36,7 +40,7 @@
       (is (close-to? [0.885141 0.114859] result))
       (is (nil? (:hole result)))))
   (let [done (click/apply ex/view ex/typed ex/fill ex/passing)]
-    (with-redefs [plan/choose-mission (fn [& _] (throw (ex-info "trial on delivery" {})))]
+    (with-redefs [plan/choose-with-menu (fn [& _] (throw (ex-info "trial on delivery" {})))]
       (is (= {:selected :done :saved done :horizon 4} (decision ex/view done 4))))))
 
 (deftest ordered-requests
@@ -117,7 +121,7 @@
   ;; A supplied winning set exercises the order even when hand-over ties.
   (let [trial {:entries [{:kind :request :row "initial"}]
                :selected #{[:hand-over] [:add-square 0]}}]
-    (with-redefs [plan/choose-mission (constantly trial)]
+    (with-redefs [plan/choose-with-menu (constantly {:menu [ex/fitting :stop] :plan trial})]
       (let [result (move/choose ex/view ex/fresh 2)]
         (is (= [ex/fitting :hand-over] (get-in result [:plan :tied])))
         (is (= ex/fitting (:selected result)))
@@ -146,3 +150,31 @@
   (let [result (decision ex/view ex/typed 2)]
     (is (move/check ex/view ex/typed 2 result))
     (is (false? (move/check ex/view ex/typed 2 (assoc-in result [:hole :trial :stop] 0))))))
+
+(deftest covers-and-replays-menu
+  ;; SituatedNextMove.ordered and covers. In the reverse fixture the
+  ;; click order is different from sorting by row id.
+  (let [two (-> fixture/mixed-menu (assoc :trail []) (update-in [:mission :rows] (comp vec reverse)))
+        operator (assoc-in ex/fresh [:mission :rows 0 :hole :resolver] {:kind :operator})
+        actions click/actions
+        calls (atom [])
+        result (with-redefs [click/actions (fn [v s] (swap! calls conj s) (actions v s))]
+                 (move/choose fixture/view two 3))
+        stop-only (decision ex/view operator 2)]
+    (is (= [two] @calls))
+    (is (= [[:fit-row "other"] [:fit-row "initial"] :stop] (:menu result)))
+    (is (= (pop (:menu result)) (get-in result [:plan :tied])))
+    (is (= [:stop] (:menu stop-only)))
+    (is (= :stop (:selected stop-only)))
+    (is (= result (edn/read-string (pr-str result))))
+    (is (move/check fixture/view two 3 (edn/read-string (pr-str result))))
+    (doseq [bad [(dissoc result :menu) (update result :menu pop)
+                 (assoc result :menu [[:fit-row "initial"] [:fit-row "other"] :stop])
+                 (update-in result [:plan :state-names 0 :adequacy] not)
+                 (update-in result [:plan :observation-names] (comp vec reverse))]]
+      (is (false? (move/check fixture/view two 3 bad)))))
+  (let [before (decision ex/view ex/fresh 2)
+        after (click/apply ex/view ex/fresh (:selected before) ex/fit-reply)]
+    (is (= [ex/fitting :stop] (:menu before)))
+    (is (= [ex/typing :stop] (click/actions ex/view after)))
+    (is (false? (move/check ex/view ex/fresh 2 (assoc before :menu (click/actions ex/view after)))))))

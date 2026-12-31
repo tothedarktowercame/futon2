@@ -505,6 +505,7 @@
             (not (ifn? prediction)) {:refusal :missing-prediction}
             :else
             {:entries (entry-names entries)
+             :menu menu
              :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
                                   :trail (click/judgments (:trail saved)) :wanted (wanted saved)
                                   :facts facts :allowed allowed}
@@ -634,25 +635,38 @@
   (example-choice input two-moves))
 
 (defn choose-trial
-  "Score a prepared mission trial and retain the named entries for replay."
+  "Score a prepared mission trial. Keep the small state's EDN names and
+   the observation pairs in the model's index order, outside the engine
+   record. Full states carry hidden functions and have no saved names."
   [saved {:keys [model entries] :as trial}]
   (if-not model
     trial
     (let [result (decide model)]
       (if (:certificate result)
-        (assoc result :entries entries :saved saved
-               :coverage :allowed-plans-only :left-out (get-in model [:E :left-out]))
+        (cond-> (assoc result :entries entries :saved saved
+                       :coverage :allowed-plans-only :left-out (get-in model [:E :left-out]))
+          (boolean? (get-in model [:states 0 :adequacy]))
+          (assoc :state-names (:states model) :observation-names (:observations model)))
         result))))
+
+(defn choose-with-menu
+  "Return the plan and the same click menu used to prepare its entries
+   and forecast. The next-move chooser uses that order for ties."
+  [view saved horizon]
+  (let [trial (mission-trial view saved horizon :forecast)]
+    {:menu (:menu trial) :plan (choose-trial saved trial)}))
 
 (defn choose-mission
   "SituatedSmallState.agrees and sameTies. Score the saved mission at
    turn zero with its own hand-over forecast and the provisional reader."
   [view saved horizon]
-  (choose-trial saved (mission-trial view saved horizon :forecast)))
+  (:plan (choose-with-menu view saved horizon)))
 
 (defn check-list
   "SituatedAllowedRecord.checkList. The model comes from the current
-   mission, not the submitted record. Compare the list in any order."
+   mission, not the submitted record. Compare the list in any order.
+   This checks plans and the omitted count only. check-trial compares
+   state and observation names. The click menu belongs to the chooser."
   [{:keys [actions horizon plans]} result]
   (and (vector? (:plans result))
        (let [submitted (mapv :plan (:plans result))]
@@ -662,7 +676,8 @@
 
 (defn bound-to
   "SituatedAllowedRecord.boundTo. Decode every present step using the
-   rebuilt alphabet and compare each column's exact habit weight."
+   rebuilt alphabet and compare each column's exact habit weight.
+   This binds policy columns only, not the state or observation names."
   [{:keys [actions plans E]} result]
   (let [submitted (mapv :plan (:plans result))
         weights (zipmap plans (:weights E))
@@ -677,7 +692,9 @@
 
 (defn check-trial
   "Check support and binding independently, then replay in the submitted
-   column order. The run certificate alone does not bind the mission."
+   column order. Replay compares the state and observation names in
+   model order. The run certificate alone does not bind the mission.
+   The click menu is checked by plan-next-move, outside this trial."
   [saved {:keys [model] :as rebuilt} result]
   (and model (check-list model result) (bound-to model result)
        (let [plans (mapv :plan (:plans result))

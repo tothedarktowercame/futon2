@@ -76,13 +76,30 @@
   [input fact]
   (fresh-for input #{fact}))
 
+(defn reanchor
+  "LifecycleClick.reanchor. Only an untyped row on a different content
+   hash takes the fresh place. A new receipt alone leaves it intact."
+  [input row]
+  (if (and (= :untyped (get-in row [:hole :typing :kind]))
+           (not= (get-in row [:hole :place :reading :content-sha256])
+                 (get-in input [:text :content-sha256])))
+    (assoc-in row [:hole :place] (get-in (start/row input) [:hole :place]))
+    row))
+
+(defn refresh
+  "LifecycleClick.refresh at efbc5a7748. Compare each row with the
+   incoming reading. Keep the goals and the whole trail, including
+   typing beliefs from earlier readings."
+  [input saved]
+  (update-in saved [:mission :rows] #(mapv (partial reanchor input) %)))
+
 (defn resume
   "LifecycleClick.resumeOn. A save takes precedence over any new list.
    Only a fresh start without a usable list needs the single fact."
   ([input fact saved] (resume input fact saved nil))
   ([input fact saved judged]
    (if saved
-     {:saved saved :source-changed? (:source-changed? (start/initial (:mission saved) input))}
+     {:saved (refresh input saved)}
      (let [issue (if (nil? judged) :no-list (list-issue judged (get-in input [:text :content-sha256])))
            initial (cond
                      (= :invalid-conditions issue) {:refusal issue}
@@ -91,7 +108,7 @@
                      :else (fresh input fact))]
        (if (:refusal initial)
          initial
-         {:saved initial :source-changed? false})))))
+         {:saved initial})))))
 
 (defn finish
   "LifecycleClick.finish. Credit precisely the facts held now, including
