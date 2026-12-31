@@ -776,6 +776,26 @@ with no passed fill between them is bounded, given the update rule and the stop 
 If it cannot be proved as the model stands, that is a gap to close in the model, not
 with a cap.
 
+**S6, what already exists (searched 2026-12-31 after Joe: "we considered it to be a
+measure-theoretic statement ... maybe that theorem has already been started").**
+- Design document section 26b (Joe and claude-67, 2026-12-21, "analysis not done"): a
+  split refines the partition of claim truth; the parent's two cells become the truth
+  assignments of the parts, and "parent holds" is the one cell "every part holds". A
+  split with no observation leaves the measure unchanged on the coarse partition: mass
+  of "every part holds" equals the parent's belief. This is the S3 rule.
+- Lean: `LifecycleProperties.splitHole_preserves_belief` proves that a split with no
+  observation changes no belief. That is the only split theorem.
+- Report `~/storage/c67/SP-6-split-joint-tree.md` (read-only analysis, December): after
+  a split the parent's number is derived from the parts and never updated directly
+  (agrees with S3 and S4); a tree that grows under a recursion budget "needs a new
+  search-tree object plus a ... compilation theorem into fixed policies"; proposed order
+  put fuel last. No Lean was dispatched from it.
+- So the measure statement about beliefs is started and half proved; the finishing
+  statement is not started. The first gives the second its first step: a split that
+  brings no new evidence changes nothing, so it has a cost and no gain and G cannot
+  prefer it. Zeno's case needs each further split to be accepted as new evidence by an
+  independent judge.
+
 **S7. A tie between plan actions.** `AIF/Turn:482–483`: "With ties, this holds of each
 of the tied actions." (a) A recorded draw, as layer 1 has (`SelectionDecision.drawAt`).
 (b) A fixed order, with its lasting bias. *Decided provisionally: (a)*, because it is
