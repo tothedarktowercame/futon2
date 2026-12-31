@@ -2,7 +2,9 @@
   "Pure questions and replies for LifecycleClick.writePattern and VerdictOn.supply
    (0fd1e0d027). Delivery to a seat, prose and files are outside Lean. The frame
    renders proposed text only. A supply is not a judgment: its judge is empty
-   and all three joint answers are false. A later fit must be judged separately."
+   and all three joint answers are false. A later fit must be judged separately.
+   PROVISIONAL (claude-67, 20:23 UTC 2026-12-31): the refusal :copy-of is not
+   stated in Lean yet. It stays until the Lean unit for it is verified."
   (:require [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
@@ -13,8 +15,13 @@
 (defn- bytes-of [^String text]
   (.getBytes text StandardCharsets/UTF_8))
 
-(defn- sections [catalogue]
-  (into (sorted-set) (map #(first (str/split (:id %) #"/" 2))) (:patterns catalogue)))
+(defn- sections
+  "The sections a new id can name: those in use whose name id-error accepts."
+  [catalogue]
+  (into (sorted-set)
+        (comp (map #(first (str/split (:id %) #"/" 2)))
+              (filter #(re-matches #"[a-z0-9-]+" %)))
+        (:patterns catalogue)))
 
 (defn- latest-tension [trail row-id hash]
   (some (fn [[tag data]]
@@ -82,7 +89,10 @@
     (not (and (string? id) (re-matches #"[a-z0-9-]+/[a-z0-9-]+" id))) :invalid-id
     (not (contains? (sections catalogue) (first (str/split id #"/")))) :unknown-section
     (or (some #(= id (:id %)) (:patterns catalogue))
-        (some #(= (str id ".flexiarg") (:path %)) (concat (:patterns catalogue) (:unread catalogue))))
+        (some #(= (str id ".flexiarg") (:path %)) (concat (:patterns catalogue) (:unread catalogue)))
+        ;; Files that share an id are unread at other paths; one more would be too.
+        (some (fn [reason] (and (vector? reason) (= [:duplicate-id id] (take 2 reason))))
+              (mapcat :unread (:unread catalogue))))
     :id-in-use))
 
 (defn- proposed [request exchange report date]

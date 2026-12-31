@@ -120,6 +120,11 @@
     (is (str/includes? prompt seats/fit-fields-text))
     (is (and (every? some? positions) (apply < positions)))))
 
+(deftest only-sections-a-new-id-can-name-are-listed
+  (let [mixed (update library :patterns conj {:id "math-CA/x" :hash "h"} {:id "象/y" :hash "k"})
+        q (requests/write-pattern-request "a" [:single "x"] {} text saved "initial" mixed "writer")]
+    (is (str/includes? (:prompt q) "Library sections: names\n"))))
+
 (deftest refused-before-asking
   (is (= :no-tension (:refusal (ask fresh))))
   (is (= :no-tension (:refusal (ask (update saved :trail conj
@@ -165,6 +170,11 @@
     (check-refusal :id-in-use (job (assoc report :pattern-id id))))
   (let [occupied (assoc-in request [:catalogue :patterns 0 :path] "names/clear-2.flexiarg")]
     (is (= :id-in-use (:refusal (requests/written-pattern occupied (job report) "2026-12-31")))))
+  ;; Two files elsewhere already claim the id, so read-library refuses them both.
+  (let [claimed (update-in request [:catalogue :unread] conj
+                           {:path "names/one.flexiarg"
+                            :unread [[:duplicate-id "names/clear-2" ["names/two.flexiarg"]]]})]
+    (is (= :id-in-use (:refusal (requests/written-pattern claimed (job report) "2026-12-31")))))
   (let [copy (merge report (select-keys (first (:patterns library)) [:if :however :because :then]))]
     (check-refusal :copy-of (job copy))
     (is (= "names/old" (:pattern-id (read-answer (job copy)))))
