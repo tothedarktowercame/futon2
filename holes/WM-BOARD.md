@@ -10,6 +10,14 @@ polish what need not be.
 
 ## 1. Today: the first usable click
 
+**Changed 15:07 UTC (Joe): a click works its chosen mission end to end.** "Why not just
+select it and work it end to end if we're capable of doing that?" The mission is chosen
+once; the click then keeps working that mission (type, attempt, judge, and again) until it
+is delivered, returned to the operator, stopped, or the run's planned length is reached.
+Layer 1 is not run again inside a click. The Lean's whole click did one move per click;
+that reduction was mine. Lean unit: queue entry 17, first on codex-33. The paragraph and
+table below describe the pieces; "the second click" paragraph is now part of the first.
+
 **What it is.** One click, run by a script in its own JVM (the shared JVM is not reloaded),
 on the live field: layer 1 chooses a mission and records why; on a fresh mission the click
 makes the first move (one seat fits a pattern to the mission text with cited passages, a
@@ -48,6 +56,7 @@ running. Counts below are estimates and are corrected as units land.
 
 | Line | Units left (est.) | What | Needed for |
 |---|---|---|---|
+| A click works its mission to an ending (entry 17); stopping after a failed fill (29 B) | 2 Lean + 1 Clojure | | today's click |
 | Entry on main and first click (A11) | 2 Clojure | join; run script | today's click |
 | Fill by a worker seat | 2 Clojure | cost levels; worker and judge through Agency (largely built) | second click |
 | The click chooses by the plan (13) | 4 Lean + 2 Clojure of the seat's 14 (the rest is the shorter calculation) | T4 | clicks after the first |
@@ -60,7 +69,7 @@ running. Counts below are estimates and are corrected as units land.
 | Learning (cost first) | 2 Lean + 1 Clojure | T8 | experiments on learning |
 | Slow motion for layers 2 and 3; morning briefing | 3 Clojure | T11 | Joe's walk-through; evaluation |
 | Old code moved out (A12) | 1 step | | tidy closed set |
-| **Total** | **about 31 Lean, 24 Clojure** | | |
+| **Total** | **about 33 Lean, 25 Clojure** | | |
 
 At the present rate that is roughly two days of seat time for the Lean and less for the
 Clojure, which runs beside it. **Order:** the first row today; then rows 2 to 6 (a mission
