@@ -1054,6 +1054,33 @@ existing flag) and is not taken, because it moves no belief about the mission.
 he would rather see realised); feasibility is a belief (can this be done), moved by the
 skim; G's risk term then weighs the one by the other.
 
+**Feasibility at layer 1 (Joe, 2026-12-31, about 14:26 UTC).** "I don't want to
+leave out feasibility ... if we don't really have a notion of feasibility, that would be
+bad." His account:
+- Some missions "have to be interactive by their very nature" (much QA) and are "just not
+  suitable for automated software production"; they are on the list all the same. "The
+  worst failure mode would be to keep reselecting missions that simply can't be done."
+- Backlog tickets "which aren't missions, but by the way they should be admitted as well
+  are almost all available for basically one shot solutions": a description, a test
+  failing now, a test passing later, the code.
+- Some work "could be partially automated, but it's not fully automated".
+- The return to the operator "allows us to kick things back that aren't actually feasible
+  ... the whatever reason has so far been clarity but ... feasibility is even more
+  important in some ways than clarity because ... something could be very clear and not
+  doable".
+- "layer 1 also needs to talk about fitting the patterns to the current context and so,
+  again, feasibility is part of that": "if this thing depends on some other feature that
+  doesn't exist, we don't have the capability yet it's not feasible".
+*My reading (mine), to be put into the Lean's terms by a read-only pass first:* feasibility
+is a hidden state of each open mission at layer 1, "the machine can carry this out
+unattended now", held as a belief. It is moved by (a) a skim reading against a selection
+pattern (interactive by nature; one-shot; partly automatable), (b) whether what the
+mission depends on is delivered (layer 1 already has "waits on" for a benefit not yet
+available), and (c) the mission's own record: a return to the operator for infeasibility,
+or clicks that did not advance it, lower the belief, so it is not chosen again and again.
+The operator return gains a second stated reason beside "unclear": "not feasible". The
+field would also admit tickets; where they are kept and in what form is not yet looked at.
+
 **The preferences are too weak (found 2026-12-31 by the cost calculation D-L23-5 and
 the forecast unit, as recorded by claude-77; calculations, the second awaiting
 verification).** Three effects of the placeholder preference tables (plan item E1):
