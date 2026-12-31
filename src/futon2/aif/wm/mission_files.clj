@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host])
   (:import [java.io File]
+           [java.nio.charset StandardCharsets]
            [java.nio.file FileVisitOption Files Path]))
 
 (def default-code-root
@@ -77,10 +78,11 @@
   (str/includes? (or mission-id "") "."))
 
 (defn- mission-doc->entry [path]
-  (let [text (slurp path)]
+  (let [bytes (Files/readAllBytes (Path/of path (make-array String 0)))
+        text (String. bytes StandardCharsets/UTF_8)]
     (assoc (status-label text)
            :id (mission-id-from-path path)
-           :source {:path path :sha256 (host/sha256 (.getBytes text "UTF-8"))})))
+           :source {:path path :sha256 (host/sha256 bytes)})))
 
 (defn- dedupe-by-id
   "Keep the first entry per mission id after path-length/alphabetic sorting.

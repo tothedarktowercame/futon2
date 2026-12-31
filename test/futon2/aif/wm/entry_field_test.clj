@@ -6,7 +6,9 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-run-record :as run-record]
-            [futon2.aif.wm.store-graph :as store]))
+            [futon2.aif.wm.store-graph :as store]
+            [futon2.aif.wm.whole-click :as whole])
+  (:import [java.nio.file Files OpenOption]))
 
 (defn- digest [value]
   (host/sha256 (.getBytes ^String value "UTF-8")))
@@ -108,6 +110,40 @@
     (let [extra (assoc (fixture) :stored {:missions [(mission "M-extra" :open)]})]
       (is (= (entry/field-reading (fixture)) (entry/field-reading extra))))
     (is (zero? @calls))))
+
+(deftest file-pins-are-byte-digests
+  (let [root (.toFile (Files/createTempDirectory "wm-bytes" (make-array java.nio.file.attribute.FileAttribute 0)))
+        repo (io/file root "repo")
+        documents {"M-open" (.getBytes "Status: OPEN" "UTF-8")
+                   "M-closed" (.getBytes "Status: CLOSED" "UTF-8")
+                   "M-unlabelled" (.getBytes "No label" "UTF-8")
+                   "M-invalid" (byte-array (concat (.getBytes "Status: OPEN\n" "UTF-8") [-1]))}
+        graph (assoc-in (:graph (fixture)) [:builds 0 :item] "m-invalid")]
+    (try
+      (.mkdirs (io/file repo ".git"))
+      (doseq [[id bytes] documents]
+        (let [file (io/file repo "holes" (str id ".md"))]
+          (io/make-parents file)
+          (Files/write (.toPath file) bytes (make-array OpenOption 0))))
+      (with-redefs-fn {#'entry/read-graph (constantly graph)}
+        (fn []
+          (let [field (entry/read-field! root)
+                data (inputs/assemble (str root) field (inputs/giraffe-inputs [] []))
+                input (whole/click-input data {})
+                roster (get-in data [:inputs :roster])
+                row (first (filter #(= "M-invalid" (:id %)) roster))]
+            (is (= :ok (:status field)))
+            (is (= ["M-unlabelled"] (:unlabelled field)))
+            (is (= {:files 4 :open 3 :closed 1} (select-keys (:counts field) [:files :open :closed])))
+            (is (= [1 0 1 0 0 2 0] (get-in data [:outside-lean-record :counts])))
+            (is (= 4 (count roster)))
+            (doseq [{:keys [id pin]} roster]
+              (is (= {:path (str (io/file repo "holes" (str id ".md")))
+                      :sha256 (host/sha256 (documents id))} pin))
+              (is (re-matches #"[0-9a-f]{64}" (:sha256 pin))))
+            (is (= :work (:kind (whole/row-to-start row ((:text input) "M-invalid") {})))))))
+      (finally
+        (doseq [path (reverse (file-seq root))] (io/delete-file path))))))
 
 (deftest skipped-files-are-counted
   (let [root (.toFile (java.nio.file.Files/createTempDirectory
