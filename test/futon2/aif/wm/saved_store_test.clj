@@ -408,12 +408,13 @@
         (when (.isAlive process) (.destroyForcibly process))))))
 
 (deftest saved-corners-and-reading-survive-a-second-jvm
-  ;; FitNote, sameEligibility and heldFit at c409f86ef3. The same fact
+  ;; FitNote, sameEligibility and heldFit at f081619236. The same fact
   ;; occurs in IF and HOWEVER, with one shared byte span.
   (with-directory
     (fn [dir]
       (let [pattern (assoc-in (get-in example/fit-reply [1 0 0]) [:square :if] #{:unit})
-            fit [:fit [[pattern example/q :fits]]]
+            reply (assoc lifecycle/fit-yes :words "The \"象\" passage fits.\nThe second citation agrees.")
+            fit [:fit [[pattern example/q reply]]]
             first-click (whole/click example/input (constantly fit) 1)
             memory (:store first-click)
             before (get memory "a")]
@@ -431,6 +432,7 @@
               after (get-in actual [:store "a"])]
           (is (= memory disk))
           (is (= (#'store/shape memory) (#'store/shape disk)))
+          (is (= reply (:judgment note)))
           (is (= example/reading (:reading note)))
           (is (= #{[:unit 0 14]} (get-in note [:spans :if]) (get-in note [:spans :however])))
           (is (= #{} (get-in note [:spans :because])))
@@ -467,3 +469,34 @@
             (let [after (lifecycle/apply view state action verdict)]
               (is (= :no-fit-in-hand (get-in after [:trail 1 2])))
               (is (= (:mission state) (:mission after))))))))))
+
+(deftest unreadable-fit-judgments-refuse-the-file-on-read-and-write
+  (with-directory
+    (fn [dir]
+      (let [missing (update-in example/fitted [:trail 0 1] dissoc :judgment)
+            malformed (assoc-in example/fitted [:trail 0 1 :judgment :result] "no")
+            failure {:file "a.edn" :refusal :fit-judgment}
+            path (.resolve dir "a.edn")]
+        (doseq [state [missing malformed]]
+          (is (= {:mission-id "a" :refusal :fit-judgment} (store/encode "a" state)))
+          (is (= (refused :fit-judgment state) (store/write! dir {} (work state))))
+          (write-text dir "a.edn" (envelope state))
+          (let [bytes (bytes-of path)]
+            (is (= failure (store/decode "a.edn" (envelope state))))
+            (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
+            (is (= (refused :fit-judgment example/fitted) (store/write! dir {} (work example/fitted))))
+            (is (= bytes (bytes-of path)))))))))
+
+(deftest a-readable-disagreement-and-rejected-notes-survive
+  (with-directory
+    (fn [dir]
+      (let [state (-> example/fitted
+                      (assoc-in [:trail 0 1 :judgment :result] false)
+                      (update :trail conj [:rejected [:fit-row "initial"] :invalid-fit-judge
+                                           [:fit {:pattern ["old" "v1"]} :fits]]))
+            row (get-in state [:mission :rows 0])
+            view ((:view example/input) "a")]
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work state))))
+        (is (= state (get-in (store/read-store dir) [:saved "a"])))
+        (is (= ["name-v1"] (lifecycle/refused "initial" "hash" state)))
+        (is (empty? (lifecycle/fits-in-hand view state row)))))))

@@ -1,10 +1,12 @@
 (ns futon2.aif.wm.click-ending
   "The last page of a click in plain words: which mission was chosen, what each
    move did, and how the click ended (WholeClick.Ending). Every statement is
-   copied from the click's files. Nothing is scored or decided here."
+   copied from the click's files. The page is outside Lean. Nothing is scored
+   or decided here."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.string :as str]))
+            [clojure.string :as str]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]))
 
 (defn- counted [n noun]
   (str n " " noun (when (not= 1 n) "s")))
@@ -29,9 +31,24 @@
    :invalid-fill "the work observation was invalid"
    :refused-before "this pattern had already been answered for this text and hole"
    :invalid-reading "the answer did not match the reading or lacked the required details"
-   :invalid-judge "the judge of the fit was not named, or was the seat that proposed it"
+   :invalid-fit-judge "the judge of the fit was not named, or was the seat that proposed it"
    :no-fit-in-hand "there was no matching accepted fit in hand"
    :empty-fit "the list of fits was empty"})
+
+(defn- judgment-text [{:keys [words said] :as judgment}]
+  (let [[_ disagreed?] (lifecycle/read-fit-reply judgment)]
+    (str (when (seq words) (str "\nThe judge's reason: " words))
+         (when disagreed?
+           (case said
+             :fits (let [questions [[:tension "is there a tension here"]
+                                   [:ground "do the grounds explain it"]
+                                   [:result "does THEN follow"]]
+                         denied (for [[key question] questions :when (false? (key judgment))]
+                                  question)]
+                     (str "\nThe judge said it fits, but answered no to: "
+                          (str/join "; " denied) ". It counts as not fitting."))
+             :does-not "\nThe judge answered yes to all three questions, but said that it does not fit."
+             :could-not-say "\nThe judge answered yes to all three questions, but could not say whether it fits.")))))
 
 (defn- entry-text [[tag value verdict answer posterior]]
   (case tag
@@ -40,7 +57,8 @@
                    :fits " was judged to fit."
                    :does-not " was judged not to fit."
                    :could-not-say " — the judge could not say whether it fits."
-                   (str " received " (pr-str verdict) ".")))
+                   (str " received " (pr-str verdict) "."))
+                 (judgment-text (:judgment value)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
     :typing (str "The statement was judged "
                  (if (= :adequate (get-in value [:observation :verdict]))
@@ -57,7 +75,9 @@
                   "The worker reported that the work was not done. No other seat was asked to judge it, and the hole is still unfilled."
                   (str (when pattern (str "Pattern " pattern ". "))
                        "The click refused the answer because "
-                       (get reasons verdict (pr-str verdict)) ".")))
+                       (get reasons verdict (pr-str verdict)) "."
+                       (when (and (= :invalid-fit-judge verdict) (vector? answer) (= :fit (first answer)))
+                         (judgment-text (get-in answer [1 :judgment]))))))
     "No result is recorded."))
 
 (defn- tie-text [when-chosen {:keys [tied actions]}]

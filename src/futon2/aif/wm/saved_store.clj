@@ -6,9 +6,12 @@
    always supplied by the caller. Compare only the chosen mission with its
    previous value, so unrelated work cannot discard a completed step.
    On 2026-12-31 the live mission field had 375 IDs, of which 0 failed the
-   filename checks with the .edn suffix."
+   filename checks with the .edn suffix.
+   A fitted entry must carry a readable FitReply. LifecycleClick.refused
+   handles a difference between the entry verdict and the judgment."
   (:require [clojure.edn :as edn]
-            [clojure.string :as str])
+            [clojure.string :as str]
+            [futon2.aif.wm.lifecycle-click :as lifecycle])
   (:import [java.io IOException PushbackReader StringReader]
            [java.nio ByteBuffer]
            [java.nio.channels FileChannel]
@@ -37,7 +40,11 @@
       ;; resume does not check them.
       (not (or (empty? (:rows mission))
                (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
-      (not (vector? (:trail saved))) :trail)))
+      (not (vector? (:trail saved))) :trail
+      (some (fn [entry]
+              (and (vector? entry) (= :fitted (first entry))
+                   (nil? (lifecycle/read-fit-reply (get-in entry [1 :judgment])))))
+            (:trail saved)) :fit-judgment)))
 
 (defn- read-form [text]
   (let [eof (Object.)
