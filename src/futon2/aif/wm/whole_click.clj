@@ -58,3 +58,67 @@
       (assoc (outside [:layer-1 (:stage result) (:refusal result)]) :run result)
       target (decision-for-target input result target)
       :else {:kind :no-mission :run result})))
+
+(defn kind
+  "WholeClick.Decision.kind and ClickRecord.kind. The work case retains
+   the mission and action independently of the verdict."
+  [{:keys [kind why id row action]}]
+  (case kind
+    :no-mission :no-mission
+    :error [:error why]
+    :work [:work (or id (:id row)) action]
+    :outside-lean :outside-lean))
+
+(defn complete
+  "WholeClick.complete. Apply a valid verdict only to a work decision.
+   The record contains neither a reading function nor a store lookup."
+  [{:keys [kind run row before action] :as decision} verdict]
+  (cond
+    (= :outside-lean kind) decision
+    (not (lifecycle/verdict? verdict)) (assoc (outside :invalid-verdict) :run run)
+    (= :work kind)
+    (let [after (lifecycle/apply before action verdict)]
+      {:kind :work :run run :id (:id row) :action action :verdict verdict
+       :before before :after after :delivered (lifecycle/delivered after)})
+    :else decision))
+
+(defn- next-store
+  "WholeClick.store' and others_untouched. Only a work record replaces a value."
+  [store {:keys [kind id after]}]
+  (if (= :work kind) (assoc store id after) store))
+
+(defn click
+  "WholeClick.click, click_total and worked. Return the record, next store
+   and local decision certificate from a single evaluation of decide."
+  [input verdict]
+  (let [decision (decide input)
+        record (complete decision verdict)]
+    (cond-> {:record record :store (next-store (:saved input) record)}
+      (= :work (:kind record)) (assoc :decision (:decision decision)))))
+
+(defn store'
+  "WholeClick.store', projected from the same click function."
+  [input verdict]
+  (:store (click input verdict)))
+
+(defn check
+  "Replay WholeClick.exactly_one and worked. Check both component records
+   against their inputs and compare all other fields and the entire store.
+   Reproducing an ending outside the Lean cases never validates it."
+  [input verdict result]
+  (let [expected (click input verdict)
+        record (:record result)
+        actual (:record expected)
+        keys-to-check (into (set (keys actual)) (keys record))
+        failures (set (remove #(= (find actual %) (find record %)) keys-to-check))
+        selection (run/check (:raw input) (:run record))
+        local (when (= :work (:kind actual))
+                (lifecycle/check (:before actual) verdict
+                                 {:saved (:after record) :decision (:decision result)}))
+        failures (cond-> failures
+                   (not= (:store expected) (:store result)) (conj :store)
+                   (not= (:decision expected) (:decision result)) (conj :decision)
+                   (not (:valid? selection)) (conj :run)
+                   (and local (not (:valid? local))) (conj :lifecycle)
+                   (= :outside-lean (:kind actual)) (conj :outside-lean))]
+    {:valid? (empty? failures) :failures failures}))

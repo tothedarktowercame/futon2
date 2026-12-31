@@ -1,6 +1,8 @@
 (ns futon2.aif.wm.whole-click-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as observations]
+            [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.whole-click :as whole]))
 
@@ -87,3 +89,149 @@
     (is (= {:kind :error :run result :why [:stale-reading "a"]}
            (whole/decide (assoc input :text (constantly bad)))))
     (is (= :work (:kind (whole/row-to-start a (assoc reading :receipt "other") {}))))))
+
+;; WholeClick.Example.q, v₁, v₂. The statement and independent evidence
+;; are supplied, as in LifecycleClick.evidence and proposal.
+(def q "The checker rejects empty names and accepts x")
+(def evidence
+  {:hole-id "initial" :value :passing-witness :cost :low
+   :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
+   :artifact-revision "commit" :author "author" :judge "judge"
+   :evidence [:independent-replay "proof"]})
+(def v1 [:typing {:proposal q :verdict :adequate :evidence evidence}])
+(def v2 [:fill q evidence])
+(def before-hole
+  {:id "initial" :place {:reading reading :span [0 0]}
+   :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}})
+(def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
+(def typed
+  {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
+   :trail [[:typing {:before before-hole :observation (second v1)
+                     :prior-adequate 1/2 :posterior-adequate 9/10
+                     :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
+(def filled
+  {:mission (-> (:mission fresh)
+                (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
+                (assoc-in [:rows 0 :belief] 9/10))
+   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10])})
+
+(defn round-trip [x]
+  (let [decoded (edn/read-string (pr-str x))]
+    (is (= x decoded))
+    decoded))
+
+(deftest fixture-clicks
+  ;; fixture_click1, fixture_click2, fixture_click3, worked and click_total.
+  ;; The layer 1 record comes directly from SelectionRunRecord.run, whose
+  ;; fixture values are checked above. Write every other field explicitly.
+  (let [selection (run/run raw)
+        one (round-trip (whole/click input v1))
+        i2 (assoc input :saved (:store one))
+        two (round-trip (whole/click i2 v2))
+        i3 (assoc input :saved (:store two))]
+    (is (= {:kind :work :run selection :id "a" :action [:type-hole "initial"] :verdict v1
+            :before fresh :after typed :delivered false} (:record one)))
+    (is (= {"a" typed} (:store one) (whole/store' input v1)))
+    (is (= {:kind :work :run selection :id "a" :action [:attempt-fill "initial"] :verdict v2
+            :before typed :after filled :delivered true} (:record two)))
+    (is (= {"a" filled} (:store two) (whole/store' i2 v2)))
+    (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))
+    (doseq [v [v1 v2 :nothing]]
+      (let [three (round-trip (whole/click i3 v))]
+        (is (= {:kind :work :run selection :id "a" :action :done :verdict v
+                :before filled :after filled :delivered true} (:record three)))
+        (is (= {"a" filled} (:store three) (whole/store' i3 v)))
+        (is (= {:valid? true :failures #{}} (whole/check i3 v three)))))))
+
+(deftest no-mission
+  ;; WholeClick.noMission on each SelectionRunRecord stage and the finished
+  ;; SelectionDecision endings. The two ready rows have identical scores.
+  (let [store {"a" typed}
+        conflict [{:mission "a" :at 1 :about ["x"] :state :started}
+                  {:mission "a" :at 1 :about ["x"] :state :backlog}]
+        pair (-> raw (assoc :budget 92)
+                 (assoc-in [:roster 2] (assoc b :kind [:single "y"] :link "y" :facts [:ready 0 0])))]
+    (doseq [[source stage ending]
+            [[(assoc-in raw [:pub :candidates] ["a" "a"]) :publication [:duplicate "a"]]
+             [(assoc raw :records conflict) :decoder ["x" "a" 1 [:started :backlog]]]
+             [(assoc raw :preference [1 0 0 0 0]) :stop [:inadmissible-risk]]
+             [(assoc raw :budget 38) :finished [:over-budget 39 38]]
+             [(assoc raw :stated (constantly true)) :finished :abstain-empty-field]
+             [(assoc raw :store {"x" {[:capability false :none] 1}}) :finished :stop-epoch]
+             [pair :finished [:draw]]]]
+      (let [i (assoc input :raw source :saved store
+                     :text (fn [_] (throw (ex-info "Unexpected text read" {}))))
+            {:keys [record] :as result} (whole/click i v1)
+            selection (:run record)]
+        (is (= {:kind :no-mission :run (run/run source)} record))
+        (is (= stage (:stage selection)))
+        (is (= ending (or (:why selection) (get-in selection [:record :outcome :refusal])
+                          (get-in selection [:record :outcome :outcome]))))
+        (is (= store (:store result)))
+        (is (= {:valid? true :failures #{}} (whole/check i v1 result)))))))
+
+(deftest errors-preserve-store
+  ;; Failure, complete and store'. Error cases retain their RunRecord.
+  (let [store {"a" (assoc-in fresh [:mission :entry :id] "b")}
+        stale (assoc input :saved store :text (constantly (assoc reading :content-sha256 "updated")))
+        wrong (assoc input :saved store)]
+    (doseq [[i why] [[stale [:stale-reading "a"]] [wrong [:wrong-saved-id "a"]]]]
+      (let [result (whole/click i v1)]
+        (is (= {:kind :error :run (run/run raw) :why why} (:record result)))
+        (is (= store (:store result) (whole/store' i v1)))
+        (is (= {:valid? true :failures #{}} (whole/check i v1 result)))))
+    (let [selection (run/run raw)]
+      (doseq [why [[:missing-target 2] [:empty-set "a"] [:missing-pin "a"]]]
+        (let [d {:kind :error :run selection :why why}]
+          (is (= d (whole/complete d v2))))))))
+
+(deftest others-and-verdict-independence
+  ;; others_untouched and exactly_one. The saved ids outside the chosen
+  ;; mission are opaque to the decision.
+  (let [others (into {} (for [id ["b" "e" "unknown"]]
+                          [id (assoc-in fresh [:mission :entry :id] id)]))
+        i (assoc input :saved others)
+        decide whole/decide
+        seen (atom [])]
+    (with-redefs [whole/decide (fn [value] (swap! seen conj value) (decide value))]
+      (doseq [v [v1 v2 :nothing]]
+        (let [result (whole/click i v)]
+          (is (= [:work "a" [:type-hole "initial"]] (whole/kind (:record result))))
+          (is (= others (dissoc (:store result) "a"))))))
+    (is (= [i i i] @seen))
+    (is (= [:work "a" [:type-hole "initial"]] (whole/kind (whole/decide i))))
+    (is (= (assoc others "a" typed) (:store (whole/click i v1))))))
+
+(deftest outside-lean
+  (let [store {"a" typed}]
+    (doseq [[source reason] [[{:refusal [:reader "unreadable"]} [:layer-1 :reader [:reader "unreadable"]]]
+                             [(assoc raw :class-limit 0) [:layer-1 :class-limit [:class-limit 1 0]]]]]
+      (let [i (assoc input :raw source :saved store)
+            result (whole/click i v1)]
+        (is (= {:kind :outside-lean :lean-record? false :reason reason}
+               (dissoc (:record result) :run)))
+        (is (= store (:store result)))
+        (is (false? (:valid? (whole/check i v1 result))))))
+    (let [i (assoc input :saved store)
+          result (whole/click i [:typing {}])]
+      (is (= {:kind :outside-lean :lean-record? false :reason :invalid-verdict}
+             (dissoc (:record result) :run)))
+      (is (= store (:store result))))
+    (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
+      (let [result (whole/click (assoc input :saved store) v2)]
+        (is (= {:kind :outside-lean :lean-record? false
+                :reason [:lifecycle-build-error [:trial :invalid-certificate]]}
+               (dissoc (:record result) :run)))
+        (is (= store (:store result)))))))
+
+(deftest edited-record-and-store
+  (let [result (whole/click input v1)]
+    (doseq [[path value field] [[[:record :after :mission :rows 0 :belief] 1/10 :after]
+                                [[:record :delivered] true :delivered]
+                                [[:record :id] "b" :id]
+                                [[:record :run :record :added] 16 :run]
+                                [[:decision :actions 0 :g :lo] 0 :decision]
+                                [[:store "a" :mission :rows 0 :belief] 1/10 :store]]]
+      (let [check (whole/check input v1 (assoc-in result path value))]
+        (is (false? (:valid? check)))
+        (is (contains? (:failures check) field))))))
