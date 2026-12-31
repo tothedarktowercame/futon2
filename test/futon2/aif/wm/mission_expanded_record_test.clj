@@ -35,8 +35,10 @@
     (is (= {:ref {:path "run" :sha256 "hash"} :account f/first-account
             :counts [2 1 0 0 0 0 2] :support [[0 2] [1 0] [2 0] [3 0] [4 0]]
             :profiles [[[0] [1 2]]] :rows [ready-row]
-            :alternatives [{:pair [0 1] :link [:single "x"] :reading [:prior 3/5] :novelty 1/4}
-                           {:pair [0 2] :link [:set ["y" "z"]] :reading [:set 3/5] :novelty 1/4}]
+            :alternatives [{:pair [0 1] :link [:single "x"] :reading [:prior 3/5] :novelty 1/4
+                            :chance 1 :key [3/5 :focused true 1] :preference (:preference first-input)}
+                           {:pair [0 2] :link [:set ["y" "z"]] :reading [:set 3/5] :novelty 1/4
+                            :chance 1 :key [3/5 :focused true 1] :preference (:preference first-input)}]
             :comparison {:masses [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}]
                          :eligible #{0 1} :tied #{[1 [0]] [2 [0]]} :used 0}
             :outcome {:outcome :chosen :receipt [92 92] :alternative [1 [0]]

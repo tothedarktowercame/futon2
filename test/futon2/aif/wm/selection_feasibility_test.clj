@@ -1,0 +1,198 @@
+(ns futon2.aif.wm.selection-feasibility-test
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.mission-classes :as lump]
+            [futon2.aif.wm.mission-expanded-record :as expanded]
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-survivors :as survivors]
+            [futon2.aif.wm.mission-record :as record]
+            [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.mission-run-record-test :as fixtures]
+            [futon2.aif.wm.selection-feasibility :as f]
+            [futon2.aif.wm.whole-click :as whole]
+            [futon2.aif.wm.whole-click-test :as w]))
+
+(def pass :passing-witness)
+(def fail :recorded-mismatch)
+(def passed (peek (:trail w/filled)))
+(def failed (-> passed (assoc-in [2 :value] fail) (assoc 4 1/10)))
+(def report [:not-done (assoc (second w/worker-report) :prior 1/2 :posterior 1/10)])
+(def after-result [:returned w/reason true])
+(def no-result [:returned [["initial" [:operator]]] false])
+
+(deftest exact-belief
+  ;; SelectionFeasibility.prior, channel, initial, mismatch, twice, order,
+  ;; direction and SelectionFeasibilityClicks.values.
+  (is (= {:nothing 1/3 :part 1/3 :all 1/3} f/prior))
+  (is (= {pass 1/10 fail 9/10} (:nothing f/channel)))
+  (is (= {pass 9/10 fail 1/10} (:part f/channel) (:all f/channel)))
+  (doseq [[values expected] [[[] 2/3] [[fail] 2/11] [[fail fail] 2/83]
+                             [[pass] 18/19] [[pass fail] 2/3]]]
+    (is (= expected (f/chance (f/belief values)))))
+  (is (= (f/belief [fail pass pass]) (f/belief [pass fail pass]))))
+
+(deftest first-result-only
+  ;; SelectionFeasibility.observation, scan, repeatScan, returned and silent.
+  (let [other-report (assoc-in report [1 :row] "other")
+        other-fill (assoc-in passed [2 :hole-id] "other")
+        trail [failed failed passed report report other-report other-fill
+               after-result no-result no-result [:rejected :attempt-fill :invalid-fill passed]]
+        result (f/from-save {:trail trail})]
+    (is (= [fail fail fail pass fail fail] (mapv :value (:readings result))))
+    (is (= [:fill :not-done :not-done :fill :return-without-attempt :return-without-attempt]
+           (mapv :kind (:readings result))))
+    (is (= 18/19 (:chance (f/from-save {:trail [passed failed after-result]}))))
+    (is (= 2/11 (:chance (f/from-save {:trail [failed passed after-result]}))))
+    (is (= 2/3 (:chance (f/from-save {:trail [[:fitted] [:typing] [:rejected] after-result]}))))
+    (is (= 2/83 (:chance (f/from-save {:trail [no-result no-result]}))))
+    (is (= {:chance 2/3 :readings []} (f/from-save nil)))))
+
+(deftest unflagged-return
+  ;; EntryOn.returned requires heldResult. The old two-field form is outside Lean.
+  (doseq [entry [w/returned [:returned w/reason nil] [:returned w/reason 1]]]
+    (let [input (assoc w/input :saved {"a" (assoc w/fresh :trail [failed entry])})
+          raw (:raw (whole/ready input))
+          decision (whole/decide input)]
+      (is (= [:missing-held-result "a" 1] (:refusal raw)))
+      (is (= :reader (:stage (run/run raw))))
+      (is (= :outside-lean (:kind decision)))
+      (is (= decision (w/round-trip decision))))))
+
+(deftest score-table
+  ;; SelectionLumped.termsOf, assess, SelectionFeasibility.failedAny,
+  ;; preference and stop. The table is rounded to six places in V-LEAN-107 §6.
+  (is (= [110/223 70/223 10/223 3/223 30/223] f/preference))
+  (let [stop (:interval (record/stop-score f/preference))]
+    (is (w/encloses? stop (Math/log (/ 223.0 30))))
+    (doseq [[ending q scores] [[:focused 3/5 [1.211564 2.981562 0.711157]]
+                               [:focused 5/7 [1.078695 2.945325 0.522344]]
+                               [:not-yet-evaluated 3/5 [1.731277 3.123302 1.449697]]
+                               [:not-yet-evaluated 5/7 [1.697402 3.114063 1.401558]]]
+            [chance expected] (map vector [2/3 2/11 18/19] scores)]
+      (let [g (:g (lump/evaluate f/preference [q ending true 1] chance))]
+        (is (< (Math/abs (- (double (:lo g)) expected)) 0.0000005))
+        (is (= (= chance 2/11) (> (:lo g) (:hi stop))))))
+    (is (= [0 0 0 1/3 2/3] (lump/forecast 2/3 3/5 :focused false)))
+    (is (= [0 0 2/3 1/3 0] (lump/forecast 2/3 3/5 :unrelated true)))))
+
+(deftest certain
+  ;; SelectionRunRecord.certainNumbered, sameChoice and SelectionForecast.certain.
+  (doseq [raw [fixtures/one fixtures/two w/raw w/raw-peer w/three w/only-b]]
+    (let [old (run/run raw)
+          certain (run/run (assoc raw :feasible (constantly 1)))
+          shifted (run/run (assoc raw :feasible (constantly 1) :preference f/preference))]
+      (is (= old certain))
+      (is (= (run/selected old) (run/selected shifted)))
+      (is (:valid? (run/check raw certain))))))
+
+(def pair
+  (assoc w/raw-peer :relation (constantly [:other 0]) :budget 92 :draw 0))
+
+(deftest id-and-classes
+  ;; SelectionRunRecord.chanceById, recordedChance, SelectionLumped.classOf.
+  (let [raw (assoc pair :feasible {"a" 2/11 "f" 2/3 1 1 2 1} :preference f/preference)
+        result (run/run raw)
+        rec (:record result)
+        alts (:alternatives rec)
+        classes (get-in rec [:outside-lean-record :classes])
+        same (run/run (assoc raw :feasible {"a" 2/3 "f" 2/3}))]
+    (is (= [2/11 2/3] (mapv :chance alts)))
+    (is (= [:not-yet-evaluated :not-yet-evaluated] (mapv (comp second :key) alts)))
+    (is (= [1 1] (mapv :size classes)))
+    (is (= [2] (mapv :size (get-in same [:record :outside-lean-record :classes]))))
+    (is (= 2 (run/selected result)))
+    (is (= result (run/run (update raw :roster reverse))))
+    (is (= 1 ((run/numbered-chance raw (:account rec)) 99)))
+    (let [account (:account rec)
+          inputs (run/decoded-inputs raw account (:contributors result))
+          m (menu/build (menu/intake account) (:budget raw))
+          plain (survivors/score-pairs m inputs (:budget raw))]
+      (is (= [2/11 2/3] (mapv :chance (:rows plain))))
+      (is (= (mapv :g alts) (mapv :g (:rows plain)) (mapv expanded/recompute alts)))
+      ;; SelectionExplanation.line uses the original policy's first pick,
+      ;; before SelectionSurvivors.expand makes one policy for each tie.
+      (is (= [(:g (first alts))] (mapv :g (get-in (record/live-run inputs) [:record :rows])))))
+    (is (:valid? (run/check raw result)))))
+
+(deftest feed-and-check
+  ;; WholeClickDelivered.feedOn, ownChance, sameReading, numberedReading.
+  ;; SelectionExpandedExplanation.Alternative.recompute and recorded.
+  (let [supplied (assoc pair :feasible {"a" 1/2 "f" 1/2} :preference [1 0 0 0 0])
+        empty-feed (whole/feed {} supplied)
+        saved (assoc w/typed :trail [failed report after-result no-result])
+        raw (whole/feed {"a" saved} supplied)
+        result (run/run raw)
+        path [:outside-lean-record :feasibility]]
+    (is (= f/preference (:preference empty-feed) (:preference raw)))
+    (is (= [2/3 2/3 2/3] (mapv (:feasible empty-feed) ["a" "f" "absent"])))
+    (is (= [2/731 2/3] (mapv (:feasible raw) ["a" "f"])))
+    (is (= [{:id "a" :chance 2/731 :readings (:readings (f/from-save saved))}
+            {:id "f" :chance 2/3 :readings []}] (get-in result path)))
+    (is (= result (run/run (whole/feed {"a" saved} raw))))
+    (is (= f/prior (get-in result [:outside-lean-record :provisional :feasibility :prior])))
+    (is (= 3/10 (get-in result [:outside-lean-record :provisional :feasibility :nowhere-weight])))
+    (is (:valid? (run/check raw result)))
+    (doseq [[field value] [[[:record :alternatives 0 :chance] 2/3]
+                           [[:record :alternatives 0 :preference] (:preference pair)]
+                           [[:record :alternatives 0 :key] [3/5 :focused true 1]]
+                           [[:record :alternatives 0 :g] {:lo 0 :hi 0}]
+                           [(into path [0 :readings 0 :value]) pass]
+                           [(into path [0 :chance]) 1]
+                           [[:outside-lean-record :provisional :preference :value] (:preference pair)]]]
+      (is (false? (:valid? (run/check raw (assoc-in result field value)))) (str field)))
+    (is (false? (:valid? (run/check empty-feed result))))))
+
+(deftest next-choice
+  ;; SelectionFeasibilityClicks.first, second, failedFirst, afterFailure,
+  ;; and the operator-only row. Supply the Lean saves, including the bit.
+  (let [operator (assoc-in w/fresh [:mission :rows 0 :hole :resolver] {:kind :operator})
+        input (assoc w/input :raw pair)]
+    (is (= "a" (get-in (whole/decide input) [:row :id])))
+    (doseq [[saved q score] [[(update w/typed :trail conj failed after-result) 5/7 3.114063]
+                             [(update w/typed :trail conj report after-result) 5/7 3.114063]
+                             [(update operator :trail conj no-result) 3/5 3.123302]]]
+      (let [i (assoc input :saved {"a" saved})
+            decision (whole/decide i)
+            result (:run decision)
+            [first peer] (get-in result [:record :alternatives])]
+        (is (= "f" (get-in decision [:row :id])))
+        (is (= [2/11 2/3] (mapv :chance [first peer])))
+        (is (= q (second (:reading first))))
+        (is (< (Math/abs (- (double (get-in first [:g :lo])) score)) 0.0000005))
+        (is (:valid? (run/check (:raw (whole/ready i)) result)))))))
+
+(deftest failed-alone
+  ;; SelectionFeasibilityClicks.afterFailure and SelectionFeasibility.failedAny.
+  (let [raw (assoc w/raw :roster [w/a] :budget 39
+                   :pub (assoc (:pub w/raw) :candidates ["a"] :sources [["a" w/pin]]))]
+    (doseq [entry [failed report]]
+      (let [saved (update w/typed :trail conj entry after-result)
+            decision (whole/decide (assoc w/input :raw raw :saved {"a" saved}))]
+        (is (= :no-mission (:kind decision)))
+        (is (= :stop-epoch (get-in decision [:run :record :outcome :outcome])))
+        (is (= 2/11 (get-in decision [:run :record :alternatives 0 :chance])))
+        (is (w/encloses? (get-in decision [:run :record :alternatives 0 :g]) 2.9453247641661147))))))
+
+(deftest operator-left
+  ;; SelectionFeasibilityClicks.values, histories and again. The first
+  ;; completed fact leaves an operator row open. No typing was recorded.
+  (let [raw (assoc w/raw :roster [w/a] :budget 39
+                   :pub (assoc (:pub w/raw) :candidates ["a"] :sources [["a" w/pin]]))
+        other (-> (get-in w/fresh [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc-in [:hole :resolver] {:kind :operator}))
+        state (-> w/filled
+                  (update-in [:mission :rows] conj other)
+                  (assoc-in [:mission :want-of "other"] #{"other"})
+                  (assoc :trail []))
+        returned [:returned [["other" [:operator]]] false]]
+    (doseq [[entries chance chosen] [[[] 2/3 1] [[passed] 18/19 1]
+                                     [[passed returned] 2/3 1]
+                                     [[passed returned returned] 2/11 nil]]]
+      (let [fed (whole/feed {"a" (assoc state :trail entries)} raw)
+            result (run/run fed)]
+        (is (= chance (get-in result [:record :alternatives 0 :chance])))
+        (is (< (Math/abs (- (double (get-in result [:record :alternatives 0 :g :lo]))
+                            ({2/3 1.211564 18/19 0.711157 2/11 2.981562} chance))) 0.0000005))
+        (is (= chosen (run/selected result)))
+        (is (= (if chosen :chosen :stop-epoch) (get-in result [:record :outcome :outcome])))
+        (is (:valid? (run/check fed result)))))))

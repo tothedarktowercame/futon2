@@ -17,6 +17,7 @@
             [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
+            [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
 
@@ -58,6 +59,11 @@
 (defn encloses? [{:keys [lo hi]} expected]
   (and (<= (double lo) expected (double hi)) (< (double (- hi lo)) 1e-10)))
 
+(defn- fed-values
+  "Compare Raw.feasible extensionally across the roster."
+  [raw]
+  (update raw :feasible #(into {} (map (juxt :id (comp % :id))) (:roster raw))))
+
 (deftest fixture-decision
   ;; accounts, costs, scoreMixed, resultMixed and lookup.
   (let [read-ids (atom [])
@@ -78,13 +84,13 @@
     (is (= [[0 1] [1 2]] (mapv :pair (:alternatives record))))
     (is (= [70 50 120] ((juxt :original :added :budget) record)))
     (is (= [:prior 3/5] (get-in record [:alternatives 0 :reading])))
-    (is (encloses? (get-in record [:alternatives 0 :g]) 0.7737453852408709))
+    (is (encloses? (get-in record [:alternatives 0 :g]) 1.21156422448772))
     (is (= [:prior 3/5] (get-in record [:alternatives 1 :reading])))
     (is (= :none (get-in record [:alternatives 1 :link])))
-    (is (encloses? (get-in record [:alternatives 1 :g]) 1.78688192726104))
+    (is (encloses? (get-in record [:alternatives 1 :g]) 1.88698858583450))
     (is (= {:masses [{:lo 1 :hi 1} {:lo 0 :hi 0}] :eligible #{0 1}
             :tied #{[1 [0]]} :used nil} (:comparison record)))
-    (is (encloses? (:stop-g record) 2.03688192726104))
+    (is (encloses? (:stop-g record) (Math/log (/ 223.0 30))))
     (is (= {:outcome :chosen :receipt [120 120] :alternative [1 [0]] :indices #{0}
             :tied #{[1 [0]]} :used nil} (:outcome record)))
     (is (= 1 (run/selected (:run result))))))
@@ -95,7 +101,7 @@
         empty-set (assoc a :kind [:set []])
         unpinned (assoc a :pin nil)
         wrong {"a" (assoc-in fresh [:mission :entry :id] "b")}
-        result (run/run raw)]
+        result (run/run (whole/feed {} raw))]
     (is (= {:kind :error :run result :why [:missing-target 3]}
            (whole/decision-for-target input result 3)))
     (doseq [[row text store failure]
@@ -164,16 +170,19 @@
         i (assoc input :raw source)
         result (whole/click i (constantly fit-reply) 1)
         record (get-in result [:record :run :record])
-        g {:lo 108894982145259/140737488355328 :hi 108894982145339/140737488355328}]
+        g (get-in record [:alternatives 0 :g])]
+    (is (encloses? g 1.21156422448772))
+    (is (encloses? (:stop-g record) (Math/log (/ 223.0 30))))
     (is (= {:ref {:path "run" :sha256 "hash"}
             :account [{:row a :status :candidate :remaining ["x"]}]
             :counts [1 0 0 0 0 0 0] :support [[0 1] [1 0] [2 0] [3 0] [4 0]]
             :profiles [[[0] [1]]] :original 24 :added 15 :budget 39
-            :stop-g {:lo 71666411629753/35184372088832 :hi 35833205814885/17592186044416}
+            :stop-g (:stop-g record)
             :rows [{:index 0 :patterns [:only-what-can-start-now] :steps [:ready-gate]
                     :survivors [1] :tied [1] :ordered false :rank false}]
             :alternatives [{:pair [0 1] :link [:single "x"] :reading [:prior 3/5]
-                            :risk {:lo 144079354234091/140737488355328 :hi 144079354234171/140737488355328}
+                            :chance 2/3 :key [3/5 :focused true 1] :preference feasibility/preference
+                            :risk (update-vals g #(+ % 1/4))
                             :novelty 1/4 :g g}]
             :comparison {:masses [{:lo 1 :hi 1}] :eligible #{0} :tied #{[1 [0]]} :used nil}
             :outcome {:receipt [39 39] :outcome :chosen :alternative [1 [0]]
@@ -212,16 +221,22 @@
   ;; feed_idem, feed_keeps, feed_none, feed_only_delivered, ready1, ready2, feed3.
   (let [store {"a" filled "e" fresh}
         supplied (assoc input :saved store)
-        expected (assoc raw :roster [e finished-a b] :pending #{"a"})]
-    (is (= raw (whole/feed {} raw)))
+        empty-feed (fed-values (whole/feed {} raw))
+        expected (assoc empty-feed :roster [e finished-a b] :pending #{"a"}
+                        :feasible {"a" 18/19 "b" 2/3 "e" 2/3}
+                        :feasibility-readings {"a" [{:kind :fill :key [:fill "initial" (:artifact-revision evidence)]
+                                                  :value :passing-witness}]
+                                               "b" [] "e" []})]
+    (is (= {"a" 2/3 "b" 2/3 "e" 2/3} (:feasible empty-feed)))
+    (is (= feasibility/preference (:preference empty-feed)))
     (is (= e (whole/mark {} e) (whole/mark store e)))
     (is (= a (whole/mark {"a" typed} a)))
     (is (= finished-a (whole/mark store a)))
-    (is (= expected (whole/feed store raw) (whole/feed store expected)))
-    (is (= (assoc supplied :raw expected) (whole/ready supplied)))
-    (is (= input (whole/ready input)))
+    (is (= expected (fed-values (whole/feed store raw)) (fed-values (whole/feed store expected))))
+    (is (= (assoc supplied :raw expected) (update (whole/ready supplied) :raw fed-values)))
+    (is (= empty-feed (fed-values (:raw (whole/ready input)))))
     (let [second-input (assoc input :saved {"a" typed})]
-      (is (= (assoc-in second-input [:raw :pending] #{"a"}) (whole/ready second-input))))))
+      (is (= (assoc empty-feed :pending #{"a"}) (fed-values (:raw (whole/ready second-input))))))))
 
 (defn replies [_ _ action]
   (case (first action)
@@ -254,7 +269,7 @@
                {:action [:type-hole "initial" ["name" "name-v1"]] :verdict v1 :before fitted :after typed}
                {:action [:attempt-fill "initial"] :verdict v2 :before typed :after filled}]]
     (is (= {:value 4 :reason "Fit, type, attempt, one more move. Provisional."} whole/planned-length))
-    (is (= {:kind :work :run (run/run source) :id "a" :action [:fit-row "initial"] :length 4
+    (is (= {:kind :work :run (run/run (:raw (whole/ready i))) :id "a" :action [:fit-row "initial"] :length 4
             :plan-ties 0 :hole-ties 0 :tie-order :listed-order
             :trace {:moves (mapv #(assoc % :plan-ties [] :hole-ties []) moves)
                     :plan-ties 0 :hole-ties 0 :tie-order :listed-order
@@ -296,10 +311,12 @@
     (is (= 1/10 (lifecycle/prior (:last trace) [:attempt-fill "initial"])))
     (is (= (lifecycle/append-return (:last trace) reason) (get-in result [:store "a"])))
     (is (= [(pattern-for "a")] (:patterns trace)))
-    (let [again (whole/click (assoc input :saved (:store result)) misses)]
-      (is (= returned (get-in again [:record :trace :ending])))
-      (is (= [] (get-in again [:record :trace :moves])))
-      (is (= (:store result) (:store again))))
+    ;; The current writer still emits a return without the P-L1-28b bit.
+    ;; SelectionFeasibilityClicks.afterFailure is checked on a flagged save.
+    (let [next-input (assoc input :saved (:store result))
+          again (whole/decide next-input)]
+      (is (= :outside-lean (:kind again)))
+      (is (= [:missing-held-result "a" 3] (get-in again [:run :refusal]))))
     (doseq [[k expected] [[0 {}] [1 {"a" fitted}] [2 {"a" typed}] [3 (:store result)] [4 (:store result)]]]
       (is (= expected (whole/store-at {} (:record result) k))))
     (is (false? (:valid? (whole/check input (assoc-in result [:store "a"] (:last trace))))))
@@ -412,9 +429,9 @@
         lone [{:row b :status :candidate :remaining []}]
         last-account (into [{:row finished-a :status :delivered :remaining ["x"]}]
                            (conj lone {:row e :status :delivered :remaining []}))]
-    (doseq [[i source account]
-            [[(assoc input :saved {"a" filled}) after last-account]
-             [(assoc input :raw only-b) only-b lone]]]
+    (doseq [[i account]
+            [[(assoc input :saved {"a" filled}) last-account]
+             [(assoc input :raw only-b) lone]]]
       (let [result (round-trip (whole/click i (constantly v) 1))
             selection (get-in result [:record :run])
             record (:record selection)]
@@ -428,7 +445,7 @@
         (is (= [[0 1]] (mapv :pair (:alternatives record))))
         (is (= 1 (run/selected selection)))
         (is (nil? (get-in record [:comparison :used])))
-        (is (= {:kind :work :run (run/run source) :id "b" :action [:fit-row "initial"]
+        (is (= {:kind :work :run (run/run (:raw (whole/ready i))) :id "b" :action [:fit-row "initial"]
                 :length 1 :plan-ties 0 :hole-ties 0 :tie-order :listed-order
                 :trace {:moves [{:action [:fit-row "initial"] :verdict v :before before :after saved
                                  :plan-ties [] :hole-ties []}]
@@ -476,7 +493,7 @@
     (is (= [[0 1]] (mapv :pair (:alternatives record))))
     (is (= [39 39] (get-in record [:outcome :receipt])))
     (is (= [:prior 3/5] (get-in record [:alternatives 0 :reading])))
-    (is (encloses? (get-in record [:alternatives 0 :g]) 0.7737453852408709))
+    (is (encloses? (get-in record [:alternatives 0 :g]) 1.21156422448772))
     (is (= 1 (run/selected selection)))
     (is (= [:work "d" [:fit-row "initial"]] (whole/kind (:record three))))
     (is (= [] (get-in three [:record :trace :moves 0 :before :trail])))
@@ -532,10 +549,9 @@
     (is (= (endings three before) (endings permuted before)))
     (is (= 1 (run/selected result)))
     (is (= [0 1] (get-in result [:record :alternatives 0 :pair])))
-    (is (encloses? (score result) 0.7737453852408709))
-    ;; With both branches ending unrelated, the law is a point at
-    ;; preference 1/23. Subtract the same novelty of 1/4.
-    (is (encloses? (score stale) (- (Math/log 23) 1/4)))
+    (is (encloses? (score result) 1.21156422448772))
+    ;; Both benefit branches are unrelated. The remaining third is stop-the-line.
+    (is (encloses? (score stale) 2.619396778279906))
     (is (< (:hi (score result)) (:lo (score stale))))
     (is (:valid? (run/check fed result)))
     (is (false? (:valid? (run/check fed stale))))))
@@ -625,7 +641,6 @@
     (doseq [[source stage ending]
             [[(assoc-in raw [:pub :candidates] ["a" "a"]) :publication [:duplicate "a"]]
              [(assoc raw :records conflict) :decoder ["x" "a" 1 [:started :backlog]]]
-             [(assoc raw :preference [1 0 0 0 0]) :stop [:inadmissible-risk]]
              [(assoc raw :budget 38) :finished [:over-budget 120 38]]
              [(assoc raw :roster [e a empty-b] :stated (constantly true)) :finished :abstain-empty-field]
              [(assoc raw :roster [e a empty-b] :store {"a" {[:capability false :none] 1}}) :finished :stop-epoch]
@@ -647,14 +662,12 @@
   (let [base (assoc raw-peer :relation (constantly [:other 0]) :budget 92)
         first-click (whole/click (fit-first input) (constantly v1) 1)
         changed (whole/feed (:store first-click) base)
-        before (run/run base)
+        before (run/run (whole/feed {} base))
         after (run/run changed)
         initial (get-in before [:record :alternatives])
         next-rows (get-in after [:record :alternatives])
-        value (fn [q] (- (+ (* q (Math/log (double (/ q 3/23))))
-                            (* (- 1 q) (Math/log (double (/ (- 1 q) 1/23)))))
-                         1/4))]
-    (is (= (assoc base :pending #{"a"}) changed))
+        value {3/5 1.7312774181398245 5/7 1.6974016770001583}]
+    (is (= (assoc (fed-values (whole/feed {} base)) :pending #{"a"}) (fed-values changed)))
     (is (= [[:prior 3/5] [:prior 3/5]] (mapv :reading initial)))
     (is (= [[[:updated 1] 5/7] [:prior 3/5]] (mapv :reading next-rows)))
     (is (= (second initial) (second next-rows)))
@@ -681,8 +694,8 @@
     (is (= [true true false]
            (mapv (:pending (whole/feed {"a" typed} (assoc raw :pending #(= % "f"))))
                  ["a" "f" "b"])))
-    (is (= raw (whole/feed {} raw) (whole/feed {"a" fresh} raw)))
-    (is (= undated (whole/feed {"a" typed} undated)))))
+    (is (= (fed-values (whole/feed {} raw)) (fed-values (whole/feed {"a" fresh} raw))))
+    (is (= (fed-values undated) (fed-values (whole/feed {"a" typed} undated))))))
 
 (deftest refused-typing-failed-fill-and-partial-fill
   ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
@@ -694,10 +707,11 @@
         partial (:saved (lifecycle/click local/view two v2))]
     (is (= :inadequate (get-in refused [:trail 1 1 :observation :verdict])))
     (is (not= fresh refused))
-    (is (= (whole/feed {"a" fresh} raw) (whole/feed {"a" refused} raw)))
+    (is (= (fed-values (whole/feed {"a" fresh} raw)) (fed-values (whole/feed {"a" refused} raw))))
     (is (= :fill (first (peek (:trail failed)))))
     (is (not= typed failed))
-    (is (= (whole/feed {"a" typed} raw) (whole/feed {"a" failed} raw)))
+    (is (= 2/3 ((:feasible (whole/feed {"a" typed} raw)) "a")))
+    (is (= 2/11 ((:feasible (whole/feed {"a" failed} raw)) "a")))
     (is (= :filled (get-in partial [:mission :rows 0 :hole :typing :kind])))
     ;; LifecycleClick.sharedGoal. One fill settles both rows here.
     (is (lifecycle/delivered partial))
@@ -708,9 +722,10 @@
     (let [distinct-goals (assoc-in two [:mission :want-of "other"] #{:other})
           open (:saved (lifecycle/click local/view distinct-goals v2))]
       (is (false? (lifecycle/delivered open)))
-      (is (= (whole/feed {"a" distinct-goals} raw) (whole/feed {"a" open} raw))))
-    (is (= (whole/feed {"a" typed} raw)
-           (whole/feed {"a" (update typed :trail conj [:answer :accepted])} raw)))))
+      (is (= 2/3 ((:feasible (whole/feed {"a" distinct-goals} raw)) "a")))
+      (is (= 18/19 ((:feasible (whole/feed {"a" open} raw)) "a"))))
+    (is (= (fed-values (whole/feed {"a" typed} raw))
+           (fed-values (whole/feed {"a" (update typed :trail conj [:answer :accepted])} raw))))))
 
 (deftest errors-preserve-store
   ;; Failure, complete and store'. Error cases retain their RunRecord.
@@ -719,7 +734,7 @@
         wrong (assoc input :saved store)]
     (doseq [[i why] [[stale [:stale-reading "a"]] [wrong [:wrong-saved-id "a"]]]]
       (let [result (whole/click i (constantly v1) 1)]
-        (is (= {:kind :error :run (run/run raw) :why why} (:record result)))
+        (is (= {:kind :error :run (run/run (:raw (whole/ready i))) :why why} (:record result)))
         (is (= store (:store result) (whole/store' i (constantly v1) 1)))
         (is (= {:valid? true :failures #{}} (whole/check i 1 result)))))
     (let [selection (run/run raw)]
@@ -1117,17 +1132,19 @@
     (is (= (:store result) (whole/store-at (:saved i) (:record result) 0)))
     (is (:valid? (whole/check i result)))))
 
-(deftest return-at-next-click
+(deftest choice-after-failure-at-length
   ;; bounded and shortStop. Length wins on the last attempted fill.
   (let [result (whole/click input misses 3)
         trace (get-in result [:record :trace])
         next-input (assoc input :saved (:store result))
-        again (whole/click next-input misses)]
+        again (whole/decide next-input)]
     (is (= [:length-reached 3] (:ending trace)))
     (is (= (:last trace) (get-in result [:store "a"])))
-    (is (= returned (get-in again [:record :trace :ending])))
-    (is (= [] (get-in again [:record :trace :moves])))
-    (is (= returned (peek (get-in again [:store "a" :trail]))))))
+    ;; SelectionFeasibilityClicks.second. The failure counts even without
+    ;; a return. Here the eligible unnamed mission is still on the menu.
+    (is (= :work (:kind again)))
+    (is (= b (:row again)))
+    (is (= [2/11 2/3] (mapv :chance (get-in again [:run :record :alternatives]))))))
 
 (deftest pattern-supply
   ;; extend. A response supplies all full objects in order, even a
@@ -1221,12 +1238,12 @@
     (is (= 1/10 (lifecycle/prior saved local/fill)))
     (is (= (conj (:trail typed) entry [:returned reasons]) (:trail saved)))
     (is (= [entry] (lifecycle/worker-history saved (get-in saved [:mission :rows 0]))))
-    (is (= [] (get-in again [:record :trace :moves])))
-    (is (= [:returned reasons] (get-in again [:record :trace :ending])))
+    (is (= :outside-lean (get-in again [:record :kind])))
+    (is (= [:missing-held-result "a" 3] (get-in again [:record :run :refusal])))
     (is (= (:store result) (:store again)))
     (is (= [entry] (lifecycle/worker-history (get-in again [:store "a"]) (get-in saved [:mission :rows 0]))))
     (is (:valid? (whole/check input (round-trip result))))
-    (is (:valid? (whole/check resumed again)))
+    (is (false? (:valid? (whole/check resumed again))))
     (doseq [[k value] [[:reason "changed"] [:posterior 1/2] [:assumptions ["other"]]]]
       (is (not (:valid? (whole/check input (assoc-in result [:record :trace :last :trail 2 1 k] value))))))))
 
