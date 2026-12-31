@@ -18,6 +18,117 @@
        (every? #(and (number? %) (>= % 0)) xs)
        (= 1 (reduce + 0 xs))))
 
+;; A scope is owned by one scorer or checker. Its matrices are identified
+;; by object identity and its prefixes by the starting law and moves.
+(def ^:dynamic ^:private *rollouts* nil)
+
+(defn with-rollouts
+  "Share exact prefixes only during thunk. A nested producer can use its
+   caller's scope on the same transition table. A checker starts fresh."
+  [model fresh? thunk]
+  (if (and (not fresh?) *rollouts* (identical? (:B model) (:B *rollouts*)))
+    (thunk)
+    (binding [*rollouts* {:B (:B model) :prefixes (volatile! {})
+                          :transitions (java.util.IdentityHashMap.)
+                          :projections (java.util.IdentityHashMap.)
+                          :novelty (java.util.IdentityHashMap.)}]
+      (thunk))))
+
+(defn- exact? [x]
+  (or (integer? x) (ratio? x)))
+
+(defn- wide? [x]
+  (or (ratio? x) (instance? clojure.lang.BigInt x) (instance? java.math.BigInteger x)))
+
+(defn weighted-sum
+  "Exact dot product. Keep the original arithmetic for unsupported
+   number types or malformed inputs, including bad zero-mass entries."
+  [law values]
+  (if (and (vector? law) (vector? values) (= (count law) (count values))
+           (every? exact? law) (every? exact? values))
+    (let [sum (reduce-kv (fn [total i mass]
+                           (let [x (values i)]
+                             (if (or (zero? mass) (zero? x))
+                               total
+                               (+ total (* mass x)))))
+                         0 law)]
+      (if (and (integer? sum) (or (some wide? law) (some wide? values)))
+        (bigint sum)
+        sum))
+    (reduce + 0 (map-indexed (fn [i mass] (* mass (get values i))) law))))
+
+(defn- sparse-rows [matrix width]
+  ;; Even a zero product can promote a column's integer result to BigInt.
+  ;; Preserve that representation for the printed certificates.
+  (let [wide (boolean-array width)
+        rows (mapv (fn [row]
+                     (reduce-kv (fn [entries j value]
+                                  (when (wide? value) (aset-boolean wide j true))
+                                  (if (zero? value) entries (conj entries [j value])))
+                                [] row))
+                   matrix)]
+    {:rows rows :wide wide}))
+
+(defn- prepared [matrix width transition?]
+  (let [cache (if transition? (:transitions *rollouts*) (:projections *rollouts*))]
+    (if (and cache (.containsKey cache matrix))
+      (.get cache matrix)
+      (let [result (when (and (vector? matrix)
+                              (every? #(and (vector? %) (= width (count %)) (every? exact? %))
+                                      matrix))
+                     (sparse-rows matrix width))]
+        (when cache (.put cache matrix result))
+        result))))
+
+(defn novelty-rows
+  "The inner A[s,o] W[o,s] sum is constant across policies. Share it
+   only for the same A and W tables in the current call."
+  [model w]
+  (let [cache (:novelty *rollouts*)
+        a (:A model)
+        rows (when cache (.get cache a))]
+    (if (and rows (identical? w (:w rows)))
+      (:values rows)
+      (let [values (mapv (fn [s]
+                           (reduce (fn [total o]
+                                     (+ total (* (get-in a [s o]) (get-in w [o s]))))
+                                   0 (range (count (:observations model)))))
+                         (range (count (:states model))))]
+        (when cache (.put cache a {:w w :values values}))
+        values))))
+
+(defn- dense-product [matrix p width]
+  (mapv (fn [j]
+          (reduce + 0 (map-indexed (fn [i mass] (* mass (get-in matrix [i j]))) p)))
+        (range width)))
+
+(defn- multiply-law [matrix p width transition?]
+  (let [{:keys [rows wide]} (when (and (vector? p) (= (count p) (count matrix))
+                                      (every? exact? p))
+                              (prepared matrix width transition?))]
+    (if-not rows
+      (dense-product matrix p width)
+      (let [wide-law? (some wide? p)
+            totals (reduce-kv
+                    (fn [acc i mass]
+                      (if (zero? mass)
+                        acc
+                        (reduce (fn [out [j value]]
+                                  (assoc! out j (+ (nth out j) (* mass value))))
+                                acc (rows i))))
+                    (transient (vec (repeat width 0))) p)]
+        (mapv (fn [j value]
+                (if (and (integer? value) (or wide-law? (aget ^booleans wide j)))
+                  (bigint value)
+                  value))
+              (range width) (persistent! totals))))))
+
+(defn- validated-transition? [B-u]
+  ;; Validate every row, including those with zero current mass. Only
+  ;; reuse validation of the identical immutable table in this scope.
+  (let [cache (:transitions *rollouts*)]
+    (and cache (.containsKey cache B-u))))
+
 (defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.predictedState"} predicted-state
   "Push a Fin n-indexed rational belief through a Fin n by Fin n transition;
   ratios represent ℚ embedded in the Lean ℝ. B-u stores each stochastic
@@ -26,11 +137,9 @@
   {:pre [(vector? B-u) (vector? p) (every? number? p)
          (distribution? p (count p))
          (= (count B-u) (count p))
-         (every? #(distribution? % (count p)) B-u)]
+         (or (validated-transition? B-u) (every? #(distribution? % (count p)) B-u))]
    :post [(vector? %) (= (count p) (count %)) (= 1 (reduce + 0 %))]}
-  (mapv (fn [s-prime]
-          (reduce + 0 (map-indexed (fn [s mass] (* mass (get-in B-u [s s-prime]))) p)))
-        (range (count p))))
+  (multiply-law B-u p (count p) true))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.observationProbability"}
   observation-probability
@@ -42,6 +151,12 @@
   (let [predicted (predicted-state B-u p)]
     (reduce + 0 (map-indexed (fn [s mass] (* (get-in A [s o]) mass)) predicted))))
 
+(defn- condition-on [A o predicted]
+  (let [evidence (reduce + 0 (map-indexed (fn [s mass] (* (get-in A [s o]) mass)) predicted))]
+    (when-not (zero? evidence)
+      (mapv (fn [s mass] (/ (* (get-in A [s o]) mass) evidence))
+            (range (count predicted)) predicted))))
+
 (defn ^{:spec/lean "DarkTower.AIF.exactBeliefUpdate"} exact-belief-update
   "Return nil exactly when the observation probability is zero."
   [A B-u o p]
@@ -49,11 +164,7 @@
          (vector? p) (every? number? p)]
    :post [(or (nil? %) (and (vector? %) (= (count p) (count %))
                             (= 1 (reduce + 0 %))))]}
-  (let [predicted (predicted-state B-u p)
-        evidence (reduce + 0 (map-indexed (fn [s mass] (* (get-in A [s o]) mass)) predicted))]
-    (when-not (zero? evidence)
-      (mapv (fn [s mass] (/ (* (get-in A [s o]) mass) evidence))
-            (range (count predicted)) predicted))))
+  (condition-on A o (predicted-state B-u p)))
 
 (defn- policy-action [policy n]
   (get policy (min n (dec (count policy)))))
@@ -68,13 +179,30 @@
     (rollout-with-fuel (dec fuel) model policy (inc step)
                        (predicted-state (get (:B model) (policy-action policy step)) p))))
 
+(defn- shared-rollout [model policy n]
+  (let [prior (:D model)
+        cache (:prefixes *rollouts*)]
+    (loop [step 0 prefix [] law prior]
+      (if (= step n)
+        law
+        (let [move (policy-action policy step)
+              next-prefix (conj prefix move)
+              key [prior next-prefix]
+              next-law (or (get @cache key)
+                           (let [next-law (predicted-state (get (:B model) move) law)]
+                             (vswap! cache assoc key next-law)
+                             next-law))]
+          (recur (inc step) next-prefix next-law))))))
+
 (defn ^{:spec/lean "DarkTower.AIF.PolicyRollout.rolloutState"} rollout-state
   "Roll a Fin T-indexed policy over exact rational B rows; positions map to
   Fin indices and ratios represent ℚ embedded in ℝ."
   [model policy n]
   {:pre [(map? model) (vector? policy) (int? n) (>= n 0)]
    :post [(vector? %) (= 1 (reduce + 0 %))]}
-  (rollout-with-fuel n model policy 0 (:D model)))
+  (if (and *rollouts* (identical? (:B model) (:B *rollouts*)))
+    (shared-rollout model policy n)
+    (rollout-with-fuel n model policy 0 (:D model))))
 
 (defn ^{:spec/lean "DarkTower.AIF.PolicyRollout.predictedOutcome"} predicted-outcome
   "Project an exact Fin |S| rollout through A onto Fin |O| index O."
@@ -92,13 +220,19 @@
    (predicted-outcomes model (rollout-state model policy n)))
   ([model state-mass]
    {:post [(every? (fn [mass] (and (number? mass) (<= 0 mass 1))) %)]}
-   (mapv (fn [o]
-           (reduce + 0 (map-indexed (fn [s mass] (* (get-in model [:A s o]) mass))
-                                    state-mass)))
-         (range (count (:observations model))))))
+   (multiply-law (:A model) state-mass (count (:observations model)) false)))
 
 (defn- identity-transition [n]
   (mapv (fn [i] (mapv (fn [j] (if (= i j) 1 0)) (range n))) (range n)))
+
+(defn- observe-current [A o predicted]
+  ;; The no-transition identity push leaves the law unchanged. Its zero
+  ;; products can still widen integer coordinates in a rational law.
+  (if (and (vector? A) (distribution? predicted (count predicted)) (every? exact? predicted))
+    (condition-on A o (if (some wide? predicted)
+                        (mapv #(if (integer? %) (bigint %) %) predicted)
+                        predicted))
+    (exact-belief-update A (identity-transition (count predicted)) o predicted)))
 
 (defn- observation-index [model received]
   (let [observations (:observations model)]
@@ -145,7 +279,7 @@
           (if (some? o)
             (belief-with-fuel
              (dec fuel) model policy observations (inc step)
-             (exact-belief-update (:A model) (identity-transition (count predicted)) o predicted))
+             (observe-current (:A model) o predicted))
             {:status :refused :reason :unknown-observation :value (:value received)}))
 
         (= :could-not-say (:kind received))

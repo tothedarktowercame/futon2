@@ -91,11 +91,18 @@
        :part :logC :tau (:tau zero-preference) :outcome (:outcome zero-preference)}
       {:status :ok :requests (vec (concat a-requests c-requests pred-requests))})))
 
-(defn- log-value [certificates path]
-  {:pre [(sequential? certificates)]}
-  (let [entry (first (filterv (fn [certificate] (= path (:path certificate)))
-                              certificates))]
-    (if (some? entry) (:l entry) 0)))
+(defn- log-value
+  "Index the first certificate at each path once per rollout. Missing
+   paths carry zero. The certificate vector itself retains its order."
+  ([certificates]
+   {:pre [(sequential? certificates)]}
+   (let [index (reduce (fn [m {:keys [path l]}]
+                         (if (contains? m path) m (assoc m path l)))
+                       {} certificates)]
+     (fn [path] (get index path 0))))
+  ([certificates path]
+   {:pre [(sequential? certificates)]}
+   ((log-value certificates) path)))
 
 (defn ^{:spec/lean "DarkTower.AIF.QRollout"} rollout-logs
   "Certify QRollout logA, logC and logPred with one caller-supplied n.
@@ -105,79 +112,73 @@
   [model step-input options]
   {:pre [(map? model) (map? step-input) (map? options)]
    :post [(map? %)]}
-  (let [n (get options :n 256)
-        fuel (:fuel options)
-        collected (log-requests model step-input)]
-    (cond
-      (= :refused (:status collected)) collected
-      (not (and (int? n) (pos? n) (int? fuel) (>= fuel 0)))
-      {:status :refused :reason :invalid-rollout-log-options :options options}
-      :else
-      (let [certificates (mapv (fn [request] (certify-request n fuel request))
-                               (:requests collected))
-            refusal (first-refusal certificates)]
-        (if (some? refusal)
-          refusal
-          (let [delta-l (maximum-delta certificates)
-                invalid (first (filterv (fn [request]
-                                          (not (shared-cert-valid? n delta-l request)))
-                                        certificates))
-                n-states (count (:states model))
-                n-outcomes (count (:observations model))
-                horizon (:horizon model)
-                n-policies (count (:policy step-input))]
-            (if (some? invalid)
-              {:status :refused :reason :shared-delta-logcert-failed
-               :path (:path invalid) :delta-l delta-l}
-              {:status :ok :n n :delta-l delta-l
-               :logA (mapv (fn [state]
-                             (mapv (fn [outcome]
-                                     (log-value certificates [:logA state outcome]))
-                                   (range n-outcomes)))
-                           (range n-states))
-               :logC (mapv (fn [tau]
-                             (mapv (fn [outcome]
-                                     (log-value certificates [:logC tau outcome]))
-                                   (range n-outcomes)))
-                           (range (inc horizon)))
-               :logPred (mapv (fn [policy-index]
-                                (mapv (fn [tau]
-                                        (mapv (fn [outcome]
-                                                (log-value certificates
-                                                           [:logPred policy-index tau outcome]))
-                                              (range n-outcomes)))
-                                      (range (inc horizon))))
-                              (range n-policies))
-               :certificates certificates})))))))
+  (belief/with-rollouts model false
+    (fn []
+      (let [n (get options :n 256)
+            fuel (:fuel options)
+            collected (log-requests model step-input)]
+        (cond
+          (= :refused (:status collected)) collected
+          (not (and (int? n) (pos? n) (int? fuel) (>= fuel 0)))
+          {:status :refused :reason :invalid-rollout-log-options :options options}
+          :else
+          (let [certificates (mapv (fn [request] (certify-request n fuel request))
+                                   (:requests collected))
+                refusal (first-refusal certificates)]
+            (if (some? refusal)
+              refusal
+              (let [delta-l (maximum-delta certificates)
+                    invalid (first (filterv (fn [request]
+                                              (not (shared-cert-valid? n delta-l request)))
+                                            certificates))
+                    by-path (log-value certificates)
+                    n-states (count (:states model))
+                    n-outcomes (count (:observations model))
+                    horizon (:horizon model)
+                    n-policies (count (:policy step-input))]
+                (if (some? invalid)
+                  {:status :refused :reason :shared-delta-logcert-failed
+                   :path (:path invalid) :delta-l delta-l}
+                  {:status :ok :n n :delta-l delta-l
+                   :logA (mapv (fn [state]
+                                 (mapv (fn [outcome]
+                                         (by-path [:logA state outcome]))
+                                       (range n-outcomes)))
+                               (range n-states))
+                   :logC (mapv (fn [tau]
+                                 (mapv (fn [outcome]
+                                         (by-path [:logC tau outcome]))
+                                       (range n-outcomes)))
+                               (range (inc horizon)))
+                   :logPred (mapv (fn [policy-index]
+                                    (mapv (fn [tau]
+                                            (mapv (fn [outcome]
+                                                    (by-path [:logPred policy-index tau outcome]))
+                                                  (range n-outcomes)))
+                                          (range (inc horizon))))
+                                  (range n-policies))
+                   :certificates certificates})))))))))
 
 (defn- policy-rollouts [model step-input policy-index]
-  (let [t (:step step-input)
-        remaining (- (:horizon model) t)]
-    (if (pos? remaining)
-      (let [planning-model (assoc model :D (get (:belief step-input) policy-index))
-            rest-policy (subvec (get (:policy step-input) policy-index) t)]
-        (mapv #(belief/rollout-state planning-model rest-policy %) (range 1 (inc remaining))))
-      [])))
+  (belief/with-rollouts model false
+    (fn []
+      (let [t (:step step-input)
+            remaining (- (:horizon model) t)]
+        (if (pos? remaining)
+          (let [planning-model (assoc model :D (get (:belief step-input) policy-index))
+                rest-policy (subvec (get (:policy step-input) policy-index) t)]
+            (mapv #(belief/rollout-state planning-model rest-policy %) (range 1 (inc remaining))))
+          [])))))
 
 (defn- policy-outcomes [model state-rollouts]
   (mapv #(belief/predicted-outcomes model %) state-rollouts))
 
 (defn- novelty-from-rollouts [model step-input state-rollouts]
   {:post [(number? %) (exact-rational? %)]}
-  (reduce
-   (fn [total state-mass]
-     (+ total
-        (reduce
-         (fn [state-total state]
-           (+ state-total
-              (* (get state-mass state)
-                 (reduce (fn [outcome-total outcome]
-                           (+ outcome-total
-                              (* (get-in model [:A state outcome])
-                                 (get-in step-input [:W outcome state]))))
-                         0 (range (count (:observations model)))))))
-         0 (range (count (:states model))))))
-   0 state-rollouts))
+  (if (seq state-rollouts)
+    (let [rows (belief/novelty-rows model (:W step-input))]
+      (reduce (fn [total law] (+ total (belief/weighted-sum law rows))) 0 state-rollouts))
+    0))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qnovelty"} qnovelty
   "Exact Q novelty over future Fin(H-step) positions."
@@ -370,6 +371,36 @@
         false)
       false)))
 
+(defn- recompute-check
+  "Rebuild the checker inputs once for this record, independently of
+   the producer. Both delta thresholds use the same exact residuals."
+  [model step-input beta]
+  (belief/with-rollouts model true
+    (fn []
+      (if (not (w-observation-by-state? model step-input))
+        {:valid false
+         :errors [{:part :qnovelty/W-index-order
+                   :expected [(count (:observations model)) (count (:states model))]}]}
+        (let [logs (:rollout step-input)
+              terms (mapv (fn [policy-index]
+                            {:risk (get (:risk step-input) policy-index)
+                             :ambiguity (get (:ambiguity step-input) policy-index)
+                             :novelty (get (:novelty step-input) policy-index)})
+                          (range (count (:policy step-input))))]
+          {:requirements (policy-requirements model step-input logs terms beta)
+           :errors (log-errors logs)})))))
+
+(defn- check-at [{:keys [requirements errors] :as check} delta]
+  (if-not requirements
+    check
+    (let [failures (vec (for [policy-index (range (count requirements))
+                              part [:risk :ambiguity :novelty]
+                              :let [required (get-in requirements [policy-index part])]
+                              :when (> required delta)]
+                          {:part part :policy policy-index :required required :delta delta}))
+          errors (into errors failures)]
+      {:valid (empty? errors) :errors errors :requirements requirements})))
+
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} check-rollout-valid
   "Check stored log certificates and all three QRolloutValid inequalities at
   DELTA. The result names LogCert, risk, ambiguity, or novelty failures."
@@ -378,30 +409,7 @@
          (exact-rational? beta) (pos? beta) (number? delta)
          (exact-rational? delta) (>= delta 0)]
    :post [(map? %) (boolean? (:valid %))]}
-  (if (not (w-observation-by-state? model step-input))
-    {:valid false
-     :errors [{:part :qnovelty/W-index-order
-               :expected [(count (:observations model)) (count (:states model))]}]}
-    (let [logs (:rollout step-input)
-        terms (mapv (fn [policy-index]
-                      {:risk (get (:risk step-input) policy-index)
-                       :ambiguity (get (:ambiguity step-input) policy-index)
-                       :novelty (get (:novelty step-input) policy-index)})
-                    (range (count (:policy step-input))))
-        requirements (policy-requirements model step-input logs terms beta)
-        log-failures (log-errors logs)
-        term-failures
-        (vec
-         (mapcat (fn [policy-index]
-                   (let [requirement (get requirements policy-index)]
-                     (keep (fn [part]
-                             (when (> (get requirement part) delta)
-                               {:part part :policy policy-index
-                                :required (get requirement part) :delta delta}))
-                           [:risk :ambiguity :novelty])))
-                 (range (count requirements))))
-        errors (vec (concat log-failures term-failures))]
-      {:valid (empty? errors) :errors errors :requirements requirements})))
+  (check-at (recompute-check model step-input beta) delta))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} rollout-least-delta
   "Derive the least QRolloutValid delta for the stored representatives and
@@ -411,22 +419,25 @@
   {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
          (number? beta) (exact-rational? beta) (pos? beta)]
    :post [(map? %)]}
-  (let [requirements (policy-requirements model step-input logs terms beta)
-        delta (reduce (fn [largest requirement]
-                        (max largest (:risk requirement)
-                             (:ambiguity requirement) (:novelty requirement)))
-                      0 requirements)
-        provisional (assoc step-input :rollout logs
-                           :risk (mapv :risk terms)
-                           :ambiguity (mapv :ambiguity terms)
-                           :novelty (mapv :novelty terms))
-        at-delta (check-rollout-valid model provisional beta delta)
-        below-delta (if (zero? delta)
-                      at-delta
-                      (check-rollout-valid model provisional beta (* delta 999/1000)))]
-    {:status :ok :delta delta :requirements requirements :beta beta
-     :valid (:valid at-delta) :errors (:errors at-delta)
-     :below-valid (:valid below-delta)}))
+  (belief/with-rollouts model false
+    (fn []
+      (let [requirements (policy-requirements model step-input logs terms beta)
+            delta (reduce (fn [largest requirement]
+                            (max largest (:risk requirement)
+                                 (:ambiguity requirement) (:novelty requirement)))
+                          0 requirements)
+            provisional (assoc step-input :rollout logs
+                               :risk (mapv :risk terms)
+                               :ambiguity (mapv :ambiguity terms)
+                               :novelty (mapv :novelty terms))
+            check (recompute-check model provisional beta)
+            at-delta (check-at check delta)
+            below-delta (if (zero? delta)
+                          at-delta
+                          (check-at check (* delta 999/1000)))]
+        {:status :ok :delta delta :requirements requirements :beta beta
+         :valid (:valid at-delta) :errors (:errors at-delta)
+         :below-valid (:valid below-delta)}))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} attach-rollout
   "Attach independently produced engine term representatives, QRollout logs,
@@ -435,37 +446,34 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
          (number? beta) (exact-rational? beta) (pos? beta) (map? options)]
    :post [(map? %)]}
-  (let [logs (rollout-logs model step-input options)]
-    (if (= :refused (:status logs))
-      logs
-      (let [intervals (efe/horizon-ambiguities fuel model (:policy step-input)
-                                               (:belief step-input) (:step step-input))
-            terms (mapv (fn [policy-index interval]
-                          (engine-terms fuel model step-input policy-index interval))
-                        (range (count (:policy step-input))) intervals)
-            checked (rollout-least-delta model step-input logs terms beta)
-            provisional (assoc step-input
-                               :rollout logs
-                               :risk (mapv :risk terms)
-                               :ambiguity (mapv :ambiguity terms)
-                               :novelty (mapv :novelty terms))
-            at-delta (check-rollout-valid model provisional beta (:delta checked))
-            below-delta (if (zero? (:delta checked))
-                          at-delta
-                          (check-rollout-valid model provisional beta
-                                               (* (:delta checked) 999/1000)))
-            missing (filterv (fn [field]
-                               (not (or (= field :risk)
-                                        (= field :ambiguity)
-                                        (= field :novelty))))
-                             (:missing-fields step-input))]
-        (assoc provisional
-               :delta-rollout (:delta checked)
-               :rollout-valid? (:valid at-delta)
-               :rollout-errors (:errors at-delta)
-               :rollout-below-valid? (:valid below-delta)
-               :rollout-requirements (:requirements checked)
-               :missing-fields missing)))))
+  (belief/with-rollouts model false
+    (fn []
+      (let [logs (rollout-logs model step-input options)]
+        (if (= :refused (:status logs))
+          logs
+          (let [intervals (efe/horizon-ambiguities fuel model (:policy step-input)
+                                                   (:belief step-input) (:step step-input))
+                terms (mapv (fn [policy-index interval]
+                              (engine-terms fuel model step-input policy-index interval))
+                            (range (count (:policy step-input))) intervals)
+                checked (rollout-least-delta model step-input logs terms beta)
+                provisional (assoc step-input
+                                   :rollout logs
+                                   :risk (mapv :risk terms)
+                                   :ambiguity (mapv :ambiguity terms)
+                                   :novelty (mapv :novelty terms))
+                missing (filterv (fn [field]
+                                   (not (or (= field :risk)
+                                            (= field :ambiguity)
+                                            (= field :novelty))))
+                                 (:missing-fields step-input))]
+            (assoc provisional
+                   :delta-rollout (:delta checked)
+                   :rollout-valid? (:valid checked)
+                   :rollout-errors (:errors checked)
+                   :rollout-below-valid? (:below-valid checked)
+                   :rollout-requirements (:requirements checked)
+                   :missing-fields missing)))))))
 
 (defn- floor-rational [value]
   (if (integer? value)
@@ -773,21 +781,20 @@
    (range (count (:D step-input)))))
 
 (defn- qpredicted-next [step-input]
-  (let [t (:step step-input)]
-    (mapv
-     (fn [next-state]
-       (reduce
-        (fn [total policy-index]
-          (let [action-index (get-in step-input [:policy policy-index t])]
-            (+ total
-               (* (get (:posterior step-input) policy-index)
-                  (reduce (fn [inner state-index]
-                            (+ inner
-                               (* (get-in step-input [:B action-index state-index next-state])
-                                  (qbelief-mass step-input policy-index state-index))))
-                          0 (range (count (:D step-input))))))))
-        0 (range (count (:policy step-input)))))
-     (range (count (:D step-input))))))
+  (let [t (:step step-input)
+        states (range (count (:D step-input)))
+        predictions
+        (mapv (fn [policy-index]
+                (let [action (get-in step-input [:policy policy-index t])
+                      mass (mapv #(qbelief-mass step-input policy-index %) states)]
+                  (belief/predicted-outcomes {:A (get-in step-input [:B action])
+                                             :observations states} mass)))
+              (range (count (:policy step-input))))]
+    (mapv (fn [next-state]
+            (reduce-kv (fn [total index law]
+                         (+ total (* (get (:posterior step-input) index) (get law next-state))))
+                       0 predictions))
+          states)))
 
 (defn- handed-from-state [step-input state-mass]
   (mapv
@@ -934,101 +941,104 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
          (vector? observations) (map? options)]
    :post [(map? %)]}
-  (let [beta-choice (beta-representative (:precision step-input))]
-    (if (not= :ok (:status beta-choice))
-      beta-choice
-      (let [beta (:beta beta-choice)
-            t (:step step-input)
-            fs (mapv (fn [policy]
-                       (free-energy/free-energy fuel model policy observations t))
-                     (:policy step-input))
-            gs (efe/expected-free-energies fuel model (:policy step-input) observations t)
-            rollout-step (attach-rollout fuel model step-input beta options)]
-        (if (= :refused (:status rollout-step))
-          rollout-step
-          (let [value-step (attach-step-values fuel model rollout-step observations beta)]
-            (if (= :refused (:status value-step))
-              value-step
-              (let [precision-result (:precision step-input)
-                    base (cond-> (assoc value-step :beta beta :beta0 (:beta-prior model)
-                                        :beta-rule (:rule beta-choice)
-                                        :zero-excluded-cells
-                                        (:zero-excluded-cells precision-result)
-                                        :far-witness (:far-witness precision-result))
-                           (contains? precision-result :up)
-                           (assoc :up (:up precision-result))
+  (belief/with-rollouts model false
+    (fn []
+      (let [beta-choice (beta-representative (:precision step-input))]
+        (if (not= :ok (:status beta-choice))
+          beta-choice
+          (let [beta (:beta beta-choice)
+                t (:step step-input)
+                fs (mapv (fn [policy]
+                           (free-energy/free-energy fuel model policy observations t))
+                         (:policy step-input))
+                gs (efe/expected-free-energies fuel model (:policy step-input) observations t)
+                rollout-step (attach-rollout fuel model step-input beta options)]
+            (if (= :refused (:status rollout-step))
+              rollout-step
+              (let [value-step (attach-step-values fuel model rollout-step observations beta)]
+                (if (= :refused (:status value-step))
+                  value-step
+                  (let [precision-result (:precision step-input)
+                        base (cond-> (assoc value-step :beta beta :beta0 (:beta-prior model)
+                                            :beta-rule (:rule beta-choice)
+                                            :zero-excluded-cells
+                                            (:zero-excluded-cells precision-result)
+                                            :far-witness (:far-witness precision-result))
+                               (contains? precision-result :up)
+                               (assoc :up (:up precision-result))
 
-                           (or (= :free-energy-independent-of-expected-free-energy
-                                  (:zero-reason precision-result))
-                               (= :final-step (:convergence precision-result)))
-                           (assoc :exact-table
-                                  (record-values/exact-table
-                                   (assoc value-step :beta beta
-                                          :beta0 (:beta-prior model)))))
-                    posterior-step (attach-posterior fuel model base fs gs)]
-                (if (= :refused (:status posterior-step))
-                  posterior-step
-                  (let [action-step (attach-action-values posterior-step)]
-                    (if (or (= :refused (:status action-step))
-                            (= :indeterminate (:status action-step)))
-                      action-step
-                      (let [posterior-budget (posterior-least-delta action-step)
-                            action-budget (action-least-delta action-step)
-                            parts (assoc (:delta-parts action-step)
-                                         :posterior (:delta posterior-budget)
-                                         :action (:delta action-budget))
-                            delta-step (reduce max 0 (vals parts))
-                            posterior-check (check-posterior-valid action-step delta-step)
-                            action-check (check-action-valid action-step delta-step)
-                            handed-check (check-handed-valid action-step delta-step)
-                            below (* delta-step 999/1000)
-                            rollout-check (check-rollout-valid model action-step beta delta-step)
-                            belief-check (if (= :nothing (:received-kind action-step))
-                                           (check-belief-nothing action-step delta-step)
-                                           (check-belief-valid action-step delta-step))
-                            gsum-check (check-gsum action-step beta delta-step)
-                            posterior-below (check-posterior-valid action-step below)
-                            action-below (check-action-valid action-step below)
-                            handed-below (check-handed-valid action-step below)
-                            rollout-below (check-rollout-valid model action-step beta below)
-                            belief-below (if (= :nothing (:received-kind action-step))
-                                           (check-belief-nothing action-step below)
-                                           (check-belief-valid action-step below))
-                            gsum-below (check-gsum action-step beta below)
-                            missing (filterv
-                                     (fn [field]
-                                       (not (or (= field :beta) (= field :posterior)
-                                                (= field :policyPrior) (= field :logE)
-                                                (= field :logPosterior) (= field :logPrior)
-                                                (= field :action) (= field :stateEstimate)
-                                                (= field :handedDown)
-                                                (= field :handedFirst))))
-                                     (:missing-fields action-step))]
-                        (assoc action-step
-                               :delta-posterior (:delta posterior-budget)
-                               :posterior-requirements (:requirements posterior-budget)
-                               :delta-action (:delta action-budget)
-                               :action-requirements (:requirements action-budget)
-                               :delta-parts parts :delta-step delta-step
-                               :posterior-valid? (:valid posterior-check)
-                               :posterior-errors (:errors posterior-check)
-                               :action-valid? (:valid action-check)
-                               :action-errors (:errors action-check)
-                               :handed-valid? (:valid handed-check)
-                               :handed-errors (:errors handed-check)
-                               :step-valid? (and (:valid rollout-check)
-                                                 (:valid belief-check)
-                                                 (:valid gsum-check)
-                                                 (:valid posterior-check)
-                                                 (:valid action-check)
-                                                 (:valid handed-check))
-                               :step-below-valid? (and (:valid rollout-below)
-                                                       (:valid belief-below)
-                                                       (:valid gsum-below)
-                                                       (:valid posterior-below)
-                                                       (:valid action-below)
-                                                       (:valid handed-below))
-                               :missing-fields missing)))))))))))))
+                               (or (= :free-energy-independent-of-expected-free-energy
+                                      (:zero-reason precision-result))
+                                   (= :final-step (:convergence precision-result)))
+                               (assoc :exact-table
+                                      (record-values/exact-table
+                                       (assoc value-step :beta beta
+                                              :beta0 (:beta-prior model)))))
+                        posterior-step (attach-posterior fuel model base fs gs)]
+                    (if (= :refused (:status posterior-step))
+                      posterior-step
+                      (let [action-step (attach-action-values posterior-step)]
+                        (if (or (= :refused (:status action-step))
+                                (= :indeterminate (:status action-step)))
+                          action-step
+                          (let [posterior-budget (posterior-least-delta action-step)
+                                action-budget (action-least-delta action-step)
+                                parts (assoc (:delta-parts action-step)
+                                             :posterior (:delta posterior-budget)
+                                             :action (:delta action-budget))
+                                delta-step (reduce max 0 (vals parts))
+                                posterior-check (check-posterior-valid action-step delta-step)
+                                action-check (check-action-valid action-step delta-step)
+                                handed-check (check-handed-valid action-step delta-step)
+                                below (* delta-step 999/1000)
+                                rollout-checks (recompute-check model action-step beta)
+                                rollout-check (check-at rollout-checks delta-step)
+                                belief-check (if (= :nothing (:received-kind action-step))
+                                               (check-belief-nothing action-step delta-step)
+                                               (check-belief-valid action-step delta-step))
+                                gsum-check (check-gsum action-step beta delta-step)
+                                posterior-below (check-posterior-valid action-step below)
+                                action-below (check-action-valid action-step below)
+                                handed-below (check-handed-valid action-step below)
+                                rollout-below (check-at rollout-checks below)
+                                belief-below (if (= :nothing (:received-kind action-step))
+                                               (check-belief-nothing action-step below)
+                                               (check-belief-valid action-step below))
+                                gsum-below (check-gsum action-step beta below)
+                                missing (filterv
+                                         (fn [field]
+                                           (not (or (= field :beta) (= field :posterior)
+                                                    (= field :policyPrior) (= field :logE)
+                                                    (= field :logPosterior) (= field :logPrior)
+                                                    (= field :action) (= field :stateEstimate)
+                                                    (= field :handedDown)
+                                                    (= field :handedFirst))))
+                                         (:missing-fields action-step))]
+                            (assoc action-step
+                                   :delta-posterior (:delta posterior-budget)
+                                   :posterior-requirements (:requirements posterior-budget)
+                                   :delta-action (:delta action-budget)
+                                   :action-requirements (:requirements action-budget)
+                                   :delta-parts parts :delta-step delta-step
+                                   :posterior-valid? (:valid posterior-check)
+                                   :posterior-errors (:errors posterior-check)
+                                   :action-valid? (:valid action-check)
+                                   :action-errors (:errors action-check)
+                                   :handed-valid? (:valid handed-check)
+                                   :handed-errors (:errors handed-check)
+                                   :step-valid? (and (:valid rollout-check)
+                                                     (:valid belief-check)
+                                                     (:valid gsum-check)
+                                                     (:valid posterior-check)
+                                                     (:valid action-check)
+                                                     (:valid handed-check))
+                                   :step-below-valid? (and (:valid rollout-below)
+                                                           (:valid belief-below)
+                                                           (:valid gsum-below)
+                                                           (:valid posterior-below)
+                                                           (:valid action-below)
+                                                           (:valid handed-below))
+                                   :missing-fields missing)))))))))))))))
 
 (defn- likelihood-at [step-input state]
   (if (= :soft (:received-kind step-input))
@@ -1343,13 +1353,14 @@
                            (check-belief-nothing with-values delta-step)
                            (check-belief-valid with-values delta-step))
             gsum-check (check-gsum with-values beta delta-step)
-            rollout-check (check-rollout-valid model with-values beta delta-step)
+            rollout-checks (recompute-check model with-values beta)
+            rollout-check (check-at rollout-checks delta-step)
             below (* delta-step 999/1000)
             belief-below (if (= :nothing received-kind)
                            (check-belief-nothing with-values below)
                            (check-belief-valid with-values below))
             gsum-below (check-gsum with-values beta below)
-            rollout-below (check-rollout-valid model with-values beta below)
+            rollout-below (check-at rollout-checks below)
             missing (filterv (fn [field]
                                (not (or (= field :FBefore) (= field :logEvidence)
                                         (= field :F) (= field :G))))

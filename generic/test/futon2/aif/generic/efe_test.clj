@@ -184,3 +184,19 @@
           (is (= (pr-str expected)
                  (pr-str (efe/expected-free-energies 8 shifted-c-model policies observations t)))))
         (is (= (if (= t 2) [] [0 1]) @rows))))))
+
+(deftest shared-prefixes-retain-every-policy
+  ;; 00, 01 and 10 have five different nonempty prefixes. The second
+  ;; starting law must not reuse the first one's results.
+  (let [policies [[0 0] [0 1] [1 0]]
+        observations [(model/received :nothing)]
+        push belief/predicted-state
+        calls (volatile! 0)]
+    (doseq [m [arithmetic-model (assoc arithmetic-model :D [1 0])]]
+      (let [expected (mapv #(efe/expected-free-energy 8 m % observations 0) policies)]
+        (vreset! calls 0)
+        (with-redefs [belief/predicted-state (fn [matrix p]
+                                              (vswap! calls inc)
+                                              (push matrix p))]
+          (is (= (pr-str expected) (pr-str (efe/expected-free-energies 8 m policies observations 0))))
+          (is (= 5 @calls)))))))
