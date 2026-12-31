@@ -51,15 +51,12 @@ advance, tables written into mission files, the word "residual".
   function that corresponds to it. (Added 2026-12-31 after Joe asked why a specified
   system could fail to run: the Lean had specified each layer given its inputs, and
   never the run.)
-- **The Lean is run before the Clojure is built.** Joe, 2026-12-31: "we've got a formal
-  specification language that is also a computer programming language why don't we
-  check and see if it actually works". Lean is a programming language. The
-  specification includes a worked run, in Lean, on a small example: several clicks on
-  one mission, from choosing it, through the first untyped hole, each typing step, a
-  fill and its verdict, to the benefit observed as realised and the mission closed,
-  with the breadcrumbs shown after each click. The Clojure for a phase is built only
-  after that phase runs in the Lean example. The same example is the illustration in
-  the paper.
+- **The specified system must run.** Joe, 2026-12-31: "there's no point creating a
+  specification for a system [that] simply refuses to work"; "I'm not going to require
+  that we run the system in lean if we run it in lean and that's convenient great and
+  if we run it in Clojure". Each phase is shown working on an example, in Lean or in
+  Clojure, whichever is convenient, before the next phase is specified. The example of
+  several clicks on one mission is the illustration in the paper.
 - **A valid start is not refused.** A mission may be taken up at any phase; its start
   is whatever its records hold, which may be one paragraph. A mission with no typed
   hole yet is a mission whose next step is to type one.
