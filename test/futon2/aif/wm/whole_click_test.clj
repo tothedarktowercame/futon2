@@ -40,14 +40,14 @@
                 (assoc :roster [b])))
 (def after (assoc raw :roster [e (assoc a :delivered true) b]))
 (def reading {:source pin :content-sha256 "hash" :receipt "receipt"})
-(def input {:raw raw :text (constantly reading) :view (constantly local/view) :saved {}})
+(def input {:raw raw :fact identity :text (constantly reading) :view (constantly local/view) :saved {}})
 (def x {:id "a" :text reading :benefits [:single "x"]})
 (def fresh
   {:mission {:entry {:id "a" :link [:single "x"] :needs [] :delivered false :in-scope true}
              :rows [{:hole {:id "initial" :place {:reading reading :span [0 0]}
                             :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}}
                      :scope :in-scope :needs [] :belief 1/2}]
-             :stated #{} :want-of {"initial" #{:unit}}}
+             :stated #{} :want-of {"initial" #{"a"}}}
    :trail []})
 
 (defn encloses? [{:keys [lo hi]} expected]
@@ -102,12 +102,12 @@
              [(assoc empty-set :pin nil) bad wrong :empty-set]
              [unpinned bad wrong :missing-pin]
              [a bad wrong :stale-reading]]]
-      (is (= {:kind :error :why [failure "a"]} (whole/row-to-start row text store))))
+      (is (= {:kind :error :why [failure "a"]} (whole/row-to-start row text store "a"))))
     (is (= {:kind :error :run result :why [:wrong-saved-id "a"]}
            (whole/decide (assoc input :saved wrong))))
     (is (= {:kind :error :run result :why [:stale-reading "a"]}
            (whole/decide (assoc input :text (constantly bad)))))
-    (is (= :work (:kind (whole/row-to-start a (assoc reading :receipt "other") {}))))))
+    (is (= :work (:kind (whole/row-to-start a (assoc reading :receipt "other") {} "a"))))))
 
 ;; WholeClick.Example.q, v₁, v₂. The statement and independent evidence
 ;; are supplied, as in LifecycleClick.evidence and proposal.
@@ -117,9 +117,18 @@
    :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
-(def v1 (local/typing-verdict reading q :adequate))
-(def fit-reply [:fit [[(local/pattern reading) q lifecycle/fit-yes]]])
-(def fitted (assoc fresh :trail [[:fitted (assoc local/note :reading reading :statement q) :fits]]))
+(defn pattern-for [id]
+  (assoc (local/pattern reading)
+         :square {:if #{} :however #{id} :because #{} :then #{id}}
+         :cite {id {:start-byte 0 :end-byte 14}}))
+
+(defn note-for [id statement]
+  (assoc local/note :reading reading :statement statement :then #{id}
+         :spans {:if #{} :however #{[id 0 14]} :because #{}}))
+
+(def v1 [:typing (pattern-for "a") q "adequacy-review" :adequate])
+(def fit-reply [:fit [[(pattern-for "a") q lifecycle/fit-yes]]])
+(def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
 (defn fit-first [i]
   (assoc i :saved (:store (whole/click i (constantly fit-reply) 1))))
 (def v2 [:fill q evidence])
@@ -129,7 +138,7 @@
 (def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
 (def typed
   {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
-   :trail [[:fitted (assoc local/note :reading reading :statement q) :fits]
+   :trail [[:fitted (note-for "a" q) :fits]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
                      :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
@@ -217,7 +226,7 @@
     [:fill q (assoc evidence :value :recorded-mismatch)]
     (replies saved view action)))
 
-(def alternative (assoc local/alt :reading reading))
+(def alternative (assoc (pattern-for "a") :pattern (:pattern local/alt)))
 
 (defn written-run [saved _ action]
   (case (first action)
@@ -294,7 +303,7 @@
         requested (assoc fresh :trail [[:none-fits (assoc (second local/none-answer) :row "initial")]])
         keys [["0" "0"] ["1" "1"] ["2" "2"] ["3" "3"]]
         four (assoc local/view :library keys)
-        declines (fn [s _ _] [:fit [[(assoc (local/pattern reading) :pattern (keys (count (:trail s)))) q local/negative-fit]]])]
+        declines (fn [s _ _] [:fit [[(assoc (pattern-for "a") :pattern (keys (count (:trail s)))) q local/negative-fit]]])]
     (doseq [n (range 5)]
       (let [empty (whole/drive (constantly [:supply []]) n requested empty-view)
             declined (whole/drive declines n fresh four)]
@@ -361,10 +370,11 @@
   ;; WholeClickUnnamed.Example.accounts, costs, resultLone, resultLast,
   ;; fixture_click3, only_b, unnamed_today and firstAction.
   (let [statement "The benefit is a reproducible check"
-        v [:fit [[(local/pattern reading) statement lifecycle/fit-yes]]]
+        v [:fit [[(pattern-for "b") statement lifecycle/fit-yes]]]
         before (-> fresh (assoc-in [:mission :entry :id] "b")
-                   (assoc-in [:mission :entry :link] nil))
-        saved (assoc before :trail [[:fitted (assoc local/note :reading reading :statement statement) :fits]])
+                   (assoc-in [:mission :entry :link] nil)
+                   (assoc-in [:mission :want-of "initial"] #{"b"}))
+        saved (assoc before :trail [[:fitted (note-for "b" statement) :fits]])
         lone [{:row b :status :candidate :remaining []}]
         last-account (into [{:row finished-a :status :delivered :remaining ["x"]}]
                            (conj lone {:row e :status :delivered :remaining []}))]
@@ -639,11 +649,11 @@
 
 (deftest refused-typing-failed-fill-and-partial-fill
   ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
-  (let [refused (:saved (lifecycle/click local/view fitted (local/typing-verdict reading q :inadequate)))
+  (let [refused (:saved (lifecycle/click local/view fitted (assoc v1 4 :inadequate)))
         failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch)]))
         other (assoc-in (first (get-in fresh [:mission :rows])) [:hole :id] "other")
         two (-> typed (update-in [:mission :rows] conj other)
-                (assoc-in [:mission :want-of "other"] #{:unit}))
+                (assoc-in [:mission :want-of "other"] #{"a"}))
         partial (:saved (lifecycle/click local/view two v2))]
     (is (= :inadequate (get-in refused [:trail 1 1 :observation :verdict])))
     (is (not= fresh refused))
@@ -816,3 +826,85 @@
       (is (= [:layer-1 :reader [:field :links-unread]] (get-in result [:record :reason])))
       (is (= {"a" fresh} (:store result)))
       (is (false? (get-in result [:record :lean-record?]))))))
+
+(deftest two-facts
+  ;; WholeClick.Example.TwoFacts.firstMove, secondMove, both, whole and
+  ;; WholeClickDelivered.TwoFacts.once. The needs rule is held. Leave
+  ;; needs empty and put "other" first to settle the tied attempts.
+  (let [other (-> (get-in typed [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc-in [:hole :typing :statement] "Show the other fact"))
+        initial (-> typed
+                    (assoc :trail [])
+                    (update-in [:mission :rows] #(into [other] %))
+                    (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
+        i (assoc input :saved {"a" initial} :fact #(= "a" %)
+                 :view (constantly (assoc local/view :library [])))
+        reply (fn [_ _ action]
+                (if (= [:attempt-fill "other"] action)
+                  [:fill "Show the other fact" (assoc evidence :hole-id "other")]
+                  v2))
+        result (whole/click i reply 4)
+        trace (get-in result [:record :trace])
+        steps (:moves trace)
+        last-state (:last trace)
+        next-input (assoc i :saved (:store result))
+        next-run (whole/click next-input (constantly :nothing) 1)]
+    (is (= #{[:attempt-fill "initial"] [:attempt-fill "other"]}
+           (get-in trace [:decisions 0 :tied])))
+    (is (= [[:attempt-fill "other"] [:attempt-fill "initial"]] (mapv :action steps)))
+    (is (= [#{false} #{true false}] (mapv (comp lifecycle/finish :after) steps)))
+    (is (= [false true] (mapv (comp lifecycle/delivered :after) steps)))
+    (is (= :delivered (:ending trace)))
+    (is (= {"a" last-state} (:store result) (whole/store' i reply 4)))
+    (is (= {:valid? true :failures #{}} (whole/check i 4 result)))
+    (is (= finished-a (whole/mark (:store result) a)))
+    (is (= "b" (get-in next-run [:record :id])))
+    (is (= last-state (get-in next-run [:store "a"])))))
+
+(deftest distinct-starting-facts
+  ;; ClickInputOn.fact and resumeOn. The reader supplies the id for each
+  ;; mission. Filling a does not establish a fact in b's saved mission.
+  (let [i (assoc (whole/click-input raw {}) :text (constantly reading)
+                 :view (constantly local/view))
+        first-run (whole/click i replies)
+        next-input (assoc i :saved (:store first-run))
+        next-decision (whole/decide next-input)
+        b-start (:before next-decision)]
+    (is (= ["a" "b"] (mapv (:fact i) ["a" "b"])))
+    (is (= {"initial" #{"a"}} (get-in first-run [:record :trace :moves 0 :before :mission :want-of])))
+    (is (= #{"a"} (lifecycle/finish (get-in first-run [:store "a"]))))
+    (is (= "b" (get-in next-decision [:row :id])))
+    (is (= {"initial" #{"b"}} (get-in b-start [:mission :want-of])))
+    (is (= #{} (lifecycle/finish b-start)))
+    (is (= [:fit-row "initial"] (:action next-decision)))
+    (is (= {:valid? true :failures #{}} (whole/check i first-run)))))
+
+(deftest saved-fact-is-not-read
+  ;; resumeOn uses the saved state even when its goals have grown.
+  (let [saved (assoc-in typed [:mission :want-of "initial"] #{:one :two})
+        fact (fn [id] (if (= id "a") (throw (ex-info "Saved fact read" {})) id))
+        decision (whole/decide (assoc input :saved {"a" saved} :fact fact))]
+    (is (= saved (:before decision)))
+    (is (= saved (:saved (lifecycle/resume x :different saved))))
+    (is (= saved (:saved (lifecycle/resume x nil saved))))
+    (is (= {:refusal [:missing-fact "a"]} (lifecycle/resume x nil nil)))
+    (is (= {"initial" #{false}} (get-in (lifecycle/resume x false nil) [:saved :mission :want-of])))))
+
+(deftest only-the-chosen-mission-needs-a-fact
+  ;; WholeClick.decide reads i.fact row.id for the chosen row alone. A fact
+  ;; missing there is a build refusal, outside the total Lean input.
+  (doseq [i [(dissoc input :fact) (assoc input :fact {"b" "b"})]]
+    (let [calls (atom 0)
+          result (whole/click i (fn [& _] (swap! calls inc) :nothing) 1)]
+      (is (zero? @calls))
+      (is (= :outside-lean (get-in result [:record :kind])))
+      (is (= [:missing-fact "a"] (get-in result [:record :reason])))
+      (is (= (:saved i) (:store result)))))
+  ;; Another mission's fact, missing or the same as this one's, changes nothing.
+  (let [expected (whole/click input replies)]
+    (doseq [fact [{"a" "a"} (constantly "a")]]
+      (is (= expected (whole/click (assoc input :fact fact) replies)))))
+  (is (= :no-mission (get-in (whole/click (dissoc (assoc input :raw (assoc raw :roster [])) :fact)
+                                          (constantly :nothing) 1)
+                             [:record :kind]))))

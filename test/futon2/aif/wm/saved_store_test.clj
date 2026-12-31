@@ -42,7 +42,7 @@
         (write-text dir "b.edn" (str (store/encode "b" peer) "\n"))
         (let [original (bytes-of path)
               first-read (:saved (store/read-store dir))]
-          (is (= example/fresh (:saved (lifecycle/resume example/x (get first-read "a")))))
+          (is (= example/fresh (:saved (lifecycle/resume example/x "a" (get first-read "a")))))
           (loop [memory {"b" peer} verdicts [example/fit-reply example/v1 example/v2]]
             (when-let [verdict (first verdicts)]
               (let [disk (:saved (store/read-store dir))
@@ -412,7 +412,7 @@
   ;; occurs in IF and HOWEVER, with one shared byte span.
   (with-directory
     (fn [dir]
-      (let [pattern (assoc-in (get-in example/fit-reply [1 0 0]) [:square :if] #{:unit})
+      (let [pattern (assoc-in (get-in example/fit-reply [1 0 0]) [:square :if] #{"a"})
             reply (assoc lifecycle/fit-yes :words "The \"象\" passage fits.\nThe second citation agrees.")
             fit [:fit [[pattern example/q reply]]]
             first-click (whole/click example/input (constantly fit) 1)
@@ -434,7 +434,7 @@
           (is (= (#'store/shape memory) (#'store/shape disk)))
           (is (= reply (:judgment note)))
           (is (= example/reading (:reading note)))
-          (is (= #{[:unit 0 14]} (get-in note [:spans :if]) (get-in note [:spans :however])))
+          (is (= #{["a" 0 14]} (get-in note [:spans :if]) (get-in note [:spans :however])))
           (is (= #{} (get-in note [:spans :because])))
           (is (= pattern rebuilt))
           (is (= [(:pattern pattern)] (lifecycle/fits-in-hand view state row)))

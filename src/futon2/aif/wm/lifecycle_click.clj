@@ -25,13 +25,16 @@
         {:mission (assoc mission :want-of {id #{fact}}) :trail []}))))
 
 (defn resume
-  "LifecycleClick.Saved and resume. Preserve the saved pair, reporting
-   a changed digest beside it. Only a fresh start gets an empty trail."
-  [input saved]
-  (let [{:keys [state source-changed? refusal]} (start/initial (:mission saved) input)]
-    (if refusal
-      {:refusal refusal}
-      {:saved (or saved {:mission state :trail []}) :source-changed? source-changed?})))
+  "LifecycleClick.resumeOn. A saved pair keeps its goals and trail even
+   when the source digest changes. Only a fresh mission needs a fact."
+  [input fact saved]
+  (cond
+    saved {:saved saved :source-changed? (:source-changed? (start/initial (:mission saved) input))}
+    (nil? fact) {:refusal [:missing-fact (:id input)]}
+    :else (let [initial (fresh input fact)]
+            (if (:refusal initial)
+              initial
+              {:saved initial :source-changed? false}))))
 
 (defn finish
   "LifecycleClick.finish. Credit precisely the facts held now, including
