@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-21:25 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+22:26 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -37,9 +37,9 @@ records and the step-by-step page are written. Nothing is written into a mission
 | Stopping after a failed fill (29 B) | Lean verified (V-LEAN-72); Clojure on main (`bd742ae13`) | claude-78 |
 | The click follows the plan | Verified in Lean, as reported: the plan's pieces, one move of the click by the plan, the whole click following the plan with the ending "returned to the operator" (V-LEAN-100), the record over the allowed plans only. Clojure: waiting for how a return is saved and read by layer 1 (P-L1-28b, being written). Speed: three entries 18 to 25 s, four 70 to 115 s | claude-77, claude-78 |
 | A real fill by a seat (exercise, not a click) | Done once on `M-run-produces-its-own-brief`, named by hand, scratch state: judged passed, 93,957 tokens, branch not merged | claude-79 |
-| **The plan chooses a split (5c)** | **Verified in Lean, as reported: the forecast of a split, the click over several facts, the refusal reason, the repairs, the quoted conditions as facts, a typing may not drop a condition still owed (item 56). Being verified: the split's history in the saved mission (V-LEAN-105). Being written: the split as a move of the click (P-L23-31d). To write, all after it: the offer of a split after "not done"; item 57; a place for "I see no division"** | claude-77 |
+| **The plan chooses a split (5c)** | **Verified in Lean, as reported: forecast, several facts, refusal reason, repairs, quoted conditions as facts, item 56, the split's history in the saved mission (V-LEAN-105; one fault found, repair first in P-L23-31e). Being verified: what a split may cite, its parent, forecast and saved drafts (V-LEAN-108). Being written: the two split moves and the example to delivery (P-L23-31e). To write, all after it: the offer of a split after "not done"; item 57; a place for "I see no division" and "I did not write one"; a split into a lemma and the step that uses it (item 59, ruled 22:26 UTC)** | claude-77 |
 | "Not done" from a worker carries its reason and lowers the belief (entry 6, first unit) | Lean verified (V-LEAN-103); Clojure not written | claude-77, claude-79 |
-| Layer 1's belief that a mission can be worked unattended (first half) | Lean verified (V-LEAN-81); second half after entry 13 | claude-77 |
+| Layer 1's belief that a mission can be worked unattended | Lean verified: first half, its own run scoring with the chance, a mission that cannot begin. Being verified: how a return is saved and read (V-LEAN-107). To write: the operator's answer raises the chance (item 60); a click ending at its length with nothing counts as a failing reading | claude-77 |
 | First live click | Needs Joe's word | Joe |
 
 **Found in rehearsal (16:15 UTC).** Layer 1 chose `M-aif-policy-conditioned-eig` both times.
@@ -104,6 +104,15 @@ Provisional: returned to the operator with the reason. Open: whether the Lean's 
 make lemmas (new intermediate statements) from a single condition, as Joe described splits;
 asked of claude-77, read-only.
 
+**Found since (22:26 UTC), as reported by claude-77.** (1) The Lean's split cannot yet make
+a lemma and the step that uses it from a single condition (D-L23-12). Ruled yes: the last
+part may have the parent's goal if it needs an earlier part; one Lean unit. (2) With the
+present numbers one failed click takes a mission from chance 2/3 to 2/11, and layer 1 then
+never chooses it again until the operator answers; a click that returned before attempting
+any work counts the same. Put to Joe. (3) A click that used its four moves wrote no
+return, so a mission whose fits are always refused could be chosen for ever; ruled that
+such an ending counts as a failing reading.
+
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
 mission (it types the first hole), and the risk they guard against (the same refused typing
@@ -118,14 +127,14 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
-**Recount at 21:25 UTC 2026-12-31, from each coordinator's own UNITS LEFT line of 21:16 to 21:21 UTC (their
+**Recount at 22:26 UTC 2026-12-31, from each coordinator's own UNITS LEFT line of 22:22 to 22:25 UTC (their
 estimates, not checked by me).** This replaces the totals of the older table below, whose
 rows are kept for what each line is for.
 
 | | Lean to write | Lean to verify | Clojure to write | Clojure to review or merge |
 |---|---|---|---|---|
-| (i) A click that can split a mission and attempt a part | 3 | 1 being written, 1 being verified | 9 (claude-78: 4; claude-79: 5), 1 out | 1 (C37) |
-| (ii) Everything else in the queues | 13 | 1 being written | about 19 (claude-78: about 10; claude-79: 6; claude-77: 3), plus the 2 commits that move the old code | 0 |
+| (i) A click that can split a mission and attempt a part | 3, plus the lemma split ruled since | 1 being written, 1 being verified | 5 (claude-78: 4; claude-79: 1), 1 out | 0 |
+| (ii) Everything else in the queues | 14, plus two small units ruled since | 1 being verified | about 19 (claude-78: about 10; claude-79: 6; claude-77: 3), plus the 2 commits that move the old code | 0 |
 
 Entry 7 and fuel are held and not counted. Row (ii) is the less certain: much of its
 Clojure has no Lean yet. Row (i) is what stands between today and a live click that
