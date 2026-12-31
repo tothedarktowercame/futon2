@@ -1,0 +1,350 @@
+(ns futon2.aif.wm.click-briefing
+  "One morning page for the directories the caller supplies. Outside Lean.
+   Read only click files. The page uses saved changes, not the current
+   mission file, and never asks a seat, Git, the field or the clock."
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
+            [futon2.aif.wm.click-ending :as ending]
+            [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.whole-click :as whole])
+  (:import [java.io PushbackReader]
+           [java.time Instant]))
+
+(defn- read-file [dir path errors]
+  (let [file (io/file dir path)]
+    (when (.exists file)
+      (try
+        (with-open [r (PushbackReader. (io/reader file :encoding "UTF-8"))]
+          (let [value (edn/read r)]
+            (if (and (map? value) (= ::end (edn/read {:eof ::end} r)))
+              value
+              (do (swap! errors conj path) nil))))
+        (catch Exception _
+          (swap! errors conj path)
+          nil)))))
+
+(defn- read-move [dir n errors]
+  (let [path (str "moves/" n "/")
+        read-it #(read-file dir (str path % ".edn") errors)]
+    {:n n :decision (read-it "decision") :seats (read-it "seats")
+     :record (read-it "record") :check (read-it "check") :write (read-it "write")}))
+
+(defn- read-click [directory]
+  (let [dir (io/file directory)
+        errors (atom [])
+        decision (read-file dir "decision.edn" errors)
+        ending (read-file dir "ending.edn" errors)
+        ;; WholeClick's work decision now always carries the pattern supply.
+        ;; Older decisions have different trail and answer shapes.
+        old? (and (= :work (:kind decision)) (not (contains? decision :patterns)))
+        numbers (when-not old?
+                  (->> (.listFiles (io/file dir "moves"))
+                       (map #(.getName %))
+                       (filter #(re-matches #"[1-9][0-9]*" %))
+                       (keep parse-long)
+                       sort))
+        moves (mapv #(read-move dir % errors) numbers)]
+    {:directory (str dir) :decision decision :ending ending :moves moves
+     :old? old? :errors @errors}))
+
+(defn read-clicks
+  "Keep the caller's order. No search for neighbouring clicks or saves."
+  [directories]
+  {:clicks (mapv read-click directories)})
+
+(defn- saved? [move]
+  (and (:record move) (= :written (get-in move [:write :status]))))
+
+(defn- added [before after]
+  (drop (count (:trail before)) (:trail after)))
+
+(defn- artifact [move]
+  (let [work (get-in move [:seats :record :work])
+        revision (or (:artifact work) (get-in move [:seats :record :judge :request :artifact]))]
+    (when revision
+      (merge revision (select-keys work [:branches :merged])))))
+
+(defn- changes [{:keys [moves decision ending]}]
+  (let [kept (take-while saved? moves)
+        before (get-in (first moves) [:record :before])
+        after (get-in (last kept) [:record :after])
+        entries (when (and decision before after) (added before after))
+        typed (set (for [[tag crumb :as entry] entries
+                         :when (and (= :typing tag) (whole/pending {:trail [entry]}))]
+                     (get-in crumb [:before :id])))
+        filled (set (for [row (get-in after [:mission :rows])
+                          :when (fit/filled? row)
+                          :let [id (get-in row [:hole :id])]
+                          :when (some #(and (= :fill (first %)) (= id (get-in % [2 :hole-id]))) entries)]
+                      id))
+        delivered? (and (= :delivered (:kind ending)) after (lifecycle/delivered after))]
+    {:mission (get-in decision [:row :id])
+     :typed typed :filled filled :delivered? delivered?
+     :judgments? (boolean (some #(#{:typing :fitted :fill} (first %)) entries))
+     :work (when delivered?
+             (for [move kept :when (and (= :fill (get-in move [:record :verdict 0]))
+                                        (contains? filled (get-in move [:record :verdict 2 :hole-id])))
+                   :let [item (artifact move)] :when item]
+               item))}))
+
+(defn- totals [clicks]
+  (let [nowhere (filter #(and (empty? (:typed %)) (empty? (:filled %))) clicks)
+        judgments (count (filter :judgments? nowhere))]
+    (str (ending/counted (count clicks) "click") " run. "
+         (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
+         (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
+         (ending/counted (count (filter :delivered? clicks)) "mission") " delivered.\n"
+         (ending/counted (count nowhere) "click") " got nowhere. "
+         judgments " of those still saved judgments.")))
+
+(defn- status [merge-status {:keys [repo commit merged]}]
+  (or (get merge-status [repo commit])
+      (case merged true :merged false :not-merged nil)))
+
+(defn- work-text [merge-status {:keys [repo commit branches] :as work}]
+  (let [current (get merge-status [repo commit])]
+    (str "Commit " commit " in " repo ", " (ending/branch-text branches) ". "
+         (case current
+           :merged "Now merged."
+           :not-merged "Still unmerged."
+           (str (case (:merged work)
+                  true "Merged when judged."
+                  false "Unmerged when judged."
+                  "Merge status was unknown when judged.")
+                " It has not been checked since.")))))
+
+(defn- open-returns
+  "Newest first. A mission delivered or returned again by a later click no
+   longer stands as this click returned it."
+  [clicks]
+  (->> clicks
+       (filter #(#{:returned :delivered} (get-in % [:ending :kind])))
+       (reduce (fn [[seen kept] {:keys [mission] :as click}]
+                 [(conj seen mission) (if (seen mission) kept (conj kept click))])
+               [#{} []])
+       second
+       (filter #(= :returned (get-in % [:ending :kind])))))
+
+(defn- decisions [clicks merge-status]
+  (let [work (->> clicks (mapcat :work)
+                  (remove #(= :merged (status merge-status %)))
+                  (reduce (fn [items item] (assoc items (select-keys item [:repo :commit]) item)) {})
+                  vals (sort-by (juxt :repo :commit)))
+        unknown (count (remove #(status merge-status %) work))
+        returns (open-returns clicks)]
+    (str/join "\n"
+              (concat ["Yours to decide"]
+                      (when (seq work)
+                        (cons (str (ending/counted (count work) "delivered commit") " awaiting merge."
+                                   (when (pos? unknown)
+                                     (str " For " unknown " of them it is not known whether it is merged.")))
+                              (map #(work-text merge-status %) work)))
+                      (for [{:keys [mission ending directory]} returns]
+                        (str mission ". " (ending/return-text (:reasons ending)) "\nSee " directory "/ending.edn."))
+                      [(when (and (empty? work) (empty? returns))
+                         "Nothing needs your decision.")
+                       "The machine can go on without waiting for you."]))))
+
+(defn- benefit [decision moves]
+  (let [codes (get-in decision [:row :kind])
+        names (case (first (when (vector? codes) codes))
+                :single [(second codes)]
+                :set (second codes)
+                nil)
+        titles (some (fn [{:keys [seats]}]
+                       (let [r (:record seats)]
+                         (some #(get-in % [:request :titles])
+                               [(:fit r) (:judge r) (:work r) (:writer r) (first (:judges r))])))
+                     moves)]
+    (cond
+      (= :none codes) "No benefit named."
+      (seq names) (str "Benefit: " (str/join ", " (map #(get titles % "title not in the record") names)) ".")
+      :else "The benefit is not in the record.")))
+
+(defn- choice-text [{:keys [run target]}]
+  (let [{:keys [alternatives account outcome comparison stop-g]} (:record run)
+        names (steps/mission-names account)
+        winner (get alternatives (first (:indices outcome)))
+        others (->> alternatives
+                    (filter #(number? (get-in % [:g :lo])))
+                    (remove #(= target (second (:pair %))))
+                    (sort-by #(get-in % [:g :lo])))
+        best (:g (first others))
+        runners (filter #(= best (:g %)) others)
+        tied (:tied comparison)
+        missions (distinct (map #(steps/mission names (first %)) (sort tied)))]
+    (if-not winner
+      (when (< 1 (count missions))
+        (str "Tied for first, so none was chosen: " (str/join ", " missions) "."))
+      (str "Patterns that chose it: " (steps/pattern-text (second (:alternative outcome))) ". "
+           "Score " (steps/number-text (:g winner)) ". "
+           (if best
+             (str "Next: " (str/join ", " (distinct (map #(steps/mission names (second (:pair %))) runners)))
+                  " at " (steps/number-text best) ". ")
+             "No other mission was scored. ")
+           "Stopping scored " (or (steps/number-text stop-g) "unknown") ". Lower is better."
+           (when (< 1 (count missions))
+             (str " Tied for first: " (str/join ", " missions) "."))))))
+
+(defn- quotation [statement n]
+  (when (string? statement)
+    (let [cut (re-find #"(?s)^\s*(?:\S+\s+){39}\S+(?=\s+\S)" statement)]
+      (str "“" (or cut statement) "”"
+           (when cut (str " [cut. Full statement in moves/" n "/record.edn]"))))))
+
+(defn- entry-line [{:keys [n record seats]} [tag data result :as entry]]
+  (let [{:keys [before after]} record
+        answer (ending/entry-text before after entry)]
+    (case tag
+      :fitted (str (:fitter data) " proposed " (quotation (:statement data) n)
+                   "\n" (:judge data) " judged the fit. " answer)
+      :typing (let [obs (:observation data)
+                    proposal (:evidence obs)]
+                (str (:author proposal) " proposed " (quotation (:proposal obs) n)
+                     "\n" (:judge proposal) " judged it. " answer
+                     (when-let [receipt (:receipt seats)] (str " Note: " receipt "."))))
+      :fill (str (:author result) " submitted work. " (:judge result) " judged it. " answer
+                 (when-let [note (second (:evidence result))] (str " Note: " note ".")))
+      :not-done (str (:worker data) " reported “not done”. " (:reason data))
+      :none-fits (str (:fitter data) " searched. " answer)
+      :written (ending/pattern-text entry seats)
+      :rejected (if (= result :reused-revision)
+                  "The click refused the answer: this commit had already been counted for this hole."
+                  answer)
+      nil)))
+
+(def ^:private cost-causes
+  "Why seat-jobs/token-cost has no number, for a reader."
+  {:no-usage "the seat reported no token count"
+   :no-session "the job named no session"
+   :unsupported-source "the seat's count is not of a kind this can read"
+   :list-unread "the list of jobs could not be read"
+   :missing-times "the job's times were missing"
+   :overlap "another job ran in the same session at the same time"
+   :no-earlier-job "the seat's job before it was not in the list"
+   :intervening-job "another job came between"
+   :earlier-no-usage "the seat's job before it reported no token count"
+   :earlier-source "the count of the job before it is not of a kind this can read"
+   :invalid-usage "the token count was incomplete"
+   :total-decreased "the seat's running total went down"})
+
+(defn- cost-reason [record role]
+  (let [exchange (cond
+                   (vector? role) (get (:judges record) (second role))
+                   (= role :author) (or (:work record) (:fit record))
+                   :else (get record role))
+        cause (get-in exchange [:cost :unknown])]
+    (cond
+      cause (get cost-causes cause (steps/words cause))
+      (nil? exchange) "no job was recorded"
+      :else "the cause is not in the record")))
+
+(defn- costs [moves]
+  (let [records (keep #(get-in % [:seats :record]) moves)
+        amounts (mapcat (fn [{:keys [step-cost]}]
+                          (if (number? (:tokens step-cost))
+                            [(:tokens step-cost)]
+                            (keep #(get step-cost %) [:author :judge :writer :draft :lister])))
+                        records)
+        reasons (distinct (for [r records role (get-in r [:step-cost :unknown])]
+                            (cost-reason r role)))
+        incomplete? (some #(and (nil? (:seats %)) (or (:record %) (:decision %))) moves)
+        unknown? (or (seq reasons) incomplete?)]
+    (when (or (seq amounts) unknown?)
+      (str "Tokens: " (if (seq amounts)
+                        (str (when unknown? "at least ") (reduce + amounts))
+                        "unknown")
+           (when (seq reasons) (str ". Part is unknown: " (str/join ", " reasons)))
+           (when incomplete? ". A seat record is missing")
+           "."))))
+
+(defn- move-lines [move merge-status]
+  (let [{:keys [n decision record seats write]} move
+        action (or (:action record) (:action decision))
+        {:keys [before after]} record
+        entries (added before after)
+        work (artifact move)]
+    (concat [(str "Move " n ". " (when action (str "Asked to " (ending/action-text action) ".")))]
+            (keep #(entry-line move %) entries)
+            (when (and (nil? record) (= :not-done (:kind seats)))
+              [(str (get-in seats [:record :work :agent-id]) " reported “not done”. " (:not-done seats))])
+            (when (and before after) (ending/newly-settled-text before after))
+            [(ending/tie-text "plan" (:plan-ties record))
+             (ending/tie-text "hole" (:hole-ties record))
+             (when work (work-text merge-status work))
+             (when-let [cause (:refusal seats)]
+               (str "Question refused: " (case cause
+                                           :no-block "the seat sent no answer block"
+                                           :text-hash "the text did not match"
+                                           :same-seat "the proposer and judge were the same seat"
+                                           :wrong-seat "another seat answered"
+                                           (if (keyword? cause) (steps/words cause) "no usable answer")) "."))
+             (cond
+               (nil? write) "This move is not known to be saved."
+               (= :refused (:status write)) "The save was refused."
+               (nil? record) "The move record is missing.")])))
+
+(defn- ending-line [{:keys [kind step length reason refusal row key]}]
+  (case kind
+    nil "No ending was written. It cannot be told whether the click was still running."
+    :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
+    :returned "The mission came back to you. The reasons are above."
+    :delivered "The mission was delivered."
+    :length-reached (str "The click reached its planned length of " (ending/counted length "move") ".")
+    :missing-pattern (str "The full text of pattern " (first key) " is missing for the hole “" row "”.")
+    :no-mission "No mission was chosen."
+    :unknown-cost "The cost was unknown, so the work was not saved as a fill."
+    :not-built (case reason
+                 :name-benefit "The mission needs a named benefit."
+                 :write-pattern "A pattern cannot yet be written to the live library."
+                 "The next step is not built yet.")
+    :no-verdict (case refusal
+                  :repeated-receipt "The worker's report was refused. This receipt was already recorded."
+                  :same-seat "The same seat could not propose and judge. No question was sent."
+                  "No usable answer came back.")
+    :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
+    "The click stopped without a result."))
+
+(defn- click-text [{:keys [directory decision ending moves errors old? mission]} merge-status]
+  (let [start (.getName (io/file directory))]
+    (str/join "\n"
+              (remove nil?
+                      (concat [(str start (when mission (str " · " mission)))
+                               (when old? "Older provisional form. Its results cannot be counted here.")]
+                              (when-not old?
+                                (concat [(when-not decision "No decision is recorded.")
+                                         (when mission (benefit decision moves))
+                                         (choice-text decision)]
+                                        (mapcat #(move-lines % merge-status) moves)
+                                        [(if (some #{"ending.edn"} errors)
+                                           "The ending could not be read."
+                                           (ending-line ending))
+                                         (costs moves)]))
+                              (map #(str "Could not read " % ".") errors)
+                              [(str "See " directory ".")])))))
+
+(defn- start-time [{:keys [directory]}]
+  (try (Instant/parse (.getName (io/file directory)))
+       (catch java.time.format.DateTimeParseException _ Instant/MIN)))
+
+(defn page
+  "Render only the supplied clicks, newest first. Optional :merge-status
+   maps [repository commit] to :merged or :not-merged at briefing time."
+  [{:keys [clicks merge-status]}]
+  (if (empty? clicks)
+    "No clicks were supplied for this briefing."
+    (let [ordered (sort-by (juxt start-time :directory) #(compare %2 %1) clicks)
+          summaries (mapv #(merge % (changes %)) ordered)
+          current (remove :old? summaries)]
+      (str/join "\n\n"
+                (remove nil? (concat [(if (seq current)
+                           (str (totals current)
+                                (when (not= (count current) (count clicks))
+                                  "\nOlder forms are excluded from these counts."))
+                           (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted."))
+                         (when (seq current) (decisions current merge-status))]
+                        (map #(click-text % merge-status) summaries)
+                        ["The records do not say when each click ended or how old the mission field and ranking were."]))))))

@@ -27,11 +27,11 @@
 (defn- setting [run key]
   (get-in run [:outside-lean-record :provisional key :value]))
 
-(defn- mission-names [account]
+(defn mission-names [account]
   ;; SelectionMissionField.atTarget numbers the candidate ledger from one.
   (mapv #(get-in % [:row :id]) (filter #(= :candidate (:status %)) account)))
 
-(defn- mission [names target]
+(defn mission [names target]
   (or (get names (dec target)) (str "target " target)))
 
 (defn- label [names [row target]]
@@ -247,7 +247,7 @@
   "SelectionDecision.tag, read backwards."
   (set/map-invert mission-choice/tags))
 
-(defn- pattern-text [patterns]
+(defn pattern-text [patterns]
   (str/join ", " (map (comp words pattern-names) patterns)))
 
 (defn- ending [names {:keys [outcome alternative refusal]}]
