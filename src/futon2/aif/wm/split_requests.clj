@@ -7,6 +7,7 @@
    and the judge's comments outside Lean. Neither enters approval or scoring."
   (:require [clojure.string :as str]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.pattern-catalogue :as library]
             [futon2.aif.wm.seat-requests :as seats]))
 
 (defn- part-text [{:keys [id statement goal resolver needs]}]
@@ -27,7 +28,8 @@
     (str "Read these patterns about splitting before you answer. "
          "Say in words which of them this split fails, if any. "
          "This does not decide your other answers.\n"
-         "Files relative to the pattern library:\n"
+         "Pattern library: " library/default-library-root "\n"
+         "Each pattern and its file in that directory:\n"
          (str/join "\n" (map (fn [{:keys [id path]}] (str id " — " path)) reading))
          "\n\n")))
 

@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as example]
+            [futon2.aif.wm.pattern-catalogue :as library]
             [futon2.aif.wm.split-requests :as requests]))
 
 ;; LifecycleSplit.Example.plan and initial, 1a1bc4ca06. The example
@@ -177,7 +178,8 @@
         section (str "Read these patterns about splitting before you answer. "
                      "Say in words which of them this split fails, if any. "
                      "This does not decide your other answers.\n"
-                     "Files relative to the pattern library:\n"
+                     "Pattern library: " library/default-library-root "\n"
+                     "Each pattern and its file in that directory:\n"
                      "blueprints/a — z.flexiarg\nblueprints/m — nested/m.flexiarg\n"
                      "blueprints/z — a.flexiarg\n\n")]
     (is (= [{:id "blueprints/a" :hash "ha" :path "z.flexiarg"}
