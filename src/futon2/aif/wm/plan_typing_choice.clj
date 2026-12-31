@@ -66,7 +66,9 @@
 (defn- states
   "Example.mass and ClosedTrial.Closed. Close the build under every move,
    including masked ones. Hidden bits stay fixed. Retain all adequacy
-   assignments and precisely the fit assignments with positive mass."
+   assignments and precisely the fit assignments with positive mass.
+   A refusal to close, as for a prediction that is not a law on the
+   supplied facts, is returned as it is."
   [facts squares start prior prediction]
   (let [;; Closure asks for the initial finish via the same port as B.
         ;; startsAt fixes that seed independently of the supplied kernel.
@@ -78,9 +80,11 @@
                                       :end-prediction seed-or-step :capacity Long/MAX_VALUE})
         ids (keys squares)
         adequate (assignments ids)]
-    (vec (for [s base :when (pos? (prior (:hidden s)))
-               bits adequate]
-           (assoc s :adequacy bits)))))
+    (if (= :refused (:status base))
+      base
+      (vec (for [s base :when (pos? (prior (:hidden s)))
+                 bits adequate]
+             (assoc s :adequacy bits))))))
 
 (defn- mass
   "Provisional.independent and startsAt. Independent adequacy bits at the initial build."
@@ -211,25 +215,27 @@
             weights (habit/build-habit indices [] horizon (partial good? entries eligibility)
                                        (zipmap plans (repeat 1)))
             {:keys [prediction probabilities]} (prediction-for squares)
-            states (states facts squares start prior prediction)
-            rows (mapv #(emissions reader %) states)
-            outcomes (if (= :full alphabet)
-                       (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
-                       (vec (distinct (mapcat keys rows))))
-            ;; Every full price is the kept price times retained.
-            price (full-price facts squares wanted)
-            prices (mapv (comp price first) outcomes)
-            retained (reduce + prices)
-            c (mapv #(/ % retained) prices)]
-        {:states states :observations outcomes :actions moves
-         :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
-         :B (situated/transitions states moves prediction facts) :D (mapv #(mass prior %) states)
-         :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
-         :E {:policies (generic/enumerate-policies moves horizon) :weights (mapv weights plans)}
-         :plans plans :chances probabilities :eligibility eligibility
-         :price (price {:snapshot [start nil]}) :retained-mass retained
-         :horizon horizon :beta-prior (get-in settings/settings [:plan :beta2-prior])
-         :delta-beta (get-in settings/settings [:plan :delta-beta]) :record-options {:fuel fuel :n 256}}))))
+            states (states facts squares start prior prediction)]
+        (if (= :refused (:status states))
+          {:refusal [:model (:reason states)] :input (:input states)}
+          (let [rows (mapv #(emissions reader %) states)
+                outcomes (if (= :full alphabet)
+                           (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
+                           (vec (distinct (mapcat keys rows))))
+                ;; Every full price is the kept price times retained.
+                price (full-price facts squares wanted)
+                prices (mapv (comp price first) outcomes)
+                retained (reduce + prices)
+                c (mapv #(/ % retained) prices)]
+            {:states states :observations outcomes :actions moves
+             :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
+             :B (situated/transitions states moves prediction facts) :D (mapv #(mass prior %) states)
+             :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
+             :E {:policies (generic/enumerate-policies moves horizon) :weights (mapv weights plans)}
+             :plans plans :chances probabilities :eligibility eligibility
+             :price (price {:snapshot [start nil]}) :retained-mass retained
+             :horizon horizon :beta-prior (get-in settings/settings [:plan :beta2-prior])
+             :delta-beta (get-in settings/settings [:plan :delta-beta]) :record-options {:fuel fuel :n 256}}))))))
 
 (defn model
   "Example.model and trial, Forecast.model3 and trial3. The examples

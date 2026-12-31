@@ -374,4 +374,11 @@
   (is (= {:refusal :invalid-horizon} (choice/mission-model view saved prediction 1)))
   (is (= {:error :malformed-entry :fields #{[:pattern]}}
          (choice/choose-mission (update-in view [:catalogue 0] dissoc :pattern)
-                                saved prediction 3))))
+                                saved prediction 3)))
+  ;; EndPrediction is a law on the mission's facts for every build and start.
+  (let [one {:text fixture/text :catalogue [fixture/pattern]}]
+    (doseq [q [(fn [_ _] {#{:elsewhere} 1}) (fn [_ start] {start 1/2})
+               (fn [_ start] {start 2 #{0 1} -1}) (constantly nil) (constantly {}) :no-law]]
+      (let [result (choice/choose-mission one saved q 3)]
+        (is (= [:model :invalid-q] (:refusal result)))
+        (is (false? (choice/check one saved q 3 result)))))))
