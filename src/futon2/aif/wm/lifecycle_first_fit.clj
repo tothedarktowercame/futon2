@@ -13,15 +13,29 @@
   (and (= :in-scope (:scope row))
        (= :filled (get-in row [:hole :typing :kind]))))
 
-(defn facts
-  "LifecycleFirstFit.facts and LifecycleHoleContext.contextOf. The stated
-   facts and the whole goal of each filled row."
+(defn credit
+  "LifecyclePlanBoundary.supports, creditRule and creditedRows. Start
+   with no credits. A need must name a listed, settled row. Only a
+   nonempty held goal can settle a row independently of its fill."
   [{:keys [stated rows want-of]}]
-  (reduce (fn [held row]
-            (if (filled? row)
-              (set/union held (get want-of (get-in row [:hole :id]) #{}))
-              held))
-          stated rows))
+  (let [id #(get-in % [:hole :id])
+        goal #(get want-of (id %) #{})
+        filled (filterv filled? rows)]
+    (loop [credited #{}]
+      (let [held (reduce set/union stated (map goal credited))
+            settled (into credited
+                          (filter #(and (seq (goal %)) (set/subset? (goal %) held)))
+                          rows)
+            met (set (map id settled))
+            next-credit (into credited (filter #(every? met (:needs %))) filled)]
+        (if (= credited next-credit)
+          {:credited credited :settled settled :met met :held held}
+          (recur next-credit))))))
+
+(defn facts
+  "LifecycleFirstFit.facts. Stated facts and the goals of credited rows."
+  [mission]
+  (:held (credit mission)))
 
 (defn- edn-fact? [x]
   (cond

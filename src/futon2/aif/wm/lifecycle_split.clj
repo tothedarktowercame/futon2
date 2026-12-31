@@ -385,10 +385,10 @@
 (defn complete?
   "LifecycleSplit.complete. Every direct part must have an in-scope settled row."
   [saved p]
-  (let [held (click/finish saved)
+  (let [credit (fit/credit (:mission saved))
         settled (set (for [r (get-in saved [:mission :rows])
                            :when (and (= :in-scope (:scope r))
-                                      (click/settled? saved r held))]
+                                      (click/settled? saved r credit))]
                        (row-id r)))]
     (every? #(contains? settled (:id %)) (:parts p))))
 

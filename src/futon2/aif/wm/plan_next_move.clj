@@ -1,7 +1,6 @@
 (ns futon2.aif.wm.plan-next-move
   "SituatedNextMove at d1795c17c3. Plan afresh at the supplied horizon.
-   This agrees with the Lean for rows with no needs. The current click menu
-   is used as it stands, pending the repair to waits."
+   The click menu accounts for needs before offering an attempt."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-step :as step]

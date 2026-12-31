@@ -796,3 +796,72 @@
       (is (not (click/verdict? answer)))
       (is (= {:error :invalid-verdict :saved fitted} (click/apply enlarged fitted fitting answer)))
       (is (= {:error :invalid-verdict :saved fresh} (click/click enlarged fresh answer))))))
+
+(defn- need-row [id needs]
+  (-> (get-in typed [:mission :rows 0])
+      (assoc :needs needs)
+      (assoc-in [:hole :id] id)))
+
+(defn- needs-example []
+  (let [aside (-> (need-row "A5" [])
+                  (assoc :scope :set-aside :belief nil)
+                  (assoc-in [:hole :typing] {:kind :untyped}))]
+    (assoc typed :mission (assoc (:mission typed)
+                                 :rows [(need-row "A1" []) aside (need-row "A9" ["A1"])]
+                                 :want-of {"A1" #{0} "A5" #{2} "A9" #{0 1}}))))
+
+(deftest order-conflict-and-untyped-a1
+  ;; NeedsExample.orderConflict, untypedA1. Only filling waits.
+  (let [s (needs-example)
+        a9 (get-in s [:mission :rows 2])
+        reversed (update-in s [:mission :rows] (comp vec reverse))
+        untyped (assoc-in s [:mission :rows 0 :hole :typing] {:kind :untyped})
+        waiting (assoc-in reversed [:mission :rows 0 :hole :typing] {:kind :untyped})]
+    (is (= ["A1"] (click/assumed s a9)))
+    (is (= [[:attempt-fill "A1"] [:attempt-fill "A9"] :stop] (click/actions view s)))
+    (is (= [] (click/assumed reversed a9)))
+    (is (= [[:attempt-fill "A1"] :stop] (click/actions view reversed)))
+    (is (= [[:fit-row "A1"] :stop] (click/actions view untyped)))
+    (is (= [[:fit-row "A9"] [:attempt-fill "A1"] :stop] (click/actions view waiting)))
+    (is (= ["A1" "A1"] (click/assumed s (assoc a9 :needs ["A1" "A1"]))))))
+
+(deftest least-credit
+  ;; supports, creditRule, creditedRows and filledIdle. A cycle needs
+  ;; outside support. A credited row may release another on the next pass.
+  (let [filled #(assoc-in (need-row %1 [%2]) [:hole :typing :kind] :filled)
+        a (filled "A" "B")
+        b (filled "B" "A")
+        cycle (assoc typed :mission (assoc (:mission typed) :rows [a b]
+                                           :want-of {"A" #{0} "B" #{1}}))
+        released (assoc-in cycle [:mission :stated] #{0})]
+    (is (= #{} (:credited (fit/credit (:mission cycle)))))
+    (is (= #{} (click/finish cycle)))
+    (is (false? (click/delivered cycle)))
+    (is (= [:stop] (click/actions view cycle)))
+    (is (= ["A"] (click/assumed cycle b)))
+    (is (= #{a b} (:credited (fit/credit (:mission released)))))
+    (is (= #{0 1} (click/finish released)))
+    (is (click/delivered released))
+    (is (= {0 :stated} (click/sources released a)))
+    (is (= {1 ["B"]} (click/sources released b)))
+    (doseq [id ["A" "missing"]]
+      (let [s (assoc-in cycle [:mission :rows] [(filled "A" id)])]
+        (is (= #{} (click/finish s)))
+        (is (false? (click/delivered s)))))
+    (let [s (-> cycle
+                (assoc-in [:mission :rows 0 :needs] ["missing"])
+                (assoc-in [:mission :stated] #{0}))]
+      (is (click/settled? s (get-in s [:mission :rows 0])))
+      (is (= #{b} (:credited (fit/credit (:mission s)))))
+      (is (= {1 ["B"]} (click/sources s b))))))
+
+(deftest without-needs
+  ;; withoutNeeds, freeCredit, assumedEmpty. The existing run-two and
+  ;; run-failed-fill fixtures pin the scores and decisions independently.
+  (doseq [s [fresh typed fitted]]
+    (is (= #{} (click/finish s)))
+    (is (false? (click/delivered s)))
+    (is (= [] (click/assumed s (get-in s [:mission :rows 0])))))
+  (is (= [fitting :stop] (click/actions view fresh)))
+  (is (= [typing :stop] (click/actions view fitted)))
+  (is (= [fill :stop] (click/actions view typed))))

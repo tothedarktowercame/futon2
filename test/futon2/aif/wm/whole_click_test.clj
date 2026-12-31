@@ -829,14 +829,14 @@
 
 (deftest two-facts
   ;; WholeClick.Example.TwoFacts.firstMove, secondMove, both, whole and
-  ;; WholeClickDelivered.TwoFacts.once. The needs rule is held. Leave
-  ;; needs empty and put "other" first to settle the tied attempts.
+  ;; WholeClickDelivered.TwoFacts.once. The first row waits for "other".
   (let [other (-> (get-in typed [:mission :rows 0])
                   (assoc-in [:hole :id] "other")
                   (assoc-in [:hole :typing :statement] "Show the other fact"))
         initial (-> typed
                     (assoc :trail [])
-                    (update-in [:mission :rows] #(into [other] %))
+                    (assoc-in [:mission :rows 0 :needs] ["other"])
+                    (update-in [:mission :rows] conj other)
                     (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
         i (assoc input :saved {"a" initial} :fact #(= "a" %)
                  :view (constantly (assoc local/view :library [])))
@@ -850,8 +850,8 @@
         last-state (:last trace)
         next-input (assoc i :saved (:store result))
         next-run (whole/click next-input (constantly :nothing) 1)]
-    (is (= #{[:attempt-fill "initial"] [:attempt-fill "other"]}
-           (get-in trace [:decisions 0 :tied])))
+    (is (= [[:attempt-fill "other"] :stop] (lifecycle/actions local/view initial)))
+    (is (nil? (get-in trace [:decisions 0 :tied])))
     (is (= [[:attempt-fill "other"] [:attempt-fill "initial"]] (mapv :action steps)))
     (is (= [#{false} #{true false}] (mapv (comp lifecycle/finish :after) steps)))
     (is (= [false true] (mapv (comp lifecycle/delivered :after) steps)))
