@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-19:21 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+20:24 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -35,10 +35,10 @@ records and the step-by-step page are written. Nothing is written into a mission
 | The entry that joins these into one click (A11): one move, then a run of moves | Built and merged (P-A11-1, P-A11-2). Rehearsed twice on the live field, writing to scratch only | claude-79 |
 | A click works its mission to an ending (entry 17) | Lean verified (V-LEAN-70). Fit first, then type, then attempt (6c2) verified (V-LEAN-76, V-LEAN-77); Clojure on main since `3d2846c02`. Rehearsed once on the live field, writing to scratch only (rehearsal 3) | claude-78, claude-79 |
 | Stopping after a failed fill (29 B) | Lean verified (V-LEAN-72); Clojure on main (`bd742ae13`) | claude-78 |
-| The click follows the plan | The plan's pieces are verified in Lean (V-LEAN-78, 80, 85). One move of the click by the plan is with codex-33 (P-L23-16k, due 21:41 UTC); the unit that wires the whole click, with the ending "returned to the operator", is not written. Speed: the smaller plan state is verified (V-LEAN-92) and on main (`e63032b8f`): three entries 18 to 25 s, four 70 to 115 s. Leaving out plans with no weight is verified for the choice (V-LEAN-93); the record over those plans only was ruled 19:21 UTC, not written | claude-77, claude-78 |
+| The click follows the plan | Verified in Lean: the plan's pieces (V-LEAN-78, 80, 85), one move of the click by the plan (V-LEAN-95, 97), the record over the allowed plans only (P-L23-34b). The whole click following the plan, with the ending "returned to the operator", is written (`4ee3e1a6fe`) and being verified (V-LEAN-100, due 23:33 UTC). Speed: three entries 18 to 25 s, four 70 to 115 s | claude-77, claude-78 |
 | A real fill by a seat (exercise, not a click) | Done once on `M-run-produces-its-own-brief`, named by hand, scratch state: judged passed, 93,957 tokens, branch not merged | claude-79 |
-| **The plan chooses a split (5c)** | **Verified in Lean: the forecast of a split (V-LEAN-84), the click over several facts (V-LEAN-86), the refusal reason with the narrow statement kept (V-LEAN-94). Being written: the conditions quoted from the file as the mission's facts (P-L23-33b, due 21:31 UTC) and the first commits of the split as a move (P-L23-31a, due 21:22 UTC). Not sent: the split as a move of the click (P-L23-31, written)** | claude-77 |
-| "Not done" from a worker carries its reason and lowers the belief (entry 6, first unit) | Ruled 18:20 UTC, moved up to straight after the split; not written | claude-77 |
+| **The plan chooses a split (5c)** | **Verified in Lean: the forecast of a split (V-LEAN-84), the click over several facts (V-LEAN-86), the refusal reason (V-LEAN-94), the three repairs before the split as a move (V-LEAN-95), the quoted conditions as facts (V-LEAN-96, held until item 56 is verified). Being verified: a typing may not drop a condition still owed (item 56, V-LEAN-101). Being written: the split as a move of the click (P-L23-31c). To write: the offer of a split after "not done"; a split asked for at once when a fit in hand leaves out something owed (item 57, ruled 20:23 UTC)** | claude-77 |
+| "Not done" from a worker carries its reason and lowers the belief (entry 6, first unit) | Being written (P-L23-37) | claude-77 |
 | Layer 1's belief that a mission can be worked unattended (first half) | Lean verified (V-LEAN-81); second half after entry 13 | claude-77 |
 | First live click | Needs Joe's word | Joe |
 
@@ -86,6 +86,14 @@ delivered with one not done, when a pattern covers only some and the judge says
 "adequate". Ruled: the list decides, and the row stays open and is offered a split.
 (5) The needs repair is verified (V-LEAN-91); the needs rule is released.
 
+**Found since (20:24 UTC), as reported by claude-77 and claude-79.** (1) After the list
+rule (item 56) the plan could still choose a typing that can only be refused, spending a
+move and a judge call. Ruled: the plan counts such a typing as refused, and the row may be
+offered a split at once. (2) A live click that writes a pattern would put a file into
+futon3/library; that waits for Joe's word, asked with the first live click. (3) The seat
+drafting a split may answer "I see no division"; ruled that it is read as "none fits",
+with its words saved and returned. The Lean has no place for it yet.
+
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
 mission (it types the first hole), and the risk they guard against (the same refused typing
@@ -100,14 +108,14 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
-**Recount at 19:21 UTC 2026-12-31, from each coordinator's own UNITS LEFT line (their
+**Recount at 20:24 UTC 2026-12-31, from each coordinator's own UNITS LEFT line of 20:18 to 20:19 UTC (their
 estimates, not checked by me).** This replaces the totals of the older table below, whose
 rows are kept for what each line is for.
 
 | | Lean to write | Lean to verify | Clojure to write | Clojure to review or merge |
 |---|---|---|---|---|
-| (i) A click that can split a mission and attempt a part | 4 | 3 (being written) | 15 (claude-78: 9; claude-79: 6) | 4 (C28, C29 with the seat, P-A9-11, P-A9-13) |
-| (ii) Everything else in the queues | 14, plus the record over allowed plans | 0 | about 23 (claude-78: about 11; claude-79: 9; claude-77: 3), plus the 2 commits that move the old code | 0 |
+| (i) A click that can split a mission and attempt a part | 1, plus item 57's unit ruled since | 2 being written, 2 being verified | 11 (claude-78: 6; claude-79: 5) | 0 |
+| (ii) Everything else in the queues | 13, plus the two small units asked for at 20:23 UTC | 1 being written, 1 to verify | about 21 (claude-78: about 11; claude-79: 7 and 1 out; claude-77: 3), plus the 2 commits that move the old code | 0 |
 
 Entry 7 and fuel are held and not counted. Row (ii) is the less certain: much of its
 Clojure has no Lean yet. Row (i) is what stands between today and a live click that
