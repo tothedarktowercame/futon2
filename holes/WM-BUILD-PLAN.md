@@ -650,6 +650,22 @@ text; the order is the same.
   hole the judged citations stand for the three inputs, and THEN is the proposal written
   through `LifecycleHole.TypingBreadcrumb.Valid`. `LifecycleStart.no_fit` then no longer
   describes the first move.
+- **Lean written** (`LifecycleFirstFit.lean`, mathlib4 `85b2e28455`, 222 lines, codex-33;
+  verification V-LEAN-50 running). `CitedFit`: a pattern fits an open row when its IF,
+  HOWEVER and BECAUSE each cite a nonempty passage inside the text, the fit verdict is
+  "fits", and the fitter and judge differ. The old `HoleFit` is a special case; on the
+  fresh start `CitedFit` holds while `HoleFit` still fails (`start_has_fit`). The
+  pattern's THEN, read as a statement, is the typing proposal; accepted, the row is
+  typed and one valid breadcrumb is written; rejected, the state is unchanged and one
+  breadcrumb is written. An empty or out-of-range citation gives no fit. A pattern added
+  to a catalogue in which nothing fitted then fits (`newPattern_then_fit`).
+  **Not yet in the existing declarations** (cost survey D-L23-3 running): the breadcrumb
+  carries the pattern's id and hash only as text in a receipt, because
+  `TypingBreadcrumb` has no field for a pattern; no plan `Move` performs this step, so
+  no trial can choose it yet; after typing, what the row would add (`Mission.wantOf`) is
+  not set to the THEN. **Supplied from outside:** the fit verdict, the adequacy verdict,
+  the reading of THEN as a sentence, and the text's length. The example is made up
+  (two short passages), not a live mission.
 - **S2 settled with it (Joe, 2026-12-31: "I think this is a good interpretation ... your
   comments about that makes sense").** Every typing has a pattern, option (b) of S2;
   where none fits, one is written.
