@@ -666,3 +666,44 @@
       ;; An overclaim is an omission of the statement, not a pattern that does not fit.
       (is (= claimed? (str/includes? (:prompt judge) "whether it gives what the fitter says; do not judge that here")))
       (is (str/includes? (:prompt judge) ":result, does THEN follow here from those three parts?\n")))))
+
+(deftest not-done-reports-use-the-job-and-the-sent-question
+  (let [reason "  The source is missing.\n象  "
+        request (assoc a9-question :assumed [{:id "A1"} {:id "A5"} {:id "A1"}])
+        work (seats/read-work request (job "worker" {:text-sha256 apparatus-hash :not-done reason}))]
+    (is (= [:not-done {:row "A9" :statement a9-statement :worker "worker"
+                       :reason reason :receipt "job-worker" :assumptions ["A1" "A5" "A1"]}]
+           (seats/not-done-verdict work)))
+    (doseq [[key failure] [[:agent-id :missing-worker] [:job-id :missing-job-id]]
+            missing [nil " "]]
+      (is (= {:refusal failure}
+             (seats/not-done-verdict (assoc-in work [:exchange key] missing)))))
+    (is (= {:refusal :blank-not-done}
+           (seats/not-done-verdict
+            (seats/read-work request (job "worker" {:text-sha256 apparatus-hash :not-done " "})))))
+    (is (= {:refusal :no-not-done} (seats/not-done-verdict work-answer)))))
+
+(deftest history-is-ordered-and-private-to-the-worker
+  (let [reason "  Missing input.\nNo example.  "
+        report [:not-done {:row "initial" :statement exercise-statement :reason reason
+                           :worker "first" :receipt "job-1" :assumptions [] :prior 9/10 :posterior 1/2}]
+        failed [:fill exercise-statement {:value :recorded-mismatch :hole-id "initial"
+                                          :artifact-revision (:commit artifact)
+                                          :evidence [:external-judgment "old-note.md"]} 1/2 1/10 []]
+        history [report failed]
+        state (assoc (saved [exercise-row]) :trail history)
+        question (seats/work-request exercise-id [:single "R-K9"] {} "Today's mission text"
+                                     exercise-reading state "initial" "worker")
+        answer (seats/read-work question (job "worker" work-report))
+        judge (seats/work-judge-request question answer "judge")]
+    (is (= history (:history question)))
+    (is (str/includes? (:prompt question)
+                       (str "Another worker did not do it. In that worker's words:\n" reason "\n"
+                            "The work did not match the statement. Commit " (:commit artifact)
+                            ". Judge's note: old-note.md\n"
+                            "Say whether anything has changed that makes it possible now. Not done is still a good answer.")))
+    (is (= :work-judge (:kind judge)))
+    (is (not (contains? judge :history)))
+    (is (not (str/includes? (pr-str judge) "old-note.md")))
+    (is (not (str/includes? (pr-str judge) reason)))
+    (is (= [] (:history work-question)))))

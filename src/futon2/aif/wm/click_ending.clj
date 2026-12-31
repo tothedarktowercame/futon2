@@ -113,6 +113,20 @@
              (seq omitted) "\nThe judge said adequate, but named what is left out. It counts as inadequate."
              (seq found) "\nThe judge said adequate. It counts as inadequate, because the hole still owes what was found by comparison.")))))
 
+(defn- report-text [{:keys [worker reason]} belief]
+  (str worker " reported that the work was not done. In the worker's words:\n"
+       reason "\nBelief that this work can be done: now " belief "."))
+
+(defn- history-text [history]
+  (apply str
+         (for [[tag data evidence] history]
+           (case tag
+             :not-done (str "\nThis attempt follows a \"not done\". The worker was told the earlier reason:\n"
+                            (:reason data))
+             :fill (str "\nThis attempt follows a failed attempt. The worker was told that the work "
+                        "did not match the statement, with commit " (:artifact-revision evidence)
+                        " and the judge's note " (second (:evidence evidence)) ".")))))
+
 (defn- entry-text [before after [tag value verdict answer posterior assumptions]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
@@ -124,6 +138,7 @@
                  (judgment-text true (:judgment value)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
     :typing (typing-text (get-in before [:mission :entry :id]) value verdict answer posterior assumptions)
+    :not-done (report-text value (:posterior value))
     :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
@@ -131,10 +146,13 @@
                (when (= :passing-witness (:value verdict))
                  (pending-text after (:hole-id verdict) assumptions)))
     :rejected (let [pattern (when (vector? answer) (get-in answer [1 :pattern 0]))]
-                (if (and (= :attempt-fill (first value)) (= :nothing answer))
-                  ;; The Lean files a missing result under wrongAction. No
-                  ;; answer about another action was given.
-                  "The worker reported that the work was not done. No other seat was asked to judge it, and the hole is still unfilled."
+                (cond
+                  (and (= :attempt-fill (first value)) (= :nothing answer))
+                  "No answer was given for this attempt."
+                  (and (vector? answer) (= :not-done (first answer)))
+                  (str "The click refused the worker's report: " (get reasons verdict (pr-str verdict)) ".\n"
+                       (report-text (second answer) (get-in (row-for after (second value)) [:belief])))
+                  :else
                   (str (when pattern (str "Pattern " pattern ". "))
                        "The click refused the answer because "
                        (if-let [difference (when (= :invalid-fill verdict)
@@ -199,15 +217,13 @@
          (get-in answer [1 0 :pattern 0]) " in " pattern-file
          ". Nobody has judged it yet.")))
 
-(defn- move-text [n {:keys [record artifact not-done saved? pattern]}]
+(defn- move-text [n {:keys [record artifact history saved? pattern]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
-    (str "Move " n ": " (action-text (:action record)) ".\n"
+    (str "Move " n ": " (action-text (:action record)) "."
+         (history-text history) "\n"
          (str/join "\n" (concat (if pattern [pattern]
                                     (map (partial entry-text (:before record) (:after record)) entries))
                                  (newly-settled-text (:before record) (:after record))))
-         (when not-done
-           (str "\nThe worker's reason: " not-done
-                "\nThis reason is kept in the click's files, not with the mission."))
          (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
          (when-let [tie (tie-text "hole" (:hole-ties record))] (str "\n" tie))
          (when artifact
@@ -310,9 +326,12 @@
       :unknown-cost (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
                          "), so no result was recorded. The work is kept: commit " commit
                          ". " (location-text ending) outside)
-      :no-verdict (str (if (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
+      :no-verdict (str (cond
+                         (= :repeated-receipt refusal)
+                         "The click refused the worker's report because that job had already been recorded."
+                         (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
                          "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
-                         (str "No usable answer came back: " (pr-str refusal) "."))
+                         :else (str "No usable answer came back: " (pr-str refusal) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside
                     (when (and (= :returned (:ended ending)) (:reasons ending))
@@ -340,6 +359,8 @@
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
       (map-indexed #(move-text (inc %1) %2) moves)
+      (when-let [{:keys [action history]} (:unrecorded ending)]
+        [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves)))]
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])
@@ -350,30 +371,34 @@
         ["Nothing was saved for this mission, so the next click starts from the same record of it."])))))
 
 (defn read-page
-  "Read a click directory and build its page. A move without a record is
-   described by the ending alone. An exception names no mission, so the
-   mission is then the decision's."
+  "Read a click directory and build its page. An attempt can have a sent
+   question and history even when it ended before a move record was written.
+   An exception names no mission, so the mission is then the decision's."
   [dir]
   (let [read-edn (fn [file]
                    (when (.isFile (io/file file))
                      (edn/read-string (slurp file))))
-        moves (loop [n 1 found []]
-                (let [path (io/file dir "moves" (str n))]
-                  (if-let [record (read-edn (io/file path "record.edn"))]
-                    (recur (inc n)
-                           (conj found {:record record
-                                        :not-done (:not-done (read-edn (io/file path "seats.edn")))
-                                        :pattern (when (= :write-pattern (first (:action record)))
-                                                   (pattern-text (peek (get-in record [:after :trail]))
-                                                                 (read-edn (io/file path "seats.edn"))))
-                                        :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
-                                        :artifact (let [seats (:record (read-edn (io/file path "seats.edn")))
-                                                        work (:work seats)]
-                                                    (when-let [artifact (or (:artifact work)
-                                                                            (get-in seats [:judge :request :artifact]))]
-                                                      (merge artifact (select-keys work [:branches :changed :closed-set :merged]))))}))
-                    found)))
+        [moves unrecorded]
+        (loop [n 1 found []]
+          (let [path (io/file dir "moves" (str n))
+                answer (read-edn (io/file path "seats.edn"))
+                history (get-in answer [:record :work :request :history])]
+            (if-let [record (read-edn (io/file path "record.edn"))]
+              (let [seats (:record answer)
+                    work (:work seats)
+                    artifact (or (:artifact work) (get-in seats [:judge :request :artifact]))]
+                (recur (inc n)
+                       (conj found {:record record
+                                    :history history
+                                    :pattern (when (= :write-pattern (first (:action record)))
+                                               (pattern-text (peek (get-in record [:after :trail])) answer))
+                                    :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
+                                    :artifact (when artifact
+                                                (merge artifact (select-keys work [:branches :changed :closed-set :merged])))})))
+              [found (when (seq history)
+                       {:action (:action (read-edn (io/file path "decision.edn"))) :history history})])))
         decision (read-edn (io/file dir "decision.edn"))]
     (page (merge (when-let [id (get-in decision [:row :id])] {:mission id})
-                 (read-edn (io/file dir "ending.edn")))
+                 (read-edn (io/file dir "ending.edn"))
+                 (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))

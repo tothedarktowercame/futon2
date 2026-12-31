@@ -160,6 +160,7 @@
     :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
+    :not-done (into [(:row entry)] (:assumptions entry))
     (:returned :conditions) []
     (:none-fits :written :fitted) [(:row entry)]
     :rejected
@@ -170,6 +171,7 @@
               (:typing :unjudged :fit) [(:row data)]
               :batch (mapv (comp :row first) data)
               :fill (into [(:hole-id observation)] assumed)
+              :not-done (into [(:row data)] (:assumptions data))
               :supply (mapv :row data)
               [])))))
 

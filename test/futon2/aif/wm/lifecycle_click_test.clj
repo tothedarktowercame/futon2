@@ -1307,3 +1307,114 @@
            (click/needs-write? "initial" "hash" (:trail saved))))
     (is (= (click/held-fit? view fitted "initial" p "proposal")
            (click/held-fit? view saved "initial" p "proposal")))))
+
+(def report
+  [:not-done {:row "initial" :statement "proposal" :worker "worker"
+              :reason "The checker could not start." :receipt "worker receipt" :assumptions []}])
+
+(deftest not-done-carrier
+  (is (click/verdict? report))
+  (is (= report (click/describe report)))
+  (is (click/verdict? (assoc-in report [1 :reason] "")))
+  (doseq [bad (concat [[:not-done] (conj report :extra) (assoc report 1 nil)
+                       (assoc-in report [1 :extra] "x") (assoc-in report [1 :assumptions] '())
+                       (assoc-in report [1 :assumptions] [0])]
+                      (for [k (keys (second report))] (update report 1 dissoc k))
+                      (for [k (keys (second report))] (assoc-in report [1 k] 0)))]
+    (is (not (click/verdict? bad)))
+    (is (= {:error :invalid-verdict :saved typed} (click/apply view typed fill bad)))))
+
+(deftest wrote-not-done
+  ;; wroteNotDone, sameFailure, unanswered. Repeated receipts count again
+  ;; on direct application (V-LEAN-103 §2), even though the next plan returns.
+  (let [after (click/apply view typed fill report)
+        entry [:not-done (assoc (second report) :prior 1/2 :posterior 1/10)]
+        twice (click/apply view after fill report)]
+    (is (= (assoc-in typed [:mission :rows 0 :belief] 1/10) (assoc after :trail [])))
+    (is (= [entry] (:trail after)))
+    (is (= (:mission (click/apply view typed fill failing)) (:mission after)))
+    (is (= 1/82 (click/prior twice fill)))
+    (is (= [entry [:not-done (assoc (second report) :prior 1/10 :posterior 1/82)]]
+           (click/worker-history twice (get-in twice [:mission :rows 0]))))
+    (is (= [:rejected fill :wrong-action :nothing]
+           (peek (:trail (click/apply view typed fill :nothing)))))
+    (is (= typed (click/apply view typed :done report)))
+    (is (= after (click/apply view (update-in typed [:mission :rows 0] dissoc :belief) fill report)))
+    (is (= "" (get-in (click/apply view typed fill (assoc-in report [1 :reason] ""))
+                      [:trail 0 1 :reason])))))
+
+(deftest rejected-not-done
+  ;; rejectedNotDone. A direct fill still accepts a typed, already settled row.
+  (let [settled (assoc-in typed [:mission :stated] #{:unit})
+        waiting (assoc-in typed [:mission :rows 0 :needs] ["missing"])]
+    (is (click/settled? settled (get-in settled [:mission :rows 0])))
+    (is (= :fill (first (peek (:trail (click/apply view settled fill passing))))))
+    (doseq [[saved action reply reason]
+            [[typed [:attempt-fill "missing"] (assoc-in report [1 :row] "missing") :wrong-row]
+             [typed fill (assoc-in report [1 :row] "other") :wrong-row]
+             [typed fill (assoc-in report [1 :statement] "other") :invalid-fill]
+             [fresh fill report :invalid-fill]
+             [waiting fill report :invalid-fill]
+             [settled fill report :invalid-fill]
+             [typed fill (assoc-in report [1 :assumptions] ["A1"]) :invalid-fill]
+             [typed fitting report :wrong-action] [typed typing report :wrong-action]
+             [typed writing report :wrong-action] [typed :stop report :wrong-action]]]
+      (is (= (update saved :trail conj [:rejected action reason reply])
+             (click/apply view saved action reply))))))
+
+(deftest report-assumptions
+  (let [ids ["A1" "A2" "A1"]
+        saved (-> (needs-start)
+                  (assoc-in [:mission :rows 1] (need-row "A2" []))
+                  (assoc-in [:mission :rows 2 :needs] ids)
+                  (assoc-in [:mission :want-of "A2"] #{2}))
+        action [:attempt-fill "A9"]
+        reply (assoc-in report [1 :row] "A9")
+        correct (assoc-in reply [1 :assumptions] ids)
+        after (click/apply view saved action correct)]
+    (is (= [[:not-done (assoc (second correct) :prior 1/2 :posterior 1/10)]] (:trail after)))
+    (is (= (click/finish saved) (click/finish after)))
+    (doseq [wrong [["A1" "A2"] ["A2" "A1" "A1"] []]]
+      (let [answer (assoc-in reply [1 :assumptions] wrong)]
+        (is (= (update saved :trail conj [:rejected action :invalid-fill answer])
+               (click/apply view saved action answer)))))
+    (with-redefs [click/beats (constantly {:refusal [:unseparated-attempt "A1"]})]
+      (is (= {:build-error [:unseparated-attempt "A1"] :saved saved}
+             (click/apply view saved action correct))))))
+
+(deftest worker-history
+  ;; workerHistory and historyWithoutReports. Only the effective adequate
+  ;; typing cuts the history, even when the words did not change.
+  (let [row (get-in typed [:mission :rows 0])
+        accepted (click/apply view (click/apply view fresh fitting fit-reply) typing accept)
+        cutoff (peek (:trail accepted))
+        refused (peek (:trail (click/apply view (click/apply view fresh fitting fit-reply) typing decline)))
+        omitted (peek (:trail (click/apply view (click/apply view fresh fitting fit-reply)
+                                          typing (assoc accept 5 #{:unit}))))
+        entry (peek (:trail (click/apply view typed fill report)))
+        failed (peek (:trail (click/apply view typed fill failing)))
+        trail [entry failed cutoff entry refused
+               (assoc-in entry [1 :row] "other") (assoc-in entry [1 :statement] "other")
+               (assoc-in failed [2 :hole-id] "other") (assoc failed 1 "other")
+               [:rejected fill :invalid-fill report] [:fill "proposal" pass 1/2 9/10 []]
+               (assoc-in cutoff [1 :before :id] "other") omitted failed [:returned []]]
+        saved (assoc typed :trail trail)]
+    (is (= :inadequate (get-in omitted [1 :observation :verdict])))
+    (is (= :adequate (nth omitted 3)))
+    (is (= [entry failed] (click/worker-history saved row)))
+    (is (= [] (click/worker-history saved (get-in fresh [:mission :rows 0]))))
+    (is (= [] (click/worker-history saved (assoc-in row [:hole :typing :kind] :filled))))
+    (is (= [failed] (click/worker-history (update saved :trail #(filterv (fn [e] (not= :not-done (first e))) %)) row)))
+    (is (= [] (click/worker-history (update saved :trail conj cutoff) row)))))
+
+(deftest not-done-offers
+  ;; notDoneFacts and notDoneOffers. Another row's fit offer stays intact.
+  (let [other (assoc-in (need-row "other" []) [:hole :typing] {:kind :untyped})
+        saved (-> typed (update-in [:mission :rows] conj other)
+                  (assoc-in [:mission :want-of "other"] #{:other}))
+        after (click/apply view saved fill report)]
+    (is (= (click/finish saved) (click/finish after)))
+    (is (= (click/delivered saved) (click/delivered after)))
+    (is (= (get-in saved [:mission :want-of]) (get-in after [:mission :want-of])))
+    (is (= other (get-in after [:mission :rows 1])))
+    (is (= (click/offer view saved other) (click/offer view after other) [[:fit-row "other"]]))))
