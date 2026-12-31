@@ -350,3 +350,170 @@
              (get-in after [:mission :rows 0 :hole :typing])))
       (is (= belief (get-in after [:mission :rows 0 :belief])))
       (is (= [[:fill exercise-statement complete 1/2 belief]] (:trail after))))))
+
+(defn- ask-fits [hashes]
+  (seats/fits-request "a" [:single "Jobs"] {"Jobs" "Jobs run on time"}
+                      example/text example/reading example/row catalogue hashes "writer"))
+
+(def ^:private batch-request (ask-fits #{}))
+(def ^:private first-proposal (dissoc fit-report :text-sha256))
+(def ^:private second-proposal
+  (assoc first-proposal :pattern-id "other" :statement "Put the jobs in a queue."))
+(def ^:private batch {:text-sha256 "hash" :fits [first-proposal second-proposal]})
+(def ^:private fit-judgment (dissoc judge-report :adequacy))
+
+(defn- read-batch [report]
+  (seats/read-fits batch-request (job "writer" report)))
+
+(defn- judge-fit [fits position reader verdict]
+  (let [question (seats/fit-judge-request fits position reader)
+        report (assoc fit-judgment :verdict verdict)]
+    (seats/read-fit-judgment question (job reader report))))
+
+(deftest two-fits-in-seat-order
+  ;; VerdictOn.fit and twoFits. Each answer has its own judge and outcome.
+  (let [fits (read-batch batch)
+        first-answer (judge-fit fits 0 "reader" :fits)
+        second-answer (judge-fit fits 1 "other-reader" :does-not)
+        result (seats/fits-answer fits [first-answer second-answer])
+        ;; VerdictOn.fit holds the statement and verdict beside the pattern.
+        fitted (dissoc example/pattern :verdict :statement)
+        other (assoc fitted :pattern ["other" "other-v1"] :judge "other-reader")]
+    (is (= [:fit [[fitted example/statement :fits]
+                  [other (:statement second-proposal) :does-not]]]
+           (:answer result)))
+    (is (= {:fit (update (:exchange fits) :request dissoc :catalogue)
+            :judges [(:exchange first-answer) (:exchange second-answer)]}
+           (:record result)))
+    (is (str/includes? (get-in result [:record :fit :reply]) "Last paragraph."))
+    (is (not (contains? (get-in result [:record :fit :request]) :catalogue)))
+    (is (= :could-not-say
+           (get-in (seats/fits-answer fits [first-answer (judge-fit fits 1 "reader" :could-not-say)])
+                   [:answer 1 1 2])))))
+
+(deftest one-fit-and-repeated-fits
+  (let [one (read-batch (assoc batch :fits [first-proposal]))
+        repeated (read-batch (assoc batch :fits (vec (repeat 12 first-proposal))))
+        answers (mapv #(judge-fit repeated % "reader" :fits) (range 12))]
+    (is (= 1 (count (get-in (seats/fits-answer one [(judge-fit one 0 "reader" :fits)]) [:answer 1]))))
+    (is (= 12 (count (get-in (seats/fits-answer repeated answers) [:answer 1]))))
+    (is (= :wrong-request (:refusal (seats/fits-answer repeated (vec (reverse answers))))))
+    (is (= :unknown-fit (:refusal (seats/fit-judge-request one 1 "reader"))))))
+
+(deftest none-answer-retains-the-tension
+  ;; LifecycleClick.noneAnswer.
+  (let [fits (read-batch {:text-sha256 "hash" :none-fits "no matching tension"})
+        result (seats/fits-answer fits [])]
+    (is (= [:none-fits {:tension "no matching tension" :fitter "writer" :text-hash "hash"}]
+           (:answer result)))
+    (is (= [] (get-in result [:record :judges])))
+    (is (= :no-fit (:refusal (seats/fit-judge-request fits 0 "reader"))))
+    (is (= :extra-judgment (:refusal (seats/fits-answer fits [(judge-fit (read-batch batch) 0 "reader" :fits)])))))
+  (doseq [blank ["" " \n" nil]]
+    (is (= :blank-tension (:refusal (read-batch {:text-sha256 "hash" :none-fits blank}))))))
+
+(deftest empty-is-not-none
+  (let [empty (read-batch (assoc batch :fits []))]
+    (is (= :empty-fit (:refusal empty)))
+    (is (nil? (:answer (seats/fits-answer empty [])))))
+  (is (= :unreadable (:refusal (read-batch (assoc batch :fits (list first-proposal))))))
+  (is (= :unknown-key (:refusal (read-batch (assoc batch :none-fits "tension"))))))
+
+(deftest bad-second-proposal-refuses-everything
+  (doseq [[bad reason field] [[(dissoc second-proposal :statement) :malformed-fit [:fit :statement]]
+                              [(assoc-in second-proposal [:square :if] "wrong") :malformed-fit [:fit :square :if]]
+                              [(update second-proposal :cite dissoc 0) :malformed-fit [:fit :cite 0]]
+                              [(assoc second-proposal :fitter "impostor") :malformed-fit [:fit :fitter]]
+                              [(assoc second-proposal :pattern-id "missing") :unknown-pattern [:fit :pattern-id]]
+                              [(dissoc second-proposal :pattern-id) :malformed-fit [:fit :pattern-id]]
+                              [nil :malformed-fit [:fit]]]]
+    (let [result (read-batch (assoc-in batch [:fits 1] bad))]
+      (is (= [reason 1 (:pattern-id bad)] ((juxt :refusal :position :pattern-id) result)))
+      (is (contains? (:fields result) field))
+      (is (= :no-fit (:refusal (seats/fit-judge-request result 0 "reader"))))
+      (is (nil? (:answer (seats/fits-answer result [])))))))
+
+(deftest answered-hashes-include-accepted-patterns
+  (let [hashes #{"press-v1" "unknown-hash"}
+        request (ask-fits hashes)
+        prompt (:prompt request)]
+    (is (= hashes (:answered-hashes request)))
+    (is (str/includes? prompt "Already answered for this row and text: press\n"))
+    (is (not (str/includes? prompt "unknown-hash")))
+    (is (not (str/includes? prompt "Not in the prompt.")))
+    (is (str/includes? prompt "Give every pattern"))
+    (is (str/includes? prompt "One fit is a full answer"))
+    (is (str/includes? prompt ":none-fits"))
+    (is (str/includes? prompt ":fits"))
+    (let [aliases (update catalogue :patterns conj {:id "alias" :hash "press-v1"})
+          question (seats/fits-request "a" :none {} example/text example/reading example/row
+                                       aliases hashes "writer")]
+      (is (str/includes? (:prompt question) "alias, press\n")))))
+
+(deftest only-the-selected-fit-is-judged
+  (let [fits (read-batch batch)
+        request (seats/fit-judge-request fits 0 "reader")
+        prompt (:prompt request)]
+    (doseq [phrase ["A press is needed." "Jobs clash." "Only one job can run at a time."
+                    "Arrange separate slots." "Press busy." example/statement
+                    "Another question will ask" ":tension" ":ground" ":result" ":receipt"
+                    "Send no bell or whistle."]]
+      (is (str/includes? prompt phrase) phrase))
+    (doseq [phrase ["writer" "Not in the prompt." (:statement second-proposal)
+                    ":adequacy" "Is the statement adequate?"]]
+      (is (not (str/includes? prompt phrase)) phrase))
+    (is (not (contains? request :catalogue)))))
+
+(deftest fitter-cannot-judge-even-with-a-claimed-name
+  (let [reply (update (job "writer" batch) :result str "\nThe fitter is somebody else.")
+        fits (seats/read-fits batch-request reply)
+        judgment (judge-fit fits 0 "reader" :fits)
+        forged (assoc-in judgment [:exchange :agent-id] "writer")]
+    (is (= {:refusal :same-seat} (seats/fit-judge-request fits 0 "writer")))
+    (is (= :same-seat (:refusal (seats/fits-answer fits [forged (judge-fit fits 1 "reader" :fits)]))))))
+
+(deftest judgments-must-belong-to-their-fit
+  (let [fits (read-batch batch)
+        a (judge-fit fits 0 "reader" :fits)
+        b (judge-fit fits 1 "other-reader" :does-not)]
+    (doseq [bad [[b a]
+                 [(assoc-in a [:exchange :request :row-id] "other") b]
+                 [(assoc-in a [:exchange :request :reading :content-sha256] "old") b]
+                 [(assoc-in a [:exchange :request :proposal :pattern] ["press" "old"]) b]
+                 [(assoc-in a [:exchange :request :proposal :statement] "other") b]
+                 [(assoc-in a [:exchange :request :fit-job-id] "previous") b]]]
+      (let [result (seats/fits-answer fits bad)]
+        (is (= :wrong-request (:refusal result)))
+        (is (nil? (:answer result)))
+        (is (= (mapv :exchange bad) (get-in result [:record :judges])))))
+    (is (= :missing-judgment (:refusal (seats/fits-answer fits [a]))))
+    (is (= :extra-judgment (:refusal (seats/fits-answer fits [a b a]))))
+    (is (= :no-judgment (:refusal (seats/fits-answer fits [a nil]))))
+    (let [unread (seats/read-fit-judgment (seats/fit-judge-request fits 1 "other-reader")
+                                          (assoc (job "other-reader" fit-judgment) :state "failed"))
+          result (seats/fits-answer fits [a unread])]
+      (is (= {:refusal :job-not-done :position 1} (select-keys result [:refusal :position :answer])))
+      (is (= (:exchange a) (get-in result [:record :judges 0]))))))
+
+(deftest fit-only-replies-have-exact-keys
+  (let [question (seats/fit-judge-request (read-batch batch) 0 "reader")]
+    (doseq [[read-response req agent report] [[seats/read-fits batch-request "writer" batch]
+                                              [seats/read-fit-judgment question "reader" fit-judgment]]]
+      (let [reply (job agent report)]
+        (doseq [[reason bad] [[:job-not-done (assoc reply :state "running")]
+                              [:wrong-seat (assoc reply :agent-id "another")]
+                              [:missing-key (dissoc reply :job-id)]
+                              [:no-block (assoc reply :result "no answer")]
+                              [:multiple-blocks (update reply :result str "\n" (:result reply))]
+                              [:unreadable (assoc reply :result "```edn\n{bad\n```")]
+                              [:text-hash (job agent (assoc report :text-sha256 "old"))]
+                              [:unknown-key (job agent (assoc report :adequacy :adequate))]]]
+          (is (= reason (:refusal (read-response req bad)))))
+        (doseq [key (keys report)]
+          (is (= :missing-key (:refusal (read-response req (job agent (dissoc report key)))))))))
+    (doseq [[reason report] [[:invalid-verdict (assoc fit-judgment :verdict :yes)]
+                             [:invalid-joint (assoc-in fit-judgment [:joint :result] "true")]
+                             [:missing-key (update fit-judgment :joint dissoc :result)]
+                             [:unknown-key (assoc-in fit-judgment [:joint :extra] true)]
+                             [:blank-receipt (assoc fit-judgment :receipt " ")]]]
+      (is (= reason (:refusal (seats/read-fit-judgment question (job "reader" report))))))))
