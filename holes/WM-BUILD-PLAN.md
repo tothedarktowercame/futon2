@@ -650,8 +650,20 @@ text; the order is the same.
   hole the judged citations stand for the three inputs, and THEN is the proposal written
   through `LifecycleHole.TypingBreadcrumb.Valid`. `LifecycleStart.no_fit` then no longer
   describes the first move.
-- *My reading, to confirm with S2:* every typing therefore has a pattern (option (b) of
-  S2), since where none fits one is written.
+- **S2 settled with it (Joe, 2026-12-31: "I think this is a good interpretation ... your
+  comments about that makes sense").** Every typing has a pattern, option (b) of S2;
+  where none fits, one is written.
+- **More than one new pattern.** Joe: "we'll fit several patterns if it's a complex
+  statement that's just in a domain that we haven't Encountered, so it's not necessarily
+  the case that we just leave The initial reading with one pattern if none of the
+  existing ones fit". He expects this to be rare: "I'd be fairly surprised if none of
+  the existing ones ones fit because we have quite a lot".
+- **The patterns are also kept up outside the machine** (context, not part of this
+  specification): one agent tags Joe's turns with patterns and sometimes proposes a new
+  one; another is meant to judge whether a pattern an agent used actually fitted, and
+  adjust the patterns. Joe: "the machine isn't all on its own here there's also other
+  agents using the patterns as well". Comparing the agents' use of existing patterns
+  with the newly proposed ones has not been tried yet.
 
 **S2. What ties a typing to the cascade.** Design document line 1385: "and neither is
 derived from the other. Not yet settled: what ties a piece of the cascade to a step in
