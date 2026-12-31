@@ -4,6 +4,7 @@
    Each move checks and saves its own result before the next choice. Only the saved beliefs carry learning between moves."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
@@ -92,12 +93,16 @@
             (Matcher/quoteReplacement (str "Pattern library: " root)))
     request))
 
+(defn- owed [saved id]
+  (set/difference (get-in saved [:mission :want-of id]) (lifecycle/finish saved)))
+
 (defn- ask-fits! [input {:keys [row before]} hole-row reading text
                   {:keys [fitter judge library-root base deadline-ms pause-ms]}]
   (let [answered (set (lifecycle/answered (get-in hole-row [:hole :id])
                                           (:content-sha256 reading) before))
         request (seats/fits-request (:id row) (:kind row) (:titles input) text reading
-                                    hole-row @(:catalogue input) answered fitter)
+                                    hole-row (owed before (get-in hole-row [:hole :id]))
+                                    @(:catalogue input) answered fitter)
         question (for-library request library-root)]
     (jobs/fits! question judge (or base @#'jobs/default-base)
                 (or deadline-ms @#'jobs/default-deadline-ms)
@@ -127,7 +132,8 @@
           statement (:statement note)
           wanted (get-in before [:mission :want-of (second action)])
           request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
-                                          wanted @(:catalogue input) fitted statement judge)
+                                          wanted @(:catalogue input) fitted statement judge
+                                          (owed before (second action)))
           result (jobs/adequacy! request (or base @#'jobs/default-base)
                                  (or deadline-ms @#'jobs/default-deadline-ms)
                                  (or pause-ms @#'jobs/default-pause-ms))]

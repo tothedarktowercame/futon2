@@ -10,9 +10,12 @@
 
    The separate fitRow functions implement LifecycleClick.VerdictOn.fit
    and noneFits at f081619236. They only construct requests and read replies.
+   LifecycleClick.missing at b000c54228 compares owed facts with THEN.
+   Numbering those facts for a seat is outside Lean.
    The separate adequacy question reads the two cases of TypingVerdict at
    dd1120b2f7. Lean does not specify how a question reaches a seat."
   (:require [clojure.edn :as edn]
+            [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
@@ -142,11 +145,30 @@
        "the benefit this hole stands for (for a part of a split: its share of the parent's "
        "statement), and could a seat other than the worker check that it had been done?\n\n"))
 
-(defn- statement-proposal [pattern square text cite statement]
+(defn wanted-fact-text [mission-id fact]
+  (if (= mission-id fact)
+    "the whole of this mission, as its file states it"
+    (pr-str fact)))
+
+(defn wanted-text [mission-id wanted]
+  (str "What this hole has to deliver:\n"
+       (str/join "\n"
+                 (map-indexed (fn [n fact]
+                                (str (inc n) ". " (wanted-fact-text mission-id fact)))
+                              wanted))
+       "\n\n"))
+
+(defn- claim-line [mission-id owed square]
+  (let [claimed (filter #(contains? (:then square) %) owed)]
+    (when (seq claimed)
+      (str "\nThe fitter says THEN gives: "
+           (str/join "; " (map #(wanted-fact-text mission-id %) claimed))))))
+
+(defn- statement-proposal [pattern square text cite statement claim]
   (str "Pattern " (:id pattern) "\n"
        "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
        "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)
-       "\n\nThe proposal. Facts about this mission under each part: " (pr-str square)
+       "\n\nThe proposal. Facts about this mission under each part: " (pr-str square) claim
        "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
        (citations text cite)
        "\nProposed statement: " statement "\n"))
@@ -349,13 +371,15 @@
 (defn fits-request
   "Ask for every fit of this row. Answered hashes include accepted fits
    (LifecycleClick.answered). Keep hashes that have no current catalogue ID."
-  [mission-id benefits titles text reading row catalogue answered-hashes seat-id]
+  [mission-id benefits titles text reading row owed catalogue answered-hashes seat-id]
   (let [request (assoc (row-context mission-id benefits titles reading row)
                        :kind :fits :to seat-id :text text :catalogue catalogue
+                       :owed (vec (sort-by pr-str owed))
                        :answered-hashes answered-hashes)]
     (assoc request :prompt
            (str (context request)
                 (library-text catalogue answered-hashes)
+                (wanted-text mission-id (:owed request))
                 "Read only. Change nothing.\n\n"
                 "Read the mission and the library. Give every pattern that fits this hole, "
                 "except those already answered. One fit is a full answer if only one fits. "
@@ -375,23 +399,41 @@
                 "Each map has exactly these keys:\n"
                 ":pattern-id the pattern's ID, a string\n"
                 fit-fields-text
+                ":gives a vector of the numbers of those things that would be so once THEN holds here; "
+                "[] if none. Claim only what THEN itself gives. A judge will check this.\n"
                 ":statement your proposed statement, a string"))))
+
+(defn- valid-numbers? [numbers facts]
+  (and (vector? numbers)
+       (every? #(and (integer? %) (<= 1 % (count facts))) numbers)))
+
+(defn- numbered-facts [numbers facts]
+  (into #{} (map #(nth facts (dec %))) numbers))
 
 (defn- read-proposal [request position proposal]
   (let [id (:pattern-id proposal)
         pattern (pattern-for request id)
+        owed (:owed request)
+        gives (:gives proposal)
         fields (if (map? proposal)
                  (into (fit-errors proposal)
                        (for [key (keys proposal)
-                             :when (not (#{:pattern-id :square :cite :statement} key))]
+                             :when (not (#{:pattern-id :square :cite :statement :gives} key))]
                          [:fit key]))
                  #{[:fit]})
-        fields (cond-> fields (not (string? id)) (conj [:fit :pattern-id]))]
+        fields (cond-> fields
+                 (not (string? id)) (conj [:fit :pattern-id])
+                 (and (map? proposal) (not (contains? proposal :gives))) (conj [:fit :gives]))]
     (cond
       (seq fields) {:refusal :malformed-fit :position position :pattern-id id :fields fields}
+      (not (valid-numbers? gives owed))
+      {:refusal :invalid-gives :position position :pattern-id id :fields #{[:fit :gives]}}
       (nil? pattern) {:refusal :unknown-pattern :position position :pattern-id id
                       :fields #{[:fit :pattern-id]}}
-      :else (assoc (dissoc proposal :pattern-id) :pattern [id (:hash pattern)]))))
+      :else (-> proposal
+                (dissoc :pattern-id :gives)
+                (assoc :pattern [id (:hash pattern)])
+                (update-in [:square :then] set/union (numbered-facts gives owed))))))
 
 (defn read-fits
   "Read all proposals in the seat's order, preserving repeated patterns.
@@ -431,7 +473,8 @@
     (let [{:keys [proposal] :as subject} (fit-subject fits position)
           {:keys [pattern square cite statement]} proposal
           request (get-in fits [:exchange :request])
-          entry (pattern-for request (first pattern))]
+          entry (pattern-for request (first pattern))
+          claim (claim-line (:mission-id request) (:owed request) square)]
       (assoc subject :kind :fit-judge :to seat-id
              :prompt
              (str (context subject)
@@ -440,7 +483,7 @@
                   "Pattern " (first pattern) "\n"
                   "IF: " (:if entry) "\nHOWEVER: " (:however entry)
                   "\nBECAUSE: " (:because entry) "\nTHEN: " (:then entry)
-                  "\n\nFacts proposed for this mission: " (pr-str square)
+                  "\n\nFacts proposed for this mission: " (pr-str square) claim
                   "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
                   (citations (:text request) cite)
                   "\nProposed reading of THEN: " statement "\n\n"
@@ -454,29 +497,17 @@
                   ":joint a map of three booleans, whatever your verdict. "
                   ":tension, is there a tension here between the facts under IF and HOWEVER? "
                   ":ground, do the facts under BECAUSE explain that tension? "
-                  ":result, does THEN follow here from those three parts?\n"
+                  ":result, does THEN follow here from those three parts"
+                  (when claim ", including what the fitter says it gives") "?\n"
                   ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n"
                   ":receipt the path of your note, a string")))))
-
-(defn wanted-fact-text [mission-id fact]
-  (if (= mission-id fact)
-    "the whole of this mission, as its file states it"
-    (pr-str fact)))
-
-(defn wanted-text [mission-id wanted]
-  (str "What this hole has to deliver:\n"
-       (str/join "\n"
-                 (map-indexed (fn [n fact]
-                                (str (inc n) ". " (wanted-fact-text mission-id fact)))
-                              wanted))
-       "\n\n"))
 
 (defn adequacy-request
   "Ask only about the statement of an accepted fit. The fit judge may answer,
    but the fitter may not. LifecycleClick.VerdictOn.typing at 011bd50417
    carries the judge's verdict and omissions. Lean does not specify how
    the question reaches a seat."
-  [mission-id benefits titles text row wanted catalogue fitted statement seat-id]
+  [mission-id benefits titles text row wanted catalogue fitted statement seat-id & [owed]]
   (let [{:keys [pattern reading square cite fitter row-id]} fitted
         entry (some #(when (= pattern [(:id %) (:hash %)]) %) (:patterns catalogue))]
     (cond
@@ -498,7 +529,8 @@
                     "/home/joe/storage/" seat-id "/, holding your reasons.\n\n"
                     "Take the pattern as fitting this mission. The only question is whether "
                     "the statement is adequate. Judge it against the mission's text.\n\n"
-                    (statement-proposal entry square text cite statement)
+                    (statement-proposal entry square text cite statement
+                                        (claim-line mission-id (sort-by pr-str (or owed wanted)) square))
                     "\n" (wanted-text mission-id (:wanted request))
                     adequacy-question
                     "Which of the numbered things would still be missing if work did exactly "
@@ -524,11 +556,10 @@
       refusal checked
       (not (#{:adequate :inadequate} adequacy)) (assoc checked :refusal :invalid-adequacy)
       (not (written? receipt)) (assoc checked :refusal :blank-receipt)
-      (not (and (vector? leaves-out)
-                (every? #(and (integer? %) (<= 1 % (count wanted))) leaves-out)))
+      (not (valid-numbers? leaves-out wanted))
       (assoc checked :refusal :invalid-leaves-out)
       :else {:kind :adequacy-judgment :adequacy adequacy :receipt receipt
-             :omitted (into #{} (map #(nth wanted (dec %))) leaves-out)
+             :omitted (numbered-facts leaves-out wanted)
              :judge (:agent-id exchange) :exchange exchange})))
 
 (defn read-fit-judgment
