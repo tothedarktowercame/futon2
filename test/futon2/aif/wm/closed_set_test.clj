@@ -19,6 +19,7 @@
     futon2.aif.wm.mission-run-record
     futon2.aif.wm.mission-survivors
     futon2.aif.wm.mission-classes
+    futon2.aif.wm.pattern-catalogue
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
     futon2.aif.wm.whole-click
