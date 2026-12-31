@@ -21,7 +21,7 @@
 
 ;; Synthetic K64 result for the mechanism tests only.
 (def pins {:mission-sha256 "fixture-mission"
-           :edges [{:benefit "fixture-benefit" :builds "fixture-build" :of "fixture-of"}]})
+           :edges [{:benefit "fixture-benefit" :builds (apply str (repeat 64 "b")) :of (apply str (repeat 64 "c"))}]})
 (def fixture
   {:status :ok :entries [{:id "M-x" :tag :admitted} {:id "M-y" :tag :admitted}]
    :counts {:admitted 2 :selectable 1}
@@ -60,8 +60,9 @@
     (doseq [[edges expected]
             [[[] {:status :refused :reason :no-entry-field-choice :detail :not-selectable}]
              [[x] {:status :ok}] [[x other-path] {:status :ok}]
-             [[y x] {:status :refused :reason :no-entry-field-choice :detail :no-hand-down-for-set
-                     :why "no hand-down for a set of benefits is stated in the Lean"}]]]
+             [[y x] {:status :ok}]
+             [[x (assoc y :of nil)] {:status :refused :reason :no-entry-field-choice
+                                      :detail :not-selectable}]]]
       (let [links {"A" {:edges edges}}
             field (assoc (candidates/mission-rows [entry] links {}) :status :ok :links links)
             choice {:mission "A" :mission-sha digest :benefit-pins edges :field-run field}]

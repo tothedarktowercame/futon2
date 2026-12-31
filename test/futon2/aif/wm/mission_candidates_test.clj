@@ -73,25 +73,23 @@
                  (assoc entry :id "E" :tag :closed)]
         links {"A" linked "B" {:edges [{:benefit "y" :builds (digest "d")
                                         :enlarges (digest "e") :of (digest "f")}]}
-               "C" (update linked :edges conj {:benefit "z"})}
+               "C" (update linked :edges conj {:benefit "z" :builds (digest "d") :of (digest "f")})}
         result (c/mission-rows entries links {})]
-    (is (= {:admitted 4 :rows 2 :unread-by-reason {:no-benefit-row 1 :no-hand-down-for-set 1}
-            :stated-needs 1 :delivered 0 :selectable 1}
+    (is (= {:admitted 4 :rows 3 :unread-by-reason {:no-benefit-row 1}
+            :stated-needs 1 :delivered 0 :selectable 2}
            (:counts result)))
-    (is (= [a b] (mapv #(dissoc % :pins) (:rows result))))
+    (is (= [a b (assoc c :link [:set ["x" "z"]])] (mapv #(dissoc % :pins) (:rows result))))
     (is (= (c/pin-reading entry linked) (get-in result [:rows 0 :pins])))
-    (is (= ["C" "D"] (mapv :id (:unread result))))
-    (is (= {:status :unread :reason :no-hand-down-for-set :benefits ["x" "z"]
-            :why "no hand-down for a set of benefits is stated in the Lean"}
-           (select-keys (first (:unread result)) [:status :reason :benefits :why])))
-    (is (= #{"A"} (:selectable result)))
-    (is (= #{"A" "B"} (:selectable (c/mission-rows entries links {} #{"x"}))))
+    (is (= ["D"] (mapv :id (:unread result))))
+    (is (= #{"A" "C"} (:selectable result)))
+    (is (= #{"A" "B" "C"} (:selectable (c/mission-rows entries links {} #{"x"}))))
     (let [after (c/mission-rows entries links {"A" (table "filled" "in scope")})]
       (is (= 1 (get-in after [:counts :delivered])))
-      (is (= #{"B"} (:selectable after))))))
+      (is (= #{"B" "C"} (:selectable after))))))
 
 (deftest missing-edge-pins
-  (doseq [edges [[{:benefit "x" :builds nil :of (digest "c")}]
+  (doseq [edges [[(first (:edges linked)) {:benefit "y" :builds (digest "d") :of nil}]
+                 [{:benefit "x" :builds nil :of (digest "c")}]
                  [{:benefit "x" :builds (digest "b") :enlarges nil :of (digest "c")}]
                  [{:benefit "x" :builds (digest "b") :of "bad"}]]]
     (let [result (c/mission-rows [entry] {"A" (assoc linked :edges edges)} {})]
@@ -106,8 +104,7 @@
             [[[] {:status :unread :reason :no-benefit-row} #{}]
              [[x] {:link "x"} #{"A"}]
              [[x other-path] {:link "x"} #{"A"}]
-             [[y x] {:status :unread :reason :no-hand-down-for-set :benefits ["x" "y"]
-                     :why "no hand-down for a set of benefits is stated in the Lean"} #{}]]]
+             [[y x] {:link [:set ["x" "y"]]} #{"A"}]]]
       (let [reading {:edges edges}
             result (c/mission-rows [entry] {"A" reading} {})
             row (first (concat (:rows result) (:unread result)))]

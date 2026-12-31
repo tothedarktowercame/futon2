@@ -21,6 +21,7 @@
     futon2.aif.wm.mission-classes
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
+    futon2.aif.wm.lifecycle-entry
     futon2.aif.wm.lifecycle-start
     futon2.aif.wm.lifecycle-first-step
     futon2.aif.wm.lifecycle-exit-order
