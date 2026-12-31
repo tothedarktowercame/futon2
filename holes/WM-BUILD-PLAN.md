@@ -51,6 +51,15 @@ advance, tables written into mission files, the word "residual".
   function that corresponds to it. (Added 2026-12-31 after Joe asked why a specified
   system could fail to run: the Lean had specified each layer given its inputs, and
   never the run.)
+- **The Lean is run before the Clojure is built.** Joe, 2026-12-31: "we've got a formal
+  specification language that is also a computer programming language why don't we
+  check and see if it actually works". Lean is a programming language. The
+  specification includes a worked run, in Lean, on a small example: several clicks on
+  one mission, from choosing it, through the first untyped hole, each typing step, a
+  fill and its verdict, to the benefit observed as realised and the mission closed,
+  with the breadcrumbs shown after each click. The Clojure for a phase is built only
+  after that phase runs in the Lean example. The same example is the illustration in
+  the paper.
 - **A valid start is not refused.** A mission may be taken up at any phase; its start
   is whatever its records hold, which may be one paragraph. A mission with no typed
   hole yet is a mission whose next step is to type one.
@@ -143,9 +152,10 @@ Each step ends with what a live click would then do.
 2. **Build**: layers 2 and 3 follow that Lean; the table-in-file reader is removed.
    *Click: unchanged, but a read-only run goes through three layers.*
 3. (merged into 2)
-3a. **Lean, the whole click**: one total statement from live inputs to a record with a
-   step, composed of layer 1's run, the start and the first step, with an instance on
-   a real mission. *Click: unchanged.*
+3a. **Lean, the whole click, run**: one total statement from inputs to a record with a
+   step, composed of layer 1's run, the start and the first step; and the worked run
+   of several clicks on an example mission, executed in Lean, breadcrumbs shown after
+   each click. *Click: unchanged.*
 4. **Wire** layer 1 to the click, with Joe's agreement. *Click: chooses a mission,
    plans, attempts one hole, writes three records that check.*
 5. **Move the old code out** of the source roots in one commit, with Joe's word.
