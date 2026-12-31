@@ -72,15 +72,24 @@ advance, tables written into mission files, the word "residual".
 - **The operator is not a step.** A hole goes to Joe only when no procedure resolves it.
 - **Old code is moved out of the way**, not preserved and not catalogued.
 
-## 4. Where the build stands (2026-12-31)
+## 4. Where the build stands (2026-12-31, futon2 `80b7906cb`, mathlib4 `5ada6273b5`)
 
-| Layer | State | What is wrong |
-|---|---|---|
-| 1 | Chooses on the live field, read-only: 171 candidates of 377 missions, record and check pass | Not wired to a click. Open questions for Joe in section 6 |
-| 2 | Code exists | Reads a table under a `## Breadcrumbs` heading in the mission file and refuses without it. All 171 candidates are refused. Contradicts section 2 |
-| 3 | Code exists | Same source, same refusal |
+| Stage of a click | Lean | Clojure | On the live field, read-only |
+|---|---|---|---|
+| Layer 1 chooses a mission | Stated, verified | Built | Chooses among 209 open missions with a named benefit |
+| The 11 open missions with no benefit named enter the choice | Not yet (layer 1 still excludes them) | Not yet | Shown separately, each starting at "name the benefit" |
+| The chosen mission gets its starting state | Stated, verified (`LifecycleStart`) | Built | 209 of 209 |
+| First step: type the hole, or stop | Stated, verified (`LifecycleFirstStep`) | Built | 209 of 209 choose typing; one distinct result, because this step does not read the mission's text |
+| A whole click on a mission: choose, act on the verdict, save, resume; fill | Being written (`LifecycleClick`) | Waits for the Lean | Not yet |
+| Splitting, typing more than once, fuel (section 5c) | Not stated | Not built | Not yet |
+| The click connected to all of this | Not stated as one function | Not built | A live click refuses at layer 1 |
 
-A live click today refuses at layer 1.
+Known gap to settle before the click is connected: after a typing proposal is rejected
+the state is as at the start, so the machine would make the same attempt again without
+limit. Section 5c's rule 3 (running out is an action) and fuel are what bound it.
+
+The old hole-level code (13 source files, 2,145 lines) is cut off from the new entry
+and from layer 1 by a test, and is replaced when the Lean for the fill lands.
 
 ## 4a. Open and closed (Joe, 2026-12-31)
 
