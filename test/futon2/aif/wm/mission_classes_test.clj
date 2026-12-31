@@ -50,7 +50,8 @@
     (doseq [i (range n) j (range i) :when (= 1 (habits i) (habits j))]
       (let [a (by-index i) b (by-index j)
             x (:mass (rows i)) y (:mass (rows j))]
-        (if (= (lump/terms-of (:key a)) (lump/terms-of (:key b)))
+        (if (= (lump/terms-of (:label a) (:chance a))
+               (lump/terms-of (:label b) (:chance b)))
           (is (= x y) (str "Equal terms at " i " and " j))
           (let [g-order (strict-order (:g a) (:g b))
                 mass-order (strict-order y x)]
@@ -86,7 +87,7 @@
         result (checked f/a args 92)
         class (first (:classes result))]
     (is (= 1 (count (:classes result))))
-    (is (= [3/5 :focused true 1] (:key class)))
+    (is (= [3/5 :focused true 1] (:label class)))
     (is (= [0 1] (:members class)))
     (is (= 2 (:size class)))
     (f/encloses (:g class) 7737453852408709/10000000000000000)
@@ -106,7 +107,7 @@
   (let [result (checked three reported 200)
         [xy z] (:classes result)]
     (is (= [[0 1] [0 2] [0 3]] (:pairs result)))
-    (is (= [[3/5 :focused true 1] [5/7 :focused true 1]] (mapv :key (:classes result))))
+    (is (= [[3/5 :focused true 1] [5/7 :focused true 1]] (mapv :label (:classes result))))
     (is (= [2 1] (mapv :size (:classes result))))
     (f/encloses (:g xy) 7737453852408709/10000000000000000)
     (f/encloses (:g z) 5744422896307707/10000000000000000)
@@ -166,7 +167,7 @@
                  (assoc-in [:facts 2 :giraffe] [:ready 1 0]))
         result (checked menu (assoc f/inputs :observations {"c" [true]}) 200)
         [x y] (:classes result)]
-    (is (= [[3/5 :focused false 1] [5/7 :focused false 1]] (mapv :key [x y])))
+    (is (= [[3/5 :focused false 1] [5/7 :focused false 1]] (mapv :label [x y])))
     (is (= (:g x) (:g y)))
     (is (= #{[1 [2]] [2 [2]]} (:tied result)))
     (is (= [:draw] (:refusal result)))
@@ -221,7 +222,7 @@
         menu (assoc-in f/a [:kinds 1] [:single "y"])
         args (assoc f/inputs :store {"c" (belief q)})
         result (lump/run menu args 92)]
-    (is (= [3/5 q] (mapv (comp first :key) (:classes result))))
+    (is (= [3/5 q] (mapv (comp first :label) (:classes result))))
     (is (= :uncertified-class-action (first (:refusal result))))
     (is (nil? (:certificate result)))
     (let [unequal (lump/run three (assoc args :store {"z" (belief q)}) 200)]
@@ -232,7 +233,7 @@
                  (assoc :policies [{:patterns [:only-what-can-start-now :what-others-wait-on-first]
                                     :steps [:ready-gate]}]))
         result (checked menu f/inputs 200)]
-    (is (= [2 1] (mapv (comp last :key) (:classes result))))
+    (is (= [2 1] (mapv (comp last :label) (:classes result))))
     (is (= [1 [0 2]] (:alternative result)))))
 
 (deftest reject-altered-result
@@ -405,7 +406,7 @@
   ;; before unnamed missions could be scored.
   (let [result (checked f/a (assoc f/inputs :draw 0) 92)]
     (is (= [2] (weights result)))
-    (is (= [[3/5 :focused true 1]] (mapv :key (:classes result))))
+    (is (= [[3/5 :focused true 1]] (mapv :label (:classes result))))
     (is (= [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}] (mapv :mass (:rows result))))
     (is (= {:lo 108894982145259/140737488355328 :hi 108894982145339/140737488355328}
            (get-in result [:rows 0 :g])))))

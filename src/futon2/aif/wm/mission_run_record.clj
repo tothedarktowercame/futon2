@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.mission-run-record
   "SelectionRunRecord.Raw and run. The raw input contains publication,
    roster, stated, records, slice, unread-count, store, promised, focus,
-   relation by mission id, preference, temperature, draw, budget and pending mission ids.
+   relation by mission id, preference, temperature, draw, budget, pending mission ids
+   and :feasible by mission id (default certain).
    The channel is the unit 17 pending witness. The optional class-limit bounds the build.
    The four Lean records carry plain data, with diagnostics beside them."
   (:require [futon2.aif.wm.benefit-observations :as observations]
@@ -11,7 +12,8 @@
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-record :as record]
-            [futon2.aif.wm.mission-survivors :as survivors]))
+            [futon2.aif.wm.mission-survivors :as survivors]
+            [futon2.aif.wm.selection-feasibility :as feasibility]))
 
 (defn evidence
   "SelectionRunRecord.evidence. Preserve submitted roster order and nil pins."
@@ -160,12 +162,23 @@
         ((:relation raw) (:id row))
         [:other 0]))))
 
+(defn numbered-chance
+  "SelectionRunRecord.numberedChance and chanceById. The position is in
+   the disposed candidate field, not the roster or a mission identifier."
+  [raw account]
+  (let [ledger (menu/intake account)]
+    (fn [target]
+      (if-let [row (menu/at-target ledger target)]
+        (choice/rate (:feasible raw) (:id row))
+        1))))
+
 (defn decoded-inputs
   "SelectionRunRecord.input and readsDecoded. Replace all reading inputs
    with the state slice, fixed channel and derived contributors.
    Supply the account of the same run for the numbered scorer."
   [raw account sources]
   (assoc raw :relation (numbered raw account)
+         :feasible (numbered-chance raw account)
          :observations (partial obs raw) :kernel observations/pending-reading
          :class-limit (get raw :class-limit (get-in inputs/provisional [:class-limit :value]))
          :sources (into {} sources)))
@@ -190,6 +203,15 @@
               (assoc evidence :id id :link kind :start start :end (if (= start end) :same end))))
           (iterate inc 1) candidates info)))
 
+(defn- feasibility-evidence
+  "Beside the Lean record. A standalone Raw may supply a chance without
+   a trail. WholeClickDelivered.feedOn supplies the readings for every id."
+  [raw candidates]
+  (mapv (fn [{:keys [id]}]
+          {:id id :chance (choice/rate (:feasible raw) id)
+           :readings (get (:feasibility-readings raw) id)})
+        candidates))
+
 (defn finish
   "SelectionRunRecord.finish and finishValid. A finished case contains
    the complete unit 19 explanation, including its decision refusals."
@@ -203,7 +225,8 @@
     (if (:explanation? result)
       {:stage :finished :slice (:slice raw) :ignored (ignored raw account)
        :contributors sources :unread-count (:unread-count raw) :record (:record result)
-       :outside-lean-record {:beliefs (beliefs decoded candidates info)}}
+       :outside-lean-record {:beliefs (beliefs decoded candidates info)
+                             :feasibility (feasibility-evidence raw candidates)}}
       (assoc result :context (context raw account) :contributors sources
              :unread-count (:unread-count raw)))))
 
@@ -214,7 +237,18 @@
   (let [settings (select-keys raw [:focus :preference :temperature :draw :budget
                                    :unread-count :class-limit])]
     (reduce-kv (fn [table key value] (assoc-in table [key :value] value))
-               (assoc-in inputs/provisional [:slice-source :value] (first (:slice raw)))
+               (cond-> (assoc-in inputs/provisional [:slice-source :value] (first (:slice raw)))
+                 (:feasibility-readings raw)
+                 (assoc :feasibility
+                        {:reason "SelectionFeasibility.prior and preference. A small doubt can beat certainty."
+                         :prior feasibility/prior :nowhere-weight feasibility/nowhere
+                         :weight-range (str "At q=3/5 and one firing, the nowhere weights for focused, related and unrecorded are as follows. "
+                                            "Certainty beats 80% below 0.676879 / 0.516100 / 0.310419. "
+                                            "Stop beats 10% at or below 1.414902 / 1.458185 / 1.542924.")
+                         :starting-chance "At weight 0.3, q=3/5 and one firing, a ready pick needs more than about 0.414436 focused or 0.537111 unrecorded."
+                         :instrument :lifecycle-first-step/provisional
+                         :preference feasibility/preference}
+                        :preference {:reason "WholeClickDelivered.feedOn replaces preference and chance together."}))
                (assoc settings :slice-cutoff (second (:slice raw))
                        :relation (into {} (map (juxt identity (:relation raw))
                                                (get-in raw [:pub :candidates])))))))

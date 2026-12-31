@@ -11,7 +11,8 @@
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
-            [futon2.aif.wm.pattern-catalogue :as catalogue])
+            [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.selection-feasibility :as feasibility])
   (:import [java.io IOException]
            [java.nio.file Files Path]))
 
@@ -30,17 +31,32 @@
                  (lifecycle/judgments (:trail saved)))))
 
 (defn feed
-  "WholeClickDelivered.feed, feed_idem, feed_none and feed_only_delivered.
-   Keep roster order and reader refusals. Add undated evidence by mission id."
+  "WholeClickDelivered.feedOn. Replace both settings even with an empty
+   store. Keep roster order, reader refusals and undated evidence by id."
   [store raw]
-  (if (:roster raw)
-    (let [typed (into #{} (keep (fn [[id saved]] (when (pending saved) id))) store)
-          marked (update raw :roster #(mapv (partial mark store) %))]
-      (cond
-        (empty? typed) marked
-        (fn? (:pending raw)) (assoc marked :pending #(or ((:pending raw) %) (contains? typed %)))
-        :else (update marked :pending (fnil into #{}) typed)))
-    raw))
+  (if (or (:refusal raw) (nil? (:roster raw)))
+    raw
+    (let [by-id (into {} (map (fn [[id saved]] [id (feasibility/from-save saved)])) store)
+          problem (some (fn [[id {:keys [refusal]}]]
+                          (when refusal (into [(first refusal) id] (rest refusal))))
+                        by-id)]
+      (if problem
+        ;; A reader refusal is written as EDN. Raw can contain functions.
+        {:refusal problem}
+        (let [initial (feasibility/from-save nil)
+              typed (into #{} (keep (fn [[id saved]] (when (pending saved) id))) store)
+              marked (-> raw
+                         (update :roster #(mapv (partial mark store) %))
+                         (assoc :preference feasibility/preference
+                                :feasible (fn [id] (:chance (get by-id id initial)))
+                                :feasibility-readings
+                                (into {} (map (fn [{:keys [id]}]
+                                                [id (:readings (get by-id id initial))]))
+                                      (:roster raw))))]
+          (cond
+            (empty? typed) marked
+            (fn? (:pending raw)) (assoc marked :pending #(or ((:pending raw) %) (contains? typed %)))
+            :else (update marked :pending (fnil into #{}) typed)))))))
 
 (defn ready
   "WholeClickDelivered.ready. Feed the saved store into Raw alone."

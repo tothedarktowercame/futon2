@@ -264,6 +264,20 @@
    :initial (initial-r1 q base)
    :ending ending})
 
+(defn rate
+  "SelectionCascadeScores.rate. The menu is indexed by target. A missing
+   target or an unspecified chance uses certainChance."
+  [feasible target]
+  (or (when (and target feasible) (feasible target)) 1))
+
+(defn mix
+  "SelectionFeasibility.mix and SelectionCascadeTrial.forecastOf.
+   Only the ending law is mixed. Novelty is unchanged."
+  [chance law]
+  (mapv (fn [ending mass]
+          (+ (* chance mass) (if (= ending :stop-the-line) (- 1 chance) 0)))
+        endings law))
+
 (defn- g-interval
   "SelectionCascadeTrial.terms. The observation has zero ambiguity."
   [risk novelty]
@@ -280,13 +294,13 @@
 
 (defn benefit-score
   "SelectionBenefitScore.benefitScore and CascadeCoApplyG.Refusal."
-  [{:keys [patterns initial ending]} preference]
+  [{:keys [patterns initial ending chance] :or {chance 1}} preference]
   (if (some nil? patterns)
     {:score-refusal :missing-interpretation}
     (let [reach (containment patterns)]
       (if (some #(reach [% %]) (range (count patterns)))
         {:score-refusal :cyclic-containment}
-        (score-terms (law patterns reach initial ending)
+        (score-terms (mix chance (law patterns reach initial ending))
                      (expected-novelty patterns reach initial)
                      preference)))))
 
@@ -301,7 +315,8 @@
         key (when target (link target))
         read (if key (reading key) (read-for inputs nil :none))
         ending (pick-ending (:focus inputs) (:relation inputs) pick)
-        row {:policy policy :pick target :link (second key) :reading read :ending ending
+        chance (rate (:feasible inputs) target)
+        row {:policy policy :pick target :chance chance :link (second key) :reading read :ending ending
              :gates {:passing (count survivors)
                      :position target
                      :gate-position (when target
@@ -310,7 +325,7 @@
       row
       (let [q (read-q read)
             base (if target (menu/initial-tokens (get-in menu [:facts target])) #{})
-            candidate (benefit-candidate policy base q ending)]
+            candidate (assoc (benefit-candidate policy base q ending) :chance chance)]
         (merge row {:q q} (benefit-score candidate (:preference inputs)))))))
 
 (defn fault

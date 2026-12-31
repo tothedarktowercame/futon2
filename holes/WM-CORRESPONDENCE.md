@@ -4,7 +4,7 @@ One row per Lean declaration the build implements (`WM-BOARD.md`, section 3). Ea
 
 ## Layer 1 (claude-77)
 
-Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clojure namespaces are under `futon2.aif.wm`. No line numbers, because they go stale. The whole click, including missions that name no benefit (`WholeClickUnnamed`), is in claude-78's section.
+Code: futon2 main with P-L1-29 (`17f13f9ce`); Lean read at mathlib4 `82cecabe99`. 358 rows. Clojure namespaces are under `futon2.aif.wm`. No line numbers, because they go stale. The whole click, including missions that name no benefit (`WholeClickUnnamed`), is in claude-78's section.
 
 - **Verified by:** the last verification that covered the declaration's present text or, where a newer text is still being verified, the last one that passed.
 - **State:** *built* means merged to main with a test. **None is wired:** a live click refuses at layer 1.
@@ -14,7 +14,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
   - *record check*: a stored record is checked again, or altered and rejected.
   - *law on fixtures* or *on live inputs*: a Lean theorem tried on a few cases, which does not prove it for the code.
   - *hand-worked value*: worked out from the definition, not proved in the Lean.
-- **Where the rows come from:** 308 are carried over from the table of 30 December, 15 are new or rewritten. A script checked that every declaration, function and test named here exists; it does not check meaning. For 182 of the carried rows a named test has been edited since. I have not re-read those tests one by one, so their words in the Test column date from 30 December.
+- **Where the rows come from:** 308 are carried over from the table of 30 December, 50 are new or rewritten, 30 of them for the feasibility chance (31 December). A script checked that every declaration, function and test named here exists; it does not check meaning. For 182 of the carried rows a named test has been edited since. I have not re-read those tests one by one, so their words in the Test column date from 30 December.
 - **Replaced:** `revise`, `reason`, `dispose`, `Account`, `Disposition` and `linkedCandidates` of `SelectionBenefitRequired` have no function any more; `WholeClickUnnamed.entry` and `dispose` took their place.
 - **Differs from the Lean by ruling:** the budget test, see `SelectionLumped.run`.
 - **No row:** `SelectionDraw` (`mission-inputs/draw!` reads a draw, but by ruling nothing is built on one). Other definitions without a function, and theorems no test exercises, are listed as of 30 December in `~/storage/c77/layer1-correspondence.md`, part (a).
@@ -24,17 +24,18 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `scorePolicy` | V-LEAN-21 | `mission-choice/score-policy`<br>`mission-survivors/at-target` | `mission-choice-test/cascade-trial`, Lean value<br>`mission-choice-test/bounded-choice`, Lean value | built | the run scores by class instead (unit 20 `scoredBy`) |
+| `scorePolicy` | V-LEAN-102 | `mission-choice/score-policy`<br>`mission-survivors/at-target` | `mission-choice-test/cascade-trial`, Lean value<br>`mission-choice-test/bounded-choice`, Lean value | built | the run scores by class instead (unit 20 `scoredBy`) |
 | `noPick` (theorem) | V-LEAN-21 | `mission-choice/score-policy` | `mission-choice-test/no-pick`, law on fixtures | built |  |
+| `rate` | V-LEAN-102 | `mission-choice/rate` | `selection-feasibility-test/id-and-classes`, Lean value | built | 1 where nothing is supplied or there is no target |
 
 ### `SelectionCascadeTrial.lean` (unit 2)
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
 | `Menu` | V-LEAN-22 | `mission-menu/build`<br>`mission-survivors/pack` | `mission-menu-test/per-candidate-reading`, Lean value<br>`mission-survivors-test/unit-twelve`, Lean value | built |  |
-| `row` | V-LEAN-22 | `mission-choice/score-policy` | `mission-choice-test/cascade-trial`, Lean value | built |  |
+| `row` | V-LEAN-102 | `mission-choice/score-policy` | `mission-choice-test/cascade-trial`, Lean value | built |  |
 | `pick` | V-LEAN-22 | `mission-choice/score-policy` | `mission-choice-test/cascade-trial`, Lean value | built |  |
-| `score` | V-LEAN-22 | `mission-choice/score-policy` | `mission-choice-test/cascade-trial`, Lean value | built |  |
+| `score` | V-LEAN-102 | `mission-choice/score-policy` | `mission-choice-test/cascade-trial`, Lean value | built |  |
 | `Admitted` | V-LEAN-22 | `mission-choice/fault`<br>`mission-classes/fault` | `mission-choice-test/refusal-and-abstention`, Lean refusal<br>`mission-classes-test/first-fault`, Lean refusal | built | holds when no fault is found |
 | `source` | V-LEAN-22 | `mission-choice/score-policy`<br>`mission-choice/benefit-candidate` | `mission-choice-test/cascade-trial`, Lean value | built |  |
 | `candidate` | V-LEAN-22 | `mission-choice/score-policy`<br>`mission-choice/benefit-candidate` | `mission-choice-test/cascade-trial`, Lean value | built |  |
@@ -333,8 +334,8 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 |---|---|---|---|---|---|
 | `Structural` | V-LEAN-39 | `mission-expanded-record/structural` | `mission-expanded-record-test/accepted`, Lean value<br>`mission-expanded-record-test/structural-rows`, hand-worked value | built |  |
 | `structural` | V-LEAN-39 | `mission-expanded-record/structural` | `mission-expanded-record-test/accepted`, Lean value<br>`mission-expanded-record-test/structural-rows`, hand-worked value | built |  |
-| `Alternative` | V-LEAN-39 | `mission-expanded-record/alternative` | `mission-expanded-record-test/accepted`, Lean value | built |  |
-| `alternative` | V-LEAN-39 | `mission-expanded-record/alternative` | `mission-expanded-record-test/accepted`, Lean value | built |  |
+| `Alternative` | V-LEAN-102 | `mission-expanded-record/alternative` | `mission-expanded-record-test/accepted`, Lean value | built |  |
+| `alternative` | V-LEAN-102 | `mission-expanded-record/alternative` | `mission-expanded-record-test/accepted`, Lean value | built |  |
 | `components` | V-LEAN-39 | `mission-record/components`<br>`mission-expanded-record/alternative` | `mission-expanded-record-test/accepted`, Lean value | built |  |
 | `P` | V-LEAN-39 | `mission-survivors/pairs` | `mission-expanded-record-test/accepted`, Lean value | built |  |
 | `Result` | V-LEAN-39 | `mission-classes/run`<br>`mission-expanded-record/live-run` | `mission-expanded-record-test/accepted`, Lean value | built | computed by classes (unit 20 `lumpedDecision`) |
@@ -356,30 +357,41 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 | `complete` (theorem) | V-LEAN-39 | `mission-expanded-record/check` | `mission-expanded-record-test/accepted`, record check | built |  |
 | `everyTied` (theorem) | V-LEAN-39 | `mission-survivors/pairs`<br>`mission-expanded-record/write` | `mission-expanded-record-test/accepted`, law on fixtures | built |  |
 | `noHead` (theorem) | V-LEAN-39 | `mission-expanded-record/live-run` | `mission-expanded-record-test/structural-rows`, law on fixtures | built |  |
+| `Alternative.recompute` | V-LEAN-102 | `mission-expanded-record/recompute` | `selection-feasibility-test/feed-and-check`, record check | built | from the recorded key, chance and preference |
+| `recorded` (theorem) | V-LEAN-102 | `mission-expanded-record/check` | `selection-feasibility-test/feed-and-check`, record check | built |  |
+
+### `SelectionForecast.lean` (split from unit 20 for the feasibility chance)
+
+| Lean | Verified by | Clojure | Test | State | Note |
+|---|---|---|---|---|---|
+| `Key` | V-LEAN-102 | `mission-classes/label` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
+| `firing` | V-LEAN-102 | `mission-classes/firing`<br>`mission-classes/shape` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/exact-key-and-uncertified-action`, hand-worked value | built |  |
+| `shape` | V-LEAN-102 | `mission-classes/firing`<br>`mission-classes/shape` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/exact-key-and-uncertified-action`, hand-worked value | built |  |
+| `predictMass` | V-LEAN-102 | `mission-classes/predict-mass` | `mission-classes-test/exact-terms`, hand-worked value | built |  |
+| `termsOf` | V-LEAN-102 | `mission-classes/predict-mass`<br>`mission-classes/terms-of` | `mission-classes-test/exact-terms`, hand-worked value | built |  |
+| `assess` | V-LEAN-102 | `mission-classes/assess`<br>`mission-classes/evaluate` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/first-fault`, Lean refusal | built |  |
+| `evaluate` | V-LEAN-102 | `mission-classes/assess`<br>`mission-classes/evaluate` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/first-fault`, Lean refusal | built |  |
+| `mix` | V-LEAN-102 | `mission-choice/mix` | `selection-feasibility-test/score-table`, Lean value | built | the rest of the law goes to "stop the line" |
+| `forecast` | V-LEAN-102 | `mission-classes/forecast` | `selection-feasibility-test/weight-comparisons`, hand-worked value<br>`selection-feasibility-test/score-table`, Lean value | built |  |
+| `blocked` (theorem) | V-LEAN-102 | `mission-classes/forecast` | `selection-feasibility-test/id-and-classes`, law on fixtures | built |  |
+| `certain` (theorem) | V-LEAN-102 | `mission-classes/forecast` | `selection-feasibility-test/certain`, law on fixtures | built | at chance 1 the law is the old one |
 
 ### `SelectionLumped.lean` (unit 20)
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `Key` | V-LEAN-40 | `mission-classes/label` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
 | `label` | V-LEAN-40 | `mission-classes/label` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
-| `firing` | V-LEAN-40 | `mission-classes/firing`<br>`mission-classes/shape` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/exact-key-and-uncertified-action`, hand-worked value | built |  |
-| `shape` | V-LEAN-40 | `mission-classes/firing`<br>`mission-classes/shape` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/exact-key-and-uncertified-action`, hand-worked value | built |  |
-| `predictMass` | V-LEAN-40 | `mission-classes/predict-mass`<br>`mission-classes/terms-of` | `mission-classes-test/exact-terms`, hand-worked value | built |  |
-| `termsOf` | V-LEAN-40 | `mission-classes/predict-mass`<br>`mission-classes/terms-of` | `mission-classes-test/exact-terms`, hand-worked value | built |  |
-| `assess` | V-LEAN-40 | `mission-classes/assess`<br>`mission-classes/evaluate` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/first-fault`, Lean refusal | built |  |
-| `evaluate` | V-LEAN-40 | `mission-classes/assess`<br>`mission-classes/evaluate` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/first-fault`, Lean refusal | built |  |
 | `I` | V-LEAN-40 | `mission-survivors/pairs` | `mission-classes-test/one-class`, Lean value | built | an index into the pairs |
 | `classes` | V-LEAN-40 | `mission-classes/classes` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
 | `members` | V-LEAN-40 | `mission-classes/classes` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
 | `size` | V-LEAN-40 | `mission-classes/classes` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
 | `weight` | V-LEAN-40 | `mission-classes/class-trial` | `mission-classes-test/larger-total-loses`, Lean value<br>`mission-classes-test/all-admitted-enter-z`, hand-worked value | built | formed inside the engine's trial, not stored separately |
-| `Z` | V-LEAN-40 | `mission-classes/class-trial` | `mission-classes-test/larger-total-loses`, Lean value<br>`mission-classes-test/all-admitted-enter-z`, hand-worked value | built | formed inside the engine's trial, not stored separately |
+| `Z` | V-LEAN-102 | `mission-classes/class-trial` | `mission-classes-test/larger-total-loses`, Lean value<br>`mission-classes-test/all-admitted-enter-z`, hand-worked value | built | formed inside the engine's trial, not stored separately |
 | `value` | V-LEAN-40 | `mission-classes/evaluate` | `mission-classes-test/larger-total-loses`, Lean value | built |  |
-| `g` | V-LEAN-40 | `mission-classes/evaluate` | `mission-classes-test/larger-total-loses`, Lean value | built |  |
-| `share` | V-LEAN-40 | `mission-classes/share` | `mission-classes-test/larger-total-loses`, Lean value | built |  |
+| `g` | V-LEAN-102 | `mission-classes/evaluate` | `mission-classes-test/larger-total-loses`, Lean value | built |  |
+| `share` | V-LEAN-102 | `mission-classes/share` | `mission-classes-test/larger-total-loses`, Lean value | built |  |
 | `fault` | V-LEAN-40 | `mission-classes/fault` | `mission-classes-test/first-fault`, Lean refusal | built |  |
-| `choose` | V-LEAN-40 | `mission-classes/choose` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
+| `choose` | V-LEAN-102 | `mission-classes/choose` | `mission-classes-test/one-class`, Lean value<br>`mission-classes-test/larger-total-loses`, Lean value | built |  |
 | `lumpedWork` | V-LEAN-40 | `mission-classes/lumped-work` | `mission-classes-test/one-class`, hand-worked value | built | kept outside the Lean record, by ruling. The 68 is from the unit's report |
 | `run` | V-LEAN-40 | `mission-classes/run` | `mission-classes-test/one-class`, Lean value | built | **differs by ruling:** the budget test and receipt use unit 18's `work` |
 | `scoredBy` (theorem) | V-LEAN-40 | `mission-classes/evaluate` | `mission-classes-test/one-class`, law on fixtures<br>`mission-live-equivalence-test/live-equivalence`, law on live inputs | built |  |
@@ -392,12 +404,14 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 | `lumpedDecision` (theorem) | V-LEAN-40 | `mission-classes/choose` | `mission-classes-test/expanded-equivalence`, law on fixtures<br>`mission-live-equivalence-test/live-equivalence`, law on live inputs | built |  |
 | `workLe` (theorem) | V-LEAN-40 | `mission-classes/lumped-work` | `mission-classes-test/one-class`, law on fixtures | built |  |
 | `sameRun` (theorem) | V-LEAN-40 | `mission-classes/run` | `mission-classes-test/expanded-equivalence`, law on fixtures<br>`mission-live-equivalence-test/live-equivalence`, law on live inputs | built |  |
+| `chanceAt` | V-LEAN-102 | `mission-classes/prepare` | `selection-feasibility-test/id-and-classes`, Lean value | built | by mission id; `:chance` on each scored row |
+| `ClassKey`, `classOf` | V-LEAN-102 | `mission-classes/class-of`<br>`mission-classes/prepare` | `selection-feasibility-test/id-and-classes`, Lean value<br>`selection-feasibility-test/mixed-chances`, hand-worked value | built | label and chance together; where a class mixes named and unnamed missions it is split again, for `WholeClickUnnamed.habit` |
 
 ### `SelectionRunRecord.lean` (unit 21)
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `Raw` | V-LEAN-59 | `mission-inputs/assemble`<br>`mission-inputs/read-inputs!` | `mission-run-record-test/first-and-second`, Lean value<br>`mission-inputs-test/raw-slice`, hand-worked value | built |  |
+| `Raw` | V-LEAN-102 | `mission-inputs/assemble`<br>`mission-inputs/read-inputs!` | `mission-run-record-test/first-and-second`, Lean value<br>`mission-inputs-test/raw-slice`, hand-worked value | built |  |
 | `Account` | V-LEAN-41 | `mission-run-record/dispose` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `dispose` | V-LEAN-41 | `mission-run-record/dispose` | `mission-run-record-test/first-and-second`, Lean value | built | for missions that name a benefit; a field with unnamed ones follows `WholeClickUnnamed` |
 | `Evidence` | V-LEAN-41 | `mission-run-record/evidence` | `mission-run-record-test/publication`, Lean value | built |  |
@@ -417,7 +431,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 | `code` | V-LEAN-41 | `mission-run-record/code`<br>`mission-menu/code` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `cs` | V-LEAN-41 | `mission-menu/rows` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `pol` | V-LEAN-41 | `mission-menu/compile-policy` | `mission-run-record-test/first-and-second`, Lean value | built |  |
-| `menu` | V-LEAN-59 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `mission-run-record-test/first-and-second`, Lean value | built | for missions that name a benefit; a field with unnamed ones follows `WholeClickUnnamed` |
+| `menu` | V-LEAN-102 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `mission-run-record-test/first-and-second`, Lean value | built | for missions that name a benefit; a field with unnamed ones follows `WholeClickUnnamed` |
 | `input` | V-LEAN-41 | `mission-run-record/decoded-inputs`<br>`mission-expanded-record/full-menu` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `stop` | V-LEAN-41 | `mission-run-record/stop` | `mission-run-record-test/stop-before-budget`, Lean value | built |  |
 | `stopped` | V-LEAN-41 | `mission-run-record/stopped` | `mission-run-record-test/stop-before-budget`, Lean value | built |  |
@@ -441,6 +455,10 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 | `reports` | V-LEAN-59 | `mission-run-record/reports` | `mission-run-record-test/foreign-reading-and-once`, Lean value<br>`whole-click-test/dated-and-undated`, law on fixtures | built |  |
 | `oneReport` (theorem) | V-LEAN-59 | `mission-run-record/reports` | `mission-run-record-test/foreign-reading-and-once`, law on fixtures | built |  |
 | `relevant`, `conflictLabel` | V-LEAN-71 | `mission-run-record/relevant` | `mission-run-record-test/conflict-labels`, Lean value (`Example.conflictingBenefit`, `Example.splitBenefits`) and hand-worked values | built | the benefit named is the first whose own records disagree; if none does, the first one mentioned at that time |
+| `numberedChance` | V-LEAN-102 | `mission-run-record/numbered-chance` | `selection-feasibility-test/id-and-classes`, Lean value | built | by mission id, not by number |
+| `chanceById` (theorem) | V-LEAN-102 | `mission-run-record/numbered-chance` | `selection-feasibility-test/id-and-classes`, law on fixtures | built |  |
+| `recordedChance` (theorem) | V-LEAN-102 | `mission-run-record/check` | `selection-feasibility-test/id-and-classes`, law on fixtures<br>`selection-feasibility-test/feed-and-check`, record check | built | the record alone does not prove a chance; the check starts from the saves of before the click |
+| `sameChoice` (theorem) | V-LEAN-102 | `mission-run-record/run` | `selection-feasibility-test/certain`, law on fixtures | built |  |
 
 ### `SelectionMissionEvidence.lean`
 
@@ -452,6 +470,40 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 | `missionMenu` | V-LEAN-59 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `whole-click-test/after-first-and-peers`, Lean value | built |  |
 | `singlePending` (theorem) | V-LEAN-59 | `mission-choice/read-for` | `mission-choice-test/reading`, Lean value<br>`mission-run-record-test/typing-supplies-one-pending-report`, law on fixtures | built |  |
 | `setPending` (theorem) | V-LEAN-59 | `mission-choice/read-for` | `mission-choice-test/reading`, Lean value<br>`mission-run-record-test/set-and-unnamed-readings`, law on fixtures | built |  |
+
+### `SelectionFeasibilityCore.lean`
+
+| Lean | Verified by | Clojure | Test | State | Note |
+|---|---|---|---|---|---|
+| `prior` | V-LEAN-107 | `selection-feasibility/prior` | `selection-feasibility-test/exact-belief`, Lean value | built | nothing, a useful part, all: 1/3 each; provisional |
+| `likelihood` | V-LEAN-107 | `selection-feasibility/likelihood` | `selection-feasibility-test/exact-belief`, Lean value | built | the provisional 9/10 instrument |
+| `channel` | V-LEAN-107 | `selection-feasibility/channel` | `selection-feasibility-test/exact-belief`, Lean value | built |  |
+| `belief` | V-LEAN-107 | `selection-feasibility/belief` | `selection-feasibility-test/exact-belief`, Lean value | built |  |
+| `chance` | V-LEAN-107 | `selection-feasibility/chance` | `selection-feasibility-test/exact-belief`, Lean value | built | a useful part counts as fully as all of it; fresh 2/3, one failure 2/11, two 2/83 |
+| `order` (theorem) | V-LEAN-107 | `selection-feasibility/belief` | `selection-feasibility-test/exact-belief`, law on fixtures | built |  |
+| `nowhere` | V-LEAN-107 | `selection-feasibility/nowhere` | `selection-feasibility-test/weight-comparisons`, hand-worked value | built | 0.3, provisional; the record gives the weights at which two comparisons turn |
+| `preference` | V-LEAN-107 | `selection-feasibility/preference` | `selection-feasibility-test/score-table`, Lean value | built | weights 11, 7, 1, 0.3, 3 |
+| `stop` | V-LEAN-107 | `mission-record/stop-score` | `selection-feasibility-test/score-table`, Lean value | built | log(223/30) |
+| `failedAny` (theorem) | V-LEAN-107 | `mission-classes/evaluate` | `selection-feasibility-test/score-table`, law on fixtures<br>`selection-feasibility-test/failed-alone`, law on fixtures | built |  |
+
+### `SelectionFeasibilityTrail.lean`
+
+| Lean | Verified by | Clojure | Test | State | Note |
+|---|---|---|---|---|---|
+| `Attempt` | V-LEAN-107 | `selection-feasibility/observation` | `selection-feasibility-test/first-key-and-distinct-reports`, hand-worked value | built | row and work revision; or row, worker and receipt |
+| `observation` | V-LEAN-107 | `selection-feasibility/observation` | `selection-feasibility-test/first-result-only`, hand-worked value<br>`selection-feasibility-test/malformed-trail`, hand-worked value | built | an entry the Lean type cannot hold is refused by reason, mission and place |
+| `scan` | V-LEAN-107 | `selection-feasibility/scan` | `selection-feasibility-test/first-result-only`, hand-worked value<br>`selection-feasibility-test/first-key-and-distinct-reports`, hand-worked value | built | the first result of a key counts |
+| `readings` | V-LEAN-107 | `selection-feasibility/readings` | `selection-feasibility-test/first-result-only`, hand-worked value | built |  |
+| `read` | V-LEAN-107 | `selection-feasibility/belief` | `selection-feasibility-test/exact-belief`, Lean value | built | no function of its own |
+| `fromSave` | V-LEAN-107 | `selection-feasibility/from-save` | `selection-feasibility-test/first-result-only`, Lean value<br>`selection-feasibility-test/next-choice`, Lean value | built |  |
+| `silent`, `returned`, `duplicate` (theorem) | V-LEAN-107 | `selection-feasibility/scan` | `selection-feasibility-test/first-result-only`, law on fixtures | built |  |
+
+### `SelectionFeasibility.lean` and `SelectionFeasibilityClicks.lean`, examples (V-LEAN-107)
+
+- `failedAgain`, `reportAgain`: `next-click-after-result` whole_click_test; the only mission, after one failure: the next click stops.
+- `Clicks.first`, `failedFirst`, `afterFailure`, `afterOperator`: `next-choice` selection_feasibility_test; the peer is chosen.
+- `Clicks.OpenRow.histories`, `values`, `again`: `operator-left` selection_feasibility_test and `open-row` whole_click_test; 2/3, 18/19, 2/3, 2/11, then stop.
+- The rows of `WholeClickDelivered` and `WholeClickUnnamed`, which now carry the chance, are in claude-78's section and still cite the older text.
 
 ## Layers 2 and 3 on a mission, and the whole click (claude-78)
 

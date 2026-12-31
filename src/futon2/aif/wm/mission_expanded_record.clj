@@ -33,11 +33,18 @@
   "SelectionExpandedExplanation.Alternative, alternative and components.
    Use SelectionExplanation.readValue and the same risk and novelty split.
    Keep the named score error separately from a missing reading."
-  [menu {:keys [pair pick g score-refusal] :as row}]
+  [menu preference {:keys [pair pick g score-refusal label chance] :as row}]
   (let [[risk novelty] (record/components row)]
     {:pair pair :link (nth (:kinds menu) (dec pick))
+     :chance chance :key label :preference preference
      :reading (record/read-value row) :risk risk :novelty novelty
      :g (if score-refusal [:error score-refusal] g)}))
+
+(defn recompute
+  "SelectionExpandedExplanation.Alternative.recompute."
+  [{:keys [key chance preference]}]
+  (let [{:keys [g score-refusal]} (lump/evaluate preference key chance)]
+    (if score-refusal [:error score-refusal] g)))
 
 (defn reached
   "SelectionExpandedExplanation.reached. Only the budget can prevent
@@ -101,7 +108,7 @@
    precede the separate class trial and observation diagnostics."
   [menu inputs result stop]
   (let [rows (when (reached result) (mapv #(structural menu %) (range (count (:policies menu)))))
-        alternatives (when (reached result) (mapv #(alternative menu %) (:rows result)))]
+        alternatives (when (reached result) (mapv #(alternative menu (:preference inputs) %) (:rows result)))]
     {:ref (get-in inputs [:pub :ref]) :account (:account menu)
      :counts (record/counts menu) :support (record/supports menu) :profiles (record/groups menu)
      :rows rows :alternatives alternatives :stop-g stop :comparison (compare result)
@@ -221,6 +228,16 @@
                                classes totals))))
            (nil? (:comparison actual))))))
 
+(defn- recomputes?
+  "Alternative.recompute. Reuse the score for identical inputs, as in
+   SelectionLumped.sameScore, and check every member against it."
+  [alternatives tolerance]
+  (let [groups (group-by (juxt :key :chance :preference) alternatives)]
+    (every? (fn [members]
+              (let [score (recompute (first members))]
+                (every? #(record/score-match? (:g %) score tolerance) members)))
+            (vals groups))))
+
 (defn- field-match?
   "SelectionExpandedExplanation.Valid. Match list presence as well as
    contents. Scores in the ranking use the same interval rule as G."
@@ -228,7 +245,8 @@
   (and (contains? actual field)
        (let [a (get actual field) b (get expected field)]
          (case field
-           :alternatives (record/rows-match? a b tolerance)
+           :alternatives (and (record/rows-match? a b tolerance)
+                              (recomputes? a tolerance))
            :comparison (record/comparison-match? a b tolerance)
            :ranking (record/ranking-match? a b tolerance)
            :stop-g (record/meets? a b tolerance)
