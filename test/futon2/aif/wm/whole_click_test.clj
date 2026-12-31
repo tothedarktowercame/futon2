@@ -1017,7 +1017,7 @@
     (let [changed (assoc-in fitted [:mission :rows 0 :hole :place :reading :content-sha256] "old")
           latest (assoc i :saved {"a" changed} :conditions {"a" local/judged-list})]
       (is (= :already-saved (whole/start-issue latest "a")))
-      (is (= changed (:before (whole/decide latest)))))))
+      (is (= fitted (:before (whole/decide latest)))))))
 
 (deftest shared
   ;; selectedFact, sameClick and shared. The callbacks may only receive a.
@@ -1259,3 +1259,133 @@
     (is (= [action :stop] (lifecycle/actions local/view waiting)))
     (is (= [["initial" [[:waiting "other"]]] ["other" [:not-better]]]
            (:reasons (whole/plan waiting local/view []))))))
+
+(defn- revised-click-input [store]
+  ;; Changed.input₂. The passage is the same, with a new pin and receipt.
+  (let [pin2 (assoc pin :sha256 "hash-2")
+        reading2 {:source pin2 :content-sha256 "hash-2" :receipt "receipt-2"}
+        raw2 (-> raw (assoc-in [:pub :sources 0 1] pin2)
+                 (assoc-in [:roster 1 :pin] pin2))]
+    (assoc input :raw raw2 :saved store
+           :text {"a" reading2 "b" reading}
+           :view {"a" (assoc local/view :text-hash "hash-2") "b" local/view})))
+
+(deftest changed-text
+  ;; Changed.refusedFirst, revisedStart, revisedFit, revisedTyping,
+  ;; secondClick. The typing and claim beliefs are separate (V-LEAN-104 §9).
+  (let [first-run (whole/click input (fn [s _ _]
+                                       (if (empty? (:trail s))
+                                         [:fit [[(pattern-for "a") q local/negative-fit]]]
+                                         :nothing)))
+        first-trace (get-in first-run [:record :trace])
+        store (round-trip (:store first-run))
+        old (get store "a")
+        i (revised-click-input store)
+        reading2 ((:text i) "a")
+        new-view ((:view i) "a")
+        new-pattern (assoc (pattern-for "a") :reading reading2)
+        revised (assoc-in old [:mission :rows 0 :hole :place] {:reading reading2 :span [0 0]})
+        reply (fn [_ _ action]
+                (case (first action)
+                  :fit-row [:fit [[new-pattern q lifecycle/fit-yes]]]
+                  :type-hole (assoc v1 1 new-pattern)
+                  :attempt-fill v2))
+        second-run (whole/click i reply)
+        trace (get-in second-run [:record :trace])
+        moves (:moves trace)
+        states (into [revised] (map :after moves))
+        stale (assoc-in trace [:moves 0 :before] old)]
+    (is (= (repeat 4 local/fitting) (map :action (:moves first-trace))))
+    (is (= [:length-reached 4] (:ending first-trace)))
+    (is (= [1/2 1/2 1/2 1/2 1/2] (mapv #(lifecycle/typing-belief % "initial")
+                                           (into [fresh] (map :after (:moves first-trace))))))
+    (is (= ["name-v1"] (lifecycle/refused "initial" "hash" old)))
+    (is (= [] (lifecycle/answered "initial" "hash-2" revised)))
+    (is (= revised (:before (whole/decide i)) (:before (first moves))))
+    (is (= [local/fitting local/typing local/fill] (mapv :action moves)))
+    (is (= [1/2 1/2 9/10 9/10] (mapv #(lifecycle/typing-belief % "initial") states)))
+    (is (= [1/2 1/2 1/2 9/10] (mapv #(lifecycle/prior % local/fill) states)))
+    (is (= :delivered (:ending trace)))
+    (is (= (:last trace) (get-in second-run [:store "a"])))
+    (is (:valid? (whole/check input first-run)))
+    (is (:valid? (whole/check i second-run)))
+    (is (:valid? (whole/check-trace 4 revised new-view trace)))
+    (is (not (:valid? (whole/check-trace 4 revised new-view stale))))
+    (is (not (:valid? (whole/check i (assoc-in second-run [:record :trace] stale)))))))
+
+(deftest keep-statement
+  ;; Changed.keepStatement. The old typed checkpoint takes just one move.
+  (let [checkpoint (whole/click input replies 2)
+        store (round-trip (:store checkpoint))
+        i (revised-click-input store)
+        result (whole/click i replies)
+        trace (get-in result [:record :trace])]
+    (is (= typed (get store "a") (:before (first (:moves trace)))))
+    (is (= [local/fill] (mapv :action (:moves trace))))
+    (is (= :delivered (:ending trace)))
+    (is (= filled (get-in result [:store "a"])))
+    (is (= 9/10 (lifecycle/typing-belief (:last trace) "initial")))
+    (is (:valid? (whole/check i result)))
+    (is (:valid? (whole/check-trace 4 typed ((:view i) "a") trace)))))
+
+(deftest refreshed-store-boundary
+  ;; noSaveOnMissing, closeStore, storeAt and delivered_next. An already
+  ;; delivered save is excluded by ready, so test its bare handoff first.
+  (let [saved (assoc-in fresh [:mission :stated] #{"a"})
+        i (revised-click-input {"a" saved})
+        row (get-in i [:raw :roster 1])
+        view ((:view i) "a")
+        handoff (whole/row-to-start row ((:text i) "a") (:saved i) "a")
+        selection (assoc handoff :row row :action :done :view view :patterns []
+                         :decision (whole/plan (:before handoff) view []))
+        record (whole/complete selection replies)
+        store (whole/store-at (:saved i) record 4)
+        last-state (get-in record [:trace :last])]
+    (is (= :delivered (get-in record [:trace :ending])))
+    (is (= [] (get-in record [:trace :moves])))
+    (is (= ((:text i) "a") (get-in last-state [:mission :rows 0 :hole :place :reading])))
+    (is (= (pr-str (:saved i)) (pr-str store)))
+    (is (= "b" (get-in (whole/click (assoc i :saved store) (constantly :nothing) 1) [:record :id])))
+    (is (:valid? (whole/check-trace 4 last-state ((:view i) "a") (:trace record)))))
+  (let [other (-> (get-in fresh [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc-in [:hole :resolver] {:kind :operator}))
+        saved (-> fresh (assoc-in [:mission :rows] [other])
+                  (assoc-in [:mission :want-of] {"other" #{"a"}}))
+        i (revised-click-input {"a" saved})
+        result (whole/click i replies)
+        trace (get-in result [:record :trace])]
+    (is (= [] (:moves trace)))
+    (is (= [:returned [["other" [:operator]]]] (:ending trace)))
+    (is (= ((:text i) "a") (get-in trace [:last :mission :rows 0 :hole :place :reading])))
+    (is (= (lifecycle/save-return (:last trace) [["other" [:operator]]]) (get-in result [:store "a"])))
+    (is (:valid? (whole/check i result))))
+  (let [i (revised-click-input {})
+        new-pattern (assoc (pattern-for "a") :reading ((:text i) "a"))
+        new-fit (whole/click i (constantly [:fit [[new-pattern q lifecycle/fit-yes]]]) 1)
+        other (assoc-in (get-in fresh [:mission :rows 0]) [:hole :id] "other")
+        saved (-> (get-in new-fit [:store "a"]) (update-in [:mission :rows] conj other)
+                  (assoc-in [:mission :want-of "other"] #{:other}))
+        resume (assoc i :saved {"a" saved})
+        result (whole/click resume replies)
+        trace (get-in result [:record :trace])]
+    (is (= [:missing-pattern "initial" (:pattern new-pattern)] (:ending trace)))
+    (is (= [] (:moves trace)))
+    (is (= ((:text i) "a") (get-in trace [:last :mission :rows 1 :hole :place :reading])))
+    (is (= (pr-str (:saved resume)) (pr-str (:store result))))
+    (is (:valid? (whole/check resume result)))
+    (is (:valid? (whole/check-trace 4 (:last trace) ((:view i) "a") trace)))))
+
+(deftest old-list-goal
+  ;; WholeClickStartingFact.oldList (goal only) and alreadySaved.
+  (let [saved (:saved (lifecycle/resume x nil nil local/judged-list))
+        i (assoc (revised-click-input {"a" saved}) :conditions {"a" local/judged-list})
+        result (whole/click i (constantly :nothing) 1)
+        trace (get-in result [:record :trace])
+        resumed (:before (first (:moves trace)))]
+    (is (= :already-saved (:list-issue trace)))
+    (is (= {"initial" #{0 1}} (get-in resumed [:mission :want-of])))
+    (is (= (:trail saved) (:trail resumed)))
+    (is (= ((:text i) "a") (get-in resumed [:mission :rows 0 :hole :place :reading])))
+    (is (:valid? (whole/check i 1 result)))
+    (is (:valid? (whole/check-trace 1 resumed ((:view i) "a") trace :already-saved)))))

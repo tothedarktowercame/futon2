@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.plan-typing-choice-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.transcendental :as real]
@@ -933,3 +934,60 @@
       (is (choice/check-list model bad))
       (is (false? (choice/bound-to model bad)))
       (is (false? (choice/check v s 3 bad))))))
+
+(defn- named-initial-mass [held {:keys [start finish partial adequacy]}]
+  ;; SituatedSmallState.withDraw, q₀ at the held set.
+  (if (and (= held start finish) (= observation/partial-start partial))
+    (get (into {} (#'choice/draw partial)) adequacy 0)
+    0))
+
+(defn- named-likelihood [state [outcome verdict]]
+  ;; SituatedTypingChoice.likelihood on the lifted state. The provisional
+  ;; reader always says fits when a fit or review is due.
+  (let [readers {:fit (constantly {:fits 1}) :review (constantly {:fits 1})}]
+    (* (observation/situated-open-a readers state outcome)
+       (get (choice/adequacy (#'choice/lift state)) verdict 0))))
+
+(deftest indexed-names
+  (let [two (-> mixed-menu (assoc :trail []) (update-in [:mission :rows] (comp vec reverse)))]
+    (doseq [[v s] [[ex/view ex/fresh] [view two] [view (assoc-in two [:mission :stated] #{0})]]]
+      (let [model (choice/mission-model v s 3)
+            result (choice/choose-mission v s 3)
+            {:keys [state-names observation-names]} result
+            step (get-in result [:record :step 0])
+            held (click/finish s)
+            prices (first (:C step))
+            received (get observation-names (:obs step))]
+        (is (= (:states result) (count state-names)))
+        (is (= (:outcomes result) (count observation-names)))
+        (is (= (:states model) state-names))
+        (is (= (:observations model) observation-names))
+        (is (= [{:start held :finish held :partial observation/partial-start :adequacy false}]
+               (keep-indexed (fn [i state] (when (= 1 (get (:D step) i)) state)) state-names)))
+        (is (= (choice/initial s) received (first observation-names)))
+        (is (= (:D model) (:D step) (mapv (partial named-initial-mass held) state-names)))
+        (is (= (:A model) (:A step)
+               (mapv (fn [state] (mapv (partial named-likelihood state) observation-names)) state-names)))
+        (is (= (first (:C model)) prices))
+        (doseq [[price [outcome _]] (map vector prices observation-names)
+                :when (= price (apply max prices))]
+          (is (every? (first (:snapshot outcome)) (choice/wanted s))))
+        (is (every? #(contains? (:entries result) %)
+                    (mapcat #(get-in % [:partial :squares]) state-names)))
+        (is (= result (edn/read-string (pr-str result))))
+        (is (choice/check v s 3 (edn/read-string (pr-str result)))))))
+  (doseq [result [(choice/choose single) (choice/choose-two single)]]
+    (is (not-any? #(contains? result %) [:state-names :observation-names]))))
+
+(deftest replay-names
+  (let [result (choice/choose-mission ex/view ex/fresh 2)
+        model (choice/mission-model ex/view ex/fresh 2)]
+    (doseq [bad [(dissoc result :state-names) (dissoc result :observation-names)
+                 (update result :state-names (comp vec reverse))
+                 (update result :observation-names (comp vec reverse))
+                 (update-in result [:state-names 0 :adequacy] not)
+                 (assoc result :state-names (:observation-names result)
+                               :observation-names (:state-names result))]]
+      ;; checkList is only about plans, even when the names are forged.
+      (is (choice/check-list model bad))
+      (is (false? (choice/check ex/view ex/fresh 2 bad))))))
