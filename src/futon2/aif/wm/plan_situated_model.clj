@@ -98,18 +98,13 @@
 (defn- square-prediction [q]
   (fn [partial start] (q (:squares partial) start)))
 
-(defn closed-states
-  "Least ClosedTrial.Closed initial/step support, in discovery order.
-  Every hidden assignment has positive initial mass and transitions preserve
-  it. Close the other three coordinates once and expand the hidden bits
-  only after checking capacity. All moves count, including masked policies.
-  The supplied q is evaluated afresh for this catalogue, never across pins.
-  A phase-sensitive :end-prediction receives the complete partial build."
-  [{:keys [facts squares sigma0 q end-prediction capacity]}]
+(defn visible-states
+  "Close the start, finish and partial build in discovery order. Every
+   move counts, including those in policies with zero habit weight."
+  [{:keys [facts squares sigma0 q end-prediction]}]
   (let [q (or end-prediction (square-prediction q))
         initial (finish-row q facts plan/partial-start sigma0)
-        actions (moves squares)
-        bits (power-of-two (count squares))]
+        actions (moves squares)]
     (if (= :refused (:status initial))
       initial
       (let [seeds (mapv #(hash-map :start sigma0 :finish % :partial plan/partial-start)
@@ -120,14 +115,21 @@
               (= :refused (:status support)) support
               (< i (count queue))
               (recur (extend-support q facts actions support (queue i)) (inc i))
-              :else
-              (let [n (*' bits (count queue))]
-                (if (> n capacity)
-                  (assoc (space-counts facts squares)
-                         :status :refused :reason :state-space-too-large :retained-states n)
-                  (let [hidden (hidden-assignments (keys squares))]
-                    (vec (for [state queue assignment hidden]
-                           (assoc state :hidden assignment)))))))))))))
+              :else queue)))))))
+
+(defn closed-states
+  "Least ClosedTrial.Closed initial/step support. Expand all fixed hidden
+   assignments only after checking the retained capacity."
+  [{:keys [facts squares capacity] :as input}]
+  (let [queue (visible-states input)
+        n (*' (power-of-two (count squares)) (count queue))]
+    (cond
+      (= :refused (:status queue)) queue
+      (> n capacity) (assoc (space-counts facts squares)
+                            :status :refused :reason :state-space-too-large :retained-states n)
+      :else (let [hidden (hidden-assignments (keys squares))]
+              (vec (for [state queue assignment hidden]
+                     (assoc state :hidden assignment)))))))
 
 (defn- likelihood [states outcomes readers]
   ;; Each snapshot has exactly one block of verdict pairs.
@@ -148,28 +150,32 @@
     (mapv #(rows [(:start %) (:partial %)]) states)))
 
 (defn transitions
-  "SituatedBuildKernel. Use the same partial-build prediction as closure."
-  [states actions q facts]
-  ;; Independently check Closed.step when indexing positive destinations.
-  (let [index (zipmap states (range))
-        zero-row (vec (repeat (count states) 0))]
-    (reduce (fn [matrices move]
-              (let [rows (reduce (fn [rows source]
-                                   (let [edges (destinations q facts source move)]
-                                     (cond
-                                       (= :refused (:status edges)) (reduced edges)
-                                       (some #(not (contains? index (first %))) edges)
-                                       (reduced {:status :refused :reason :not-closed
-                                                 :clause :step :source source :move move})
-                                       :else
-                                       (conj rows (reduce (fn [row [target mass]]
-                                                            (assoc row (index target) mass))
-                                                          zero-row edges)))))
-                                 [] states)]
-                (if (= :refused (:status rows))
-                  (reduced rows)
-                  (conj matrices rows))))
-            [] actions)))
+  "SituatedBuildKernel. Use the same partial-build prediction as closure.
+   A destination law can distribute an edge over new hidden values."
+  ([states actions q facts]
+   (transitions states actions q facts vector))
+  ([states actions q facts expand]
+   ;; Independently check Closed.step when indexing positive destinations.
+   (let [index (zipmap states (range))
+         zero-row (vec (repeat (count states) 0))]
+     (reduce (fn [matrices move]
+               (let [rows (reduce (fn [rows source]
+                                    (let [visible (destinations q facts source move)
+                                          edges (when-not (:status visible) (mapcat expand visible))]
+                                      (cond
+                                        (= :refused (:status visible)) (reduced visible)
+                                        (some #(not (contains? index (first %))) edges)
+                                        (reduced {:status :refused :reason :not-closed
+                                                  :clause :step :source source :move move})
+                                        :else
+                                        (conj rows (reduce (fn [row [target mass]]
+                                                             (assoc row (index target) mass))
+                                                           zero-row edges)))))
+                                  [] states)]
+                 (if (= :refused (:status rows))
+                   (reduced rows)
+                   (conj matrices rows))))
+             [] actions))))
 
 (defn- initial-mass [sigma0 prediction hidden-mass state]
   (if (and (= sigma0 (:start state)) (= plan/partial-start (:partial state)))

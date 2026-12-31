@@ -319,24 +319,46 @@
 (defn- supported [model]
   (mapv first (filter #(pos? (second %)) (map vector (:plans model) (get-in model [:E :weights])))))
 
+(defn- rollout-readings [model]
+  ;; SituatedSmallState.rows. Include the initial law and every depth of
+  ;; every policy, also the ones with no habit weight. Absent rows have mass 0.
+  (belief/with-rollouts model true
+    (fn []
+      (vec (for [policy (get-in model [:E :policies])
+                 n (range (inc (:horizon model)))
+                 :let [law (belief/rollout-state model policy n)]]
+             [(belief/predicted-outcomes model law)
+              (reduce (fn [m [row mass]]
+                        (if (zero? mass) m (update m row (fnil + 0) mass)))
+                      {} (map vector (:A model) law))])))))
+
+(defn- compare-models [full small]
+  (doseq [k [:observations :actions :C :E :plans :price :retained-mass :horizon :beta-prior]]
+    (is (= (k full) (k small)) (str k)))
+  (is (= (set (:A full)) (set (:A small))))
+  (is (= (rollout-readings full) (rollout-readings small)))
+  (is (= 1 (reduce + (:D small))))
+  (is (every? #(= 1 (reduce + %)) (concat (:A small) (mapcat identity (:B small)) (:C small))))
+  (is (every? #(= #{:start :finish :partial :adequacy} (set (keys %))) (:states small)))
+  (doseq [[visible states] (group-by #(dissoc % :adequacy) (:states small))]
+    (is (= (if (nil? (get-in visible [:partial :last])) [false] [false true])
+           (mapv :adequacy states)))))
+
 (deftest saved-trial-agrees
-  ;; Example.agrees and Provisional.independent. Compare the entire
-  ;; retained trial, including the policy weights and hidden assignments.
+  ;; Example.agrees with a supplied forecast. The example still has the
+  ;; independent full hidden law. The mission uses the one-bit reduction.
   (let [model (choice/mission-model view saved prediction 3)
         example (choice/model (assoc forecast-input :prior choice/uniform))
         starting (filter #(pos? (second %)) (map vector (:states model) (:D model)))]
     (is (= #{0 1} (choice/wanted saved)))
-    (is (= [272 19 27] (mapv count [(:states model) (:observations model) (:plans model)])))
-    (doseq [k [:states :observations :actions :A :B :C :D :E :horizon :beta-prior]]
-      (is (= (k example) (k model)) (str k)))
+    (is (= [272 19 27] (mapv count [(:states example) (:observations example) (:plans example)])))
+    (is (= [21 19 27] (mapv count [(:states model) (:observations model) (:plans model)])))
+    (compare-models example model)
     (is (= 1 (:beta-prior model)))
     (is (= {0 24 1 3} (frequencies (get-in model [:E :weights]))))
     (is (= #{hand3 (add3 0) (add3 1)} (set (supported model))))
-    (is (= 16 (count starting)))
-    (is (= #{1/16} (set (map second starting))))
-    (is (= 16 (count (set (map #(select-keys (first %) [:hidden :adequacy]) starting)))))
-    (is (= 1 (reduce + (:D model))))
-    (is (every? #(= 1 (reduce + %)) (concat (:A model) (mapcat identity (:B model)) (:C model))))))
+    (is (= [[{:start #{} :finish #{} :partial observation/partial-start :adequacy false} 1]]
+           starting))))
 
 (deftest partial-start
   ;; Example.partialStart, startsAt, firstReading and turnZero.
@@ -355,6 +377,8 @@
     (is (choice/check one partial 3 result))
     (is (false? (choice/check one partial 3 (assoc result :selected [:hand-over]))))
     (is (false? (choice/check one partial 3 (assoc-in result [:record :step 0 :F 0 :value] 1))))
+    (is (false? (choice/check one partial 3 (assoc-in result [:plans 0 :full-g :lo] 0))))
+    (is (false? (choice/check one partial 3 (assoc-in result [:record :step 0 :D 0] 0))))
     (is (false? (choice/check one (assoc-in partial [:mission :stated] #{0}) 3 result)))))
 
 (deftest wants-and-held-facts
@@ -422,6 +446,11 @@
   (is (= {:refusal :invalid-horizon} (choice/choose-mission view saved 1)))
   (is (= {:refusal :unexpected-catalogue}
          (choice/choose-mission (assoc view :catalogue [fixture/pattern]) saved 3)))
+  (doseq [key [:reader :prior]]
+    (let [supplied (assoc view key (get input key))]
+      (is (= {:refusal :unexpected-hidden-settings}
+             (choice/mission-model supplied saved 3)
+             (choice/choose-mission supplied saved 3)))))
   ;; EndPrediction is a law on the mission's facts for every build and start.
   (let [one view]
     (doseq [q [(fn [_ _] {#{:elsewhere} 1}) (fn [_ start] {start 1/2})
@@ -722,12 +751,59 @@
     (is (false? (choice/check fit-view (assoc-in one [:mission :rows 0 :belief] 1/10) 3 result)))
     (is (false? (choice/check fit-view one 3 (assoc-in result [:entries 0 :yield] #{0}))))))
 
+(defn- control-model [v s horizon builder]
+  ;; Build the comparison with the same catalogue, forecast and constructor.
+  (let [entries (#'choice/mission-entries v s)
+        q (choice/forecast v s entries)
+        args {:text (:text v) :catalogue entries :mission (:mission s)
+              :trail (click/judgments (:trail s)) :wanted (choice/wanted s)
+              :reader choice/reader :prior choice/uniform}]
+    (#'choice/build-model args :kept horizon (constantly {:prediction q}) builder)))
+
+(def equal-then
+  {:mission (assoc fixture/mission :want-of {"initial" #{0}})
+   :trail (mapv fitted-note [fixture/pattern fixture/alt])})
+
 (deftest no-requests
-  ;; Compare every field of the retained model to the original trial
-  ;; builder with the same catalogue, uniform prior and hand-over law.
-  (let [catalogue (:catalogue forecast-input)
-        original (assoc forecast-input :mission (:mission saved) :prior choice/uniform)
-        expected (#'choice/build-model original :kept 3
-                  (constantly {:prediction (choice/forecast view saved catalogue)}))]
-    (is (= #{} (choice/requests view saved)))
-    (is (= expected (choice/mission-model view saved 3)))))
+  ;; trialCases, agrees, sameTies and sameChoice. The request-only case
+  ;; exercises the expanded branch. Compare the entire winning set.
+  (is (= #{} (choice/requests view saved)))
+  (doseq [[v s expected] [[fit-view (assoc mixed-menu :mission fixture/mission) [:add-square 0]]
+                           [view equal-then #{[:add-square 0] [:add-square 1]}]
+                           [view (assoc mixed-menu :trail []) #{[:add-square 0] [:add-square 1]}]
+                           [view fresh-request [:add-square 0]]
+                           [view (mixed 9/10) [:hand-over]]]]
+    (let [full (control-model v s 3 #'choice/full-state)
+          small (choice/mission-model v s 3)
+          old (#'choice/decide full)
+          result (choice/choose-mission v s 3)]
+      (compare-models full small)
+      (is (= expected (:selected old) (:selected result)))
+      (is (= :valid (get-in old [:certificate :run]) (get-in result [:certificate :run])))
+      (is (choice/check v s 3 result)))))
+
+(deftest run-three
+  ;; Example.runThree and counts. The Lean counts a separate graph. These
+  ;; counts are taken from the states closed by each actual constructor.
+  (let [full (control-model view equal-then 3 #'choice/full-state)
+        small (choice/mission-model view equal-then 3)]
+    (is (= [304 23 27] (mapv count [(:states full) (:states small) (:plans small)])))
+    (is (= #{0} (choice/wanted equal-then)))
+    (is (= [#{2} #{2}] (mapv :yield (:entries (choice/choose-mission view equal-then 3)))))
+    (is (= 19 (count (set (map #(dissoc % :adequacy) (:states small))))))
+    (is (= 4 (count (filter :adequacy (:states small)))))))
+
+(deftest differs
+  ;; wrong, firstReading and differs. Only the test supplies another draw.
+  (let [law (fn [partial] (if (:last partial) [[false 1/10] [true 9/10]] [[false 1]]))
+        wrong (control-model view equal-then 3
+                             (fn [closure moves _] (#'choice/with-draw closure moves law)))
+        full (control-model view equal-then 3 #'choice/full-state)
+        small (choice/mission-model view equal-then 3)
+        adequate (fn [m]
+                   (let [outcomes (belief/predicted-outcomes m [0 0 0] 1)]
+                     (reduce + (for [[[_ verdict] p] (map vector (:observations m) outcomes)
+                                     :when (= :adequate verdict)] p))))]
+    (is (= 1/2 (adequate full) (adequate small)))
+    (is (= 41/50 (adequate wrong)))
+    (is (= 19/30 (choice/adequate 2/3)))))

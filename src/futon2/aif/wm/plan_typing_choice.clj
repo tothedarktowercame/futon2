@@ -7,6 +7,9 @@
    belief 1/10 loses to stop and contributes nothing.
    Mission entries come from offered notes and requests, with no supplied
    catalogue. A request stands for finding, typing and filling its goal.
+   SituatedSmallState.sameChoice is for the initial reading only. A click
+   plans afresh at each move. After an adequate reading, repeating the
+   square predicts 41/50 in the full model and 1/2 with a fresh draw.
    The older Forecast examples use a marginal chance for a singleton.
    trialStrict compares the trial's own expected free energy over all three
    steps, for the example's two typings at the prior. typingG and handScore
@@ -68,23 +71,12 @@
             (vec (for [m maps, bit [false true]] (assoc m i bit))))
           [{}] ids))
 
-(defn- states
-  "Example.mass and ClosedTrial.Closed. Close the build under every move,
-   including masked ones. Hidden bits stay fixed. Retain all adequacy
-   assignments and precisely the fit assignments with positive mass.
-   A refusal to close, as for a prediction that is not a law on the
-   supplied facts, is returned as it is."
-  [facts squares start prior prediction]
-  (let [;; Closure asks for the initial finish via the same port as B.
-        ;; startsAt fixes that seed independently of the supplied kernel.
-        seed-or-step (fn [partial facts]
-                       (if (= observation/partial-start partial)
-                         (stay partial facts)
-                         (prediction partial facts)))
-        base (situated/closed-states {:facts facts :squares squares :sigma0 start
-                                      :end-prediction seed-or-step :capacity Long/MAX_VALUE})
-        ids (keys squares)
-        adequate (assignments ids)]
+(defn- full-states
+  "Example.mass and ClosedTrial.Closed. The worked examples retain every
+   adequacy assignment and the fit assignments with positive prior mass."
+  [{:keys [squares] :as closure} prior]
+  (let [base (situated/closed-states (assoc closure :capacity Long/MAX_VALUE))
+        adequate (assignments (keys squares))]
     (if (= :refused (:status base))
       base
       (vec (for [s base :when (pos? (prior (:hidden s)))
@@ -307,6 +299,48 @@
                    :when (pos? probability)]
                [[outcome d] probability]))))
 
+(defn- full-state [closure moves {:keys [prior reader]}]
+  (let [states (full-states closure prior)]
+    (if (= :refused (:status states))
+      states
+      {:states states :rows (mapv #(emissions reader %) states)
+       :D (mapv #(initial-mass prior %) states)
+       :B (situated/transitions states moves (:end-prediction closure) (:facts closure))})))
+
+(defn- draw
+  "SituatedSmallState.draw. Without a last square only false has mass.
+   Agreement requires the same fair 1/2 marginal as the uniform hidden
+   assignment. A 2/3 draw would give 19/30 for the first adequate reading."
+  [partial]
+  (if (nil? (:last partial))
+    [[false 1]]
+    (let [p (:adequacy step/provisional)]
+      [[false (- 1 p)] [true p]])))
+
+(defn- lift
+  "SituatedSmallState.lift. Supply the original likelihood with constant
+   bit functions. Only the last square's adequacy is read."
+  [state]
+  (assoc state :hidden (constantly false) :adequacy (constantly (:adequacy state))))
+
+(defn- with-draw
+  "SituatedSmallState.withDraw. Expand each visible destination using its
+   new partial build. Keep the two likelihood rows separate for ambiguity."
+  [closure moves draw-law]
+  (let [visible (situated/visible-states closure)
+        expand (fn [[target mass]]
+                 (for [[bit probability] (draw-law (:partial target))]
+                   [(assoc target :adequacy bit) (* mass probability)]))]
+    (if (= :refused (:status visible))
+      visible
+      (let [states (vec (mapcat #(map first (expand [% 1])) visible))]
+        {:states states :rows (mapv #(emissions reader (lift %)) states)
+         :D (mapv #(if (= observation/partial-start (:partial %)) 1 0) states)
+         :B (situated/transitions states moves (:end-prediction closure) (:facts closure) expand)}))))
+
+(defn- small [closure moves _]
+  (with-draw closure moves draw))
+
 (defn- full-price
   "SituatedTypingChoice.preference, Example.price and Forecast.price3.
    Count the full alphabet without allocating it. The product over
@@ -343,8 +377,8 @@
   "SituatedMissionTrial.model, trial and lawful on the retained alphabet.
    Provisional.habit has unit weight on each allowable plan. The initial
    state is independent of the supplied end prediction."
-  [{:keys [mission text trail catalogue wanted reader prior] :as input}
-   alphabet horizon prediction-for]
+  [{:keys [mission text trail catalogue wanted] :as input}
+   alphabet horizon prediction-for state-builder]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
         eligibility (mapv #(when-not (= :request (:kind %)) (fit/eligibility mission text trail %)) entries)
@@ -361,11 +395,16 @@
             weights (habit/build-habit indices [] horizon (partial good? entries eligibility)
                                        (zipmap plans (repeat 1)))
             {:keys [prediction probabilities]} (prediction-for squares)
-            states (states facts squares start prior prediction)]
-        (if (= :refused (:status states))
-          {:refusal [:model (:reason states)] :input (:input states)}
-          (let [rows (mapv #(emissions reader %) states)
-                outcomes (if (= :full alphabet)
+            ;; The initial finish equals the held set, independently of Q.
+            seed-or-step (fn [partial facts]
+                           (if (= observation/partial-start partial)
+                             (stay partial facts)
+                             (prediction partial facts)))
+            closure {:facts facts :squares squares :sigma0 start :end-prediction seed-or-step}
+            {:keys [states rows B D status reason] :as space} (state-builder closure moves input)]
+        (if (= :refused status)
+          {:refusal [:model reason] :input (:input space)}
+          (let [outcomes (if (= :full alphabet)
                            (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
                            (vec (distinct (mapcat keys rows))))
                 ;; Every full price is the kept price times retained.
@@ -375,7 +414,7 @@
                 c (mapv #(/ % retained) prices)]
             {:states states :observations outcomes :actions moves
              :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
-             :B (situated/transitions states moves prediction facts) :D (mapv #(initial-mass prior %) states)
+             :B B :D D
              :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
              :E {:policies (generic/enumerate-policies moves horizon) :weights (mapv weights plans)}
              :plans plans :chances probabilities :eligibility eligibility
@@ -396,7 +435,8 @@
                     (let [probabilities (chances mission squares prior reader)]
                       {:prediction (partial example-forecast squares probabilities)
                        :probabilities probabilities})
-                    {:prediction stay})))))
+                    {:prediction stay}))
+                full-state)))
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded. Both kinds share
@@ -404,6 +444,7 @@
   [view saved horizon prediction]
   (cond
     (contains? view :catalogue) {:refusal :unexpected-catalogue}
+    (or (contains? view :reader) (contains? view :prior)) {:refusal :unexpected-hidden-settings}
     (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
     :else
     (let [entries (mission-entries view saved)
@@ -414,12 +455,12 @@
         :else
         {:entries (entry-names entries)
          :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
-                              :trail (click/judgments (:trail saved)) :wanted (wanted saved)
-                              :reader reader :prior uniform}
-                             :kept horizon (constantly {:prediction q}))}))))
+                              :trail (click/judgments (:trail saved)) :wanted (wanted saved)}
+                             :kept horizon (constantly {:prediction q}) small)}))))
 
 (defn mission-model
-  "SituatedFitRow.trial. The four-argument form supplies Q for trial controls."
+  "SituatedSmallState.trialCases. Only the initial decision is supported.
+   The four-argument form supplies Q for trial controls."
   ([view saved horizon]
    (mission-model view saved :forecast horizon))
   ([view saved prediction horizon]
@@ -533,8 +574,8 @@
   (example-choice input two-moves))
 
 (defn choose-mission
-  "SituatedMissionTrial.trial, supported, handOnly and turnZero.
-   Score the saved mission with its own hand-over forecast."
+  "SituatedSmallState.agrees and sameTies. Score the saved mission at
+   turn zero with its own hand-over forecast and the provisional reader."
   [view saved horizon]
   (let [{:keys [model entries] :as trial} (mission-trial view saved horizon :forecast)]
     (if-not model
