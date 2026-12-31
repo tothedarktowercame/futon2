@@ -850,8 +850,9 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `SelectionMissionEvidence.singlePending` | `click-steps/steps`, step 2 says what supplied a report | `click-steps-test/typing-and-record-give-the-same-update` |
 | `SelectionRunRecord.RunRecord` | `click-steps/steps`, `click-steps/page` | `click-steps-test/lean-examples`, `click-steps-test/endings`: the two example runs, and every ending has a page |
 | `SelectionRunRecord.Valid` | `click-entry/click!` checks layer 1's record before any seat is asked | `click-entry-test/an-altered-layer-1-record-stops-before-any-seat` |
-| `LifecycleClick.click`, repeated on one mission (**the repetition is queue entry 17, not yet verified**) | `click-entry/click!` | `click-entry-test/accepted-and-resumed-from-disk`: the store equals the same verdicts given one click at a time; layer 1 chooses once |
+| `WholeClick.drive` and `WholeClick.replay`, one mission worked to an ending (mathlib4 `ecd1c2a3d7`, V-LEAN-70), without the view: patterns in hand are not carried from move to move until entry 6c2 | `click-entry/click!` | `click-entry-test/accepted-and-resumed-from-disk`: the store equals the same verdicts given one click at a time; layer 1 chooses once |
 | `LifecycleClick.refusedTyping` | `click-entry/click!` | `click-entry-test/rejected-fit-is-named-next-time`: one rejected entry, the row still untyped |
+| `WholeClick.Ending`, `WholeClick.bounded` | `click-entry/click!`: `:delivered`, `:stop`, `:planned-length`; every other ending is outside the Lean and says so or names the refusal | `click-entry-test/a-stop-is-the-return-to-the-operator`: stopped only with moves left; at the length the run ended there |
 | `LifecycleClick.run_failed_fill` | `click-entry/click!` | `click-entry-test/failed-fill-repeats-to-the-planned-length`: 1/10, 1/82, 1/6562 at lengths 2, 3 and 5 |
 | `LifecycleTurn.HoleObservation`, the cost | `seat-requests/fill-verdict`, from measured tokens and two provisional limits | `click-entry-test/measured-level-boundaries`, `click-entry-test/unknown-cost-preserves-the-commit-without-a-verdict` |
 

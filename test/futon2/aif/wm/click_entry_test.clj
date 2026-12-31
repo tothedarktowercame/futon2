@@ -542,7 +542,17 @@
           (let [ending (entry/click! (dissoc options :length))]
             (is (= [:stop :stop :return-to-operator 1]
                    ((juxt :kind :action :channel :moves) ending)))
-            (is (= 2 (count (posts calls))))))))))
+            (is (= 2 (count (posts calls)))))))))
+  ;; WholeClick.bounded. With no move left the run ended at its length,
+  ;; even when the next choice would be to stop.
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [choose lifecycle/choose]
+        (with-redefs [lifecycle/choose (fn [state]
+                                        (if (seq (:trail state)) {:selected :stop} (choose state)))]
+          (let [ending (entry/click! (assoc options :length 1))]
+            (is (= [:planned-length 1 1] ((juxt :kind :length :moves) ending)))
+            (is (= :stop (:action (move-file ending 1 "next.edn"))))))))))
 
 (deftest limits-are-kept-and-used
   (with-run :passing-witness
