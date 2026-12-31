@@ -22,7 +22,7 @@
            [java.time Instant]))
 
 (def provisional
-  {:length {:value 3 :reason "claude-67, 2026-12-31 15:10 UTC. A fit, a typing and one attempt."}
+  {:length whole/planned-length
    :low {:value 60000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded first tercile (57,099) of 83 measured single-seat Codex jobs, none a fill. A fill's cost adds its worker and its judge. Replace with measured fills."}
    :medium {:value 130000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded second tercile (131,475) of the same 83 jobs. Replace with measured fills."}})
 
@@ -182,9 +182,8 @@
   {:typing (lifecycle/typing-belief saved id)
    :fill (lifecycle/prior saved [:attempt-fill id])})
 
-(defn- apply-verdict! [dir phase input {:keys [before action decision row view]} verdict]
-  (vreset! phase :complete)
-  (let [after (lifecycle/apply view before action verdict)
+(defn- save-step! [dir phase input {:keys [before action decision row view]} verdict stepped]
+  (let [after (get-in stepped [:move :after])
         id (:id row)
         hole-id (second action)
         record {:kind :work :id id :action action :verdict verdict :before before :after after
@@ -206,7 +205,14 @@
           (write-edn! dir "write.edn" written)
           (if (:refusal written)
             (select-keys (assoc written :kind :refused) [:kind :refusal :file])
-            {:after after :view (lifecycle/next view before verdict) :saved (:file written)}))))))
+            {:after after :step stepped :saved (:file written)}))))))
+
+(defn- apply-verdict! [dir phase input {:keys [before decision view] :as choice} verdict]
+  (vreset! phase :complete)
+  (let [stepped (whole/step before view decision verdict)]
+    (if (:move stepped)
+      (save-step! dir phase input choice verdict stepped)
+      {:kind :no-verdict :outside-lean true :refusal (:reason stepped)})))
 
 (defn- move! [^Path dir phase input decision options limits n]
   (vreset! phase :move-directory)
@@ -232,30 +238,53 @@
                   (and action (not= :done action)) (assoc :prior (lifecycle/prior after action))))
     decision))
 
+(defn- check-run!
+  "WholeClick.replay. The entry asks seats and saves between moves, so it
+   cannot call whole/drive itself. This replays the recorded verdicts through
+   whole/drive and compares every move, choice, view and the ending. It cannot
+   tell who gave a verdict. The compared run is kept in decision.edn and moves/."
+  [dir phase length {:keys [before view]} trace ending]
+  (vreset! phase :run-check)
+  (let [checked (whole/check-trace length before view trace)]
+    (write-edn! dir "run-check.edn" checked)
+    (if (:valid? checked)
+      ending
+      (assoc ending :kind :refused :refusal :invalid-run-check :ended (:kind ending)))))
+
 (defn- work!
   "WholeClick.drive, with the seats' answers as its replies. As WholeClick.bounded
    says, a run is stopped only with moves left. At the planned length it ends there,
    whatever the next choice would be; that choice is kept in the last next.edn."
   [dir phase input first-choice options limits]
-  (let [length (get-in limits [:length :value])]
-    (loop [input input choice first-choice n 0 ending {:moves 0 :jobs []}]
+  (let [length (get-in limits [:length :value])
+        finish (partial check-run! dir phase length first-choice)]
+    (loop [input input choice first-choice n 0 ending {:moves 0 :jobs []}
+           trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)}]
       (let [{:keys [action before row decision]} choice
             ending (assoc ending :action action)]
         (cond
-          (lifecycle/delivered before) (assoc ending :kind :delivered)
-          (>= n length) (assoc ending :kind :planned-length :length length
-                              :reason (str "ended at planned length " length))
+          (lifecycle/delivered before)
+          (finish (assoc trace :ending :delivered) (assoc ending :kind :delivered))
+          (>= n length)
+          (finish (assoc trace :ending [:length-reached length])
+                  (assoc ending :kind :planned-length :length length
+                         :reason (str "ended at planned length " length)))
           (:build-error decision) (assoc ending :kind :outside-lean :reason (:build-error decision))
           (and (vector? action) (= :write-pattern (first action))) (assoc ending :kind :not-built :reason :write-pattern)
-          (= :stop action) (assoc ending :kind :stop :channel (lifecycle/channel action))
+          (= :stop action)
+          (finish (assoc trace :ending :stopped :stop-decision decision)
+                  (assoc ending :kind :stop :channel (lifecycle/channel action)))
           :else
           (let [move (move! dir phase input choice options limits (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
             (if-let [after (:after move)]
-              (let [next (next-choice! dir phase (inc n) (:view move) after)]
+              (let [{step :move view :view} (:step move)
+                    next (next-choice! dir phase (inc n) view after)]
                 (recur (assoc-in input [:saved (:id row)] after)
-                       {:row row :view (:view move) :before after :decision next :action (:selected next)}
-                       (inc n) (assoc progress :saved (:saved move))))
+                       {:row row :view view :before after :decision next :action (:selected next)}
+                       (inc n) (assoc progress :saved (:saved move))
+                       (-> trace (update :moves conj step) (update :decisions conj decision)
+                           (assoc :last after :view view))))
               (merge progress (dissoc move :jobs)))))))))
 
 (defn- check-choice!

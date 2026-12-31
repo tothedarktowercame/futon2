@@ -419,6 +419,7 @@
                   ":tension, is there a tension here between the facts under IF and HOWEVER? "
                   ":ground, do the facts under BECAUSE explain that tension? "
                   ":result, does THEN follow here from those three parts?\n"
+                  "Say :fits only if all three are true.\n"
                   ":receipt the path of your note, a string")))))
 
 (defn adequacy-request
@@ -469,7 +470,9 @@
              :judge (:agent-id exchange) :exchange exchange})))
 
 (defn read-fit-judgment
-  "Read only the fit verdict and its three joint judgments."
+  "Read only the fit verdict and its three joint judgments. LifecycleClick's
+   eligibility needs JointFit, but its saved FitNote does not hold the three
+   answers, so a positive verdict that denies one of them is refused here."
   [request reply]
   (let [response (read-reply request reply)
         {:keys [report refusal] :as checked}
@@ -482,9 +485,11 @@
       (not (map? joint)) (assoc checked :refusal :unreadable)
       :else (if-let [error (field-error joint #{:tension :ground :result})]
               (merge checked error)
-              (if (every? boolean? (vals joint))
-                (assoc checked :kind :fit-judgment)
-                (assoc checked :refusal :invalid-joint))))))
+              (cond
+                (not-every? boolean? (vals joint)) (assoc checked :refusal :invalid-joint)
+                (and (= :fits (:verdict report)) (not-every? true? (vals joint)))
+                (assoc checked :refusal :contradictory-judgment)
+                :else (assoc checked :kind :fit-judgment))))))
 
 (defn- judgment-error [fits position judgment]
   (let [{:keys [request agent-id]} (:exchange judgment)]

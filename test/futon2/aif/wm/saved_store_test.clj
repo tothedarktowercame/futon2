@@ -46,12 +46,12 @@
           (loop [memory {"b" peer} verdicts [example/fit-reply example/v1 example/v2]]
             (when-let [verdict (first verdicts)]
               (let [disk (:saved (store/read-store dir))
-                    expected (whole/click (assoc example/input :saved memory) verdict)
-                    actual (whole/click (assoc example/input :saved disk) verdict)]
+                    expected (whole/click (assoc example/input :saved memory) (constantly verdict) 1)
+                    actual (whole/click (assoc example/input :saved disk) (constantly verdict) 1)]
                 (is (= memory disk))
                 (is (= (:record expected) (:record actual)))
                 (is (= (:store expected) (:store actual)))
-                (is (= {:status :written :file "a.edn"} (store/write! dir disk actual)))
+                (is (= {:status :written :file "a.edn"} (store/write! dir disk (work (get-in actual [:record :trace :last])))))
                 (is (= original (bytes-of path)))
                 (let [read-back (:saved (store/read-store dir))]
                   (is (= (:store expected) read-back))

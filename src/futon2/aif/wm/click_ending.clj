@@ -24,7 +24,6 @@
 (def ^:private reasons
   {:wrong-action "the answer was for a different action"
    :outside-library "the pattern and its hash were not in the library"
-   :ineligible "the fit did not meet the conditions for this hole"
    :no-usable-pattern "no usable pattern was supplied"
    :wrong-row "the answer concerned a different hole"
    :invalid-fill "the work observation was invalid"

@@ -167,7 +167,7 @@
                after (saved options)
                replay (reduce (fn [memory move]
                                 (:store (whole/click (assoc input :saved memory :view (constantly (:view (read-edn ending "decision.edn"))))
-                                              (:verdict move))))
+                                              (constantly (:verdict move)) 1)))
                               {"e" other} moves)
                page (slurp (io/file (:directory ending) "ending.txt"))]
            (is (= 2 @runs))
@@ -175,6 +175,7 @@
            (is (= [[(:paths options) {"e" other}]] @reads))
            (is (= [:delivered 3 "a.edn"] ((juxt :kind :moves :saved) ending)))
            (is (= ending (read-edn ending "ending.edn")))
+           (is (= {:valid? true :failures #{}} (read-edn ending "run-check.edn")))
            (is (= [{:fit "job-writer" :judges ["job-reader-0" "job-reader-1"]}
                    {:judge "job-reader"} {:work "job-worker" :judge "job-judge"}] (:jobs ending)))
            (is (= [[:fit-row "initial"] [:type-hole "initial" ["press" "press-v1"]] [:attempt-fill "initial"]]
@@ -480,6 +481,8 @@
               mission (get (saved options) "a")]
           (is (= [(if (= length 3) :planned-length :stop) 3 :stop]
                  ((juxt :kind :moves :action) ending)))
+          (is (= (when (> length 3) :return-to-operator) (:channel ending)))
+          (is (= {:valid? true :failures #{}} (read-edn ending "run-check.edn")))
           (is (= [[[:fit-row "initial"] {:typing 1/2 :fill 1/2} [:type-hole "initial" ["press" "press-v1"]]]
                   [[:type-hole "initial" ["press" "press-v1"]] {:typing 9/10 :fill 1/2} [:attempt-fill "initial"]]
                   [[:attempt-fill "initial"] {:typing 9/10 :fill 1/10} :stop]]
@@ -563,26 +566,20 @@
             (is (= 1 (count @reads)))
             (is (= [:fitted] (mapv first (get-in (saved options) ["a" :trail]))))))))))
 
-(deftest a-stop-is-the-return-to-the-operator
-  (with-click {}
-    (fn [{:keys [options calls]}]
-      (let [choose lifecycle/choose]
-        (with-redefs [lifecycle/choose (fn [view state]
-                                        (if (seq (:trail state)) {:selected :stop} (choose view state)))]
-          (let [ending (entry/click! (dissoc options :length))]
-            (is (= [:stop :stop :return-to-operator 1]
-                   ((juxt :kind :action :channel :moves) ending)))
-            (is (= 2 (count (posts calls)))))))))
-  ;; WholeClick.bounded. With no move left the run ended at its length,
-  ;; even when the next choice would be to stop.
-  (with-click {}
+(deftest a-run-that-does-not-replay-is-refused
+  ;; WholeClick.replay. The run handed to the check has lost its first choice.
+  (with-run :passing-witness
     (fn [{:keys [options]}]
-      (let [choose lifecycle/choose]
-        (with-redefs [lifecycle/choose (fn [view state]
-                                        (if (seq (:trail state)) {:selected :stop} (choose view state)))]
-          (let [ending (entry/click! (assoc options :length 1))]
-            (is (= [:planned-length 1 1] ((juxt :kind :length :moves) ending)))
-            (is (= :stop (:action (move-file ending 1 "next.edn"))))))))))
+      (let [check whole/check-trace
+            seen (atom nil)]
+        (with-redefs [whole/check-trace (fn [n before view trace]
+                                          (reset! seen (check n before view trace))
+                                          (check n before view (update trace :decisions (comp vec rest))))]
+          (let [ending (entry/click! (dissoc options :length))]
+            (is (:valid? @seen))
+            (is (= [:refused :invalid-run-check :delivered 3]
+                   ((juxt :kind :refusal :ended :moves) ending)))
+            (is (contains? (:failures (read-edn ending "run-check.edn")) :decisions))))))))
 
 (deftest limits-are-kept-and-used
   (with-run :passing-witness
@@ -710,6 +707,16 @@
         (says? ending "The next choice was a tie between press, other."
                "The first in order was taken: press.")))))
 
+(deftest a-fit-that-denies-its-own-grounds-is-never-typed
+  ;; EligibleIndex needs JointFit. The saved note drops the judge's three answers.
+  (doseq [part [:tension :ground :result]]
+    (with-click {:joint (assoc {:tension true :ground true :result true} part false)}
+      (fn [{:keys [options]}]
+        (let [ending (entry/click! (dissoc options :length))]
+          (is (= [:no-verdict :contradictory-judgment] ((juxt :kind :refusal) ending)))
+          (is (= [{:fit "job-writer" :judges ["job-reader-0"]}] (:jobs ending)))
+          (is (not (.exists (saved-dir options)))))))))
+
 (deftest failed-second-judge-keeps-every-exchange-without-saving
   (with-click {:votes [:fits :failed]}
     (fn [{:keys [options calls]}]
@@ -728,17 +735,17 @@
     (fn [{:keys [options]}]
       (let [advance lifecycle/next
             called (atom [])]
-        (with-redefs [lifecycle/next (fn [view before verdict]
-                                       (swap! called conj [view before verdict])
-                                       (assoc (advance view before verdict) :marker (count @called)))]
+        (with-redefs [lifecycle/next (fn [view & args]
+                                       (swap! called conj view)
+                                       (update (apply advance view args) :marker (fnil inc 0)))]
           (let [ending (entry/click! (assoc options :length 2))
                 next-view (:view (move-file ending 2 "decision.edn"))]
-            (is (= 2 (count @called)))
             (is (= 1 (:marker next-view)))
-            (is (= next-view (ffirst (rest @called))))))))))
+            (is (= next-view (second @called)))
+            (is (:valid? (read-edn ending "run-check.edn")))))))))
 
 (deftest every-refusal-and-unsure-fit-is-readable
-  (let [reasons [:wrong-action :outside-library :ineligible :no-usable-pattern :wrong-row
+  (let [reasons [:wrong-action :outside-library :no-usable-pattern :wrong-row
                  :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit]
         trail (into [[:fitted {:pattern ["press" "v1"]} :could-not-say]]
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
@@ -748,7 +755,7 @@
                           nil [{:record record :saved? true}])]
     (is (str/includes? page "could not say whether it fits"))
     (is (str/includes? page ":future-reason"))
-    (is (= 11 (count (re-seq #"The click refused the answer" page))))
+    (is (= 10 (count (re-seq #"The click refused the answer" page))))
     (doseq [reason reasons] (is (not (str/includes? page (str reason)))))))
 
 (deftest custom-library-supplies-the-view-and-the-fitter
