@@ -119,7 +119,7 @@
    :evidence [:independent-replay "proof"]})
 (def v1 (local/typing-verdict reading q :adequate))
 (def fit-reply [:fit [[(local/pattern reading) q :fits]]])
-(def fitted (assoc fresh :trail [[:fitted (assoc local/note :statement q) :fits]]))
+(def fitted (assoc fresh :trail [[:fitted (assoc local/note :reading reading :statement q) :fits]]))
 (defn fit-first [i]
   (assoc i :saved (:store (whole/click i (constantly fit-reply) 1))))
 (def v2 [:fill q evidence])
@@ -129,7 +129,7 @@
 (def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
 (def typed
   {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
-   :trail [[:fitted (assoc local/note :statement q) :fits]
+   :trail [[:fitted (assoc local/note :reading reading :statement q) :fits]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
                      :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
@@ -364,7 +364,7 @@
         v [:fit [[(local/pattern reading) statement :fits]]]
         before (-> fresh (assoc-in [:mission :entry :id] "b")
                    (assoc-in [:mission :entry :link] nil))
-        saved (assoc before :trail [[:fitted (assoc local/note :statement statement) :fits]])
+        saved (assoc before :trail [[:fitted (assoc local/note :reading reading :statement statement) :fits]])
         lone [{:row b :status :candidate :remaining []}]
         last-account (into [{:row finished-a :status :delivered :remaining ["x"]}]
                            (conj lone {:row e :status :delivered :remaining []}))]
