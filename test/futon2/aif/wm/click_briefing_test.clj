@@ -1,0 +1,293 @@
+(ns futon2.aif.wm.click-briefing-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.click-briefing :as brief]
+            [futon2.aif.wm.click-ending :as ending]
+            [futon2.aif.wm.click-entry :as entry]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.saved-store-test :as disk]
+            [futon2.aif.wm.seat-jobs :as jobs]
+            [futon2.aif.wm.seat-jobs-test :as server]
+            [futon2.aif.wm.seat-requests-test :as replies]
+            [futon2.aif.wm.whole-click :as whole]
+            [futon2.aif.wm.whole-click-test :as fixture])
+  (:import [java.nio.file Files]))
+
+;; The private click-entry-test helpers are adapted here for one fit.
+;; The field and library are fixtures. The entry and its files are real.
+(defn- reply [agent report]
+  (#'replies/job agent report))
+
+(defn- fit-handler [hash {:keys [statement verdict gives omitted]}]
+  (let [fit (assoc @#'replies/first-proposal :gives (or gives [1])
+                   :statement (or statement example/statement))
+        proposal (if (= verdict :bad-fit)
+                   (assoc (reply "writer" {}) :result "No answer block.")
+                   (reply "writer" {:text-sha256 hash :fits [fit]}))
+        vote (reply "reader" (assoc @#'replies/fit-judgment :text-sha256 hash
+                                    :verdict (or verdict :fits)
+                                    :joint (if (= verdict :does-not)
+                                             {:tension true :ground false :result false}
+                                             (:joint example/pattern))))
+        review (reply "reader" {:text-sha256 hash :receipt example/receipt
+                                :adequacy :adequate :leaves-out (or omitted [])})
+        sent (atom {})]
+    (fn [[method path payload]]
+      (if (= "POST" method)
+        (let [job (cond
+                    (= "writer" (:agent-id payload)) proposal
+                    (str/includes? (:prompt payload) "Is the statement adequate?") review
+                    :else vote)]
+          (swap! sent assoc (str "/api/alpha/invoke/jobs/" (:job-id job)) job)
+          [202 {:job-id (:job-id job)}])
+        (if-let [job (get @sent path)]
+          (#'server/completed job)
+          [404 {:ok false}])))))
+
+(defn- work-handler [typing hash {:keys [artifact value assumed]}]
+  (let [worker (if (= value :not-done)
+                 (reply "worker" {:text-sha256 hash :not-done "No source."})
+                 (reply "worker" {:text-sha256 hash :artifact artifact :what "Work recorded."}))
+        judge (reply "judge" {:text-sha256 hash :value value :evidence :external-judgment
+                              :receipt "note.md" :assumed (or assumed [])})
+        work (#'server/answered worker @#'server/codex20)
+        review (#'server/answered judge @#'server/codex60)
+        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))]
+    (fn [[_ path :as call]]
+      (if (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
+              (str/ends-with? path "/job-worker") (str/ends-with? path "/job-judge")
+              (str/ends-with? path "/invoke/jobs"))
+        (fill call)
+        (typing call)))))
+
+(defn- work-sequence [typing hash responses]
+  (let [handlers (mapv #(work-handler typing hash %) responses)
+        index (atom -1)]
+    (fn [[method _ payload :as call]]
+      (when (and (= method "POST") (= "worker" (:agent-id payload)))
+        (swap! index inc))
+      ((nth handlers @index) call))))
+
+(defn- with-click [response test-fn]
+  (#'disk/with-directory
+   (fn [root]
+     (let [source (io/file (str root) "a.txt")
+           _ (spit source example/text)
+           hash (host/sha256 (.getBytes ^String example/text "UTF-8"))
+           pin {:path (str source) :sha256 hash}
+           raw (-> fixture/raw
+                   (assoc-in [:pub :sources 0 1] pin)
+                   (assoc-in [:roster 1 :pin] pin)
+                   (assoc-in [:roster 1 :facts] [:ready 1 1])
+                   (assoc :budget 10000))
+           typing (fit-handler hash response)
+           handler (cond
+                     (:fills response) (work-sequence typing hash (:fills response))
+                     (:value response) (work-handler typing hash response)
+                     :else typing)]
+       (#'server/with-agency
+        handler
+        (fn [base _calls]
+          (let [options {:root (str root) :paths {:field :fixture} :fitter "writer" :judge "reader"
+                         :worker "worker" :work-judge "judge" :worker-deadline-ms 400
+                         :base base :deadline-ms 2000 :pause-ms 5 :library-root "test-library"
+                         :length (or (:length response) 4)}
+                data {:inputs raw :titles {"x" "Working press"}}]
+            (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))
+                          catalogue/read-library (fn [& _] @#'replies/catalogue)]
+              (test-fn options)))))))))
+
+(defn- run-click [response]
+  (with-click response
+    (fn [options]
+      (let [dir (:directory (entry/click! options))]
+        (is (= (slurp (io/file dir "ending.txt")) (ending/read-page dir)))
+        (first (:clicks (brief/read-clicks [dir])))))))
+
+(defn- unmerged [test-fn]
+  (#'server/with-repo
+   (fn [{:keys [repo detached]}]
+     (#'server/git! repo "branch" "worker" detached)
+     (test-fn {:repo repo :commit detached}))))
+
+(defn- no-move []
+  (with-click {}
+    (fn [options]
+      (with-redefs [whole/read-input! (constantly (assoc fixture/input :raw
+                                                         (assoc fixture/raw :stated (constantly true)
+                                                                :roster [fixture/e fixture/a fixture/empty-b])))]
+        (let [dir (:directory (entry/click! options))]
+          (is (= (slurp (io/file dir "ending.txt")) (ending/read-page dir)))
+          (first (:clicks (brief/read-clicks [dir]))))))))
+
+(defn- run-fixtures []
+  (unmerged
+   (fn [artifact]
+     (let [delivered (run-click {:value :passing-witness :artifact artifact})
+           returned (run-click {:value :recorded-mismatch :artifact artifact})
+           stopped (run-click {:value :not-done :length 3})
+           rejected (run-click {:verdict :does-not :length 1})]
+       {:clicks [delivered returned stopped rejected (no-move)]}))))
+
+(deftest counts-and-judgments
+  (let [{:keys [clicks] :as input} (run-fixtures)
+        page (brief/page input)
+        trails (mapv #(mapv first (get-in (last (:moves %)) [:record :after :trail])) clicks)]
+    (is (= [[:fitted :typing :fill] [:fitted :typing :fill] [:fitted :typing :not-done]
+            [:fitted] []] trails))
+    (is (= [:delivered :returned :length-reached :length-reached :no-mission]
+           (mapv #(get-in % [:ending :kind]) clicks)))
+    (is (str/starts-with? page "5 clicks run. 3 holes got an accepted statement. 1 hole filled. 1 mission delivered.\n2 clicks got nowhere. 1 of those still saved judgments."))
+    (is (str/includes? page "another attempt is judged not better than stopping"))
+    (is (str/includes? page "worker reported “not done”. No source."))
+    (is (str/includes? page "Pattern press was judged not to fit."))
+    (is (str/includes? page "Benefit: Working press."))
+    (is (str/includes? page "The machine can go on without waiting for you."))
+    (is (= page (brief/page {:clicks (reverse clicks)})))
+    (is (< (str/index-of page (:directory (last clicks))) (str/index-of page (:directory (first clicks)))))
+    (is (= "No clicks were supplied for this briefing." (brief/page {:clicks []})))
+    (is (str/includes? page "Tokens: at least 31985."))
+    (is (str/includes? page "Tokens: at least 7993."))
+    (is (str/includes? page "Unknown cost: no usage"))
+    (is (str/includes? page "1 delivered commit awaiting merge."))
+    (let [work (get-in (first clicks) [:moves 2 :seats :record :work])
+          key (mapv work [:artifact :branches])
+          revision ((juxt :repo :commit) (first key))
+          merged (brief/page (assoc input :merge-status {revision :merged}))]
+      (is (= ["worker"] (second key)))
+      (is (str/includes? page "Unmerged when judged. It has not been checked since."))
+      (is (str/includes? merged "Now merged."))
+      (is (not (str/includes? merged "awaiting merge"))))))
+
+(deftest only-new-fills
+  ;; As in click-entry-test/overlap-open-and-done-across-a-second-jvm,
+  ;; the first fill is saved but waits for A1. The next click fills A1.
+  (unmerged
+   (fn [artifact]
+     (let [first-work {:value :passing-witness :artifact artifact :assumed ["A1"]}
+           second-work (dissoc first-work :assumed)]
+       (with-click {:fills [first-work second-work]}
+         (fn [options]
+           (let [file (io/file (:root options) "saved" "a.edn")
+                 reading ((:text (whole/read-input! nil {})) "a")
+                 rows (mapv #(assoc-in % [:hole :place :reading] reading) @#'replies/apparatus-rows)
+                 saved (-> fixture/fresh
+                           (assoc-in [:mission :rows] (assoc-in rows [2 :belief] 3/5))
+                           (assoc-in [:mission :want-of] {"A1" #{0} "A5" #{2} "A9" #{0 1}}))
+                 _ (.mkdirs (.getParentFile file))
+                 _ (spit file (store/encode "a" saved []))
+                 first-click (entry/click! (assoc options :length 1))
+                 second-click (entry/click! options)
+                 dirs (mapv :directory [first-click second-click])
+                 page (brief/page (brief/read-clicks dirs))]
+             (is (= [:length-reached :delivered] (mapv :kind [first-click second-click])))
+             (is (str/includes? page "2 holes filled. 1 mission delivered."))
+             (is (str/includes? page "It is done, and not counted yet"))
+             (is (str/includes? page "filled earlier, now counts as done.")))))))))
+
+(deftest distinct-next-score
+  (let [click (run-click {})
+        page (brief/page {:clicks [click]})
+        record (get-in click [:decision :run :record])
+        target (get-in click [:decision :target])
+        rivals (remove #(= target (second (:pair %))) (:alternatives record))]
+    (is (seq rivals))
+    (is (< 1 (count (filter #(= target (second (:pair %))) (:alternatives record)))))
+    (is (str/includes? page "Next: b at "))
+    (is (not (str/includes? page "Next: a at ")))
+    (is (str/includes? page "Lower is better."))))
+
+(deftest page-keeps-words
+  (let [statement (str/join " " (map #(str "word" %) (range 1 50)))
+        click (run-click {:statement statement :gives [] :omitted [1]})
+        page (brief/page {:clicks [click]})]
+    (is (str/includes? page "word40” [cut. Full statement in moves/1/record.edn]"))
+    (is (not (str/includes? page "word41")))
+    (is (str/includes? page "The judge named as left out:"))
+    (is (str/includes? page "Left out by comparison, because the pattern does not give it:"))
+    (is (str/includes? page "0 holes got an accepted statement."))))
+
+(deftest missing-write-is-not-a-save
+  (with-click {}
+    (fn [options]
+      (let [dir (:directory (entry/click! (assoc options :length 2)))
+            file #(io/file dir %)]
+        (doseq [path ["moves/2/write.edn" "moves/2/next.edn" "moves/2/check.edn"
+                      "run-check.edn" "ending.edn" "ending.txt"]]
+          (Files/deleteIfExists (.toPath (file path))))
+        (let [page (brief/page (brief/read-clicks [dir]))]
+          (is (str/includes? page "0 holes got an accepted statement."))
+          (is (str/includes? page "not known to be saved"))
+          (is (str/includes? page "No ending was written. It cannot be told whether the click was still running.")))))))
+
+(deftest broken-click-is-local
+  (with-click {}
+    (fn [options]
+      (let [good (:directory (entry/click! options))
+            bad (:directory (entry/click! options))]
+        (spit (io/file bad "decision.edn") "{broken")
+        (let [input (brief/read-clicks [good bad])
+              page (brief/page input)
+              single (brief/page (brief/read-clicks [good]))]
+          (is (= [good bad] (mapv :directory (:clicks input))))
+          (is (str/includes? page "Could not read decision.edn."))
+          (is (str/includes? page "No decision is recorded."))
+          (is (str/includes? page (first (filter #(str/starts-with? % "Chosen by ") (str/split-lines single)))))
+          (is (str/includes? page "2 clicks run. 1 hole got an accepted statement."))
+          (is (str/includes? page "1 click got nowhere.")))))))
+
+(deftest exception-has-a-step
+  (with-click {}
+    (fn [options]
+      (with-redefs [jobs/adequacy! (fn [& _] (throw (ex-info "Interrupted" {})))]
+        (is (thrown? Exception (entry/click! options))))
+      (let [dir (first (.listFiles (io/file (:root options) "clicks")))
+            page (brief/page (brief/read-clicks [dir]))]
+        (is (str/includes? page "The click failed at typing."))
+        (is (str/includes? page "1 click got nowhere. 1 of those still saved judgments."))))))
+
+
+(deftest refusals-are-named
+  (let [refused (run-click {:verdict :bad-fit})]
+    (is (str/includes? (brief/page {:clicks [refused]}) "Question refused: the seat sent no answer block.")))
+  (with-click {}
+    (fn [options]
+      (let [one (entry/click! (assoc options :length 1))
+            file (io/file (:root options) "saved" "a.edn")
+            state (get-in (store/read-store (.getParentFile file)) [:saved "a"])]
+        (spit file (store/encode "a" state []))
+        (let [two (entry/click! options)
+              page (brief/page (brief/read-clicks (mapv :directory [one two])))]
+          (is (= :missing-pattern (:kind two)))
+          (is (str/includes? page "The full text of pattern press is missing for the hole “initial”."))))))
+  (with-click {:fills [{:value :not-done} {:value :not-done}]}
+    (fn [options]
+      (let [file (io/file (:root options) "saved" "a.edn")
+            reading ((:text (whole/read-input! nil {})) "a")
+            saved (-> fixture/typed
+                      (assoc-in [:mission :rows 0 :belief] 9/10)
+                      (assoc-in [:mission :rows 0 :hole :place :reading] reading))]
+        (.mkdirs (.getParentFile file))
+        (spit file (store/encode "a" saved []))
+        (let [result (entry/click! options)
+              page (brief/page (brief/read-clicks [(:directory result)]))]
+          (is (= :repeated-receipt (:refusal result)))
+          (is (str/includes? page "This receipt was already recorded."))
+          (is (str/includes? page "worker reported “not done”. No source.")))))))
+
+(deftest one-broken-file-does-not-hide-the-other-click
+  (with-click {}
+    (fn [options]
+      (let [first-dir (:directory (entry/click! (assoc options :length 1)))
+            second-dir (:directory (entry/click! (assoc options :length 1)))
+            read-both #(brief/page (brief/read-clicks [first-dir second-dir]))
+            first-lines (str/split (read-both) (re-pattern (java.util.regex.Pattern/quote first-dir)))]
+        (spit (io/file second-dir "moves/1/write.edn") "{")
+        (let [page (read-both)]
+          (is (str/includes? page "Could not read moves/1/write.edn."))
+          (is (str/includes? page "This move is not known to be saved."))
+          (is (= (last first-lines) (last (str/split page (re-pattern (java.util.regex.Pattern/quote first-dir)))))))))))

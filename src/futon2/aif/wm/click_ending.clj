@@ -9,10 +9,10 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.seat-requests :as seats]))
 
-(defn- counted [n noun]
+(defn counted [n noun]
   (str n " " noun (when (not= 1 n) "s")))
 
-(defn- action-text [action]
+(defn action-text [action]
   (let [[kind id] (when (vector? action) action)]
     (case kind
       :fit-row (str "find patterns that fit the hole \"" id "\"")
@@ -85,7 +85,7 @@
       (when (not= expected named)
         (str "The judge was to name " (names-text expected) " and named " (names-text named) ".")))))
 
-(defn- newly-settled-text [before after]
+(defn newly-settled-text [before after]
   (for [row (get-in before [:mission :rows])
         :when (and (= :filled (get-in row [:hole :typing :kind]))
                    (not (lifecycle/settled? before row))
@@ -127,7 +127,7 @@
                         "did not match the statement, with commit " (:artifact-revision evidence)
                         " and the judge's note " (second (:evidence evidence)) ".")))))
 
-(defn- entry-text [before after [tag value verdict answer posterior assumptions]]
+(defn entry-text [before after [tag value verdict answer posterior assumptions]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
                  (case verdict
@@ -163,7 +163,7 @@
                          (judgment-text false (get-in answer [1 :judgment]))))))
     "No result is recorded."))
 
-(defn- tie-text [layer tied]
+(defn tie-text [layer tied]
   (when (seq tied)
     (let [label (fn [action]
                   (if (and (vector? action) (= :type-hole (first action)))
@@ -172,7 +172,7 @@
       (str "The " layer " choice was tied, taken in listed order: "
            (str/join ", " (map label tied)) "."))))
 
-(defn- branch-text [branches]
+(defn branch-text [branches]
   (cond
     (not (vector? branches)) "branches could not be determined"
     (empty? branches) "on no local branch"
@@ -206,7 +206,7 @@
            " Whether all its work is merged could not be determined.")
          " No hole in it needs more work.")))
 
-(defn- pattern-text
+(defn pattern-text
   "What the writer did, when the click took its answer. A pattern the click
    rejected was not put into the library: that move is told by its own entry."
   [taken {:keys [pattern-file not-written record answer]}]
@@ -275,7 +275,7 @@
             (str "No list of this mission's conditions was supplied, "
                  "so it runs as one thing to deliver, the whole of the mission.")))))))
 
-(defn- return-text [reasons]
+(defn return-text [reasons]
   (let [cause (fn [reason]
                 (case reason
                   :operator "it needs you"
