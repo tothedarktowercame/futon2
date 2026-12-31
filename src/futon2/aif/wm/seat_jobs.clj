@@ -295,6 +295,69 @@
                   seats/read-judgment seats/typing-verdict base deadline-ms pause-ms))
         base :fit)))))
 
+(defn- fit-step-cost [author judges]
+  (let [missing (into #{} (keep-indexed (fn [position cost]
+                                         (when (nil? (:tokens cost)) [:judge position]))
+                                       judges))
+        judge (when (empty? missing) {:tokens (reduce + (map :tokens judges))})
+        total (step-cost author judge)]
+    (if (seq missing)
+      (update total :unknown #(into (disj % :judge) missing))
+      total)))
+
+(defn- measure-fits [result base]
+  (let [{:keys [fit judges]} (:record result)
+        exchanges (into [fit] judges)
+        jobs (when (some (fn [{:keys [meter]}]
+                           (and (= "codex" (get-in meter [:usage :source]))
+                                (string? (:session-id meter))
+                                (not (str/blank? (:session-id meter)))))
+                         exchanges)
+               (recent-jobs base usage-window))
+        measure (fn [{:keys [meter] :as exchange}]
+                  (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
+                    (assoc (dissoc exchange :meter) :cost (token-cost job jobs))))
+        author (measure fit)
+        reviews (mapv measure judges)]
+    (assoc result :record {:fit author :judges reviews
+                           :step-cost (fit-step-cost (:cost author) (mapv :cost reviews))})))
+
+(defn- judge-fits! [fits judge-id base deadline-ms pause-ms]
+  (let [record {:fit (update (:exchange fits) :request dissoc :catalogue)}]
+    (loop [judgments []]
+      (let [position (count judgments)]
+        (if (= position (count (:fits fits)))
+          (seats/fits-answer fits judgments)
+          (let [request (seats/fit-judge-request fits position judge-id)
+                judgment (if (:refusal request)
+                           request
+                           (ask! request seats/read-fit-judgment base deadline-ms pause-ms))
+                answers (conj judgments judgment)]
+            (if (:refusal judgment)
+              (stopped (assoc judgment :position position)
+                       (assoc record :judges (vec (keep :exchange answers))))
+              (recur answers))))))))
+
+(defn fits!
+  "Ask for every fit once, then ask one independent judge about each fit in
+   order. Stop at the first refusal, retaining every exchange so far. The
+   answer is LifecycleClick.VerdictOn.fit or noneFits at dd1120b2f7. Lean
+   does not specify transport, deadlines or lost replies. No click calls
+   fits! yet. Costs use one shared job window and count only questions sent."
+  ([fits-request judge-id]
+   (fits! fits-request judge-id default-base default-deadline-ms default-pause-ms))
+  ([fits-request judge-id base deadline-ms pause-ms]
+   (cond
+     (:refusal fits-request) fits-request
+     (= judge-id (:to fits-request)) {:refusal :same-seat}
+     :else
+     (let [fits (ask! fits-request seats/read-fits base deadline-ms pause-ms)]
+       (measure-fits
+        (if (:refusal fits)
+          (stopped fits {:fit (update (:exchange fits) :request dissoc :catalogue) :judges []})
+          (judge-fits! fits judge-id base deadline-ms pause-ms))
+        base)))))
+
 (def ^:private git-timeout-ms 10000)
 
 (defn- start-git [repo args]
