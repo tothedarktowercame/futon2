@@ -20,6 +20,21 @@ works end to end and we need it today"; "one unified plan that uses the work we'
 already done that we meticulously created following the active inference scheme in
 triplicate, across three layers".
 
+And, the same day: "the idea that we can just create new plans like one mission, one
+hole is not consistent with the work we were doing it's not consistent with any
+specification"; "follow the specifications that we created and then look, if the
+specifications aren't complete, they need to be completed"; "coming up with more new
+systems, now is not the time for that if there are questions about what the
+specification needs to do, now is the time to ask that with reference to the
+specification"; "when I asked you for a build plan it seems that you took that as an
+initiative to start over we've been going for six months on this there's no time to
+start over now".
+
+Rule for this page from here: every step names the existing Lean declaration it
+follows. A gap is stated as a gap in that declaration and completed there. A question
+to Joe quotes the specification it is about. No new statement is written beside an
+existing one.
+
 So: the three layers already stated in Lean are the specification. Each is the same
 active inference run: it is handed a starting belief and a preference, it scores its
 policies by G, chooses, acts, observes, updates, and hands one estimate back up.
