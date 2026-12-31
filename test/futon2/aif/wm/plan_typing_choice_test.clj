@@ -277,14 +277,19 @@
 
 ;; SituatedMissionTrial.Example.view and saved. Q is supplied explicitly.
 (def view {:text fixture/text :text-hash (:content-sha256 fixture/reading)
-           :library [] :catalogue (:catalogue forecast-input)})
-(def saved {:mission fixture/two :trail []})
-(def prediction (partial choice/example-forecast (zipmap [0 1] (:catalogue view)) {0 1/4 1 1/4}))
+           :library [["press" "press-v1"] ["press-alt" "press-v1"] ["other-press" "press-v1"]]})
+
+(defn fitted-note [pattern]
+  [:fitted (click/note (dissoc pattern :statement :verdict) (:statement pattern)) :fits])
+
+(def saved {:mission (assoc-in fixture/two [:rows 1 :hole :resolver] {:kind :operator})
+            :trail (mapv fitted-note (:catalogue forecast-input))})
+(def prediction (partial choice/example-forecast (zipmap [0 1] (:catalogue forecast-input)) {0 1/4 1 1/4}))
 
 (deftest uncertain
   ;; Forecast.uncertain. Use the same alphabet and grade 9, varying only Q.
   ;; G(1) - G(9/10) = H(9/10) - log 9 / 10 = log (10/9).
-  (let [case (assoc forecast-input :catalogue [(first (:catalogue view))])
+  (let [case (assoc forecast-input :catalogue [(first (:catalogue forecast-input))])
         score (fn [q]
                 (with-redefs [choice/chance (constantly q)]
                   (:full-g ((by-plan (choice/choose case)) (add3 0)))))
@@ -335,8 +340,8 @@
 
 (deftest partial-start
   ;; Example.partialStart, startsAt, firstReading and turnZero.
-  (let [partial (assoc-in saved [:mission :stated] #{1})
-        one (assoc view :catalogue [fixture/alt])
+  (let [partial (-> saved (assoc-in [:mission :stated] #{1}) (assoc :trail [(fitted-note fixture/alt)]))
+        one view
         model (choice/mission-model one partial unchanged 3)
         result (choice/choose-mission one partial 3)]
     (is (= #{0 1} (choice/wanted partial)))
@@ -362,7 +367,7 @@
                                :want-of {"initial" #{0} "other" #{1} "aside" #{2}})
                :trail []}
         q (fn [_ _] {#{1} 1})
-        model (choice/mission-model (assoc view :text "" :catalogue []) state q 2)
+        model (choice/mission-model (assoc view :text "") state q 2)
         positive (keep-indexed (fn [i p] (when (pos? p) i)) (:D model))]
     (is (= #{0 1} (choice/wanted state)))
     (is (= #{0} (first (get-in (choice/initial state) [0 :snapshot]))))
@@ -375,37 +380,30 @@
     (is (= 1 (reduce + (map * (:D model) (map first (:A model))))))))
 
 (deftest supported-squares
-  ;; supported, square and handAllowed. Two open rows can each add one
-  ;; square, in either order. The third entry names a typed row.
+  ;; supported, square and handAllowed. The typed row has no typing entry.
   (let [typed (assoc-in fixture/typed-row [:hole :id] "typed")
-        state (-> saved (update-in [:mission :rows] conj typed)
-                  (assoc-in [:mission :want-of "typed"] #{3}))
-        entries [fixture/pattern (assoc-in fixture/second-pattern [:square :then] #{0 1})
-                 (assoc fixture/alt :row-id "typed")]
-        model (choice/mission-model (assoc view :catalogue entries) state unchanged 3)
+        state {:mission (-> fixture/two (update :rows conj typed)
+                            (assoc-in [:want-of "typed"] #{3}))
+               :trail (mapv fitted-note [fixture/pattern (assoc-in fixture/second-pattern [:square :then] #{0 1})
+                                         (assoc fixture/alt :row-id "typed")])}
+        model (choice/mission-model view state unchanged 3)
         allowed (supported model)]
-    (is (= 64 (count (:plans model))))
+    (is (= 27 (count (:plans model))))
     (is (= #{hand3 (add3 0) (add3 1)
              [[:add-square 0] [:add-square 1] [:hand-over]]
              [[:add-square 1] [:add-square 0] [:hand-over]]}
            (set allowed)))
-    (is (= {1 5 0 59} (frequencies (get-in model [:E :weights]))))
-    (is (= [{:row fixture/row :failed #{}} {:row fixture/other :failed #{}}]
-           (subvec (:eligibility model) 0 2)))
-    (is (= #{:untyped :work} (get-in model [:eligibility 2 :failed])))
-    (doseq [plan allowed [move i] plan :when (= :add-square move)]
-      (let [{:keys [row failed]} (get-in model [:eligibility i])]
-        (is (empty? failed))
-        (is (= [row] (filter #(= (:row-id (entries i)) (get-in % [:hole :id]))
-                             (get-in state [:mission :rows]))))))))
+    (is (= {1 5 0 22} (frequencies (get-in model [:E :weights]))))
+    (is (= [{:row fixture/row :failed #{}} {:row fixture/other :failed #{}}] (:eligibility model)))))
 
 (deftest only-hand-over
   ;; handOnly, emptyCatalogue, noOpenRow and firstReading. A rejected
   ;; click is not a typing judgment. The refusal remains the latest one.
-  (let [one (assoc view :catalogue [fixture/pattern])
-        rejected [:rejected [:fit-row "initial"] :wrong-action :nothing]]
-    (doseq [[v s] [[(assoc view :text "" :catalogue []) saved]
-                   [one (assoc saved :trail [[:typing fixture/refused] rejected])]
+  (let [one view
+        rejected [:rejected [:fit-row "initial"] :wrong-action :nothing]
+        writing [:none-fits {:row "initial" :text-hash "hash" :fitter "writer" :tension "new"}]]
+    (doseq [[v s] [[(assoc view :text "") (assoc saved :trail [writing])]
+                   [one (assoc saved :trail [[:typing fixture/refused] rejected writing])]
                    [one {:mission (assoc fixture/typed-two :stated #{1}) :trail []}]
                    [one (assoc-in saved [:mission :stated] #{0 1})]]]
       (let [result (choice/choose-mission v s 3)]
@@ -422,16 +420,15 @@
   (is (= {:refusal :missing-prediction} (choice/mission-model view saved nil 3)))
   (is (= {:refusal :invalid-horizon} (choice/mission-model view saved prediction 1)))
   (is (= {:refusal :invalid-horizon} (choice/choose-mission view saved 1)))
-  (is (= {:error :malformed-entry :fields #{[:pattern]}}
-         (choice/choose-mission (update-in view [:catalogue 0] dissoc :pattern)
-                                saved 3)))
+  (is (= {:refusal :unexpected-catalogue}
+         (choice/choose-mission (assoc view :catalogue [fixture/pattern]) saved 3)))
   ;; EndPrediction is a law on the mission's facts for every build and start.
-  (let [one (assoc view :catalogue [fixture/pattern])]
+  (let [one view]
     (doseq [q [(fn [_ _] {#{:elsewhere} 1}) (fn [_ start] {start 1/2})
                (fn [_ start] {start 2 #{0 1} -1}) (constantly nil) (constantly {}) :no-law]]
       (is (= [:model :invalid-q] (:refusal (choice/mission-model one saved q 3)))))))
 
-(def one-fit (assoc view :catalogue [fixture/alt]))
+(def one-fit view)
 (def handed (observation/step [:hand-over] observation/partial-start))
 (defn mixed [b]
   (let [typed (-> fixture/other
@@ -439,7 +436,7 @@
                   (assoc :belief b))]
     {:mission (assoc fixture/two :rows [fixture/row typed]
                      :want-of {"initial" #{2} "other" #{1}})
-     :trail []}))
+     :trail [(fitted-note fixture/alt)]}))
 
 (deftest offered-and-excluded
   ;; SituatedHandOver.offered, excluded and Example.offeredRow.
@@ -456,16 +453,76 @@
       (is (= #{} (choice/attempts view excluded))))))
 
 (deftest belief-matters
-  ;; rateBounds, different, beliefMatters and typed. The failed fill at
-  ;; 1/10 still contributes 9/50 since it is offered even when stop wins.
-  (doseq [[belief p] [[-1 1/10] [0 1/10] [1/10 9/50] [nil 1/2]
-                      [9/10 41/50] [1 9/10] [2 9/10]]]
+  ;; retryOut, halfIn, highIn, failed and failedHand. The direct rate
+  ;; still exists for an excluded fill. Its goal never enters the law.
+  (doseq [[belief p included] [[-1 1/10 false] [0 1/10 false] [1/10 9/50 false]
+                               [4/25 57/250 false] [17/100 59/250 true]
+                               [nil 1/2 true] [1/2 1/2 true] [9/10 41/50 true]
+                               [1 9/10 true] [2 9/10 true]]]
     (let [s (mixed belief)]
       (is (= p (choice/rate s "other")))
-      (is (= {#{} (- 1 p) #{1} p} (choice/predict one-fit s handed #{})))))
+      (is (= (if included #{"other"} #{}) (choice/attempts view s)))
+      (is (= (if included {#{} (- 1 p) #{1} p} {#{} 1})
+             (choice/predict one-fit s handed #{})))))
   (let [failed (assoc-in (mixed 1/10) [:mission :rows 0 :scope] :set-aside)]
     (is (= :stop (:selected (click/choose view failed))))
-    (is (= 9/50 (get (choice/predict one-fit failed handed #{}) #{1})))))
+    (is (= {#{} 1} (choice/predict one-fit failed handed #{})))))
+
+(deftest comparison
+  ;; The physical trial has no known rational equality at the crossing.
+  ;; These comparison inputs exercise a certified tie and an unresolved overlap.
+  (let [action [:attempt-fill "other"]
+        decision {:actions [{:action action :g {:lo 2 :hi 3}}
+                            {:action :stop :g {:lo 2 :hi 3}}]}
+        exact (update decision :actions #(mapv (fn [item] (assoc item :g {:lo 2 :hi 2})) %))
+        refused {:refusal [:unseparated-attempt "other"]}]
+    (is (false? (choice/beats exact action)))
+    (is (false? (choice/beats (assoc decision :tied #{action :stop}) action)))
+    (is (= refused (choice/beats decision action)))
+    (with-redefs [click/choose (constantly decision)]
+      (is (= refused (choice/mission-model one-fit (mixed 1/2) 3)))
+      (is (= refused (choice/choose-mission one-fit (mixed 1/2) 3))))))
+
+(deftest once-per-forecast
+  (let [calls (atom 0)
+        choose click/choose]
+    (with-redefs [click/choose (fn [v s] (swap! calls inc) (choose v s))]
+      (let [model (choice/mission-model one-fit (mixed 9/10) 3)]
+        (is (seq (:states model)))
+        (is (= 1 @calls))))))
+
+(defn retries [n]
+  (let [s (mixed 1/10)
+        other (get-in s [:mission :rows 1])
+        ids (take (dec n) ["another" "third" "fourth"])
+        goals (take (dec n) [#{0} #{3} #{4}])]
+    (-> s
+        (update-in [:mission :rows] into (map #(assoc-in other [:hole :id] %) ids))
+        (update-in [:mission :want-of] into (map vector ids goals))
+        (assoc :trail [[:fitted (click/note (dissoc fixture/alt :statement :verdict) "Separate jobs") :fits]]))))
+
+(deftest two-retries
+  ;; Example.twoRetries and V-LEAN-80 calculations. Four retries extend
+  ;; the example. With Z = 4^(n+1) * 3 * 2 * 2 * 16 * 3, hand G = T log Z.
+  ;; The gain is log 2 - H(1/10) + (T-2)(H(1/4) + log(3)/4).
+  (let [v (assoc one-fit :library [["press-alt" "press-v1"]])]
+    (is (= [[:type-hole "initial" ["press-alt" "press-v1"]] [:attempt-fill "other"]
+            [:attempt-fill "another"] :stop] (click/actions v (retries 2))))
+    (doseq [[n h hand-g add-g hand-mass add-mass]
+            [[2 3 31.544972 30.339920 0.230578 0.769422]
+             [4 4 53.150318 51.108277 0.114859 0.885141]]]
+      (let [s (retries n)
+            result (choice/choose-mission v s h)
+            plans (by-plan result)
+            hand (plans (vec (repeat h [:hand-over])))
+            add (plans (into [[:add-square 0]] (repeat (dec h) [:hand-over])))]
+        (is (= #{} (choice/attempts v s)))
+        (is (= {#{} 1} ((choice/forecast v s) handed #{})))
+        (is (= [:add-square 0] (:selected result)))
+        (is (= :valid (get-in result [:certificate :run])))
+        (doseq [[plan g mass] [[hand hand-g hand-mass] [add add-g add-mass]]]
+          (is (< (Math/abs (- g (double (get-in plan [:full-g :lo])))) 0.0000005))
+          (is (< (Math/abs (- mass (double (get-in plan [:mass :lo])))) 0.0000005)))))))
 
 (deftest products
   ;; total, nonnegative, unchanged, single, pairMass and pair.
@@ -474,7 +531,7 @@
         q (choice/forecast view saved)
         units (choice/units view saved both)]
     (is (= 1/4 (choice/added)))
-    (is (= #{0 1} (choice/yields view 0)))
+    (is (= #{0 1} (choice/yields (:catalogue forecast-input) 0)))
     (is (= #{[:square 0] [:square 1]} (set (keys units))))
     (is (= [9/16 3/16 3/16 1/16]
            (mapv #(choice/weight units %)
@@ -484,10 +541,11 @@
     (is (= {#{2} 3/4 #{0 1 2} 1/4} (q both #{2})))
     (is (= {#{0 1 2} 1} (q both #{0 1 2})))
     (doseq [s [saved (mixed 9/10) (mixed 1/10)]
+            :let [q (choice/forecast view s)]
             phase [:building :just-handed :done]
             build [#{} #{0} #{1} #{0 1}]
             start [#{} #{1} #{2} #{0 1 2}]]
-      (let [law (choice/predict view s (assoc handed :phase phase :squares build) start)]
+      (let [law (q (assoc handed :phase phase :squares build) start)]
         (is (= 1 (reduce + (vals law))))
         (is (every? #(and (rational? %) (<= 0 %)) (vals law)))
         (when (not= phase :just-handed)
@@ -499,7 +557,7 @@
         p (assoc handed :squares #{0})
         q (choice/forecast one-fit s)
         joint (q p #{})
-        covered (choice/predict (assoc-in one-fit [:catalogue 0 :square :then] #{1}) s p #{})]
+        covered (choice/mass (choice/units [{:square {:then #{1}}}] s p #{"other"}) #{})]
     (is (= {#{} 9/50 #{1} 41/50} (q handed #{})))
     (is (= {#{} 27/200 #{1} 123/200 #{2} 9/200 #{1 2} 41/200} joint))
     (is (= {#{} 27/200 #{1} 173/200} covered))
@@ -519,8 +577,8 @@
         ;; with probability 1 - (1/2)(3/4) = 5/8.
         expected {#{} 27/400 #{1} 123/400 #{2} 45/400 #{1 2} 205/400}]
     (is (= #{"initial" "other"} (choice/attempts view s)))
-    (is (= expected (choice/predict one-fit s p #{})
-           (choice/predict one-fit reversed p #{})))))
+    (is (= expected (choice/mass (choice/units [fixture/alt] s p (choice/attempts view s)) #{})
+           (choice/mass (choice/units [fixture/alt] reversed p (choice/attempts view reversed)) #{})))))
 
 (deftest supported-forecast-agrees
   ;; Example.agrees and SameG at turn zero, on the positive-weight plans.
@@ -557,3 +615,119 @@
           (is (< (Math/abs (- mass (double (get-in plan [:mass :lo])))) 0.0000005)))
         (is (choice/check one-fit s h result))
         (is (false? (choice/check one-fit (mixed 1/10) h result)))))))
+
+;; SituatedFitRow.Example. The fresh fixture has Fin 3 as its fact
+;; domain. Name the two unused facts in the total want map at absent
+;; ids so that the visible alphabet includes them without adding rows.
+(def fresh-request
+  {:mission (assoc fixture/mission :want-of {"initial" #{2} "unused" #{0 1}}) :trail []})
+(def mixed-menu
+  {:mission (assoc fixture/two :want-of {"initial" #{2} "other" #{1}})
+   :trail [(fitted-note (assoc fixture/alt :statement "Separate jobs"))]})
+(def fit-view (assoc view :library [["press-alt" "press-v1"]]))
+
+(defn- plan-at [h & indices]
+  (into (mapv #(vector :add-square %) indices) (repeat (- h (count indices)) [:hand-over])))
+
+(defn- close-to? [actual expected]
+  (< (Math/abs (- expected (double (:lo actual)))) 0.0000005))
+
+(deftest fresh-plans
+  ;; freshRequest, freshPlans and noFills. V-LEAN-80 calculations.
+  ;; Hand = T log 9216. Gain = log 2 - H(.1) + (T-2)(H(.25) + log(3)/4).
+  (is (= #{"initial"} (choice/requests fit-view fresh-request)))
+  (is (= #{} (choice/attempts fit-view fresh-request)))
+  (is (= {#{} 3/4 #{2} 1/4}
+         ((choice/forecast fit-view fresh-request) (assoc handed :squares #{0}) #{})))
+  (doseq [[h hand-g add-g hand-mass add-mass]
+          [[3 27.386089 26.181037 0.230578 0.769422]
+           [4 36.514786 34.472745 0.114859 0.885141]]]
+    (let [result (choice/choose-mission fit-view fresh-request h)
+          plans (by-plan result)]
+      (is (= [{:kind :request :row "initial" :pattern nil :yield #{2}}] (:entries result)))
+      (is (= [:add-square 0] (:selected result)))
+      (is (= #{(plan-at h) (plan-at h 0)} (set (map :plan (filter :allowable? (:plans result))))))
+      (is (= :valid (get-in result [:certificate :run])))
+      (doseq [[plan g mass] [[(plan-at h) hand-g hand-mass] [(plan-at h 0) add-g add-mass]]]
+        (is (close-to? (:full-g (plans plan)) g))
+        (is (close-to? (:mass (plans plan)) mass))))))
+
+(deftest mixed-plans
+  ;; mixedMenu, twoEntries, supported and order. V-LEAN-78/80 calculated
+  ;; the scores. Each first addition's mass sums the two supported orders.
+  (is (= [[:type-hole "initial" ["press-alt" "press-v1"]] [:fit-row "other"] :stop]
+         (click/actions fit-view mixed-menu)))
+  (is (= #{"other"} (choice/requests fit-view mixed-menu)))
+  (is (= #{} (choice/attempts fit-view mixed-menu)))
+  (doseq [[h hand-g single-g pair-g hand-mass first-mass]
+          [[3 32.761368 31.556315 32.025239 0.084391 0.457804]
+           [4 43.681823 41.639783 41.271719 0.025851 0.487074]]]
+    (let [result (choice/choose-mission fit-view mixed-menu h)
+          plans (by-plan result)
+          reversed (update-in mixed-menu [:mission :rows] reverse)]
+      (is (= [{:kind :fit :row "initial" :pattern ["press-alt" "press-v1"] :yield #{2}}
+              {:kind :request :row "other" :pattern nil :yield #{1}}] (:entries result)))
+      (is (= #{[:add-square 0] [:add-square 1]} (:selected result)))
+      (is (= :certified-equal-signatures (get-in result [:record :step 0 :engine-action :witness])))
+      (is (= :valid (get-in result [:certificate :run])))
+      (is (= #{(plan-at h) (plan-at h 0) (plan-at h 1) (plan-at h 0 1) (plan-at h 1 0)}
+             (set (map :plan (filter :allowable? (:plans result))))))
+      (is (close-to? (:full-g (plans (plan-at h))) hand-g))
+      (is (close-to? (:mass (plans (plan-at h))) hand-mass))
+      (doseq [[i j] [[0 1] [1 0]]]
+        (let [single (plans (plan-at h i))
+              pair (plans (plan-at h i j))]
+          (is (close-to? (:full-g single) single-g))
+          (is (close-to? (:full-g pair) pair-g))
+          (is (close-to? (real/add-interval (:mass single) (:mass pair)) first-mass))))
+      (is (= (choice/mission-model fit-view mixed-menu h)
+             (choice/mission-model fit-view reversed h))))))
+
+(deftest request-constraints
+  ;; allowed. Requests need no eligibility, but share the owner and
+  ;; yield restrictions. The same owner case is a lower-level control.
+  (let [requests [{:kind :request :row-id "a" :square {:then #{0}}}
+                  {:kind :request :row-id "a" :square {:then #{1}}}
+                  {:kind :request :row-id "b" :square {:then #{0}}}]
+        allowed #(choice/good? requests [nil nil nil] % #{})]
+    (is (allowed #{0}))
+    (is (not (allowed #{0 1})))
+    (is (not (allowed #{0 2})))
+    (is (allowed #{1 2}))))
+
+(deftest saved-hand-only
+  ;; separate, noRequests and V-LEAN-78 answer 3. The first passing
+  ;; note fixes the yield even when a later note has the same key.
+  (let [one (assoc mixed-menu :mission fixture/mission)
+        repeated (update one :trail into (:trail one))
+        changed (assoc-in fixture/alt [:square :then] #{0})
+        substituted (update one :trail conj (fitted-note changed))
+        writing (assoc fresh-request :trail [[:none-fits {:row "initial" :text-hash "hash"
+                                                          :fitter "writer" :tension "new"}]])
+        result (choice/choose-mission fit-view one 3)]
+    (is (= #{} (choice/requests fit-view one)))
+    (is (= #{} (choice/requests fit-view writing)))
+    (is (= [[:write-pattern "initial"] :stop] (click/actions fit-view writing)))
+    (is (= [] (:entries (choice/choose-mission fit-view writing 3))))
+    (is (= [{:kind :fit :row "initial" :pattern ["press-alt" "press-v1"] :yield #{2}}]
+           (:entries result)))
+    (is (= (choice/mission-model fit-view one 3) (choice/mission-model fit-view repeated 3)
+           (choice/mission-model fit-view substituted 3)))
+    (is (= {#{} 3/4 #{2} 1/4} ((choice/forecast fit-view substituted) (assoc handed :squares #{0}) #{})))
+    (is (= {:refusal :unexpected-catalogue}
+           (choice/mission-model (assoc fit-view :catalogue [changed]) one 3)
+           (choice/choose-mission (assoc fit-view :catalogue [changed]) one 3)))
+    (is (choice/check fit-view one 3 result))
+    (is (false? (choice/check fit-view repeated 3 result)))
+    (is (false? (choice/check fit-view (assoc-in one [:mission :rows 0 :belief] 1/10) 3 result)))
+    (is (false? (choice/check fit-view one 3 (assoc-in result [:entries 0 :yield] #{0}))))))
+
+(deftest no-requests
+  ;; Compare every field of the retained model to the original trial
+  ;; builder with the same catalogue, uniform prior and hand-over law.
+  (let [catalogue (:catalogue forecast-input)
+        original (assoc forecast-input :mission (:mission saved) :prior choice/uniform)
+        expected (#'choice/build-model original :kept 3
+                  (constantly {:prediction (choice/forecast view saved catalogue)}))]
+    (is (= #{} (choice/requests view saved)))
+    (is (= expected (choice/mission-model view saved 3)))))
