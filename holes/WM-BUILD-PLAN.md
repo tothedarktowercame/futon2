@@ -26,25 +26,14 @@ record against the Lean.
 |---|---|---|---|
 | Mission text | The authority, read at the time of work | Mission files in the repos | Joe and agents, as ordinary work |
 | Benefit | What doing the mission is for. A mission naming none is open and its first step is to name one; a mission whose benefit is already realised has nothing left to do | Benefit links in the store graph; the Hazel benefit form | Outside the machine |
-| Hole | Something the mission text shows is still to be done: untyped, typed or filled | The mission's **hole record** (defined below) | A seat that reads the mission; a Hazel program checks the record |
+| Hole | An unrealised benefit, or a part of one, as it gets typed during the work: untyped, typed or filled. Joe 2026-12-30: an identified hole means "that benefit has not been realized". No list of holes is prepared or read in advance | Hazel, written as the work proceeds | Layer 2, judged by a seat that did not propose it |
 | Breadcrumb | One step of typing a hole, from an informal statement to a clear statement of what is to be built by VERIFY | Hazel (reading: beside the mission's reading, not in the mission file) | Layer 2, judged by a seat that did not propose it |
 | Cascade | Fitted patterns that explain the plan. It grows beside the breadcrumbs; neither is derived from the other | The run record | Layer 2 |
 | Giraffe ranking | What Joe thinks is important. Information the choice reads, not an order it follows | Giraffe's published run | Giraffe |
 
-**Hole record** (this page does not say "reading"). One file per mission under
-`~/storage/ppq-queues/prose-to-hole`, made by a seat that read the mission text. It
-holds a list of holes; each hole quotes the passage of the mission it rests on, asks
-the question still open there, and says who can resolve it (an agent or Joe). It also
-holds a few statements quoted from the mission. It is not the benefit: the benefit
-link is a separate record in the store graph. 197 missions had one on 2026-12-31. They
-were made on 2026-12-20 and still use retired words ("residual", "want-unknown",
-"completion predicate").
-
-**When a hole record is out of date.** Today it is tied to the hash of the whole
-mission file, so any edit anywhere marks it out of date. That is wrong. A hole is out
-of date only when the passage it quotes has changed. To fix in step 3.
-
-Not used: wants, checkboxes as a source of work, completion criteria stated in
+Not used: the stored hole files under `~/storage/ppq-queues/prose-to-hole` and their
+file hashes (Joe 2026-12-31: "all of that needs to be thrown out because it isn't part
+of the specification"), wants, checkboxes as a source of work, completion criteria stated in
 advance, tables written into mission files, the word "residual".
 
 ## 3. Rules
@@ -55,8 +44,7 @@ advance, tables written into mission files, the word "residual".
   and the order of work. The Lean does not decide those and must not contradict them.
 - **A valid start is not refused.** A mission may be taken up at any phase; its start
   is whatever its records hold, which may be one paragraph. A mission with no typed
-  hole yet is a mission whose next step is to type one. A mission with no reading yet
-  is a mission whose first step is the reading.
+  hole yet is a mission whose next step is to type one.
 - **Refusals are for things that are wrong**, for example a record that fails its
   check. Every refusal is listed here with the
   number of live missions it stops today.
@@ -139,13 +127,13 @@ Each step ends with what a live click would then do.
 0. **Field reader and Lean**: two categories as in section 4a; remove the wants test;
    a mission with no benefit named is open and its first step is to name the benefit;
    re-run the count. *Click: unchanged.*
-1. **Count** (read-only): how many of the 171 candidates have a current Hazel-checked
-   reading, and what holes those readings give. *Click: unchanged.*
-2. **Lean**: layers 2 and 3 take a mission's holes from the reading; a mission with no
-   reading, or no typed hole, has that as its next step; layer 1's choice hands down
-   to layer 2. Joe sees the change before it is written. *Click: unchanged.*
-3. **Build**: layers 2 and 3 read the Hazel-checked store; the table-in-file reader is
-   removed. *Click: unchanged, but a read-only run goes through three layers.*
+1. **Lean**: layers 2 and 3 start a mission from its text and its benefit, with one
+   untyped hole (the benefit not yet realised), and type it step by step; no table,
+   stored hole file or checkbox is read; layer 1's choice hands down to layer 2. Joe
+   sees the change before it is written. *Click: unchanged.*
+2. **Build**: layers 2 and 3 follow that Lean; the table-in-file reader is removed.
+   *Click: unchanged, but a read-only run goes through three layers.*
+3. (merged into 2)
 4. **Wire** layer 1 to the click, with Joe's agreement. *Click: chooses a mission,
    plans, attempts one hole, writes three records that check.*
 5. **Move the old code out** of the source roots in one commit, with Joe's word.
