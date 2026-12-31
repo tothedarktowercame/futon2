@@ -807,6 +807,19 @@ chooses. Still open in the same place: no plan or hole trial calls it yet (they 
 through `SelectsFrom`), and a run needs a certified test that two masses are exactly
 equal before it may draw.
 
+**S7 answered (Joe, 2026-12-31): not a draw; a tie is a sign the cascade is too
+coarse.** "I tend to dislike any Draws because it's a sign that G is not being
+calculated in [a] very refined manner and in the case of cascades, usually we can build
+more detail on the cascade to get more distinctive readings of the items, if we can
+find any other patterns that help distinguish them ... those actions are themselves
+subject to a action selection so I would say ties are a bad sign when we find [them]".
+So my provisional decision for the draw is withdrawn as the rule. On a tie the machine
+adds a pattern that distinguishes the tied items and scores again; this is the same
+move as "no pattern fits" (S1). It applies to layer 1's ties as well (A10, L2).
+`AIF/TurnDraw.lean` and layer 1's draw reader stay in the tree but are not the rule and
+are not built on. *Open (mine to ask):* what a click does if the tie remains when the
+search fuel is spent.
+
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
 register "or a delivered mission's single link names it"
@@ -854,3 +867,9 @@ was needed. While a tie lasts, every click draws again.
 
 Later, not blocking: the grounds for closing a mission whose benefit is not a
 technical capability (D2), and the paper's own words.
+
+**L2 answered (Joe, 2026-12-31): yes.** "I like your idea of the layer one reading the
+saved beliefs if there are any in particular, this sounds like ... The only way we
+could get the operator return material fed back into the machine". Layer 1 reads the
+beliefs in a mission's saved state, not only whether it is delivered; an answer from
+the operator enters the saved state and reaches the next choice the same way.
