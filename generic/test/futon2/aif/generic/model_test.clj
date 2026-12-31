@@ -241,3 +241,35 @@
       (spit file forbidden-obsolete-provenance)
       (is (= [(.getPath file)] (obsolete-provenance-violations file)))
       (finally (.delete file)))))
+
+(deftest explicitly-short-habit
+  (let [e {:policies [[1 0] [0 0]] :weights [3/4 1] :left-out 2}
+        admit #(model/make-model (assoc valid-model :E %))]
+    (with-redefs [model/enumerate-policies (fn [& _] (throw (ex-info "Full enumeration" {})))]
+      (is (= (:policies e) (:policy-order (admit e))))
+      (is (= 2 (get-in (admit e) [:sizes :policies])))
+      (is (= :ok (:status (model/make-model
+                           (assoc valid-model :horizon 100
+                                  :C (vec (repeat 101 [1/2 1/2]))
+                                  :E {:policies [(vec (repeat 100 0))] :weights [1]
+                                      :left-out (dec (.pow (biginteger 2) 100))}))))))
+    (doseq [bad [(assoc e :policies [] :weights [] :left-out 4)
+                 (assoc e :policies [[0 0] [0 0]])
+                 (assoc e :policies [[0] [1 0]])
+                 (assoc e :policies [[0 1 0] [1 0]])
+                 (assoc e :policies [[0 -1] [1 0]])
+                 (assoc e :policies [[0 2] [1 0]])
+                 (assoc e :policies [[0 1/2] [1 0]])
+                 (assoc e :weights [1])
+                 (assoc e :weights [1 2 3])
+                 (assoc e :weights [1 0])
+                 (assoc e :weights [-1 1])
+                 (assoc e :weights [1 0.5])
+                 (assoc e :weights [1 nil])
+                 (assoc e :left-out 1)
+                 (assoc e :left-out 2.0)
+                 (assoc e :left-out nil)
+                 (dissoc e :left-out)]]
+      (is (= :invalid-e (:reason (admit bad))) (pr-str bad)))
+    (is (= (get-in valid-model [:E :policies]) (:policy-order (admit (:E valid-model)))))
+    (is (= :ok (:status (admit (assoc (:E valid-model) :weights [0 1 1 0])))))))

@@ -82,7 +82,7 @@
     (is (= {#{} 1} (split/forecast view low zero)))
     (is (= {#{} 201/400 #{true false} 199/400} (split/forecast view typed zero)))
     (is (false? (split/shares-match? typed zero)))
-    (is (= [0 0 0 1] (get-in (split/trial view typed [zero] 2) [:E :weights])))))
+    (is (= [1] (get-in (split/trial view typed [zero] 2) [:E :weights])))))
 
 (deftest comparison-refusal
   (let [error {:refusal [:unseparated-attempt "A"]}]
@@ -149,7 +149,8 @@
           delta (- (double (get-in fit [:full-g :lo])) (double (get-in proposal [:full-g :lo])))
           expected (* 2 (- (gain (zipmap outcomes masses)) (gain {#{} (- 1 q) #{true false} q})))]
       (is (= [:add-square selected] (:selected result)))
-      (is (= 81 (count plans)))
+      (is (= 3 (count plans)))
+      (is (= 78 (:left-out result)))
       (is (= #{(plan-at) (plan-at 0) (plan-at 1)}
              (set (map :plan (filter :allowable? (:plans result))))))
       (is (= [:fit :split] (mapv :kind (:entries result))))
@@ -182,7 +183,8 @@
   (let [other-plan (assoc named :assembly "Alternative")
         model (split/trial view start-save [named named other-plan] 2)]
     (is (= model (split/trial view start-save [named other-plan] 2)))
-    (is (= 16 (count (:plans model))))
+    (is (= 4 (count (:plans model))))
+    (is (= 12 (get-in model [:E :left-out])))
     (is (= 4 (reduce + (get-in model [:E :weights]))))
     (is (not (split/shares-match? start-save (assoc named :parts []))))
     (is (not (split/shares-match? start-save (proposal 2 1/4))))
@@ -203,4 +205,7 @@
         full (#'plan/build-model input :kept 4 (constantly {:prediction q}) #'plan/full-state)
         small (split/trial view s [named] 4)]
     (#'control/compare-models full small)
+    (control/compare-support
+     (#'plan/build-model input :kept 4 (constantly {:prediction q}) #'plan/small)
+     small)
     (is (= (:selected (#'plan/decide full)) (:selected (split/choose view s [named] 4))))))

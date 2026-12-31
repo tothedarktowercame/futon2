@@ -161,4 +161,4 @@
   (plan/choose-trial saved (prepared view saved proposals horizon)))
 
 (defn check [view saved proposals horizon result]
-  (plan/check-trial (choose view saved proposals horizon) result))
+  (plan/check-trial saved (prepared view saved proposals horizon) result))

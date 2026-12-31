@@ -17,6 +17,32 @@
                                        [[:hand-over]])))]
       (mapv #(mapv moves %) (model/enumerate-policies moves horizon)))))
 
+(defn- subsets-of-size [ids k]
+  (if (zero? k)
+    [[]]
+    (for [i (range (inc (- (count ids) k)))
+          rest-ids (subsets-of-size (subvec ids (inc i)) (dec k))]
+      (into [(ids i)] rest-ids))))
+
+(defn- permutations [ids]
+  (if (empty? ids)
+    [[]]
+    (for [id ids
+          tail (permutations (remove #{id} ids))]
+      (into [id] tail))))
+
+(defn orders
+  "SituatedAllowedPlans.orders and moves, without joinings. Test each
+   final set once, then pad every order with at least one hand-over."
+  [squares horizon good]
+  (let [ids (vec (distinct squares))]
+    (vec (for [k (range (min horizon (inc (count ids))))
+               subset (subsets-of-size ids k)
+               :when (good (set subset) #{})
+               order (permutations subset)]
+           (into (mapv #(vector :add-square %) order)
+                 (repeat (- horizon k) [:hand-over]))))))
+
 (defn- fresh? [[move id] partial]
   (case move
     :add-square (and (= :building (:phase partial))

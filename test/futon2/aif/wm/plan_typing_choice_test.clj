@@ -321,21 +321,47 @@
   (mapv first (filter #(pos? (second %)) (map vector (:plans model) (get-in model [:E :weights])))))
 
 (defn- rollout-readings [model]
-  ;; SituatedSmallState.rows. Include the initial law and every depth of
-  ;; every policy, also the ones with no habit weight. Absent rows have mass 0.
+  ;; SituatedSmallState.rows. Include the initial law and every depth
+  ;; for each retained policy. Absent rows have mass 0.
   (belief/with-rollouts model true
     (fn []
-      (vec (for [policy (get-in model [:E :policies])
-                 n (range (inc (:horizon model)))
-                 :let [law (belief/rollout-state model policy n)]]
-             [(belief/predicted-outcomes model law)
-              (reduce (fn [m [row mass]]
-                        (if (zero? mass) m (update m row (fnil + 0) mass)))
-                      {} (map vector (:A model) law))])))))
+      (into {} (for [[policy weight] (map vector (get-in model [:E :policies])
+                                           (get-in model [:E :weights]))
+                     :when (pos? weight)
+                     n (range (inc (:horizon model)))
+                     :let [law (belief/rollout-state model policy n)]]
+                 [[policy n]
+                  [(belief/predicted-outcomes model law)
+                   (reduce (fn [m [row mass]]
+                             (if (zero? mass) m (update m row (fnil + 0) mass)))
+                           {} (map vector (:A model) law))]])))))
+
+(defn compare-support [full short]
+  ;; SituatedAllowedRecord.bothMass and bothTiesEq. Only columns change.
+  (let [old (#'choice/decide full)
+        new (#'choice/decide short)
+        old-steps (get-in old [:record :step 0])
+        new-steps (get-in new [:record :step 0])
+        old-index (zipmap (:plans full) (range))]
+    (is (= :valid (get-in old [:certificate :run]) (get-in new [:certificate :run])))
+    (is (= (:selected old) (:selected new)))
+    (is (= (set (supported full)) (set (:plans short))))
+    (is (= (rollout-readings full) (rollout-readings short)))
+    (is (every? #(= {:lo 0 :hi 0} (:mass %)) (remove :allowable? (:plans old))))
+    (doseq [[i plan] (map-indexed vector (:plans short))]
+      (let [j (old-index plan)
+            a (get-in old [:plans j])
+            b (get-in new [:plans i])]
+        (is (= (dissoc a :mass) (dissoc b :mass)))
+        ;; Retaining the supported columns in their original order
+        ;; preserves even the posterior's exponential reference point.
+        (is (= (:mass a) (:mass b)))
+        (is (= (get-in old-steps [:F j]) (get-in new-steps [:F i])))))))
 
 (defn- compare-models [full small]
-  (doseq [k [:observations :actions :C :E :plans :price :retained-mass :horizon :beta-prior]]
+  (doseq [k [:observations :actions :C :price :retained-mass :horizon :beta-prior]]
     (is (= (k full) (k small)) (str k)))
+  (is (= (set (supported full)) (set (:plans small))))
   (is (= (set (:A full)) (set (:A small))))
   (is (= (rollout-readings full) (rollout-readings small)))
   (is (= 1 (reduce + (:D small))))
@@ -353,10 +379,10 @@
         starting (filter #(pos? (second %)) (map vector (:states model) (:D model)))]
     (is (= #{0 1} (choice/wanted saved)))
     (is (= [272 19 27] (mapv count [(:states example) (:observations example) (:plans example)])))
-    (is (= [21 19 27] (mapv count [(:states model) (:observations model) (:plans model)])))
+    (is (= [21 19 3] (mapv count [(:states model) (:observations model) (:plans model)])))
     (compare-models example model)
     (is (= 1 (:beta-prior model)))
-    (is (= {0 24 1 3} (frequencies (get-in model [:E :weights]))))
+    (is (= {1 3} (frequencies (get-in model [:E :weights]))))
     (is (= #{hand3 (add3 0) (add3 1)} (set (supported model))))
     (is (= [[{:start #{} :finish #{} :partial observation/partial-start :adequacy false} 1]]
            starting))))
@@ -373,7 +399,7 @@
            (choice/initial partial) (first (:observations model))))
     (is (= [{:row fixture/row :failed #{}}] (:eligibility model)))
     (is (= 1 (reduce + (map * (:D model) (map first (:A model))))))
-    (is (= [0 0 0 0 0 0 0 0] (mapv :value (get-in result [:record :step 0 :F]))))
+    (is (= [0 0] (mapv :value (get-in result [:record :step 0 :F]))))
     (is (= :valid (get-in result [:certificate :run])))
     (is (choice/check one partial 3 result))
     (is (false? (choice/check one partial 3 (assoc result :selected [:hand-over]))))
@@ -413,12 +439,12 @@
                                          (assoc fixture/alt :row-id "typed")])}
         model (choice/mission-model view state unchanged 3)
         allowed (supported model)]
-    (is (= 27 (count (:plans model))))
+    (is (= 5 (count (:plans model))))
     (is (= #{hand3 (add3 0) (add3 1)
              [[:add-square 0] [:add-square 1] [:hand-over]]
              [[:add-square 1] [:add-square 0] [:hand-over]]}
            (set allowed)))
-    (is (= {1 5 0 22} (frequencies (get-in model [:E :weights]))))
+    (is (= {1 5} (frequencies (get-in model [:E :weights]))))
     (is (= [{:row fixture/row :failed #{}} {:row fixture/other :failed #{}}] (:eligibility model)))))
 
 (deftest only-hand-over
@@ -773,6 +799,7 @@
           old (#'choice/decide full)
           result (choice/choose-mission v s 3)]
       (compare-models full small)
+      (compare-support (control-model v s 3 #'choice/small) small)
       (is (= expected (:selected old) (:selected result)))
       (is (= :valid (get-in old [:certificate :run]) (get-in result [:certificate :run])))
       (is (choice/check v s 3 result)))))
@@ -782,7 +809,7 @@
   ;; counts are taken from the states closed by each actual constructor.
   (let [full (control-model view equal-then 3 #'choice/full-state)
         small (choice/mission-model view equal-then 3)]
-    (is (= [304 23 27] (mapv count [(:states full) (:states small) (:plans small)])))
+    (is (= [304 23 3] (mapv count [(:states full) (:states small) (:plans small)])))
     (is (= #{0} (choice/wanted equal-then)))
     (is (= [#{2} #{2}] (mapv :yield (:entries (choice/choose-mission view equal-then 3)))))
     (is (= 19 (count (set (map #(dissoc % :adequacy) (:states small))))))
@@ -867,3 +894,42 @@
         small (choice/mission-model ex/view s 4)]
     (compare-models full small)
     (is (= (:selected (#'choice/decide full)) (:selected (choice/choose-mission ex/view s 4))))))
+
+(deftest five-checked
+  ;; SituatedAllowedRecord.Example.fiveChecked, fourRefused, missing,
+  ;; repeated, forbidden. The two orders reach one set of squares.
+  (let [v fit-view s mixed-menu
+        model (choice/mission-model v s 3)
+        result (choice/choose-mission v s 3)
+        five [hand3 (add3 0) (add3 1)
+              [[:add-square 0] [:add-square 1] [:hand-over]]
+              [[:add-square 1] [:add-square 0] [:hand-over]]]
+        plans (:plans result)
+        record-step [:record :step 0]]
+    (is (= (set five) (set (map :plan plans))))
+    (is (= :allowed-plans-only (:coverage result)))
+    (is (= 22 (:left-out result)))
+    (is (choice/check-list model result))
+    (is (choice/bound-to model result))
+    (is (choice/check v s 3 result))
+    (doseq [bad [(assoc result :plans (pop plans) :left-out 23)
+                 (assoc result :plans (conj plans (first plans)) :left-out 21)
+                 (assoc-in result [:plans 4 :plan] [[:add-square 1] [:add-square 0] [:add-square 0]])
+                 (assoc result :left-out 23)]]
+      (is (false? (choice/check-list model bad)))
+      (is (false? (choice/check v s 3 bad))))
+    (let [reordered (assoc model :plans five
+                           :E (#'choice/short-habit (:actions model) 3 five))
+          replay (choice/choose-trial s {:model reordered :entries (:entries result)})]
+      (is (= five (mapv :plan (:plans replay))))
+      (is (choice/check-list model replay))
+      (is (false? (choice/check-list model (assoc replay :plans (pop (:plans replay)) :left-out 23))))
+      (is (choice/bound-to model replay))
+      (is (choice/check v s 3 replay)))
+    ;; boundTo rejects a policy or E mismatch independently of checkList.
+    (doseq [bad [(update-in result (conj record-step :policy) #(assoc % 0 (% 1) 1 (% 0)))
+                 (assoc-in result (conj record-step :E 0 :value) 2)
+                 (assoc-in result [:record :step 1] (assoc-in (get-in result record-step) [:E 1 :value] 0))]]
+      (is (choice/check-list model bad))
+      (is (false? (choice/bound-to model bad)))
+      (is (false? (choice/check v s 3 bad))))))

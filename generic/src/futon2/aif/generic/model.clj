@@ -15,6 +15,9 @@
   rows 0..T are supplied and every later natural-numbered row is row T.
   E carries `{:policies canonical-index-policies :weights habit-weights}`;
   canonical policies are lexicographic action-index sequences of length T.
+  With :left-out, E instead names distinct policies in submitted order with
+  positive weights. The engine can count omissions but cannot know which
+  policies the caller allows. The caller must verify that support.
   Every numeric vector entry is an integer or ratio representing ℚ, embedded
   into the Lean ℝ; position i corresponds to Fin n value i."
   )
@@ -166,13 +169,32 @@
           validated
           (assoc validated :counts-source counts :rates-source rates))))))
 
+(defn policy-count
+  "Size of the complete policy space, without constructing its members."
+  [actions horizon]
+  (reduce *' 1 (repeat horizon (count actions))))
+
+(defn- valid-short-habit? [actions horizon {:keys [policies weights left-out]}]
+  (and (vector? policies) (seq policies)
+       (= (count policies) (count (set policies)))
+       (every? (fn [policy]
+                 (and (vector? policy)
+                      (= horizon (count policy))
+                      (every? #(and (integer? %) (<= 0 % (dec (count actions)))) policy)))
+               policies)
+       (vector? weights) (= (count policies) (count weights))
+       (every? #(and (exact-number? %) (pos? %)) weights)
+       (integer? left-out) (not (neg? left-out))
+       (= left-out (- (policy-count actions horizon) (count policies)))))
+
 (defn- validate-model
   [{:keys [states observations actions A B D C E beta-prior horizon novelty
            preference-extension handed-D] :as model}]
   (let [n-states (count states)
         n-observations (count observations)
         n-actions (count actions)
-        policy-order (enumerate-policies actions horizon)
+        short? (and (map? E) (contains? E :left-out))
+        policy-order (if short? (:policies E) (enumerate-policies actions horizon))
         novelty (or novelty
                     (vec (repeat n-observations
                                  (vec (repeat n-states 0)))))]
@@ -214,15 +236,17 @@
 
       ;; Habit itself requires nonnegativity. The nonzero condition ensures the
       ;; finite policy prior can be normalized by the engine.
-      (not (and (map? E)
-                (= policy-order (:policies E))
-                (= (count policy-order) (count (set (:policies E))))
-                (vector? (:weights E))
-                (= (count policy-order) (count (:weights E)))
-                (every? nonnegative-number? (:weights E))
-                (some pos? (:weights E))))
-      (refuse :invalid-e {:expected-policies policy-order
-                          :value E})
+      (not (if short?
+             (valid-short-habit? actions horizon E)
+             (and (map? E)
+                  (= policy-order (:policies E))
+                  (= (count policy-order) (count (set (:policies E))))
+                  (vector? (:weights E))
+                  (= (count policy-order) (count (:weights E)))
+                  (every? nonnegative-number? (:weights E))
+                  (some pos? (:weights E)))))
+      (refuse :invalid-e (if short? {:value E}
+                           {:expected-policies policy-order :value E}))
 
       (not (and (exact-number? beta-prior) (pos? beta-prior)))
       (refuse :invalid-beta-prior {:value beta-prior})
@@ -251,7 +275,9 @@
    :post [(map? %) (keyword? (:status %))]}
   (if (map? model)
     (if-let [detail (first-inexact model)]
-      (refuse :inexact-number detail)
+      (if (and (= :E (:field detail)) (map? (:E model)) (contains? (:E model) :left-out))
+        (refuse :invalid-e {:value (:E model)})
+        (refuse :inexact-number detail))
       (validate-model model))
     (refuse :invalid-model {:value model})))
 
