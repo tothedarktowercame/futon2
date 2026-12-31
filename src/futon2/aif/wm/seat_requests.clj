@@ -5,7 +5,11 @@
    The seats supply the judgments. LifecycleFirstFit checks the verdict
    and decides eligibility. Work and judgment supply a partial fill
    observation. The frame still owes the cost and must ground the commit
-   before asking a judge."
+   before asking a judge.
+
+   The separate fitRow functions implement LifecycleClick.VerdictOn.fit
+   and noneFits at dd1120b2f7. They only construct requests and read replies.
+   Nothing sends these requests or calls them from the click yet."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as click]
@@ -420,3 +424,185 @@
                                                  (<= tokens low) :low
                                                  (<= tokens medium) :medium
                                                  :else :high))]))
+
+(defn fits-request
+  "Ask for every fit of this row. Answered hashes include accepted fits
+   (LifecycleClick.answered). Keep hashes that have no current catalogue ID."
+  [mission-id benefits titles text reading row catalogue answered-hashes seat-id]
+  (let [request (assoc (row-context mission-id benefits titles reading row)
+                       :kind :fits :to seat-id :text text :catalogue catalogue
+                       :answered-hashes answered-hashes)
+        ids (sort (for [{:keys [id hash]} (:patterns catalogue)
+                        :when (contains? answered-hashes hash)]
+                    id))]
+    (assoc request :prompt
+           (str (context request)
+                "Pattern library: " catalogue/default-library-root "\n"
+                "Already answered for this row and text: "
+                (if (seq ids) (str/join ", " ids) "none") "\n"
+                "Read only. Change nothing.\n\n"
+                "Read the mission and the library. Give every pattern that fits this hole, "
+                "except those already answered. One fit is a full answer if only one fits. "
+                "For each, show how the text speaks to IF, HOWEVER and BECAUSE. "
+                "Read THEN here as your proposed statement of what filling the hole would mean. "
+                "A different seat will judge each fit.\n"
+                "Use the ID on the pattern's @flexiarg or @arg line. The file must have "
+                "exactly one each of IF, HOWEVER, BECAUSE and THEN.\n\n"
+                collected
+                "Reply with exactly one fenced edn block containing one map. "
+                "Give :text-sha256, the hash of the bytes you read, as a string.\n"
+                "If none fits, give only :text-sha256 and :none-fits, a nonblank string "
+                "stating the tension in the mission in words.\n"
+                "Otherwise give only :text-sha256 and :fits, a nonempty vector of maps. "
+                "Each map has exactly these keys:\n"
+                ":pattern-id the pattern's ID, a string\n"
+                ":square a map of :if, :however, :because and :then, each a set of facts. "
+                "Write each fact as a short string. For the first three give what the text says. "
+                "For :then give what would be so once the hole is filled. "
+                ":however and :then need at least one fact each.\n"
+                ":cite a map from every fact in :if, :however and :because, and no other, "
+                "to {:start-byte n :end-byte m}, the passage that says it. Count UTF-8 bytes "
+                "from zero, end exclusive. Cut the bytes to check them.\n"
+                ":statement your proposed statement, a string"))))
+
+(defn- read-proposal [request position proposal]
+  (let [id (:pattern-id proposal)
+        pattern (pattern-for request id)
+        fields (if (map? proposal)
+                 (into (fit-errors proposal)
+                       (for [key (keys proposal)
+                             :when (not (#{:pattern-id :square :cite :statement} key))]
+                         [:fit key]))
+                 #{[:fit]})
+        fields (cond-> fields (not (string? id)) (conj [:fit :pattern-id]))]
+    (cond
+      (seq fields) {:refusal :malformed-fit :position position :pattern-id id :fields fields}
+      (nil? pattern) {:refusal :unknown-pattern :position position :pattern-id id
+                      :fields #{[:fit :pattern-id]}}
+      :else (assoc (dissoc proposal :pattern-id) :pattern [id (:hash pattern)]))))
+
+(defn read-fits
+  "Read all proposals in the seat's order, preserving repeated patterns.
+   A bad proposal refuses the whole reply. Positions are zero-based."
+  [request reply]
+  (let [response (read-reply request reply)
+        none? (contains? (:report response) :none-fits)
+        required (if none? #{:text-sha256 :none-fits} #{:text-sha256 :fits})
+        {:keys [report refusal] :as checked} (checked-report request response required)
+        proposals (:fits report)]
+    (cond
+      refusal checked
+      none? (if (written? (:none-fits report))
+              (assoc checked :kind :none-fits :none-fits (:none-fits report))
+              (assoc checked :refusal :blank-tension))
+      (not (vector? proposals)) (assoc checked :refusal :unreadable)
+      (empty? proposals) (assoc checked :refusal :empty-fit)
+      :else
+      (let [fits (mapv (partial read-proposal request) (range) proposals)]
+        (if-let [bad (some #(when (:refusal %) %) fits)]
+          (merge checked bad)
+          (assoc checked :kind :fits :fits fits))))))
+
+(defn- fit-subject [fits position]
+  (let [{:keys [request job-id]} (:exchange fits)]
+    (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing])
+           :fit-job-id job-id :position position :proposal (get (:fits fits) position))))
+
+(defn fit-judge-request
+  "Ask a different seat about one proposal from read-fits, by zero-based position."
+  [fits position seat-id]
+  (cond
+    (= seat-id (get-in fits [:exchange :agent-id])) {:refusal :same-seat}
+    (not= :fits (:kind fits)) {:refusal :no-fit}
+    (not (contains? (:fits fits) position)) {:refusal :unknown-fit :position position}
+    :else
+    (let [{:keys [proposal] :as subject} (fit-subject fits position)
+          {:keys [pattern square cite statement]} proposal
+          request (get-in fits [:exchange :request])
+          entry (pattern-for request (first pattern))]
+      (assoc subject :kind :fit-judge :to seat-id
+             :prompt
+             (str (context subject)
+                  "Read only. Change nothing except one new note of your own under "
+                  "/home/joe/storage/" seat-id "/ explaining your judgment.\n\n"
+                  "Pattern " (first pattern) "\n"
+                  "IF: " (:if entry) "\nHOWEVER: " (:however entry)
+                  "\nBECAUSE: " (:because entry) "\nTHEN: " (:then entry)
+                  "\n\nFacts proposed for this mission: " (pr-str square)
+                  "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
+                  (citations (:text request) cite)
+                  "\nProposed reading of THEN: " statement "\n\n"
+                  "Does the pattern fit? Do the cited passages say these facts, and are the "
+                  "facts what the pattern's IF, HOWEVER and BECAUSE speak of? "
+                  "Another question will ask whether the statement is adequate.\n\n"
+                  collected
+                  "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+                  ":text-sha256 the hash of the bytes you read, a string\n"
+                  ":verdict :fits, :does-not or :could-not-say\n"
+                  ":joint a map of three booleans, whatever your verdict. "
+                  ":tension, is there a tension here between the facts under IF and HOWEVER? "
+                  ":ground, do the facts under BECAUSE explain that tension? "
+                  ":result, does THEN follow here from those three parts?\n"
+                  ":receipt the path of your note, a string")))))
+
+(defn read-fit-judgment
+  "Read only the fit verdict and its three joint judgments."
+  [request reply]
+  (let [response (read-reply request reply)
+        {:keys [report refusal] :as checked}
+        (checked-report request response #{:text-sha256 :verdict :joint :receipt})
+        joint (:joint report)]
+    (cond
+      refusal checked
+      (not (#{:fits :does-not :could-not-say} (:verdict report))) (assoc checked :refusal :invalid-verdict)
+      (not (written? (:receipt report))) (assoc checked :refusal :blank-receipt)
+      (not (map? joint)) (assoc checked :refusal :unreadable)
+      :else (if-let [error (field-error joint #{:tension :ground :result})]
+              (merge checked error)
+              (if (every? boolean? (vals joint))
+                (assoc checked :kind :fit-judgment)
+                (assoc checked :refusal :invalid-joint))))))
+
+(defn- judgment-error [fits position judgment]
+  (let [{:keys [request agent-id]} (:exchange judgment)]
+    (cond
+      (:refusal judgment) (select-keys judgment [:refusal :key])
+      (not= :fit-judgment (:kind judgment)) {:refusal :no-judgment}
+      (= agent-id (get-in fits [:exchange :agent-id])) {:refusal :same-seat}
+      (not= (fit-subject fits position) (dissoc request :kind :to :prompt))
+      {:refusal :wrong-request})))
+
+(defn- fitted-answer [fits proposal judgment]
+  (let [fitter (:exchange fits)
+        judge (:exchange judgment)
+        fitted (merge proposal
+                      (select-keys (:request fitter) [:reading :row-id])
+                      {:fitter (:agent-id fitter) :judge (:agent-id judge)
+                       :joint (get-in judgment [:report :joint])})]
+    [fitted (:statement proposal) (get-in judgment [:report :verdict])]))
+
+(defn fits-answer
+  "Return the whole fitRow answer and its exchanges, or a refusal with the
+   exchanges so far. The click alone records or refuses each fit in order."
+  [fits judgments]
+  (let [fitter (:exchange fits)
+        record {:fit (update fitter :request dissoc :catalogue)
+                :judges (mapv :exchange judgments)}
+        proposals (:fits fits)
+        result (cond
+                 (:refusal fits) (dissoc fits :exchange)
+                 (not (#{:fits :none-fits} (:kind fits))) {:refusal :no-fit}
+                 (< (count judgments) (count proposals))
+                 {:refusal :missing-judgment :position (count judgments)}
+                 (> (count judgments) (count proposals))
+                 {:refusal :extra-judgment :position (count proposals)}
+                 (= :none-fits (:kind fits))
+                 {:answer [:none-fits {:tension (:none-fits fits) :fitter (:agent-id fitter)
+                                       :text-hash (get-in fits [:report :text-sha256])}]}
+                 :else
+                 (or (some (fn [[position judgment]]
+                             (when-let [error (judgment-error fits position judgment)]
+                               (assoc error :position position)))
+                           (map-indexed vector judgments))
+                     {:answer [:fit (mapv (partial fitted-answer fits) proposals judgments)]}))]
+    (assoc result :record record)))
