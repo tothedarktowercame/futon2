@@ -378,16 +378,20 @@ through that". Nothing in this section is deferred to after the working click.
    - A second typing, or a split, is accepted only if it is more definite than the
      statement it replaces (rule 1).
    - A fill is checked against the hole's statement.
-   - The judge of a fill may pass part of it. That part is filled, and what is left
-     becomes a new hole beside it with a statement of what is left (rule 2).
+   - The judge of a fill may pass part of it. The hole then has two parts: the part
+     that passed, filled, and what is left, as a new typed hole with a statement of
+     what is left (rule 2). So a partial fill is a split with one part already built,
+     and it works the same way on the top hole as on any other.
 4. **Planning and acting work on each other.** Typing and splitting are the plan;
    filling is the action. Each hole has two beliefs: that its statement is adequate,
    and that a fill of it will pass. A failed fill lowers both. A lower belief in the
    statement makes typing it again or splitting it score better than trying the same
    fill again. That is how an action sends the machine back to the plan.
 5. **Fuel bounds the search, not the depth.** A mission has one fuel number.
-   - Every typing, second typing, split and failed fill spends one, accepted or not.
-   - A fill that passes, in whole or in part, restores it.
+   - Every typing, second typing, split, failed fill and partial fill spends one,
+     accepted or not.
+   - A fill that passes whole restores it. A partial fill does not, so a run of ever
+     smaller partial fills cannot go on without limit (gap found by claude-77, 12-31).
    - At zero no more typing or splitting is offered. A typed hole can be filled as it
      stands, and any other open hole goes to Joe as a specific question with the
      record of what was tried (rule 3).
