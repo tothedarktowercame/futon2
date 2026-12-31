@@ -19,7 +19,7 @@
                             :resolver {:kind :agent :identity "agent"} :typing typing}
                      :scope :in-scope :needs [] :belief belief}]
              :stated #{} :want-of {"initial" #{:unit}}}
-   :trail trail})
+   :trail trail :splits []})
 
 (def fresh (expected-state (first fixture/fixtures) [:single "x"] {:kind :untyped} 1/2 []))
 (def typed (expected-state (first fixture/fixtures) [:single "x"]
@@ -554,7 +554,7 @@
            :library [["name" "name-v1"] ["press" "press-v1"] ["alt" "alt-v1"] key]}
         before {:mission (-> example/two (assoc-in [:want-of "other"] #{2})
                               (assoc-in [:rows 0 :hole :typing] {:kind :typed :statement "checked"}))
-                :trail []}
+                :trail [] :splits []}
         a (click/apply v before [:fit-row "other"] reply)
         b (click/apply v a fill [:fill "checked" pass []])
         typed (click/apply v b action judgment)]
@@ -567,7 +567,7 @@
                 (assoc-in [:hole :typing] {:kind :filled :statement "checked"}))
             (assoc-in example/other [:hole :typing] {:kind :typed :statement example/statement})]
            (get-in typed [:mission :rows])))
-    (let [start {:mission (assoc-in example/two [:want-of "initial"] #{2}) :trail []}
+    (let [start {:mission (assoc-in example/two [:want-of "initial"] #{2}) :trail [] :splits []}
           first-fit (assoc p :square {:if #{} :however #{0} :because #{} :then #{0 2}}
                            :cite {0 {:start-byte 0 :end-byte 14}})
           saved (click/apply v start [:fit-row "other"] reply)
@@ -582,7 +582,7 @@
 
 (deftest covered
   ;; Covered.ties and stuck. First row wins the ties in this build's order.
-  (let [initial {:mission example/two :trail []}
+  (let [initial {:mission example/two :trail [] :splits []}
         pattern (-> example/pattern (dissoc :statement :verdict) (assoc-in [:square :then] #{0 1}))
         v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
         reply [:fit [[pattern "Check both facts" click/fit-yes]]]
@@ -615,7 +615,7 @@
   ;; TwoRows.deliveredSecond and wrongRow, with the original first row filled.
   (let [before {:mission (-> example/two (assoc-in [:want-of "other"] #{2})
                               (assoc-in [:rows 0 :hole :typing] {:kind :filled :statement "checked"}))
-                :trail []}
+                :trail [] :splits []}
         pattern (dissoc example/second-pattern :statement :verdict)
         v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
         reply [:fit [[pattern example/statement click/fit-yes]]]
@@ -647,7 +647,7 @@
   ;; remains outstanding. Setting aside the other row does not supply 2.
   (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
         partial {:mission (assoc example/two :rows [done example/other]
-                                 :want-of {"initial" #{0 1} "other" #{1 2}}) :trail []}
+                                 :want-of {"initial" #{0 1} "other" #{1 2}}) :trail [] :splits []}
         complete (assoc-in partial [:mission :rows 1 :hole :typing] {:kind :filled :statement "done"})
         aside (assoc-in partial [:mission :rows 1 :scope] :set-aside)]
     (doseq [[saved credited delivered report] [[partial #{0 1} false [:partial #{"other"}]]
@@ -678,7 +678,7 @@
                               :stated #{0 2 :unused}
                               :want-of {"initial" #{1 2} "second" #{1}
                                         "aside" #{1 3} "other" #{0 1 2}})
-               :trail []}]
+               :trail [] :splits []}]
     (is (= #{0 1 2 :unused} (click/finish saved)))
     (is (= {0 :stated 1 ["initial" "second"] 2 :stated} (click/sources saved waiting)))
     (is (false? (click/settled? saved aside)))
@@ -692,7 +692,7 @@
       (is (false? (click/delivered outstanding)))
       (is (= [[:attempt-fill "other"] :stop] (click/actions view outstanding))))
     ;; Stated facts alone settle both original rows without work.
-    (let [stated {:mission (assoc example/two :stated #{0 1}) :trail []}]
+    (let [stated {:mission (assoc example/two :stated #{0 1}) :trail [] :splits []}]
       (is (click/delivered stated))
       (is (= #{0 1} (click/finish stated)))
       (is (= [:stop] (click/actions view stated)))
@@ -1183,7 +1183,7 @@
         two {:mission (assoc example/two :rows [(assoc-in example/row [:hole :typing]
                                                          {:kind :filled :statement "checked"})
                                                 example/other])
-             :trail []}
+             :trail [] :splits []}
         states [fresh fitted typed wide short held accepted done two]
         actions [fitting typing writing fill :stop :done]
         answers [fit-reply none-answer accept decline (assoc accept 5 #{:unit})
