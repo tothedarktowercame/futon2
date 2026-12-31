@@ -21,7 +21,8 @@
             [futon2.aif.wm.seat-requests-test :as replies]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
-  (:import [java.nio.file Files]))
+  (:import [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]))
 
 ;; Only the field and the catalogue are fixtures. The existing loopback
 ;; server stands in for both seats. The click reads and writes real files.
@@ -101,6 +102,22 @@
           (#'server/completed result)
           [404 {:ok false}])))))
 
+(defn- writing-handler [hash writer-reply]
+  (let [fit (fit-handler hash {:proposals [(assoc @#'replies/first-proposal :pattern-id "press/new")]})
+        posted (atom {})]
+    (fn [[method path payload :as call]]
+      (cond
+        (and (= method "POST") (= "writer" (:agent-id payload))
+             (or (empty? @posted) (str/includes? (:prompt payload) "Write one that does.")))
+        (let [job (if (empty? @posted)
+                    (reply "writer" {:text-sha256 hash :none-fits "Nothing fits."})
+                    (writer-reply hash))
+              id (str "job-" (count @posted))]
+          (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) (assoc job :job-id id))
+          [202 {:job-id id}])
+        (contains? @posted path) (#'server/completed (get @posted path))
+        :else (fit call)))))
+
 (defn- with-click [judge-response test-fn]
   (let [fill (:fill judge-response)
         judge-response (if fill (dissoc judge-response :fill) judge-response)]
@@ -115,6 +132,7 @@
                    (assoc-in [:roster 1 :pin] pin))
            typing (fit-handler hash judge-response)
            handler (cond
+                     (:writer-reply judge-response) (writing-handler hash (:writer-reply judge-response))
                      (vector? fill) (work-sequence typing hash fill)
                      fill (work-handler typing hash fill)
                      :else typing)
@@ -131,9 +149,12 @@
             (with-redefs [whole/read-input! (fn [paths saved]
                                               (swap! reads conj [paths saved])
                                               (whole/click-input data saved))
-                          catalogue/read-library (fn [& [path]]
-                                                   (swap! library conj path)
-                                                   (when (= "test-library" path) @#'replies/catalogue))]
+                          catalogue/read-library (let [read-library catalogue/read-library]
+                                                   (fn [& [path]]
+                                                     (swap! library conj path)
+                                                     (if (:writer-reply judge-response)
+                                                       (read-library (or path catalogue/default-library-root))
+                                                       (when (= "test-library" path) @#'replies/catalogue))))]
               (test-fn {:options options :calls calls :reads reads :library library
                         :input (whole/click-input data {}) :source source}))))))))))
 
@@ -431,7 +452,7 @@
 (deftest none-fits-leads-to-a-write-without-another-question
   (with-click :no-fit
     (fn [{:keys [options calls]}]
-      (let [ending (entry/click! (dissoc options :length))
+      (let [ending (entry/click! (dissoc options :length :library-root))
             state (get (saved options) "a")]
         (is (= [:not-built :write-pattern [:write-pattern "initial"] 1]
                ((juxt :kind :reason :action :moves) ending)))
@@ -1241,3 +1262,174 @@
                        "No longer asked for, because the pattern does not give it: :b; :z."))
     (is (not (str/includes? (page (assoc-in fixture/v1 [1 :square :then] #{"a" :z :b}))
                             "No longer asked for")))))
+
+(defn- pattern-file [id]
+  (str "@flexiarg " id "\n  + IF: work\n  + HOWEVER: delay\n"
+       "  + THEN: plan\n  + BECAUSE: clashes\n"))
+
+(defn- writer-reply [hash]
+  (reply "writer" (merge (select-keys example/pattern [:square :cite])
+                         {:text-sha256 hash :pattern-id "press/new" :title "Plan the work"
+                          :if "Work is needed." :however "Jobs clash."
+                          :because "Only one press." :then "Use different slots."})))
+
+(defn- with-writing [answer test-fn]
+  (with-click {:writer-reply answer}
+    (fn [{:keys [options] :as fixture}]
+      (let [root (io/file (:root options) "library")
+            old (io/file root "press/old.flexiarg")]
+        (io/make-parents old)
+        (spit old (pattern-file "press/old"))
+        (test-fn (assoc fixture :options (assoc options :library-root (str root) :length 4)
+                        :target (io/file root "press/new.flexiarg")))))))
+
+(deftest a-written-pattern-is-judged-before-typing
+  (with-writing writer-reply
+    (fn [{:keys [options calls reads target library]}]
+      (let [decide whole/decide
+            decisions (atom 0)
+            fit jobs/fits!
+            questions (atom [])
+            other (io/file (:library-root options) "press/other.flexiarg")]
+        (with-redefs [whole/decide (fn [input] (swap! decisions inc) (decide input))
+                      jobs/fits! (fn [request & args]
+                                   (swap! questions conj request)
+                                   (apply fit request args))
+                      jobs/write-pattern! (let [write jobs/write-pattern!]
+                                            (fn [& args]
+                                              (let [result (apply write args)]
+                                                (spit other (pattern-file "press/other"))
+                                                result)))]
+          (let [ending (entry/click! options)
+                state (get (saved options) "a")
+                trail (:trail state)
+                answer (move-file ending 2 "seats.edn")
+                key ["press/new" (host/sha256 (Files/readAllBytes (.toPath target)))]
+                question (second @questions)
+                view (:view (move-file ending 3 "decision.edn"))]
+            (is (= [:planned-length 4] ((juxt :kind :moves) ending)))
+            (is (= [:none-fits :written :fitted :typing] (mapv first trail)))
+            (is (= [key] (get-in trail [1 1 :patterns])))
+            (is (= key (get-in trail [2 1 :pattern])))
+            (is (= "reader" (get-in trail [2 1 :judge])))
+            (is (= [:fit-row "initial"] (:action (move-file ending 3 "decision.edn"))))
+            (is (= [:type-hole "initial" key] (:action (move-file ending 4 "decision.edn"))))
+            (is (= [key] (take 1 (:library view))))
+            (is (= ["press/old" "press/new"] (mapv :id (get-in question [:catalogue :patterns]))))
+            (is (= #{} (:answered-hashes question)))
+            (is (= 2 (count @library)))
+            (is (= 1 @decisions (count @reads)))
+            (is (= ["writer" "writer" "writer" "reader" "reader"]
+                   (mapv #(get-in % [2 :agent-id]) (posts calls))))
+            (doseq [post (take 3 (posts calls))]
+              (is (str/includes? (get-in post [2 :prompt]) (str "Pattern library: " (:library-root options)))))
+            (is (= {:writer "job-1"} (get-in ending [:jobs 1])))
+            (is (= :no-usage (get-in answer [:record :writer :cost :unknown])))
+            (is (= #{:writer} (get-in answer [:record :step-cost :unknown])))
+            (is (str/includes? (slurp target) (str "@status proposed ("
+                                                  (subs (.getName (io/file (:directory ending))) 0 10))))
+            (is (= (slurp target) (get-in answer [:file :text])))
+            (is (:valid? (read-edn ending "run-check.edn")))
+            (is (= (saved options) (:saved (#'disk/read-in-second-jvm (saved-dir options)))))
+            (says? ending "writer wrote pattern press/new" (str target) "Nobody has judged it yet.")
+            (is (not (str/includes? (ending-page ending) "press/other")))))))))
+
+(deftest no-pattern-is-an-empty-supply
+  (with-writing (fn [hash] (reply "writer" {:text-sha256 hash :not-written "No general rule."}))
+    (fn [{:keys [options target]}]
+      (let [ending (entry/click! (assoc options :length 2))]
+        (is (= [:planned-length 2 [:write-pattern "initial"]]
+               ((juxt :kind :moves :action) ending)))
+        (is (= [:rejected [:write-pattern "initial"] :no-usable-pattern [:supply []]]
+               (peek (get-in (saved options) ["a" :trail]))))
+        (is (not (.exists target)))
+        (is (:valid? (read-edn ending "run-check.edn")))
+        (says? ending "No pattern was written. The writer's reason: No general rule.")))))
+
+(deftest live-library-is-never-a-writing-target
+  (with-writing writer-reply
+    (fn [{:keys [options target calls]}]
+      (let [root (io/file (:library-root options))
+            link (io/file (:root options) "link")
+            sub (io/file root "sub")]
+        (.mkdir sub)
+        (Files/createSymbolicLink (.toPath link) (.toPath root) (make-array FileAttribute 0))
+        (try
+          (with-redefs [catalogue/default-library-root root]
+            (let [first-click (entry/click! (assoc options :length 1))
+                  before (saved options)]
+              (is (= [:write-pattern "initial"] (:action first-click)))
+              (doseq [path [nil (str root) (str sub) (str link)]]
+                (let [ending (entry/click! (assoc options :library-root path))]
+                  (is (= [:not-built :write-pattern 0] ((juxt :kind :reason :moves) ending)))
+                  (is (= before (saved options)))
+                  (says? ending "A written pattern may not go into the live library yet.")))
+              (is (= 1 (count (posts calls))))
+              (is (not (.exists target)))))
+          (finally (Files/delete (.toPath link))))))))
+
+(deftest competing-pattern-files-are-never-replaced
+  (doseq [same-path? [true false]]
+    (with-writing writer-reply
+      (fn [{:keys [options target]}]
+        (let [write jobs/write-pattern!
+              other (if same-path? target (io/file (:library-root options) "press/other.flexiarg"))
+              competing (pattern-file "press/new")]
+          (with-redefs [jobs/write-pattern! (fn [& args]
+                                              (let [result (apply write args)]
+                                                (spit other competing)
+                                                result))]
+            (let [ending (entry/click! options)
+                  answer (move-file ending 2 "seats.edn")]
+              (is (= [:refused (if same-path? :pattern-exists :pattern-not-readable) (str target)]
+                     ((juxt :kind :refusal :pattern-file) ending)))
+              (is (= competing (slurp other)))
+              (is (= (if same-path? competing (get-in answer [:file :text])) (slurp target)))
+              (is (= [:none-fits] (mapv first (get-in (saved options) ["a" :trail]))))
+              (is (not (.exists (io/file (:directory ending) "moves/2/record.edn"))))
+              (says? ending (str target)))))))))
+
+(deftest writer-failures-keep-the-job-and-write-nothing
+  (doseq [[reason change] [[:wrong-seat #(assoc % :agent-id "other")]
+                           [:deadline #(assoc % :state "running")]
+                           [:no-block #(assoc % :result "No answer.")]]]
+    (with-writing #(change (writer-reply %))
+      (fn [{:keys [options target calls]}]
+        (let [ending (entry/click! (cond-> options (= reason :deadline) (assoc :deadline-ms 350)))
+              answer (move-file ending 2 "seats.edn")
+              exchange (get-in answer [:record :writer])]
+          (is (= [:no-verdict reason] ((juxt :kind :refusal) ending)))
+          (is (= "job-1" (:job-id exchange) (get-in ending [:jobs 1 :writer])))
+          (is (= exchange (:exchange answer)))
+          (is (not (contains? (:request exchange) :catalogue)))
+          (is (string? (:reply exchange)))
+          (is (= 2 (count (posts calls))))
+          (is (not (.exists target))))))))
+
+(deftest a-refused-step-never-publishes-the-file
+  (with-writing writer-reply
+    (fn [{:keys [options target]}]
+      (let [step whole/step]
+        (with-redefs [whole/step (fn [before view decision verdict]
+                                   (if (= :supply (first verdict))
+                                     {:kind :outside-lean :reason :invalid-verdict}
+                                     (step before view decision verdict)))]
+          (let [ending (entry/click! options)]
+            (is (= :invalid-verdict (:refusal ending)))
+            (is (not (.exists target)))
+            (is (= [:none-fits] (mapv first (get-in (saved options) ["a" :trail]))))))))))
+
+(deftest a-failed-check-leaves-the-proposed-file-named
+  (with-writing writer-reply
+    (fn [{:keys [options target]}]
+      (let [check lifecycle/check]
+        (with-redefs [lifecycle/check (fn [view before verdict result]
+                                        (if (= :supply (first verdict))
+                                          {:valid? false}
+                                          (check view before verdict result)))]
+          (let [ending (entry/click! options)]
+            (is (= [:refused :invalid-check (str target)]
+                   ((juxt :kind :refusal :pattern-file) ending)))
+            (is (= (get-in (move-file ending 2 "seats.edn") [:file :text]) (slurp target)))
+            (is (= [:none-fits] (mapv first (get-in (saved options) ["a" :trail]))))
+            (says? ending (str target) "Nobody has judged it yet." "not recorded as saved")))))))
