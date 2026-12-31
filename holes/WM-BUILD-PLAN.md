@@ -80,7 +80,7 @@ advance, tables written into mission files, the word "residual".
 | The 11 open missions with no benefit named enter the choice | Not yet (layer 1 still excludes them) | Not yet | Shown separately, each starting at "name the benefit" |
 | The chosen mission gets its starting state | Stated, verified (`LifecycleStart`) | Built | 209 of 209 |
 | First step: type the hole, or stop | Stated, verified (`LifecycleFirstStep`) | Built | 209 of 209 choose typing; one distinct result, because this step does not read the mission's text |
-| A whole click on a mission: choose, act on the verdict, save, resume; fill | Stated, verified (`LifecycleClick`) | Built on a branch, under review (packet 17) | Six live missions, verdicts supplied by the script and not judged: each types then fills |
+| A whole click on a mission: choose, act on the verdict, save, resume; fill | Stated, verified (`LifecycleClick`) | Built | Six live missions, verdicts supplied by the script and not judged: each types then fills |
 | Splitting, typing more than once, fuel (section 5c) | Not stated | Not built | Not yet |
 | The whole click as one function, from the field to the saved state | Stated, verified (`WholeClick`) | Not built | Not yet |
 | A mission with every hole filled is not chosen again | Being written (`WholeClickDelivered`) | Not built | Not yet |
@@ -210,8 +210,8 @@ shown working on an example (rule in section 3).
 | A1 | Open/closed field reader | 4a | Done | |
 | A2 | Starting state of a mission | 5a | Lean and Clojure done | |
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
-| A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Lean done and verified; Clojure written, under review | |
-| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean done and verified (`WholeClick`, `c69b562472`); Clojure not started | Its inputs are listed in section 4b |
+| A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Done (Lean verified; Clojure merged `e9e8b374f`) | |
+| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean done and verified (`WholeClick`, `c69b562472`); Clojure in hand (packet 18) | Its inputs are listed in section 4b |
 | A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean being written (`WholeClickDelivered`) | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Lean for the start done; layer 1 still excludes them | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
