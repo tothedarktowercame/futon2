@@ -12,7 +12,7 @@
 
 (defn mark
   "WholeClickDelivered.mark and feed_keeps. A saved mission contributes
-   delivery only when all its in-scope rows are filled."
+   delivery only when all its in-scope rows are settled."
   [store row]
   (let [saved (get store (:id row))]
     (assoc row :delivered (or (:delivered row)

@@ -265,3 +265,33 @@
       (is (= 9/20 (split/belief done outer)))
       (is (= whole (split/parent-now done outer)))
       (is (= done (split/restored done outer))))))
+
+(deftest settled-part
+  ;; LifecycleSplit.complete, parentNow, filled_iff and heldFacts.
+  ;; V-LEAN-62 answer 8 is a calculation, not a Lean instance.
+  (let [parent (assoc whole :belief 1/1000)
+        ledger (-> initial
+                   (assoc-in [:saved :mission :rows 0] parent)
+                   (assoc-in [:saved :mission :want-of "initial"] #{0}))
+        proposal (assoc plan :parent parent
+                        :parts [(assoc a :goal #{0 1}) (assoc b :goal #{1} :share 1/100)])
+        installed (split/split ledger proposal)
+        done (:saved (split/work installed (pass a)))
+        other (get-in done [:mission :rows 1])
+        aside (assoc-in done [:mission :rows 1 :scope] :set-aside)]
+    (is (= 1/1000 (split/before proposal)))
+    (is (= 1/24 (split/after proposal)))
+    (is (= [1/2 1/12] (get-in installed [:splits 0 :posteriors])))
+    (is (= [9/10 1/12] (mapv :belief (get-in done [:mission :rows]))))
+    (is (= :typed (get-in other [:hole :typing :kind])))
+    (is (click/settled? done other))
+    (is (= {1 ["A"]} (click/sources done other)))
+    (is (= #{0 1} (click/finish done)))
+    (is (click/delivered done))
+    (is (split/complete? done proposal))
+    (is (= 3/40 (split/belief done proposal)))
+    (is (= [(-> parent (assoc :belief 3/40) (assoc-in [:hole :typing :kind] :filled))]
+           (get-in (split/restored done proposal) [:mission :rows])))
+    (is (click/settled? aside (get-in aside [:mission :rows 1])))
+    (is (false? (split/complete? aside proposal)))
+    (is (= parent (split/parent-now aside proposal)))))

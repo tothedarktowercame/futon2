@@ -411,8 +411,16 @@
     (is (not= typed failed))
     (is (= (whole/feed {"a" typed} raw) (whole/feed {"a" failed} raw)))
     (is (= :filled (get-in partial [:mission :rows 0 :hole :typing :kind])))
-    (is (false? (lifecycle/delivered partial)))
-    (is (= (whole/feed {"a" two} raw) (whole/feed {"a" partial} raw)))
+    ;; LifecycleClick.sharedGoal. One fill settles both rows here.
+    (is (lifecycle/delivered partial))
+    (is (= finished-a (whole/mark {"a" partial} a)))
+    (is (= :untyped (get-in partial [:mission :rows 1 :hole :typing :kind])))
+    (is (= :no-mission (:kind (whole/decide (assoc input :saved {"a" partial})))))
+    ;; A separate outstanding goal still gives WholeClickEvidence.partialFill.
+    (let [distinct-goals (assoc-in two [:mission :want-of "other"] #{:other})
+          open (:saved (lifecycle/click distinct-goals v2))]
+      (is (false? (lifecycle/delivered open)))
+      (is (= (whole/feed {"a" distinct-goals} raw) (whole/feed {"a" open} raw))))
     (is (= (whole/feed {"a" typed} raw)
            (whole/feed {"a" (update typed :trail conj [:answer :accepted])} raw)))))
 

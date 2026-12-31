@@ -29,27 +29,45 @@
       {:refusal refusal}
       {:saved (or saved {:mission state :trail []}) :source-changed? source-changed?})))
 
-(defn- filled? [row]
-  (= :filled (get-in row [:hole :typing :kind])))
+(defn finish
+  "LifecycleClick.finish. Credit precisely the facts held now, including
+   stated facts and shared goals of filled rows."
+  [saved]
+  (fit/facts (:mission saved)))
+
+(defn- goal [saved row]
+  (get-in saved [:mission :want-of (get-in row [:hole :id])] #{}))
+
+(defn settled?
+  "LifecycleClick.settled and filledDone. An unfilled row needs a nonempty
+   goal covered by held facts. Scope matters to Filled and to delivery."
+  ([saved row] (settled? saved row (finish saved)))
+  ([saved row held]
+   (let [wanted (goal saved row)]
+     (or (fit/filled? row)
+         (and (not (empty? wanted)) (set/subset? wanted held))))))
 
 (defn delivered
-  "LifecycleClick.delivered. Check local completion in every in-scope row."
+  "LifecycleClick.delivered and agrees. Every in-scope row must be settled.
+   Agreement with the plan report assumes nonempty in-scope goals."
   [saved]
-  (every? filled? (filter #(= :in-scope (:scope %)) (get-in saved [:mission :rows]))))
+  (let [held (finish saved)]
+    (every? #(or (not= :in-scope (:scope %)) (settled? saved % held))
+            (get-in saved [:mission :rows]))))
 
-(defn finish
-  "LifecycleClick.finish and agrees. Use the union of the goals as V.
-   A fact is credited only if every in-scope row owing it is filled.
-   Enlarging V adds only facts no row owes, which cannot change report.
-   With nonempty in-scope goals, every unfilled row withholds a fact,
-   so report on finish agrees with delivered."
-  [{{:keys [rows want-of]} :mission}]
-  (let [all (reduce set/union #{} (vals want-of))]
-    (reduce (fn [credited row]
-              (if (and (= :in-scope (:scope row)) (not (filled? row)))
-                (set/difference credited (get want-of (get-in row [:hole :id]) #{}))
-                credited))
-            all rows)))
+(defn sources
+  "LifecycleClick.sources for a listed, settled row. Give each wanted fact
+   its stated source first, otherwise the ids of all filled witnesses in
+   row order. Return nil outside the theorem's premises. Store nothing."
+  [saved row]
+  (let [{:keys [rows stated]} (:mission saved)]
+    (when (and (some #{row} rows) (settled? saved row))
+      (let [filled (filter fit/filled? rows)]
+        (into {} (for [fact (goal saved row)]
+                   [fact (if (contains? stated fact)
+                           :stated
+                           (mapv #(get-in % [:hole :id])
+                                 (filter #(contains? (goal saved %) fact) filled)))]))))))
 
 (defn can-fill?
   "LifecycleClick.canFill. An absent scalar takes the default prior."
@@ -62,12 +80,15 @@
 
 (defn actions
   "LifecycleClick.Action, actions, Work and idle. Enumerate in row order,
-   including stop once. The Lean action set itself has no ordering."
+   including stop once. noWork excludes a settled id when row ids are
+   unique. resume itself does not check uniqueness."
   [saved]
-  (let [rows (get-in saved [:mission :rows])]
+  (let [rows (get-in saved [:mission :rows])
+        held (finish saved)]
     (conj (vec (distinct (keep (fn [row]
                                  (let [id (get-in row [:hole :id])]
                                    (cond
+                                     (settled? saved row held) nil
                                      (step/can-work? rows row) [:type-hole id]
                                      (can-fill? rows row id) [:attempt-fill id])))
                                rows)))
@@ -104,7 +125,8 @@
 
 (defn trial
   "LifecycleClick.trial, sameTrial and directG. Each action installs its own forecast
-   from every source state. The shared initial belief is the base prior."
+   from every source state. The shared initial belief is the base prior.
+   sameTrial assumes equal rows and matching settlement flags."
   [saved]
   (let [offered (actions saved)
         transitions (mapv (fn [action]
