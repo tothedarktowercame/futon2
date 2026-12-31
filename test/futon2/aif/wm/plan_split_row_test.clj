@@ -28,7 +28,7 @@
         crumb (assoc (second (ex/expected-typing {:text (get-in row [:hole :place :reading])}
                                                  observation 1/10 {:kind :untyped}))
                      :before (:hole row) :after (:hole row))]
-    (update start-save :trail #(into [[:typing crumb #{} :inadequate]] %))))
+    (update start-save :trail #(into [[:typing crumb #{} :inadequate #{} #{} ""]] %))))
 (def outcomes [#{} #{true} #{false} #{true false}])
 (def masses [46943/60000 549/20000 489/20000 9943/60000])
 (def handed (obs/step [:hand-over] obs/partial-start))

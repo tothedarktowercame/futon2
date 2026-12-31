@@ -131,7 +131,7 @@
   (assoc local/note :reading reading :statement statement :then #{id}
          :spans {:if #{} :however #{[id 0 14]} :because #{}}))
 
-(def v1 [:typing (pattern-for "a") q "adequacy-review" :adequate #{}])
+(def v1 [:typing (pattern-for "a") q "adequacy-review" :adequate #{} ""])
 (def fit-reply [:fit [[(pattern-for "a") q lifecycle/fit-yes]]])
 (def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
 (defn fit-first [i]
@@ -148,7 +148,7 @@
    :trail [[:fitted (note-for "a" q) :fits]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
-                     :threshold {:owner "joe" :value 4/5} :after typed-hole} #{} :adequate #{} #{}]]})
+                     :threshold {:owner "joe" :value 4/5} :after typed-hole} #{} :adequate #{} #{} ""]]})
 (def filled
   {:mission (-> (:mission fresh)
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
@@ -240,7 +240,7 @@
   (case (first action)
     :fit-row (if (empty? (:trail saved)) local/none-answer [:fit [[alternative q lifecycle/fit-yes]]])
     :write-pattern [:supply [alternative]]
-    :type-hole [:typing alternative q "adequacy-review" :adequate #{}]
+    :type-hole [:typing alternative q "adequacy-review" :adequate #{} ""]
     :attempt-fill v2))
 
 (deftest fixture-clicks
@@ -967,7 +967,7 @@
         answer (fn [_ _ action]
                  (case (first action)
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
-                   :type-hole [:typing pattern "Name" "review" :adequate #{}]
+                   :type-hole [:typing pattern "Name" "review" :adequate #{} ""]
                    :attempt-fill [:fill "Name" evidence []]))
         view (assoc local/view :text "Name required. Proof required. [x] Date recorded.")
         i (assoc input :conditions {"a" local/judged-list} :fact {"a" 0} :view (constantly view))
@@ -1060,7 +1060,7 @@
         answer (fn [_ _ action]
                  (case (first action)
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
-                   :type-hole [:typing pattern "Name" "review" :adequate #{}]
+                   :type-hole [:typing pattern "Name" "review" :adequate #{} ""]
                    :attempt-fill [:fill "Name" evidence []]))
         result (round-trip (whole/click i answer))
         trace (get-in result [:record :trace])
@@ -1291,11 +1291,11 @@
         answer (fn [_ _ action]
                  (case (first action)
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
-                   :type-hole [:typing pattern "Name" "review" :adequate #{}]))
+                   :type-hole [:typing pattern "Name" "review" :adequate #{} ""]))
         result (whole/click i answer 2)
         saved (get-in result [:store "a"])]
     (is (= [local/fitting local/typing] (mapv :action (get-in result [:record :trace :moves]))))
-    (is (= [#{} :adequate #{false} #{}] (subvec (peek (:trail saved)) 2)))
+    (is (= [#{} :adequate #{false} #{} ""] (subvec (peek (:trail saved)) 2)))
     (is (= #{false} (get-in saved [:mission :want-of "initial"])))
     (is (= 1/10 (lifecycle/typing-belief saved "initial")))
     (is (= [:length-reached 2] (get-in result [:record :trace :ending])))
@@ -1309,7 +1309,7 @@
                  (if (= local/fill action) worker-report (replies s v action)))
         result (whole/click input answer)
         trace (get-in result [:record :trace])
-        entry [:not-done (assoc (second worker-report) :prior 1/2 :posterior 1/10)]
+        entry [:not-done (assoc (second worker-report) :prior 1/2 :posterior 1/10 :text-hash "hash")]
         reasons [["initial" [:not-better]]]
         saved (get-in result [:store "a"])
         resumed (assoc input :saved (round-trip (:store result)))
@@ -1328,14 +1328,48 @@
     (is (= [entry] (lifecycle/worker-history (get-in again [:store "a"]) (get-in saved [:mission :rows 0]))))
     (is (:valid? (whole/check input (round-trip result))))
     (is (:valid? (whole/check resumed again)))
-    (doseq [[k value] [[:reason "changed"] [:posterior 1/2] [:assumptions ["other"]]]]
+    (doseq [[k value] [[:reason "changed"] [:posterior 1/2] [:assumptions ["other"]] [:text-hash "other"]]]
       (is (not (:valid? (whole/check input (assoc-in result [:record :trace :last :trail 2 1 k] value))))))))
+
+(deftest saved-words-and-reading
+  ;; Compare the same decision on two trails. Only the recorded evidence
+  ;; differs. Replay must still detect a change to that evidence.
+  (let [words "  The check passed.\nÉpreuve.  "
+        answer (fn [s v action]
+                 (case (first action)
+                   :type-hole (assoc v1 6 words)
+                   :attempt-fill worker-report
+                   (replies s v action)))
+        result (whole/click input answer)
+        saved (get-in result [:store "a"])
+        other (-> saved (assoc-in [:trail 1 6] "different")
+                  (assoc-in [:trail 2 1 :text-hash] "different"))
+        row (get-in saved [:mission :rows 0])
+        decision #(whole/plan % local/view [])
+        a (decision saved)
+        b (decision other)]
+    (is (= words (get-in saved [:trail 1 6])))
+    (is (= "hash" (get-in saved [:trail 2 1 :text-hash])))
+    (is (= (lifecycle/typing-belief saved "initial") (lifecycle/typing-belief other "initial")))
+    (is (= (lifecycle/actions local/view saved) (lifecycle/actions local/view other)))
+    (is (= (lifecycle/fits-in-hand local/view saved row) (lifecycle/fits-in-hand local/view other row)))
+    (is (= (lifecycle/refused "initial" "hash" saved) (lifecycle/refused "initial" "hash" other)))
+    (is (= (split/used {:saved saved}) (split/used {:saved other})))
+    (is (= [(get-in saved [:trail 2])] (lifecycle/worker-history saved row)))
+    (is (= [(get-in other [:trail 2])] (lifecycle/worker-history other row)))
+    (is (= (dissoc a :decision) (dissoc b :decision)))
+    (is (= (dissoc (:decision a) :saved :plan) (dissoc (:decision b) :saved :plan)))
+    (is (= (dissoc (get-in a [:decision :plan]) :saved)
+           (dissoc (get-in b [:decision :plan]) :saved)))
+    (is (:valid? (whole/check input (round-trip result))))
+    (doseq [path [[:trail 1 6] [:trail 2 1 :text-hash]]]
+      (is (= #{:store} (:failures (whole/check input (assoc-in result (into [:store "a"] path) "changed"))))))))
 
 (deftest retry-at-half
   ;; WorkerReport.retryAtHalf uses a prepared open row at 9/10.
   (let [start (assoc-in typed [:mission :rows 0 :belief] 9/10)
         state (lifecycle/apply local/view start local/fill worker-report)
-        entry [:not-done (assoc (second worker-report) :prior 9/10 :posterior 1/2)]]
+        entry [:not-done (assoc (second worker-report) :prior 9/10 :posterior 1/2 :text-hash "hash")]]
     (is (= 1/2 (lifecycle/prior state local/fill)))
     (is (= [entry] (lifecycle/worker-history state (get-in state [:mission :rows 0]))))
     (is (= local/fill (:action (whole/plan state local/view []))))))
