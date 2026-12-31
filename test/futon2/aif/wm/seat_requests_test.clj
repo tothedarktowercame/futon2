@@ -53,7 +53,8 @@
     (is (str/includes? (:prompt request) phrase) phrase))
   (is (not (str/includes? (:prompt request) "Not in the prompt.")))
   (doseq [phrase ["A press is needed." "Jobs clash." "Only one job can run at a time."
-                  "Arrange separate slots." "Press busy." example/statement "Answer both"
+                  "Arrange separate slots." "Press busy." example/statement "Answer both" "realise the benefit this hole stands for"
+                  "a seat other than the worker"
                   ":tension" ":ground" ":result" ":adequacy" ":receipt" "path"]]
     (is (str/includes? (:prompt judging) phrase) phrase))
   (is (not (str/includes? (:prompt judging) "writer")))
