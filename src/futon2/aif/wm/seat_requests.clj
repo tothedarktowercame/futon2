@@ -447,14 +447,16 @@
                   ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n"
                   ":receipt the path of your note, a string")))))
 
+(defn wanted-fact-text [mission-id fact]
+  (if (= mission-id fact)
+    "the whole of this mission, as its file states it"
+    (pr-str fact)))
+
 (defn- wanted-text [mission-id wanted]
   (str "What this hole has to deliver:\n"
        (str/join "\n"
                  (map-indexed (fn [n fact]
-                                (str (inc n) ". "
-                                     (if (= mission-id fact)
-                                       "the whole of this mission, as its file states it"
-                                       (pr-str fact))))
+                                (str (inc n) ". " (wanted-fact-text mission-id fact)))
                               wanted))
        "\n\n"))
 
