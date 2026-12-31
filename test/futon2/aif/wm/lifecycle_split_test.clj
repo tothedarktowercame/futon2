@@ -40,7 +40,8 @@
                  :joint {:tension true :ground true :result true}}]
     {:parent parent :proposer "author" :assembly text :parts parts
      :review (assoc (ballot id text :adequate) :pattern key)
-     :text "Both" :fit [pattern :fits]}))
+     :text "Both" :fit [pattern :fits] :source {fact [:mission]}
+     :name "" :blueprints [] :failures ""}))
 
 (def plan (plan-for whole assembly #{true false} [a b]))
 
@@ -146,7 +147,9 @@
         parent (split/from-list row conditions)
         proposal (assoc (plan-for parent assembly #{true false}
                                   [(assoc a :share 3/4) (assoc b :share 2/3)])
-                        :text (:text fixture/view))
+                        :text (:text fixture/view) :source {true [:words 2]}
+                        :name "Both" :blueprints ["first" "second"] :failures "A comment.")
+        proposal (assoc-in proposal [:fit 0 :cite true] {:start-byte 15 :end-byte 21})
         ledger {:saved saved}
         installed (split/split ledger proposal)
         entry (get-in installed [:saved :splits 0])
@@ -156,6 +159,7 @@
     (is (= #{} (:failed (split/eligibility ledger proposal))))
     (is (true? (:accepted entry)))
     (is (= saved (:original entry)))
+    (is (= proposal (:proposal entry)))
     (is (= parent (get-in entry [:proposal :parent])))
     (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in installed [:saved :mission :rows]))))
     (is (= ["initial" "A" "B"] (mapv #(get-in % [:hole :id]) (get-in done [:mission :rows]))))
@@ -169,6 +173,124 @@
       (is (false? (split/accepts? ledger p))))
     (let [changed (assoc-in ledger [:saved :mission :want-of "initial"] #{true})]
       (is (contains? (:failed (split/eligibility changed proposal)) :available)))))
+
+(deftest refusal-sources
+  ;; Refusal.savedWords, onWords, onMission, otherRow and oldWords.
+  ;; The Lean's proposal is fitted on this untyped row. Acceptance also
+  ;; requires a typed parent, supplied by the list in install-listed-parent.
+  (let [saved (refuse-one (assoc listed-start :trail []))
+        parent (get-in saved [:mission :rows 0])
+        words "This omits the second fact."
+        text (:text fixture/view)
+        p (-> plan (assoc :parent parent :text text :source {true [:words 1]})
+              (assoc-in [:fit 0 :cite true] {:start-byte 15 :end-byte 21}))
+        cited #(split/eligibility {:saved %1} %2)
+        read #(split/source-text saved parent text %)
+        statement (assoc-in p [:source true] [:statement 1])
+        inside (assoc-in statement [:fit 0 :cite true] {:start-byte 0 :end-byte 8})
+        other (-> p (assoc-in [:parent :hole :id] "other") (assoc-in [:fit 0 :row-id] "other"))]
+    (is (= [[:fitted (click/note narrow-pattern "One fact") :fits]
+            [:typing (get-in saved [:trail 1 1]) #{false} :inadequate #{false} #{true} words]]
+           (:trail saved)))
+    (is (= text (read [:mission])))
+    (is (= "One fact" (read [:statement 1])))
+    (is (= words (read [:words 1])))
+    (is (= #{} (:fitted (cited saved p)) (:fitted (cited saved inside))))
+    (is (= {true #{:citation}} (:citations (cited saved (assoc-in p [:source true] [:mission])))))
+    (is (= {true #{:citation}} (:citations (cited saved statement))))
+    (is (= {true #{:source}} (:citations (cited saved other))))
+    (is (= {true #{:citation}} (:citations (cited (assoc-in saved [:trail 1 6] "") p))))
+    (is (= {true #{:source}} (:citations (cited saved (assoc-in p [:source true] [:words 2])))))
+    (is (= #{:source} (:fitted (cited saved (assoc-in p [:source true] [:words 2])))))
+    (doseq [source [[:statement 0] [:words 2] [:words 999999999999999999999N] [:reason 1]]]
+      (is (nil? (read source))))
+    (let [entry (peek (:trail saved))
+          rejected [:rejected fixture/typing :no-fit-in-hand
+                    (click/describe [:typing narrow-pattern "One fact" "receipt" :inadequate #{false} words])]]
+      (doseq [bad [(assoc-in entry [1 :observation :verdict] :adequate)
+                   (assoc entry 2 #{} 4 #{}) (assoc entry 5 #{false})
+                   (assoc-in entry [1 :observation :evidence :artifact-revision] "old")
+                   (assoc-in entry [1 :before :id] "other") rejected]]
+        (doseq [source [[:statement 1] [:words 1]]]
+          (is (nil? (split/source-text (assoc-in saved [:trail 1] bad) parent text source)))))
+      ;; No recency or nonempty-coverage premise in refusalText.
+      (let [later (update saved :trail conj (assoc-in entry [1 :observation :verdict] :adequate))]
+        (is (= [] (click/narrow fixture/view later parent)))
+        (is (= words (split/source-text later parent text [:words 1])))
+        (is (= words (split/source-text (assoc-in saved [:trail 1 5] #{}) parent text [:words 1])))))))
+
+(deftest quote-sources
+  (let [tick {:words "Already done." :place [15 28] :ticked true :fact :done}
+        list (update conditions :conditions conj tick)
+        saved (:saved (click/resume (first start/fixtures) true nil list))
+        parent (get-in saved [:mission :rows 0])
+        read #(split/source-text %1 %2 "" %3)]
+    (is (= "Name" (read saved parent [:condition 0 0])))
+    (is (= "Already done." (read saved parent [:condition 0 2])))
+    (is (nil? (read saved parent [:condition 0 3])))
+    (is (nil? (read (update saved :trail #(into [[:returned [] false]] %)) parent [:condition 1 0])))
+    (is (nil? (read saved (assoc-in parent [:hole :id] "other") [:condition 0 0])))
+    (is (nil? (read saved (assoc-in parent [:hole :place :reading :content-sha256] "old") [:condition 0 0])))))
+
+(deftest reason-sources
+  (let [reply (assoc-in fixture/report [1 :statement] "Show both facts")
+        saved (click/apply view (:saved initial) fixture/fill reply)
+        parent (get-in saved [:mission :rows 0])
+        p (assoc plan :parent parent :source {true [:reason 0]} :text "")
+        read #(split/source-text %1 %2 "" [:reason 0])]
+    (is (= "The checker could not start." (read saved parent)))
+    (is (= #{} (:fitted (split/eligibility {:saved saved} p))))
+    (is (nil? (read saved (assoc-in parent [:hole :id] "other"))))
+    (is (nil? (read saved (assoc-in parent [:hole :place :reading :content-sha256] "old"))))
+    (is (nil? (read (assoc-in saved [:trail 0 1 :text-hash] "")
+                    (assoc-in parent [:hole :place :reading :content-sha256] ""))))
+    (is (nil? (read (assoc-in saved [:trail 0] [:rejected fixture/fill :wrong-row reply]) parent)))))
+
+(deftest each-citation
+  ;; citedAt. One fact fits in two UTF-8 bytes, the other only in
+  ;; the judgment. Swapping sources leaves the first span valid.
+  (let [saved (refuse-one (assoc listed-start :trail []))
+        p (-> plan (assoc :text "é" :source {true [:mission] false [:words 1]})
+              (assoc-in [:fit 0 :square :because] #{false})
+              (assoc-in [:fit 0 :cite] (array-map true {:start-byte 0 :end-byte 2}
+                                                   false {:start-byte 15 :end-byte 21})))
+        check #(split/eligibility {:saved saved} %)
+        swapped (assoc p :source {true [:words 1] false [:mission]})
+        both-bad (assoc p :source {true [:words 9] false [:mission]})]
+    (is (= #{} (:fitted (check p))))
+    (is (= {false #{:citation}} (:citations (check swapped))))
+    (is (= {true #{:source} false #{:citation}} (:citations (check both-bad))))
+    (is (= #{:source :citation} (:fitted (check both-bad))))
+    (is (= {true #{:citation}} (:citations (check (assoc-in p [:fit 0 :cite true :end-byte] 3)))))
+    (let [empty-fit (-> plan (assoc :source {})
+                        (assoc-in [:fit 0 :square] {:if #{} :however #{} :because #{} :then #{true false}})
+                        (assoc-in [:fit 0 :cite] {}))]
+      (is (= #{:however} (:fitted (check empty-fit))))
+      (is (= #{:however :independent} (:fitted (check (assoc-in empty-fit [:fit 0 :judge] "author"))))))))
+
+(deftest proposal-sources
+  (doseq [p (concat (map #(dissoc plan %) [:source :name :blueprints :failures])
+                    [(assoc plan :source {}) (assoc plan :fit nil)
+                     (assoc-in plan [:source false] [:mission])
+                     (assoc plan :name nil) (assoc plan :blueprints '("one"))
+                     (assoc plan :blueprints [1]) (assoc plan :failures nil)]
+                    (for [source [[:words -1] [:condition 0 -1] [:unknown] [:reason 2 3]
+                                  [:mission 0] [:condition 0] [:statement 1.5] '(:words 1)]]
+                      (assoc-in plan [:source true] source)))]
+    (is (false? (split/proposal? p)))
+    (is (= {:error :invalid-proposal} (split/eligibility initial p))))
+  (is (split/proposal? (assoc plan :fit nil :source {}))))
+
+(deftest proposal-metadata
+  (let [p (assoc plan :name "Draft" :blueprints ["One" "Two"] :failures "A concern.")
+        original (split/split initial plan)
+        changed (split/split initial p)]
+    (is (= (split/eligibility initial plan) (split/eligibility initial p)))
+    (is (= (get-in original [:saved :splits 0 :posteriors])
+           (get-in changed [:saved :splits 0 :posteriors])))
+    (is (= (get-in original [:saved :mission]) (get-in changed [:saved :mission])))
+    (is (true? (get-in changed [:saved :splits 0 :accepted])))
+    (is (= p (get-in changed [:saved :splits 0 :proposal])))))
 
 (deftest exact-shares
   ;; shares, halfShares, shares_equal and ratios. The final square root
@@ -234,7 +356,7 @@
 
 (deftest refused-fits
   ;; noFit, wrongRow, outsideText, Example.refusedFits and Fitted.
-  (doseq [[p reason] [[(assoc plan :fit nil) :missing]
+  (doseq [[p reason] [[(assoc plan :fit nil :source {}) :missing]
                       [(assoc-in plan [:fit 0 :row-id] "other") :row-id]
                       [(assoc plan :text "B") :citation]
                       [(assoc-in plan [:fit 0 :fitter] "someone else") :proposer]
