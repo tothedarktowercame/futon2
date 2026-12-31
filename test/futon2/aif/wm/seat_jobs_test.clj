@@ -725,6 +725,8 @@
         (let [result (ask-fits base)]
           (is (= [:send-unknown 0] ((juxt :refusal :position) result)))
           (is (= "assigned" (get-in result [:record :judges 0 :job-id])))
+          (is (not (contains? result :answer)))
+          (is (= {:instrument 0 :unknown #{:author [:judge 0]}} (get-in result [:record :step-cost])))
           (is (= ["POST" "GET" "POST"] (mapv first @calls))))))))
 
 (deftest all-fit-costs-share-one-window
