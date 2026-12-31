@@ -620,6 +620,39 @@ goal, before any square fits, which needs typing as a plan move (G2). *My provis
 reading of what you have said:* (b), from "benefit is all we're going to work with
 here from the very start" and from ruling out tables and readings written from files.
 
+**S1 answered (Joe, 2026-12-31, after a hand trial on `M-run-produces-its-own-brief`).**
+The first move on any mission, fresh or further along:
+1. read the mission text;
+2. fit a pattern whose IF and HOWEVER are things the text says, citing the passages;
+3. the pattern's THEN, read in this mission, is the proposed statement for a hole;
+4. a different seat judges whether the passages still hold and whether the statement
+   is adequate;
+5. layer 3 attempts the hole. The breadcrumb cites the pattern.
+Joe: "the order certainly sounds sensible the way you've described it"; "in terms of
+the bread crumbs, yes, you have it exactly right". A mission further along has more
+text; the order is the same.
+- **No pattern fits.** Joe: "That would be a refusal and we've already noted that a
+  refusal is a missing pattern so you would say, well, what is the logic here? What is
+  the tension? ... let's write down at least one pattern [that] deals with this Gap ...
+  and then you use the new pattern in that case." So the machine does not refuse: it
+  writes a pattern stating the tension and uses it. Existing Lean for the move:
+  `AIF/Learning.StructuralMove.newPattern`.
+- **What patterns are for.** Joe: "agents could work the whole thing end to end Without
+  the patterns the patterns are there partly Just for an explainable AI interpretation
+  of how the machine works and it may also be, this is a hypothesis, that having the
+  patterns might tend to make the way the agent works through things align with how I
+  like to think about things but that still remains a hypothesis." The paper may state
+  the second only as a hypothesis.
+- **Completed in** (Lean unit P-L23-9): `AIF/HoleSquareFit.HoleFit` asks IF, HOWEVER and
+  BECAUSE to be facts held and THEN to equal what the hole already wants;
+  `LifecyclePatternInput.FittedPattern` already carries a citation of a passage for each
+  of them (`cite`) and a fitter and a judge who differ. The completion: on an untyped
+  hole the judged citations stand for the three inputs, and THEN is the proposal written
+  through `LifecycleHole.TypingBreadcrumb.Valid`. `LifecycleStart.no_fit` then no longer
+  describes the first move.
+- *My reading, to confirm with S2:* every typing therefore has a pattern (option (b) of
+  S2), since where none fits one is written.
+
 **S2. What ties a typing to the cascade.** Design document line 1385: "and neither is
 derived from the other. Not yet settled: what ties a piece of the cascade to a step in
 the breadcrumbs." (a) A typing cites its region of the cascade and the fits that bear
