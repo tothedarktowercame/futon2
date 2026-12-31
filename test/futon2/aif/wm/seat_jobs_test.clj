@@ -785,3 +785,21 @@
                   (is (= {:unknown reason} (:changed work) (:merged work)))
                   (is (= commit (get-in result [:observation :artifact-revision])))
                   (is (= ["POST" "GET" "POST" "GET"] (mapv first @calls))))))))))))
+
+(deftest a-file-moved-out-of-the-closed-set-is-still-named
+  ;; With rename detection git would name only the new place.
+  (with-repo
+    (fn [{:keys [repo]}]
+      (let [primary (str repo "/futon2")
+            old "src/futon2/aif/wm/step.clj"
+            source (java.io.File. primary old)]
+        (.mkdirs (.getParentFile source))
+        (spit source "One line.\nAnother line.\n")
+        (git! primary "init" "-b" "main")
+        (git! primary "add" "--" ".")
+        (git! primary "commit" "-m" "Base")
+        (git! primary "switch" "-c" "worker")
+        (git! primary "mv" old "step.clj")
+        (git! primary "commit" "-m" "Move a file out")
+        (is (= {:branches ["worker"] :changed [old "step.clj"] :closed-set [old] :merged false}
+               (jobs/read-commit {:repo primary :commit (git! primary "rev-parse" "HEAD")})))))))

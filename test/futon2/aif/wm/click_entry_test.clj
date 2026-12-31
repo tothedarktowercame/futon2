@@ -782,7 +782,8 @@
 
 (deftest every-refusal-and-unsure-fit-is-readable
   (let [reasons [:wrong-action :outside-library :no-usable-pattern :wrong-row
-                 :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit]
+                 :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit
+                 :invalid-judge]
         trail (into [[:fitted {:pattern ["press" "v1"]} :could-not-say]]
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
                     (conj reasons :future-reason))
@@ -791,7 +792,7 @@
                           nil [{:record record :saved? true}])]
     (is (str/includes? page "could not say whether it fits"))
     (is (str/includes? page ":future-reason"))
-    (is (= 10 (count (re-seq #"The click refused the answer" page))))
+    (is (= 11 (count (re-seq #"The click refused the answer" page))))
     (doseq [reason reasons] (is (not (str/includes? page (str reason)))))))
 
 (deftest custom-library-supplies-the-view-and-the-fitter
@@ -865,3 +866,16 @@
                       "Whether this work changes the War Machine's own code could not be determined."]]
         (is (str/includes? text phrase)))
       (is (not (str/includes? text "0 files changed"))))))
+
+(deftest a-delivery-does-not-hide-that-its-merge-is-unknown
+  (let [page (fn [merged]
+               (ending/page {:kind :delivered} nil
+                            [{:record {:action [:attempt-fill "initial"] :before {:trail []}
+                                       :after {:trail []} :verdict [:fill "initial" {:value :passing-witness}]}
+                              :artifact {:repo "r" :commit "abc" :branches ["work"] :changed ["f"]
+                                         :merged merged}
+                              :saved? true}]))
+        unsure "Whether all its work is merged could not be determined."]
+    (is (str/includes? (page {:unknown :no-main-branch}) (str "The mission is delivered. " unsure)))
+    (is (str/includes? (page false) "The mission is delivered on branch work, not merged."))
+    (is (not-any? #(str/includes? (page %) unsure) [true false]))))

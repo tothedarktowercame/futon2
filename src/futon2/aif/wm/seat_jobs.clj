@@ -462,7 +462,7 @@
                (git-output repo ["merge-base" "--end-of-options" commit tip])
                tip)
         paths (if (string? base)
-                (git-output repo ["diff" "--no-ext-diff" "--no-textconv" "--name-only" "-z"
+                (git-output repo ["diff" "--no-ext-diff" "--no-textconv" "--no-renames" "--name-only" "-z"
                                   "--end-of-options" (str/trim-newline base) commit "--"])
                 base)
         changed (if (string? paths)

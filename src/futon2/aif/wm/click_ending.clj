@@ -29,6 +29,7 @@
    :invalid-fill "the work observation was invalid"
    :refused-before "this pattern had already been answered for this text and hole"
    :invalid-reading "the answer did not match the reading or lacked the required details"
+   :invalid-judge "the judge of the fit was not named, or was the seat that proposed it"
    :no-fit-in-hand "there was no matching accepted fit in hand"
    :empty-fit "the list of fits was empty"})
 
@@ -89,14 +90,16 @@
          "\nWhether this work changes the War Machine's own code could not be determined.")))
 
 (defn- delivery-text [moves]
-  (let [unmerged (for [{:keys [artifact record saved?]} moves
-                       :when (and saved? (false? (:merged artifact))
-                                  (= :passing-witness (get-in record [:verdict 2 :value])))]
-                   (:branches artifact))]
+  (let [artifacts (for [{:keys [artifact record saved?]} moves
+                        :when (and saved? (= :passing-witness (get-in record [:verdict 2 :value])))]
+                    artifact)
+        unmerged (map :branches (filter (comp false? :merged) artifacts))]
     (str (if (seq unmerged)
            (str "The mission is delivered " (str/join " and " (distinct (map branch-text unmerged)))
                 ", not merged.")
            "The mission is delivered.")
+         (when (some (comp map? :merged) artifacts)
+           " Whether all its work is merged could not be determined.")
          " No hole in it needs more work.")))
 
 (defn- move-text [n {:keys [record artifact saved? next-choice]}]
