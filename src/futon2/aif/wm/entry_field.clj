@@ -44,20 +44,20 @@
                          [id (:benefit edge)])))))
 
 (defn field-reading
-  "Project a scan and stored registry (sequences or loader maps) with one
+  "Project a file scan (sequence or loader map) with one
   pinned graph. The graph holds
   :targets, :builds and :enlarges with :sha256, and :of digests by target.
-  K31 accounts for the union. K36 partitions admitted ids into rows and
+  K31 accounts for every file. K36 partitions admitted ids into rows and
   unread readings. Selectable is a subset of rows, not a second field tag.
   An admitted mission's edge without a digest refuses the whole read by
   name, stating [mission benefit]. This is a reader failure, outside the
   four Lean records. The edge is neither dropped nor taken as a link."
   [inputs]
-  (let [{:keys [missions stored graph]} inputs
-        projection (field/project-field missions stored)
+  (let [{:keys [missions graph]} inputs
+        projection (field/project-field missions)
         entries (:entries projection)]
     (cond
-      (or (nil? missions) (nil? stored)) {:status :refused :reason :missing-population}
+      (nil? missions) {:status :refused :reason :missing-population}
       (= :refused (:status projection)) projection
       (not= :ok (:status graph))
       (assoc projection :status :refused :reason :links-unread :graph graph)
@@ -114,24 +114,22 @@
       graph)))
 
 (defn read-field!
-  "Read the registry and one store graph. No registry refresh, target
+  "Read the mission files and one store graph. No target
   argument, field fallback or selection. Check each open file digest after
   the graph read. A changed or removed source refuses the entire field."
-  ([] (dissoc (read-field! missions/default-code-root) :file-ids :stored-ids))
+  ([] (dissoc (read-field! missions/default-code-root) :file-ids))
   ([code-root]
    (try
      (let [missions (missions/load-missions-from-files code-root)
-           stored (missions/load-missions)
-           projected (field/project-field missions stored)]
+           projected (field/project-field missions)]
        (if (= :refused (:status projected))
          projected
          (let [graph (read-graph)
                changed (changed-sources (:entries projected))]
            (if (seq changed)
              {:status :refused :reason :source-changed-during-read :ids changed}
-             (assoc (field-reading {:missions missions :stored stored :graph graph})
-                    :file-ids (set (map :id (:missions missions)))
-                    :stored-ids (set (map :id (:missions stored))))))))
+             (assoc (field-reading {:missions missions :graph graph})
+                    :file-ids (set (map :id (:missions missions))))))))
      (catch java.io.FileNotFoundException e
        {:status :refused :reason :source-unavailable :message (.getMessage e)})
      (catch clojure.lang.ExceptionInfo e

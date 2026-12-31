@@ -1,17 +1,14 @@
 (ns futon2.aif.wm.mission-files
-  "Read the mission field from primary checkouts and the stored registry."
-  (:require [clojure.edn :as edn]
-            [clojure.java.io :as io]
+  "Read the mission field from primary checkouts."
+  (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host])
   (:import [java.io File]
-           [java.net URI]
-           [java.net.http HttpClient HttpRequest HttpResponse$BodyHandlers]
-           [java.nio.file FileVisitOption Files Path]
-           [java.time Duration]))
+           [java.nio.charset StandardCharsets]
+           [java.nio.file FileVisitOption Files Path]))
 
 (def default-code-root
-  "The scan root the registry reads mission documents under. Public because a
+  "The scan root for mission documents. Public because a
    consumer deriving wants from those documents needs the same root to compute
    a repo-relative locator path. FUTON_WM_CODE_ROOT gives an isolated serving
    process an explicit task-document universe; omission preserves the canonical
@@ -81,10 +78,11 @@
   (str/includes? (or mission-id "") "."))
 
 (defn- mission-doc->entry [path]
-  (let [text (slurp path)]
+  (let [bytes (Files/readAllBytes (Path/of path (make-array String 0)))
+        text (String. bytes StandardCharsets/UTF_8)]
     (assoc (status-label text)
            :id (mission-id-from-path path)
-           :source {:path path :sha256 (host/sha256 (.getBytes text "UTF-8"))})))
+           :source {:path path :sha256 (host/sha256 bytes)})))
 
 (defn- dedupe-by-id
   "Keep the first entry per mission id after path-length/alphabetic sorting.
@@ -140,7 +138,7 @@
     (catch java.io.UncheckedIOException _ nil)))
 
 (defn load-missions-from-repos
-  "Shared file reader for explicit primary repo roots. Uses the registry's
+  "Shared file reader for explicit primary repo roots. Uses the field's
    path fences, status label and ID dedupe; never reads substrate. :skipped
    counts the files that are not missions: companion documents, whose id
    has a dot, and files deeper under holes/."
@@ -179,77 +177,7 @@
 
 (defn load-missions-from-files
   "Read mission files from primary checkouts under code-root through the
-   shared explicit-repo reader. The stored registry has a separate reader."
+   shared explicit-repo reader. Only files supply mission ids."
   [code-root]
   (load-missions-from-repos
    (or (.listFiles (io/file code-root)) (make-array File 0))))
-
-(defn- parse-entity-props
-  "The entities read route returns :entity/props as an EDN string; normalize
-   to a map (nil → {})."
-  [props]
-  (cond
-    (map? props) props
-    (string? props) (try (edn/read-string props) (catch Throwable _ {}))
-    :else {}))
-
-(defn- stored-entry [entity]
-  (let [props (parse-entity-props (:entity/props entity))
-        path (:provenance/path props)
-        sha256 (:provenance/sha256 props)]
-    {:id (:entity/external-id entity)
-     :source {:path path :sha256 sha256}}))
-
-(defn- strip-api-suffix [s]
-  (some-> s (str/replace #"/+$" "")
-          (str/replace #"/api/alpha$" "")))
-
-(defn configured-url
-  "Resolve the one substrate authority URL. An explicit :substrate-url wins."
-  ([] (configured-url {}))
-  ([opts]
-   (strip-api-suffix
-    (or (:substrate-url opts)
-        (System/getenv "FUTON_SUBSTRATE_URL")
-        (System/getenv "FUTON1B_URL")
-        (System/getenv "FUTON1A_URL")
-        (System/getenv "FUTON1A_BASE_URL")
-        "http://127.0.0.1:7073"))))
-
-(defonce ^:private client
-  (delay (-> (HttpClient/newBuilder) (.connectTimeout (Duration/ofSeconds 60)) (.build))))
-
-(defn- entities []
-  (let [url (str (configured-url) "/api/alpha/entities?type=mission&limit=1000"
-                 "&include-total=false&ordered=false")
-        request (-> (HttpRequest/newBuilder (URI/create url))
-                    (.timeout (Duration/ofSeconds 60))
-                    (.header "Accept" "application/edn")
-                    (.GET)
-                    (.build))]
-    (loop [attempt 0]
-      (let [response (.send @client request (HttpResponse$BodyHandlers/ofString))
-            status (.statusCode response)
-            body (try (edn/read-string {:default (fn [_ v] v)} (.body response))
-                      (catch Throwable _ (.body response)))]
-        (cond
-          (<= 200 status 299) (:entities body)
-          (and (= 503 status) (= :expensive-read-busy (:error body)) (< attempt 10))
-          (do (Thread/sleep (long (* 1000 (or (:retry-after-seconds body) 1))))
-              (recur (inc attempt)))
-          :else
-          (throw (ex-info "authoritative substrate request failed"
-                          {:method :get :url url :status status :body body
-                           :attempts (inc attempt)})))))))
-
-(defn load-missions []
-  (let [entities (try (entities)
-                      (catch Throwable t
-                        (throw (ex-info "substrate-2 mission registry unreachable"
-                                        {:kind :substrate-unreachable} t))))
-        entries (->> entities
-                     (filter #(str/starts-with? (str (:entity/external-id %)) "M-"))
-                     (map stored-entry)
-                     (remove #(derived-mission-id? (:id %)))
-                     vec)]
-    {:missions entries}))

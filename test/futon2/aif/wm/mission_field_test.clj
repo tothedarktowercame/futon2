@@ -16,48 +16,31 @@
   (let [population [(row "open" :open) (row "closed" :closed)
                     (assoc (row "unknown" :open) :unlabelled? true)
                     (row "bookkeeping" :open)]
-        stored [(row "open" :closed)
-                (assoc-in (row "closed" :open) [:source :path] "old-path")
-                (assoc-in (row "bookkeeping" :open) [:source :sha256] "old-digest")
-                (row "removed" :closed)]
-        result (field/project-field population stored)
+        result (field/project-field population)
         entries (:entries result)
         records (by-id result)]
     (is (= :ok (:status result)))
     (is (= {"open" :admitted "closed" :closed "unknown" :admitted
-            "bookkeeping" :admitted "removed" :missing-source}
+            "bookkeeping" :admitted}
            (update-vals records :tag)))
     (is (= (:source (first population)) (get-in records ["open" :source])))
     (is (= {:files 4 :open 3 :closed 1} (:counts result)))
-    (is (= ["bookkeeping" "closed"] (:stored-differs result)))
-    (is (= ["unknown"] (:no-stored-record result) (:unlabelled result)))
-    (is (= {:status :ok} (field/check-conservation population stored entries)))
+    (is (= ["unknown"] (:unlabelled result)))
+    (is (= {:status :ok} (field/check-conservation population entries)))
     (doseq [changed [(conj entries (first entries)) (conj (rest entries) (last entries))]]
-      (is (= :duplicate-id (:reason (field/check-conservation population stored changed)))))
-    (doseq [id ["open" "removed"]]
+      (is (= :duplicate-id (:reason (field/check-conservation population changed)))))
+    (doseq [id ["open" "closed"]]
       (is (= :incomplete-field
-             (:reason (field/check-conservation population stored (remove #(= id (:id %)) entries))))))
-    (is (= :duplicate-id (:reason (field/project-field (conj population (first population)) stored))))
-    (is (= :duplicate-id (:reason (field/project-field population (conj stored (last stored))))))))
-
-(deftest stored-source-only
-  (with-redefs [files/entities
-                (constantly [{:entity/external-id "M-a"
-                              :entity/props {:provenance/path "old" :provenance/sha256 "sha"
-                                             :mission/status-class :closed}}])]
-    (is (= {:missions [{:id "M-a" :source {:path "old" :sha256 "sha"}}]}
-           (files/load-missions))))
-  (with-redefs [files/entities (constantly [])]
-    (is (= {:missions []} (files/load-missions)))))
+             (:reason (field/check-conservation population (remove #(= id (:id %)) entries))))))
+    (is (= :duplicate-id (:reason (field/project-field (conj population (first population))))))))
 
 (deftest live-field-shape
   (let [population (:missions (files/load-missions-from-files files/default-code-root))
-        stored (:missions (files/load-missions))
-        {:keys [status entries counts]} (field/project-field population stored)]
+        {:keys [status entries counts]} (field/project-field population)]
     (is (= :ok status))
-    (is (= {:status :ok} (field/check-conservation population stored entries)))
-    (is (every? #(#{:admitted :closed :missing-source} (:tag %)) entries))
+    (is (= {:status :ok} (field/check-conservation population entries)))
+    (is (every? #(#{:admitted :closed} (:tag %)) entries))
     (is (every? #(and (seq (get-in % [:source :path]))
                       (re-matches #"[0-9a-f]{64}" (get-in % [:source :sha256])))
-                (filter #(= :admitted (:tag %)) entries)))
+                entries))
     (is (= (count population) (:files counts) (+ (:open counts) (:closed counts))))))

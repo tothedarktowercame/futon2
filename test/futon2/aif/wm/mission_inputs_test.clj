@@ -141,23 +141,29 @@
   (let [field {:status :ok
                :entries [(entry-row "a") (assoc (entry-row "b") :tag :closed)
                          (assoc (entry-row "c") :tag :invented)
-                         (assoc (entry-row "d") :tag :missing-source)
                          (entry-row "e")]
                :links {"a" (reading "x")}
                :counts {:open 3 :closed 1 :files 4}
-               :unlabelled ["e"] :stored-differs ["a"] :no-stored-record ["e"]}
+               :unlabelled ["e"]}
         report (:outside-lean-record (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))
         lines (:dispositions report)]
-    (is (= [1 0 2 1 0 1 0] (:counts report)))
+    (is (= [1 0 2 0 0 1 0] (:counts report)))
     (is (= {:count 1 :ids ["b"]} (get-in lines [:out-of-scope :reasons :closed])))
     (is (= {:count 1 :ids ["a"]} (get-in lines [:candidate :reasons :single])))
-    (is (= {:count 1 :ids ["d"]} (get-in lines [:unpinned :reasons :missing-source])))
     (is (= {:count 1 :ids ["e"]} (get-in lines [:no-benefit-stated :reasons :no-benefit-stated])))
     (is (= {:count 1 :reasons {:invented {:count 1 :ids ["c"]}}} (:unruled report)))
-    (is (= 5 (+ (get-in report [:unruled :count]) (reduce + (map :count (vals lines))))))
-    (is (= {:open 3 :closed 1 :files 4 :unlabelled ["e"]
-            :stored-differs ["a"] :no-stored-record ["e"]}
-           (select-keys report [:open :closed :files :unlabelled :stored-differs :no-stored-record])))))
+    (is (= 4 (+ (get-in report [:unruled :count]) (reduce + (map :count (vals lines))))))
+    (is (= {:open 3 :closed 1 :files 4 :unlabelled ["e"]}
+           (select-keys report [:open :closed :files :unlabelled])))))
+
+(deftest hand-unpinned-row
+  ;; SelectionMissionField.reason and SelectionBenefitUnrealised.tag.
+  (let [entries [(entry-row "a")]
+        account [{:row {:id "a" :pin nil :kind [:single "x"]} :status :unpinned}]
+        report (inputs/disposition-report entries account)]
+    (is (= [0 0 0 1 0 0 0] (:counts report)))
+    (is (not (contains? (:dispositions report) :unpinned)))
+    (is (= {:count 1 :reasons {:unpinned {:count 1 :ids ["a"]}}} (:unruled report)))))
 
 (deftest account-conservation
   ;; SelectionMissionField.check. An account with duplicate, missing
@@ -169,17 +175,6 @@
     (is (= {:refusal [:duplicate "a"]} (inputs/disposition-report (concat entries entries) [a])))
     (is (= {:refusal [:missing "a"]} (inputs/disposition-report entries [])))
     (is (= {:refusal [:unexpected "b"]} (inputs/disposition-report entries [a b])))))
-
-(deftest stored-path-is-not-a-pin
-  ;; SelectionMissionField.dispose. The stored source is not a file reading.
-  (let [stored {:id "a" :tag :missing-source :source pin :stored {:source pin}}
-        field {:status :ok :entries [stored]}
-        {:keys [pub roster stated]} (:inputs (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))]
-    (is (= ["a"] (:candidates pub)))
-    (is (= [] (:sources pub)))
-    (is (nil? (:pin (first roster))))
-    (is (= :unpinned (get-in (menu/dispose pub roster stated) [:account 0 :status])))
-    (is (= (digest "[[\"a\" nil nil]]") (get-in pub [:ref :sha256])))))
 
 (deftest closed-is-not-delivered
   ;; SelectionBenefitUnrealised.held. A closed mission does not make
