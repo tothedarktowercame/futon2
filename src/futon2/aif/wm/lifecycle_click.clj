@@ -173,7 +173,7 @@
 (defn- independent-fit-judge? [{:keys [fitter judge]}]
   (and (seq fitter) (seq judge) (not= fitter judge)))
 
-(defn fits-in-hand
+(defn fit-notes
   "LifecycleClick.fitsInHand. Recheck each positive note against the current
    view, row, trail and goal. The three separate corners fix the witness."
   [view saved row]
@@ -189,8 +189,13 @@
                       (when (and (listed-pattern? view id fitted)
                                  (= data (note fitted (:statement data)))
                                  (= row (eligible-row view saved fitted (:statement data))))
-                        (:pattern data))))))
+                        data)))))
           (:trail saved))))
+
+(defn fits-in-hand
+  "LifecycleClick.fitsInHand. Preserve the offered keys in trail order."
+  [view saved row]
+  (mapv :pattern (fit-notes view saved row)))
 
 (defn offer
   "LifecycleClick.offer. A usable positive hand takes precedence over a write."
