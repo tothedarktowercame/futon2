@@ -6,7 +6,6 @@
      clojure -M:test:test-slow -n futon2.aif.wm.mission-live-equivalence-test"
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.trial :as engine]
-            [futon2.aif.wm.benefit-observations :as obs]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-classes-test :as classes-test]
             [futon2.aif.wm.mission-expanded-record :as expanded-record]
@@ -74,7 +73,7 @@
     (let [result (run/run raw)
           account (get-in result [:record :account])
           menu (run/code account)
-          decoded (obs/inputs-with-records raw (:records raw))
+          decoded (run/decoded-inputs raw account (:contributors result))
           budget (:budget raw)
           tolerance (get-in result [:record :outside-lean-record :precision :tolerance])
           ids (mapv #(get-in % [:row :id]) (filter #(= :candidate (:status %)) account))]

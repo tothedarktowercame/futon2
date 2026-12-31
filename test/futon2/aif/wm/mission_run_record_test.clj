@@ -13,8 +13,8 @@
 
 ;; SelectionRunRecord.Example.raw, one and two. The supplied slice in the
 ;; theorem has cutoff 1 even when empty. The live reader uses the maximum.
-(def one (assoc fixture/first-input :records [] :slice ["slice" 1] :unread-count 7))
-(def two (assoc fixture/single-input :records [{:mission "c" :about ["y"] :at 1 :state :started}]
+(def one (assoc fixture/first-input :relation (constantly :focus) :records [] :slice ["slice" 1] :unread-count 7))
+(def two (assoc fixture/single-input :relation (constantly :focus) :records [{:mission "c" :about ["y"] :at 1 :state :started}]
                 :slice ["slice" 1] :unread-count 7))
 (def conflict [{:mission "a" :about ["x"] :at 1 :state :started}
                {:mission "a" :about ["x"] :at 1 :state :backlog}])
@@ -266,6 +266,21 @@
   (is (= #{:outcome}
          (:record-failures (run/check one (assoc-in (run/run one) [:record :outcome :indices] #{}))))))
 
+(deftest changed-relation
+  ;; SelectionRunRecord.ending. Compare the recorded relation by id as well
+  ;; as the resulting score. Even a change to an unscored row is visible.
+  (let [raw (assoc one :relation {"a" :focus "b" :associated "c" :focus
+                                  "d" [:other 0] "e" [:other 0]})
+        stored (run/run raw)
+        path [:outside-lean-record :provisional :relation :value]]
+    (is (:valid? (run/check raw stored)))
+    (is (= (:relation raw) (get-in stored path)))
+    (is (= #{:outside-lean-record}
+           (:failures (run/check raw (assoc-in stored (conj path "e") :focus)))))
+    (is (= #{:outside-lean-record}
+           (:failures (run/check (assoc-in raw [:relation "e"] :focus) stored))))
+    (is (false? (:valid? (run/check (assoc-in raw [:relation "a"] :associated) stored))))))
+
 (deftest supplied-inputs
   (let [settings (get-in (run/run one) [:outside-lean-record :provisional])]
     (is (= #{:readiness :cone :unblocks :rank :flags :reach :scope :delivery :needs
@@ -295,7 +310,7 @@
     (is (= :valid (get-in result [:record :outside-lean-record :certificate :run]))))
   ;; The x and y weights are exp(1/4)/5 each, z has twice that
   ;; weight. Class totals coincide although G differs by log 2.
-  (let [coincident (assoc fixture/three-input :records [] :slice ["slice" 0]
+  (let [coincident (assoc fixture/three-input :relation (constantly :focus) :records [] :slice ["slice" 0]
                           :preference [1/5 1/10 2/5 1/10 1/5]
                           :store {"x" {[:pending false :none] 1}
                                   "y" {[:pending false :none] 1}

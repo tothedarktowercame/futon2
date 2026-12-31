@@ -1,7 +1,7 @@
 (ns futon2.aif.wm.mission-run-record
   "SelectionRunRecord.Raw and run. The raw input contains publication,
    roster, stated, records, slice, unread-count, store, promised, focus,
-   relation, preference, temperature, draw, budget and pending mission ids.
+   relation by mission id, preference, temperature, draw, budget and pending mission ids.
    The channel is the unit 17 pending witness. The optional class-limit bounds the build.
    The four Lean records carry plain data, with diagnostics beside them."
   (:require [futon2.aif.wm.benefit-observations :as observations]
@@ -149,11 +149,24 @@
      :support (record/supports menu) :profiles (record/groups menu)
      :original original :added (- work original) :budget (:budget raw) :why why}))
 
-(defn- decoded-inputs
+(defn numbered
+  "SelectionRunRecord.numbered, missingTarget and ending. Only the current
+   intake determines the target's mission. The priority relation already
+   refers to the focus, so the scorer's focus argument is unused."
+  [raw account]
+  (let [ledger (menu/intake account)]
+    (fn [_ target]
+      (if-let [row (menu/at-target ledger target)]
+        ((:relation raw) (:id row))
+        [:other 0]))))
+
+(defn decoded-inputs
   "SelectionRunRecord.input and readsDecoded. Replace all reading inputs
-   with the state slice, fixed channel and derived contributors."
-  [raw sources]
-  (assoc raw :observations (partial obs raw) :kernel observations/pending-reading
+   with the state slice, fixed channel and derived contributors.
+   Supply the account of the same run for the numbered scorer."
+  [raw account sources]
+  (assoc raw :relation (numbered raw account)
+         :observations (partial obs raw) :kernel observations/pending-reading
          :class-limit (get raw :class-limit (get-in inputs/provisional [:class-limit :value]))
          :sources (into {} sources)))
 
@@ -185,7 +198,7 @@
         info (mapv (partial report-info raw) candidates)
         reports-by-id (zipmap (map :id candidates) (map :reports info))
         sources (mapv (fn [{:keys [id]}] (contribution id (reports-by-id id))) candidates)
-        decoded (assoc (decoded-inputs raw sources) :observations reports-by-id)
+        decoded (assoc (decoded-inputs raw account sources) :observations reports-by-id)
         result (expanded/live-run decoded)]
     (if (:explanation? result)
       {:stage :finished :slice (:slice raw) :ignored (ignored raw account)
@@ -202,7 +215,9 @@
                                    :unread-count :class-limit])]
     (reduce-kv (fn [table key value] (assoc-in table [key :value] value))
                (assoc-in inputs/provisional [:slice-source :value] (first (:slice raw)))
-               (assoc settings :slice-cutoff (second (:slice raw))))))
+               (assoc settings :slice-cutoff (second (:slice raw))
+                       :relation (into {} (map (juxt identity (:relation raw))
+                                               (get-in raw [:pub :candidates])))))))
 
 (defn run
   "SelectionRunRecord.run, complete and exactlyOne. Dispose, then check
@@ -256,7 +271,9 @@
             fields (into (set (keys outer)) (keys actual))
             failures (set (remove #(= (find outer %) (find actual %)) fields))
             inner (when (= :finished name)
-                    (expanded/check (decoded-inputs raw (:contributors expected)) (:record stored)))
+                    (expanded/check (decoded-inputs raw (get-in expected [:record :account])
+                                                    (:contributors expected))
+                                    (:record stored)))
             failures (cond-> failures
                        (and inner (seq (disj (:failures inner) :full))) (conj :record)
                        (contains? (:failures inner) :full) (conj :full)

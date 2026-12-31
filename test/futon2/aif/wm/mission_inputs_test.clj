@@ -67,14 +67,29 @@
         priority [{:target :b :pass-rank 99 :relation :associated}
                   {:target :a :pass-rank 7 :relation :focus}]
         giraffe (inputs/giraffe-inputs [] priority)
-        {:keys [pub roster stated relation focus]} (:inputs (inputs/assemble "root" field giraffe))
-        ledger (menu/intake (:account (menu/dispose pub roster stated)))]
+        assembled (inputs/assemble "root" field giraffe)
+        {:keys [relation focus] :as raw} (:inputs assembled)
+        account (:account (run/dispose raw))
+        ledger (menu/intake account)
+        numbered (run/numbered raw account)]
+    (is (= {"a" :focus "b" :associated "c" [:other 0]} (:relations assembled)))
+    (is (= {:count 1 :ids ["c"]} (get-in assembled [:outside-lean-record :relation-defaults])))
+    (is (= [:focus :associated [:other 0]] (mapv relation ["a" "b" "c"])))
+    ;; SelectionRunRecord.missingTarget. Target zero and the first absent
+    ;; positive target get the same explicit default.
+    (is (= [:other 0] (numbered focus 0) (numbered 99 4)))
     (is (= :none (:kind (menu/at-target ledger 2))))
     (is (= [2 1 nil] (mapv #(menu/rank ledger %) [1 2 3])))
     (is (= [7 99 nil] (mapv #(:pass-rank (menu/at-target ledger %)) [1 2 3])))
     (is (= [2 1 3] (mapv #(menu/rank-key ledger %) [1 2 3])))
     (is (= [:focused :related :not-yet-evaluated]
-           (mapv #(choice/pick-ending focus relation {:target %}) [1 2 3])))))
+           (mapv #(choice/pick-ending focus numbered {:target %}) [1 2 3])))))
+
+(deftest default-relations-cover-the-publication
+  (let [field {:status :ok :entries [(entry-row "z") (assoc (entry-row "a") :tag :closed)]}
+        assembled (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
+    (is (= {"z" [:other 0] "a" [:other 0]} (:relations assembled)))
+    (is (= {:count 2 :ids ["a" "z"]} (get-in assembled [:outside-lean-record :relation-defaults])))))
 
 (deftest raw-publication
   ;; SelectionRunRecord.Example.duplicate. Disposal belongs to the run.
