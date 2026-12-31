@@ -5,25 +5,25 @@
   (:require [clojure.string :as str]
             [futon2.aif.wm.click-steps :as page]))
 
-(defn- decision-result [result]
+(defn decision-result [result]
   ;; decision.edn keeps the inner decision and the action of an actual move.
   (if (and (not (:kind result)) (:action result) (get-in result [:decision :plan]))
     (assoc result :kind :act)
     result))
 
-(defn- step [part title lean values lines absent]
+(defn step [part title lean values lines absent]
   (let [missing (vec (distinct (concat absent (filter #(nil? (get values %)) (keys values)))))
         text (str/join "\n" (remove nil? lines))]
     (cond-> {:layer 2 :part part :title title :lean lean :values values :text text}
       (seq missing) (assoc :absent missing))))
 
-(defn- number [x]
+(defn number [x]
   (or (page/number-text x) "not in the record"))
 
-(defn- counted [n noun]
+(defn counted [n noun]
   (str n " " noun (when (not= 1 n) "s")))
 
-(defn- action-text [action]
+(defn action-text [action]
   (let [[kind row [id]] (when (vector? action) action)]
     (case kind
       :fit-row (str "ask for a pattern that fits “" row "”")
@@ -93,7 +93,7 @@
          "has no recorded statement status.")
        " Saved chance that its work succeeds: " (number belief) "."))
 
-(defn- open-rows [mission held]
+(defn open-rows [mission held]
   ;; Group the recorded rows by the facts visible in the starting situation.
   ;; A row with all its wanted facts already visible needs no further work.
   (filter (fn [{:keys [scope hole]}]
@@ -176,14 +176,14 @@
                     ["The weights are not in the record."]))
           (when (empty? weights) [:C]))))
 
-(defn- common-weights [label plans weights]
+(defn common-weights [label plans weights]
   (cond
     (or (empty? weights) (some nil? weights) (not= (count weights) (count plans)))
     (str label " is not in the record for every plan.")
     (apply = weights) (str label " is " (number (first weights)) " for every plan.")
     :else (str/join "\n" (map-indexed #(str "Plan " (inc %1) ". " label " is " (number %2) ".") weights))))
 
-(def ^:private shown-plans 5)
+(def shown-plans 5)
 
 (defn- policies-step [{:keys [plans entries horizon left-out]} {:keys [E]}]
   (let [weights (mapv :value E)]
