@@ -1419,6 +1419,18 @@
             (is (not (.exists target)))
             (is (= [:none-fits] (mapv first (get-in (saved options) ["a" :trail]))))))))))
 
+;; LifecycleClick.additions drops a pattern whose hash was already answered.
+(deftest a-rejected-pattern-is-not-called-written
+  (with-writing writer-reply
+    (fn [{:keys [options target]}]
+      (with-redefs [lifecycle/additions (constantly [])]
+        (let [ending (entry/click! (assoc options :length 2))]
+          (is (= :no-usable-pattern (nth (peek (get-in (saved options) ["a" :trail])) 2)))
+          (is (not (.exists target)))
+          (is (nil? (:pattern-file ending)))
+          (says? ending "The click refused the answer because no usable pattern was supplied.")
+          (is (not (str/includes? (ending-page ending) "wrote pattern"))))))))
+
 (deftest a-failed-check-leaves-the-proposed-file-named
   (with-writing writer-reply
     (fn [{:keys [options target]}]

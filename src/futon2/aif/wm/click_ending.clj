@@ -209,12 +209,16 @@
            (some accepted-typing? (:trail before))
            " A statement was accepted in an earlier click, and this click's record does not show whether it left out part of what the mission asked for."))))
 
-(defn- pattern-text [{:keys [pattern-file not-written record answer]}]
+(defn- pattern-text
+  "What the writer did, when the click took its answer. A pattern the click
+   rejected was not put into the library: that move is told by its own entry."
+  [taken {:keys [pattern-file not-written record answer]}]
   (cond
     not-written (str "No pattern was written. The writer's reason: " not-written)
-    pattern-file (str (get-in record [:writer :agent-id]) " wrote pattern "
-                      (get-in answer [1 0 :pattern 0]) " in " pattern-file
-                      ". Nobody has judged it yet.")))
+    (and pattern-file (= :written (first taken)))
+    (str (get-in record [:writer :agent-id]) " wrote pattern "
+         (get-in answer [1 0 :pattern 0]) " in " pattern-file
+         ". Nobody has judged it yet.")))
 
 (defn- move-text [n {:keys [record artifact not-done saved? next-choice pattern]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
@@ -302,7 +306,8 @@
                                         :next-choice (:decision (read-edn (io/file path "next.edn")))
                                         :not-done (:not-done (read-edn (io/file path "seats.edn")))
                                         :pattern (when (= :write-pattern (first (:action record)))
-                                                   (pattern-text (read-edn (io/file path "seats.edn"))))
+                                                   (pattern-text (peek (get-in record [:after :trail]))
+                                                                 (read-edn (io/file path "seats.edn"))))
                                         :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
                                         :artifact (let [seats (:record (read-edn (io/file path "seats.edn")))
                                                         work (:work seats)]
