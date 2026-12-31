@@ -127,6 +127,20 @@
       (is (= reason (:reason result)))
       (is (= :delta-beta (:field result))))))
 
+(deftest begin-validates-optional-stop-test
+  (doseq [test [{} {:statistic :estimate-uncertainty}
+                {:bound 1/8} {:statistic "estimate-uncertainty" :bound 1/8}
+                {:statistic :estimate-uncertainty :bound 0.125}]]
+    (is (= {:status :refused :reason :invalid-required-input :field :stop-test :value test}
+           (trial/begin (assoc small-model :stop-test test)))))
+  (let [complete {:statistic :estimate-uncertainty :bound 1/8}
+        plain (trial/begin small-model)
+        started (trial/begin (assoc small-model :stop-test complete))]
+    (is (= :ok (:status plain) (:status started)))
+    (is (nil? (:stop-test plain)))
+    (is (= complete (:stop-test started)))
+    (is (= :ok (:status (trial/step 8 started {:kind :nothing}))))))
+
 (deftest handed-d-is-used-by-direct-trials
   (let [handed [3/4 1/4]
         started (trial/begin (assoc small-model :handed-D handed))

@@ -118,6 +118,9 @@
       (= :soft (:kind received))
       (merge (assoc (dissoc received :kind) :received-kind :soft)))))
 
+(defn- exact-rational? [value]
+  (or (integer? value) (ratio? value)))
+
 (defn ^{:spec/lean "DarkTower.AIF.Trial"} begin
   "Create a generic trial state from a direct model or exact QCounts before
   values. Counts-derived models retain their counts and required Makeup rates;
@@ -132,11 +135,15 @@
                     (not (contains? input :delta-beta))
                     {:status :refused :reason :missing-required-input
                      :field :delta-beta}
-                    (not (and (number? delta-beta)
-                              (or (integer? delta-beta) (ratio? delta-beta))
-                              (>= delta-beta 0)))
+                    (not (and (exact-rational? delta-beta) (>= delta-beta 0)))
                     {:status :refused :reason :invalid-required-input
                      :field :delta-beta :value delta-beta}
+                    (and (some? stop-test)
+                         (not (and (map? stop-test)
+                                   (keyword? (:statistic stop-test))
+                                   (exact-rational? (:bound stop-test)))))
+                    {:status :refused :reason :invalid-required-input
+                     :field :stop-test :value stop-test}
                     (contains? input :counts) (model/model-from-counts input)
                     (and (= :ok (:status input)) (not (contains? input :handed-D))) input
                     :else (model/make-model input))]
@@ -303,9 +310,6 @@
        (= (mapv :value (:E left)) (mapv :value (:E right)))
        (= (:beta0 left) (:beta0 right))
        (= (:policy left) (:policy right))))
-
-(defn- exact-rational? [value]
-  (or (integer? value) (ratio? value)))
 
 (defn- stored-errors [record]
   (let [stop (:stop record)]
