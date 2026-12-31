@@ -44,7 +44,7 @@
       (is (= missing (checked ex/view fitted [] 2))))))
 
 (deftest other-work
-  ;; V-LEAN-97 answer 2, otherWork. A missing name blocks the whole
+  ;; SituatedMove.Example.missingWithWork. A missing name blocks the whole
   ;; move even if another row has a request.
   (let [s fixture/mixed-menu
         v fixture/fit-view
@@ -92,9 +92,21 @@
       (assoc-in [:hole :id] id)
       (assoc-in [:hole :typing :kind] kind)))
 
+(deftest undecided-need-on-filled-row
+  ;; Keep the comparison's refusal, even when the explanation would
+  ;; list the same need either way.
+  (let [a (row "A" :typed [])
+        b (row "B" :filled ["A"])
+        saved (assoc ex/fresh :mission (assoc (:mission ex/fresh) :rows [a b]
+                                             :want-of {"A" #{0} "B" #{1}}))
+        refusal {:refusal [:unseparated-attempt "A"]}]
+    (with-redefs [click/beats (constantly refusal)]
+      (is (= refusal (move/reasons saved))))
+    (let [only-b (assoc-in saved [:mission :rows 0 :scope] :set-aside)]
+      (is (= [["B" [[:waiting "A"]]]] (move/reasons only-b))))))
+
 (deftest chain-return
-  ;; V-LEAN-97 answer 5, chainReturn and trueWhy. C can assume filled
-  ;; A9 despite the missing credit. It still has nothing to ask for.
+  ;; chainReturn and trueWhy. C can assume A9, but needs its credit.
   (let [a1 (assoc (row "A1" :typed []) :belief 1/10)
         a9 (row "A9" :filled ["A1"])
         c (row "C" :filled ["A9"])
@@ -104,8 +116,13 @@
     (is (= ["A9"] (click/assumed s c)))
     (is (= #{} (click/finish s)))
     (is (= :returned (:kind result)))
-    (is (= [["A1" [:not-better]] ["A9" [[:waiting "A1"]]] ["C" [:nothing-to-ask]]]
+    (is (= [["A1" [:not-better]] ["A9" [[:waiting "A1"]]] ["C" [[:waiting "A9"]]]]
            (:reasons result)))
+    (let [unfilled (assoc-in s [:mission :rows 2 :hole :typing :kind] :typed)
+          op (assoc-in s [:mission :rows 2 :hole :resolver] {:kind :operator})]
+      (is (= [] (move/why unfilled (get-in unfilled [:mission :rows 2]))))
+      (is (= [:operator [:waiting "A9"]] (move/why op (get-in op [:mission :rows 2]))))
+      (is (= [] (move/why s (row "C" :filled [])))))
     (let [op (-> s
                  (assoc-in [:mission :rows 1 :hole :resolver] {:kind :operator})
                  (assoc-in [:mission :rows 1 :needs] ["A1" "missing" "A1"])

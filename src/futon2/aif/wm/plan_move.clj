@@ -1,9 +1,10 @@
 (ns futon2.aif.wm.plan-move
-  "SituatedMove at 70c5987089. Scan the supplied patterns before planning
-   one move. A filled row whose credit is withheld can still report
-   :nothing-to-ask when its own needs are assumable."
+  "SituatedMove at b1d68c0953. Scan the supplied patterns before planning
+   one move. A filled row reports every unmet need, including those it
+   could assume, because its work earns credit only when they are met."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as first-step]
             [futon2.aif.wm.plan-next-move :as move]))
 
@@ -49,15 +50,19 @@
   (let [id (get-in row [:hole :id])
         operator? (= :operator (get-in row [:hole :resolver :kind]))
         waiting (click/waiting-needs saved row)
+        filled? (fit/filled? row)
+        unmet (if filled?
+                (remove (:met (fit/credit (:mission saved))) (:needs row))
+                waiting)
         fill? (and (empty? waiting) (click/can-fill? saved row id))
         win (when fill? (click/beats saved id))]
     (if (:refusal win)
       win
       (cond-> []
         operator? (conj :operator)
-        (seq waiting) (into (map #(vector :waiting %) waiting))
+        (seq unmet) (into (map #(vector :waiting %) unmet))
         (and fill? (false? win)) (conj :not-better)
-        (and (not operator?) (empty? waiting) (not fill?)
+        (and (not operator?) (empty? waiting) (not filled?) (not fill?)
              (not (first-step/can-work? (get-in saved [:mission :rows]) row)))
         (conj :nothing-to-ask)))))
 
