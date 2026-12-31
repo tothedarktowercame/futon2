@@ -12,6 +12,38 @@ vocabulary settled 2026-12-27, the six sentences of 2026-12-28) and his rulings 
 is kept and who writes it. A word that could mean several things ("reading", "state",
 "record" without saying of what) is not used on its own.
 
+## 0. One specification (Joe, 2026-12-31)
+
+"stop creating spurious plans that rebuild things that we can't use and start thinking
+about this in a straightforward way we need one specification that's clear and that
+works end to end and we need it today"; "one unified plan that uses the work we've
+already done that we meticulously created following the active inference scheme in
+triplicate, across three layers".
+
+And, the same day: "the idea that we can just create new plans like one mission, one
+hole is not consistent with the work we were doing it's not consistent with any
+specification"; "follow the specifications that we created and then look, if the
+specifications aren't complete, they need to be completed"; "coming up with more new
+systems, now is not the time for that if there are questions about what the
+specification needs to do, now is the time to ask that with reference to the
+specification"; "when I asked you for a build plan it seems that you took that as an
+initiative to start over we've been going for six months on this there's no time to
+start over now".
+
+Rule for this page from here: every step names the existing Lean declaration it
+follows. A gap is stated as a gap in that declaration and completed there. A question
+to Joe quotes the specification it is about. No new statement is written beside an
+existing one.
+
+So: the three layers already stated in Lean are the specification. Each is the same
+active inference run: it is handed a starting belief and a preference, it scores its
+policies by G, chooses, acts, observes, updates, and hands one estimate back up.
+Layer 1 chooses a mission from the field. Layer 2 plans within the mission. Layer 3
+acts on a hole. What is added is only what joins them end to end: the start of a
+mission, splitting, and the rule that ends the search. Nothing is built beside the
+three layers. The one-hole click written earlier today (sections 5a, items A2 to A5)
+is kept only as far as the join uses it; section 5c says where it went wrong.
+
 ## 1. What one click does
 
 1. **Layer 1 chooses a mission** from the live field of mission files, and explains
@@ -82,7 +114,7 @@ advance, tables written into mission files, the word "residual".
 | First step: type the hole, or stop | Stated, verified (`LifecycleFirstStep`) | Built | 209 of 209 choose typing; one distinct result, because this step does not read the mission's text |
 | A whole click on a mission: choose, act on the verdict, save, resume; fill | Stated, verified (`LifecycleClick`) | Built | Six live missions, verdicts supplied by the script and not judged: each types then fills |
 | Splitting, typing more than once, fuel (section 5c) | Not stated | Not built | Not yet |
-| The whole click as one function, from the field to the saved state | Stated, verified (`WholeClick`) | Not built | Not yet |
+| The whole click as one function, from the field to the saved state | Stated, verified (`WholeClick`) | Built | Three clicks in memory, verdicts supplied by the script: the chosen mission is typed, then filled; none of the five named errors occurs on any of the 209 |
 | A mission with every hole filled is not chosen again | Stated, verified (`WholeClickDelivered`): proved in general; on the example the third click takes up the next mission | Not built | Not yet |
 | The click connected to all of this | — | Not built | A live click refuses at layer 1 |
 
@@ -233,14 +265,14 @@ shown working on an example (rule in section 3).
 | A2 | Starting state of a mission | 5a | Lean and Clojure done | |
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
 | A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Done (Lean verified; Clojure merged `e9e8b374f`) | |
-| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean done and verified (`WholeClick`, `c69b562472`); Clojure in hand (packet 18) | Its inputs are listed in section 4b |
+| A5 | Whole click as one function from the field, with a store of saved states | 3 | Done (Lean verified `c69b562472`; Clojure merged `c38c676af`) | Its inputs are listed in section 4b |
 | A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure after packet 18 | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Lean for the start done; Lean for layer 1 being written (`WholeClickUnnamed`) | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
 | A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Not started | Server makes it before the field is read |
 | A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
-| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean being written (`WholeClickTotal`) | Names in the store with no file are not missions |
+| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean written (`WholeClickTotal`, `46595732a4`), verification owed: three of the five are proved impossible outright; the other two cannot occur when the text and the field are one reading of the files and each saved state is stored under its own mission. The click then returns one of two records: no mission, or work. Clojure not started | Names in the store with no file are not missions |
 | A14 | Slow motion: a click can be run one step at a time, and at each step the machine says which layer and which part of the active inference it is in (belief, observation, preference, policies, G, choice, update), with the values | Joe 12-31, below | Not started | Each step is a record the build already writes; the slow-motion view prints them in order and waits |
 | A12 | Move the old code out of the source roots, one commit | CLAUDE.md | Not started | After A11 runs once |
 
@@ -351,6 +383,88 @@ bounded, and the choice among split, fill and return is made by G.
 Why the Lean has less than this: on 2026-12-28 the specification was closed with these
 listed as intended or not decided, so as to get on with building. The one-hole click
 (units 1 to 3) is the first stage of this, not the whole of it.
+
+### The specification of splitting, as one statement (written 2026-12-31 for Joe to talk through; mine until he agrees)
+
+Joe, 2026-12-31: "splitting is going to happen now"; "calling it one mission, one hole
+just defeats the whole concept of the progressive typing which is closely related to
+the action system"; "it has to have a clear specification now and we have to talk
+through that". Nothing in this section is deferred to after the working click.
+
+1. **A mission's saved state is a tree of holes.** The top hole is the benefit, not yet
+   realised. Every hole is untyped, typed (it has a statement of what is to be built)
+   or filled. A hole that has been split has parts, and is filled when all its parts
+   are filled. The mission is delivered when the top hole is filled.
+2. **At a click the machine looks at every hole that is open and has no parts, and at
+   every step it could take on each:**
+   - *type it*: propose a statement for an untyped hole;
+   - *type it again*: propose a more definite statement for a typed hole;
+   - *split it*: propose two or more parts, each with its own statement;
+   - *fill it*: build what a typed hole's statement says;
+   - *ask Joe* a specific question about it;
+   - or *stop* for this click.
+   One engine scores every (hole, step) pair by expected free energy G, and the
+   lowest wins. This is the same trial as layers 1 and 2 use.
+3. **Every step is judged by a seat that did not propose it.**
+   - A typing is accepted only if the statement is adequate.
+   - A second typing, or a split, is accepted only if it is more definite than the
+     statement it replaces (rule 1).
+   - A fill is checked against the hole's statement.
+   - The judge of a fill may pass part of it. The hole then has two parts: the part
+     that passed, filled, and what is left, as a new typed hole with a statement of
+     what is left (rule 2). So a partial fill is a split with one part already built,
+     and it works the same way on the top hole as on any other.
+4. **Planning and acting work on each other.** Typing and splitting are the plan;
+   filling is the action. Each hole has two beliefs: that its statement is adequate,
+   and that a fill of it will pass. A failed fill lowers both. A lower belief in the
+   statement makes typing it again or splitting it score better than trying the same
+   fill again. That is how an action sends the machine back to the plan.
+5. **Fuel bounds the search, not the depth.** A mission has one fuel number.
+   - Every typing, second typing, split, failed fill and partial fill spends one,
+     accepted or not.
+   - A fill that passes whole restores it. A partial fill does not, so a run of ever
+     smaller partial fills cannot go on without limit (gap found by claude-77, 12-31).
+   - At zero no more typing or splitting is offered. A typed hole can be filled as it
+     stands, and any other open hole goes to Joe as a specific question with the
+     record of what was tried (rule 3).
+   So the machine can split as deep as it likes while fills keep passing, and it
+   cannot search without limit when nothing is being built. The starting value is one
+   provisional constant.
+6. **Each judged step writes one breadcrumb**: the hole, the step, what was proposed,
+   the verdict, both beliefs before and after, fuel before and after. The breadcrumbs
+   in order are the mission's history, and the tree of holes with their statements is
+   what Hazel holds: an untyped hole is a Hazel hole of unknown type, a typed hole
+   has its statement as its type, a filled hole has its term.
+7. **A question to Joe is not a refusal.** The hole waits for the answer, other holes
+   of the mission and other missions go on.
+
+### What layers 2 and 3 specified before today, and how it relates (2026-12-31)
+
+Joe: "you told me that layers two and three were done ... what was the specification
+that was built in layers two and three?" Read from the Lean (D-L1-6 report and file
+headers), not from memory:
+
+- **Layer 2 as specified:** given a mission that already has a table of holes, the
+  facts held, and what each hole would add, it builds a plan as a cascade of pattern
+  squares by a trial, and hands the plan down.
+- **Layer 3 as specified:** given those holes and the squares fitted to them, it
+  chooses one hole to work or a return, by G, sends it to a worker, has it judged,
+  updates the belief and writes the fill back. Typing a hole is one of its actions,
+  and a hole's history may hold several typings.
+- **What was never specified:** where the table of holes comes from, a mission's
+  start, splitting, a partial fill, the rule that ends the search. Every one of these
+  was an input "supplied" to the statements. So the two layers were complete as
+  trials and ran only on two hand-made missions.
+- **Today's units** (`LifecycleStart`, `LifecycleFirstStep`, `LifecycleClick`) start a
+  fresh mission with one hole and work it. They do not use layer 2's pattern cascade
+  at all (`no_fit`: no square fits a fresh mission). So there are now three partial
+  statements: the old two layers, today's one-hole click, and the seven sentences
+  above. They have to become one.
+- **How they become one (mine, for Joe to confirm):** the tree of holes is the
+  mission's cascade. Layer 2's step is to grow it: apply a pattern to a hole to type
+  it or split it. Layer 3's step is to fill a hole. The seven sentences are then
+  restated with "type" and "split" as layer 2's pattern steps and "fill" as layer 3's
+  action, and the existing Lean for both layers is used, joined by the start.
 
 ## 5b. Closing a mission (Joe, 2026-12-31)
 
