@@ -305,7 +305,7 @@
    tell who gave a verdict. The compared run is kept in decision.edn and moves/."
   [dir phase length {:keys [before view]} trace ending]
   (vreset! phase :run-check)
-  (let [checked (whole/check-trace length before view trace)]
+  (let [checked (whole/check-trace length before view trace (:list-issue ending))]
     (write-edn! dir "run-check.edn" checked)
     (if (:valid? checked)
       ending
@@ -317,11 +317,12 @@
    whatever the next choice would be; that choice is kept in the last next.edn.
    Count ties from the first decision through the last, including a choice
    left untaken because the run reached its planned length."
-  [dir phase input first-choice options limits ties]
+  [dir phase input first-choice options limits ties issue]
   (let [length (get-in limits [:length :value])
         finish (partial check-run! dir phase length first-choice)]
-    (loop [input input choice first-choice n 0 ending {:moves 0 :jobs []}
-           trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)}]
+    (loop [input input choice first-choice n 0 ending {:moves 0 :jobs [] :list-issue issue}
+           trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)
+                  :list-issue issue}]
       (let [{:keys [action before row decision]} choice
             ending (assoc ending :action action)]
         (when (seq (:tied decision)) (vswap! ties inc))
@@ -369,12 +370,15 @@
       (assoc previous :kind :refused)
       (do
         (vreset! phase :read-field)
-        (let [input (-> (whole/read-input! paths (:saved previous))
-                        (with-view phase (:library-root options))
-                        (assoc :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
-                               :published published))
+        (let [input (cond-> (-> (whole/read-input! paths (:saved previous))
+                               (with-view phase (:library-root options))
+                               (assoc :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
+                                      :published published))
+                      (:conditions options) (assoc :conditions (memoize (:conditions options))))
               _ (vreset! phase :decide)
               decision (whole/decide input)
+              issue (when (= :work (:kind decision))
+                      (whole/start-issue input (get-in decision [:row :id])))
               limits (settings options)]
           (vreset! phase :decision)
           (write-edn! dir "decision.edn" decision)
@@ -389,15 +393,17 @@
             (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
             (= :none (get-in decision [:row :kind]))
             {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
-             :action (:action decision)}
+             :action (:action decision) :list-issue issue}
             :else
             (assoc (if (:valid? (check-choice! dir phase input decision))
-                     (work! dir phase input decision options limits ties)
-                     {:kind :refused :refusal :invalid-layer-1-check})
+                     (work! dir phase input decision options limits ties issue)
+                     {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
                    :mission (get-in decision [:row :id]))))))))
 
 (defn click!
   "Run one click and return the ending also written to ending.edn.
+   Optional :conditions supplies a judged list by mission id. The decision,
+   start issue and replay share one reading before any save.
    Missing arguments, a seat with no name and a repeated seat are refused
    before any I/O. LifecycleClick's invalidFitJudge (25f9208733) rejects an
    unnamed fit judge, and the same bad answer could use up every move."

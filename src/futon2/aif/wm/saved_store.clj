@@ -61,7 +61,13 @@
                              (#{:adequate :inadequate} (nth entry 3))
                              (set? (nth entry 4))
                              (set? (nth entry 5))))))
-            (:trail saved)) :typing-omissions)))
+            (:trail saved)) :typing-omissions
+      (some (fn [[index entry]]
+              (when (and (sequential? entry) (= :conditions (first entry)))
+                (let [judged (second entry)]
+                  (not (and (zero? index) (vector? entry) (= 2 (count entry))
+                            (nil? (lifecycle/list-issue judged (:text-hash judged))))))))
+            (map-indexed vector (:trail saved))) :conditions)))
 
 (defn- read-form [text]
   (let [eof (Object.)
