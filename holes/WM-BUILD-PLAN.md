@@ -72,7 +72,7 @@ advance, tables written into mission files, the word "residual".
 - **The operator is not a step.** A hole goes to Joe only when no procedure resolves it.
 - **Old code is moved out of the way**, not preserved and not catalogued.
 
-## 4. Where the build stands (2026-12-31, futon2 `80b7906cb`, mathlib4 `5ada6273b5`)
+## 4. Where the build stands (2026-12-31, futon2 `80b7906cb`, mathlib4 `c69b562472`)
 
 | Stage of a click | Lean | Clojure | On the live field, read-only |
 |---|---|---|---|
@@ -80,9 +80,11 @@ advance, tables written into mission files, the word "residual".
 | The 11 open missions with no benefit named enter the choice | Not yet (layer 1 still excludes them) | Not yet | Shown separately, each starting at "name the benefit" |
 | The chosen mission gets its starting state | Stated, verified (`LifecycleStart`) | Built | 209 of 209 |
 | First step: type the hole, or stop | Stated, verified (`LifecycleFirstStep`) | Built | 209 of 209 choose typing; one distinct result, because this step does not read the mission's text |
-| A whole click on a mission: choose, act on the verdict, save, resume; fill | Being written (`LifecycleClick`) | Waits for the Lean | Not yet |
+| A whole click on a mission: choose, act on the verdict, save, resume; fill | Stated, verified (`LifecycleClick`) | Built on a branch, under review (packet 17) | Six live missions, verdicts supplied by the script and not judged: each types then fills |
 | Splitting, typing more than once, fuel (section 5c) | Not stated | Not built | Not yet |
-| The click connected to all of this | Not stated as one function | Not built | A live click refuses at layer 1 |
+| The whole click as one function, from the field to the saved state | Stated (`WholeClick`), being verified | Not built | Not yet |
+| A mission with every hole filled is not chosen again | Being written (`WholeClickDelivered`) | Not built | Not yet |
+| The click connected to all of this | — | Not built | A live click refuses at layer 1 |
 
 Known gap to settle before the click is connected: after a typing proposal is rejected
 the state is as at the start, so the machine would make the same attempt again without
@@ -157,6 +159,42 @@ In hand 2026-12-31: 64 files being relabelled (packet S-LABEL-1); 19 files in
 Also with Joe's word: the same label in the mission files and in their
 reflection in substrate 2, so the two categories are read and not inferred.
 
+## 4b. What the whole click takes from outside (the boundary of the specification)
+
+The Lean function `WholeClick.click` (2026-12-31) is the whole click. On a three-mission
+example it chooses a mission, types its hole on click 1, resumes and fills it on click 2.
+On click 3 it chose the same mission again and did nothing; item A6 closes that.
+
+Everything below is given to the function; the Lean does not produce it. The build must
+produce each one from the place named. "Provisional constant" means one value in one
+place, marked provisional.
+
+| Given to the click | Comes from |
+|---|---|
+| Giraffe run: its id, the mission ids it published, path and hash of each mission file | Files |
+| Per mission: id, open or closed, needs, already delivered, path and hash | Files |
+| Per mission: the benefit or benefits it names | The store (graph) |
+| Per mission: Giraffe's rank, readiness, cone and unblocks | Files; absent values have Lean defaults |
+| Per mission: four flags (placed work, unmet need, named later item, non-work placement) | Nothing reads these today; all false |
+| Per mission: reach | Provisional constant, 1 |
+| Which benefits are available; the records of work started on a benefit | The store |
+| Stored belief about a benefit | The store; the Lean's uniform prior where nothing is stored |
+| How reliable a "started" record is | Provisional constant, 3/4 |
+| Focus and relation to it; preference over endings; temperature | Provisional constants |
+| The draw for ties | Made at the click (A10); nothing makes it yet |
+| Work limit | Provisional constant |
+| The text of the chosen mission: path, hash as read, reader's receipt | Files; the receipt has no content in the Lean |
+| Saved state per mission (the mission's holes and its breadcrumbs in order) | The store on disk (A8); no Hazel form yet |
+| A new hole: id, prior 1/2, routed to an agent | Provisional constants |
+| Instrument reliability 9/10, costs, preference 4/15 and 1/15, threshold 4/5, adequacy prior 1/2 | Provisional constants |
+| The verdict: proposed typing with adequate or not, or fill with pass or mismatch, and its evidence (judge is not the author) | The world, after the action (A9) |
+
+The whole click has five named errors, each leaving every saved state unchanged: the
+chosen mission is not in the field, its benefit set is empty, its file has no recorded
+path and hash, the text read differs from the recorded hash, the saved state belongs to
+another mission. The count of live missions each would stop today is owed (asked of the
+build 2026-12-31).
+
 ## 5. Everything still to do, in order
 
 This is the whole list. Anything agreed but not yet in the Lean or the build is on it;
@@ -172,9 +210,9 @@ shown working on an example (rule in section 3).
 | A1 | Open/closed field reader | 4a | Done | |
 | A2 | Starting state of a mission | 5a | Lean and Clojure done | |
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
-| A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Lean done and verified; Clojure in hand | |
-| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean being written | |
-| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Not started | Layer 1 reads `delivered` of the saved state |
+| A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Lean done and verified; Clojure written, under review | |
+| A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean written (`WholeClick`, `c69b562472`), being verified; Clojure not started | Its inputs are listed in section 4b |
+| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean being written (`WholeClickDelivered`) | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Lean for the start done; layer 1 still excludes them | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
