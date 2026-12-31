@@ -51,11 +51,13 @@
                                         "not to match the statement, so the hole is still unfilled.")
                " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior ".")
     :rejected (let [pattern (when (vector? answer) (get-in answer [1 :pattern 0]))]
-                (str (when (and (= :attempt-fill (first value)) (= :nothing answer))
-                       "The worker reported that the work was not done. ")
-                     (when pattern (str "Pattern " pattern ". "))
-                     "The click refused the answer because "
-                     (get reasons verdict (pr-str verdict)) "."))
+                (if (and (= :attempt-fill (first value)) (= :nothing answer))
+                  ;; The Lean files a missing result under wrongAction. No
+                  ;; answer about another action was given.
+                  "The worker reported that the work was not done. No other seat was asked to judge it, and the hole is still unfilled."
+                  (str (when pattern (str "Pattern " pattern ". "))
+                       "The click refused the answer because "
+                       (get reasons verdict (pr-str verdict)) ".")))
     "No result is recorded."))
 
 (defn- tie-text [when-chosen {:keys [tied actions]}]
@@ -102,10 +104,13 @@
            " Whether all its work is merged could not be determined.")
          " No hole in it needs more work.")))
 
-(defn- move-text [n {:keys [record artifact saved? next-choice]}]
+(defn- move-text [n {:keys [record artifact not-done saved? next-choice]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) ".\n"
          (str/join "\n" (map entry-text entries))
+         (when not-done
+           (str "\nThe worker's reason: " not-done
+                "\nThis reason is kept in the click's files, not with the mission."))
          (when-let [tie (tie-text "next" next-choice)] (str "\n" tie))
          (when artifact
            (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) ".\n"
@@ -178,6 +183,7 @@
                     (recur (inc n)
                            (conj found {:record record
                                         :next-choice (:decision (read-edn (io/file path "next.edn")))
+                                        :not-done (:not-done (read-edn (io/file path "seats.edn")))
                                         :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
                                         :artifact (let [seats (:record (read-edn (io/file path "seats.edn")))
                                                         work (:work seats)]
