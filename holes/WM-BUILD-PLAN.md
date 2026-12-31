@@ -859,6 +859,16 @@ judged once, before any part is worked, by someone other than its author),
 they are worked), `give-the-dependent-piece-its-hypothesis` (a part that needs another
 part's result takes it as a stated hypothesis), `split-by-shared-dependency`,
 `split-the-partial-not-retry-it`, `a-false-leaf-goes-back-to-the-statement`.
+**The written procedure exists** (Joe: "I don't know if there were any specific
+instructions left behind ... I just know that they were working much better seemingly
+than any other method that we had tried"): `~/notes/packets/blueprints/make-blueprint.md`
+(168 lines, claude-14, 2026-10-23) and `library-split-preamble.md` beside it. Order:
+read first and search for what already exists; try to break the target statement;
+write all the statements top-down before any proof text; check each leaf (true as
+stated including degenerate cases, not vacuous, not carrying the whole argument,
+statable on its own, dependencies as explicit hypotheses, split by shared dependency);
+compile the skeleton; only the assembly is proved by the author. It lives under
+`~/notes`, which has no backup class.
 *What that adds to the split in the Lean (mine):* a split is not only a list of parts.
 It carries the assembly: the statement that the parts together give the parent's
 statement. The judge's verdict is on that assembly and on each part's statement, and
