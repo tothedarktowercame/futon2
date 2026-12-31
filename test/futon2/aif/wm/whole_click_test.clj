@@ -12,6 +12,8 @@
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
 
@@ -61,7 +63,7 @@
     (is (= ["a"] @read-ids))
     (is (= {:kind :work :target 1 :row a :start x :before fresh :action [:fit-row "initial"]}
            (select-keys result [:kind :target :row :start :before :action])))
-    (is (= :valid (get-in result [:decision :certificate :run])))
+    (is (= :valid (get-in result [:decision :decision :plan :certificate :run])))
     (is (= a (whole/lookup input 1)))
     (is (= b (whole/lookup input 2)))
     (is (= [{:row a :status :candidate :remaining ["x"]}
@@ -130,7 +132,8 @@
 (def fit-reply [:fit [[(pattern-for "a") q lifecycle/fit-yes]]])
 (def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
 (defn fit-first [i]
-  (assoc i :saved (:store (whole/click i (constantly fit-reply) 1))))
+  (let [result (whole/click i (constantly fit-reply) 1)]
+    (assoc i :saved (:store result) :patterns {"a" (get-in result [:record :trace :patterns])})))
 (def v2 [:fill q evidence []])
 (def before-hole
   {:id "initial" :place {:reading reading :span [0 0]}
@@ -247,52 +250,71 @@
                {:action [:attempt-fill "initial"] :verdict v2 :before typed :after filled}]]
     (is (= {:value 4 :reason "Fit, type, attempt, one more move. Provisional."} whole/planned-length))
     (is (= {:kind :work :run (run/run source) :id "a" :action [:fit-row "initial"] :length 4
-            :trace {:moves moves :last filled :view local/view :ending :delivered :list-issue :no-list}}
+            :plan-ties 0 :hole-ties 0 :tie-order :listed-order
+            :trace {:moves (mapv #(assoc % :plan-ties [] :hole-ties []) moves)
+                    :plan-ties 0 :hole-ties 0 :tie-order :listed-order
+                    :last filled :view local/view :ending :delivered :list-issue :no-list
+                    :patterns [(pattern-for "a")]}}
            (update record :trace dissoc :decisions)))
-    (is (= (mapv :action moves) (mapv :selected (:decisions trace))))
-    (is (every? #(= :valid (get-in % [:certificate :run])) (:decisions trace)))
+    (is (= (mapv :action moves) (mapv :action (:decisions trace))))
+    (is (every? move/certificates-valid? (:decisions trace)))
     (is (= {"a" filled} (:store result) (whole/store' i replies)))
     (doseq [[k expected] (map-indexed vector [{} {"a" fitted} {"a" typed} {"a" filled} {"a" filled}])]
       (is (= expected (whole/store-at {} record k)))
       (is (= [expected (get expected "a" fresh) local/view]
-             (whole/replay "a" (take k [fit-reply v1 v2]) {} fresh local/view))))
+             (whole/replay "a" (take k (map (juxt :action :verdict) moves)) {} fresh local/view))))
     (is (= {:valid? true :failures #{}} (whole/check i result)))
-    (is (= result (whole/replay i 4 [fit-reply v1 v2])))))
+    (with-redefs [whole/plan (fn [& _] (throw (ex-info "Unexpected choice" {})))]
+      (is (= [{"a" filled} filled local/view]
+             (whole/replay "a" (map (juxt :action :verdict) moves) {} fresh local/view))))))
 
 (deftest already-delivered
   ;; WholeClick.Example.fixture_click3, before the next layer 1 feed.
-  (let [d (assoc (whole/decide input) :before filled :action :done :decision {:selected :done :actions []})
+  (let [d (assoc (whole/decide input) :before filled :action :done :decision {:kind :held-already})
         record (whole/complete d (fn [& _] (throw (ex-info "Unexpected reply" {}))))]
     (is (= :done (:action record)))
-    (is (= {:moves [] :decisions [] :last filled :view local/view :ending :delivered :list-issue :no-list} (:trace record)))
+    (is (= {:moves [] :decisions [] :last filled :view local/view :ending :delivered :list-issue :no-list
+            :patterns [] :plan-ties 0 :hole-ties 0 :tie-order :listed-order} (:trace record)))
     (is (= {"a" filled} (whole/store-at {"a" filled} record 4)))))
 
+(def reason [["initial" [:not-better]]])
+(def returned [:returned reason])
+
 (deftest failed-run
-  ;; failedRun, shortStop. A stop consumes no move and asks no seat.
+  ;; failedRun, shortStop and repeatedReturn. A return consumes no move.
   (let [result (whole/click input misses)
         trace (get-in result [:record :trace])]
     (is (= [:fit-row :type-hole :attempt-fill] (mapv (comp first :action) (:moves trace))))
-    (is (= :stopped (:ending trace)))
+    (is (= returned (:ending trace)))
     (is (:valid? (whole/check-trace 4 fresh local/view trace)))
-    (is (= :stop (get-in trace [:stop-decision :selected])))
+    (is (= :stop (get-in trace [:end-decision :decision :selected])))
     (is (= 1/10 (lifecycle/prior (:last trace) [:attempt-fill "initial"])))
-    (is (= (:last trace) (get-in result [:store "a"])))
+    (is (= (lifecycle/append-return (:last trace) reason) (get-in result [:store "a"])))
+    (is (= [(pattern-for "a")] (:patterns trace)))
+    (let [again (whole/click (assoc input :saved (:store result)) misses)]
+      (is (= returned (get-in again [:record :trace :ending])))
+      (is (= [] (get-in again [:record :trace :moves])))
+      (is (= (:store result) (:store again))))
+    (doseq [[k expected] [[0 {}] [1 {"a" fitted}] [2 {"a" typed}] [3 (:store result)] [4 (:store result)]]]
+      (is (= expected (whole/store-at {} (:record result) k))))
+    (is (false? (:valid? (whole/check input (assoc-in result [:store "a"] (:last trace))))))
     (is (:valid? (whole/check input result)))))
 
 (deftest written-then-delivered
   ;; writtenThenDelivered. A fresh library lacks the supplied key.
   (let [trace (whole/drive written-run 4 fresh local/view)
-        again (whole/drive written-run 4 (:last trace) (:view trace))
+        again (whole/drive written-run 4 (:last trace) (:view trace) (:patterns trace))
         before-type (get-in trace [:moves 2 :after])]
     (is (= [[:fit-row "initial"] [:write-pattern "initial"] [:fit-row "initial"]
             [:type-hole "initial" ["name-alt" "name-v2"]]] (mapv :action (:moves trace))))
     (is (= [:length-reached 4] (:ending trace)))
     (is (= local/enlarged (:view trace)))
+    (is (= [alternative alternative] (:patterns trace) (:patterns again)))
     (is (= [:fit-row "initial"] (:selected (lifecycle/choose local/view (get-in trace [:moves 1 :after])))))
     (is (= [[:attempt-fill "initial"]] (mapv :action (:moves again))))
     (is (= :delivered (:ending again)))
     (is (:valid? (whole/check-trace 4 fresh local/view trace)))
-    (is (:valid? (whole/check-trace 4 (:last trace) (:view trace) again)))
+    (is (:valid? (whole/check-trace 4 (:last trace) (:view trace) (:patterns trace) again :no-list)))
     (is (= [[:fit-row "initial"] :stop] (lifecycle/actions local/view before-type)))
     (is (= [[:attempt-fill "initial"] :stop] (lifecycle/actions local/view (:last trace))))
     (is (:valid? (whole/check input (whole/click input written-run))))))
@@ -310,14 +332,15 @@
         (is (= (repeat n [:write-pattern "initial"]) (map :action (:moves empty))))
         (is (= (inc n) (count (:trail (:last empty)))))
         (is (= (repeat n [:fit-row "initial"]) (map :action (:moves declined))))
+        (is (= (take n keys) (map :pattern (:patterns declined))))
         (is (= (mapv second (take n keys)) (lifecycle/answered "initial" "hash" (:last declined))))
         (is (= [:length-reached n] (:ending empty) (:ending declined))))
-      (doseq [[reply early] [[replies :delivered] [misses :stopped] [written-run nil]]]
+      (doseq [[reply early] [[replies :delivered] [misses returned] [written-run nil]]]
         (let [result (whole/click input reply n)
               trace (get-in result [:record :trace])
               expected (cond
                          (and (= early :delivered) (>= n 3)) :delivered
-                         (and (= early :stopped) (> n 3)) :stopped
+                         (and (= early returned) (> n 3)) returned
                          :else [:length-reached n])]
           (is (= (if early (min n 3) n) (count (:moves trace))))
           (is (= expected (:ending trace)))
@@ -325,18 +348,23 @@
 
 (deftest choice-order
   ;; drive consults neither the chooser nor the reply at zero length.
-  (let [choose lifecycle/choose
+  (let [choose move/decide-move
         choices (atom [])
         calls (atom [])]
-    (with-redefs [lifecycle/choose (fn [view saved]
-                                     (swap! choices conj (count (:trail saved)))
-                                     (choose view saved))]
+    (with-redefs [lifecycle/choose (fn [& _] (throw (ex-info "Old chooser" {})))
+                  move/decide-move (fn [view saved patterns horizon]
+                                     (swap! choices conj [(count (:trail saved)) horizon])
+                                     (choose view saved patterns horizon))]
       (let [reply (fn [s v a] (swap! calls conj a) (replies s v a))]
         (is (= [:length-reached 0] (:ending (whole/drive reply 0 fresh local/view))))
         (is (= :delivered (:ending (whole/drive reply 0 filled local/view))))
         (is (= [] @choices @calls))
-        (is (= :delivered (get-in (whole/click input reply) [:record :trace :ending])))
-        (is (= [0 1 2] @choices))
+        (let [result (whole/click input reply)]
+          (is (= :delivered (get-in result [:record :trace :ending])))
+          (is (= [[0 4] [1 4] [2 4]] @choices))
+          (reset! choices [])
+          (is (:valid? (whole/check input result)))
+          (is (= [[0 4] [1 4] [2 4]] @choices)))
         (is (= [[:fit-row "initial"] [:type-hole "initial" ["name" "name-v1"]]
                 [:attempt-fill "initial"]] @calls))))))
 
@@ -349,7 +377,8 @@
                                         1 {:start-byte 7 :end-byte 14}
                                         2 {:start-byte 15 :end-byte 21}}))
         i (assoc input :view (constantly (assoc local/view :text "First.\nSecond.\nThird.")))
-        fitted-input (assoc i :saved (:store (whole/click i (constantly [:fit [[(second v) q lifecycle/fit-yes]]]) 1)))
+        fitted-input (assoc i :patterns {"a" [(second v)]}
+                            :saved (:store (whole/click i (constantly [:fit [[(second v) q lifecycle/fit-yes]]]) 1)))
         one (whole/click fitted-input (constantly v) 1)
         store (:store one)
         restored (edn/read-string (pr-str store))
@@ -395,8 +424,11 @@
         (is (= 1 (run/selected selection)))
         (is (nil? (get-in record [:comparison :used])))
         (is (= {:kind :work :run (run/run source) :id "b" :action [:fit-row "initial"]
-                :length 1 :trace {:moves [{:action [:fit-row "initial"] :verdict v :before before :after saved}]
-                                  :last saved :view local/view :ending [:length-reached 1] :list-issue :no-list}}
+                :length 1 :plan-ties 0 :hole-ties 0 :tie-order :listed-order
+                :trace {:moves [{:action [:fit-row "initial"] :verdict v :before before :after saved
+                                 :plan-ties [] :hole-ties []}]
+                        :plan-ties 0 :hole-ties 0 :tie-order :listed-order :patterns [(ffirst (second v))]
+                        :last saved :view local/view :ending [:length-reached 1] :list-issue :no-list}}
                (update (:record result) :trace dissoc :decisions)))
         (is (= (assoc (:saved i) "b" saved) (:store result) (whole/store' i (constantly v) 1)))
         (is (= {:valid? true :failures #{}} (whole/check i 1 result)))))))
@@ -725,7 +757,7 @@
     (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
       (let [result (whole/click (assoc input :saved store) (constantly v2) 1)]
         (is (= {:kind :outside-lean :lean-record? false
-                :reason [:lifecycle-build-error [:trial :invalid-certificate]]}
+                :reason [:plan-refusal [:plan [:attempt-trial [:trial :invalid-certificate]]]]}
                (dissoc (:record result) :run)))
         (is (= store (:store result)))))))
 
@@ -733,15 +765,18 @@
   (let [result (whole/click input replies)]
     (doseq [[path value field] [[[:record :trace :moves 0 :verdict] :nothing :moves]
                                 [[:record :trace :moves 1 :after] fresh :moves]
-                                [[:record :trace :ending] :stopped :ending]
+                                [[:record :trace :ending] returned :ending]
+                                [[:record :trace :patterns] [] :patterns]
+                                [[:record :trace :moves 0 :plan-ties] [local/fitting :hand-over] :moves]
+                                [[:record :trace :decisions 0 :action] local/fill :decisions]
                                 [[:record :trace :moves] (subvec (get-in result [:record :trace :moves]) 0 2) :moves]
                                 [[:record :length] 5 :length]
                                 [[:record :trace :last] typed :last]
                                 [[:record :trace :view :library] [] :view]
                                 [[:record :id] "b" :id]
                                 [[:record :run :record :added] 16 :run]
-                                [[:record :trace :decisions 0 :actions 0 :g :lo] 0 :decisions]
-                                [[:record :trace :decisions 0 :certificate :run] :invalid :certificate]
+                                [[:record :trace :decisions 0 :decision :plan :plans 0 :full-g :lo] 0 :decisions]
+                                [[:record :trace :decisions 0 :decision :plan :certificate :run] :invalid :certificate]
                                 [[:store "a" :mission :rows 0 :belief] 1/10 :store]]]
       (let [check (whole/check input (assoc-in result path value))]
         (is (false? (:valid? check)))
@@ -755,13 +790,13 @@
     (is (= 1 (count (get-in result [:record :trace :moves]))))
     (is (= {"a" fitted} (:store result)))
     (is (false? (:valid? (whole/check input result)))))
-  (let [choose lifecycle/choose]
-    (with-redefs [lifecycle/choose (fn [view saved]
-                                     (if (empty? (:trail saved))
-                                       (choose view saved)
-                                       {:build-error :uncertified :saved saved}))]
+  (let [choose whole/plan]
+    (with-redefs [whole/plan (fn [saved view patterns]
+                               (if (empty? (:trail saved))
+                                 (choose saved view patterns)
+                                 {:refusal :uncertified}))]
       (let [result (whole/click input replies)]
-        (is (= [:lifecycle-build-error :uncertified] (get-in result [:record :reason])))
+        (is (= [:plan-refusal :uncertified] (get-in result [:record :reason])))
         (is (= {"a" fitted} (:store result)))
         (is (= 1 (count (get-in result [:record :trace :moves]))))))))
 
@@ -1021,6 +1056,7 @@
     (is (= #{0 1} (lifecycle/finish (:last trace))))
     (is (= [[:conditions local/judged-list]] (:trail start)))
     (is (= (:last trace) (get-in result [:store "a"])))
+    (is (= [pattern] (:patterns trace)))
     (is (nil? (:list-issue trace)))
     (is (:valid? (whole/check i result)))
     (is (:valid? (whole/check-trace 4 start view trace nil)))
@@ -1036,3 +1072,127 @@
   (doseq [s [fresh fitted typed]]
     (is (= (whole/pending s)
            (whole/pending (update s :trail #(into [[:conditions local/judged-list]] %)))))))
+
+(deftest missing-fit
+  ;; missingFit and predicateMatters. A matching key alone cannot
+  ;; serve for a missing pattern, even when another row has work.
+  (let [p (pattern-for "a")
+        i (assoc input :saved {"a" fitted})
+        missing [:missing-pattern "initial" (:pattern p)]
+        reply (fn [& _] (throw (ex-info "Unexpected reply" {})))]
+    (doseq [supply [[] [(assoc-in p [:joint :ground] false)]]]
+      (let [with-supply (assoc i :patterns {"a" supply})
+            result (whole/click with-supply reply)]
+        (is (= missing (get-in result [:record :trace :ending])))
+        (is (= [] (get-in result [:record :trace :moves])))
+        (is (= (:saved i) (:store result)))
+        (is (:valid? (whole/check with-supply result)))))
+    (let [with-supply (assoc i :patterns {"a" [p]})
+          result (whole/click with-supply replies 1)]
+      (is (= {"a" typed} (:store result)))
+      (is (= [:type-hole "initial" (:pattern p)] (get-in result [:record :action])))
+      (is (:valid? (whole/check with-supply 1 result))))
+    (let [s fixture/mixed-menu v fixture/fit-view
+          t (whole/drive reply 4 s v)]
+      (is (some #{[:fit-row "other"]} (lifecycle/actions v s)))
+      (is (= [:missing-pattern "initial" ["press-alt" "press-v1"]] (:ending t)))
+      (is (= [] (:moves t))))))
+
+(deftest operator-return
+  ;; operatorReturn, closeStore, savedLast and others_untouched.
+  (let [s (assoc-in fresh [:mission :rows 0 :hole :resolver] {:kind :operator})
+        i (assoc input :saved {"a" s "b" fresh})
+        reasons [["initial" [:operator]]]
+        result (whole/click i (fn [& _] (throw (ex-info "Unexpected reply" {}))))
+        trace (get-in result [:record :trace])]
+    (is (= [:returned reasons] (:ending trace)))
+    (is (= [] (:moves trace)))
+    (is (= s (:last trace)))
+    (is (= (assoc (:saved i) "a" (lifecycle/append-return s reasons)) (:store result)))
+    (is (= (:store result) (whole/store-at (:saved i) (:record result) 0)))
+    (is (:valid? (whole/check i result)))))
+
+(deftest return-at-next-click
+  ;; bounded and shortStop. Length wins on the last attempted fill.
+  (let [result (whole/click input misses 3)
+        trace (get-in result [:record :trace])
+        next-input (assoc input :saved (:store result))
+        again (whole/click next-input misses)]
+    (is (= [:length-reached 3] (:ending trace)))
+    (is (= (:last trace) (get-in result [:store "a"])))
+    (is (= returned (get-in again [:record :trace :ending])))
+    (is (= [] (get-in again [:record :trace :moves])))
+    (is (= returned (peek (get-in again [:store "a" :trail]))))))
+
+(deftest pattern-supply
+  ;; extend. A response supplies all full objects in order, even a
+  ;; refused fit for the wrong action. A write supplies only additions.
+  (let [p (pattern-for "a")
+        batch [:fit [[alternative q local/negative-fit] [p q lifecycle/fit-yes]]]
+        requested (lifecycle/apply local/view fresh local/fitting local/none-answer)]
+    (is (= [p alternative p] (whole/extend-patterns [p] fresh local/view local/fill batch)))
+    (is (= [p alternative] (whole/extend-patterns [p] requested local/view local/writing
+                                                 [:supply [alternative (assoc p :row-id "other")]])))
+    (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting [:supply [alternative]])))
+    (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting :nothing)))
+    (let [seen (atom [])
+          i (assoc input :patterns (fn [id] (swap! seen conj id) [alternative]))
+          result (whole/click i (constantly fit-reply) 1)]
+      (is (= ["a"] @seen))
+      (is (= [alternative p] (get-in result [:record :trace :patterns]))))))
+
+(deftest ties-by-trial
+  ;; TraceOn.planTies and holeTies count moves, not the number of winners.
+  (let [two (assoc fixture/mixed-menu :trail [])
+        requests [[:fit-row "initial"] [:fit-row "other"]]
+        other (assoc-in (get-in typed [:mission :rows 0]) [:hole :id] "other")
+        both (-> typed (update-in [:mission :rows] conj other)
+                 (assoc-in [:mission :want-of "other"] #{:other}))
+        fills [local/fill [:attempt-fill "other"]]]
+    (doseq [[saved view plan-ties hole-ties counts] [[two fixture/view requests [] [1 0]]
+                                                      [both local/view [] fills [0 1]]]]
+      (let [i (assoc input :saved {"a" saved} :view (constantly view))
+            result (whole/click i (constantly :nothing) 1)
+            record (:record result)
+            trace (:trace record)
+            first-move (first (:moves trace))]
+        (is (= plan-ties (:plan-ties first-move)))
+        (is (= hole-ties (:hole-ties first-move)))
+        (is (= (first (concat plan-ties hole-ties)) (:action first-move)))
+        (is (= counts ((juxt :plan-ties :hole-ties) trace) ((juxt :plan-ties :hole-ties) record)))
+        (is (= "Tied, taken in listed order." (:tie-note record)))
+        (is (:valid? (whole/check i 1 result)))))))
+
+(deftest return-ordered
+  ;; returnOrdered through savedPlan. A return cannot change the offered
+  ;; moves, tie order or plan, though the retained save is longer.
+  (let [p (pattern-for "a")
+        failed (lifecycle/apply local/view typed local/fill [:fill q (assoc evidence :value :recorded-mismatch) []])]
+    (doseq [[saved supply] [[fresh []] [fitted [p]] [failed []]]]
+      (let [s (lifecycle/append-return saved reason)
+            a (whole/plan saved local/view supply)
+            b (whole/plan s local/view supply)]
+        (is (= (lifecycle/actions local/view saved) (lifecycle/actions local/view s)))
+        (is (= (dissoc a :decision) (dissoc b :decision)))
+        (is (= (get-in a [:decision :plan :tied]) (get-in b [:decision :plan :tied])))
+        (is (= (get-in a [:decision :hole :tied]) (get-in b [:decision :hole :tied])))
+        (is (= (get-in a [:decision :plan :plans]) (get-in b [:decision :plan :plans])))
+        (is (= (whole/pending saved) (whole/pending s)))))))
+
+(deftest singleton-mismatch
+  ;; WholeClickStartingFact.Example.Conditions.singletonMismatch on
+  ;; the planned path. The sole owed fact is false, while THEN gives true.
+  (let [pattern (pattern-for true)
+        i (assoc input :fact {"a" false})
+        answer (fn [_ _ action]
+                 (case (first action)
+                   :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
+                   :type-hole [:typing pattern "Name" "review" :adequate #{}]))
+        result (whole/click i answer 2)
+        saved (get-in result [:store "a"])]
+    (is (= [local/fitting local/typing] (mapv :action (get-in result [:record :trace :moves]))))
+    (is (= [#{} :adequate #{false} #{}] (subvec (peek (:trail saved)) 2)))
+    (is (= #{false} (get-in saved [:mission :want-of "initial"])))
+    (is (= 1/10 (lifecycle/typing-belief saved "initial")))
+    (is (= [:length-reached 2] (get-in result [:record :trace :ending])))
+    (is (:valid? (whole/check i 2 result)))))

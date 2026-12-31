@@ -1286,3 +1286,24 @@
         (is (= (click/held-fit? view s "initial" p "proposal")
                (click/held-fit? view t "initial" p "proposal")))
         (is (= (click/actions view s) (click/actions view t)))))))
+
+(deftest once
+  ;; LifecycleClick.once. Only an immediately repeated equal return
+  ;; is suppressed. An intervening entry permits the same return again.
+  (let [reason [["initial" [:not-better]]]
+        other [["initial" [:operator]]]
+        saved (click/save-return fitted reason)
+        between (update saved :trail conj [:conditions judged-list])]
+    (is (= (click/append-return fitted reason) saved))
+    (is (= saved (click/save-return saved reason)))
+    (is (= (click/append-return saved other) (click/save-return saved other)))
+    (is (= (click/append-return between reason) (click/save-return between reason)))
+    (is (= [] (split/mentioned [:returned reason])))
+    (is (= (split/used {:saved fitted}) (split/used {:saved saved})))
+    (is (= (click/judgments (:trail fitted)) (click/judgments (:trail saved))))
+    (is (= (click/typing-belief fitted "initial") (click/typing-belief saved "initial")))
+    (is (= (click/refused "initial" "hash" fitted) (click/refused "initial" "hash" saved)))
+    (is (= (click/needs-write? "initial" "hash" (:trail fitted))
+           (click/needs-write? "initial" "hash" (:trail saved))))
+    (is (= (click/held-fit? view fitted "initial" p "proposal")
+           (click/held-fit? view saved "initial" p "proposal")))))
