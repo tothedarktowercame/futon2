@@ -1,8 +1,8 @@
 (ns futon2.aif.wm.mission-run-record
   "SelectionRunRecord.Raw and run. The raw input contains publication,
    roster, stated, records, slice, unread-count, store, promised, focus,
-   relation, preference, temperature, draw and budget. The channel is the
-   unit 17 pending witness. The optional class-limit bounds the build.
+   relation, preference, temperature, draw, budget and pending mission ids.
+   The channel is the unit 17 pending witness. The optional class-limit bounds the build.
    The four Lean records carry plain data, with diagnostics beside them."
   (:require [futon2.aif.wm.benefit-observations :as observations]
             [futon2.aif.wm.mission-classes :as lump]
@@ -27,25 +27,37 @@
   [xs]
   (vec (reverse (distinct (reverse xs)))))
 
-(defn links
-  "SelectionRunRecord.links. Only singly linked candidates contribute."
-  [account]
-  (dedup (for [{:keys [kind]} (menu/candidates (menu/intake account))
-               :when (and (vector? kind) (= :single (first kind)))]
-           (second kind))))
+(defn own
+  "SelectionRunRecord.own. Project each matching event once, even when
+   it mentions several members of the mission's set."
+  [raw {:keys [id kind]}]
+  (let [names (set (menu/benefit-names kind))]
+    (into [] (comp (filter #(and (= id (:mission %)) (some names (:about %))))
+                   (map #(assoc % :about [id])))
+          (:records raw))))
+
+(defn reports
+  "SelectionRunRecord.reports and oneReport. Any own record takes
+   precedence over undated typing, even a move out of started."
+  [raw {:keys [id kind] :as row}]
+  (let [records (own raw row)]
+    (if (seq records)
+      (get (observations/decode records id) :observations [])
+      (if (and ((get raw :pending #{}) id) (seq (menu/benefit-names kind)))
+        [true] []))))
 
 (defn obs
-  "SelectionRunRecord.obs and readsDecoded. The empty projection on a
-   decoder error is unreachable for a single link in a finished run."
-  [raw benefit]
-  (get (observations/decode (:records raw) benefit) :observations []))
+  "SelectionRunRecord.obs and readsDecoded. A finished run has checked
+   each candidate's projected table for conflicts."
+  [raw id]
+  (if-let [row (first (filter #(= id (:id %)) (:roster raw)))]
+    (reports raw row) []))
 
 (defn contributors
-  "SelectionRunRecord.contributors. Retain the empty list for each
-   singly linked benefit without a current start."
+  "SelectionRunRecord.contributors. One entry per candidate in field order."
   [raw account]
-  (mapv (fn [b] [b (get (observations/sources (:records raw) b) :sources [])])
-        (links account)))
+  (mapv (fn [{:keys [id]}] [id (mapv (constantly id) (obs raw id))])
+        (menu/candidates (menu/intake account))))
 
 (defn conflicts
   "SelectionRunRecord.conflicts. Enumerate every bad stamp in Lean
@@ -59,17 +71,27 @@
             (filterv #(contains? events [mission time %])
                      [:started :backlog :not-in-run :completed])]))))
 
+(defn relevant
+  "SelectionRunRecord.relevant. The Lean labels a set conflict with its
+   first member, even if a different member supplied the events."
+  [raw {:keys [id kind] :as row}]
+  (let [label (first (menu/benefit-names kind))]
+    (mapv #(assoc % 0 label) (conflicts {:records (own raw row)} id))))
+
 (defn ignored
-  "SelectionRunRecord.ignored. A set link alone cannot feed a reading."
+  "SelectionRunRecord.ignored. Keep conflicts outside the candidate's
+   own named benefits, in the order of the original benefit tables."
   [raw account]
-  (let [single (set (links account))
+  (let [named (set (for [{:keys [id kind]} (menu/candidates (menu/intake account))
+                         b (menu/benefit-names kind)] [b id]))
         mentioned (dedup (mapcat :about (:records raw)))]
-    (vec (mapcat #(conflicts raw %) (remove single mentioned)))))
+    (into [] (remove (fn [[b id]] (contains? named [b id])))
+          (mapcat #(conflicts raw %) mentioned))))
 
 (defn failure
-  "SelectionRunRecord.failure. Check every single link before any scoring."
+  "SelectionRunRecord.failure. Check each candidate before scoring."
   [raw account]
-  (first (mapcat #(conflicts raw %) (links account))))
+  (first (mapcat #(relevant raw %) (menu/candidates (menu/intake account)))))
 
 (defn context
   "SelectionRunRecord.context. The evidence and account remain available

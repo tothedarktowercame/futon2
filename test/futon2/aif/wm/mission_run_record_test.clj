@@ -1,6 +1,8 @@
 (ns futon2.aif.wm.mission-run-record-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.benefit-observations :as events]
+            [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-expanded-record-test :as fixture]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu-test :as m]
@@ -10,7 +12,7 @@
 ;; SelectionRunRecord.Example.raw, one and two. The supplied slice in the
 ;; theorem has cutoff 1 even when empty. The live reader uses the maximum.
 (def one (assoc fixture/first-input :records [] :slice ["slice" 1] :unread-count 7))
-(def two (assoc fixture/single-input :records [{:mission "0" :about ["y"] :at 1 :state :started}]
+(def two (assoc fixture/single-input :records [{:mission "c" :about ["y"] :at 1 :state :started}]
                 :slice ["slice" 1] :unread-count 7))
 (def conflict [{:mission "a" :about ["x"] :at 1 :state :started}
                {:mission "a" :about ["x"] :at 1 :state :backlog}])
@@ -35,11 +37,11 @@
         c (:record second-run)]
     (is (= 1 (run/selected first-run)))
     (is (= 2 (run/selected second-run)))
-    (is (= [["x" []]] (:contributors first-run)))
-    (is (= [["x" []] ["y" ["0"]]] (:contributors second-run)))
+    (is (= [["a" []] ["c" []]] (:contributors first-run)))
+    (is (= [["a" []] ["c" ["c"]]] (:contributors second-run)))
     (is (= 7 (:unread-count second-run)))
     (is (= ["slice" 1] (:slice second-run)))
-    (is (= {"x" [] "y" ["0"]} (get-in c [:outside-lean-record :sources])))
+    (is (= {"a" [] "c" ["c"]} (get-in c [:outside-lean-record :sources])))
     (is (= 7 (get-in c [:outside-lean-record :unread-count])))
     (is (= [42 50 92] ((juxt :original :added :budget) a)))
     (is (= [fixture/ready-row] (:rows a)))
@@ -64,10 +66,59 @@
     (is (= [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}] (get-in a [:comparison :masses])))
     (f/encloses (get-in c [:alternatives 1 :g]) 5744422896307707/10000000000000000)
     (f/encloses (get-in c [:comparison :masses 1]) 5496614959424719/10000000000000000)
-    (is (= [] (run/obs two "x")))
-    (is (= [true] (run/obs two "y")))
+    (is (= [] (run/obs two "a")))
+    (is (= [true] (run/obs two "c")))
     (is (= second-run (run/run (assoc two :observations (constantly []) :kernel (constantly 0)
                                       :stop-g 0 :habit [10 1] :sources {"y" ["wrong"]}))))))
+
+(deftest foreign-reading-and-once
+  ;; SelectionRunRecord.Example.foreignReading, once, contributed.
+  (let [foreign (assoc one :records [{:mission "0" :about ["x"] :at 1 :state :started}])
+        own-start {:mission "a" :about ["x"] :at 1 :state :started}
+        pending (assoc one :pending #{"a"} :records [own-start])
+        later (update pending :records conj (assoc own-start :at 2 :state :backlog))
+        set-start (assoc one :records [(assoc own-start :mission "c" :about ["y" "z"])])
+        result (run/run set-start)]
+    (is (= [] (run/obs foreign "a")))
+    (is (= [:prior 3/5] (get-in (run/run foreign) [:record :alternatives 0 :reading])))
+    (is (= 5/7 (choice/read-q (events/read-with (:records foreign) (:store foreign)
+                                               (:promised foreign) [:single "x"]))))
+    (is (= [true] (run/obs pending "a")))
+    (is (= [] (run/obs later "a")))
+    (is (= [true] (run/obs (assoc pending :records [(assoc own-start :about ["other"]
+                                                          :state :backlog)]) "a")))
+    (is (= [true] (run/obs set-start "c")))
+    (is (= [["a" []] ["c" ["c"]]] (:contributors result)))
+    (is (= [[:updated 1] 5/7] (get-in result [:record :alternatives 1 :reading])))
+    (is (= 2 (run/selected result)))
+    (is (:valid? (run/check set-start result)))
+    (is (= [] (run/obs (assoc one :pending #{"b"}) "b")))
+    (is (= [] (run/obs (assoc one :pending #{"unknown"}) "unknown")))))
+
+(deftest relevant-and-ignored
+  ;; SelectionRunRecord.relevant, ignored and failure. The first member
+  ;; labels a set conflict, even when only the second member is mentioned.
+  (let [foreign (mapv #(assoc % :mission "0") conflict)
+        own-set (mapv #(assoc % :mission "c" :about ["z"]) conflict)
+        raw (assoc one :records foreign)
+        result (run/run raw)
+        both (assoc one :records (into foreign own-set))]
+    (is (= :finished (:stage result)))
+    (is (= [["x" "0" 1 [:started :backlog]]] (:ignored result)))
+    (is (= ["y" "c" 1 [:started :backlog]] (:why (run/run both))))
+    (is (= (:ignored result) (get-in (run/run both) [:context :ignored])))
+    (is (= ["y" "c" 1 [:started :backlog]]
+           (:why (run/run (assoc one :records [(first own-set)
+                                              (assoc (second own-set) :about ["y"])])))))))
+
+(deftest rejects-benefit-keyed-record
+  ;; SelectionRunRecord.Valid. The previous contributor list for this
+  ;; otherwise identical quiet run contains only the single benefit.
+  (let [old (-> (run/run one)
+                (assoc :contributors [["x" []]])
+                (assoc-in [:record :outside-lean-record :sources] {"x" []}))]
+    (is (false? (:valid? (run/check one old))))
+    (is (contains? (:failures (run/check one old)) :contributors))))
 
 (deftest sealed-input-replay
   ;; SelectionSurvivors.Example.draw and missing, SelectionDraw.expectedOutput.
@@ -121,7 +172,7 @@
     (let [result (checked (assoc one :records (mapv #(assoc % :about [b]) conflict)) :finished 3)]
       (is (= [[b "a" 1 [:started :backlog]]] (:ignored result)))
       (is (= 1 (run/selected result)))))
-  ;; y is a single link in two, regardless of which row would win.
+  ;; The earliest conflicting stamp on the first candidate wins.
   (let [records [{:mission "a" :at 1 :about ["y"] :state :backlog}
                  {:mission "a" :at 1 :about ["y"] :state :started}
                  {:mission "b" :at 0 :about ["x"] :state :started}
@@ -153,14 +204,14 @@
     (is (nil? (run/selected result)))))
 
 (deftest unpicked-and-ignored
-  ;; SelectionRunRecord.failure checks every single, including a candidate
+  ;; SelectionRunRecord.failure checks every candidate, including one
   ;; that no row reaches. Ignored stamps are listed even on a decoder failure.
   (let [raw (assoc two :roster [m/d (assoc fixture/single-c :facts [:not-ready 0 0])
                                 m/e m/a m/b])
         history (into (mapv #(assoc % :about ["z"]) conflict)
-                      (map #(assoc % :about ["y"]) conflict))
+                      (map #(assoc % :mission "c" :about ["y"]) conflict))
         result (checked (assoc raw :records history) :decoder 1)]
-    (is (= ["y" "a" 1 [:started :backlog]] (:why result)))
+    (is (= ["y" "c" 1 [:started :backlog]] (:why result)))
     (is (= [["z" "a" 1 [:started :backlog]]] (get-in result [:context :ignored]))))
   (let [reader (run/run {:refusal [:invalid-json 2]})]
     (is (= :reader (:stage reader)))

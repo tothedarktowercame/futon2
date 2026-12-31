@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as observations]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.mission-inputs :as inputs]
@@ -131,7 +132,7 @@
   ;; feed_idem, feed_keeps, feed_none, feed_only_delivered, ready1, ready2, feed3.
   (let [store {"a" filled "e" fresh}
         supplied (assoc input :saved store)
-        expected (assoc raw :roster [e finished-a b])]
+        expected (assoc raw :roster [e finished-a b] :pending #{"a"})]
     (is (= raw (whole/feed {} raw)))
     (is (= e (whole/mark {} e) (whole/mark store e)))
     (is (= a (whole/mark {"a" typed} a)))
@@ -140,10 +141,10 @@
     (is (= (assoc supplied :raw expected) (whole/ready supplied)))
     (is (= input (whole/ready input)))
     (let [second-input (assoc input :saved {"a" typed})]
-      (is (= second-input (whole/ready second-input))))))
+      (is (= (assoc-in second-input [:raw :pending] #{"a"}) (whole/ready second-input))))))
 
 (deftest fixture-clicks
-  ;; clicks_1_2_same, saved1 and saved2. The layer 1 record comes from
+  ;; afterFirst, ready2, saved1 and saved2. The layer 1 record comes from
   ;; SelectionRunRecord.run, whose fixture values are checked above.
   (let [selection (run/run raw)
         one (round-trip (whole/click input v1))
@@ -152,7 +153,7 @@
     (is (= {:kind :work :run selection :id "a" :action [:type-hole "initial"] :verdict v1
             :before fresh :after typed :delivered false} (:record one)))
     (is (= {"a" typed} (:store one) (whole/store' input v1)))
-    (is (= {:kind :work :run selection :id "a" :action [:attempt-fill "initial"] :verdict v2
+    (is (= {:kind :work :run (run/run (assoc raw :pending #{"a"})) :id "a" :action [:attempt-fill "initial"] :verdict v2
             :before typed :after filled :delivered true} (:record two)))
     (is (= {"a" filled} (:store two) (whole/store' i2 v2)))
     (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))))
@@ -304,7 +305,7 @@
   ;; delivery. The other ready mission has an independent single link.
   (let [other (assoc a :id "b" :kind [:single "y"] :link "y")
         source (assoc raw :roster [e a other] :budget 92
-                      :records [{:mission "p" :at 1 :about ["x"] :state :started}])
+                      :records [{:mission "a" :at 1 :about ["x"] :state :started}])
         i (assoc input :raw source)
         saved (assoc i :saved {"a" filled})]
     (is (= "a" (get-in (whole/decide i) [:row :id])))
@@ -339,18 +340,81 @@
              [(assoc raw :preference [1 0 0 0 0]) :stop [:inadmissible-risk]]
              [(assoc raw :budget 38) :finished [:over-budget 39 38]]
              [(assoc raw :stated (constantly true)) :finished :abstain-empty-field]
-             [(assoc raw :store {"x" {[:capability false :none] 1}}) :finished :stop-epoch]
-             [pair :finished [:draw]]]]
+             [(assoc raw :store {"a" {[:capability false :none] 1}}) :finished :stop-epoch]
+             [(assoc pair :pending #{"b"}) :finished [:draw]]]]
       (let [i (assoc input :raw source :saved store
                      :text (fn [_] (throw (ex-info "Unexpected text read" {}))))
             {:keys [record] :as result} (whole/click i v1)
             selection (:run record)]
-        (is (= {:kind :no-mission :run (run/run source)} record))
+        (is (= {:kind :no-mission :run (run/run (whole/feed store source))} record))
         (is (= stage (:stage selection)))
         (is (= ending (or (:why selection) (get-in selection [:record :outcome :refusal])
                           (get-in selection [:record :outcome :outcome]))))
         (is (= store (:store result)))
         (is (= {:valid? true :failures #{}} (whole/check i v1 result)))))))
+
+(deftest after-first-and-peers
+  ;; WholeClickDelivered.Example.afterFirst, Peers.nextInput and readings.
+  ;; WholeClickEvidence.Peers.value, scores, tiedMass, lower and nextChoice.
+  (let [base (assoc raw-peer :relation (fn [_ _] [:other 0]) :budget 92)
+        first-click (whole/click input v1)
+        changed (whole/feed (:store first-click) base)
+        before (run/run base)
+        after (run/run changed)
+        initial (get-in before [:record :alternatives])
+        next-rows (get-in after [:record :alternatives])
+        value (fn [q] (- (+ (* q (Math/log (double (/ q 3/23))))
+                            (* (- 1 q) (Math/log (double (/ (- 1 q) 1/23)))))
+                         1/4))]
+    (is (= (assoc base :pending #{"a"}) changed))
+    (is (= [[:prior 3/5] [:prior 3/5]] (mapv :reading initial)))
+    (is (= [[[:updated 1] 5/7] [:prior 3/5]] (mapv :reading next-rows)))
+    (is (= (second initial) (second next-rows)))
+    (is (= [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}]
+           (get-in before [:record :comparison :masses])))
+    (is (= #{[1 [0]] [2 [0]]} (get-in before [:record :comparison :tied])))
+    (is (= [:draw] (get-in before [:record :outcome :refusal])))
+    (doseq [[row q] (map vector (concat initial next-rows) [3/5 3/5 5/7 3/5])]
+      (is (encloses? (:g row) (value q))))
+    (is (< (value 5/7) (value 3/5)))
+    (is (= 1 (run/selected after)))
+    (is (= #{[1 [0]]} (get-in after [:record :comparison :tied])))
+    (is (nil? (get-in after [:record :outcome :used])))
+    (is (:valid? (run/check changed after)))))
+
+(deftest dated-and-undated
+  ;; WholeClickEvidence.dated and undated. One adequate typing is enough.
+  (let [undated (whole/feed {"a" typed} raw)
+        dated (assoc raw :records [{:mission "a" :about ["x"] :at 1 :state :backlog}])]
+    (is (= [] (run/reports raw a)))
+    (is (= [true] (run/reports undated a)))
+    (is (= [true] (run/reports (whole/feed {"a" (update typed :trail into (:trail typed))} raw) a)))
+    (is (= [] (run/reports dated a) (run/reports (whole/feed {"a" typed} dated) a)))
+    (is (= [true true false]
+           (mapv (:pending (whole/feed {"a" typed} (assoc raw :pending #(= % "f"))))
+                 ["a" "f" "b"])))
+    (is (= raw (whole/feed {} raw) (whole/feed {"a" fresh} raw)))
+    (is (= undated (whole/feed {"a" typed} undated)))))
+
+(deftest refused-typing-failed-fill-and-partial-fill
+  ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
+  (let [refused (:saved (lifecycle/click fresh (local/typing-verdict reading q :inadequate)))
+        failed (:saved (lifecycle/click typed [:fill q (assoc evidence :value :recorded-mismatch)]))
+        other (assoc-in (first (get-in fresh [:mission :rows])) [:hole :id] "other")
+        two (-> typed (update-in [:mission :rows] conj other)
+                (assoc-in [:mission :want-of "other"] #{:unit}))
+        partial (:saved (lifecycle/click two v2))]
+    (is (= :inadequate (get-in refused [:trail 0 1 :observation :verdict])))
+    (is (not= fresh refused))
+    (is (= (whole/feed {"a" fresh} raw) (whole/feed {"a" refused} raw)))
+    (is (= :fill (first (peek (:trail failed)))))
+    (is (not= typed failed))
+    (is (= (whole/feed {"a" typed} raw) (whole/feed {"a" failed} raw)))
+    (is (= :filled (get-in partial [:mission :rows 0 :hole :typing :kind])))
+    (is (false? (lifecycle/delivered partial)))
+    (is (= (whole/feed {"a" two} raw) (whole/feed {"a" partial} raw)))
+    (is (= (whole/feed {"a" typed} raw)
+           (whole/feed {"a" (update typed :trail conj [:answer :accepted])} raw)))))
 
 (deftest errors-preserve-store
   ;; Failure, complete and store'. Error cases retain their RunRecord.

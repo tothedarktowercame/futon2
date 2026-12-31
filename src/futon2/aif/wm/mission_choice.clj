@@ -3,6 +3,7 @@
    Inputs include :stop-g, :temperature, :habit (weights in policy order),
    :draw (nil for none), :focus, :relation, :preference (ending order below),
    :store, :observations, :kernel and :promised. The last four are functions.
+   Store, observations and promised take a mission id.
    A belief maps [availability habit? reach] to mass, with omitted entries zero.
    A stopping value can be rational or an exact KL-minus-novelty expression.
 
@@ -116,10 +117,28 @@
                       {:origin [:updated (count records)] :belief belief :members [b]}
                       {:refusal [:impossible b]}))))))))
 
+(defn read-for
+  "SelectionMissionEvidence.readFor. The provisional rule is that each
+   mission reads its own evidence. A set starts from uniform, regardless
+   of stored or promised beliefs, and retains its full member list."
+  [{:keys [observations] :as inputs} id kind]
+  (if (= :none kind)
+    {:origin :unlinked :belief nil :members []}
+    (let [[form value] kind
+          members (if (= :single form) [value] value)
+          reports (observations id)
+          source (if (= :set form)
+                   (assoc inputs :store (constantly nil) :promised (constantly false))
+                   inputs)]
+      (if (and (= :set form) (empty? reports))
+        {:origin :set :belief uniform :members members}
+        (let [result (read-at (assoc source :observations (constantly reports)) [:single id])]
+          (if (:refusal result) result (assoc result :members members)))))))
+
 (defn read-row
-  "SelectionMissionReading.readRow."
+  "Read the mission and retain its id on a refusal."
   [inputs row]
-  (let [reading (read-at inputs (:kind row))]
+  (let [reading (read-for inputs (:id row) (:kind row))]
     (if-let [cause (:refusal reading)]
       {:refusal [(:id row) cause]}
       reading)))
@@ -135,11 +154,14 @@
   key)
 
 (defn menu-inputs
-  "SelectionMissionReading.menuInputs. Retain the read error alongside
+  "SelectionMissionEvidence.missionInputs. Retain the read error alongside
    the optional belief so a missing score can also name its cause."
   [menu inputs]
-  {:link (fn [target] (benefit-key (nth (:kinds menu) (dec target))))
-   :reading (fn [key] (read-at inputs (decode key)))})
+  {:link (fn [target]
+           (let [i (dec target)]
+             (when-let [key (benefit-key (get (:kinds menu) i :none))]
+               [(nth (:mission-ids menu) i) key])))
+   :reading (fn [[id key]] (read-for inputs id (decode key)))})
 
 (def endings
   "CTauClassPreference.EndingClass, in classKernel support order."
@@ -265,9 +287,9 @@
         target (:target pick)
         {:keys [link reading]} (menu-inputs menu inputs)
         key (when target (link target))
-        read (if key (reading key) (read-at inputs :none))
+        read (if key (reading key) (read-for inputs nil :none))
         ending (pick-ending (:focus inputs) (:relation inputs) pick)
-        row {:policy policy :pick target :link key :reading read :ending ending
+        row {:policy policy :pick target :link (second key) :reading read :ending ending
              :gates {:passing (count survivors)
                      :position target
                      :gate-position (when target

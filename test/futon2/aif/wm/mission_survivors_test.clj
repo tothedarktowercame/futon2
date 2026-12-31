@@ -10,8 +10,10 @@
             :named-later-item false :non-work-placement false})
 (def a {:field [{:target 1 :reach 1} {:target 2 :reach 1}]
         :facts {1 ready 2 ready} :rank-keys [2 1]
+        :mission-ids ["a" "c"]
         :kinds [[:single "x"] [:set ["y" "z"]]] :policies [policy]})
 (def c {:field [{:target 1 :reach 1}] :facts {1 ready} :rank-keys [1]
+        :mission-ids ["c"]
         :kinds [[:set ["y" "z"]]] :policies [policy]})
 (def inputs {:store (constantly nil) :promised (constantly false)
              :observations (constantly [])
@@ -105,7 +107,7 @@
     ;; Unit 19 report, verification pending. Here c is single y, unlike
     ;; the set-link fixture. Unit 17 supplies the updated q.
     (let [single (assoc-in a [:kinds 1] [:single "y"])
-          run (certified (survivors/live-run single observed 92))
+          run (certified (survivors/live-run single (assoc inputs :observations {"c" [true]}) 92))
           [x y] (:rows run)]
       (is (= [3/5 5/7] [(:q x) (:q y)]))
       (encloses (:g x) 7737453852408709/10000000000000000)
@@ -123,6 +125,7 @@
            2 (assoc ready :giraffe [:ready 2 3])
            3 (assoc ready :giraffe [:not-ready 9 5])}
    :rank-keys [1 1 4]
+   :mission-ids ["x" "y" "z"]
    :kinds [[:single "x"] [:single "y"] [:single "z"]]
    :policies [{:patterns [:what-others-wait-on-first] :steps [:by-unblocks :ready-gate]}
               {:patterns [:find-out-before-building] :steps [[:order :rank]]}

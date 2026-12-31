@@ -469,6 +469,7 @@
       (assoc summary
              :field field
              :facts facts-at
+             :mission-ids (mapv :id (candidates ledger))
              :kinds (mapv #(kind ledger %) targets)
              :rank-keys (mapv #(rank-key ledger %) targets)
              :rows rows

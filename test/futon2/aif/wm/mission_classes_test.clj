@@ -2,7 +2,6 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.wm.benefit-observations :as obs]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.mission-survivors-test :as f]))
@@ -11,6 +10,7 @@
 (def three
   {:field [{:target 1 :reach 1} {:target 2 :reach 1} {:target 3 :reach 1}]
    :facts {1 f/ready 2 f/ready 3 f/ready}
+   :mission-ids ["x" "y" "z"]
    :kinds [[:single "x"] [:single "y"] [:single "z"]]
    :rank-keys [1 1 1] :policies [f/policy]})
 (def reported (assoc f/inputs :observations {"z" [true]}))
@@ -51,8 +51,7 @@
   ;; single, masses and winner. At 1/2 and 2, the displayed values below
   ;; are the calculation exp(-G/t) divided by the two weights' sum.
   (let [single (assoc-in f/a [:kinds 1] [:single "y"])
-        records [{:mission "0" :about ["y"] :at 1 :state :started}]
-        observed (obs/inputs-with-records f/inputs records)]
+        observed (assoc f/inputs :observations {"c" [true]})]
     (doseq [[t x y] [[1/2 40164726343949536/100000000000000000 5983527365605046/10000000000000000]
                      [1 4503385040575281/10000000000000000 5496614959424719/10000000000000000]
                      [2 4751077089051047/10000000000000000 5248922910948954/10000000000000000]]]
@@ -129,7 +128,7 @@
           draw [nil 0 1/2]]
     (agrees menu (assoc f/inputs :draw draw) 92))
   (doseq [budget [24 38 39]] (agrees f/c f/inputs budget))
-  (let [observed (assoc f/inputs :observations {"y" [true]})
+  (let [observed (assoc f/inputs :observations {"c" [true]})
         empty-row (assoc f/policy :steps [[:gate :undetermined]])]
     (agrees f/a observed 92)
     (agrees (assoc-in f/a [:kinds 1] [:single "y"]) observed 92)
@@ -154,7 +153,7 @@
                  (assoc :policies [{:patterns [:what-others-wait-on-first] :steps []}])
                  (assoc-in [:facts 1 :giraffe] [:ready 1 0])
                  (assoc-in [:facts 2 :giraffe] [:ready 1 0]))
-        result (checked menu (assoc f/inputs :observations {"y" [true]}) 200)
+        result (checked menu (assoc f/inputs :observations {"c" [true]}) 200)
         [x y] (:classes result)]
     (is (= [[3/5 :focused false 1] [5/7 :focused false 1]] (mapv :key [x y])))
     (is (= (:g x) (:g y)))
@@ -166,7 +165,7 @@
 (deftest all-admitted-enter-z
   ;; SelectionLumped.Z includes the stopped class. x has G = log(23) − 1/4,
   ;; y has the prior. The former still receives positive posterior mass.
-  (let [args (assoc f/inputs :store {"x" (belief 0)})
+  (let [args (assoc f/inputs :store {"a" (belief 0)})
         result (checked f/a args 92)
         [x y] (:rows result)]
     (is (= #{1} (:eligible result)))
@@ -181,6 +180,7 @@
   (let [menu (-> three
                  (update :field conj {:target 4 :reach 1})
                  (assoc-in [:facts 4] f/ready)
+                 (update :mission-ids conj "w")
                  (update :kinds conj [:single "w"]))
         base (assoc f/inputs :preference [0 0 1/2 0 1/2]
                     :store {"x" (belief 0) "y" (belief 0)})]
@@ -208,7 +208,7 @@
   ;; Distinct exact q values whose double representations coincide.
   (let [q (+ 3/5 1/1000000000000000000000)
         menu (assoc-in f/a [:kinds 1] [:single "y"])
-        args (assoc f/inputs :store {"y" (belief q)})
+        args (assoc f/inputs :store {"c" (belief q)})
         result (lump/run menu args 92)]
     (is (= [3/5 q] (mapv (comp first :key) (:classes result))))
     (is (= :uncertified-class-action (first (:refusal result))))

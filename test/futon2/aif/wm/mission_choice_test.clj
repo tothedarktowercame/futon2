@@ -57,30 +57,36 @@
     (encloses (:g row) 77374538524087/100000000000000)))
 
 (deftest reading
-  ;; SelectionMissionReading.Example.initial, observed, setKey and broken.
+  ;; SelectionMissionEvidence.readFor, singlePending and setPending.
   (let [kinds [[:single "x"] :none [:set ["y" "z"]]]
-        one (assoc inputs :observations {"x" [true]})
+        one (assoc inputs :observations {"a" [true]})
         read (fn [args]
                (mapv (fn [kind]
-                       (let [r (choice/read-at args kind)]
+                       (let [r (choice/read-for args "a" kind)]
                          [(:origin r) (choice/read-q r) (:members r)]))
                      kinds))]
     (is (= [[:prior 3/5 ["x"]] [:unlinked 1 []] [:set 3/5 ["y" "z"]]] (read inputs)))
-    (is (= [[[:updated 1] 5/7 ["x"]] [:unlinked 1 []] [:set 3/5 ["y" "z"]]] (read one)))
+    (is (= [[[:updated 1] 5/7 ["x"]] [:unlinked 1 []] [[:updated 1] 5/7 ["y" "z"]]] (read one)))
+    (doseq [[args origin q] [[inputs :set 3/5] [one [:updated 1] 5/7]]]
+      (let [blocked (fn [_] (throw (ex-info "Unexpected lookup" {})))
+            r (choice/read-for (assoc args :store blocked :promised blocked) "a" [:set ["y" "z"]])]
+        (is (= [origin q ["y" "z"]] [(:origin r) (choice/read-q r) (:members r)]))))
+    (is (= (choice/update-belief choice/uniform pending-reading [true])
+           (:belief (choice/read-for one "a" [:single "x"]))))
     (is (= 7/20 (choice/evid choice/uniform pending-reading [true])))
-    (is (= {:refusal ["a" [:unreadable "x"]]}
-           (choice/read-row (assoc inputs :promised #(= "x" %)) fixture/a)))
+    (is (= {:refusal ["a" [:unreadable "a"]]}
+           (choice/read-row (assoc inputs :promised #(= "a" %)) fixture/a)))
     ;; SelectionMissionReading.readAt, impossible branch: zero likelihood throughout.
-    (is (= {:refusal [:impossible "x"]}
-           (choice/read-at (assoc one :kernel (fn [_ observed] (if observed 0 1)))
-                           [:single "x"])))))
+    (is (= {:refusal [:impossible "a"]}
+           (choice/read-for (assoc one :kernel (fn [_ observed] (if observed 0 1)))
+                           "a" [:single "x"])))))
 
 (deftest candidate-reading
   ;; SelectionCandidateReading.Example.scores, q, G, picks and exactValues.
   (let [m (menu/build fixture/ledger 100)
         args (assoc inputs :habit [1 1])
         quiet (scored (choice/bounded-run m args))
-        observed (scored (choice/bounded-run m (assoc args :observations {"x" [true]})))]
+        observed (scored (choice/bounded-run m (assoc args :observations {"a" [true]})))]
     (is (= [1 2] (mapv :pick (:rows quiet))))
     (is (= [3/5 1] (mapv :q (:rows quiet))))
     (is (= [5/7 1] (mapv :q (:rows observed))))
@@ -101,9 +107,10 @@
 (def ranked {:patterns [:only-what-can-start-now] :steps [:ready-gate [:order :rank]]})
 (def pair-menu {:field [{:target 1 :reach 1} {:target 2 :reach 1}]
                 :facts {1 ready 2 ready} :rank-keys [1 2]
+                :mission-ids ["a" "b"]
                 :kinds [[:single false] [:single true]]
                 :policies [ranked second-policy]})
-(def pair-inputs (assoc inputs :habit [1 1] :store {false low true high}))
+(def pair-inputs (assoc inputs :habit [1 1] :store {"a" low "b" high}))
 (def placed-menu (assoc-in pair-menu [:facts 1 :placed-work] true))
 (def three-menu (assoc placed-menu :policies [first-policy second-policy extra-policy]))
 (def three-inputs (assoc pair-inputs :habit [1 1 1]))
@@ -135,11 +142,11 @@
   ;; SelectionMissionReading.decode and Example.setKey.
   (is (= [:single "x"] (choice/decode [:single "x"])))
   (is (= [:set ["y" "z"]] (choice/decode [:set ["y" "z"]])))
-  (let [ledger {:kinds [[:single "x"] :none [:set ["y" "z"]]]}
+  (let [ledger {:mission-ids ["a" "b" "c"] :kinds [[:single "x"] :none [:set ["y" "z"]]]}
         {:keys [link reading]} (choice/menu-inputs ledger inputs)
         key (link 3)]
-    (is (= [:set ["y" "z"]] key))
-    (is (not= [:single ["y" "z"]] key))
+    (is (= ["c" [:set ["y" "z"]]] key))
+    (is (not= ["c" [:single ["y" "z"]]] key))
     (is (= {:origin :set :belief choice/uniform :members ["y" "z"]} (reading key)))
     (is (= 3/5 (choice/read-q (reading key))))))
 
@@ -187,7 +194,7 @@
 
 (deftest sealed-draw
   ;; SelectionDecision.Example.twoTie, revTie, sealed and picked.
-  (let [args (assoc pair-inputs :store {false low true low})
+  (let [args (assoc pair-inputs :store {"a" low "b" low})
         reversed (assoc pair-menu :policies [second-policy ranked])]
     (doseq [m [pair-menu reversed]]
       (let [first-draw (scored (choice/run m (assoc args :draw 0)))
@@ -204,9 +211,9 @@
 
 (deftest refusal-and-abstention
   ;; SelectionDecision.Example.missing and SelectionDecision.empty.
-  (let [result (choice/run pair-menu (assoc pair-inputs :store {true high} :promised (constantly true)))]
+  (let [result (choice/run pair-menu (assoc pair-inputs :store {"b" high} :promised (constantly true)))]
     (is (= [:missing 0] (:refusal result)))
-    (is (= [:unreadable false] (get-in result [:rows 0 :reading :refusal])))
+    (is (= [:unreadable "a"] (get-in result [:rows 0 :reading :refusal])))
     (is (= 1 (get-in result [:rows 0 :pick])))
     (is (nil? (:record result))))
   (is (= {:refusal [:empty-menu] :rows []} (choice/run (assoc pair-menu :policies []) inputs)))
@@ -239,7 +246,7 @@
 (deftest unresolved-comparisons
   ;; SelectionDecision.eligible and best use reals. At finite precision
   ;; differing inputs in overlapping boxes leave the order uncertified.
-  (let [near (assoc pair-inputs :store {false low true low}
+  (let [near (assoc pair-inputs :store {"a" low "b" low}
                     :habit [1 100000000000001/100000000000000])]
     (is (= [:unseparated :mass [0 1]] (:refusal (choice/run pair-menu near)))))
   (let [m (menu/menu fixture/pub fixture/rs fixture/s 42)

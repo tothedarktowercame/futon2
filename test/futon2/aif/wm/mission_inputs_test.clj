@@ -174,6 +174,7 @@
                     (constantly {:records history :sha256 "hash"})]
         (let [raw (:inputs (inputs/read-inputs! inputs/live-paths))]
           (is (= [(:records inputs/live-paths) cutoff] (:slice raw)))
+          (is (= #{} (:pending raw)))
           (is (= "hash" (:slice-sha256 raw)))
           (is (= 7 (:unread-count raw))))))
     (with-redefs [obs/read-records

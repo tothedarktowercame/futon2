@@ -167,6 +167,7 @@
   (let [result (menu/build ledger 100)]
     ;; SelectionMissionField.Example.values and picks, in target order.
     (is (= [2 5 1] (:rank-keys result)))
+    (is (= ["a" "b" "c"] (:mission-ids result)))
     (is (= [[:single "x"] :none [:set ["y" "z"]]] (:kinds result)))
     (is (= [[0] [3] [0]] (:candidate-profiles result)))
     (is (= [[0] [3]] (:profiles result)))

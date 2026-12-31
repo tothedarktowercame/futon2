@@ -1,7 +1,6 @@
 (ns futon2.aif.wm.mission-expanded-record-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.wm.benefit-observations :as obs]
             [futon2.aif.wm.mission-expanded-record :as expanded]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-menu-test :as m]
@@ -9,10 +8,10 @@
 
 ;; SelectionExpandedExplanation.Example.first, short and single. The
 ;; publication, roster and account are the hand-written unit 12 fixture.
-(def first-input (assoc f/first-input :budget 92 :draw 0 :sources {"x" []} :unread-count 0))
+(def first-input (assoc f/first-input :budget 92 :draw 0 :sources {"a" [] "c" []} :unread-count 0))
 (def single-c (assoc m/c :link "y" :kind [:single "y"]))
 (def single-input (assoc first-input :roster [m/d single-c m/e m/a m/b]
-                         :draw nil :sources {"x" [] "y" []}))
+                         :draw nil :sources {"a" [] "c" []}))
 (def ready-row {:index 0 :patterns [:only-what-can-start-now] :steps [:ready-gate]
                 :survivors [1 2] :tied [1 2] :ordered false :rank false})
 (defn checked [inputs]
@@ -54,7 +53,7 @@
     (is (= 68 (:lumped-work extra)))
     (is (= [0 1] (get-in extra [:classes 0 :members])))
     (is (= 2 (get-in extra [:classes 0 :size])))
-    (is (= {"x" []} (:sources extra)))
+    (is (= {"a" [] "c" []} (:sources extra)))
     (is (= 0 (:unread-count extra)))
     (is (= :valid (get-in extra [:certificate :run])))
     (is (= 1/1000000000 (get-in extra [:precision :tolerance])))
@@ -77,26 +76,22 @@
 
 (deftest single
   ;; SelectionExpandedExplanation.Example.decoded, single, winner, pairScores and masses.
-  ;; The three-start calculation is from P-L1-19, not a separately proved Lean instance.
-  (doseq [[ids q g mx my] [[["s"] 5/7 5744422896307707 4503385040575281 5496614959424719]
-                            [["s" "t" "u"] 29/31 4030847701399678 4083814033184909 5916185966815091]]]
-    (let [records (mapv #(hash-map :mission % :state :started :about ["y"] :at 1) ids)
-          inputs (obs/inputs-with-records (assoc-in single-input [:sources "y"] ids) records)
-          record (checked inputs)
-          [a c] (:alternatives record)
-          [x y] (get-in record [:comparison :masses])]
-      (is (= [:prior 3/5] (:reading a)))
-      (is (= [[:updated (count ids)] q] (:reading c)))
-      (is (= [:single "y"] (:link c)))
-      (f/encloses (:g a) 7737453852408709/10000000000000000)
-      (f/encloses (:g c) (/ g 10000000000000000))
-      (f/encloses x (/ mx 10000000000000000))
-      (f/encloses y (/ my 10000000000000000))
-      (is (= [2 [0]] (get-in record [:outcome :alternative])))
-      (is (= #{1} (get-in record [:outcome :indices])))
-      (is (= #{[2 [0]]} (get-in record [:comparison :tied])))
-      (is (nil? (get-in record [:comparison :used])))
-      (is (= {"x" [] "y" ids} (get-in record [:outside-lean-record :sources]))))))
+  (let [inputs (assoc single-input :observations {"c" [true]} :sources {"a" [] "c" ["c"]})
+        record (checked inputs)
+        [a c] (:alternatives record)
+        [x y] (get-in record [:comparison :masses])]
+    (is (= [:prior 3/5] (:reading a)))
+    (is (= [[:updated 1] 5/7] (:reading c)))
+    (is (= [:single "y"] (:link c)))
+    (f/encloses (:g a) 7737453852408709/10000000000000000)
+    (f/encloses (:g c) 5744422896307707/10000000000000000)
+    (f/encloses x 4503385040575281/10000000000000000)
+    (f/encloses y 5496614959424719/10000000000000000)
+    (is (= [2 [0]] (get-in record [:outcome :alternative])))
+    (is (= #{1} (get-in record [:outcome :indices])))
+    (is (= #{[2 [0]]} (get-in record [:comparison :tied])))
+    (is (nil? (get-in record [:comparison :used])))
+    (is (= {"a" [] "c" ["c"]} (get-in record [:outside-lean-record :sources])))))
 
 (deftest validity-fields
   ;; SelectionExpandedExplanation.Valid, altered and omitted. Each edit
@@ -124,7 +119,7 @@
                   [:comparison :masses 1] [:ranking 5 0 1]]]
       (let [wide (update-in r path #(update % :hi inc))]
         (is (contains? (:failures (expanded/check first-input wide)) (first path)))))
-    (doseq [path [[:sources "x"] [:unread-count] [:precision :tolerance]
+    (doseq [path [[:sources "a"] [:unread-count] [:precision :tolerance]
                   [:classes 0 :size] [:classes 0 :members] [:classes 0 :member-mass]
                   [:trial :step 0 :posterior] [:certificate :run]]]
       (let [altered (assoc-in r (into [:outside-lean-record] path) nil)]
@@ -153,11 +148,11 @@
                                     :stated (constantly true)))
         empty-menu (checked (assoc first-input :roster [m/d (assoc m/c :facts [:not-ready 0 0])
                                                        m/e (assoc m/a :facts [:not-ready 0 0]) m/b]))
-        missing (checked (assoc first-input :promised #{"x"}))
+        missing (checked (assoc first-input :promised #{"a"}))
         refused (checked (assoc first-input :preference [0 0 0 0 1]))
         failed-draw (checked (assoc first-input :draw nil))
-        stopped (checked (assoc single-input :store {"x" {[:capability false :none] 1}
-                                                     "y" {[:capability false :none] 1}}))]
+        stopped (checked (assoc single-input :store {"a" {[:capability false :none] 1}
+                                                     "c" {[:capability false :none] 1}}))]
     (is (= :abstain-empty-field (get-in empty-field [:outcome :outcome])))
     (is (= [:empty-menu] (get-in empty-menu [:outcome :refusal])))
     (doseq [r [empty-field empty-menu]]
@@ -194,7 +189,7 @@
         saved {[:capability false :none] (- 1 q) [:pending false :none] q}]
     (doseq [[args cause] [[(assoc first-input :roster [m/a]) :missing]
                           [(assoc first-input :preference [1 0 0 0 0]) :inadmissible-risk]
-                          [(assoc single-input :store {"y" saved}) :uncertified-class-action]
+                          [(assoc single-input :store {"c" saved}) :uncertified-class-action]
                           [(assoc three-input :store {"z" saved}) :unseparated]
                           [(assoc first-input :preference [1/2 0 1/4 0 1/4]) :trial]]]
       (let [result (expanded/live-run args)]
@@ -236,7 +231,7 @@
   ;; Row 0 has no rank step. Row 1 ranks c first (key 1) with
   ;; G = log(23/3) - 1/4. Certain capability gives a log(23) - 1/4,
   ;; above the stop. At the prior a instead scores 0.7737 and wins.
-  (let [args (assoc f/rank-input :budget 200 :sources {"x" []} :unread-count 0)
+  (let [args (assoc f/rank-input :budget 200 :sources {"a" [] "c" []} :unread-count 0)
         winner (checked args)
         loser (checked (assoc args :store (constantly nil)))]
     (is (= [2 1 true true 2] (pop (:ranking winner))))
@@ -248,7 +243,7 @@
 
 (deftest class-total-loses
   ;; SelectionLumped.Example.picked, masses and twoClasses.
-  (let [inputs (assoc three-input :observations {"z" [true]} :sources {"x" [] "y" [] "z" ["s"]})
+  (let [inputs (assoc three-input :observations {"z" [true]} :sources {"x" [] "y" [] "z" ["z"]})
         r (checked inputs)
         extra (:outside-lean-record r)]
     (is (= [2 1] (mapv :size (:classes extra))))

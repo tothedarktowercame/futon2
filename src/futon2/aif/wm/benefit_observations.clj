@@ -112,11 +112,6 @@
                    :observations (partial observation-list records)}
                   kind))
 
-(defn inputs-with-records
-  "SelectionBenefitObservations.readWith for the supplied state slice."
-  [inputs records]
-  (assoc inputs :kernel pending-reading :observations (partial observation-list records)))
-
 ;; File boundary. The decoder above has no file or store effects.
 
 (defn- parse-object [line]

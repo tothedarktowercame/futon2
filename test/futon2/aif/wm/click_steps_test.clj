@@ -58,8 +58,8 @@
   ;; chosenC. SelectionMissionReading.Example.priorQ and pendingQ.
   (let [one (values (steps/steps (run/run fixture/one)))
         two (values (steps/steps (run/run fixture/two)))]
-    (is (= [["x" []]] (get-in one [:observation :contributors])))
-    (is (= [["x" []] ["y" ["0"]]] (get-in two [:observation :contributors])))
+    (is (= [["a" []] ["c" []]] (get-in one [:observation :contributors])))
+    (is (= [["a" []] ["c" ["c"]]] (get-in two [:observation :contributors])))
     (is (= ["slice" 1] (get-in two [:observation :slice])))
     (is (= 7 (get-in two [:observation :unread-count])))
     (is (= [[:prior 3/5] [:set 3/5]] (mapv :reading (get-in one [:update :readings]))))
@@ -137,6 +137,8 @@
         text (into {} (map (juxt :part :text)) (steps/steps (run/run fixture/two)))]
     (is (str/includes? (:update text) "a — x 0.6000 (starting belief retained)"))
     (is (str/includes? (:update text) "c — y 0.7143 (after 1 report)"))
+    (is (str/includes? (:observation text) "2 missions checked"))
+    (is (str/includes? (:observation text) "c — c"))
     (is (str/includes? (:policies text) "2 can be considered."))
     (is (str/includes? (:policies text) "with no benefit named"))
     (is (str/includes? (:choice text) "Chosen mission c, by these patterns — only what can start now."))
@@ -148,8 +150,8 @@
         empty-field (assoc one :stated (constantly true))
         empty-menu (assoc one :roster [m/d (assoc m/c :facts [:not-ready 0 0])
                                        m/e (assoc m/a :facts [:not-ready 0 0]) m/b])
-        stopped (assoc fixture/two :store {"x" {[:capability false :none] 1}
-                                            "y" {[:capability false :none] 1}})
+        stopped (assoc fixture/two :store {"a" {[:capability false :none] 1}
+                                            "c" {[:capability false :none] 1}})
         coincident (assoc expanded/three-input :records [] :slice ["slice" 0]
                           :preference [1/5 1/10 2/5 1/10 1/5]
                           :store {"x" {[:pending false :none] 1}
@@ -164,7 +166,7 @@
              [(assoc one :budget 91) :over-budget (pop no-scores) "92"]
              [empty-field :abstain-empty-field no-scores "empty field"]
              [empty-menu :empty-menu no-scores "without an alternative"]
-             [(assoc one :promised #{"x"}) :missing (pop parts) "belief was missing"]
+             [(assoc one :promised #{"a"}) :missing (pop parts) "belief was missing"]
              [(assoc one :preference [0 0 0 0 1]) :refused (pop parts) "score could not be calculated"]
              [(assoc one :draw nil) :draw parts "valid draw"]
              [stopped :stop-epoch parts "No alternative beat stopping"]
