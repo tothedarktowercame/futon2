@@ -493,28 +493,26 @@
     (is (= :stop (:selected (click/choose view failed))))
     (is (= {#{} 1} (choice/predict one-fit failed handed #{})))))
 
-(deftest comparison
-  ;; The physical trial has no known rational equality at the crossing.
-  ;; These comparison inputs exercise a certified tie and an unresolved overlap.
-  (let [action [:attempt-fill "other"]
-        decision {:actions [{:action action :g {:lo 2 :hi 3}}
-                            {:action :stop :g {:lo 2 :hi 3}}]}
-        exact (update decision :actions #(mapv (fn [item] (assoc item :g {:lo 2 :hi 2})) %))
-        refused {:refusal [:unseparated-attempt "other"]}]
-    (is (false? (choice/beats exact action)))
-    (is (false? (choice/beats (assoc decision :tied #{action :stop}) action)))
-    (is (= refused (choice/beats decision action)))
-    (with-redefs [click/choose (constantly decision)]
-      (is (= refused (choice/mission-model one-fit (mixed 1/2) 3)))
-      (is (= refused (choice/choose-mission one-fit (mixed 1/2) 3))))))
+(deftest comparison-refusal
+  ;; SituatedHandOver.comparison. The click's refusal must reach the plan
+  ;; whether it comes from a prerequisite or the offered fill itself.
+  (let [s (mixed 1/2)
+        dependent (-> s
+                      (assoc-in [:mission :rows 0 :hole :typing] {:kind :typed :statement "First"})
+                      (assoc-in [:mission :rows 1 :needs] ["initial"]))]
+    (with-redefs [click/beats (fn [_ id] {:refusal [:unseparated-attempt id]})]
+      (doseq [[state id] [[s "other"] [dependent "initial"]]]
+        (let [refused {:refusal [:unseparated-attempt id]}]
+          (is (= refused (choice/mission-model one-fit state 3)))
+          (is (= refused (choice/choose-mission one-fit state 3))))))))
 
 (deftest once-per-forecast
-  (let [calls (atom 0)
-        choose click/choose]
-    (with-redefs [click/choose (fn [v s] (swap! calls inc) (choose v s))]
+  (let [calls (atom [])
+        beats click/beats]
+    (with-redefs [click/beats (fn [s id] (swap! calls conj id) (beats s id))]
       (let [model (choice/mission-model one-fit (mixed 9/10) 3)]
         (is (seq (:states model)))
-        (is (= 1 @calls))))))
+        (is (= ["other"] @calls))))))
 
 (defn retries [n]
   (let [s (mixed 1/10)
@@ -749,7 +747,7 @@
 
 (defn- control-model [v s horizon builder]
   ;; Build the comparison with the same catalogue, forecast and constructor.
-  (let [entries (#'choice/mission-entries v s)
+  (let [entries (#'choice/mission-entries v s (click/actions v s))
         q (choice/forecast v s entries)
         args {:text (:text v) :catalogue entries :mission (:mission s)
               :trail (click/judgments (:trail s)) :wanted (choice/wanted s)

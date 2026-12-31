@@ -143,39 +143,24 @@
       (mix (probabilities i) start (get-in squares [i :square :then])))
     (stay nil start)))
 
-(defn beats
-  "SituatedHandOver.beats and comparison. A certified tie is not a win.
-   Intersecting bounds alone do not establish equality."
-  [decision action]
-  (let [scores (into {} (map (juxt :action :g)) (:actions decision))
-        attempt (scores action)
-        stop (scores :stop)
-        tied (:tied decision)]
-    (case (real/interval-compare attempt stop)
-      :lt true
-      :gt false
-      :overlap (if (or (= (:lo attempt) (:hi attempt) (:lo stop) (:hi stop))
-                       (and (contains? tied action) (contains? tied :stop)))
-                 false
-                 {:refusal [:unseparated-attempt (second action)]}))))
+(defn- attempts-for [saved menu]
+  (if (:refusal menu)
+    menu
+    (reduce (fn [ids [kind id]]
+              (if (= :attempt-fill kind)
+                (let [win (click/beats saved id)]
+                  (cond
+                    (:refusal win) (reduced win)
+                    win (conj ids id)
+                    :else ids))
+                ids))
+            #{} (filter vector? menu))))
 
 (defn attempts
-  "SituatedHandOver.attempts and offered. Use the click's own trial once
-   for all offered fills. A menu with no fills needs no comparison."
+  "SituatedHandOver.attempts and offered. Score each offered fill once
+   against stop, using LifecycleClick.beats. Propagate a refused menu."
   [view saved]
-  (let [fills (filterv #(and (vector? %) (= :attempt-fill (first %))) (click/actions view saved))]
-    (if (empty? fills)
-      #{}
-      (let [decision (click/choose view saved)]
-        (if-let [error (:build-error decision)]
-          {:refusal [:attempt-trial error]}
-          (reduce (fn [ids action]
-                    (let [win (beats decision action)]
-                      (cond
-                        (:refusal win) (reduced win)
-                        win (conj ids (second action))
-                        :else ids)))
-                  #{} fills))))))
+  (attempts-for saved (click/actions view saved)))
 
 (defn rate
   "SituatedHandOver.rate and bound. Use the click's default for an absent
@@ -188,13 +173,18 @@
   []
   (chance 1 (:adequacy step/provisional) 1/2))
 
+(defn- requests-for [menu]
+  (if (:refusal menu)
+    menu
+    (into #{} (keep (fn [action]
+                      (when (and (vector? action) (= :fit-row (first action)))
+                        (second action))))
+          menu)))
+
 (defn requests
   "SituatedFitRow.requests and offered. A write is not a request."
   [view saved]
-  (into #{} (keep (fn [action]
-                    (when (and (vector? action) (= :fit-row (first action)))
-                      (second action))))
-        (click/actions view saved)))
+  (requests-for (click/actions view saved)))
 
 (defn- in-hand
   "SituatedFitRow.InHand. Use the first eligible saved note per offered
@@ -213,11 +203,11 @@
 (defn- mission-entries
   "SituatedFitRow.Entry. Fit indices precede the requests, whose only
    square data is the goal they would deliver."
-  [view saved]
-  (let [actions (click/actions view saved)
-        fits (in-hand view saved actions)]
-    (into fits
-          (for [id (sort (requests view saved))]
+  [view saved actions]
+  (if (:refusal actions)
+    actions
+    (into (in-hand view saved actions)
+          (for [id (sort (requests-for actions))]
             {:kind :request :row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}))))
 
 (defn owner "SituatedFitRow.owner." [entry] (:row-id entry))
@@ -236,10 +226,11 @@
 (defn units
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
   ([view saved partial]
-   (units (mission-entries view saved) saved partial (attempts view saved)))
+   (let [menu (click/actions view saved)]
+     (units (mission-entries view saved menu) saved partial (attempts-for saved menu))))
   ([entries saved partial ids]
-   (if (:refusal ids)
-     ids
+   (if (or (:refusal entries) (:refusal ids))
+     (if (:refusal entries) entries ids)
      (into {}
            (concat (for [id ids]
                      [[:row id] {:rate (rate saved id)
@@ -265,18 +256,23 @@
                 (update law finish (fnil +' 0) (weight units successes))))
             {} subsets)))
 
+(defn- forecast-for [saved entries menu]
+  (let [ids (attempts-for saved menu)]
+    (if (:refusal ids)
+      ids
+      (fn [partial start]
+        (if (= :just-handed (:phase partial))
+          (mass (units entries saved partial ids) start)
+          (stay partial start))))))
+
 (defn forecast
   "SituatedHandOver.forecast. Resolve the offered fills before closing the
    state space. Every build uses the same certified comparison."
-  ([view saved] (forecast view saved (mission-entries view saved)))
+  ([view saved]
+   (let [menu (click/actions view saved)]
+     (forecast-for saved (mission-entries view saved menu) menu)))
   ([view saved entries]
-   (let [ids (attempts view saved)]
-     (if (:refusal ids)
-       ids
-       (fn [partial start]
-         (if (= :just-handed (:phase partial))
-           (mass (units entries saved partial ids) start)
-           (stay partial start)))))))
+   (forecast-for saved entries (click/actions view saved))))
 
 (defn predict
   "SituatedHandOver.predict. Only a just-handed build predicts new facts."
@@ -446,9 +442,11 @@
     (contains? view :catalogue) {:refusal :unexpected-catalogue}
     (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
     :else
-    (let [entries (mission-entries view saved)
-          q (if (= :forecast prediction) (forecast view saved entries) prediction)]
+    (let [menu (click/actions view saved)
+          entries (mission-entries view saved menu)
+          q (if (= :forecast prediction) (forecast-for saved entries menu) prediction)]
       (cond
+        (:refusal entries) entries
         (:refusal q) q
         (not (ifn? q)) {:refusal :missing-prediction}
         :else

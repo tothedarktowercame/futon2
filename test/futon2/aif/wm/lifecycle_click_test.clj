@@ -873,17 +873,32 @@
 
 (deftest needs-example
   ;; NeedsExample.rowsAfter, savedReading, overlapOpen and overlapDone.
-  ;; The final pass is a direct apply. The ordinary click would stop.
+  ;; The failed branch stops. The pending branch starts from the original
+  ;; table and records A9 first. The final pass is a direct apply.
   (let [s (needs-start)
         a1 [:attempt-fill "A1"]
         a9 [:attempt-fill "A9"]
         failed (click/apply view s a1 (reply-for "A1" mismatch []))
-        pending (click/apply view failed a9 (reply-for "A9" pass ["A1"]))
+        retry (click/apply view failed a1 (reply-for "A1" pass []))
+        blocked-answer (reply-for "A9" pass ["A1"])
+        pending (click/apply view s a9 blocked-answer)
         restored (edn/read-string (pr-str pending))
         done (click/apply view restored a1 (reply-for "A1" pass []))]
     (is (= 1/10 (click/prior failed a1)))
-    (is (= a9 (:selected (click/choose view failed))))
-    (is (= ["A1"] (click/assumed failed (get-in failed [:mission :rows 2]))))
+    ;; failedMenu, matchingAnswer, wrongAssumptions and offeredAgain.
+    (is (= [a1 a9 :stop] (click/actions view s)))
+    (is (= [] (click/assumed failed (get-in failed [:mission :rows 2]))))
+    (is (= [a1 :stop] (click/actions view failed)))
+    (is (= :stop (:selected (click/choose view failed))))
+    (is (= (update failed :trail conj [:rejected a9 :invalid-fill blocked-answer])
+           (click/apply view failed a9 blocked-answer)))
+    (is (= [a9 :stop] (click/actions view retry)))
+    (is (= a9 (:selected (click/choose view retry))))
+    (is (= 1/2 (click/prior retry a1)))
+    (is (= [a1 [:fit-row "A9"] :stop]
+           (click/actions view (assoc-in failed [:mission :rows 2 :hole :typing] {:kind :untyped}))))
+    (is (= ["A1"] (click/assumed s (get-in s [:mission :rows 2]))))
+    (is (= 1/2 (click/prior pending a1)))
     (is (= [:fill "proposal" (assoc pass :hole-id "A9") 1/2 9/10 ["A1"]]
            (peek (:trail pending))))
     (is (= :filled (get-in pending [:mission :rows 2 :hole :typing :kind])))
@@ -892,13 +907,13 @@
     (is (= #{} (click/finish restored)))
     (is (false? (click/delivered restored)))
     (is (= [a1 :stop] (click/actions view restored)))
-    (is (= :stop (:selected (click/choose view restored))))
-    (is (= 1/2 (click/prior done a1)))
+    (is (= a1 (:selected (click/choose view restored))))
+    (is (= 9/10 (click/prior done a1)))
     (is (= #{0 1} (click/finish done)))
     (is (click/delivered done))
     (is (= [:stop] (click/actions view done)))
     (is (= {0 ["A1" "A9"] 1 ["A9"]} (click/sources done (get-in done [:mission :rows 2]))))
-    (is (= 3 (count (:trail done))))))
+    (is (= 2 (count (:trail done))))))
 
 (deftest independent-source-releases-assumption
   ;; V-LEAN-91 section 3, open item 55. A5 supplies A1's fact. A1
@@ -1024,3 +1039,58 @@
       (let [[kind crumb] (peek (:trail after))]
         (when-not (and (= :typing kind) (= :adequate (get-in crumb [:observation :verdict])))
           (is (= (get-in before [:mission :want-of]) (get-in after [:mission :want-of]))))))))
+
+(deftest assume-when
+  ;; assumeWhen, V-LEAN-95 answer 6. B's own need does not enter the
+  ;; test for C. Filled B can be assumed although it is not credited.
+  (let [a (assoc (need-row "A" []) :belief 1/10)
+        b (assoc (need-row "B" ["A"]) :belief 1/10)
+        c (need-row "C" ["B"])
+        chain (assoc typed :mission (assoc (:mission typed) :rows [a b c]
+                                          :want-of {"A" #{0} "B" #{1} "C" #{2}}))
+        filled (assoc-in chain [:mission :rows 1 :hole :typing :kind] :filled)
+        strong (assoc-in chain [:mission :rows 1 :belief] 1/2)
+        open (assoc-in strong [:mission :rows 2 :belief] 1/10)]
+    (is (= [] (click/assumed chain c)))
+    (is (= [[:attempt-fill "A"] :stop] (click/actions view chain)))
+    (is (= ["B"] (click/assumed filled c)))
+    (is (= [[:attempt-fill "A"] [:attempt-fill "C"] :stop] (click/actions view filled)))
+    (is (= #{} (click/finish filled)))
+    (is (= ["B"] (click/assumed strong c)))
+    (is (= ["B"] (click/assumed open (get-in open [:mission :rows 2]))))
+    (is (= [[:attempt-fill "A"] [:attempt-fill "C"] :stop] (click/actions view strong)))
+    (with-redefs [click/beats (fn [& _] (throw (ex-info "Unexpected comparison" {})))]
+      (is (= ["B"] (click/assumed filled c)))
+      (is (= [] (click/assumed typed (get-in typed [:mission :rows 0]))))
+      (is (= [fill :stop] (click/actions view typed)))
+      (is (= fill (:selected (click/choose view typed)))))))
+
+(deftest comparison
+  ;; winsHalf, sameTest and comparison. The exact and tied cases are
+  ;; certified comparison fixtures, since no rational tie is known.
+  (doseq [[b win] [[-1 false] [0 false] [1/10 false] [1627594/10000000 false]
+                   [1627595/10000000 true] [1/2 true] [9/10 true] [1 true] [2 true]]]
+    (is (= win (click/wins b)))
+    (is (= win (click/beats (assoc-in typed [:mission :rows 0 :belief] b) "initial"))))
+  (is (click/beats (update-in typed [:mission :rows 0] dissoc :belief) "initial"))
+  (let [s (needs-start)
+        decision {:actions [{:action :attempt :g {:lo 2 :hi 3}}
+                            {:action :stop :g {:lo 2 :hi 3}}]}
+        exact (update decision :actions #(mapv (fn [item] (assoc item :g {:lo 2 :hi 2})) %))
+        refused [:unseparated-attempt "A1"]]
+    ;; The real engine also refuses a rational inside the overlapping
+    ;; enclosures. This is a test input, never a scoring threshold.
+    (let [close (assoc-in s [:mission :rows 0 :belief] 1627594399255109/10000000000000000)]
+      (is (= {:build-error refused :saved close} (click/choose view close))))
+    (with-redefs [step/run-trial (constantly exact)]
+      (is (false? (click/wins 1/2))))
+    (with-redefs [step/run-trial (constantly (assoc decision :selected #{:attempt :stop}))]
+      (is (false? (click/wins 1/2))))
+    (with-redefs [step/run-trial (constantly decision)]
+      (is (= {:refusal refused} (click/beats s "A1")))
+      (is (= {:refusal refused} (click/actions view s)))
+      (is (= {:build-error refused :saved s} (click/choose view s)))
+      (is (= {:build-error refused :saved s}
+             (click/apply view s [:attempt-fill "A9"] (reply-for "A9" pass ["A1"])))))
+    (with-redefs [step/run-trial (constantly {:refusal [:trial :action-masses-overlap]})]
+      (is (= {:build-error refused :saved s} (click/choose view s))))))
