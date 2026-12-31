@@ -120,10 +120,13 @@
 (defn- passages-text [{:keys [conditions none]}]
   (if (empty? conditions)
     (str "The lister found no conditions. In the lister's words:\n" none "\n\n")
-    (str (apply str
+    (str "Another seat read the file and quoted these passages as what must be so "
+         "for this mission to be complete. Judge its list.\n\n"
+         (apply str
                 (map-indexed (fn [i {:keys [words ticked]}]
-                               (str (inc i) ". " (if ticked "marked done in the file" "not marked done")
-                                    "\n" words "\n\n"))
+                               (str "Passage " (inc i) ", "
+                                    (if ticked "marked done in the file" "not marked done")
+                                    ":\n" words "\n\n"))
                              conditions))
          "The list should hold what must be so for this mission to be complete, as its own file says it, each thing once.\n"
          "Strike a passage if it repeats another one: a single check would settle both. Say which. "
@@ -148,7 +151,7 @@
        (if (seq (:conditions listing))
          (str ":strikes a vector, [] if none. For each strike give exactly "
               "{:number n :why :repeat :same-as m :reason \"…\"} or "
-              "{:number n :why :not-a-condition :reason \"…\"}. Use the numbers above. "
+              "{:number n :why :not-a-condition :reason \"…\"}. Use the passage numbers above. "
               "For a repeat, m must be another passage you kept.\n")
          ":strikes []\n")
        ":left-out a vector, [] if none. For each omission give exactly "

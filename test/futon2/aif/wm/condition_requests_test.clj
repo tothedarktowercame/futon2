@@ -211,11 +211,15 @@
 (deftest the-question-gives-the-file-and-each-passage-in-order
   (let [prompt (:prompt question)
         numbered (apply str (map-indexed (fn [i words]
-                                           (str (inc i) ". " (if (< i 3) "marked done in the file" "not marked done")
-                                                "\n" words "\n\n"))
+                                           (str "Passage " (inc i) ", "
+                                                (if (< i 3) "marked done in the file" "not marked done")
+                                                ":\n" words "\n\n"))
                                          passages))]
     (is (= model-text (:text question)))
-    (is (str/starts-with? prompt (str (seats/mission-context question) numbered)))
+    (is (str/starts-with? prompt
+                         (str (seats/mission-context question)
+                              "Another seat read the file and quoted these passages as what must be so "
+                              "for this mission to be complete. Judge its list.\n\n" numbered)))
     (doseq [phrase ["a single check would settle both" "keep both" "the end of one phase only"
                     "doing nothing would satisfy" "do not strike a passage because it is marked"
                     "could still fail with everything kept here satisfied" "only says how to check"
