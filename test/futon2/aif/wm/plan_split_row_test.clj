@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.plan-observation :as obs]
             [futon2.aif.wm.plan-split-row :as split]
@@ -43,7 +44,7 @@
     (is (split/shares-match? s named))
     (is (= #{} (plan/attempts view s)))
     (is (= [[:type-hole "initial" (:pattern other)] :stop] (click/actions view s)))
-    (is (= q (split/q s other)))
+    (is (= q (plan/chance-of s other)))
     (is (= (zipmap outcomes masses) (split/forecast view s named)))
     (is (= (zipmap outcomes masses) ((split/prediction view s [named]) (build 1) #{}))))
   ;; The other two rows are V-LEAN-84's calculations, at c = 1/2.
@@ -92,21 +93,35 @@
       (is (= error (split/choose view start-save [named] 4))))))
 
 (deftest no-proposals
-  ;; noProposals and unchanged. Both trials use the provisional belief
-  ;; on the named fit here. After a refusal the fit has a different q.
+  ;; noProposals and unchanged. The two trials agree even after a refusal.
   (doseq [s [start-save (assoc start-save :trail []) after-refusal]
           :let [normal (plan/forecast view s)
                 extended (split/prediction view s [])]
           phase [:building :just-handed :done]
           indices [#{} #{0}]
           start outcomes
-          :let [d (assoc handed :phase phase :squares indices)]
-          :when (not= s after-refusal)]
+          :let [d (assoc handed :phase phase :squares indices)]]
     (is (= (normal d start) (extended d start))))
   (is (= {#{} 91/100 #{true false} 9/100}
          ((split/prediction view after-refusal []) (build 0) #{})))
-  (is (= {#{} 3/4 #{true false} 1/4}
-         ((plan/forecast view after-refusal) (build 0) #{}))))
+  (let [ordinary (plan/choose-mission view after-refusal 4)
+        extended (split/choose view after-refusal [] 4)]
+    (is (= :valid (get-in ordinary [:certificate :run])))
+    (is (= (plan/mission-model view after-refusal 4)
+           (split/trial view after-refusal [] 4)))
+    (is (= ordinary extended))
+    (is (split/check view after-refusal [] 4 extended))))
+
+(deftest proposal-adequacy
+  ;; Defaults.proposalAdequacy and approval: change the single forecast,
+  ;; leaving the ordinary typing prior and the feasibility product alone.
+  (let [defaults step/provisional]
+    (is (= 1/2 (:proposal-adequacy defaults)))
+    (with-redefs [step/provisional (assoc defaults :proposal-adequacy 1/8)]
+      (is (= 133/2400 (split/approval named)))
+      (is (= 1/4 (plan/chance-of start-save other))))
+    (with-redefs [step/provisional (assoc defaults :adequacy 1/8)]
+      (is (= 133/600 (split/approval named))))))
 
 (deftest overlapping-gains
   ;; Two independent proposals share true. Only the union is credited.
@@ -215,5 +230,5 @@
   ;; row's current typing belief in the split trial.
   (let [revised (:saved (click/resume ex/revised-input nil after-refusal))]
     (doseq [entry [other {:kind :request :row-id "initial"}]]
-      (is (= 9/100 (split/q after-refusal entry)))
-      (is (= 1/4 (split/q revised entry))))))
+      (is (= 9/100 (plan/chance-of after-refusal entry)))
+      (is (= 1/4 (plan/chance-of revised entry))))))

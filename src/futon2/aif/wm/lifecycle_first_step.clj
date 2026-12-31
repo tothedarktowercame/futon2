@@ -7,12 +7,15 @@
 
 (def provisional
   "LifecycleFirstStep.Defaults.provisional. Both channels use lowPoint.
-   Adequacy is a prior on the proposal, independent of the claim belief."
+   Ordinary typing adequacy is independent of the claim belief.
+   Defaults.proposalAdequacy is a separate provisional value for the
+   whole split proposal, to be learned from reviewed splits."
   {:instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :cost {:low 1 :medium 0 :high 0 :over-budget 0}
    :preference (assoc (:preference settings/settings) :owner "joe")
    :threshold {:owner "joe" :value 4/5}
    :adequacy 1/2
+   :proposal-adequacy 1/2
    :sources {:instrument "LifecycleTurn.Examples.instrument, LifecycleHole.Examples.firstTyping"
              :cost "LifecycleHoleAttemptCost.lowPoint"
              :preference "LifecycleHoleChoice.pref, LifecycleHoleAttemptModel.provisionalPreference"
@@ -119,7 +122,8 @@
         finished (if (:reason last-turn) last-turn (engine/finish (:state last-turn)))
         selection (:action active)]
     (if (= :valid (get-in finished [:verdict :run]))
-      {:provisional (assoc provisional :preference (assoc (:preference settings/settings) :owner "joe"))
+      {:provisional (assoc (dissoc provisional :proposal-adequacy)
+                           :preference (assoc (:preference settings/settings) :owner "joe"))
        :actions (mapv (fn [action g f mass]
                         {:action action :g (select-keys g [:lo :hi]) :f (:value f) :mass mass})
                       offered (:G active) (get-in finished [:record :step 0 :F])
