@@ -190,7 +190,7 @@
   [{:hole {:id "A1" :place {:reading apparatus-reading :span [44113 44810]}
            :resolver {:kind :agent :identity "claude-67"}
            :typing {:kind :typed :statement a1-statement}}
-    :scope :in-scope :needs [] :belief 1/10}
+    :scope :in-scope :needs [] :belief 1/2}
    {:hole {:id "A5" :place {:reading apparatus-reading :span [46726 47168]}
            :resolver {:kind :operator} :typing {:kind :untyped}}
     :scope :set-aside :needs [] :belief nil}
@@ -241,6 +241,8 @@
     (is (str/includes? (:prompt request) lines))
     (is (str/includes? (:prompt judge) lines))
     (is (= :cannot-fill (:refusal (ask-a9 (assoc-in rows [2 :needs] ["missing"])))))
+    ;; failedMenu at 0fd1e0d027: after a failed A1 its need is not assumed.
+    (is (= :cannot-fill (:refusal (ask-a9 (assoc-in apparatus-rows [0 :belief] 1/10)))))
     (is (= :cannot-fill (:refusal (ask-a9 (assoc-in apparatus-rows [2 :needs] ["A5"])))))))
 
 (deftest the-judges-list-is-carried-verbatim

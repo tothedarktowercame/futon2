@@ -1011,73 +1011,84 @@
 
 ;; NeedsExample.overlap, using the loopback fixture's own reading and
 ;; mission id. The row statements come from LifecycleHoleRows.Apparatus.
-(defn- overlap [input]
+;; The Lean example has both rows at 1/2, where the click takes A1 first.
+;; A9 at 3/5 is this test's own choice, so that the click takes A9 first.
+(defn- overlap [input a9-belief]
   (let [reading ((:text input) "a")
         rows (mapv #(assoc-in % [:hole :place :reading] reading) @#'replies/apparatus-rows)]
     (-> fixture/fresh
-        (assoc-in [:mission :rows] (assoc-in rows [0 :belief] 1/2))
+        (assoc-in [:mission :rows] (assoc-in rows [2 :belief] a9-belief))
         (assoc-in [:mission :want-of] {"A1" #{0} "A5" #{2} "A9" #{0 1}}))))
 
-(defn- with-overlap [named test-fn]
+(defn- with-overlap [a9-belief answers test-fn]
   (#'server/with-repo
    (fn [repo]
-     (let [artifact (select-keys repo [:repo :commit])]
-       (with-click {:fill [{:artifact artifact :value :recorded-mismatch}
-                           {:artifact artifact :value :passing-witness :assumed named}]}
-         (fn [{:keys [options input calls]}]
-           (seed! options "a" (overlap input))
-           (let [ending (entry/click! (assoc options :length 3))]
-             (test-fn options ending (mapv #(get-in % [2 :prompt]) (posts calls))))))))))
+     (with-click {:fill (mapv #(assoc % :artifact (select-keys repo [:repo :commit])) answers)}
+       (fn [{:keys [options input] :as click}]
+         (seed! options "a" (overlap input a9-belief))
+         (test-fn options click))))))
 
 (deftest overlap-open-and-done-across-a-second-jvm
-  (with-overlap ["A1"]
-    (fn [options result prompts]
-      (let [failed (move-file result 1 "record.edn")
-            passed (move-file result 2 "record.edn")
-            pending (:after passed)
+  ;; overlapOpen in one click, overlapDone in the next, from disk.
+  (with-overlap 3/5 [{:value :passing-witness :assumed ["A1"]} {:value :passing-witness}]
+    (fn [options {:keys [calls]}]
+      (let [first-click (entry/click! (assoc options :length 1))
+            {:keys [action verdict after]} (move-file first-click 1 "record.edn")
+            page (ending-page first-click)
+            first-prompts (mapv #(get-in % [2 :prompt]) (posts calls))
             disk (get-in (#'disk/read-in-second-jvm (saved-dir options)) [:saved "a"])
-            page (slurp (io/file (:directory result) "ending.txt"))
-            observation (get-in passed [:verdict 2])
-            a1 [:attempt-fill "A1"]
-            view (:view (read-edn result "decision.edn"))
-            ;; overlapDone is a direct apply. The click chose to stop.
-            verdict [:fill @#'replies/a1-statement (assoc observation :hole-id "A1") []]
-            done (lifecycle/apply view disk a1 verdict)
-            last-page (ending/page {:kind :delivered :mission "a"} disk
-                                   [{:record {:action a1 :before disk :after done :verdict verdict}
-                                     :saved? true}])]
-        (is (= [:stop 2] ((juxt :kind :moves) result)))
-        (is (:valid? (read-edn result "run-check.edn")))
-        (is (= [a1 [:attempt-fill "A9"]] (mapv :action [failed passed])))
-        (is (= 1/10 (lifecycle/prior (:after failed) a1)))
-        (is (= (:after failed) (:before passed)))
-        (is (= [:fill @#'replies/a9-statement observation 1/2 9/10 ["A1"]]
-               (peek (:trail pending))))
-        (is (= :filled (get-in pending [:mission :rows 2 :hole :typing :kind])))
-        (is (= pending disk (get (saved options) "a")))
+            second-click (entry/click! (assoc options :length 3))
+            released (move-file second-click 1 "record.edn")
+            last-page (ending-page second-click)]
+        (is (= [:planned-length 1] ((juxt :kind :moves) first-click)))
+        (is (:valid? (read-edn first-click "run-check.edn")))
+        (is (= [:attempt-fill "A9"] action))
+        (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"]] (peek (:trail after))))
+        (is (= :filled (get-in after [:mission :rows 2 :hole :typing :kind])))
+        (is (= after disk (:before released)))
         (is (= #{} (lifecycle/finish disk)))
         (is (not (lifecycle/delivered disk)))
-        (is (= :stop (:selected (lifecycle/choose view disk))))
-        (is (= 4 (count prompts)))
-        (doseq [prompt (drop 2 prompts)]
+        (is (= 2 (count first-prompts)))
+        (doseq [prompt first-prompts]
           (is (str/includes? prompt (str "A1: " @#'replies/a1-statement))))
         (is (str/includes? page "It is done, and not counted yet: it takes the hole \"A1\" for granted, and that hole is not settled."))
         (is (not (str/includes? page "now counts as done")))
-        (is (= #{0 1} (lifecycle/finish done)))
-        (is (lifecycle/delivered done))
+        (is (= [:delivered 1] ((juxt :kind :moves) second-click)))
+        (is (:valid? (read-edn second-click "run-check.edn")))
+        (is (= [:attempt-fill "A1"] (:action released)))
+        (is (= [] (last (peek (:trail (:after released))))))
+        (is (= #{0 1} (lifecycle/finish (get (saved options) "a"))))
         (is (str/includes? last-page "The hole \"A9\", filled earlier, now counts as done."))
         (is (not (str/includes? last-page "not counted yet")))))))
 
+(deftest a-failed-need-stops-the-click-before-the-row-that-waits-for-it
+  ;; failedMenu at 0fd1e0d027: A1 at 1/10 loses to stopping, so A9 may not
+  ;; assume it, and no worker is asked about A9.
+  (with-overlap 1/2 [{:value :recorded-mismatch} {:value :passing-witness :assumed ["A1"]}]
+    (fn [options {:keys [calls]}]
+      (let [result (entry/click! (assoc options :length 3))
+            {:keys [action after]} (move-file result 1 "record.edn")
+            view (:view (read-edn result "decision.edn"))]
+        (is (= [:stop 1] ((juxt :kind :moves) result)))
+        (is (:valid? (read-edn result "run-check.edn")))
+        (is (= [:attempt-fill "A1"] action))
+        (is (= 1/10 (lifecycle/prior after action)))
+        (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
+        (is (= [action :stop] (lifecycle/actions view after)))
+        (is (= after (get (saved options) "a")))
+        (is (= 2 (count (posts calls))))))))
+
 (deftest wrong-assumptions-keep-the-judges-answer
-  (with-overlap ["A5"]
-    (fn [options result _]
-      (let [{:keys [before after verdict action]} (move-file result 2 "record.edn")
-            page (slurp (io/file (:directory result) "ending.txt"))]
+  (with-overlap 3/5 [{:value :passing-witness :assumed ["A5"]}]
+    (fn [options _]
+      (let [result (entry/click! (assoc options :length 1))
+            {:keys [before after verdict action]} (move-file result 1 "record.edn")
+            page (ending-page result)]
         (is (= [:attempt-fill "A9"] action))
         (is (= ["A5"] (nth verdict 3)))
         (is (= [:rejected action :invalid-fill verdict] (peek (:trail after))))
         (is (= (:mission before) (:mission after)))
-        (is (= 1/2 (get-in after [:mission :rows 2 :belief])))
+        (is (= 3/5 (get-in after [:mission :rows 2 :belief])))
         (is (= after (get (saved options) "a")))
         (is (str/includes? page "the judge's answer did not fit the work: The judge was to name \"A1\" and named \"A5\"."))))))
 
