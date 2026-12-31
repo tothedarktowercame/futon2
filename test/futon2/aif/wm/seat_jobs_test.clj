@@ -157,6 +157,15 @@
         (is (= fit-reply (jobs/await-reply "job-writer" base 1000 5)))
         (is (= ["GET" "GET" "GET"] (mapv first @calls)))))))
 
+(deftest a-hung-read-does-not-use-up-the-deadline
+  (let [first-read (atom true)]
+    (with-agency (fn [_]
+                   (when (compare-and-set! first-read true false) (Thread/sleep 1500))
+                   (completed fit-reply))
+      (fn [base calls]
+        (is (= fit-reply (jobs/await-reply "job-writer" base 10000 5)))
+        (is (= 2 (count @calls)))))))
+
 (deftest every-public-waiting-and-terminal-state
   (let [states ["held" "queued" "activating" "running" "overrun" "delivered" "delivering"
                 "done" "succeeded" "failed" "error" "timeout" "cancelled" "deduped"]

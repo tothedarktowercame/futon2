@@ -13,7 +13,7 @@
    :unread []})
 
 (def ^:private request
-  (seats/fit-request "a" example/text example/reading example/row catalogue ["past"] "writer"))
+  (seats/fit-request "a" [:single "Jobs run on time"] example/text example/reading example/row catalogue ["past"] "writer"))
 
 (def ^:private fit-report
   (assoc (select-keys example/pattern [:square :cite :statement])
@@ -48,12 +48,13 @@
 (deftest prompts-give-the-work-without-the-fitter
   (is (= [:fit "writer" "initial"] ((juxt :kind :to :row-id) request)))
   (is (= [:judge "reader"] ((juxt :kind :to) judging)))
-  (doseq [phrase ["Mission a" "Read a" "hash" "initial" "Nothing has yet been written down" "library" "past"
+  (doseq [phrase ["Mission a" "The benefit it is for: Jobs run on time\n" "Read a" "hash" "initial" "Nothing has yet been written down" "library" "past"
                   ":text-sha256" ":pattern-id" ":square" ":cite" ":statement" ":none-fits"]]
     (is (str/includes? (:prompt request) phrase) phrase))
   (is (not (str/includes? (:prompt request) "Not in the prompt.")))
   (doseq [phrase ["A press is needed." "Jobs clash." "Only one job can run at a time."
-                  "Arrange separate slots." "Press busy." example/statement "Answer both" "realise the benefit this hole stands for"
+                  "Arrange separate slots." "Press busy." example/statement "Answer both" "The benefit it is for: Jobs run on time\n"
+                  "realise the benefit this hole stands for"
                   "a seat other than the worker"
                   ":tension" ":ground" ":result" ":adequacy" ":receipt" "path"]]
     (is (str/includes? (:prompt judging) phrase) phrase))
@@ -63,8 +64,14 @@
     (is (str/includes? prompt "Change nothing")))
   (is (str/includes? (:prompt judging) "/home/joe/storage/reader/"))
   (let [row (assoc-in example/row [:hole :typing] {:kind :typed :statement "Current claim"})]
-    (is (str/includes? (:prompt (seats/fit-request "a" example/text example/reading row
+    (is (str/includes? (:prompt (seats/fit-request "a" [:single "Jobs run on time"] example/text example/reading row
                                                    catalogue [] "writer")) "Current claim"))))
+
+(deftest every-form-of-benefit-is-put-in-words
+  (doseq [[benefits words] [[[:set ["One" "Two"]] "The benefit it is for: One; Two\n"]
+                            [:none "The mission names no benefit.\n"]]]
+    (is (str/includes? (:prompt (seats/fit-request "a" benefits example/text example/reading example/row
+                                                   catalogue [] "writer")) words))))
 
 (deftest same-seat-gets-no-request
   (is (= {:refusal :same-seat} (seats/judge-request request accepted "writer"))))

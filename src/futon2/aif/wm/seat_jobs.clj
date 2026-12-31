@@ -109,7 +109,8 @@
          (loop [last-job nil]
            (let [left (remaining-ms start deadline-ms)]
              (if (pos? left)
-               (let [job (read-job url left)]
+               (let [;; A read that hangs must not use up the whole deadline.
+                     job (read-job url (min left (max 1000 (* 6 pause-ms))))]
                  (if (terminal (:state job))
                    job
                    (do
