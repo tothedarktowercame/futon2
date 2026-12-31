@@ -1,11 +1,12 @@
 (ns futon2.aif.wm.seat-requests
-  "Pure requests and replies for LifecycleClick.Verdict.typing. The click
-   has one fact at Lean 78df9e091f. IF, HOWEVER and BECAUSE cannot cite
-   different passages there until the finite-fact unit is verified.
-   The seat supplies the judgments. LifecycleFirstFit checks the verdict
+  "Pure requests and replies for LifecycleClick.VerdictOn.typing, over any
+   finite set of facts (mathlib4 6dd29103ce). The fitter names the facts.
+   WholeClick is still stated for one fact there, so it has one row.
+   The seats supply the judgments. LifecycleFirstFit checks the verdict
    and decides eligibility."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [futon2.aif.wm.lifecycle-first-fit :as first-fit]
             [futon2.aif.wm.pattern-catalogue :as catalogue])
   (:import [java.io PushbackReader StringReader]
            [java.nio ByteBuffer]
@@ -15,8 +16,11 @@
   (str "Mission " mission-id "\n"
        "Read " (get-in reading [:source :path]) "\n"
        "SHA-256 of the bytes: " (:content-sha256 reading) "\n"
-       "Hole " row-id ": " (name (:kind typing))
-       (when-let [statement (:statement typing)] (str " — " statement)) "\n"))
+       "A hole is a part of the mission's work that is not done yet. This one is " row-id ". "
+       (if-let [statement (:statement typing)]
+         (str "Its present statement: " statement)
+         "Nothing has yet been written down about what filling it would mean.")
+       "\n"))
 
 (defn fit-request
   "Keep the text and catalogue for the verdict, outside the prompt."
@@ -30,18 +34,27 @@
                 "Pattern library: " catalogue/default-library-root "\n"
                 "Already refused for this question: "
                 (if (seq refused-ids) (str/join ", " (sort refused-ids)) "none") "\n"
-                "Read only. Change nothing except your own note.\n"
-                "Choose one pattern for this hole. State what its THEN would build here.\n"
-                "Reply with exactly one fenced edn block containing one map. "
-                "Give :text-sha256 (hash of the bytes you read), :pattern-id (library ID), "
-                ":square, :cite and :statement (the proposed THEN, a string).\n"
-                "In :square give :if, :however, :because and :then as sets of facts. "
-                "This click has one fact. Use the same EDN value for it throughout. For every input fact in "
-                "IF, HOWEVER or BECAUSE, give one :cite map entry keyed by that fact, "
-                "with :start-byte and :end-byte in the mission's UTF-8 bytes "
-                "(zero-based, end exclusive). Cite only inputs, once per fact.\n"
-                "If none fits, report only :text-sha256 and :none-fits, "
-                "a string explaining the tension."))))
+                "Read only. Change nothing.\n\n"
+                "Read the mission. Look in the library for a pattern whose IF and HOWEVER are "
+                "things this mission's text says. Its THEN, read in this mission, is your "
+                "proposed statement of what filling the hole would mean. Another seat will judge both. "
+                "That no pattern fits is as good an answer as a pattern.\n"
+                "The pattern file must have exactly one each of IF, HOWEVER, BECAUSE and THEN. "
+                "Its ID is on its @flexiarg or @arg line.\n\n"
+                "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+                ":text-sha256 the hash of the bytes you read, a string\n"
+                ":pattern-id the pattern's ID, a string\n"
+                ":square a map of :if, :however, :because and :then, each a set of facts. "
+                "A fact is a short string you write, saying one thing about this mission. "
+                "Under :if, :however and :because put what the text says that answers to that "
+                "part of the pattern, and under :then what would be so once the hole is filled. "
+                ":however and :then need at least one fact each.\n"
+                ":cite a map from every fact in :if, :however and :because, and no other, to "
+                "{:start-byte n :end-byte m}, the passage that says it. Offsets count UTF-8 bytes "
+                "of the mission file from zero, end exclusive. Cut the bytes to check them.\n"
+                ":statement the proposed statement, a string\n"
+                "If no pattern fits, give only :text-sha256 and :none-fits, "
+                "a string that says what the tension in the mission is."))))
 
 (defn- read-one [text]
   (let [eof (Object.)
@@ -97,6 +110,14 @@
 (defn- pattern-for [request id]
   (some #(when (= id (:id %)) %) (get-in request [:catalogue :patterns])))
 
+(defn- fit-errors
+  "What the fitter owes, checked by the verdict's own reader before a judge
+   is asked. The judge's fields are absent here and are not reported."
+  [report]
+  (into #{} (filter #(#{:square :cite :statement} (second %)))
+        (first-fit/verdict-errors
+         [:typing {:fit (select-keys report [:square :cite :statement])}])))
+
 (defn read-fit
   "Keep the complete exchange. A report of no fit is a distinct outcome."
   [request reply]
@@ -110,7 +131,8 @@
       none? (if (and (string? (:none-fits report)) (not (str/blank? (:none-fits report))))
               (assoc checked :kind :none-fits :none-fits (:none-fits report))
               (assoc checked :refusal :unreadable))
-      (not (map? (:cite report))) (assoc checked :refusal :unreadable)
+      (seq (fit-errors report)) (assoc checked :refusal :malformed-fit
+                                       :fields (fit-errors report))
       :else
       (if-let [pattern (pattern-for request (:pattern-id report))]
         (assoc checked :kind :fit :pattern [(:id pattern) (:hash pattern)])
@@ -147,25 +169,30 @@
                :kind :judge :to seat-id :pattern (:pattern fit) :proposal (:report fit)
                :prompt
                (str (context request)
-                    "Read only. Change nothing except your own note. "
-                    "Write your reasons there and give its path as :receipt.\n"
+                    "Read only. Change nothing except one new note of your own under "
+                    "/home/joe/storage/" seat-id "/, holding your reasons.\n\n"
+                    "It is proposed that the pattern below fits this mission, and that its THEN, "
+                    "read here, gives the hole's statement. Judge the proposal against the mission's text.\n\n"
                     "Pattern " pattern-id "\n"
                     "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
                     "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)
-                    "\nFitted sets: " (pr-str square)
+                    "\n\nThe proposal. Facts about this mission under each part: " (pr-str square)
                     "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
                     (citations (:text request) cite)
                     "\nProposed statement: " statement "\n"
-                    "Answer both questions whatever your first answer is. Does the pattern fit? "
-                    "Is the statement adequate for this hole?\n"
-                    "For :joint, give three booleans. :tension — do IF and HOWEVER conflict here? "
-                    ":ground — does BECAUSE explain that tension? "
-                    ":result — does THEN follow here from those three parts?\n"
-                    "Reply with exactly one fenced edn block containing one map. "
-                    "Give :text-sha256 (hash of the bytes you read), "
-                    ":verdict (:fits, :does-not or :could-not-say), :joint "
-                    "(a map with :tension, :ground and :result), "
-                    ":adequacy (:adequate or :inadequate) and :receipt (your note path)."))))))
+                    "\nThere are two questions. Answer both, whatever the first answer is.\n"
+                    "1. Does the pattern fit? Do the cited passages say these facts, and are the "
+                    "facts what the pattern's IF, HOWEVER and BECAUSE speak of?\n"
+                    "2. Is the statement adequate: would work that does what it says fill this hole, "
+                    "and could someone else check that it had been done?\n\n"
+                    "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+                    ":text-sha256 the hash of the bytes you read, a string\n"
+                    ":verdict :fits, :does-not or :could-not-say (question 1)\n"
+                    ":joint a map of three booleans. :tension, is there a tension here between the "
+                    "facts under IF and those under HOWEVER? :ground, do the facts under BECAUSE "
+                    "explain that tension? :result, does THEN follow here from those three parts?\n"
+                    ":adequacy :adequate or :inadequate (question 2)\n"
+                    ":receipt the path of your note, a string"))))))
 
 (defn read-judgment
   "Require both answers and all three joint judgments, even for a non-fit."
@@ -188,7 +215,8 @@
         j (:exchange judgment)
         request (:request f)
         report (:report judgment)
-        record {:fit f :judge j}]
+        ;; The pattern's hash and texts are kept. The whole library is not.
+        record {:fit (update f :request dissoc :catalogue) :judge j}]
     (cond
       (:refusal fit) fit
       (:refusal judgment) judgment

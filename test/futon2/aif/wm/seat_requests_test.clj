@@ -41,25 +41,26 @@
           {:keys [verdict record]} (seats/typing-verdict accepted judgment)]
       (is (= (example/verdict answer) verdict))
       (is (= expected (fit/write example/mission [] verdict)))
-      (is (= {:fit {:request request :reply (:result fit-reply) :job-id "job-writer" :agent-id "writer"}
+      (is (= {:fit {:request (dissoc request :catalogue) :reply (:result fit-reply) :job-id "job-writer" :agent-id "writer"}
               :judge {:request judging :reply (:result reply) :job-id "job-reader" :agent-id "reader"}}
              record)))))
 
 (deftest prompts-give-the-work-without-the-fitter
   (is (= [:fit "writer" "initial"] ((juxt :kind :to :row-id) request)))
   (is (= [:judge "reader"] ((juxt :kind :to) judging)))
-  (doseq [phrase ["Mission a" "Read a" "hash" "initial" "untyped" "library" "past"
-                  ":text-sha256" ":pattern-id" ":square" ":cite" ":statement" ":none-fits" "one fact"]]
+  (doseq [phrase ["Mission a" "Read a" "hash" "initial" "Nothing has yet been written down" "library" "past"
+                  ":text-sha256" ":pattern-id" ":square" ":cite" ":statement" ":none-fits"]]
     (is (str/includes? (:prompt request) phrase) phrase))
   (is (not (str/includes? (:prompt request) "Not in the prompt.")))
   (doseq [phrase ["A press is needed." "Jobs clash." "Only one job can run at a time."
-                  "Arrange separate slots." "Press busy." example/statement "both questions"
+                  "Arrange separate slots." "Press busy." example/statement "Answer both"
                   ":tension" ":ground" ":result" ":adequacy" ":receipt" "path"]]
     (is (str/includes? (:prompt judging) phrase) phrase))
   (is (not (str/includes? (:prompt judging) "writer")))
   (doseq [prompt [(:prompt request) (:prompt judging)]]
     (is (str/includes? prompt "Read only"))
-    (is (str/includes? prompt "except your own note")))
+    (is (str/includes? prompt "Change nothing")))
+  (is (str/includes? (:prompt judging) "/home/joe/storage/reader/"))
   (let [row (assoc-in example/row [:hole :typing] {:kind :typed :statement "Current claim"})]
     (is (str/includes? (:prompt (seats/fit-request "a" example/text example/reading row
                                                    catalogue [] "writer")) "Current claim"))))
@@ -109,6 +110,21 @@
     (is (= :unreadable (:refusal (seats/read-fit request (job "writer" {:text-sha256 "hash"
                                                                          :none-fits ""})))))))
 
+(deftest malformed-fit-never-reaches-a-judge
+  (let [[fact other] (keys (:cite fit-report))
+        span (get-in fit-report [:cite fact])]
+    (doseq [[path bad] [[[:fit :cite fact] (update fit-report :cite dissoc fact)]
+                        [[:fit :cite "extra"] (assoc-in fit-report [:cite "extra"] span)]
+                        [[:fit :cite other] (assoc-in fit-report [:cite other] '(1 2 3))]
+                        [[:fit :square] (assoc fit-report :square "all")]
+                        [[:fit :square :then] (update fit-report :square dissoc :then)]
+                        [[:fit :statement] (assoc fit-report :statement nil)]]]
+      (let [result (seats/read-fit request (job "writer" bad))]
+        (is (= :malformed-fit (:refusal result)))
+        (is (contains? (:fields result) path) (pr-str path))
+        (is (every? #{:square :cite :statement} (map second (:fields result))))
+        (is (= {:refusal :no-fit} (seats/judge-request request result "reader")))))))
+
 (deftest every-joint-answer-is-required
   (doseq [key [:tension :ground :result]]
     (let [missing (update judge-report :joint dissoc key)
@@ -129,7 +145,9 @@
   (let [text "象 café"
         req (assoc request :text text)
         prompt (fn [start end]
-                 (let [report (assoc fit-report :cite {0 {:start-byte start :end-byte end}})
+                 (let [report (assoc fit-report
+                                       :square {:if #{0} :however #{0} :because #{0} :then #{2}}
+                                       :cite {0 {:start-byte start :end-byte end}})
                        answer (seats/read-fit req (job "writer" report))]
                    (:prompt (seats/judge-request req answer "reader"))))]
     (is (str/includes? (prompt 4 9) ": café\n"))
