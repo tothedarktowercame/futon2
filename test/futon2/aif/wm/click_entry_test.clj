@@ -591,19 +591,22 @@
     (doseq [part parts] (is (str/includes? page part) page))))
 
 (deftest a-click-without-a-move-says-so
-  ;; WholeClick.bounded's stop with no move made, on a mission with saved results.
-  (with-click {:adequacy :inadequate}
+  ;; Mathlib4 c4f17d0648. After WholeClick.Example.failedRun the next click
+  ;; chooses the same mission, stops before any move and leaves the store.
+  (with-run :recorded-mismatch
     (fn [{:keys [options calls]}]
-      (entry/click! options)
-      (let [before (saved options)
+      (let [first-ending (entry/click! (dissoc options :length))
+            file (io/file (saved-dir options) "a.edn")
+            bytes (vec (Files/readAllBytes (.toPath file)))
             asked (count (posts calls))]
-        (with-redefs [lifecycle/choose (constantly {:selected :stop})]
-          (let [ending (entry/click! options)]
-            (is (= [:stop 0] ((juxt :kind :moves) ending)))
-            (is (= before (saved options)))
+        (is (= [:stop 2 "a"] ((juxt :kind :moves :mission) first-ending)))
+        (dotimes [_ 2]
+          (let [ending (entry/click! (dissoc options :length))]
+            (is (= [:stop 0 "a"] ((juxt :kind :moves :mission) ending)))
+            (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
             (is (= asked (count (posts calls))))
-            (says? ending "Mission chosen: a" "already saved 1 result for this mission"
-                   "Chosen, no move made, stopped." "Nothing was saved for this mission")))))))
+            (says? ending "Mission chosen: a" "already saved 2 results for this mission"
+                   "Chosen again, no move made, stopped." "Nothing was saved for this mission")))))))
 
 (deftest the-ending-page-tells-each-result-apart
   (with-click {:adequacy :inadequate}

@@ -854,7 +854,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `LifecycleClick.refusedTyping` | `click-entry/click!` | `click-entry-test/rejected-fit-is-named-next-time`: one rejected entry, the row still untyped |
 | `WholeClick.Ending`, `WholeClick.bounded` | `click-entry/click!`: `:delivered`, `:stop`, `:planned-length`; every other ending is outside the Lean and says so or names the refusal | `click-entry-test/a-stop-is-the-return-to-the-operator`: stopped only with moves left; at the length the run ended there |
 | `WholeClick.Ending`, in words | `click-ending/page`, written as `ending.txt` beside `ending.edn`: the mission, each move's result from the trail entry it appended, the ending; it scores and decides nothing | `click-entry-test/a-click-without-a-move-says-so`, `the-ending-page-tells-each-result-apart`, `a-result-that-was-not-saved-is-not-called-saved` |
-| `LifecycleClick.run_failed_fill` | `click-entry/click!` | `click-entry-test/failed-fill-repeats-to-the-planned-length`: 1/10, 1/82, 1/6562 at lengths 2, 3 and 5 |
+| `WholeClick.Example.failedRun` (mathlib4 c4f17d0648) | `click-entry/click!` | `click-entry-test/failed-fill-stops-with-moves-left`: type, attempt, stop, belief 1/10. `a-click-without-a-move-says-so`: the next two clicks on the same store choose the mission again, make no move and leave its file's bytes unchanged |
 | `LifecycleTurn.HoleObservation`, the cost | `seat-requests/fill-verdict`, from measured tokens and two provisional limits | `click-entry-test/measured-level-boundaries`, `click-entry-test/unknown-cost-preserves-the-commit-without-a-verdict` |
 
 **Stated in the Lean, not yet carried:**

@@ -49,13 +49,15 @@
        (when-not saved? "\nThis result is not recorded as saved.")))
 
 (defn- ending-text
-  "One sentence per ending. Endings outside the Lean's three say so."
-  [{:keys [kind moves length action refusal reason why unknown commit branches step class message]}]
+  "One sentence per ending. Endings outside the Lean's three say so.
+   AGAIN? means an earlier click saved a result for this mission."
+  [again? {:keys [kind moves length action refusal reason why unknown commit branches step class message]}]
   (let [outside " This ending is not one of the Lean's."]
     (case kind
       :delivered "The mission is delivered: no hole in it needs more work."
       :stop (if (zero? moves)
-              "Chosen, no move made, stopped. The click judged that stopping was better than any work on this mission."
+              (str (if again? "Chosen again" "Chosen")
+                   ", no move made, stopped. The click judged that stopping was better than any work on this mission.")
               "Stopped. The click judged that stopping was better than any further work on this mission.")
       :planned-length (str "The click reached its planned length of " (counted length "move")
                            ". Its next choice would have been: " (action-text action) ".")
@@ -86,7 +88,7 @@
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
       (map-indexed #(move-text (inc %1) %2) moves)
-      [(str "How it ended: " (ending-text (assoc ending :moves made)))]
+      [(str "How it ended: " (ending-text (pos? earlier) (assoc ending :moves made)))]
       (cond
         (and (seq kept) (= (:mission before) (get-in (last kept) [:record :after :mission])))
         ["The answers above are saved with the mission. None of its holes changed."]
