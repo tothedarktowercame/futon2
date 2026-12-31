@@ -165,9 +165,9 @@
 
 (defn- outcome [answer limits]
   (let [{:keys [kind refusal record observation]} answer
-        artifact (get-in record [:judge :request :artifact])
-        work (when artifact
-               (assoc artifact :branches (get-in record [:work :branches])))]
+        exchange (:work record)
+        work (when-let [artifact (:artifact exchange)]
+               (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal} work)
       (:answer answer) {:verdict (:answer answer)}
@@ -254,14 +254,17 @@
 (defn- work!
   "WholeClick.drive, with the seats' answers as its replies. As WholeClick.bounded
    says, a run is stopped only with moves left. At the planned length it ends there,
-   whatever the next choice would be; that choice is kept in the last next.edn."
-  [dir phase input first-choice options limits]
+   whatever the next choice would be; that choice is kept in the last next.edn.
+   Count ties from the first decision through the last, including a choice
+   left untaken because the run reached its planned length."
+  [dir phase input first-choice options limits ties]
   (let [length (get-in limits [:length :value])
         finish (partial check-run! dir phase length first-choice)]
     (loop [input input choice first-choice n 0 ending {:moves 0 :jobs []}
            trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)}]
       (let [{:keys [action before row decision]} choice
             ending (assoc ending :action action)]
+        (when (seq (:tied decision)) (vswap! ties inc))
         (cond
           (lifecycle/delivered before)
           (finish (assoc trace :ending :delivered) (assoc ending :kind :delivered))
@@ -296,7 +299,7 @@
     (write-edn! dir "layer-1-check.edn" checked)
     checked))
 
-(defn- run-click! [dir phase {:keys [paths root] :as options}]
+(defn- run-click! [dir phase {:keys [paths root] :as options} ties]
   (let [saved-dir (io/file root "saved")
         previous (store/read-store saved-dir)]
     (if (:refusal previous)
@@ -325,7 +328,7 @@
              :action (:action decision)}
             :else
             (assoc (if (:valid? (check-choice! dir phase input decision))
-                     (work! dir phase input decision options limits)
+                     (work! dir phase input decision options limits ties)
                      {:kind :refused :refusal :invalid-layer-1-check})
                    :mission (get-in decision [:row :id]))))))))
 
@@ -338,9 +341,12 @@
     (if (or (= fitter judge) (= worker work-judge))
       {:kind :refused :refusal :same-seat}
       (let [dir (new-directory root)
-            phase (volatile! :read-store)]
+            phase (volatile! :read-store)
+            ties (volatile! 0)]
         (try
-          (let [ending (merge {:directory (str dir) :jobs [] :moves 0} (run-click! dir phase options))]
+          (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
+                              (run-click! dir phase options ties)
+                              {:ties @ties})]
             (vreset! phase :ending)
             (write-edn! dir "ending.edn" ending)
             (vreset! phase :ending-page)
@@ -348,7 +354,7 @@
             ending)
           (catch Throwable e
             (try
-              (write-edn! dir "ending.edn" {:kind :exception :step @phase :directory (str dir)
+              (write-edn! dir "ending.edn" {:kind :exception :step @phase :directory (str dir) :ties @ties
                                             :class (.getName (class e)) :message (ex-message e)})
               (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
               (catch Throwable secondary (.addSuppressed e secondary)))
