@@ -42,6 +42,15 @@ advance, tables written into mission files, the word "residual".
   code is built from it. If the Lean is unclear, the Lean is fixed first.
 - **This page specifies the build**: what each layer reads, where each thing lives,
   and the order of work. The Lean does not decide those and must not contradict them.
+- **The specification is of the whole click, not of parts.** One Lean statement says
+  what a click is: a function from the live inputs (mission files, benefit links,
+  Giraffe's ranking) to a record that contains the step taken. It is total: it has a
+  value for every live input. Every other Lean statement must be used by it; a
+  statement that takes its inputs as "supplied" with nothing in the Lean producing
+  them is unfinished specification, and is listed as such. The code has one entry
+  function that corresponds to it. (Added 2026-12-31 after Joe asked why a specified
+  system could fail to run: the Lean had specified each layer given its inputs, and
+  never the run.)
 - **A valid start is not refused.** A mission may be taken up at any phase; its start
   is whatever its records hold, which may be one paragraph. A mission with no typed
   hole yet is a mission whose next step is to type one.
@@ -134,11 +143,35 @@ Each step ends with what a live click would then do.
 2. **Build**: layers 2 and 3 follow that Lean; the table-in-file reader is removed.
    *Click: unchanged, but a read-only run goes through three layers.*
 3. (merged into 2)
+3a. **Lean, the whole click**: one total statement from live inputs to a record with a
+   step, composed of layer 1's run, the start and the first step, with an instance on
+   a real mission. *Click: unchanged.*
 4. **Wire** layer 1 to the click, with Joe's agreement. *Click: chooses a mission,
    plans, attempts one hole, writes three records that check.*
 5. **Move the old code out** of the source roots in one commit, with Joe's word.
 6. **Correspondence table** for the paper: claim, Lean statement, function, test.
    Layer 1's part exists.
+
+## 5a. Starting a mission (Joe, 2026-12-31)
+
+Joe: "benefit is all we're going to work with here from the very start"; a missing
+section or an empty specification is "not a reason to throw something out that's a
+reason to look at the system and say, oh, you missed the initialization step".
+
+The sentences the Lean for step 1 is written to:
+
+1. Layers 2 and 3 are given the mission layer 1 chose: its text and its benefit.
+2. Every open mission has a starting state. Where nothing is recorded for it, the
+   starting state is made at the start of the run: one untyped hole, which is the
+   benefit not yet realised.
+3. Where no benefit is named, the starting hole is "name the benefit".
+4. Any number the engine needs that is not recorded starts from the prior the Lean
+   states. It is never a missing input.
+5. Where the Hazel record for the mission does not exist, the run creates it.
+6. A mission linked to several benefits is handed down with all of them.
+7. The absence of an input never ends a run. A run ends by doing a step, by stopping
+   because stopping scores best, or with an error when a record fails its check. An
+   error is a defect to fix, not an answer.
 
 ## 6. Not decided (Joe's to settle; one at a time)
 
