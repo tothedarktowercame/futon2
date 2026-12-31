@@ -116,16 +116,31 @@
                   "Merge status was unknown when judged.")
                 " It has not been checked since.")))))
 
+(defn- open-returns
+  "Newest first. A mission delivered or returned again by a later click no
+   longer stands as this click returned it."
+  [clicks]
+  (->> clicks
+       (filter #(#{:returned :delivered} (get-in % [:ending :kind])))
+       (reduce (fn [[seen kept] {:keys [mission] :as click}]
+                 [(conj seen mission) (if (seen mission) kept (conj kept click))])
+               [#{} []])
+       second
+       (filter #(= :returned (get-in % [:ending :kind])))))
+
 (defn- decisions [clicks merge-status]
   (let [work (->> clicks (mapcat :work)
-                  (filter #(= :not-merged (status merge-status %)))
+                  (remove #(= :merged (status merge-status %)))
                   (reduce (fn [items item] (assoc items (select-keys item [:repo :commit]) item)) {})
                   vals (sort-by (juxt :repo :commit)))
-        returns (filter #(= :returned (get-in % [:ending :kind])) clicks)]
+        unknown (count (remove #(status merge-status %) work))
+        returns (open-returns clicks)]
     (str/join "\n"
               (concat ["Yours to decide"]
                       (when (seq work)
-                        (cons (str (ending/counted (count work) "delivered commit") " awaiting merge.")
+                        (cons (str (ending/counted (count work) "delivered commit") " awaiting merge."
+                                   (when (pos? unknown)
+                                     (str " For " unknown " of them it is not known whether it is merged.")))
                               (map #(work-text merge-status %) work)))
                       (for [{:keys [mission ending directory]} returns]
                         (str mission ". " (ending/return-text (:reasons ending)) "\nSee " directory "/ending.edn."))
@@ -159,17 +174,20 @@
                     (sort-by #(get-in % [:g :lo])))
         best (:g (first others))
         runners (filter #(= best (:g %)) others)
-        tied (:tied comparison)]
-    (when winner
-      (str "Chosen by " (steps/pattern-text (second (:alternative outcome))) ". "
+        tied (:tied comparison)
+        missions (distinct (map #(steps/mission names (first %)) (sort tied)))]
+    (if-not winner
+      (when (< 1 (count missions))
+        (str "Tied for first, so none was chosen: " (str/join ", " missions) "."))
+      (str "Patterns that chose it: " (steps/pattern-text (second (:alternative outcome))) ". "
            "Score " (steps/number-text (:g winner)) ". "
            (if best
              (str "Next: " (str/join ", " (distinct (map #(steps/mission names (second (:pair %))) runners)))
                   " at " (steps/number-text best) ". ")
              "No other mission was scored. ")
            "Stopping scored " (or (steps/number-text stop-g) "unknown") ". Lower is better."
-           (when (< 1 (count tied))
-             (str " Tied for first: " (str/join ", " (map #(steps/mission names (first %)) (sort tied))) "."))))))
+           (when (< 1 (count missions))
+             (str " Tied for first: " (str/join ", " missions) "."))))))
 
 (defn- quotation [statement n]
   (when (string? statement)
@@ -198,6 +216,21 @@
                   answer)
       nil)))
 
+(def ^:private cost-causes
+  "Why seat-jobs/token-cost has no number, for a reader."
+  {:no-usage "the seat reported no token count"
+   :no-session "the job named no session"
+   :unsupported-source "the seat's count is not of a kind this can read"
+   :list-unread "the list of jobs could not be read"
+   :missing-times "the job's times were missing"
+   :overlap "another job ran in the same session at the same time"
+   :no-earlier-job "the seat's job before it was not in the list"
+   :intervening-job "another job came between"
+   :earlier-no-usage "the seat's job before it reported no token count"
+   :earlier-source "the count of the job before it is not of a kind this can read"
+   :invalid-usage "the token count was incomplete"
+   :total-decreased "the seat's running total went down"})
+
 (defn- cost-reason [record role]
   (let [exchange (cond
                    (vector? role) (get (:judges record) (second role))
@@ -205,7 +238,7 @@
                    :else (get record role))
         cause (get-in exchange [:cost :unknown])]
     (cond
-      cause (steps/words cause)
+      cause (get cost-causes cause (steps/words cause))
       (nil? exchange) "no job was recorded"
       :else "the cause is not in the record")))
 
@@ -224,7 +257,7 @@
       (str "Tokens: " (if (seq amounts)
                         (str (when unknown? "at least ") (reduce + amounts))
                         "unknown")
-           (when (seq reasons) (str ". Unknown cost: " (str/join ", " reasons)))
+           (when (seq reasons) (str ". Part is unknown: " (str/join ", " reasons)))
            (when incomplete? ". A seat record is missing")
            "."))))
 

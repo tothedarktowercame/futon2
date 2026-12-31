@@ -152,7 +152,7 @@
     (is (= "No clicks were supplied for this briefing." (brief/page {:clicks []})))
     (is (str/includes? page "Tokens: at least 31985."))
     (is (str/includes? page "Tokens: at least 7993."))
-    (is (str/includes? page "Unknown cost: no usage"))
+    (is (str/includes? page "Part is unknown: the seat reported no token count"))
     (is (str/includes? page "1 delivered commit awaiting merge."))
     (let [work (get-in (first clicks) [:moves 2 :seats :record :work])
           key (mapv work [:artifact :branches])
@@ -201,6 +201,31 @@
     (is (not (str/includes? page "Next: a at ")))
     (is (str/includes? page "Lower is better."))))
 
+(deftest decisions-still-standing
+  ;; Pure input: the renderer's own rules on clicks the entry made.
+  (unmerged
+   (fn [artifact]
+     (let [returned (assoc (run-click {:value :recorded-mismatch :artifact artifact})
+                           :directory "/c/2026-12-31T01:00:00Z")
+           delivered (assoc (run-click {:value :passing-witness :artifact artifact})
+                            :directory "/c/2026-12-31T02:00:00Z")
+           alone (brief/page {:clicks [returned]})
+           after (brief/page {:clicks [returned delivered]})
+           unsure (brief/page {:clicks [(assoc-in delivered [:moves 2 :seats :record :work :merged] nil)]})]
+       (is (str/includes? alone "\na. The click returned the mission to you."))
+       (is (not (str/includes? after "\na. The click returned the mission to you."))
+           "a later delivery settles the earlier return")
+       (is (str/includes? unsure "For 1 of them it is not known whether it is merged."))))))
+
+(deftest a-tie-between-missions-is-named
+  (let [click (run-click {:length 1})
+        tie (-> click
+                (assoc-in [:decision :run :record :comparison :tied] #{[1 [0]] [2 [0]]})
+                (assoc-in [:decision :run :record :outcome] {:refusal [:draw]})
+                (assoc :moves [] :ending {:kind :no-mission}))
+        page (brief/page {:clicks [tie]})]
+    (is (str/includes? page "Tied for first, so none was chosen: a, b."))))
+
 (deftest page-keeps-words
   (let [statement (str/join " " (map #(str "word" %) (range 1 50)))
         click (run-click {:statement statement :gives [] :omitted [1]})
@@ -236,7 +261,7 @@
           (is (= [good bad] (mapv :directory (:clicks input))))
           (is (str/includes? page "Could not read decision.edn."))
           (is (str/includes? page "No decision is recorded."))
-          (is (str/includes? page (first (filter #(str/starts-with? % "Chosen by ") (str/split-lines single)))))
+          (is (str/includes? page (first (filter #(str/starts-with? % "Patterns that chose it: ") (str/split-lines single)))))
           (is (str/includes? page "2 clicks run. 1 hole got an accepted statement."))
           (is (str/includes? page "1 click got nowhere.")))))))
 
