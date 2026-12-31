@@ -551,7 +551,7 @@
           (is (= :typed (get-in mission [:mission :rows 0 :hole :typing :kind])))
           (let [last-state (:after (move-file ending 3 "record.edn"))]
             (is (= mission (if (= length 3) last-state
-                               (lifecycle/save-return last-state [["initial" [:not-better]]])))))
+                               (lifecycle/append-return last-state [["initial" [:not-better]]] true)))))
           (is (= #{"1" "2" "3"} (filenames (io/file (:directory ending) "moves")))))))))
 
 (deftest not-done-and-negative-fit-repeat
@@ -688,22 +688,27 @@
   (let [page (ending-page ending)]
     (doseq [part parts] (is (str/includes? page part) page))))
 
-(deftest a-click-without-a-move-says-so
-  ;; WholeClick.repeatedReturn. The identical return is saved only once.
+(deftest a-click-without-a-move-says-so-and-is-saved-each-time
+  ;; WholeClick.close at 82cecabe99. Every returning click adds an entry.
   (with-run :recorded-mismatch
     (fn [{:keys [options calls]}]
       (let [first-ending (entry/click! (assoc options :length 4))
             file (io/file (saved-dir options) "a.edn")
-            bytes (vec (Files/readAllBytes (.toPath file)))
+            trail #(get-in (saved options) ["a" :trail])
+            first-trail (trail)
+            reasons [["initial" [:not-better]]]
             asked (count (posts calls))]
         (is (= [:returned 3 "a"] ((juxt :kind :moves :mission) first-ending)))
-        (dotimes [_ 2]
-          (let [ending (entry/click! (dissoc options :length))]
+        (is (= [:returned reasons true] (peek first-trail)))
+        (doseq [n [1 2]]
+          (let [bytes (vec (Files/readAllBytes (.toPath file)))
+                ending (entry/click! (dissoc options :length))]
             (is (= [:returned 0 "a"] ((juxt :kind :moves :mission) ending)))
-            (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+            (is (not= bytes (vec (Files/readAllBytes (.toPath file)))))
+            (is (= (into first-trail (repeat n [:returned reasons false])) (trail)))
             (is (= asked (count (posts calls))))
             (is (= "a.edn" (:saved ending)))
-            (is (= {:status :unchanged :file "a.edn"} (read-edn ending "return.edn")))
+            (is (= {:status :written :file "a.edn"} (read-edn ending "return.edn")))
             (says? ending "Mission chosen: a" "already saved 3 results for this mission"
                    "The click returned the mission to you." "another attempt is judged not better than stopping")))))))
 
@@ -1126,7 +1131,7 @@
         (is (= 1/10 (lifecycle/prior after action)))
         (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
         (is (= [action :stop] (lifecycle/actions view after)))
-        (is (= (lifecycle/save-return after (:reasons result)) (get (saved options) "a")))
+        (is (= (lifecycle/append-return after (:reasons result) true) (get (saved options) "a")))
         (is (= 2 (count (posts calls))))))))
 
 (deftest wrong-assumptions-keep-the-judges-answer
@@ -1767,7 +1772,7 @@
                 reasons [["initial" [:operator]]]
                 before (:before (read-edn result "decision.edn"))]
             (is (= [:returned 0 reasons "a.edn"] ((juxt :kind :moves :reasons :saved) result)))
-            (is (= {"a" (lifecycle/save-return before reasons)} (saved options)))
+            (is (= {"a" (lifecycle/append-return before reasons false)} (saved options)))
             (is (= {"a" []} (:patterns (store/read-store (saved-dir options)))))
             (is (:valid? (read-edn result "run-check.edn")))
             (is (empty? @calls))
@@ -1876,7 +1881,7 @@
                 state (get (saved options) "a")]
             (is (= [:refused :returned :stale "a.edn"] ((juxt :kind :ended :refusal :file) result)))
             (is (= (:after (move-file result 3 "record.edn")) state))
-            (is (= (lifecycle/save-return state (:reasons result))
+            (is (= (lifecycle/append-return state (:reasons result) true)
                    (:unsaved (read-edn result "return.edn"))))
             (says? result ":stale" "another attempt is judged not better than stopping"
                    "This return is not recorded as saved.")
@@ -1907,7 +1912,7 @@
             reasons [["initial" [:not-better]]]]
         (is (= [:not-done report] (:verdict move)))
         (is (= [:not-done (assoc report :prior 1/2 :posterior 1/10)] (get-in state [:trail 2])))
-        (is (= [:returned reasons] (peek (:trail state))))
+        (is (= [:returned reasons true] (peek (:trail state))))
         (is (= [:returned 3 reasons] ((juxt :kind :moves :reasons) result)))
         (is (= [:typed (:statement report)]
                ((juxt :kind :statement) (get-in state [:mission :rows 0 :hole :typing]))))
@@ -2216,7 +2221,7 @@
               (says? result "The hole \"other\" is read again" "The hole \"initial\" keeps its accepted statement.")
               (is (not (str/includes? (ending-page result) (:content-sha256 old)))))))))))
 
-(deftest zero-move-return-publishes-the-refreshed-state-once
+(deftest each-zero-move-return-is-published-with-the-refreshed-state
   (with-click {}
     (fn [{:keys [options input] :as fixture}]
       (let [old ((:text input) "a")
@@ -2228,12 +2233,13 @@
             (let [result (entry/click! opts)
                   disk (#'disk/read-in-second-jvm (saved-dir opts))
                   after (get-in disk [:saved "a"])
-                  again (entry/click! opts)]
+                  again (entry/click! opts)
+                  entry [:returned [["initial" [:operator]]] false]]
               (is (= [:returned 0 [["initial" [:operator]]]] ((juxt :kind :moves :reasons) result)))
               (is (= hash (get-in after [:mission :rows 0 :hole :place :reading :content-sha256])))
-              (is (= [[:returned [["initial" [:operator]]]]] (:trail after)))
-              (is (= disk (store/read-store (saved-dir opts))))
-              (is (= :unchanged (:status (read-edn again "return.edn"))))
+              (is (= [entry] (:trail after)))
+              (is (= (assoc-in disk [:saved "a" :trail] [entry entry]) (store/read-store (saved-dir opts))))
+              (is (= :written (:status (read-edn again "return.edn"))))
               (is (not (contains? again :text-changed)))
               (is (empty? @calls))
               (is (:valid? (read-edn result "run-check.edn")))
