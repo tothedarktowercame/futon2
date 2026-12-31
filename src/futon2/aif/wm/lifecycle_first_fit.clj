@@ -112,8 +112,14 @@
         latest (some #(when (= key (asked %)) %) (reverse trail))]
     (not= :inadequate (get-in latest [:observation :verdict]))))
 
+(defn- cited-row-conditions [want-of held row]
+  (cond-> #{}
+    (filled? row) (conj :unfilled)
+    (not= :in-scope (:scope row)) (conj :in-scope)
+    (set/subset? (get want-of (get-in row [:hole :id]) #{}) held) (conj :goal-outstanding)))
+
 (defn- row-check
-  [{:keys [rows want-of]} held row-id]
+  [{:keys [rows]} row-id]
   (let [matching (filter #(= row-id (get-in % [:hole :id])) rows)
         row (first matching)
         typing (get-in row [:hole :typing :kind])]
@@ -123,23 +129,25 @@
        :failed (cond-> #{}
                  (not-every? #(= row %) matching) (conj :unique)
                  (not= :untyped typing) (conj :untyped)
-                 (filled? row) (conj :unfilled)
-                 (not= :in-scope (:scope row)) (conj :in-scope)
-                 (not (step/can-work? rows row)) (conj :work)
-                 (set/subset? (get want-of row-id #{}) held) (conj :goal-outstanding))})))
+                 (not (step/can-work? rows row)) (conj :work))})))
 
 (defn row-conditions
   "EligibleIndex.listed, unique, untyped and work, plus the row conditions
    of CitedFit. Work includes the non-operator resolver condition.
    These checks require no seat or catalogue entry."
   [mission row-id]
-  (row-check mission (facts mission) row-id))
+  (let [{:keys [row] :as result} (row-check mission row-id)]
+    (if row
+      (update result :failed set/union (cited-row-conditions (:want-of mission) (facts mission) row))
+      result)))
 
-(defn- cited-conditions
-  "Cited, CitedFit and JointFit. Check spans in bytes, not characters."
-  [text row {:keys [reading cite fitter judge verdict square joint]}]
+(defn cited-conditions
+  "Cited, CitedFit and JointFit. Check spans in bytes, not characters.
+   Typing adds EligibleIndex conditions. A split can cite a typed parent."
+  [mission held text row {:keys [reading cite fitter judge verdict square joint row-id]}]
   (let [length (alength (.getBytes ^String text StandardCharsets/UTF_8))]
-    (cond-> #{}
+    (cond-> (if row (cited-row-conditions (:want-of mission) held row) #{})
+      (and row (not= row-id (get-in row [:hole :id]))) (conj :row-id)
       (and row (not= reading (get-in row [:hole :place :reading]))) (conj :reading)
       (not-every? (fn [{:keys [start-byte end-byte]}]
                     (and (< start-byte end-byte) (<= end-byte length))) (vals cite)) (conj :citation)
@@ -173,9 +181,9 @@
 (defn- check-entry [mission text trail fit]
   (let [held (facts mission)
         then (get-in fit [:square :then])
-        {:keys [row failed] :as result} (row-check mission held (:row-id fit))]
+        {:keys [row failed] :as result} (row-check mission (:row-id fit))]
     (assoc result :failed
-           (cond-> (set/union failed (cited-conditions text row fit))
+           (cond-> (set/union failed (cited-conditions mission held text row fit))
              (set/subset? then held) (conj :outstanding)
              (not (distinct-then? mission (:row-id fit) then)) (conj :distinct)
              (not (open-question? fit trail)) (conj :fresh)))))

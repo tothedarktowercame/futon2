@@ -53,7 +53,7 @@
 (def retry (assoc accept 1 alt))
 (def none-answer [:none-fits {:tension "no matching tension" :fitter "author" :text-hash "hash"}])
 (def cited {:row "initial" :pattern ["name" "name-v1"] :text-hash "hash"})
-(def note (assoc cited :fitter "author" :judge "judge" :statement "proposal"
+(def note (assoc cited :reading (:text (first fixture/fixtures)) :fitter "author" :judge "judge" :statement "proposal"
                  :then #{:unit} :spans {:if #{} :however #{[:unit 0 14]} :because #{}}))
 (def fitted (assoc fresh :trail [[:fitted note :fits]]))
 
@@ -173,8 +173,9 @@
           two (click/click view (:saved one) proposal)
           three (click/click view (:saved two) passing)
           crumb (expected-typing input positive 9/10 {:kind :typed :statement "proposal"})
-          trail [[:fitted note :fits] crumb]]
-      (is (= (expected-state input link {:kind :untyped} 1/2 [[:fitted note :fits]]) (:saved one)))
+          saved-note (assoc note :reading (:text input))
+          trail [[:fitted saved-note :fits] crumb]]
+      (is (= (expected-state input link {:kind :untyped} 1/2 [[:fitted saved-note :fits]]) (:saved one)))
       (is (= (expected-state input link {:kind :typed :statement "proposal"} 1/2 trail) (:saved two)))
       (is (= (expected-state input link {:kind :filled :statement "proposal"} 9/10
                              (conj trail [:fill "proposal" pass 1/2 9/10])) (:saved three)))
@@ -225,6 +226,7 @@
     (is (= (:mission written) (:mission result)))
     (is (= (:breadcrumbs written) (click/judgments (:trail result))))
     (is (= [{:row "initial" :pattern ["name" "name-v1"] :text-hash "hash"
+             :reading {:source {:path "a" :sha256 "hash"} :content-sha256 "hash" :receipt "receipt"}
              :fitter "author" :judge "judge" :statement "proposal" :then #{:unit}
              :spans {:if #{} :however #{[:unit 0 14]} :because #{}}}]
            (mapv second (:trail fitted))))))
@@ -346,12 +348,14 @@
       (is (= [:fitted note :fits] (peek (:trail (click/apply view declined fitting fit-reply))))))))
 
 (deftest note-alias
-  ;; V-LEAN-76 finding 3. The old union was equal. Here moving the only
-  ;; citation from HOWEVER to IF changes the note and invalidates the fit.
+  ;; sameFacts and noteAlias. Moving the only citation from HOWEVER to IF
+  ;; changes the note and leaves the required HOWEVER empty.
   (let [changed (assoc p :square {:if #{:unit} :however #{} :because #{} :then #{:unit}})
         alternate (assoc accept 1 changed)
         rejected (click/apply view fitted typing alternate)]
     (is (not= note (click/note changed "proposal")))
+    (is (= #{:however} (:failed (fit/eligibility (:mission fresh) (:text view) []
+                                                (assoc changed :statement "proposal" :verdict :fits)))))
     (is (= {:if #{[:unit 0 14]} :however #{} :because #{}}
            (:spans (click/note changed "proposal"))))
     (is (= [:rejected typing :no-fit-in-hand
@@ -359,6 +363,109 @@
            (peek (:trail rejected))))
     (is (= (:mission fitted) (:mission rejected)))
     (is (= [:type-hole "initial" ["name" "name-v1"]] (:selected (click/choose view rejected))))))
+
+(deftest same-eligibility
+  ;; sameEligibility assumes the same JointFit result. A changed receipt
+  ;; leaves the content hash fixed but changes the full reading.
+  (let [row (get-in fresh [:mission :rows 0])
+        held (assoc-in fresh [:mission :stated] #{:unit})
+        other (assoc-in fresh [:mission :rows 0 :hole :id] "other")
+        new-reading (assoc-in fresh [:mission :rows 0 :hole :place :reading :receipt] "new receipt")
+        bad-span (assoc-in p [:cite :unit :end-byte] 15)]
+    (doseq [[saved pattern failures] [[fresh p #{}] [other p #{:listed}]
+                                      [new-reading p #{:reading}] [fresh bad-span #{:citation}]
+                                      [held p #{:outstanding :goal-outstanding}]]]
+      (let [current (get-in saved [:mission :rows 0])
+            rebuilt (click/rebuild (click/note pattern "proposal") current)
+            eligible (fn [value] (fit/eligibility (:mission saved) (:text view) []
+                                                  (assoc value :statement "proposal" :verdict :fits)))]
+        (is (= pattern rebuilt))
+        (is (= (eligible pattern) (eligible rebuilt)))
+        (is (= failures (:failed (eligible rebuilt))))))
+    (let [changed (assoc new-reading :trail (:trail fitted))]
+      (is (= (click/rebuild note row) (click/rebuild note (get-in changed [:mission :rows 0]))))
+      (is (= [[:fitted note :fits]] (:trail changed)))
+      (is (= [] (click/fits-in-hand view changed (get-in changed [:mission :rows 0]))))
+      (is (= [fitting :stop] (click/actions view changed))))))
+
+(deftest separate-judges
+  ;; separateJudges. The fit survives an EDN round trip before the second
+  ;; click. Only the typing breadcrumb names the statement reviewer.
+  (let [first-click (click/click view fresh fit-reply)
+        saved (edn/read-string (pr-str (:saved first-click)))
+        reviewer (assoc p :judge "reviewer")
+        answer [:typing reviewer "proposal" "receipt" :adequate]
+        result (click/click view saved answer)
+        observation (-> positive (assoc-in [:evidence :judge] "reviewer")
+                        (assoc-in [:evidence :evidence] [:external-judgment "receipt"]))
+        crumb (expected-typing (first fixture/fixtures) observation 9/10
+                               {:kind :typed :statement "proposal"})]
+    (is (= fitted saved))
+    (is (click/held-fit? view saved "initial" reviewer "proposal"))
+    (is (= typing (get-in result [:decision :selected])))
+    (is (= [[:fitted note :fits] crumb] (get-in result [:saved :trail])))
+    (is (= "judge" (get-in result [:saved :trail 0 1 :judge])))
+    (is (= "reviewer" (get-in result [:saved :trail 1 1 :observation :evidence :judge])))
+    (is (= :typed (get-in result [:saved :mission :rows 0 :hole :typing :kind])))
+    (is (:valid? (click/check view saved answer result)))))
+
+(deftest typing-conditions
+  ;; selfJudged, emptyJudge and predicateMatters. A key may be offered
+  ;; while the supplied judgment or its square fails eligibility.
+  (let [false-tension (assoc-in p [:joint :tension] false)]
+    (is (= note (click/note false-tension "proposal")))
+    (is (= #{:tension} (:failed (fit/eligibility (:mission fresh) (:text view) []
+                                               (assoc false-tension :statement "proposal" :verdict :fits)))))
+    (is (= [typing :stop] (click/actions view fitted)))
+    (doseq [[pattern statement] [[(assoc p :judge "author") "proposal"]
+                                 [(assoc p :judge "") "proposal"]
+                                 [false-tension "proposal"]
+                                 [(assoc p :fitter "another") "proposal"]
+                                 [p "other statement"]
+                                 [(assoc-in p [:reading :receipt] "different") "proposal"]
+                                 [(assoc-in p [:cite :unit :end-byte] 13) "proposal"]]]
+      (let [answer [:typing pattern statement "receipt" :adequate]
+            after (:saved (click/click view fitted answer))]
+        (is (= (:mission fitted) (:mission after)))
+        (is (= [[:fitted note :fits]
+                [:rejected typing :no-fit-in-hand
+                 [:typing cited statement (:fitter pattern) (:judge pattern) "receipt" :adequate]]]
+               (:trail after)))))))
+
+(deftest invalid-fit-judge
+  ;; Build rule stricter than c409f86ef3. A bad seat pair never consumes
+  ;; the question, even for a negative judgment.
+  (doseq [[fitter judge] [["author" "author"] ["author" ""] ["" "judge"]]
+          verdict [:fits :does-not]]
+    (let [bad (assoc p :fitter fitter :judge judge)
+          bad-note (assoc note :fitter fitter :judge judge)
+          answer [:fit [[bad "proposal" verdict]]]
+          rejected (:saved (click/click view fresh answer))
+          corrected (:saved (click/click view rejected fit-reply))
+          typed (:saved (click/click view corrected accept))]
+      (is (= [[:rejected fitting :invalid-judge [:fit bad-note verdict]]] (:trail rejected)))
+      (is (= [] (click/answered "initial" "hash" rejected) (click/refused "initial" "hash" rejected)))
+      (is (click/askable? view rejected "initial" p))
+      (is (= [:fitted note :fits] (peek (:trail corrected))))
+      (is (= :typed (get-in typed [:mission :rows 0 :hole :typing :kind])))
+      (is (= :refused-before (get-in (click/apply view fitted fitting answer) [:trail 1 2])))
+      (is (= :outside-library (get-in (click/apply (assoc view :library []) fresh fitting answer)
+                                      [:trail 0 2])))
+      (is (= :wrong-row (get-in (click/apply view fresh [:fit-row "other"] answer) [:trail 0 2]))))))
+
+(deftest bad-note-in-trail
+  ;; A pre-existing bad fit cannot authorize typing by a different judge.
+  (doseq [judge ["author" ""]]
+    (let [saved (assoc-in fitted [:trail 0 1 :judge] judge)
+          reviewer (assoc p :judge "reviewer")
+          result (click/apply view saved typing (assoc accept 1 reviewer))]
+      (is (= [] (click/fits-in-hand view saved (get-in saved [:mission :rows 0]))))
+      (is (= [fitting :stop] (click/actions view saved)))
+      (is (not (click/held-fit? view saved "initial" reviewer "proposal")))
+      (is (= (:mission saved) (:mission result)))
+      (is (= [:rejected typing :no-fit-in-hand
+              [:typing cited "proposal" "author" "reviewer" "adequacy-review" :adequate]]
+             (peek (:trail result)))))))
 
 (deftest invalid-carriers
   (doseq [answer [[:typing {}] [:typing p "q" "receipt" :unknown]

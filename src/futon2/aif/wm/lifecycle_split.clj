@@ -1,15 +1,20 @@
 (ns futon2.aif.wm.lifecycle-split
   "LifecycleSplit. A Ledger is {:saved SavedOn :splits [Entry ...]}.
-   A Proposal holds :parent, :proposer, :assembly, :review and :parts.
+   A Proposal holds :parent, :proposer, :assembly, :review, :parts, :text and :fit.
+   The cited pattern is checked against the parent and supplied text. Its
+   library membership, whether IF is held and the text hash are unchecked.
    The assembly review and each part vote are optional typing observations.
-   Only Part.feasibility updates a share. A split can still be accepted
-   with a negative feasibility reading if the product rises. The records
+   Only Part.feasibility enters the rise test. A built part installs as
+   filled with a further belief update. The same observation may be used
+   twice, and an open sibling may still lose to stop. Every part must pass its
+   feasibility reading, even if a mixed product rises. The records
    cannot prove who judged them or what the judge saw. Work keeps the
    parts. The nested reading is a view only. Never save it or give it
    to the click. An open parent in the view is not an action."
   (:require [clojure.set :as set]
             [futon2.aif.wm.lifecycle-click :as click]
-            [futon2.aif.wm.lifecycle-first-step :as step]))
+            [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-first-fit :as fit]))
 
 (defn- rational-value? [x]
   (or (integer? x) (ratio? x)))
@@ -48,7 +53,7 @@
 (defn- vote?
   "Part.vote. Check the TypingObservation carrier, including the same
    HoleObservation as a fill. A pattern pair is well-formed but voteOK
-   requires its absence."
+   checks the expected pair for the assembly and nil for a part."
   [{:keys [proposal verdict pattern evidence] :as vote}]
   (and (map? vote)
        (= #{:proposal :verdict :pattern :evidence} (set (keys vote)))
@@ -58,18 +63,24 @@
        (click/verdict? [:fill proposal evidence])))
 
 (defn- part? [{:keys [id statement resolver goal share] :as part}]
-  (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility} (set (keys part)))
+  (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility :built} (set (keys part)))
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
        (or (nil? (:vote part)) (vote? (:vote part)))
-       (or (nil? (:feasibility part)) (click/verdict? [:fill statement (:feasibility part)]))))
+       (or (nil? (:feasibility part)) (click/verdict? [:fill statement (:feasibility part)]))
+       (let [built (:built part)]
+         (or (nil? built)
+             (and (vector? built) (= 2 (count built))
+                  (click/verdict? (into [:fill] built)))))))
 
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
    The assembly review has the vote shape. Feasibility uses the fill carrier."
-  [{:keys [parent proposer assembly review parts] :as p}]
-  (and (map? p) (= #{:parent :proposer :assembly :review :parts} (set (keys p)))
-       (row? parent) (string? proposer) (string? assembly)
+  [{:keys [parent proposer assembly review parts text fit] :as p}]
+  (and (map? p) (= #{:parent :proposer :assembly :review :parts :text :fit} (set (keys p)))
+       (row? parent) (string? proposer) (string? assembly) (string? text)
+       (or (nil? fit) (and (vector? fit) (= 2 (count fit))
+                           (click/verdict? [:fit [[(first fit) assembly (second fit)]]])))
        (or (nil? review) (vote? review))
        (sequential? parts) (every? part? parts)))
 
@@ -210,7 +221,7 @@
 
 (defn- vote-failures
   "LifecycleSplit.voteOK and approved, for both assembly and part text."
-  [proposer id text {:keys [proposal verdict pattern evidence] :as vote}]
+  [proposer id text expected-pattern {:keys [proposal verdict pattern evidence] :as vote}]
   (if (nil? vote)
     #{:missing}
     (cond-> (observed-by proposer id evidence)
@@ -218,16 +229,17 @@
       (not= text proposal) (conj :statement)
       (not= (:value evidence) (if (= :adequate verdict) :passing-witness :recorded-mismatch))
       (conj :value)
-      (some? pattern) (conj :pattern))))
+      (not= expected-pattern pattern) (conj :pattern))))
 
 (defn- feasibility-failures
   "LifecycleSplit.approved. Match the part vote's judge and revision.
-   The reading's value enters accepts through the product alone."
+   A mismatch refuses the split independently of the product."
   [proposer {:keys [id vote feasibility]}]
   (if (nil? feasibility)
     #{:missing}
     (let [evidence (:evidence vote)]
       (cond-> (observed-by proposer id feasibility)
+        (not= :passing-witness (:value feasibility)) (conj :value)
         (and vote (not= (:judge evidence) (:judge feasibility))) (conj :same-judge)
         (and vote (not= (:artifact-revision evidence) (:artifact-revision feasibility)))
         (conj :same-revision)))))
@@ -240,9 +252,9 @@
 
 (defn- approval-failures
   "LifecycleSplit.approved. Keep assembly, vote and feasibility failures separate."
-  [{:keys [review proposer parent assembly parts]}]
-  (let [review-errors (vote-failures proposer (row-id parent) assembly review)
-        votes (failures-by-part parts #(vote-failures proposer (:id %) (:statement %) (:vote %)))
+  [{:keys [review proposer parent assembly parts fit]}]
+  (let [review-errors (vote-failures proposer (row-id parent) assembly (:pattern (first fit)) review)
+        votes (failures-by-part parts #(vote-failures proposer (:id %) (:statement %) nil (:vote %)))
         feasibility (failures-by-part parts #(feasibility-failures proposer %))]
     {:review review-errors :votes votes :feasibility feasibility
      :approval (cond-> #{}
@@ -256,6 +268,35 @@
   (empty? (:approval (approval-failures p))))
 
 (defn- unique? [xs] (= (count xs) (count (set xs))))
+
+(defn- fitted-failures
+  "LifecycleSplit.Fitted. A refused proposal may reuse the same fit.
+   THEN must cover outstanding wants and be covered by the parts."
+  [saved {:keys [parent text proposer parts fit]}]
+  (if-not fit
+    #{:missing}
+    (let [[pattern verdict] fit
+          mission (:mission saved)
+          held (fit/facts mission)
+          then (get-in pattern [:square :then])
+          wanted (goal saved (row-id parent))
+          covered (reduce set/union #{} (map :goal parts))]
+      (cond-> (fit/cited-conditions mission held text parent (assoc pattern :verdict verdict))
+        (not= proposer (:fitter pattern)) (conj :proposer)
+        (not (set/subset? then covered)) (conj :then-covered)
+        (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered)))))
+
+(defn- built-failures
+  "LifecycleSplit.BuiltOK. The builder need not be the proposer."
+  [{:keys [id statement resolver built]}]
+  (let [[q observation] built]
+    (cond-> #{}
+      (and built (= :operator (:kind resolver))) (conj :resolver)
+      (and built (not= q statement)) (conj :statement)
+      (and built (not= id (:hole-id observation))) (conj :hole-id)
+      (and built (not (step/independent? observation))) (conj :independent)
+      (and built (not= (:instrument step/provisional) (:instrument observation))) (conj :instrument)
+      (and built (not= :passing-witness (:value observation))) (conj :value))))
 
 (defn eligibility
   "LifecycleSplit.Valid, allocation and approved. Part, vote and feasibility
@@ -274,6 +315,8 @@
                            (goal original old-id)))
           operator? (= :operator (get-in parent [:hole :resolver :kind]))
           details (failures-by-part parts #(part-failures reserved current ancestors operator? %))
+          fitted (fitted-failures saved p)
+          built (failures-by-part parts built-failures)
           checks (approval-failures p)
           approval (:approval checks)
           failed (cond-> approval
@@ -288,9 +331,11 @@
                    (not (unique? (map :id parts))) (conj :ids)
                    (not (unique? (map :goal parts))) (conj :distinct)
                    (seq details) (conj :parts)
+                   (seq fitted) (conj :fitted)
+                   (seq built) (conj :built)
                    (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
                    (conj :covers))]
-      (assoc checks :failed failed :parts details))))
+      (assoc checks :failed failed :parts details :fitted fitted :built built))))
 
 (defn accepts?
   "LifecycleSplit.accepts and rise. Equality at either endpoint is insufficient."
@@ -298,11 +343,14 @@
   (and (= #{} (:failed (eligibility ledger p))) (< (before p) (after p))))
 
 (defn child
-  "LifecycleSplit.child. The inherited place is the parent's own."
-  [p {:keys [id resolver statement] :as part}]
-  {:hole {:id id :place (get-in p [:parent :hole :place]) :resolver resolver
-          :typing {:kind :typed :statement statement}}
-   :scope :in-scope :needs [] :belief (posterior part)})
+  "LifecycleSplit.child and builtFacts. A built part gets a second update
+   on installation. The entry and rise retain only the feasibility posterior."
+  [p {:keys [id resolver statement built] :as part}]
+  (let [belief (posterior part)]
+    {:hole {:id id :place (get-in p [:parent :hole :place]) :resolver resolver
+            :typing {:kind (if built :filled :typed) :statement statement}}
+     :scope :in-scope :needs []
+     :belief (if built (click/update belief (:value (second built))) belief)}))
 
 (defn- install
   "LifecycleSplit.install, install_unique, replace and goals. Keep the parent goal and every
