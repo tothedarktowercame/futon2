@@ -36,13 +36,14 @@
   (get-in proposal [:parent :hole :id]))
 
 (defn shares-match?
-  "Compare the product with the bounded parent prior specified for C32."
+  "SituatedSplitRow.sharesMatch. Compare the product with the saved
+   belief itself, so one outside [0,1] matches no proposal."
   [saved proposal]
   (let [parts (:parts proposal)]
     (and (seq parts)
          (every? #(<= 0 (:share %) 1) parts)
          (= (split/before proposal)
-            (plan/bound (click/prior saved [:attempt-fill (parent proposal)]))))))
+            (click/prior saved [:attempt-fill (parent proposal)])))))
 
 (defn- accepted [proposal]
   (let [units (reduce (fn [units part]

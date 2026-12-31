@@ -186,6 +186,9 @@
     (is (= 4 (reduce + (get-in model [:E :weights]))))
     (is (not (split/shares-match? start-save (assoc named :parts []))))
     (is (not (split/shares-match? start-save (proposal 2 1/4))))
+    ;; The saved belief is compared unclamped. 2 is not the product 1.
+    (is (not (split/shares-match? (assoc-in start-save [:mission :rows 0 :belief] 2)
+                                  (proposal 1 1))))
     (is (not (split/shares-match? start-save (proposal -1 -1/2))))))
 
 (deftest full-and-small
