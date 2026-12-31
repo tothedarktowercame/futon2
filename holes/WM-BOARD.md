@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-20:24 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+20:23 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -86,7 +86,7 @@ delivered with one not done, when a pattern covers only some and the judge says
 "adequate". Ruled: the list decides, and the row stays open and is offered a split.
 (5) The needs repair is verified (V-LEAN-91); the needs rule is released.
 
-**Found since (20:24 UTC), as reported by claude-77 and claude-79.** (1) After the list
+**Found since (20:23 UTC), as reported by claude-77 and claude-79.** (1) After the list
 rule (item 56) the plan could still choose a typing that can only be refused, spending a
 move and a judge call. Ruled: the plan counts such a typing as refused, and the row may be
 offered a split at once. (2) A live click that writes a pattern would put a file into
@@ -108,7 +108,7 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
-**Recount at 20:24 UTC 2026-12-31, from each coordinator's own UNITS LEFT line of 20:18 to 20:19 UTC (their
+**Recount at 20:23 UTC 2026-12-31, from each coordinator's own UNITS LEFT line of 20:18 to 20:19 UTC (their
 estimates, not checked by me).** This replaces the totals of the older table below, whose
 rows are kept for what each line is for.
 
