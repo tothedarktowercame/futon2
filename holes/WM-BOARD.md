@@ -10,7 +10,7 @@ polish what need not be.
 
 ## 1. Today: the first usable click
 
-**Changed 15:07 UTC (Joe): a click works its chosen mission end to end.** "Why not just
+**Changed 15:05 UTC (Joe): a click works its chosen mission end to end.** "Why not just
 select it and work it end to end if we're capable of doing that?" The mission is chosen
 once; the click then keeps working that mission (type, attempt, judge, and again) until it
 is delivered, returned to the operator, stopped, or the run's planned length is reached.
