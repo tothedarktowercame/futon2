@@ -83,7 +83,7 @@ advance, tables written into mission files, the word "residual".
 | A whole click on a mission: choose, act on the verdict, save, resume; fill | Stated, verified (`LifecycleClick`) | Built | Six live missions, verdicts supplied by the script and not judged: each types then fills |
 | Splitting, typing more than once, fuel (section 5c) | Not stated | Not built | Not yet |
 | The whole click as one function, from the field to the saved state | Stated, verified (`WholeClick`) | Not built | Not yet |
-| A mission with every hole filled is not chosen again | Stated (`WholeClickDelivered`), being verified: proved in general; on the example the third click takes up the next mission | Not built | Not yet |
+| A mission with every hole filled is not chosen again | Stated, verified (`WholeClickDelivered`): proved in general; on the example the third click takes up the next mission | Not built | Not yet |
 | The click connected to all of this | — | Not built | A live click refuses at layer 1 |
 
 Known gap to settle before the click is connected: after a typing proposal is rejected
@@ -234,13 +234,13 @@ shown working on an example (rule in section 3).
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
 | A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Done (Lean verified; Clojure merged `e9e8b374f`) | |
 | A5 | Whole click as one function from the field, with a store of saved states | 3 | Lean done and verified (`WholeClick`, `c69b562472`); Clojure in hand (packet 18) | Its inputs are listed in section 4b |
-| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean written (`WholeClickDelivered`, `60dac860f6`), being verified; Clojure after packet 18 | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
+| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure after packet 18 | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Lean for the start done; Lean for layer 1 being written (`WholeClickUnnamed`) | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
 | A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Not started | Server makes it before the field is read |
 | A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
-| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Not started | Names in the store with no file are not missions |
+| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean being written (`WholeClickTotal`) | Names in the store with no file are not missions |
 | A14 | Slow motion: a click can be run one step at a time, and at each step the machine says which layer and which part of the active inference it is in (belief, observation, preference, policies, G, choice, update), with the values | Joe 12-31, below | Not started | Each step is a record the build already writes; the slow-motion view prints them in order and waits |
 | A12 | Move the old code out of the source roots, one commit | CLAUDE.md | Not started | After A11 runs once |
 
