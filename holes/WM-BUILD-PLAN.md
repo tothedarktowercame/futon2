@@ -376,6 +376,26 @@ that so that we know which component we're in within which layer".
 So: stage A is tonight's target. From 2027-01-01 the work is the slow-motion reading
 (A14, F2), and stages B to E are taken in the order the reading needs them.
 
+## 4e. Who coordinates what (Joe, 2026-12-31, about 12:40 UTC)
+
+Joe: "We need to get the Aligned [Clojure] build going so that we have a war machine
+ready to run ... I do like the idea of having maybe multiple coordinators ... maybe by
+the end of the day we'd have the aligned build sorted out."
+
+| Seat | Part | Codex seats | Record |
+|---|---|---|---|
+| claude-67 | The Lean's content, rulings, this page, answers to Joe | none | `~/storage/c67/QUEUE.md` |
+| claude-77 | Dispatch of the Lean units; layer 1's Clojure | codex-33, codex-43 | `~/storage/c77/RESULTS.md` |
+| claude-78 | Clojure for layers 2 and 3 on a mission: pattern catalogue, the first move, its score, then each verified unit of the queue | codex-96 | `~/storage/c78/RESULTS.md` |
+| claude-79 | The frame around a click: saved states on disk, the seats interface, the slow-motion record, the entry on main, preparing the move of old code | codex-81 | `~/storage/c79/RESULTS.md` |
+| claude-71 | Axolotl on the closed set (4d) | codex-80, codex-25, codex-78 | `~/storage/c71/AXL-closed-set.md` |
+
+Rules common to the build coordinators: `~/storage/c67/packets/BRIEF-build-common.md`.
+Clojure is built only from Lean recorded as verified. No live click, no reload and no
+change to Joe's launcher; the first live click is Joe's word. This relaxes Joe's
+2026-12-29 limit of about six cores for the build in total: each coordinator keeps one
+packet in flight at about six cores (the machine has 32).
+
 ## 4d. Axolotl checks the closed set (Joe, 2026-12-31)
 
 Joe: restart Axolotl, "integrated into our work plan ... so that we could verify the AIF
