@@ -88,8 +88,11 @@
         quiet (scored (choice/bounded-run m args))
         observed (scored (choice/bounded-run m (assoc args :observations {"a" [true]})))]
     (is (= [1 2] (mapv :pick (:rows quiet))))
-    (is (= [3/5 1] (mapv :q (:rows quiet))))
-    (is (= [5/7 1] (mapv :q (:rows observed))))
+    ;; WholeClickUnnamed.prior supplies b's score without a benefit link.
+    (is (= [3/5 3/5] (mapv :q (:rows quiet))))
+    (is (= [5/7 3/5] (mapv :q (:rows observed))))
+    (is (= [:prior :prior] (mapv #(get-in % [:reading :origin]) (:rows quiet))))
+    (is (nil? (get-in quiet [:rows 1 :link])))
     (encloses (get-in quiet [:rows 0 :g]) 77374538524087/100000000000000)
     (encloses (get-in quiet [:rows 1 :g]) 178688192726104/100000000000000)
     (encloses (get-in observed [:rows 0 :g]) 57444228963077/100000000000000)
