@@ -57,15 +57,15 @@
                      (get reasons verdict (pr-str verdict)) "."))
     "No result is recorded."))
 
-(defn- tie-text [{:keys [tied selected]}]
+(defn- tie-text [when-chosen {:keys [tied actions]}]
   (when (seq tied)
     (let [label (fn [action]
                   (if (and (vector? action) (= :type-hole (first action)))
                     (first (nth action 2))
-                    (action-text action)))]
-      (str "The next choice was a tie between "
-           (str/join ", " (cons (label selected) (sort (map label (disj tied selected)))))
-           ". The first in order was taken: " (label selected) "."))))
+                    (action-text action)))
+          listed (filter tied (map :action actions))]
+      (str "The " when-chosen " choice was tied, taken in listed order: "
+           (str/join ", " (map label listed)) "."))))
 
 (defn- branch-text [branches]
   (cond
@@ -103,7 +103,7 @@
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) ".\n"
          (str/join "\n" (map entry-text entries))
-         (when-let [tie (tie-text next-choice)] (str "\n" tie))
+         (when-let [tie (tie-text "next" next-choice)] (str "\n" tie))
          (when artifact
            (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) ".\n"
                 (location-text artifact)))
@@ -149,6 +149,8 @@
       [(if mission (str "Mission chosen: " mission) "No mission is recorded for this click.")]
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
+      (when-let [tie (tie-text "first" (:initial-choice ending))]
+        [tie])
       (map-indexed #(move-text (inc %1) %2) moves)
       [(str "How it ended: " (ending-text (pos? earlier) (assoc ending :moves made :recorded-moves moves)))]
       (cond
@@ -179,6 +181,7 @@
                                                       (merge artifact (select-keys work [:branches :changed :closed-set :merged]))))}))
                     found)))
         decision (read-edn (io/file dir "decision.edn"))]
-    (page (merge (when-let [id (get-in decision [:row :id])] {:mission id})
+    (page (merge {:initial-choice (:decision decision)}
+                 (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn")))
           (:before decision) moves)))

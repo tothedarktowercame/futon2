@@ -173,6 +173,7 @@
            (is (= 2 @runs))
            (is (:valid? (read-edn ending "layer-1-check.edn")))
            (is (= [[(:paths options) {"e" other}]] @reads))
+           (is (= 0 (:ties ending)))
            (is (= [:delivered 3 "a.edn"] ((juxt :kind :moves :saved) ending)))
            (is (= ending (read-edn ending "ending.edn")))
            (is (= {:valid? true :failures #{}} (read-edn ending "run-check.edn")))
@@ -358,7 +359,7 @@
         (with-redefs [catalogue/read-library (fn [_] (throw failure))]
           (is (identical? failure (try (entry/click! options) (catch Exception e e))))
           (let [dir (first (.listFiles (io/file (:root options) "clicks")))]
-            (is (= {:kind :exception :step :catalogue :directory (str dir)
+            (is (= {:kind :exception :step :catalogue :directory (str dir) :ties 0
                     :class "clojure.lang.ExceptionInfo" :message "read failed"}
                    (read-edn {:directory dir} "ending.edn")))
             (is (empty? @calls))))))))
@@ -711,8 +712,36 @@
         (is (= #{[:type-hole "initial" ["press" "press-v1"]]
                  [:type-hole "initial" ["other" "other-v1"]]} (:tied choice)))
         (is (= [:type-hole "initial" ["press" "press-v1"]] (:selected choice)))
-        (says? ending "The next choice was a tie between press, other."
-               "The first in order was taken: press.")))))
+        (is (= :planned-length (:kind ending)))
+        (is (= 1 (:ties ending) (:ties (read-edn ending "ending.edn"))))
+        (says? ending "The next choice was tied, taken in listed order: press, other.")))))
+
+(deftest the-first-choice-counts-on-resume
+  (with-click {:votes [:fits :fits]}
+    (fn [{:keys [options]}]
+      (entry/click! options)
+      (let [ending (entry/click! options)
+            first-choice (:decision (read-edn ending "decision.edn"))]
+        (is (= 2 (count (:tied first-choice))))
+        (is (= 1 (:ties ending) (:ties (read-edn ending "ending.edn"))))
+        (says? ending "The first choice was tied, taken in listed order: press, other.")))))
+
+(deftest interruption-after-a-tied-choice-keeps-the-count
+  (with-click {:votes [:fits :fits]}
+    (fn [{:keys [options]}]
+      (with-redefs [jobs/adequacy! (fn [& _] (throw (Error. "interrupted")))]
+        (is (thrown? Error (entry/click! (assoc options :length 2)))))
+      (let [dir (first (.listFiles (io/file (:root options) "clicks")))
+            result (read-edn {:directory dir} "ending.edn")]
+        (is (= [:exception 1] ((juxt :kind :ties) result)))))))
+
+(deftest tie-uses-the-listed-order
+  (let [actions (mapv #(vector :type-hole "initial" [% "v1"]) ["z" "b" "a"])
+        choice {:actions (mapv #(hash-map :action %) actions)
+                :selected (first actions) :tied (set actions)}
+        page (ending/page {:kind :planned-length :length 0 :action (first actions)
+                           :initial-choice choice} nil [])]
+    (is (str/includes? page "The first choice was tied, taken in listed order: z, b, a."))))
 
 (deftest a-fit-that-denies-its-own-grounds-is-never-typed
   ;; EligibleIndex needs JointFit. The saved note drops the judge's three answers.
