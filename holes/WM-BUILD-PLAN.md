@@ -806,6 +806,25 @@ measure-theoretic statement ... maybe that theorem has already been started").**
   prefer it. Zeno's case needs each further split to be accepted as new evidence by an
   independent judge.
 
+**S6, the finishing check came back negative (read-only pass D-L23-4, codex-43;
+numbers recomputed by claude-77; a calculation, not a Lean theorem).** My proposal (2)
+above is false in the model as it stands. In the direct click an attempt scores G 1.647
+at belief one half, 2.312 at one tenth and 2.569 at belief zero, and stopping scores
+2.708, so a hopeless attempt is still chosen every time. The hole trial likewise
+prefers attempting at every positive belief (`LifecycleHoleChoice.beatsReturn`). The
+reason: the preference is over the judge's report; the judge is right nine times in
+ten, so a hopeless attempt is still reported as a pass one time in ten; the attempt is
+modelled as costless; and a failed attempt is preferred no less than doing nothing.
+Lowering the belief does not repair that. Joe ruled on 2026-12-27 that token cost stays
+in the model as an observation with a preference over it; a read-only calculation with
+the real cost is queued (6b). Two unending runs also remain open whatever the scores:
+a new pattern written after every refusal, and split after split each truthfully
+"more definite". Fuel has nothing to attach to today, because the plan trial
+enumerates every move sequence at a fixed horizon and does not search.
+*Candidate for what makes a split progress (mine, from Joe's Axolotl rules, design
+lines 1193-1200, and S4):* a split is accepted only together with a part that is filled
+in the same step, so every accepted split adds a held fact.
+
 **S7. A tie between plan actions.** `AIF/Turn:482–483`: "With ties, this holds of each
 of the tied actions." (a) A recorded draw, as layer 1 has (`SelectionDecision.drawAt`).
 (b) A fixed order, with its lasting bias. *Decided provisionally: (a)*, because it is
