@@ -28,6 +28,7 @@
     futon2.aif.wm.plan-typing-choice
     futon2.aif.wm.plan-split-row
     futon2.aif.wm.plan-next-move
+    futon2.aif.wm.plan-move
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
     futon2.aif.wm.saved-store
