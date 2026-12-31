@@ -6,12 +6,19 @@
             [futon2.aif.wm.lifecycle-first-step :as step])
   (:import [java.nio.charset StandardCharsets]))
 
+(defn filled?
+  "LifecycleHoleContext.Filled. A row that is set aside is not filled,
+   whatever its typing says."
+  [row]
+  (and (= :in-scope (:scope row))
+       (= :filled (get-in row [:hole :typing :kind]))))
+
 (defn facts
-  "LifecycleFirstFit.facts and LifecycleHoleContext.contextOf. A filled
-   row contributes its whole goal, including when it is set aside."
+  "LifecycleFirstFit.facts and LifecycleHoleContext.contextOf. The stated
+   facts and the whole goal of each filled row."
   [{:keys [stated rows want-of]}]
   (reduce (fn [held row]
-            (if (= :filled (get-in row [:hole :typing :kind]))
+            (if (filled? row)
               (set/union held (get want-of (get-in row [:hole :id]) #{}))
               held))
           stated rows))
@@ -116,7 +123,7 @@
        :failed (cond-> #{}
                  (not-every? #(= row %) matching) (conj :unique)
                  (not= :untyped typing) (conj :untyped)
-                 (= :filled typing) (conj :unfilled)
+                 (filled? row) (conj :unfilled)
                  (not= :in-scope (:scope row)) (conj :in-scope)
                  (not (step/can-work? rows row)) (conj :work)
                  (set/subset? (get want-of row-id #{}) held) (conj :goal-outstanding))})))
