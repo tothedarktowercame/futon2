@@ -489,7 +489,9 @@
                   "\nProposed reading of THEN: " statement "\n\n"
                   "Does the pattern fit? Do the cited passages say these facts, and are the "
                   "facts what the pattern's IF, HOWEVER and BECAUSE speak of? "
-                  "Another question will ask whether the statement is adequate.\n\n"
+                  "Another question will ask whether the statement is adequate"
+                  (when claim ", and whether it gives what the fitter says; do not judge that here")
+                  ".\n\n"
                   collected
                   "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                   ":text-sha256 the hash of the bytes you read, a string\n"
@@ -497,8 +499,7 @@
                   ":joint a map of three booleans, whatever your verdict. "
                   ":tension, is there a tension here between the facts under IF and HOWEVER? "
                   ":ground, do the facts under BECAUSE explain that tension? "
-                  ":result, does THEN follow here from those three parts"
-                  (when claim ", including what the fitter says it gives") "?\n"
+                  ":result, does THEN follow here from those three parts?\n"
                   ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n"
                   ":receipt the path of your note, a string")))))
 

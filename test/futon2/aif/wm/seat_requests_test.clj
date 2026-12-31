@@ -663,4 +663,6 @@
       (is (= (if claimed? #{2 "a"} #{2}) (get-in fitted [:square :then])))
       (doseq [question [judge adequacy]]
         (is (= claimed? (str/includes? (:prompt question) line))))
-      (is (= claimed? (str/includes? (:prompt judge) "including what the fitter says it gives"))))))
+      ;; An overclaim is an omission of the statement, not a pattern that does not fit.
+      (is (= claimed? (str/includes? (:prompt judge) "whether it gives what the fitter says; do not judge that here")))
+      (is (str/includes? (:prompt judge) ":result, does THEN follow here from those three parts?\n")))))
