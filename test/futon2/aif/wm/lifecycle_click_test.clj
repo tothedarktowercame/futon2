@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-start-test :as fixture]))
@@ -56,7 +57,7 @@
     (is (= [true #{:unit} :delivered]
            [(click/delivered done) (click/finish done) (start/report (:mission done) #{:unit})]))
     (is (false? (click/delivered empty-want)))
-    (is (= #{:unit} (click/finish empty-want)))
+    (is (= #{} (click/finish empty-want)))
     (is (= :delivered (start/report (:mission empty-want) (click/finish empty-want))))
     (is (= :done (:selected (click/choose (assoc-in fresh [:mission :rows 0 :scope] :set-aside)))))
     (is (= :stop (:selected (click/choose (assoc-in fresh [:mission :rows 0 :hole :resolver]
@@ -221,11 +222,96 @@
     (is (= [:type-hole "other"] (get-in result [:decision :selected])))
     (is (= (assoc blocked :trail [[:rejected [:type-hole "other"] other-verdict]]) (:saved result)))
     (is (false? (click/delivered (:saved result))))
-    (is (= #{:goal-outstanding :outstanding}
+    (is (= #{:goal-outstanding :outstanding :distinct}
            (:failed (fit/eligibility (:mission blocked) "Name required." [] (get-in other-verdict [1 :fit])))))
-    (is (= #{} (:failed (fit/eligibility (:mission two) "Name required." [] (get-in other-verdict [1 :fit])))))
+    (is (= #{:distinct} (:failed (fit/eligibility (:mission two) "Name required." [] (get-in other-verdict [1 :fit])))))
+    (let [different (assoc-in two [:mission :want-of "initial"] #{:another})]
+      (is (= #{} (:failed (fit/eligibility (:mission different) "Name required." [] (get-in other-verdict [1 :fit])))))
+      (is (= (assoc different :trail [[:rejected typing other-verdict]])
+             (:saved (click/click different other-verdict)))))
     (is (= (assoc two :trail [[:rejected typing other-verdict]]) (:saved (click/click two other-verdict))))
     (is (= [] (click/judgments (:trail (:saved result)))))))
+
+(deftest fresh-agreement
+  ;; freshGoal, oneEligible, sameTrial and agreement. The only difference
+  ;; in the typed and filled states is which fact the row owes.
+  (doseq [input fixture/fixtures]
+    (let [fact {:realisation (:id input)}
+          initial (click/fresh input fact)
+          old (:saved (click/resume input nil))
+          v (typing-verdict (:text input) "proposal" :adequate)
+          supplied (-> v (assoc-in [1 :fit :square :however] #{fact})
+                       (assoc-in [1 :fit :square :then] #{fact})
+                       (assoc-in [1 :fit :cite] {fact {:start-byte 0 :end-byte 14}}))
+          first-click (click/click initial supplied)
+          second-click (click/click (:saved first-click) passing)
+          old-first (click/click old v)
+          old-second (click/click (:saved old-first) passing)]
+      (is (= (assoc-in old [:mission :want-of] {"initial" #{fact}}) initial))
+      (is (fit/distinct-goals? (:mission initial)))
+      (is (= #{} (:failed (fit/eligibility (:mission initial) "Name required." [] (get-in supplied [1 :fit])))))
+      (doseq [[a b delivered] [[first-click old-first false] [second-click old-second true]]]
+        (is (= (:decision b) (:decision a)))
+        (is (= (get-in b [:saved :mission :rows]) (get-in a [:saved :mission :rows])))
+        (is (= (get-in b [:saved :trail]) (get-in a [:saved :trail])))
+        (is (= delivered (click/delivered (:saved a)) (click/delivered (:saved b))))
+        (is (= 9/10 (click/typing-belief (:saved a) "initial"))))
+      (is (= #{fact} (click/finish (:saved second-click)))))))
+
+(deftest delivered-second
+  ;; TwoRows.before, available, typed, filled and deliveredSecond.
+  (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
+        before {:mission (assoc example/two :rows [done example/other]) :trail []}
+        judgment (assoc-in (example/verdict :adequate) [1 :fit] example/second-pattern)
+        witness (assoc pass :hole-id "other")
+        first-click (click/click before judgment)
+        second-click (click/click (:saved first-click) [:fill example/statement witness])
+        typed-other (assoc-in example/other [:hole :typing] {:kind :typed :statement example/statement})
+        filled-other (-> typed-other (assoc-in [:hole :typing :kind] :filled) (assoc :belief 9/10))]
+    (is (= {:failed #{} :row example/other}
+           (fit/eligibility (:mission before) example/text [] example/second-pattern)))
+    (is (= [done typed-other] (get-in first-click [:saved :mission :rows])))
+    (is (= {"initial" #{0} "other" #{2}} (get-in first-click [:saved :mission :want-of])))
+    (is (= [done filled-other] (get-in second-click [:saved :mission :rows])))
+    (is (= 9/10 (click/typing-belief (:saved first-click) "other")))
+    (is (= [false false true] (mapv click/delivered [before (:saved first-click) (:saved second-click)])))
+    (is (= [#{0} #{0} #{0 2}] (mapv click/finish [before (:saved first-click) (:saved second-click)])))
+    (doseq [[result action] [[first-click [:type-hole "other"]] [second-click [:attempt-fill "other"]]]]
+      (assert-decision (:decision result) action 1.6468388133737677 0.7429219750045885 0.2570780249954116))))
+
+(deftest click-keeps-goals
+  ;; clickKeeps, keepsGoals and fillKeeps, with two distinct goals.
+  (let [before {:mission example/two :trail []}
+        typed-state {:mission example/typed-two :trail [[:typing example/accepted]]}
+        accepted (example/verdict :adequate)
+        refused (example/verdict :inadequate)
+        ineligible (assoc-in accepted [1 :fit :square :then] #{1})]
+    (doseq [[s v kind goals] [[before accepted :typing {"initial" #{2} "other" #{1}}]
+                              [before refused :typing {"initial" #{0} "other" #{1}}]
+                              [before ineligible :rejected {"initial" #{0} "other" #{1}}]
+                              [typed-state [:fill example/statement pass] :fill {"initial" #{2} "other" #{1}}]
+                              [typed-state [:fill example/statement mismatch] :fill {"initial" #{2} "other" #{1}}]
+                              [before :nothing :rejected {"initial" #{0} "other" #{1}}]]]
+      (let [after (:saved (click/click s v))]
+        (is (fit/distinct-goals? (:mission s)))
+        (is (fit/distinct-goals? (:mission after)))
+        (is (= kind (first (peek (:trail after)))))
+        (is (= goals (get-in after [:mission :want-of])))))))
+
+(deftest finish-and-report
+  ;; finish and agrees. A shared fact remains outstanding until both
+  ;; in-scope rows are filled. A set-aside row cannot withhold a fact.
+  (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
+        partial {:mission (assoc example/two :rows [done example/other]
+                                 :want-of {"initial" #{0 1} "other" #{1 2}}) :trail []}
+        complete (assoc-in partial [:mission :rows 1 :hole :typing] {:kind :filled :statement "done"})
+        aside (assoc-in partial [:mission :rows 1 :scope] :set-aside)]
+    (doseq [[saved credited delivered report] [[partial #{0} false [:partial #{"initial" "other"}]]
+                                             [complete #{0 1 2} true :delivered]
+                                             [aside #{0 1 2} true :delivered]]]
+      (is (= credited (click/finish saved)))
+      (is (= delivered (click/delivered saved)))
+      (is (= report (start/report (:mission saved) (click/finish saved)))))))
 
 (deftest run-rejected
   ;; run_rejected. A valid inadequate typing is a typing entry.

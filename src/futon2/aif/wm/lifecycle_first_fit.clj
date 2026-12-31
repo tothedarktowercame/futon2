@@ -145,12 +145,32 @@
       (not (:ground joint)) (conj :ground)
       (not (:result joint)) (conj :result))))
 
+(defn distinct-goals?
+  "LifecycleFirstFit.DistinctGoals. Equal copies of a row count once.
+   Different in-scope rows must have different goals, even if they share
+   a hole id. A missing goal denotes the empty set."
+  [{:keys [rows want-of]}]
+  (let [in-scope (distinct (filter #(= :in-scope (:scope %)) rows))
+        goals (map #(get want-of (get-in % [:hole :id]) #{}) in-scope)]
+    (= (count in-scope) (count (set goals)))))
+
+(defn- distinct-then?
+  "EligibleIndex.distinct compares THEN only with other in-scope holes."
+  [{:keys [rows want-of]} row-id then]
+  (not-any? (fn [row]
+              (let [id (get-in row [:hole :id])]
+                (and (= :in-scope (:scope row)) (not= id row-id)
+                     (= then (get want-of id #{})))))
+            rows))
+
 (defn- check-entry [mission text trail fit]
   (let [held (facts mission)
+        then (get-in fit [:square :then])
         {:keys [row failed] :as result} (row-check mission held (:row-id fit))]
     (assoc result :failed
            (cond-> (set/union failed (cited-conditions text row fit))
-             (set/subset? (get-in fit [:square :then]) held) (conj :outstanding)
+             (set/subset? then held) (conj :outstanding)
+             (not (distinct-then? mission (:row-id fit) then)) (conj :distinct)
              (not (open-question? fit trail)) (conj :fresh)))))
 
 (defn eligibility
@@ -187,7 +207,7 @@
     other))
 
 (defn write
-  "LifecycleFirstFit.write, entryFor, breadcrumb and replaceRow. The fixed
+  "LifecycleFirstFit.write, keepsGoals, entryFor, breadcrumb and replaceRow. The fixed
    prior, reliability and threshold make LifecycleFirstStep.entry agree with
    entryFor on either verdict. An ineligible entry writes no breadcrumb."
   [mission trail verdict]

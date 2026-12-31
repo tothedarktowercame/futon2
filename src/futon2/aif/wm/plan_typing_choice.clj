@@ -38,11 +38,14 @@
   (/ 1 (reduce *' 1 (repeat (count bits) 2))))
 
 (defn good?
-  "LifecycleFirstFit.good. A set of eligible indices may use a row once."
+  "LifecycleFirstFit.good. Eligible indices must have distinct rows and
+   distinct THEN sets. Shared facts are allowed."
   [catalogue eligibility squares joinings]
-  (and (empty? joinings)
-       (every? #(empty? (:failed (eligibility %))) squares)
-       (= (count squares) (count (set (map #(:row-id (catalogue %)) squares))))))
+  (let [entries (map catalogue squares)]
+    (and (empty? joinings)
+         (every? #(empty? (:failed (eligibility %))) squares)
+         (= (count squares) (count (set (map :row-id entries)))
+            (count (set (map #(get-in % [:square :then]) entries)))))))
 
 (defn- stay
   "SituatedTypingChoice.stay. The finish is the point at the start."

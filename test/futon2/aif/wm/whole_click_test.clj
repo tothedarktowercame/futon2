@@ -157,6 +157,31 @@
     (is (= {"a" filled} (:store two) (whole/store' i2 v2)))
     (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))))
 
+(deftest three-passages-through-whole-click
+  ;; LifecycleClick.SavedOn, clickKeeps and resume_run. A supplied
+  ;; multi-fact fit on the ordinary whole-click start, with three citations.
+  (let [v (-> v1
+              (assoc-in [1 :text] "First.\nSecond.\nThird.")
+              (assoc-in [1 :fit :square] {:if #{0} :however #{1} :because #{2} :then #{3 4}})
+              (assoc-in [1 :fit :cite] {0 {:start-byte 0 :end-byte 6}
+                                        1 {:start-byte 7 :end-byte 14}
+                                        2 {:start-byte 15 :end-byte 21}}))
+        one (whole/click input v)
+        store (:store one)
+        restored (edn/read-string (pr-str store))
+        next-input (assoc input :saved restored)
+        two (whole/click next-input v2)]
+    (is (= {"initial" #{3 4}} (get-in store ["a" :mission :want-of])))
+    (is (= :typed (get-in store ["a" :mission :rows 0 :hole :typing :kind])))
+    (is (= v (get-in one [:record :verdict])))
+    (is (= store restored))
+    (is (= two (whole/click (assoc input :saved store) v2)))
+    (is (= [:attempt-fill "initial"] (get-in two [:record :action])))
+    (is (true? (get-in two [:record :delivered])))
+    (is (= {"initial" #{3 4}} (get-in two [:store "a" :mission :want-of])))
+    (is (:valid? (whole/check input v one)))
+    (is (:valid? (whole/check next-input v2 two)))))
+
 (deftest fixture-click3
   ;; fixture_click3', disposed and emptyEnd. No verdict reopens a.
   (let [i (assoc input :saved {"a" filled})
