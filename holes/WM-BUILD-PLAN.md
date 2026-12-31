@@ -878,6 +878,25 @@ mission by citing passages of its text, judged by a second seat; the fit is evid
 about that mission and is kept in its saved state (L2). The "extension" at a tie is then
 reading the tied missions against the selection patterns.
 
+**How layer 1 reads (Joe, 2026-12-31).** Agreed: his priority comes from Giraffe,
+feasibility from reading the mission, and layer 1's G combines them ("Yeah, well that's
+fine"). "my view was that we were always going to be selecting based on feasibility
+and that the Q from giraffe [is] telling my priorities but it doesn't necessarily take
+into account the feasibility". The reading at layer 1 is a skim, not the full reading:
+"I don't think that the entire mission necessarily needs to be read just to kind of
+make some distinctions ... what's actually going on here? Is this just a one-shot
+thing is [it] going to be a lot of work ... It says it's open, but ... what's really
+open is blah ... what wouldn't be efficient would be to read the mission and try to
+make absolutely every detailed sense of it before it's selected ... going into the old
+VHS selection at the store it's making your selection based on what's on the box, or
+maybe ... asking the clerk, but you don't watch the movie before you decide which one
+to rent". So a layer 1 reading fits one selection pattern to a few cited passages; the
+detailed reading is layer 2's first move, after the mission is chosen. The loop at
+layer 1: build the selection cascade from what is known; score; if the top is not
+separated the action of most mass is "read mission X against pattern P" (two seats, a
+fit verdict); the verdict is kept as a breadcrumb in the mission's saved state and the
+cascade grows by that pattern; score again. Some clicks are therefore reading clicks.
+
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
 register "or a delivered mission's single link names it"
