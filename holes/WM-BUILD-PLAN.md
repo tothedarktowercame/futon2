@@ -62,10 +62,34 @@ advance, tables written into mission files, the word "residual".
 
 A live click today refuses at layer 1.
 
+## 4a. What layer 1 processes today (377 mission files, counted 2026-12-30)
+
+Source: the read-only field run recorded in `~/storage/c77/p6-result.md` and
+`~/storage/c77/unread-17.md`; rule in `src/futon2/aif/wm/mission_files.clj`.
+
+| Count | What the file says | What the machine does | Right or wrong |
+|---:|---|---|---|
+| 171 | Open, names a benefit | Candidate: layer 1 can choose it | Right |
+| 143 | Status says complete | Nothing to do | Right |
+| 24 | Status says parked, archived, superseded, deferred, frozen or abandoned | Left alone | Right, if the status lines are current |
+| 9 | Marked as waiting on Joe | Left alone | Right, if the marks are current |
+| 2 | Status says draft | Left alone | Right |
+| 2 | Named in the registry, no mission file | Nothing to read | Registry entries to tidy |
+| 6 | Open, no benefit named | Not a candidate until a benefit is named, outside the machine | Right by Joe's ruling of 2026-12-30. The six: M-arxana-demos, M-joe-reflection, M-latex-wysiwyg, one more listed in the run record, M-mission-apparatus, M-mission-bookkeeping |
+| 15 | Open, but the file has no unchecked box and no "completion criteria" style heading | Excluded | **Wrong.** This is the retired wants test, rebuilt in the new field reader. To remove |
+| 5 | Status line the reader does not understand (for example "NOTED", "STUB", or no status line) | Excluded | **Wrong.** A reader defect. To fix |
+
+So 20 open missions are wrongly kept out, 6 wait for a benefit to be named, and the
+other 180 non-candidates are finished, parked, draft, waiting on Joe or have no file.
+The same wants test also sits inside the admission of the 171: it will be removed for
+all of them, and the count re-run.
+
 ## 5. Order of work
 
 Each step ends with what a live click would then do.
 
+0. **Field reader**: remove the wants test and read the five status lines; re-run the
+   count in section 4a. *Click: unchanged.*
 1. **Count** (read-only): how many of the 171 candidates have a current Hazel-checked
    reading, and what holes those readings give. *Click: unchanged.*
 2. **Lean**: layers 2 and 3 take a mission's holes from the reading; a mission with no
