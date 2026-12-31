@@ -310,11 +310,12 @@
   (decide input two-moves))
 
 (defn check
-  "Check the engine record and replay the supplied choice, including the
-   full-alphabet shift and the allowable plans."
+  "Replay the supplied choice, including the full-alphabet shift and the
+   allowable plans, then check the engine record. Comparing first keeps a
+   malformed stored record away from the engine's checker."
   [input result]
-  (and (= :valid (:run (engine/check-record (:record result))))
-       (cond
+  (and (cond
          (= two-moves (:horizon result)) (= (choose-two input) result)
          (= three-moves (:horizon result)) (= (choose input) result)
-         :else false)))
+         :else false)
+       (= :valid (:run (engine/check-record (:record result))))))
