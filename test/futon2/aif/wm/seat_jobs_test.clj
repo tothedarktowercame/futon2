@@ -3,6 +3,8 @@
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm.condition-requests-test :as conditions]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -1120,4 +1122,118 @@
       (fn [base calls]
         (is (= {:refusal :no-fit} refused))
         (is (= refused (jobs/split-draft! refused base 2000 5)))
+        (is (empty? @calls))))))
+
+(defn- listing-agency [reply]
+  (with-window
+    (fn [[method]]
+      (if (= "POST" method)
+        [202 {:job-id (:job-id reply)}]
+        (completed reply)))
+    (list-response [(assoc previous20 :agent-id "lister") reply])))
+
+(defn- list-with-reply [reply]
+  (with-agency (listing-agency reply)
+    (fn [base calls]
+      (let [result (jobs/list-conditions! conditions/request base 2000 5)
+            cost (get-in result [:exchange :cost])
+            step (if (:usage reply)
+                   {:lister 7993 :tokens 7993 :instrument 0}
+                   {:unknown #{:lister} :instrument 0})]
+        (is (= [(post conditions/request) (read-call "lister")]
+               (take 2 @calls)))
+        (is (= (if (:usage reply) [["GET" "/api/alpha/invoke/jobs" nil]] [])
+               (drop 2 @calls)))
+        (is (= {:request (dissoc conditions/request :text)
+                :agent-id (:agent-id reply) :job-id (:job-id reply)
+                :reply (:result reply) :cost cost}
+               (:exchange result)))
+        (is (= {:lister (:exchange result) :step-cost step} (:record result)))
+        (is (= (if (:usage reply) 7993 :no-usage) (or (:tokens cost) (:unknown cost))))
+        result))))
+
+(deftest listing-keeps-the-listers-cost-and-needs-a-judge
+  (let [report (update conditions/answer :conditions (comp vec reverse))
+        reply (answered (job "lister" report) codex20)
+        result (list-with-reply reply)
+        hash (:text-sha256 report)
+        list (select-keys result [:lister :text-hash :conditions])]
+    (is (= {:kind :conditions :lister (:agent-id reply) :text-hash hash
+            :conditions [{:words "Name required." :place [0 14] :ticked false :fact "Name required."}
+                         {:words "Proof required." :place [15 30] :ticked false :fact "Proof required."}
+                         {:words "- [x] Date recorded." :place [31 51] :ticked true
+                          :fact "- [x] Date recorded."}]}
+           (dissoc result :exchange :record)))
+    (is (= :invalid-conditions (lifecycle/list-issue list hash)))
+    (is (nil? (lifecycle/list-issue (assoc list :judge "reviewer" :receipt "note") hash)))))
+
+(deftest unknown-cost-keeps-the-whole-list
+  (let [reply (job "lister" conditions/answer)
+        result (list-with-reply reply)]
+    (is (= (mapv :words conditions/entries) (mapv :words (:conditions result))))
+    (is (= (unmeasured reply) (get-in result [:exchange :cost])))))
+
+(deftest empty-list-requires-a-reason
+  (let [empty-report (assoc conditions/answer :conditions [])
+        words "  No conditions stated.\nOnly questions.  "
+        result (list-with-reply (answered (job "lister" (assoc empty-report :none words)) codex20))]
+    (is (= {:kind :conditions :lister "lister" :text-hash (:text-sha256 empty-report)
+            :conditions [] :none words}
+           (dissoc result :exchange :record)))
+    (is (= :missing-key (:refusal (list-with-reply (job "lister" empty-report)))))))
+
+(deftest bad-quotations-keep-the-reply-and-cost
+  (let [report conditions/answer]
+    (doseq [[reason bad] [[:words-not-at-place (assoc-in report [:conditions 0 :words] "Other passage.")]
+                          [:repeated-words (update report :conditions conj (first conditions/entries))]
+                          [:box-not-at-start (assoc-in report [:conditions 2]
+                                                      {:words "Date recorded."
+                                                       :place {:start-byte 37 :end-byte 51}})]]]
+      (let [result (list-with-reply (answered (job "lister" bad) codex20))]
+        (is (= reason (:refusal result)))
+        (is (nil? (:conditions result)))))))
+
+(deftest listing-refuses-malformed-and-unattributed-replies
+  (let [reply (job "lister" conditions/answer)]
+    (doseq [[reason bad] [[:no-block (assoc reply :result "No answer block")]
+                          [:job-not-done (assoc reply :state "failed")]
+                          [:wrong-seat (assoc reply :agent-id "other")]
+                          [:wrong-seat (dissoc reply :agent-id)]]]
+      (let [result (list-with-reply bad)]
+        (is (= reason (:refusal result)))
+        (is (nil? (:lister result)))))))
+
+(deftest listing-deadline-keeps-the-last-reply
+  (let [reply (assoc (job "lister" conditions/answer) :state "running")]
+    (with-agency (listing-agency reply)
+      (fn [base calls]
+        (let [result (jobs/list-conditions! conditions/request base 350 10)
+              exchange {:request (dissoc conditions/request :text)
+                        :job-id (:job-id reply) :agent-id "lister"
+                        :reply (:result reply) :cost (unmeasured reply)}]
+          (is (= :deadline (:refusal result)))
+          (is (= exchange (:exchange result)))
+          (is (= {:lister exchange :step-cost {:unknown #{:lister} :instrument 0}}
+                 (:record result)))
+          (is (= [(post conditions/request)] (filterv #(= "POST" (first %)) @calls)))
+          (is (every? #(= (read-call "lister") %) (rest @calls))))))))
+
+(deftest listing-never-reposts-after-a-send-failure
+  (doseq [[response id] [[nil nil] [[503 {:job-id "assigned"}] "assigned"]]]
+    (with-agency (constantly response)
+      (fn [base calls]
+        (let [result (jobs/list-conditions! conditions/request base 2000 5)]
+          (is (= :send-unknown (:refusal result)))
+          (is (= id (get-in result [:exchange :job-id])))
+          (is (= (dissoc conditions/request :text) (get-in result [:exchange :request])))
+          (is (= :no-usage (get-in result [:exchange :cost :unknown])))
+          (is (= {:lister (:exchange result) :step-cost {:unknown #{:lister} :instrument 0}}
+                 (:record result)))
+          (is (= [(post conditions/request)] @calls)))))))
+
+(deftest refused-listing-stays-unsent
+  (with-agency (constantly nil)
+    (fn [base calls]
+      (let [refused {:refusal :text-hash}]
+        (is (= refused (jobs/list-conditions! refused base 2000 5)))
         (is (empty? @calls))))))
