@@ -124,14 +124,21 @@
 
 (deftest outstanding-goals
   ;; premature, CitedFit, EligibleIndex.outstanding and contextOf. The two
-  ;; outstanding tests can fail separately. A filled row contributes its
-  ;; own goal, even if it is now set aside.
+  ;; outstanding tests can fail separately. LifecycleHoleContext.Filled needs
+  ;; an in-scope row, so a set-aside row contributes nothing.
   (let [empty-then (assoc-in pattern [:square :then] #{})
-        filled (-> other (assoc :scope :set-aside)
-                   (assoc-in [:hole :typing] {:kind :filled :statement "done"}))
-        held (assoc two :rows [row filled] :stated #{:known})]
+        filled (assoc-in other [:hole :typing] {:kind :filled :statement "done"})
+        held (assoc two :rows [row filled] :stated #{:known})
+        aside (assoc-in held [:rows 1 :scope] :set-aside)
+        moved (assoc aside :want-of {"initial" #{1} "other" #{1}})]
     (is (= #{:outstanding} (:failed (fit/eligibility mission text [] empty-then))))
     (is (= #{1 :known} (fit/facts held)))
+    (is (= #{:known} (fit/facts aside)))
+    ;; The set-aside row owes the same fact, which is therefore still outstanding.
+    (is (= #{} (:failed (fit/row-conditions moved "initial"))))
+    (is (= #{:goal-outstanding}
+           (:failed (fit/row-conditions (assoc-in moved [:rows 1 :scope] :in-scope) "initial"))))
+    (is (= #{:untyped :in-scope :work} (:failed (fit/row-conditions (assoc aside :want-of {"other" #{5}}) "other"))))
     (is (= #{:goal-outstanding} (:failed (fit/eligibility (assoc held :stated #{0}) text [] pattern))))
     (is (= #{:outstanding} (:failed (fit/eligibility (assoc held :stated #{2}) text [] pattern))))
     (is (= #{} (fit/facts two)))))
