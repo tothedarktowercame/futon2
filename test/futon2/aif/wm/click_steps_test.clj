@@ -346,7 +346,12 @@
     (is (str/includes? (:preference text)
                        "in focus 0.4933, related 0.3139, useful elsewhere 0.0448, got nowhere 0.0135, not yet evaluated 0.1345"))
     (is (str/includes? (:preference text) "Stopping scores"))
-    (is (str/includes? (:g text) "puts the rest on getting nowhere."))))
+    (is (str/includes? (:g text) "puts the rest on getting nowhere.")))
+  ;; Without a store the weights are terminalPreference's, whose fourth is stopTheLine.
+  (let [text (:text (first (filter #(= :preference (:part %))
+                                   (steps/steps (run/run (fixture/many-classes 7))))))]
+    (is (str/includes? text ", stop "))
+    (is (not (str/includes? text "got nowhere")))))
 
 (deftest the-failed-winner-is-still-named
   ;; SelectionFeasibilityClicks.afterFailure, with more peers than the page shows.

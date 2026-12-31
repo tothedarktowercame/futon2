@@ -200,7 +200,9 @@
 (defn- first-steps [run names alternatives outcome]
   (if-let [beliefs (get-in run [:outside-lean-record :beliefs])]
     (let [shown (shown-missions names beliefs outcome alternatives)]
-      [(belief beliefs shown (get-in run [:outside-lean-record :feasibility])) (observation run beliefs shown) (update-step run beliefs shown)])
+      [(belief beliefs shown (get-in run [:outside-lean-record :feasibility]))
+       (observation run beliefs shown)
+       (update-step run beliefs shown)])
     [(missing-beliefs :belief "Starting beliefs")
      (missing-beliefs :observation "Reports of work started")
      (missing-beliefs :update "Beliefs after the reports")]))
@@ -229,7 +231,10 @@
 (defn- preference [run stop]
   (let [pref (setting run :preference)
         temp (setting run :temperature)
-        endings ["in focus" "related" "useful elsewhere" "got nowhere" "not yet evaluated"]]
+        ;; SelectionFeasibilityCore.nowhere weighs a click that got nowhere.
+        ;; CTauClassPreference.stopTheLine has that place in the preference before it.
+        fourth (if (get-in run [:outside-lean-record :provisional :feasibility]) "got nowhere" "stop")
+        endings ["in focus" "related" "useful elsewhere" fourth "not yet evaluated"]]
     (step :preference "Preferred endings and stopping" "SelectionLiveInputs.stopOne"
           (cond-> {:preference pref :temperature temp} stop (assoc :stop-g stop))
           (str "The run compares predicted endings with the preferred mix. "
