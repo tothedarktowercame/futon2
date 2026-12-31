@@ -5,6 +5,7 @@
    The channel is the unit 17 pending witness. The optional class-limit bounds the build.
    The four Lean records carry plain data, with diagnostics beside them."
   (:require [futon2.aif.wm.benefit-observations :as observations]
+            [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-expanded-record :as expanded]
             [futon2.aif.wm.mission-inputs :as inputs]
@@ -27,24 +28,36 @@
   [xs]
   (vec (reverse (distinct (reverse xs)))))
 
+(defn- matching-records
+  "Keep the original benefit names for the record of what was read."
+  [raw {:keys [id kind]}]
+  (let [names (set (menu/benefit-names kind))]
+    (filterv #(and (= id (:mission %)) (some names (:about %))) (:records raw))))
+
+(defn- project [id records]
+  (mapv #(assoc % :about [id]) records))
+
 (defn own
   "SelectionRunRecord.own. Project each matching event once, even when
    it mentions several members of the mission's set."
-  [raw {:keys [id kind]}]
-  (let [names (set (menu/benefit-names kind))]
-    (into [] (comp (filter #(and (= id (:mission %)) (some names (:about %))))
-                   (map #(assoc % :about [id])))
-          (:records raw))))
+  [raw row]
+  (project (:id row) (matching-records raw row)))
 
-(defn reports
+(defn- report-info
   "SelectionRunRecord.reports and oneReport. Any own record takes
    precedence over undated typing, even a move out of started."
   [raw {:keys [id kind] :as row}]
-  (let [records (own raw row)]
-    (if (seq records)
-      (get (observations/decode records id) :observations [])
-      (if (and ((get raw :pending #{}) id) (seq (menu/benefit-names kind)))
-        [true] []))))
+  (let [records (matching-records raw row)]
+    (cond
+      (seq records)
+      {:reports (get (observations/decode (project id records) id) :observations [])
+       :supplied-by {:kind :records :records records}}
+      (and ((get raw :pending #{}) id) (seq (menu/benefit-names kind)))
+      {:reports [true] :supplied-by {:kind :typing}}
+      :else {:reports [] :supplied-by {:kind :none}})))
+
+(defn reports [raw row]
+  (:reports (report-info raw row)))
 
 (defn obs
   "SelectionRunRecord.obs and readsDecoded. A finished run has checked
@@ -53,10 +66,13 @@
   (if-let [row (first (filter #(= id (:id %)) (:roster raw)))]
     (reports raw row) []))
 
+(defn- contribution [id reports]
+  [id (mapv (constantly id) reports)])
+
 (defn contributors
   "SelectionRunRecord.contributors. One entry per candidate in field order."
   [raw account]
-  (mapv (fn [{:keys [id]}] [id (mapv (constantly id) (obs raw id))])
+  (mapv (fn [{:keys [id]}] (contribution id (obs raw id)))
         (menu/candidates (menu/intake account))))
 
 (defn conflicts
@@ -130,15 +146,40 @@
          :class-limit (get raw :class-limit (get-in inputs/provisional [:class-limit :value]))
          :sources (into {} sources)))
 
+(defn- reading-with-q [reading]
+  (if (:refusal reading)
+    reading
+    (assoc reading :q (choice/read-q reading))))
+
+(defn- beliefs
+  "Use the same menu reader as the score, including its uniform prior for
+   an unnamed mission. The start differs only in the absence of reports.
+   :same means the end is exactly the start."
+  [decoded candidates info]
+  (let [field {:mission-ids (mapv :id candidates) :kinds (mapv :kind candidates)}
+        {:keys [link reading]} (choice/menu-inputs field decoded)
+        initial (:reading (choice/menu-inputs field (assoc decoded :observations (constantly []))))]
+    (mapv (fn [target {:keys [id kind]} evidence]
+            (let [key (link target)
+                  start (reading-with-q (initial key))
+                  end (reading-with-q (reading key))]
+              (assoc evidence :id id :link kind :start start :end (if (= start end) :same end))))
+          (iterate inc 1) candidates info)))
+
 (defn finish
   "SelectionRunRecord.finish and finishValid. A finished case contains
    the complete unit 19 explanation, including its decision refusals."
   [raw account]
-  (let [sources (contributors raw account)
-        result (expanded/live-run (decoded-inputs raw sources))]
+  (let [candidates (menu/candidates (menu/intake account))
+        info (mapv (partial report-info raw) candidates)
+        reports-by-id (zipmap (map :id candidates) (map :reports info))
+        sources (mapv (fn [{:keys [id]}] (contribution id (reports-by-id id))) candidates)
+        decoded (assoc (decoded-inputs raw sources) :observations reports-by-id)
+        result (expanded/live-run decoded)]
     (if (:explanation? result)
       {:stage :finished :slice (:slice raw) :ignored (ignored raw account)
-       :contributors sources :unread-count (:unread-count raw) :record (:record result)}
+       :contributors sources :unread-count (:unread-count raw) :record (:record result)
+       :outside-lean-record {:beliefs (beliefs decoded candidates info)}}
       (assoc result :context (context raw account) :contributors sources
              :unread-count (:unread-count raw)))))
 
@@ -168,7 +209,8 @@
                        (stopped raw account cause)
                        (finish raw account))))]
       (assoc result :lean-record? (contains? #{:publication :decoder :stop :finished} (:stage result))
-             :outside-lean-record {:provisional (supplied raw) :slice-sha256 (:slice-sha256 raw)}))))
+             :outside-lean-record (assoc (:outside-lean-record result)
+                                         :provisional (supplied raw) :slice-sha256 (:slice-sha256 raw))))))
 
 (defn stage
   "SelectionRunRecord.stage and exactlyOne. No number for a build ending."
