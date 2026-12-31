@@ -209,3 +209,11 @@
      (#'plan/build-model input :kept 4 (constantly {:prediction q}) #'plan/small)
      small)
     (is (= (:selected (#'plan/decide full)) (:selected (split/choose view s [named] 4))))))
+
+(deftest restarted-typing-chance
+  ;; SituatedSplitRow.typingChance. Both ordinary entries read this
+  ;; row's current typing belief in the split trial.
+  (let [revised (:saved (click/resume ex/revised-input nil after-refusal))]
+    (doseq [entry [other {:kind :request :row-id "initial"}]]
+      (is (= 9/100 (split/q after-refusal entry)))
+      (is (= 1/4 (split/q revised entry))))))

@@ -15,6 +15,7 @@
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
@@ -1454,3 +1455,31 @@
     (is (= (whole/click (assoc input :saved {"a" typed}) replies)
            (whole/click (assoc input :saved {"a" legacy}) replies)
            (whole/click (assoc input :saved {"a" resumed}) replies)))))
+
+(deftest typing-changed
+  ;; Changed.oldClick and typingChanged. Only the first move of the
+  ;; revised click is fixed by the theorem. Use its ordinary replies.
+  (let [old-reply (fn [s _ action]
+                    (case (first action)
+                      :fit-row (if (empty? (:trail s)) fit-reply :nothing)
+                      :type-hole (assoc v1 4 :inadequate)
+                      :nothing))
+        old (round-trip (whole/click input old-reply))
+        saved (get-in old [:store "a"])
+        i (revised-click-input (:store old))
+        current (round-trip (whole/click i replies))
+        trace (get-in current [:record :trace])
+        resumed (:before (first (:moves trace)))]
+    (is (= [local/fitting local/typing local/fitting local/fitting]
+           (mapv :action (get-in old [:record :trace :moves]))))
+    (is (= [:length-reached 4] (get-in old [:record :trace :ending])))
+    (is (= [:fitted :typing :rejected :rejected] (mapv first (:trail saved))))
+    (is (= 1/10 (lifecycle/typing-belief saved "initial")))
+    (is (= 9/100 (plan/request-chance saved "initial")))
+    (is (= 1/2 (lifecycle/typing-belief resumed "initial")))
+    (is (= 1/4 (plan/request-chance resumed "initial")))
+    (is (= 1/2 (lifecycle/prior saved local/fill) (lifecycle/prior resumed local/fill)))
+    (is (= (:trail saved) (:trail resumed)))
+    (is (= local/fitting (:action (first (:moves trace)))))
+    (is (:valid? (whole/check input old)))
+    (is (:valid? (whole/check i current)))))

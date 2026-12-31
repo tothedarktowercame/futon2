@@ -88,8 +88,8 @@
 
 (defn refresh
   "LifecycleClick.refresh at efbc5a7748. Compare each row with the
-   incoming reading. Keep the goals and the whole trail, including
-   typing beliefs from earlier readings."
+   incoming reading. Keep the goals and the whole trail. A re-anchored
+   row reads only judgments on its current text."
   [input saved]
   (update-in saved [:mission :rows] #(mapv (partial reanchor input) %)))
 
@@ -489,13 +489,20 @@
   (into [] (keep (fn [[kind entry]] (when (= :typing kind) entry))) trail))
 
 (defn typing-belief
-  "LifecycleClick.typingBelief. Use the newest typing for this hole only."
+  "LifecycleClick.typingBelief. Use the latest judgment on any current
+   reading of this id. An absent row or an unread text takes the prior."
   [saved id]
-  (or (some (fn [[kind crumb]]
-              (when (and (= :typing kind) (= id (get-in crumb [:before :id])))
-                (:posterior-adequate crumb)))
-            (rseq (:trail saved)))
-      (:adequacy step/provisional)))
+  (let [hashes (into #{} (keep (fn [{:keys [hole]}]
+                                 (when (= id (:id hole))
+                                   (get-in hole [:place :reading :content-sha256]))))
+                     (get-in saved [:mission :rows]))]
+    (or (some (fn [[kind crumb]]
+                (when (and (= :typing kind)
+                           (= id (get-in crumb [:before :id]))
+                           (contains? hashes (get-in crumb [:observation :evidence :artifact-revision])))
+                  (:posterior-adequate crumb)))
+              (rseq (:trail saved)))
+        (:adequacy step/provisional))))
 
 (defn worker-history
   "LifecycleClick.workerHistory. Keep the whole failed attempts on this

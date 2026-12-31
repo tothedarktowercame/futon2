@@ -1193,3 +1193,17 @@
       (is (= :typed (get-in after [:mission :rows 0 :hole :typing :kind])))
       (is (= 1 (count (get-in after [:mission :rows])))))
     (is (not (click/absent? (click/apply view s action passed) p)))))
+
+(deftest parent-typing-belief
+  ;; V-LEAN-106 §6. The saved row, not the split vote or its view,
+  ;; determines whether the old judgment counts.
+  (let [old (click/apply fixture/view fixture/fitted fixture/typing fixture/decline)
+        start (assoc-in initial [:saved :trail] (:trail old))
+        installed (split/split start plan)
+        s (:saved installed)
+        done (:saved (split/work view (split/work view installed (pass a)) (pass b)))]
+    (is (= 1/10 (click/typing-belief (:saved start) "initial")))
+    (is (= 1/2 (click/typing-belief s "initial")))
+    (is (= 1/2 (click/typing-belief s "A") (click/typing-belief s "B")))
+    (is (= 1/10 (click/typing-belief done "initial")))
+    (is (= 81/100 (click/prior done fixture/fill)))))
