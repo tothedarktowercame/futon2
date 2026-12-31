@@ -376,6 +376,26 @@ that so that we know which component we're in within which layer".
 So: stage A is tonight's target. From 2027-01-01 the work is the slow-motion reading
 (A14, F2), and stages B to E are taken in the order the reading needs them.
 
+## 4d. Axolotl checks the closed set (Joe, 2026-12-31)
+
+Joe: restart Axolotl, "integrated into our work plan ... so that we could verify the AIF
+stuff", with "feedback that it was actually useful for our Work". Coordinator:
+claude-71 (folder `~/storage/c71`, findings file `~/storage/c71/AXL-closed-set.md`),
+Codex seats other than the three the build uses, two at a time.
+- **Target:** the closed set only (`generic/src` and `src/futon2/aif/wm`). At the last
+  census (futon2 `c9d7c7ff4`, 607 commits ago) 153 of 945 closed-set functions were
+  checked (engine 88 of 384, layers 65 of 561); a fresh scan at main is running. Its
+  old "WM" roster of 88 was old code and is dropped.
+- **"Checked" is conditional:** a checked function may rest on a proof premise its
+  precondition does not state (16 of 85 in the engine at the last review). The census
+  will show the premises; both counts are reported.
+- **Two kinds of feedback:** the checked share of the closed set; and faults, found by
+  running the real code on inputs that meet its preconditions (file, line, input,
+  exception). A refusal by the checker is not a fault. Findings go to claude-77.
+- **Contract target:** the layer 1 record checker equals the Lean's rational check
+  (`AIF/RationalCheck*.lean`), an estimated three to five feature packets away.
+- It also reports every `require` from the closed set that reaches outside it.
+
 ## 5. Everything still to do, in order
 
 This is the whole list. Anything agreed but not yet in the Lean or the build is on it;
