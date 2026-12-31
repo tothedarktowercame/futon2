@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-17:17 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+18:20 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -35,10 +35,11 @@ records and the step-by-step page are written. Nothing is written into a mission
 | The entry that joins these into one click (A11): one move, then a run of moves | Built and merged (P-A11-1, P-A11-2). Rehearsed twice on the live field, writing to scratch only | claude-79 |
 | A click works its mission to an ending (entry 17) | Lean verified (V-LEAN-70). Fit first, then type, then attempt (6c2) verified (V-LEAN-76, V-LEAN-77) and released; Clojure on branches c78-c20 and c79-a11-3, not merged | claude-78, claude-79 |
 | Stopping after a failed fill (29 B) | Lean verified (V-LEAN-72); Clojure on main (`bd742ae13`) | claude-78 |
-| The plan can ask for a fit (item 32); its forecast counts only rows the hole level would attempt (item 39) | Lean verified (V-LEAN-78, V-LEAN-80). The click following the plan: first part with codex-33 (P-L23-16g, due 19:35 UTC) | claude-77 |
+| The plan can ask for a fit (item 32); its forecast counts only rows the hole level would attempt (item 39); the click's next move is the plan's first move | Lean verified (V-LEAN-78, V-LEAN-80, V-LEAN-85). Not yet put into the whole click: that unit also adds the ending "returned to the operator" and is not sent. In Clojure the plan takes 199 s to choose among three entries and does not finish with six; two Lean units for a faster, equal calculation ruled 18:20 UTC, not written | claude-77, claude-78 |
 | A real fill by a seat (exercise, not a click) | Done once on `M-run-produces-its-own-brief`, named by hand, scratch state: judged passed, 93,957 tokens, branch not merged | claude-79 |
-| **The plan chooses a split (5c), with the typing belief carried to the next move** | **Four units, ruled 17:17 UTC: the forecast of a named split (with codex-41, P-L23-22, due 19:41 UTC); the whole click over several facts (entry 12, moved up); the refusal reason with the narrow statement kept; the split as a move of the click. None verified** | claude-77 |
-| Layer 1's belief that a mission can be worked unattended (first half) | Lean written (`8e363cc673`), verification pending (V-LEAN-81, due 20:09 UTC) | claude-77 |
+| **The plan chooses a split (5c)** | **Of four units: the forecast of a split verified (V-LEAN-84); the whole click over several facts verified (V-LEAN-86); the refusal reason with the narrow statement kept is with codex-60 (P-L23-27, due 20:33 UTC); the split as a move of the click is not written and waits for a seat to fit a blueprint pattern to the top mission** | claude-77 |
+| "Not done" from a worker carries its reason and lowers the belief (entry 6, first unit) | Ruled 18:20 UTC, moved up to straight after the split; not written | claude-77 |
+| Layer 1's belief that a mission can be worked unattended (first half) | Lean verified (V-LEAN-81); second half after entry 13 | claude-77 |
 | First live click | Needs Joe's word | Joe |
 
 **Found in rehearsal (16:15 UTC).** Layer 1 chose `M-aif-policy-conditioned-eig` both times.
@@ -63,6 +64,17 @@ click's own code on its branch, and the saved state says "delivered" while the w
 unmerged. Ruled: the record says "delivered on branch X, not merged"; the commit is not
 taken to main. (4) Stated limit, open: a split of a mission that has failed three fills can
 leave a part no click will try (item 38).
+
+**Found since (18:20 UTC), as reported by the coordinators.** (1) Count on the live field
+(D-L23-10): of the 116 missions the choice can pick, 109 still owe two or more quotable
+completion conditions, 3 one, 4 none. To be recounted under the rule that starts from the
+unticked boxes. (2) None of the ten blueprint patterns fits the top mission from its file
+alone; ruled that a fit for a split may also cite the row's saved record. Not yet tried by
+a seat. (3) Rehearsal 3 reached real work on `M-aif-policy-conditioned-eig` without a
+split: the worker answered "not done" with a reason, at 107,377 tokens, and the next choice
+was the same attempt again. (4) A mission can be reported delivered on an assumption never
+filled (V-LEAN-82); the repair is with codex-40 (P-L23-26b, due 20:21 UTC), and the needs
+rule is held until then.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
