@@ -346,11 +346,11 @@
 (deftest draft-question-shows-the-union-and-only-narrow-statements
   (let [crumb {:before {:id "initial"} :after {:id "initial"}
                :observation {:proposal "Only true." :verdict :inadequate :evidence {:hole-id "initial"}}}
-        trail [[:typing crumb #{false} :inadequate #{false} #{true}]
-               [:typing (assoc-in crumb [:observation :proposal] "By comparison.") #{} :adequate #{"a"} #{true}]
-               [:typing (assoc-in crumb [:observation :proposal] "Both sources.") #{false} :inadequate #{"a" false} #{}]
-               [:typing (assoc-in crumb [:observation :proposal] "No omissions.") #{} :inadequate #{} #{}]
-               [:typing (assoc-in crumb [:before :id] "another") #{false} :inadequate #{} #{}]]
+        trail [[:typing crumb #{false} :inadequate #{false} #{true} ""]
+               [:typing (assoc-in crumb [:observation :proposal] "By comparison.") #{} :adequate #{"a"} #{true} ""]
+               [:typing (assoc-in crumb [:observation :proposal] "Both sources.") #{false} :inadequate #{"a" false} #{} ""]
+               [:typing (assoc-in crumb [:observation :proposal] "No omissions.") #{} :inadequate #{} #{} ""]
+               [:typing (assoc-in crumb [:before :id] "another") #{false} :inadequate #{} #{} ""]]
         ledger (-> first-ledger
                    (assoc-in [:saved :trail] trail)
                    (assoc-in [:saved :mission :want-of "initial"] #{"a" false}))

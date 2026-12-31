@@ -5,6 +5,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.click-briefing :as briefing]
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as steps]
@@ -66,6 +67,8 @@
         (swap! index inc))
       ((nth handlers @index) call))))
 
+(def ^:private judge-words "  The \"test\" is clear.\r\nÉpreuve.  ")
+
 (defn- fit-handler [hash response]
   (let [votes (or (:votes response) [(or (:verdict response) :fits)])
         proposals (take (count votes)
@@ -88,9 +91,11 @@
                                    :job-id (str "job-reader-" n))))
                         (range) (if (#{:running :bad-judge} response) [response] votes))
         review (fn [agent]
-                 (reply agent {:text-sha256 hash :receipt example/receipt
-                               :adequacy (or (:adequacy response) :adequate)
-                               :leaves-out (or (:leaves-out response) [])}))
+                 (reply agent (cond-> {:text-sha256 hash :receipt example/receipt
+                                       :adequacy (or (:adequacy response) :adequate)
+                                       :leaves-out (or (:leaves-out response) [])
+                                       :words (get response :judge-words judge-words)}
+                                (:missing-words response) (dissoc :words))))
         id (atom 0)
         posted (atom {})]
     (fn [[method path payload]]
@@ -243,7 +248,7 @@
            (is (= :done (:action (move-file ending 3 "next.edn"))))
            (is (= :filled (get-in after ["a" :mission :rows 0 :hole :typing :kind])))
            (is (= :low (get-in fill [:verdict 2 :cost])))
-           (is (= [#{} :adequate #{} #{}] (subvec (get-in after ["a" :trail 2]) 2)))
+           (is (= [#{} :adequate #{} #{} judge-words] (subvec (get-in after ["a" :trail 2]) 2)))
            (is (contains? (lifecycle/finish (get after "a")) "a"))
            (is (not (str/includes? page "No longer asked for")))
            (is (not (str/includes? page "does not yet check")))
@@ -870,7 +875,7 @@
       (with-redefs [jobs/adequacy! (fn [request & _]
                                      (let [exchange {:request request :agent-id "answering-seat"}]
                                        {:kind :adequacy-judgment :judge (:agent-id exchange)
-                                        :adequacy :adequate :receipt example/receipt :omitted #{}
+                                        :adequacy :adequate :receipt example/receipt :omitted #{} :words judge-words
                                         :exchange exchange :record {:judge exchange}}))]
         (let [second (entry/click! (assoc options :judge "requested-seat"))
               move (move-file second 1 "record.edn")]
@@ -1302,9 +1307,9 @@
               disk (#'disk/read-in-second-jvm (saved-dir options))]
           (is (= :length-reached (:kind result)))
           (is (:valid? (read-edn result "run-check.edn")))
-          (is (= [said omitted] (subvec (:verdict move) 4)))
+          (is (= [said omitted judge-words] (subvec (:verdict move) 4)))
           (is (= :typing tag))
-          (is (= [omitted said #{false} #{true}] (subvec entry 2)))
+          (is (= [omitted said #{false} #{true} judge-words] (subvec entry 2)))
           (is (= :inadequate (get-in crumb [:observation :verdict])))
           (is (= 1/10 (lifecycle/typing-belief state "initial")))
           (is (= :untyped (get-in state [:mission :rows 0 :hole :typing :kind])))
@@ -1336,7 +1341,7 @@
                   (get-in move [:after :mission :want-of "initial"])
                   (get-in move [:verdict 1 :square :then])
                   (lifecycle/finish (get (saved options) "a"))))
-           (is (= [#{} :adequate #{} #{}] (subvec (peek (get-in move [:after :trail])) 2)))
+           (is (= [#{} :adequate #{} #{} judge-words] (subvec (peek (get-in move [:after :trail])) 2)))
            (is (not (str/includes? page "No longer asked for")))
            (is (not (str/includes? page "does not yet check")))
            (is (not (str/includes? page "earlier click")))
@@ -1353,7 +1358,7 @@
         (is (= [:length-reached :length-reached] (mapv :kind [first-click result])))
         (is (= #{true false} (get-in move [:before :mission :want-of "initial"])
                (get-in move [:after :mission :want-of "initial"])))
-        (is (= [#{} :adequate #{false} #{true}] (subvec (peek (get-in move [:after :trail])) 2)))
+        (is (= [#{} :adequate #{false} #{true} judge-words] (subvec (peek (get-in move [:after :trail])) 2)))
         (is (false? (lifecycle/delivered (:after move))))
         (doseq [text [first-page page]]
           (is (str/includes? text "Left out by comparison, because the pattern does not give it: false."))
@@ -1592,9 +1597,9 @@
                (get-in after [:mission :want-of "initial"])))
         (is (= #{} (set/difference (get-in before [:mission :want-of "initial"])
                                    (lifecycle/finish before) then)))
-        (is (= [:adequate #{}] (subvec verdict 4)))
+        (is (= [:adequate #{} judge-words] (subvec verdict 4)))
         (is (= :typed (get-in after [:mission :rows 0 :hole :typing :kind])))
-        (is (= [#{} :adequate #{} #{}] (subvec (peek (:trail after)) 2)))
+        (is (= [#{} :adequate #{} #{} judge-words] (subvec (peek (:trail after)) 2)))
         (is (= 9/10 (lifecycle/typing-belief after "initial")))
         (is (:valid? (read-edn ending "run-check.edn")))
         (doseq [post (rest (posts calls))]
@@ -1607,7 +1612,7 @@
             {:keys [before after verdict]} (move-file ending 2 "record.edn")
             then (get-in verdict [1 :square :then])]
         (is (= #{2} then))
-        (is (= [#{} :adequate #{"a"} #{}] (subvec (peek (:trail after)) 2)))
+        (is (= [#{} :adequate #{"a"} #{} judge-words] (subvec (peek (:trail after)) 2)))
         (is (= :inadequate (get-in after [:trail 1 1 :observation :verdict])))
         (is (= (:mission before) (:mission after)))
         (says? ending "Left out by comparison, because the pattern does not give it: the whole of this mission, as its file states it.")
@@ -1638,7 +1643,7 @@
 (deftest the-page-reads-the-recorded-sets-even-if-the-goal-differs
   (let [before fixture/fitted
         crumb (assoc-in (get-in fixture/typed [:trail 1 1]) [:observation :verdict] :inadequate)
-        entry [:typing crumb #{:named} :inadequate #{:found} #{:given}]
+        entry [:typing crumb #{:named} :inadequate #{:found} #{:given} judge-words]
         after (-> before (assoc-in [:mission :want-of "initial"] #{:different}) (update :trail conj entry))
         action [:type-hole "initial" (get-in fixture/v1 [1 :pattern])]
         page (ending/page {:kind :length-reached :length 1 :action action :mission "a"} before
@@ -1718,7 +1723,7 @@
             second-click (entry/click! (assoc options :conditions {"a" different}))
             page (ending-page second-click)
             question (get-in (last (posts calls)) [2 :prompt])]
-        (is (= [#{} :adequate #{"Proof required."} #{"Name required."}]
+        (is (= [#{} :adequate #{"Proof required."} #{"Name required."} judge-words]
                (subvec (peek (:trail state)) 2)))
         (is (false? (lifecycle/delivered state)))
         (says? first-click "Left out by comparison, because the pattern does not give it: \"Proof required.\"")
@@ -1992,7 +1997,8 @@
                     :worker "worker" :reason "No source." :receipt "job-worker" :assumptions []}
             reasons [["initial" [:not-better]]]]
         (is (= [:not-done report] (:verdict move)))
-        (is (= [:not-done (assoc report :prior 1/2 :posterior 1/10)] (get-in state [:trail 2])))
+        (is (= [:not-done (assoc report :prior 1/2 :posterior 1/10
+                                              :text-hash (get-in move [:before :mission :rows 0 :hole :place :reading :content-sha256]))] (get-in state [:trail 2])))
         (is (= [:returned reasons true] (peek (:trail state))))
         (is (= [:returned 3 reasons] ((juxt :kind :moves :reasons) result)))
         (is (= [:typed (:statement report)]
@@ -2116,7 +2122,8 @@
             (do (is (= [:rejected [:attempt-fill "A9"] :invalid-fill verdict] entry))
                 (is (= (:mission (:before move)) (:mission (:after move))))
                 (says? result "The click refused the worker's report" "No source." "now 3/5."))
-            (is (= [:not-done (assoc (second verdict) :prior 3/5 :posterior 1/7)] entry))))))))
+            (is (= [:not-done (assoc (second verdict) :prior 3/5 :posterior 1/7
+                                                   :text-hash (get-in move [:before :mission :rows 2 :hole :place :reading :content-sha256]))] entry))))))))
 
 (deftest a-new-accepted-statement-cuts-off-earlier-reasons
   (with-click {}
@@ -2126,7 +2133,8 @@
             row (get-in state [:mission :rows 0])
             old [:not-done {:row "initial" :statement (get-in row [:hole :typing :statement])
                             :worker "old" :reason "Old reason." :receipt "old-job"
-                            :assumptions [] :prior 9/10 :posterior 1/2}]
+                            :assumptions [] :prior 9/10 :posterior 1/2
+                            :text-hash (get-in row [:hole :place :reading :content-sha256])}]
             fresh (update state :trail #(into [old] %))
             question (seats/work-request "a" [:single "x"] {} example/text ((:text input) "a")
                                          fresh "initial" "worker")]
@@ -2408,3 +2416,63 @@
                 (is (= hash (get-in result [:text-changed :now])))
                 (is (empty? @calls))
                 (is (= before (saved opts)))))))))))
+
+(deftest the-judges-words-survive-the-click-and-both-pages
+  (doseq [verdict [:adequate :inadequate]]
+    (with-click {:adequacy verdict}
+      (fn [{:keys [options]}]
+        (let [result (entry/click! (assoc options :length 2))
+              seats (move-file result 2 "seats.edn")
+              move (move-file result 2 "record.edn")
+              disk (#'disk/read-in-second-jvm (saved-dir options))
+              trail (get-in disk [:saved "a" :trail])
+              line (str "The judge's reason: " judge-words)
+              page (briefing/page (briefing/read-clicks [(:directory result)]))]
+          (is (= verdict (get-in trail [1 1 :observation :verdict])))
+          (is (= judge-words (:words seats) (last (:verdict move)) (last (peek trail))))
+          (is (= (vec (.getBytes judge-words "UTF-8")) (vec (.getBytes ^String (last (peek trail)) "UTF-8"))))
+          (is (= (:after move) (get-in disk [:saved "a"])))
+          (doseq [text [(ending-page result) page]]
+            (is (= 1 (count (re-seq (re-pattern (java.util.regex.Pattern/quote line)) text))))))))))
+
+(deftest rejected-typing-keeps-the-judges-words-on-disk
+  ;; These answers cannot come from an offered move. Use a real stand-in
+  ;; reply, then apply it outside the menu, as in LifecycleClick.invalidOmission.
+  (with-click {:adequacy :inadequate}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 2))
+            {:keys [before after verdict action]} (move-file result 2 "record.edn")
+            view (:view (move-file result 2 "decision.edn"))
+            dir (saved-dir options)
+            supply (get-in (store/read-store dir) [:patterns "a"])]
+        (doseq [[reason start answer] [[:invalid-omission before (assoc verdict 5 #{:outside})]
+                                       [:refused-before after verdict]]]
+          (let [next (lifecycle/apply view start action answer)
+                entry (peek (:trail next))
+                write (store/write! dir (store/read-store dir)
+                                    {:record {:kind :work :id "a" :after next :patterns supply}})
+                read-back (get-in (#'disk/read-in-second-jvm dir) [:saved "a"])
+                text (ending/entry-text start next entry)]
+            (is (= [:rejected action reason (lifecycle/describe answer)] entry))
+            (is (= :written (:status write)))
+            (is (= next read-back))
+            (is (= judge-words (get-in (peek (:trail read-back)) [3 8])))
+            (is (str/includes? text (str "The judge's reason: " judge-words)))))))))
+
+(deftest no-words-give-no-typing
+  (doseq [[opts reason] [[{:judge-words " \t\r\n"} :blank-words]
+                         [{:missing-words true} :missing-key]]]
+    (with-click opts
+      (fn [{:keys [options]}]
+        (let [first-click (entry/click! options)
+              initial (store/read-store (saved-dir options))
+              result (entry/click! options)
+              seats (move-file result 1 "seats.edn")]
+          (is (= :length-reached (:kind first-click)))
+          (is (= [:no-verdict reason] ((juxt :kind :refusal) result)))
+          (is (= reason (:refusal seats)))
+          (is (= "job-reader" (get-in seats [:record :judge :job-id])))
+          (is (= :no-usage (get-in seats [:record :judge :cost :unknown])))
+          (is (string? (get-in seats [:record :judge :reply])))
+          (is (= initial (store/read-store (saved-dir options))))
+          (is (not (.exists (io/file (:directory result) "moves" "1" "write.edn")))))))))

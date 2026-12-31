@@ -42,11 +42,12 @@
     (mapv #(/ % (reduce + weights)) weights)))
 
 (defn- saved-report?
-  "EntryOn.notDone adds the two beliefs to the worker's verdict."
+  "EntryOn.notDone at mathlib4 dd80d94311 adds the two beliefs and the hash
+   of the row's reading to the worker's verdict."
   [entry report]
-  (and (= 2 (count entry)) (map? report)
+  (and (= 2 (count entry)) (map? report) (string? (:text-hash report))
        (rational? (:prior report)) (rational? (:posterior report))
-       (lifecycle/verdict? [:not-done (dissoc report :prior :posterior)])))
+       (lifecycle/verdict? [:not-done (dissoc report :prior :posterior :text-hash)])))
 
 (defn observation
   "SelectionFeasibility.observation. Reject unreadable entries outside the

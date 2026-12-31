@@ -11,7 +11,7 @@
    filename checks with the .edn suffix.
    A fill must carry its ordered assumptions. A typing must carry the
    judge's omissions and stated verdict, the omissions found by comparison
-   and the covered facts. A fitted entry needs a readable FitReply.
+   and the covered facts, with the judge's words. A fitted entry needs a readable FitReply.
    LifecycleClick.refused handles a difference between the entry verdict
    and the judgment."
   (:require [clojure.edn :as edn]
@@ -38,8 +38,51 @@
 (defn- not-done? [entry]
   (let [report (second entry)]
     (and (vector? entry) (= 2 (count entry)) (map? report)
+         (string? (:text-hash report))
          (every? #(or (ratio? %) (integer? %)) [(:prior report) (:posterior report)])
-         (lifecycle/verdict? [:not-done (dissoc report :prior :posterior)]))))
+         (lifecycle/verdict? [:not-done (dissoc report :prior :posterior :text-hash)]))))
+
+(defn- trail-error [index entry]
+  (when (sequential? entry)
+    (case (first entry)
+      :fill (let [ids (nth entry 5 nil)]
+              (cond
+                (not (and (vector? entry) (= 6 (count entry))
+                          (vector? ids) (every? string? ids))) :fill-assumptions
+                (not (lifecycle/observation? (nth entry 2))) :fill-observation))
+      :not-done (when-not (not-done? entry) :not-done)
+      :fitted (when-not (lifecycle/read-fit-reply (get-in entry [1 :judgment])) :fit-judgment)
+      :typing (cond
+                (not (and (vector? entry) (<= 6 (count entry))
+                          (set? (nth entry 2)) (#{:adequate :inadequate} (nth entry 3))
+                          (set? (nth entry 4)) (set? (nth entry 5)))) :typing-omissions
+                (not (and (= 7 (count entry)) (string? (nth entry 6)))) :judge-words)
+      :rejected (let [answer (nth entry 3 nil)]
+                  (when (and (sequential? answer) (= :typing (first answer))
+                             (not (and (vector? answer) (= 9 (count answer))
+                                       (string? (nth answer 8)))))
+                    :judge-words))
+      ;; The bit distinguishes a return after work from an immediate return.
+      :returned (when-not (and (vector? entry) (= 3 (count entry))
+                               (vector? (nth entry 1)) (boolean? (nth entry 2)))
+                  :return-held-result)
+      :conditions (let [judged (second entry)]
+                    (when-not (and (zero? index) (vector? entry) (= 2 (count entry))
+                                   (nil? (lifecycle/list-issue judged (:text-hash judged))))
+                      :conditions))
+      nil)))
+
+(defn- first-trail-error [trail]
+  ;; Keep the existing precedence across checks, then the earliest entry
+  ;; failing that check. Report the same zero-based position on both paths.
+  (let [errors (keep-indexed (fn [index entry]
+                               (when-let [reason (trail-error index entry)]
+                                 {:refusal reason :entry index}))
+                             trail)
+        by-check (group-by :refusal errors)]
+    (some #(first (get by-check %))
+          [:fill-assumptions :fill-observation :not-done :fit-judgment
+           :typing-omissions :judge-words :return-held-result :conditions])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
@@ -59,40 +102,7 @@
       ;; No move of the click makes one yet.
       (not (vector? (:splits saved []))) :splits
       (seq (:splits saved)) :splits-form-open
-      (some (fn [entry]
-              (when (and (sequential? entry) (= :fill (first entry)))
-                (let [ids (nth entry 5 nil)]
-                  (not (and (vector? entry) (= 6 (count entry))
-                            (vector? ids) (every? string? ids))))))
-            (:trail saved)) :fill-assumptions
-      (some #(and (sequential? %) (= :not-done (first %)) (not (not-done? %)))
-            (:trail saved)) :not-done
-      (some (fn [entry]
-              (and (vector? entry) (= :fitted (first entry))
-                   (nil? (lifecycle/read-fit-reply (get-in entry [1 :judgment])))))
-            (:trail saved)) :fit-judgment
-      (some (fn [entry]
-              (and (sequential? entry) (= :typing (first entry))
-                   (not (and (vector? entry) (= 6 (count entry))
-                             (set? (nth entry 2))
-                             (#{:adequate :inadequate} (nth entry 3))
-                             (set? (nth entry 4))
-                             (set? (nth entry 5))))))
-            (:trail saved)) :typing-omissions
-      ;; EntryOn.returned at 82cecabe99. An older entry does not say whether
-      ;; its click held an attempt's result, and no value is supplied for it.
-      (some (fn [entry]
-              (and (sequential? entry) (= :returned (first entry))
-                   (not (and (vector? entry) (= 3 (count entry))
-                             (vector? (nth entry 1))
-                             (boolean? (nth entry 2))))))
-            (:trail saved)) :return-held-result
-      (some (fn [[index entry]]
-              (when (and (sequential? entry) (= :conditions (first entry)))
-                (let [judged (second entry)]
-                  (not (and (zero? index) (vector? entry) (= 2 (count entry))
-                            (nil? (lifecycle/list-issue judged (:text-hash judged))))))))
-            (map-indexed vector (:trail saved))) :conditions)))
+      :else (first-trail-error (:trail saved)))))
 
 (defn- patterns? [patterns]
   (and (vector? patterns)
@@ -127,7 +137,7 @@
           (not= filename (str mission-id ".edn")) (failure :filename)
           (not (patterns? patterns)) (failure :patterns)
           :else (if-let [check (saved-error mission-id saved)]
-                  (failure check)
+                  (if (map? check) (assoc check :file filename) (failure check))
                   {:saved saved :patterns patterns})))
       (catch Exception _ (failure :edn)))))
 
@@ -150,7 +160,7 @@
         check (saved-error id saved)]
     (cond
       (not (valid-id? id)) (failure :mission-id)
-      check (failure check)
+      check (if (map? check) (assoc check :mission-id id) (failure check))
       (not (patterns? patterns)) (failure :patterns)
       :else
       (try
@@ -274,7 +284,7 @@
         (try
           (let [text (encode id after patterns)]
             (if-not (string? text)
-              (refuse (:refusal text))
+              (merge (refuse (:refusal text)) (select-keys text [:entry]))
               (let [directory (Path/of (str dir) (make-array String 0))]
                 (vreset! phase :directory)
                 (Files/createDirectories directory (make-array FileAttribute 0))
@@ -288,6 +298,6 @@
                     (let [outcome (compare-and-write! directory filename previous id
                                                       {:saved after :patterns patterns} text phase)]
                       (if-let [check (:refusal outcome)]
-                        (refuse check)
+                        (merge (refuse check) (select-keys outcome [:entry]))
                         outcome)))))))
           (catch Exception _ (refuse @phase)))))))

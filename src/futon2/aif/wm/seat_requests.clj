@@ -515,6 +515,9 @@
     (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing])
            :fit-job-id job-id :position position :proposal (get (:fits fits) position))))
 
+(def ^:private judge-words
+  ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n")
+
 (defn fit-judge-request
   "Ask a different seat about one proposal from read-fits, by zero-based position."
   [fits position seat-id]
@@ -553,7 +556,7 @@
                   ":tension, is there a tension here between the facts under IF and HOWEVER? "
                   ":ground, do the facts under BECAUSE explain that tension? "
                   ":result, does THEN follow here from those three parts?\n"
-                  ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n"
+                  judge-words
                   ":receipt the path of your note, a string")))))
 
 (defn adequacy-request
@@ -595,6 +598,7 @@
                     ":text-sha256 the hash of the bytes you read, a string\n"
                     ":adequacy :adequate or :inadequate\n"
                     ":leaves-out a vector of the numbers of those things; [] if none\n"
+                    judge-words
                     ":receipt the path of your note, a string"))))))
 
 (defn read-adequacy
@@ -603,16 +607,17 @@
   [request reply]
   (let [response (read-reply request reply)
         {:keys [report refusal exchange] :as checked}
-        (checked-report request response #{:text-sha256 :adequacy :receipt :leaves-out})
-        {:keys [adequacy receipt leaves-out]} report
+        (checked-report request response #{:text-sha256 :adequacy :receipt :leaves-out :words})
+        {:keys [adequacy receipt leaves-out words]} report
         wanted (:wanted request)]
     (cond
       refusal checked
       (not (#{:adequate :inadequate} adequacy)) (assoc checked :refusal :invalid-adequacy)
       (not (written? receipt)) (assoc checked :refusal :blank-receipt)
+      (not (written? words)) (assoc checked :refusal :blank-words)
       (not (valid-numbers? leaves-out wanted))
       (assoc checked :refusal :invalid-leaves-out)
-      :else {:kind :adequacy-judgment :adequacy adequacy :receipt receipt
+      :else {:kind :adequacy-judgment :adequacy adequacy :receipt receipt :words words
              :omitted (numbered-facts leaves-out wanted)
              :judge (:agent-id exchange) :exchange exchange})))
 
