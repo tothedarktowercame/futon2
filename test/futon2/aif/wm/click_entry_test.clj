@@ -524,6 +524,8 @@
         (is (= (get-in (move-file ending 2 "record.edn") [:after]) (get (saved options) "a")))
         (is (not (.exists (io/file (:directory ending) "moves/3/record.edn"))))))))
 
+(declare says?)
+
 (deftest unknown-cost-preserves-the-commit-without-a-verdict
   (with-run :unmetered
     (fn [{:keys [options commit]}]
@@ -532,6 +534,9 @@
         (is (= {:author :no-usage :judge :no-usage} (:unknown ending)))
         (is (= commit (:commit ending)))
         (is (= ["main" "review/first"] (:branches ending)))
+        (is (true? (:merged ending)))
+        (says? ending "The work is on branches main, review/first. 0 files changed."
+               "Already merged at the time of the check.")
         (is (= :typed (get-in (saved options) ["a" :mission :rows 0 :hole :typing :kind])))
         (is (= 2 (count (get-in (saved options) ["a" :trail]))))
         (is (not (.exists (io/file (:directory ending) "moves/3/record.edn"))))))))
@@ -643,7 +648,9 @@
     (fn [{:keys [options commit]}]
       (let [ending (entry/click! (dissoc options :length))]
         (says? ending "is now the hole's statement." "to match the statement, and the hole is filled."
-               (str "Commit judged: " commit) "The mission is delivered")
+               (str "Commit judged: " commit) "The mission is delivered."
+               "The work is on branches main, review/first. 0 files changed."
+               "Already merged at the time of the check." "No hole in it needs more work.")
         (is (not (str/includes? (ending-page ending) "None of its holes changed"))))))
   (with-run :recorded-mismatch
     (fn [{:keys [options]}]
@@ -782,3 +789,50 @@
                                          (get-in move [:after :trail 0 2])]))
               (is (str/includes? (get-in (first (posts calls)) [2 :prompt])
                                  (str "Pattern library: " root))))))))))
+
+(deftest page-names-unmerged-work-and-its-closed-files
+  (#'server/with-repo
+   (fn [{:keys [repo]}]
+     (let [primary (str repo "/futon2")
+           file "src/futon2/aif/wm/example.clj"
+           git #'server/git!]
+       (.mkdir (io/file primary))
+       (git primary "init" "-b" "main")
+       (git primary "commit" "--allow-empty" "-m" "Base")
+       (git primary "switch" "-c" "work")
+       (.mkdirs (.getParentFile (io/file primary file)))
+       (spit (io/file primary file) "New code.")
+       (spit (io/file primary "notes") "Outside.")
+       (git primary "add" "--" ".")
+       (git primary "commit" "-m" "Work")
+       (let [artifact {:repo primary :commit (git primary "rev-parse" "HEAD")}]
+         (doseq [value [:passing-witness :unmetered]]
+           (with-click {:fill {:artifact artifact :value value}}
+             (fn [{:keys [options]}]
+               (let [ending (entry/click! (dissoc options :length))
+                     work (get-in (move-file ending 3 "seats.edn") [:record :work])]
+                 (is (= {:branches ["work"] :changed ["notes" file] :merged false :closed-set [file]}
+                        (select-keys work [:branches :changed :merged :closed-set])))
+                 (says? ending "The work is on branch work. 2 files changed."
+                        "Not merged at the time of the check."
+                        (str "This work changes the War Machine's own code: " file "."))
+                 (if (= :passing-witness value)
+                   (do (is (= :delivered (:kind ending)))
+                       (says? ending "The mission is delivered on branch work, not merged."
+                              "No hole in it needs more work."))
+                   (is (= :unknown-cost (:kind ending)))))))))))))
+
+(deftest page-distinguishes-no-branch-from-unknown
+  (let [unknown {:unknown :git-timeout}
+        page (fn [fields]
+               (ending/page (merge {:kind :no-verdict :refusal :deadline :commit "abc"} fields)
+                            nil []))]
+    (is (str/includes? (page {:branches [] :changed ["f"] :merged false})
+                       "The work is on no local branch. 1 file changed. Not merged"))
+    (let [text (page {:branches unknown :changed unknown :merged unknown :closed-set unknown})]
+      (doseq [phrase ["branches could not be determined"
+                      "The number of files changed could not be determined."
+                      "Whether it was merged could not be determined."
+                      "Whether this work changes the War Machine's own code could not be determined."]]
+        (is (str/includes? text phrase)))
+      (is (not (str/includes? text "0 files changed"))))))

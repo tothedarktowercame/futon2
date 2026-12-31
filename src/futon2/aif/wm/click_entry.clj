@@ -165,9 +165,9 @@
 
 (defn- outcome [answer limits]
   (let [{:keys [kind refusal record observation]} answer
-        artifact (get-in record [:judge :request :artifact])
-        work (when artifact
-               (assoc artifact :branches (get-in record [:work :branches])))]
+        exchange (:work record)
+        work (when-let [artifact (:artifact exchange)]
+               (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal} work)
       (:answer answer) {:verdict (:answer answer)}

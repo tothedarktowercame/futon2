@@ -928,7 +928,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 
 - The frame makes no inference. It carries the Lean's inputs and results to disk, to the seats and to the page. The functions that judge, choose and update are in the sections above, so a row here says what is *carried*, and a test here is of the carrying.
 - The rows were written by reading the code and the tests, not by a script.
-- **Not in the Lean at all:** files, locks and stale writers; how a question reaches a seat, deadlines and lost answers; whether a commit exists; the wording of prompts and of the page.
+- **Not in the Lean at all:** files, locks and stale writers; how a question reaches a seat, deadlines and lost answers; whether a commit exists, its branches, diff and merge status; the wording of prompts and of the page.
 
 | Lean | Clojure | Checked by |
 |---|---|---|
@@ -952,9 +952,10 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `WholeClick.drive`, `WholeClick.step`, `WholeClick.replay`, one mission worked to an ending with the view carried from move to move (mathlib4 `c60cde39e9`, V-LEAN-77); `WholeClick.plannedLength`, 4 | `click-entry/click!` calls `whole-click/step` for each move, saves, and at a Lean ending replays the run with `whole-click/check-trace` (`run-check.edn`). It does not call `drive`, because seats are asked and states saved between moves. The check cannot tell who gave a verdict | `click-entry-test/accepted-and-resumed-from-disk`, `click-entry-test/a-run-that-does-not-replay-is-refused`, `click-entry-test/the-next-view-is-used-by-the-next-decision` |
 | `LifecycleClick.refusedTyping` | `click-entry/click!` | `click-entry-test/rejected-fit-is-named-next-time`: one rejected entry, the row still untyped |
 | `WholeClick.Ending`, `WholeClick.bounded` | `click-entry/click!`: `:delivered`, `:stop`, `:planned-length`; every other ending is outside the Lean and says so or names the refusal | `click-entry-test/failed-fill-stops-with-moves-left`: stopped only with moves left; at the length the run ended there |
-| `WholeClick.Ending`, in words | `click-ending/page`, written as `ending.txt` beside `ending.edn`: the mission, each move's result from the trail entry it appended, the ending; it scores and decides nothing | `click-entry-test/a-click-without-a-move-says-so`, `the-ending-page-tells-each-result-apart`, `a-result-that-was-not-saved-is-not-called-saved` |
+| `WholeClick.Ending`, in words | `click-ending/page`, written as `ending.txt` beside `ending.edn`: the mission, each move's result from the trail entry it appended, the ending and the location of judged or retained work; it scores and decides nothing | `click-entry-test/a-click-without-a-move-says-so`, `the-ending-page-tells-each-result-apart`, `a-result-that-was-not-saved-is-not-called-saved`, `page-names-unmerged-work-and-its-closed-files`, `page-distinguishes-no-branch-from-unknown` |
 | `WholeClick.Example.failedRun` (mathlib4 c4f17d0648) | `click-entry/click!` | `click-entry-test/failed-fill-stops-with-moves-left`: fit, type, attempt, stop, belief 1/10. `a-click-without-a-move-says-so`: the next two clicks on the same store choose the mission again, make no move and leave its file's bytes unchanged |
 | `LifecycleTurn.HoleObservation`, the cost | `seat-requests/fill-verdict`, from measured tokens and two provisional limits | `click-entry-test/measured-level-boundaries`, `click-entry-test/unknown-cost-preserves-the-commit-without-a-verdict` |
+| Outside Lean, claude-67 item 16 | `seat-jobs/read-commit` and `fill!` keep the commit, branches, changed files, futon2 closed-set paths and merge status with the work exchange. `click-entry/click!` also keeps these on an ending without a verdict. Delivery still follows `LifecycleClick.apply` | `seat-jobs-test/branch-diff-and-ancestry-follow-the-common-repository`, `no-main-is-unknown-not-an-empty-diff`, `failed-location-checks-keep-the-commit-and-ask-the-judge` |
 
 **Stated in the Lean, not yet carried:**
 - a page for the first move, the plan and the choice of a hole;

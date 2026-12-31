@@ -416,19 +416,71 @@
         ;; A subdirectory must not silently select its parent repository.
         (not (#{"true\nfalse\n\n" "false\ntrue\n\n"} text)) {:refusal :no-such-repo}))))
 
-(defn- containing-branches [repo commit]
-  (let [{:keys [exit text refusal]}
-        (git repo ["for-each-ref" (str "--contains=" commit) "--format=%(refname:strip=2)"
-                   "--" "refs/heads"] nil)]
+(defn- git-output [repo args]
+  (let [{:keys [exit text refusal]} (git repo args nil)]
     (cond
-      refusal {:refusal refusal}
-      (not= 0 exit) {:refusal :git-error}
-      :else {:branches (if (empty? text) [] (str/split-lines text))})))
+      refusal {:unknown refusal}
+      (not= 0 exit) {:unknown :git-error}
+      :else text)))
+
+(defn- containing-branches [repo commit]
+  (let [result (git-output repo ["for-each-ref" (str "--contains=" commit)
+                                 "--format=%(refname:strip=2)" "--" "refs/heads"])]
+    (cond
+      (empty? result) []
+      (string? result) (str/split-lines result)
+      :else result)))
+
+(defn- main-tip [repo]
+  (let [refs (git-output repo ["for-each-ref" "--format=%(refname) %(objectname)"
+                               "--" "refs/heads/main" "refs/heads/master"])]
+    (if (string? refs)
+      (let [tips (into {} (map #(str/split % #" " 2)) (remove empty? (str/split-lines refs)))]
+        (or (get tips "refs/heads/main") (get tips "refs/heads/master")
+            {:unknown :no-main-branch}))
+      refs)))
+
+(defn- futon2-repo? [repo]
+  ;; Linked worktrees share the primary repository's Git directory.
+  (let [common (git-output repo ["rev-parse" "--path-format=absolute" "--git-common-dir"])]
+    (if (string? common)
+      (let [dir (File. (str/trim-newline common))]
+        (if (= ".git" (.getName dir))
+          (= "futon2" (.getName (.getParentFile dir)))
+          (= "futon2.git" (.getName dir))))
+      common)))
+
+(defn- closed-source? [path]
+  (or (str/starts-with? path "generic/src/futon2/")
+      (str/starts-with? path "src/futon2/aif/wm/")))
+
+(defn- work-location [repo commit]
+  (let [branches (containing-branches repo commit)
+        futon2? (futon2-repo? repo)
+        tip (main-tip repo)
+        base (if (string? tip)
+               (git-output repo ["merge-base" "--end-of-options" commit tip])
+               tip)
+        paths (if (string? base)
+                (git-output repo ["diff" "--no-ext-diff" "--no-textconv" "--name-only" "-z"
+                                  "--end-of-options" (str/trim-newline base) commit "--"])
+                base)
+        changed (if (string? paths)
+                  (if (empty? paths) [] (str/split paths #"\u0000"))
+                  paths)]
+    ;; The merge base equals the commit exactly when the tip contains it.
+    (cond-> {:branches branches :changed changed
+             :merged (if (map? changed) changed (= commit (str/trim-newline base)))}
+      futon2? (assoc :closed-set (cond
+                                  (map? futon2?) futon2?
+                                  (map? changed) changed
+                                  :else (filterv closed-source? changed))))))
 
 (defn read-commit
   "Check the exact object named by a validated work report. Batch mode
    reports a missing object separately from an error and does not peel tags.
-   Local branch membership is evidence for the record, never a requirement."
+   Once the commit is found, branch, diff and ancestry checks are evidence
+   only. A failed lookup names its reason without refusing the work."
   [{:keys [repo commit]}]
   (or (repository-error repo)
       (let [{:keys [exit text refusal]}
@@ -438,14 +490,14 @@
           refusal {:refusal refusal}
           (not= 0 exit) {:refusal :git-error}
           (= text (str commit " missing\n")) {:refusal :no-such-commit}
-          (= text (str commit " commit\n")) (containing-branches repo commit)
+          (= text (str commit " commit\n")) (work-location repo commit)
           (some #(= text (str commit " " % "\n")) ["blob" "tree" "tag"]) {:refusal :not-a-commit}
           :else {:refusal :git-error}))))
 
 (defn fill!
   "Send the work question once, ground its commit, then ask a different
    seat to judge the work. Deadlines are separate elapsed milliseconds.
-   Keep the containing branches with the work exchange. The observation
+   Keep the commit and its location with the work exchange. The observation
    still lacks cost, so this returns no fill verdict."
   ([work-request judge-id worker-deadline-ms judge-deadline-ms]
    (fill! work-request judge-id default-base worker-deadline-ms judge-deadline-ms default-pause-ms))
@@ -462,7 +514,8 @@
           (let [checked (read-commit (get-in work [:report :artifact]))]
             (if (:refusal checked)
               (stopped checked record)
-              (let [grounded (update work :exchange merge checked)]
+              (let [grounded (update work :exchange merge checked
+                                     {:artifact (get-in work [:report :artifact])})]
                 (judge! (seats/work-judge-request work-request grounded judge-id)
                         grounded {:work (:exchange grounded)}
                         seats/read-work-judgment seats/fill-observation
