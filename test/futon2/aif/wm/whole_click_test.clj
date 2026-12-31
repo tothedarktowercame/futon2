@@ -5,6 +5,7 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.mission-inputs :as inputs]
+            [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
@@ -123,28 +124,126 @@
     (is (= x decoded))
     decoded))
 
+(def finished-a (assoc a :delivered true))
+
+(deftest saved-delivery-feed
+  ;; feed_idem, feed_keeps, feed_none, feed_only_delivered, ready1, ready2, feed3.
+  (let [store {"a" filled "e" fresh}
+        supplied (assoc input :saved store)
+        expected (assoc raw :roster [e finished-a b])]
+    (is (= raw (whole/feed {} raw)))
+    (is (= e (whole/mark {} e) (whole/mark store e)))
+    (is (= a (whole/mark {"a" typed} a)))
+    (is (= finished-a (whole/mark store a)))
+    (is (= expected (whole/feed store raw) (whole/feed store expected)))
+    (is (= (assoc supplied :raw expected) (whole/ready supplied)))
+    (is (= input (whole/ready input)))
+    (let [second-input (assoc input :saved {"a" typed})]
+      (is (= second-input (whole/ready second-input))))))
+
 (deftest fixture-clicks
-  ;; fixture_click1, fixture_click2, fixture_click3, worked and click_total.
-  ;; The layer 1 record comes directly from SelectionRunRecord.run, whose
-  ;; fixture values are checked above. Write every other field explicitly.
+  ;; clicks_1_2_same, saved1 and saved2. The layer 1 record comes from
+  ;; SelectionRunRecord.run, whose fixture values are checked above.
   (let [selection (run/run raw)
         one (round-trip (whole/click input v1))
         i2 (assoc input :saved (:store one))
-        two (round-trip (whole/click i2 v2))
-        i3 (assoc input :saved (:store two))]
+        two (round-trip (whole/click i2 v2))]
     (is (= {:kind :work :run selection :id "a" :action [:type-hole "initial"] :verdict v1
             :before fresh :after typed :delivered false} (:record one)))
     (is (= {"a" typed} (:store one) (whole/store' input v1)))
     (is (= {:kind :work :run selection :id "a" :action [:attempt-fill "initial"] :verdict v2
             :before typed :after filled :delivered true} (:record two)))
     (is (= {"a" filled} (:store two) (whole/store' i2 v2)))
-    (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))
+    (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))))
+
+(deftest fixture-click3
+  ;; fixture_click3', disposed and emptyEnd. No verdict reopens a.
+  (let [i (assoc input :saved {"a" filled})
+        empty-raw (assoc raw :roster [e finished-a b])]
+    (is (nil? (whole/lookup i 1)))
     (doseq [v [v1 v2 :nothing]]
-      (let [three (round-trip (whole/click i3 v))]
-        (is (= {:kind :work :run selection :id "a" :action :done :verdict v
-                :before filled :after filled :delivered true} (:record three)))
-        (is (= {"a" filled} (:store three) (whole/store' i3 v)))
-        (is (= {:valid? true :failures #{}} (whole/check i3 v three)))))))
+      (let [result (round-trip (whole/click i v))
+            selection (get-in result [:record :run])
+            record (:record selection)]
+        (is (= {:kind :no-mission :run (run/run empty-raw)} (:record result)))
+        (is (= :finished (:stage selection)))
+        (is (= [{:row finished-a :status :delivered :remaining []}
+                {:row b :status :no-benefit-stated :remaining []}
+                {:row e :status :delivered :remaining []}] (:account record)))
+        (is (= [0 2 0 0 0 1 0] (:counts record)))
+        (is (= [0 0 39] ((juxt :original :added :budget) record)))
+        (is (= :abstain-empty-field (get-in record [:outcome :outcome])))
+        (is (= [0 39] (get-in record [:outcome :receipt])))
+        (is (= {"a" filled} (:store result) (whole/store' i v)))
+        (is (= {:valid? true :failures #{}} (whole/check i v result)))))))
+
+(def d (assoc a :id "d" :link "w" :kind [:single "w"] :needs ["x"] :rank 3))
+(def raw4 (-> raw
+              (assoc-in [:pub :candidates] ["d" "e" "a" "b"])
+              (assoc-in [:pub :sources] [["d" pin] ["a" pin] ["b" pin] ["e" pin]])
+              (assoc :roster [d e a b])))
+
+(deftest released-need
+  ;; waiting, preChoice, store4, available, xAvailable, released, pair4,
+  ;; cost4, score4, selected4 and freshD. Target 1 is assigned afresh.
+  (let [i (assoc input :raw raw4)
+        one (whole/click i v1)
+        second-input (assoc i :saved (:store one))
+        two (whole/click second-input v2)
+        next-input (assoc i :saved (:store two))
+        fed (:raw (whole/ready next-input))
+        three (whole/click next-input v1)
+        selection (get-in three [:record :run])
+        record (:record selection)]
+    (doseq [result [one two]]
+      (is (= "a" (get-in result [:record :id])))
+      (is (= {:row d :status [:waiting "x"] :remaining ["w"]}
+             (get-in result [:record :run :record :account 2]))))
+    (is (= {"a" typed} (:store one)))
+    (is (= {"a" filled} (:store two)))
+    (is (= [d e finished-a b] (:roster fed)))
+    (is (false? ((:stated fed) "x")))
+    (is (menu/held? (:stated fed) (:roster fed) "x"))
+    (is (= d (whole/lookup next-input 1) (:row (whole/decide next-input))))
+    (is (= {:row d :status :candidate :remaining ["w"]} (get-in record [:account 2])))
+    (is (= [[0 1]] (mapv :pair (:alternatives record))))
+    (is (= [39 39] (get-in record [:outcome :receipt])))
+    (is (= [:prior 3/5] (get-in record [:alternatives 0 :reading])))
+    (is (encloses? (get-in record [:alternatives 0 :g]) 0.7737453852408709))
+    (is (= 1 (run/selected selection)))
+    (is (= [:work "d" [:type-hole "initial"]] (whole/kind (:record three))))
+    (is (= [] (get-in three [:record :before :trail])))
+    (is (= 1/2 (get-in three [:record :before :mission :rows 0 :belief])))
+    (is (= {"a" filled "d" (get-in three [:record :after])} (:store three)))
+    (is (= {:valid? true :failures #{}} (whole/check next-input v1 three)))
+    (is (= raw4 (:raw next-input)))
+    (is (= {"a" filled} (:saved next-input)))))
+
+(deftest delivered-never-chosen
+  ;; delivered_never_chosen. A report on x gives a the best score before
+  ;; delivery. The other ready mission has an independent single link.
+  (let [other (assoc a :id "b" :kind [:single "y"] :link "y")
+        source (assoc raw :roster [e a other] :budget 92
+                      :records [{:mission "p" :at 1 :about ["x"] :state :started}])
+        i (assoc input :raw source)
+        saved (assoc i :saved {"a" filled})]
+    (is (= "a" (get-in (whole/decide i) [:row :id])))
+    (doseq [v [v1 v2 :nothing]]
+      (let [result (whole/click saved v)]
+        (is (= [:work "b" [:type-hole "initial"]] (whole/kind (:record result))))
+        (is (= filled (get-in result [:store "a"])))
+        (is (:valid? (whole/check saved v result)))))))
+
+(deftest set-delivery-does-not-supply-members
+  ;; SelectionBenefitUnrealised.held_iff. A set has no single mission link.
+  (let [pair (assoc a :kind [:set ["x" "y"]] :link nil)
+        saved (assoc-in filled [:mission :entry :link] [:set ["x" "y"]])
+        source (assoc raw4 :roster [d e pair b])
+        fed (whole/feed {"a" saved} source)]
+    (is (true? (get-in fed [:roster 2 :delivered])))
+    (doseq [name ["x" "y"]]
+      (is (false? (menu/held? (:stated fed) (:roster fed) name))))
+    (is (= [:waiting "x"] (get-in (run/dispose fed) [:account 2 :status])))))
 
 (deftest no-mission
   ;; WholeClick.noMission on each SelectionRunRecord stage and the finished

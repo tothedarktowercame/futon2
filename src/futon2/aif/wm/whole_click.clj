@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.whole-click
-  "WholeClick. The input supplies Raw, a mission reading function and a
+  "WholeClickDelivered. The input supplies Raw, a mission reading function and a
    map of saved missions. The verdict enters only after the decision."
   (:require [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-start :as start]
@@ -10,10 +10,32 @@
   (:import [java.io IOException]
            [java.nio.file Files Path]))
 
+(defn mark
+  "WholeClickDelivered.mark and feed_keeps. A saved mission contributes
+   delivery only when all its in-scope rows are filled."
+  [store row]
+  (let [saved (get store (:id row))]
+    (assoc row :delivered (or (:delivered row)
+                              (and (some? saved) (lifecycle/delivered saved))))))
+
+(defn feed
+  "WholeClickDelivered.feed, feed_idem, feed_none and feed_only_delivered.
+   Keep the roster order and leave reader refusals intact."
+  [store raw]
+  (if (:roster raw)
+    (update raw :roster #(mapv (partial mark store) %))
+    raw))
+
+(defn ready
+  "WholeClickDelivered.ready. Feed the saved store into Raw alone."
+  [input]
+  (update input :raw (partial feed (:saved input))))
+
 (defn lookup
-  "WholeClick.lookup. Number candidates in the disposed intake."
-  [{:keys [raw]} target]
-  (when-let [account (:account (run/dispose raw))]
+  "WholeClick.lookup on WholeClickDelivered.ready. Number candidates in
+   the disposed intake, after saved deliveries have been accounted for."
+  [input target]
+  (when-let [account (:account (run/dispose (:raw (ready input))))]
     (menu/at-target (menu/intake account) target)))
 
 (defn- outside [reason]
@@ -52,10 +74,10 @@
     {:kind :error :run result :why [:missing-target target]}))
 
 (defn decide
-  "WholeClick.ClickInput and decide. Preserve the submitted Raw, including
-   delivery flags. A reader or build failure is outside the Lean cases."
+  "WholeClick.decide on WholeClickDelivered.ready. Selection and lookup
+   use the same saved deliveries. Reader and build failures stay outside Lean."
   [input]
-  (let [result (run/run (:raw input))
+  (let [result (run/run (:raw (ready input)))
         target (run/selected result)]
     (cond
       (not (:lean-record? result))
@@ -92,7 +114,7 @@
   (if (= :work kind) (assoc store id after) store))
 
 (defn click
-  "WholeClick.click, click_total and worked. Return the record, next store
+  "WholeClickDelivered.click and delivered_never_chosen. Return the record, next store
    and local decision certificate from a single evaluation of decide."
   [input verdict]
   (let [decision (decide input)
@@ -101,7 +123,7 @@
       (= :work (:kind record)) (assoc :decision (:decision decision)))))
 
 (defn store'
-  "WholeClick.store', projected from the same click function."
+  "WholeClickDelivered.store', projected from the same click function."
   [input verdict]
   (:store (click input verdict)))
 
@@ -115,7 +137,7 @@
         actual (:record expected)
         keys-to-check (into (set (keys actual)) (keys record))
         failures (set (remove #(= (find actual %) (find record %)) keys-to-check))
-        selection (run/check (:raw input) (:run record))
+        selection (run/check (:raw (ready input)) (:run record))
         local (when (= :work (:kind actual))
                 (lifecycle/check (:before actual) verdict
                                  {:saved (:after record) :decision (:decision result)}))
