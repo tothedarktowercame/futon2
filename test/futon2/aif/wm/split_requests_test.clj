@@ -16,11 +16,11 @@
 
 (defn- ask [p seat]
   (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
-                                 (get-in p [:parent :hole :place :reading]) p seat))
+                                 (get-in p [:parent :hole :place :reading]) p {:patterns []} seat))
 
 (def ^:private request (ask proposal "judge"))
 (def ^:private report
-  {:text-sha256 "hash" :assembly :adequate
+  {:text-sha256 "hash" :assembly :adequate :fails []
    :parts [{:id "A" :adequacy :adequate :can-be-done true}
            {:id "B" :adequacy :adequate :can-be-done true}]
    :receipt "/home/joe/storage/judge/review.md"})
@@ -154,3 +154,80 @@
                    (assoc-in proposal [:parts 0 :share] 1/3)
                    (assoc-in proposal [:parts 1 :statement] "Other")]]
     (is (= :wrong-request (:refusal (requests/reviewed-proposal request changed (job report) :low))))))
+
+(def ^:private catalogue
+  {:patterns [{:id "blueprints/z" :path "a.flexiarg" :hash "hz"}
+              {:id "other/blueprints/a" :path "blueprints/other.flexiarg" :hash "other"}
+              {:id "blueprints/a" :path "z.flexiarg" :hash "ha"}
+              {:id "blueprints-extra/b" :path "extra.flexiarg" :hash "extra"}
+              {:id "blueprints/m" :path "nested/m.flexiarg" :hash "hm"}]
+   :unread []})
+
+(def ^:private with-reading
+  (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
+                                 (get-in proposal [:parent :hole :place :reading])
+                                 proposal catalogue "judge"))
+
+(def ^:private failures
+  [{:pattern "blueprints/z" :words "  The example misses a step.\n  The step needs its own statement. "}
+   {:pattern "blueprints/a" :words "\nThe parts overlap.  \n"}])
+
+(deftest reading-is-complete-and-ordered-by-id
+  (let [prompt (:prompt with-reading)
+        section (str "Read these patterns about splitting before you answer. "
+                     "Say in words which of them this split fails, if any. "
+                     "This does not decide your other answers.\n"
+                     "Files relative to the pattern library:\n"
+                     "blueprints/a — z.flexiarg\nblueprints/m — nested/m.flexiarg\n"
+                     "blueprints/z — a.flexiarg\n\n")]
+    (is (= [{:id "blueprints/a" :hash "ha" :path "z.flexiarg"}
+            {:id "blueprints/m" :hash "hm" :path "nested/m.flexiarg"}
+            {:id "blueprints/z" :hash "hz" :path "a.flexiarg"}]
+           (:blueprints with-reading)))
+    (is (str/includes? prompt section))
+    (is (< (str/index-of prompt "Part B") (str/index-of prompt "Read these patterns")
+           (str/index-of prompt "For each part, answer both questions")))
+    (is (not (str/includes? prompt "other.flexiarg")))
+    (is (not (str/includes? prompt "extra.flexiarg")))
+    (is (not (str/includes? (:prompt request) "Read these patterns")))
+    (doseq [q [request with-reading]]
+      (is (str/includes? (:prompt q) ":fails a vector of {:pattern id :words reason}"))
+      (is (str/includes? (:prompt q) "Give [] if none.")))))
+
+(deftest blueprint-comments-leave-the-plan-and-approval-alone
+  (let [ordinary (review report)
+        reply (job (assoc report :fails failures))
+        result (requests/reviewed-proposal with-reading proposal reply :medium)]
+    (is (= {:given [] :fails []} (:blueprints ordinary)))
+    (is (= {:given [{:id "blueprints/a" :hash "ha"}
+                    {:id "blueprints/m" :hash "hm"}
+                    {:id "blueprints/z" :hash "hz"}]
+            :fails failures}
+           (:blueprints result)))
+    (is (= (:result reply) (get-in result [:exchange :reply])))
+    (is (= (:proposal ordinary) (:proposal result)))
+    (is (split/accepts? example/initial (:proposal result)))
+    (is (= 1/4 (split/after (:proposal result))))))
+
+(deftest bad-blueprint-answers-keep-the-exchange
+  (doseq [[q answer error] [[with-reading (assoc-in report [:fails] [{:pattern "blueprints/x" :words "No."}])
+                             {:refusal :unknown-pattern :pattern-id "blueprints/x"}]
+                            [request (assoc report :fails failures)
+                             {:refusal :unknown-pattern :pattern-id "blueprints/z"}]
+                            [with-reading (assoc report :fails [(assoc (first failures) :words " \n ")])
+                             {:refusal :blank-words}]
+                            [with-reading (dissoc report :fails) {:refusal :missing-key :key :fails}]
+                            [request (dissoc report :fails) {:refusal :missing-key :key :fails}]
+                            [with-reading (assoc report :fails "none") {:refusal :invalid-fails}]
+                            [with-reading (assoc report :fails [(dissoc (first failures) :words)])
+                             {:refusal :missing-key :key :words}]
+                            [with-reading (assoc report :fails [(assoc (first failures) :extra true)])
+                             {:refusal :unknown-key :key :extra}]
+                            [with-reading (assoc report :fails ["bad"]) {:refusal :invalid-failure}]]]
+    (let [reply (job answer)
+          result (requests/reviewed-proposal q proposal reply :medium)]
+      (is (= error (dissoc result :exchange :report)))
+      (when (= :fails (:key error))
+        (is (= answer (:report result))))
+      (is (= {:request q :reply (:result reply) :agent-id "judge" :job-id "review-job"}
+             (:exchange result))))))
