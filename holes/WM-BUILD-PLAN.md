@@ -672,6 +672,16 @@ text; the order is the same.
   outstanding" is true of every fresh mission whatever it says. (3) No theorem looks at
   the cited words, only at where they start and end; whether the passage says what the
   pattern needs rests wholly on the judge's verdict.
+- **The first move is in the existing declarations** (2026-12-31, coordinator's record
+  `~/storage/c77/RESULTS.md`, which I read; I did not read the diffs). mathlib4
+  `b0dc055266` (verified V-LEAN-51): the breadcrumb carries its pattern as a field, and
+  citations are checked against the mission text's real length. mathlib4 `d6091ab346`
+  (verified V-LEAN-52): the plan's existing "add a square" move carries a pattern and a
+  row; an accepted typing types the row and sets what it would add to the pattern's
+  THEN; a rejected one changes nothing and leaves a breadcrumb. **Not yet shown:** that
+  this move scores better than handing over at once (queue 1c); that the two writers of
+  a typing agree (queue 3a); that a rejected typing changes anything the plan reads
+  (waits for the finishing claim).
 - **S2 settled with it (Joe, 2026-12-31: "I think this is a good interpretation ... your
   comments about that makes sense").** Every typing has a pattern, option (b) of S2;
   where none fits, one is written.
