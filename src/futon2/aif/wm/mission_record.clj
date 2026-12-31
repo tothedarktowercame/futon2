@@ -10,7 +10,8 @@
 
 (defn stop-score
   "SelectionLiveInputs.stopScore, stopOne and stopRefusal.
-   SelectionGOverChains.chainG on the empty chain starts at the empty
+   SelectionGOverChains.chainG on the empty chain has no target and
+   SelectionCascadeScores.rate supplies certainty. It starts at the empty
    token set. With no picks the observed class is always not-yet-evaluated.
    There is no enabled occurrence and stopping_no_novelty gives zero."
   [preference]

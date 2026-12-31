@@ -78,7 +78,8 @@
                        inputs (target-policy menu i target)))
 
 (defn score-at
-  "SelectionSurvivors.scoreAt. The expanded row has the singleton's score."
+  "SelectionSurvivors.scoreAt. The expanded row uses the singleton target's
+   feasibility chance through SelectionCascadeScores.scorePolicy."
   [menu inputs [i target]]
   (assoc (at-target menu inputs i target) :pair [i target]))
 
