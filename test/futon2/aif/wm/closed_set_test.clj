@@ -35,6 +35,9 @@
 
 (def allowed #{})
 
+(def ^:private allowed-writers #{})
+(def ^:private writer 'futon2.aif.wm.saved-store/write!)
+
 (defn- root [lib]
   (cond
     (str/starts-with? (str lib) "futon2.aif.wm.") "src"
@@ -88,8 +91,15 @@
         classes (imported-classes clauses)
         specs (specs header)
         aliases (aliases specs)
-        referred (into {} (for [[lib opts] specs, v (:refer opts) :when (symbol? v)]
-                            [v (symbol (str lib) (name v))]))
+        referred (into {} (for [[lib opts] specs
+                                :when (sequential? (:refer opts))
+                                v (:refer opts) :when (symbol? v)]
+                            [(get (:rename opts) v v) (symbol (str lib) (name v))]))
+        writer-opts (get (into {} specs) 'futon2.aif.wm.saved-store)
+        refer-writer? (or (= :all (:refer writer-opts))
+                          (some #(= :use (first %)) clauses))
+        writer-name (get (:rename writer-opts) 'write! 'write!)
+        writers (atom #{})
         deps (atom #{})
         edges (atom #{})
         errors (atom [])
@@ -102,6 +112,7 @@
                 (or (platform? lib) (classes lib)) nil
                 :else (fail! :outside-namespace lib)))
             (var! [sym]
+              (when (= writer sym) (swap! writers conj from))
               (let [lib (symbol (namespace sym))
                     edge [from lib (symbol (name sym))]]
                 (if (allowed edge)
@@ -111,7 +122,8 @@
               (if-let [prefix (namespace sym)]
                 (let [lib (symbol prefix)]
                   (symbol (str (get aliases lib lib)) (name sym)))
-                (get referred sym)))
+                (or (get referred sym)
+                    (when (and writer-opts refer-writer? (= writer-name sym)) writer))))
             (lookup! [op args]
               (let [target (literal (first args))]
                 (cond
@@ -174,21 +186,59 @@
       (doseq [clause clauses :when (not (#{:require :use} (first clause)))]
         (walk! clause #{}))
       (doseq [form body] (walk! form #{}))
-      {:deps @deps :edges @edges :errors @errors})))
+      {:deps @deps :edges @edges :errors @errors :writers @writers})))
 
 (defn audit
   "Optionally include one additional [namespace source] in memory."
   ([] (audit nil))
   ([extra] (audit entries extra))
   ([roots [extra text]]
-   (loop [pending (cond-> roots extra (conj extra)) seen #{} edges #{} errors []]
+   (loop [pending (cond-> roots extra (conj extra)) seen #{} edges #{} errors [] writers #{}]
      (if-let [lib (first pending)]
        (if (seen lib)
-         (recur (rest pending) seen edges errors)
+         (recur (rest pending) seen edges errors writers)
          (let [result (scan lib (when (= lib extra) text))]
            (recur (concat (rest pending) (:deps result))
-                  (conj seen lib) (into edges (:edges result)) (into errors (:errors result)))))
-       {:namespaces seen :edges edges :errors errors}))))
+                  (conj seen lib) (into edges (:edges result)) (into errors (:errors result))
+                  (into writers (:writers result)))))
+       {:namespaces seen :edges edges :errors errors :writers writers}))))
+
+(deftest no-saved-store-writers
+  (is (= allowed-writers (:writers (audit)))))
+
+(defn- source-files []
+  (for [root ["src/futon2/aif/wm" "generic/src"]
+        file (file-seq (io/file root))
+        :when (and (.isFile file) (re-find #"\.clj[cs]?$" (.getName file)))]
+    file))
+
+(defn- store-mentions
+  "Every closed-set file naming the store, reachable from entries or not."
+  [files]
+  (set (for [file files
+             :when (and (not= "saved_store.clj" (.getName file))
+                        (str/includes? (slurp file) "saved-store"))]
+         (.getName file))))
+
+(deftest no-unlisted-file-names-the-store
+  (is (< 100 (count (source-files))))
+  (is (= #{} (store-mentions (source-files)))))
+
+(deftest detects-writer-references
+  (let [lib 'futon2.aif.wm.planted]
+    (doseq [source ["(ns futon2.aif.wm.planted) (futon2.aif.wm.saved-store/write! d p r)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.saved-store :as anywhere]))
+                     (anywhere/write! d p r)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.saved-store :refer [write!]]))
+                     (write! d p r)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.saved-store :refer [write!]
+                                                         :rename {write! save!}]))
+                     (save! d p r)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.saved-store :refer :all]))
+                     (write! d p r)"
+                    "(ns futon2.aif.wm.planted (:use [futon2.aif.wm.saved-store :only [write!]]))
+                     (write! d p r)"]]
+      (is (= #{lib} (:writers (scan lib source))) source))))
 
 (deftest closed-set
   (let [{:keys [edges errors]} (audit)]

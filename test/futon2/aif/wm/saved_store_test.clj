@@ -1,12 +1,17 @@
 (ns futon2.aif.wm.saved-store-test
-  (:require [clojure.string :as str]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as example])
-  (:import [java.nio.file Files Path]
-           [java.nio.file.attribute FileAttribute]))
+  (:import [java.io IOException]
+           [java.lang ProcessBuilder$Redirect]
+           [java.nio.file Files Path]
+           [java.nio.file.attribute FileAttribute FileTime]
+           [java.util.concurrent TimeUnit]))
 
 (defn- with-directory [test-fn]
   (let [dir (Files/createTempDirectory "saved-store-" (make-array FileAttribute 0))]
@@ -19,26 +24,41 @@
 (defn- write-text [^Path dir filename text]
   (spit (.toFile (.resolve dir filename)) text :encoding "UTF-8"))
 
+(defn- work [saved]
+  (let [id (get-in saved [:mission :entry :id])]
+    {:record {:kind :work :id id :after saved} :store {id saved}}))
+
+(defn- bytes-of [^Path path]
+  (vec (Files/readAllBytes path)))
+
+(defn- names-in [^Path dir]
+  (set (map str (.list (.toFile dir)))))
+
 (deftest two-clicks-resume-from-disk
   (with-directory
     (fn [dir]
-      (let [first-read (store/read-store dir)]
-        (is (= {} (:saved first-read)))
-        (is (= example/fresh (:saved (lifecycle/resume example/x (get (:saved first-read) "a")))))
-        (loop [memory {} disk (:saved first-read) verdicts [example/v1 example/v2]]
-          (when-let [verdict (first verdicts)]
-            (let [expected (whole/click (assoc example/input :saved memory) verdict)
-                  actual (whole/click (assoc example/input :saved disk) verdict)]
-              (is (= (:record expected) (:record actual)))
-              (is (= (:store expected) (:store actual)))
-              (doseq [[id saved] (:store actual)]
-                (write-text dir (str id ".edn") (store/encode id saved)))
-              (let [read-back (:saved (store/read-store dir))]
-                (is (= (:store expected) read-back))
-                (is (vector? (get-in read-back ["a" :trail])))
-                (is (= (lifecycle/typing-belief (get memory "a" example/fresh) "initial")
-                       (lifecycle/typing-belief (get disk "a" example/fresh) "initial")))
-                (recur (:store expected) read-back (next verdicts))))))))))
+      (let [peer (assoc-in example/fresh [:mission :entry :id] "b")
+            path (.resolve dir "b.edn")]
+        (write-text dir "b.edn" (str (store/encode "b" peer) "\n"))
+        (let [original (bytes-of path)
+              first-read (:saved (store/read-store dir))]
+          (is (= example/fresh (:saved (lifecycle/resume example/x (get first-read "a")))))
+          (loop [memory {"b" peer} verdicts [example/v1 example/v2]]
+            (when-let [verdict (first verdicts)]
+              (let [disk (:saved (store/read-store dir))
+                    expected (whole/click (assoc example/input :saved memory) verdict)
+                    actual (whole/click (assoc example/input :saved disk) verdict)]
+                (is (= memory disk))
+                (is (= (:record expected) (:record actual)))
+                (is (= (:store expected) (:store actual)))
+                (is (= {:status :written :file "a.edn"} (store/write! dir disk actual)))
+                (is (= original (bytes-of path)))
+                (let [read-back (:saved (store/read-store dir))]
+                  (is (= (:store expected) read-back))
+                  (is (vector? (get-in read-back ["a" :trail])))
+                  (is (= (lifecycle/typing-belief (get memory "a" example/fresh) "initial")
+                         (lifecycle/typing-belief (get disk "a" example/fresh) "initial")))
+                  (recur (:store expected) (next verdicts)))))))))))
 
 (def ^:private id "M-象-cascade")
 
@@ -168,3 +188,205 @@
               :failures [{:file "b.edn" :refusal :envelope}
                          {:file "c.edn" :refusal :one-form}]}
              (store/read-store dir))))))
+
+(deftest non-work-creates-nothing
+  (with-directory
+    (fn [root]
+      (let [dir (.resolve root "absent")]
+        (doseq [kind [:no-mission :error :outside-lean]]
+          (let [result (assoc-in (work example/typed) [:record :kind] kind)]
+            (is (= {:status :nothing-to-save} (store/write! dir {} result)))
+            (is (not (.exists (.toFile dir))))))))))
+
+(deftest unchanged-preserves-bytes-and-time
+  (with-directory
+    (fn [dir]
+      (let [path (.resolve dir "a.edn")
+            options (make-array java.nio.file.LinkOption 0)]
+        (write-text dir "a.edn" (str (store/encode "a" example/typed) "\n"))
+        (Files/setLastModifiedTime path (FileTime/fromMillis 1000000))
+        (let [before (bytes-of path)
+              time (Files/getLastModifiedTime path options)
+              previous (:saved (store/read-store dir))]
+          (is (= {:status :unchanged :file "a.edn"} (store/write! dir previous (work example/typed))))
+          (is (= before (bytes-of path)))
+          (is (= time (Files/getLastModifiedTime path options))))))))
+
+(defn- refused [check saved]
+  {:status :refused :file "a.edn" :refusal check :unsaved saved})
+
+(deftest compare-only-the-chosen-entry
+  (with-directory
+    (fn [dir]
+      (let [peer (assoc-in example/typed [:mission :entry :id] "b")
+            previous (:saved (store/read-store dir))]
+        (is (= :written (:status (store/write! dir previous (work peer)))))
+        (is (= :written (:status (store/write! dir previous (work example/typed)))))
+        (is (= {"a" example/typed "b" peer} (:saved (store/read-store dir))))))))
+
+(deftest stale-damaged-and-disappeared
+  (with-directory
+    (fn [dir]
+      (let [path (.resolve dir "a.edn")
+            next-step (work example/filled)]
+        (store/write! dir {} (work example/typed))
+        (let [previous (:saved (store/read-store dir))]
+          (is (= (refused :stale example/filled) (store/write! dir {} next-step)))
+          (is (= (refused :stale example/typed) (store/write! dir {} (work example/typed))))
+          (is (= previous (:saved (store/read-store dir))))
+          (write-text dir "a.edn" (store/encode "a" example/fresh))
+          (is (= (refused :stale example/filled) (store/write! dir previous next-step)))
+          (is (= example/fresh (get-in (store/read-store dir) [:saved "a"])))
+          (write-text dir "a.edn" "{:broken")
+          (let [before (bytes-of path)]
+            (is (= (refused :edn example/filled) (store/write! dir previous next-step)))
+            (is (= before (bytes-of path))))
+          (Files/delete path)
+          (is (= (refused :stale example/filled) (store/write! dir previous next-step)))
+          (is (= {} (:saved (store/read-store dir)))))))))
+
+(deftest unencodable-state-stays-in-hand
+  (with-directory
+    (fn [root]
+      (let [dir (.resolve root "absent")
+            saved (update example/typed :trail conj identity)]
+        (is (= (refused :round-trip saved) (store/write! dir {} (work saved))))
+        (is (not (.exists (.toFile dir))))))))
+
+(deftest strict-comparison-at-both-steps
+  (with-directory
+    (fn [dir]
+      (let [v (assoc example/typed :extra [1 2])
+            l (assoc example/typed :extra '(1 2))]
+        (is (= v l))
+        (is (= :written (:status (store/write! dir {} (work v)))))
+        (is (= (refused :stale l) (store/write! dir {"a" l} (work l))))
+        (is (= :written (:status (store/write! dir {"a" v} (work l)))))
+        (is (list? (get-in (store/read-store dir) [:saved "a" :extra])))))))
+
+(deftest filesystem-errors-return-the-state
+  (with-directory
+    (fn [dir]
+      (write-text dir "file" "not a directory")
+      (is (= (refused :directory example/typed)
+             (store/write! (.resolve dir "file") {} (work example/typed))))
+      (Files/createDirectory (.resolve dir ".saved-store.lock") (make-array FileAttribute 0))
+      (is (= (refused :lock example/typed) (store/write! dir {} (work example/typed))))
+      (is (= #{"file" ".saved-store.lock"} (names-in dir))))))
+
+(deftest temporary-failure-preserves-old-state
+  (with-directory
+    (fn [dir]
+      (store/write! dir {} (work example/typed))
+      (write-text dir ".other.tmp" "other writer")
+      (let [previous (:saved (store/read-store dir))
+            names (names-in dir)
+            original @#'store/write-temp!
+            fail (fn [temp text]
+                   (original temp text)
+                   (throw (IOException. "after force")))]
+        (with-redefs-fn {#'store/write-temp! fail}
+          #(is (= (refused :write example/filled)
+                  (store/write! dir previous (work example/filled)))))
+        (is (= previous (:saved (store/read-store dir))))
+        (is (= names (names-in dir)))
+        (is (= "other writer" (slurp (.toFile (.resolve dir ".other.tmp")))))))))
+
+(deftest corrupt-temporary-file-is-never-published
+  (with-directory
+    (fn [dir]
+      (store/write! dir {} (work example/typed))
+      (let [previous (:saved (store/read-store dir))
+            saved (assoc example/filled :future [1 2])
+            altered (assoc saved :future '(1 2))
+            original @#'store/write-temp!
+            corrupt (fn [^Path temp text]
+                      (original temp text)
+                      (spit (.toFile temp) (store/encode "a" altered) :encoding "UTF-8"))]
+        (is (= saved altered))
+        (with-redefs-fn {#'store/write-temp! corrupt}
+          #(is (= (refused :read-back saved) (store/write! dir previous (work saved)))))
+        (is (= previous (:saved (store/read-store dir))))
+        (is (= #{"a.edn" ".saved-store.lock"} (names-in dir)))))))
+
+(deftest directory-force-failure-is-after-move
+  (with-directory
+    (fn [dir]
+      (let [fail (fn [_] (throw (IOException. "directory force")))]
+        (with-redefs-fn {#'store/force-directory! fail}
+          #(is (= (refused :force-directory example/typed)
+                  (store/write! dir {} (work example/typed)))))
+        (is (= {"a" example/typed} (:saved (store/read-store dir))))))))
+
+(defn- check-race [dir states outcomes]
+  (is (= {:written 1 :refused 1} (frequencies (map :status outcomes))))
+  (doseq [[saved result] (map vector states outcomes)]
+    (case (:status result)
+      :written (is (= {"a" saved} (:saved (store/read-store dir))))
+      :refused (is (= (refused :stale saved) result))
+      (is false (pr-str result)))))
+
+(deftest two-threads-one-winner
+  (with-directory
+    (fn [dir]
+      (let [states [example/typed example/filled]
+            previous (:saved (store/read-store dir))
+            inside (promise)
+            release (promise)
+            started (promise)
+            original @#'store/write-temp!
+            pause (fn [temp text]
+                    (deliver inside true)
+                    (deref release 10000 false)
+                    (original temp text))]
+        (with-redefs-fn {#'store/write-temp! pause}
+          (fn []
+            (let [first-writer (future (store/write! dir previous (work (first states))))]
+              (try
+                (is (true? (deref inside 10000 false)))
+                (let [second-writer (future (deliver started true)
+                                            (store/write! dir previous (work (second states))))]
+                  (is (true? (deref started 10000 false)))
+                  (is (= :waiting (deref second-writer 250 :waiting)))
+                  (deliver release true)
+                  (check-race dir states [(deref first-writer 10000 nil)
+                                          (deref second-writer 10000 nil)]))
+                (finally (deliver release true))))))))))
+
+(def ^:private child-code
+  "(require '[clojure.edn :as edn] '[futon2.aif.wm.saved-store :as store])
+   (let [[dir previous result] (edn/read-string (read-line))]
+     (println :ready)
+     (read-line)
+     (prn (store/write! dir previous result)))")
+
+(defn- start-writer []
+  (let [java (str (io/file (System/getProperty "java.home") "bin" "java"))
+        command [java "-XX:ActiveProcessorCount=1" "-cp" (System/getProperty "java.class.path")
+                 "clojure.main" "-e" child-code]]
+    (-> (ProcessBuilder. ^java.util.List command)
+        (.redirectError ProcessBuilder$Redirect/INHERIT)
+        (.start))))
+
+(deftest two-processes-one-winner
+  (with-directory
+    (fn [dir]
+      (let [states [example/typed example/filled]
+            previous (:saved (store/read-store dir))
+            processes (mapv (fn [_] (start-writer)) states)]
+        (try
+          (let [inputs (mapv #(io/writer (.getOutputStream ^Process %)) processes)
+                outputs (mapv #(io/reader (.getInputStream ^Process %)) processes)]
+            (doseq [[input saved] (map vector inputs states)]
+              (doto input (.write (str (pr-str [(str dir) previous (work saved)]) "\n")) (.flush)))
+            (doseq [output outputs]
+              (is (= ":ready" (deref (future (.readLine output)) 20000 nil))))
+            (doseq [input inputs]
+              (doto input (.write "go\n") (.close)))
+            (doseq [^Process process processes]
+              (is (.waitFor process 20 TimeUnit/SECONDS))
+              (is (zero? (.exitValue process))))
+            (check-race dir states (mapv #(edn/read-string (.readLine %)) outputs)))
+          (finally
+            (doseq [^Process process processes]
+              (when (.isAlive process) (.destroyForcibly process)))))))))
