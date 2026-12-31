@@ -187,6 +187,8 @@
   (let [earlier (earlier-statements mission-id row-id trail)]
     (str (seats/context request)
          "Read only. Change nothing.\n\n"
+         "You fitted this pattern to this hole, and a judge agreed that it fits. "
+         "It is the reason for dividing the hole.\n"
          "Pattern " (:id pattern) "\n"
          "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
          "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)

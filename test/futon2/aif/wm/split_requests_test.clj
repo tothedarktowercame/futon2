@@ -335,6 +335,14 @@
     (is (= [1/2] (mapv :share (:parts single))))
     (is (contains? (:failed (split/eligibility ledger single)) :size))))
 
+(deftest two-parts-of-one-name-reach-the-checker-and-are-refused
+  ;; LifecycleSplit.Valid, 1a1bc4ca06: the part names differ. The reader
+  ;; neither renames nor drops a part, and a passing review does not help.
+  (let [p (:proposal (draft draft-request (assoc-in draft-report [:parts 1 :id] "A")))]
+    (is (= ["A" "A"] (mapv :id (:parts p))))
+    (is (seq (:failed (split/eligibility first-ledger p))))
+    (is (false? (split/accepts? first-ledger (approved-draft p))))))
+
 (deftest draft-question-shows-the-union-and-only-narrow-statements
   (let [crumb {:before {:id "initial"} :after {:id "initial"}
                :observation {:proposal "Only true." :verdict :inadequate :evidence {:hole-id "initial"}}}
@@ -346,7 +354,7 @@
                    (assoc-in [:saved :mission :want-of "initial"] #{"a" false}))
         q (ask-draft ledger "initial" first-fit)
         prompt (:prompt q)
-        sections ["Its present statement: Show both facts" "Pattern split" "IF: There are two facts."
+        sections ["Its present statement: Show both facts" "It is the reason for dividing the hole." "Pattern split" "IF: There are two facts."
                   "HOWEVER: Both are needed." "BECAUSE: Each needs its own check." "THEN: Show both facts."
                   ": Both\n" "What this hole has to deliver:"
                   "1. the whole of this mission, as its file states it\n2. false\n3. true"
