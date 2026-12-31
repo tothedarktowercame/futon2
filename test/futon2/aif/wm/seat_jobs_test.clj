@@ -543,8 +543,10 @@
       (let [{:keys [answer record]} (ask-fits base)
             fitted (dissoc example/pattern :statement :verdict)
             other (assoc fitted :pattern ["other" "other-v1"])]
-        (is (= [:fit [[fitted example/statement :fits]
-                      [other "Put the jobs in a queue." :does-not]]] answer))
+        (let [reply {:tension true :ground true :result true :words "The passages address the question."
+                     :said :fits}]
+          (is (= [:fit [[fitted example/statement reply]
+                        [other "Put the jobs in a queue." (assoc reply :said :does-not)]]] answer)))
         (is (= (fit-calls batch-reply [0 1]) @calls))
         (is (= ["job-reader-0" "job-reader-1"] (mapv :job-id (:judges record))))
         (is (= (mapv :result [yes-vote no-vote]) (mapv :reply (:judges record))))
@@ -555,6 +557,35 @@
           (is (str/includes? (get-in record [:judges position :request :prompt])
                              (str "Pattern " id "\n"))))))))
 
+(deftest three-judgments-keep-their-words-and-stated-verdicts
+  ;; LifecycleClick.Example.deniedThen: the second judge says fits but
+  ;; denies the result. The click alone interprets that disagreement.
+  (let [third (assoc (first (:fits proposals)) :statement "Check the schedule.")
+        writer (job "writer" (update proposals :fits conj third))
+        replies [{:tension true :ground true :result true :words "The slots follow." :said :fits}
+                 {:tension true :ground true :result false :words "  象 says no.\nThe result does not follow.  " :said :fits}
+                 {:tension true :ground true :result true :words "I cannot say." :said :could-not-say}]
+        votes (mapv (fn [position {:keys [words said] :as reply}]
+                      (assoc (job "reader" {:text-sha256 "hash" :verdict said :words words
+                                            :joint (select-keys reply [:tension :ground :result])
+                                            :receipt example/receipt})
+                             :job-id (str "job-reader-" position)))
+                    (range) replies)]
+    (with-agency (fit-agency writer votes)
+      (fn [base calls]
+        (let [{:keys [answer record refusal]} (ask-fits base)
+              entries (second answer)]
+          (is (nil? refusal))
+          (is (= (fit-calls writer [0 1 2]) @calls))
+          (is (= :fit (first answer)))
+          (is (= ["press" "other" "press"] (mapv #(get-in % [0 :pattern 0]) entries)))
+          (is (= [example/statement "Put the jobs in a queue." "Check the schedule."]
+                 (mapv second entries)))
+          (is (= replies (mapv last entries)))
+          (is (= (mapv #(select-keys % [:tension :ground :result]) replies)
+                 (mapv #(get-in % [0 :joint]) entries)))
+          (is (= (mapv :result votes) (mapv :reply (:judges record)))))))))
+
 (deftest repeated-patterns-and-unsure-answers-continue
   (let [writer (job "writer" (update proposals :fits conj (first (:fits proposals))))
         votes [(fit-vote 0 :could-not-say) no-vote (fit-vote 2 :fits)]]
@@ -562,7 +593,7 @@
       (fn [base calls]
         (let [result (ask-fits base)]
           (is (= (fit-calls writer [0 1 2]) @calls))
-          (is (= [:could-not-say :does-not :fits] (mapv last (get-in result [:answer 1]))))
+          (is (= [:could-not-say :does-not :fits] (mapv #(get-in % [2 :said]) (get-in result [:answer 1]))))
           (is (= ["press" "other" "press"] (mapv #(get-in % [0 :pattern 0]) (get-in result [:answer 1])))))))))
 
 (deftest no-fit-sends-only-the-fitter-question
