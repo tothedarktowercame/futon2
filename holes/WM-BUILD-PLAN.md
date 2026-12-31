@@ -1,8 +1,12 @@
 # War Machine build plan
 
-Status: DRAFT for Joe, written by claude-67 on 2026-12-31. Not agreed. Nothing is
-dispatched from this page until Joe has read and corrected it. Once agreed, this is
-the one plan; `~/code/CLAUDE.md` points here and every packet cites the step it serves.
+Status: the one plan, written by claude-67 on 2026-12-31 and kept current. Joe: "you've
+got the plan now, we're going to stick with that" (2026-12-31). Sections 0 to 0b and 6
+are settled in his words where marked; lines marked (mine) or provisional are not his.
+Work IS dispatched from this page since his answers of 2026-12-31 (section 6) and his
+word to get the build moving (section 4e). `~/code/CLAUDE.md` points here and every
+packet cites the step it serves. Section 5's table predates section 6 and is being
+brought into line; where they differ, section 6 and `~/storage/c67/QUEUE.md` govern.
 
 Sources: Joe's words in `holes/excursions/E-wm-lifecycle-breadcrumbs.md` (the
 vocabulary settled 2026-12-27, the six sentences of 2026-12-28) and his rulings of
@@ -723,7 +727,7 @@ text; the order is the same.
   a typing agree (queue 3a); that a rejected typing changes anything the plan reads
   (waits for the finishing claim).
 - **Typing wins on a fresh mission** (2026-12-31, mathlib4 `e9ddbd5e28`,
-  `SituatedTypingChoice.lean`, verification pending; from `~/storage/c77/RESULTS.md`).
+  `SituatedTypingChoice.lean`, verified V-LEAN-55; from `~/storage/c77/RESULTS.md`).
   With fit and adequacy as two readings and no preference over the adequacy verdict, G
   is 21.108 for "type, then hand over" against 21.476 for handing over at once (order
   proved in Lean for any prior on the fit; masses calculated: 0.81 for typing on the
