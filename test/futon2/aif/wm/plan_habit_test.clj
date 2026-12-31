@@ -75,3 +75,19 @@
              (habit/build-habit squares joinings horizon good base))))
     (is (= {:status :refused :reason :all-zero-habit}
            (habit/build-habit #{:unit} #{} 2 (constantly false) e0)))))
+
+(deftest listed
+  ;; SituatedAllowedPlans.form, listed, exactList. The mixed case
+  ;; shares an owner between 0 and 1 and a yield between 1 and 2.
+  (doseq [n (range 1 5) h (range 2 5) shape [:one :separate :mixed]]
+    (let [ids (vec (range n))
+          owners (case shape :one (constantly 0) :separate identity :mixed #(quot % 2))
+          yields (if (= shape :mixed) #(quot (inc %) 2) identity)
+          good (fn [xs joins]
+                 (and (empty? joins)
+                      (= (count xs) (count (set (map owners xs))) (count (set (map yields xs))))))
+          full (habit/policies ids [] h)
+          listed (habit/orders ids h good)]
+      (is (= (set (filter #(habit/allowable? good %) full)) (set listed)) (pr-str [n h shape]))
+      (is (= (count listed) (count (set listed))) (pr-str [n h shape]))
+      (is (every? #(= hand (peek %)) listed)))))
