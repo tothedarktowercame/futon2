@@ -824,6 +824,33 @@ enumerates every move sequence at a fixed horizon and does not search.
 *Candidate for what makes a split progress (mine, from Joe's Axolotl rules, design
 lines 1193-1200, and S4):* a split is accepted only together with a part that is filled
 in the same step, so every accepted split adds a held fact.
+**Joe's answer (2026-12-31): not delivery per split; rising feasibility.** "I don't
+think every split leaving something built is necessarily the right way ... it's not how
+many splits are done or how many actions are done right away it's about the eventually
+doable nature of the splits ... you might split that thing into Two, four, ... sixteen
+doable packets and then do each of the sixteen ... I think you need to rate the
+confidence On the split ... the split should produce a rising sense of feasibility ...
+I wouldn't Demand delivery per split, I would demand an increasing confidence that the
+split increases feasibility and if not Then we don't split and we return". Also: "I
+can do half the mission now, and the other half I don't know what to do so the other
+half becomes an operator return So there's actually two actions ... [the return is]
+just an action maybe not a preferred one"; and "supposing I split the [mission] into
+thirty operator returns ... that's overwhelming for me ... it might somehow be
+necessary ... but it's not ideal".
+*How I read it into the existing declarations (mine):* feasibility of a hole is the
+belief that it can be done. Under S3 and S4 the parent's belief after a split is
+derived from its parts: all must be done, so it is their product. A split with no new
+evidence leaves that product equal to the parent's old belief
+(`splitHole_preserves_belief`). So "the split raises feasibility" is: the judge's
+verdict on the split is evidence, and after it the derived belief in the parent is
+higher than before. A split that does not raise it is not accepted; the plan then
+attempts, or returns. A part may be given to the operator; that is the return action
+for that part, with its own cost, and many returns at once cost more.
+*Finishing, to be shown, not yet shown:* a split uses seats, so it has a cost; belief
+cannot exceed one; so G can prefer a split only while its expected rise is worth more
+than its cost, and the rises along one branch add up to less than one. That would bound
+the splits on a branch by a number that comes from the measured cost and the
+preference, not from a cap. It needs the costed scores of queue entry 6b first.
 
 **S7. A tie between plan actions.** `AIF/Turn:482–483`: "With ties, this holds of each
 of the tied actions." (a) A recorded draw, as layer 1 has (`SelectionDecision.drawAt`).
