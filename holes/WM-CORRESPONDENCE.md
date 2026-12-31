@@ -451,7 +451,7 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 
 ## Layers 2 and 3 on a mission, and the whole click (claude-78)
 
-Code: futon2 main `68c967838`; the `LifecycleSplit` rows at `a4e720e96`. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
+Code: futon2 main `68c967838`; the `LifecycleSplit` and `LifecycleNestedSplit` rows at `e9e9b8d36`. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
 
 - **How it was made:** a script matched each Lean declaration to the function with the same name or whose docstring cites it, and to the tests whose comments cite it. I corrected the wrong matches by hand. It is a reading, not a proof that the two agree.
 - **Checked by:** "names it" means the test's comment cites the declaration and checks a Lean value, refusal or law. "calls it" means the test only calls the function. An empty cell means neither was found: a private function reached through its caller, or a gap.
@@ -595,25 +595,25 @@ Code: futon2 main `68c967838`; the `LifecycleSplit` rows at `a4e720e96`. State o
 | `approved`:185 | `lifecycle_split/approved?` 247<br>`lifecycle_split/approval-failures` 235<br>`lifecycle_split/feasibility-failures` 217 | `refusals` lifecycle_split_test:137<br>`refused-votes` lifecycle_split_test:160<br>`refused-readings` lifecycle_split_test:192, names it |
 | `accepts`:191 | `lifecycle_split/accepts?` 289 | `accepted-plan` lifecycle_split_test:65<br>`refused-votes` lifecycle_split_test:160<br>`mixed-and-rise` lifecycle_split_test:226, calls it |
 | `split`:194 | `lifecycle_split/split` 312 | `accepted-plan` lifecycle_split_test:65<br>`rows-and-scores` lifecycle_split_test:88<br>`refusals` lifecycle_split_test:137, calls it |
-| `belief`:199 | `lifecycle_split/belief` 324 | `rows-and-scores` lifecycle_split_test:88<br>`nested` lifecycle_split_test:417<br>`settled-part` lifecycle_split_test:452, calls it |
-| `complete`:202 | `lifecycle_split/complete?` 329 | `settled-part` lifecycle_split_test:452, names it |
-| `parentNow`:205 | `lifecycle_split/parent-now` 339 | `settled-part` lifecycle_split_test:452, names it |
-| `restored`:210 | `lifecycle_split/restored` 347 | `rows-and-scores` lifecycle_split_test:88<br>`nested` lifecycle_split_test:417<br>`settled-part` lifecycle_split_test:452, calls it |
-| `work`:217 | `lifecycle_split/work` 356 | `rows-and-scores` lifecycle_split_test:88<br>`stable-work` lifecycle_split_test:382<br>`nested` lifecycle_split_test:417, names it |
-| `keepsRecord`:222 (theorem) | `lifecycle_split/work` 356 | `rows-and-scores` lifecycle_split_test:88<br>`malformed` lifecycle_split_test:323<br>`stable-work` lifecycle_split_test:382, calls it |
+| `belief`:199 | `lifecycle_split/belief` 324 | `rows-and-scores` lifecycle_split_test:88<br>`nested` lifecycle_split_test:568<br>`settled-part` lifecycle_split_test:603, calls it |
+| `complete`:202 | `lifecycle_split/complete?` 329 | `settled-part` lifecycle_split_test:603, names it |
+| `parentNow`:205 | `lifecycle_split/parent-now` 339 | `settled-part` lifecycle_split_test:603, names it |
+| `restored`:210 | `lifecycle_split/restored` 347 | `rows-and-scores` lifecycle_split_test:88<br>`nested` lifecycle_split_test:568<br>`settled-part` lifecycle_split_test:603, calls it |
+| `work`:217 | `lifecycle_split/work` 380 | `rows-and-scores` lifecycle_split_test:88<br>`stable-work` lifecycle_split_test:382<br>`nested` lifecycle_split_test:568, names it |
+| `keepsRecord`:222 (theorem) | `lifecycle_split/work` 380 | `rows-and-scores` lifecycle_split_test:88<br>`malformed` lifecycle_split_test:323<br>`stable-work` lifecycle_split_test:382, calls it |
 | `install_unique`:226 (theorem) | `lifecycle_split/install` 301 | `stable-work` lifecycle_split_test:382, names it |
 | `claim`:249 |  | `stable-work` lifecycle_split_test:382, names it |
 | `Stable`:254 |  | `stable-work` lifecycle_split_test:382, names it |
 | `preserves`:268 (theorem) |  | `stable-work` lifecycle_split_test:382, names it |
-| `work_step`:330 (theorem) | `lifecycle_split/work` 356 | `stable-work` lifecycle_split_test:382, names it |
-| `work_list`:337 (theorem) | `lifecycle_split/work` 356 | `stable-work` lifecycle_split_test:382, names it |
+| `work_step`:330 (theorem) | `lifecycle_split/work` 380 | `stable-work` lifecycle_split_test:382, names it |
+| `work_list`:337 (theorem) | `lifecycle_split/work` 380 | `stable-work` lifecycle_split_test:382, names it |
 | `part_statements`:347 (theorem) |  | `stable-work` lifecycle_split_test:382, names it |
 | `agreesWithSplit`:354 (theorem) |  | `row-order` lifecycle_split_test:367, names it |
 | `listed`:373 (theorem) |  | `accepted-plan` lifecycle_split_test:65, names it |
 | `unchanged`:384 (theorem) |  | `accepted-plan` lifecycle_split_test:65<br>`row-order` lifecycle_split_test:367, names it |
 | `keepsGoals`:394 (theorem) |  | `accepted-plan` lifecycle_split_test:65<br>`row-order` lifecycle_split_test:367, names it |
-| `filled_iff`:417 (theorem) | `lifecycle_split/parent-now` 339 | `rows-and-scores` lifecycle_split_test:88<br>`settled-part` lifecycle_split_test:452, names it |
-| `heldFacts`:424 (theorem) |  | `rows-and-scores` lifecycle_split_test:88<br>`settled-part` lifecycle_split_test:452, names it |
+| `filled_iff`:417 (theorem) | `lifecycle_split/parent-now` 339 | `rows-and-scores` lifecycle_split_test:88<br>`settled-part` lifecycle_split_test:603, names it |
+| `heldFacts`:424 (theorem) |  | `rows-and-scores` lifecycle_split_test:88<br>`settled-part` lifecycle_split_test:603, names it |
 | `part_moves`:432 (theorem) | `lifecycle_split/posterior` 76 | `mixed-and-rise` lifecycle_split_test:226, names it |
 | `readings`:503 |  | `mixed-and-rise` lifecycle_split_test:226, names it |
 | `rise`:506 (theorem) | `lifecycle_split/accepts?` 289 | `mixed-and-rise` lifecycle_split_test:226, names it |
@@ -629,6 +629,22 @@ Code: futon2 main `68c967838`; the `LifecycleSplit` rows at `a4e720e96`. State o
 - **Not built, on purpose:** the `ViewOn` argument and the `writePattern` and `supply` cases, which belong to entry 6c.
 - **To change with entry 5b:** a split with a part judged not doable can still be accepted (test `one-negative-reading`).
 - No row (8; abbreviations, fixtures, proof steps, and theorems no test cites): `Entry`, `Ledger`, `UniqueIds`, `Stable.trans`, `selected`, `growth`, `cut_pos`, `ratios_product`.
+
+### `LifecycleNestedSplit.lean` at mathlib4 `64ca78f9ee` (V-LEAN-67)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `roll`:22 | `lifecycle_split/roll` 356 | `nested-readings` lifecycle_split_test:451<br>`rejected-between-splits` lifecycle_split_test:525, names it |
+| `readAll`:29 | `lifecycle_split/read-all` 367 | `nested-readings` lifecycle_split_test:451, names it |
+| `atEntry`:32 | `lifecycle_split/at-entry` 374 | `nested-readings` lifecycle_split_test:451, names it |
+| `read_filled_iff`:35 (theorem) | `lifecycle_split/roll` 356 | `nested-readings` lifecycle_split_test:451, names it |
+| `product`:62 (theorem) | `lifecycle_split/roll` 356 | `nested-readings` lifecycle_split_test:451, names it |
+| `nestedProduct`:71 (theorem) | `lifecycle_split/read-all` 367 | `nested-readings` lifecycle_split_test:451, names it |
+
+- Example declarations are checked by value in `nested-readings` (`first`, `oneRows`, `second`, `rows`, `choices`, `scores`, `order`, `stages`, `parentsFilled`).
+- The reading is a view: nothing saves it, and the click never sees it.
+- An outer parent can read as filled while an inner part is still open; the mission is then not delivered (test `open-parent-settled-by-coverage`).
+- No theorem covers a refused split between two accepted ones as a whole; `rejected-between-splits` checks one.
 
 ### `SituatedTypingChoice.lean` at mathlib4 `b719c835d2` (V-LEAN-61)
 
