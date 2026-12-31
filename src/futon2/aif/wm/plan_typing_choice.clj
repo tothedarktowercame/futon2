@@ -145,7 +145,7 @@
       (mix (probabilities i) start (get-in squares [i :square :then])))
     (stay nil start)))
 
-(defn- attempts-for [saved menu]
+(defn attempts-for [saved menu]
   (if (:refusal menu)
     menu
     (reduce (fn [ids [kind id]]
@@ -164,11 +164,16 @@
   [view saved]
   (attempts-for saved (click/actions view saved)))
 
+(defn bound
+  "SituatedHandOver.bound. Clamp a belief only for prediction."
+  [b]
+  (max 0 (min 1 b)))
+
 (defn rate
   "SituatedHandOver.rate and bound. Use the click's default for an absent
    belief and clamp only the value used for the forecast."
   [saved id]
-  (pass (max 0 (min 1 (click/prior saved [:attempt-fill id])))))
+  (pass (bound (click/prior saved [:attempt-fill id]))))
 
 (defn added
   "SituatedHandOver.added. Average over the judgment of a fresh square."
@@ -202,7 +207,7 @@
            :let [note (first (filter #(= key (:pattern %)) notes))]]
        (assoc (click/rebuild note row) :statement (:statement note) :verdict :fits)))))
 
-(defn- mission-entries
+(defn mission-entries
   "SituatedFitRow.Entry. Fit indices precede the requests, whose only
    square data is the goal they would deliver."
   [view saved actions]
@@ -223,7 +228,7 @@
   "SituatedFitRow.requestChance. Bound the last typing belief for this
    row and use the fresh fill prior."
   [saved id]
-  (chance 1 (max 0 (min 1 (click/typing-belief saved id))) 1/2))
+  (chance 1 (bound (click/typing-belief saved id)) 1/2))
 
 (defn chance-of
   "SituatedFitRow.chanceOf. A fit in hand retains the fresh chance."
@@ -234,8 +239,9 @@
 
 (defn- entry-names [entries]
   (mapv (fn [entry]
-          {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
-           :yield (get-in entry [:square :then])})
+          (cond-> {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
+                   :yield (get-in entry [:square :then])}
+            (= :split (:kind entry)) (assoc :proposal (:proposal entry))))
         entries))
 
 (defn units
@@ -244,6 +250,8 @@
    (let [menu (click/actions view saved)]
      (units (mission-entries view saved menu) saved partial (attempts-for saved menu))))
   ([entries saved partial ids]
+   (units entries saved partial ids chance-of))
+  ([entries saved partial ids entry-chance]
    (if (or (:refusal entries) (:refusal ids))
      (if (:refusal entries) entries ids)
      (into {}
@@ -251,7 +259,7 @@
                      [[:row id] {:rate (rate saved id)
                                  :goal (get-in saved [:mission :want-of id] #{})}])
                    (for [index (:squares partial)]
-                     [[:square index] {:rate (chance-of saved (get entries index))
+                     [[:square index] {:rate (entry-chance saved (get entries index))
                                        :goal (yields entries index)}]))))))
 
 (defn weight
@@ -272,14 +280,19 @@
                 (update law finish (fnil +' 0) (weight units successes))))
             {} subsets)))
 
+(defn hand-over
+  "SituatedHandOver.predict. The caller supplies the chance of each
+   ordinary entry. Only the just-handed phase can change the finish."
+  [saved entries ids entry-chance partial start]
+  (if (= :just-handed (:phase partial))
+    (mass (units entries saved partial ids entry-chance) start)
+    (stay partial start)))
+
 (defn- forecast-for [saved entries menu]
   (let [ids (attempts-for saved menu)]
     (if (:refusal ids)
       ids
-      (fn [partial start]
-        (if (= :just-handed (:phase partial))
-          (mass (units entries saved partial ids) start)
-          (stay partial start))))))
+      (partial hand-over saved entries ids chance-of))))
 
 (defn forecast
   "SituatedHandOver.forecast. Resolve the offered fills before closing the
@@ -389,11 +402,12 @@
   "SituatedMissionTrial.model, trial and lawful on the retained alphabet.
    Provisional.habit has unit weight on each allowable plan. The initial
    state is independent of the supplied end prediction."
-  [{:keys [mission text trail catalogue wanted] :as input}
+  [{:keys [mission text trail catalogue wanted allowed] :as input}
    alphabet horizon prediction-for state-builder]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
-        eligibility (mapv #(when-not (= :request (:kind %)) (fit/eligibility mission text trail %)) entries)
+        eligibility (mapv #(when-not (#{:request :split} (:kind %))
+                             (fit/eligibility mission text trail %)) entries)
         base (preference/fact-base)
         error (or (first (filter :error eligibility))
                   (when (map? base) {:refusal (:reason base)}))]
@@ -404,7 +418,7 @@
             start (click/finish input)
             moves (conj (mapv #(vector :add-square %) indices) [:hand-over])
             plans (habit/policies indices [] horizon)
-            weights (habit/build-habit indices [] horizon (partial good? entries eligibility)
+            weights (habit/build-habit indices [] horizon (partial (or allowed good?) entries eligibility)
                                        (zipmap plans (repeat 1)))
             {:keys [prediction probabilities]} (prediction-for squares)
             ;; The initial finish equals the held set, independently of Q.
@@ -450,26 +464,37 @@
                     {:prediction stay}))
                 full-state)))
 
-(defn- mission-trial
-  "SituatedFitRow.trialFor, noRequests and expanded. Both kinds share
-   the same trial. With no requests the original fitted catalogue is intact."
-  [view saved horizon prediction]
+(defn trial-for
+  "SituatedFitRow.buildTrial. Prepare the entries, prediction and optional
+   allowed predicate against one menu. Only the small initial trial is
+   exposed for a saved mission."
+  [view saved horizon prepare]
   (cond
     (contains? view :catalogue) {:refusal :unexpected-catalogue}
     (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
     :else
     (let [menu (click/actions view saved)
-          entries (mission-entries view saved menu)
-          q (if (= :forecast prediction) (forecast-for saved entries menu) prediction)]
-      (cond
-        (:refusal entries) entries
-        (:refusal q) q
-        (not (ifn? q)) {:refusal :missing-prediction}
-        :else
-        {:entries (entry-names entries)
-         :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
-                              :trail (click/judgments (:trail saved)) :wanted (wanted saved)}
-                             :kept horizon (constantly {:prediction q}) small)}))))
+          base (mission-entries view saved menu)]
+      (if (:refusal base)
+        base
+        (let [{:keys [entries prediction allowed facts]} (prepare menu base)]
+          (cond
+            (:refusal prediction) prediction
+            (not (ifn? prediction)) {:refusal :missing-prediction}
+            :else
+            {:entries (entry-names entries)
+             :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
+                                  :trail (click/judgments (:trail saved)) :wanted (wanted saved)
+                                  :facts facts :allowed allowed}
+                                 :kept horizon (constantly {:prediction prediction}) small)}))))))
+
+(defn- mission-trial
+  "SituatedFitRow.trialFor, noRequests and expanded."
+  [view saved horizon prediction]
+  (trial-for view saved horizon
+             (fn [menu entries]
+               {:entries entries
+                :prediction (if (= :forecast prediction) (forecast-for saved entries menu) prediction)})))
 
 (defn mission-model
   "SituatedSmallState.trialCases. Only the initial decision is supported.
@@ -586,17 +611,26 @@
   [input]
   (example-choice input two-moves))
 
+(defn choose-trial
+  "Score a prepared mission trial and retain the named entries for replay."
+  [saved {:keys [model entries] :as trial}]
+  (if-not model
+    trial
+    (let [result (decide model)]
+      (if (:certificate result)
+        (assoc result :entries entries :saved saved)
+        result))))
+
 (defn choose-mission
   "SituatedSmallState.agrees and sameTies. Score the saved mission at
    turn zero with its own hand-over forecast and the provisional reader."
   [view saved horizon]
-  (let [{:keys [model entries] :as trial} (mission-trial view saved horizon :forecast)]
-    (if-not model
-      trial
-      (let [result (decide model)]
-        (if (:certificate result)
-          (assoc result :entries entries :saved saved)
-          result)))))
+  (choose-trial saved (mission-trial view saved horizon :forecast)))
+
+(defn check-trial [expected result]
+  (and (= expected result)
+       (= :valid (get-in result [:certificate :run]))
+       (= :valid (:run (engine/check-record (:record result))))))
 
 (defn check
   "Recompute the choice and full-alphabet shift before checking the
@@ -608,6 +642,4 @@
           :else false)
         (= :valid (:run (engine/check-record (:record result))))))
   ([view saved horizon result]
-   (and (= (choose-mission view saved horizon) result)
-        (= :valid (get-in result [:certificate :run]))
-        (= :valid (:run (engine/check-record (:record result)))))))
+   (check-trial (choose-mission view saved horizon) result)))
