@@ -454,7 +454,9 @@
                 "except those already answered. One fit is a full answer if only one fits. "
                 "For each, show how the text speaks to IF, HOWEVER and BECAUSE. "
                 "Read THEN here as your proposed statement of what filling the hole would mean. "
-                "A different seat will judge each fit.\n"
+                "A different seat will judge each fit, by these questions: do the cited passages say "
+                "your facts, are the facts what the pattern's own IF, HOWEVER and BECAUSE speak of, "
+                "and does THEN follow here from those three parts?\n"
                 "Use the ID on the pattern's @flexiarg or @arg line. The file must have "
                 "exactly one each of IF, HOWEVER, BECAUSE and THEN.\n\n"
                 collected
