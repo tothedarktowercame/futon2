@@ -67,7 +67,7 @@ sits in.
 | The mission is handed to layer 2 | Nothing. Layer 2 takes a `Mission` with its table of holes, held facts and what each hole would add (`wantOf`) as given | `LifecyclePlanBoundary` | No declaration builds a `Mission` from a chosen mission. `LifecycleStart` (today) builds one with a single untyped hole |
 | Layer 2 plans | A trial whose moves are: add a pattern square, add a joining of two squares, or hand over the cascade built so far. A square fits a hole when its three inputs are facts already held and its result is exactly what the hole would add | `AIF/CascadeBuild`, `LifecyclePatternInput`, `AIF/HoleSquareFit` | A layer 2 move does not change the mission's holes: it does not type, retype or split one. On a fresh mission no square fits, because no fact is held yet (`LifecycleStart.no_fit`) |
 | Layer 2 hands down to layer 3 | Installs a starting belief and a habit over which hole to work | `LifecycleHoleFamilyRun`, `LifecycleHoleProductHand` | The worked witness reaches only the first slot, on made-up inputs |
-| Layer 3 chooses and acts on a hole | A trial over: work one hole (type it if untyped, fill it if typed) or return. Sent to a worker, judged by a different seat, belief updated, fill written back | `LifecycleHoleChoice`, `LifecycleHoleDispatch`, `LifecycleTurn`, `LifecycleWriteBack` | The concrete trial is fixed to two example holes |
+| Layer 3 chooses and acts on a hole | A trial over: attempt one typed hole, or return (corrected 12-31, see 0b; no trial chooses to type). Sent to a worker, judged by a different seat, belief updated, fill written back | `LifecycleHoleChoice`, `LifecycleHoleDispatch`, `LifecycleTurn`, `LifecycleWriteBack` | The concrete trial is fixed to two example holes |
 | A hole is typed more than once | Forbidden in the rule for new work: `second_typing_refused`. The older, looser history allows it without asking that the new statement be more definite | `LifecycleHoleWork`, `LifecycleHole` | Progressive typing of one hole is not stated |
 | A hole is split | `splitHole` replaces the hole by given parts and keeps beliefs. It is not an action any trial can choose, it does not keep the parent, and it asks for no judgment | `LifecycleProperties` | Splitting as a judged, chosen step is not stated |
 | Part of a fill passes | Nothing: a fill passes or does not | `LifecycleTurn` | Banking a partial is not stated |
@@ -91,6 +91,61 @@ given, and nothing in the Lean makes that table grow from a benefit by typing an
 splitting. That growth is what the design document
 (`excursions/E-wm-lifecycle-breadcrumbs.md`) describes and marked on 2026-12-27/28 as
 intended or under test. It is the part to complete, in the declarations named above.
+
+## 0b. The three layers in the literature's terms, and each gap completed in place (survey D-L23-2, 2026-12-31)
+
+Source: `~/storage/codex-43/D-L23-2/REPORT.md` (codex-43, read-only, mathlib4
+`ec57726bfb`), which I read in full. I checked five of its Lean citations, three
+design-document lines and one book passage against the sources; they hold. The book is
+Parr, Pezzulo and Friston, *Active Inference* (2022), cited by printed page. No Lean
+was built and no code run for this section.
+
+**One rule, three times** (`AIF/Turn:437–490`). Each layer infers a hidden state from
+observations, scores each policy by expected free energy G, and sums the posterior
+mass of the policies by their next action. The action with the most mass is taken.
+
+| | Layer 1, selection | Layer 2, planning | Layer 3, action |
+|---|---|---|---|
+| Hidden state | Whether a mission's benefit is available, used and reached (`R1ThreeAxes`, `SelectionMissionReading`) | The plan's start, its predicted finish, the partial cascade and whether a pattern really fits (`AIF/CascadeBuildSituatedState`) | Which unit is worked and its verdict and cost (`LifecycleHoleCellNovelty`) |
+| Observations | Records of started missions (`SelectionBenefitObservations`) | Snapshots of the build, fit verdicts, review verdicts (`AIF/CascadeBuildSituatedOutcome`) | The judged verdict and cost, observed exactly |
+| Policies | Selection cascades, each ending in a class of missions (`SelectionCascadeTrial`) | Sequences of: add a square, add a joining, hand over (`AIF/CascadeBuild:137–194`) | Attempt a typed hole, or return (`LifecycleHoleChoice`, `LifecycleHoleCandidates`) |
+| Preference C | Its own, over ending classes, with a stop score | Starts that contain the facts wanted (`AIF/CascadeBuildPlanPreference`) | A pass at low cost |
+| Passed down | The chosen mission and its benefit link | The predicted slot, used as a habit over units (`LifecycleHoleProductHand`) | (the worker and the judge) |
+| Passed up | (the record, `SelectionRunRecord`) | An estimate of the start; saved delivery feeds the next selection (`LifecyclePlanAscent`, `WholeClickDelivered`) | The final estimate, as evidence about facts gained (`LifecycleHoleProductMessage`) |
+| Learning | Benefit beliefs from records | Counts across runs | Counts for the enacted unit (`LifecycleHoleDispatchCarry`) |
+
+The slow-above-fast arrangement is the book's deep temporal model (§7.6, pp. 147–151,
+figs. 7.12–7.13): the upper state gives the lower run its starting prior, and the lower
+run's posterior is evidence for the upper state.
+
+**Correction to 0a.** The row "Layer 3 chooses and acts on a hole" said "type it if
+untyped". In the joined trial that is wrong: the trial is "attempt a typed hole, or
+return", and a fresh untyped hole leaves only return (`LifecycleHoleCandidates:19–30`,
+`LifecycleStart:129–139`). Typing appears only in `LifecycleTurn.LifecycleAction` and
+in today's direct click (`LifecycleFirstStep`, `LifecycleClick`), which score it through
+the attempt channel. So no trial in the three layers chooses to type; that is gap G2.
+
+**Two scores for one hole.** The joined hole trial gives attempt −0.164, return 0.473;
+the direct click gives fill 1.647, stop 2.708. Both reproduce from the Lean. They differ
+because the first learns counts over verdict-and-cost cells (book §7.5, eqs. 7.10–7.11,
+with the novelty term) and the second uses a fixed 9/10 instrument. For a run that
+learns, the learned trial is the one to use; the place where the two meet already
+exists (`LifecycleCountSlice`, `LifecycleCountSliceClick:330–343`).
+
+**Each gap, where it is completed.** "Question" refers to section 6.
+
+| Gap | In the literature | Completed in | Question |
+|---|---|---|---|
+| G1 selection to a mission the plan reads | The upper state gives a prior for the lower run; a prior is not an observation that work is done (§6.4.2, §7.6) | Extend `LifecycleStart.fromRow/initial` and `LifecyclePlanBoundary.StartsFrom` to give the plan its start from the chosen mission's file and saved records; only established facts and filled results count as held; an empty list of facts must not read as delivered | S1 |
+| G2 what a plan move changes | Adding structure is a comparison of the model with and without it (§7.6 box 7.3) | Add the existing `typeHole id proposal` (`LifecycleTurn:134–137`) to the moves of `AIF/CascadeBuild` and `SituatedBuildRunModel`, written through `LifecycleHole.TypingBreadcrumb.Valid`; the next snapshot agrees with the updated row. Fit evidence and adequacy of the statement stay separate | S2 |
+| G3 typing more than once | A revised statement is a new hypothesis needing its own evidence, not one more observation of the old one (§7.2, §7.6) | Change `StrictStep`, `CanWork`, `BoundaryValid`, `OutcomeObligations` together to admit a typed, unfilled hole when the new statement is a judged refinement of the old; filled holes and repeated or weaker statements still refused | none on whether; S2 for the evidence. Needs a test of "more definite" |
+| G4 a judged split that keeps the parent | A product of truth factors within one model, or an expanded model compared with its parent; model reduction alone cannot add coordinates (§7.3, app. B.2.6) | Extend `splitHole` (`LifecycleProperties:188–201`) to keep the parent, add judged parts and a refinement map; with no evidence the joint belief that all parts hold equals the parent's belief | S3 |
+| G5 banking a partial pass | Several outcome kinds can report different aspects; a verified part plus a remainder needs a rule about content (§7.3, §7.5) | A partial verdict in `LifecycleTurn.ObservationValue`, written with G4's split and `WriteFill` for the passing part in one write; `holeUp` credits only that part | S4 |
+| G6 what a failed fill tells the plan | A failure moves the belief in the statement only if it is more likely under a bad statement than a good one (§7.5, app. B eq. B.12) | Extend `OutcomeObligations` and the count-slice projection with either a joint likelihood or a separate judged diagnosis. Today `fill_outcome_typingBelief_unchanged` says no change | S5 |
+| G7 search fuel | The book has horizon, restricted policy sets and stopping when no addition wins; none is a recursion budget (§6.4.3, app. C.6) | A decreasing counter and a record of candidates visited beside `CascadeBuildTermination.resultOf`; the choice is the best among those visited; an explicit bound-reached result | S6 |
+| G8 a question to Joe | Asking is an action preferred for the uncertainty it removes; the answer is a later observation (§7.3–7.4) | Connect G7's bound-reached result to `OperatorReturnValid` and `LocalReturnEFEObligation`, and the pending check of `LifecycleAnswerRule.advance`. `OutsideKindOptional` already carries an optional later answer | S6 |
+| G9 hand-down and report-up beyond the first slot | Prior down, posterior up (§7.6) | Instantiate `LifecycleHoleFamilyRun` with the real square owners, rows, start and counts; prove a second slot whose support is changed by the first slot's result | S5; follows G1 |
+| G10 cost and ties in the plan | Factor variables, shorten the horizon, restrict policies; nothing in the book breaks an exact tie (§6.4.3, §7.4, app. C.6) | In `SituatedBuildRunModel`: drop zero-weight policies, apply `SituatedFixedScores.comparison`, reuse `SelectionLumped.regroup`. For a tie, the draw of `SelectionDecision` applied to the tied actions of `AIF/Turn.Selects` | S7 (decided provisionally: the draw) |
 
 ## 1. What one click does
 
@@ -119,6 +174,30 @@ Not used: the stored hole files under `~/storage/ppq-queues/prose-to-hole` and t
 file hashes (Joe 2026-12-31: "all of that needs to be thrown out because it isn't part
 of the specification"), wants, checkboxes as a source of work, completion criteria stated in
 advance, tables written into mission files, the word "residual".
+
+**Terms, each with its role in the model** (survey D-L23-2; "role" means what the term
+does in this model, and a judgment or a record need not have a counterpart in the book).
+
+| Term | What it is | Role | Lean |
+|---|---|---|---|
+| Hole | One unresolved item, with an id, place, resolver and status | Whether its claim is true is a hidden variable; the row is recorded context | `LifecycleHoleTypes:32–57` |
+| Typing | Proposing and judging what would count as filling the hole | Inference about adequacy; on acceptance the specification changes | `LifecycleHole:37–68` |
+| Square | One pattern fitted with its IF, HOWEVER, BECAUSE and THEN | A proposed guarded step from facts held to new facts | `AIF/Construction:140–199` |
+| Joining | A map from one square's result to a named corner of another | A relation between two such steps | `AIF/CascadeOfSquares:155–169` |
+| Cascade | Fitted squares and their joinings | Limits which sequences of units a policy may contain | `AIF/CascadeBuild:490–528` |
+| Hand-over | The plan move that ends adding squares and joinings | A stopping decision for construction | `AIF/CascadeBuild:183–194` |
+| Breadcrumb | One step of the developing specification: the proposal, the evidence, the change of belief | A record of inference, and input to the next prior | `LifecycleHole:53–103` |
+| Fuel | The bound on recursive search before deciding | Limits computation; not a cost observation, precision or preference | not yet in the Lean (G7) |
+| Benefit | A possible gain linked to a mission | A hidden-state hypothesis and a possible later observation | `R1ThreeAxes:12–27` |
+| Slot | One step of the upper layer at which a lower trial runs | The fast trial inside a slow step | `LifecycleHoleFamilyRun:39–53` |
+| Unit | The squares enacted together, or the empty action | What layer 3 chooses among | `AIF/Construction:428–442` |
+| Fit | A checked interpretation of a pattern in context | Its verdict is evidence about a hidden hypothesis | `LifecyclePatternInput:9–31` |
+| Claim, fill | A statement to test; the attempt to build and check it | Hypothesis, intervention; the verdict is the observation | `LifecycleHole:70–87` |
+| Return | An empty dispatch back to the plan, or a specific request to the operator | The second is a policy action with a possible later answer | `LifecycleHoleDispatch:35–41`, `LifecycleAnswerRule:130–140` |
+| E, C, F, G, precision | Habit: prior weight on policies. Preference: prior over outcomes. Free energy on evidence received. Expected free energy of future outcomes. Inverse temperature on G | Book §4.4.1, app. B.2.2–B.2.4 | `AIF/Turn:189–195, 451–485` |
+| Delivery | No in-scope addition is missing | A report; distinct from observing the benefit | `LifecyclePlanBoundary:23–42` |
+
+"Want" was the old name for the set of facts a filled row would add. Joe retired it.
 
 ## 3. Rules
 
@@ -314,7 +393,7 @@ shown working on an example (rule in section 3).
 | A3 | First step: type the hole | 5a | Lean and Clojure done | |
 | A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Done (Lean verified; Clojure merged `e9e8b374f`) | |
 | A5 | Whole click as one function from the field, with a store of saved states | 3 | Done (Lean verified `c69b562472`; Clojure merged `c38c676af`) | Its inputs are listed in section 4b |
-| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure merged (packet 20, `305181061`; reviewed by claude-77: 38 tests on the merged tree, live numbers from the seat's record). Question 1 in section 6 comes from its live run | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
+| A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure merged (packet 20, `305181061`; reviewed by claude-77: 38 tests on the merged tree, live numbers from the seat's record). Question L1 in section 6 comes from its live run | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Layer 1 Lean done and verified (`WholeClickUnnamed`, `ec57726bfb`): named and unnamed missions score the same at the prior, so the order comes from the habit: while any mission with a named benefit scores below stopping, no unnamed mission is chosen. Open: a benefit named in the first step does not yet reach layer 1 at the next click | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
@@ -529,32 +608,72 @@ headers), not from memory:
 
 ## 6. Questions for Joe, each tied to a line of the specification
 
-Asked one at a time, in this order. Each quotes the line it is about.
+Asked one at a time. Each quotes the line it is about. S1 to S7 come from the survey
+(section 0b), in the order in which later ones depend on earlier ones. L1 and L2 are
+about layer 1 and came from live runs.
 
-1. **Missions that name the same benefit.** The Lean: a mission is a candidate only
-   while its own benefit is unrealised, and a benefit counts as held when it is in the
-   register "or a delivered mission's single link names it"
-   (`SelectionMissionNeeds.Available`, `SelectionBenefitUnrealised.held`). On the live
-   field, 2026-12-31: delivering `M-aif-policy-conditioned-eig` takes 23 other missions
-   that name R-K6 out of the choice; six clicks that deliver three missions take the
-   candidates from 209 to 175. Options: (a) keep the line: one mission delivering a
-   benefit realises it for all that name it; (b) a delivered mission releases missions
-   that *need* its benefit, and missions that *name* the same benefit stay until the
-   register says the benefit is realised.
-   Live counts by benefit, one mission delivered alone (packet 20 record): R-K6 23 of
-   23 others leave; R-K4 29 of 29; B08 9 of 43; B10 2 of 36; B12 2 of 22. Only missions
-   linked to that single benefit leave; none with a set does. In the six-click run 34
-   missions left the choice and 3 were worked on.
-2. **A mission already started.** Layer 1 draws afresh at each click among
-   alternatives of equal mass (`SelectionDecision`, the sealed draw among distinct tied
-   alternatives). The Lean gives no preference to a mission whose saved state shows work
-   begun. On the live field ties occur: once the winner is delivered,
-   `M-essays-edit-cycle` and `M-prior-mathematics` tie, so the next click can pick the
-   other while the first is typed and not filled. Is a started mission continued, or is
-   each click a fresh choice? (To be checked against the survey: whether the saved
-   state's beliefs already separate the two after one step, which would make the tie
-   occur only before any work.)
-3. to 8. From the survey of the gaps in section 0a against the literature (in hand).
+**S1. How a chosen mission starts in the plan.** `LifecycleStart:44`: "The only goal
+is outstanding, with no established facts or citations." (a) The first plan reads
+particulars cited from the mission's file, which needs a reading step and a test of
+which facts are held. (b) It starts empty and the plan's first move is to type the
+goal, before any square fits, which needs typing as a plan move (G2). *My provisional
+reading of what you have said:* (b), from "benefit is all we're going to work with
+here from the very start" and from ruling out tables and readings written from files.
+
+**S2. What ties a typing to the cascade.** Design document line 1385: "and neither is
+derived from the other. Not yet settled: what ties a piece of the cascade to a step in
+the breadcrumbs." (a) A typing cites its region of the cascade and the fits that bear
+on it, with a separate judgment that the statement is adequate and more definite.
+(b) Every typing must have its own square, so no typing without a pattern.
+
+**S3. Belief in the parts after a split.** Design document line 906: "Open: 6, how a
+child's belief starts after a split." (a) One joint belief over the parts, at the cost
+of more states. (b) Independent parts, which needs a justified way to divide the
+parent's belief and loses what one part's result says about its siblings.
+
+**S4. What a split and a partial pass leave behind.** `LifecycleProperties:188–191`:
+"Minimal split: replace the named hole by children carrying its resolver." (a) Keep the
+parent, and require a checked decomposition before a passing part is banked. (b)
+Replace the parent by a typed remainder and a cited result, which needs a separate
+proof that the original claim is discharged.
+
+**S5. What a failed fill says.** Design document line 1441: "how the plan level
+predicts where a set of units leads". The Lean today: a fill outcome leaves the belief
+in the typing unchanged (`LifecycleTurn:335`). (a) The plan predicts facts only, and
+after a failure a separate judgment says whether the statement was at fault. (b) The
+plan predicts the claim's truth and the statement's adequacy jointly, which needs a
+calibrated link and a check that one failure is not counted twice.
+
+**S6. What happens at the search bound.** Design document line 1204: "the best
+available action: fill what is typed, or return to the operator with a specific
+question and the evidence." (a) A typed fill stays available at the bound even if it
+can fail repeatedly, which needs a separate retry limit. (b) The machine asks when no
+remaining local action can settle the hole, which needs a certificate that none can
+and a check for a question already pending.
+
+**S7. A tie between plan actions.** `AIF/Turn:482–483`: "With ties, this holds of each
+of the tied actions." (a) A recorded draw, as layer 1 has (`SelectionDecision.drawAt`).
+(b) A fixed order, with its lasting bias. *Decided provisionally: (a)*, because it is
+what layer 1 already does and the three layers follow one scheme. Lean unit P-L23-8.
+
+**L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
+while its own benefit is unrealised, and a benefit counts as held when it is in the
+register "or a delivered mission's single link names it"
+(`SelectionMissionNeeds.Available`, `SelectionBenefitUnrealised.held`). On the live
+field, one mission delivered alone (packet 20 record): R-K6, 23 of 23 others naming it
+leave the choice; R-K4, 29 of 29; B08, 9 of 43; B10, 2 of 36; B12, 2 of 22. Only
+missions linked to that single benefit leave. In a six-click run 34 missions left and
+3 were worked on. (a) Keep the line: one mission delivering a benefit realises it for
+all that name it. (b) A delivered mission releases missions that *need* its benefit;
+missions that *name* the same benefit stay until the register says it is realised.
+
+**L2. A mission already started.** Layer 1 draws afresh at each click among
+alternatives of equal mass (`SelectionDecision`). The Lean gives no preference to a
+mission whose saved state shows work begun. Ties occur on the live field: once today's
+winner is delivered, `M-essays-edit-cycle` and `M-prior-mathematics` tie, so the next
+click can pick the other while the first is typed and not filled. Is a started mission
+continued, or is each click a fresh choice? (Not yet checked: whether one step of work
+already separates the two scores.)
 
 Later, not blocking: the grounds for closing a mission whose benefit is not a
 technical capability (D2), and the paper's own words.
