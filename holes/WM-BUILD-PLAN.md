@@ -186,7 +186,7 @@ shown working on an example (rule in section 3).
 
 | # | Item | Where agreed | State | Built to |
 |---|---|---|---|---|
-| B1 | Repeated rejection is bounded: running out of search is an action | 5c rule 3 | Not started | Fuel counts attempts on a hole; at the bound the machine chooses among fill what is typed, stop, or a question to Joe, by G |
+| B1 | Repeated rejection is bounded: running out of search is an action | 5c rule 3 | Not started | Fuel counts attempts on a hole; at the bound the machine chooses among fill what is typed, stop, or a question to Joe, by G. Needed because with today's scores stopping never wins while a hole can be worked: trying again scores at most 2.5694 at any belief and stopping is 2.7081 (claude-77's calculation, 12-31) |
 | B2 | A hole splits into holes, as a judged typing step | 5c rule 1 | Not started | Joe's three rules of 12-27, taken as the specification from today |
 | B3 | Bank the partial: fill what can be filled, the rest is a new hole | 5c rule 2 | Not started | Same |
 | B4 | A hole is typed more than once, each time more definite | 5c | Not started | Each accepted typing must be judged more definite than the last |
