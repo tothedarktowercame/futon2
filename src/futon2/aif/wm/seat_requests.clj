@@ -313,16 +313,21 @@
                      :evidence [(:evidence report) (:receipt report)]}
        :missing #{:cost}})))
 
+(defn cost-level
+  "Use the caller's inclusive limits. Unknown tokens give no level."
+  [tokens low medium]
+  (when (some? tokens)
+    (cond
+      (<= tokens low) :low
+      (<= tokens medium) :medium
+      :else :high)))
+
 (defn fill-verdict
   "Add the measured step cost to a complete fill observation. Only a
    measured total can supply a level. The limits belong to the caller."
   [{:keys [statement observation assumed record]} low medium]
-  (when-let [tokens (get-in record [:step-cost :tokens])]
-    [:fill statement (assoc observation :cost (cond
-                                                 (<= tokens low) :low
-                                                 (<= tokens medium) :medium
-                                                 :else :high))
-     assumed]))
+  (when-let [level (cost-level (get-in record [:step-cost :tokens]) low medium)]
+    [:fill statement (assoc observation :cost level) assumed]))
 
 (defn fits-request
   "Ask for every fit of this row. Answered hashes include accepted fits

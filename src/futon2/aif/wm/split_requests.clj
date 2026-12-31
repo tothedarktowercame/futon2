@@ -134,11 +134,13 @@
       {:refusal :wrong-request :exchange exchange}
       (= proposer (:agent-id exchange)) {:refusal :same-seat :exchange exchange}
       refusal checked
-      (nil? cost) {:refusal :missing-cost :exchange exchange}
-      (not (contains? (:cost step/provisional) cost)) {:refusal :invalid-cost :exchange exchange}
       :else
+      ;; An invalid answer remains invalid even when the job has no measured cost.
       (if-let [error (or (review-error proposal report)
-                         (blueprint-error (:blueprints request) (:fails report)))]
+                         (blueprint-error (:blueprints request) (:fails report))
+                         (cond
+                           (nil? cost) {:refusal :missing-cost}
+                           (not (contains? (:cost step/provisional) cost)) {:refusal :invalid-cost}))]
         (assoc error :exchange exchange)
         (let [evidence {:instrument (:instrument step/provisional)
                         :cost cost :author proposer :judge (:agent-id exchange)
