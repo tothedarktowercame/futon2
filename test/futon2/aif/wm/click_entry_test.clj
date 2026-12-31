@@ -2,6 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
+            [clojure.set :as set]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.click-entry :as entry]
@@ -1445,3 +1446,52 @@
             (is (= (get-in (move-file ending 2 "seats.edn") [:file :text]) (slurp target)))
             (is (= [:none-fits] (mapv first (get-in (saved options) ["a" :trail]))))
             (says? ending (str target) "Nobody has judged it yet." "not recorded as saved")))))))
+
+(deftest a-numbered-claim-survives-fit-and-typing
+  (with-click {:proposals [(assoc @#'replies/first-proposal :gives [1])]}
+    (fn [{:keys [options calls]}]
+      (let [ending (entry/click! (assoc options :length 2))
+            {:keys [before after verdict]} (move-file ending 2 "record.edn")
+            then (get-in verdict [1 :square :then])
+            claim "The fitter says THEN gives: the whole of this mission, as its file states it"]
+        (is (= #{2 "a"} then (get-in before [:trail 0 1 :then])
+               (get-in after [:mission :want-of "initial"])))
+        (is (= #{} (set/difference (get-in before [:mission :want-of "initial"])
+                                   (lifecycle/finish before) then)))
+        (is (= [:adequate #{}] (subvec verdict 4)))
+        (is (= :typed (get-in after [:mission :rows 0 :hole :typing :kind])))
+        (is (:valid? (read-edn ending "run-check.edn")))
+        (doseq [post (rest (posts calls))]
+          (is (str/includes? (get-in post [2 :prompt]) claim)))))))
+
+(deftest an-empty-claim-leaves-the-mission-owed
+  ;; C35 adds the refusal. On this base only the difference and THEN are tested.
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [ending (entry/click! (assoc options :length 2))
+            {:keys [before verdict]} (move-file ending 2 "record.edn")
+            then (get-in verdict [1 :square :then])]
+        (is (= #{2} then))
+        (is (= #{"a"} (set/difference (get-in before [:mission :want-of "initial"])
+                                      (lifecycle/finish before) then)))))))
+
+(deftest the-fit-list-excludes-held-facts
+  ;; The same missing calculation as LifecycleClick.missing, over three
+  ;; facts with one already stated. The existing Bool example has two.
+  (let [proposal (-> @#'replies/first-proposal
+                     (assoc-in [:square :then] #{"Seat's words"})
+                     (assoc :gives [2]))]
+    (with-click {:proposals [proposal]}
+      (fn [{:keys [options input calls]}]
+        (let [start (lifecycle/fresh {:id "a" :text ((:text input) "a") :benefits [:single "x"]} 0)
+              state (-> start
+                        (assoc-in [:mission :want-of "initial"] #{0 1 2})
+                        (assoc-in [:mission :stated] #{1}))]
+          (seed! options "a" state)
+          (let [ending (entry/click! options)
+                move (move-file ending 1 "record.edn")
+                question (get-in (move-file ending 1 "seats.edn") [:record :fit :request])]
+            (is (= [0 2] (:owed question)))
+            (is (str/includes? (get-in (first (posts calls)) [2 :prompt])
+                               "What this hole has to deliver:\n1. 0\n2. 2\n"))
+            (is (= #{"Seat's words" 2} (get-in move [:after :trail 0 1 :then])))))))))

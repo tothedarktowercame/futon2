@@ -79,7 +79,7 @@
         (io/make-parents target)
         (spit target (:text file) :encoding "UTF-8")
         (let [loaded (catalogue/read-library dir)
-              question (seats/fits-request "a" [:single "x"] {} text reading row loaded
+              question (seats/fits-request "a" [:single "x"] {} text reading row #{:unit} loaded
                                           (set (click/answered "initial" digest saved)) "fitter")]
           (is (= {:unread [] :patterns [(merge (select-keys file [:path :hash])
                                                {:id "names/clear-2" :if "A name is needed."

@@ -269,11 +269,11 @@
 
 (defn- ask-fits [hashes]
   (seats/fits-request "a" [:single "Jobs"] {"Jobs" "Jobs run on time"}
-                      example/text example/reading example/row catalogue hashes "writer"))
+                      example/text example/reading example/row #{"a"} catalogue hashes "writer"))
 
 (def ^:private batch-request (ask-fits #{}))
 (def ^:private first-proposal
-  (assoc (select-keys example/pattern [:square :cite :statement]) :pattern-id "press"))
+  (assoc (select-keys example/pattern [:square :cite :statement]) :pattern-id "press" :gives []))
 (def ^:private second-proposal
   (assoc first-proposal :pattern-id "other" :statement "Put the jobs in a queue."))
 (def ^:private batch {:text-sha256 "hash" :fits [first-proposal second-proposal]})
@@ -299,7 +299,7 @@
                                    [[:single "missing"] [] "The benefit it is for: missing, the store gives no single wording for it\n"]
                                    [:none [] "The mission names no benefit.\n"]]]
       (let [req (seats/fits-request "a" benefits titles example/text example/reading example/row
-                                    catalogue #{} "writer")
+                                    #{"a"} catalogue #{} "writer")
             fit (seats/read-fits req (job "writer" batch))
             judge (seats/fit-judge-request fit 0 "reader")
             record (:record (seats/fits-answer fit [(judge-fit fit 0 "reader" :fits)
@@ -382,7 +382,8 @@
   (is (= :unknown-key (:refusal (read-batch (assoc batch :none-fits "tension"))))))
 
 (deftest bad-second-proposal-refuses-everything
-  (doseq [[bad reason field] [[(dissoc second-proposal :statement) :malformed-fit [:fit :statement]]
+  (doseq [[bad reason field] [[(dissoc second-proposal :gives) :malformed-fit [:fit :gives]]
+                              [(dissoc second-proposal :statement) :malformed-fit [:fit :statement]]
                               [(assoc-in second-proposal [:square :if] "wrong") :malformed-fit [:fit :square :if]]
                               [(update second-proposal :cite dissoc 0) :malformed-fit [:fit :cite 0]]
                               [(assoc second-proposal :fitter "impostor") :malformed-fit [:fit :fitter]]
@@ -409,7 +410,7 @@
     (is (str/includes? prompt ":fits"))
     (let [aliases (update catalogue :patterns conj {:id "alias" :hash "press-v1"})
           question (seats/fits-request "a" :none {} example/text example/reading example/row
-                                       aliases hashes "writer")]
+                                       #{"a"} aliases hashes "writer")]
       (is (str/includes? (:prompt question) "alias, press\n")))))
 
 (deftest only-the-selected-fit-is-judged
@@ -619,3 +620,49 @@
                        "1. \"a detail\"\n2. the whole of this mission, as its file states it"))
     (doseq [bad [#{} nil ["a"] "a"]]
       (is (= {:refusal :no-wanted-facts} (ask bad))))))
+
+(deftest gives-uses-the-numbered-request-and-keeps-the-seats-words
+  (let [owed (sorted-set-by #(compare %2 %1) 2 0)
+        request (seats/fits-request "a" :none {} example/text example/reading example/row
+                                    owed catalogue #{} "writer")
+        proposal (-> first-proposal
+                     (assoc-in [:square :then] #{"The work is done."})
+                     (assoc :gives [2 2]))
+        fit (seats/read-fits request (job "writer" (assoc batch :fits [proposal])))
+        result (first (:fits fit))]
+    (is (= [0 2] (:owed request)))
+    (is (str/includes? (:prompt request) "What this hole has to deliver:\n1. 0\n2. 2\n"))
+    (is (str/includes? (:prompt request) ":gives a vector of the numbers"))
+    (is (= #{"The work is done." 2} (get-in result [:square :then])))
+    (is (not (contains? result :gives)))
+    (is (str/includes? (:prompt (seats/fit-judge-request fit 0 "reader"))
+                       "The fitter says THEN gives: 2"))))
+
+(deftest bad-gives-refuses-the-whole-batch-at-its-position
+  (doseq [numbers [nil "1" #{1} '(1) [0] [-1] [2] [1 "1"] [1.0] [nil] [true] [999999999999999999N]]]
+    (let [reply (job "writer" (assoc-in batch [:fits 1 :gives] numbers))
+          result (seats/read-fits batch-request reply)]
+      (is (= [:invalid-gives 1 "other"] ((juxt :refusal :position :pattern-id) result)))
+      (is (= {:request batch-request :agent-id "writer" :job-id "job-writer" :reply (:result reply)}
+             (:exchange result)))
+      (is (nil? (:fits result))))))
+
+(deftest both-judges-see-the-claim-even-when-it-was-written-as-a-string
+  (doseq [proposal [(assoc first-proposal :gives [1])
+                    (update-in first-proposal [:square :then] conj "a")
+                    first-proposal]]
+    (let [request (assoc-in batch-request [:reading :content-sha256] text-hash)
+          fits (seats/read-fits request (job "writer" {:text-sha256 text-hash :fits [proposal]}))
+          judge (seats/fit-judge-request fits 0 "reader")
+          judgment (seats/read-fit-judgment judge (job "reader" (assoc fit-judgment :text-sha256 text-hash)))
+          [fitted statement] (get-in (seats/fits-answer fits [judgment]) [:answer 1 0])
+          adequacy (seats/adequacy-request "a" :none {} example/text example/row
+                                          #{"a"} catalogue fitted statement "reader")
+          claimed? (not= proposal first-proposal)
+          line "The fitter says THEN gives: the whole of this mission, as its file states it"]
+      (is (= (if claimed? #{2 "a"} #{2}) (get-in fitted [:square :then])))
+      (doseq [question [judge adequacy]]
+        (is (= claimed? (str/includes? (:prompt question) line))))
+      ;; An overclaim is an omission of the statement, not a pattern that does not fit.
+      (is (= claimed? (str/includes? (:prompt judge) "whether it gives what the fitter says; do not judge that here")))
+      (is (str/includes? (:prompt judge) ":result, does THEN follow here from those three parts?\n")))))
