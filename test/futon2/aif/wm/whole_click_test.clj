@@ -838,7 +838,7 @@
                     (assoc :trail [])
                     (update-in [:mission :rows] #(into [other] %))
                     (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
-        i (assoc input :saved {"a" initial} :fact {"a" true "b" false "e" :e}
+        i (assoc input :saved {"a" initial} :fact #(= "a" %)
                  :view (constantly (assoc local/view :library [])))
         reply (fn [_ _ action]
                 (if (= [:attempt-fill "other"] action)
@@ -891,15 +891,20 @@
     (is (= {:refusal [:missing-fact "a"]} (lifecycle/resume x nil nil)))
     (is (= {"initial" #{false}} (get-in (lifecycle/resume x false nil) [:saved :mission :want-of])))))
 
-(deftest refused-starting-facts
-  ;; Build refusals outside the total Lean input. No reply or store change.
-  (doseq [[i reason] [[(dissoc input :fact) :missing-fact]
-                      [(dissoc (assoc input :raw (assoc raw :budget 0)) :fact) :missing-fact]
-                      [(assoc input :fact #(when-not (= % "b") %)) [:missing-fact "b"]]
-                      [(assoc input :fact {"e" 0 "a" 1 "b" 1}) [:shared-fact 1 "a" "b"]]]]
+(deftest only-the-chosen-mission-needs-a-fact
+  ;; WholeClick.decide reads i.fact row.id for the chosen row alone. A fact
+  ;; missing there is a build refusal, outside the total Lean input.
+  (doseq [i [(dissoc input :fact) (assoc input :fact {"b" "b"})]]
     (let [calls (atom 0)
           result (whole/click i (fn [& _] (swap! calls inc) :nothing) 1)]
       (is (zero? @calls))
       (is (= :outside-lean (get-in result [:record :kind])))
-      (is (= reason (get-in result [:record :reason])))
-      (is (= (:saved i) (:store result))))))
+      (is (= [:missing-fact "a"] (get-in result [:record :reason])))
+      (is (= (:saved i) (:store result)))))
+  ;; Another mission's fact, missing or the same as this one's, changes nothing.
+  (let [expected (whole/click input replies)]
+    (doseq [fact [{"a" "a"} (constantly "a")]]
+      (is (= expected (whole/click (assoc input :fact fact) replies)))))
+  (is (= :no-mission (get-in (whole/click (dissoc (assoc input :raw (assoc raw :roster [])) :fact)
+                                          (constantly :nothing) 1)
+                             [:record :kind]))))

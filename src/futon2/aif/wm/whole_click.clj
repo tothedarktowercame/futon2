@@ -75,24 +75,10 @@
         (not= id (get-in saved [:mission :entry :id])) {:kind :error :why [:wrong-saved-id id]}
         :else {:kind :work :start input :before saved}))))
 
-(defn- starting-facts
-  "The build requires distinct facts for fresh missions. Read each once.
-   The Lean takes a total function and does not check distinctness."
-  [{:keys [raw saved fact]}]
-  (if-not (ifn? fact)
-    {:refusal :missing-fact}
-    (reduce (fn [{:keys [owners] :as result} id]
-              (let [value (fact id)]
-                (cond
-                  (nil? value) (reduced {:refusal [:missing-fact id]})
-                  (contains? owners value) (reduced {:refusal [:shared-fact value (owners value) id]})
-                  :else (-> result (assoc-in [:owners value] id) (assoc-in [:facts id] value)))))
-            {:owners {} :facts {}}
-            (remove #(get saved %) (distinct (map :id (:roster raw)))))))
-
 (defn decision-for-target
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
-   request a reading. Keep the local trial beside its chosen action."
+   request a reading. Only its own starting fact is read, and only when it
+   has no saved state. Keep the local trial beside its chosen action."
   [{:keys [text view saved fact] :as input} result target]
   (if-let [row (lookup input target)]
     (let [id (:id row)
@@ -117,15 +103,13 @@
   "WholeClick.decide on WholeClickDelivered.ready. Selection and lookup
    use the same saved deliveries. Reader and build failures stay outside Lean."
   [input]
-  (let [result (run/run (:raw (ready input)))]
-    (if-not (:lean-record? result)
+  (let [result (run/run (:raw (ready input)))
+        target (run/selected result)]
+    (cond
+      (not (:lean-record? result))
       (assoc (outside [:layer-1 (:stage result) (:refusal result)]) :run result)
-      (let [{:keys [facts refusal]} (starting-facts input)
-            target (run/selected result)]
-        (cond
-          refusal (assoc (outside refusal) :run result)
-          target (decision-for-target (assoc input :fact facts) result target)
-          :else {:kind :no-mission :run result})))))
+      target (decision-for-target input result target)
+      :else {:kind :no-mission :run result})))
 
 (defn kind
   "WholeClick.Decision.kind and ClickRecord.kind. The work case retains
