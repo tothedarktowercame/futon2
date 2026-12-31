@@ -252,13 +252,16 @@
       (assoc known :unknown unknown)
       (assoc known :tokens (reduce + (vals known))))))
 
+(defn- meter-window [base meters]
+  (when (some #(and (= "codex" (get-in % [:usage :source]))
+                    (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
+    (recent-jobs base usage-window)))
+
 (defn- measured [result base author-key]
   (let [record (:record result)
         roles [author-key :judge]
         meters (keep #(get-in record [% :meter]) roles)
-        jobs (when (some #(and (= "codex" (get-in % [:usage :source]))
-                               (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
-               (recent-jobs base usage-window))
+        jobs (meter-window base meters)
         exchanges (reduce (fn [rec role]
                             (if-let [meter (get-in rec [role :meter])]
                               (update rec role #(assoc (dissoc % :meter) :cost (token-cost meter jobs)))
@@ -267,6 +270,25 @@
     (assoc result :record
            (assoc exchanges :step-cost (step-cost (get-in exchanges [author-key :cost])
                                                   (get-in exchanges [:judge :cost]))))))
+
+(defn adequacy!
+  "Ask one seat about an accepted fit's statement. Keep the judgment pieces
+   and the exchange, including the sole judge's cost. No click calls this
+   yet. Lean does not specify how a question reaches a seat."
+  ([request]
+   (adequacy! request default-base default-deadline-ms default-pause-ms))
+  ([request base deadline-ms pause-ms]
+   (if (:refusal request)
+     request
+     (let [{:keys [exchange] :as result} (ask! request seats/read-adequacy base deadline-ms pause-ms)
+           meter (:meter exchange)
+           job (or meter (select-keys exchange [:job-id :agent-id]))
+           cost (token-cost job (meter-window base [meter]))
+           judge (assoc (dissoc exchange :meter) :cost cost)
+           step (if-let [tokens (:tokens cost)]
+                  {:judge tokens :instrument 0 :tokens tokens}
+                  {:unknown #{:judge} :instrument 0})]
+       (assoc result :exchange judge :record {:judge judge :step-cost step})))))
 
 (defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
   (if (:refusal request)
