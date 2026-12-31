@@ -6,7 +6,11 @@ the one plan; `~/code/CLAUDE.md` points here and every packet cites the step it 
 
 Sources: Joe's words in `holes/excursions/E-wm-lifecycle-breadcrumbs.md` (the
 vocabulary settled 2026-12-27, the six sentences of 2026-12-28) and his rulings of
-2026-12-30. Where a line below is my reading and not his words, it is marked (reading).
+2026-12-30. Where a line below is my interpretation and not his words, it is marked (mine).
+
+**Words.** Every term this page uses is defined in section 2 by what it is, where it
+is kept and who writes it. A word that could mean several things ("reading", "state",
+"record" without saying of what) is not used on its own.
 
 ## 1. What one click does
 
@@ -27,7 +31,7 @@ record against the Lean.
 | Mission text | The authority, read at the time of work | Mission files in the repos | Joe and agents, as ordinary work |
 | Benefit | What doing the mission is for. A mission naming none is open and its first step is to name one; a mission whose benefit is already realised has nothing left to do | Benefit links in the store graph; the Hazel benefit form | Outside the machine |
 | Hole | An unrealised benefit, or a part of one, as it gets typed during the work: untyped, typed or filled. Joe 2026-12-30: an identified hole means "that benefit has not been realized". No list of holes is prepared or read in advance | Hazel, written as the work proceeds | Layer 2, judged by a seat that did not propose it |
-| Breadcrumb | The machine's own saved state of a mission: which holes it has found, how far each is typed, and its belief that each will be filled. One is written each time the machine takes a step on the mission. It is an output of the machine's action and the state it resumes from at the next click. It is never a prerequisite: where none exists, the first step writes the first one | Hazel, not the mission file (my reading) | The machine (layer 2 for typing, layer 3 for a fill), with the verdict of a seat that did not do the work |
+| Breadcrumb | The machine's own saved state of a mission: which holes it has found, how far each is typed, and its belief that each will be filled. One is written each time the machine takes a step on the mission. It is an output of the machine's action and the state it resumes from at the next click. It is never a prerequisite: where none exists, the first step writes the first one | Hazel, not the mission file (mine) | The machine (layer 2 for typing, layer 3 for a fill), with the verdict of a seat that did not do the work |
 | Cascade | Fitted patterns that explain the plan. It grows beside the breadcrumbs; neither is derived from the other | The run record | Layer 2 |
 | Giraffe ranking | What Joe thinks is important. Information the choice reads, not an order it follows | Giraffe's published run | Giraffe |
 
@@ -162,7 +166,8 @@ Each step ends with what a live click would then do.
    step, composed of layer 1's run, the start and the first step; and the worked run
    of several clicks on an example mission, executed in Lean, breadcrumbs shown after
    each click. *Click: unchanged.*
-4. **Wire** layer 1 to the click, with Joe's agreement. *Click: chooses a mission,
+4. **Wire** layer 1 to the click (Joe, 2026-12-31: steps up to the fill are "fairly
+   procedural"; taken as his agreement). *Click: chooses a mission,
    plans, attempts one hole, writes three records that check.*
 5. **Move the old code out** of the source roots in one commit, with Joe's word.
 6. **Correspondence table** for the paper: claim, Lean statement, function, test.
@@ -189,9 +194,24 @@ The sentences the Lean for step 1 is written to:
    because stopping scores best, or with an error when a record fails its check. An
    error is a defect to fix, not an answer.
 
+## 5b. Closing a mission (Joe, 2026-12-31)
+
+- The machine can close a mission **on technical grounds**: the mission's benefit is a
+  technical capability, the capability has been built, and the mission's DOCUMENT phase
+  records it. For such a mission the documented development is the benefit realised.
+- A mission whose benefit is not a technical capability needs other grounds to close.
+  Those are not settled (section 6). Until they are, the machine does not close such a
+  mission; Joe does.
+- A mission may be closed before every benefit is proved; benefits can be attested
+  later in its documents.
+- Not yet stated in Lean or built: how the machine tells that a benefit is a technical
+  capability, and the check that DOCUMENT records it.
+
 ## 6. Not decided (Joe's to settle; one at a time)
 
-- What observation shows that a benefit has been realised.
+- For benefits that are not technical capabilities (socio-technical, user-oriented):
+  what grounds show the benefit realised. Deferred by Joe, 2026-12-31, until the rest
+  runs. It may need a fourth layer.
 - Whether the field includes excursions and tickets as well as missions.
 - What layer 1's preferred outcome spread should be based on.
 - What ties a fitted pattern to particular breadcrumb steps.
