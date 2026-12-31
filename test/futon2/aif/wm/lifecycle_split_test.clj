@@ -1185,7 +1185,7 @@
     (doseq [after [(click/apply view s action failed)
                    (click/apply view s action report)
                    (click/apply view s action :nothing)
-                   (click/save-return s [["other" [:not-better]]])
+                   (click/append-return s [["other" [:not-better]]] false)
                    (:saved (click/resume fixture/revised-input nil s))]]
       (is (click/absent? after p)))
     (let [after (click/apply fixture/view typed fixture/typing fixture/accept)]

@@ -290,16 +290,25 @@
   (let [result (whole/click input misses)
         trace (get-in result [:record :trace])]
     (is (= [:fit-row :type-hole :attempt-fill] (mapv (comp first :action) (:moves trace))))
+    (is (= [false false true] (mapv whole/held-result? (:moves trace))))
     (is (= returned (:ending trace)))
     (is (:valid? (whole/check-trace 4 fresh local/view trace)))
     (is (= :stop (get-in trace [:end-decision :decision :selected])))
     (is (= 1/10 (lifecycle/prior (:last trace) [:attempt-fill "initial"])))
-    (is (= (lifecycle/append-return (:last trace) reason) (get-in result [:store "a"])))
+    (is (= (lifecycle/append-return (:last trace) reason true) (get-in result [:store "a"])))
     (is (= [(pattern-for "a")] (:patterns trace)))
-    (let [again (whole/click (assoc input :saved (:store result)) misses)]
-      (is (= returned (get-in again [:record :trace :ending])))
-      (is (= [] (get-in again [:record :trace :moves])))
-      (is (= (:store result) (:store again))))
+    (let [again (whole/click (assoc input :saved (:store result)) misses)
+          third (whole/click (assoc input :saved (:store again)) misses)
+          entry [:returned reason false]]
+      (doseq [run [again third]]
+        (is (= returned (get-in run [:record :trace :ending])))
+        (is (= [] (get-in run [:record :trace :moves]))))
+      (is (= (conj (:trail (:last trace)) [:returned reason true] entry entry)
+             (get-in third [:store "a" :trail])))
+      (is (= (conj (get-in result [:store "a" :trail]) entry)
+             (get-in again [:store "a" :trail]))))
+    (doseq [bad [[:returned reason false] [:returned reason]]]
+      (is (false? (:valid? (whole/check input (assoc-in result [:store "a" :trail 3] bad))))))
     (doseq [[k expected] [[0 {}] [1 {"a" fitted}] [2 {"a" typed}] [3 (:store result)] [4 (:store result)]]]
       (is (= expected (whole/store-at {} (:record result) k))))
     (is (false? (:valid? (whole/check input (assoc-in result [:store "a"] (:last trace))))))
@@ -313,6 +322,7 @@
     (is (= [[:fit-row "initial"] [:write-pattern "initial"] [:fit-row "initial"]
             [:type-hole "initial" ["name-alt" "name-v2"]]] (mapv :action (:moves trace))))
     (is (= [:length-reached 4] (:ending trace)))
+    (is (= [false false false false] (mapv whole/held-result? (:moves trace))))
     (is (= local/enlarged (:view trace)))
     (is (= [alternative alternative] (:patterns trace) (:patterns again)))
     (is (= [:fit-row "initial"] (:selected (lifecycle/choose local/view (get-in trace [:moves 1 :after])))))
@@ -1113,7 +1123,7 @@
     (is (= [:returned reasons] (:ending trace)))
     (is (= [] (:moves trace)))
     (is (= s (:last trace)))
-    (is (= (assoc (:saved i) "a" (lifecycle/append-return s reasons)) (:store result)))
+    (is (= (assoc (:saved i) "a" (lifecycle/append-return s reasons false)) (:store result)))
     (is (= (:store result) (whole/store-at (:saved i) (:record result) 0)))
     (is (:valid? (whole/check i result)))))
 
@@ -1127,7 +1137,95 @@
     (is (= (:last trace) (get-in result [:store "a"])))
     (is (= returned (get-in again [:record :trace :ending])))
     (is (= [] (get-in again [:record :trace :moves])))
-    (is (= returned (peek (get-in again [:store "a" :trail]))))))
+    (is (= [:returned reason false] (peek (get-in again [:store "a" :trail]))))))
+
+(deftest open-row
+  ;; SelectionFeasibilityClicks.OpenRow. A pass at the limit is in the
+  ;; preceding click only. Starting at before 3 puts it in this click.
+  (let [operator (assoc-in (get-in fresh [:mission :rows 0]) [:hole :resolver] {:kind :operator})
+        other (-> (get-in typed [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc-in [:hole :typing :statement] "Show the other fact"))
+        start (-> typed
+                  (assoc :trail [])
+                  (assoc-in [:mission :rows] [operator other])
+                  (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
+        i (assoc input :saved {"a" start} :fact #(= "a" %)
+                 :view (constantly (assoc local/view :library [])))
+        action [:attempt-fill "other"]
+        rejection [:rejected action :wrong-action :nothing]
+        answer (fn [s _ _]
+                 (if (< (count (:trail s)) 3)
+                   :nothing
+                   [:fill "Show the other fact" (assoc evidence :hole-id "other") []]))
+        run (whole/click i answer)
+        trace (get-in run [:record :trace])
+        before (whole/store-at (:saved i) (:record run) 3)
+        finish (get-in run [:store "a"])
+        immediate (whole/click (assoc i :saved (:store run)) answer)
+        worked (whole/click (assoc i :saved before) answer)
+        reasons [["initial" [:operator]]]]
+    (is (= (repeat 4 action) (map :action (:moves trace))))
+    (is (= (repeat 3 rejection) (get-in before ["a" :trail])))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= finish (:last trace)))
+    (is (= :fill (first (peek (:trail finish)))))
+    (is (= [] (get-in immediate [:record :trace :moves])))
+    (is (= [action] (mapv :action (get-in worked [:record :trace :moves]))))
+    (doseq [[result held] [[immediate false] [worked true]]]
+      (is (= [:returned reasons] (get-in result [:record :trace :ending])))
+      (is (= finish (get-in result [:record :trace :last])))
+      (is (= (conj (:trail finish) [:returned reasons held])
+             (get-in result [:store "a" :trail]))))))
+
+(deftest rejected-attempts-hold-no-result
+  ;; A rejection leaves the attempt on offer. Close real steps with a
+  ;; constructed return to test the store independently of plan termination.
+  (let [s (:saved (split/split parts/initial parts/plan))
+        decision (whole/plan s parts/view [])
+        pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") []]]
+    (doseq [[answer cause] [[:nothing :wrong-action]
+                            [(assoc-in pass [2 :hole-id] "B") :wrong-row]
+                            [(assoc pass 1 "other statement") :invalid-fill]
+                            [(assoc pass 2 (:feasibility parts/a)) :reused-revision]]]
+      (let [move (:move (whole/step s parts/view decision answer))
+            trace {:moves [move] :last (:after move) :ending returned}
+            saved (get (whole/close-store {} "a" trace 1) "a")]
+        (is (= [:rejected [:attempt-fill "A"] cause answer] (peek (:trail (:after move)))))
+        (is (false? (whole/held-result? move)))
+        (is (= [:returned reason false] (peek (:trail saved))))))))
+
+(deftest earlier-result-survives-later-moves
+  ;; As above, the last rejection would allow another attempt. The first
+  ;; pass must still count when closing this prefix with a return.
+  (let [s (:saved (split/split parts/initial parts/plan))
+        pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") []]
+        trace (whole/drive (fn [_ _ action] (if (= "A" (second action)) pass :nothing))
+                           2 s parts/view)
+        saved (get (whole/close-store {} "a" (assoc trace :ending returned) 2) "a")]
+    (is (= [[:attempt-fill "A"] [:attempt-fill "B"]] (mapv :action (:moves trace))))
+    (is (= [true false] (mapv whole/held-result? (:moves trace))))
+    (is (= [:returned reason true] (peek (:trail saved))))))
+
+(deftest restored-parent-keeps-the-result
+  (let [operator (-> (get-in fresh [:mission :rows 0])
+                     (assoc-in [:hole :id] "other")
+                     (assoc-in [:hole :resolver] {:kind :operator}))
+        s (-> (:saved (split/split parts/initial parts/plan))
+              (update-in [:mission :rows] conj operator)
+              (assoc-in [:mission :want-of "other"] #{:other}))
+        reply (fn [_ _ [_ id]]
+                (let [part ({"A" parts/a "B" parts/b} id)]
+                  [:fill (:statement part) (assoc local/pass :hole-id id :artifact-revision "fill") []]))
+        trace (whole/drive reply 4 s parts/view)
+        reasons [["other" [:operator]]]
+        saved (get (whole/close-store {} "a" trace 4) "a")]
+    (is (= [:returned reasons] (:ending trace)))
+    (is (= ["initial" "A" "B" "other"]
+           (mapv #(get-in % [:hole :id]) (get-in trace [:last :mission :rows]))))
+    (is (= :fill (first (peek (get-in trace [:last :trail])))))
+    (is (true? (whole/held-result? (peek (:moves trace)))))
+    (is (= [:returned reasons true] (peek (:trail saved))))))
 
 (deftest pattern-supply
   ;; extend. A response supplies all full objects in order, even a
@@ -1173,8 +1271,9 @@
   ;; moves, tie order or plan, though the retained save is longer.
   (let [p (pattern-for "a")
         failed (lifecycle/apply local/view typed local/fill [:fill q (assoc evidence :value :recorded-mismatch) []])]
-    (doseq [[saved supply] [[fresh []] [fitted [p]] [failed []]]]
-      (let [s (lifecycle/append-return saved reason)
+    (doseq [[saved supply] [[fresh []] [fitted [p]] [failed []]]
+            held-result [false true]]
+      (let [s (lifecycle/append-return saved reason held-result)
             a (whole/plan saved local/view supply)
             b (whole/plan s local/view supply)]
         (is (= (lifecycle/actions local/view saved) (lifecycle/actions local/view s)))
@@ -1219,11 +1318,13 @@
     (is (= [:returned reasons] (:ending trace)))
     (is (= (conj (:trail typed) entry) (get-in trace [:last :trail])))
     (is (= 1/10 (lifecycle/prior saved local/fill)))
-    (is (= (conj (:trail typed) entry [:returned reasons]) (:trail saved)))
+    (is (= (conj (:trail typed) entry [:returned reasons true]) (:trail saved)))
+    (is (= {"a" typed} (whole/store-at {} (:record result) 2)))
+    (is (= (:store result) (whole/store-at {} (:record result) 3)))
     (is (= [entry] (lifecycle/worker-history saved (get-in saved [:mission :rows 0]))))
     (is (= [] (get-in again [:record :trace :moves])))
     (is (= [:returned reasons] (get-in again [:record :trace :ending])))
-    (is (= (:store result) (:store again)))
+    (is (= (conj (:trail saved) [:returned reasons false]) (get-in again [:store "a" :trail])))
     (is (= [entry] (lifecycle/worker-history (get-in again [:store "a"]) (get-in saved [:mission :rows 0]))))
     (is (:valid? (whole/check input (round-trip result))))
     (is (:valid? (whole/check resumed again)))
@@ -1363,7 +1464,7 @@
     (is (= [] (:moves trace)))
     (is (= [:returned [["other" [:operator]]]] (:ending trace)))
     (is (= ((:text i) "a") (get-in trace [:last :mission :rows 0 :hole :place :reading])))
-    (is (= (lifecycle/save-return (:last trace) [["other" [:operator]]]) (get-in result [:store "a"])))
+    (is (= (lifecycle/append-return (:last trace) [["other" [:operator]]] false) (get-in result [:store "a"])))
     (is (:valid? (whole/check i result))))
   (let [i (revised-click-input {})
         new-pattern (assoc (pattern-for "a") :reading ((:text i) "a"))
