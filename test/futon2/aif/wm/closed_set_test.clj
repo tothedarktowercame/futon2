@@ -9,6 +9,7 @@
 
 (def entries
   '[futon2.aif.wm.benefit-observations
+    futon2.aif.wm.click-steps
     futon2.aif.wm.entry-choice
     futon2.aif.wm.entry-field
     futon2.aif.wm.mission-choice
