@@ -498,6 +498,49 @@
               (rseq (:trail saved)))
         (:adequacy step/provisional))))
 
+(defn- since-adequate [saved id]
+  (->> (rseq (:trail saved))
+       (take-while (fn [[tag crumb]]
+                     (not (and (= :typing tag)
+                               (= id (get-in crumb [:before :id]))
+                               (= :adequate (get-in crumb [:observation :verdict]))))))
+       reverse))
+
+(defn leaves-out?
+  "LifecycleClick.leavesOut. Use the effective verdict and the omissions
+   recorded at judgment time, including those found by comparison."
+  [crumb omitted covered]
+  (and (= :inadequate (get-in crumb [:observation :verdict]))
+       (boolean (seq omitted))
+       (empty? (set/intersection omitted covered))))
+
+(defn narrow
+  "LifecycleClick.narrow. Read the recent partial statements in trail order.
+   Each gives its statement, citation, judge and recorded coverage."
+  [view saved row]
+  (let [id (get-in row [:hole :id])]
+    (into []
+          (keep (fn [[tag crumb omitted _said found covered]]
+                  (when (and (= :typing tag) (= id (get-in crumb [:before :id])))
+                    (let [{:keys [proposal pattern evidence]} (:observation crumb)
+                          revision (:artifact-revision evidence)]
+                      (when (and pattern (= revision (:text-hash view))
+                                 (seq covered) (leaves-out? crumb (set/union omitted found) covered))
+                        [proposal {:row id :name (first pattern) :hash (second pattern)
+                                   :text-hash revision}
+                         (:judge evidence) covered])))))
+          (since-adequate saved id))))
+
+(defn may-split?
+  "LifecycleClick.maySplit. An open, untyped row on this text must have
+   a recent narrow statement. This predicate adds no action to the menu."
+  [view saved row]
+  (and (boolean (some #{row} (get-in saved [:mission :rows])))
+       (= (get-in row [:hole :place :reading :content-sha256]) (:text-hash view))
+       (= :untyped (get-in row [:hole :typing :kind]))
+       (not (settled? saved row))
+       (boolean (seq (narrow view saved row)))))
+
 (defn worker-history
   "LifecycleClick.workerHistory. Keep the whole failed attempts on this
    statement since the last effective adequate typing of this row."
@@ -505,18 +548,13 @@
   (let [{:keys [id typing]} (:hole row)
         statement (:statement typing)]
     (if (= :typed (:kind typing))
-      (->> (rseq (:trail saved))
-           (take-while (fn [[tag crumb]]
-                         (not (and (= :typing tag)
-                                   (= id (get-in crumb [:before :id]))
-                                   (= :adequate (get-in crumb [:observation :verdict]))))))
-           reverse
-           (filterv (fn [[tag data evidence]]
-                      (case tag
-                        :not-done (and (= id (:row data)) (= statement (:statement data)))
-                        :fill (and (= id (:hole-id evidence)) (= statement data)
-                                   (= :recorded-mismatch (:value evidence)))
-                        false))))
+      (filterv (fn [[tag data evidence]]
+                 (case tag
+                   :not-done (and (= id (:row data)) (= statement (:statement data)))
+                   :fill (and (= id (:hole-id evidence)) (= statement data)
+                              (= :recorded-mismatch (:value evidence)))
+                   false))
+               (since-adequate saved id))
       [])))
 
 (defn update
