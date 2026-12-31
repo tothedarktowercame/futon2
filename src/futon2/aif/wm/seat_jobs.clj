@@ -345,7 +345,7 @@
 (defn fits!
   "Ask for every fit once, then ask one independent judge about each fit in
    order. Stop at the first refusal, retaining every exchange so far. The
-   answer is LifecycleClick.VerdictOn.fit or noneFits at dd1120b2f7. Lean
+   answer is LifecycleClick.VerdictOn.fit or noneFits at f081619236. Lean
    does not specify transport, deadlines or lost replies. Costs use one
    shared job window and count only questions sent."
   ([fits-request judge-id]
