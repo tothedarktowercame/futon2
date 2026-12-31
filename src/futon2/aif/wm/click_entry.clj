@@ -53,12 +53,14 @@
   [{:keys [mission trail]} row-id hash]
   (let [same? (fn [[id _ revision]] (and (= row-id id) (= hash revision)))]
     (->> trail
-         (keep (fn [[tag value [kind body]]]
+         (keep (fn [[tag value verdict]]
                  (case tag
                    :typing (when (and (= :inadequate (get-in value [:observation :verdict]))
                                       (same? (fit/asked value)))
                              (first (get-in value [:observation :pattern])))
-                   :rejected (let [entry (:fit body)]
+                   ;; A verdict of :nothing names no pattern.
+                   :rejected (let [[kind body] (when (vector? verdict) verdict)
+                                   entry (:fit body)]
                                (when (and (= [:type-hole row-id] value) (= :typing kind)
                                           (= :does-not (:verdict entry)) (same? (fit/question entry)))
                                  (let [{:keys [failed error]} (fit/eligibility mission (:text body) [] entry)]
@@ -131,10 +133,15 @@
                                [role id]))) [:fit :judge])]
     (vreset! phase :exchanges)
     (write-edn! dir "seats.edn" answer)
-    (assoc (if-let [verdict (:verdict answer)]
-             (apply-verdict! dir phase input decision verdict)
-             (select-keys (assoc answer :kind (or (:kind answer) :refused))
-                          [:kind :refusal :none-fits]))
+    ;; "None fits" is the fitter's answer, not a failure. The Lean records it
+    ;; as :nothing, one rejected entry. The words stay in seats.edn.
+    (assoc (cond
+             (:verdict answer) (apply-verdict! dir phase input decision (:verdict answer))
+             (= :none-fits (:kind answer))
+             (let [ending (apply-verdict! dir phase input decision :nothing)]
+               (assoc (if (= :rejected (:kind ending)) (assoc ending :kind :none-fits) ending)
+                      :none-fits (:none-fits answer)))
+             :else (select-keys (assoc answer :kind :refused) [:kind :refusal]))
            :jobs ids)))
 
 (defn- type-hole! [dir phase input decision options]
@@ -176,7 +183,11 @@
       (assoc previous :kind :refused)
       (do
         (vreset! phase :read-field)
-        (let [input (assoc (whole/read-input! paths (:saved previous)) :saved-dir saved-dir)
+        (let [input (-> (whole/read-input! paths (:saved previous))
+                        ;; One reading per mission for the whole click, so that
+                        ;; an edit while the seats work cannot fail the check.
+                        (update :text memoize)
+                        (assoc :saved-dir saved-dir))
               _ (vreset! phase :decide)
               decision (whole/decide input)]
           (vreset! phase :decision)
@@ -201,8 +212,9 @@
             (vreset! phase :ending)
             (write-edn! dir "ending.edn" ending)
             ending)
-          (catch Exception e
+          (catch Throwable e
             (try
-              (write-edn! dir "ending.edn" {:kind :exception :step @phase :directory (str dir)})
-              (catch Exception secondary (.addSuppressed e secondary)))
+              (write-edn! dir "ending.edn" {:kind :exception :step @phase :directory (str dir)
+                                            :class (.getName (class e)) :message (ex-message e)})
+              (catch Throwable secondary (.addSuppressed e secondary)))
             (throw e)))))))

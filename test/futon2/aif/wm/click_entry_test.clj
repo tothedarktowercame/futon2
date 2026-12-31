@@ -284,7 +284,8 @@
         (with-redefs [catalogue/read-library (fn [_] (throw failure))]
           (is (identical? failure (try (entry/click! options) (catch Exception e e))))
           (let [dir (first (.listFiles (io/file (:root options) "clicks")))]
-            (is (= {:kind :exception :step :catalogue :directory (str dir)}
+            (is (= {:kind :exception :step :catalogue :directory (str dir)
+                    :class "clojure.lang.ExceptionInfo" :message "read failed"}
                    (read-edn {:directory dir} "ending.edn")))
             (is (empty? @calls))))))))
 
@@ -310,8 +311,7 @@
       (is (not (.exists (saved-dir options)))))))
 
 (deftest seat-endings-retain-every-exchange
-  (doseq [[response kind refusal count-posts] [[:no-fit :none-fits nil 1]
-                                               [:bad-fit :refused :no-block 1]
+  (doseq [[response kind refusal count-posts] [[:bad-fit :refused :no-block 1]
                                                [:bad-judge :refused :no-block 2]]]
     (with-click response
       (fn [{:keys [options calls]}]
@@ -323,3 +323,40 @@
           (is (= (= count-posts 2) (contains? (:record answer) :judge)))
           (is (= #{"decision.edn" "layer-1.txt" "seats.edn" "ending.edn"} (click-files ending)))
           (is (not (.exists (saved-dir options)))))))))
+
+(deftest none-fits-is-one-rejected-entry-and-the-next-click-asks-again
+  ;; LifecycleClick.apply with the verdict nothing. The row stays untyped.
+  (with-click :no-fit
+    (fn [{:keys [options calls]}]
+      (let [ending (entry/click! options)
+            state (get (saved options) "a")]
+        (is (= [:none-fits "Nothing fits." "a.edn"] ((juxt :kind :none-fits :saved) ending)))
+        (is (= [[:rejected [:type-hole "initial"] :nothing]] (:trail state)))
+        (is (= :untyped (get-in state [:mission :rows 0 :hole :typing :kind])))
+        (is (= :none-fits (:kind (entry/click! options))))
+        (is (= ["writer" "writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (= 2 (count (:trail (get (saved options) "a")))))))))
+
+(deftest an-edit-while-the-seats-work-does-not-fail-the-check
+  (with-click {}
+    (fn [{:keys [options input source]}]
+      (let [ask jobs/typing!
+            data (:raw input)]
+        (with-redefs [whole/read-input! (fn [_ saved]
+                                          (whole/click-input {:inputs data :titles (:titles input)} saved))
+                      jobs/typing! (fn [& args]
+                                     (let [answer (apply ask args)]
+                                       (spit source "edited while the seats worked")
+                                       answer))]
+          (let [ending (entry/click! options)]
+            (is (= :accepted (:kind ending)))
+            (is (= {:valid? true :failures #{}} (read-edn ending "check.edn")))))))))
+
+(deftest an-error-also-leaves-an-ending
+  (with-click {}
+    (fn [{:keys [options]}]
+      (with-redefs [whole/decide (fn [_] (throw (StackOverflowError.)))]
+        (is (thrown? StackOverflowError (entry/click! options)))
+        (is (= [:exception :decide "java.lang.StackOverflowError"]
+               ((juxt :kind :step :class)
+                (read-edn {:directory (first (.listFiles (io/file (:root options) "clicks")))} "ending.edn"))))))))
