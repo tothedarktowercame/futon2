@@ -27,6 +27,7 @@
     futon2.aif.wm.lifecycle-entry
     futon2.aif.wm.lifecycle-start
     futon2.aif.wm.lifecycle-first-step
+    futon2.aif.wm.lifecycle-first-fit
     futon2.aif.wm.lifecycle-exit-order
     futon2.aif.wm.lifecycle-exit-step
     futon2.aif.wm.lifecycle-hole-choice])
