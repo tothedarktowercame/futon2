@@ -7,12 +7,15 @@
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-test :as parts]
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
@@ -50,7 +53,7 @@
                             :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}}
                      :scope :in-scope :needs [] :belief 1/2}]
              :stated #{} :want-of {"initial" #{"a"}}}
-   :trail []})
+   :trail [] :splits []})
 
 (defn encloses? [{:keys [lo hi]} expected]
   (and (<= (double lo) expected (double hi)) (< (double (- hi lo)) 1e-10)))
@@ -141,6 +144,7 @@
 (def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
 (def typed
   {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
+   :splits []
    :trail [[:fitted (note-for "a" q) :fits]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
@@ -149,6 +153,7 @@
   {:mission (-> (:mission fresh)
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
                 (assoc-in [:rows 0 :belief] 9/10))
+   :splits []
    :trail (conj (:trail typed) [:fill q evidence 1/2 9/10 []])})
 
 (deftest named-field
@@ -1389,3 +1394,92 @@
     (is (= ((:text i) "a") (get-in resumed [:mission :rows 0 :hole :place :reading])))
     (is (:valid? (whole/check i 1 result)))
     (is (:valid? (whole/check-trace 1 resumed ((:view i) "a") trace :already-saved)))))
+
+(deftest reused-drive
+  ;; reusedStep, reusedDrive, reusedReplay and driveSplits.
+  (let [s (:saved (split/split parts/initial parts/plan))
+        action [:attempt-fill "A"]
+        reply [:fill "Show true" (:feasibility parts/a) []]
+        expected (update s :trail conj [:rejected action :reused-revision reply])
+        decision (whole/plan s parts/view [])
+        trace (whole/drive (constantly reply) 1 s parts/view)]
+    (is (= action (:action decision)))
+    (is (= expected (:saved (move/step parts/view s action reply))))
+    (is (= expected (get-in (whole/step s parts/view decision reply) [:move :after])))
+    (is (= expected (:last trace) (get-in trace [:moves 0 :after])))
+    (is (= (:splits s) (:splits expected)))
+    (is (= [{"a" expected} expected parts/view]
+           (whole/replay "a" [[action reply]] {} s parts/view)))
+    (is (:valid? (whole/check-trace 1 s parts/view trace)))))
+
+(deftest split-history-replay
+  ;; An accepted split and a refused one, each retaining the prior save.
+  (let [accepted (split/split parts/initial parts/plan)
+        rejected (split/split accepted (assoc parts/plan :review nil))
+        saved (round-trip (:saved rejected))
+        i (assoc input :saved {"a" saved})
+        answer (fn [_ _ [_ id]]
+                 (let [part (if (= id "A") parts/a parts/b)]
+                   [:fill (:statement part) (assoc (:feasibility part) :artifact-revision "fill") []]))
+        result (round-trip (whole/click i answer))
+        trace (get-in result [:record :trace])
+        entries (:splits saved)]
+    (is (= [:saved] (vec (keys rejected))))
+    (is (= [true false] (mapv :accepted entries)))
+    (is (= (:saved accepted) (:original (second entries))))
+    (is (= saved (:saved (lifecycle/resume x nil saved))
+           (:saved (lifecycle/resume local/revised-input nil saved))))
+    (is (= :delivered (:ending trace)))
+    (is (= ["initial" "A" "B"] (mapv #(get-in % [:hole :id]) (get-in trace [:last :mission :rows]))))
+    (doseq [k (range 5)]
+      (is (= entries (get-in (whole/store-at (:saved i) (:record result) k) ["a" :splits]))))
+    (is (= entries (get-in result [:store "a" :splits])))
+    (is (:valid? (whole/check i result)))
+    (is (:valid? (whole/check-trace 4 saved local/view trace)))
+    (doseq [bad [(pop entries) (vec (reverse entries)) (assoc-in entries [0 :posteriors 0] 1/10)]]
+      (let [forged (assoc-in trace [:last :splits] bad)]
+        (is (not (:valid? (whole/check-trace 4 saved local/view forged))))
+        (is (not (:valid? (whole/check i (assoc-in result [:record :trace] forged)))))))))
+
+(deftest without-splits
+  ;; withoutSplits, applySplits, driveSplits. A legacy save gets only
+  ;; the empty split history. A fresh judged start carries it as well.
+  (let [legacy (dissoc typed :splits)
+        resumed (:saved (lifecycle/resume x nil legacy))
+        result (whole/click input replies)]
+    (is (= typed resumed))
+    (is (= [] (get-in (lifecycle/resume x nil nil local/judged-list) [:saved :splits])))
+    (is (= [] (get-in result [:store "a" :splits])))
+    (is (every? #(= [] (get-in % [:before :splits]) (get-in % [:after :splits]))
+                (get-in result [:record :trace :moves])))
+    (is (= (whole/click (assoc input :saved {"a" typed}) replies)
+           (whole/click (assoc input :saved {"a" legacy}) replies)
+           (whole/click (assoc input :saved {"a" resumed}) replies)))))
+
+(deftest typing-changed
+  ;; Changed.oldClick and typingChanged. Only the first move of the
+  ;; revised click is fixed by the theorem. Use its ordinary replies.
+  (let [old-reply (fn [s _ action]
+                    (case (first action)
+                      :fit-row (if (empty? (:trail s)) fit-reply :nothing)
+                      :type-hole (assoc v1 4 :inadequate)
+                      :nothing))
+        old (round-trip (whole/click input old-reply))
+        saved (get-in old [:store "a"])
+        i (revised-click-input (:store old))
+        current (round-trip (whole/click i replies))
+        trace (get-in current [:record :trace])
+        resumed (:before (first (:moves trace)))]
+    (is (= [local/fitting local/typing local/fitting local/fitting]
+           (mapv :action (get-in old [:record :trace :moves]))))
+    (is (= [:length-reached 4] (get-in old [:record :trace :ending])))
+    (is (= [:fitted :typing :rejected :rejected] (mapv first (:trail saved))))
+    (is (= 1/10 (lifecycle/typing-belief saved "initial")))
+    (is (= 9/100 (plan/request-chance saved "initial")))
+    (is (= 1/2 (lifecycle/typing-belief resumed "initial")))
+    (is (= 1/4 (plan/request-chance resumed "initial")))
+    (is (= 1/2 (lifecycle/prior saved local/fill) (lifecycle/prior resumed local/fill)))
+    (is (= (:trail saved) (:trail resumed)))
+    (is (= local/fitting (:action (first (:moves trace)))))
+    (is (:valid? (whole/check input old)))
+    (is (:valid? (whole/check i current)))))

@@ -19,7 +19,7 @@
                             :resolver {:kind :agent :identity "agent"} :typing typing}
                      :scope :in-scope :needs [] :belief belief}]
              :stated #{} :want-of {"initial" #{:unit}}}
-   :trail trail})
+   :trail trail :splits []})
 
 (def fresh (expected-state (first fixture/fixtures) [:single "x"] {:kind :untyped} 1/2 []))
 (def typed (expected-state (first fixture/fixtures) [:single "x"]
@@ -554,7 +554,7 @@
            :library [["name" "name-v1"] ["press" "press-v1"] ["alt" "alt-v1"] key]}
         before {:mission (-> example/two (assoc-in [:want-of "other"] #{2})
                               (assoc-in [:rows 0 :hole :typing] {:kind :typed :statement "checked"}))
-                :trail []}
+                :trail [] :splits []}
         a (click/apply v before [:fit-row "other"] reply)
         b (click/apply v a fill [:fill "checked" pass []])
         typed (click/apply v b action judgment)]
@@ -567,7 +567,7 @@
                 (assoc-in [:hole :typing] {:kind :filled :statement "checked"}))
             (assoc-in example/other [:hole :typing] {:kind :typed :statement example/statement})]
            (get-in typed [:mission :rows])))
-    (let [start {:mission (assoc-in example/two [:want-of "initial"] #{2}) :trail []}
+    (let [start {:mission (assoc-in example/two [:want-of "initial"] #{2}) :trail [] :splits []}
           first-fit (assoc p :square {:if #{} :however #{0} :because #{} :then #{0 2}}
                            :cite {0 {:start-byte 0 :end-byte 14}})
           saved (click/apply v start [:fit-row "other"] reply)
@@ -582,7 +582,7 @@
 
 (deftest covered
   ;; Covered.ties and stuck. First row wins the ties in this build's order.
-  (let [initial {:mission example/two :trail []}
+  (let [initial {:mission example/two :trail [] :splits []}
         pattern (-> example/pattern (dissoc :statement :verdict) (assoc-in [:square :then] #{0 1}))
         v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
         reply [:fit [[pattern "Check both facts" click/fit-yes]]]
@@ -615,7 +615,7 @@
   ;; TwoRows.deliveredSecond and wrongRow, with the original first row filled.
   (let [before {:mission (-> example/two (assoc-in [:want-of "other"] #{2})
                               (assoc-in [:rows 0 :hole :typing] {:kind :filled :statement "checked"}))
-                :trail []}
+                :trail [] :splits []}
         pattern (dissoc example/second-pattern :statement :verdict)
         v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
         reply [:fit [[pattern example/statement click/fit-yes]]]
@@ -647,7 +647,7 @@
   ;; remains outstanding. Setting aside the other row does not supply 2.
   (let [done (assoc-in example/row [:hole :typing] {:kind :filled :statement "checked"})
         partial {:mission (assoc example/two :rows [done example/other]
-                                 :want-of {"initial" #{0 1} "other" #{1 2}}) :trail []}
+                                 :want-of {"initial" #{0 1} "other" #{1 2}}) :trail [] :splits []}
         complete (assoc-in partial [:mission :rows 1 :hole :typing] {:kind :filled :statement "done"})
         aside (assoc-in partial [:mission :rows 1 :scope] :set-aside)]
     (doseq [[saved credited delivered report] [[partial #{0 1} false [:partial #{"other"}]]
@@ -678,7 +678,7 @@
                               :stated #{0 2 :unused}
                               :want-of {"initial" #{1 2} "second" #{1}
                                         "aside" #{1 3} "other" #{0 1 2}})
-               :trail []}]
+               :trail [] :splits []}]
     (is (= #{0 1 2 :unused} (click/finish saved)))
     (is (= {0 :stated 1 ["initial" "second"] 2 :stated} (click/sources saved waiting)))
     (is (false? (click/settled? saved aside)))
@@ -692,7 +692,7 @@
       (is (false? (click/delivered outstanding)))
       (is (= [[:attempt-fill "other"] :stop] (click/actions view outstanding))))
     ;; Stated facts alone settle both original rows without work.
-    (let [stated {:mission (assoc example/two :stated #{0 1}) :trail []}]
+    (let [stated {:mission (assoc example/two :stated #{0 1}) :trail [] :splits []}]
       (is (click/delivered stated))
       (is (= #{0 1} (click/finish stated)))
       (is (= [:stop] (click/actions view stated)))
@@ -1183,7 +1183,7 @@
         two {:mission (assoc example/two :rows [(assoc-in example/row [:hole :typing]
                                                          {:kind :filled :statement "checked"})
                                                 example/other])
-             :trail []}
+             :trail [] :splits []}
         states [fresh fitted typed wide short held accepted done two]
         actions [fitting typing writing fill :stop :done]
         answers [fit-reply none-answer accept decline (assoc accept 5 #{:unit})
@@ -1521,8 +1521,75 @@
       (is (not (click/askable? view old "initial" p))))))
 
 (deftest prior-refusal
-  ;; priorRefusal at efbc5a7748. Item 58 will change this rule.
+  ;; priorRefusal, refusedOnNewText and returnsToText.
+  (let [x (first fixture/fixtures)
+        old (click/apply view fitted typing decline)
+        same (:saved (click/resume x nil old))
+        resumed (:saved (click/resume revised-input nil old))
+        new-view (assoc view :text-hash "hash-2")
+        new-p (assoc p :reading (:text revised-input))
+        saved-fit (click/apply new-view resumed fitting [:fit [[new-p "proposal" click/fit-yes]]])
+        refused (click/apply new-view saved-fit typing (assoc decline 1 new-p))
+        accepted (click/apply new-view saved-fit typing (assoc accept 1 new-p))
+        ;; A supplied untyped save can have an adequate entry on an earlier text.
+        untyped (assoc accepted :mission (:mission resumed))
+        back (:saved (click/resume x nil untyped))
+        again (:saved (click/resume revised-input nil back))
+        old-yes (click/apply view fitted typing accept)
+        old-open (assoc old-yes :mission (:mission fresh))]
+    (is (= 1/10 (click/typing-belief old "initial") (click/typing-belief same "initial")))
+    (is (= 1/2 (click/typing-belief resumed "initial") (click/prior resumed typing)))
+    (is (= (:trail old) (:trail resumed)))
+    (is (= 1/10 (click/typing-belief refused "initial")))
+    (is (= 9/10 (click/typing-belief accepted "initial")))
+    (is (= 1/10 (click/typing-belief back "initial")))
+    (is (= 9/10 (click/typing-belief again "initial")))
+    (is (= 9/10 (click/typing-belief (:saved (click/resume revised-input nil old-yes)) "initial")))
+    (is (= 1/2 (click/typing-belief (:saved (click/resume revised-input nil old-open)) "initial")))
+    (let [two-x (assoc back :trail [(peek (:trail old)) (peek (:trail old-yes))
+                                   (peek (:trail refused))])]
+      (is (= 9/10 (click/typing-belief two-x "initial"))))))
+
+(deftest typing-order
+  ;; typingOrder. An id may occur on more than one current hash.
   (let [old (click/apply view fitted typing decline)
-        resumed (:saved (click/resume revised-input nil old))]
-    (is (= 1/10 (click/typing-belief old "initial") (click/typing-belief resumed "initial")))
-    (is (= 1/2 (click/prior resumed typing)))))
+        row (get-in old [:mission :rows 0])
+        new-row (click/reanchor revised-input row)
+        newer (expected-typing revised-input (assoc-in positive [:evidence :artifact-revision] "hash-2")
+                               9/10 {:kind :typed :statement "proposal"})
+        other (-> (expected-typing revised-input (assoc-in negative [:evidence :artifact-revision] "hash-2")
+                                   1/10 {:kind :untyped})
+                  (assoc-in [1 :before :id] "other")
+                  (assoc-in [1 :after :id] "other")
+                  (assoc-in [1 :observation :evidence :hole-id] "other"))
+        other-row (assoc-in new-row [:hole :id] "other")
+        saved (update old :trail conj newer other)]
+    (doseq [rows [[row new-row other-row] [new-row other-row row] [other-row row new-row]]]
+      (let [s (assoc-in saved [:mission :rows] rows)]
+        (is (= 9/10 (click/typing-belief s "initial")))
+        (is (= 1/10 (click/typing-belief s "other")))))
+    (is (= 1/10 (click/typing-belief (assoc-in saved [:mission :rows] [row other-row]) "initial")))
+    (is (= 1/2 (click/typing-belief (assoc-in saved [:mission :rows] [other-row]) "initial")))
+    (is (= 1/2 (click/typing-belief saved "missing")))
+    (is (= 1/2 (click/typing-belief (assoc-in saved [:mission :rows] []) "initial")))))
+
+(deftest one-reading
+  ;; oneReading. Compare with the row-only lookup when every typing
+  ;; for the id belongs to a current reading.
+  (let [old (click/apply view fitted typing decline)
+        accepted (click/apply view fitted typing accept)
+        passed (click/apply view accepted fill passing)
+        declined (click/apply view fitted typing (assoc accept 5 #{:unit}))
+        failed (click/apply view accepted fill failing)
+        reported (click/apply view accepted fill report)
+        refused (click/apply view old typing accept)
+        extra (-> reported (update :trail conj [:conditions judged-list])
+                  (click/save-return [["initial" [:not-better]]]))]
+    (doseq [s [fresh fitted old accepted passed declined failed reported refused extra]]
+      (let [judgments (filter #(= "initial" (get-in % [:before :id])) (click/judgments (:trail s)))
+            hash (get-in s [:mission :rows 0 :hole :place :reading :content-sha256])]
+        (is (every? #(= hash (get-in % [:observation :evidence :artifact-revision])) judgments))
+        (is (= (or (:posterior-adequate (last judgments)) 1/2)
+               (click/typing-belief s "initial")))))
+    (is (= 9/10 (click/typing-belief extra "initial")))
+    (is (= 1/10 (click/typing-belief refused "initial")))))
