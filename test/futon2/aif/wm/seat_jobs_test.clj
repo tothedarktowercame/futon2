@@ -756,3 +756,59 @@
           (is (= 23992 (get-in record [:judges 0 :cost :tokens])))
           (is (= (unmeasured no-vote) (get-in record [:judges 1 :cost])))
           (is (= (conj (fit-calls writer [0 1]) ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))
+
+(def ^:private adequacy-question (@#'replies/ask-adequacy "reader"))
+(def ^:private adequacy-report @#'replies/adequacy-report)
+
+(deftest adequacy-is-one-question-with-one-measured-judge
+  (doseq [answer [:inadequate :adequate]]
+    (let [reply (answered (job "reader" (assoc adequacy-report :adequacy answer)) codex60)]
+      (with-agency (with-window (agency nil reply) (list-response [previous60 reply]))
+        (fn [base calls]
+          (let [{:keys [record exchange] :as result} (jobs/adequacy! adequacy-question base 2000 5)]
+            (is (= {:kind :adequacy-judgment :adequacy answer :receipt example/receipt :judge "reader"}
+                   (dissoc result :record :exchange)))
+            (is (= exchange (:judge record)))
+            (is (= (:result reply) (:reply exchange)))
+            (is (= "job-reader" (:job-id exchange)))
+            (is (= 23992 (get-in exchange [:cost :tokens])))
+            (is (= {:judge 23992 :instrument 0 :tokens 23992} (:step-cost record)))
+            (is (not (contains? (:request exchange) :catalogue)))
+            (is (= [(post adequacy-question) (read-call "reader")
+                    ["GET" "/api/alpha/invoke/jobs" nil]] @calls))))))))
+
+(deftest adequacy-refusals-keep-the-job-and-unknown-cost
+  (let [reply (job "reader" adequacy-report)]
+    (doseq [[reason bad] [[:invalid-adequacy (job "reader" (assoc adequacy-report :adequacy :could-not-say))]
+                          [:missing-key (job "reader" (dissoc adequacy-report :receipt))]
+                          [:blank-receipt (job "reader" (assoc adequacy-report :receipt " \t"))]
+                          [:text-hash (job "reader" (assoc adequacy-report :text-sha256 "other"))]
+                          [:wrong-seat (assoc reply :agent-id "another")]
+                          [:job-not-done (assoc reply :state "failed")]]]
+      (with-agency (agency nil bad)
+        (fn [base calls]
+          (let [{:keys [record] :as result} (jobs/adequacy! adequacy-question base 2000 5)]
+            (is (= reason (:refusal result)))
+            (is (nil? (:adequacy result)))
+            (is (= (:agent-id bad) (get-in record [:judge :agent-id])))
+            (is (= "job-reader" (get-in record [:judge :job-id])))
+            (is (= (unmeasured bad) (get-in record [:judge :cost])))
+            (is (= {:unknown #{:judge} :instrument 0} (:step-cost record)))
+            (is (= [(post adequacy-question) (read-call "reader")] @calls))))))))
+
+(deftest rejected-adequacy-requests-never-reach-agency
+  (let [[fitted statement] (@#'replies/accepted-statement)
+        args ["a" [:single "Jobs"] {} example/text example/row @#'replies/catalogue
+              fitted statement "reader"]]
+    (with-agency (constantly nil)
+      (fn [base calls]
+        (doseq [[reason bad] [[:same-seat (assoc args 8 "writer")]
+                              [:blank-statement (assoc args 7 "  ")]
+                              [:wrong-row (assoc args 4 example/other)]
+                              [:text-hash (assoc args 3 (str example/text "\n"))]
+                              [:unknown-pattern (assoc-in args [6 :pattern 1] "old-hash")]
+                              [:unknown-pattern (assoc-in args [6 :pattern 0] "missing")]]]
+          (let [refused (apply seats/adequacy-request bad)]
+            (is (= {:refusal reason} refused))
+            (is (= refused (jobs/adequacy! refused base 2000 5)))))
+        (is (empty? @calls))))))

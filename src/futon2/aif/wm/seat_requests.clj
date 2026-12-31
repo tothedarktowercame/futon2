@@ -9,9 +9,12 @@
 
    The separate fitRow functions implement LifecycleClick.VerdictOn.fit
    and noneFits at dd1120b2f7. They only construct requests and read replies.
-   Nothing sends these requests or calls them from the click yet."
+   The separate adequacy question reads the two cases of TypingVerdict at
+   the same pin. No click calls these functions yet. Lean does not specify
+   how a question reaches a seat."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-fit :as first-fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -190,6 +193,20 @@
     (str/join "\n" (for [[fact span] cite]
                      (str (pr-str fact) " " (pr-str span) ": " (passage bytes span))))))
 
+(def ^:private adequacy-question
+  (str "2. Is the statement adequate? Would work that does what this statement says realise "
+       "the benefit this hole stands for (for a part of a split: its share of the parent's "
+       "statement), and could a seat other than the worker check that it had been done?\n\n"))
+
+(defn- statement-proposal [pattern square text cite statement]
+  (str "Pattern " (:id pattern) "\n"
+       "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
+       "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)
+       "\n\nThe proposal. Facts about this mission under each part: " (pr-str square)
+       "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
+       (citations text cite)
+       "\nProposed statement: " statement "\n"))
+
 (defn judge-request
   "Ask a different seat to judge the fit and the proposed statement."
   [request fit seat-id]
@@ -210,19 +227,11 @@
                     "/home/joe/storage/" seat-id "/, holding your reasons.\n\n"
                     "It is proposed that the pattern below fits this mission, and that its THEN, "
                     "read here, gives the hole's statement. Judge the proposal against the mission's text.\n\n"
-                    "Pattern " pattern-id "\n"
-                    "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
-                    "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)
-                    "\n\nThe proposal. Facts about this mission under each part: " (pr-str square)
-                    "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
-                    (citations (:text request) cite)
-                    "\nProposed statement: " statement "\n"
+                    (statement-proposal pattern square (:text request) cite statement)
                     "\nThere are two questions. Answer both, whatever the first answer is.\n"
                     "1. Does the pattern fit? Do the cited passages say these facts, and are the "
                     "facts what the pattern's IF, HOWEVER and BECAUSE speak of?\n"
-                    "2. Is the statement adequate? Would work that does what this statement says realise "
-                    "the benefit this hole stands for (for a part of a split: its share of the parent's "
-                    "statement), and could a seat other than the worker check that it had been done?\n\n"
+                    adequacy-question
                     collected
                     "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                     ":text-sha256 the hash of the bytes you read, a string\n"
@@ -544,6 +553,53 @@
                   ":ground, do the facts under BECAUSE explain that tension? "
                   ":result, does THEN follow here from those three parts?\n"
                   ":receipt the path of your note, a string")))))
+
+(defn adequacy-request
+  "Ask only about the statement of an accepted fit. The fit judge may answer,
+   but the fitter may not. No click calls this yet. Lean specifies the judgment,
+   not how the question reaches a seat."
+  [mission-id benefits titles text row catalogue fitted statement seat-id]
+  (let [{:keys [pattern reading square cite fitter row-id]} fitted
+        entry (some #(when (= pattern [(:id %) (:hash %)]) %) (:patterns catalogue))]
+    (cond
+      (= seat-id fitter) {:refusal :same-seat}
+      (not (written? statement)) {:refusal :blank-statement}
+      (not= row-id (get-in row [:hole :id])) {:refusal :wrong-row}
+      (or (not (string? text))
+          (not= (:content-sha256 reading) (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8))))
+      {:refusal :text-hash}
+      (nil? entry) {:refusal :unknown-pattern}
+      :else
+      (let [request (assoc (row-context mission-id benefits titles reading row)
+                           :kind :adequacy :to seat-id :pattern pattern :statement statement)]
+        (assoc request :prompt
+               (str (context request)
+                    "Read only. Change nothing except one new note of your own under "
+                    "/home/joe/storage/" seat-id "/, holding your reasons.\n\n"
+                    "Take the pattern as fitting this mission. The only question is whether "
+                    "the statement is adequate. Judge it against the mission's text.\n\n"
+                    (statement-proposal entry square text cite statement)
+                    "\n" adequacy-question
+                    collected
+                    "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+                    ":text-sha256 the hash of the bytes you read, a string\n"
+                    ":adequacy :adequate or :inadequate\n"
+                    ":receipt the path of your note, a string"))))))
+
+(defn read-adequacy
+  "Read the two cases of TypingVerdict and the judge's receipt. Return the
+   pieces only. No click calls this reader yet."
+  [request reply]
+  (let [response (read-reply request reply)
+        {:keys [report refusal exchange] :as checked}
+        (checked-report request response #{:text-sha256 :adequacy :receipt})
+        {:keys [adequacy receipt]} report]
+    (cond
+      refusal checked
+      (not (#{:adequate :inadequate} adequacy)) (assoc checked :refusal :invalid-adequacy)
+      (not (written? receipt)) (assoc checked :refusal :blank-receipt)
+      :else {:kind :adequacy-judgment :adequacy adequacy :receipt receipt
+             :judge (:agent-id exchange) :exchange exchange})))
 
 (defn read-fit-judgment
   "Read only the fit verdict and its three joint judgments."
