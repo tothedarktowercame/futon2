@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-15:12 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+16:15 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -32,8 +32,21 @@ records and the step-by-step page are written. Nothing is written into a mission
 | Two seats asked, answers joined into one verdict | Built and merged; exercised twice with real seats on a real mission | claude-79 |
 | Saved state read and written on disk | Built and merged; five clicks in separate JVMs came out | claude-79 |
 | Layer 1 step-by-step page | Built and merged (layer 1 only) | claude-79 |
-| **The entry that joins these into one click (A11)** | **Not built. Was held for two Lean units; hold lifted for a supervised single click (below)** | claude-79 |
+| The entry that joins these into one click (A11): one move, then a run of moves | Built and merged (P-A11-1, P-A11-2). Rehearsed twice on the live field, writing to scratch only | claude-79 |
+| A click works its mission to an ending (entry 17) | Lean verified (V-LEAN-70); Clojure held until the fit move (P-L23-19b, due 19:13 UTC) is verified | claude-77, claude-78 |
+| Stopping after a failed fill (29 B) | Lean verified (V-LEAN-72); Clojure next | claude-78 |
+| **The plan chooses a split (5c), with the typing belief carried to the next move** | **Not written. Moved up at 16:15 UTC: see below** | claude-77 |
 | First live click | Needs Joe's word | Joe |
+
+**Found in rehearsal (16:15 UTC).** Layer 1 chose `M-aif-policy-conditioned-eig` both times.
+Its typing was refused five times out of five by two judges, four times because the
+statement left out things the mission still owes: the one starting hole stands for the
+whole mission, and no single statement covers it. No work was attempted; the run ended at
+its planned length. A live click today would do the same. The Lean's answer is the split
+into parts, which no click can choose yet, so 5c is now the unit the first useful click
+waits for. Also found: after a failed fill a mission can be chosen again for no move,
+click after click; layer 1's feasibility unit, which reads a saved failed fill, moves to
+straight after entry 13.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
