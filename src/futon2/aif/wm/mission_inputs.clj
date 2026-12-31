@@ -178,9 +178,8 @@
                         (when (.next result) (.getBytes result 1))))))
     {:refusal [:missing-run giraffe-root]}))
 
-(defn- pin [{:keys [tag source]}]
-  (when (and (not= :missing-source tag)
-             (not (str/blank? (:path source))) (not (str/blank? (:sha256 source))))
+(defn- pin [{:keys [source]}]
+  (when (and (not (str/blank? (:path source))) (not (str/blank? (:sha256 source))))
     (select-keys source [:path :sha256])))
 
 (defn publication
@@ -188,11 +187,7 @@
    missions outside scope. Use a provisional reference over sorted triples."
   [code-root entries]
   (let [ordered (menu/sorted entries)
-        triples (mapv (fn [{:keys [id tag source]}]
-                        (if (= :missing-source tag)
-                          [id nil nil]
-                          [id (:path source) (:sha256 source)]))
-                      ordered)]
+        triples (mapv (fn [{:keys [id source]}] [id (:path source) (:sha256 source)]) ordered)]
     {:ref {:path code-root :sha256 (host/sha256 (.getBytes (pr-str triples) StandardCharsets/UTF_8))}
      :candidates (mapv :id ordered)
      :sources (vec (for [entry ordered :let [p (pin entry)] :when p] [(:id entry) p]))}))
@@ -230,23 +225,19 @@
                           rows))))
 
 (def ^:private dispositions
-  [:candidate :delivered :out-of-scope :unpinned :waiting :no-benefit-stated :benefit-realised])
+  [:candidate :delivered :out-of-scope :waiting :no-benefit-stated :benefit-realised])
 
 (defn- report-line
   "Assign every ID to its Lean disposition and reason, or flag an unexpected tag."
   [{:keys [tag reason]} {:keys [row status]}]
-  (let [line (nth dispositions (menu/tag status))]
-    (cond
-      reason [:unruled reason]
-      (= tag :missing-source) [line :missing-source]
-      (= tag :closed) [line :closed]
-      (not= tag :admitted) [:unruled tag]
-      :else
-      [line (case line
-              :candidate (first (:kind row))
-              :delivered :filled-in-scope-holes
-              :unpinned :missing-pin
-              status)])))
+  (cond
+    (= :unpinned status) [:unruled :unpinned]
+    reason [:unruled reason]
+    (= tag :closed) [:out-of-scope :closed]
+    (not= tag :admitted) [:unruled tag]
+    (= :candidate status) [:candidate (first (:kind row))]
+    (= :delivered status) [:delivered :filled-in-scope-holes]
+    :else [(if (vector? status) (first status) status) status]))
 
 (defn disposition-report
   "SelectionBenefitUnrealised.tag and total supply the seven counts.
@@ -302,7 +293,7 @@
         account (assoc :outside-lean-record
                        (merge (disposition-report (:entries field) account)
                               (select-keys (:counts field) [:files :open :closed])
-                              (select-keys field [:skipped :unlabelled :stored-differs :no-stored-record])))))))
+                              (select-keys field [:skipped :unlabelled])))))))
 
 (defn read-inputs!
   "SelectionRunRecord.Raw at the reader boundary. Keep the file digest

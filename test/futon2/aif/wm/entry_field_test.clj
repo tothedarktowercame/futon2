@@ -2,7 +2,6 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.mission-files :as registry]
-            [futon2.aif.wm.entry-choice :as choice]
             [futon2.aif.wm.entry-field :as entry]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-inputs :as inputs]
@@ -23,7 +22,6 @@
         unlinked (mission "M-unlinked" :open)
         scan [open closed unlinked]]
     {:missions {:missions scan}
-     :stored {:missions (conj scan (mission "M-gone" :open))}
      :graph {:status :ok :targets #{"B"}
              :builds [{:item "m-open" :capability "C" :sha256 (digest "build")}]
              :enlarges [{:from "C" :to "B" :sign :plus :sha256 (digest "up")}]
@@ -36,9 +34,9 @@
   (let [result (entry/field-reading (fixture))
         entries (by-id result)]
     (is (= :ok (:status result)))
-    (is (= 4 (count (:entries result))))
+    (is (= 3 (count (:entries result))))
     (is (= {"M-open" :admitted "M-closed" :closed
-            "M-unlinked" :admitted "M-gone" :missing-source}
+            "M-unlinked" :admitted}
            (update-vals entries :tag)))
     (is (= #{"M-open"} (:selectable result)))
     (is (= ["M-unlinked"] (mapv :id (:unread result))))
@@ -65,44 +63,51 @@
     (try
       (.mkdirs (io/file repo ".git"))
       (io/make-parents file)
-      (with-redefs [registry/load-missions (constantly {:missions []})]
-        (doseq [text ["Status: OPEN\n## Breadcrumbs\n### Breadcrumb H — filled — work\nResolver: agent a\nScope: in scope\nNeeds: none\nStatement: a fact\n"
-                      "Status: OPEN\n## Breadcrumbs\n### Breadcrumb broken\n"]]
-          (spit file text)
-          (with-redefs-fn {#'entry/read-graph (constantly graph)}
-            (fn []
-              (let [field (entry/read-field! root)
-                    data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
-                (is (= #{"M-open"} (:selectable field)))
-                (is (false? (get-in data [:inputs :roster 0 :delivered])))
-                (is (= [1 0 0 0 0 0 0] (get-in data [:outside-lean-record :counts])))
-                (is (not (contains? field :input-tables)))))))
-        (spit other "Status: OPEN")
-        (with-redefs-fn {#'entry/read-graph (fn [] (spit file "changed") (io/delete-file other) graph)}
+      (doseq [text ["Status: OPEN\n## Breadcrumbs\n### Breadcrumb H — filled — work\nResolver: agent a\nScope: in scope\nNeeds: none\nStatement: a fact\n"
+                    "Status: OPEN\n## Breadcrumbs\n### Breadcrumb broken\n"]]
+        (spit file text)
+        (with-redefs-fn {#'entry/read-graph (constantly graph)}
           (fn []
             (let [field (entry/read-field! root)
-                  data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))
-                  ids ["M-open" "M-other"]]
-              (is (= {:status :refused :reason :source-changed-during-read :ids ids} field))
-              (is (= {:stage :reader :lean-record? false :refusal [:field :source-changed-during-read ids]}
-                     (run-record/run data)))))))
+                  data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
+              (is (= #{"M-open"} (:selectable field)))
+              (is (false? (get-in data [:inputs :roster 0 :delivered])))
+              (is (= [1 0 0 0 0 0 0] (get-in data [:outside-lean-record :counts])))
+              (is (not (contains? field :input-tables)))))))
+      (spit other "Status: OPEN")
+      (with-redefs-fn {#'entry/read-graph (fn [] (spit file "changed") (io/delete-file other) graph)}
+        (fn []
+          (let [field (entry/read-field! root)
+                data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))
+                ids ["M-open" "M-other"]]
+            (is (= {:status :refused :reason :source-changed-during-read :ids ids} field))
+            (is (= {:stage :reader :lean-record? false :refusal [:field :source-changed-during-read ids]}
+                   (run-record/run data))))))
       (finally
         (doseq [path (reverse (file-seq root))] (io/delete-file path))))))
 
-(deftest stale-and-absent-store
-  (let [fixture (fixture)
-        stored (assoc-in (get-in fixture [:stored :missions 0]) [:source :sha256] (digest "old"))]
-    (doseq [[rows differs absent] [[[stored] ["M-open"] ["M-closed" "M-unlinked"]]
-                                   [[] [] ["M-closed" "M-open" "M-unlinked"]]]]
-      (let [field (entry/field-reading (assoc fixture :stored rows))
-            data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
-        (is (= differs (:stored-differs field)))
-        (is (= absent (:no-stored-record field)))
-        (is (= :admitted (get-in (by-id field) ["M-open" :tag])))
-        (is (= ["M-open"] (get-in data [:outside-lean-record :dispositions :candidate :reasons :single :ids])))
-        (with-redefs [entry/read-field! (constantly field)
-                      host/observe-repo-head (constantly {:head "fixture"})]
-          (is (= differs (:stored-differs-ids (choice/entry-choice! {})))))))))
+(deftest registry-independent
+  (let [calls (atom 0)
+        scan (:missions (fixture))
+        digests (into {} (for [{:keys [source]} (:missions scan)]
+                           [(:path source) (:sha256 source)]))
+        loader (ns-resolve 'futon2.aif.wm.mission-files 'load-missions)
+        readers {#'registry/load-missions-from-files (constantly scan)
+                 #'entry/read-graph (constantly (:graph (fixture)))
+                 #'entry/source-digest digests}]
+    ;; Probe the old reader only if it reappears. No registry var should exist.
+    (is (nil? loader))
+    (doseq [answer [(constantly {:missions [(mission "M-extra" :open)]})
+                    (constantly {:missions [(assoc-in (mission "M-open" :open) [:source :sha256] "old")]})
+                    #(throw (ex-info "Registry unavailable" {}))]]
+      (let [bindings (cond-> readers loader (assoc loader #(do (swap! calls inc) (answer))))
+            field (with-redefs-fn bindings #(entry/read-field! "/fixtures"))]
+        (is (= :ok (:status field)))
+        (is (= ["M-closed" "M-open" "M-unlinked"] (mapv :id (:entries field))))
+        (is (= #{"M-open"} (:selectable field)))))
+    (let [extra (assoc (fixture) :stored {:missions [(mission "M-extra" :open)]})]
+      (is (= (entry/field-reading (fixture)) (entry/field-reading extra))))
+    (is (zero? @calls))))
 
 (deftest skipped-files-are-counted
   (let [root (.toFile (java.nio.file.Files/createTempDirectory
@@ -121,7 +126,7 @@
       (write "a" "holes" "labs" "runs" "holes" "missions" "M-copy.v2.md")
       (write "not-a-checkout" "holes" "deep" "M-ignored.md")
       (let [scan (registry/load-missions-from-files root)
-            field (entry/field-reading {:missions scan :stored [] :graph (:graph (fixture))})
+            field (entry/field-reading {:missions scan :graph (:graph (fixture))})
             data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
         (is (= ["M-one" "M-two"] (sort (map :id (:missions scan)))))
         (is (= {:dotted-id 1 :deeper 2} (:skipped scan) (:skipped field)
@@ -163,7 +168,7 @@
         (spit file text)
         (let [scan (registry/load-missions-from-repos [repo])
               mission (first (:missions scan))
-              field (entry/field-reading {:missions scan :stored []
+              field (entry/field-reading {:missions scan
                                           :graph (:graph (fixture))})
               report (:outside-lean-record (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))
               open? (= label :open)]
@@ -205,7 +210,7 @@
   (is (= '([] [code-root]) (:arglists (meta #'entry/read-field!))))
   (is (= :links-unread (:reason (entry/field-reading (assoc (fixture) :graph {:status :incomplete})))))
   (is (= :missing-population (:reason (entry/field-reading (dissoc (fixture) :missions)))))
-  (let [result (entry/field-reading (assoc (fixture) :missions [] :stored []))]
+  (let [result (entry/field-reading (assoc (fixture) :missions []))]
     (is (= :ok (:status result)))
     (is (= 0 (get-in result [:counts :selectable])))
     (is (= #{} (:selectable result)))))
@@ -235,7 +240,6 @@
                            [(:path source) (:sha256 source)]))]
     (with-redefs-fn (assoc readers
                            #'registry/load-missions-from-files (constantly (:missions inputs))
-                           #'registry/load-missions (constantly (:stored inputs))
                            #'entry/source-digest digests)
       (fn []
         (let [result (entry/read-field!)]
@@ -247,7 +251,6 @@
     (reset! calls 0)
     (with-redefs-fn (assoc readers
                            #'registry/load-missions-from-files (constantly (:missions inputs))
-                           #'registry/load-missions (constantly (:stored inputs))
                            #'entry/source-digest digests
                            #'host/clusion-id (fn [r] (if (= :cascade/builds (first (:type-revision r)))
                                                        (str "arxana:clusion:sha256:" (digest "other"))
