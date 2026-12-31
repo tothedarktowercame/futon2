@@ -40,6 +40,7 @@
     (doseq [text ["Mission a" "x, \"Both facts\"" "Read a" "SHA-256 of the bytes: hash"
                   "This one is initial. Its present statement: Show both facts"
                   "Assembly: Together the two facts exhaust Bool"
+                  "The pattern this split was drafted from: split. Whether it fits is a separate question"
                   "If every part were done as stated, would the hole's present statement be met, in the way this text says?"
                   "Part A\nStatement: Show true\nFacts to deliver: true\nWho is to do it: agent"
                   "Part B\nStatement: Show false\nFacts to deliver: false\nWho is to do it: the operator\nNeeds: A"
@@ -90,7 +91,15 @@
   (is (= :missing-cost (:refusal (requests/reviewed-proposal request proposal (job report) nil))))
   (let [p (assoc proposal :fit nil)]
     (is (nil? (get-in (requests/reviewed-proposal (ask p "judge") p (job report) :low)
-                      [:proposal :review :pattern])))))
+                      [:proposal :review :pattern])))
+    (is (not (str/includes? (:prompt (ask p "judge")) "drafted from")))))
+
+(deftest two-parts-with-one-id-are-stopped-by-the-split-checker
+  (let [p (assoc-in proposal [:parts 1 :id] "A")
+        plan (:proposal (requests/reviewed-proposal
+                         (ask p "judge") p (job (assoc-in report [:parts 1 :id] "A")) :low))]
+    (is (some? plan))
+    (is (false? (split/accepts? example/initial plan)))))
 
 (deftest mixed-plan-and-votes-only
   (let [plan (:proposal (review (assoc-in report [:parts 1 :can-be-done] false)))

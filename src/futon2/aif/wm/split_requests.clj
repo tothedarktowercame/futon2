@@ -19,6 +19,10 @@
        "Read only. Change nothing except one new note of your own under /home/joe/storage/"
        to "/ explaining your judgment. A no is as good an answer as a yes.\n\n"
        "Assembly: " (:assembly proposal) "\n"
+       ;; approved asks that the review name this pattern, so the judge is told it.
+       (when-let [[id] (:pattern (first (:fit proposal)))]
+         (str "The pattern this split was drafted from: " id
+              ". Whether it fits is a separate question; do not judge it here.\n"))
        "If every part were done as stated, would the hole's present statement be met, "
        "in the way this text says?\n\n"
        (str/join "\n" (map part-text (:parts proposal))) "\n"
