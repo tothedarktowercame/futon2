@@ -12,8 +12,18 @@
            [java.nio ByteBuffer]
            [java.nio.charset CharacterCodingException StandardCharsets]))
 
-(defn- context [{:keys [mission-id reading row-id typing]}]
+(defn- purpose
+  "LifecycleStart.StartInput.benefits in words."
+  [benefits]
+  (if (= :none benefits)
+    "The mission names no benefit.\n"
+    (let [[kind names] benefits]
+      (str "The benefit it is for: "
+           (if (= :single kind) names (str/join "; " names)) "\n"))))
+
+(defn- context [{:keys [mission-id benefits reading row-id typing]}]
   (str "Mission " mission-id "\n"
+       (purpose benefits)
        "Read " (get-in reading [:source :path]) "\n"
        "SHA-256 of the bytes: " (:content-sha256 reading) "\n"
        "A hole is a part of the mission's work that is not done yet. This one is " row-id ". "
@@ -23,9 +33,11 @@
        "\n"))
 
 (defn fit-request
-  "Keep the text and catalogue for the verdict, outside the prompt."
-  [mission-id text reading row catalogue refused-ids seat-id]
-  (let [request {:kind :fit :to seat-id :mission-id mission-id :text text
+  "Keep the text and catalogue for the verdict, outside the prompt. The
+   benefits are those of the mission's roster row, as StartInput has them."
+  [mission-id benefits text reading row catalogue refused-ids seat-id]
+  (let [request {:kind :fit :to seat-id :mission-id mission-id
+                 :benefits benefits :text text
                  :reading reading :row-id (get-in row [:hole :id])
                  :typing (get-in row [:hole :typing])
                  :catalogue catalogue :refused-ids refused-ids}]
@@ -165,7 +177,7 @@
           pattern (pattern-for request pattern-id)]
       (if-not pattern
         {:refusal :unknown-pattern}
-        (assoc (select-keys request [:mission-id :reading :row-id :typing])
+        (assoc (select-keys request [:mission-id :benefits :reading :row-id :typing])
                :kind :judge :to seat-id :pattern (:pattern fit) :proposal (:report fit)
                :prompt
                (str (context request)
@@ -183,8 +195,9 @@
                     "\nThere are two questions. Answer both, whatever the first answer is.\n"
                     "1. Does the pattern fit? Do the cited passages say these facts, and are the "
                     "facts what the pattern's IF, HOWEVER and BECAUSE speak of?\n"
-                    "2. Is the statement adequate: would work that does what it says fill this hole, "
-                    "and could someone else check that it had been done?\n\n"
+                    "2. Is the statement adequate? Would work that does what this statement says realise "
+                    "the benefit this hole stands for (for a part of a split: its share of the parent's "
+                    "statement), and could a seat other than the worker check that it had been done?\n\n"
                     "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                     ":text-sha256 the hash of the bytes you read, a string\n"
                     ":verdict :fits, :does-not or :could-not-say (question 1)\n"

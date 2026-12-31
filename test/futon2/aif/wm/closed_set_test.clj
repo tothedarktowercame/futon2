@@ -21,6 +21,7 @@
     futon2.aif.wm.mission-classes
     futon2.aif.wm.pattern-catalogue
     futon2.aif.wm.seat-requests
+    futon2.aif.wm.seat-jobs
     futon2.aif.wm.plan-typing-choice
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
@@ -225,6 +226,20 @@
 (deftest no-unlisted-file-names-the-store
   (is (< 100 (count (source-files))))
   (is (= #{} (store-mentions (source-files)))))
+
+;; A12 moves these authored clauses. Both mention the jobs route in prose.
+(def ^:private a12-agency-mentions
+  {"src/futon2/aif/wm/authored/req_b8731316.clj" 'futon2.aif.wm.authored.req-b8731316
+   "src/futon2/aif/wm/authored/req_e9bbe66d.clj" 'futon2.aif.wm.authored.req-e9bbe66d})
+
+(deftest only-seat-jobs-names-agency-routes
+  (let [mentions (set (for [file (source-files)
+                            :when (re-find #"api/alpha/bell|invoke/jobs" (slurp file))]
+                        (.getPath file)))
+        reachable (:namespaces (audit))]
+    (is (= (conj (set (keys a12-agency-mentions)) "src/futon2/aif/wm/seat_jobs.clj")
+           mentions))
+    (is (empty? (set/intersection reachable (set (vals a12-agency-mentions)))))))
 
 (deftest detects-writer-references
   (let [lib 'futon2.aif.wm.planted]
