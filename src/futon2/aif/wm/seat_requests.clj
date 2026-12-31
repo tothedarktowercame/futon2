@@ -273,7 +273,7 @@
                           :verdict (:adequacy report) :receipt (:receipt report)}]})))
 
 (def ^:private provisional-work-instructions
-  "Work on a new branch in a worktree under /home/joe/worktrees/<repo>/. Commit there. Push nothing, merge nothing and do not edit the mission file.\n")
+  "Work on a new branch in a worktree under /home/joe/worktrees/<repo>/. Commit there. Push nothing, merge nothing and do not edit the mission file. Reload or restart nothing that is running.\n")
 
 (defn work-request
   "Ask about the saved row's statement only when LifecycleClick.canFill holds."
@@ -290,15 +290,15 @@
         (assoc request :prompt
                (str (context request)
                     "Do the work this statement calls for. Another seat will judge your commit "
-                    "against the statement. It will not see your account of the work.\n"
+                    "against the statement. It sees the commit, with its message, and not your reply here.\n"
                     "Not done, and why, is as good an answer as a commit.\n"
                     provisional-work-instructions "\n"
                     collected
                     "Reply with exactly one fenced edn block containing one map. "
-                    "Use the SHA-256 of the mission bytes you read for :text-sha256.\n"
-                    "If done, give exactly {:text-sha256 s :artifact {:repo \"absolute path\" "
+                    "For :text-sha256 give the hash of the mission bytes you read.\n"
+                    "If done, give exactly {:text-sha256 \"hash\" :artifact {:repo \"absolute path\" "
                     ":commit \"full 40-character lower-case SHA\"} :what \"one sentence\"}.\n"
-                    "Otherwise give exactly {:text-sha256 s :not-done \"why\"}."))))))
+                    "Otherwise give exactly {:text-sha256 \"hash\" :not-done \"why\"}."))))))
 
 (defn- artifact-error [artifact]
   (let [{:keys [repo commit]} artifact]
@@ -306,7 +306,9 @@
       {:refusal :invalid-artifact}
       (or (field-error artifact #{:repo :commit})
           (when-not (and (string? repo) (.isAbsolute (File. ^String repo))
-                         (not (str/includes? repo "\u0000")))
+                         ;; The path goes into the judge's prompt. A line break
+                         ;; would let the worker add words of its own there.
+                         (not (re-find #"[\p{Cntrl}\u2028\u2029]" repo)))
             {:refusal :invalid-repo})
           (when-not (and (string? commit) (re-matches #"[0-9a-f]{40}" commit))
             {:refusal :invalid-commit})))))
@@ -351,7 +353,9 @@
              (str (context subject)
                   "Repository: " (:repo artifact) "\nCommit: " (:commit artifact) "\n"
                   "Inspect the revision itself with git show, never the checkout. "
-                  "Change nothing except one new note of your own under /home/joe/storage/"
+                  "To run it, use a copy of that revision in a scratch directory under /tmp, "
+                  "and delete the copy afterwards. Reload or restart nothing that is running. "
+                  "Otherwise change nothing except one new note of your own under /home/joe/storage/"
                   seat-id "/ explaining your judgment.\n\n"
                   "Does the work at this revision do what the statement says? "
                   "A mismatch is as good an answer as a pass.\n\n"
