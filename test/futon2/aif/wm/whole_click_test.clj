@@ -1,0 +1,276 @@
+(ns futon2.aif.wm.whole-click-test
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.benefit-observations :as observations]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.mission-inputs :as inputs]
+            [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.whole-click :as whole])
+  (:import [java.nio.file Files]))
+
+;; WholeClick.Example.raw, account, input3 and x.
+(def pin {:path "file" :sha256 "hash"})
+(def a {:id "a" :link "x" :needs [] :delivered false :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 2 :kind [:single "x"]
+        :extra [false false false false] :reach 1})
+(def b {:id "b" :link nil :needs [] :delivered false :in-scope true
+        :pin pin :facts nil :rank nil :kind :none
+        :extra [false false false false] :reach 1})
+(def e {:id "e" :link nil :needs [] :delivered true :in-scope true
+        :pin pin :facts [:ready 0 0] :rank 4 :kind :none
+        :extra [false false false false] :reach 1})
+(def raw
+  {:pub {:ref {:path "run" :sha256 "hash"} :candidates ["e" "a" "b"]
+         :sources [["a" pin] ["b" pin] ["e" pin]]}
+   :roster [e a b] :stated (constantly false) :records [] :slice ["slice" 1] :unread-count 7
+   :store (constantly nil) :promised (constantly false) :kernel observations/pending-reading
+   :focus 1 :relation (fn [_ _] :focus) :preference [11/23 7/23 1/23 1/23 3/23]
+   :temperature 1 :draw nil :budget 39})
+(def reading {:source pin :content-sha256 "hash" :receipt "receipt"})
+(def input {:raw raw :text (constantly reading) :saved {}})
+(def x {:id "a" :text reading :benefits [:single "x"]})
+(def fresh
+  {:mission {:entry {:id "a" :link [:single "x"] :needs [] :delivered false :in-scope true}
+             :rows [{:hole {:id "initial" :place {:reading reading :span [0 0]}
+                            :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}}
+                     :scope :in-scope :needs [] :belief 1/2}]
+             :stated #{} :want-of {"initial" #{:unit}}}
+   :trail []})
+
+(defn encloses? [{:keys [lo hi]} expected]
+  (and (<= (double lo) expected (double hi)) (< (double (- hi lo)) 1e-10)))
+
+(deftest fixture-decision
+  ;; disposed3, profile3, shape, pairs3, cost3, score3, result3, found3,
+  ;; handoff, chosen_is_layer1 and no_benefit_today.
+  (let [read-ids (atom [])
+        result (whole/decide (assoc input :text #(do (swap! read-ids conj %) reading)))
+        record (get-in result [:run :record])]
+    (is (= ["a"] @read-ids))
+    (is (= {:kind :work :target 1 :row a :start x :before fresh :action [:type-hole "initial"]}
+           (select-keys result [:kind :target :row :start :before :action])))
+    (is (= :valid (get-in result [:decision :certificate :run])))
+    (is (= a (whole/lookup input 1)))
+    (is (nil? (whole/lookup input 2)))
+    (is (= [{:row a :status :candidate :remaining ["x"]}
+            {:row b :status :no-benefit-stated :remaining []}
+            {:row e :status :delivered :remaining []}] (:account record)))
+    (is (= [1 1 0 0 0 1 0] (:counts record)))
+    (is (= [[[0] [1]]] (:profiles record)))
+    (is (= [[:only-what-can-start-now]] (mapv :patterns (:rows record))))
+    (is (= [[0 1]] (mapv :pair (:alternatives record))))
+    (is (= [24 15 39] ((juxt :original :added :budget) record)))
+    (is (= [:prior 3/5] (get-in record [:alternatives 0 :reading])))
+    (is (encloses? (get-in record [:alternatives 0 :g]) 0.7737453852408709))
+    (is (encloses? (:stop-g record) 2.03688192726104))
+    (is (= {:outcome :chosen :receipt [39 39] :alternative [1 [0]] :indices #{0}
+            :tied #{[1 [0]]} :used nil} (:outcome record)))
+    (is (= 1 (run/selected (:run result))))))
+
+(deftest ordered-failures
+  ;; WholeClick.decide. Missing target is unreachable through a consistent run.
+  (let [bad (assoc reading :content-sha256 "stale")
+        empty-set (assoc a :kind [:set []])
+        unpinned (assoc a :pin nil)
+        wrong {"a" (assoc-in fresh [:mission :entry :id] "b")}
+        result (run/run raw)]
+    (is (= {:kind :error :run result :why [:missing-target 2]}
+           (whole/decision-for-target input result 2)))
+    (doseq [[row text store failure]
+            [[empty-set reading {} :empty-set]
+             [unpinned reading {} :missing-pin]
+             [a bad {} :stale-reading]
+             [a (assoc-in reading [:source :path] "elsewhere") {} :stale-reading]
+             [a reading wrong :wrong-saved-id]
+             [(assoc empty-set :pin nil) bad wrong :empty-set]
+             [unpinned bad wrong :missing-pin]
+             [a bad wrong :stale-reading]]]
+      (is (= {:kind :error :why [failure "a"]} (whole/row-to-start row text store))))
+    (is (= {:kind :error :run result :why [:wrong-saved-id "a"]}
+           (whole/decide (assoc input :saved wrong))))
+    (is (= {:kind :error :run result :why [:stale-reading "a"]}
+           (whole/decide (assoc input :text (constantly bad)))))
+    (is (= :work (:kind (whole/row-to-start a (assoc reading :receipt "other") {}))))))
+
+;; WholeClick.Example.q, v₁, v₂. The statement and independent evidence
+;; are supplied, as in LifecycleClick.evidence and proposal.
+(def q "The checker rejects empty names and accepts x")
+(def evidence
+  {:hole-id "initial" :value :passing-witness :cost :low
+   :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
+   :artifact-revision "commit" :author "author" :judge "judge"
+   :evidence [:independent-replay "proof"]})
+(def v1 [:typing {:proposal q :verdict :adequate :evidence evidence}])
+(def v2 [:fill q evidence])
+(def before-hole
+  {:id "initial" :place {:reading reading :span [0 0]}
+   :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}})
+(def typed-hole (assoc before-hole :typing {:kind :typed :statement q}))
+(def typed
+  {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
+   :trail [[:typing {:before before-hole :observation (second v1)
+                     :prior-adequate 1/2 :posterior-adequate 9/10
+                     :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
+(def filled
+  {:mission (-> (:mission fresh)
+                (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
+                (assoc-in [:rows 0 :belief] 9/10))
+   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10])})
+
+(defn round-trip [x]
+  (let [decoded (edn/read-string (pr-str x))]
+    (is (= x decoded))
+    decoded))
+
+(deftest fixture-clicks
+  ;; fixture_click1, fixture_click2, fixture_click3, worked and click_total.
+  ;; The layer 1 record comes directly from SelectionRunRecord.run, whose
+  ;; fixture values are checked above. Write every other field explicitly.
+  (let [selection (run/run raw)
+        one (round-trip (whole/click input v1))
+        i2 (assoc input :saved (:store one))
+        two (round-trip (whole/click i2 v2))
+        i3 (assoc input :saved (:store two))]
+    (is (= {:kind :work :run selection :id "a" :action [:type-hole "initial"] :verdict v1
+            :before fresh :after typed :delivered false} (:record one)))
+    (is (= {"a" typed} (:store one) (whole/store' input v1)))
+    (is (= {:kind :work :run selection :id "a" :action [:attempt-fill "initial"] :verdict v2
+            :before typed :after filled :delivered true} (:record two)))
+    (is (= {"a" filled} (:store two) (whole/store' i2 v2)))
+    (is (= {:valid? true :failures #{}} (whole/check input v1 one) (whole/check i2 v2 two)))
+    (doseq [v [v1 v2 :nothing]]
+      (let [three (round-trip (whole/click i3 v))]
+        (is (= {:kind :work :run selection :id "a" :action :done :verdict v
+                :before filled :after filled :delivered true} (:record three)))
+        (is (= {"a" filled} (:store three) (whole/store' i3 v)))
+        (is (= {:valid? true :failures #{}} (whole/check i3 v three)))))))
+
+(deftest no-mission
+  ;; WholeClick.noMission on each SelectionRunRecord stage and the finished
+  ;; SelectionDecision endings. The two ready rows have identical scores.
+  (let [store {"a" typed}
+        conflict [{:mission "a" :at 1 :about ["x"] :state :started}
+                  {:mission "a" :at 1 :about ["x"] :state :backlog}]
+        pair (-> raw (assoc :budget 92)
+                 (assoc-in [:roster 2] (assoc b :kind [:single "y"] :link "y" :facts [:ready 0 0])))]
+    (doseq [[source stage ending]
+            [[(assoc-in raw [:pub :candidates] ["a" "a"]) :publication [:duplicate "a"]]
+             [(assoc raw :records conflict) :decoder ["x" "a" 1 [:started :backlog]]]
+             [(assoc raw :preference [1 0 0 0 0]) :stop [:inadmissible-risk]]
+             [(assoc raw :budget 38) :finished [:over-budget 39 38]]
+             [(assoc raw :stated (constantly true)) :finished :abstain-empty-field]
+             [(assoc raw :store {"x" {[:capability false :none] 1}}) :finished :stop-epoch]
+             [pair :finished [:draw]]]]
+      (let [i (assoc input :raw source :saved store
+                     :text (fn [_] (throw (ex-info "Unexpected text read" {}))))
+            {:keys [record] :as result} (whole/click i v1)
+            selection (:run record)]
+        (is (= {:kind :no-mission :run (run/run source)} record))
+        (is (= stage (:stage selection)))
+        (is (= ending (or (:why selection) (get-in selection [:record :outcome :refusal])
+                          (get-in selection [:record :outcome :outcome]))))
+        (is (= store (:store result)))
+        (is (= {:valid? true :failures #{}} (whole/check i v1 result)))))))
+
+(deftest errors-preserve-store
+  ;; Failure, complete and store'. Error cases retain their RunRecord.
+  (let [store {"a" (assoc-in fresh [:mission :entry :id] "b")}
+        stale (assoc input :saved store :text (constantly (assoc reading :content-sha256 "updated")))
+        wrong (assoc input :saved store)]
+    (doseq [[i why] [[stale [:stale-reading "a"]] [wrong [:wrong-saved-id "a"]]]]
+      (let [result (whole/click i v1)]
+        (is (= {:kind :error :run (run/run raw) :why why} (:record result)))
+        (is (= store (:store result) (whole/store' i v1)))
+        (is (= {:valid? true :failures #{}} (whole/check i v1 result)))))
+    (let [selection (run/run raw)]
+      (doseq [why [[:missing-target 2] [:empty-set "a"] [:missing-pin "a"]]]
+        (let [d {:kind :error :run selection :why why}]
+          (is (= d (whole/complete d v2))))))))
+
+(deftest others-and-verdict-independence
+  ;; others_untouched and exactly_one. The saved ids outside the chosen
+  ;; mission are opaque to the decision.
+  (let [others (into {} (for [id ["b" "e" "unknown"]]
+                          [id (assoc-in fresh [:mission :entry :id] id)]))
+        i (assoc input :saved others)
+        decide whole/decide
+        seen (atom [])]
+    (with-redefs [whole/decide (fn [value] (swap! seen conj value) (decide value))]
+      (doseq [v [v1 v2 :nothing]]
+        (let [result (whole/click i v)]
+          (is (= [:work "a" [:type-hole "initial"]] (whole/kind (:record result))))
+          (is (= others (dissoc (:store result) "a"))))))
+    (is (= [i i i] @seen))
+    (is (= [:work "a" [:type-hole "initial"]] (whole/kind (whole/decide i))))
+    (is (= (assoc others "a" typed) (:store (whole/click i v1))))))
+
+(deftest outside-lean
+  (let [store {"a" typed}]
+    (doseq [[source reason] [[{:refusal [:reader "unreadable"]} [:layer-1 :reader [:reader "unreadable"]]]
+                             [(assoc raw :class-limit 0) [:layer-1 :class-limit [:class-limit 1 0]]]]]
+      (let [i (assoc input :raw source :saved store)
+            result (whole/click i v1)]
+        (is (= {:kind :outside-lean :lean-record? false :reason reason}
+               (dissoc (:record result) :run)))
+        (is (= store (:store result)))
+        (is (false? (:valid? (whole/check i v1 result))))))
+    (let [i (assoc input :saved store)
+          result (whole/click i [:typing {}])]
+      (is (= {:kind :outside-lean :lean-record? false :reason :invalid-verdict}
+             (dissoc (:record result) :run)))
+      (is (= store (:store result))))
+    (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
+      (let [result (whole/click (assoc input :saved store) v2)]
+        (is (= {:kind :outside-lean :lean-record? false
+                :reason [:lifecycle-build-error [:trial :invalid-certificate]]}
+               (dissoc (:record result) :run)))
+        (is (= store (:store result)))))))
+
+(deftest edited-record-and-store
+  (let [result (whole/click input v1)]
+    (doseq [[path value field] [[[:record :after :mission :rows 0 :belief] 1/10 :after]
+                                [[:record :delivered] true :delivered]
+                                [[:record :id] "b" :id]
+                                [[:record :run :record :added] 16 :run]
+                                [[:decision :actions 0 :g :lo] 0 :decision]
+                                [[:store "a" :mission :rows 0 :belief] 1/10 :store]]]
+      (let [check (whole/check input v1 (assoc-in result path value))]
+        (is (false? (:valid? check)))
+        (is (contains? (:failures check) field))))))
+
+(deftest live-reading-boundary
+  ;; WholeClick.ClickInput.text and decide. The same pinned input is used
+  ;; before the edit, after the edit and after the file disappears.
+  (let [path (Files/createTempFile "whole-click" ".md" (make-array java.nio.file.attribute.FileAttribute 0))
+        file (.toFile path)
+        bytes (.getBytes "Status: OPEN\n" "UTF-8")
+        source {:path (str path) :sha256 (host/sha256 bytes)}
+        submitted (-> raw (assoc-in [:pub :sources 0 1] source)
+                      (assoc-in [:roster 1 :pin] source))
+        store {"a" typed}]
+    (try
+      (Files/write path bytes (make-array java.nio.file.OpenOption 0))
+      (with-redefs [inputs/read-inputs! (constantly {:inputs submitted})]
+        (let [i (whole/read-input! {} store)]
+          (is (= {:source source :content-sha256 (:sha256 source) :receipt (get-in raw [:pub :ref])}
+                 ((:text i) "a")))
+          (is (= :work (:kind (whole/decide i))))
+          (spit file "Status: OPEN\nchanged" :encoding "UTF-8")
+          (let [changed (whole/click i v2)]
+            (is (= [:stale-reading "a"] (get-in changed [:record :why])))
+            (is (= store (:store changed))))
+          (Files/delete path)
+          (let [missing (whole/click i v2)]
+            (is (= {:kind :outside-lean :lean-record? false :reason [:mission-reading-unavailable "a"]}
+                   (dissoc (:record missing) :run)))
+            (is (= store (:store missing))))))
+      (finally (Files/deleteIfExists path)))))
+
+(deftest reader-refusal
+  (with-redefs [inputs/read-inputs! (constantly {:refusal [:field :links-unread]})]
+    (let [i (whole/read-input! {} {"a" fresh})
+          result (whole/click i v1)]
+      (is (= [:layer-1 :reader [:field :links-unread]] (get-in result [:record :reason])))
+      (is (= {"a" fresh} (:store result)))
+      (is (false? (get-in result [:record :lean-record?]))))))
