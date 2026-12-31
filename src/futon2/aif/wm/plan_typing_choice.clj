@@ -3,8 +3,10 @@
    (index, fit bit) and :review (square set, hidden pair) distributions.
    The outcome pairs a situated observation with an optional adequacy verdict.
    Forecast uses a marginal chance, losing the earlier verdict association.
-   Strict compares a reduced score. Lean proves the third trial step, while
-   the first two terms and hand-over total are independent calculations."
+   trialStrict compares the trial's own expected free energy over all three
+   steps, for the example's two typings at the prior. typingG and handScore
+   give their totals. That both beat handing over, and the masses, are
+   calculations, not theorems (mathlib4 b719c835d2)."
   (:require [clojure.set :as set]
             [futon2.aif.generic.action :as action]
             [futon2.aif.generic.belief :as belief]
