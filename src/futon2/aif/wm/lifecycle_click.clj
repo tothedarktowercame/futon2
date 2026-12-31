@@ -6,8 +6,10 @@
    The fit judge and the statement judge may differ. A saved fit keeps
    the judge's reply. Only an independent positive judgment can support
    typing. A typing records the judge's stated verdict and omissions
-   beside the breadcrumb's effective verdict. A fill names its assumptions
-   in order and earns credit only when its needs are settled."
+   beside the breadcrumb's effective verdict, the missing facts and the
+   partial coverage at judgment time. A typing cannot drop an outstanding
+   fact. A fill names its assumptions in order and earns credit only
+   when its needs are settled."
   (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
             [futon2.aif.generic.belief :as belief]
@@ -158,7 +160,7 @@
 
 (defn typing-read
   "LifecycleClick.typingRead. Return [effective verdict, disagreement?].
-   The disagreement is derived from the stated verdict and omissions."
+   For a typing, pass the union of named and compared omissions."
   [said omitted]
   (if (empty? omitted)
     [said false]
@@ -576,17 +578,37 @@
              (:trail saved))
        (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
 
+(defn missing
+  "LifecycleClick.missing. What the row still owes that THEN does not give."
+  [saved id pattern]
+  (set/difference (get-in saved [:mission :want-of id] #{})
+                  (finish saved) (get-in pattern [:square :then])))
+
+(defn part-facts
+  "LifecycleClick.partFacts and partGiven. Only a partial statement has
+   coverage here. Its share of the old goal can include held facts."
+  ([saved id pattern omitted]
+   (part-facts saved id pattern omitted (missing saved id pattern)))
+  ([saved id pattern omitted found]
+   (if (and (empty? omitted) (empty? found))
+     #{}
+     (set/difference (set/intersection (get-in saved [:mission :want-of id] #{})
+                                       (get-in pattern [:square :then]))
+                     omitted))))
+
 (defn- type-hole [view saved [_ id key :as action] [_ p q receipt said omitted :as v]]
   (cond
     (and (= key (:pattern p)) (held-fit? view saved id p q) (eligible-row view saved p q))
     (if (set/subset? omitted (get-in saved [:mission :want-of id] #{}))
-      (let [[effective _] (typing-read said omitted)
+      (let [found (missing saved id p)
+            covered (part-facts saved id p omitted found)
+            [effective _] (typing-read said (set/union omitted found))
             {:keys [mission breadcrumbs]}
             (fit/write (:mission saved) (judgments (:trail saved))
                        [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict effective}])]
         (-> saved
             (assoc :mission mission)
-            (update-in [:trail] conj [:typing (first breadcrumbs) omitted said])))
+            (update-in [:trail] conj [:typing (first breadcrumbs) omitted said found covered])))
       (reject saved action :invalid-omission (describe v)))
 
     (some #{(second (:pattern p))} (refused id (:text-hash view) saved))
