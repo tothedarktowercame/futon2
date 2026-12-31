@@ -140,6 +140,27 @@ Each step ends with what a live click would then do.
 6. **Correspondence table** for the paper: claim, Lean statement, function, test.
    Layer 1's part exists.
 
+## 5a. Starting a mission (Joe, 2026-12-31)
+
+Joe: "benefit is all we're going to work with here from the very start"; a missing
+section or an empty specification is "not a reason to throw something out that's a
+reason to look at the system and say, oh, you missed the initialization step".
+
+The sentences the Lean for step 1 is written to:
+
+1. Layers 2 and 3 are given the mission layer 1 chose: its text and its benefit.
+2. Every open mission has a starting state. Where nothing is recorded for it, the
+   starting state is made at the start of the run: one untyped hole, which is the
+   benefit not yet realised.
+3. Where no benefit is named, the starting hole is "name the benefit".
+4. Any number the engine needs that is not recorded starts from the prior the Lean
+   states. It is never a missing input.
+5. Where the Hazel record for the mission does not exist, the run creates it.
+6. A mission linked to several benefits is handed down with all of them.
+7. The absence of an input never ends a run. A run ends by doing a step, by stopping
+   because stopping scores best, or with an error when a record fails its check. An
+   error is a defect to fix, not an answer.
+
 ## 6. Not decided (Joe's to settle; one at a time)
 
 - What observation shows that a benefit has been realised.
