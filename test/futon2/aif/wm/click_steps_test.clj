@@ -7,6 +7,7 @@
             [futon2.aif.wm.mission-record-test :as f]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.mission-run-record-test :as fixture]
+            [futon2.aif.wm.selection-feasibility-test :as history]
             [futon2.aif.wm.whole-click :as click]
             [futon2.aif.wm.whole-click-test :as whole]))
 
@@ -48,7 +49,8 @@
           v (values (steps/steps result))
           setting #(get-in result [:outside-lean-record :provisional % :value])]
       (let [beliefs (get-in result [:outside-lean-record :beliefs])]
-        (is (= {:beliefs beliefs} (:belief v)))
+        (is (= {:beliefs beliefs :feasibility (get-in result [:outside-lean-record :feasibility])}
+               (:belief v)))
         (is (= (assoc (select-keys result [:contributors :slice :unread-count :ignored])
                       :beliefs beliefs)
                (:observation v)))
@@ -256,7 +258,7 @@
     (is (str/includes? start "a — x — reading refused"))
     (is (str/includes? after "a — reading refused"))
     (doseq [text [start after]]
-      (is (not (re-find #"a — .*\d" text))))))
+      (is (not (re-find #"a — [^\n]*\d[^\n]*reading refused" text))))))
 
 (deftest chosen-first-and-each-mission-keeps-its-numbers
   (let [result (run/run (fixture/many-classes 7))
@@ -269,8 +271,11 @@
         lines (fn [text] (filterv #(re-find #"^\d —" %) (str/split-lines text)))]
     (doseq [text [start reports after]]
       (is (= ["7" "1" "2" "3" "4"] (mapv #(subs % 0 1) (lines text)))))
-    (is (= ["7 — 7 — 0.0700" "1 — 1 — 0.0100" "2 — 2 — 0.0200"
-            "3 — 3 — 0.0300" "4 — 4 — 0.0400"] (lines start)))
+    (is (= ["7 — 7 — 0.0700 — chance 1.0000 (the results behind it are not recorded)"
+            "1 — 1 — 0.0100 — chance 1.0000 (the results behind it are not recorded)"
+            "2 — 2 — 0.0200 — chance 1.0000 (the results behind it are not recorded)"
+            "3 — 3 — 0.0300 — chance 1.0000 (the results behind it are not recorded)"
+            "4 — 4 — 0.0400 — chance 1.0000 (the results behind it are not recorded)"] (lines start)))
     (is (= ["7 — 0.0700 unchanged" "1 — 0.0100 unchanged" "2 — 0.0200 unchanged"
             "3 — 0.0300 unchanged" "4 — 0.0400 unchanged"] (lines after)))
     (is (= 7 (count (get-in (first (steps/steps edited)) [:values :beliefs]))))
@@ -279,3 +284,93 @@
         (is (= ["7 — 0.0700 unchanged" "2 — 0.0200 unchanged"
                 "3 — 0.0300 unchanged" "4 — 0.0400 unchanged"]
                (lines (last (first-three short-list)))))))))
+
+(defn- decision [raw saved]
+  (click/decide (assoc whole/input :raw raw :saved saved)))
+
+(defn- starting [decision]
+  (first (steps/steps (:run decision))))
+
+(defn- with-results [& entries]
+  (apply update whole/typed :trail conj entries))
+
+(deftest saved-results-and-chances-stay-with-their-mission
+  ;; SelectionFeasibility.initial, mismatch, twice, and the passing case.
+  ;; These are saved entries, not probabilities supplied to the page.
+  (doseq [[entries chance description]
+          [[[] 2/3 "no result yet"]
+           [[history/failed] 2/11 "1 result counts — work that did not match"]
+           [[history/report] 2/11 "1 result counts — a worker’s “not done”"]
+           [[history/no-result] 2/11 "1 result counts — a click that came back without attempting any work"]
+           [[history/passed] 18/19 "1 result counts — work that passed"]
+           [[history/failed history/report] 2/83 "2 results count — work that did not match; a worker’s “not done”"]
+           [[history/failed history/failed history/after-result] 2/11 "1 result counts — work that did not match"]]]
+    (let [d (decision history/pair (if (seq entries) {"a" (apply with-results entries)} {}))
+          step (starting d)
+          readings (get-in step [:values :feasibility])]
+      (is (= (get-in d [:run :outside-lean-record :feasibility]) readings))
+      (is (= [["a" chance] ["f" 2/3]] (mapv (juxt :id :chance) readings)))
+      (is (str/includes? (:text step) (str "a — x — chance " (steps/decimal chance)
+                                           " (" description ")")))
+      (is (str/includes? (:text step) "f — x — chance 0.6667 (no result yet)"))
+      (is (str/includes? (:text step) "Without any history it is 0.6667."))
+      (is (not (str/includes? (:text step) "Other missions with a failed result"))))))
+
+(deftest history-is-in-saved-order-and-shortened-only-in-prose
+  (let [saved (with-results history/report history/failed history/no-result
+                            (assoc-in history/passed [2 :artifact-revision] "another"))
+        step (starting (decision history/pair {"a" saved "f" (with-results history/passed)}))
+        text (:text step)]
+    (is (= 4 (count (get-in step [:values :feasibility 0 :readings]))))
+    (is (str/includes? text (str "4 results count — a worker’s “not done”; work that did not match; "
+                                  "a click that came back without attempting any work; 1 more")))
+    (is (str/includes? text "Candidates with results that count — 2 of 2."))
+    (is (not (str/includes? text "Without any history")))))
+
+(deftest no-chance-is-inferred-from-the-prior-or-the-score
+  (let [d (decision history/pair {})
+        path [:run :outside-lean-record :feasibility]
+        old (starting (update-in d (pop path) dissoc :feasibility))
+        missing (starting (update-in d (conj path 0) dissoc :chance))
+        no-results (starting (assoc-in d (conj path 0 :readings) nil))]
+    (is (= [:feasibility] (:absent old) (:absent missing)))
+    (is (str/includes? (:text old) "The chances of useful work are missing from this record."))
+    (is (not (str/includes? (:text old) "0.6667")))
+    (is (str/includes? (:text missing) "a — x — chance missing (no result yet)"))
+    (is (str/includes? (:text no-results) "a — x — chance 0.6667 (the results behind it are not recorded)"))
+    (is (str/includes? (:text no-results) "The record does not say how many candidates have results."))))
+
+(deftest the-fourth-ending-is-getting-nowhere
+  (let [steps (steps/steps (:run (decision history/pair {})))
+        text (into {} (map (juxt :part :text)) steps)]
+    (is (str/includes? (:preference text)
+                       "in focus 0.4933, related 0.3139, useful elsewhere 0.0448, got nowhere 0.0135, not yet evaluated 0.1345"))
+    (is (str/includes? (:preference text) "Stopping scores"))
+    (is (str/includes? (:g text) "puts the rest on getting nowhere.")))
+  ;; Without a store the weights are terminalPreference's, whose fourth is stopTheLine.
+  (let [text (:text (first (filter #(= :preference (:part %))
+                                   (steps/steps (run/run (fixture/many-classes 7))))))]
+    (is (str/includes? text ", stop "))
+    (is (not (str/includes? text "got nowhere")))))
+
+(deftest the-failed-winner-is-still-named
+  ;; SelectionFeasibilityClicks.afterFailure, with more peers than the page shows.
+  (let [ids (mapv str "abcdefghijkl")
+        raw (assoc history/pair
+                   :pub (assoc (:pub history/pair) :candidates ids
+                               :sources (mapv #(vector % whole/pin) ids))
+                   :roster (mapv #(assoc whole/a :id % :rank (int (first %))) ids)
+                   :budget 1000000)
+        first-id (get-in (decision raw {}) [:row :id])
+        failed (take 7 (cons first-id (remove #{first-id} ids)))
+        saved (into {} (for [id failed]
+                         [id (-> (with-results history/failed)
+                                 (assoc-in [:mission :entry :id] id))]))
+        d (decision raw saved)
+        text (:text (starting d))]
+    (is (= "a" first-id))
+    (is (= "h" (get-in d [:row :id])))
+    (is (str/includes? text "h — x — chance 0.6667 (no result yet)"))
+    (is (not (str/includes? text "a — x — chance")))
+    (is (str/includes? text (str "Other missions with a failed result and their chances — "
+                                 "a (0.1818), b (0.1818), c (0.1818), d (0.1818), e (0.1818), 2 more.")))))

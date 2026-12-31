@@ -68,28 +68,81 @@
     ;; A refused reading has no numeric score and cannot appear in the five.
     (distinct (concat scored (filter refused? beliefs)))))
 
-(defn- start-line [common? {:keys [id link start]}]
+(defn- result-text [{:keys [kind value]}]
+  (case kind
+    :fill (case value
+            :passing-witness "work that passed"
+            :recorded-mismatch "work that did not match")
+    :not-done "a worker’s “not done”"
+    :return-without-attempt "a click that came back without attempting any work"))
+
+(defn- results-text [readings]
+  (let [n (count readings)]
+    (cond
+      (nil? readings) "the results behind it are not recorded"
+      (zero? n) "no result yet"
+      :else (str n (if (= n 1) " result counts — " " results count — ")
+                 (str/join "; " (map result-text (take 3 readings)))
+                 (when (> n 3) (str "; " (- n 3) " more"))))))
+
+(defn- chance-text [{:keys [chance readings]}]
+  (str (if (number? chance) (str "chance " (decimal chance)) "chance missing")
+       " (" (results-text readings) ")"))
+
+(defn- other-failures [feasibility shown]
+  (let [visible (set (map :id shown))
+        failed (->> feasibility
+                    (remove #(contains? visible (:id %)))
+                    (filter #(some (fn [r] (= :recorded-mismatch (:value r))) (:readings %)))
+                    (sort-by :id))]
+    (when (seq failed)
+      (str "\nOther missions with a failed result and their chances — "
+           (str/join ", " (for [{:keys [id chance]} (take 5 failed)]
+                            (str id " (" (or (decimal chance) "chance missing") ")")))
+           (when (> (count failed) 5) (str ", " (- (count failed) 5) " more")) "."))))
+
+(defn- chance-summary [feasibility]
+  (if (nil? feasibility)
+    "\nThe chances of useful work are missing from this record."
+    (let [fresh (some #(when (and (= [] (:readings %)) (number? (:chance %))) (:chance %))
+                      feasibility)]
+      (str "\nThe chance tells how likely a click is to get at least a useful part of the mission done."
+           (when fresh (str " Without any history it is " (decimal fresh) "."))
+           (if (every? (comp some? :readings) feasibility)
+             (str " Candidates with results that count — "
+                  (count (filter (comp seq :readings) feasibility)) " of " (count feasibility) ".")
+             " The record does not say how many candidates have results.")))))
+
+(defn- start-line [common? by-id {:keys [id link start]}]
   (str id " — " (benefit-name link)
        (when-not common?
-         (str " — " (if (:refusal start) "reading refused" (decimal (:q start)))))))
+         (str " — " (if (:refusal start) "reading refused" (decimal (:q start)))))
+       (when by-id (str " — " (chance-text (get by-id id))))))
 
-(defn- belief [beliefs shown]
-  (let [starts (map :start beliefs)
+(defn- belief [beliefs shown feasibility]
+  (let [by-id (when feasibility (into {} (map (juxt :id identity)) feasibility))
+        starts (map :start beliefs)
         q (:q (first starts))
         common? (and (number? q) (every? #(= q (:q %)) starts))]
     (step :belief "Starting beliefs" "SelectionMissionEvidence.readFor"
-          {:beliefs beliefs}
+          (cond-> {:beliefs beliefs} feasibility (assoc :feasibility feasibility))
           (str (cond
                  (empty? beliefs) "No missions were considered."
                  common? (str (if (= 1 (count beliefs)) "One mission" (str "All " (count beliefs) " missions"))
                               " started with the same probability of falling short of working capability — "
                               (decimal q) ".")
                  :else "These are the starting probabilities of falling short of working capability.")
+               (chance-summary feasibility)
                (when (seq shown)
                  (str "\nShown are the chosen mission, if there is one, and those with the lowest scores, each with the benefit it is for"
-                      (when-not common? " and its starting probability") ".\n"
-                      (str/join "\n" (map (partial start-line common?) shown)))))
-          [])))
+                      (when-not common? " and its probability of falling short")
+                      (when feasibility " and its chance of useful work") ".\n"
+                      (str/join "\n" (map (partial start-line common? by-id) shown))))
+               (other-failures feasibility shown))
+          (when (or (nil? feasibility)
+                    (some #(not (number? (:chance %))) feasibility)
+                    (some #(not (contains? by-id (:id %))) beliefs))
+            [:feasibility]))))
 
 (defn- report-count [reports]
   (str (count reports) (if (= 1 (count reports)) " report" " reports")))
@@ -147,7 +200,9 @@
 (defn- first-steps [run names alternatives outcome]
   (if-let [beliefs (get-in run [:outside-lean-record :beliefs])]
     (let [shown (shown-missions names beliefs outcome alternatives)]
-      [(belief beliefs shown) (observation run beliefs shown) (update-step run beliefs shown)])
+      [(belief beliefs shown (get-in run [:outside-lean-record :feasibility]))
+       (observation run beliefs shown)
+       (update-step run beliefs shown)])
     [(missing-beliefs :belief "Starting beliefs")
      (missing-beliefs :observation "Reports of work started")
      (missing-beliefs :update "Beliefs after the reports")]))
@@ -176,7 +231,10 @@
 (defn- preference [run stop]
   (let [pref (setting run :preference)
         temp (setting run :temperature)
-        endings ["in focus" "related" "useful elsewhere" "stop" "not yet evaluated"]]
+        ;; SelectionFeasibilityCore.nowhere weighs a click that got nowhere.
+        ;; CTauClassPreference.stopTheLine has that place in the preference before it.
+        fourth (if (get-in run [:outside-lean-record :provisional :feasibility]) "got nowhere" "stop")
+        endings ["in focus" "related" "useful elsewhere" fourth "not yet evaluated"]]
     (step :preference "Preferred endings and stopping" "SelectionLiveInputs.stopOne"
           (cond-> {:preference pref :temperature temp} stop (assoc :stop-g stop))
           (str "The run compares predicted endings with the preferred mix. "
@@ -224,7 +282,7 @@
                       (str/join ", " (map #(label names (:pair (second %))) (lowest alternatives))))))
           [])))
 
-(defn- scores [names alternatives]
+(defn- scores [run names alternatives]
   (let [values (mapv #(select-keys % [:pair :risk :novelty :g]) alternatives)
         lines (for [[_ {:keys [pair risk novelty g]}] (lowest alternatives)]
                 (str (label names pair) " — risk " (number-text risk)
@@ -233,6 +291,8 @@
           {:scores values}
           (str "Risk measures how far the predicted endings are from the preferred mix. "
                "G is risk less the allowance for novelty. Lower is better.\n"
+               (when (get-in run [:outside-lean-record :feasibility])
+                 "The run gives the predicted endings the chance of useful work as their weight and puts the rest on getting nowhere.\n")
                (list-heading (count alternatives))
                (when (seq lines) (str "\n" (str/join "\n" lines))))
           (when (some #(nil? (:risk %)) values) [:unavailable-score-components]))))
@@ -346,7 +406,7 @@
       (#{:missing :refused} (first (:refusal outcome)))
       (conj initial updated (preference run stop-g)
             (policies record names alternatives)
-            (-> (scores names alternatives)
+            (-> (scores run names alternatives)
                 (assoc-in [:values :outcome] outcome)
                 (update :text str "\n" (ending names outcome))))
 
@@ -356,7 +416,7 @@
 
       :else
       (conj initial updated (preference run stop-g)
-            (policies record names alternatives) (scores names alternatives)
+            (policies record names alternatives) (scores run names alternatives)
             (choice run names alternatives)))))
 
 (defn- build-ending [run]
@@ -375,7 +435,7 @@
                            (or reason (words (first refusal)))))
         failure (select-keys run [:refusal :reason])]
     (if (seq rows)
-      (let [scored (scores names alternatives)
+      (let [scored (scores run names alternatives)
             preceding [(step :belief "Starting beliefs" "SelectionMissionReading.readAt"
                              {:readings []} "The build did not record starting beliefs."
                              [:starting-belief-by-benefit])
