@@ -1178,7 +1178,24 @@
            (is (= [#{} :adequate] (subvec (peek (get-in move [:after :trail])) 2)))
            (is (str/includes? page "No longer asked for, because the pattern does not give it: false."))
            (is (str/includes? page "The click does not yet check that the accepted statements cover everything the mission asked for."))
+           (is (not (str/includes? page "earlier click")))
            (is (not (str/includes? page "It leaves out:")))))))))
+
+(deftest delivery-after-an-earlier-click-narrowed-the-goal-says-so
+  ;; Click 1 narrows two facts to one; every state of click 2 wants one fact.
+  (#'server/with-repo
+   (fn [repo]
+     (with-two-facts {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+       (fn [{:keys [options]}]
+         (let [first-page (ending-page (entry/click! (assoc options :length 2)))
+               result (entry/click! options)
+               page (ending-page result)
+               words "A statement was accepted in an earlier click, and this click's record does not show whether it left out part of what the mission asked for."]
+           (is (str/includes? first-page "No longer asked for, because the pattern does not give it: false."))
+           (is (not (str/includes? first-page words)))
+           (is (= :delivered (:kind result)))
+           (is (= #{true} (get-in (move-file result 1 "record.edn") [:before :mission :want-of "initial"])))
+           (is (str/includes? page words))))))))
 
 (deftest invalid-omission-retains-the-rendered-answer
   ;; The reader would refuse an out-of-range number. Give the click the

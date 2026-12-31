@@ -183,6 +183,9 @@
 (defn- multi-fact? [saved]
   (some #(> (count %) 1) (vals (get-in saved [:mission :want-of]))))
 
+(defn- accepted-typing? [[tag breadcrumb]]
+  (and (= :typing tag) (= :adequate (get-in breadcrumb [:observation :verdict]))))
+
 (defn- delivery-text [before moves]
   (let [artifacts (for [{:keys [artifact record saved?]} moves
                         :when (and saved? (= :passing-witness (get-in record [:verdict 2 :value])))]
@@ -195,11 +198,16 @@
          (when (some (comp map? :merged) artifacts)
            " Whether all its work is merged could not be determined.")
          " No hole in it needs more work."
-         (when (or (multi-fact? before)
-                   (some (fn [{:keys [record]}]
-                           (or (multi-fact? (:before record)) (multi-fact? (:after record))))
-                         moves))
-           " The click does not yet check that the accepted statements cover everything the mission asked for."))))
+         (cond
+           (or (multi-fact? before)
+               (some (fn [{:keys [record]}]
+                       (or (multi-fact? (:before record)) (multi-fact? (:after record))))
+                     moves))
+           " The click does not yet check that the accepted statements cover everything the mission asked for."
+           ;; The saved state keeps the narrowed goal and not the one before it,
+           ;; so a loss in an earlier click cannot be seen from here.
+           (some accepted-typing? (:trail before))
+           " A statement was accepted in an earlier click, and this click's record does not show whether it left out part of what the mission asked for."))))
 
 (defn- move-text [n {:keys [record artifact not-done saved? next-choice]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
