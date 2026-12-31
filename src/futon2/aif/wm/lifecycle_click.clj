@@ -7,10 +7,11 @@
    the judge's reply. Only an independent positive judgment can support
    typing. A typing records the judge's stated verdict and omissions
    beside the breadcrumb's effective verdict, the missing facts and the
-   partial coverage at judgment time. A typing cannot drop an outstanding
-   fact. A fill names its assumptions in order and earns credit only
-   when its needs are settled. A worker's not-done report lowers belief
-   once per application. The caller must not submit one report twice:
+   partial coverage and the judge's exact words. A typing cannot drop
+   an outstanding fact. A fill names its assumptions in order and earns
+   credit only when its needs are settled. A worker's not-done report lowers belief
+   once per application and keeps the hash of the row's saved reading.
+   The caller must not submit one report twice:
    the receipt is retained without checking for reuse."
   (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
@@ -662,7 +663,8 @@
             next-row (cond-> (assoc row :belief posterior)
                        (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))
             entry (if report?
-                    [:not-done (assoc data :prior b :posterior posterior)]
+                    [:not-done (assoc data :prior b :posterior posterior
+                                      :text-hash (get-in row [:hole :place :reading :content-sha256]))]
                     [:fill statement evidence b posterior assumptions])]
         (cond-> (write-fill saved next-row entry)
           (= :passing-witness (:value evidence)) restore-completed)))))
@@ -681,9 +683,9 @@
   (or (= :nothing v)
       (and (vector? v)
            (case (first v)
-             :typing (and (= 6 (count v)) (fitted? (second v))
+             :typing (and (= 7 (count v)) (fitted? (second v))
                           (string? (v 2)) (string? (v 3)) (#{:adequate :inadequate} (v 4))
-                          (set? (v 5)))
+                          (set? (v 5)) (string? (v 6)))
              :fit (and (= 2 (count v)) (vector? (second v))
                        (every? (fn [answer]
                                  (and (vector? answer) (= 3 (count answer))
@@ -709,8 +711,8 @@
    the plain Answer, with no fitted patterns or reading functions."
   [v]
   (case (if (vector? v) (first v) v)
-    :typing (let [[_ p statement receipt said omitted] v]
-              [:typing (citation p) statement (:fitter p) (:judge p) receipt said omitted])
+    :typing (let [[_ p statement receipt said omitted words] v]
+              [:typing (citation p) statement (:fitter p) (:judge p) receipt said omitted words])
     :fit [:batch (mapv (fn [[p q d]] [(note p q d) (first (read-fit-reply d))]) (second v))]
     :supply [:supply (mapv citation (second v))]
     v))
@@ -804,7 +806,7 @@
                                        (get-in pattern [:square :then]))
                      omitted))))
 
-(defn- type-hole [view saved [_ id key :as action] [_ p q receipt said omitted :as v]]
+(defn- type-hole [view saved [_ id key :as action] [_ p q receipt said omitted words :as v]]
   (cond
     (and (= key (:pattern p)) (held-fit? view saved id p q) (eligible-row view saved p q))
     (if (set/subset? omitted (get-in saved [:mission :want-of id] #{}))
@@ -816,11 +818,11 @@
                        [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict effective}])]
         (-> saved
             (assoc :mission mission)
-            (update-in [:trail] conj [:typing (first breadcrumbs) omitted said found covered])))
+            (update-in [:trail] conj [:typing (first breadcrumbs) omitted said found covered words])))
       (reject saved action :invalid-omission (describe v)))
 
     (some #{(second (:pattern p))} (refused id (:text-hash view) saved))
-    (reject saved action :refused-before (unjudged p))
+    (reject saved action :refused-before (describe v))
 
     :else (reject saved action :no-fit-in-hand (describe v))))
 

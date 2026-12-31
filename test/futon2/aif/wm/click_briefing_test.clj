@@ -34,7 +34,8 @@
                                              {:tension true :ground false :result false}
                                              (:joint example/pattern))))
         review (reply "reader" {:text-sha256 hash :receipt example/receipt
-                                :adequacy :adequate :leaves-out (or omitted [])})
+                                :adequacy :adequate :leaves-out (or omitted [])
+                                :words "The work can be checked."})
         sent (atom {})]
     (fn [[method path payload]]
       (if (= "POST" method)

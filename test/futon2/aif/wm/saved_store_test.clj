@@ -223,8 +223,9 @@
           (is (= before (bytes-of path)))
           (is (= time (Files/getLastModifiedTime path options))))))))
 
-(defn- refused [check saved]
-  {:status :refused :file "a.edn" :refusal check :unsaved saved :patterns []})
+(defn- refused
+  ([check saved] {:status :refused :file "a.edn" :refusal check :unsaved saved :patterns []})
+  ([check saved index] (assoc (refused check saved) :entry index)))
 
 (deftest compare-only-the-chosen-entry
   (with-directory
@@ -435,7 +436,7 @@
               view ((:view example/input) "a")
               rebuilt (lifecycle/rebuild note row)
               third (assoc rebuilt :judge "third-seat")
-              verdict [:typing third (:statement note) "third-receipt" :adequate #{}]
+              verdict [:typing third (:statement note) "third-receipt" :adequate #{} "The check is clear."]
               expected (whole/click (merge example/input memory) (constantly verdict) 1)
               actual (whole/click (merge example/input disk) (constantly verdict) 1)
               after (get-in actual [:store "a"])]
@@ -484,16 +485,16 @@
     (fn [dir]
       (let [missing (update-in example/fitted [:trail 0 1] dissoc :judgment)
             malformed (assoc-in example/fitted [:trail 0 1 :judgment :result] "no")
-            failure {:file "a.edn" :refusal :fit-judgment}
+            failure {:file "a.edn" :refusal :fit-judgment :entry 0}
             path (.resolve dir "a.edn")]
         (doseq [state [missing malformed]]
-          (is (= {:mission-id "a" :refusal :fit-judgment} (encode "a" state)))
-          (is (= (refused :fit-judgment state) (store/write! dir {} (work state))))
+          (is (= {:mission-id "a" :refusal :fit-judgment :entry 0} (encode "a" state)))
+          (is (= (refused :fit-judgment state 0) (store/write! dir {} (work state))))
           (write-text dir "a.edn" (envelope state))
           (let [bytes (bytes-of path)]
             (is (= failure (store/decode "a.edn" (envelope state))))
             (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
-            (is (= (refused :fit-judgment example/fitted) (store/write! dir {} (work example/fitted))))
+            (is (= (refused :fit-judgment example/fitted 0) (store/write! dir {} (work example/fitted))))
             (is (= bytes (bytes-of path)))))))))
 
 (deftest typing-requires-omissions-and-the-stated-verdict
@@ -501,20 +502,23 @@
     (fn [dir]
       (let [entry (peek (:trail example/typed))
             path (.resolve dir "a.edn")
-            failure {:file "a.edn" :refusal :typing-omissions}]
-        (is (= [#{} :adequate #{} #{}] (subvec entry 2)))
+            failure {:file "a.edn" :entry 2}]
+        (is (= [#{} :adequate #{} #{} ""] (subvec entry 2)))
         (doseq [bad [(subvec entry 0 2) (subvec entry 0 4) (pop entry) (conj entry :extra)
                      (assoc entry 4 []) (assoc entry 4 nil) (assoc entry 5 []) (assoc entry 5 nil)
                      (apply list entry) (assoc entry 2 []) (assoc entry 2 nil)
                      (assoc entry 3 :unknown) (assoc entry 3 nil)]]
-          (let [state (update example/typed :trail conj bad)]
-            (is (= {:mission-id "a" :refusal :typing-omissions} (encode "a" state)))
-            (is (= (refused :typing-omissions state) (store/write! dir {} (work state))))
+          (let [state (update example/typed :trail conj bad)
+                check (if (or (= bad (pop entry)) (= bad (conj entry :extra)))
+                        :judge-words :typing-omissions)
+                failure (assoc failure :refusal check)]
+            (is (= {:mission-id "a" :refusal check :entry 2} (encode "a" state)))
+            (is (= (refused check state 2) (store/write! dir {} (work state))))
             (write-text dir "a.edn" (envelope state))
             (let [bytes (bytes-of path)]
               (is (= failure (store/decode "a.edn" (envelope state))))
               (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
-              (is (= (refused :typing-omissions example/typed) (store/write! dir {} (work example/typed))))
+              (is (= (refused check example/typed 2) (store/write! dir {} (work example/typed))))
               (is (= bytes (bytes-of path))))))
         (let [different (-> example/typed
                             (assoc-in [:trail 1 2] #{false})
@@ -530,18 +534,18 @@
     (fn [dir]
       (let [entry (peek (:trail example/filled))
             path (.resolve dir "a.edn")
-            failure {:file "a.edn" :refusal :fill-assumptions}]
+            failure {:file "a.edn" :refusal :fill-assumptions :entry 3}]
         (is (= [] (nth entry 5)))
         (doseq [bad [(pop entry) (assoc entry 5 nil) (assoc entry 5 "A1")
                      (assoc entry 5 '("A1")) (assoc entry 5 ["A1" :A5])]]
           (let [state (update example/filled :trail conj bad)]
-            (is (= {:mission-id "a" :refusal :fill-assumptions} (encode "a" state)))
-            (is (= (refused :fill-assumptions state) (store/write! dir {} (work state))))
+            (is (= {:mission-id "a" :refusal :fill-assumptions :entry 3} (encode "a" state)))
+            (is (= (refused :fill-assumptions state 3) (store/write! dir {} (work state))))
             (write-text dir "a.edn" (envelope state))
             (let [bytes (bytes-of path)]
               (is (= failure (store/decode "a.edn" (envelope state))))
               (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
-              (is (= (refused :fill-assumptions example/filled) (store/write! dir {} (work example/filled))))
+              (is (= (refused :fill-assumptions example/filled 3) (store/write! dir {} (work example/filled))))
               (is (= bytes (bytes-of path))))))))))
 
 (deftest a-readable-disagreement-and-rejected-notes-survive
@@ -573,13 +577,15 @@
                        [[:conditions (assoc-in judged [:conditions 1 :ticked] true)]]
                        [[:conditions (assoc judged :judge (:lister judged))]]
                        [[:conditions (dissoc judged :receipt)]]]]
-          (let [bad (assoc state :trail trail)]
-            (is (= {:mission-id "a" :refusal :conditions} (encode "a" bad)))
-            (is (= (refused :conditions bad) (store/write! dir {:saved {"a" state} :patterns {"a" []}} (work bad))))
+          (let [bad (assoc state :trail trail)
+                index (dec (count trail))
+                failure (assoc failure :entry index)]
+            (is (= {:mission-id "a" :refusal :conditions :entry index} (encode "a" bad)))
+            (is (= (refused :conditions bad index) (store/write! dir {:saved {"a" state} :patterns {"a" []}} (work bad))))
             (is (= failure (store/decode "a.edn" (envelope bad))))
             (write-text dir "a.edn" (envelope bad))
             (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
-            (is (= (refused :conditions state) (store/write! dir {} (work state))))))))))
+            (is (= (refused :conditions state index) (store/write! dir {} (work state))))))))))
 
 (deftest full-patterns-keep-order-and-repeats-with-a-return
   (with-directory
@@ -600,14 +606,14 @@
       (let [reasons [["initial" [:not-better]]]
             good (update example/fitted :trail into [[:returned reasons true] [:returned reasons false]
                                                      [:returned reasons false]])
-            failure {:file "a.edn" :refusal :return-held-result}]
+            failure {:file "a.edn" :refusal :return-held-result :entry 1}]
         ;; Repeats and their order survive the disk.
         (is (= {:status :written :file "a.edn"} (store/write! dir {} (work good))))
         (is (= {"a" good} (:saved (read-in-second-jvm dir))))
         (doseq [entry [[:returned reasons] [:returned reasons nil] [:returned reasons :true]
                        [:returned reasons true :extra] [:returned nil true] (list :returned reasons true)]]
           (let [bad (update example/fitted :trail conj entry)]
-            (is (= {:mission-id "a" :refusal :return-held-result} (encode "a" bad)))
+            (is (= {:mission-id "a" :refusal :return-held-result :entry 1} (encode "a" bad)))
             (is (= failure (store/decode "a.edn" (envelope bad))))))))))
 
 (deftest bad-pattern-carriers-refuse-the-entire-store
@@ -655,11 +661,11 @@
   (with-directory
     (fn [dir]
       (let [m {:row "initial" :statement "A statement" :worker "author" :reason "  No source.\n"
-               :receipt "job-1" :assumptions ["A1" "A1"] :prior 1 :posterior 1/2}
+               :receipt "job-1" :assumptions ["A1" "A1"] :prior 1 :posterior 1/2 :text-hash "hash"}
             state (fn [entry] (update example/typed :trail conj entry))
             good (state [:not-done m])
             rejected (state [:rejected [:attempt-fill "initial"] :invalid-fill
-                             [:not-done (dissoc m :prior :posterior)]])]
+                             [:not-done (dissoc m :prior :posterior :text-hash)]])]
         (doseq [s [good rejected]]
           (is (= {:saved s :patterns []} (store/decode "a.edn" (encode "a" s)))))
         (doseq [bad (concat [[:not-done] [:not-done m nil] (list :not-done m)
@@ -667,11 +673,11 @@
                              [:not-done (assoc m :posterior 1M)] [:not-done (assoc m :assumptions '())]
                              [:not-done (assoc m :assumptions [:A1])]]
                             (for [key (keys m)] [:not-done (dissoc m key)])
-                            (for [key [:row :statement :worker :reason :receipt]]
+                            (for [key [:row :statement :worker :reason :receipt :text-hash]]
                               [:not-done (assoc m key 1)]))]
           (let [s (state bad)]
-            (is (= {:file "a.edn" :refusal :not-done} (store/decode "a.edn" (envelope s))))
-            (is (= (refused :not-done s) (store/write! dir {} (work s))))))))))
+            (is (= {:file "a.edn" :refusal :not-done :entry 2} (store/decode "a.edn" (envelope s))))
+            (is (= (refused :not-done s 2) (store/write! dir {} (work s))))))))))
 
 (deftest a-save-without-splits-is-readable-and-a-split-is-never-dropped
   ;; LifecycleClick.SavedOn.splits, 1ecc53eb72. The form on disk is open.
@@ -696,3 +702,29 @@
                                              :saved saved :patterns []}))
             (is (= [{:file "a.edn" :refusal check}] (:failures (store/read-store dir))))
             (Files/write path (byte-array before) (make-array java.nio.file.OpenOption 0))))))))
+
+(deftest old-answers-and-unreadable-fill-name-the-entry
+  (with-directory
+    (fn [dir]
+      (let [typing (peek (:trail example/typed))
+            rendered (lifecycle/describe example/v1)
+            rejected [:rejected [:type-hole "initial" (get-in example/v1 [1 :pattern])]
+                      :refused-before rendered]
+            expected [:not-done {:row "initial" :statement "s" :worker "worker" :reason "reason"
+                                 :receipt "job" :assumptions [] :prior 1/2 :posterior 1/10}]
+            cases [[:judge-words (pop typing)]
+                   [:judge-words (assoc typing 6 nil)]
+                   [:judge-words (update rejected 3 pop)]
+                   [:judge-words (assoc-in rejected [3 8] 42)]
+                   [:not-done expected]
+                   [:not-done (assoc-in expected [1 :text-hash] 1)]
+                   [:fill-observation [:fill "s" {} 1/2 1/10 []]]]]
+        (doseq [[reason entry] cases]
+          (let [bad (update example/typed :trail conj entry)
+                failure {:file "a.edn" :entry 2 :refusal reason}]
+            (is (= {:mission-id "a" :refusal reason :entry 2} (encode "a" bad)))
+            (is (= (refused reason bad 2) (store/write! dir {} (work bad))))
+            (is (= failure (store/decode "a.edn" (envelope bad))))
+            (write-text dir "a.edn" (envelope bad))
+            (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
+            (is (= (refused reason example/fresh 2) (store/write! dir {} (work example/fresh))))))))))

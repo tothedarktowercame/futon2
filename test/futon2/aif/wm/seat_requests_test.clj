@@ -507,7 +507,7 @@
                             example/text example/row #{"a"} catalogue fitted statement seat)))
 
 (def ^:private adequacy-report
-  {:text-sha256 text-hash :adequacy :inadequate :receipt example/receipt :leaves-out []})
+  {:text-sha256 text-hash :adequacy :inadequate :receipt example/receipt :leaves-out [] :words "  A \"reason\".\r\nÉpreuve.  "})
 
 (deftest standalone-adequacy-question
   (let [question (ask-adequacy "reader")
@@ -522,6 +522,7 @@
                     "Arrange separate slots." (pr-str (:square example/pattern))
                     "Press busy." example/statement "Take the pattern as fitting"
                     "Send no bell or whistle."
+                    ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it"
                     (str "Is the statement adequate? Would work that does what this statement says realise "
                          "the benefit this hole stands for (for a part of a split: its share of the parent's "
                          "statement), and could a seat other than the worker check that it had been done?")]]
@@ -568,7 +569,7 @@
 
 (defn- judge-statement [question verdict numbers]
   (let [report {:text-sha256 (get-in question [:reading :content-sha256])
-                :adequacy verdict :receipt example/receipt :leaves-out numbers}]
+                :adequacy verdict :receipt example/receipt :leaves-out numbers :words (:words adequacy-report)}]
     (seats/read-adequacy question (job "reader" report))))
 
 (deftest narrow-typing-keeps-what-the-judge-said-and-omitted
@@ -686,7 +687,8 @@
 (deftest history-is-ordered-and-private-to-the-worker
   (let [reason "  Missing input.\nNo example.  "
         report [:not-done {:row "initial" :statement exercise-statement :reason reason
-                           :worker "first" :receipt "job-1" :assumptions [] :prior 9/10 :posterior 1/2}]
+                           :worker "first" :receipt "job-1" :assumptions [] :prior 9/10 :posterior 1/2
+                           :text-hash (get-in exercise-row [:hole :place :reading :content-sha256])}]
         failed [:fill exercise-statement {:value :recorded-mismatch :hole-id "initial"
                                           :artifact-revision (:commit artifact)
                                           :evidence [:external-judgment "old-note.md"]} 1/2 1/10 []]
@@ -740,3 +742,19 @@
       (is (= exercise-statement (:statement (seats/fill-observation work judgment))))
       (is (= {:refusal :wrong-request}
              (seats/fill-observation work (update-in judgment [:exchange :request] dissoc :statement-reading)))))))
+
+(deftest adequacy-words-are-the-judges-own
+  (let [request (ask-adequacy "reader")
+        reply (job "reader" adequacy-report)
+        result (seats/read-adequacy request reply)]
+    (is (= (:words adequacy-report) (:words result)))
+    (is (= (vec (.getBytes ^String (:words adequacy-report) "UTF-8"))
+           (vec (.getBytes ^String (:words result) "UTF-8"))))
+    (is (= (:result reply) (get-in result [:exchange :reply])))
+    (doseq [words ["" " \t\r\n" nil 42 [:words]]]
+      (let [bad (job "reader" (assoc adequacy-report :words words))
+            result (seats/read-adequacy request bad)]
+        (is (= :blank-words (:refusal result)))
+        (is (= (:result bad) (get-in result [:exchange :reply])))))
+    (is (= [:missing-key :words]
+           ((juxt :refusal :key) (seats/read-adequacy request (job "reader" (dissoc adequacy-report :words))))))))

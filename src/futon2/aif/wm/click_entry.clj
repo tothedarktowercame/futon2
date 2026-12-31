@@ -152,7 +152,7 @@
         (if (:refusal result)
           result
           (assoc result :answer [:typing (assoc fitted :judge (:judge result))
-                                 statement (:receipt result) (:adequacy result) (:omitted result)]))))))
+                                 statement (:receipt result) (:adequacy result) (:omitted result) (:words result)]))))))
 
 (defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request]
   (jobs/fill! request work-judge (or base @#'jobs/default-base)
@@ -265,7 +265,7 @@
           (vreset! phase :write-result)
           (write-edn! dir "write.edn" written)
           (if (:refusal written)
-            (select-keys (assoc written :kind :refused) [:kind :refusal :file])
+            (select-keys (assoc written :kind :refused) [:kind :refusal :file :entry])
             {:after after :patterns supply :step stepped :saved (:file written)}))))))
 
 (defn- canonical [root]
@@ -377,7 +377,7 @@
         written (store/write! (:saved-dir input) input {:record record})]
     (write-edn! dir "return.edn" written)
     (if (:refusal written)
-      (assoc ending :kind :refused :ended :returned :refusal (:refusal written) :file (:file written))
+      (merge ending {:kind :refused :ended :returned} (select-keys written [:refusal :file :entry]))
       (assoc ending :saved (:file written)))))
 
 (defn- check-run!

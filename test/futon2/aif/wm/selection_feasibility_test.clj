@@ -16,7 +16,7 @@
 (def fail :recorded-mismatch)
 (def passed (peek (:trail w/filled)))
 (def failed (-> passed (assoc-in [2 :value] fail) (assoc 4 1/10)))
-(def report [:not-done (assoc (second w/worker-report) :prior 1/2 :posterior 1/10)])
+(def report [:not-done (assoc (second w/worker-report) :prior 1/2 :posterior 1/10 :text-hash "hash")])
 (def after-result [:returned w/reason true])
 (def no-result [:returned [["initial" [:operator]]] false])
 
@@ -61,20 +61,21 @@
     (is (= [fail fail fail fail] (mapv :value (:readings result))))))
 
 (deftest malformed-trail
-  ;; EntryOn.fill and notDone require carriers. The disk accepts this
-  ;; observation, so check the reader on the decoded value itself.
+  ;; EntryOn.fill and notDone require carriers. The disk refuses this
+  ;; observation, and the reader refuses it on its own as well.
   (let [bad [:fill "s" {} 1/2 1/10 []]
         saved (assoc w/fresh :trail [passed bad])
-        text (disk/encode "a" saved [])
-        decoded (:saved (disk/decode "a.edn" text))]
-    (is (= saved decoded))
-    (is (= {:refusal [:malformed-fill "a" 1]} (whole/feed {"a" decoded} w/raw)))
+        refusal (disk/encode "a" saved [])]
+    (is (= {:mission-id "a" :refusal :fill-observation :entry 1} refusal))
+    (is (= {:refusal [:malformed-fill "a" 1]} (whole/feed {"a" saved} w/raw)))
     (doseq [[entry reason] [[[:fill "s"] :malformed-fill]
                             [(assoc-in passed [2 :value] nil) :malformed-fill]
                             [[:not-done {}] :malformed-not-done]
                             [(update report 1 dissoc :worker) :malformed-not-done]
                             [(update report 1 dissoc :receipt) :malformed-not-done]
                             [(update report 1 dissoc :prior) :malformed-not-done]
+                            [(update report 1 dissoc :text-hash) :malformed-not-done]
+                            [(assoc-in report [1 :text-hash] nil) :malformed-not-done]
                             [nil :malformed-trail-entry] [42 :malformed-trail-entry]
                             ['(:fill) :malformed-trail-entry] [[] :malformed-trail-entry]
                             [[1 {}] :malformed-trail-entry]]]

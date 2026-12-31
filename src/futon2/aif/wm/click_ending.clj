@@ -40,13 +40,16 @@
    :no-fit-in-hand "there was no matching accepted fit in hand"
    :empty-fit "the list of fits was empty"})
 
+(defn- judge-reason [words]
+  (when (seq words) (str "\nThe judge's reason: " words)))
+
 (defn- judgment-text
   "The judge's words and any disagreement between its verdict and answers.
    COUNTS? is false for a judge the click does not accept: LifecycleClick's
    invalidFitJudge is no judgment and does not stop the pattern."
   [counts? {:keys [words said] :as judgment}]
   (let [[_ disagreed?] (lifecycle/read-fit-reply judgment)]
-    (str (when (seq words) (str "\nThe judge's reason: " words))
+    (str (judge-reason words)
          (when disagreed?
            (case said
              :fits (let [questions [[:tension "is there a tension here"]
@@ -127,7 +130,7 @@
                         "did not match the statement, with commit " (:artifact-revision evidence)
                         " and the judge's note " (second (:evidence evidence)) ".")))))
 
-(defn entry-text [before after [tag value verdict answer posterior assumptions]]
+(defn entry-text [before after [tag value verdict answer posterior assumptions words]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
                  (case verdict
@@ -137,7 +140,8 @@
                    (str " received " (pr-str verdict) "."))
                  (judgment-text true (:judgment value)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
-    :typing (typing-text (get-in before [:mission :entry :id]) value verdict answer posterior assumptions)
+    :typing (str (typing-text (get-in before [:mission :entry :id]) value verdict answer posterior assumptions)
+                 (judge-reason words))
     :not-done (report-text value (:posterior value))
     :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
@@ -160,7 +164,9 @@
                          (str "the judge's answer did not fit the work: " difference)
                          (str (get reasons verdict (pr-str verdict)) "."))
                        (when (and (= :invalid-fit-judge verdict) (vector? answer) (= :fit (first answer)))
-                         (judgment-text false (get-in answer [1 :judgment]))))))
+                         (judgment-text false (get-in answer [1 :judgment])))
+                       (when (and (vector? answer) (= :typing (first answer)))
+                         (judge-reason (get answer 8))))))
     "No result is recorded."))
 
 (defn tie-text [layer tied]

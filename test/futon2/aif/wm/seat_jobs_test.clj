@@ -738,7 +738,8 @@
       (with-agency (with-window (agency nil reply) (list-response [previous60 reply]))
         (fn [base calls]
           (let [{:keys [record exchange] :as result} (jobs/adequacy! adequacy-question base 2000 5)]
-            (is (= {:kind :adequacy-judgment :adequacy answer :receipt example/receipt :judge "reader" :omitted #{}}
+            (is (= {:kind :adequacy-judgment :adequacy answer :receipt example/receipt :judge "reader" :omitted #{}
+                    :words (:words adequacy-report)}
                    (dissoc result :record :exchange)))
             (is (= exchange (:judge record)))
             (is (= (:result reply) (:reply exchange)))
@@ -766,6 +767,9 @@
 (deftest adequacy-refusals-keep-the-job-and-unknown-cost
   (let [reply (job "reader" adequacy-report)]
     (doseq [[reason bad] [[:invalid-adequacy (job "reader" (assoc adequacy-report :adequacy :could-not-say))]
+                          [:blank-words (job "reader" (assoc adequacy-report :words " \r\n"))]
+                          [:blank-words (job "reader" (assoc adequacy-report :words 1))]
+                          [:missing-key (job "reader" (dissoc adequacy-report :words))]
                           [:missing-key (job "reader" (dissoc adequacy-report :receipt))]
                           [:blank-receipt (job "reader" (assoc adequacy-report :receipt " \t"))]
                           [:text-hash (job "reader" (assoc adequacy-report :text-sha256 "other"))]
@@ -777,6 +781,7 @@
             (is (= reason (:refusal result)))
             (is (nil? (:adequacy result)))
             (is (= (:agent-id bad) (get-in record [:judge :agent-id])))
+            (is (= (:result bad) (get-in record [:judge :reply])))
             (is (= "job-reader" (get-in record [:judge :job-id])))
             (is (= (unmeasured bad) (get-in record [:judge :cost])))
             (is (= {:unknown #{:judge} :instrument 0} (:step-cost record)))
