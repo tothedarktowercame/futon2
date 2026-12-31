@@ -251,9 +251,13 @@
       (if (nil? issue)
         (when-let [judged (get-in before [:trail 0 1])]
           (list-text judged))
-        (when-let [reason (list-reasons issue)]
+        (if-let [reason (list-reasons issue)]
           (str "The list of conditions given for this mission was not used: " reason
-               ". It starts as one thing to deliver, the whole of the mission."))))))
+               ". It starts as one thing to deliver, the whole of the mission.")
+          ;; :no-list is also the issue of a saved mission given no list.
+          (when (and (= :no-list issue) before (empty? (:trail before)))
+            (str "No list of this mission's conditions was supplied, "
+                 "so it runs as one thing to deliver, the whole of the mission.")))))))
 
 (defn- return-text [reasons]
   (let [cause (fn [reason]
@@ -266,6 +270,29 @@
          (apply str (for [[id causes] reasons]
                       (str "\nThe hole " (pr-str id) ": " (str/join "; " (map cause causes)) "."))))))
 
+(defn- unattempted-text
+  "claude-67, 21:25 UTC 2026-12-31. A click that spends its moves on a new
+   pattern says that no work was attempted on that hole."
+  [moves]
+  (let [actions (map (comp :action :record) moves)
+        attempted (set (keep (fn [[kind id]] (when (= :attempt-fill kind) id)) actions))
+        after (get-in (last moves) [:record :after])
+        written (distinct (mapcat (fn [{:keys [record]}]
+                                    (for [entry (drop (count (get-in record [:before :trail]))
+                                                      (get-in record [:after :trail]))
+                                          :when (= :written (first entry))]
+                                      (second (:action record))))
+                                  moves))]
+    (apply str
+           (for [id written
+                 :when (not (attempted id))
+                 :let [row (some #(when (= id (get-in % [:hole :id])) %)
+                                 (get-in after [:mission :rows]))]]
+             (str "\nA pattern was written for the hole " (pr-str id) " in this click. "
+                  (if (= :typed (get-in row [:hole :typing :kind]))
+                    "The hole has an accepted statement, but its work is still pending: no attempt was made."
+                    "The hole has no accepted statement yet, and no attempt at its work was made."))))))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -277,7 +304,8 @@
                             " for the hole " (pr-str (:row ending)) ".")
       :returned (return-text (:reasons ending))
       :length-reached (str "The click reached its planned length of " (counted length "move")
-                           ". Its next choice would have been: " (action-text action) ".")
+                           ". Its next choice would have been: " (action-text action) "."
+                           (unattempted-text (:recorded-moves ending)))
       :no-mission "Layer 1 chose no mission. No move was made."
       :unknown-cost (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
                          "), so no result was recorded. The work is kept: commit " commit
@@ -286,7 +314,10 @@
                          "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
                          (str "No usable answer came back: " (pr-str refusal) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
-      :refused (str "The click refused to go on: " (pr-str refusal) "." outside)
+      :refused (str "The click refused to go on: " (pr-str refusal) "." outside
+                    (when (and (= :returned (:ended ending)) (:reasons ending))
+                      (str "\n" (return-text (:reasons ending))
+                           "\nThis return is not recorded as saved.")))
       :not-built (if (= :write-pattern reason)
                    (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
                    (str "The mission needs a step that is not built yet: " (pr-str reason) "." outside))

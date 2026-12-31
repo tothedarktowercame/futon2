@@ -1344,6 +1344,8 @@
                 view (:view (move-file ending 3 "decision.edn"))]
             (is (= [:length-reached 4] ((juxt :kind :moves) ending)))
             (is (= [:none-fits :written :fitted :typing] (mapv first trail)))
+            (says? ending (str "A pattern was written for the hole \"initial\" in this click. The hole has an accepted "
+                               "statement, but its work is still pending: no attempt was made."))
             (is (= [key] (get-in trail [1 1 :patterns])))
             (is (= key (get-in trail [2 1 :pattern])))
             (is (= "reader" (get-in trail [2 1 :judge])))
@@ -1711,7 +1713,14 @@
           (is (= asked @calls))
           (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
           (is (= {"a" state} (saved options)))
-          (says? two "The mission has an accepted fit whose full pattern was not kept"))))))
+          (says? two "The mission has an accepted fit whose full pattern was not kept"))
+        ;; The right name with a different THEN is not the pattern judged.
+        (spit file (store/encode "a" state [(assoc-in (first supply) [:square :then] #{:changed})]))
+        (let [asked @calls
+              three (entry/click! options)]
+          (is (= [:missing-pattern "initial" key 0] ((juxt :kind :row :key :moves) three)))
+          (is (= asked @calls))
+          (is (= {"a" state} (saved options))))))))
 
 (deftest a-written-and-fitted-pattern-is-typed-from-disk
   (with-writing writer-reply
@@ -1821,6 +1830,16 @@
             (is (= (:patterns move) (get-in (store/read-store (saved-dir options)) [:patterns "a"])))
             (is (:valid? (read-edn result "run-check.edn")))))))))
 
+(deftest a-fresh-mission-without-a-list-says-so-once
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [words "No list of this mission's conditions was supplied"
+            [one two] [(entry/click! options) (entry/click! options)]]
+        (is (= [:no-list :no-list] (mapv :list-issue [one two])))
+        (says? one words)
+        (is (not (str/includes? (ending-page two) words)))
+        (is (not-any? #(str/includes? (ending-page %) "A pattern was written for the hole") [one two]))))))
+
 (deftest a-return-page-names-each-open-hole-and-cause
   (let [page (ending/page {:kind :returned :mission "a" :saved "a.edn"
                            :reasons [["A" [:operator [:waiting "X"]]]
@@ -1846,6 +1865,8 @@
             (is (= (:after (move-file result 3 "record.edn")) state))
             (is (= (lifecycle/save-return state (:reasons result))
                    (:unsaved (read-edn result "return.edn"))))
+            (says? result ":stale" "another attempt is judged not better than stopping"
+                   "This return is not recorded as saved.")
             (is (:valid? (read-edn result "run-check.edn")))))))))
 
 (deftest a-different-replayed-step-is-refused-before-saving
