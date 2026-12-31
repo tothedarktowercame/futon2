@@ -92,19 +92,21 @@
          sort
          vec)))
 
-(defn- benefit-titles [records]
-  (let [cards (filter #(= "cascade/capability-card" (get-in % [:method :id]))
+(defn- benefit-titles
+  "Group by code, not by subject: two subjects may carry one code."
+  [records]
+  (let [code #(get-in records [(:subject-clusion-id %) :asserted-content :capability/id])
+        cards (filter #(and (= "cascade/capability-card" (get-in % [:method :id])) (code %))
                       (vals records))]
     (reduce-kv
-     (fn [result subject versions]
-       (let [code (get-in records [subject :asserted-content :capability/id])
-             titles (newest-titles versions)]
-         (cond
-           (or (nil? code) (empty? titles)) result
-           (= 1 (count titles)) (assoc-in result [:titles code] (first titles))
-           :else (assoc-in result [:title-conflicts code] titles))))
+     (fn [result code versions]
+       (let [titles (newest-titles versions)]
+         (case (count titles)
+           0 result
+           1 (assoc-in result [:titles code] (first titles))
+           (assoc-in result [:title-conflicts code] titles))))
      {:titles {} :title-conflicts {}}
-     (group-by :subject-clusion-id cards))))
+     (group-by code cards))))
 
 (defn- endpoint [record role]
   (some #(when (= role (:role %)) (get-in % [:target :clusion/id])) (:endpoints record)))

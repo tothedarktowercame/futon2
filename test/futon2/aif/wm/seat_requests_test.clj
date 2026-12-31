@@ -77,7 +77,7 @@
     (doseq [[benefits codes words] [[[:single "R-K9"] ["R-K9"] (str "The benefit it is for: " rk9 "\n")]
                                    [[:set ["B08" "R-K9"]] ["B08" "R-K9"]
                                     (str "The benefit it is for: " b08 "\n" rk9 "\n")]
-                                   [[:single "missing"] [] "The benefit it is for: missing, its wording is not in the store\n"]
+                                   [[:single "missing"] [] "The benefit it is for: missing, the store gives no single wording for it\n"]
                                    [:none [] "The mission names no benefit.\n"]]]
       (let [req (seats/fit-request "a" benefits titles example/text example/reading example/row
                                    catalogue [] "writer")

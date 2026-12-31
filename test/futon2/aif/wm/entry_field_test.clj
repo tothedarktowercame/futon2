@@ -1,6 +1,6 @@
 (ns futon2.aif.wm.entry-field-test
   (:require [clojure.java.io :as io]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.mission-files :as registry]
             [futon2.aif.wm.entry-field :as entry]
             [futon2.aif.wm.host-reads :as host]
@@ -319,6 +319,17 @@
     (let [result (field-with-cards [older conflict rk9 b08])]
       (is (= {"R-K9" other} (:titles result)))
       (is (= {"B08" [full "Other title"]} (:title-conflicts result))))
+    (testing "two subjects with one code and different titles"
+      (let [twin (assoc (first (filter #(= "B08" (get-in % [:asserted-content :capability/id]))
+                                       recorded-capabilities))
+                        :id "twin")
+            card (-> b08 (assoc :id "twin-card" :subject-clusion-id "twin")
+                     (assoc-in [:content :title] "Twin title"))]
+        (with-redefs [recorded-capabilities (conj recorded-capabilities twin)]
+          (doseq [cards [[b08 card rk9] [card b08 rk9]]
+                  :let [result (field-with-cards cards)]]
+            (is (= {"R-K9" other} (:titles result)))
+            (is (= {"B08" [full "Twin title"]} (:title-conflicts result)))))))
     (let [result (field-with-cards [b08 (assoc b08 :id "same-title")])]
       (is (= {"B08" full} (:titles result)))
       (is (= {} (:title-conflicts result))))))

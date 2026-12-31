@@ -27,7 +27,7 @@
          (str/join "\n" (for [code (codes benefits)]
                           (str code ", " (if-let [title (get titles code)]
                                            (str "\"" title "\"")
-                                           "its wording is not in the store"))))
+                                           "the store gives no single wording for it"))))
          "\n")))
 
 (defn- context [{:keys [mission-id benefits titles reading row-id typing]}]
