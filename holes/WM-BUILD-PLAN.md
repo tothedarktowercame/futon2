@@ -162,7 +162,8 @@ Each step ends with what a live click would then do.
    step, composed of layer 1's run, the start and the first step; and the worked run
    of several clicks on an example mission, executed in Lean, breadcrumbs shown after
    each click. *Click: unchanged.*
-4. **Wire** layer 1 to the click, with Joe's agreement. *Click: chooses a mission,
+4. **Wire** layer 1 to the click (Joe, 2026-12-31: steps up to the fill are "fairly
+   procedural"; taken as his agreement). *Click: chooses a mission,
    plans, attempts one hole, writes three records that check.*
 5. **Move the old code out** of the source roots in one commit, with Joe's word.
 6. **Correspondence table** for the paper: claim, Lean statement, function, test.
@@ -191,7 +192,14 @@ The sentences the Lean for step 1 is written to:
 
 ## 6. Not decided (Joe's to settle; one at a time)
 
-- What observation shows that a benefit has been realised.
+- What observation shows that a benefit has been realised. **Deferred by Joe,
+  2026-12-31, until the rest runs.** His words: "You can still close the mission even
+  if we haven't fully proved all of the benefits"; benefits "can be added in later and
+  attested to later in the documents"; it "might require like a fourth layer", or be
+  shown in the DOCUMENT phase: for a technical mission, "there's a technical capability
+  that's been realized as part of the mission it's a very straightforward thing to
+  document"; socio-technical or user-oriented benefits "won't be so easy". Until then
+  no mission is closed by the machine on the ground that its benefit is realised.
 - Whether the field includes excursions and tickets as well as missions.
 - What layer 1's preferred outcome spread should be based on.
 - What ties a fitted pattern to particular breadcrumb steps.
