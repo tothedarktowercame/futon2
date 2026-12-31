@@ -712,7 +712,8 @@
   (let [ask (fn [reading]
               (seats/work-request exercise-id [:single "R-K9"] (:titles work-question)
                                   (:text work-question) reading (saved [exercise-row]) "initial" "worker"))
-        same (ask (assoc exercise-reading :receipt "new" :source {:path "new" :sha256 exercise-hash}))
+        same (ask (-> exercise-reading (assoc :receipt "new") (assoc-in [:source :revision] "new")))
+        moved (ask (assoc exercise-reading :source {:path "new" :sha256 exercise-hash}))
         current (assoc exercise-reading :content-sha256 "new-hash" :source {:path "new" :sha256 "new-hash"})
         worker (ask current)
         work (seats/read-work worker (job "worker" (assoc work-report :text-sha256 "new-hash")))
@@ -724,6 +725,10 @@
     (is (= work-question same))
     (is (= work-judge (seats/work-judge-request same (seats/read-work same (job "worker" work-report)) "judge")))
     (is (not (contains? same :statement-reading)))
+    ;; A file moved with its bytes unchanged is named where it is now.
+    (is (= (str/replace (:prompt work-question) (get-in exercise-reading [:source :path]) "new")
+           (:prompt moved)))
+    (is (not (contains? moved :statement-reading)))
     (doseq [q [worker judge]]
       (is (= current (:reading q)))
       (is (= exercise-reading (:statement-reading q)))

@@ -231,7 +231,11 @@
             history (click/worker-history saved row)
             original (get-in row [:hole :place :reading])
             changed? (not= (:content-sha256 original) (:content-sha256 reading))
-            request (cond-> (assoc (row-context mission-id benefits titles (if changed? reading original) row)
+            ;; The same bytes at another path are the text the statement was
+            ;; accepted on. Send the seat to the file as it is now.
+            moved? (not= (get-in original [:source :path]) (get-in reading [:source :path]))
+            named (if (or changed? moved?) reading original)
+            request (cond-> (assoc (row-context mission-id benefits titles named row)
                                    :kind :work :to seat-id :text text :assumed assumptions :history history)
                       changed? (assoc :statement-reading original))]
         (assoc request :prompt
