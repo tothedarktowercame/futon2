@@ -7,7 +7,9 @@
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu-test :as m]
             [futon2.aif.wm.mission-record-test :as f]
-            [futon2.aif.wm.mission-run-record :as run]))
+            [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.whole-click :as whole]
+            [futon2.aif.wm.whole-click-test :as click]))
 
 ;; SelectionRunRecord.Example.raw, one and two. The supplied slice in the
 ;; theorem has cutoff 1 even when empty. The live reader uses the maximum.
@@ -20,6 +22,7 @@
   (let [result (run/run raw)
         decoded (edn/read-string (pr-str result))]
     (is (= stage (:stage result)))
+    (is (= (= stage :finished) (contains? (:outside-lean-record result) :beliefs)))
     (is (= number (run/stage result)))
     (is (:lean-record? result))
     (is (= result decoded))
@@ -291,3 +294,99 @@
         (is (false? (:reproduced? (run/check raw (dissoc result :reason)))))))
     (is (= [:class-limit 33 32] (:refusal (run/run (many-classes 33)))))
     (is (= [:class-limit 33 32] (:refusal (run/run (dissoc (many-classes 33) :class-limit)))))))
+
+(defn- beliefs [raw]
+  (get-in (run/run raw) [:outside-lean-record :beliefs]))
+
+(defn- uniform [origin members]
+  {:origin origin :belief (zipmap choice/benefit-states (repeat 1/15))
+   :members members :q 3/5})
+
+(defn- pending [members]
+  ;; SelectionMissionReading.pendingQ. Each of the three pending states
+  ;; has mass (1/15 * 3/4) / (7/20). Each other state has mass 1/21.
+  {:origin [:updated 1] :members members :q 5/7
+   :belief (into {} (for [state choice/benefit-states]
+                      [state (if (= :pending (first state)) 1/7 1/21)]))})
+
+(deftest prior-and-ledger-order
+  ;; priorQ and readFor. The submission order of the single-input fixture
+  ;; puts c before a. The ledger puts a first and excludes the other rows.
+  (is (= [{:id "a" :link [:single "x"] :start (uniform :prior ["x"])
+           :end :same :reports [] :supplied-by {:kind :none}}
+          {:id "c" :link [:set ["y" "z"]] :start (uniform :set ["y" "z"])
+           :end :same :reports [] :supplied-by {:kind :none}}]
+         (beliefs one)))
+  (is (= ["a" "c"] (mapv :id (beliefs two)))))
+
+(deftest typing-supplies-one-pending-report
+  ;; WholeClickEvidence.undated, singlePending and Example.observed.
+  (let [raw (whole/feed {"a" click/typed} click/raw)
+        [a b] (beliefs raw)]
+    (is (= {:id "a" :link [:single "x"] :start (uniform :prior ["x"])
+            :end (pending ["x"]) :reports [true] :supplied-by {:kind :typing}} a))
+    (is (= (second (beliefs click/raw)) b))))
+
+(deftest own-record-wins-even-when-it-silences-typing
+  (let [event (first (:records two))
+        with-typing (assoc two :pending #{"c"})
+        history [event (assoc event :at 2 :state :backlog)]
+        quiet (second (beliefs (assoc with-typing :records history)))]
+    (is (= {:id "c" :link [:single "y"] :start (uniform :prior ["y"])
+            :end (pending ["y"]) :reports [true]
+            :supplied-by {:kind :records :records [event]}}
+           (second (beliefs two)) (second (beliefs with-typing))))
+    (is (= [] (:reports quiet)))
+    (is (= :same (:end quiet)))
+    (is (= {:kind :records :records history} (:supplied-by quiet)))))
+
+(deftest set-and-unnamed-readings
+  ;; setPending, WholeClickUnnamed.prior. Preserve the original event
+  ;; with both names, although the decoder sees one projected event.
+  (let [event {:mission "c" :about ["y" "z"] :at 1 :state :started}
+        set-row (second (beliefs (assoc one :records [event])))
+        unnamed (first (beliefs (assoc click/only-b :pending #{"b"})))]
+    (is (= (uniform :set ["y" "z"]) (:start set-row)))
+    (is (= (pending ["y" "z"]) (:end set-row)))
+    (is (= [true] (:reports set-row)))
+    (is (= {:kind :records :records [event]} (:supplied-by set-row)))
+    (is (= {:id "b" :link :none :start (uniform :prior []) :end :same
+            :reports [] :supplied-by {:kind :none}} unnamed))))
+
+(deftest all-candidates-and-every-score
+  (let [raw (assoc click/raw :roster [click/e click/a (assoc click/b :facts [:ready 0 0])])
+        extra (assoc one :pending #{"a" "c"})]
+    (doseq [input [one two extra click/raw click/only-b raw (many-classes 3)]]
+      (let [result (run/run input)
+            rows (get-in result [:outside-lean-record :beliefs])
+            record (:record result)]
+        (is (= (mapv (comp :id :row) (filter #(= :candidate (:status %)) (:account record)))
+               (mapv :id rows)))
+        (doseq [{:keys [pair reading link]} (:alternatives record)]
+          (let [{:keys [start end] :as row} (nth rows (dec (second pair)))
+                final (if (= :same end) start end)]
+            (is (= link (:link row)))
+            (is (= reading [(:origin final) (:q final)]))))))
+    (is (= ["a" "b"] (mapv :id (beliefs raw))))
+    ;; A budget ending still has a finished explanation with no alternatives.
+    (let [short (run/run (assoc one :budget 91))]
+      (is (empty? (get-in short [:record :alternatives])))
+      (is (= (beliefs one) (get-in short [:outside-lean-record :beliefs]))))))
+
+(deftest replay-rejects-edited-belief-and-source
+  (let [raw (assoc one :pending #{"a"})
+        result (run/run raw)
+        path [:outside-lean-record :beliefs 0]]
+    (doseq [[tail value] [[[:start :belief [:pending false :none]] 1/7]
+                          [[:end :belief [:pending false :none]] 1/15]
+                          [[:supplied-by :kind] :records]]]
+      (is (= #{:outside-lean-record}
+             (:failures (run/check raw (assoc-in result (into path tail) value))))))))
+
+(deftest early-endings-have-no-beliefs
+  (doseq [raw [{:refusal [:field :links-unread]} (assoc one :roster [])
+               (assoc one :records conflict) (assoc one :preference [1 0 0 0 0])
+               (many-classes 33)]]
+    (let [result (run/run raw)]
+      (is (not= :finished (:stage result)))
+      (is (not (contains? (:outside-lean-record result) :beliefs))))))
