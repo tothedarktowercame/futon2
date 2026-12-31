@@ -104,5 +104,10 @@
     (is (= #{:stop} (step/actions (assoc-in state [:rows 0 :scope] :set-aside))))
     (is (= #{:stop} (step/actions (assoc-in state [:rows 0 :hole :resolver] {:kind :operator}))))
     (is (= #{:stop} (step/actions (assoc-in state [:rows 0 :hole :typing] {:kind :filled}))))
+    ;; CanWork does not read needs, so a row naming an unfilled row is typeable.
+    (is (= #{:stop [:type-hole "initial"] [:type-hole "second"]}
+           (step/actions (-> state
+                             (update :rows conj (assoc-in (first (:rows state)) [:hole :id] "second"))
+                             (assoc-in [:rows 0 :needs] ["second"])))))
     (is (= #{:stop [:type-hole "initial"] [:type-hole "second"]}
            (step/actions (update state :rows conj (assoc-in (first (:rows state)) [:hole :id] "second")))))))

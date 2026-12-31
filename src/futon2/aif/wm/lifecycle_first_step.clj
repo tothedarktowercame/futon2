@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-first-step
-  "LifecycleFirstStep, provisional pending verification. One trial over
+  "LifecycleFirstStep. One trial over
    the actions of the supplied state, with a separate judged typing step."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-start :as start]))
