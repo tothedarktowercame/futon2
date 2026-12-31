@@ -96,9 +96,11 @@
               :candidates ["d" "c" "e" "a" "b" "f"]
               :sources [["a" pin] ["b" pin] ["c" pin] ["d" pin] ["e" pin] ["f" pin]]})
 
+(defn stated-x [benefit] (= "x" benefit))
+
 (deftest unrealised-benefits
   ;; SelectionBenefitUnrealised.Example.disposed, profilesNow, shape and cost.
-  (let [result (menu/menu pub-six roster s 24)]
+  (let [result (menu/menu pub-six roster stated-x 24)]
     (is (= [{:row a :status [:benefit-realised ["x"]] :remaining []}
             {:row b :status :no-benefit-stated :remaining []}
             {:row c :status :candidate :remaining ["y" "z"]}
@@ -113,7 +115,7 @@
     (is (= 24 (:work result))))
   ;; SelectionBoundedChoice.Bounded.refusesOver.
   ;; SelectionExplanation.Example.refused.
-  (let [refused (menu/menu pub-six roster s 23)]
+  (let [refused (menu/menu pub-six roster stated-x 23)]
     (is (= [:over-budget 24 23] (:refusal refused)))
     (is (= [1 1 0 0 0 2 2] (:counts refused)))
     (is (= ["a" "b" "c" "d" "e" "f"] (mapv (comp :id :row) (:account refused))))
@@ -125,13 +127,40 @@
   (is (= {:row c :status :candidate :remaining ["z"]}
          (menu/entry #(= "y" %) roster [c :candidate]))))
 
+(deftest shared-kind
+  ;; SelectionBenefitUnrealised.Example.sharedKind and remaining_iff.
+  (let [account (:account (menu/dispose pub-six roster s))]
+    (is (= [{:row a :status :candidate :remaining ["x"]}
+            {:row b :status :no-benefit-stated :remaining []}
+            {:row c :status :candidate :remaining ["y" "z"]}
+            {:row d :status :no-benefit-stated :remaining []}
+            {:row delivered-x :status :delivered :remaining ["x"]}
+            {:row f :status :candidate :remaining ["x"]}] account))
+    (is (true? (menu/held? s roster "x")))))
+
+(deftest delivery-preserves-peers
+  ;; SelectionBenefitUnrealised.deliveryPreserves and deliveryKeepsCandidate.
+  (let [peer-set (assoc c :kind [:set ["x" "y"]])
+        waiting (assoc f :needs ["x"])]
+    (doseq [supplier [a (assoc a :link nil :kind [:set ["x" "z"]])]
+            peer [f peer-set]
+            delivered [false true]]
+      (let [rows [(assoc supplier :delivered delivered) peer]
+            status (menu/field-reason s rows peer)]
+        (is (= :candidate (:status (menu/entry s rows [peer status]))))))
+    (doseq [[supplier expected] [[a [:waiting "x"]] [delivered-x :candidate]
+                                 [(assoc delivered-x :link nil :kind [:set ["x" "z"]]) [:waiting "x"]]]]
+      (let [rows [supplier waiting]
+            status (menu/field-reason s rows waiting)]
+        (is (= expected (:status (menu/entry s rows [waiting status]))))))))
+
 (deftest one-disposition-per-id
   ;; SelectionBenefitUnrealised.total, SelectionMissionField.orderFree.
-  (let [result (menu/menu pub-six roster s 24)]
+  (let [result (menu/menu pub-six roster stated-x 24)]
     (is (= 6 (menu/tally (:account result))))
     (is (= ["a" "b" "c" "d" "e" "f"] (mapv (comp :id :row) (:account result))))
     (is (= result (menu/menu (assoc pub-six :candidates ["f" "b" "a" "e" "d" "c"])
-                             [a f b d delivered-x c] s 24)))))
+                             [a f b d delivered-x c] stated-x 24)))))
 
 (deftest per-candidate-reading
   ;; SelectionCandidateReading.Example.candidates, distinct, shape, compiled, costs.
