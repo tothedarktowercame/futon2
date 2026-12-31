@@ -215,6 +215,12 @@
 (defn- earlier-results [before]
   (remove #(= :conditions (first %)) (:trail before)))
 
+;; Display only. The saved list keeps the file's words with their markers.
+(defn- one-line [words]
+  (-> words
+      (str/replace #"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?" "")
+      (str/replace #"\s*\R\s*" " ")))
+
 (defn- list-text [{:keys [lister judge conditions]}]
   (let [open (remove :ticked conditions)
         n (count open)
@@ -225,7 +231,7 @@
          (when (pos? marked)
            (str " The file marks " marked " as done; nobody has checked that."))
          (apply str (map-indexed (fn [i {:keys [words]}]
-                                   (str "\n" (inc i) ". " (str/replace words #"\r\n|\r|\n" " ")))
+                                   (str "\n" (inc i) ". " (one-line words)))
                                  open)))))
 
 (def ^:private list-reasons

@@ -1676,4 +1676,8 @@
         (is (not (str/includes? page "Chosen again")))
         (is (not (str/includes? page "Earlier clicks")))
         (is (not (str/includes? page "starts from a list")))
-        (is (str/includes? (ending/page (assoc ending :list-issue nil) changed []) "1. One brief line."))))))
+        (is (str/includes? (ending/page (assoc ending :list-issue nil) changed []) "1. One brief line."))
+        (doseq [words ["- [ ] One\n  brief line." "2. One\n   brief line." "* One brief line."]]
+          (is (str/includes? (ending/page (assoc ending :list-issue nil)
+                                          (assoc-in changed [:trail 0 1 :conditions 0 :words] words) [])
+                             "\n1. One brief line.\n")))))))
