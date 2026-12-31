@@ -447,16 +447,29 @@
                   ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n"
                   ":receipt the path of your note, a string")))))
 
+(defn- wanted-text [mission-id wanted]
+  (str "What this hole has to deliver:\n"
+       (str/join "\n"
+                 (map-indexed (fn [n fact]
+                                (str (inc n) ". "
+                                     (if (= mission-id fact)
+                                       "the whole of this mission, as its file states it"
+                                       (pr-str fact))))
+                              wanted))
+       "\n\n"))
+
 (defn adequacy-request
   "Ask only about the statement of an accepted fit. The fit judge may answer,
-   but the fitter may not. Lean specifies the judgment,
-   not how the question reaches a seat."
-  [mission-id benefits titles text row catalogue fitted statement seat-id]
+   but the fitter may not. LifecycleClick.VerdictOn.typing at 011bd50417
+   carries the judge's verdict and omissions. Lean does not specify how
+   the question reaches a seat."
+  [mission-id benefits titles text row wanted catalogue fitted statement seat-id]
   (let [{:keys [pattern reading square cite fitter row-id]} fitted
         entry (some #(when (= pattern [(:id %) (:hash %)]) %) (:patterns catalogue))]
     (cond
       (= seat-id fitter) {:refusal :same-seat}
       (not (written? statement)) {:refusal :blank-statement}
+      (not (and (set? wanted) (seq wanted))) {:refusal :no-wanted-facts}
       (not= row-id (get-in row [:hole :id])) {:refusal :wrong-row}
       (or (not (string? text))
           (not= (:content-sha256 reading) (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8))))
@@ -464,7 +477,8 @@
       (nil? entry) {:refusal :unknown-pattern}
       :else
       (let [request (assoc (row-context mission-id benefits titles reading row)
-                           :kind :adequacy :to seat-id :pattern pattern :statement statement)]
+                           :kind :adequacy :to seat-id :pattern pattern :statement statement
+                           :wanted (vec (sort-by pr-str wanted)))]
         (assoc request :prompt
                (str (context request)
                     "Read only. Change nothing except one new note of your own under "
@@ -472,26 +486,36 @@
                     "Take the pattern as fitting this mission. The only question is whether "
                     "the statement is adequate. Judge it against the mission's text.\n\n"
                     (statement-proposal entry square text cite statement)
-                    "\n" adequacy-question
+                    "\n" (wanted-text mission-id (:wanted request))
+                    adequacy-question
+                    "Which of the numbered things would still be missing if work did exactly "
+                    "what this statement says? Compare the statement with each one. "
+                    "Answer this whatever your verdict.\n\n"
                     collected
                     "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
                     ":text-sha256 the hash of the bytes you read, a string\n"
                     ":adequacy :adequate or :inadequate\n"
+                    ":leaves-out a vector of the numbers of those things; [] if none\n"
                     ":receipt the path of your note, a string"))))))
 
 (defn read-adequacy
-  "Read the two cases of TypingVerdict and the judge's receipt. Return the
-   pieces only."
+  "Keep the judge's verdict and resolve its numbered omissions against the
+   request. LifecycleClick.typingRead handles any disagreement later."
   [request reply]
   (let [response (read-reply request reply)
         {:keys [report refusal exchange] :as checked}
-        (checked-report request response #{:text-sha256 :adequacy :receipt})
-        {:keys [adequacy receipt]} report]
+        (checked-report request response #{:text-sha256 :adequacy :receipt :leaves-out})
+        {:keys [adequacy receipt leaves-out]} report
+        wanted (:wanted request)]
     (cond
       refusal checked
       (not (#{:adequate :inadequate} adequacy)) (assoc checked :refusal :invalid-adequacy)
       (not (written? receipt)) (assoc checked :refusal :blank-receipt)
+      (not (and (vector? leaves-out)
+                (every? #(and (integer? %) (<= 1 % (count wanted))) leaves-out)))
+      (assoc checked :refusal :invalid-leaves-out)
       :else {:kind :adequacy-judgment :adequacy adequacy :receipt receipt
+             :omitted (into #{} (map #(nth wanted (dec %))) leaves-out)
              :judge (:agent-id exchange) :exchange exchange})))
 
 (defn read-fit-judgment

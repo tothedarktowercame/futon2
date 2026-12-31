@@ -501,10 +501,10 @@
 (defn- ask-adequacy [seat]
   (let [[fitted statement] (accepted-statement)]
     (seats/adequacy-request "a" [:single "Jobs"] {"Jobs" "Jobs run on time"}
-                            example/text example/row catalogue fitted statement seat)))
+                            example/text example/row #{"a"} catalogue fitted statement seat)))
 
 (def ^:private adequacy-report
-  {:text-sha256 text-hash :adequacy :inadequate :receipt example/receipt})
+  {:text-sha256 text-hash :adequacy :inadequate :receipt example/receipt :leaves-out []})
 
 (deftest standalone-adequacy-question
   (let [question (ask-adequacy "reader")
@@ -544,3 +544,76 @@
                           [:missing-key (:result (job "reader" (dissoc adequacy-report :adequacy)))]
                           [:missing-key (:result (job "reader" (dissoc adequacy-report :text-sha256)))]]]
       (is (= reason (:refusal (seats/read-adequacy question (assoc reply :result bad))))))))
+
+;; OmissionExample.startTwo and narrowTyping, 011bd50417. The theorem
+;; takes an arbitrary statement q. The catalogue prose here is a fixture.
+(def ^:private passage "Name required.")
+(def ^:private passage-hash (host/sha256 (.getBytes ^String passage StandardCharsets/UTF_8)))
+(def ^:private two-facts
+  (let [reading (assoc example/reading :content-sha256 passage-hash
+                       :source {:path "a" :sha256 passage-hash})
+        row (assoc-in example/row [:hole :place :reading] reading)
+        fitted {:pattern ["name" "name-v1"] :reading reading :row-id "initial"
+                :square {:if #{} :however #{true} :because #{} :then #{true}}
+                :cite {true {:start-byte 0 :end-byte 14}}
+                :fitter "author" :judge "judge" :joint {:tension true :ground true :result true}}
+        library {:patterns [{:id "name" :hash "name-v1" :if "A name is needed."
+                             :however passage :because "The name is required."
+                             :then "Show that the name is present."}]}]
+    (seats/adequacy-request "a" [:single "x"] {"x" "Both facts"} passage row
+                            #{true false} library fitted "Show true." "reader")))
+
+(defn- judge-statement [question verdict numbers]
+  (let [report {:text-sha256 (get-in question [:reading :content-sha256])
+                :adequacy verdict :receipt example/receipt :leaves-out numbers}]
+    (seats/read-adequacy question (job "reader" report))))
+
+(deftest narrow-typing-keeps-what-the-judge-said-and-omitted
+  (let [prompt (:prompt two-facts)]
+    (is (= [false true] (:wanted two-facts)))
+    (is (str/includes? prompt "Proposed statement: Show true.\n\nWhat this hole has to deliver:\n1. false\n2. true\n\nIs the statement adequate?"))
+    (is (str/includes? prompt "Which of the numbered things would still be missing if work did exactly what this statement says? Compare the statement with each one. Answer this whatever your verdict."))
+    (is (str/includes? prompt ":leaves-out a vector of the numbers of those things; [] if none"))
+    (doseq [[verdict numbers omitted] [[:inadequate [1] #{false}]
+                                       [:adequate [1] #{false}]
+                                       [:inadequate [] #{}]
+                                       [:adequate [] #{}]
+                                       [:inadequate [2 1] #{true false}]
+                                       [:adequate [2 2] #{true}]]]
+      (let [result (judge-statement two-facts verdict numbers)]
+        (is (= [:adequacy-judgment verdict omitted] ((juxt :kind :adequacy :omitted) result)))
+        (is (= [false true] (get-in result [:exchange :request :wanted])))))))
+
+(deftest invalid-omission-numbers-keep-the-report-and-exchange
+  (doseq [numbers [[0] [3] [1 3] ["1"] [nil] [1/2] [999999999999999999999N] nil '(1) #{1}]]
+    (let [result (judge-statement two-facts :adequate numbers)]
+      (is (= :invalid-leaves-out (:refusal result)))
+      (is (= numbers (get-in result [:report :leaves-out])))
+      (is (= two-facts (get-in result [:exchange :request])))
+      (is (= "job-reader" (get-in result [:exchange :job-id])))))
+  (let [report (dissoc adequacy-report :leaves-out)
+        reply (job "reader" report)
+        result (seats/read-adequacy (ask-adequacy "reader") reply)]
+    (is (= [:missing-key :leaves-out] ((juxt :refusal :key) result)))
+    (is (= report (:report result)))
+    (is (= (:result reply) (get-in result [:exchange :reply])))))
+
+(deftest wanted-facts-have-stable-numbers-and-keep-their-types
+  (let [[fitted statement] (accepted-statement)
+        ask (fn [wanted]
+              (seats/adequacy-request "a" [:single "Jobs"] {} example/text example/row
+                                      wanted catalogue fitted statement "reader"))
+        words "象\nline two"
+        facts [words 17 :ready]
+        forward (into #{} facts)
+        reverse-order (into (sorted-set-by #(compare (pr-str %2) (pr-str %1))) facts)
+        question (ask reverse-order)]
+    (is (= (ask forward) question))
+    (is (= facts (:wanted question)))
+    (is (str/includes? (:prompt question) (str "1. " (pr-str words) "\n2. 17\n3. :ready")))
+    (is (= forward (:omitted (judge-statement question :inadequate [3 1 2]))))
+    (is (= #{words :ready} (:omitted (judge-statement question :adequate [3 1]))))
+    (is (str/includes? (:prompt (ask #{"a" "a detail"}))
+                       "1. \"a detail\"\n2. the whole of this mission, as its file states it"))
+    (doseq [bad [#{} nil ["a"] "a"]]
+      (is (= {:refusal :no-wanted-facts} (ask bad))))))
