@@ -12,6 +12,23 @@ vocabulary settled 2026-12-27, the six sentences of 2026-12-28) and his rulings 
 is kept and who writes it. A word that could mean several things ("reading", "state",
 "record" without saying of what) is not used on its own.
 
+## 0. One specification (Joe, 2026-12-31)
+
+"stop creating spurious plans that rebuild things that we can't use and start thinking
+about this in a straightforward way we need one specification that's clear and that
+works end to end and we need it today"; "one unified plan that uses the work we've
+already done that we meticulously created following the active inference scheme in
+triplicate, across three layers".
+
+So: the three layers already stated in Lean are the specification. Each is the same
+active inference run: it is handed a starting belief and a preference, it scores its
+policies by G, chooses, acts, observes, updates, and hands one estimate back up.
+Layer 1 chooses a mission from the field. Layer 2 plans within the mission. Layer 3
+acts on a hole. What is added is only what joins them end to end: the start of a
+mission, splitting, and the rule that ends the search. Nothing is built beside the
+three layers. The one-hole click written earlier today (sections 5a, items A2 to A5)
+is kept only as far as the join uses it; section 5c says where it went wrong.
+
 ## 1. What one click does
 
 1. **Layer 1 chooses a mission** from the live field of mission files, and explains
