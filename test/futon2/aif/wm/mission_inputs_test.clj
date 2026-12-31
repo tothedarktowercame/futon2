@@ -21,8 +21,8 @@
 
 (deftest dispositions
   ;; SelectionMissionField.reason, SelectionBenefitRequired.revise and
-  ;; SelectionBenefitUnrealised.dispose. The supplied delivery fixture retires h;
-  ;; live assembly supplies no delivery evidence.
+  ;; SelectionBenefitUnrealised.dispose and deliveryKeepsCandidate.
+  ;; Delivery supplies a need but does not state the benefit.
   (let [field {:status :ok
                :entries [(entry-row "a") (entry-row "b") (entry-row "c")
                          (assoc (entry-row "d") :tag :closed)
@@ -37,12 +37,12 @@
     (is (every? (comp false? :delivered) roster))
     (is (= ["a" "b" "c" "d" "e" "f" "g" "h"] (:candidates pub)))
     (is (= [:candidate :candidate :delivered :out-of-scope :unpinned
-            [:waiting "absent"] :no-benefit-stated [:benefit-realised ["x"]]]
+            [:waiting "absent"] :no-benefit-stated :candidate]
            (mapv :status account)))
-    (is (= [2 1 1 1 1 1 1] (menu/counts account)))
+    (is (= [3 1 1 1 1 1 0] (menu/counts account)))
     (is (= [:set ["x" "z"]] (:kind (second roster))))
     (is (nil? (:link (second roster))))
-    (is (= ["z"] (:remaining (second account))))
+    (is (= ["x" "z"] (:remaining (second account))))
     (is (nil? (:facts (second roster))))
     (is (= [:undetermined 0 0] (:giraffe (menu/facts (menu/intake account) 2))))
     (is (nil? (:pin (nth roster 4))))

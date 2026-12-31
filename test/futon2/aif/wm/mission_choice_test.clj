@@ -46,7 +46,7 @@
   (is (= {:refusal [:over-budget 42 41]}
          (choice/bounded-run (menu/menu fixture/pub fixture/rs fixture/s 41) {})))
   ;; SelectionBoundedChoice.Example.at24, SelectionBenefitUnrealised.Example.scoreNow.
-  (let [m (menu/menu fixture/pub-six fixture/roster fixture/s 24)
+  (let [m (menu/menu fixture/pub-six fixture/roster fixture/stated-x 24)
         result (scored (choice/bounded-run m inputs))
         row (first (:rows result))]
     (is (= [24 24] (:receipt result)))

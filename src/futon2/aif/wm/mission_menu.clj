@@ -97,9 +97,10 @@
         :set value))))
 
 (defn unrealised-members
-  "SelectionBenefitUnrealised.unrealisedMembers in link order."
-  [stated rows kind]
-  (filterv #(not (held? stated rows %)) (benefit-names kind)))
+  "SelectionBenefitUnrealised.unrealisedMembers and remaining_iff. Only
+   the register removes names. Delivered links can still release needs."
+  [stated _rows kind]
+  (filterv #(not (stated %)) (benefit-names kind)))
 
 (defn entry
   "SelectionBenefitUnrealised.entry and reason, given the revised disposition."

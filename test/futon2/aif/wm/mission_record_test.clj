@@ -15,7 +15,7 @@
    :preference [11/23 7/23 1/23 1/23 3/23]})
 
 (def second-input
-  (assoc first-input :pub fixture/pub-six :roster fixture/roster :budget 24))
+  (assoc first-input :pub fixture/pub-six :roster fixture/roster :stated fixture/stated-x :budget 24))
 
 (def first-account
   [{:row fixture/a :status :candidate :remaining ["x"]}

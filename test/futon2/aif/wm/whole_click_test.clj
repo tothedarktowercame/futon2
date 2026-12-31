@@ -167,7 +167,7 @@
             record (:record selection)]
         (is (= {:kind :no-mission :run (run/run empty-raw)} (:record result)))
         (is (= :finished (:stage selection)))
-        (is (= [{:row finished-a :status :delivered :remaining []}
+        (is (= [{:row finished-a :status :delivered :remaining ["x"]}
                 {:row b :status :no-benefit-stated :remaining []}
                 {:row e :status :delivered :remaining []}] (:account record)))
         (is (= [0 2 0 0 0 1 0] (:counts record)))
@@ -218,6 +218,60 @@
     (is (= {:valid? true :failures #{}} (whole/check next-input v1 three)))
     (is (= raw4 (:raw next-input)))
     (is (= {"a" filled} (:saved next-input)))))
+
+(def f (assoc a :id "f" :rank 3))
+(def raw-peer (-> raw
+                  (assoc-in [:pub :candidates] ["f" "e" "a" "b"])
+                  (assoc-in [:pub :sources] [["f" pin] ["a" pin] ["b" pin] ["e" pin]])
+                  (assoc :roster [f e a b])))
+
+(deftest fresh-peer
+  ;; WholeClickDelivered.Example.rawPeer, peersBefore, peersAfter,
+  ;; pairPeer, costPeer, selectedPeer and freshPeer.
+  (let [i (assoc input :raw raw-peer)
+        before [{:row a :status :candidate :remaining ["x"]}
+                {:row b :status :no-benefit-stated :remaining []}
+                {:row e :status :delivered :remaining []}
+                {:row f :status :candidate :remaining ["x"]}]
+        after [{:row finished-a :status :delivered :remaining ["x"]}
+               {:row b :status :no-benefit-stated :remaining []}
+               {:row e :status :delivered :remaining []}
+               {:row f :status :candidate :remaining ["x"]}]
+        one (whole/click input v1)
+        two (whole/click (assoc input :saved (:store one)) v2)
+        next-input (assoc i :saved (:store two))
+        fed (:raw (whole/ready next-input))]
+    (is (= before (:account (run/dispose raw-peer))))
+    (is (= {"a" filled} (:store two)))
+    (is (= [f e finished-a b] (:roster fed)))
+    (is (= after (:account (run/dispose fed))))
+    (doseq [v [v1 v2 :nothing]]
+      (let [result (whole/click next-input v)
+            selection (get-in result [:record :run])
+            record (:record selection)]
+        (is (= after (:account record)))
+        (is (= [1 2 0 0 0 1 0] (:counts record)))
+        (is (= [[0 1]] (mapv :pair (:alternatives record))))
+        (is (= [39 39] (get-in record [:outcome :receipt])))
+        (is (= 1 (run/selected selection)))
+        (is (= [:work "f" [:type-hole "initial"]] (whole/kind (:record result))))
+        (is (= [] (get-in result [:record :before :trail])))
+        (is (= filled (get-in result [:store "a"])))
+        (is (:valid? (whole/check next-input v result)))))))
+
+(deftest rejects-retired-peer
+  ;; WholeClickDelivered.Example.peersAfter and SelectionRunRecord.Valid.
+  ;; The old account retired f by a's delivery despite the empty register.
+  (let [fed (whole/feed {"a" filled} raw-peer)
+        result (run/run fed)
+        old-account [{:row finished-a :status :delivered :remaining []}
+                     {:row b :status :no-benefit-stated :remaining []}
+                     {:row e :status :delivered :remaining []}
+                     {:row f :status [:benefit-realised ["x"]] :remaining []}]
+        stale (assoc-in result [:record :account] old-account)
+        checked (run/check fed stale)]
+    (is (false? (:valid? checked)))
+    (is (contains? (:record-failures checked) :account))))
 
 (deftest delivered-never-chosen
   ;; delivered_never_chosen. A report on x gives a the best score before
