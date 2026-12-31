@@ -1,13 +1,24 @@
 (ns futon2.aif.wm.lifecycle-click
-  "LifecycleClick. Saved carries a mission and its ordered trail as EDN.
-   The click has one fact. IF, HOWEVER and BECAUSE therefore cannot cite
-   different passages. Typing goes only through LifecycleFirstFit.write."
+  "LifecycleClick.SavedOn carries a mission and its ordered trail as EDN.
+   A click can use several facts with separate citations. Typing goes
+   only through LifecycleFirstFit.write."
   (:refer-clojure :exclude [apply update])
-  (:require [futon2.aif.generic.belief :as belief]
+  (:require [clojure.set :as set]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
+
+(defn fresh
+  "LifecycleClick.fresh and freshGoal. The caller supplies the particular
+   fact owed by the sole starting row."
+  [input fact]
+  (let [mission (start/start input)]
+    (if (:refusal mission)
+      mission
+      (let [id (get-in mission [:rows 0 :hole :id])]
+        {:mission (assoc mission :want-of {id #{fact}}) :trail []}))))
 
 (defn resume
   "LifecycleClick.Saved and resume. Preserve the saved pair, reporting
@@ -27,13 +38,18 @@
   (every? filled? (filter #(= :in-scope (:scope %)) (get-in saved [:mission :rows]))))
 
 (defn finish
-  "LifecycleClick.finish and agrees. Credit the Unit goal only when all
-   in-scope rows owing it have been filled."
-  [{:keys [mission]}]
-  (let [owing (filter #(and (= :in-scope (:scope %))
-                            (contains? (get-in mission [:want-of (get-in % [:hole :id])]) :unit))
-                      (:rows mission))]
-    (if (every? filled? owing) #{:unit} #{})))
+  "LifecycleClick.finish and agrees. Use the union of the goals as V.
+   A fact is credited only if every in-scope row owing it is filled.
+   Enlarging V adds only facts no row owes, which cannot change report.
+   With nonempty in-scope goals, every unfilled row withholds a fact,
+   so report on finish agrees with delivered."
+  [{{:keys [rows want-of]} :mission}]
+  (let [all (reduce set/union #{} (vals want-of))]
+    (reduce (fn [credited row]
+              (if (and (= :in-scope (:scope row)) (not (filled? row)))
+                (set/difference credited (get want-of (get-in row [:hole :id]) #{}))
+                credited))
+            all rows)))
 
 (defn can-fill?
   "LifecycleClick.canFill. An absent scalar takes the default prior."
@@ -87,7 +103,7 @@
     (belief/rollout-state model [index] 1)))
 
 (defn trial
-  "LifecycleClick.trial and directG. Each action installs its own forecast
+  "LifecycleClick.trial, sameTrial and directG. Each action installs its own forecast
    from every source state. The shared initial belief is the base prior."
   [saved]
   (let [offered (actions saved)
@@ -214,7 +230,7 @@
       (or result (update-in saved [:trail] conj [:rejected action verdict])))))
 
 (defn click
-  "LifecycleClick.click, clickPattern and click_total. The decision only sees Saved."
+  "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision only sees Saved."
   [saved verdict]
   (if-not (verdict? verdict)
     {:error :invalid-verdict :saved saved}

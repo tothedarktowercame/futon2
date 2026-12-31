@@ -89,11 +89,14 @@
         (is (< (double (- (:hi shifted) (:lo shifted))) 1e-9))))))
 
 (deftest good-and-masked
-  ;; LifecycleFirstFit.good, allowable and handAllowed. The two entries
-  ;; for initial are separately eligible but cannot be built together.
-  (let [eligible (get (choice/model input) :eligibility)]
-    (is (choice/good? fixture/catalogue eligible #{0 2} #{}))
-    (is (false? (choice/good? fixture/catalogue eligible #{0 1} #{}))))
+  ;; LifecycleFirstFit.good, noPair, allowable and handAllowed. Indices
+  ;; 0 and 2 have different rows but the same THEN. Indices 0 and 1
+  ;; have the same row. Partial overlap alone is permitted.
+  (let [eligible (get (choice/model input) :eligibility)
+        overlap (assoc-in fixture/catalogue [2 :square :then] #{1 2})]
+    (is (false? (choice/good? fixture/catalogue eligible #{0 2} #{})))
+    (is (false? (choice/good? fixture/catalogue eligible #{0 1} #{})))
+    (is (choice/good? overlap eligible #{0 2} #{})))
   (doseq [case [(assoc single :mission fixture/typed-two)
                 (assoc single :trail [fixture/refused])]]
     (let [result (choice/choose case)]

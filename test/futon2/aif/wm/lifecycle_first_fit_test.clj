@@ -100,6 +100,29 @@
     (is (= #{:reading} (:failed (fit/eligibility updated text [] pattern))))))
 
 (deftest distinct-goals
+  ;; DistinctGoals, EligibleIndex.distinct, keepsGoals and secondBlocked.
+  (is (fit/distinct-goals? two))
+  (is (fit/distinct-goals? typed-two))
+  (is (fit/distinct-goals? (assoc two :rows [row row other])))
+  (is (false? (fit/distinct-goals? (assoc two :rows [row (assoc row :belief 1/3)]))))
+  (is (false? (fit/distinct-goals? (assoc two :want-of {}))))
+  (is (= {:row other :failed #{:distinct}}
+         (fit/eligibility typed-two text [accepted] second-pattern)))
+  (is (= {:mission typed-two :failed #{:distinct} :breadcrumbs []}
+         (fit/write typed-two [accepted] (assoc-in (verdict :adequate) [1 :fit] second-pattern))))
+  (let [same-goal (assoc-in two [:want-of "other"] #{2})
+        aside (assoc-in same-goal [:rows 1 :scope] :set-aside)
+        overlap (assoc-in two [:want-of "other"] #{1 2})]
+    (is (= #{:distinct} (:failed (fit/eligibility same-goal text [] pattern))))
+    (is (= #{} (:failed (fit/eligibility aside text [] pattern))))
+    (is (= #{} (:failed (fit/eligibility overlap text [] pattern))))
+    (is (= #{} (:failed (fit/eligibility mission text [] pattern))))
+    (is (fit/distinct-goals? (assoc-in aside [:want-of "initial"] #{2})))
+    (is (= #{:outstanding :distinct}
+           (:failed (fit/eligibility (update two :want-of dissoc "other") text []
+                                     (assoc-in pattern [:square :then] #{})))))))
+
+(deftest outstanding-goals
   ;; premature, CitedFit, EligibleIndex.outstanding and contextOf. The two
   ;; outstanding tests can fail separately. A filled row contributes its
   ;; own goal, even if it is now set aside.
@@ -124,7 +147,7 @@
                            [(assoc-in pattern [:joint :tension] false) :tension]
                            [(assoc-in pattern [:joint :ground] false) :ground]
                            [(assoc-in pattern [:joint :result] false) :result]
-                           [(assoc pattern :row-id "missing") :listed]]]
+                           [(-> pattern (assoc :row-id "missing") (assoc-in [:square :then] #{3})) :listed]]]
     (is (= #{failure} (:failed (fit/eligibility mission text [] entry)))))
   (doseq [[r expected] [[(assoc row :scope :set-aside) #{:in-scope :work}]
                         [(assoc-in row [:hole :resolver] {:kind :operator}) #{:work}]
