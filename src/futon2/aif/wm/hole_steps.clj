@@ -149,7 +149,7 @@
     (= :returned kind) "The mission comes back to you. The reasons are on the layer 2 page."
     (= :held-already kind) "The mission is done."
     (and (vector? action) (= :write-pattern (first action)))
-    (str "The click will now " (plan/action-text action) ".")
+    (str "The next move is to " (plan/action-text action) ".")
     :else "What follows stopping is not in the record."))
 
 (defn- choice-step [{:keys [kind action decision] :as result} {:keys [beta0 beta]}]
@@ -183,9 +183,9 @@
         [(cond
            (= :returned kind) "There is no new result. No seat is asked."
            (and (vector? action) (= :write-pattern (first action)))
-           "No work was tried. The writer’s answer comes after this page."
+           "No work was tried. Nothing is learned before a writer answers."
            (and (vector? action) (= :attempt-fill (first action)))
-           "The seat’s result comes after this page and will update the saved chance that the work succeeds."
+           "Nothing has been learned from this choice yet. The seat’s result will update the saved chance that the work succeeds."
            :else "What happens next is not in the record.")] nil))
 
 (defn- trial-steps [{:keys [decision refusal] :as result}]

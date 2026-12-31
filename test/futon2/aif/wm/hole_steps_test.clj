@@ -118,7 +118,7 @@
         result (decide writing)]
     (is (= [:write-pattern "initial"] (:action result)))
     (is (str/includes? (text result :choice) "The trial chose to stop."))
-    (is (str/includes? (text result :choice) "The click will now write a pattern for “initial”."))
+    (is (str/includes? (text result :choice) "The next move is to write a pattern for “initial”."))
     (is (= [] (steps/steps (decide ex/fresh))))
     (is (= [] (steps/steps (decide ex/fitted))))
     (is (= [] (steps/steps (decide (:saved (click/click ex/view ex/typed ex/passing))))))

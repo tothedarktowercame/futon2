@@ -304,7 +304,7 @@
                    {:step (:step record)}
                    [(if (= kind :returned)
                       "Nothing has been learned from this choice. No seat is asked."
-                      "Nothing has been learned from this choice yet. A seat’s answer comes after this page.")] nil)]
+                      "Nothing has been learned from this choice yet. Only a seat’s answer can change what the mission has saved.")] nil)]
       (= kind :returned) (conj (return-step reasons)))))
 
 (defn- ending-step [{:keys [kind row key refusal]}]
