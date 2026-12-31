@@ -160,6 +160,7 @@
     :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
+    :conditions []
     (:none-fits :written :fitted) [(:row entry)]
     :rejected
     (let [action (when (vector? entry) [(second entry)])

@@ -1,6 +1,6 @@
 (ns futon2.aif.wm.whole-click
   "WholeClick.ClickInputOn. The input supplies Raw, a mission reading and
-   a starting fact per id, and a map of saved missions. Replies enter only
+   a starting fact and optional judged list per id, and saved missions. Replies enter only
    after each decision. An unnamed mission starts by fitting its initial hole.
    Until there is a separate rule for
    recording a benefit name, it stays unnamed even after an accepted typing."
@@ -57,33 +57,50 @@
 (defn- outside [reason]
   {:kind :outside-lean :lean-record? false :reason reason})
 
+(defn start-issue
+  "WholeClick.startIssue. A saved mission takes precedence over the list.
+   Only a fresh start compares the list against this click's reading."
+  [{:keys [conditions saved text]} id]
+  (let [judged (when conditions (conditions id))]
+    (cond
+      (nil? judged) :no-list
+      (get saved id) :already-saved
+      :else (lifecycle/list-issue judged (:content-sha256 (text id))))))
+
 (defn row-to-start
   "WholeClick.decide's row checks in Failure order, then LifecycleStart.fromRow
    and LifecycleClick.resumeOn. A missing target is handled before reading text."
-  [{:keys [id pin kind]} text store fact]
-  (cond
-    (= [:set []] kind) {:kind :error :why [:empty-set id]}
-    (nil? pin) {:kind :error :why [:missing-pin id]}
-    (:refusal text) (outside (:refusal text))
-    (or (not= pin (:source text)) (not= (:sha256 pin) (:content-sha256 text)))
-    {:kind :error :why [:stale-reading id]}
-    :else
-    (let [input (start/start-input id text kind)
-          {:keys [saved refusal]} (lifecycle/resume input fact (get store id))]
-      (cond
-        refusal (outside refusal)
-        (not= id (get-in saved [:mission :entry :id])) {:kind :error :why [:wrong-saved-id id]}
-        :else {:kind :work :start input :before saved}))))
+  ([row text store fact] (row-to-start row text store fact nil))
+  ([{:keys [id pin kind]} text store fact judged]
+   (cond
+     (= [:set []] kind) {:kind :error :why [:empty-set id]}
+     (nil? pin) {:kind :error :why [:missing-pin id]}
+     (:refusal text) (outside (:refusal text))
+     (or (not= pin (:source text)) (not= (:sha256 pin) (:content-sha256 text)))
+     {:kind :error :why [:stale-reading id]}
+     :else
+     (let [input (start/start-input id text kind)
+           {:keys [saved refusal]} (lifecycle/resume input fact (get store id) judged)]
+       (cond
+         refusal (outside refusal)
+         (not= id (get-in saved [:mission :entry :id])) {:kind :error :why [:wrong-saved-id id]}
+         :else {:kind :work :start input :before saved})))))
 
 (defn decision-for-target
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
    request a reading. Only its own starting fact is read, and only when it
    has no saved state. Keep the local trial beside its chosen action."
-  [{:keys [text view saved fact] :as input} result target]
+  [{:keys [text view saved fact conditions] :as input} result target]
   (if-let [row (lookup input target)]
     (let [id (:id row)
-          handoff (row-to-start row (text id) saved (when (and (ifn? fact) (not (get saved id)))
-                                                        (fact id)))]
+          reading (text id)
+          fresh? (nil? (get saved id))
+          judged (when (and fresh? conditions) (conditions id))
+          starting-fact (when (and fresh? (ifn? fact)
+                                   (or (nil? judged)
+                                       (lifecycle/list-issue judged (:content-sha256 reading))))
+                          (fact id))
+          handoff (row-to-start row reading saved starting-fact judged)]
       (if (= :work (:kind handoff))
         (let [current (view (:id row))]
           (cond
@@ -140,7 +157,8 @@
        :view (lifecycle/next view saved action verdict)})))
 
 (defn drive
-  "WholeClick.drive. Supply a first decision only when decide already made
+  "WholeClick.drive. A standalone trace has :list-issue :no-list.
+   Supply a first decision only when decide already made
    it. At the boundary, delivery takes precedence over reaching the length.
    A stop has a certificate but consumes neither a reply nor a move."
   ([reply n saved view]
@@ -148,7 +166,7 @@
   ([reply n saved view first-decision]
    (when-not (and (nat-int? n) (fn? reply))
      (throw (ex-info "Expected a natural length and a reply function" {:length n})))
-   (loop [trace {:moves [] :decisions [] :last saved :view view}
+   (loop [trace {:moves [] :decisions [] :last saved :view view :list-issue :no-list}
           initial first-decision]
      (let [{:keys [last view moves]} trace]
        (cond
@@ -201,7 +219,14 @@
   "WholeClick.click. Select once and carry the selected mission to its ending."
   ([input reply] (click input reply (:value planned-length)))
   ([input reply n]
-   (let [record (complete (decide input) reply n)]
+   (let [;; Decide and report the issue from the same reading and list.
+         input (cond-> input
+                 (:conditions input) (update :conditions memoize)
+                 (:conditions input) (update :text memoize))
+         record (complete (decide input) reply n)
+         record (if (:trace record)
+                  (assoc-in record [:trace :list-issue] (start-issue input (:id record)))
+                  record)]
      {:record record :store (store-at (:saved input) record n)})))
 
 (defn store'
@@ -242,10 +267,12 @@
 
 (defn check-trace
   "Check a standalone drive against its original state, view and length."
-  [n saved view trace]
-  (let [expected (drive (recorded-replies (map :verdict (:moves trace))) n saved view)
-        failures (trace-failures expected trace)]
-    {:valid? (empty? failures) :failures failures}))
+  ([n saved view trace] (check-trace n saved view trace :no-list))
+  ([n saved view trace expected-issue]
+   (let [expected (assoc (drive (recorded-replies (map :verdict (:moves trace))) n saved view)
+                         :list-issue expected-issue)
+         failures (trace-failures expected trace)]
+     {:valid? (empty? failures) :failures failures})))
 
 (defn check
   "Replay the stored verdicts against the original input and expected length.
