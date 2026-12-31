@@ -853,6 +853,17 @@
     (is (str/includes? page (str "the judge of the fit was not named, or was the seat that proposed it.\nThe judge's reason: " words)))
     (is (= 3 (count (re-seq #"The judge's reason: " page))))))
 
+(deftest a-denial-by-an-invalid-judge-counts-for-nothing-on-the-page
+  ;; invalidFitJudge: the reply is kept, but it is no judgment of the pattern.
+  (let [judgment (assoc lifecycle/fit-yes :ground false)
+        entry [:rejected [:fit-row "initial"] :invalid-fit-judge
+               [:fit {:pattern ["press" "v1"] :judgment judgment} :does-not]]
+        page (ending/page {:kind :planned-length :length 1 :action [:fit-row "initial"]} nil
+                          [{:record {:action [:fit-row "initial"] :before {:trail []} :after {:trail [entry]}}
+                            :saved? true}])]
+    (is (str/includes? page "answered no to: do the grounds explain it."))
+    (is (not (str/includes? page "It counts as not fitting")))))
+
 (deftest failed-second-judge-keeps-every-exchange-without-saving
   (with-click {:votes [:fits :failed]}
     (fn [{:keys [options calls]}]

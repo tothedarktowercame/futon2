@@ -35,7 +35,11 @@
    :no-fit-in-hand "there was no matching accepted fit in hand"
    :empty-fit "the list of fits was empty"})
 
-(defn- judgment-text [{:keys [words said] :as judgment}]
+(defn- judgment-text
+  "The judge's words and any disagreement between its verdict and answers.
+   COUNTS? is false for a judge the click does not accept: LifecycleClick's
+   invalidFitJudge is no judgment and does not stop the pattern."
+  [counts? {:keys [words said] :as judgment}]
   (let [[_ disagreed?] (lifecycle/read-fit-reply judgment)]
     (str (when (seq words) (str "\nThe judge's reason: " words))
          (when disagreed?
@@ -46,7 +50,8 @@
                          denied (for [[key question] questions :when (false? (key judgment))]
                                   question)]
                      (str "\nThe judge said it fits, but answered no to: "
-                          (str/join "; " denied) ". It counts as not fitting."))
+                          (str/join "; " denied) "."
+                          (when counts? " It counts as not fitting.")))
              :does-not "\nThe judge answered yes to all three questions, but said that it does not fit."
              :could-not-say "\nThe judge answered yes to all three questions, but could not say whether it fits.")))))
 
@@ -58,7 +63,7 @@
                    :does-not " was judged not to fit."
                    :could-not-say " — the judge could not say whether it fits."
                    (str " received " (pr-str verdict) "."))
-                 (judgment-text (:judgment value)))
+                 (judgment-text true (:judgment value)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
     :typing (str "The statement was judged "
                  (if (= :adequate (get-in value [:observation :verdict]))
@@ -77,7 +82,7 @@
                        "The click refused the answer because "
                        (get reasons verdict (pr-str verdict)) "."
                        (when (and (= :invalid-fit-judge verdict) (vector? answer) (= :fit (first answer)))
-                         (judgment-text (get-in answer [1 :judgment]))))))
+                         (judgment-text false (get-in answer [1 :judgment]))))))
     "No result is recorded."))
 
 (defn- tie-text [when-chosen {:keys [tied actions]}]
