@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.seat-jobs
-  "Ask for fits, an adequacy judgment, a split draft or review, or a partial fill observation.
+  "Ask for fits, a proposed pattern, an adequacy judgment, a split draft or review, or a partial fill observation.
    Agency handles transport. The request readers own reply content. The frame
    checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
@@ -8,6 +8,7 @@
    It runs no instrument of its own, so the instrument cost is zero."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
+            [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.split-requests :as splits])
   (:import [java.io File IOException]
@@ -301,6 +302,20 @@
   ([request base deadline-ms pause-ms]
    (single-seat! :judge request (fn [q job _cost] (seats/read-adequacy q job))
                  base deadline-ms pause-ms)))
+
+(defn write-pattern!
+  "Ask once for LifecycleClick.supply. Transport, tokens and file text are
+   outside Lean. An unknown cost does not withhold the writer's answer."
+  ([request date]
+   (write-pattern! request date default-base default-deadline-ms default-pause-ms))
+  ([request date base deadline-ms pause-ms]
+   (if (:refusal request)
+     request
+     (let [result (single-seat! :writer request
+                                (fn [q job _cost] (patterns/written-pattern q job date))
+                                base deadline-ms pause-ms)
+           exchange (update (:exchange result) :request dissoc :catalogue)]
+       (assoc result :exchange exchange :record (assoc (:record result) :writer exchange))))))
 
 (defn split-draft!
   "Ask the fitter for an unreviewed proposal. LifecycleSplit.Proposal and

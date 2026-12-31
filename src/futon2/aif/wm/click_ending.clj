@@ -209,10 +209,22 @@
            (some accepted-typing? (:trail before))
            " A statement was accepted in an earlier click, and this click's record does not show whether it left out part of what the mission asked for."))))
 
-(defn- move-text [n {:keys [record artifact not-done saved? next-choice]}]
+(defn- pattern-text
+  "What the writer did, when the click took its answer. A pattern the click
+   rejected was not put into the library: that move is told by its own entry."
+  [taken {:keys [pattern-file not-written record answer]}]
+  (cond
+    not-written (str "No pattern was written. The writer's reason: " not-written)
+    (and pattern-file (= :written (first taken)))
+    (str (get-in record [:writer :agent-id]) " wrote pattern "
+         (get-in answer [1 0 :pattern 0]) " in " pattern-file
+         ". Nobody has judged it yet.")))
+
+(defn- move-text [n {:keys [record artifact not-done saved? next-choice pattern]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) ".\n"
-         (str/join "\n" (concat (map (partial entry-text (:before record) (:after record)) entries)
+         (str/join "\n" (concat (if pattern [pattern]
+                                    (map (partial entry-text (:before record) (:after record)) entries))
                                  (newly-settled-text (:before record) (:after record))))
          (when not-done
            (str "\nThe worker's reason: " not-done
@@ -245,8 +257,9 @@
                          (str "No usable answer came back: " (pr-str refusal) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside)
-      :not-built (str "The mission needs a step that is not built yet: "
-                      (if (= :write-pattern reason) (action-text action) (pr-str reason)) "." outside)
+      :not-built (if (= :write-pattern reason)
+                   (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
+                   (str "The mission needs a step that is not built yet: " (pr-str reason) "." outside))
       :exception (str "The click failed at the step " (pr-str step) ": " class
                       (when message (str ", " message)) "." outside)
       (str "The click ended without a result: " (pr-str (or why reason kind)) "." outside))))
@@ -269,6 +282,8 @@
         [tie])
       (map-indexed #(move-text (inc %1) %2) moves)
       [(str "How it ended: " (ending-text before (assoc ending :moves made :recorded-moves moves)))]
+      (when (and (:pattern-file ending) (not-any? :pattern moves))
+        [(str "Pattern file: " (:pattern-file ending) ".")])
       (cond
         (and (seq kept) (= (:mission before) (get-in (last kept) [:record :after :mission])))
         ["The answers above are saved with the mission. None of its holes changed."]
@@ -290,6 +305,9 @@
                            (conj found {:record record
                                         :next-choice (:decision (read-edn (io/file path "next.edn")))
                                         :not-done (:not-done (read-edn (io/file path "seats.edn")))
+                                        :pattern (when (= :write-pattern (first (:action record)))
+                                                   (pattern-text (peek (get-in record [:after :trail]))
+                                                                 (read-edn (io/file path "seats.edn"))))
                                         :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
                                         :artifact (let [seats (:record (read-edn (io/file path "seats.edn")))
                                                         work (:work seats)]

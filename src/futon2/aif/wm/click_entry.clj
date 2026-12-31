@@ -11,6 +11,7 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
@@ -19,7 +20,8 @@
            [java.nio.charset StandardCharsets]
            [java.nio.file FileAlreadyExistsException Files Path StandardOpenOption]
            [java.nio.file.attribute FileAttribute]
-           [java.time Instant]))
+           [java.time Instant]
+           [java.util.regex Matcher]))
 
 (def provisional
   {:length whole/planned-length
@@ -82,20 +84,34 @@
                           :library (mapv (juxt :id :hash) (:patterns @library))})))]
     (assoc input :text text :view (memoize view) :catalogue library)))
 
+(defn- for-library [request root]
+  (if (and root (:prompt request))
+    (update request :prompt str/replace-first
+            (re-pattern (str "(?m)^Pattern library: "
+                             (java.util.regex.Pattern/quote (str catalogue/default-library-root)) "$"))
+            (Matcher/quoteReplacement (str "Pattern library: " root)))
+    request))
+
 (defn- ask-fits! [input {:keys [row before]} hole-row reading text
                   {:keys [fitter judge library-root base deadline-ms pause-ms]}]
   (let [answered (set (lifecycle/answered (get-in hole-row [:hole :id])
                                           (:content-sha256 reading) before))
         request (seats/fits-request (:id row) (:kind row) (:titles input) text reading
                                     hole-row @(:catalogue input) answered fitter)
-        question (if library-root
-                   (update request :prompt str/replace-first
-                           (str "Pattern library: " catalogue/default-library-root)
-                           (str "Pattern library: " library-root))
-                   request)]
+        question (for-library request library-root)]
     (jobs/fits! question judge (or base @#'jobs/default-base)
                 (or deadline-ms @#'jobs/default-deadline-ms)
                 (or pause-ms @#'jobs/default-pause-ms))))
+
+(defn- ask-writer! [input {:keys [row before action]} text
+                    {:keys [fitter library-root base deadline-ms pause-ms]}]
+  (let [request (patterns/write-pattern-request (:id row) (:kind row) (:titles input)
+                                                text before (second action)
+                                                @(:catalogue input) fitter)]
+    (jobs/write-pattern! (for-library request library-root) (:date input)
+                         (or base @#'jobs/default-base)
+                         (or deadline-ms @#'jobs/default-deadline-ms)
+                         (or pause-ms @#'jobs/default-pause-ms))))
 
 (defn- held-note
   "The saved fit behind an offered typing, by the rule that offered it."
@@ -139,6 +155,8 @@
         (case kind
           :fit-row (do (vreset! phase :fit)
                        (ask-fits! input decision hole-row reading text options))
+          :write-pattern (do (vreset! phase :write-pattern)
+                             (ask-writer! input decision text options))
           :type-hole (do (vreset! phase :typing)
                          (ask-adequacy! input decision hole-row text options))
           :attempt-fill (let [request (seats/work-request (:id row) (:kind row) (:titles input)
@@ -146,10 +164,11 @@
                           (vreset! phase :fill)
                           (ask-fill! options request)))))))
 
-(defn- job-ids [{:keys [fit judges judge work]}]
+(defn- job-ids [{:keys [fit judges judge work writer]}]
   (cond-> {}
     (:job-id fit) (assoc :fit (:job-id fit))
     (:job-id work) (assoc :work (:job-id work))
+    (:job-id writer) (assoc :writer (:job-id writer))
     (:job-id judge) (assoc :judge (:job-id judge))
     (seq judges) (assoc :judges (vec (keep :job-id judges)))))
 
@@ -203,25 +222,64 @@
             (select-keys (assoc written :kind :refused) [:kind :refusal :file])
             {:after after :step stepped :saved (:file written)}))))))
 
-(defn- apply-verdict! [dir phase input {:keys [before decision view] :as choice} verdict]
+(defn- canonical [root]
+  (.toPath (.getCanonicalFile (io/file root))))
+
+(defn- private-library? [root]
+  ;; claude-67, 20:23 UTC: no proposed file in the live library or below it.
+  (and root (not (.startsWith (canonical root) (canonical catalogue/default-library-root)))))
+
+(defn- publish-pattern!
+  "File publication is outside Lean. Keep the original catalogue and add
+   only the verified entry. A failed check never removes a proposed file."
+  [input root {:keys [file pattern-file answer]}]
+  (let [target (io/file pattern-file)
+        path (:path file)
+        id (get-in answer [1 0 :pattern 0])
+        failure {:kind :refused :pattern-file pattern-file}]
+    (try
+      (if-not (private-library? (.getParentFile target))
+        (assoc failure :refusal :live-library)
+        (do
+          (write-text! (.toPath (io/file root)) path (:text file))
+          (vreset! (:published input) pattern-file)
+          (let [verified (catalogue/read-library root)
+                entry (some #(when (and (= id (:id %)) (= path (:path %)) (= (:hash file) (:hash %))) %)
+                            (:patterns verified))]
+            (if entry
+              {:catalogue (update @(:catalogue input) :patterns conj entry)}
+              (assoc failure :refusal :pattern-not-readable)))))
+      (catch FileAlreadyExistsException _ (assoc failure :refusal :pattern-exists))
+      (catch IOException _ (assoc failure :refusal :pattern-write)))))
+
+(defn- apply-verdict! [dir phase input {:keys [before decision view] :as choice} answer root verdict]
   (vreset! phase :complete)
-  (let [stepped (whole/step before view decision verdict)]
-    (if (:move stepped)
-      (save-step! dir phase input choice verdict stepped)
-      {:kind :no-verdict :outside-lean true :refusal (:reason stepped)})))
+  (let [stepped (whole/step before view decision verdict)
+        entry (peek (get-in stepped [:move :after :trail]))]
+    (if-not (:move stepped)
+      {:kind :no-verdict :outside-lean true :refusal (:reason stepped)}
+      (let [published (when (and (:file answer) (= :written (first entry)))
+                        (vreset! phase :publish-pattern)
+                        (publish-pattern! input root answer))]
+        (if (:refusal published)
+          published
+          (merge (save-step! dir phase input choice verdict stepped) published))))))
 
 (defn- move! [^Path dir phase input decision options limits n]
   (vreset! phase :move-directory)
   (let [path (Files/createDirectories (.resolve dir (str "moves/" n)) (make-array FileAttribute 0))]
     (vreset! phase :move-decision)
     (write-edn! path "decision.edn" (select-keys decision [:action :decision :before :view]))
-    (let [answer (ask-seats! phase input decision options)
+    (let [response (ask-seats! phase input decision options)
+          root (:library-root options)
+          answer (cond-> response
+                   (:file response) (assoc :pattern-file (str (io/file root (get-in response [:file :path])))))
           ids (job-ids (:record answer))
           result (outcome answer limits)]
       (vreset! phase :exchanges)
       (write-edn! path "seats.edn" answer)
       (assoc (if-let [verdict (:verdict result)]
-               (apply-verdict! path phase input decision verdict)
+               (apply-verdict! path phase input decision answer root verdict)
                result)
              :jobs ids))))
 
@@ -269,7 +327,9 @@
                   (assoc ending :kind :planned-length :length length
                          :reason (str "ended at planned length " length)))
           (:build-error decision) (assoc ending :kind :outside-lean :reason (:build-error decision))
-          (and (vector? action) (= :write-pattern (first action))) (assoc ending :kind :not-built :reason :write-pattern)
+          (and (vector? action) (= :write-pattern (first action))
+               (not (private-library? (:library-root options))))
+          (assoc ending :kind :not-built :reason :write-pattern)
           (= :stop action)
           (finish (assoc trace :ending :stopped :stop-decision decision)
                   (assoc ending :kind :stop :channel (lifecycle/channel action)))
@@ -279,12 +339,13 @@
             (if-let [after (:after move)]
               (let [{step :move view :view} (:step move)
                     next (next-choice! dir phase (inc n) view after)]
-                (recur (assoc-in input [:saved (:id row)] after)
+                (recur (cond-> (assoc-in input [:saved (:id row)] after)
+                         (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
                        {:row row :view view :before after :decision next :action (:selected next)}
                        (inc n) (assoc progress :saved (:saved move))
                        (-> trace (update :moves conj step) (update :decisions conj decision)
                            (assoc :last after :view view))))
-              (merge progress (dissoc move :jobs)))))))))
+              (merge progress (dissoc move :jobs :catalogue)))))))))
 
 (defn- check-choice!
   "SelectionRunRecord.Valid on the run that chose this mission. The check
@@ -295,7 +356,7 @@
     (write-edn! dir "layer-1-check.edn" checked)
     checked))
 
-(defn- run-click! [dir phase {:keys [paths root] :as options} ties]
+(defn- run-click! [dir phase {:keys [paths root] :as options} ties published]
   (let [saved-dir (io/file root "saved")
         previous (store/read-store saved-dir)]
     (if (:refusal previous)
@@ -304,7 +365,8 @@
         (vreset! phase :read-field)
         (let [input (-> (whole/read-input! paths (:saved previous))
                         (with-view phase (:library-root options))
-                        (assoc :saved-dir saved-dir))
+                        (assoc :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
+                               :published published))
               _ (vreset! phase :decide)
               decision (whole/decide input)
               limits (settings options)]
@@ -343,10 +405,12 @@
       {:kind :refused :refusal reason}
       (let [dir (new-directory root)
             phase (volatile! :read-store)
-            ties (volatile! 0)]
+            ties (volatile! 0)
+            published (volatile! nil)]
         (try
           (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
-                              (run-click! dir phase options ties)
+                              (run-click! dir phase options ties published)
+                              (when @published {:pattern-file @published})
                               {:ties @ties})]
             (vreset! phase :ending)
             (write-edn! dir "ending.edn" ending)
@@ -355,8 +419,10 @@
             ending)
           (catch Throwable e
             (try
-              (write-edn! dir "ending.edn" {:kind :exception :step @phase :directory (str dir) :ties @ties
-                                            :class (.getName (class e)) :message (ex-message e)})
+              (write-edn! dir "ending.edn"
+                          (cond-> {:kind :exception :step @phase :directory (str dir) :ties @ties
+                                   :class (.getName (class e)) :message (ex-message e)}
+                            @published (assoc :pattern-file @published)))
               (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
               (catch Throwable secondary (.addSuppressed e secondary)))
             (throw e)))))))
