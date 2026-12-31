@@ -1,0 +1,122 @@
+(ns futon2.aif.wm.plan-move
+  "SituatedMove at 3671a7c132. Scan the supplied patterns before planning
+   one move. A filled row whose credit is withheld can still report
+   :nothing-to-ask when its own needs are assumable."
+  (:require [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-first-step :as first-step]
+            [futon2.aif.wm.plan-next-move :as move]))
+
+(defn names
+  "SituatedMove.names and needed. Keep the first occurrence in menu order."
+  [view saved]
+  (let [menu (click/actions view saved)]
+    (if (:refusal menu)
+      menu
+      (into [] (comp (filter #(and (vector? %) (= :type-hole (first %))))
+                     (map #(subvec % 1))
+                     (distinct))
+            menu))))
+
+(defn- matches-fit? [view saved [id key] pattern]
+  (and (= [id key] [(:row-id pattern) (:pattern pattern)])
+       (click/fitted? pattern)
+       (some (fn [[kind note verdict]]
+               (when (and (= :fitted kind) (= :fits verdict)
+                          (= id (:row note)) (= key (:pattern note)))
+                 (let [statement (:statement note)]
+                   (and (click/held-fit? view saved id pattern statement)
+                        (click/eligible-row view saved pattern statement)))))
+             (:trail saved))))
+
+(defn catalogue
+  "SituatedMove.scan and catalogue. Return the ordered [pattern :fits]
+   entries or the first missing name. Never substitute a later name."
+  [view saved patterns]
+  (let [needed (names view saved)]
+    (if (:refusal needed)
+      needed
+      (reduce (fn [entries name]
+                (if-let [pattern (first (filter #(matches-fit? view saved name %) patterns))]
+                  (conj entries [pattern :fits])
+                  (reduced {:missing-pattern name})))
+              [] needed))))
+
+(defn why
+  "SituatedMove.why and trueWhy. A losing attempt must actually be
+   available. An operator can also be waiting."
+  [saved row]
+  (let [id (get-in row [:hole :id])
+        operator? (= :operator (get-in row [:hole :resolver :kind]))
+        waiting (click/waiting-needs saved row)
+        fill? (and (empty? waiting) (click/can-fill? saved row id))
+        win (when fill? (click/beats saved id))]
+    (if (:refusal win)
+      win
+      (cond-> []
+        operator? (conj :operator)
+        (seq waiting) (into (map #(vector :waiting %) waiting))
+        (and fill? (false? win)) (conj :not-better)
+        (and (not operator?) (empty? waiting) (not fill?)
+             (not (first-step/can-work? (get-in saved [:mission :rows]) row)))
+        (conj :nothing-to-ask)))))
+
+(defn reasons
+  "SituatedMove.reasons. Explain every open row in table order."
+  [saved]
+  (try
+    (reduce (fn [rows row]
+              (if (and (= :in-scope (:scope row)) (not (click/settled? saved row)))
+                (let [causes (why saved row)]
+                  (if (:refusal causes)
+                    (reduced causes)
+                    (conj rows [(get-in row [:hole :id]) causes])))
+                rows))
+            [] (get-in saved [:mission :rows]))
+    (catch clojure.lang.ExceptionInfo e
+      (if (:refusal (ex-data e)) (ex-data e) (throw e)))))
+
+(defn- ties [ordered]
+  (let [tied (vec (distinct ordered))]
+    (if (< 1 (count tied)) tied [])))
+
+(defn- result-for [saved {:keys [selected plan hole refusal] :as decision}]
+  (cond
+    refusal {:refusal refusal :decision decision}
+    (= :stop selected)
+    (let [causes (reasons saved)]
+      (if (:refusal causes)
+        (assoc causes :decision decision)
+        {:kind :returned :reasons causes :decision decision}))
+    :else
+    {:kind :act :action selected :decision decision
+     :plan-ties (ties (:tied plan))
+     :hole-ties (if (= [:hand-over] (:tied plan)) (ties (:tied hole)) [])}))
+
+(defn decide-move
+  "SituatedMove.decideMove. Delivery and a missing pattern end the scan
+   before scoring. The chooser reads the same offered notes by name.
+   Retain its complete decision for replay."
+  [view saved patterns horizon]
+  (if (click/delivered saved)
+    {:kind :held-already}
+    (let [scan (catalogue view saved patterns)]
+      (cond
+        (:refusal scan) scan
+        (:missing-pattern scan)
+        (let [[row key] (:missing-pattern scan)]
+          {:kind :missing-pattern :row row :key key})
+        :else (result-for saved (move/choose view saved horizon))))))
+
+(defn step
+  "SituatedMove.step. Apply the given action and use it for the next view."
+  [view saved action verdict]
+  {:saved (click/apply view saved action verdict)
+   :view (click/next view saved action verdict)})
+
+(defn check
+  "Recompute the result and independently check any stored decision."
+  [view saved patterns horizon result]
+  (and (= (decide-move view saved patterns horizon) result)
+       (not (:refusal result))
+       (or (nil? (:decision result))
+           (move/check view saved horizon (:decision result)))))

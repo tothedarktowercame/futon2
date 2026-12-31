@@ -1,0 +1,180 @@
+(ns futon2.aif.wm.plan-move-test
+  (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-next-move :as next-move]
+            [futon2.aif.wm.plan-typing-choice-test :as fixture]))
+
+(def supply [ex/p])
+(def initial-name ["initial" (:pattern ex/p)])
+(def missing {:kind :missing-pattern :row "initial" :key (:pattern ex/p)})
+
+(defn- checked [view saved patterns horizon]
+  (let [result (move/decide-move view saved patterns horizon)]
+    (is (move/check view saved patterns horizon result))
+    (when (= :act (:kind result))
+      ;; SituatedMove.offered
+      (is (some #{(:action result)} (click/actions view saved)))
+      (is (not= :stop (:action result))))
+    result))
+
+(deftest examples
+  ;; Example.fresh, afterFit, afterTyping, passed, failed, noPattern
+  ;; and onlyOperator. The first five states follow the click itself.
+  (let [fitted (:saved (click/click ex/view ex/fresh ex/fit-reply))
+        typed (:saved (click/click ex/view fitted ex/accept))
+        passed (:saved (click/click ex/view typed ex/passing))
+        failed (:saved (click/click ex/view typed ex/failing))
+        operator (assoc-in ex/fresh [:mission :rows 0 :hole :resolver] {:kind :operator})]
+    (doseq [[s action] [[ex/fresh ex/fitting] [fitted ex/typing] [typed ex/fill]]]
+      (let [r (checked ex/view s supply 2)]
+        (is (= {:kind :act :action action :plan-ties [] :hole-ties []}
+               (dissoc r :decision)))
+        (is (= action (get-in r [:decision :selected])))
+        (is (= :valid (get-in r [:decision :plan :certificate :run])))))
+    (doseq [[s causes] [[failed [:not-better]] [operator [:operator]]]]
+      (let [r (checked ex/view s [] 2)]
+        (is (= :returned (:kind r)))
+        (is (= [["initial" causes]] (:reasons r)))
+        (is (= :stop (get-in r [:decision :selected])))
+        (is (false? (move/check ex/view s [] 2 (assoc r :reasons []))))))
+    (with-redefs [next-move/choose (fn [& _] (throw (ex-info "Unexpected trial" {})))]
+      (is (= {:kind :held-already} (checked ex/view passed supply 2)))
+      (is (= missing (checked ex/view fitted [] 2))))))
+
+(deftest other-work
+  ;; V-LEAN-97 answer 2, otherWork. A missing name blocks the whole
+  ;; move even if another row has a request.
+  (let [s fixture/mixed-menu
+        v fixture/fit-view
+        key ["press-alt" "press-v1"]]
+    (is (= [[:type-hole "initial" key] [:fit-row "other"] :stop] (click/actions v s)))
+    (with-redefs [next-move/choose (fn [& _] (throw (ex-info "Unexpected trial" {})))]
+      (is (= {:kind :missing-pattern :row "initial" :key key} (checked v s [] 2))))))
+
+(deftest judge-alias
+  ;; matchesFit, V-LEAN-97 answer 1. The note's judge can differ
+  ;; from the supplied judge. The latter must pass eligibility.
+  (let [alias (assoc ex/p :judge "another")
+        self (assoc ex/p :judge (:fitter ex/p))
+        unheld (assoc ex/p :fitter "different")
+        ineligible (assoc-in ex/p [:joint :result] false)]
+    (is (= [[alias :fits]] (move/catalogue ex/view ex/fitted [alias])))
+    (is (= [[alias :fits]] (move/catalogue ex/view ex/fitted [ineligible alias ex/p])))
+    (is (= [[ex/p :fits]] (move/catalogue ex/view ex/fitted [ex/p alias])))
+    (is (= ex/typing (:action (checked ex/view ex/fitted [alias] 2))))
+    (doseq [p [self unheld ineligible]]
+      (is (= {:missing-pattern initial-name} (move/catalogue ex/view ex/fitted [p])))
+      (is (= missing (checked ex/view ex/fitted [p] 2))))))
+
+(deftest permuted
+  ;; named, scanned, missing and permuted. A duplicate note cannot
+  ;; create a second offered name. A missing first name stops the scan.
+  (let [s (update ex/fitted :trail into [[:fitted (click/note ex/alt "proposal") :fits]
+                                         [:fitted ex/note :fits]])
+        v ex/enlarged
+        names [initial-name ["initial" (:pattern ex/alt)]]
+        a (checked v s [ex/p ex/alt] 2)
+        b (checked v s [ex/alt ex/p] 2)]
+    (is (= names (move/names v s)))
+    (is (= [[ex/p :fits] [ex/alt :fits]] (move/catalogue v s [ex/alt ex/p])))
+    (is (= a b))
+    (is (= ex/typing (:action a)))
+    (is (= [ex/typing ex/typing-alt] (:plan-ties a)))
+    (is (= missing (checked v s [ex/alt] 2)))
+    (is (= {:kind :missing-pattern :row "initial" :key (:pattern ex/alt)}
+           (checked v s [ex/p] 2)))))
+
+(defn- row [id kind needs]
+  (-> (get-in ex/typed [:mission :rows 0])
+      (assoc :needs needs)
+      (assoc-in [:hole :id] id)
+      (assoc-in [:hole :typing :kind] kind)))
+
+(deftest chain-return
+  ;; V-LEAN-97 answer 5, chainReturn and trueWhy. C can assume filled
+  ;; A9 despite the missing credit. It still has nothing to ask for.
+  (let [a1 (assoc (row "A1" :typed []) :belief 1/10)
+        a9 (row "A9" :filled ["A1"])
+        c (row "C" :filled ["A9"])
+        s (assoc ex/fresh :mission (assoc (:mission ex/fresh) :rows [a1 a9 c]
+                                         :want-of {"A1" #{0} "A9" #{1} "C" #{2}}))
+        result (checked ex/view s [] 2)]
+    (is (= ["A9"] (click/assumed s c)))
+    (is (= #{} (click/finish s)))
+    (is (= :returned (:kind result)))
+    (is (= [["A1" [:not-better]] ["A9" [[:waiting "A1"]]] ["C" [:nothing-to-ask]]]
+           (:reasons result)))
+    (let [op (-> s
+                 (assoc-in [:mission :rows 1 :hole :resolver] {:kind :operator})
+                 (assoc-in [:mission :rows 1 :needs] ["A1" "missing" "A1"])
+                 (assoc-in [:mission :rows 2 :scope] :set-aside)
+                 (assoc-in [:mission :rows 0 :scope] :set-aside))]
+      (is (= [["A9" [:operator [:waiting "A1"] [:waiting "missing"] [:waiting "A1"]]]]
+             (:reasons (checked ex/view op [] 2)))))
+    (let [settled (assoc-in s [:mission :stated] #{0})]
+      (is (= [] (move/reasons settled)))
+      (is (= {:kind :held-already} (checked ex/view settled [] 2))))))
+
+(deftest ties-and-write
+  ;; ties, offered, ordered and handOver. Reverse row order to put
+  ;; the second catalogue index first in the actual menu.
+  (let [two (assoc fixture/mixed-menu :trail [])
+        reverse-rows (update-in two [:mission :rows] (comp vec reverse))
+        requests [[:fit-row "other"] [:fit-row "initial"]]
+        result (checked fixture/view reverse-rows [] 3)
+        waiting (:saved (click/click ex/view ex/fresh ex/none-answer))
+        write (checked ex/view waiting [] 2)]
+    (is (= (first requests) (:action result)))
+    (is (= requests (:plan-ties result)))
+    (is (= [] (:hole-ties result)))
+    (is (false? (move/check fixture/view reverse-rows [] 3 (assoc result :plan-ties []))))
+    (is (false? (move/check fixture/view reverse-rows [] 3 (assoc result :action (last requests)))))
+    (is (= {:kind :act :action ex/writing :plan-ties [] :hole-ties []} (dissoc write :decision))))
+  (let [s (-> ex/typed (update-in [:mission :rows] conj (row "other" :typed []))
+              (assoc-in [:mission :want-of "other"] #{:other}))
+        r (checked ex/view s [] 2)]
+    (is (= ex/fill (:action r)))
+    (is (= [] (:plan-ties r)))
+    (is (= [ex/fill [:attempt-fill "other"]] (:hole-ties r))))
+  ;; A supplied winning list exercises hand-over last and duplicate
+  ;; removal. No hole trial is reported when an addition wins that tie.
+  (with-redefs [next-move/choose (constantly {:selected ex/fitting
+                                              :plan {:tied [ex/fitting ex/fitting :hand-over]}
+                                              :hole {:tied [ex/fill :stop]}})]
+    (let [r (move/decide-move ex/view ex/fresh [] 2)]
+      (is (= [ex/fitting :hand-over] (:plan-ties r)))
+      (is (= [] (:hole-ties r))))))
+
+(deftest same-step
+  ;; sameStep and step. The ordinary click and the plan disagree when
+  ;; a write precedes a request. Only the given action changes the view.
+  (let [waiting (:saved (click/click ex/view ex/fresh ex/none-answer))
+        answer [:supply [ex/alt]]]
+    (doseq [[s v] [[ex/fresh ex/fit-reply] [ex/fitted ex/accept] [ex/typed ex/passing]
+                   [waiting answer]]]
+      (let [action (:selected (click/choose ex/view s))]
+        (is (= {:saved (:saved (click/click ex/view s v)) :view (click/next ex/view s v)}
+               (move/step ex/view s action v)))))
+    (let [other (assoc-in (get-in ex/fresh [:mission :rows 0]) [:hole :id] "other")
+          s (-> waiting (update-in [:mission :rows] conj other)
+                (assoc-in [:mission :want-of "other"] #{:other}))
+          planned (:action (checked ex/view s [] 2))]
+      (is (= ex/writing (:selected (click/choose ex/view s))))
+      (is (= [:fit-row "other"] planned))
+      (is (= ex/enlarged (click/next ex/view s answer)))
+      (is (= {:saved (update s :trail conj [:rejected planned :wrong-action [:supply [(click/citation ex/alt)]]])
+              :view ex/view}
+             (move/step ex/view s planned answer))))))
+
+(deftest refusals
+  ;; An unsuccessful comparison or a bad horizon gives no return.
+  (let [bad (move/decide-move ex/view ex/fresh [] 1)
+        close (assoc-in ex/typed [:mission :rows 0 :belief] 1627594399255109/10000000000000000)
+        overlap (move/decide-move ex/view close [] 2)]
+    (is (= [:plan :invalid-horizon] (:refusal bad)))
+    (is (= [:plan [:unseparated-attempt "initial"]] (:refusal overlap)))
+    (is (nil? (:kind bad)))
+    (is (nil? (:kind overlap)))
+    (is (false? (move/check ex/view ex/fresh [] 1 bad)))))

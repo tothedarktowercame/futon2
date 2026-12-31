@@ -108,11 +108,14 @@
     (assumptions saved row (:met (fit/credit (:mission saved))))
     []))
 
-(defn- waiting-need? [saved row]
-  (when (seq (:needs row))
+(defn waiting-needs
+  "LifecycleClick.waitingNeed. List the unmet, unassumed needs in order."
+  [saved row]
+  (if (seq (:needs row))
     (let [met (:met (fit/credit (:mission saved)))
           available (into met (assumptions saved row met))]
-      (not-every? available (:needs row)))))
+      (filterv #(not (contains? available %)) (:needs row)))
+    []))
 
 (defn can-fill?
   "LifecycleClick.canFill. Every need must be met or assumable.
@@ -123,7 +126,7 @@
        (not= :operator (get-in hole [:resolver :kind]))
        (= id (:id hole))
        (= :typed (get-in hole [:typing :kind]))
-       (not (waiting-need? saved row))))
+       (empty? (waiting-needs saved row))))
 
 (declare judgments)
 
@@ -247,7 +250,9 @@
 (defn- entry [fitted statement]
   (assoc fitted :statement statement :verdict :fits))
 
-(defn- eligible-row [view saved fitted statement]
+(defn eligible-row
+  "LifecycleFirstFit.EligibleIndex for this supplied pattern and statement."
+  [view saved fitted statement]
   (let [{:keys [row failed]} (fit/eligibility (:mission saved) (:text view)
                                                (judgments (:trail saved)) (entry fitted statement))]
     (when (and row (empty? failed)) row)))
