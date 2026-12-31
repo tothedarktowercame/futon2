@@ -831,10 +831,27 @@ are not built on. **When the fuel is spent and the tie remains (Joe, 2026-12-31)
 Could allow [a] one time kind of sudden death overtime extension to settle the tie so
 that [ties] don't become a reason to refuse to work, They become a reason to do more
 work". So a tie at the bound grants one extension of the search, once, spent on finding
-a pattern that separates the tied items. *Mine, provisional:* if the tie still stands
-after the one extension, the click takes one of the tied actions and the record says
-"unresolved tie after extension", so it stays visible for the pattern work; it does not
-refuse.
+a pattern that separates the tied items. *Withdrawn (mine):* a rule for a tie that survives the extension. Joe, same day: "rather
+than deciding what to do in case of a tie, Let's back up and look at the ties as
+symptomatic of a machine that doesn't know what it's doing ... building the system
+that's going to start tying Everything all the time It just means that it's not a very
+[sagacious] Machine ... we run the risk of it making lots of decisions which haven't
+been differentiated from lots of other decisions".
+**Why layer 1 ties today (read from the records, 2026-12-31).** 209 candidate missions
+fall into 15 classes with identical score (packet 17 record); the first selection row
+leaves 106 missions tied (packet 7 record); only three distinct benefit beliefs occur
+(3/5, 11/13, 5/7). The cause: layer 1 uses five selection patterns
+(`SelectionFieldReading:133-149`), each reduced to a gate or a sort on a few fields
+(ready, unblocks, cone, undetermined, Giraffe rank), plus four flags that nothing
+computes and that are false for every live mission (survey D-L1-4). No live mission
+states a need, so the sorts on unblocks and cone separate nothing. Layer 1 never reads
+what a mission says. The library has about twenty task-selection patterns
+(`futon3/library/task-selection/`). The same holds lower down: fresh holes all start at
+one half with identical forecasts (`LifecycleHoleChoice.tied`).
+*Proposed (mine, not agreed):* layer 1 uses the S1 mechanism. A selection pattern fits a
+mission by citing passages of its text, judged by a second seat; the fit is evidence
+about that mission and is kept in its saved state (L2). The "extension" at a tie is then
+reading the tied missions against the selection patterns.
 
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
