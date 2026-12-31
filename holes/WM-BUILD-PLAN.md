@@ -90,10 +90,19 @@ How the 377 files of 2026-12-30 fall under this:
 | 2 | Draft | Open (reading) |
 | 9 | Marked as waiting on Joe | Open (reading): the next hole is a question for Joe |
 | 143 | Complete | Closed |
-| 24 | Parked, archived, superseded, deferred, frozen or abandoned | **Joe to say** |
+| 12 | Superseded or abandoned; the status line names what replaced it | Closed |
+| 12 | "OPEN — parked" (all in futon3c, last touched 2026-09-30) | Unsorted until read; list given to Joe 2026-12-31 |
 | 2 | Registry name with no mission file | Not a mission; registry entries to tidy |
 
-That gives 208 open and 143 closed, with the 24 to be placed.
+Joe, 2026-12-31: "there is one reason for refusal It's closed full stop everything else
+is available until such time as it's closed." A third value, **unsorted**, is allowed
+only as a short list waiting to be read by Joe or by us; it is not a reason the
+machine gives.
+
+**The label.** The first word of a mission's `Status:` line is OPEN or CLOSED; anything
+after it is free text. On 2026-12-31, of 430 `M-` files on disk, 347 already begin
+that way and 83 begin with another word (COMPLETE, SUPERSEDED, a phase name, DRAFT, or
+no status line).
 
 Later, with Joe's word: one consistent status label in the mission files and in their
 reflection in substrate 2, so the two categories are read and not inferred.
