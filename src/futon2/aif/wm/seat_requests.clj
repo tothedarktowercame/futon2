@@ -410,3 +410,13 @@
                      :author (:agent-id worker) :judge (:agent-id judge)
                      :evidence [(:evidence report) (:receipt report)]}
        :missing #{:cost}})))
+
+(defn fill-verdict
+  "Add the measured step cost to a complete fill observation. Only a
+   measured total can supply a level. The limits belong to the caller."
+  [{:keys [statement observation record]} low medium]
+  (when-let [tokens (get-in record [:step-cost :tokens])]
+    [:fill statement (assoc observation :cost (cond
+                                                 (<= tokens low) :low
+                                                 (<= tokens medium) :medium
+                                                 :else :high))]))
