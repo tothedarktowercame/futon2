@@ -219,11 +219,11 @@
 
 (defn- move-text [n {:keys [record artifact history saved? pattern]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
-    (str "Move " n ": " (action-text (:action record)) ".\n"
+    (str "Move " n ": " (action-text (:action record)) "."
+         (history-text history) "\n"
          (str/join "\n" (concat (if pattern [pattern]
                                     (map (partial entry-text (:before record) (:after record)) entries))
                                  (newly-settled-text (:before record) (:after record))))
-         (history-text history)
          (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
          (when-let [tie (tie-text "hole" (:hole-ties record))] (str "\n" tie))
          (when artifact
@@ -359,9 +359,8 @@
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
       (map-indexed #(move-text (inc %1) %2) moves)
-      (when (seq (:pending-history ending))
-        [(str "Move " (inc (count moves)) ": " (action-text (:action ending)) "."
-              (history-text (:pending-history ending)))])
+      (when-let [{:keys [action history]} (:unrecorded ending)]
+        [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves)))]
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])
@@ -379,7 +378,7 @@
   (let [read-edn (fn [file]
                    (when (.isFile (io/file file))
                      (edn/read-string (slurp file))))
-        [moves pending-history]
+        [moves unrecorded]
         (loop [n 1 found []]
           (let [path (io/file dir "moves" (str n))
                 answer (read-edn (io/file path "seats.edn"))
@@ -396,9 +395,10 @@
                                     :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
                                     :artifact (when artifact
                                                 (merge artifact (select-keys work [:branches :changed :closed-set :merged])))})))
-              [found history])))
+              [found (when (seq history)
+                       {:action (:action (read-edn (io/file path "decision.edn"))) :history history})])))
         decision (read-edn (io/file dir "decision.edn"))]
     (page (merge (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
-                 {:pending-history pending-history})
+                 (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))

@@ -1991,6 +1991,22 @@
             (says? result "This attempt follows a \"not done\". The worker was told the earlier reason:\nNo source."))
           (says? result "The click refused the worker's report because that job had already been recorded."))))))
 
+(deftest a-job-repeated-within-one-click-stops-it-and-an-interrupted-page-names-the-attempt
+  (with-retry [{:value :not-done} {:value :not-done}]
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 2))
+            state (get (saved options) "a")
+            passed-on "Move 2: do the work for the hole \"initial\".\nThis attempt follows a \"not done\"."]
+        (is (= [:no-verdict :repeated-receipt] ((juxt :kind :refusal) result)))
+        (is (= 1/2 (get-in state [:mission :rows 0 :belief])))
+        (is (= 1 (count (filter #(= :not-done (first %)) (:trail state)))))
+        (says? result passed-on)
+        ;; An exception's ending names no action. The move's own file does.
+        (spit (io/file (:directory result) "ending.edn")
+              (pr-str {:kind :exception :step :complete :directory (:directory result)
+                       :class "java.lang.RuntimeException" :message "stopped"}))
+        (is (str/includes? (ending/read-page (:directory result)) passed-on))))))
+
 (deftest assumptions-come-from-the-sent-question-even-when-the-state-would-differ
   (doseq [changed? [false true]]
     (with-overlap 3/5 [{:value :not-done}]
