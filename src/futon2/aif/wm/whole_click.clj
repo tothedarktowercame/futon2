@@ -1,9 +1,10 @@
 (ns futon2.aif.wm.whole-click
   "WholeClickUnnamed. The input supplies Raw, a mission reading function and a
-   map of saved missions. The verdict enters only after the decision. An unnamed
+   map of saved missions. Replies enter only after each decision. An unnamed
    mission starts by fitting its initial hole. Until there is a separate rule for
    recording a benefit name, it stays unnamed even after an accepted typing."
-  (:require [futon2.aif.wm.lifecycle-click :as lifecycle]
+  (:require [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-inputs :as inputs]
@@ -115,59 +116,151 @@
     :work [:work (or id (:id row)) action]
     :outside-lean :outside-lean))
 
-(defn complete
-  "WholeClick.complete. Apply a valid verdict only to a work decision.
-   The record contains neither a reading function nor a store lookup."
-  [{:keys [kind run row before action view] :as decision} verdict]
-  (cond
-    (= :outside-lean kind) decision
-    (not (lifecycle/verdict? verdict)) (assoc (outside :invalid-verdict) :run run)
-    (= :work kind)
-    (let [after (lifecycle/apply view before action verdict)]
-      {:kind :work :run run :id (:id row) :action action :verdict verdict
-       :before before :after after :delivered (lifecycle/delivered after)})
-    :else decision))
+(def planned-length
+  "WholeClick.plannedLength. The caller can supply a different run length."
+  {:value 4 :reason "Fit, type, attempt, one more move. Provisional."})
 
-(defn- next-store
-  "WholeClick.store' and others_untouched. Only a work record replaces a value."
-  [store {:keys [kind id after]}]
-  (if (= :work kind) (assoc store id after) store))
+(defn step
+  "WholeClick.step and LifecycleClick.next. Use the already scored action.
+   The caller can save the move before asking for the next answer."
+  [saved view decision verdict]
+  (let [action (:selected decision)]
+    (cond
+      (:build-error decision) (outside [:lifecycle-build-error (:build-error decision)])
+      (not (lifecycle/verdict? verdict)) (outside :invalid-verdict)
+      :else
+      {:move {:action action :verdict verdict :before saved
+              :after (lifecycle/apply view saved action verdict)}
+       :decision decision
+       :view (lifecycle/next view saved action verdict)})))
+
+(defn drive
+  "WholeClick.drive. Supply a first decision only when decide already made
+   it. At the boundary, delivery takes precedence over reaching the length.
+   A stop has a certificate but consumes neither a reply nor a move."
+  ([reply n saved view]
+   (drive reply n saved view nil))
+  ([reply n saved view first-decision]
+   (when-not (and (nat-int? n) (fn? reply))
+     (throw (ex-info "Expected a natural length and a reply function" {:length n})))
+   (loop [trace {:moves [] :decisions [] :last saved :view view}
+          initial first-decision]
+     (let [{:keys [last view moves]} trace]
+       (cond
+         (lifecycle/delivered last) (assoc trace :ending :delivered)
+         (= n (count moves)) (assoc trace :ending [:length-reached n])
+         :else
+         (let [decision (or initial (lifecycle/choose view last))
+               action (:selected decision)]
+           (cond
+             (:build-error decision)
+             (assoc trace :ending (outside [:lifecycle-build-error (:build-error decision)]))
+
+             (= :stop action)
+             (assoc trace :ending :stopped :stop-decision decision)
+
+             :else
+             (let [result (step last view decision (reply last view action))]
+               (if (:move result)
+                 (recur (-> trace
+                            (update :moves conj (:move result))
+                            (update :decisions conj decision)
+                            (assoc :last (get-in result [:move :after]) :view (:view result)))
+                        nil)
+                 (assoc trace :ending result))))))))))
+
+(defn complete
+  "WholeClick.complete. A work record retains the first action and the trace.
+   A failure during work keeps the prefix and is explicitly outside Lean."
+  ([decision reply] (complete decision reply (:value planned-length)))
+  ([{:keys [kind run row before action view decision] :as selected} reply n]
+   (if (= :work kind)
+     (let [trace (drive reply n before view decision)
+           record {:kind :work :run run :id (:id row) :action action :length n :trace trace}]
+       (if (= :outside-lean (get-in trace [:ending :kind]))
+         (merge record (:ending trace))
+         record))
+     selected)))
+
+(defn save-moves
+  "WholeClick.saveMoves. Only completed moves write the selected entry."
+  [store id moves]
+  (reduce (fn [st move] (assoc st id (:after move))) store moves))
+
+(defn store-at
+  "WholeClick.storeAt and checkpoint. A short run saturates at its last move."
+  [store record k]
+  (save-moves store (:id record) (take k (get-in record [:trace :moves]))))
 
 (defn click
-  "WholeClickDelivered.click and delivered_never_chosen. Return the record, next store
-   and local decision certificate from a single evaluation of decide."
-  [input verdict]
-  (let [decision (decide input)
-        record (complete decision verdict)]
-    (cond-> {:record record :store (next-store (:saved input) record)}
-      (= :work (:kind record)) (assoc :decision (:decision decision)))))
+  "WholeClick.click. Select once and carry the selected mission to its ending."
+  ([input reply] (click input reply (:value planned-length)))
+  ([input reply n]
+   (let [record (complete (decide input) reply n)]
+     {:record record :store (store-at (:saved input) record n)})))
 
 (defn store'
-  "WholeClickDelivered.store', projected from the same click function."
-  [input verdict]
-  (:store (click input verdict)))
+  "WholeClick.store', projected from the same run."
+  ([input reply] (store' input reply (:value planned-length)))
+  ([input reply n] (:store (click input reply n))))
+
+(defn- recorded-replies [verdicts]
+  (let [remaining (volatile! (seq verdicts))]
+    (fn [_ _ _]
+      (let [answer (first @remaining)]
+        (vswap! remaining next)
+        answer))))
+
+(defn replay
+  "WholeClick.replay. Replay the verdicts on one mission without selecting
+   another. For a whole record, also recompute the original selection and
+   the final boundary test. Neither form calls a seat."
+  ([id verdicts store saved view]
+   (let [trace (drive (recorded-replies verdicts) (count verdicts) saved view)]
+     [(save-moves store id (:moves trace)) (:last trace) (:view trace)]))
+  ([input n verdicts]
+   (click input (recorded-replies verdicts) n)))
+
+(defn- certificate-valid? [decision]
+  (and (map? (:trial decision))
+       (= :valid (get-in decision [:certificate :run]))
+       (= :valid (:run (engine/check-record (:trial decision))))))
+
+(defn- trace-failures [expected trace]
+  (let [fields (into (set (keys expected)) (keys trace))
+        differences (set (remove #(= (find expected %) (find trace %)) fields))
+        decisions (cond-> (:decisions trace) (:stop-decision trace) (conj (:stop-decision trace)))]
+    (cond-> differences
+      (not= (count (:moves trace)) (count (:decisions trace))) (conj :moves)
+      (not (every? certificate-valid? decisions)) (conj :certificate)
+      (= :outside-lean (get-in expected [:ending :kind])) (conj :outside-lean))))
+
+(defn check-trace
+  "Check a standalone drive against its original state, view and length."
+  [n saved view trace]
+  (let [expected (drive (recorded-replies (map :verdict (:moves trace))) n saved view)
+        failures (trace-failures expected trace)]
+    {:valid? (empty? failures) :failures failures}))
 
 (defn check
-  "Replay WholeClick.exactly_one and worked. Check both component records
-   against their inputs and compare all other fields and the entire store.
-   Reproducing an ending outside the Lean cases never validates it."
-  [input verdict result]
-  (let [expected (click input verdict)
-        record (:record result)
-        actual (:record expected)
-        keys-to-check (into (set (keys actual)) (keys record))
-        failures (set (remove #(= (find actual %) (find record %)) keys-to-check))
-        selection (run/check (:raw (ready input)) (:run record))
-        local (when (= :work (:kind actual))
-                (lifecycle/check ((:view input) (:id actual)) (:before actual) verdict
-                                 {:saved (:after record) :decision (:decision result)}))
-        failures (cond-> failures
-                   (not= (:store expected) (:store result)) (conj :store)
-                   (not= (:decision expected) (:decision result)) (conj :decision)
-                   (not (:valid? selection)) (conj :run)
-                   (and local (not (:valid? local))) (conj :lifecycle)
-                   (= :outside-lean (:kind actual)) (conj :outside-lean))]
-    {:valid? (empty? failures) :failures failures}))
+  "Replay the stored verdicts against the original input and expected length.
+   Compare the whole trace, store and layer 1 record and verify each trial.
+   This cannot establish that the verdicts came from the seats named."
+  ([input result] (check input (:value planned-length) result))
+  ([input n {:keys [record store] :as result}]
+   (let [trace (:trace record)
+         expected (replay input n (map :verdict (:moves trace)))
+         actual (:record expected)
+         fields (into (set (keys actual)) (keys record))
+         failures (set (remove #(= (find actual %) (find record %)) fields))
+         differences (trace-failures (:trace actual) trace)
+         selection (run/check (:raw (ready input)) (:run record))
+         failures (cond-> (into failures differences)
+                    (not= store (:store expected)) (conj :store)
+                    (not= (set (keys result)) #{:record :store}) (conj :result)
+                    (not (:valid? selection)) (conj :run)
+                    (= :outside-lean (:kind actual)) (conj :outside-lean))]
+     {:valid? (empty? failures) :failures failures})))
 
 (defn read-text
   "WholeClick.ClickInput.text. The source pin comes from publication.
