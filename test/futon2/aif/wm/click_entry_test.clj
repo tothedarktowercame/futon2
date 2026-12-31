@@ -302,6 +302,9 @@
           (doseq [key [:root :paths :fitter :judge :worker :work-judge]]
             (is (= {:kind :refused :refusal :missing-argument :key key}
                    (entry/click! (dissoc options key)))))
+          (doseq [key [:fitter :judge :worker :work-judge]
+                  name ["" " \t"]]
+            (is (= {:kind :refused :refusal :unnamed-seat} (entry/click! (assoc options key name)))))
           (is (= :same-seat (:refusal (entry/click! (assoc options :judge "writer")))))
           (is (= :same-seat (:refusal (entry/click! (assoc options :work-judge "worker")))))
           (is (= 0 @read-store))
