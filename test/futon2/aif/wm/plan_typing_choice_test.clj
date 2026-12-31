@@ -254,3 +254,124 @@
     (doseq [i [0 1]]
       (is (encloses? (:full-g (plans (add3 i))) 28.888480445668))
       (is (encloses? (:mass (plans (add3 i))) 0.41764182969452)))))
+
+;; SituatedMissionTrial.Example.view and saved. Q is supplied explicitly.
+(def view {:text fixture/text :catalogue (:catalogue forecast-input)})
+(def saved {:mission fixture/two :trail []})
+(def prediction (partial choice/forecast (zipmap [0 1] (:catalogue view)) {0 1/4 1 1/4}))
+
+(defn- unchanged [_ start] {start 1})
+
+(defn- supported [model]
+  (mapv first (filter #(pos? (second %)) (map vector (:plans model) (get-in model [:E :weights])))))
+
+(deftest saved-trial-agrees
+  ;; Example.agrees and Provisional.independent. Compare the entire
+  ;; retained trial, including the policy weights and hidden assignments.
+  (let [model (choice/mission-model view saved prediction 3)
+        example (choice/model (assoc forecast-input :prior choice/uniform))
+        starting (filter #(pos? (second %)) (map vector (:states model) (:D model)))]
+    (is (= #{0 1} (choice/wanted saved)))
+    (is (= [272 19 27] (mapv count [(:states model) (:observations model) (:plans model)])))
+    (doseq [k [:states :observations :actions :A :B :C :D :E :horizon :beta-prior]]
+      (is (= (k example) (k model)) (str k)))
+    (is (= 1 (:beta-prior model)))
+    (is (= {0 24 1 3} (frequencies (get-in model [:E :weights]))))
+    (is (= #{hand3 (add3 0) (add3 1)} (set (supported model))))
+    (is (= 16 (count starting)))
+    (is (= #{1/16} (set (map second starting))))
+    (is (= 16 (count (set (map #(select-keys (first %) [:hidden :adequacy]) starting)))))
+    (is (= 1 (reduce + (:D model))))
+    (is (every? #(= 1 (reduce + %)) (concat (:A model) (mapcat identity (:B model)) (:C model))))))
+
+(deftest partial-start
+  ;; Example.partialStart, startsAt, firstReading and turnZero.
+  (let [partial (assoc-in saved [:mission :stated] #{1})
+        one {:text fixture/text :catalogue [fixture/alt]}
+        model (choice/mission-model one partial unchanged 3)
+        result (choice/choose-mission one partial unchanged 3)]
+    (is (= #{0 1} (choice/wanted partial)))
+    (is (= [{:snapshot [#{1} {:squares #{} :joinings #{} :phase :building :last nil}]
+             :fit nil :review nil} nil]
+           (choice/initial partial) (first (:observations model))))
+    (is (= [{:row fixture/row :failed #{}}] (:eligibility model)))
+    (is (= 1 (reduce + (map * (:D model) (map first (:A model))))))
+    (is (= [0 0 0 0 0 0 0 0] (mapv :value (get-in result [:record :step 0 :F]))))
+    (is (= :valid (get-in result [:certificate :run])))
+    (is (choice/check one partial unchanged 3 result))
+    (is (false? (choice/check one partial unchanged 3 (assoc result :selected [:hand-over]))))
+    (is (false? (choice/check one partial unchanged 3 (assoc-in result [:record :step 0 :F 0 :value] 1))))
+    (is (false? (choice/check one partial (fn [_ _] {#{0 1} 1}) 3 result)))))
+
+(deftest wants-and-held-facts
+  ;; wants and startsAt. A filled set-aside row contributes to neither
+  ;; finish nor wants. Q supplies a different next finish even at hand-over.
+  (let [filled (assoc-in fixture/typed-row [:hole :typing :kind] :filled)
+        reserved (assoc-in fixture/other [:hole :resolver] {:kind :operator})
+        aside (-> filled (assoc :scope :set-aside) (assoc-in [:hole :id] "aside"))
+        state {:mission (assoc fixture/two :rows [filled reserved aside]
+                               :want-of {"initial" #{0} "other" #{1} "aside" #{2}})
+               :trail []}
+        q (fn [_ _] {#{1} 1})
+        model (choice/mission-model {:text "" :catalogue []} state q 2)
+        positive (keep-indexed (fn [i p] (when (pos? p) i)) (:D model))]
+    (is (= #{0 1} (choice/wanted state)))
+    (is (= #{0} (first (get-in (choice/initial state) [0 :snapshot]))))
+    (is (= [0] positive))
+    (doseq [i positive]
+      (is (= {:start #{0} :finish #{0} :partial observation/partial-start}
+             (select-keys (get-in model [:states i]) [:start :finish :partial]))))
+    (is (= #{1} (get-in model [:states 1 :finish])))
+    (is (= 1 (get-in model [:B 0 0 1])))
+    (is (= 1 (reduce + (map * (:D model) (map first (:A model))))))))
+
+(deftest supported-squares
+  ;; supported, square and handAllowed. Two open rows can each add one
+  ;; square, in either order. The third entry names a typed row.
+  (let [typed (assoc-in fixture/typed-row [:hole :id] "typed")
+        state (-> saved (update-in [:mission :rows] conj typed)
+                  (assoc-in [:mission :want-of "typed"] #{3}))
+        entries [fixture/pattern (assoc-in fixture/second-pattern [:square :then] #{0 1})
+                 (assoc fixture/alt :row-id "typed")]
+        model (choice/mission-model {:text fixture/text :catalogue entries} state unchanged 3)
+        allowed (supported model)]
+    (is (= 64 (count (:plans model))))
+    (is (= #{hand3 (add3 0) (add3 1)
+             [[:add-square 0] [:add-square 1] [:hand-over]]
+             [[:add-square 1] [:add-square 0] [:hand-over]]}
+           (set allowed)))
+    (is (= {1 5 0 59} (frequencies (get-in model [:E :weights]))))
+    (is (= [{:row fixture/row :failed #{}} {:row fixture/other :failed #{}}]
+           (subvec (:eligibility model) 0 2)))
+    (is (= #{:untyped :work} (get-in model [:eligibility 2 :failed])))
+    (doseq [plan allowed [move i] plan :when (= :add-square move)]
+      (let [{:keys [row failed]} (get-in model [:eligibility i])]
+        (is (empty? failed))
+        (is (= [row] (filter #(= (:row-id (entries i)) (get-in % [:hole :id]))
+                             (get-in state [:mission :rows]))))))))
+
+(deftest only-hand-over
+  ;; handOnly, emptyCatalogue, noOpenRow and firstReading. A rejected
+  ;; click is not a typing judgment. The refusal remains the latest one.
+  (let [one {:text fixture/text :catalogue [fixture/pattern]}
+        rejected [:rejected [:type-hole "initial"] (fixture/verdict :adequate)]]
+    (doseq [[v s] [[{:text "" :catalogue []} saved]
+                   [one (assoc saved :trail [[:typing fixture/refused] rejected])]
+                   [one {:mission (assoc fixture/typed-two :stated #{1}) :trail []}]
+                   [one (assoc-in saved [:mission :stated] #{0 1})]]]
+      (let [result (choice/choose-mission v s unchanged 3)]
+        (is (= [:hand-over] (:selected result)))
+        (is (= [hand3] (mapv :plan (filter :allowable? (:plans result)))))
+        (is (= {:lo 1 :hi 1} (:mass ((by-plan result) hand3))))
+        (is (= :valid (get-in result [:certificate :run])))
+        (is (every? zero? (map :value (get-in result [:record :step 0 :F]))))
+        (is (choice/check v s unchanged 3 result))))))
+
+(deftest mission-refusals
+  ;; The caller must supply Q and the horizon witness ht. A malformed
+  ;; entry is an input error, not an empty catalogue.
+  (is (= {:refusal :missing-prediction} (choice/mission-model view saved nil 3)))
+  (is (= {:refusal :invalid-horizon} (choice/mission-model view saved prediction 1)))
+  (is (= {:error :malformed-entry :fields #{[:pattern]}}
+         (choice/choose-mission (update-in view [:catalogue 0] dissoc :pattern)
+                                saved prediction 3))))
