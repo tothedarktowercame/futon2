@@ -451,12 +451,12 @@ Code: futon2 main `0b01dfd9a`; Lean read at mathlib4 `4f3d3ff224`. 323 rows. Clo
 
 ## Layers 2 and 3 on a mission, and the whole click (claude-78)
 
-Code: futon2 main `68c967838`. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
+Code: futon2 main `68c967838`; the `LifecycleSplit` rows at `a4e720e96`. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
 
 - **How it was made:** a script matched each Lean declaration to the function with the same name or whose docstring cites it, and to the tests whose comments cite it. I corrected the wrong matches by hand. It is a reading, not a proof that the two agree.
 - **Checked by:** "names it" means the test's comment cites the declaration and checks a Lean value, refusal or law. "calls it" means the test only calls the function. An empty cell means neither was found: a private function reached through its caller, or a gap.
 - **Private functions** are listed where they carry the definition.
-- **Later Lean:** newer commits change some of these files (entry 6c, 5a3). The rows follow the commits given, not the newest.
+- **Later Lean:** newer commits change some of these files (entry 6c). The rows follow the commits given, not the newest.
 
 ### `LifecycleFirstFit.lean` at mathlib4 `6dd29103ce` (V-LEAN-58)
 
@@ -567,54 +567,68 @@ Code: futon2 main `68c967838`. State of every row below: **verified** in Lean an
 - Example declarations cited by a test: 11 of 16.
 - No row (28; abbreviations, fixtures, proof steps, and theorems no test cites): `Entry`, `menu`, `trialOn`, `scoreOn`, `G`, `choose_eq`, `typingPattern`, `clickTyping`, `clickRefused`, `rowBound`, `retryG`, `state`, `evidence`, `passage`, `patternOn`, `pattern`, `catalogue`, `proposal`, `judge`, `eligible`, `typeClick`, `first`, `second`, `oneRefusal`, `alternative`, `retry`, `twoRows`, `oneProposal`.
 
-### `LifecycleSplit.lean` at mathlib4 `e3c6ee6719` (V-LEAN-63)
+### `LifecycleSplit.lean` at mathlib4 `64ca78f9ee` (V-LEAN-67)
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `Part`:17 | `lifecycle_split/part?` 59 | `verdict-controls-posterior` lifecycle_split_test:157, names it |
-| `Proposal`:26 | `lifecycle_split/proposal?` 65 | `malformed` lifecycle_split_test:232, names it |
-| `Part.posterior`:35 | `lifecycle_split/posterior` 74 | `verdict-controls-posterior` lifecycle_split_test:157, names it |
-| `before`:40 | `lifecycle_split/before` 82 | `mixed-and-rise` lifecycle_split_test:169, names it |
-| `after`:41 | `lifecycle_split/after` 88 | `refusals` lifecycle_split_test:109<br>`mixed-and-rise` lifecycle_split_test:169, names it |
-| `child`:44 | `lifecycle_split/child` 234 |  |
-| `replace`:47 | `lifecycle_split/install` 241 |  |
-| `goals`:50 | `lifecycle_split/install` 241 | `row-order` lifecycle_split_test:273, names it |
-| `install`:53 | `lifecycle_split/install` 241 |  |
-| `mentioned`:66 | `lifecycle_split/mentioned` 91 | `history` lifecycle_split_test:254, names it |
-| `used`:73 | `lifecycle_split/used` 106 | `history` lifecycle_split_test:254, names it |
-| `ancestor`:77 | `lifecycle_split/ancestor?` 115 | `history` lifecycle_split_test:254, names it |
-| `Valid`:81 | `lifecycle_split/part-failures` 134<br>`lifecycle_split/eligibility` 192 | `valid-conditions` lifecycle_split_test:185<br>`part-conditions` lifecycle_split_test:213<br>`malformed` lifecycle_split_test:232, names it |
-| `voteOK`:99 | `lifecycle_split/vote-failures` 148 | `refused-votes` lifecycle_split_test:131, names it |
-| `approved`:105 | `lifecycle_split/approved?` 185 | `refusals` lifecycle_split_test:109<br>`refused-votes` lifecycle_split_test:131, names it |
-| `accepts`:110 | `lifecycle_split/accepts?` 229 | `accepted-plan` lifecycle_split_test:38<br>`refused-votes` lifecycle_split_test:131<br>`mixed-and-rise` lifecycle_split_test:169, calls it |
-| `split`:113 | `lifecycle_split/split` 252 | `accepted-plan` lifecycle_split_test:38<br>`rows-and-scores` lifecycle_split_test:60<br>`refusals` lifecycle_split_test:109, calls it |
-| `belief`:118 | `lifecycle_split/belief` 264 | `rows-and-scores` lifecycle_split_test:60<br>`nested` lifecycle_split_test:323<br>`settled-part` lifecycle_split_test:358, calls it |
-| `complete`:121 | `lifecycle_split/complete?` 269 | `settled-part` lifecycle_split_test:358, names it |
-| `parentNow`:124 | `lifecycle_split/parent-now` 279 | `settled-part` lifecycle_split_test:358, names it |
-| `restored`:129 | `lifecycle_split/restored` 287 | `rows-and-scores` lifecycle_split_test:60<br>`nested` lifecycle_split_test:323<br>`settled-part` lifecycle_split_test:358, calls it |
-| `work`:136 | `lifecycle_split/work` 296 | `rows-and-scores` lifecycle_split_test:60<br>`stable-work` lifecycle_split_test:288<br>`nested` lifecycle_split_test:323, names it |
-| `keepsRecord`:141 (theorem) | `lifecycle_split/work` 296 | `rows-and-scores` lifecycle_split_test:60<br>`malformed` lifecycle_split_test:232<br>`stable-work` lifecycle_split_test:288, calls it |
-| `install_unique`:145 (theorem) | `lifecycle_split/install` 241 | `stable-work` lifecycle_split_test:288, names it |
-| `claim`:168 |  | `stable-work` lifecycle_split_test:288, names it |
-| `Stable`:173 |  | `stable-work` lifecycle_split_test:288, names it |
-| `preserves`:187 (theorem) |  | `stable-work` lifecycle_split_test:288, names it |
-| `work_step`:245 (theorem) | `lifecycle_split/work` 296 | `stable-work` lifecycle_split_test:288, names it |
-| `work_list`:252 (theorem) | `lifecycle_split/work` 296 | `stable-work` lifecycle_split_test:288, names it |
-| `part_statements`:262 (theorem) |  | `stable-work` lifecycle_split_test:288, names it |
-| `agreesWithSplit`:269 (theorem) |  | `row-order` lifecycle_split_test:273, names it |
-| `listed`:288 (theorem) |  | `accepted-plan` lifecycle_split_test:38, names it |
-| `unchanged`:299 (theorem) |  | `accepted-plan` lifecycle_split_test:38<br>`row-order` lifecycle_split_test:273, names it |
-| `keepsGoals`:309 (theorem) |  | `accepted-plan` lifecycle_split_test:38<br>`row-order` lifecycle_split_test:273, names it |
-| `filled_iff`:332 (theorem) | `lifecycle_split/parent-now` 279 | `rows-and-scores` lifecycle_split_test:60<br>`settled-part` lifecycle_split_test:358, names it |
-| `heldFacts`:339 (theorem) |  | `rows-and-scores` lifecycle_split_test:60<br>`settled-part` lifecycle_split_test:358, names it |
-| `rise`:401 (theorem) | `lifecycle_split/accepts?` 229 | `mixed-and-rise` lifecycle_split_test:169, names it |
-| `unjudged`:410 (theorem) |  | `refusals` lifecycle_split_test:109, names it |
-| `selfJudged`:414 (theorem) |  | `refusals` lifecycle_split_test:109, names it |
-| `reserved`:420 (theorem) |  | `part-conditions` lifecycle_split_test:213, names it |
-| `rejected`:424 (theorem) | `lifecycle_split/split` 252 | `refusals` lifecycle_split_test:109<br>`history` lifecycle_split_test:254<br>`stable-work` lifecycle_split_test:288, names it |
+| `Part`:17 | `lifecycle_split/part?` 60 | `feasibility-controls-posterior` lifecycle_split_test:213, names it |
+| `Proposal`:28 | `lifecycle_split/proposal?` 67 | `malformed` lifecycle_split_test:323, names it |
+| `Part.posterior`:37 | `lifecycle_split/posterior` 76 | `feasibility-controls-posterior` lifecycle_split_test:213, names it |
+| `cut`:43 | `lifecycle_split/cut` 81 | `exact-shares` lifecycle_split_test:41, names it |
+| `ratios`:45 | `lifecycle_split/ratios` 86 | `exact-shares` lifecycle_split_test:41, names it |
+| `shares`:51 | `lifecycle_split/shares` 113<br>`lifecycle_split/exact-root` 94 | `exact-shares` lifecycle_split_test:41, names it |
+| `shares_product`:71 (theorem) | `lifecycle_split/shares` 113 | `exact-shares` lifecycle_split_test:41, names it |
+| `shares_inside`:82 (theorem) | `lifecycle_split/shares` 113 | `exact-shares` lifecycle_split_test:41, names it |
+| `shares_equal`:112 (theorem) | `lifecycle_split/shares` 113 | `exact-shares` lifecycle_split_test:41, names it |
+| `before`:117 | `lifecycle_split/before` 129 | `mixed-and-rise` lifecycle_split_test:226, names it |
+| `after`:118 | `lifecycle_split/after` 135 | `refusals` lifecycle_split_test:137<br>`mixed-and-rise` lifecycle_split_test:226, names it |
+| `child`:121 | `lifecycle_split/child` 294 |  |
+| `replace`:124 | `lifecycle_split/install` 301 |  |
+| `goals`:127 | `lifecycle_split/install` 301 | `row-order` lifecycle_split_test:367, names it |
+| `install`:130 | `lifecycle_split/install` 301 |  |
+| `mentioned`:143 | `lifecycle_split/mentioned` 138 | `history` lifecycle_split_test:348, names it |
+| `used`:150 | `lifecycle_split/used` 153 | `history` lifecycle_split_test:348, names it |
+| `ancestor`:154 | `lifecycle_split/ancestor?` 162 | `history` lifecycle_split_test:348, names it |
+| `Valid`:158 | `lifecycle_split/part-failures` 181<br>`lifecycle_split/eligibility` 254 | `valid-conditions` lifecycle_split_test:273<br>`part-conditions` lifecycle_split_test:304<br>`malformed` lifecycle_split_test:323, names it; the allocation clause: `mixed-and-rise` lifecycle_split_test:226 |
+| `observedBy`:177 | `lifecycle_split/observed-by` 195 | `refused-votes` lifecycle_split_test:160<br>`refused-readings` lifecycle_split_test:192, names it |
+| `voteOK`:181 | `lifecycle_split/vote-failures` 205 | `refused-votes` lifecycle_split_test:160, names it |
+| `approved`:185 | `lifecycle_split/approved?` 247<br>`lifecycle_split/approval-failures` 235<br>`lifecycle_split/feasibility-failures` 217 | `refusals` lifecycle_split_test:137<br>`refused-votes` lifecycle_split_test:160<br>`refused-readings` lifecycle_split_test:192, names it |
+| `accepts`:191 | `lifecycle_split/accepts?` 289 | `accepted-plan` lifecycle_split_test:65<br>`refused-votes` lifecycle_split_test:160<br>`mixed-and-rise` lifecycle_split_test:226, calls it |
+| `split`:194 | `lifecycle_split/split` 312 | `accepted-plan` lifecycle_split_test:65<br>`rows-and-scores` lifecycle_split_test:88<br>`refusals` lifecycle_split_test:137, calls it |
+| `belief`:199 | `lifecycle_split/belief` 324 | `rows-and-scores` lifecycle_split_test:88<br>`nested` lifecycle_split_test:417<br>`settled-part` lifecycle_split_test:452, calls it |
+| `complete`:202 | `lifecycle_split/complete?` 329 | `settled-part` lifecycle_split_test:452, names it |
+| `parentNow`:205 | `lifecycle_split/parent-now` 339 | `settled-part` lifecycle_split_test:452, names it |
+| `restored`:210 | `lifecycle_split/restored` 347 | `rows-and-scores` lifecycle_split_test:88<br>`nested` lifecycle_split_test:417<br>`settled-part` lifecycle_split_test:452, calls it |
+| `work`:217 | `lifecycle_split/work` 356 | `rows-and-scores` lifecycle_split_test:88<br>`stable-work` lifecycle_split_test:382<br>`nested` lifecycle_split_test:417, names it |
+| `keepsRecord`:222 (theorem) | `lifecycle_split/work` 356 | `rows-and-scores` lifecycle_split_test:88<br>`malformed` lifecycle_split_test:323<br>`stable-work` lifecycle_split_test:382, calls it |
+| `install_unique`:226 (theorem) | `lifecycle_split/install` 301 | `stable-work` lifecycle_split_test:382, names it |
+| `claim`:249 |  | `stable-work` lifecycle_split_test:382, names it |
+| `Stable`:254 |  | `stable-work` lifecycle_split_test:382, names it |
+| `preserves`:268 (theorem) |  | `stable-work` lifecycle_split_test:382, names it |
+| `work_step`:330 (theorem) | `lifecycle_split/work` 356 | `stable-work` lifecycle_split_test:382, names it |
+| `work_list`:337 (theorem) | `lifecycle_split/work` 356 | `stable-work` lifecycle_split_test:382, names it |
+| `part_statements`:347 (theorem) |  | `stable-work` lifecycle_split_test:382, names it |
+| `agreesWithSplit`:354 (theorem) |  | `row-order` lifecycle_split_test:367, names it |
+| `listed`:373 (theorem) |  | `accepted-plan` lifecycle_split_test:65, names it |
+| `unchanged`:384 (theorem) |  | `accepted-plan` lifecycle_split_test:65<br>`row-order` lifecycle_split_test:367, names it |
+| `keepsGoals`:394 (theorem) |  | `accepted-plan` lifecycle_split_test:65<br>`row-order` lifecycle_split_test:367, names it |
+| `filled_iff`:417 (theorem) | `lifecycle_split/parent-now` 339 | `rows-and-scores` lifecycle_split_test:88<br>`settled-part` lifecycle_split_test:452, names it |
+| `heldFacts`:424 (theorem) |  | `rows-and-scores` lifecycle_split_test:88<br>`settled-part` lifecycle_split_test:452, names it |
+| `part_moves`:432 (theorem) | `lifecycle_split/posterior` 76 | `mixed-and-rise` lifecycle_split_test:226, names it |
+| `readings`:503 |  | `mixed-and-rise` lifecycle_split_test:226, names it |
+| `rise`:506 (theorem) | `lifecycle_split/accepts?` 289 | `mixed-and-rise` lifecycle_split_test:226, names it |
+| `noRise`:513 (theorem) | `lifecycle_split/accepts?` 289 | `refusals` lifecycle_split_test:137<br>`mixed-and-rise` lifecycle_split_test:226, names it |
+| `adequacyOnly`:518 (theorem) | `lifecycle_split/posterior` 76 | `refusals` lifecycle_split_test:137<br>`feasibility-controls-posterior` lifecycle_split_test:213, names it |
+| `mismatch`:527 (theorem) | `lifecycle_split/accepts?` 289 | `mixed-and-rise` lifecycle_split_test:226, names it |
+| `unjudged`:552 (theorem) |  | `refusals` lifecycle_split_test:137, names it |
+| `selfJudged`:556 (theorem) |  | `refused-votes` lifecycle_split_test:160, names it |
+| `reserved`:562 (theorem) |  | `part-conditions` lifecycle_split_test:304, names it |
+| `rejected`:566 (theorem) | `lifecycle_split/split` 312 | `refusals` lifecycle_split_test:137<br>`history` lifecycle_split_test:348<br>`stable-work` lifecycle_split_test:382, names it |
 
-- Example declarations cited by a test: 9 of 25.
-- No row (6; abbreviations, fixtures, proof steps, and theorems no test cites): `Entry`, `Ledger`, `UniqueIds`, `Stable.trans`, `selected`, `growth`.
+- Example declarations are checked by value in the tests named above (`acceptedPlan`, `controls`, `halfShares`, `mixed`, `refusedVotes`, `refusedReadings`, `deliveredBoth`).
+- **Not built, on purpose:** the `ViewOn` argument and the `writePattern` and `supply` cases, which belong to entry 6c.
+- **To change with entry 5b:** a split with a part judged not doable can still be accepted (test `one-negative-reading`).
+- No row (8; abbreviations, fixtures, proof steps, and theorems no test cites): `Entry`, `Ledger`, `UniqueIds`, `Stable.trans`, `selected`, `growth`, `cut_pos`, `ratios_product`.
 
 ### `SituatedTypingChoice.lean` at mathlib4 `b719c835d2` (V-LEAN-61)
 
