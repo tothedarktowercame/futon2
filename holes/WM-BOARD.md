@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-15:12 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+15:11 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -69,7 +69,7 @@ running. Counts below are estimates and are corrected as units land.
 | Learning (cost first) | 2 Lean + 1 Clojure | T8 | experiments on learning |
 | Slow motion for layers 2 and 3; morning briefing | 4 Clojure | T11 | Joe's walk-through; evaluation |
 | Old code moved out (A12) | 2 steps | | tidy closed set |
-| **Total** | **about 36 Lean, 32 Clojure** (counts corrected by claude-78 and claude-79, 15:12 UTC) | | |
+| **Total** | **about 36 Lean, 32 Clojure** (counts corrected by claude-78 and claude-79, 15:11 UTC) | | |
 
 At the present rate that is roughly two days of seat time for the Lean and less for the
 Clojure, which runs beside it. **Order:** the first row today; then rows 2 to 6 (a mission
