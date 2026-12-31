@@ -455,7 +455,7 @@
         rejected [:rejected [:fit-row "initial"] :wrong-action :nothing]
         writing [:none-fits {:row "initial" :text-hash "hash" :fitter "writer" :tension "new"}]]
     (doseq [[v s] [[(assoc view :text "") (assoc saved :trail [writing])]
-                   [one (assoc saved :trail [[:typing fixture/refused #{} :inadequate] rejected writing])]
+                   [one (assoc saved :trail [[:typing fixture/refused #{} :inadequate #{} #{} ""] rejected writing])]
                    [one {:mission (assoc fixture/typed-two :stated #{1}) :trail []}]
                    [one (assoc-in saved [:mission :stated] #{0 1})]]]
       (let [result (choice/choose-mission v s 3)]
@@ -840,7 +840,7 @@
 (def request-fitted (:saved (click/click ex/view request-start request-fit)))
 (defn- declined [omitted]
   (:saved (click/click ex/view request-fitted
-                       [:typing request-pattern "proposal" "receipt" :inadequate omitted])))
+                       [:typing request-pattern "proposal" "receipt" :inadequate omitted ""])))
 
 (deftest request-chances
   ;; freshRequestChance, freshPrediction and requestBounds. The other
@@ -895,7 +895,7 @@
                               :cite {false {:start-byte 0 :end-byte 14}}))
         v (update ex/enlarged :library conj (:pattern second-fit))
         fitted (click/apply v initial ex/fitting request-fit)
-        refused (click/apply v fitted ex/typing [:typing request-pattern "proposal" "receipt" :inadequate #{false}])
+        refused (click/apply v fitted ex/typing [:typing request-pattern "proposal" "receipt" :inadequate #{false} ""])
         mixed (click/apply v refused ex/fitting [:fit [[first-fit "proposal" click/fit-yes]]])
         both (click/apply v mixed [:fit-row "other"] [:fit [[second-fit "other" click/fit-yes]]])
         reversed (update-in both [:mission :rows] #(vec (reverse %)))
