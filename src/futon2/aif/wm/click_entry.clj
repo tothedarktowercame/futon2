@@ -97,16 +97,10 @@
                 (or deadline-ms @#'jobs/default-deadline-ms)
                 (or pause-ms @#'jobs/default-pause-ms))))
 
-(defn- held-note [view before row key]
-  ;; The hand follows trail order. A positive entry closes its hash to
-  ;; further answers, so the first matching positive note is the offered one.
-  (when (some #{key} (lifecycle/fits-in-hand view before row))
-    (some (fn [[tag note verdict]]
-            (when (and (= :fitted tag) (= :fits verdict) (= key (:pattern note))
-                       (= (:row note) (get-in row [:hole :id]))
-                       (= (:text-hash view) (:text-hash note)))
-              note))
-          (:trail before))))
+(defn- held-note
+  "The saved fit behind an offered typing, by the rule that offered it."
+  [view before row key]
+  (some #(when (= key (:pattern %)) %) (lifecycle/fit-notes view before row)))
 
 (defn- ask-adequacy! [input {:keys [view before row action]} hole-row text
                       {:keys [judge base deadline-ms pause-ms]}]
