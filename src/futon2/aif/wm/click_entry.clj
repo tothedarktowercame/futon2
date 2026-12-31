@@ -9,12 +9,14 @@
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.plan-move :as plan]
+            [futon2.aif.wm.plan-steps :as plan-page]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
@@ -309,11 +311,37 @@
           published
           (merge (save-step! dir phase input choice verdict stepped) published))))))
 
+(defn- choice-pages!
+  "Write the pages of one choice inside the mission, for reading a click a
+   step at a time. There is no layer 3 page when the plan did not hand over.
+   Outside Lean. A page that cannot be made says so and stops no work."
+  [dir phase decision note]
+  (vreset! phase :choice-pages)
+  (doseq [[file make] [["layer-2.txt" plan-page/steps] ["layer-3.txt" hole-page/steps]]
+          :let [text (try
+                       (let [parts (make decision)]
+                         (when (seq parts) (str note (steps/page parts))))
+                       (catch Exception e
+                         (str "This page could not be made from the record. "
+                              (.getName (class e)) ": " (ex-message e) "\n")))]
+          :when text]
+    (write-text! dir file text)))
+
+(defn- last-choice!
+  "The choice the click ends on leads to no move, so it has no move directory.
+   When it is a move, the page says first that the click did not make it."
+  [^Path dir phase decision]
+  (choice-pages! (Files/createDirectories (.resolve dir "last-choice") (make-array FileAttribute 0))
+                 phase decision
+                 (when (= :act (:kind decision))
+                   "The click ended here. It did not make the move chosen below.\n\n")))
+
 (defn- move! [^Path dir phase input decision options limits n]
   (vreset! phase :move-directory)
   (let [path (Files/createDirectories (.resolve dir (str "moves/" n)) (make-array FileAttribute 0))]
     (vreset! phase :move-decision)
     (write-edn! path "decision.edn" (select-keys decision [:action :decision :before :view :patterns]))
+    (choice-pages! path phase (:decision decision) nil)
     (let [response (ask-seats! phase input decision options)
           root (:library-root options)
           answer (cond-> response
@@ -388,6 +416,9 @@
             trace (cond-> (merge trace @ties {:tie-order :listed-order})
                     (pos? (+ (:plan-ties @ties) (:hole-ties @ties)))
                     (assoc :tie-note "Tied, taken in listed order."))
+            unwritable? (and (vector? action) (= :write-pattern (first action)) (not (private-library? (:library-root options))))
+            _ (when (or (lifecycle/delivered before) (>= n length) (not= :act (:kind decision)) unwritable?)
+                (last-choice! dir phase decision))
             finish (fn [result fields]
                      (check-run! dir phase input length first-choice
                                  (cond-> (assoc trace :ending result)
@@ -406,7 +437,7 @@
           (finish action (select-keys decision [:kind :row :key]))
           (= :returned (:kind decision))
           (finish action (select-keys decision [:kind :reasons]))
-          (and (= :write-pattern (first action)) (not (private-library? (:library-root options))))
+          unwritable?
           (assoc ending :kind :not-built :reason :write-pattern)
           :else
           (let [move (move! dir phase input choice options limits (inc n))
@@ -476,8 +507,9 @@
             {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
             (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
             (= :none (get-in decision [:row :kind]))
-            {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
-             :action (:action decision) :list-issue issue}
+            (do (last-choice! dir phase (:decision decision))
+                {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
+                 :action (:action decision) :list-issue issue})
             :else
             (assoc (if (:valid? (check-choice! dir phase input decision))
                      (work! dir phase input decision options limits ties issue)

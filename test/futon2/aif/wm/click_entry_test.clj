@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.condition-requests :as conditions]
+            [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
@@ -16,6 +17,7 @@
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as plan]
+            [futon2.aif.wm.plan-steps :as plan-page]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.seat-jobs :as jobs]
@@ -342,7 +344,7 @@
                                     {:status :refused :file "a.edn" :refusal :stale
                                      :unsaved (get-in result [:record :after])})]
           (let [ending (entry/click! options)]
-            (is (= [#{"decision.edn" "seats.edn" "record.edn" "check.edn"}] @seen))
+            (is (= [#{"decision.edn" "layer-2.txt" "seats.edn" "record.edn" "check.edn"}] @seen))
             (is (= :stale (:refusal ending)))
             (is (= (:after (move-file ending 1 "record.edn")) (:unsaved (move-file ending 1 "write.edn"))))
             (is (not (.exists (saved-dir options))))))))))
@@ -374,7 +376,7 @@
         (is (= :deadline (:refusal ending)))
         (is (= [{:fit "job-writer" :judges ["job-reader-0"]}] (:jobs ending)))
         (is (= 2 (count (posts calls))))
-        (is (= #{"decision.edn" "seats.edn"} (click-files ending)))
+        (is (= #{"decision.edn" "layer-2.txt" "seats.edn"} (click-files ending)))
         (is (str/includes? (get-in seats [:record :fit :reply]) "Schedule the jobs"))
         (is (= :no-usage (get-in seats [:record :fit :cost :unknown])))
         (is (= ending (read-edn ending "ending.edn")))
@@ -440,8 +442,11 @@
           (let [ending (entry/click! options)]
             (is (= kind (:kind ending)))
             (is (= reason (or (:why ending) (:reason ending))))
-            (is (= #{"decision.edn" "layer-1.txt" "provisional.edn" "ending.edn" "ending.txt"}
-                   (filenames (:directory ending)))))))
+            (is (= (cond-> #{"decision.edn" "layer-1.txt" "provisional.edn" "ending.edn" "ending.txt"}
+                     (= :not-built kind) (conj "last-choice"))
+                   (filenames (:directory ending))))
+            (when (= :not-built kind)
+              (is (= #{"layer-2.txt"} (filenames (io/file (:directory ending) "last-choice"))))))))
       (is (= ["test-library"] @library))
       (is (empty? @calls))
       (is (not (.exists (saved-dir options)))))))
@@ -457,7 +462,7 @@
           (is (= count-posts (count (posts calls)) (+ 1 (count (:judges (first (:jobs ending)))))))
           (is (= "job-writer" (get-in answer [:record :fit :job-id])))
           (is (= (= count-posts 2) (boolean (seq (get-in answer [:record :judges])))))
-          (is (= #{"decision.edn" "seats.edn"} (click-files ending)))
+          (is (= #{"decision.edn" "layer-2.txt" "seats.edn"} (click-files ending)))
           (is (not (.exists (saved-dir options)))))))))
 
 (deftest none-fits-leads-to-a-write-without-another-question
@@ -528,6 +533,57 @@
         (is (= (get-in (move-file ending n "record.edn") [:beliefs :after])
                (get-in record [:beliefs :before])))))
     moves))
+
+(defn- page-of [ending & path]
+  (let [file (apply io/file (:directory ending) path)]
+    (when (.exists file) (slurp file))))
+
+(deftest every-choice-leaves-its-pages
+  ;; The pages are read from the choice of the same move, before a seat is
+  ;; asked. The choice the click ends on has its own directory.
+  (doseq [length [3 4]]
+    (with-run :recorded-mismatch
+      (fn [{:keys [options calls]}]
+        (let [unasked (atom 0)
+              ask jobs/fits!
+              ending (with-redefs [jobs/fits! (fn [& args]
+                                                (let [dir (first (.listFiles (io/file (:root options) "clicks")))]
+                                                  (is (contains? (filenames (io/file dir "moves" "1")) "layer-2.txt"))
+                                                  (reset! unasked (count (posts calls))))
+                                                (apply ask args))]
+                       (entry/click! (assoc options :length length)))
+              choices (into [(:decision (move-file ending 1 "decision.edn"))]
+                            (map #(:decision (move-file ending % "next.edn")) [1 2 3]))
+              places [["moves" "1"] ["moves" "2"] ["moves" "3"] ["last-choice"]]]
+          (is (zero? @unasked))
+          (doseq [[choice place] (map vector choices places)]
+            (is (= (steps/page (plan-page/steps choice)) (apply page-of ending (conj place "layer-2.txt"))))
+            (is (= (let [parts (hole-page/steps choice)] (when (seq parts) (steps/page parts)))
+                   (apply page-of ending (conj place "layer-3.txt")))))
+          (is (= [nil nil] (map #(page-of ending "moves" % "layer-3.txt") ["1" "2"])))
+          (is (str/includes? (page-of ending "moves" "3" "layer-3.txt")
+                             "The trial chose to do the work for “initial”."))
+          (is (str/includes? (page-of ending "last-choice" "layer-3.txt") "The trial chose to stop."))))))
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [ending (entry/click! (assoc options :length 2))
+            choice (:decision (move-file ending 2 "next.edn"))]
+        (is (= [:length-reached [:attempt-fill "initial"]] ((juxt :kind :action) ending)))
+        (doseq [[file make] [["layer-2.txt" plan-page/steps] ["layer-3.txt" hole-page/steps]]]
+          (is (= (str "The click ended here. It did not make the move chosen below.\n\n"
+                      (steps/page (make choice)))
+                 (page-of ending "last-choice" file))))))))
+
+(deftest a-page-that-fails-says-so-and-stops-no-work
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (with-redefs [plan-page/steps (fn [_] (throw (ex-info "bad field" {})))]
+        (let [ending (entry/click! (assoc options :length 4))]
+          (is (= [:returned 3] ((juxt :kind :moves) ending)))
+          (doseq [place [["moves" "1"] ["last-choice"]]]
+            (is (str/includes? (apply page-of ending (conj place "layer-2.txt"))
+                               "This page could not be made from the record.")))
+          (is (str/includes? (page-of ending "last-choice" "layer-3.txt") "The trial chose to stop.")))))))
 
 (deftest failed-fill-stops-with-moves-left
   ;; WholeClick.Example.failedRun and bounded. At the limit the ending
@@ -1418,6 +1474,8 @@
                 (let [ending (entry/click! (assoc options :library-root path))]
                   (is (= [:not-built :write-pattern 0] ((juxt :kind :reason :moves) ending)))
                   (is (= before (saved options)))
+                  (is (= #{"layer-2.txt" "layer-3.txt"}
+                         (filenames (io/file (:directory ending) "last-choice"))))
                   (says? ending "A written pattern may not go into the live library yet.")))
               (is (= 1 (count (posts calls))))
               (is (not (.exists target)))))
