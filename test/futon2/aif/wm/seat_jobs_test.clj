@@ -586,3 +586,173 @@
           (is (= 7993 (get-in result [:record :work :cost :tokens])))
           (is (= {:author 7993 :instrument 0 :unknown #{:judge}} (get-in result [:record :step-cost])))
           (is (= (conj work-calls ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))
+
+(def ^:private batch-question @#'replies/batch-request)
+(def ^:private proposals @#'replies/batch)
+(def ^:private batch-reply (job "writer" proposals))
+
+(defn- fit-vote [position verdict]
+  (assoc (job "reader" (assoc @#'replies/fit-judgment :verdict verdict))
+         :job-id (str "job-reader-" position)))
+
+(def ^:private yes-vote (fit-vote 0 :fits))
+(def ^:private no-vote (fit-vote 1 :does-not))
+(def ^:private unsure-vote (fit-vote 2 :could-not-say))
+
+(defn- fit-agency [writer votes]
+  ;; Each POST gets a new ID, even if the same seat judges the same pattern twice.
+  (let [remaining (atom (into [writer] votes))
+        posted (atom {})]
+    (fn [[method path]]
+      (cond
+        (= ["POST" "/api/alpha/bell"] [method path])
+        (if-let [reply (first @remaining)]
+          (let [id (:job-id reply)]
+            (swap! remaining rest)
+            (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) reply)
+            [202 {:ok true :job-id id}])
+          [400 {:ok false}])
+        (contains? @posted path) (completed (get @posted path))
+        :else [404 {:ok false}]))))
+
+(defn- fit-calls [writer positions]
+  (let [fits (seats/read-fits batch-question writer)]
+    (into [(post batch-question) (read-call "writer")]
+          (mapcat (fn [position]
+                    [(post (seats/fit-judge-request fits position "reader"))
+                     (read-call (str "reader-" position))])
+                  positions))))
+
+(defn- ask-fits [base]
+  (jobs/fits! batch-question "reader" base 2000 5))
+
+(deftest two-fits-go-to-one-judge-in-order
+  (with-agency (fit-agency batch-reply [yes-vote no-vote])
+    (fn [base calls]
+      (let [{:keys [answer record]} (ask-fits base)
+            fitted (dissoc example/pattern :statement :verdict)
+            other (assoc fitted :pattern ["other" "other-v1"])]
+        (is (= [:fit [[fitted example/statement :fits]
+                      [other "Put the jobs in a queue." :does-not]]] answer))
+        (is (= (fit-calls batch-reply [0 1]) @calls))
+        (is (= ["job-reader-0" "job-reader-1"] (mapv :job-id (:judges record))))
+        (is (= (mapv :result [yes-vote no-vote]) (mapv :reply (:judges record))))
+        (is (= (:result batch-reply) (get-in record [:fit :reply])))
+        (is (not (contains? (get-in record [:fit :request]) :catalogue)))
+        (is (= {:instrument 0 :unknown #{:author [:judge 0] [:judge 1]}} (:step-cost record)))
+        (doseq [[position id] [[0 "press"] [1 "other"]]]
+          (is (str/includes? (get-in record [:judges position :request :prompt])
+                             (str "Pattern " id "\n"))))))))
+
+(deftest repeated-patterns-and-unsure-answers-continue
+  (let [writer (job "writer" (update proposals :fits conj (first (:fits proposals))))
+        votes [(fit-vote 0 :could-not-say) no-vote (fit-vote 2 :fits)]]
+    (with-agency (fit-agency writer votes)
+      (fn [base calls]
+        (let [result (ask-fits base)]
+          (is (= (fit-calls writer [0 1 2]) @calls))
+          (is (= [:could-not-say :does-not :fits] (mapv last (get-in result [:answer 1]))))
+          (is (= ["press" "other" "press"] (mapv #(get-in % [0 :pattern 0]) (get-in result [:answer 1])))))))))
+
+(deftest no-fit-sends-only-the-fitter-question
+  (let [writer (job "writer" {:text-sha256 "hash" :none-fits "no matching tension"})]
+    (with-agency (fit-agency writer [])
+      (fn [base calls]
+        (let [{:keys [answer record]} (ask-fits base)]
+          (is (= [:none-fits {:tension "no matching tension" :fitter "writer" :text-hash "hash"}] answer))
+          (is (= (fit-calls writer []) @calls))
+          (is (= [] (:judges record)))
+          (is (= (:result writer) (get-in record [:fit :reply])))
+          (is (= {:instrument 0 :judge 0 :unknown #{:author}} (:step-cost record))))))))
+
+(deftest fits-same-seat-sends-nothing
+  (with-agency (constantly nil)
+    (fn [base calls]
+      (is (= {:refusal :same-seat} (jobs/fits! batch-question "writer" base 500 1)))
+      (is (empty? @calls)))))
+
+(deftest malformed-second-fit-stops-before-any-judge
+  (let [writer (job "writer" (assoc-in proposals [:fits 1 :square] "bad"))]
+    (with-agency (fit-agency writer [])
+      (fn [base calls]
+        (let [{:keys [record] :as result} (ask-fits base)]
+          (is (= [:malformed-fit 1 "other"] ((juxt :refusal :position :pattern-id) result)))
+          (is (nil? (:answer result)))
+          (is (= (fit-calls writer []) @calls))
+          (is (= (:result writer) (get-in record [:fit :reply])))
+          (is (not (contains? (get-in record [:fit :request]) :catalogue)))
+          (is (= [] (:judges record))))))))
+
+(deftest failed-second-judge-stops-without-a-partial-answer
+  (let [writer (job "writer" (update proposals :fits conj (first (:fits proposals))))]
+    (doseq [[reason bad] [[:job-not-done (assoc no-vote :state "failed" :result "No answer.")]
+                          [:no-block (assoc no-vote :result "No block.")]
+                          [:missing-key (assoc (job "reader" (dissoc @#'replies/fit-judgment :joint))
+                                               :job-id (:job-id no-vote))]
+                          [:wrong-seat (assoc no-vote :agent-id "other")]]]
+      (with-agency (fit-agency writer [yes-vote bad unsure-vote])
+        (fn [base calls]
+          (let [{:keys [record] :as result} (ask-fits base)]
+            (is (= [reason 1] ((juxt :refusal :position) result)))
+            (is (not (contains? result :answer)))
+            (is (= (fit-calls writer [0 1]) @calls))
+            (is (= ["job-writer" "job-reader-0" "job-reader-1"]
+                   (mapv :job-id (into [(:fit record)] (:judges record)))))
+            (is (= (mapv :result [writer yes-vote bad])
+                   (mapv :reply (into [(:fit record)] (:judges record)))))
+            (is (= (unmeasured bad) (get-in record [:judges 1 :cost])))
+            (is (not (contains? (get-in record [:fit :request]) :catalogue)))))))))
+
+(deftest timed-out-judge-keeps-the-job-id
+  (let [running (assoc no-vote :state "running" :result "Still working.")]
+    (with-agency (fit-agency batch-reply [yes-vote running])
+      (fn [base calls]
+        (let [result (jobs/fits! batch-question "reader" base 250 10)]
+          (is (= [:deadline 1] ((juxt :refusal :position) result)))
+          (is (nil? (:answer result)))
+          (is (= "job-reader-1" (get-in result [:record :judges 1 :job-id])))
+          (is (= (unmeasured running) (get-in result [:record :judges 1 :cost])))
+          (is (= 3 (count (filter #(= "POST" (first %)) @calls)))))))))
+
+(deftest fit-judge-post-is-never-retried
+  (let [serve (fit-agency batch-reply [])
+        posts (atom 0)]
+    (with-agency (fn [[method :as call]]
+                   (if (and (= method "POST") (= 2 (swap! posts inc)))
+                     [503 {:ok false :job-id "assigned"}]
+                     (serve call)))
+      (fn [base calls]
+        (let [result (ask-fits base)]
+          (is (= [:send-unknown 0] ((juxt :refusal :position) result)))
+          (is (= "assigned" (get-in result [:record :judges 0 :job-id])))
+          (is (not (contains? result :answer)))
+          (is (= {:instrument 0 :unknown #{:author [:judge 0]}} (get-in result [:record :step-cost])))
+          (is (= ["POST" "GET" "POST"] (mapv first @calls))))))))
+
+(deftest all-fit-costs-share-one-window
+  (let [writer (answered batch-reply codex20)
+        a (answered yes-vote codex60)
+        b (answered no-vote (metered "job-reader-1" "reader" (:session-id codex60)
+                                     "14:12:00" "14:13:00" 66755904 65869061 115159))
+        history [b previous60 writer a previous20]]
+    (with-agency (with-window (fit-agency writer [a b]) (list-response history))
+      (fn [base calls]
+        (let [record (:record (ask-fits base))]
+          (is (= 7993 (get-in record [:fit :cost :tokens])))
+          (is (= [23992 200] (mapv #(get-in % [:cost :tokens]) (:judges record))))
+          (is (= {:author 7993 :judge 24192 :instrument 0 :tokens 32185} (:step-cost record)))
+          (is (= (conj (fit-calls writer [0 1]) ["GET" "/api/alpha/invoke/jobs" nil]) @calls))
+          (is (not-any? :meter (into [(:fit record)] (:judges record)))))))))
+
+(deftest unknown-fit-cost-names-the-judge-position
+  (let [writer (answered batch-reply codex20)
+        a (answered yes-vote codex60)
+        history [writer a previous60 previous20]]
+    (with-agency (with-window (fit-agency writer [a no-vote]) (list-response history))
+      (fn [base calls]
+        (let [{:keys [answer record]} (ask-fits base)]
+          (is (= :fit (first answer)))
+          (is (= {:author 7993 :instrument 0 :unknown #{[:judge 1]}} (:step-cost record)))
+          (is (= 23992 (get-in record [:judges 0 :cost :tokens])))
+          (is (= (unmeasured no-vote) (get-in record [:judges 1 :cost])))
+          (is (= (conj (fit-calls writer [0 1]) ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))
