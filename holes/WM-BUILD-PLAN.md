@@ -698,6 +698,11 @@ child's belief starts after a split." (a) One joint belief over the parts, at th
 of more states. (b) Independent parts, which needs a justified way to divide the
 parent's belief and loses what one part's result says about its siblings.
 
+**S3 answered (Joe, 2026-12-31): (b).** "We can certainly say this is the usual choice
+in the literature and move on from there that's fine." Each part has its own belief
+(the factorised approximation); splitting alone does not change the belief in the
+parent. Existing Lean for the product: `AIF/LevelsKinds` `FactorLink.join`.
+
 **S4. What a split and a partial pass leave behind.** `LifecycleProperties:188–191`:
 "Minimal split: replace the named hole by children carrying its resolver." (a) Keep the
 parent, and require a checked decomposition before a passing part is banked. (b)
@@ -739,6 +744,29 @@ missions linked to that single benefit leave. In a six-click run 34 missions lef
 3 were worked on. (a) Keep the line: one mission delivering a benefit realises it for
 all that name it. (b) A delivered mission releases missions that *need* its benefit;
 missions that *name* the same benefit stay until the register says it is realised.
+
+**L1 answered (Joe, 2026-12-31): the question rested on a misreading of what a named
+benefit is.** A benefit named by many missions is a kind, not one thing delivered 23
+times. Joe: "They're probably not all saying, oh, there are 23 different attempts to
+deliver the exactly the same benefit so if you do one all the others are moot What
+it's saying is that the benefits themselves have a typology ... a benefit of eating
+Potatoes is that you're nourished and a benefit of eating Pasta is that you're
+nourished ... that doesn't mean that eating pasta is moot if you have eaten potatoes";
+"if we've got 23 different ways of realizing a benefit, there needs to be some further
+distinction ... between those twenty three so that we don't imagine that they're all
+exactly identical once they are observed and realized ... that was just a first pass
+basically about the benefits". He sees it as the same move as S3: "just 'cause you
+have this benefit broken down across multiple different Delivery mechanisms Doesn't
+mean that All of them are inheriting that same". On making the distinction: it "could
+happen on the fly if that's not too complicated or ... we need to do some more work on
+that".
+*What I take from it (mine, to confirm):* the named benefit stands to the missions that
+name it as a parent hole stands to its parts. A mission leaves the choice by its own
+delivery only; delivering one does not remove the others. The distinction between the
+23 is made on the fly by the first move: each mission's first typed statement says
+which particular realisation of the benefit it is. The line to change is
+`SelectionBenefitUnrealised.held` ("or a delivered mission's single link names it") as
+it applies to missions that *name* the benefit.
 
 **L2. A mission already started.** Layer 1 draws afresh at each click among
 alternatives of equal mass (`SelectionDecision`). The Lean gives no preference to a
