@@ -22,6 +22,7 @@
     futon2.aif.wm.mission-survivors
     futon2.aif.wm.mission-classes
     futon2.aif.wm.pattern-catalogue
+    futon2.aif.wm.pattern-requests
     futon2.aif.wm.seat-requests
     futon2.aif.wm.seat-jobs
     futon2.aif.wm.split-requests
