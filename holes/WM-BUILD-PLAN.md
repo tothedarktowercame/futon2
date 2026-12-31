@@ -651,7 +651,7 @@ text; the order is the same.
   through `LifecycleHole.TypingBreadcrumb.Valid`. `LifecycleStart.no_fit` then no longer
   describes the first move.
 - **Lean written** (`LifecycleFirstFit.lean`, mathlib4 `85b2e28455`, 222 lines, codex-33;
-  verification V-LEAN-50 running). `CitedFit`: a pattern fits an open row when its IF,
+  verified V-LEAN-50 by codex-43, 21 theorems). `CitedFit`: a pattern fits an open row when its IF,
   HOWEVER and BECAUSE each cite a nonempty passage inside the text, the fit verdict is
   "fits", and the fitter and judge differ. The old `HoleFit` is a special case; on the
   fresh start `CitedFit` holds while `HoleFit` still fails (`start_has_fit`). The
@@ -666,6 +666,12 @@ text; the order is the same.
   not set to the THEN. **Supplied from outside:** the fit verdict, the adequacy verdict,
   the reading of THEN as a sentence, and the text's length. The example is made up
   (two short passages), not a live mission.
+  **Limits found by the verifier's reading:** (1) the length the citations are checked
+  against is supplied; nothing ties it to the actual mission text. (2) On a fresh start
+  what the hole would add is a placeholder and nothing is held, so "the goal is still
+  outstanding" is true of every fresh mission whatever it says. (3) No theorem looks at
+  the cited words, only at where they start and end; whether the passage says what the
+  pattern needs rests wholly on the judge's verdict.
 - **S2 settled with it (Joe, 2026-12-31: "I think this is a good interpretation ... your
   comments about that makes sense").** Every typing has a pattern, option (b) of S2;
   where none fits, one is written.
