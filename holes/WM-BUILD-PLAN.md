@@ -77,6 +77,14 @@ sits in.
 | A question goes to Joe | A request tied to a hole, with what was considered, and a ledger of answers | `LifecycleTurn`, `LifecycleAnswerRule` | Not derived from running out; no statement that the rest goes on meanwhile |
 | The mission is delivered, and layer 1 sees it | Delivered when no in-scope hole's addition is missing; `WholeClickDelivered` (today) feeds that back to layer 1 | `LifecyclePlanBoundary`, `WholeClickDelivered` | — |
 
+As built (claude-77, `~/storage/c77/layers23-as-built.md`, 2026-12-31): layers 2 and 3
+exist in the closed set, about 3,900 lines, most parts tested against Lean values; the
+function that runs the two together has no such test. Seven findings, of which three
+bear on the specification and are being checked against the Lean: neither layer's
+trial has a typing step; the hole-choice trial and today's one-hole click give the
+same hole different scores; the plan trial takes 3 seconds for one hole and 96 for
+two, and cannot decide a tie.
+
 In one sentence: each of the three layers is stated as an active inference trial, and
 layer 1 is stated end to end; layers 2 and 3 are stated on a table of holes that is
 given, and nothing in the Lean makes that table grow from a benefit by typing and
@@ -307,12 +315,12 @@ shown working on an example (rule in section 3).
 | A4 | Click on a mission: choose, apply verdict, save, resume, fill | 5a | Done (Lean verified; Clojure merged `e9e8b374f`) | |
 | A5 | Whole click as one function from the field, with a store of saved states | 3 | Done (Lean verified `c69b562472`; Clojure merged `c38c676af`) | Its inputs are listed in section 4b |
 | A6 | A mission whose holes are all filled is no longer chosen by layer 1 | 5b | Lean done and verified (`WholeClickDelivered`, `60dac860f6`); Clojure after packet 18 | Layer 1 reads `delivered` of the saved state; it then counts exactly as a mission delivered before, including for missions that need its benefit |
-| A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Layer 1 Lean written (`WholeClickUnnamed`, `ec57726bfb`), being verified: named and unnamed missions score the same at the prior, so the order comes from the habit: while any mission with a named benefit scores below stopping, no unnamed mission is chosen. Open: a benefit named in the first step does not yet reach layer 1 at the next click | They score below every mission with a named benefit |
+| A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Layer 1 Lean done and verified (`WholeClickUnnamed`, `ec57726bfb`): named and unnamed missions score the same at the prior, so the order comes from the habit: while any mission with a named benefit scores below stopping, no unnamed mission is chosen. Open: a benefit named in the first step does not yet reach layer 1 at the next click | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
 | A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Not started | Server makes it before the field is read |
 | A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
-| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean written (`WholeClickTotal`, `46595732a4`), verification owed: three of the five are proved impossible outright; the other two cannot occur when the text and the field are one reading of the files and each saved state is stored under its own mission. The click then returns one of two records: no mission, or work. Clojure not started | Names in the store with no file are not missions |
+| A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean done and verified (`WholeClickTotal`, `46595732a4`): three of the five are proved impossible outright; the other two cannot occur when the text and the field are one reading of the files and each saved state is stored under its own mission. The click then returns one of two records: no mission, or work. Clojure not started | Names in the store with no file are not missions |
 | A14 | Slow motion: a click can be run one step at a time, and at each step the machine says which layer and which part of the active inference it is in (belief, observation, preference, policies, G, choice, update), with the values | Joe 12-31, below | Not started | Each step is a record the build already writes; the slow-motion view prints them in order and waits |
 | A12 | Move the old code out of the source roots, one commit | CLAUDE.md | Not started | After A11 runs once |
 
