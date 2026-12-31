@@ -12,6 +12,11 @@
    SituatedSmallState.sameChoice is for the initial reading only. A click
    plans afresh at each move. After an adequate reading, repeating the
    square predicts 41/50 in the full model and 1/2 with a fresh draw.
+   SituatedAllowedRecord covers only allowed plans. The run check does
+   not identify a mission, so replay compares the rebuilt trial. Ties use
+   exact signatures from the trial, not the record. This checks the first
+   decision only, not learned counts. No learning may read a short record
+   until that is proved.
    The older Forecast examples use a marginal chance for a singleton.
    trialStrict compares the trial's own expected free energy over all three
    steps, for the example's two typings at the prior. typingG and handScore
@@ -398,12 +403,18 @@
   [saved]
   [{:snapshot [(click/finish saved) observation/partial-start] :fit nil :review nil} nil])
 
+(defn- short-habit [moves horizon plans]
+  (let [index (zipmap moves (range))]
+    {:policies (mapv #(mapv index %) plans)
+     :weights (vec (repeat (count plans) 1))
+     :left-out (- (generic/policy-count moves horizon) (count plans))}))
+
 (defn- build-model
   "SituatedMissionTrial.model, trial and lawful on the retained alphabet.
    Provisional.habit has unit weight on each allowable plan. The initial
    state is independent of the supplied end prediction."
   [{:keys [mission text trail catalogue wanted allowed] :as input}
-   alphabet horizon prediction-for state-builder]
+   alphabet horizon prediction-for state-builder & [allowed-only?]]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
         eligibility (mapv #(when-not (#{:request :split} (:kind %))
@@ -417,9 +428,19 @@
             squares (zipmap indices entries)
             start (click/finish input)
             moves (conj (mapv #(vector :add-square %) indices) [:hand-over])
-            plans (habit/policies indices [] horizon)
-            weights (habit/build-habit indices [] horizon (partial (or allowed good?) entries eligibility)
-                                       (zipmap plans (repeat 1)))
+            good (partial (or allowed good?) entries eligibility)
+            index (zipmap moves (range))
+            plans (if allowed-only?
+                    ;; Keep the full table's relative order. The posterior
+                    ;; uses the first supported exponent as its reference.
+                    (vec (sort-by #(mapv index %)
+                                  (habit/orders indices horizon good)))
+                    (habit/policies indices [] horizon))
+            habit (if allowed-only?
+                    (short-habit moves horizon plans)
+                    (let [weights (habit/build-habit indices [] horizon good (zipmap plans (repeat 1)))]
+                      {:policies (generic/enumerate-policies moves horizon)
+                       :weights (mapv weights plans)}))
             {:keys [prediction probabilities]} (prediction-for squares)
             ;; The initial finish equals the held set, independently of Q.
             seed-or-step (fn [partial facts]
@@ -442,7 +463,7 @@
              :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
              :B B :D D
              :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
-             :E {:policies (generic/enumerate-policies moves horizon) :weights (mapv weights plans)}
+             :E habit
              :plans plans :chances probabilities :eligibility eligibility
              :price (price {:snapshot [start nil]}) :retained-mass retained
              :horizon horizon :beta-prior (get-in settings/settings [:plan :beta2-prior])
@@ -467,7 +488,8 @@
 (defn trial-for
   "SituatedFitRow.buildTrial. Prepare the entries, prediction and optional
    allowed predicate against one menu. Only the small initial trial is
-   exposed for a saved mission."
+   exposed for a saved mission. The full action alphabet is retained;
+   only the allowed orders receive columns."
   [view saved horizon prepare]
   (cond
     (contains? view :catalogue) {:refusal :unexpected-catalogue}
@@ -486,7 +508,7 @@
              :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
                                   :trail (click/judgments (:trail saved)) :wanted (wanted saved)
                                   :facts facts :allowed allowed}
-                                 :kept horizon (constantly {:prediction prediction}) small)}))))))
+                                 :kept horizon (constantly {:prediction prediction}) small true)}))))))
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."
@@ -618,7 +640,8 @@
     trial
     (let [result (decide model)]
       (if (:certificate result)
-        (assoc result :entries entries :saved saved)
+        (assoc result :entries entries :saved saved
+               :coverage :allowed-plans-only :left-out (get-in model [:E :left-out]))
         result))))
 
 (defn choose-mission
@@ -627,8 +650,40 @@
   [view saved horizon]
   (choose-trial saved (mission-trial view saved horizon :forecast)))
 
-(defn check-trial [expected result]
-  (and (= expected result)
+(defn check-list
+  "SituatedAllowedRecord.checkList. The model comes from the current
+   mission, not the submitted record. Compare the list in any order."
+  [{:keys [actions horizon plans]} result]
+  (and (vector? (:plans result))
+       (let [submitted (mapv :plan (:plans result))]
+         (and (= (count submitted) (count (set submitted)))
+              (= (set plans) (set submitted))
+              (= (:left-out result) (- (generic/policy-count actions horizon) (count submitted)))))))
+
+(defn bound-to
+  "SituatedAllowedRecord.boundTo. Decode every present step using the
+   rebuilt alphabet and compare each column's exact habit weight."
+  [{:keys [actions plans E]} result]
+  (let [submitted (mapv :plan (:plans result))
+        weights (zipmap plans (:weights E))
+        steps (get-in result [:record :step])
+        decode (fn [policy] (mapv #(get actions %) policy))]
+    (and (vector? steps) (some some? steps)
+         (every? (fn [{:keys [policy E]}]
+                   (and (vector? policy) (every? vector? policy) (vector? E)
+                        (= submitted (mapv decode policy))
+                        (= (mapv weights submitted) (mapv :value E))))
+                 (remove nil? steps)))))
+
+(defn check-trial
+  "Check support and binding independently, then replay in the submitted
+   column order. The run certificate alone does not bind the mission."
+  [saved {:keys [model] :as rebuilt} result]
+  (and model (check-list model result) (bound-to model result)
+       (let [plans (mapv :plan (:plans result))
+             ordered (assoc model :plans plans
+                            :E (short-habit (:actions model) (:horizon model) plans))]
+         (= (choose-trial saved (assoc rebuilt :model ordered)) result))
        (= :valid (get-in result [:certificate :run]))
        (= :valid (:run (engine/check-record (:record result))))))
 
@@ -642,4 +697,4 @@
           :else false)
         (= :valid (:run (engine/check-record (:record result))))))
   ([view saved horizon result]
-   (check-trial (choose-mission view saved horizon) result)))
+   (check-trial saved (mission-trial view saved horizon :forecast) result)))
