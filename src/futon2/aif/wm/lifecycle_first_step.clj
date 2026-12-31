@@ -2,6 +2,7 @@
   "LifecycleFirstStep. One trial over
    the actions of the supplied state, with a separate judged typing step."
   (:require [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.lifecycle-start :as start]))
 
 (def provisional
@@ -9,7 +10,7 @@
    Adequacy is a prior on the proposal, independent of the claim belief."
   {:instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :cost {:low 1 :medium 0 :high 0 :over-budget 0}
-   :preference {:owner "joe" :passing-low 4/15 :other 1/15}
+   :preference (assoc (:preference settings/settings) :owner "joe")
    :threshold {:owner "joe" :value 4/5}
    :adequacy 1/2
    :sources {:instrument "LifecycleTurn.Examples.instrument, LifecycleHole.Examples.firstTyping"
@@ -79,9 +80,6 @@
     (= :holds truth) belief
     :else (- 1 belief)))
 
-(defn- preference [observation]
-  (get-in provisional [:preference (if (= observation [:passing-witness :low]) :passing-low :other)]))
-
 (def ^:private fuel 12)
 
 (defn transition-matrix
@@ -93,7 +91,7 @@
   "LifecycleTurnModel.trial. The two lifecycle trials share the likelihood,
    preference, uniform habit, horizon, temperature and zero novelty."
   [offered transitions belief]
-  (let [pref (mapv preference observations)]
+  (let [pref (settings/preference observations)]
     {:states states :observations observations :actions offered
      :A (mapv (fn [s] (mapv #(likelihood s %) observations)) states)
      :B transitions :D (mapv #(initial belief %) states)
@@ -121,7 +119,7 @@
         finished (if (:reason last-turn) last-turn (engine/finish (:state last-turn)))
         selection (:action active)]
     (if (= :valid (get-in finished [:verdict :run]))
-      {:provisional provisional
+      {:provisional (assoc provisional :preference (assoc (:preference settings/settings) :owner "joe"))
        :actions (mapv (fn [action g f mass]
                         {:action action :g (select-keys g [:lo :hi]) :f (:value f) :mass mass})
                       offered (:G active) (get-in finished [:record :step 0 :F])

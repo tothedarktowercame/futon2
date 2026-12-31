@@ -67,9 +67,14 @@
   (let [{:keys [post pin]} (fixture readings)
         {:keys [models risks]} (choice/choice post pin equal (columns post))
         four (risks #{:four}) nine (risks #{:nine}) returning (risks #{})]
-    (doseq [[unit terms] [[#{:four} [[4/23 15/23] [12/23 60/23] [6/23 45/46] [1/23 15/92]]]
-                          [#{:nine} [[3/46 45/184] [9/46 45/46] [16/23 60/23] [1/23 15/92]]]
-                          [#{} [[1/92 15/368] [7/92 15/92] [21/23 315/92]]]]]
+    ;; LifecycleHoleStartRisk.values. Each pair of costs divides
+    ;; the same forecast by the low or the halved preference.
+    (doseq [[unit terms] [[#{:four} [[8/23 33/46] [8/23 33/23] [3/23 99/46] [3/23 99/23]
+                                    [1/46 33/184] [1/46 33/92]]]
+                          [#{:nine} [[3/23 99/368] [3/23 99/184] [8/23 132/23] [8/23 264/23]
+                                    [1/46 33/184] [1/46 33/92]]]
+                          [#{} [[1/46 33/736] [1/46 33/368] [1/46 33/92] [1/46 33/46]
+                                [21/46 693/184] [21/46 693/92]]]]]
       (let [expected (counts-test/log-sum terms)
             direct (choice/risk (:fuel provisional/settings) (models unit))]
         (is (<= (:lo direct) (:lo expected) (:hi expected) (:hi direct)))
@@ -77,7 +82,7 @@
         (is (< (- (:hi direct) (:lo direct)) 1/1000000000000000000))))
     (is (< (:hi four) (:lo nine) (:hi nine) (:lo returning)))
     (let [gap (trans/add-interval nine (trans/negate-interval four))
-          expected (counts-test/log-sum [[5/46 4]])]
+          expected (counts-test/log-sum [[10/23 8]])]
       (is (<= (:lo gap) (:lo expected) (:hi expected) (:hi gap))))))
 
 (deftest attempt-and-return-read-the-settings-cost-mass
@@ -92,7 +97,7 @@
   (let [{:keys [post pin]} (fixture readings)
         unit #{:four}
         before (get-in (choice/choice post pin equal (columns post)) [:risks unit])]
-    (with-redefs [provisional/settings (assoc-in provisional/settings [:preference 0] 1)]
+    (with-redefs [provisional/settings (assoc-in provisional/settings [:preference :pass-weight] 1)]
       (let [result (choice/mission-step post pin equal (columns post))
             after (get-in result [:risks unit])
             direct (choice/risk (:fuel provisional/settings) (get-in result [:models unit]))]
@@ -100,7 +105,7 @@
         (is (= (score direct 11/23) (bounds after)))))))
 
 (deftest choice-examples
-  ;; The supplied weight of three exceeds exp(5/46 * log(4)).
+  ;; The supplied weight of three exceeds exp(10/23 * log(8)).
   (doseq [[label claims handed winner]
           [["chosen" readings equal #{:four}]
            ["swapped" {"A4" 1/4 "A9" 3/4} equal #{:nine}]
@@ -150,6 +155,18 @@
           (is (= (zipmap units (:G active)) (:risks result)))
           (is (= (zipmap units (get-in active [:action :masses])) (:masses result)))
           (is (< (get-in result [:masses #{} :hi]) (get-in result [:masses #{:four} :lo]))))))))
+
+(deftest direct-risk-at-zero
+  ;; LifecycleHoleChoice.atZero, attemptG and returnG, before any floor.
+  ;; G(0) = log(1/(1/66)) for mismatch at high cost.
+  (let [fuel (:fuel provisional/settings)
+        point (fn [index] {:predicted (assoc (vec (repeat 12 0)) index 1)})
+        attempt (choice/risk fuel (point 6))
+        returning (choice/risk fuel (point 8))]
+    (doseq [[actual argument] [[attempt 66] [returning 33/2]]]
+      (let [expected (counts-test/log-sum [[1 argument]])]
+        (is (<= (:lo actual) (:lo expected) (:hi expected) (:hi actual)))))
+    (is (< (:hi returning) (:lo attempt)))))
 
 (deftest attempt-precedes-return-only-on-a-certified-tie
   (let [{:keys [post pin]} (fixture readings)
@@ -299,7 +316,11 @@
     (is (nil? (:tie-certificate result)))))
 
 (deftest novelty-reverses-risk-order
-  (let [{:keys [post pin]} (fixture {"A4" 3/4 "A9" 4/5})
+  ;; Keep the risk gap below the novelty gap. For each verdict, the
+  ;; four cells have p = (10 × verdict mass / 4 + 1/8)/(10 + 3/2).
+  ;; Doubling A4 counts leaves p unchanged. Sum p log(p × (33/2) / weight) over the
+  ;; cells. At 4/5 the second risk is already lower, so use 7/10.
+  (let [{:keys [post pin]} (fixture {"A4" 3/4 "A9" 7/10})
         seed (columns post)
         result (choice/choice post pin equal (update seed #{"A4"} #(mapv (partial * 2) %)))
         risk #(choice/risk (:fuel provisional/settings) (get-in result [:models %]))

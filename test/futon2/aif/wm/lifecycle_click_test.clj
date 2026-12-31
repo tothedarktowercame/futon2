@@ -67,7 +67,7 @@
                                                   {:kind :operator})))))))
 
 (deftest mixed-priors
-  ;; previous, directG. This menu gives each action its own
+  ;; freshWins, directG. This menu gives each action its own
   ;; direct value, using retryScore at 1/10 and LifecycleFirstStep.scores at 1/2.
   (let [other (assoc-in (get-in fresh [:mission :rows 0]) [:hole :id] "other")
         mixed (-> typed (assoc-in [:mission :rows 0 :belief] 1/10)
@@ -82,9 +82,9 @@
     (is (= (vec (repeat 4 [1/10 0 9/10 0])) (get-in (click/trial mixed) [:B 0])))
     (is (= :valid (get-in result [:certificate :run])))
     (is (= [:type-hole "other"] (:selected result)))
-    (is (encloses? (:g (scores fill)) 2.312206702681984))
-    (is (encloses? (:g (scores [:type-hole "other"])) 1.6468388133737677))
-    (is (encloses? (:g (scores :stop)) 2.70805020110221))
+    (is (encloses? (:g (scores fill)) 2.975897570545463))
+    (is (encloses? (:g (scores [:type-hole "other"])) 2.088722583458065))
+    (is (encloses? (:g (scores :stop)) 2.803360380906535))
     ;; minimum permits either equal leader. The build takes the earlier row.
     (let [tie (click/choose (assoc-in mixed [:mission :rows 0 :belief] 1/2))]
       (is (= fill (:selected tie)))
@@ -139,13 +139,13 @@
               :posterior-adequate posterior :threshold {:owner "joe" :value 4/5}
               :after (assoc hole :typing typing)}]))
 
-(defn assert-decision [decision action work-g work-mass stop-mass]
+(defn assert-decision [decision selected action work-g work-mass stop-mass]
   (let [scores (by-action decision)]
     (is (= #{action :stop} (set (keys scores))))
-    (is (= action (:selected decision)))
+    (is (= selected (:selected decision)))
     (is (= :valid (get-in decision [:certificate :run])))
     (is (encloses? (:g (scores action)) work-g))
-    (is (encloses? (:g (scores :stop)) 2.70805020110221))
+    (is (encloses? (:g (scores :stop)) 2.803360380906535))
     (is (encloses? (:mass (scores action)) work-mass))
     (is (encloses? (:mass (scores :stop)) stop-mass))
     (is (= 0 (:f (scores action)) (:f (scores :stop))))))
@@ -170,8 +170,8 @@
       (is (= 9/10 (click/typing-belief (:saved one) "initial")
              (click/typing-belief (:saved two) "initial")))
       (is (= [false true] (mapv (comp click/delivered :saved) [one two])))
-      (assert-decision (:decision one) typing 1.6468388133737677 0.7429219750045885 0.2570780249954116)
-      (assert-decision (:decision two) fill 1.6468388133737677 0.7429219750045885 0.2570780249954116)
+      (assert-decision (:decision one) typing typing 2.088722583458065 0.6714251324423679 0.3285748675576321)
+      (assert-decision (:decision two) fill fill 2.088722583458065 0.6714251324423679 0.3285748675576321)
       (is (= {:valid? true :failures #{}} (click/check before judgment one)
              (click/check (:saved one) passing two))))))
 
@@ -286,7 +286,7 @@
     (is (= [false false true] (mapv click/delivered [before (:saved first-click) (:saved second-click)])))
     (is (= [#{0} #{0} #{0 2}] (mapv click/finish [before (:saved first-click) (:saved second-click)])))
     (doseq [[result action] [[first-click [:type-hole "other"]] [second-click [:attempt-fill "other"]]]]
-      (assert-decision (:decision result) action 1.6468388133737677 0.7429219750045885 0.2570780249954116))))
+      (assert-decision (:decision result) action action 2.088722583458065 0.6714251324423679 0.3285748675576321))))
 
 (deftest click-keeps-goals
   ;; clickKeeps, keepsGoals and fillKeeps, with two distinct goals.
@@ -347,25 +347,35 @@
          (click/apply typed fill failing))))
 
 (deftest run-failed-fill
-  ;; previous, run_failed_fill, retryScore and retryOrder. Evaluate
-  ;; .18 log(27/40) + .82 log(123/10) - .9 log(.9) - .1 log(.1).
+  ;; run_failed_fill, retryScore and retryOrder. Evaluate
+  ;; .18 log(297/400) + .82 log(1353/50) - .9 log(.9) - .1 log(.1).
   (let [one (:saved (click/click fresh accept))
         failed (:saved (click/click one failing))
         crumb (expected-typing (first fixture/fixtures) positive 9/10
                                {:kind :typed :statement "proposal"})]
     (is (= (expected-state (first fixture/fixtures) [:single "x"] {:kind :typed :statement "proposal"}
                            1/10 [crumb [:fill "proposal" mismatch 1/2 1/10]]) failed))
-    (assert-decision (click/choose failed) fill 2.312206702681984 0.5976886075747936 0.40231139242520647)
-    (is (= 1/82 (get-in (click/click failed failing) [:saved :mission :rows 0 :belief])))
+    (assert-decision (click/choose failed) :stop fill 2.975897570545463 0.4569723907031656 0.5430276092968345)
+    (is (= failed (:saved (click/click failed :nothing))))
     (is (= 1/2 (click/update 1/10 :passing-witness)))
     (is (= 9/10 (get-in (click/click (assoc-in one [:mission :rows 0 :belief] nil) passing)
                          [:saved :mission :rows 0 :belief])))
     (is (= 1/10 (click/update 1/2 :recorded-mismatch)))
     (is (= 9/10 (click/update 1/2 :passing-witness)))
-    ;; A passing witness fills even below the typing threshold.
-    (let [after (:saved (click/click failed passing))]
+    ;; Apply still accepts a supplied action below the typing threshold.
+    (let [after (click/apply failed fill passing)]
       (is (= 1/2 (get-in after [:mission :rows 0 :belief])))
       (is (click/delivered after)))))
+
+(deftest zero-score
+  ;; zeroScore and zeroOrder. G = log(33/2) + .7 log(2).
+  (let [saved (assoc-in typed [:mission :rows 0 :belief] 0)
+        decision (click/choose saved)
+        scores (by-action decision)]
+    (is (= [fill :stop] (click/actions saved)))
+    (is (= :stop (:selected decision)))
+    (is (encloses? (:g (scores fill)) 3.2885634072984966))
+    (is (encloses? (:g (scores :stop)) 2.803360380906535))))
 
 (deftest wrong-hole-and-invalid-receipts
   ;; wrong_hole and the rejection branch of apply.
@@ -464,8 +474,8 @@
         (is (= #{first-action other-typing} (:tied decision)))
         (is (= first-action (:selected decision)))
         (is (= g (:g (scores other-typing))))
-        (is (encloses? g 1.6468388133737677))
-        (is (encloses? (:g (scores :stop)) 2.70805020110221))
+        (is (encloses? g 2.088722583458065))
+        (is (encloses? (:g (scores :stop)) 2.803360380906535))
         (is (< (:hi g) (get-in scores [:stop :g :lo])))))
     (is (= [false false true] (mapv click/delivered [initial (:saved one) done])))
     (is (= [:stop] (click/actions done)))
@@ -535,5 +545,5 @@
       (is (= :done (:selected (click/choose s)))))
     (is (false? (click/delivered still-open)))
     (is (= [[:type-hole "other"] :stop] (click/actions still-open)))
-    (assert-decision (click/choose still-open) [:type-hole "other"] 1.6468388133737677
-                     0.7429219750045885 0.2570780249954116)))
+    (assert-decision (click/choose still-open) [:type-hole "other"] [:type-hole "other"] 2.088722583458065
+                     0.6714251324423679 0.3285748675576321)))

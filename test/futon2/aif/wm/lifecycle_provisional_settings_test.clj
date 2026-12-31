@@ -71,17 +71,33 @@
            (habit/build-habit #{:unit} #{} 2 good e0)))
     (is (= {:status :refused :reason :no-policies} (provisional/uniform-e0 [])))))
 
+(deftest verdict-and-cost-orders
+  ;; provisionalPreference, positive, verdictOrder, costOrder, crossTie,
+  ;; totalWeight, prefSum and prefPos.
+  (let [cells (:observations provisional/settings)
+        weights (provisional/preference-weights cells)
+        w (zipmap cells weights)
+        pref (provisional/preference)]
+    (is (= [4 4 2 2 1/2 1/2 1/4 1/4 1 1 1/2 1/2] weights))
+    (is (= 33/2 (reduce + weights)))
+    (is (= 1 (reduce + pref)))
+    (is (every? pos? (concat weights pref)))
+    (is (= (mapv #(/ % 33/2) weights) pref))
+    (doseq [cost [:low :medium :high :over-budget]]
+      (is (< (w [:recorded-mismatch cost]) (w [nil cost]) (w [:passing-witness cost]))))
+    (doseq [verdict [:passing-witness :recorded-mismatch nil]]
+      (is (= (w [verdict :low]) (w [verdict :medium])))
+      (is (= (w [verdict :high]) (w [verdict :over-budget])))
+      (is (< (w [verdict :high]) (w [verdict :low]))))
+    (is (= 1/2 (w [:recorded-mismatch :low]) (w [nil :high])))))
+
 (deftest settings-match-the-choice-trial
   (let [{:keys [observations preference beta fuel delta-beta]} provisional/settings]
     (is (= (for [verdict [:passing-witness :recorded-mismatch nil]
                  cost [:low :medium :high :over-budget]]
              [verdict cost])
            observations))
-    (is (= 12 (count preference)))
-    (is (= 15 (reduce + preference)))
-    (doseq [[cell count] (map vector observations preference)]
-      (is (= (if (= [:passing-witness :low] cell) 4 1) count)))
-    (is (= (mapv #(/ % 15) preference) (provisional/preference)))
+    (is (= {:pass-weight 4 :failed-weight 1/2 :expensive-factor 1/2} preference))
     (is (= {:low 1/4 :medium 1/4 :high 1/4 :over-budget 1/4} (:cost-mass provisional/settings)))
     (is (= [10 1/8] ((juxt :start-strength :start-floor) provisional/settings)))
     (is (= [1 20 1/4096] [beta fuel delta-beta]))))
