@@ -427,7 +427,7 @@
         rejected [:rejected [:fit-row "initial"] :wrong-action :nothing]
         writing [:none-fits {:row "initial" :text-hash "hash" :fitter "writer" :tension "new"}]]
     (doseq [[v s] [[(assoc view :text "") (assoc saved :trail [writing])]
-                   [one (assoc saved :trail [[:typing fixture/refused] rejected writing])]
+                   [one (assoc saved :trail [[:typing fixture/refused #{} :inadequate] rejected writing])]
                    [one {:mission (assoc fixture/typed-two :stated #{1}) :trail []}]
                    [one (assoc-in saved [:mission :stated] #{0 1})]]]
       (let [result (choice/choose-mission v s 3)]
