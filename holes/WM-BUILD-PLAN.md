@@ -817,8 +817,14 @@ So my provisional decision for the draw is withdrawn as the rule. On a tie the m
 adds a pattern that distinguishes the tied items and scores again; this is the same
 move as "no pattern fits" (S1). It applies to layer 1's ties as well (A10, L2).
 `AIF/TurnDraw.lean` and layer 1's draw reader stay in the tree but are not the rule and
-are not built on. *Open (mine to ask):* what a click does if the tie remains when the
-search fuel is spent.
+are not built on. **When the fuel is spent and the tie remains (Joe, 2026-12-31):** "the tie case ...
+Could allow [a] one time kind of sudden death overtime extension to settle the tie so
+that [ties] don't become a reason to refuse to work, They become a reason to do more
+work". So a tie at the bound grants one extension of the search, once, spent on finding
+a pattern that separates the tied items. *Mine, provisional:* if the tie still stands
+after the one extension, the click takes one of the tied actions and the record says
+"unresolved tie after extension", so it stays visible for the pattern work; it does not
+refuse.
 
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
