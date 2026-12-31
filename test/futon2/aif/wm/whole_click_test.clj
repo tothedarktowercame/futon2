@@ -418,6 +418,16 @@
         (is (false? (:valid? check)))
         (is (contains? (:failures check) field))))))
 
+(deftest titles-pass-beside-raw
+  (let [titles {"x" "The benefit"}
+        i (with-redefs [inputs/read-inputs! (constantly {:inputs raw :titles titles})]
+            (whole/read-input! {} {}))
+        supplied (assoc i :text (constantly reading))]
+    (is (= titles (:titles i)))
+    (is (= raw (:raw i)))
+    (is (= (whole/decide input) (whole/decide supplied)))
+    (is (= (whole/click input v2) (whole/click supplied v2)))))
+
 (deftest live-reading-boundary
   ;; WholeClick.ClickInput.text and decide. The same pinned input is used
   ;; before the edit, after the edit and after the file disappears.

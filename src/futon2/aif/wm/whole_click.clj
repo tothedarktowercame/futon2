@@ -162,12 +162,13 @@
 (defn click-input
   "Build WholeClick.ClickInput from a mission-inputs/read-inputs! result.
    Keep the reading lazy and use the publication reference as receipt.
-   A failed field read reaches the layer 1 reader ending."
+   A failed field read reaches the layer 1 reader ending. Titles pass
+   beside Raw for the seats, outside the Lean record."
   [data saved]
   (let [raw (or (:inputs data) data)
         {:keys [sources ref]} (:pub raw)
         pins (into {} (reverse sources))]
-    {:raw raw :saved saved
+    {:raw raw :saved saved :titles (:titles data)
      :text (fn [id] (when-let [pin (pins id)] (read-text id pin ref)))}))
 
 (defn read-input!

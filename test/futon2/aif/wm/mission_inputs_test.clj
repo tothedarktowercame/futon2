@@ -88,6 +88,34 @@
     (is (= {:status :refused :reason :no-entry-field-choice :detail :no-layer-1-chooser}
            (entry/layer-1-choice field)))))
 
+(deftest titles-stay-outside-raw
+  (let [base {:status :ok :entries [(entry-row "a") (entry-row "b")]
+              :links {"a" (reading "R-K9") "b" (reading "B08" "R-K9")}}
+        titles {"R-K9" "Page" "B08" "Work"}
+        conflicts {"other" ["One" "Two"]}
+        with-titles (assoc base :titles titles :title-conflicts conflicts)
+        read-data (fn [data]
+                    (with-redefs [field/read-field! (constantly data)
+                                  inputs/read-giraffe! (constantly (inputs/giraffe-inputs
+                                                                    [(order-row "a" :ready)
+                                                                     (order-row "b" :ready)] []))
+                                  obs/read-records (constantly {:records [] :sha256 "hash"})
+                                  obs/count-unread-lines (constantly 0)]
+                      (inputs/read-inputs! inputs/live-paths)))
+        plain (:inputs (read-data base))
+        data (read-data with-titles)
+        raw (:inputs data)]
+    (is (= titles (:titles data)))
+    (is (= conflicts (:title-conflicts data)))
+    (is (= base (:field data)))
+    (is (= [[:single "R-K9"] [:set ["B08" "R-K9"]]] (mapv :kind (:roster raw))))
+    (is (= (:roster plain) (:roster raw)))
+    (is (not-any? #(contains? % :titles) (:roster raw)))
+    (is (not (contains? raw :titles)))
+    (is (= (:account (run/dispose plain)) (:account (run/dispose raw))))
+    (is (= :finished (:stage (run/run raw))))
+    (is (= (run/run plain) (run/run raw)))))
+
 (deftest exact-draw
   ;; SelectionDraw.Draw.Valid. The low 11 bits do not affect the draw.
   (doseq [[word expected] [[0 0] [2047 0] [2048 1/9007199254740992]

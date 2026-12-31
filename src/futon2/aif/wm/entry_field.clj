@@ -81,6 +81,33 @@
       (swap! records into (map (juxt :id identity) returned))
       answer)))
 
+(defn- newest-titles [cards]
+  ;; Store event times are fixed-width UTC strings with milliseconds.
+  (let [latest (:event-time (last (sort-by :event-time cards)))]
+    (->> cards
+         (filter #(= latest (:event-time %)))
+         (map #(get-in % [:content :title]))
+         (remove str/blank?)
+         distinct
+         sort
+         vec)))
+
+(defn- benefit-titles
+  "Group by code, not by subject: two subjects may carry one code."
+  [records]
+  (let [code #(get-in records [(:subject-clusion-id %) :asserted-content :capability/id])
+        cards (filter #(and (= "cascade/capability-card" (get-in % [:method :id])) (code %))
+                      (vals records))]
+    (reduce-kv
+     (fn [result code versions]
+       (let [titles (newest-titles versions)]
+         (case (count titles)
+           0 result
+           1 (assoc-in result [:titles code] (first titles))
+           (assoc-in result [:title-conflicts code] titles))))
+     {:titles {} :title-conflicts {}}
+     (group-by code cards))))
+
 (defn- endpoint [record role]
   (some #(when (= role (:role %)) (get-in % [:target :clusion/id])) (:endpoints record)))
 
@@ -110,6 +137,7 @@
         graph (store/read-graph (capture store/http-ask records))]
     (if (= :ok (:status graph))
       (merge (select-keys graph [:status :counts :targets])
+             (benefit-titles @records)
              (edge-pins @records host/clusion-id))
       graph)))
 
@@ -128,8 +156,9 @@
                changed (changed-sources (:entries projected))]
            (if (seq changed)
              {:status :refused :reason :source-changed-during-read :ids changed}
-             (assoc (field-reading {:missions missions :graph graph})
-                    :file-ids (set (map :id (:missions missions))))))))
+             (-> (field-reading {:missions missions :graph graph})
+                 (merge (select-keys graph [:titles :title-conflicts]))
+                 (assoc :file-ids (set (map :id (:missions missions)))))))))
      (catch java.io.FileNotFoundException e
        {:status :refused :reason :source-unavailable :message (.getMessage e)})
      (catch clojure.lang.ExceptionInfo e

@@ -311,7 +311,9 @@
 
 (defn read-inputs!
   "SelectionRunRecord.Raw at the reader boundary. Keep the file digest
-   beside the source and latest time. Reader failures precede the run."
+   beside the source and latest time. Reader failures precede the run.
+   Benefit titles and title conflicts are for the seats, outside the Lean
+   record. Neither Raw nor its roster rows carry them."
   [{:keys [code-root records unread] :as paths}]
   (try
     (let [field (field/read-field! code-root)
@@ -326,7 +328,9 @@
               cutoff (reduce max 0 (map :at history))
               count-unread (observations/count-unread-lines unread)]
           (-> assembled
-              (assoc :field field :giraffe giraffe :slice slice :unread-count count-unread)
+              (merge (select-keys field [:titles :title-conflicts]))
+              (assoc :field (dissoc field :titles :title-conflicts)
+                     :giraffe giraffe :slice slice :unread-count count-unread)
               (update :inputs assoc :records history :slice [(str records) cutoff]
                       :slice-sha256 (:sha256 slice) :unread-count count-unread)))))
     (catch java.io.IOException e {:refusal [:reader (.getMessage e)]})
