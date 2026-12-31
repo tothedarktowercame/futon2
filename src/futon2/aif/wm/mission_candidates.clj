@@ -7,8 +7,7 @@
 
 (defn in-scope-reading
   "provisional, claude-67 2026-12-29, defproject C2a :mission-grain-reading.
-  Use project-field admission pending an explicit scope decision by the
-  mission owner."
+  Every open file is admitted. A closed file remains published outside scope."
   [entry]
   (= :admitted (:tag entry)))
 

@@ -180,7 +180,7 @@
     (try
       (.mkdirs (io/file repo ".git"))
       (io/make-parents file)
-      (spit file "# Stale\n\nStatus: ACTIVE\n\n- [ ] residual work\n")
+      (spit file "# Stale\n\nStatus: OPEN\n\n- [ ] residual work\n")
       (with-redefs-fn
         {#'missions/default-code-root (str root)
          #'missions/entities (fn [& _] (if @store [@store] []))
@@ -206,7 +206,8 @@
                             (registry/load-missions-from-files (str root))
                             (registry/load-missions))
                 entry (first (:entries projection))]
-            (is (= ["M-stale" :stored-differs] ((juxt :id :tag) entry)))
+            (is (= ["M-stale" :admitted] ((juxt :id :tag) entry)))
+            (is (= ["M-stale"] (:stored-differs projection)))
             (check {:calls calls :phases phases :store store
                     :old-sha (stored-sha) :new-sha (get-in entry [:source :sha256])}))))
       (finally
@@ -259,7 +260,7 @@
         (is (= {:status :not-run :reason :preview-does-not-write
                 :stored-differs-ids ["M-stale"]}
                (:registry-refresh result)))
-        (is (= [[:field old-sha :stored-differs]] @calls))
+        (is (= [[:field old-sha :admitted]] @calls))
         (is (empty? @phases))
         (is (identical? before @store))))))
 
@@ -270,4 +271,4 @@
         (fn []
           (let [result (runtime/preview-author-reach {})]
             (is (= ["M-stale"] (get-in result [:registry-refresh :stored-differs-ids])))
-            (is (= [[:field old-sha :stored-differs]] @calls))))))))
+            (is (= [[:field old-sha :admitted]] @calls))))))))

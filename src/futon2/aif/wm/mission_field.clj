@@ -1,6 +1,5 @@
 (ns futon2.aif.wm.mission-field
-  "Account for the union of two mission-registry readings without I/O.
-  An intake disposition is distinct from a Lean selection exclusion."
+  "Account for every file and stored id. Only the file label sets scope."
   (:require [clojure.set :as set]
             [clojure.string :as str]))
 
@@ -22,78 +21,35 @@
       (refusal :incomplete-field)
       :else {:status :ok})))
 
-(defn- reading [record]
-  (when record
-    (let [status (:status-class record)
-          disposition (cond
-                        (:operator-gated? record) :operator-gated
-                        (#{:complete :inactive :draft :operator-gated} status) status
-                        :else (or (:mission/unselectable-reason record) status))]
-      {:source (:source record)
-       :status-class status
-       :disposition disposition
-       :contract-status (get-in record [:mission/work-contract :status])})))
-
-(defn- entry [id file-record stored-record]
-  (let [file (reading file-record)
-        stored (reading stored-record)
-        {:keys [source status-class disposition contract-status]} file
-        base {:id id :source (or source (:source stored))}]
-    (cond
-      ;; The supplied scan is the authority for presence. No filesystem probe.
-      (or (nil? file) (str/blank? (:path source))
-          (and stored (str/blank? (get-in stored [:source :path]))))
-      (assoc base :tag :missing-source :stored stored)
-
-      (nil? stored) (assoc base :tag :unread :reason :no-stored-record)
-      (not= (select-keys file [:source :disposition]) (select-keys stored [:source :disposition]))
-      (assoc base :tag :stored-differs :file file :stored stored)
-
-      (not (and (string? (:sha256 source)) (re-matches #"[0-9a-f]{64}" (:sha256 source))))
-      (assoc base :tag :unread :reason :invalid-pin)
-
-      (not (#{:open :active :partial :identify :complete :inactive :draft :operator-gated} status-class))
-      (assoc base :tag :unread :reason :unknown-status)
-
-      (or (#{:complete :inactive :draft :operator-gated} disposition)
-          (:mission/unselectable-reason file-record))
-      (assoc base :tag :refused :disposition disposition)
-
-      (= :unknown contract-status)
-      (assoc base :tag :unread :reason :source-contract-not-conclusive)
-
-      :else (assoc base :tag :admitted))))
-
-(defn- with-breadcrumbs [entry table]
-  (if (and (= :source-contract-not-conclusive (:reason entry))
-           (= :ok (:status table)))
-    (let [open (count (remove #(= :filled (get-in % [:typing :kind])) (:holes table)))]
-      (cond
-        (not= (get-in entry [:source :sha256]) (get-in table [:reading :content-sha256]))
-        (assoc entry :reason :p1-pin-mismatch)
-
-        (zero? open) (assoc entry :reason :breadcrumbs-all-filled)
-
-        :else (assoc (dissoc entry :reason) :tag :admitted :work-source :breadcrumbs :open-holes open)))
-    entry))
+(defn- entry [id file stored]
+  (if file
+    {:id id :source (:source file)
+     :tag (if (= :closed (:status-class file)) :closed :admitted)}
+    {:id id :source (:source stored) :tag :missing-source :stored stored}))
 
 (defn project-field
-  "Project the file population and stored mission records, each a sequence
-  of registry rows or the loader's {:missions rows} map. A stored-only id
-  lacks a current source in the supplied population. A file-only id lacks
-  a registry decision. Compare both readings before admitting a pinned row.
-  Optional P1 tables by mission id supply work only for an inconclusive
-  contract, provided their reading matches the file pin."
-  ([population stored] (project-field population stored nil))
-  ([population stored tables]
-   (let [population (if (map? population) (:missions population) population)
-         stored (if (map? stored) (:missions stored) stored)
-         files (into {} (map (juxt :id identity)) population)
-         registry (into {} (map (juxt :id identity)) stored)
-         ids (set/union (set (keys files)) (set (keys registry)))
-         entries (mapv #(with-breadcrumbs (entry % (files %) (registry %)) (get tables %))
-                       (sort ids))
-         checked (check-conservation population stored entries)]
-     (if (= :ok (:status checked))
-       (assoc checked :entries entries)
-       checked))))
+  "Project the union of file and registry rows. A stored-only id lacks a
+   current source. Compare path and digest for information only. Keep the
+   file reader's :skipped counts when it supplies them."
+  [population stored]
+  (let [skipped (when (map? population) (:skipped population))
+        population (if (map? population) (:missions population) population)
+        stored (if (map? stored) (:missions stored) stored)
+        files (into {} (map (juxt :id identity)) population)
+        registry (into {} (map (juxt :id identity)) stored)
+        ids (sort (set/union (set (keys files)) (set (keys registry))))
+        entries (mapv #(entry % (files %) (registry %)) ids)
+        checked (check-conservation population stored entries)]
+    (if (= :ok (:status checked))
+      (let [file-ids (filter files ids)
+            closed (count (filter #(= :closed (:tag %)) entries))]
+        (assoc checked :entries entries
+               :skipped skipped
+               :counts {:files (count file-ids) :closed closed
+                        :open (- (count file-ids) closed)}
+               :unlabelled (filterv #(:unlabelled? (files %)) file-ids)
+               :no-stored-record (filterv #(not (registry %)) file-ids)
+               :stored-differs (filterv #(and (registry %)
+                                              (not= (:source (files %)) (:source (registry %))))
+                                        file-ids)))
+      checked)))

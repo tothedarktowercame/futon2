@@ -57,6 +57,5 @@
                      checked)))
         repo (io/file missions/default-code-root "futon0")]
     (assoc result :counts (field-counts field)
-                  :stored-differs-ids (when-let [entries (:entries field)]
-                                        (mapv :id (filter #(= :stored-differs (:tag %)) entries)))
+                  :stored-differs-ids (:stored-differs field)
                   :futon0-sha (:head (host/observe-repo-head {} (str repo))))))

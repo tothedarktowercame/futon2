@@ -35,12 +35,12 @@
    :flags {:reason "No reader for placed work, unmet need, later item or non-work placement."
            :value [false false false false]}
    :reach {:reason "No reach source. The five compiled steps do not inspect reach." :value 1}
-   :scope {:reason "Admission stands in for an owner's scope decision." :source "Field admission"}
+   :scope {:reason "Every open file is in scope. Closed files stay published outside scope." :source "File label"}
    :delivery {:reason "Filled in-scope holes stand in for an owner's delivery report."
-              :source "Field input tables, excluding complete missions"}
+              :source "Field input tables, excluding closed missions"}
    :needs {:reason "Only explicit mission needs are available." :source "Field needs reading"}
    :benefit-links {:reason "Use distinct benefits, retaining sets." :source "Field edges"}
-   :stated {:reason "no source for benefit realisation; complete is not delivered" :value false}
+   :stated {:reason "no source for benefit realisation; closed is not delivered" :value false}
    :slice-source {:reason "The watcher file supplies the state history." :source "Record file path"}
    :slice-cutoff {:reason "No independent cutoff is published. Use the latest time read, or zero for an empty slice."
                   :source "Maximum record time in epoch milliseconds"}
@@ -217,7 +217,7 @@
      :kind (kind names) :link (when (= 1 (count names)) (first names))
      :in-scope (candidates/in-scope-reading entry)
      :needs (candidates/needs-reading entry)
-     :delivered (and (not= :complete (:disposition entry))
+     :delivered (and (not= :closed (:tag entry))
                      (candidates/delivered-reading (get-in field [:input-tables id])))
      :facts (:facts order) :rank (:rank priority) :pass-rank (:pass-rank priority)
      :extra (get-in provisional [:flags :value]) :reach (get-in provisional [:reach :value])}))
@@ -235,24 +235,19 @@
   [:candidate :delivered :out-of-scope :unpinned :waiting :no-benefit-stated :benefit-realised])
 
 (defn- report-line
-  "Keep the Lean disposition, with reader failures and unruled cases
-   assigned their own reporting lines. Each entry has exactly one home."
-  [{:keys [tag reason disposition]} {:keys [row status]}]
+  "Assign every ID to its Lean disposition and reason, or flag an unexpected tag."
+  [{:keys [tag reason]} {:keys [row status]}]
   (let [line (nth dispositions (menu/tag status))]
     (cond
+      reason [:unruled reason]
       (= tag :missing-source) [line :missing-source]
-      (and (= tag :unread) (#{:unknown-status :source-contract-not-conclusive} reason))
-      [:reader-failures reason]
-      (and (= tag :refused)
-           (#{:complete :inactive :draft :open-mission-without-wants :operator-gated} disposition))
-      [line disposition]
-      (or (not= tag :admitted) reason) [:unruled (or reason disposition tag)]
+      (= tag :closed) [line :closed]
+      (not= tag :admitted) [:unruled tag]
       :else
       [line (case line
               :candidate (first (:kind row))
               :delivered :filled-in-scope-holes
               :unpinned :missing-pin
-              :out-of-scope :unruled
               status)])))
 
 (defn disposition-report
@@ -273,14 +268,13 @@
                        (-> lines
                            (update-in [line :count] + (count ids))
                            (assoc-in [line :reasons reason] {:count (count ids) :ids ids}))))
-                   (zipmap (conj dispositions :reader-failures :unruled) (repeat empty-line))
+                   (zipmap (conj dispositions :unruled) (repeat empty-line))
                    grouped)
             reported (mapcat :ids (mapcat (comp vals :reasons) (vals lines)))]
         (if-let [cause (menu/check published (menu/sort-ids reported))]
           {:refusal cause}
           {:counts (menu/counts account)
            :dispositions (select-keys lines dispositions)
-           :reader-failures (:reader-failures lines)
            :unruled (:unruled lines)})))))
 
 (defn assemble
@@ -289,10 +283,11 @@
    relations and the separate disposition report."
   [code-root field giraffe]
   (cond
-    (:refusal giraffe) giraffe
     (not= :ok (:status field))
     {:refusal (cond-> [:field (:reason field)]
-                (:edges field) (conj (:edges field)))}
+                (:edges field) (conj (:edges field))
+                (:ids field) (conj (:ids field)))}
+    (:refusal giraffe) giraffe
     :else
     (let [pub (publication code-root (:entries field))
           roster (mapv #(mission-row % field giraffe) (:entries field))
@@ -306,7 +301,10 @@
                         :preference (value :preference) :temperature (value :temperature)
                         :budget (value :budget) :draw (value :draw) :class-limit (value :class-limit)}
                :relations relations}
-        account (assoc :outside-lean-record (disposition-report (:entries field) account))))))
+        account (assoc :outside-lean-record
+                       (merge (disposition-report (:entries field) account)
+                              (select-keys (:counts field) [:files :open :closed])
+                              (select-keys field [:skipped :unlabelled :stored-differs :no-stored-record])))))))
 
 (defn read-inputs!
   "SelectionRunRecord.Raw at the reader boundary. Keep the file digest
@@ -314,9 +312,9 @@
   [{:keys [code-root records unread] :as paths}]
   (try
     (let [field (field/read-field! code-root)
-          giraffe (read-giraffe! paths)
+          giraffe (when (= :ok (:status field)) (read-giraffe! paths))
           assembled (assemble code-root field giraffe)
-          slice (observations/read-records records)]
+          slice (when-not (:refusal assembled) (observations/read-records records))]
       (cond
         (:refusal assembled) assembled
         (:refusal slice) slice
