@@ -194,6 +194,36 @@ The sentences the Lean for step 1 is written to:
    because stopping scores best, or with an error when a record fails its check. An
    error is a defect to fix, not an answer.
 
+## 5c. A mission is many holes: progressive typing, splitting, fuel
+
+A mission is not one hole typed once and filled once (Joe, 2026-12-31). The record of
+what was agreed is in `holes/excursions/E-wm-lifecycle-breadcrumbs.md`; the parts that
+bear on this, with where each stands:
+
+| Agreed | Joe's words (date) | In the Lean today |
+|---|---|---|
+| Typing is progressive | "a progressive typing of the construction, from a vaguely stated informal hole up to a clear statement of what is to be built in VERIFY" (12-27) | One typing step per hole; an accepted statement cannot be typed further (found 12-31) |
+| The plan and the actions work on each other | The plan level hands a start down, the action level runs and passes its estimate back up, and the plan reads that as evidence (stated 12-28) | Stated, as two nested trials, for the older hand-over; not connected to a fresh mission |
+| A hole splits into holes | Three rules, 12-27, below | Not stated. Only: a split with no new evidence changes no belief |
+| Fuel bounds the recursion | Fuel is "strictly to govern recursion"; not a token budget (12-27) | Named; the stopping rule for the search is not written |
+| Typed statements kept in Hazel | "might end up in Hazel as build specs" (12-28); Hazel because it allows progressive typing (12-31) | Outside Lean. A Hazel stage was planned 12-21; not built to my knowledge (mine) |
+
+The three rules against endless or blocked splitting (Joe, 2026-12-27, then "under test
+before being finalized"):
+1. A split must itself be a typing step: breaking a hole into parts counts only if an
+   independent judge accepts the breakdown as a more definite statement than before.
+2. Bank the partial: if part of a hole can be filled now, fill it and leave the rest as
+   a new hole.
+3. Running out is an action, not a block: when the search bound is reached the machine
+   takes the best available action, fills what is typed or returns to Joe with a
+   specific question.
+And: depth is not what is limited; the effort spent searching before a choice is
+bounded, and the choice among split, fill and return is made by G.
+
+Why the Lean has less than this: on 2026-12-28 the specification was closed with these
+listed as intended or not decided, so as to get on with building. The one-hole click
+(units 1 to 3) is the first stage of this, not the whole of it.
+
 ## 5b. Closing a mission (Joe, 2026-12-31)
 
 - The machine can close a mission **on technical grounds**: the mission's benefit is a
