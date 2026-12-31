@@ -514,6 +514,16 @@
     (is (= :earlier-no-usage (:unknown cost)))
     (is (not (contains? cost :tokens)))))
 
+;; Agency lists running and some failed jobs without a session.
+(deftest a-job-without-a-session-is-not-overlooked
+  (let [between {:job-id "between" :agent-id "codex-20" :state "failed"
+                 :started-at "2026-12-31T14:00:00Z" :finished-at "2026-12-31T14:01:00Z"}
+        running {:job-id "running" :agent-id "codex-20" :state "running"
+                 :started-at "2026-12-31T14:11:20Z"}]
+    (is (= :earlier-no-usage (:unknown (jobs/token-cost codex20 [previous20 between]))))
+    (is (= :overlap (:unknown (jobs/token-cost codex20 [previous20 running]))))
+    (is (= 7993 (:tokens (jobs/token-cost codex20 [previous20 (assoc between :agent-id "codex-60")]))))))
+
 (defn- answered [reply current]
   (merge reply (select-keys current [:session-id :started-at :finished-at :usage])))
 

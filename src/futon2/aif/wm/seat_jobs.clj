@@ -195,11 +195,16 @@
 (defn token-cost
   "Difference of running totals for one finished job and its immediately
    preceding session job. A nil window means the list read failed. Never
-   skip an intervening job because of its state or missing usage."
+   skip an intervening job because of its state or missing usage. Agency
+   lists running and some failed jobs without a session, so a job of this
+   seat with none counts as this session's."
   [job jobs]
-  (let [{:keys [job-id session-id usage start finish]} (timed job)
+  (let [{:keys [job-id agent-id session-id usage start finish]} (timed job)
         others (->> jobs
-                    (filter #(and (= session-id (:session-id %)) (not= job-id (:job-id %))))
+                    (filter #(and (not= job-id (:job-id %))
+                                  (if (str/blank? (:session-id %))
+                                    (= agent-id (:agent-id %))
+                                    (= session-id (:session-id %)))))
                     (mapv timed))
         previous (last (sort-by :finish (filter #(and (:finish %) (before? (:finish %) start)) others)))
         unknown (fn [reason] {:job-id job-id :unknown reason})]
@@ -234,7 +239,7 @@
             (assoc reply :exchange {:request request :job-id id
                                     :agent-id (:agent-id last-job) :reply (:result last-job)}))
           (assoc-in (read-answer request reply) [:exchange :meter]
-                    (select-keys reply [:job-id :session-id :started-at :finished-at :usage])))))))
+                    (select-keys reply [:job-id :agent-id :session-id :started-at :finished-at :usage])))))))
 
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
