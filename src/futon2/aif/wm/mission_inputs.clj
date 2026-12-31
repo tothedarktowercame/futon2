@@ -289,6 +289,7 @@
           relations (target-relations account (:priority giraffe))]
       (cond-> {:inputs {:pub pub :roster roster :stated stated
                         :store (constantly (value :store)) :promised (constantly (value :promised))
+                        :pending #{}
                         :focus (value :focus) :relation (fn [_ target] (relations target))
                         :preference (value :preference) :temperature (value :temperature)
                         :budget (value :budget) :draw (value :draw) :class-limit (value :class-limit)}

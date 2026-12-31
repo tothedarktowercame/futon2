@@ -48,8 +48,8 @@
     (mapv (fn [profile] [profile (targets profile)]) profiles)))
 
 (defn read-value
-  "SelectionExplanation.readValue. Only a successful reading at a pick
-   supplies an origin and q."
+  "SelectionExplanation.readValue. Use the picked mission's readFor result.
+   Only a successful reading at a pick supplies an origin and q."
   [{:keys [pick reading q]}]
   (when (and pick (not (:refusal reading)))
     [(:origin reading) q]))

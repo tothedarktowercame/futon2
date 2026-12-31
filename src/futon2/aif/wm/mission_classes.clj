@@ -28,12 +28,12 @@
   [menu inputs index [i target :as pair]]
   (let [{:keys [link reading]} (choice/menu-inputs menu inputs)
         key (link target)
-        read (if key (reading key) (choice/read-at inputs :none))
+        read (if key (reading key) (choice/read-for inputs nil :none))
         ending (choice/pick-ending (:focus inputs) (:relation inputs) {:target target})
         policy (survivors/target-policy menu i target)
         tokens (menu/initial-tokens (get-in menu [:facts target]))
         q (when-not (:refusal read) (choice/read-q read))]
-    {:index index :pair pair :pick target :policy policy :link key
+    {:index index :pair pair :pick target :policy policy :link (second key)
      :reading read :ending ending :q q
      :key (when q (shape policy tokens ending q))}))
 

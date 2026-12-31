@@ -2,7 +2,7 @@
   "SelectionExpandedExplanation.Explanation and Valid describe unit 18's
    liveRun. SelectionLumped.lumpedDecision and lumpedMass justify writing
    its decision and member masses from the unit 20 class run. The caller
-   supplies :sources by benefit and :unread-count alongside the live inputs."
+   supplies :sources by mission and :unread-count alongside the live inputs."
   (:refer-clojure :exclude [compare])
   (:require [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
@@ -88,15 +88,13 @@
 
 (defn- diagnostics
   "Outside SelectionExpandedExplanation.Explanation. Keep observation
-   sources for every singly linked candidate, including those never picked."
+   sources for every candidate, including those never picked."
   [menu inputs result]
-  (let [benefits (distinct (for [[kind b] (filter vector? (:kinds menu))
-                                 :when (= :single kind)] b))]
-    (merge (:outside-lean-record result)
-           (select-keys result [:classes :trial :certificate
-                                :largest-class-total-not-the-layer-1-choice])
-           {:precision precision :unread-count (:unread-count inputs)
-            :sources (into {} (for [b benefits] [b (get (:sources inputs) b [])]))})))
+  (merge (:outside-lean-record result)
+         (select-keys result [:classes :trial :certificate
+                              :largest-class-total-not-the-layer-1-choice])
+         {:precision precision :unread-count (:unread-count inputs)
+          :sources (into {} (for [id (:mission-ids menu)] [id (get (:sources inputs) id [])]))}))
 
 (defn write
   "SelectionExpandedExplanation.write and everyTied. The fourteen fields

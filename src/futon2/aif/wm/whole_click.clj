@@ -18,12 +18,23 @@
     (assoc row :delivered (or (:delivered row)
                               (and (some? saved) (lifecycle/delivered saved))))))
 
+(defn pending
+  "WholeClickDelivered.pending. Only an adequate typing judgment counts."
+  [saved]
+  (boolean (some #(= :adequate (get-in % [:observation :verdict]))
+                 (lifecycle/judgments (:trail saved)))))
+
 (defn feed
   "WholeClickDelivered.feed, feed_idem, feed_none and feed_only_delivered.
-   Keep the roster order and leave reader refusals intact."
+   Keep roster order and reader refusals. Add undated evidence by mission id."
   [store raw]
   (if (:roster raw)
-    (update raw :roster #(mapv (partial mark store) %))
+    (let [typed (into #{} (keep (fn [[id saved]] (when (pending saved) id))) store)
+          marked (update raw :roster #(mapv (partial mark store) %))]
+      (cond
+        (empty? typed) marked
+        (fn? (:pending raw)) (assoc marked :pending #(or ((:pending raw) %) (contains? typed %)))
+        :else (update marked :pending (fnil into #{}) typed)))
     raw))
 
 (defn ready

@@ -62,7 +62,7 @@
 (defn pack
   "SelectionSurvivors.pack. Each policy position names one supplied pair."
   [menu pairs]
-  (assoc (select-keys menu [:facts :kinds :rank-keys])
+  (assoc (select-keys menu [:facts :mission-ids :kinds :rank-keys])
          :field (canonical menu)
          :policies (mapv (fn [[i target]] (target-policy menu i target)) pairs)))
 

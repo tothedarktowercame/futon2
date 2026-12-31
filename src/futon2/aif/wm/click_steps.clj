@@ -71,25 +71,24 @@
                         "\nNone of these has a recorded starting probability."))))
           [:starting-belief-by-benefit])))
 
-(defn- observation [run alternatives]
+(defn- observation [run names alternatives]
   (let [sources (:contributors run)
         unread (:unread-count run)
         by-id (into {} sources)
         shown (if (> (count sources) 5)
                 (->> (lowest alternatives)
-                     (keep (fn [[_ {:keys [link]}]]
-                             (when (= :single (first link)) (second link))))
+                     (map (fn [[_ {:keys [pair]}]] (mission names (second pair))))
                      distinct
                      (keep #(find by-id %)))
                 sources)
-        lines (for [[benefit ids] shown]
-                (str benefit " — " (if (seq ids) (str/join ", " ids) "no current starts")))]
+        lines (for [[id reports] shown]
+                (str id " — " (if (seq reports) (str/join ", " reports) "no current report")))]
     (step :observation "Reports of work started" "SelectionRunRecord.contributors"
           (select-keys run [:contributors :unread-count :slice :ignored])
-          (str "For each singly linked benefit the run uses the missions whose latest report says work started. "
-               "The record keeps those mission names, without the individual reports.\n"
-               (count sources) " benefits checked. " unread " records were not read."
-               (when (> (count sources) 5) "\nSingle benefits among the five lowest scores:")
+          (str "For each mission the run uses its own latest matching record. "
+               "Without a matching record, an adequate typing supplies one pending report.\n"
+               (count sources) " missions checked. " unread " records were not read."
+               (when (> (count sources) 5) "\nMissions among the five lowest scores:")
                (when (seq lines) (str "\n" (str/join "\n" lines))))
           [:individual-start-records])))
 
@@ -107,7 +106,7 @@
 
 (defn- update-step [run names alternatives]
   (let [readings (mapv #(select-keys % [:pair :link :reading]) alternatives)
-        links (set (map (comp second :link) alternatives))
+        scored (set (map #(mission names (second (:pair %))) alternatives))
         shown (if (> (count alternatives) 5) (map second (lowest alternatives)) alternatives)
         calibration (setting run :calibration)]
     (step :update "Beliefs after the reports" "SelectionExpandedExplanation.alternative"
@@ -120,8 +119,8 @@
                (when-let [lines (seq (distinct (map (partial reading-line names) (filter :reading shown))))]
                  (str "\n" (str/join "\n" lines))))
           (cond-> [:full-beliefs]
-            (some #(not (contains? links (first %)))
-                  (:contributors run)) (conj :beliefs-for-unscored-benefits)
+            (some #(not (contains? scored (first %)))
+                  (:contributors run)) (conj :beliefs-for-unscored-missions)
             (some #(nil? (:reading %)) readings) (conj :missing-readings)))))
 
 (defn- preference [run stop]
@@ -285,7 +284,7 @@
 (defn- finished [run]
   (let [{:keys [account alternatives stop-g outcome] :as record} (:record run)
         names (mission-names account)
-        initial [(belief alternatives) (observation run alternatives)]]
+        initial [(belief alternatives) (observation run names alternatives)]]
     (cond
       (= :over-budget (first (:refusal outcome)))
       (conj initial (preference run stop-g) (budget-ending record))
@@ -323,11 +322,11 @@
         failure (select-keys run [:refusal :reason])]
     (if (seq rows)
       (let [scored (scores names alternatives)
-            preceding [(belief []) (observation run alternatives)
+            preceding [(belief []) (observation run names alternatives)
                        (step :update "Beliefs after the reports" "SelectionLumped.label"
                              {:readings (mapv #(select-keys % [:pair :link :reading :q]) rows)}
                              "The build recorded the readings for the alternatives before the refusal."
-                             [:beliefs-for-unscored-benefits])
+                             [:beliefs-for-unscored-missions])
                        (preference run (:stop-g result))
                        (step :policies "Patterns and alternatives" "SelectionSurvivors.pairs"
                              {:rows (:policies menu) :pairs (:pairs result) :missions names}

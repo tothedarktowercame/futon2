@@ -160,7 +160,7 @@
     (is (nil? (:record result)))
     (is (= [:over-budget 42 41] (:refusal (record/live-run (assoc no-stop :budget 41))))))
   ;; SelectionLiveInputs.Example.aboveStop.
-  (let [certain (assoc first-input :store {"x" {[:capability false :none] 1}})
+  (let [certain (assoc first-input :store {"a" {[:capability false :none] 1}})
         result (:record (record/live-run certain))]
     (is (= [:stored 0] (get-in result [:rows 0 :reading])))
     (encloses (get-in result [:rows 0 :g]) 288549421592915/100000000000000)
@@ -176,7 +176,7 @@
 (def rank-input
   (assoc first-input :pub (assoc fixture/pub :candidates ["c" "a"])
          :roster [(assoc fixture/c :facts nil) fixture/a]
-         :store {"x" {[:capability false :none] 1}} :budget 70))
+         :store {"a" {[:capability false :none] 1}} :budget 70))
 
 (deftest rank-reading
   ;; SelectionExplanation.ranking, rankFlags and rankReadOff.
@@ -200,9 +200,9 @@
     (is (:valid? (record/check rank-input record)))))
 
 (deftest decision-refusals
-  ;; SelectionExplanation.lines and compare. A promised x with no store
+  ;; SelectionExplanation.lines and compare. A promised a with no store
   ;; makes row 0 missing. Row 1 still has a set reading and a score.
-  (let [input (assoc rank-input :store (constantly nil) :promised #(= "x" %))
+  (let [input (assoc rank-input :store (constantly nil) :promised #(= "a" %))
         record (:record (record/live-run input))]
     (is (= {:refusal [:missing 0]} (:outcome record)))
     (is (= [1 2] (mapv :pick (:rows record))))
@@ -260,7 +260,7 @@
 (deftest unresolved-is-not-an-explanation
   ;; The two different ending laws have the same KL and novelty. The
   ;; interval comparison cannot prove that equality from identical inputs.
-  (let [input (assoc rank-input :store {"x" {[:pending false :none] 1}}
+  (let [input (assoc rank-input :store {"a" {[:pending false :none] 1}}
                      :preference [1/4 1/4 1/8 1/8 1/4])
         result (record/live-run input)]
     (is (= [:unseparated :mass [0 1]] (:refusal result)))
