@@ -660,7 +660,10 @@
              "not to match the statement, so the hole is still unfilled." "now 1/10.")))
   (with-run :not-done
     (fn [{:keys [options]}]
-      (says? (entry/click! (assoc options :length 3)) "the work was not done")))
+      (let [ending (entry/click! (assoc options :length 3))]
+        (says? ending "the work was not done" "The worker's reason: No source."
+               "kept in the click's files, not with the mission")
+        (is (not (str/includes? (ending-page ending) "different action"))))))
   (with-run :unmetered
     (fn [{:keys [options commit]}]
       (says? (entry/click! (dissoc options :length)) "could not be measured" (str "commit " commit)
