@@ -1,10 +1,11 @@
 (ns futon2.aif.wm.lifecycle-split
   "LifecycleSplit. A Ledger is {:saved SavedOn :splits [Entry ...]}.
    A Proposal holds :parent, :proposer, :assembly, :review and :parts.
-   Each Part.vote is an optional TypingObservation. It names a judge
-   and statement. The vote cannot prove the named judge actually judged
-   it or saw the part's goal or the assembly text. Work keeps the parts,
-   and restored reads one completed parent back without recursively
+   The assembly review and each part vote are optional typing observations.
+   Only Part.feasibility updates a share. A split can still be accepted
+   with a negative feasibility reading if the product rises. The records
+   cannot prove who judged them or what the judge saw. Work keeps the
+   parts, and restored reads one completed parent back without recursively
    restoring ancestors."
   (:require [clojure.set :as set]
             [futon2.aif.wm.lifecycle-click :as click]
@@ -57,27 +58,73 @@
        (click/verdict? [:fill proposal evidence])))
 
 (defn- part? [{:keys [id statement resolver goal share] :as part}]
-  (and (map? part) (= #{:id :statement :resolver :goal :share :vote} (set (keys part)))
+  (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility} (set (keys part)))
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
-       (or (nil? (:vote part)) (vote? (:vote part)))))
+       (or (nil? (:vote part)) (vote? (:vote part)))
+       (or (nil? (:feasibility part)) (click/verdict? [:fill statement (:feasibility part)]))))
 
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
-   A review has the same HoleObservation shape as a fill verdict."
+   The assembly review has the vote shape. Feasibility uses the fill carrier."
   [{:keys [parent proposer assembly review parts] :as p}]
   (and (map? p) (= #{:parent :proposer :assembly :review :parts} (set (keys p)))
        (row? parent) (string? proposer) (string? assembly)
-       (or (nil? review) (click/verdict? [:fill "" review]))
+       (or (nil? review) (vote? review))
        (sequential? parts) (every? part? parts)))
 
 (defn posterior
-  "Part.posterior, using TypingVerdict.asObservationValue."
-  [{:keys [share] :as part}]
-  (case (get-in part [:vote :verdict])
-    nil share
-    :adequate (click/update share :passing-witness)
-    :inadequate (click/update share :recorded-mismatch)))
+  "Part.posterior and part_moves. Only the feasibility reading moves belief."
+  [{:keys [share feasibility]}]
+  (if feasibility (click/update share (:value feasibility)) share))
+
+(defn cut
+  "LifecycleSplit.cut. The ith point from one to b in n equal steps."
+  [b n i]
+  (if (zero? n) 1 (- 1 (/ (*' i (- 1 b)) n))))
+
+(defn ratios
+  "LifecycleSplit.ratios. Divide each cut by its predecessor, in order."
+  [b n k]
+  (mapv (fn [i]
+          (let [previous (cut b n i)]
+            (if (zero? previous) 0 (/ (cut b n (inc i)) previous))))
+        (range k)))
+
+(defn- exact-root
+  "Find a nonnegative integer nth root by binary search. For x > 1 a
+   root would be at least two, so n must be less than the bit length."
+  [x n]
+  (let [x (biginteger x)
+        bits (.bitLength x)]
+    (cond
+      (or (<= x 1) (= n 1)) x
+      (>= n bits) nil
+      :else
+      (loop [lo 1N hi (.shiftLeft java.math.BigInteger/ONE (int (quot (+ bits n -1) n)))]
+        (when (<= lo hi)
+          (let [mid (quot (+ lo hi) 2)
+                power (.pow (biginteger mid) (int n))]
+            (cond
+              (= power x) mid
+              (< power x) (recur (inc mid) hi)
+              :else (recur lo (dec mid)))))))))
+
+(defn shares
+  "LifecycleSplit.shares, shares_equal, shares_product and shares_inside.
+   A reduced fraction has a rational root exactly when both integers do."
+  [b n]
+  {:pre [(rational-value? b) (integer? n) (not (neg? n))]}
+  (cond
+    (zero? n) []
+    (neg? b) (into [b] (repeat (dec n) 1))
+    :else
+    (let [num (if (ratio? b) (numerator b) b)
+          den (if (ratio? b) (denominator b) 1)]
+      (if-let [root (when-let [a (exact-root num n)]
+                        (when-let [d (exact-root den n)] (/ a d)))]
+        (vec (repeat n root))
+        (ratios b n n)))))
 
 (defn before "LifecycleSplit.before." [p]
   (reduce *' 1 (map :share (:parts p))))
@@ -85,7 +132,7 @@
 (defn- posteriors [{:keys [review parts]}]
   (mapv (if review posterior :share) parts))
 
-(defn after "LifecycleSplit.after. Without a review, votes have no effect." [p]
+(defn after "LifecycleSplit.after. Without a review, use the original shares." [p]
   (reduce *' 1 (posteriors p)))
 
 (defn mentioned
@@ -145,42 +192,57 @@
     (contains? current goal) (conj :current-goal)
     (contains? ancestors goal) (conj :ancestor-goal)))
 
+(defn- observed-by
+  "LifecycleSplit.observedBy. Check identity, independence and instrument."
+  [proposer id observation]
+  (cond-> #{}
+    (not= id (:hole-id observation)) (conj :hole-id)
+    (not= proposer (:author observation)) (conj :author)
+    (empty? (:judge observation)) (conj :judge)
+    (not (step/independent? observation)) (conj :independent)
+    (not= (:instrument step/provisional) (:instrument observation)) (conj :instrument)))
+
 (defn- vote-failures
-  "LifecycleSplit.voteOK and approved. A missing vote fails existence;
-   an inadequate one fails approval even when its evidence agrees."
-  [proposer {:keys [id statement vote]}]
+  "LifecycleSplit.voteOK and approved, for both assembly and part text."
+  [proposer id text {:keys [proposal verdict pattern evidence] :as vote}]
   (if (nil? vote)
     #{:missing}
-    (let [{:keys [proposal verdict pattern evidence]} vote]
-      (cond-> #{}
-        (not= :adequate verdict) (conj :verdict)
-        (not= statement proposal) (conj :statement)
-        (not= id (:hole-id evidence)) (conj :hole-id)
-        (not= proposer (:author evidence)) (conj :author)
-        (empty? (:judge evidence)) (conj :judge)
-        (not (step/independent? evidence)) (conj :independent)
-        (not= (:instrument step/provisional) (:instrument evidence)) (conj :instrument)
-        (not= (:value evidence) (if (= :adequate verdict) :passing-witness :recorded-mismatch))
-        (conj :value)
-        (some? pattern) (conj :pattern)))))
+    (cond-> (observed-by proposer id evidence)
+      (not= :adequate verdict) (conj :verdict)
+      (not= text proposal) (conj :statement)
+      (not= (:value evidence) (if (= :adequate verdict) :passing-witness :recorded-mismatch))
+      (conj :value)
+      (some? pattern) (conj :pattern))))
+
+(defn- feasibility-failures
+  "LifecycleSplit.approved. Match the part vote's judge and revision.
+   The reading's value enters accepts through the product alone."
+  [proposer {:keys [id vote feasibility]}]
+  (if (nil? feasibility)
+    #{:missing}
+    (let [evidence (:evidence vote)]
+      (cond-> (observed-by proposer id feasibility)
+        (and vote (not= (:judge evidence) (:judge feasibility))) (conj :same-judge)
+        (and vote (not= (:artifact-revision evidence) (:artifact-revision feasibility)))
+        (conj :same-revision)))))
+
+(defn- failures-by-part [parts failures]
+  (into {} (keep-indexed (fn [i part]
+                           (let [failed (failures part)]
+                             (when (seq failed) [i {:id (:id part) :failed failed}])))
+                         parts)))
 
 (defn- approval-failures
-  "LifecycleSplit.approved. JudgeIndependent covers the author and provenance."
-  [{:keys [review proposer parent parts]}]
-  (let [votes (into {} (keep-indexed (fn [i part]
-                                        (let [failed (vote-failures proposer part)]
-                                          (when (seq failed) [i {:id (:id part) :failed failed}])))
-                                      parts))]
-    {:votes votes
+  "LifecycleSplit.approved. Keep assembly, vote and feasibility failures separate."
+  [{:keys [review proposer parent assembly parts]}]
+  (let [review-errors (vote-failures proposer (row-id parent) assembly review)
+        votes (failures-by-part parts #(vote-failures proposer (:id %) (:statement %) (:vote %)))
+        feasibility (failures-by-part parts #(feasibility-failures proposer %))]
+    {:review review-errors :votes votes :feasibility feasibility
      :approval (cond-> #{}
-                  (nil? review) (conj :review)
-                  (and review (not= proposer (:author review))) (conj :author)
-                  (and review (empty? (:judge review))) (conj :judge)
-                  (and review (not (step/independent? review))) (conj :independent)
-                  (and review (not= (row-id parent) (:hole-id review))) (conj :hole-id)
-                  (and review (not= (:instrument step/provisional) (:instrument review))) (conj :instrument)
-                  (and review (not= :passing-witness (:value review))) (conj :value)
-                  (seq votes) (conj :votes))}))
+                 (seq review-errors) (conj :review)
+                 (seq votes) (conj :votes)
+                 (seq feasibility) (conj :feasibility))}))
 
 (defn approved?
   "LifecycleSplit.approved on a well-formed proposal."
@@ -190,9 +252,9 @@
 (defn- unique? [xs] (= (count xs) (count (set xs))))
 
 (defn eligibility
-  "LifecycleSplit.Valid and approved. :failed names the conditions, :parts
-   and :votes map failing zero-based positions to their id and clauses. Strict growth
-   is a separate requirement of accepts."
+  "LifecycleSplit.Valid, allocation and approved. Part, vote and feasibility
+   errors name the zero-based position, id and clauses. The assembly review
+   has its own clauses. Strict growth is a separate requirement of accepts."
   [{:keys [saved splits] :as ledger} {:keys [parent proposer assembly parts] :as p}]
   (if-not (proposal? p)
     {:error :invalid-proposal}
@@ -205,16 +267,14 @@
                                :when (ancestor? ledger old-id id)]
                            (goal original old-id)))
           operator? (= :operator (get-in parent [:hole :resolver :kind]))
-          details (into {} (keep-indexed
-                            (fn [i part]
-                              (let [failed (part-failures reserved current ancestors operator? part)]
-                                (when (seq failed) [i {:id (:id part) :failed failed}])))
-                            parts))
-          {:keys [approval votes]} (approval-failures p)
+          details (failures-by-part parts #(part-failures reserved current ancestors operator? %))
+          checks (approval-failures p)
+          approval (:approval checks)
           failed (cond-> approval
                    (not (and (= :in-scope (:scope parent)) (some #{parent} rows))) (conj :available)
                    (not= :typed (get-in parent [:hole :typing :kind])) (conj :typed)
                    (not= (:belief parent) (before p)) (conj :prior)
+                   (not= (mapv :share parts) (shares (before p) (count parts))) (conj :allocation)
                    (empty? assembly) (conj :assembly)
                    (empty? proposer) (conj :proposer)
                    (not (unique? (map row-id rows))) (conj :unique)
@@ -224,7 +284,7 @@
                    (seq details) (conj :parts)
                    (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
                    (conj :covers))]
-      {:failed failed :parts details :approval approval :votes votes})))
+      (assoc checks :failed failed :parts details))))
 
 (defn accepts?
   "LifecycleSplit.accepts and rise. Equality at either endpoint is insufficient."
