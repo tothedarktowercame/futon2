@@ -47,7 +47,7 @@
 (def view {:text "" :text-hash "hash" :library []})
 
 (defn- pass [part]
-  [:fill (:statement part) (assoc fixture/pass :hole-id (:id part))])
+  [:fill (:statement part) (assoc fixture/pass :hole-id (:id part)) []])
 
 (defn- with-parent [parent]
   [(assoc-in initial [:saved :mission :rows 0] parent) (assoc plan :parent parent)])
@@ -444,7 +444,7 @@
   ;; even though no child is installed.
   (let [rejected (split/split initial (assoc plan :review nil))
         trail [[:typing example/accepted]
-               [:fill "old" (assoc fixture/pass :hole-id "spent") 1/2 9/10]
+               [:fill "old" (assoc fixture/pass :hole-id "spent") 1/2 9/10 []]
                [:rejected [:attempt-fill "asked"] :wrong-row (pass a)]
                [:rejected [:fit-row "chosen"] :wrong-row [:fit {:row "initial"} :fits]]
                [:rejected :stop :wrong-action :nothing]]
@@ -502,7 +502,7 @@
   ;; lowers its belief to 1/10, so the passing fill goes to B.
   (let [installed (split/split initial plan)
         rejected (split/work view installed (pass b))
-        failed (split/work view rejected [:fill "Show true" (assoc fixture/mismatch :hole-id "A")])
+        failed (split/work view rejected [:fill "Show true" (assoc fixture/mismatch :hole-id "A") []])
         passed (split/work view failed (pass b))
         rows #(get-in % [:saved :mission :rows])
         [row-a row-b] (rows installed)]
@@ -769,14 +769,14 @@
                :scope :in-scope :needs [] :belief 1/2}
         single (-> saved (assoc-in [:mission :rows] [(-> row-a (assoc :belief 1/2)
                                                           (assoc-in [:hole :typing :kind] :typed))]))
-        clicked (:saved (click/click view single (into [:fill] (:built ready))))]
+        clicked (:saved (click/click view single (conj (into [:fill] (:built ready)) [])))]
     (is (split/accepts? initial partial))
     (is (= 1/100 (split/before partial)))
     (is (= 1/4 (split/after partial)))
     (is (= [1/2 1/2] (get-in installed [:splits 0 :posteriors])))
     (is (= [row-a row-b] (get-in saved [:mission :rows])))
     (is (= row-a (split/child partial ready) (get-in clicked [:mission :rows 0])))
-    (is (= [[:fill "Show true" (second (:built ready)) 1/2 9/10]] (:trail clicked)))
+    (is (= [[:fill "Show true" (second (:built ready)) 1/2 9/10 []]] (:trail clicked)))
     (is (= {"initial" #{true false} "A" #{true} "B" #{false}} (get-in saved [:mission :want-of])))
     (is (= #{} (get-in saved [:mission :stated])))
     (is (= #{true} (click/finish saved)))
@@ -788,7 +788,7 @@
     (is (click/delivered after))
     (is (= [(-> whole (assoc :belief 81/100) (assoc-in [:hole :typing :kind] :filled))]
            (get-in (split/restored after partial) [:mission :rows])))
-    (is (= [[:fill "Show false" (:feasibility b) 1/2 9/10]] (:trail after)))
+    (is (= [[:fill "Show false" (:feasibility b) 1/2 9/10 []]] (:trail after)))
     (is (split/check initial partial (edn/read-string (pr-str installed))))))
 
 (deftest refused-builds
@@ -871,3 +871,13 @@
     (is (= #{0} (click/finish saved)))
     (is (false? (split/complete? saved inner)))
     (is (= :typed (get-in saved [:mission :rows 1 :hole :typing :kind])))))
+
+(deftest mentioned-assumptions
+  ;; LifecycleSplit.mentioned. Reserve both the attempted row and the ids
+  ;; in the answer, even when the answer was rejected.
+  (let [ids ["A1" "A9" "A1"]
+        accepted [:fill "proposal" fixture/pass 1/2 9/10 ids]
+        rejected [:rejected [:attempt-fill "other"] :wrong-row
+                  [:fill "proposal" fixture/pass ids]]]
+    (is (= ["initial" "A1" "A9" "A1"] (split/mentioned accepted)))
+    (is (= ["other" "initial" "A1" "A9" "A1"] (split/mentioned rejected)))))

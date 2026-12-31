@@ -5,7 +5,8 @@
    FitNote keeps the full reading and three separate sets of spans.
    The fit judge and the statement judge may differ. A saved fit keeps
    the judge's reply. Only an independent positive judgment can support
-   typing. A fill earns credit only when its needs are settled."
+   typing. A fill names its assumptions in order and earns credit only
+   when its needs are settled."
   (:refer-clojure :exclude [apply next update])
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.trial :as engine]
@@ -367,7 +368,7 @@
         total (+ yes (* (- 1 k) (- 1 b)))]
     (if (zero? total) 0 (/ yes total))))
 
-(defn- observation?
+(defn observation?
   "LifecycleTurn.HoleObservation and EvidenceProvenance. Check the carrier
    here. Independence, the named hole and the instrument are judged later."
   [{:keys [hole-id instrument value cost artifact-revision author judge evidence] :as o}]
@@ -398,8 +399,9 @@
                                       (mapv #(if (= id (get-in % [:hole :id])) row %) rows)))
         (update-in [:trail] conj entry))))
 
-(defn- fill-row [saved row id statement evidence]
+(defn- fill-row [saved row id statement evidence assumptions]
   (when (and (can-fill? saved row id)
+             (= assumptions (assumed saved row))
              (= statement (get-in row [:hole :typing :statement]))
              (= id (:hole-id evidence))
              (step/independent? evidence)
@@ -408,7 +410,7 @@
           posterior (update b (:value evidence))
           next-row (cond-> (assoc row :belief posterior)
                      (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))]
-      (write-fill saved next-row [:fill statement evidence b posterior]))))
+      (write-fill saved next-row [:fill statement evidence b posterior assumptions]))))
 
 (defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
@@ -437,7 +439,8 @@
                                (= #{:tension :fitter :text-hash} (set (keys data)))
                                (every? string? (vals data))))
              :supply (and (= 2 (count v)) (vector? (second v)) (every? fitted? (second v)))
-             :fill (and (= 3 (count v)) (string? (second v)) (observation? (nth v 2)))
+             :fill (and (= 4 (count v)) (string? (second v)) (observation? (v 2))
+                        (vector? (v 3)) (every? string? (v 3)))
              false))))
 
 (defn describe
@@ -552,7 +555,7 @@
         [:attempt-fill :fill]
         (let [row (find-row saved id)]
           (if (and row (= id (:hole-id evidence)))
-            (or (fill-row saved row id data evidence) (reject saved action :invalid-fill verdict))
+            (or (fill-row saved row id data evidence (verdict 3)) (reject saved action :invalid-fill verdict))
             (reject saved action :wrong-row verdict)))
 
         (reject saved action :wrong-action (describe verdict))))))

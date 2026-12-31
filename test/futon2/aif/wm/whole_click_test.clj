@@ -131,7 +131,7 @@
 (def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
 (defn fit-first [i]
   (assoc i :saved (:store (whole/click i (constantly fit-reply) 1))))
-(def v2 [:fill q evidence])
+(def v2 [:fill q evidence []])
 (def before-hole
   {:id "initial" :place {:reading reading :span [0 0]}
    :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}})
@@ -146,7 +146,7 @@
   {:mission (-> (:mission fresh)
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
                 (assoc-in [:rows 0 :belief] 9/10))
-   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10])})
+   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10 []])})
 
 (deftest named-field
   ;; WholeClickUnnamed.named_field. Main's named-only record and store.
@@ -223,7 +223,7 @@
 
 (defn misses [saved view action]
   (if (= :attempt-fill (first action))
-    [:fill q (assoc evidence :value :recorded-mismatch)]
+    [:fill q (assoc evidence :value :recorded-mismatch) []]
     (replies saved view action)))
 
 (def alternative (assoc (pattern-for "a") :pattern (:pattern local/alt)))
@@ -650,7 +650,7 @@
 (deftest refused-typing-failed-fill-and-partial-fill
   ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
   (let [refused (:saved (lifecycle/click local/view fitted (assoc v1 4 :inadequate)))
-        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch)]))
+        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch) []]))
         other (assoc-in (first (get-in fresh [:mission :rows])) [:hole :id] "other")
         two (-> typed (update-in [:mission :rows] conj other)
                 (assoc-in [:mission :want-of "other"] #{"a"}))
@@ -842,7 +842,7 @@
                  :view (constantly (assoc local/view :library [])))
         reply (fn [_ _ action]
                 (if (= [:attempt-fill "other"] action)
-                  [:fill "Show the other fact" (assoc evidence :hole-id "other")]
+                  [:fill "Show the other fact" (assoc evidence :hole-id "other") []]
                   v2))
         result (whole/click i reply 4)
         trace (get-in result [:record :trace])
