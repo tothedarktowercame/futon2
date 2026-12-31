@@ -11,6 +11,7 @@
   (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -75,31 +76,42 @@
                                                (contains? (goal saved r) fact))]
                                 (get-in r [:hole :id]))))])))))
 
-(defn- assumptions [rows row met]
-  (let [ids (mapv #(get-in % [:hole :id]) rows)
+(declare beats)
+
+(defn- assumptions [saved row met]
+  (let [rows (get-in saved [:mission :rows])
+        ids (mapv #(get-in % [:hole :id]) rows)
         index (.indexOf ids (get-in row [:hole :id]))
         position (if (neg? index) (count ids) index)
-        typed (into #{} (for [r rows
-                              :when (and (= :in-scope (:scope r))
-                                         (not= :untyped (get-in r [:hole :typing :kind])))]
-                          (get-in r [:hole :id])))]
-    (filterv #(and (not (contains? met %))
-                   (< (.indexOf ids %) position)
-                   (contains? typed %))
-             (:needs row))))
+        earlier (take position rows)
+        candidates (into #{} (for [r earlier
+                                   :when (and (= :in-scope (:scope r))
+                                              (not= :untyped (get-in r [:hole :typing :kind])))]
+                               (get-in r [:hole :id])))
+        filled (set (map #(get-in % [:hole :id]) (filter fit/filled? earlier)))
+        needed (filterv #(and (not (contains? met %)) (contains? candidates %)) (:needs row))
+        allowed (reduce (fn [ok id]
+                          (let [win (or (contains? filled id) (beats saved id))]
+                            (cond
+                              (:refusal win) (throw (ex-info "Cannot decide an assumption" win))
+                              win (conj ok id)
+                              :else ok)))
+                        #{} (distinct needed))]
+    (filterv allowed needed)))
 
 (defn assumed
-  "LifecycleClick.assumed. Keep the order and repetitions of unmet needs
-   that name earlier, in-scope rows with a typing, even an uncredited fill."
+  "LifecycleClick.assumed and assumeWhen. Preserve order and repetitions.
+   An earlier, in-scope, unmet need must be filled or have a typed attempt
+   that beats stop. A failed comparison has no Boolean answer."
   [saved row]
-  (let [mission (:mission saved)]
-    (assumptions (:rows mission) row (:met (fit/credit mission)))))
+  (if (seq (:needs row))
+    (assumptions saved row (:met (fit/credit (:mission saved))))
+    []))
 
 (defn- waiting-need? [saved row]
   (when (seq (:needs row))
-    (let [mission (:mission saved)
-          met (:met (fit/credit mission))
-          available (into met (assumptions (:rows mission) row met))]
+    (let [met (:met (fit/credit (:mission saved)))
+          available (into met (assumptions saved row met))]
       (not-every? available (:needs row)))))
 
 (defn can-fill?
@@ -275,18 +287,22 @@
       :else [[:fit-row id]])))
 
 (defn menu
-  "LifecycleClick.menu. Preserve row and trail order for this build's ties."
+  "LifecycleClick.menu. Preserve row and trail order for this build's ties.
+   A comparison without a result prevents construction of the menu."
   [saved skip? ask]
   (let [rows (get-in saved [:mission :rows])]
-    (conj (vec (distinct (mapcat (fn [row]
-                                  (let [id (get-in row [:hole :id])]
-                                    (cond
-                                      (skip? row) []
-                                      (step/can-work? rows row) (ask row)
-                                      (can-fill? saved row id) [[:attempt-fill id]]
-                                      :else [])))
-                                rows)))
-          :stop)))
+    (try
+      (conj (vec (distinct (mapcat (fn [row]
+                                    (let [id (get-in row [:hole :id])]
+                                      (cond
+                                        (skip? row) []
+                                        (step/can-work? rows row) (ask row)
+                                        (can-fill? saved row id) [[:attempt-fill id]]
+                                        :else [])))
+                                  rows)))
+            :stop)
+      (catch clojure.lang.ExceptionInfo e
+        (if (:refusal (ex-data e)) (ex-data e) (throw e))))))
 
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
@@ -317,27 +333,63 @@
   (if (and (vector? action) (#{:fit-row :type-hole :write-pattern :attempt-fill} (first action)))
     :attempt :return-to-operator))
 
+(defn- forecast-at [b index]
+  (belief/rollout-state (direct b) [index] 1))
+
 (defn forecast
   "LifecycleClick.forecast and PolicyRollout.rolloutState at one step."
   [saved action]
-  (let [model (direct (prior saved action))
-        index (if (= :attempt (channel action)) 0 1)]
-    (belief/rollout-state model [index] 1)))
+  (forecast-at (prior saved action) (if (= :attempt (channel action)) 0 1)))
+
+(defn- trial-with [offered predict]
+  (let [transitions (mapv (fn [action]
+                            (vec (repeat (count step/states) (predict action))))
+                          offered)]
+    (step/trial-model offered transitions (:adequacy step/provisional))))
 
 (defn trial-on
   "LifecycleClick.trialOn. Each listed action installs its own forecast
    from every source state. The shared initial belief is the base prior."
   [saved offered]
-  (let [transitions (mapv (fn [action]
-                            (vec (repeat (count step/states) (forecast saved action))))
-                          offered)]
-    (step/trial-model offered transitions (:adequacy step/provisional))))
+  (trial-with offered (partial forecast saved)))
+
+(defn wins
+  "LifecycleClick.wins. Compare the bounded attempt with stop at the
+   provisional prior. Only a certified equality can settle overlapping G."
+  [b]
+  (let [model (trial-with [:attempt :stop]
+                          #(if (= :attempt %)
+                             (forecast-at b 0)
+                             (forecast-at (:adequacy step/provisional) 1)))
+        decision (step/run-trial model)
+        [attempt stop] (map :g (:actions decision))]
+    (cond
+      (= [:trial :action-masses-overlap] (:refusal decision)) {:refusal :unseparated-attempt}
+      (:refusal decision) {:refusal [:attempt-trial (:refusal decision)]}
+      :else
+      (case (real/interval-compare attempt stop)
+        :lt true
+        :gt false
+        :overlap (if (or (= (:lo attempt) (:hi attempt) (:lo stop) (:hi stop))
+                         (= #{:attempt :stop} (:selected decision)))
+                   false
+                   {:refusal :unseparated-attempt})))))
+
+(defn beats
+  "LifecycleClick.beats and SituatedHandOver.comparison. The needed row's
+   own belief is scored even when its own needs block an attempt."
+  [saved id]
+  (let [result (wins (prior saved [:attempt-fill id]))]
+    (if (= :unseparated-attempt (:refusal result))
+      {:refusal [:unseparated-attempt id]}
+      result)))
 
 (defn trial
   "LifecycleClick.trial, sameTrial and directG on the full menu.
    sameTrial assumes equal rows and matching settlement flags."
   [view saved]
-  (trial-on saved (actions view saved)))
+  (let [offered (actions view saved)]
+    (if (:refusal offered) offered (trial-on saved offered))))
 
 (defn choose
   "LifecycleClick.minimum, best, choose, selected and chooses. Common F,
@@ -347,7 +399,7 @@
   (if (delivered saved)
     {:selected :done :actions []}
     (let [model (trial view saved)
-          decision (step/run-trial model)
+          decision (if (:refusal model) model (step/run-trial model))
           selected (:selected decision)]
       (cond
         (:refusal decision) {:build-error (:refusal decision) :saved saved}
@@ -571,7 +623,12 @@
         [:attempt-fill :fill]
         (let [row (find-row saved id)]
           (if (and row (= id (:hole-id evidence)))
-            (or (fill-row saved row id data evidence (verdict 3)) (reject saved action :invalid-fill verdict))
+            (try
+              (or (fill-row saved row id data evidence (verdict 3)) (reject saved action :invalid-fill verdict))
+              (catch clojure.lang.ExceptionInfo e
+                (if-let [reason (:refusal (ex-data e))]
+                  {:build-error reason :saved saved}
+                  (throw e))))
             (reject saved action :wrong-row verdict)))
 
         (reject saved action :wrong-action (describe verdict))))))
