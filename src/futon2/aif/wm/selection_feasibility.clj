@@ -2,7 +2,8 @@
   "SelectionFeasibilityCore and SelectionFeasibilityTrail at mathlib4 82cecabe99.
    A useful part counts as useful work. The first result for each key counts.
    A failed part confined to the split ledger gives no reading."
-  (:require [futon2.aif.wm.lifecycle-first-step :as step]))
+  (:require [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-first-step :as step]))
 
 (def prior
   "SelectionFeasibility.prior."
@@ -40,20 +41,34 @@
   (let [weights [11 7 1 nowhere 3]]
     (mapv #(/ % (reduce + weights)) weights)))
 
+(defn- saved-report?
+  "EntryOn.notDone adds the two beliefs to the worker's verdict."
+  [entry report]
+  (and (= 2 (count entry)) (map? report)
+       (rational? (:prior report)) (rational? (:posterior report))
+       (lifecycle/verdict? [:not-done (dissoc report :prior :posterior)])))
+
 (defn observation
-  "SelectionFeasibility.observation. Retain the source of each reading for
-   the explanation. A return without a result has no deduplication key."
-  [[tag data result]]
-  (case tag
-    :fill {:kind :fill :key [:fill (:hole-id result) (:artifact-revision result)]
-           :value (:value result)}
-    :not-done {:kind :not-done :key [:report (:row data) (:worker data) (:receipt data)]
-               :value :recorded-mismatch}
-    :returned (cond
-                (false? result) {:kind :return-without-attempt :value :recorded-mismatch}
-                (true? result) nil
-                :else {:refusal :missing-held-result})
-    nil))
+  "SelectionFeasibility.observation. Reject unreadable entries outside the
+   Lean carrier before scoring. A rejected answer is never a reading."
+  [entry]
+  (if-not (and (vector? entry) (keyword? (first entry)))
+    {:refusal :malformed-trail-entry}
+    (let [[tag data result] entry]
+      (case tag
+        :fill (if (and (map? result) (lifecycle/observation? result))
+                {:kind :fill :key [:fill (:hole-id result) (:artifact-revision result)]
+                 :value (:value result)}
+                {:refusal :malformed-fill})
+        :not-done (if (saved-report? entry data)
+                    {:kind :not-done :key [:report (:row data) (:worker data) (:receipt data)]
+                     :value :recorded-mismatch}
+                    {:refusal :malformed-not-done})
+        :returned (cond
+                    (false? result) {:kind :return-without-attempt :value :recorded-mismatch}
+                    (true? result) nil
+                    :else {:refusal :missing-held-result})
+        nil))))
 
 (defn scan
   "SelectionFeasibility.scan. First occurrence wins even if a later

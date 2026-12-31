@@ -7,6 +7,7 @@
             [futon2.aif.wm.mission-record :as record]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.mission-run-record-test :as fixtures]
+            [futon2.aif.wm.saved-store :as disk]
             [futon2.aif.wm.selection-feasibility :as f]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as w]))
@@ -46,6 +47,45 @@
     (is (= 2/83 (:chance (f/from-save {:trail [no-result no-result]}))))
     (is (= {:chance 2/3 :readings []} (f/from-save nil)))))
 
+(deftest first-key-and-distinct-reports
+  ;; SelectionFeasibility.observation and scan. The fill keeps the first
+  ;; value. A different worker or receipt is a different attempt.
+  (let [trail [failed passed report (assoc-in report [1 :worker] "peer")
+               (assoc-in report [1 :receipt] "second receipt") report]
+        result (f/from-save {:trail trail})]
+    (is (= [[:fill "initial" "commit"]
+            [:report "initial" "worker" "worker receipt"]
+            [:report "initial" "peer" "worker receipt"]
+            [:report "initial" "worker" "second receipt"]]
+           (mapv :key (:readings result))))
+    (is (= [fail fail fail fail] (mapv :value (:readings result))))))
+
+(deftest malformed-trail
+  ;; EntryOn.fill and notDone require carriers. The disk accepts this
+  ;; observation, so check the reader on the decoded value itself.
+  (let [bad [:fill "s" {} 1/2 1/10 []]
+        saved (assoc w/fresh :trail [passed bad])
+        text (disk/encode "a" saved [])
+        decoded (:saved (disk/decode "a.edn" text))]
+    (is (= saved decoded))
+    (is (= {:refusal [:malformed-fill "a" 1]} (whole/feed {"a" decoded} w/raw)))
+    (doseq [[entry reason] [[[:fill "s"] :malformed-fill]
+                            [(assoc-in passed [2 :value] nil) :malformed-fill]
+                            [[:not-done {}] :malformed-not-done]
+                            [(update report 1 dissoc :worker) :malformed-not-done]
+                            [(update report 1 dissoc :receipt) :malformed-not-done]
+                            [(update report 1 dissoc :prior) :malformed-not-done]
+                            [nil :malformed-trail-entry] [42 :malformed-trail-entry]
+                            ['(:fill) :malformed-trail-entry] [[] :malformed-trail-entry]
+                            [[1 {}] :malformed-trail-entry]]]
+      (let [input (assoc w/input :saved {"a" (assoc w/fresh :trail [passed entry])})
+            decision (whole/decide input)]
+        (is (= :outside-lean (:kind decision)))
+        (is (= [reason "a" 1] (get-in decision [:run :refusal])))
+        (is (= decision (w/round-trip decision)))))
+    (let [rejected [:rejected [:attempt-fill "initial"] :invalid-fill bad]]
+      (is (= {:chance 2/3 :readings []} (f/from-save {:trail [rejected]}))))))
+
 (deftest unflagged-return
   ;; EntryOn.returned requires heldResult. The old two-field form is outside Lean.
   (doseq [entry [w/returned [:returned w/reason nil] [:returned w/reason 1]]]
@@ -73,6 +113,29 @@
         (is (= (= chance 2/11) (> (:lo g) (:hi stop))))))
     (is (= [0 0 0 1/3 2/3] (lump/forecast 2/3 3/5 :focused false)))
     (is (= [0 0 2/3 1/3 0] (lump/forecast 2/3 3/5 :unrelated true)))))
+
+(deftest weight-comparisons
+  ;; SelectionFeasibility.forecast and SelectionLumped.evaluate.
+  ;; Bracket each rounded crossing with exact weights and disjoint scores.
+  (let [result (run/run (whole/feed {} w/raw))
+        wording (get-in result [:outside-lean-record :provisional :feasibility :weight-range])
+        delta 1/1000000]
+    (is (= (str "At q=3/5 and one firing, the nowhere weights for focused, related and unrecorded are as follows. "
+                "Certainty beats 80% below 0.676879 / 0.516100 / 0.310419. "
+                "Stop beats 10% at or below 1.414902 / 1.458185 / 1.542924.")
+           wording))
+    (doseq [[ending certain-tie stop-tie] [[:focused 676879/1000000 1414902/1000000]
+                                           [:related 516100/1000000 1458185/1000000]
+                                           [:not-yet-evaluated 310419/1000000 1542924/1000000]]
+            [tie chance reference] [[certain-tie 4/5 1] [stop-tie 1/10 :stop]]
+            side [-1 1]]
+      (let [weight (+ tie (* side delta))
+            preference (mapv #(/ % (+ 22 weight)) [11 7 1 weight 3])
+            score #(:g (lump/evaluate preference [3/5 ending true 1] %))
+            other (if (= :stop reference) (:interval (record/stop-score preference)) (score reference))
+            pick (score chance)]
+        (is (if (neg? side) (< (:hi other) (:lo pick)) (< (:hi pick) (:lo other)))
+            (str ending " weight " weight " against " reference))))))
 
 (deftest certain
   ;; SelectionRunRecord.certainNumbered, sameChoice and SelectionForecast.certain.
@@ -111,6 +174,24 @@
       ;; SelectionExplanation.line uses the original policy's first pick,
       ;; before SelectionSurvivors.expand makes one policy for each tie.
       (is (= [(:g (first alts))] (mapv :g (get-in (record/live-run inputs) [:record :rows])))))
+    (is (:valid? (run/check raw result)))))
+
+(deftest mixed-chances
+  ;; SelectionLumped.classOf and WholeClickUnnamed.habit. A shared
+  ;; label still yields distinct classes before applying named priority.
+  (let [raw (-> w/raw
+                (assoc-in [:roster 2 :facts] [:ready 0 0])
+                (assoc :feasible {"a" 18/19 "b" 2/3} :preference f/preference))
+        result (run/run raw)
+        rec (:record result)
+        classes (get-in rec [:outside-lean-record :classes])]
+    (is (= [[:single "x"] :none] (mapv :link (:alternatives rec))))
+    (is (apply = (map :label classes)))
+    (is (= [[[3/5 :focused true 1] 18/19] [[3/5 :focused true 1] 2/3]]
+           (mapv :key classes)))
+    (is (= [[0] [1]] (mapv :members classes)))
+    (is (= [1 0] (mapv :value (get-in rec [:outside-lean-record :trial :step 0 :E]))))
+    (is (= 1 (run/selected result)))
     (is (:valid? (run/check raw result)))))
 
 (deftest feed-and-check
@@ -172,6 +253,9 @@
         (is (< (Math/abs (- (double (get-in initial [:g :lo])) score)) 0.0000005))
         (is (:valid? (whole/check i one)))
         (is (:valid? (whole/check next-input 1 two)))
+        (let [omitted (update next-input :saved dissoc "a")]
+          (is (false? (:valid? (whole/check omitted 1 two))))
+          (is (false? (:valid? (run/check (:raw (whole/ready omitted)) result)))))
         (is (:valid? (run/check (:raw (whole/ready next-input)) result)))))))
 
 (deftest failed-alone

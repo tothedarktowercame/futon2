@@ -242,7 +242,9 @@
                  (assoc :feasibility
                         {:reason "SelectionFeasibility.prior and preference. A small doubt can beat certainty."
                          :prior feasibility/prior :nowhere-weight feasibility/nowhere
-                         :weight-range "At q=3/5, one firing and 10% chance, stop wins below about 0.68 focused, 0.52 related, 0.31 unrecorded."
+                         :weight-range (str "At q=3/5 and one firing, the nowhere weights for focused, related and unrecorded are as follows. "
+                                            "Certainty beats 80% below 0.676879 / 0.516100 / 0.310419. "
+                                            "Stop beats 10% at or below 1.414902 / 1.458185 / 1.542924.")
                          :starting-chance "At weight 0.3, q=3/5 and one firing, a ready pick needs more than about 0.414436 focused or 0.537111 unrecorded."
                          :instrument :lifecycle-first-step/provisional
                          :preference feasibility/preference}
