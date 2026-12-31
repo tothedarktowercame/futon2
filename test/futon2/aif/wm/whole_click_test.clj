@@ -118,7 +118,7 @@
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
 (def v1 (local/typing-verdict reading q :adequate))
-(def fit-reply [:fit [[(local/pattern reading) q :fits]]])
+(def fit-reply [:fit [[(local/pattern reading) q lifecycle/fit-yes]]])
 (def fitted (assoc fresh :trail [[:fitted (assoc local/note :reading reading :statement q) :fits]]))
 (defn fit-first [i]
   (assoc i :saved (:store (whole/click i (constantly fit-reply) 1))))
@@ -221,7 +221,7 @@
 
 (defn written-run [saved _ action]
   (case (first action)
-    :fit-row (if (empty? (:trail saved)) local/none-answer [:fit [[alternative q :fits]]])
+    :fit-row (if (empty? (:trail saved)) local/none-answer [:fit [[alternative q lifecycle/fit-yes]]])
     :write-pattern [:supply [alternative]]
     :type-hole [:typing alternative q "adequacy-review" :adequate]
     :attempt-fill v2))
@@ -294,7 +294,7 @@
         requested (assoc fresh :trail [[:none-fits (assoc (second local/none-answer) :row "initial")]])
         keys [["0" "0"] ["1" "1"] ["2" "2"] ["3" "3"]]
         four (assoc local/view :library keys)
-        declines (fn [s _ _] [:fit [[(assoc (local/pattern reading) :pattern (keys (count (:trail s)))) q :does-not]]])]
+        declines (fn [s _ _] [:fit [[(assoc (local/pattern reading) :pattern (keys (count (:trail s)))) q local/negative-fit]]])]
     (doseq [n (range 5)]
       (let [empty (whole/drive (constantly [:supply []]) n requested empty-view)
             declined (whole/drive declines n fresh four)]
@@ -340,7 +340,7 @@
                                         1 {:start-byte 7 :end-byte 14}
                                         2 {:start-byte 15 :end-byte 21}}))
         i (assoc input :view (constantly (assoc local/view :text "First.\nSecond.\nThird.")))
-        fitted-input (assoc i :saved (:store (whole/click i (constantly [:fit [[(second v) q :fits]]]) 1)))
+        fitted-input (assoc i :saved (:store (whole/click i (constantly [:fit [[(second v) q lifecycle/fit-yes]]]) 1)))
         one (whole/click fitted-input (constantly v) 1)
         store (:store one)
         restored (edn/read-string (pr-str store))
@@ -361,7 +361,7 @@
   ;; WholeClickUnnamed.Example.accounts, costs, resultLone, resultLast,
   ;; fixture_click3, only_b, unnamed_today and firstAction.
   (let [statement "The benefit is a reproducible check"
-        v [:fit [[(local/pattern reading) statement :fits]]]
+        v [:fit [[(local/pattern reading) statement lifecycle/fit-yes]]]
         before (-> fresh (assoc-in [:mission :entry :id] "b")
                    (assoc-in [:mission :entry :link] nil))
         saved (assoc before :trail [[:fitted (assoc local/note :reading reading :statement statement) :fits]])

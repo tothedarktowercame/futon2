@@ -3,9 +3,9 @@
    A click can use several facts with separate citations. Typing goes
    only through LifecycleFirstFit.write. The view is supplied afresh.
    FitNote keeps the full reading and three separate sets of spans.
-   The fit judge and the statement judge may differ. This build requires
-   an independent named fit judge even for a negative verdict, stricter
-   than c409f86ef3. The Lean repair is being written."
+   The fit judge and the statement judge may differ. A saved fit keeps
+   the judge's reply. Only an independent positive judgment can support
+   typing. The current menu still awaits the repair to waits."
   (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
             [futon2.aif.generic.belief :as belief]
@@ -89,17 +89,46 @@
   [{:keys [row-id pattern reading]}]
   {:row row-id :pattern pattern :text-hash (:content-sha256 reading)})
 
+(def fit-yes
+  "FitReply.fits, the empty-words shorthand used in the Lean examples."
+  {:tension true :ground true :result true :words "" :said :fits})
+
+(defn- fit-reply? [reply]
+  (and (map? reply) (not (record? reply))
+       (= #{:tension :ground :result :words :said} (set (keys reply)))
+       (every? boolean? ((juxt :tension :ground :result) reply))
+       (string? (:words reply))
+       (#{:fits :does-not :could-not-say} (:said reply))))
+
+(defn read-fit-reply
+  "FitReply.read. Return [effective verdict, disagreement?] for display.
+   A missing or malformed judgment supplies no positive reading."
+  [{:keys [tension ground result said] :as reply}]
+  (when (fit-reply? reply)
+    (let [yes (and tension ground result)]
+      (if (= :fits said)
+        (if yes [:fits false] [:does-not true])
+        [said yes]))))
+
+(defn- independent-fit-judge? [{:keys [fitter judge]}]
+  (and (seq fitter) (seq judge) (not= fitter judge)))
+
+(defn- positive? [data]
+  (and (independent-fit-judge? data)
+       (= :fits (first (read-fit-reply (:judgment data))))))
+
 (defn note
-  "LifecycleClick.note and sameFacts. Keep the reading and each corner's
-   citations with the fit judge and the exact statement."
-  [{:keys [square cite reading fitter judge] :as fitted} statement]
-  (let [span (fn [fact]
-               (let [{:keys [start-byte end-byte]} (cite fact)]
-                 [fact start-byte end-byte]))]
-    (assoc (citation fitted) :reading reading :fitter fitter :judge judge :statement statement
-           :then (:then square)
-           :spans (into {} (for [corner [:if :however :because]]
-                             [corner (into #{} (map span) (square corner))])))))
+  "LifecycleClick.note. Keep the exact judgment and the three sets of
+   citations. The two-argument form is the Lean's defaultFits shorthand."
+  ([fitted statement] (note fitted statement fit-yes))
+  ([{:keys [square cite reading fitter judge] :as fitted} statement judgment]
+   (let [span (fn [fact]
+                (let [{:keys [start-byte end-byte]} (cite fact)]
+                  [fact start-byte end-byte]))]
+     (assoc (citation fitted) :reading reading :fitter fitter :judge judge :statement statement
+            :judgment judgment :then (:then square)
+            :spans (into {} (for [corner [:if :however :because]]
+                              [corner (into #{} (map span) (square corner))]))))))
 
 (defn rebuild
   "LifecycleClick.sameEligibility. The saved reading must still match the
@@ -136,7 +165,9 @@
                                        (= hash (get-in obs [:evidence :artifact-revision]))
                                        (= :inadequate (:verdict obs)))
                               (second (:pattern obs))))
-                  :fitted (when (not= :fits reason) (cited-hash id hash data))
+                  :fitted (when (and (independent-fit-judge? data)
+                                     (or (not= :fits reason) (not (positive? data))))
+                            (cited-hash id hash data))
                   nil)))
         (:trail saved)))
 
@@ -145,7 +176,7 @@
   [id hash saved]
   (into (refused id hash saved)
         (keep (fn [[tag data verdict]]
-                (when (and (= :fitted tag) (= :fits verdict))
+                (when (and (= :fitted tag) (= :fits verdict) (positive? data))
                   (cited-hash id hash data))))
         (:trail saved)))
 
@@ -170,9 +201,6 @@
                                                (judgments (:trail saved)) (entry fitted statement))]
     (when (and row (empty? failed)) row)))
 
-(defn- independent-fit-judge? [{:keys [fitter judge]}]
-  (and (seq fitter) (seq judge) (not= fitter judge)))
-
 (defn fit-notes
   "LifecycleClick.fitsInHand. Recheck each positive note against the current
    view, row, trail and goal. The three separate corners fix the witness."
@@ -182,12 +210,12 @@
     (into []
           (keep (fn [[tag data verdict]]
                   (when (and (= :fitted tag) (= :fits verdict)
-                             (independent-fit-judge? data)
+                             (positive? data)
                              (= id (:row data)) (= (:text-hash view) (:text-hash data))
                              (not (blocked (second (:pattern data)))))
                     (let [fitted (rebuild data row)]
                       (when (and (listed-pattern? view id fitted)
-                                 (= data (note fitted (:statement data)))
+                                 (= data (note fitted (:statement data) (:judgment data)))
                                  (= row (eligible-row view saved fitted (:statement data))))
                         data)))))
           (:trail saved))))
@@ -354,7 +382,7 @@
                      (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))]
       (write-fill saved next-row [:fill statement evidence b posterior]))))
 
-(defn- fitted?
+(defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
   [p]
   (and (map? p) (not (record? p))
@@ -374,7 +402,7 @@
                        (every? (fn [answer]
                                  (and (vector? answer) (= 3 (count answer))
                                       (fitted? (first answer)) (string? (second answer))
-                                      (#{:fits :does-not :could-not-say} (answer 2))))
+                                      (fit-reply? (answer 2))))
                                (second v)))
              :none-fits (let [data (second v)]
                           (and (= 2 (count v)) (map? data)
@@ -391,7 +419,7 @@
   (case (if (vector? v) (first v) v)
     :typing (let [[_ p statement receipt verdict] v]
               [:typing (citation p) statement (:fitter p) (:judge p) receipt verdict])
-    :fit [:batch (mapv (fn [[p q d]] [(note p q) d]) (second v))]
+    :fit [:batch (mapv (fn [[p q d]] [(note p q d) (first (read-fit-reply d))]) (second v))]
     :supply [:supply (mapv citation (second v))]
     v))
 
@@ -422,8 +450,9 @@
    Keep every listed judgment. Eligibility is checked when offering or typing."
   [view id saved [p q d]]
   (let [action [:fit-row id]
-        data (note p q)
-        answer [:fit data d]]
+        data (note p q d)
+        verdict (first (read-fit-reply d))
+        answer [:fit data verdict]]
     (cond
       (some #{(second (:pattern p))} (answered id (:text-hash view) saved))
       (reject saved action :refused-before (unjudged p))
@@ -432,22 +461,21 @@
       (reject saved action (if (= id (:row-id p)) :outside-library :wrong-row) answer)
 
       (not (independent-fit-judge? data))
-      (reject saved action :invalid-judge answer)
+      (reject saved action :invalid-fit-judge answer)
 
-      :else (update-in saved [:trail] conj [:fitted data d]))))
+      :else (update-in saved [:trail] conj [:fitted data verdict]))))
 
 (defn held-fit?
   "LifecycleClick.heldFit. Match the entire positive note using its own
    fit judge. The supplied statement judge is checked by eligibility."
   [view saved id p q]
-  (let [expected (note p q)]
-    (and (listed-pattern? view id p)
-         (some (fn [[tag data verdict]]
-                 (and (= :fitted tag) (= :fits verdict)
-                      (independent-fit-judge? data)
-                      (= data (assoc expected :judge (:judge data)))))
-               (:trail saved))
-         (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved))))))
+  (and (listed-pattern? view id p)
+       (some (fn [[tag data verdict]]
+               (and (= :fitted tag) (= :fits verdict)
+                    (positive? data)
+                    (= data (note (assoc p :judge (:judge data)) q (:judgment data)))))
+             (:trail saved))
+       (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
 
 (defn- type-hole [view saved [_ id key :as action] [_ p q receipt verdict :as v]]
   (cond

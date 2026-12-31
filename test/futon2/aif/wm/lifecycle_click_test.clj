@@ -47,13 +47,14 @@
 (def writing [:write-pattern "initial"])
 (def typing [:type-hole "initial" ["name" "name-v1"]])
 (def typing-alt [:type-hole "initial" ["name-alt" "name-v2"]])
-(def fit-reply [:fit [[p "proposal" :fits]]])
+(def negative-fit {:tension false :ground false :result false :words "" :said :does-not})
+(def fit-reply [:fit [[p "proposal" click/fit-yes]]])
 (def accept [:typing p "proposal" "adequacy-review" :adequate])
 (def decline (assoc accept 4 :inadequate))
 (def retry (assoc accept 1 alt))
 (def none-answer [:none-fits {:tension "no matching tension" :fitter "author" :text-hash "hash"}])
 (def cited {:row "initial" :pattern ["name" "name-v1"] :text-hash "hash"})
-(def note (assoc cited :reading (:text (first fixture/fixtures)) :fitter "author" :judge "judge" :statement "proposal"
+(def note (assoc cited :judgment click/fit-yes :reading (:text (first fixture/fixtures)) :fitter "author" :judge "judge" :statement "proposal"
                  :then #{:unit} :spans {:if #{} :however #{[:unit 0 14]} :because #{}}))
 (def fitted (assoc fresh :trail [[:fitted note :fits]]))
 
@@ -167,7 +168,7 @@
   (doseq [[input link] (map vector fixture/fixtures [[:single "x"] [:set ["y" "z"]] nil])]
     (let [start (:saved (click/resume input nil))
           pattern (pattern (:text input))
-          reply [:fit [[pattern "proposal" :fits]]]
+          reply [:fit [[pattern "proposal" click/fit-yes]]]
           proposal [:typing pattern "proposal" "adequacy-review" :adequate]
           one (click/click view start reply)
           two (click/click view (:saved one) proposal)
@@ -198,7 +199,7 @@
   (let [initial (click/fresh (first fixture/fixtures) :fact)
         pattern (assoc p :square {:if #{} :however #{:fact} :because #{} :then #{:fact}}
                          :cite {:fact {:start-byte 0 :end-byte 14}})
-        first-click (click/click view initial [:fit [[pattern "proposal" :fits]]])
+        first-click (click/click view initial [:fit [[pattern "proposal" click/fit-yes]]])
         second-click (click/click view (:saved first-click) (assoc accept 1 pattern))
         third-click (click/click view (:saved second-click) passing)
         states [initial (:saved first-click) (:saved second-click) (:saved third-click)]]
@@ -228,6 +229,7 @@
     (is (= [{:row "initial" :pattern ["name" "name-v1"] :text-hash "hash"
              :reading {:source {:path "a" :sha256 "hash"} :content-sha256 "hash" :receipt "receipt"}
              :fitter "author" :judge "judge" :statement "proposal" :then #{:unit}
+             :judgment {:tension true :ground true :result true :words "" :said :fits}
              :spans {:if #{} :however #{[:unit 0 14]} :because #{}}}]
            (mapv second (:trail fitted))))))
 
@@ -258,7 +260,7 @@
         supply [:supply [alt]]
         written (:saved (click/click view requested supply))
         next-view (click/next view requested supply)
-        reply [:fit [[alt "proposal" :fits]]]
+        reply [:fit [[alt "proposal" click/fit-yes]]]
         named (:saved (click/click next-view written reply))
         typed (:saved (click/click next-view named retry))]
     (is (= enlarged next-view))
@@ -272,13 +274,13 @@
     (is (not (click/needs-write? "initial" "hash" (:trail written))))
     (is (click/needs-write? "initial" "hash" (conj (:trail written) (peek (:trail requested)))))
     (is (click/delivered (:saved (click/click next-view typed passing))))
-    (let [refused (click/apply view requested fitting [:fit [[p "proposal" :does-not]]])]
+    (let [refused (click/apply view requested fitting [:fit [[p "proposal" negative-fit]]])]
       (is (= [] (click/additions view refused "initial" [p])))
       (is (= view (click/next view refused [:supply [p]]))))))
 
 (deftest two-fits
   ;; twoFits, tiedTyping, afterInadequate, noRetyping and refusedTyping.
-  (let [reply [:fit [[p "proposal" :fits] [alt "proposal" :fits]]]
+  (let [reply [:fit [[p "proposal" click/fit-yes] [alt "proposal" click/fit-yes]]]
         both (:saved (click/click enlarged fresh reply))
         decision (click/choose enlarged both)
         refused (:saved (click/click enlarged both decline))
@@ -301,18 +303,18 @@
   ;; batchAnswered, refusedFitAgain, refusedName and answeredAfter.
   (let [renamed (assoc p :pattern ["renamed" "name-v1"])
         v (update view :library conj (:pattern renamed))
-        reply [:fit [[p "proposal" :does-not] [renamed "proposal" :fits]]]
+        reply [:fit [[p "proposal" negative-fit] [renamed "proposal" click/fit-yes]]]
         state (:saved (click/click v fresh reply))
         expected [:rejected fitting :refused-before [:unjudged (assoc cited :pattern ["renamed" "name-v1"]) "author"]]]
-    (is (= [[:fitted note :does-not] expected] (:trail state)))
+    (is (= [[:fitted (assoc note :judgment negative-fit) :does-not] expected] (:trail state)))
     (is (false? (click/askable? v state "initial" renamed)))
-    (is (= expected (peek (:trail (click/apply v state fitting [:fit [[renamed "proposal" :fits]]])))))
+    (is (= expected (peek (:trail (click/apply v state fitting [:fit [[renamed "proposal" click/fit-yes]]])))))
     (is (= [] (click/answered "other" "hash" state) (click/answered "initial" "new" state)))
     (doseq [action [fitting writing typing fill :stop :done]
             answer [fit-reply none-answer accept [:supply [alt]] passing :nothing]]
       (is (some #{"name-v1"} (click/answered "initial" "hash" (click/apply v state action answer)))))
     (is (= [[:fitted note :fits] expected]
-           (:trail (click/apply v fresh fitting [:fit [[p "proposal" :fits] [renamed "proposal" :fits]]]))))))
+           (:trail (click/apply v fresh fitting [:fit [[p "proposal" click/fit-yes] [renamed "proposal" click/fit-yes]]]))))))
 
 (deftest rejection-answers
   ;; apply, recordFit and describe. Each Answer is literal plain data.
@@ -328,7 +330,7 @@
              [view fresh fitting :nothing :wrong-action :nothing]
              [unlisted fresh fitting fit-reply :outside-library [:fit note :fits]]
              [view fitted writing [:supply [p]] :no-usable-pattern [:supply [cited]]]
-             [view fresh fitting [:fit [[wrong "proposal" :fits]]] :wrong-row
+             [view fresh fitting [:fit [[wrong "proposal" click/fit-yes]]] :wrong-row
               [:fit (assoc note :row "other") :fits]]
              [view typed fill other-fill :wrong-row other-fill]
              [view typed fill (assoc passing 1 "wrong") :invalid-fill (assoc passing 1 "wrong")]
@@ -433,17 +435,18 @@
                (:trail after)))))))
 
 (deftest invalid-fit-judge
-  ;; Build rule stricter than c409f86ef3. A bad seat pair never consumes
+  ;; invalidJudge. A bad seat pair never consumes
   ;; the question, even for a negative judgment.
   (doseq [[fitter judge] [["author" "author"] ["author" ""] ["" "judge"]]
           verdict [:fits :does-not]]
     (let [bad (assoc p :fitter fitter :judge judge)
-          bad-note (assoc note :fitter fitter :judge judge)
-          answer [:fit [[bad "proposal" verdict]]]
+          judgment (if (= :fits verdict) click/fit-yes negative-fit)
+          bad-note (assoc note :fitter fitter :judge judge :judgment judgment)
+          answer [:fit [[bad "proposal" judgment]]]
           rejected (:saved (click/click view fresh answer))
           corrected (:saved (click/click view rejected fit-reply))
           typed (:saved (click/click view corrected accept))]
-      (is (= [[:rejected fitting :invalid-judge [:fit bad-note verdict]]] (:trail rejected)))
+      (is (= [[:rejected fitting :invalid-fit-judge [:fit bad-note verdict]]] (:trail rejected)))
       (is (= [] (click/answered "initial" "hash" rejected) (click/refused "initial" "hash" rejected)))
       (is (click/askable? view rejected "initial" p))
       (is (= [:fitted note :fits] (peek (:trail corrected))))
@@ -469,8 +472,8 @@
 
 (deftest invalid-carriers
   (doseq [answer [[:typing {}] [:typing p "q" "receipt" :unknown]
-                  [:fit [[(assoc p :statement "extra") "q" :fits]]]
-                  [:fit [[(assoc-in p [:square :then] #{identity}) "q" :fits]]]
+                  [:fit [[(assoc p :statement "extra") "q" click/fit-yes]]]
+                  [:fit [[(assoc-in p [:square :then] #{identity}) "q" click/fit-yes]]]
                   [:fit [[p "q" :unknown]]] [:none-fits {:tension "t"}]
                   [:supply [(dissoc p :joint)]] [:fill "q" {}]]]
     (is (= {:error :invalid-verdict :saved fitted} (click/click view fitted answer)))
@@ -528,7 +531,7 @@
   ;; acceptedFit and inHand_iff. A positive verdict is recorded even if
   ;; the supplied fit fails eligibility. Typing checks the actual witness.
   (let [invalid (assoc-in p [:joint :result] false)
-        kept (click/record-fit view "initial" fresh [invalid "proposal" :fits])
+        kept (click/record-fit view "initial" fresh [invalid "proposal" click/fit-yes])
         denied (click/apply view kept typing (assoc accept 1 invalid))]
     (is (= fitted kept))
     (is (= ["name-v1"] (click/answered "initial" "hash" kept)))
@@ -542,7 +545,7 @@
   (let [second-fit (dissoc example/second-pattern :statement :verdict)
         key ["other-press" "press-v1"]
         action [:type-hole "other" key]
-        reply [:fit [[second-fit example/statement :fits]]]
+        reply [:fit [[second-fit example/statement click/fit-yes]]]
         judgment [:typing second-fit example/statement example/receipt :adequate]
         v {:text example/text :text-hash "hash"
            :library [["name" "name-v1"] ["press" "press-v1"] ["alt" "alt-v1"] key]}
@@ -564,7 +567,7 @@
           first-fit (assoc p :square {:if #{} :however #{0} :because #{} :then #{0}}
                            :cite {0 {:start-byte 0 :end-byte 14}})
           saved (click/apply v start [:fit-row "other"] reply)
-          both (click/apply v saved fitting [:fit [[first-fit "new goal" :fits]]])
+          both (click/apply v saved fitting [:fit [[first-fit "new goal" click/fit-yes]]])
           changed (click/apply v both typing [:typing first-fit "new goal" "review" :adequate])]
       (is (= [:fitted] (mapv first (:trail saved))))
       (is (= [] (click/fits-in-hand v saved example/other)))
@@ -578,7 +581,7 @@
   (let [initial {:mission example/two :trail []}
         pattern (-> example/pattern (dissoc :statement :verdict) (assoc-in [:square :then] #{0 1}))
         v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
-        reply [:fit [[pattern "Check both facts" :fits]]]
+        reply [:fit [[pattern "Check both facts" click/fit-yes]]]
         proposal [:typing pattern "Check both facts" "review" :adequate]
         one (click/click v initial reply)
         two (click/click v (:saved one) proposal)
@@ -610,7 +613,7 @@
                 :trail []}
         pattern (dissoc example/second-pattern :statement :verdict)
         v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
-        reply [:fit [[pattern example/statement :fits]]]
+        reply [:fit [[pattern example/statement click/fit-yes]]]
         one (:saved (click/click v before reply))
         two (:saved (click/click v one [:typing pattern example/statement example/receipt :adequate]))
         three (:saved (click/click v two [:fill example/statement (assoc pass :hole-id "other")]))]
@@ -706,3 +709,90 @@
     (is (= [[:fit-row "other"] :stop] (click/actions view still-open)))
     (assert-decision (click/choose view still-open) [:fit-row "other"] [:fit-row "other"] 2.088722583458065
                      0.6714251324423679 0.3285748675576321)))
+
+(deftest denied-and-cautious
+  ;; FitReply.yes, cautious, denied, deniedThen and invalidSaved.
+  (let [yes (assoc click/fit-yes :words "The passages support the proposal.")]
+    (doseq [[reply effective] (concat (for [key [:tension :ground :result]]
+                                       [(assoc yes key false) :does-not])
+                                     (for [said [:does-not :could-not-say]]
+                                       [(assoc yes :said said) said]))]
+      (let [answer [:fit [[p "proposal" reply]]]
+            saved (click/apply view fresh fitting answer)
+            restored (edn/read-string (pr-str saved))
+            after (click/apply view restored typing accept)]
+        (is (= [effective true] (click/read-fit-reply reply)))
+        (is (= [[:fitted (assoc note :judgment reply) effective]] (:trail saved)))
+        (is (= saved restored))
+        (is (= ["name-v1"] (click/refused "initial" "hash" restored)
+               (click/answered "initial" "hash" restored)))
+        (is (not (click/askable? view restored "initial" p)))
+        (is (= [] (click/fits-in-hand view restored (get-in fresh [:mission :rows 0]))))
+        (is (not (click/held-fit? view restored "initial" p "proposal")))
+        (is (= (:mission fresh) (:mission after)))
+        (is (= :refused-before (get-in after [:trail 1 2])))
+        (is (= fitting (:selected (click/choose view restored))))
+        (is (= [:batch [[(assoc note :judgment reply) effective]]] (click/describe answer)))))
+    (is (= [:fits false] (click/read-fit-reply yes)))
+    (is (= [:does-not false] (click/read-fit-reply negative-fit)))
+    (is (= [:could-not-say false] (click/read-fit-reply (assoc negative-fit :said :could-not-say))))))
+
+(deftest words-work
+  ;; A nonempty reason survives a save and the two subsequent moves.
+  (let [reply (assoc click/fit-yes :words "The cited tension is explicit.\nThe result follows.")
+        saved (click/apply view fresh fitting [:fit [[p "proposal" reply]]])
+        restored (edn/read-string (pr-str saved))
+        typed (click/apply view restored typing accept)
+        filled (click/apply view typed fill passing)]
+    (is (= saved restored))
+    (is (= [[:fitted (assoc note :judgment reply) :fits]] (:trail saved)))
+    (is (= [typing :stop] (click/actions view restored)))
+    (is (click/held-fit? view restored "initial" p "proposal"))
+    (is (= [:fitted :typing :fill] (mapv first (:trail filled))))
+    (is (= reply (get-in filled [:trail 0 1 :judgment])))
+    (is (click/delivered filled))))
+
+(deftest invalid-judge-and-batch
+  ;; invalidJudge. The rejected reply is rendered, but never consumes the hash.
+  (let [bad (assoc p :judge "author")
+        reply (assoc click/fit-yes :ground false :words "No ground.")
+        bad-note (assoc note :judgment reply :judge "author")
+        saved (click/apply view fresh fitting [:fit [[bad "proposal" reply]
+                                                    [p "proposal" click/fit-yes]]])]
+    (is (= [[:rejected fitting :invalid-fit-judge [:fit bad-note :does-not]]
+            [:fitted note :fits]] (:trail saved)))
+    (is (= [] (click/refused "initial" "hash" saved)))
+    (is (= [typing :stop] (click/actions view saved)))
+    (let [old (assoc fresh :trail [[:fitted bad-note :does-not]])]
+      (is (= [] (click/refused "initial" "hash" old) (click/answered "initial" "hash" old)))
+      (is (click/askable? view old "initial" p))
+      (is (= [:fitted note :fits] (peek (:trail (click/apply view old fitting fit-reply))))))))
+
+(deftest stored-verdict-and-judgment
+  ;; refused and answered. Either mismatch blocks this hash. A missing
+  ;; judgment in an independent note is likewise never a positive reading.
+  (doseq [entry [[:fitted (assoc note :judgment negative-fit) :fits]
+                 [:fitted note :does-not]
+                 [:fitted (dissoc note :judgment) :fits]]]
+    (let [saved (assoc fresh :trail [entry])]
+      (is (= ["name-v1"] (click/refused "initial" "hash" saved)))
+      (is (= ["name-v1"] (click/answered "initial" "hash" saved)))
+      (is (not (click/askable? view saved "initial" p)))
+      (is (= [] (click/fits-in-hand view saved (get-in fresh [:mission :rows 0]))))
+      (is (not (click/held-fit? view saved "initial" p "proposal")))
+      (is (= :refused-before (get-in (click/apply view saved typing accept) [:trail 1 2]))))))
+
+(deftest malformed-fit-replies
+  ;; A malformed second reply refuses the whole batch before the first write.
+  (doseq [bad [:fits :does-not :could-not-say nil
+               (dissoc click/fit-yes :words)
+               (assoc click/fit-yes :extra true)
+               (assoc click/fit-yes :words nil)
+               (assoc click/fit-yes :said :unknown)
+               (assoc click/fit-yes :tension 1)
+               (assoc click/fit-yes :ground nil)
+               (assoc click/fit-yes :result "yes")]]
+    (let [answer [:fit [[p "proposal" click/fit-yes] [alt "proposal" bad]]]]
+      (is (not (click/verdict? answer)))
+      (is (= {:error :invalid-verdict :saved fitted} (click/apply enlarged fitted fitting answer)))
+      (is (= {:error :invalid-verdict :saved fresh} (click/click enlarged fresh answer))))))
