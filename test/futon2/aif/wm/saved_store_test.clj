@@ -4,6 +4,7 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as example])
@@ -548,3 +549,26 @@
         (is (= state (get-in (store/read-store dir) [:saved "a"])))
         (is (= ["name-v1"] (lifecycle/refused "initial" "hash" state)))
         (is (empty? (lifecycle/fits-in-hand view state row)))))))
+
+(deftest only-a-usable-list-in-first-place-can-be-saved
+  (with-directory
+    (fn [dir]
+      (let [judged (assoc local/judged-list :text-hash "previous-text")
+            entry [:conditions judged]
+            state (assoc example/fresh :trail [entry])
+            failure {:file "a.edn" :refusal :conditions}]
+        ;; A changed mission reading does not invalidate the historical list.
+        (is (= state (store/decode "a.edn" (store/encode "a" state))))
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work state))))
+        (is (= {"a" state} (:saved (read-in-second-jvm dir))))
+        (doseq [trail [[[:other] entry] [entry entry] [(conj entry :extra)] [(list :conditions judged)]
+                       [[:conditions (assoc-in judged [:conditions 1 :ticked] true)]]
+                       [[:conditions (assoc judged :judge (:lister judged))]]
+                       [[:conditions (dissoc judged :receipt)]]]]
+          (let [bad (assoc state :trail trail)]
+            (is (= {:mission-id "a" :refusal :conditions} (store/encode "a" bad)))
+            (is (= (refused :conditions bad) (store/write! dir {"a" state} (work bad))))
+            (is (= failure (store/decode "a.edn" (envelope bad))))
+            (write-text dir "a.edn" (envelope bad))
+            (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
+            (is (= (refused :conditions state) (store/write! dir {} (work state))))))))))

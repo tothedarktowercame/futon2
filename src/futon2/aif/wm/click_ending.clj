@@ -212,6 +212,40 @@
                 (location-text artifact)))
          (when-not saved? "\nThis result is not recorded as saved."))))
 
+(defn- earlier-results [before]
+  (remove #(= :conditions (first %)) (:trail before)))
+
+(defn- list-text [{:keys [lister judge conditions]}]
+  (let [open (remove :ticked conditions)
+        n (count open)
+        marked (- (count conditions) n)]
+    (str "This mission starts from a list of " (counted (count conditions) "condition")
+         " quoted from its file by " lister " and judged by " judge ". "
+         n (if (= n 1) " is" " are") " still to be met."
+         (when (pos? marked)
+           (str " The file marks " marked " as done; nobody has checked that."))
+         (apply str (map-indexed (fn [i {:keys [words]}]
+                                   (str "\n" (inc i) ". " (str/replace words #"\r\n|\r|\n" " ")))
+                                 open)))))
+
+(def ^:private list-reasons
+  {:wrong-text "it was made for a different version of the file"
+   :unnamed-lister "the seat that listed the conditions was not named"
+   :unnamed-judge "the judge was not named"
+   :same-seat "the same seat listed and judged the conditions"
+   :duplicate-fact "two conditions name the same fact"
+   :fewer-than-two-open "fewer than two conditions are still open"})
+
+(defn- list-opening [ending before]
+  (when (contains? ending :list-issue)
+    (let [issue (:list-issue ending)]
+      (if (nil? issue)
+        (when-let [judged (get-in before [:trail 0 1])]
+          (list-text judged))
+        (when-let [reason (list-reasons issue)]
+          (str "The list of conditions given for this mission was not used: " reason
+               ". It starts as one thing to deliver, the whole of the mission."))))))
+
 (defn- ending-text
   "One sentence per ending. Endings outside the Lean's three say so.
    BEFORE is the state at the start of this click."
@@ -220,7 +254,7 @@
     (case kind
       :delivered (delivery-text (:recorded-moves ending))
       :stop (if (zero? moves)
-              (str (if (seq (:trail before)) "Chosen again" "Chosen")
+              (str (if (seq (earlier-results before)) "Chosen again" "Chosen")
                    ", no move made, stopped. The click judged that stopping was better than any work on this mission.")
               "Stopped. The click judged that stopping was better than any further work on this mission.")
       :planned-length (str "The click reached its planned length of " (counted length "move")
@@ -246,13 +280,14 @@
    or nil. MOVES holds each recorded move's record, any commit judged and
    whether its save was confirmed."
   [{:keys [mission saved] :as ending} before moves]
-  (let [earlier (count (:trail before))
+  (let [earlier (count (earlier-results before))
         made (or (:moves ending) (count moves))
         kept (filter :saved? moves)]
     (str/join
      "\n\n"
      (concat
       [(if mission (str "Mission chosen: " mission) "No mission is recorded for this click.")]
+      (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
       (when-let [tie (tie-text "first" (:initial-choice ending))]

@@ -8,6 +8,7 @@
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
@@ -127,8 +128,9 @@
   (#'disk/with-directory
    (fn [root]
      (let [source (io/file (str root) "a.txt")
-           _ (spit source example/text)
-           hash (host/sha256 (.getBytes ^String example/text "UTF-8"))
+           text (or (:mission-text judge-response) example/text)
+           _ (spit source text)
+           hash (host/sha256 (.getBytes ^String text "UTF-8"))
            pin {:path (str source) :sha256 hash}
            raw (-> fixture/raw
                    (assoc-in [:pub :sources 0 1] pin)
@@ -215,6 +217,7 @@
            (is (:valid? (read-edn ending "layer-1-check.edn")))
            (is (= [[(:paths options) {"e" other}]] @reads))
            (is (= 0 (:ties ending)))
+           (is (= :no-list (:list-issue ending)))
            (is (= [:delivered 3 "a.edn"] ((juxt :kind :moves :saved) ending)))
            (is (= ending (read-edn ending "ending.edn")))
            (is (= {:valid? true :failures #{}} (read-edn ending "run-check.edn")))
@@ -628,9 +631,9 @@
     (fn [{:keys [options]}]
       (let [check whole/check-trace
             seen (atom nil)]
-        (with-redefs [whole/check-trace (fn [n before view trace]
-                                          (reset! seen (check n before view trace))
-                                          (check n before view (update trace :decisions (comp vec rest))))]
+        (with-redefs [whole/check-trace (fn [n before view trace issue]
+                                          (reset! seen (check n before view trace issue))
+                                          (check n before view (update trace :decisions (comp vec rest)) issue))]
           (let [ending (entry/click! (dissoc options :length))]
             (is (:valid? @seen))
             (is (= [:refused :invalid-run-check :delivered 3]
@@ -1534,3 +1537,143 @@
                                  "Left out by comparison, because the pattern does not give it: :found.\n"
                                  "It would give: :given.")))
     (is (not (str/includes? page ":different")))))
+
+;; WholeClickStartingFact.Conditions.list. The stand-in lister quotes the
+;; three passages, with a list marker on the ticked line. Only the test
+;; adds the name of the judge and the receipt to the reader's answer.
+(def conditions-text "Name required. Proof required.\n- [x] Date recorded.")
+(def open-conditions #{"Name required." "Proof required."})
+
+(defn- judged-list [input]
+  (let [reading ((:text input) "a")
+        request (conditions/conditions-request "a" [:single "x"] {} conditions-text reading "lister")
+        report {:text-sha256 (:content-sha256 reading)
+                :conditions [{:words "Name required." :place {:start-byte 0 :end-byte 14}}
+                             {:words "Proof required." :place {:start-byte 15 :end-byte 30}}
+                             {:words "- [x] Date recorded." :place {:start-byte 31 :end-byte 51}}]}
+        result (conditions/read-conditions request (reply "lister" report))]
+    (is (= :conditions (:kind result)))
+    (assoc (select-keys result [:text-hash :lister :conditions]) :judge "reviewer" :receipt "list receipt")))
+
+(defn- with-conditions [numbers response test-fn]
+  (let [proposal (assoc @#'replies/first-proposal :gives numbers
+                        :square {:if #{} :however #{"Name required."} :because #{} :then #{"Name required."}}
+                        :cite {"Name required." {:start-byte 0 :end-byte 14}})
+        alternative (assoc proposal :pattern-id "other" :statement "Show both.")
+        response (merge {:mission-text conditions-text :proposals [proposal alternative]} response)]
+    (with-click response
+      (fn [{:keys [input options] :as fixture}]
+        (let [judged (judged-list input)]
+          (test-fn (assoc fixture :judged judged :options (assoc options :conditions {"a" judged}))))))))
+
+(deftest a-judged-list-starts-once-and-survives-delivery
+  (#'server/with-repo
+   (fn [repo]
+     (with-conditions [1 2] {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+       (fn [{:keys [options calls judged]}]
+         (let [asked (atom [])
+               supply (fn [id] (when (= [id] (swap! asked conj id)) judged))
+               result (entry/click! (assoc options :length 3 :conditions supply))
+               state (get (saved options) "a")
+               first-move (move-file result 1 "record.edn")
+               question (get-in (first (posts calls)) [2 :prompt])
+               page (ending-page result)]
+           (is (= ["a"] @asked))
+           (is (= [:delivered 3] ((juxt :kind :moves) result)))
+           (is (= result (read-edn result "ending.edn")))
+           (is (= [:list-issue nil] (find result :list-issue)))
+           (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+           (is (= [[:conditions judged]] (get-in first-move [:before :trail])))
+           (is (= [[:conditions judged]] (subvec (:trail state) 0 1)))
+           (is (= open-conditions (get-in first-move [:before :mission :want-of "initial"])
+                  (lifecycle/finish state)))
+           (is (= {"a" state} (:saved (#'disk/read-in-second-jvm (saved-dir options)))))
+           (is (str/includes? question "What this hole has to deliver:\n1. \"Name required.\"\n2. \"Proof required.\"\n"))
+           (is (not (str/includes? question "the whole of this mission")))
+           (is (not (str/includes? question "Date recorded.")))
+           (is (str/starts-with? page
+                 (str "Mission chosen: a\n\nThis mission starts from a list of 3 conditions quoted "
+                      "from its file by lister and judged by reviewer. 2 are still to be met."
+                      " The file marks 1 as done; nobody has checked that.\n"
+                      "1. Name required.\n2. Proof required.\n\n")))
+           (is (not (str/includes? page "Earlier clicks")))
+           (is (not (str/includes? page "Date recorded.")))))))))
+
+(deftest the-saved-list-wins-over-a-different-list
+  (with-conditions [1] {:votes [:fits :fits]}
+    (fn [{:keys [options calls judged]}]
+      (let [first-click (entry/click! (assoc options :length 2))
+            state (get (saved options) "a")
+            different (assoc-in judged [:conditions 1 :fact] "New fact")
+            second-click (entry/click! (assoc options :conditions {"a" different}))
+            page (ending-page second-click)
+            question (get-in (last (posts calls)) [2 :prompt])]
+        (is (= [#{} :adequate #{"Proof required."} #{"Name required."}]
+               (subvec (peek (:trail state)) 2)))
+        (is (false? (lifecycle/delivered state)))
+        (says? first-click "Left out by comparison, because the pattern does not give it: \"Proof required.\"")
+        (is (= :already-saved (:list-issue second-click)))
+        (is (= state (:before (move-file second-click 1 "record.edn"))))
+        (is (str/includes? question "1. \"Name required.\"\n2. \"Proof required.\""))
+        (is (not (str/includes? question "New fact")))
+        (is (str/includes? page "Earlier clicks had already saved 3 results for this mission."))
+        (is (not (str/includes? page "list of conditions")))
+        (is (not (str/includes? page "starts from a list")))
+        (is (:valid? (read-edn second-click "run-check.edn")))))))
+
+(deftest unusable-lists-name-the-reason-and-start-with-one-fact
+  (doseq [[issue change words]
+          [[:wrong-text #(assoc % :text-hash "old") "it was made for a different version of the file"]
+           [:unnamed-lister #(assoc % :lister "") "the seat that listed the conditions was not named"]
+           [:unnamed-judge #(assoc % :judge "") "the judge was not named"]
+           [:same-seat #(assoc % :judge "lister") "the same seat listed and judged the conditions"]
+           [:duplicate-fact #(assoc-in % [:conditions 2 :fact] "Name required.") "two conditions name the same fact"]
+           [:fewer-than-two-open #(assoc-in % [:conditions 1 :ticked] true) "fewer than two conditions are still open"]]]
+    (with-conditions [1] {}
+      (fn [{:keys [options judged]}]
+        (let [result (entry/click! (assoc options :conditions {"a" (change judged)}))
+              before (:before (move-file result 1 "record.edn"))]
+          (is (= issue (:list-issue result) (:list-issue (read-edn result "ending.edn"))))
+          (is (= {"initial" #{"a"}} (get-in before [:mission :want-of])))
+          (is (= [] (:trail before)))
+          (is (:valid? (read-edn result "run-check.edn")))
+          (says? result (str "The list of conditions given for this mission was not used: " words
+                             ". It starts as one thing to deliver, the whole of the mission.")))))))
+
+(deftest a-malformed-list-stops-before-the-seats
+  (with-conditions [1] {}
+    (fn [{:keys [options calls judged]}]
+      (let [result (entry/click! (assoc options :conditions {"a" (dissoc judged :receipt)}))]
+        (is (= [:outside-lean :invalid-conditions] ((juxt :kind :reason) result)))
+        (is (= [] @calls))
+        (is (= {} (saved options)))))))
+
+(deftest the-original-issue-is-checked-against-the-trace
+  (with-conditions [1] {}
+    (fn [{:keys [options]}]
+      (let [check whole/check-trace
+            seen (atom [])]
+        (with-redefs [whole/check-trace
+                      (fn [n before view trace issue]
+                        (reset! seen [(find trace :list-issue) issue])
+                        (check n before view (assoc trace :list-issue :already-saved) issue))]
+          (let [result (entry/click! options)]
+            (is (= [[:list-issue nil] nil] @seen))
+            (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
+            (is (= {:valid? false :failures #{:list-issue}} (read-edn result "run-check.edn")))))))))
+
+(deftest a-list-alone-is-not-earlier-work
+  (with-conditions [1] {}
+    (fn [{:keys [options judged]}]
+      (let [result (entry/click! (assoc options :length 0))
+            before (:before (read-edn result "decision.edn"))
+            ending {:kind :stop :moves 0 :mission "a"}
+            page (ending/page ending before [])
+            changed (assoc-in before [:trail 0 1 :conditions 0 :words] "One\r\nbrief\nline.")]
+        (is (= {} (saved options)))
+        (is (= [[:conditions judged]] (:trail before)))
+        (says? result "This mission starts from a list" "Nothing was saved for this mission")
+        (is (not (str/includes? page "Chosen again")))
+        (is (not (str/includes? page "Earlier clicks")))
+        (is (not (str/includes? page "starts from a list")))
+        (is (str/includes? (ending/page (assoc ending :list-issue nil) changed []) "1. One brief line."))))))
