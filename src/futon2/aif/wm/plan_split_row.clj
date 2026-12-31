@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.plan-split-row
-  "SituatedSplitRow at 0fd1e0d027. A named proposal is one plan entry.
+  "SituatedSplitRow at dd80d94311. A named proposal is one plan entry.
    The forecast reads only shares and goals and assumes unreviewed,
    unbuilt, independent parts. A reviewed proposal or built part would
    be priced wrongly. The caller keeps to that domain. No proposal is
@@ -28,9 +28,10 @@
       :else 0)))
 
 (defn approval
-  "One adequacy reading for the assembly, then one feasibility pass per part."
+  "SituatedSplitRow.approval. One adequacy forecast for the assembly and
+   all statements, then one feasibility pass per part."
   [proposal]
-  (reduce *' (:adequacy step/provisional) (map (comp prob :share) (:parts proposal))))
+  (reduce *' (:proposal-adequacy step/provisional) (map (comp prob :share) (:parts proposal))))
 
 (defn parent [proposal]
   (get-in proposal [:parent :hole :id]))
@@ -77,11 +78,6 @@
   (let [ids (plan/attempts view saved)]
     (if (:refusal ids) ids (law saved ids proposal))))
 
-(defn q
-  "Both ordinary entries use the saved typing belief in this trial."
-  [saved entry]
-  (plan/request-chance saved (plan/owner entry)))
-
 (defn- split-entry [saved proposal]
   (let [id (parent proposal)]
     {:kind :split :row-id id :pattern (get-in proposal [:fit 0 :pattern])
@@ -100,7 +96,7 @@
         remaining (reduce disj attempts (map #(plan/owner (entries %)) active))
         projected (cond-> (update partial :squares #(reduce disj % active))
                     (contains? laws (:last partial)) (assoc :last nil))
-        ordinary (fn [facts] (plan/hand-over saved entries remaining q projected facts))]
+        ordinary (fn [facts] (plan/hand-over saved entries remaining plan/chance-of projected facts))]
     (if (or (empty? active) (not= :just-handed (:phase partial)))
       (ordinary start)
       (let [starts (reduce #(combine %1 (laws %2)) {start 1} active)]

@@ -22,6 +22,11 @@
         next-tokens (choice/co-step patterns enabled tokens)]
     [q ending (contains? next-tokens :can-begin) (count enabled)]))
 
+(defn class-of
+  "SelectionLumped.classOf. The class key pairs the label with chance."
+  [label chance]
+  [label chance])
+
 (defn label
   "SelectionLumped.label and WholeClickUnnamed.prior. Nil is the missing
    reading class. A picked unnamed mission has the uniform prior."
@@ -32,10 +37,12 @@
         ending (choice/pick-ending (:focus inputs) (:relation inputs) {:target target})
         policy (survivors/target-policy menu i target)
         tokens (menu/initial-tokens (get-in menu [:facts target]))
-        q (when-not (:refusal read) (choice/read-q read))]
+        q (when-not (:refusal read) (choice/read-q read))
+        label (when q (shape policy tokens ending q))
+        chance (choice/rate (:feasible inputs) target)]
     {:index index :pair pair :pick target :policy policy :link (second key)
      :reading read :ending ending :q q
-     :key (when q (shape policy tokens ending q))}))
+     :label label :chance chance :key (class-of label chance)}))
 
 (defn predict-mass
   "SelectionLumped.predictMass. Add both contributions if the two
@@ -45,12 +52,18 @@
     (+ (if (= ending d) q 0) (if (= :unrelated d) (- 1 q) 0))
     (if (= :not-yet-evaluated d) 1 0)))
 
+(defn forecast
+  "SelectionFeasibility.forecast."
+  [chance q ending can-begin?]
+  (choice/mix chance (mapv #(predict-mass q ending can-begin? %) choice/endings)))
+
 (defn terms-of
   "SelectionLumped.termsOf and sameTerms. Exact law and novelty, even
    when distinct keys induce the same prediction."
-  [[q ending can-begin? enabled :as key]]
-  (when key
-    [(mapv #(predict-mass q ending can-begin? %) choice/endings) (* enabled 1/4)]))
+  ([label] (terms-of label 1))
+  ([[q ending can-begin? enabled :as label] chance]
+   (when label
+     [(forecast chance q ending can-begin?) (* enabled 1/4)])))
 
 (defn assess
   "SelectionLumped.assess. Missing terms and inadmissible risk differ."
@@ -61,17 +74,19 @@
 (defn evaluate
   "SelectionLumped.evaluate and scoredBy. A score depends only on the
    common preference and the key."
-  [preference key]
-  (assess preference (terms-of key)))
+  ([preference label] (evaluate preference label 1))
+  ([preference label chance]
+   (assess preference (terms-of label chance))))
 
 (defn classes
   "SelectionLumped.classes, members and size. Partition original indices
    in first-occurrence order. This order only indexes the engine trial."
   [rows]
   (let [groups (group-by :key rows)]
-    (mapv (fn [index key]
+    (mapv (fn [index [label chance :as key]]
             (let [members (mapv :index (groups key))]
-              {:index index :key key :members members :size (count members)}))
+              {:index index :key key :label label :chance chance
+               :members members :size (count members)}))
           (range) (distinct (map :key rows)))))
 
 (defn lumped-work
@@ -86,12 +101,12 @@
   "SelectionLumped.fault. The index is the expanded member, never its class."
   [{:keys [key index score-refusal]}]
   (cond
-    (nil? key) [:missing index]
+    (nil? (first key)) [:missing index]
     score-refusal [:refused index score-refusal]))
 
 (defn- separate-mixed
-  "WholeClickUnnamed.named. Refine only mixed keys. The first four fields
-   still determine the score, while namedness determines the member weight."
+  "WholeClickUnnamed.named. Refine only mixed keys. The label
+   and the chance determine the score, while namedness determines the member weight."
   [rows]
   (let [groups (group-by :key rows)
         mixed (set (for [[key members] groups
@@ -130,7 +145,7 @@
           missing (assoc base :refusal missing)
           :else
           (let [labels (separate-mixed (mapv (partial label menu inputs) (range) pairs))
-                classes (mapv #(merge % (evaluate (:preference inputs) (:key %)))
+                classes (mapv #(merge % (evaluate (:preference inputs) (:label %) (:chance %)))
                               (classes labels))
                 rows (expand-scores labels classes)
                 cause (some fault rows)]
@@ -218,7 +233,8 @@
   (let [ceiling (apply min (map #(get-in % [:g :hi]) active))
         possible (filterv #(<= (get-in % [:g :lo]) ceiling) active)
         first-class (first possible)]
-    (if-let [other (first (remove #(= (terms-of (:key first-class)) (terms-of (:key %)))
+    (if-let [other (first (remove #(= (select-keys first-class [:law :novelty])
+                                      (select-keys % [:law :novelty]))
                                   possible))]
       {:refusal [:unseparated :g [(:index first-class) (:index other)]]}
       {:winners (set (map :key possible))})))

@@ -773,14 +773,14 @@
     (is (false? (choice/check fit-view (assoc-in one [:mission :rows 0 :belief] 1/10) 3 result)))
     (is (false? (choice/check fit-view one 3 (assoc-in result [:entries 0 :yield] #{0}))))))
 
-(defn- control-model [v s horizon builder]
+(defn- control-model [v s horizon builder & [allowed-only?]]
   ;; Build the comparison with the same catalogue, forecast and constructor.
   (let [entries (#'choice/mission-entries v s (click/actions v s))
         q (choice/forecast v s entries)
         args {:text (:text v) :catalogue entries :mission (:mission s)
               :trail (click/judgments (:trail s)) :wanted (choice/wanted s)
               :reader choice/reader :prior choice/uniform}]
-    (#'choice/build-model args :kept horizon (constantly {:prediction q}) builder)))
+    (#'choice/build-model args :kept horizon (constantly {:prediction q}) builder allowed-only?)))
 
 (def equal-then
   {:mission (assoc fixture/mission :want-of {"initial" #{0}})
@@ -862,7 +862,7 @@
                  (predict partial start))))))
     (is (= 1/20 (choice/request-chance (change-belief -1) "initial")))
     (is (= 9/20 (choice/request-chance (change-belief 2) "initial")))
-    ;; SituatedSplitRow.Example.nextRequest, request branch only.
+    ;; SituatedSplitRow.Example.nextRequest.
     (doseq [s [refused (declined #{}) other-last]]
       (is (= 1/10 (click/typing-belief s "initial")))
       (is (= 9/100 (choice/request-chance s "initial")))
@@ -870,14 +870,73 @@
              (choice/predict ex/view s just-handed #{}))))))
 
 (deftest fit-after-refusal
-  ;; Known gap in chanceOf (V-LEAN-95). A fit in hand still uses added
-  ;; even after a refusal on the same row.
+  ;; SituatedHandOver.single. The second fit reads the first refusal
+  ;; even when the menu has no requests.
   (let [alt (assoc request-pattern :pattern (:pattern ex/alt))
         s (:saved (click/click ex/enlarged (declined #{false}) [:fit [[alt "proposal" click/fit-yes]]]))]
     (is (= 9/100 (choice/request-chance s "initial")))
     (is (= #{} (choice/requests ex/enlarged s)))
-    (is (= {#{} 3/4 #{true} 1/4}
-           (choice/predict ex/enlarged s (assoc handed :squares #{0}) #{})))))
+    (is (= 9/100 (choice/chance-of s alt)))
+    (doseq [start [#{} #{false}]]
+      (is (= {start 91/100 (conj start true) 9/100}
+             (choice/predict ex/enlarged s (assoc handed :squares #{0}) start))))))
+
+(deftest indexed-chances
+  ;; chanceOf, freshPrediction and order. The first fit is on the
+  ;; refused row, even when that row comes last in the mission.
+  (let [other (assoc-in (get-in request-start [:mission :rows 0]) [:hole :id] "other")
+        initial (-> request-start
+                    (update-in [:mission :rows] conj other)
+                    (assoc-in [:mission :want-of "other"] #{false}))
+        first-fit (assoc request-pattern :pattern (:pattern ex/alt))
+        second-fit (-> request-pattern
+                       (assoc :row-id "other" :pattern ["other" "other-v1"])
+                       (assoc :square {:if #{} :however #{false} :because #{} :then #{false}}
+                              :cite {false {:start-byte 0 :end-byte 14}}))
+        v (update ex/enlarged :library conj (:pattern second-fit))
+        fitted (click/apply v initial ex/fitting request-fit)
+        refused (click/apply v fitted ex/typing [:typing request-pattern "proposal" "receipt" :inadequate #{false}])
+        mixed (click/apply v refused ex/fitting [:fit [[first-fit "proposal" click/fit-yes]]])
+        both (click/apply v mixed [:fit-row "other"] [:fit [[second-fit "other" click/fit-yes]]])
+        reversed (update-in both [:mission :rows] #(vec (reverse %)))
+        build (assoc handed :squares #{0 1})]
+    (is (= #{"other"} (choice/requests v mixed)))
+    (is (= #{} (choice/requests v both)))
+    (is (= (:trail both) (:trail reversed)))
+    (doseq [s [mixed both reversed]]
+      (let [entries (choice/mission-entries v s (click/actions v s))
+            units (choice/units v s build)]
+        (is (= ["initial" "other"] (mapv choice/owner entries)))
+        (is (= [9/100 1/4] (mapv #(choice/chance-of s %) entries)))
+        (is (= [9/100 1/4] (mapv #(get-in units [[:square %] :rate]) [0 1])))
+        (is (= {#{} 273/400 #{true} 27/400 #{false} 91/400 #{true false} 9/400}
+               (choice/predict v s build #{})))))
+    (is (= (choice/mission-model v both 3) (choice/mission-model v reversed 3)))
+    ;; Check the actual transition for each singleton independently of
+    ;; forecast, then compare the full and small first decisions.
+    (let [small (choice/mission-model v mixed 3)
+          ;; Keep the same policy columns so only the state space differs.
+          full (control-model v mixed 3 #'choice/full-state true)
+          states (:states small)
+          hand (peek (:B small))]
+      (doseq [[i fact rate] [[0 true 9/100] [1 false 1/4]]
+              :let [partial (observation/step [:add-square i] observation/partial-start)
+                    source (.indexOf states {:start #{} :finish #{} :partial partial :adequacy false})]]
+        (is (= {#{} (- 1 rate) #{fact} rate}
+               (into {} (for [[state mass] (map vector states (hand source)) :when (pos? mass)]
+                          [(:finish state) mass])))))
+      (compare-models full small)
+      (let [old (#'choice/decide full)
+            result (choice/choose-mission v mixed 3)]
+        (is (= :valid (get-in old [:certificate :run]) (get-in result [:certificate :run])))
+        (is (= (:selected old) (:selected result)))
+        ;; The two certified posterior enclosures have different endpoints.
+        ;; Match each plan and both G intervals exactly, and check that
+        ;; its two mass intervals intersect.
+        (doseq [[a b] (map vector (:plans old) (:plans result))]
+          (is (= (dissoc a :mass) (dissoc b :mass)))
+          (is (<= (max (get-in a [:mass :lo]) (get-in b [:mass :lo]))
+                  (min (get-in a [:mass :hi]) (get-in b [:mass :hi])))))))))
 
 (deftest request-gap
   ;; P-L23-31a calculated these differences, not a Lean theorem.
@@ -1004,5 +1063,6 @@
     (is (= 1/4 (choice/chance-of resumed request)))
     (is (= {#{} 91/100 #{true false} 9/100} (choice/predict new-view old build #{})))
     (is (= {#{} 3/4 #{true false} 1/4} (choice/predict new-view resumed build #{})))
-    (is (= 1/4 (choice/chance-of old request-pattern) (choice/chance-of resumed request-pattern)))
+    (is (= 9/100 (choice/chance-of old request-pattern)))
+    (is (= 1/4 (choice/chance-of resumed request-pattern)))
     (is (= (click/prior old ex/fill) (click/prior resumed ex/fill)))))
