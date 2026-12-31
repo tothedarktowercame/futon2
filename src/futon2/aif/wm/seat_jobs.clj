@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.seat-jobs
-  "Ask two independent seats for typing or a partial fill observation.
+  "Ask for fits, an adequacy judgment or a partial fill observation.
    Agency handles transport. Seat-requests owns reply content. The frame
    checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
@@ -273,8 +273,8 @@
 
 (defn adequacy!
   "Ask one seat about an accepted fit's statement. Keep the judgment pieces
-   and the exchange, including the sole judge's cost. No click calls this
-   yet. Lean does not specify how a question reaches a seat."
+   and the exchange, including the sole judge's cost. Lean does not
+   specify how a question reaches a seat."
   ([request]
    (adequacy! request default-base default-deadline-ms default-pause-ms))
   ([request base deadline-ms pause-ms]
@@ -298,24 +298,6 @@
       (if (:refusal result)
         (stopped result (assoc record :judge (:exchange judgment)))
         result))))
-
-(defn typing!
-  "Send the fit, then the independent judgment. Return the verdict and both
-   exchanges, or stop at the first refusal or no-fit answer with the exchanges
-   so far. The catalogue is only needed while fitting."
-  ([fit-request judge-id]
-   (typing! fit-request judge-id default-base default-deadline-ms default-pause-ms))
-  ([fit-request judge-id base deadline-ms pause-ms]
-   (if (= judge-id (:to fit-request))
-     {:refusal :same-seat}
-     (let [fit (ask! fit-request seats/read-fit base deadline-ms pause-ms)
-           record {:fit (update (:exchange fit) :request dissoc :catalogue)}]
-       (measured
-        (if (not= :fit (:kind fit))
-          (stopped fit record)
-          (judge! (seats/judge-request fit-request fit judge-id) fit record
-                  seats/read-judgment seats/typing-verdict base deadline-ms pause-ms))
-        base :fit)))))
 
 (defn- fit-step-cost [author judges]
   (let [missing (into #{} (keep-indexed (fn [position cost]
@@ -364,8 +346,8 @@
   "Ask for every fit once, then ask one independent judge about each fit in
    order. Stop at the first refusal, retaining every exchange so far. The
    answer is LifecycleClick.VerdictOn.fit or noneFits at dd1120b2f7. Lean
-   does not specify transport, deadlines or lost replies. No click calls
-   fits! yet. Costs use one shared job window and count only questions sent."
+   does not specify transport, deadlines or lost replies. Costs use one
+   shared job window and count only questions sent."
   ([fits-request judge-id]
    (fits! fits-request judge-id default-base default-deadline-ms default-pause-ms))
   ([fits-request judge-id base deadline-ms pause-ms]

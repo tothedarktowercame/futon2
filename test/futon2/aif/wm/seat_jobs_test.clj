@@ -44,12 +44,11 @@
       (test-fn (str "http://127.0.0.1:" (.getPort (.getAddress server))) calls)
       (finally (.stop server 0)))))
 
-(def ^:private request @#'replies/request)
-(def ^:private fit-reply @#'replies/fit-reply)
-(def ^:private judge-report @#'replies/judge-report)
-
 (defn- job [agent report]
   (@#'replies/job agent report))
+
+(def ^:private request @#'replies/batch-request)
+(def ^:private fit-reply (job "writer" @#'replies/batch))
 
 (defn- completed [reply]
   [200 {:ok true :job (assoc reply :result-summary (subs (:result reply) 0 (min 220 (count (:result reply)))))}])
@@ -63,38 +62,13 @@
       (= ["GET" "/api/alpha/invoke/jobs/job-reader"] [method path]) (completed judge)
       :else [404 {:ok false :error "invoke-job-not-found"}])))
 
-(defn- typing [base]
-  (jobs/typing! request "reader" base 2000 5))
-
-(deftest both-answers-give-the-example-verdict
-  (doseq [answer [:adequate :inadequate]]
-    (let [judgment (job "reader" (assoc judge-report :adequacy answer))]
-      (with-agency (agency fit-reply judgment)
-        (fn [base calls]
-          (let [result (typing base)
-                judge-request (get-in result [:record :judge :request])]
-            (is (= (example/verdict answer) (:verdict result)))
-            (is (= (:result fit-reply) (get-in result [:record :fit :reply])))
-            (is (= (:result judgment) (get-in result [:record :judge :reply])))
-            (is (not (contains? (get-in result [:record :fit :request]) :catalogue)))
-            (is (= [["POST" "/api/alpha/bell"
-                     {:agent-id "writer" :prompt (:prompt request) :caller "http-caller" :mode "work"}]
-                    ["GET" "/api/alpha/invoke/jobs/job-writer" nil]
-                    ["POST" "/api/alpha/bell"
-                     {:agent-id "reader" :prompt (:prompt judge-request) :caller "http-caller" :mode "work"}]
-                    ["GET" "/api/alpha/invoke/jobs/job-reader" nil]]
-                   @calls))))))))
-
-(deftest same-seat-twice-sends-nothing
-  (with-agency (agency fit-reply nil)
-    (fn [base calls]
-      (is (= {:refusal :same-seat} (jobs/typing! request "writer" base 500 1)))
-      (is (empty? @calls)))))
+(defn- ask-fits [base]
+  (jobs/fits! request "reader" base 2000 5))
 
 (deftest wrong-seat-is-reported-from-the-job
   (with-agency (agency (assoc fit-reply :agent-id "another") nil)
     (fn [base calls]
-      (let [result (typing base)]
+      (let [result (ask-fits base)]
         (is (= :wrong-seat (:refusal result)))
         (is (= "another" (get-in result [:record :fit :agent-id])))
         (is (= 2 (count @calls)))))))
@@ -103,7 +77,7 @@
   (let [failed (assoc fit-reply :state "failed" :failure-kind "runner" :terminal-code "failed")]
     (with-agency (agency failed nil)
       (fn [base calls]
-        (let [result (typing base)]
+        (let [result (ask-fits base)]
           (is (= :job-not-done (:refusal result)))
           (is (= "job-writer" (get-in result [:record :fit :job-id])))
           (is (= 2 (count @calls))))))))
@@ -112,20 +86,20 @@
   (doseq [[status refusal] [[404 :unregistered-seat] [400 :bad-request]]]
     (with-agency (constantly [status {:ok false}])
       (fn [base calls]
-        (is (= refusal (:refusal (typing base))))
+        (is (= refusal (:refusal (ask-fits base))))
         (is (= ["POST"] (mapv first @calls)))))))
 
 (deftest dropped-post-is-never-retried
   (with-agency (constantly nil)
     (fn [base calls]
-      (is (= :send-unknown (:refusal (typing base))))
+      (is (= :send-unknown (:refusal (ask-fits base))))
       (is (= ["POST"] (mapv first @calls))))))
 
 (deftest failed-submission-retains-the-assigned-job
   ;; http.clj:7545–7549 returns an ID even when submission fails.
   (with-agency (constantly [503 {:ok false :job-id "assigned" :error "invoke-submit-failed"}])
     (fn [base calls]
-      (let [result (typing base)]
+      (let [result (ask-fits base)]
         (is (= :send-unknown (:refusal result)))
         (is (= "assigned" (get-in result [:record :fit :job-id])))
         (is (= ["POST"] (mapv first @calls)))))))
@@ -189,46 +163,13 @@
       (fn [base _]
         (is (= long-reply (jobs/await-reply "job-writer" base 1000 1)))))))
 
-(deftest malformed-fit-stops-before-the-judge
-  (let [reply (job "writer" (assoc @#'replies/fit-report :square "bad"))]
-    (with-agency (agency reply nil)
-      (fn [base calls]
-        (let [result (typing base)]
-          (is (= :malformed-fit (:refusal result)))
-          (is (contains? (:fields result) [:fit :square]))
-          (is (= (:result reply) (get-in result [:record :fit :reply])))
-          (is (= "job-writer" (get-in result [:record :fit :job-id])))
-          (is (= 2 (count @calls))))))))
-
-(deftest no-fit-stops-before-the-judge
-  (let [reason "Two jobs need the same press."
-        reply (job "writer" {:text-sha256 "hash" :none-fits reason})]
-    (with-agency (agency reply nil)
-      (fn [base calls]
-        (let [result (typing base)]
-          (is (= [:none-fits reason nil] ((juxt :kind :none-fits :refusal) result)))
-          (is (= (:result reply) (get-in result [:record :fit :reply])))
-          (is (= "job-writer" (get-in result [:record :fit :job-id])))
-          (is (= 2 (count @calls))))))))
-
-(deftest failed-judge-keeps-both-exchanges
-  (let [reply (assoc (job "reader" judge-report) :state "failed" :result "No answer.")]
-    (with-agency (agency fit-reply reply)
-      (fn [base calls]
-        (let [result (typing base)]
-          (is (= :job-not-done (:refusal result)))
-          (is (= ["job-writer" "job-reader"] (mapv #(get-in result [:record % :job-id]) [:fit :judge])))
-          (is (= (:result fit-reply) (get-in result [:record :fit :reply])))
-          (is (= (:result reply) (get-in result [:record :judge :reply])))
-          (is (= 4 (count @calls))))))))
-
 (deftest non-loopback-is-refused
   (doseq [origin ["http://192.0.2.1:7070" "http://localhost.example:7070"
                   "http://127.0.0.1@192.0.2.1" "http://[::]:7070" "file:///tmp"]]
     (testing origin
       (is (= :non-loopback (:refusal (jobs/send! request origin 100))))
       (is (= :non-loopback (:refusal (jobs/await-reply "job-writer" origin 100 1))))
-      (is (= :non-loopback (:refusal (jobs/typing! request "reader" origin 100 1)))))))
+      (is (= :non-loopback (:refusal (jobs/fits! request "reader" origin 100 1)))))))
 
 (def ^:private work-question @#'replies/work-question)
 (def ^:private judge-answer (job "judge" @#'replies/work-judgment))
@@ -530,20 +471,6 @@
 (defn- measure-window [first-reply second-reply]
   (list-response [previous60 second-reply first-reply previous20]))
 
-(deftest typing-measures-both-seats-once
-  (let [writer (answered fit-reply codex20)
-        reader (answered (job "reader" judge-report) codex60)]
-    (with-agency (with-window (agency writer reader) (measure-window writer reader))
-      (fn [base calls]
-        (let [result (typing base)]
-          (is (= (example/verdict :adequate) (:verdict result)))
-          (is (= 7993 (get-in result [:record :fit :cost :tokens])))
-          (is (= 23992 (get-in result [:record :judge :cost :tokens])))
-          (is (= {:author 7993 :judge 23992 :instrument 0 :tokens 31985}
-                 (get-in result [:record :step-cost])))
-          (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))
-          (is (= ["GET" "/api/alpha/invoke/jobs" nil] (last @calls))))))))
-
 (deftest fill-measures-without-making-a-verdict
   (with-repo
     (fn [{:keys [repo commit]}]
@@ -561,21 +488,6 @@
               (is (not (contains? result :verdict)))
               (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls))))))))))
 
-(deftest missing-cost-never-becomes-zero
-  (let [writer (answered fit-reply codex20)
-        reader (answered (job "reader" judge-report) codex60)]
-    (doseq [[response expected] [[(list-response [writer reader previous20])
-                                  {:author 7993 :instrument 0 :unknown #{:judge}}]
-                                 [[503 {:ok false}] {:instrument 0 :unknown #{:author :judge}}]]]
-      (with-agency (with-window (agency writer reader) response)
-        (fn [base calls]
-          (let [result (typing base)]
-            (is (= (example/verdict :adequate) (:verdict result)))
-            (is (= expected (get-in result [:record :step-cost])))
-            (is (= (if (= 503 (first response)) :list-unread :no-earlier-job)
-                   (get-in result [:record :judge :cost :unknown])))
-            (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))))))))
-
 (deftest early-answer-keeps-the-measured-cost
   (let [reply (answered (job "worker" {:text-sha256 @#'replies/exercise-hash :not-done "No source."})
                         codex20)]
@@ -587,9 +499,9 @@
           (is (= {:author 7993 :instrument 0 :unknown #{:judge}} (get-in result [:record :step-cost])))
           (is (= (conj work-calls ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))
 
-(def ^:private batch-question @#'replies/batch-request)
+(def ^:private batch-question request)
 (def ^:private proposals @#'replies/batch)
-(def ^:private batch-reply (job "writer" proposals))
+(def ^:private batch-reply fit-reply)
 
 (defn- fit-vote [position verdict]
   (assoc (job "reader" (assoc @#'replies/fit-judgment :verdict verdict))
@@ -622,9 +534,6 @@
                     [(post (seats/fit-judge-request fits position "reader"))
                      (read-call (str "reader-" position))])
                   positions))))
-
-(defn- ask-fits [base]
-  (jobs/fits! batch-question "reader" base 2000 5))
 
 (deftest two-fits-go-to-one-judge-in-order
   (with-agency (fit-agency batch-reply [yes-vote no-vote])

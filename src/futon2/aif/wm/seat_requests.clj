@@ -10,8 +10,7 @@
    The separate fitRow functions implement LifecycleClick.VerdictOn.fit
    and noneFits at dd1120b2f7. They only construct requests and read replies.
    The separate adequacy question reads the two cases of TypingVerdict at
-   the same pin. No click calls these functions yet. Lean does not specify
-   how a question reaches a seat."
+   the same pin. Lean does not specify how a question reaches a seat."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
@@ -59,42 +58,6 @@
 (defn- row-context [mission-id benefits titles reading row]
   {:mission-id mission-id :benefits benefits :titles (select-keys titles (codes benefits))
    :reading reading :row-id (get-in row [:hole :id]) :typing (get-in row [:hole :typing])})
-
-(defn fit-request
-  "Keep the text and catalogue for the verdict, outside the prompt. The
-   benefits are those of the mission's roster row, as StartInput has them.
-   Keep only this mission's titles, outside the Lean verdict."
-  [mission-id benefits titles text reading row catalogue refused-ids seat-id]
-  (let [request (assoc (row-context mission-id benefits titles reading row)
-                       :kind :fit :to seat-id :text text
-                       :catalogue catalogue :refused-ids refused-ids)]
-    (assoc request :prompt
-           (str (context request)
-                "Pattern library: " catalogue/default-library-root "\n"
-                "Already refused for this question: "
-                (if (seq refused-ids) (str/join ", " (sort refused-ids)) "none") "\n"
-                "Read only. Change nothing.\n\n"
-                "Read the mission. Look in the library for a pattern whose IF and HOWEVER are "
-                "things this mission's text says. Its THEN, read in this mission, is your "
-                "proposed statement of what filling the hole would mean. Another seat will judge both. "
-                "That no pattern fits is as good an answer as a pattern.\n"
-                "The pattern file must have exactly one each of IF, HOWEVER, BECAUSE and THEN. "
-                "Its ID is on its @flexiarg or @arg line.\n\n"
-                collected
-                "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
-                ":text-sha256 the hash of the bytes you read, a string\n"
-                ":pattern-id the pattern's ID, a string\n"
-                ":square a map of :if, :however, :because and :then, each a set of facts. "
-                "A fact is a short string you write, saying one thing about this mission. "
-                "Under :if, :however and :because put what the text says that answers to that "
-                "part of the pattern, and under :then what would be so once the hole is filled. "
-                ":however and :then need at least one fact each.\n"
-                ":cite a map from every fact in :if, :however and :because, and no other, to "
-                "{:start-byte n :end-byte m}, the passage that says it. Offsets count UTF-8 bytes "
-                "of the mission file from zero, end exclusive. Cut the bytes to check them.\n"
-                ":statement the proposed statement, a string\n"
-                "If no pattern fits, give only :text-sha256 and :none-fits, "
-                "a string that says what the tension in the mission is."))))
 
 (defn- read-one [text]
   (let [eof (Object.)
@@ -158,26 +121,6 @@
         (first-fit/verdict-errors
          [:typing {:fit (select-keys report [:square :cite :statement])}])))
 
-(defn read-fit
-  "Keep the complete exchange. A report of no fit is a distinct outcome."
-  [request reply]
-  (let [response (read-reply request reply)
-        none? (contains? (:report response) :none-fits)
-        required (if none? #{:text-sha256 :none-fits}
-                     #{:text-sha256 :pattern-id :square :cite :statement})
-        {:keys [report refusal] :as checked} (checked-report request response required)]
-    (cond
-      refusal checked
-      none? (if (and (string? (:none-fits report)) (not (str/blank? (:none-fits report))))
-              (assoc checked :kind :none-fits :none-fits (:none-fits report))
-              (assoc checked :refusal :unreadable))
-      (seq (fit-errors report)) (assoc checked :refusal :malformed-fit
-                                       :fields (fit-errors report))
-      :else
-      (if-let [pattern (pattern-for request (:pattern-id report))]
-        (assoc checked :kind :fit :pattern [(:id pattern) (:hash pattern)])
-        (assoc checked :refusal :unknown-pattern)))))
-
 (defn- passage [^bytes bytes {:keys [start-byte end-byte]}]
   (let [unreadable "span does not name readable text"]
     (if (and (integer? start-byte) (integer? end-byte)
@@ -206,84 +149,6 @@
        "\nCited passages (UTF-8 byte offsets, end exclusive):\n"
        (citations text cite)
        "\nProposed statement: " statement "\n"))
-
-(defn judge-request
-  "Ask a different seat to judge the fit and the proposed statement."
-  [request fit seat-id]
-  (cond
-    (= seat-id (get-in fit [:exchange :agent-id])) {:refusal :same-seat}
-    (not= :fit (:kind fit)) {:refusal :no-fit}
-    (not= request (get-in fit [:exchange :request])) {:refusal :wrong-request}
-    :else
-    (let [{:keys [pattern-id square cite statement]} (:report fit)
-          pattern (pattern-for request pattern-id)]
-      (if-not pattern
-        {:refusal :unknown-pattern}
-        (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing])
-               :kind :judge :to seat-id :pattern (:pattern fit) :proposal (:report fit)
-               :prompt
-               (str (context request)
-                    "Read only. Change nothing except one new note of your own under "
-                    "/home/joe/storage/" seat-id "/, holding your reasons.\n\n"
-                    "It is proposed that the pattern below fits this mission, and that its THEN, "
-                    "read here, gives the hole's statement. Judge the proposal against the mission's text.\n\n"
-                    (statement-proposal pattern square (:text request) cite statement)
-                    "\nThere are two questions. Answer both, whatever the first answer is.\n"
-                    "1. Does the pattern fit? Do the cited passages say these facts, and are the "
-                    "facts what the pattern's IF, HOWEVER and BECAUSE speak of?\n"
-                    "2. " adequacy-question
-                    collected
-                    "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
-                    ":text-sha256 the hash of the bytes you read, a string\n"
-                    ":verdict :fits, :does-not or :could-not-say (question 1)\n"
-                    ":joint a map of three booleans. :tension, is there a tension here between the "
-                    "facts under IF and those under HOWEVER? :ground, do the facts under BECAUSE "
-                    "explain that tension? :result, does THEN follow here from those three parts?\n"
-                    ":adequacy :adequate or :inadequate (question 2)\n"
-                    ":receipt the path of your note, a string"))))))
-
-(defn read-judgment
-  "Require both answers and all three joint judgments, even for a non-fit."
-  [request reply]
-  (let [response (read-reply request reply)
-        checked (checked-report request response #{:text-sha256 :verdict :joint :adequacy :receipt})
-        joint (get-in checked [:report :joint])]
-    (cond
-      (:refusal checked) checked
-      (not (map? joint)) (assoc checked :refusal :unreadable)
-      :else (if-let [error (field-error joint #{:tension :ground :result})]
-              (merge checked error)
-              (assoc checked :kind :judgment)))))
-
-(defn typing-verdict
-  "Combine the accepted read-fit and read-judgment results. Preserve both
-   exchanges beside the verdict, where the citations and fit remain visible."
-  [fit judgment]
-  (let [f (:exchange fit)
-        j (:exchange judgment)
-        request (:request f)
-        report (:report judgment)
-        ;; The pattern's hash and texts are kept. The whole library is not.
-        record {:fit (update f :request dissoc :catalogue) :judge j}]
-    (cond
-      (:refusal fit) fit
-      (:refusal judgment) judgment
-      (not= :fit (:kind fit)) {:refusal :no-fit}
-      (not= :judgment (:kind judgment)) {:refusal :no-judgment}
-      (= (:agent-id f) (:agent-id j)) {:refusal :same-seat}
-      (not= (:report fit) (get-in j [:request :proposal])) {:refusal :wrong-request}
-      (not= (:pattern fit) (get-in j [:request :pattern])) {:refusal :wrong-request}
-      (not= (:reading request) (get-in j [:request :reading])) {:refusal :wrong-request}
-      (not= (:row-id request) (get-in j [:request :row-id])) {:refusal :wrong-request}
-      :else
-      {:record record
-       :verdict [:typing {:text (:text request)
-                          :fit (merge (select-keys (:report fit) [:square :cite :statement])
-                                      (select-keys report [:verdict :joint])
-                                      {:pattern (:pattern fit) :reading (:reading request)
-                                       :row-id (:row-id request)
-                                       :fitter (:agent-id f) :judge (:agent-id j)})
-                          :verdict (:adequacy report) :receipt (:receipt report)}]})))
 
 (def ^:private provisional-work-instructions
   "Work on a new branch in a worktree under /home/joe/worktrees/<repo>/. Commit there. Push nothing, merge nothing and do not edit the mission file. Reload or restart nothing that is running.\n")
@@ -558,7 +423,7 @@
 
 (defn adequacy-request
   "Ask only about the statement of an accepted fit. The fit judge may answer,
-   but the fitter may not. No click calls this yet. Lean specifies the judgment,
+   but the fitter may not. Lean specifies the judgment,
    not how the question reaches a seat."
   [mission-id benefits titles text row catalogue fitted statement seat-id]
   (let [{:keys [pattern reading square cite fitter row-id]} fitted
@@ -590,7 +455,7 @@
 
 (defn read-adequacy
   "Read the two cases of TypingVerdict and the judge's receipt. Return the
-   pieces only. No click calls this reader yet."
+   pieces only."
   [request reply]
   (let [response (read-reply request reply)
         {:keys [report refusal exchange] :as checked}
