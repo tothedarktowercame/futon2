@@ -316,7 +316,6 @@
   ;; apply, recordFit and describe. Each Answer is literal plain data.
   (let [unlisted (assoc view :library [])
         wrong (assoc p :row-id "other")
-        invalid (assoc-in p [:joint :result] false)
         bad-reading (assoc-in none-answer [1 :text-hash] "old")
         other-fill (assoc-in passing [2 :hole-id] "other")
         rendered [:typing cited "proposal" "author" "judge" "adequacy-review" :adequate]
@@ -326,7 +325,6 @@
              [view fresh :stop fit-reply :wrong-action [:batch [[note :fits]]]]
              [view fresh fitting :nothing :wrong-action :nothing]
              [unlisted fresh fitting fit-reply :outside-library [:fit note :fits]]
-             [view fresh fitting [:fit [[invalid "proposal" :fits]]] :ineligible [:fit note :fits]]
              [view fitted writing [:supply [p]] :no-usable-pattern [:supply [cited]]]
              [view fresh fitting [:fit [[wrong "proposal" :fits]]] :wrong-row
               [:fit (assoc note :row "other") :fits]]
@@ -342,8 +340,10 @@
         (is (= after (edn/read-string (pr-str after))))
         (is (not-any? #(and (map? %) (contains? % :square)) (tree-seq coll? seq (:trail after))))))
     (let [declined (click/apply unlisted fresh fitting fit-reply)]
-      (is (= ["name-v1"] (click/refused "initial" "hash" declined)))
-      (is (false? (click/askable? view declined "initial" p))))))
+      ;; listedAgain. The refusal was about the library, not the fit.
+      (is (= [] (click/refused "initial" "hash" declined)))
+      (is (click/askable? view declined "initial" p))
+      (is (= [:fitted note :fits] (peek (:trail (click/apply view declined fitting fit-reply))))))))
 
 (deftest note-alias
   ;; V-LEAN-76 finding 3. The old union was equal. Here moving the only
@@ -405,14 +405,66 @@
                  (assoc-in [:mission :want-of "other"] #{:unit}))
         blocked (assoc-in both [:mission :rows 0 :hole :typing] {:kind :filled :statement "checked"})]
     (doseq [s [both (assoc-in both [:mission :want-of "initial"] #{})]]
-      (let [rejected (:saved (click/click view s fit-reply))]
-        (is (= [[:rejected fitting :ineligible [:fit note :fits]]] (:trail rejected)))
-        (is (= [] (click/fits-in-hand view rejected (get-in s [:mission :rows 0]))))
-        (is (not (click/askable? view rejected "initial" p)))))
+      (let [kept (:saved (click/click view s fit-reply))
+            denied (click/apply view kept typing accept)]
+        (is (= [[:fitted note :fits]] (:trail kept)))
+        (is (= [] (click/fits-in-hand view kept (get-in s [:mission :rows 0]))))
+        (is (not (click/askable? view kept "initial" p)))
+        (is (= (:mission s) (:mission denied)))
+        (is (= [:rejected typing :no-fit-in-hand (click/describe accept)] (peek (:trail denied))))))
     (is (= [:stop] (click/actions view blocked)))
     (is (= :done (:selected (click/choose view blocked))))
     (is (= blocked (:saved (click/click view blocked accept))))
     (is (click/delivered blocked))))
+
+(deftest retained-fit
+  ;; acceptedFit and inHand_iff. A positive verdict is recorded even if
+  ;; the supplied fit fails eligibility. Typing checks the actual witness.
+  (let [invalid (assoc-in p [:joint :result] false)
+        kept (click/record-fit view "initial" fresh [invalid "proposal" :fits])
+        denied (click/apply view kept typing (assoc accept 1 invalid))]
+    (is (= fitted kept))
+    (is (= ["name-v1"] (click/answered "initial" "hash" kept)))
+    (is (= [] (click/refused "initial" "hash" kept)))
+    (is (= (:mission fresh) (:mission denied)))
+    (is (= :no-fit-in-hand (get-in denied [:trail 1 2])))))
+
+(deftest two-rows-retained-fit
+  ;; TwoRows.firstSuppliesIf and goalChanged. IF is cited, not a held-fact
+  ;; prerequisite. A collision of goals, in contrast, blocks the offer.
+  (let [second-fit (dissoc example/second-pattern :statement :verdict)
+        key ["other-press" "press-v1"]
+        action [:type-hole "other" key]
+        reply [:fit [[second-fit example/statement :fits]]]
+        judgment [:typing second-fit example/statement example/receipt :adequate]
+        v {:text example/text :text-hash "hash"
+           :library [["name" "name-v1"] ["press" "press-v1"] ["alt" "alt-v1"] key]}
+        before {:mission (assoc-in example/two [:rows 0 :hole :typing] {:kind :typed :statement "checked"})
+                :trail []}
+        a (click/apply v before [:fit-row "other"] reply)
+        b (click/apply v a fill [:fill "checked" pass])
+        typed (click/apply v b action judgment)]
+    (is (= #{} (click/finish a)))
+    (is (= #{0} (click/finish b)))
+    (is (= [fill action :stop] (click/actions v a)))
+    (is (= [action :stop] (click/actions v b)))
+    (is (not (click/askable? v b "other" second-fit)))
+    (is (= [(-> example/row (assoc :belief 9/10)
+                (assoc-in [:hole :typing] {:kind :filled :statement "checked"}))
+            (assoc-in example/other [:hole :typing] {:kind :typed :statement example/statement})]
+           (get-in typed [:mission :rows])))
+    (let [start {:mission (assoc-in example/two [:want-of "initial"] #{2}) :trail []}
+          first-fit (assoc p :square {:if #{} :however #{0} :because #{} :then #{0}}
+                           :cite {0 {:start-byte 0 :end-byte 14}})
+          saved (click/apply v start [:fit-row "other"] reply)
+          both (click/apply v saved fitting [:fit [[first-fit "new goal" :fits]]])
+          changed (click/apply v both typing [:typing first-fit "new goal" "review" :adequate])]
+      (is (= [:fitted] (mapv first (:trail saved))))
+      (is (= [] (click/fits-in-hand v saved example/other)))
+      (is (= [key] (click/fits-in-hand v changed example/other)))
+      (is (= [fill action :stop] (click/actions v changed)))
+      (is (= {"initial" #{0} "other" #{1}} (get-in changed [:mission :want-of])))
+      (is (not (click/askable? v changed "other" second-fit))))))
 
 (deftest covered
   ;; Covered.ties and stuck. First row wins the ties in this build's order.
