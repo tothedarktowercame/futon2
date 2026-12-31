@@ -32,13 +32,22 @@
 (defonce ^:private client
   (delay (-> (HttpClient/newBuilder) (.connectTimeout (Duration/ofSeconds 5)) (.build))))
 
+(def busy-tries
+  "How often one query is asked while the store answers that it is busy."
+  10)
+
+(defn- busy? [^java.net.http.HttpResponse resp body]
+  (and (= 503 (.statusCode resp)) (= :expensive-read-busy (:error body))))
+
 (defn http-ask
   "One query to the store; the answer as EDN data. Retries a :stale-index
-  answer (the sidecar catching up) a few times; any other failure throws
-  ex-info {:type :store-unread}."
+  answer (the sidecar catching up) a few times. A 503 :expensive-read-busy
+  answer is asked again after the store's own :retry-after-seconds, up to
+  `busy-tries` in all. Any other failure, or a store still busy at the last
+  try, throws ex-info {:type :store-unread}."
   ([q] (http-ask default-url q))
   ([url q]
-   (loop [i 0]
+   (loop [i 0 busy 1]
      (let [req (-> (HttpRequest/newBuilder (URI/create url))
                    (.timeout (Duration/ofSeconds 30))
                    (.header "Content-Type" "application/edn")
@@ -52,10 +61,15 @@
                      (catch Exception _ nil))]
        (cond
          (and (= 200 (.statusCode resp)) (= :ok (:status body))) body
-         (and (= :stale-index (:status body)) (< i 5)) (do (Thread/sleep 300) (recur (inc i)))
+         (and (= :stale-index (:status body)) (< i 5)) (do (Thread/sleep 300) (recur (inc i) busy))
+         (and (busy? resp body) (< busy busy-tries))
+         (do (Thread/sleep (long (* 1000 (or (:retry-after-seconds body) 1))))
+             (recur i (inc busy)))
          :else (throw (ex-info "store answered with an error"
                                {:type :store-unread :query (:query/type q)
                                 :http (.statusCode resp)
+                                :reason (if (busy? resp body) :expensive-read-busy :error-answer)
+                                :busy-answers (if (busy? resp body) busy (dec busy))
                                 :body (subs (str (.body resp)) 0 (min 200 (count (str (.body resp)))))})))))))
 
 ;; ---------------------------------------------------------------- reads
