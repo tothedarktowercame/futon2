@@ -87,12 +87,23 @@
             (filterv #(contains? events [mission time %])
                      [:started :backlog :not-in-run :completed])]))))
 
+(defn- conflict-label
+  "SelectionRunRecord.conflictLabel (mathlib4 38a2806689). In mission order,
+   the first benefit whose own records disagree at this time. If the
+   disagreement is only across benefits, the first one mentioned then."
+  [raw {:keys [id kind]} time]
+  (let [names (menu/benefit-names kind)
+        disagrees? #(contains? (observations/bad (observations/table (:records raw) %)) [id time])
+        mentioned? (fn [b] (some #(and (= id (:mission %)) (= time (:at %)) (some #{b} (:about %)))
+                                 (:records raw)))]
+    (or (first (filter disagrees? names)) (first (filter mentioned? names)) id)))
+
 (defn relevant
-  "SelectionRunRecord.relevant. The Lean labels a set conflict with its
-   first member, even if a different member supplied the events."
-  [raw {:keys [id kind] :as row}]
-  (let [label (first (menu/benefit-names kind))]
-    (mapv #(assoc % 0 label) (conflicts {:records (own raw row)} id))))
+  "SelectionRunRecord.relevant, relevantLabel and relevantConflict. Each
+   conflict on the mission's own set carries its conflict-label."
+  [raw {:keys [id] :as row}]
+  (mapv (fn [[_ mission time states]] [(conflict-label raw row time) mission time states])
+        (conflicts {:records (own raw row)} id)))
 
 (defn ignored
   "SelectionRunRecord.ignored. Keep conflicts outside the candidate's

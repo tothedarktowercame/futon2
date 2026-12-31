@@ -99,8 +99,8 @@
     (is (= [] (run/obs (assoc one :pending #{"unknown"}) "unknown")))))
 
 (deftest relevant-and-ignored
-  ;; SelectionRunRecord.relevant, ignored and failure. The first member
-  ;; labels a set conflict, even when only the second member is mentioned.
+  ;; SelectionRunRecord.relevant, ignored and failure. The label is the
+  ;; member whose own records disagree, here the second.
   (let [foreign (mapv #(assoc % :mission "0") conflict)
         own-set (mapv #(assoc % :mission "c" :about ["z"]) conflict)
         raw (assoc one :records foreign)
@@ -108,11 +108,33 @@
         both (assoc one :records (into foreign own-set))]
     (is (= :finished (:stage result)))
     (is (= [["x" "0" 1 [:started :backlog]]] (:ignored result)))
-    (is (= ["y" "c" 1 [:started :backlog]] (:why (run/run both))))
+    (is (= ["z" "c" 1 [:started :backlog]] (:why (run/run both))))
     (is (= (:ignored result) (get-in (run/run both) [:context :ignored])))
     (is (= ["y" "c" 1 [:started :backlog]]
            (:why (run/run (assoc one :records [(first own-set)
                                               (assoc (second own-set) :about ["y"])])))))))
+
+(deftest conflict-labels
+  ;; SelectionRunRecord.conflictLabel. Mission "c" names y, then z.
+  (let [item (fn [about state] {:mission "c" :about about :at 1 :state state})
+        why (fn [records] (:why (checked (assoc one :records records) :decoder 1)))
+        label (comp first why)]
+    ;; Example.splitBenefits: neither benefit disagrees with itself.
+    (is (= ["y" "c" 1 [:started :backlog]] (why [(item ["y"] :started) (item ["z"] :backlog)])))
+    ;; Example.threeRecords and conflictingBenefit: only z disagrees with
+    ;; itself, although y is mentioned at the same time.
+    (let [three [(item ["y"] :started) (item ["z"] :started) (item ["z"] :backlog)]]
+      (is (= ["z" "c" 1 [:started :backlog]] (why three)))
+      (is (= "z" (label (reverse three))))
+      ;; A disagreement about y at another time, or on another mission,
+      ;; does not take the label at this one.
+      (is (= "z" (label (into three [(assoc (item ["y"] :backlog) :at 2)
+                                     (assoc (item ["y"] :completed) :at 2)]))))
+      (is (= "z" (label (conj three (assoc (item ["y"] :backlog) :mission "0"))))))
+    ;; V-LEAN-71, answer 5: the mission's order decides, not the record's.
+    (is (= "y" (label [(item ["z" "y"] :started) (item ["z" "y"] :backlog)])))
+    (is (= "y" (label [(item ["z" "y"] :started) (item ["y"] :backlog)])))
+    (is (= "z" (label [(item ["z" "y"] :started) (item ["z"] :backlog)])))))
 
 (deftest rejects-benefit-keyed-record
   ;; SelectionRunRecord.Valid. The previous contributor list for this
