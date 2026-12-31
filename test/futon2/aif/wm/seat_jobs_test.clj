@@ -287,6 +287,9 @@
 (defn- grounded-work [reply branches]
   (assoc-in (seats/read-work work-question reply) [:exchange :branches] branches))
 
+(defn- unmeasured [reply]
+  {:job-id (:job-id reply) :unknown :no-usage})
+
 (deftest fill-sends-in-order-and-uses-separate-deadlines
   (with-repo
     (fn [{:keys [repo commit detached]}]
@@ -295,7 +298,10 @@
               work (grounded-work reply branches)
               question (seats/work-judge-request work-question work "judge")
               judgment (seats/read-work-judgment question judge-answer)
-              expected (seats/fill-observation work judgment)
+              expected (-> (seats/fill-observation work judgment)
+                           (assoc-in [:record :work :cost] (unmeasured reply))
+                           (assoc-in [:record :judge :cost] (unmeasured judge-answer))
+                           (assoc-in [:record :step-cost] {:instrument 0 :unknown #{:author :judge}}))
               deadlines (atom [])
               await jobs/await-reply]
           (with-agency (work-agency reply judge-answer)
@@ -329,7 +335,8 @@
       (fn [base calls]
         (let [result (fill base)]
           (is (= [:not-done reason nil] ((juxt :kind :not-done :refusal) result)))
-          (is (= {:work (:exchange (seats/read-work work-question reply))} (:record result)))
+          (is (= {:work (assoc (:exchange (seats/read-work work-question reply)) :cost (unmeasured reply))
+                  :step-cost {:instrument 0 :unknown #{:author :judge}}} (:record result)))
           (is (= work-calls @calls)))))))
 
 (deftest bad-objects-stop-before-judgment
@@ -346,7 +353,8 @@
               (fn [base calls]
                 (let [result (fill base)]
                   (is (= reason (:refusal result)))
-                  (is (= {:work (:exchange (seats/read-work work-question reply))} (:record result)))
+                  (is (= {:work (assoc (:exchange (seats/read-work work-question reply)) :cost (unmeasured reply))
+                          :step-cost {:instrument 0 :unknown #{:author :judge}}} (:record result)))
                   (is (= work-calls @calls)))))))))))
 
 (deftest a-git-warning-is-not-a-branch
@@ -394,7 +402,7 @@
           (fn [base calls]
             (let [result (fill base)]
               (is (= :send-unknown (:refusal result)))
-              (is (= (:exchange work) (get-in result [:record :work])))
+              (is (= (assoc (:exchange work) :cost (unmeasured reply)) (get-in result [:record :work])))
               (is (= {:request question} (get-in result [:record :judge])))
               (is (= (conj work-calls (post question)) @calls)))))))))
 
@@ -413,3 +421,168 @@
                 (is (= :wrong-seat (:refusal result)))
                 (is (= "other" (get-in result [:record key :agent-id])))
                 (is (= expected @calls))))))))))
+
+;; Agency GETs on 2026-12-31. The counters are session totals. The job
+;; list is deliberately neither chronological nor grouped by session.
+(defn- metered [id agent session start end input cached output]
+  {:job-id id :agent-id agent :session-id session :state "done"
+   :started-at (str "2026-12-31T" start "Z") :finished-at (str "2026-12-31T" end "Z")
+   :usage {:source "codex" :input_tokens input :cached_input_tokens cached :output_tokens output}})
+
+(def ^:private codex20
+  (metered "invoke-1798726272862-82232-d714ed13" "codex-20" "01a2711c-20ec-7703-8107-fddc19a43e23"
+           "14:11:14.445214503" "14:11:44.722255103" 1174171538 1161587130 2356711))
+(def ^:private previous20
+  (metered "invoke-1798723591828-82143-49f2bee2" "codex-20" "01a2711c-20ec-7703-8107-fddc19a43e23"
+           "13:26:32.684398235" "13:27:06.059478332" 1173854541 1161277203 2355788))
+(def ^:private codex60
+  (metered "invoke-1798726200488-82224-8107268b" "codex-60" "01a29b7d-e216-7030-98b7-83df54be6327"
+           "14:10:03.419678556" "14:11:04.753127947" 66755804 65869061 115059))
+(def ^:private previous60
+  (metered "invoke-1798723729163-82148-1c664714" "codex-60" "01a29b7d-e216-7030-98b7-83df54be6327"
+           "13:28:50.423876381" "13:29:55.340135721" 65102255 64237696 113251))
+
+(defn- list-response [jobs]
+  [200 {:ok true :count (count jobs) :jobs jobs}])
+
+(defn- with-window [handler response]
+  (fn [[method path :as call]]
+    (if (= ["GET" "/api/alpha/invoke/jobs"] [method path])
+      response
+      (handler call))))
+
+(deftest measured-session-differences
+  (let [history [previous60 codex20 codex60 previous20]]
+    (with-agency (with-window (constantly nil) (list-response history))
+      (fn [base calls]
+        (let [window (jobs/recent-jobs base 400)]
+          (doseq [[current prior tokens total prior-total]
+                  [[codex20 previous20 7993 14941119 14933126]
+                   [codex60 previous60 23992 1001802 977810]]]
+            (is (= {:tokens tokens :job-id (:job-id current) :previous-job-id (:job-id prior)
+                    :total total :previous-total prior-total
+                    :usage (:usage current) :previous-usage (:usage prior)}
+                   (jobs/token-cost current window))))
+          (is (= [["GET" "/api/alpha/invoke/jobs" nil]] @calls)))))))
+
+(deftest unknown-costs-have-names
+  (let [other-session (assoc previous20 :session-id "another")
+        running (assoc previous20 :job-id "running" :state "running" :finished-at nil)
+        overlap (assoc previous20 :job-id "late" :state "failed" :finished-at "2026-12-31T14:11:20Z")
+        intervening (assoc running :started-at "2026-12-31T14:00:00Z")
+        older (assoc previous20 :job-id "older" :finished-at "2026-12-31T13:26:50Z")]
+    (doseq [[current history reason]
+            [[(dissoc codex20 :usage) [previous20] :no-usage]
+             [(dissoc codex20 :session-id) [previous20] :no-session]
+             [(assoc-in codex20 [:usage :source] "other") [previous20] :unsupported-source]
+             [codex20 nil :list-unread]
+             [codex20 [] :no-earlier-job]
+             [codex20 [other-session codex20] :no-earlier-job]
+             [codex20 [older (dissoc previous20 :usage)] :earlier-no-usage]
+             [codex20 [(assoc-in previous20 [:usage :source] "other")] :earlier-source]
+             [codex20 [previous20 overlap] :overlap]
+             [codex20 [previous20 running] :overlap]
+             [codex20 [previous20 intervening] :intervening-job]
+             [codex20 [previous20 (assoc intervening :state "cancelled" :finished-at nil
+                                         :started-at nil)] :intervening-job]
+             [codex20 [previous20 (assoc previous20 :job-id "other")] :intervening-job]
+             [(assoc-in codex20 [:usage :output_tokens] 1) [previous20] :total-decreased]
+             [(assoc-in codex20 [:usage :cached_input_tokens] 0) [previous20] :total-decreased]
+             [(update codex20 :usage dissoc :cached_input_tokens) [previous20] :invalid-usage]
+             [(dissoc codex20 :started-at) [previous20] :missing-times]]]
+      (testing (name reason)
+        (let [cost (jobs/token-cost current history)]
+          (is (= reason (:unknown cost)))
+          (is (not (contains? cost :tokens))))))))
+
+(deftest older-jobs-outside-the-window-are-not-assumed
+  (let [unrelated (mapv #(assoc codex60 :job-id (str %)) (range 399))
+        history (into [codex20] (conj unrelated previous20))]
+    (is (= :no-earlier-job (:unknown (jobs/token-cost codex20 (take 400 history)))))
+    (is (= 7993 (:tokens (jobs/token-cost codex20 history))))
+    (is (= 7993 (:tokens (jobs/token-cost codex20
+                                         [previous20 {:session-id (:session-id codex20)
+                                                      :created-at "2026-12-31T15:00:00Z"}]))))))
+
+(deftest a-failed-job-in-the-gap-is-the-predecessor
+  (let [failed (-> previous20
+                   (assoc :job-id "failed" :state "failed" :started-at "2026-12-31T14:00:00Z"
+                          :finished-at "2026-12-31T14:01:00Z")
+                   (dissoc :usage))
+        cost (jobs/token-cost codex20 [failed previous20])]
+    (is (= "failed" (:previous-job-id cost)))
+    (is (= :earlier-no-usage (:unknown cost)))
+    (is (not (contains? cost :tokens)))))
+
+;; Agency lists running and some failed jobs without a session.
+(deftest a-job-without-a-session-is-not-overlooked
+  (let [between {:job-id "between" :agent-id "codex-20" :state "failed"
+                 :started-at "2026-12-31T14:00:00Z" :finished-at "2026-12-31T14:01:00Z"}
+        running {:job-id "running" :agent-id "codex-20" :state "running"
+                 :started-at "2026-12-31T14:11:20Z"}]
+    (is (= :earlier-no-usage (:unknown (jobs/token-cost codex20 [previous20 between]))))
+    (is (= :overlap (:unknown (jobs/token-cost codex20 [previous20 running]))))
+    (is (= 7993 (:tokens (jobs/token-cost codex20 [previous20 (assoc between :agent-id "codex-60")]))))))
+
+(defn- answered [reply current]
+  (merge reply (select-keys current [:session-id :started-at :finished-at :usage])))
+
+(defn- measure-window [first-reply second-reply]
+  (list-response [previous60 second-reply first-reply previous20]))
+
+(deftest typing-measures-both-seats-once
+  (let [writer (answered fit-reply codex20)
+        reader (answered (job "reader" judge-report) codex60)]
+    (with-agency (with-window (agency writer reader) (measure-window writer reader))
+      (fn [base calls]
+        (let [result (typing base)]
+          (is (= (example/verdict :adequate) (:verdict result)))
+          (is (= 7993 (get-in result [:record :fit :cost :tokens])))
+          (is (= 23992 (get-in result [:record :judge :cost :tokens])))
+          (is (= {:author 7993 :judge 23992 :instrument 0 :tokens 31985}
+                 (get-in result [:record :step-cost])))
+          (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))
+          (is (= ["GET" "/api/alpha/invoke/jobs" nil] (last @calls))))))))
+
+(deftest fill-measures-without-making-a-verdict
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [worker (answered (work-reply repo commit) codex20)
+            judge (answered judge-answer codex60)]
+        (with-agency (with-window (work-agency worker judge) (measure-window worker judge))
+          (fn [base calls]
+            (let [result (fill base)]
+              (is (= 7993 (get-in result [:record :work :cost :tokens])))
+              (is (= 23992 (get-in result [:record :judge :cost :tokens])))
+              (is (= {:author 7993 :judge 23992 :instrument 0 :tokens 31985}
+                     (get-in result [:record :step-cost])))
+              (is (= #{:cost} (:missing result)))
+              (is (not (contains? (:observation result) :cost)))
+              (is (not (contains? result :verdict)))
+              (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls))))))))))
+
+(deftest missing-cost-never-becomes-zero
+  (let [writer (answered fit-reply codex20)
+        reader (answered (job "reader" judge-report) codex60)]
+    (doseq [[response expected] [[(list-response [writer reader previous20])
+                                  {:author 7993 :instrument 0 :unknown #{:judge}}]
+                                 [[503 {:ok false}] {:instrument 0 :unknown #{:author :judge}}]]]
+      (with-agency (with-window (agency writer reader) response)
+        (fn [base calls]
+          (let [result (typing base)]
+            (is (= (example/verdict :adequate) (:verdict result)))
+            (is (= expected (get-in result [:record :step-cost])))
+            (is (= (if (= 503 (first response)) :list-unread :no-earlier-job)
+                   (get-in result [:record :judge :cost :unknown])))
+            (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))))))))
+
+(deftest early-answer-keeps-the-measured-cost
+  (let [reply (answered (job "worker" {:text-sha256 @#'replies/exercise-hash :not-done "No source."})
+                        codex20)]
+    (with-agency (with-window (work-agency reply nil) (list-response [reply previous20]))
+      (fn [base calls]
+        (let [result (fill base)]
+          (is (= [:not-done "No source."] ((juxt :kind :not-done) result)))
+          (is (= 7993 (get-in result [:record :work :cost :tokens])))
+          (is (= {:author 7993 :instrument 0 :unknown #{:judge}} (get-in result [:record :step-cost])))
+          (is (= (conj work-calls ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))

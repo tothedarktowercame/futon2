@@ -3,7 +3,9 @@
    Agency handles transport. Seat-requests owns reply content. The frame
    checks the worker's commit before asking for a judgment.
    Deadlines are elapsed milliseconds per job. A timed-out job remains
-   available by ID. A POST of uncertain outcome is never retried."
+   available by ID. A POST of uncertain outcome is never retried.
+   The frame measures uncached input plus output from Codex session totals.
+   It runs no instrument of its own, so the instrument cost is zero."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [futon2.aif.wm.seat-requests :as seats])
@@ -13,7 +15,8 @@
            [java.net.http HttpClient HttpClient$Redirect HttpClient$Version
             HttpRequest HttpRequest$BodyPublishers HttpResponse$BodyHandlers]
            [java.nio.charset StandardCharsets]
-           [java.time Duration]
+           [java.time Duration Instant]
+           [java.time.format DateTimeParseException]
            [java.util.concurrent TimeUnit]))
 
 (def ^:private default-base "http://localhost:7070")
@@ -95,7 +98,8 @@
       (when (= 200 (.statusCode response))
         (let [{:keys [ok job]} (body response)]
           (when (and ok (or (waiting (:state job)) (terminal (:state job))))
-            (select-keys job [:job-id :agent-id :state :result])))))
+            (select-keys job [:job-id :agent-id :state :result :session-id
+                              :started-at :finished-at :usage])))))
     (catch InterruptedException e (throw e))
     (catch Exception _ nil)))
 
@@ -127,6 +131,104 @@
            {:refusal :interrupted :job-id job-id})))
      {:refusal :non-loopback :job-id job-id})))
 
+;; About three hours of jobs at the observed rate, shared by both seats.
+(def ^:private usage-window 400)
+(def ^:private usage-timeout-ms 3000)
+
+(defn- read-window [url]
+  ;; Bound the body as well as the wait for headers.
+  (let [req (-> (request url usage-timeout-ms) (.GET) (.build))
+        pending (.sendAsync ^HttpClient @client req (HttpResponse$BodyHandlers/ofString StandardCharsets/UTF_8))]
+    (try
+      (.get pending usage-timeout-ms TimeUnit/MILLISECONDS)
+      (finally (.cancel pending true)))))
+
+(defn recent-jobs
+  "One bounded read of the shared job window. No agent filter or retry."
+  [base limit]
+  (when-let [origin (loopback base)]
+    (try
+      (let [url (str origin "/api/alpha/invoke/jobs?limit=" limit)
+            response (read-window url)]
+        (when (= 200 (.statusCode response))
+          (let [{:keys [ok jobs]} (body response)]
+            (when (and (true? ok) (vector? jobs) (every? map? jobs)) jobs))))
+      (catch InterruptedException _
+        (.interrupt (Thread/currentThread))
+        nil)
+      (catch Exception _ nil))))
+
+(defn- instant [s]
+  (when (string? s)
+    (try (Instant/parse s)
+         (catch DateTimeParseException _ nil))))
+
+(defn- timed [job]
+  (assoc job :start (instant (:started-at job)) :finish (instant (:finished-at job))))
+
+(defn- before? [a b]
+  (and a b (.isBefore ^Instant a b)))
+
+(defn- total [{:keys [input_tokens cached_input_tokens output_tokens]}]
+  (when (and (every? nat-int? [input_tokens cached_input_tokens output_tokens])
+             (<= cached_input_tokens input_tokens))
+    (+ (- input_tokens cached_input_tokens) output_tokens)))
+
+(defn- difference [job previous]
+  (let [now (:usage job)
+        then (:usage previous)
+        current (total now)
+        prior (total then)
+        evidence {:job-id (:job-id job) :previous-job-id (:job-id previous)
+                  :usage now :previous-usage then :total current :previous-total prior}]
+    (cond
+      (nil? then) (assoc evidence :unknown :earlier-no-usage)
+      (not= "codex" (:source then)) (assoc evidence :unknown :earlier-source)
+      (or (nil? current) (nil? prior)) (assoc evidence :unknown :invalid-usage)
+      (or (< current prior)
+          (some #(< (get now %) (get then %)) [:input_tokens :cached_input_tokens :output_tokens])
+          (< (- (:input_tokens now) (:cached_input_tokens now))
+             (- (:input_tokens then) (:cached_input_tokens then))))
+      (assoc evidence :unknown :total-decreased)
+      :else (assoc evidence :tokens (- current prior)))))
+
+(defn token-cost
+  "Difference of running totals for one finished job and its immediately
+   preceding session job. A nil window means the list read failed. Never
+   skip an intervening job because of its state or missing usage. Agency
+   lists running and some failed jobs without a session, so a job of this
+   seat with none counts as this session's."
+  [job jobs]
+  (let [{:keys [job-id agent-id session-id usage start finish]} (timed job)
+        others (->> jobs
+                    (filter #(and (not= job-id (:job-id %))
+                                  (if (str/blank? (:session-id %))
+                                    (= agent-id (:agent-id %))
+                                    (= session-id (:session-id %)))))
+                    (mapv timed))
+        previous (last (sort-by :finish (filter #(and (:finish %) (before? (:finish %) start)) others)))
+        unknown (fn [reason] {:job-id job-id :unknown reason})]
+    (cond
+      (nil? usage) (unknown :no-usage)
+      (or (not (string? session-id)) (str/blank? session-id)) (unknown :no-session)
+      (not= "codex" (:source usage)) (unknown :unsupported-source)
+      (nil? jobs) (unknown :list-unread)
+      (or (nil? start) (nil? finish) (before? finish start)) (unknown :missing-times)
+      (some #(and (:start %) (not (before? finish (:start %)))
+                  (or (not (before? (:start %) start))
+                      (not (before? (:finish previous) (:start %)))
+                      (:finish %))
+                  (not (before? (:finish %) start))) others)
+      (unknown :overlap)
+      (nil? previous) (unknown :no-earlier-job)
+      (some #(and (not= (:job-id previous) (:job-id %))
+                  (or (before? (:start %) start)
+                      (and (nil? (:start %)) (not (before? finish (instant (:created-at %))))))
+                  (or (nil? (:finish %)) (not (before? (:finish %) (:finish previous)))))
+            others)
+      (unknown :intervening-job)
+      :else (difference job previous))))
+
 (defn- ask! [request read-answer base deadline-ms pause-ms]
   (let [id (send! request base deadline-ms)]
     (if (:refusal id)
@@ -136,10 +238,35 @@
           (let [last-job (:last-job reply)]
             (assoc reply :exchange {:request request :job-id id
                                     :agent-id (:agent-id last-job) :reply (:result last-job)}))
-          (read-answer request reply))))))
+          (assoc-in (read-answer request reply) [:exchange :meter]
+                    (select-keys reply [:job-id :agent-id :session-id :started-at :finished-at :usage])))))))
 
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
+
+(defn- step-cost [author judge]
+  (let [terms {:author (:tokens author) :judge (:tokens judge) :instrument 0}
+        unknown (set (keep (fn [[role n]] (when (nil? n) role)) terms))
+        known (into {} (remove (comp nil? val)) terms)]
+    (if (seq unknown)
+      (assoc known :unknown unknown)
+      (assoc known :tokens (reduce + (vals known))))))
+
+(defn- measured [result base author-key]
+  (let [record (:record result)
+        roles [author-key :judge]
+        meters (keep #(get-in record [% :meter]) roles)
+        jobs (when (some #(and (= "codex" (get-in % [:usage :source]))
+                               (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
+               (recent-jobs base usage-window))
+        exchanges (reduce (fn [rec role]
+                            (if-let [meter (get-in rec [role :meter])]
+                              (update rec role #(assoc (dissoc % :meter) :cost (token-cost meter jobs)))
+                              rec))
+                          record roles)]
+    (assoc result :record
+           (assoc exchanges :step-cost (step-cost (get-in exchanges [author-key :cost])
+                                                  (get-in exchanges [:judge :cost]))))))
 
 (defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
   (if (:refusal request)
@@ -161,10 +288,12 @@
      {:refusal :same-seat}
      (let [fit (ask! fit-request seats/read-fit base deadline-ms pause-ms)
            record {:fit (update (:exchange fit) :request dissoc :catalogue)}]
-       (if (not= :fit (:kind fit))
-         (stopped fit record)
-         (judge! (seats/judge-request fit-request fit judge-id) fit record
-                 seats/read-judgment seats/typing-verdict base deadline-ms pause-ms))))))
+       (measured
+        (if (not= :fit (:kind fit))
+          (stopped fit record)
+          (judge! (seats/judge-request fit-request fit judge-id) fit record
+                  seats/read-judgment seats/typing-verdict base deadline-ms pause-ms))
+        base :fit)))))
 
 (def ^:private git-timeout-ms 10000)
 
@@ -260,13 +389,15 @@
      :else
      (let [work (ask! work-request seats/read-work base worker-deadline-ms pause-ms)
            record {:work (:exchange work)}]
-       (if (not= :work (:kind work))
-         (stopped work record)
-         (let [checked (read-commit (get-in work [:report :artifact]))]
-           (if (:refusal checked)
-             (stopped checked record)
-             (let [grounded (update work :exchange merge checked)]
-               (judge! (seats/work-judge-request work-request grounded judge-id)
-                       grounded {:work (:exchange grounded)}
-                       seats/read-work-judgment seats/fill-observation
-                       base judge-deadline-ms pause-ms)))))))))
+       (measured
+        (if (not= :work (:kind work))
+          (stopped work record)
+          (let [checked (read-commit (get-in work [:report :artifact]))]
+            (if (:refusal checked)
+              (stopped checked record)
+              (let [grounded (update work :exchange merge checked)]
+                (judge! (seats/work-judge-request work-request grounded judge-id)
+                        grounded {:work (:exchange grounded)}
+                        seats/read-work-judgment seats/fill-observation
+                        base judge-deadline-ms pause-ms)))))
+        base :work)))))

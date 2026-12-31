@@ -33,6 +33,10 @@
       (not (map? mission)) :mission
       (not= id (get-in mission [:entry :id])) :entry-id
       (not (vector? (:rows mission))) :rows
+      ;; LifecycleClick's account of settled rows assumes unique IDs, and
+      ;; resume does not check them.
+      (not (or (empty? (:rows mission))
+               (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
       (not (vector? (:trail saved))) :trail)))
 
 (defn- read-form [text]
