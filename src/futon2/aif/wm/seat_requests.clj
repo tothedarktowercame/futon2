@@ -114,7 +114,7 @@
 (defn- pattern-for [request id]
   (some #(when (= id (:id %)) %) (get-in request [:catalogue :patterns])))
 
-(defn- fit-errors
+(defn fit-errors
   "What the fitter owes, checked by the verdict's own reader before a judge
    is asked. The judge's fields are absent here and are not reported."
   [report]
@@ -329,21 +329,33 @@
   (when-let [level (cost-level (get-in record [:step-cost :tokens]) low medium)]
     [:fill statement (assoc observation :cost level) assumed]))
 
+(defn library-text [catalogue answered-hashes]
+  (let [ids (sort (for [{:keys [id hash]} (:patterns catalogue)
+                        :when (contains? answered-hashes hash)]
+                    id))]
+    (str "Pattern library: " catalogue/default-library-root "\n"
+         "Already answered for this row and text: "
+         (if (seq ids) (str/join ", " ids) "none") "\n")))
+
+(def fit-fields-text
+  (str ":square a map of :if, :however, :because and :then, each a set of facts. "
+       "Write each fact as a short string. For the first three give what the text says. "
+       "For :then give what would be so once the hole is filled. "
+       ":however and :then need at least one fact each.\n"
+       ":cite a map from every fact in :if, :however and :because, and no other, "
+       "to {:start-byte n :end-byte m}, the passage that says it. Count UTF-8 bytes "
+       "from zero, end exclusive. Cut the bytes to check them.\n"))
+
 (defn fits-request
   "Ask for every fit of this row. Answered hashes include accepted fits
    (LifecycleClick.answered). Keep hashes that have no current catalogue ID."
   [mission-id benefits titles text reading row catalogue answered-hashes seat-id]
   (let [request (assoc (row-context mission-id benefits titles reading row)
                        :kind :fits :to seat-id :text text :catalogue catalogue
-                       :answered-hashes answered-hashes)
-        ids (sort (for [{:keys [id hash]} (:patterns catalogue)
-                        :when (contains? answered-hashes hash)]
-                    id))]
+                       :answered-hashes answered-hashes)]
     (assoc request :prompt
            (str (context request)
-                "Pattern library: " catalogue/default-library-root "\n"
-                "Already answered for this row and text: "
-                (if (seq ids) (str/join ", " ids) "none") "\n"
+                (library-text catalogue answered-hashes)
                 "Read only. Change nothing.\n\n"
                 "Read the mission and the library. Give every pattern that fits this hole, "
                 "except those already answered. One fit is a full answer if only one fits. "
@@ -362,13 +374,7 @@
                 "Otherwise give only :text-sha256 and :fits, a nonempty vector of maps. "
                 "Each map has exactly these keys:\n"
                 ":pattern-id the pattern's ID, a string\n"
-                ":square a map of :if, :however, :because and :then, each a set of facts. "
-                "Write each fact as a short string. For the first three give what the text says. "
-                "For :then give what would be so once the hole is filled. "
-                ":however and :then need at least one fact each.\n"
-                ":cite a map from every fact in :if, :however and :because, and no other, "
-                "to {:start-byte n :end-byte m}, the passage that says it. Count UTF-8 bytes "
-                "from zero, end exclusive. Cut the bytes to check them.\n"
+                fit-fields-text
                 ":statement your proposed statement, a string"))))
 
 (defn- read-proposal [request position proposal]
