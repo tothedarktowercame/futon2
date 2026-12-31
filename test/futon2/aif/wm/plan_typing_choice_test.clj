@@ -991,3 +991,18 @@
       ;; checkList is only about plans, even when the names are forged.
       (is (choice/check-list model bad))
       (is (false? (choice/check ex/view ex/fresh 2 bad))))))
+
+(deftest restarted-request
+  ;; SituatedFitRow.restartedRequest. A caller's view cannot change
+  ;; the belief until resume changes the untyped row's own place.
+  (let [old (declined #{false})
+        resumed (:saved (click/resume ex/revised-input nil old))
+        new-view (assoc ex/view :text-hash "hash-2")
+        build (assoc handed :squares #{0})
+        request {:kind :request :row-id "initial"}]
+    (is (= 9/100 (choice/chance-of old request)))
+    (is (= 1/4 (choice/chance-of resumed request)))
+    (is (= {#{} 91/100 #{true false} 9/100} (choice/predict new-view old build #{})))
+    (is (= {#{} 3/4 #{true false} 1/4} (choice/predict new-view resumed build #{})))
+    (is (= 1/4 (choice/chance-of old request-pattern) (choice/chance-of resumed request-pattern)))
+    (is (= (click/prior old ex/fill) (click/prior resumed ex/fill)))))

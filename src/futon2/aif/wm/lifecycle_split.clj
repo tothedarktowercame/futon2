@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-split
-  "LifecycleSplit. A Ledger is {:saved SavedOn :splits [Entry ...]}.
+  "LifecycleSplit. A Ledger is {:saved SavedOn}. Its split history lives in SavedOn.
    A Proposal holds :parent, :proposer, :assembly, :review, :parts, :text and :fit.
    The cited pattern is checked against the parent and supplied text. Its
    library membership, whether IF is held and the text hash are unchecked.
@@ -7,7 +7,9 @@
    Only Part.feasibility enters the rise test. A built part installs as
    filled with a further belief update. A build supplied with the split
    needs a different revision from that part's feasibility reading. A later
-   click does not compare revisions. An open sibling may still lose to stop.
+   fill checks the part's feasibility and build revisions. An open sibling
+   may still lose to stop. Installation alone does not restore a parent,
+   even when every part is already built. A passing fill runs restoration.
    Every part must pass its feasibility reading, even if a mixed product
    rises. A part inherits its parent's needs and may also name earlier
    siblings. The records
@@ -179,21 +181,21 @@
 
 (defn used
   "LifecycleSplit.used. Rejected proposals also reserve their identifiers."
-  [{:keys [saved splits]}]
+  [{:keys [saved]}]
   (vec (concat (map row-id (get-in saved [:mission :rows]))
                (mapcat mentioned (:trail saved))
                (mapcat (fn [{:keys [proposal]}]
                          (cons (row-id (:parent proposal)) (map :id (:parts proposal))))
-                       splits))))
+                       (:splits saved)))))
 
 (defn ancestor?
   "LifecycleSplit.ancestor. Positive-length reachability through accepted edges."
-  [{:keys [splits]} from to]
+  [{:keys [saved]} from to]
   (let [edges (reduce (fn [m {:keys [accepted proposal]}]
                         (if accepted
                           (update m (row-id (:parent proposal)) into (map :id (:parts proposal)))
                           m))
-                      {} splits)]
+                      {} (:splits saved))]
     (loop [pending (seq (edges from)) seen #{}]
       (if-let [id (first pending)]
         (cond
@@ -323,14 +325,14 @@
   "LifecycleSplit.Valid, allocation and approved. Part, vote and feasibility
    errors name the zero-based position, id and clauses. The assembly review
    has its own clauses. Strict growth is a separate requirement of accepts."
-  [{:keys [saved splits] :as ledger} {:keys [parent proposer assembly parts] :as p}]
+  [{:keys [saved] :as ledger} {:keys [parent proposer assembly parts] :as p}]
   (if-not (proposal? p)
     {:error :invalid-proposal}
     (let [rows (get-in saved [:mission :rows])
           id (row-id parent)
           reserved (set (used ledger))
           current (set (map #(goal saved (row-id %)) rows))
-          ancestors (set (for [{:keys [original proposal]} splits
+          ancestors (set (for [{:keys [original proposal]} (:splits saved)
                                :let [old-id (row-id (:parent proposal))]
                                :when (ancestor? ledger old-id id)]
                            (goal original old-id)))
@@ -404,75 +406,32 @@
     (assoc ledger :error :invalid-proposal)
     (let [accepted (accepts? ledger p)
           entry {:original saved :proposal p :accepted accepted :posteriors (posteriors p)}]
-      (-> ledger
-          (assoc :saved (if accepted (install saved p) saved))
-          (update :splits conj entry)))))
-
-(defn belief
-  "LifecycleSplit.belief. Use the click's fill prior, including its fallback."
-  [saved p]
-  (reduce *' 1 (map #(click/prior saved [:attempt-fill (:id %)]) (:parts p))))
-
-(defn complete?
-  "LifecycleSplit.complete. Every direct part must have an in-scope settled row."
-  [saved p]
-  (let [credit (fit/credit (:mission saved))
-        settled (set (for [r (get-in saved [:mission :rows])
-                           :when (and (= :in-scope (:scope r))
-                                      (click/settled? saved r credit))]
-                       (row-id r)))]
-    (every? #(contains? settled (:id %)) (:parts p))))
-
-(defn parent-now
-  "LifecycleSplit.parentNow and filled_iff."
-  [saved {:keys [parent] :as p}]
-  (if (complete? saved p)
-    (cond-> (assoc parent :belief (belief saved p))
-      (= :typed (get-in parent [:hole :typing :kind])) (assoc-in [:hole :typing :kind] :filled))
-    parent))
-
-(defn back
-  "LifecycleSplit.back and restoredNeeds. Collapse the parts to their
-   parent and keep the first occurrence of every name, including others."
-  [{:keys [parent parts]} row]
-  (if (nil? (:needs row))
-    row
-    (let [id (row-id parent)
-          ids (set (map :id parts))]
-      (update row :needs #(into [] (comp (map (fn [need] (if (ids need) id need))) (distinct)) %)))))
-
-(defn restored
-  "LifecycleSplit.restored. Return a view with the completed parent first."
-  [saved p]
-  (if (complete? saved p)
-    (let [ids (set (map :id (:parts p)))]
-      (update-in saved [:mission :rows]
-                 #(into [(parent-now saved p)] (comp (remove (comp ids row-id)) (map (partial back p))) %)))
-    saved))
+      {:saved (update (if accepted (install saved p) saved) :splits (fnil conj []) entry)})))
 
 (defn roll
   "LifecycleNestedSplit.roll, read_filled_iff and product. Rejected entries
    leave the view alone. For an open split, keep the parts beneath the
-   parent and show their current product on its row."
+   parent and show their current product on its row. A parent already
+   present is left alone."
   [{:keys [accepted proposal]} saved]
   (cond
-    (not accepted) saved
-    (complete? saved proposal) (restored saved proposal)
-    :else (let [parent (assoc (:parent proposal) :belief (belief saved proposal))]
+    (or (not accepted) (not (click/absent? saved proposal))) saved
+    (click/complete? saved proposal) (click/restored saved proposal)
+    :else (let [parent (assoc (:parent proposal) :belief (click/belief saved proposal))]
             (update-in saved [:mission :rows] #(into [parent] %)))))
 
 (defn read-all
   "LifecycleNestedSplit.readAll and nestedProduct. Read the latest split
    first so each earlier parent sees its parts' current beliefs. This is
    a view only. Work and the click use the ledger's saved rows alone."
-  [{:keys [saved splits]}]
-  (reduce (fn [view entry] (roll entry view)) saved (reverse splits)))
+  [{:keys [saved]}]
+  (reduce (fn [view entry] (roll entry view)) saved (reverse (:splits saved))))
 
 (defn at-entry
   "LifecycleNestedSplit.atEntry. The view immediately before rolling
    entry n, with only the strictly later entries read back."
-  [ledger n]
-  (read-all (update ledger :splits #(drop (inc n) %))))
+  [{:keys [saved]} n]
+  (reduce (fn [view entry] (roll entry view)) saved (reverse (drop (inc n) (:splits saved)))))
 
 (defn work
   "LifecycleSplit.work, keepsRecord, work_step and work_list. Preserve the click's error or build

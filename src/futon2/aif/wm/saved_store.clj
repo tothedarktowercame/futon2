@@ -52,6 +52,13 @@
       (not (or (empty? (:rows mission))
                (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
       (not (vector? (:trail saved))) :trail
+      ;; An older save has no :splits and resumes with none. Each entry of
+      ;; LifecycleClick.SavedOn.splits (1ecc53eb72) holds the whole save
+      ;; before it, so the file would double with every proposal. Until a
+      ;; form by reference is settled a split is refused, never dropped.
+      ;; No move of the click makes one yet.
+      (not (vector? (:splits saved []))) :splits
+      (seq (:splits saved)) :splits-form-open
       (some (fn [entry]
               (when (and (sequential? entry) (= :fill (first entry)))
                 (let [ids (nth entry 5 nil)]

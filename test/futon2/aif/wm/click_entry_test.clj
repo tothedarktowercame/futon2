@@ -2075,7 +2075,8 @@
 
 (deftest a-refused-statement-can-be-fitted-again-on-new-text
   ;; Changed.secondClick. Here the first refusal was of the statement,
-  ;; so the old typing belief is 1/10. Each new judgment uses its own 1/2 prior.
+  ;; so the old typing belief is 1/10. On the new text it is 1/2 again
+  ;; (LifecycleClick.typingBelief, c0a6b30a25). Each new judgment uses its own 1/2 prior.
   (#'server/with-repo
     (fn [repo]
       (with-click {:adequacy :inadequate}
@@ -2102,7 +2103,7 @@
                   (is (= [:fit-row "initial"] (:action (first moves))))
                   (is (= [:type-hole "initial" ["press" "press-v1"]] (:action (second moves))))
                   (is (= [:attempt-fill "initial"] (:action (last moves))))
-                  (is (= [1/10 1/10 9/10 9/10]
+                  (is (= [1/2 1/2 9/10 9/10]
                          (mapv #(lifecycle/typing-belief % "initial") (into [before] (map :after moves)))))
                   (is (= [1/2 1/2 1/2 9/10]
                          (mapv #(lifecycle/prior % [:attempt-fill "initial"]) (into [before] (map :after moves)))))
