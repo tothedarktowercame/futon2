@@ -42,7 +42,10 @@
   (bounded-result fuel (transcendental/entropy fuel (get (:A model) state))))
 
 (defn- row-entropies [fuel model]
-  (mapv #(row-entropy fuel model %) (range (count (:D model)))))
+  (let [by-row (memoize (fn [row] (row-entropy fuel model row)))
+        ;; Row entropy depends only on the A row. Keep every state position.
+        index (reduce-kv (fn [m i row] (assoc m row i)) {} (:A model))]
+    (mapv #(by-row (get index (get (:A model) %))) (range (count (:D model))))))
 
 (defn- ambiguity-with-rows [fuel q-state rows]
   (let [interval (reduce
@@ -66,20 +69,22 @@
   "Engine ambiguity sums for the record producer, in policy order. A ruled-out
   policy has no interval. Entropy of A is independent of each policy's D."
   [fuel model policies beliefs t]
-  (let [indices (range (count policies))
-        rows (when (some #(and (some? (get beliefs %)) (< t (count (get policies %)))) indices)
-               (row-entropies fuel model))]
-    (mapv (fn [index]
-            (when-let [current-belief (get beliefs index)]
-              (let [planning-model (assoc model :D current-belief)
-                    rest-policy (subvec (get policies index) t)]
-                (reduce (fn [total k]
-                          (let [part (ambiguity-with-rows
-                                      fuel (belief/rollout-state planning-model rest-policy k) rows)]
-                            {:lo (+ (:lo total) (:lo part))
-                             :hi (+ (:hi total) (:hi part))}))
-                        {:lo 0 :hi 0} (range 1 (inc (count rest-policy)))))))
-          indices)))
+  (belief/with-rollouts model false
+    (fn []
+      (let [indices (range (count policies))
+            rows (when (some #(and (some? (get beliefs %)) (< t (count (get policies %)))) indices)
+                   (row-entropies fuel model))]
+        (mapv (fn [index]
+                (when-let [current-belief (get beliefs index)]
+                  (let [planning-model (assoc model :D current-belief)
+                        rest-policy (subvec (get policies index) t)]
+                    (reduce (fn [total k]
+                              (let [part (ambiguity-with-rows
+                                          fuel (belief/rollout-state planning-model rest-policy k) rows)]
+                                {:lo (+ (:lo total) (:lo part))
+                                 :hi (+ (:hi total) (:hi part))}))
+                            {:lo 0 :hi 0} (range 1 (inc (count rest-policy)))))))
+              indices)))))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyHorizon.stepRisk"} step-risk
   "Bound KL(Q(o_n|policy)||C); positive Q against zero C returns EReal top."
@@ -96,8 +101,10 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? n) (>= n 0) (vector? preference)]
    :post [(map? %)]}
-  (add-results fuel (step-risk fuel model policy n preference)
-               (step-ambiguity fuel model policy n)))
+  (belief/with-rollouts model false
+    (fn []
+      (add-results fuel (step-risk fuel model policy n preference)
+                   (step-ambiguity fuel model policy n)))))
 
 (defn- horizon-efe-with-rows [fuel model policy preference-offset rows]
   (reduce (fn [total n]
@@ -113,8 +120,10 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? preference-offset) (>= preference-offset 0)]
    :post [(map? %)]}
-  (horizon-efe-with-rows fuel model policy preference-offset
-                         (when (seq policy) (row-entropies fuel model))))
+  (belief/with-rollouts model false
+    (fn []
+      (horizon-efe-with-rows fuel model policy preference-offset
+                             (when (seq policy) (row-entropies fuel model))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.noveltyStep"} novelty-step
   "Compute exact Σ_s Q(s_n) Σ_o A[s,o]W[o,s]."
@@ -122,18 +131,8 @@
   {:pre [(map? model) (vector? policy) (int? n) (>= n 0)]
    :post [(map? %) (= (:lo %) (:hi %))]}
   (let [q-state (belief/rollout-state model policy n)
-        states (vec (range (count q-state)))
-        outcomes (vec (range (count (:observations model))))
-        value (reduce
-               (fn [total state]
-                 (+ total
-                    (* (get q-state state)
-                       (reduce (fn [subtotal outcome]
-                                 (+ subtotal (* (get-in model [:A state outcome])
-                                                (get-in model [:novelty outcome state]))))
-                               0 outcomes))))
-               0 states)]
-    (exact-result 0 value)))
+        rows (belief/novelty-rows model (:novelty model))]
+    (exact-result 0 (belief/weighted-sum q-state rows))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.noveltyFrom"} novelty-from
   "Sum exact novelty over the remaining policy, from CURRENT-BELIEF."
@@ -141,13 +140,15 @@
   {:pre [(map? model) (vector? policy) (vector? current-belief)
          (int? t) (>= t 0)]
    :post [(map? %) (= (:lo %) (:hi %))]}
-  (let [rest-policy (subvec policy t)
-        planning-model (assoc model :D current-belief)
-        steps (vec (range 1 (inc (count rest-policy))))
-        value (reduce (fn [total n]
-                        (+ total (:lo (novelty-step planning-model rest-policy n))))
-                      0 steps)]
-    (exact-result 0 value)))
+  (belief/with-rollouts model false
+    (fn []
+      (let [rest-policy (subvec policy t)
+            planning-model (assoc model :D current-belief)
+            steps (vec (range 1 (inc (count rest-policy))))
+            value (reduce (fn [total n]
+                            (+ total (:lo (novelty-step planning-model rest-policy n))))
+                          0 steps)]
+        (exact-result 0 value)))))
 
 (defn- policy-efe [fuel model policy current-belief t rows]
   (cond
@@ -172,14 +173,18 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (vector? observations) (int? t) (>= t 0)]
    :post [(map? %)]}
-  (policy-efe fuel model policy (belief/belief-under model policy observations t) t nil))
+  (belief/with-rollouts model false
+    (fn []
+      (policy-efe fuel model policy (belief/belief-under model policy observations t) t nil))))
 
 (defn expected-free-energies
-  "Compute G for a step's policies, sharing only the engine's entropy of A.
-  Every policy retains its own conditional belief and rollout."
+  "Compute G for a step's policies, sharing entropy and equal rollout prefixes.
+  Every policy retains its own conditional belief and score."
   [fuel model policies observations t]
-  (let [beliefs (mapv #(belief/belief-under model % observations t) policies)
-        rows (when (and (< t (:horizon model)) (some vector? beliefs))
-               (row-entropies fuel model))]
-    (mapv (fn [policy current-belief] (policy-efe fuel model policy current-belief t rows))
-          policies beliefs)))
+  (belief/with-rollouts model false
+    (fn []
+      (let [beliefs (mapv #(belief/belief-under model % observations t) policies)
+            rows (when (and (< t (:horizon model)) (some vector? beliefs))
+                   (row-entropies fuel model))]
+        (mapv (fn [policy current-belief] (policy-efe fuel model policy current-belief t rows))
+              policies beliefs)))))

@@ -733,3 +733,27 @@
                           (#'rollout/log-value certificates :x))))
   (is (= 7 (#'rollout/log-value [{:path :x :l 7}] :x)))
   (is (= 7 (#'rollout/log-value '({:path :x :l 7}) :x))))
+
+(deftest checker-owns-its-prefixes
+  ;; A builder scope is deliberately active. A fresh check must still
+  ;; push both first moves and all four two-move prefixes from the record.
+  (let [{:keys [model step]} (first-step arithmetic-model (model/received :said 0))
+        emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})
+        delta (:delta-rollout emitted)
+        push belief/predicted-state
+        calls (volatile! 0)
+        path [:rollout :logPred 0 1 0]]
+    (belief/with-rollouts model false
+      (fn []
+        (doseq [[policy prior] (map vector (:policy step) (:belief step))]
+          (belief/rollout-state (assoc model :D prior) policy 2))
+        (with-redefs [belief/predicted-state (fn [matrix p]
+                                              (vswap! calls inc)
+                                              (push matrix p))]
+          (is (:valid (rollout/check-rollout-valid model emitted 1 delta)))
+          (is (= 6 @calls))
+          (vreset! calls 0)
+          (let [bad (rollout/check-rollout-valid model (update-in emitted path + 1) 1 delta)]
+            (is (false? (:valid bad)))
+            (is (some #(= [:logPred 0 1 0] (:path %)) (:errors bad)))
+            (is (= 6 @calls))))))))

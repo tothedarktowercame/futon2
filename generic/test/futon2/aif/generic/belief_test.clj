@@ -130,3 +130,26 @@
            (belief/belief-under m [0 0] [(model/received :said 0)] 0)))
     (is (= :unknown-observation
            (:reason (belief/belief-under m [0 0] [(model/received :said 2)] 0))))))
+
+(deftest sparse-products-preserve-dense-definition
+  ;; PolicyRollout.rolloutState and predictedOutcome, including the
+  ;; numeric representation of zeros and integral results.
+  (let [dense (fn [matrix p]
+                (mapv (fn [j]
+                        (reduce + 0 (map-indexed (fn [i mass] (* mass (get-in matrix [i j]))) p)))
+                      (range (count (first matrix)))))
+        rows [[0 1/3 2/3] [1 0 0] [0 0N 1]]
+        a [[0 1 0 0] [1/2 0 1/2 0] [0 0 1 0]]
+        m {:A a :observations [0 1 2 3]}]
+    (doseq [p [[1 0 0] [0 1 0] [0 0 1] [1/3 0 2/3] [0N 1 0]]]
+      (is (= (pr-str (dense rows p)) (pr-str (belief/predicted-state rows p))))
+      (is (= (pr-str (dense a p)) (pr-str (belief/predicted-outcomes m p)))))
+    (let [p [0.0 0.0 1.0]]
+      (is (thrown? AssertionError (belief/predicted-state rows p)))
+      (is (= (pr-str (dense a p)) (pr-str (belief/predicted-outcomes m p)))))))
+
+(deftest zero-mass-does-not-excuse-bad-rows
+  (doseq [bad [[0 0] [-1 2] [1 "bad"] [1]]]
+    (is (thrown? AssertionError (belief/predicted-state [[1 0] bad] [1 0]))))
+  (is (thrown? ClassCastException
+               (belief/predicted-outcomes {:A [[1 0] ["bad" 0]] :observations [0 1]} [1 0]))))
