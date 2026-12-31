@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.lifecycle-click
-  "LifecycleClick.SavedOn carries a mission and its ordered trail as EDN.
+  "LifecycleClick.SavedOn carries a mission, trail and split history as EDN.
    A click can use several facts with separate citations. Typing goes
    only through LifecycleFirstFit.write. The view is supplied afresh.
    FitNote keeps the full reading and three separate sets of spans.
@@ -69,7 +69,7 @@
     (if (:refusal mission)
       mission
       (let [id (get-in mission [:rows 0 :hole :id])]
-        {:mission (assoc mission :want-of {id goal}) :trail []}))))
+        {:mission (assoc mission :want-of {id goal}) :trail [] :splits []}))))
 
 (defn fresh
   "LifecycleClick.fresh and freshGoal. Start with the caller's single fact."
@@ -88,8 +88,8 @@
 
 (defn refresh
   "LifecycleClick.refresh at efbc5a7748. Compare each row with the
-   incoming reading. Keep the goals and the whole trail, including
-   typing beliefs from earlier readings."
+   incoming reading. Keep the goals and the whole trail. A re-anchored
+   row reads only judgments on its current text."
   [input saved]
   (update-in saved [:mission :rows] #(mapv (partial reanchor input) %)))
 
@@ -99,7 +99,7 @@
   ([input fact saved] (resume input fact saved nil))
   ([input fact saved judged]
    (if saved
-     {:saved (refresh input saved)}
+     {:saved (refresh input (clojure.core/update saved :splits #(or % [])))}
      (let [issue (if (nil? judged) :no-list (list-issue judged (get-in input [:text :content-sha256])))
            initial (cond
                      (= :invalid-conditions issue) {:refusal issue}
@@ -489,13 +489,20 @@
   (into [] (keep (fn [[kind entry]] (when (= :typing kind) entry))) trail))
 
 (defn typing-belief
-  "LifecycleClick.typingBelief. Use the newest typing for this hole only."
+  "LifecycleClick.typingBelief. Use the latest judgment on any current
+   reading of this id. An absent row or an unread text takes the prior."
   [saved id]
-  (or (some (fn [[kind crumb]]
-              (when (and (= :typing kind) (= id (get-in crumb [:before :id])))
-                (:posterior-adequate crumb)))
-            (rseq (:trail saved)))
-      (:adequacy step/provisional)))
+  (let [hashes (into #{} (keep (fn [{:keys [hole]}]
+                                 (when (= id (:id hole))
+                                   (get-in hole [:place :reading :content-sha256]))))
+                     (get-in saved [:mission :rows]))]
+    (or (some (fn [[kind crumb]]
+                (when (and (= :typing kind)
+                           (= id (get-in crumb [:before :id]))
+                           (contains? hashes (get-in crumb [:observation :evidence :artifact-revision])))
+                  (:posterior-adequate crumb)))
+              (rseq (:trail saved)))
+        (:adequacy step/provisional))))
 
 (defn worker-history
   "LifecycleClick.workerHistory. Keep the whole failed attempts on this
@@ -548,6 +555,94 @@
                 (#{:independent-replay :external-judgment} (first evidence))
                 (string? (second evidence))))))
 
+(defn belief
+  "LifecycleSplit.belief. Use the click's fill prior, including its fallback."
+  [saved p]
+  (reduce *' 1 (map #(prior saved [:attempt-fill (:id %)]) (:parts p))))
+
+(defn complete?
+  "LifecycleSplit.complete. Every direct part must have an in-scope settled row."
+  [saved p]
+  (let [credit (fit/credit (:mission saved))
+        settled (set (for [r (get-in saved [:mission :rows])
+                           :when (and (= :in-scope (:scope r))
+                                      (settled? saved r credit))]
+                       (get-in r [:hole :id])))]
+    (every? #(contains? settled (:id %)) (:parts p))))
+
+(defn parent-now
+  "LifecycleSplit.parentNow and filled_iff."
+  [saved {:keys [parent] :as p}]
+  (if (complete? saved p)
+    (cond-> (assoc parent :belief (belief saved p))
+      (= :typed (get-in parent [:hole :typing :kind])) (assoc-in [:hole :typing :kind] :filled))
+    parent))
+
+(defn back
+  "LifecycleSplit.back and restoredNeeds. Collapse the parts to their
+   parent and keep the first occurrence of every name, including others."
+  [{:keys [parent parts]} row]
+  (if (nil? (:needs row))
+    row
+    (let [id (get-in parent [:hole :id])
+          ids (set (map :id parts))]
+      (clojure.core/update row :needs #(into [] (comp (map (fn [need] (if (ids need) id need))) (distinct)) %)))))
+
+(defn can-rejoin?
+  "LifecycleSplit.canRejoin. The parts must cover a nonempty parent goal."
+  [saved {:keys [parent parts]}]
+  (let [wanted (goal saved parent)]
+    (and (seq wanted)
+         (set/subset? wanted (reduce set/union #{} (map #(get-in saved [:mission :want-of (:id %)] #{}) parts))))))
+
+(defn joined
+  "LifecycleSplit.joined. Only an outside row needing every part can
+   replace those dependencies with the parent."
+  [saved p row]
+  (let [ids (set (map :id (:parts p)))]
+    (if (and (not (contains? ids (get-in row [:hole :id])))
+             (set/subset? ids (set (:needs row)))
+             (can-rejoin? saved p))
+      (back p row)
+      row)))
+
+(defn absent?
+  "LifecycleSplit.absent. A parent already in the table cannot return twice."
+  [saved p]
+  (nil? (find-row saved (get-in p [:parent :hole :id]))))
+
+(defn restored
+  "LifecycleSplit.restored. Insert a completed parent once, keeping the
+   parts and their evidence in the table."
+  [saved p]
+  (if (and (complete? saved p) (absent? saved p))
+    (update-in saved [:mission :rows]
+               #(into [(parent-now saved p)] (map (partial joined saved p)) %))
+    saved))
+
+(defn repeated-revision?
+  "LifecycleSplit.repeatedRevision. Only an accepted split's own part
+   reserves the revision of its feasibility reading or its build."
+  [saved id observation]
+  (let [revision (:artifact-revision observation)]
+    (boolean
+     (some (fn [{:keys [accepted proposal]}]
+             (and accepted
+                  (some (fn [{:keys [feasibility built] :as part}]
+                          (and (= id (:id part))
+                               (or (and feasibility (= revision (:artifact-revision feasibility)))
+                                   (and built (= revision (:artifact-revision (second built)))))))
+                        (:parts proposal))))
+           (:splits saved)))))
+
+(defn restore-completed
+  "LifecycleSplit.restoreCompleted. The newest split is read first so
+   an inner parent can complete its own parent in the same fill."
+  [saved]
+  (reduce (fn [state {:keys [accepted proposal]}]
+            (if accepted (restored state proposal) state))
+          saved (reverse (:splits saved))))
+
 (defn- write-fill
   "LifecycleClick.writeFill. Replace matching rows and append the fill,
    preserving the roster, goals and earlier trail."
@@ -576,7 +671,8 @@
             entry (if report?
                     [:not-done (assoc data :prior b :posterior posterior)]
                     [:fill statement evidence b posterior assumptions])]
-        (write-fill saved next-row entry)))))
+        (cond-> (write-fill saved next-row entry)
+          (= :passing-witness (:value evidence)) restore-completed)))))
 
 (defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
@@ -630,17 +726,21 @@
   (update-in saved [:trail] conj [:rejected action reason answer]))
 
 (defn- apply-attempt [saved action id [tag data evidence :as verdict]]
-  (let [row (find-row saved id)
-        named (if (= :not-done tag) (:row data) (:hole-id evidence))]
-    (if (and row (= id named))
-      (try
-        (or (record-attempt saved row id verdict)
-            (reject saved action :invalid-fill verdict))
-        (catch clojure.lang.ExceptionInfo e
-          (if-let [reason (:refusal (ex-data e))]
-            {:build-error reason :saved saved}
-            (throw e))))
-      (reject saved action :wrong-row verdict))))
+  (let [named (if (= :not-done tag) (:row data) (:hole-id evidence))]
+    (cond
+      (not= id named) (reject saved action :wrong-row verdict)
+      (and (= :fill tag) (repeated-revision? saved id evidence))
+      (reject saved action :reused-revision verdict)
+      :else
+      (if-let [row (find-row saved id)]
+        (try
+          (or (record-attempt saved row id verdict)
+              (reject saved action :invalid-fill verdict))
+          (catch clojure.lang.ExceptionInfo e
+            (if-let [reason (:refusal (ex-data e))]
+              {:build-error reason :saved saved}
+              (throw e))))
+        (reject saved action :wrong-row verdict)))))
 
 (defn- unjudged [p]
   [:unjudged (citation p) (:fitter p)])

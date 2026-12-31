@@ -308,7 +308,7 @@
                               {:id "Y" :statement "Y" :delivers [2] :who :seat :needs []}])
         p (:proposal (draft q answer))
         reused (:proposal (draft q (assoc-in answer [:parts 0 :id] "B")))]
-    (is (= [true] (mapv :accepted (:splits one))))
+    (is (= [true] (mapv :accepted (get-in one [:saved :splits]))))
     (is (= ["A" "B" "initial"] (:used q)))
     (is (str/includes? (:prompt q) "Names already taken: A, B, initial."))
     (is (= [0 1] (:facts q)))
