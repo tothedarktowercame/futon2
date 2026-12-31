@@ -126,7 +126,7 @@
   (assoc local/note :reading reading :statement statement :then #{id}
          :spans {:if #{} :however #{[id 0 14]} :because #{}}))
 
-(def v1 [:typing (pattern-for "a") q "adequacy-review" :adequate])
+(def v1 [:typing (pattern-for "a") q "adequacy-review" :adequate #{}])
 (def fit-reply [:fit [[(pattern-for "a") q lifecycle/fit-yes]]])
 (def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
 (defn fit-first [i]
@@ -141,7 +141,7 @@
    :trail [[:fitted (note-for "a" q) :fits]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
-                     :threshold {:owner "joe" :value 4/5} :after typed-hole}]]})
+                     :threshold {:owner "joe" :value 4/5} :after typed-hole} #{} :adequate]]})
 (def filled
   {:mission (-> (:mission fresh)
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
@@ -232,7 +232,7 @@
   (case (first action)
     :fit-row (if (empty? (:trail saved)) local/none-answer [:fit [[alternative q lifecycle/fit-yes]]])
     :write-pattern [:supply [alternative]]
-    :type-hole [:typing alternative q "adequacy-review" :adequate]
+    :type-hole [:typing alternative q "adequacy-review" :adequate #{}]
     :attempt-fill v2))
 
 (deftest fixture-clicks

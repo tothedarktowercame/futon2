@@ -731,7 +731,7 @@
       (with-agency (with-window (agency nil reply) (list-response [previous60 reply]))
         (fn [base calls]
           (let [{:keys [record exchange] :as result} (jobs/adequacy! adequacy-question base 2000 5)]
-            (is (= {:kind :adequacy-judgment :adequacy answer :receipt example/receipt :judge "reader"}
+            (is (= {:kind :adequacy-judgment :adequacy answer :receipt example/receipt :judge "reader" :omitted #{}}
                    (dissoc result :record :exchange)))
             (is (= exchange (:judge record)))
             (is (= (:result reply) (:reply exchange)))
@@ -741,6 +741,20 @@
             (is (not (contains? (:request exchange) :catalogue)))
             (is (= [(post adequacy-question) (read-call "reader")
                     ["GET" "/api/alpha/invoke/jobs" nil]] @calls))))))))
+
+(deftest adequacy-keeps-the-omitted-fact-over-loopback
+  (let [question @#'replies/two-facts
+        report (assoc adequacy-report :text-sha256 (get-in question [:reading :content-sha256])
+                      :leaves-out [1])]
+    (doseq [verdict [:inadequate :adequate]]
+      (let [reply (job "reader" (assoc report :adequacy verdict))]
+        (with-agency (agency nil reply)
+          (fn [base calls]
+            (let [result (jobs/adequacy! question base 2000 5)]
+              (is (= [verdict #{false}] ((juxt :adequacy :omitted) result)))
+              (is (= [false true] (get-in result [:record :judge :request :wanted])))
+              (is (= (:result reply) (get-in result [:record :judge :reply])))
+              (is (= [(post question) (read-call "reader")] @calls)))))))))
 
 (deftest adequacy-refusals-keep-the-job-and-unknown-cost
   (let [reply (job "reader" adequacy-report)]
@@ -763,16 +777,17 @@
 
 (deftest rejected-adequacy-requests-never-reach-agency
   (let [[fitted statement] (@#'replies/accepted-statement)
-        args ["a" [:single "Jobs"] {} example/text example/row @#'replies/catalogue
+        args ["a" [:single "Jobs"] {} example/text example/row #{"a"} @#'replies/catalogue
               fitted statement "reader"]]
     (with-agency (constantly nil)
       (fn [base calls]
-        (doseq [[reason bad] [[:same-seat (assoc args 8 "writer")]
-                              [:blank-statement (assoc args 7 "  ")]
+        (doseq [[reason bad] [[:same-seat (assoc args 9 "writer")]
+                              [:blank-statement (assoc args 8 "  ")]
+                              [:no-wanted-facts (assoc args 5 #{})]
                               [:wrong-row (assoc args 4 example/other)]
                               [:text-hash (assoc args 3 (str example/text "\n"))]
-                              [:unknown-pattern (assoc-in args [6 :pattern 1] "old-hash")]
-                              [:unknown-pattern (assoc-in args [6 :pattern 0] "missing")]]]
+                              [:unknown-pattern (assoc-in args [7 :pattern 1] "old-hash")]
+                              [:unknown-pattern (assoc-in args [7 :pattern 0] "missing")]]]
           (let [refused (apply seats/adequacy-request bad)]
             (is (= {:refusal reason} refused))
             (is (= refused (jobs/adequacy! refused base 2000 5)))))

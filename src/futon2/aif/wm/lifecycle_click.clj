@@ -5,10 +5,12 @@
    FitNote keeps the full reading and three separate sets of spans.
    The fit judge and the statement judge may differ. A saved fit keeps
    the judge's reply. Only an independent positive judgment can support
-   typing. A fill names its assumptions in order and earns credit only
-   when its needs are settled."
+   typing. A typing records the judge's stated verdict and omissions
+   beside the breadcrumb's effective verdict. A fill names its assumptions
+   in order and earns credit only when its needs are settled."
   (:refer-clojure :exclude [apply next update])
-  (:require [futon2.aif.generic.belief :as belief]
+  (:require [clojure.set :as set]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -138,6 +140,14 @@
       (if (= :fits said)
         (if yes [:fits false] [:does-not true])
         [said yes]))))
+
+(defn typing-read
+  "LifecycleClick.typingRead. Return [effective verdict, disagreement?].
+   The disagreement is derived from the stated verdict and omissions."
+  [said omitted]
+  (if (empty? omitted)
+    [said false]
+    [:inadequate (= :adequate said)]))
 
 (defn- independent-fit-judge? [{:keys [fitter judge]}]
   (and (seq fitter) (seq judge) (not= fitter judge)))
@@ -426,8 +436,9 @@
   (or (= :nothing v)
       (and (vector? v)
            (case (first v)
-             :typing (and (= 5 (count v)) (fitted? (second v))
-                          (string? (v 2)) (string? (v 3)) (#{:adequate :inadequate} (v 4)))
+             :typing (and (= 6 (count v)) (fitted? (second v))
+                          (string? (v 2)) (string? (v 3)) (#{:adequate :inadequate} (v 4))
+                          (set? (v 5)))
              :fit (and (= 2 (count v)) (vector? (second v))
                        (every? (fn [answer]
                                  (and (vector? answer) (= 3 (count answer))
@@ -448,8 +459,8 @@
    the plain Answer, with no fitted patterns or reading functions."
   [v]
   (case (if (vector? v) (first v) v)
-    :typing (let [[_ p statement receipt verdict] v]
-              [:typing (citation p) statement (:fitter p) (:judge p) receipt verdict])
+    :typing (let [[_ p statement receipt said omitted] v]
+              [:typing (citation p) statement (:fitter p) (:judge p) receipt said omitted])
     :fit [:batch (mapv (fn [[p q d]] [(note p q d) (first (read-fit-reply d))]) (second v))]
     :supply [:supply (mapv citation (second v))]
     v))
@@ -508,13 +519,18 @@
              (:trail saved))
        (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
 
-(defn- type-hole [view saved [_ id key :as action] [_ p q receipt verdict :as v]]
+(defn- type-hole [view saved [_ id key :as action] [_ p q receipt said omitted :as v]]
   (cond
     (and (= key (:pattern p)) (held-fit? view saved id p q) (eligible-row view saved p q))
-    (let [{:keys [mission breadcrumbs]}
-          (fit/write (:mission saved) (judgments (:trail saved))
-                     [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict verdict}])]
-      (-> saved (assoc :mission mission) (update-in [:trail] conj [:typing (first breadcrumbs)])))
+    (if (set/subset? omitted (get-in saved [:mission :want-of id] #{}))
+      (let [[effective _] (typing-read said omitted)
+            {:keys [mission breadcrumbs]}
+            (fit/write (:mission saved) (judgments (:trail saved))
+                       [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict effective}])]
+        (-> saved
+            (assoc :mission mission)
+            (update-in [:trail] conj [:typing (first breadcrumbs) omitted said])))
+      (reject saved action :invalid-omission (describe v)))
 
     (some #{(second (:pattern p))} (refused id (:text-hash view) saved))
     (reject saved action :refused-before (unjudged p))

@@ -426,7 +426,7 @@
               view ((:view example/input) "a")
               rebuilt (lifecycle/rebuild note row)
               third (assoc rebuilt :judge "third-seat")
-              verdict [:typing third (:statement note) "third-receipt" :adequate]
+              verdict [:typing third (:statement note) "third-receipt" :adequate #{}]
               expected (whole/click (assoc example/input :saved memory) (constantly verdict) 1)
               actual (whole/click (assoc example/input :saved disk) (constantly verdict) 1)
               after (get-in actual [:store "a"])]
@@ -486,6 +486,31 @@
             (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
             (is (= (refused :fit-judgment example/fitted) (store/write! dir {} (work example/fitted))))
             (is (= bytes (bytes-of path)))))))))
+
+(deftest typing-requires-omissions-and-the-stated-verdict
+  (with-directory
+    (fn [dir]
+      (let [entry (peek (:trail example/typed))
+            path (.resolve dir "a.edn")
+            failure {:file "a.edn" :refusal :typing-omissions}]
+        (is (= [#{} :adequate] (subvec entry 2)))
+        (doseq [bad [(subvec entry 0 2) (pop entry) (conj entry :extra)
+                     (apply list entry) (assoc entry 2 []) (assoc entry 2 nil)
+                     (assoc entry 3 :unknown) (assoc entry 3 nil)]]
+          (let [state (update example/typed :trail conj bad)]
+            (is (= {:mission-id "a" :refusal :typing-omissions} (store/encode "a" state)))
+            (is (= (refused :typing-omissions state) (store/write! dir {} (work state))))
+            (write-text dir "a.edn" (envelope state))
+            (let [bytes (bytes-of path)]
+              (is (= failure (store/decode "a.edn" (envelope state))))
+              (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
+              (is (= (refused :typing-omissions example/typed) (store/write! dir {} (work example/typed))))
+              (is (= bytes (bytes-of path))))))
+        (let [different (assoc-in example/typed [:trail 1 2] #{false})
+              old (update example/typed :trail conj (subvec entry 0 2))]
+          (is (= different (store/decode "a.edn" (store/encode "a" different))))
+          (is (= :fit-judgment (:refusal (store/encode "a" (update-in old [:trail 0 1] dissoc :judgment)))))
+          (is (= :fill-assumptions (:refusal (store/encode "a" (update old :trail conj [:fill]))))))))))
 
 (deftest fills-require-an-explicit-vector-of-strings-on-read-and-write
   (with-directory

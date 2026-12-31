@@ -7,7 +7,8 @@
    previous value, so unrelated work cannot discard a completed step.
    On 2026-12-31 the live mission field had 375 IDs, of which 0 failed the
    filename checks with the .edn suffix.
-   A fill must carry its ordered assumptions. A fitted entry must carry a readable FitReply. LifecycleClick.refused
+   A fill must carry its ordered assumptions. A typing must carry the
+   omissions and the stated verdict. A fitted entry needs a readable FitReply. LifecycleClick.refused
    handles a difference between the entry verdict and the judgment."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
@@ -50,7 +51,13 @@
       (some (fn [entry]
               (and (vector? entry) (= :fitted (first entry))
                    (nil? (lifecycle/read-fit-reply (get-in entry [1 :judgment])))))
-            (:trail saved)) :fit-judgment)))
+            (:trail saved)) :fit-judgment
+      (some (fn [entry]
+              (and (sequential? entry) (= :typing (first entry))
+                   (not (and (vector? entry) (= 4 (count entry))
+                             (set? (nth entry 2))
+                             (#{:adequate :inadequate} (nth entry 3))))))
+            (:trail saved)) :typing-omissions)))
 
 (defn- read-form [text]
   (let [eof (Object.)
