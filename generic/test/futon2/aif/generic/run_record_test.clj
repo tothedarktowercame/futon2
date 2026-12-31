@@ -603,14 +603,17 @@
            :rcv [(first (:rcv record))] :smoothed [(first (:smoothed record))]
            :testValue [(first (:testValue record))])))
 
+(defn- counted-one-step []
+  (let [input (assoc (first-stop-input 0)
+                     :states [:only] :A [[1]] :B [[[1]]] :D [1]
+                     :stop-test {:statistic :estimate-uncertainty :bound 0})]
+    (counted-soft-record input {:a [[1]] :c [1] :d [1] :e [1]}
+                         [1] 1/100 4 {:K [[1]] :logK [[0]] :xi [1] :l [1]})))
+
 (deftest q-one-step-soft-admission
   ;; RationalCheckTrial.lean:755–784,828–840,865–869
   ;; QOneStep.check_soft and check_softWrong use the full check.
-  (let [input (assoc (first-stop-input 0)
-                     :states [:only] :A [[1]] :B [[[1]]] :D [1]
-                     :stop-test {:statistic :estimate-uncertainty :bound 0})
-        record (counted-soft-record input {:a [[1]] :c [1] :d [1] :e [1]}
-                                    [1] 1/100 4 {:K [[1]] :logK [[0]] :xi [1] :l [1]})
+  (let [record (counted-one-step)
         wrong (assoc-in record [:rcv 0 :K] [[1/2]])
         full (trial/check-record record)
         run (run-record/check-run-valid record)
@@ -633,15 +636,17 @@
     (is (contains? (run-parts wrong) :soft-kernel-log))
     (is (nil? (:soundness (trial/check-record wrong))))))
 
+(defn- counted-two-states []
+  (-> (counted-soft-record (first-stop-input 2/5)
+                           {:a [[1] [1]] :c [1] :d [1 1] :e [1]}
+                           [1/2 3/4] 1/10 256 two-state-receipt)
+      (assoc-in [:step 0 :logEvidence] [-47/100])
+      (assoc-in [:step 0 :F 0 :value] 47/100)))
+
 (deftest q-soft-two-states-first-stop-admission
   ;; RationalCheckTrial.lean:930–954,985 QSoftTwoStates.check_record.
   ;; RationalFirstStateStop.lean:83–94 FirstStopExample.corrected/control.
-  (let [record (counted-soft-record (first-stop-input 2/5)
-                                    {:a [[1] [1]] :c [1] :d [1 1] :e [1]}
-                                    [1/2 3/4] 1/10 256 two-state-receipt)
-        record (-> record
-                   (assoc-in [:step 0 :logEvidence] [-47/100])
-                   (assoc-in [:step 0 :F 0 :value] 47/100))
+  (let [record (counted-two-states)
         full (trial/check-record record)
         run (run-record/check-run-valid record)
         damaged (trial/check-record (assoc-in record [:dAfter 0] 2))
@@ -1078,3 +1083,185 @@
     (is (= :valid (get-in uncached [:verdict :run]) (get-in cached [:verdict :run])))
     (is (= (pr-str (:record uncached)) (pr-str (:record cached))))
     (is (= (pr-str (:verdict uncached)) (pr-str (:verdict cached))))))
+
+(deftest legal-nil-steps-after-stop
+  (let [record (:record (finished (first-stop-input 1/2) [(model/received :nothing)]))]
+    (is (= [true false] (mapv some? (:step record))))
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (= :valid (:run (trial/check-record record))))))
+
+(deftest unused-fields-retain-their-existing-run-verdict
+  (let [record (:record @counts-finished)
+        nothing (:record (finished (first-stop-input 1/2) [(model/received :nothing)]))]
+    (doseq [changed [(dissoc record :dBefore) (dissoc record :eBefore)
+                     (update-in nothing [:step 0] dissoc :C)
+                     (update-in nothing [:step 0] dissoc :logEvidence)]]
+      (is (= :valid (:run (trial/check-record changed)))))))
+
+(defn- check-base-verdict [record expected]
+  (let [result (trial/check-record record)]
+    (is (= (first expected) (:run (run-record/check-run-valid record))))
+    (is (= expected (into [(:run result)]
+                          (map (:counts result) [:QCounts :QLearn :QCountsValid]))))))
+
+(deftest tolerated-terminal-belief
+  (check-base-verdict (update-in (counted-two-states) [:step 0 :belief 0 0] + 1/1000)
+                      [:valid :valid :valid :valid])
+  (check-base-verdict (update-in (:record @counts-finished) [:step 2 :belief 1] conj 0)
+                      [:valid :valid :valid :valid]))
+
+(deftest empty-handed-vectors
+  (doseq [field [:handedFirst :handedDown]]
+    (testing (name field)
+      (check-base-verdict (assoc-in (:record @counts-finished) [:step 0 field] [])
+                          [:valid :valid :valid :valid]))))
+
+(deftest trailing-coordinates-and-empty-counts
+  (let [record (:record @counts-finished)]
+    (doseq [path [[:wholeCounts :aAfter 0] [:smoothed 0]]]
+      (testing (pr-str path)
+        (check-base-verdict (update-in record path conj 0) [:valid :valid :valid :valid])))
+    (check-base-verdict (assoc record :dBefore []) [:valid :valid :valid :valid])
+    (check-base-verdict (assoc record :dBefore [1]) [:valid :invalid :valid :invalid])
+    (check-base-verdict (assoc-in record [:wholeCounts :cBefore] [])
+                        [:valid :valid :valid :valid])))
+
+(deftest soft-outcomes-belong-to-learning
+  (let [record (counted-two-states)
+        bad (assoc-in record [:rcv 0 :l 0] false)
+        result (trial/check-record bad)]
+    (check-base-verdict (update-in record [:rcv 0 :l] conj 0) [:valid :valid :valid :valid])
+    (is (= :valid (:run (run-record/check-run-valid bad))))
+    (is (= :valid (:run result)))
+    (is (= :invalid (get-in result [:counts :QCountsValid])))
+    (is (= [:l] (mapv :field (get-in result [:counts :errors]))))
+    (is (not-any? #(contains? result %) [:reads-as :soundness]))))
+
+(deftest zero-horizon-does-not-read-bound-or-actions
+  (let [record (counted-one-step)]
+    (check-base-verdict (dissoc record :testBound) [:valid :valid :valid :valid])
+    (check-base-verdict (assoc-in record [:step 0 :policy] (list []))
+                        [:valid :valid :valid :valid])))
+
+(deftest long-log-depth
+  (let [record (assoc (counted-one-step) :n 2147483648)]
+    (check-base-verdict (assoc record :delta 0 :delta-l 0) [:valid :valid :valid :valid])
+    (doseq [changed [record (assoc record :n Long/MAX_VALUE :delta 0 :delta-l 0)]]
+      (let [result (run-record/check-run-valid changed)]
+        (is (= :invalid (:run result)))
+        (is (= [:n] (mapv :field (:errors result))))))))
+
+(deftest first-state-at-zero-needs-only-the-estimate
+  (is (= 1/2 (run-record/stopping-statistic :first-state-uncertainty
+                                            {:step 0 :stateEstimate [1/2 1/2]} []))))
+
+(deftest malformed-run-refuses-after-arithmetic-fails
+  (doseq [[record field] [[{} :delta] [{:delta 0 :delta-l 0 :stop 0 :step []} :step]]]
+    (let [result (run-record/check-run-valid record)]
+      (is (= :invalid (:run result)))
+      (is (some #(= field (:field %)) (:errors result)))))
+  (let [result (run-record/stopping-statistic :estimate-uncertainty {} [])]
+    (is (= [:refused :malformed-record [:stateEstimate]]
+           ((juxt :status :reason :fields) result)))))
+
+(deftest original-statistic-results
+  (doseq [kind [:estimate-uncertainty :first-state-uncertainty]]
+    (is (= 1/2 (run-record/stopping-statistic kind {:step 0 :stateEstimate (list 1/2 1/2)} []))))
+  ;; The second coordinate has zero predicted mass. Rewind skips its B cell.
+  (let [prior [21/92 21/92 21/92 21/92 8/92]
+        predicted [1 0 0 0 0]
+        previous {:step 0 :policy [[0]] :belief [prior]
+                  :B [(assoc-in (vec (repeat 5 predicted)) [0 1] false)]}
+        step {:step 1 :policy [[0]] :D prior :posterior [1]
+              :priorUnder [predicted] :belief [predicted]}]
+    (is (= 71/92 (run-record/stopping-statistic :first-state-uncertainty step [previous])))
+    (is (= {:status :refused :reason :missing-smoothed-policy :t 1 :policy 0}
+           (run-record/stopping-statistic :first-state-uncertainty (assoc step :belief []) [previous])))))
+
+(deftest original-inexact-residual-results
+  (let [record (counted-one-step)
+        run {:run :valid :delta 1/100 :delta-l 1/100 :n 4
+             :reads-as "TrialRecord.RunValid at 3δ (checkRun_sound), soft receipts checked at δ/12"
+             :counts :unchecked :soundness "DarkTower.AIF.QTrialRecord.checkRun_sound"}
+        full {:run :valid :delta 1/100 :delta-l 1/100 :n 4
+              :reads-as "TrialRecord.Valid at 3δ, soft receipts checked at δ/12"
+              :counts {:QCounts :valid :QLearn :valid :QCountsValid :valid :errors []}
+              :soundness "DarkTower.AIF.QTrialRecord.check_sound"}]
+    (doseq [[path value] [[[:step 0 :G 0] 0.0] [[:step 0 :F 0 :value] 0.0]
+                          [[:smoothed 0 0] 1.0]]]
+      (let [changed (assoc-in record path value)]
+        (is (= run (run-record/check-run-valid changed)) (pr-str path))
+        (is (= full (trial/check-record changed)) (pr-str path))))))
+
+(deftest indexed-count-reads-refuse-lists
+  (let [record (counted-one-step)]
+    (doseq [path [[:eBefore] [:wholeCounts :cBefore]]]
+      (let [changed (assoc-in record path (list 1))]
+        (is (= :valid (:run (run-record/check-run-valid changed))))
+        (is (= {:run :valid :delta 1/100 :delta-l 1/100 :n 4
+                :counts {:QCountsValid :invalid
+                         :errors [{:part :malformed-record :field (peek path)}]}}
+               (trial/check-record changed)))))))
+
+(deftest successful-checks-skip-diagnostics
+  (let [record (counted-one-step)
+        called (atom [])]
+    (with-redefs [run-record/run-fields (fn [_] (swap! called conj :run))
+                  run-record/statistic-fields (fn [& _] (swap! called conj :statistic))
+                  trial/count-fields (fn [_] (swap! called conj :counts))]
+      (is (= :valid (:run (trial/check-record record))))
+      (is (= 1/2 (run-record/stopping-statistic :estimate-uncertainty {:stateEstimate [1/2]})))
+      (is (empty? @called)))))
+
+(deftest replay-uses-the-throwing-statistic
+  (let [record (assoc-in (counted-one-step) [:step 0 :stateEstimate] [])]
+    (is (= {:run :invalid :delta 1/100 :delta-l 1/100 :n 4
+            :errors [{:part :malformed-record :field :stateEstimate}]}
+           (run-record/check-run-valid record)))))
+
+(deftest unidentified-faults-are-refusals
+  (let [result (run-record/stopping-statistic :estimate-uncertainty
+                                               {:stateEstimate [Long/MIN_VALUE]} [])]
+    (is (= {:status :refused :reason :malformed-record :fields [:unidentified]
+            :errors [{:part :malformed-record :field :unidentified
+                      :exception "java.lang.ArithmeticException"}]} result)))
+  (let [result (run-record/check-run-valid (sorted-map "stop" 0))]
+    (is (= :invalid (:run result)))
+    (is (= [:unidentified] (mapv :field (:errors result))))))
+
+(deftest lazy-faults-stay-inside-the-entry
+  (with-redefs [run-record/check-run-valid*
+                (fn [_] {:run :invalid :errors [(lazy-seq (throw (AssertionError. "late")))]})]
+    (is (= [{:part :malformed-record :field :unidentified :exception "java.lang.AssertionError"}]
+           (:errors (run-record/check-run-valid (counted-one-step))))))
+  (with-redefs [run-record/check-run-valid* (fn [_] (throw (StackOverflowError.)))]
+    (is (thrown? StackOverflowError (run-record/check-run-valid {})))))
+
+(deftest seeded-nested-record-damage
+  (let [seed 77026
+        rng (java.util.Random. seed)
+        records [(:record @counts-finished) (one-state-record)
+                 (:record (finished (first-stop-input 1/2) [(model/received :nothing)]))]
+        pick (fn [xs] (nth xs (.nextInt rng (count xs))))]
+    (doseq [i (range 360)]
+      (let [record (pick records)
+            t (.nextInt rng (inc (:stop record)))
+            path (pick [[:step t :belief 0] [:step t :priorUnder 0]
+                        [:step t :policy 0] [:step t :F 0 :value]
+                        [:step t :D 0] [:step t :B 0 0] [:step t :A 0]
+                        [:step t :posterior 0] [:step t :stateEstimate]
+                        [:step t :logE 0] [:step t :G 0] [:step t :beta]
+                        [:logs t :logA 0] [:logs t :logC 0]
+                        [:smoothed t] [:testValue t]])
+            value (pick [nil :bad 7 [] {} 1/4 0 -1])
+            changed (assoc-in record path value)
+            context (pr-str {:seed seed :case i :path path :value value})]
+        (testing context
+          (try
+            (let [run (run-record/check-run-valid changed)
+                  trial (trial/check-record changed)]
+              (is (#{:valid :invalid} (:run run)))
+              (is (#{:valid :invalid} (:run trial)))
+              (is (= (:run run) (:run trial))))
+            (catch Exception e
+              (throw (ex-info context {:seed seed :case i} e)))))))))
