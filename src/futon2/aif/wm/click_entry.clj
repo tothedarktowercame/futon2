@@ -109,15 +109,16 @@
   (if-let [note (held-note view before hole-row (nth action 2))]
     (let [fitted (lifecycle/rebuild note hole-row)
           statement (:statement note)
+          wanted (get-in before [:mission :want-of (second action)])
           request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
-                                          @(:catalogue input) fitted statement judge)
+                                          wanted @(:catalogue input) fitted statement judge)
           result (jobs/adequacy! request (or base @#'jobs/default-base)
                                  (or deadline-ms @#'jobs/default-deadline-ms)
                                  (or pause-ms @#'jobs/default-pause-ms))]
       (if (:refusal result)
         result
         (assoc result :answer [:typing (assoc fitted :judge (:judge result))
-                               statement (:receipt result) (:adequacy result)])))
+                               statement (:receipt result) (:adequacy result) (:omitted result)])))
     {:refusal :no-fit-in-hand}))
 
 (defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request]

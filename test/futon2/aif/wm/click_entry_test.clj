@@ -62,7 +62,7 @@
 
 (defn- fit-handler [hash response]
   (let [votes (or (:votes response) [(or (:verdict response) :fits)])
-        proposals (take (count votes) (:fits @#'replies/batch))
+        proposals (take (count votes) (or (:proposals response) (:fits @#'replies/batch)))
         fit (case response
               :no-fit (reply "writer" {:text-sha256 hash :none-fits "Nothing fits."})
               :bad-fit (assoc (reply "writer" {}) :result "No block")
@@ -81,7 +81,8 @@
                         (range) (if (#{:running :bad-judge} response) [response] votes))
         review (fn [agent]
                  (reply agent {:text-sha256 hash :receipt example/receipt
-                               :adequacy (or (:adequacy response) :adequate)}))
+                               :adequacy (or (:adequacy response) :adequate)
+                               :leaves-out (or (:leaves-out response) [])}))
         id (atom 0)
         posted (atom {})]
     (fn [[method path payload]]
@@ -209,6 +210,9 @@
            (is (= :done (:action (move-file ending 3 "next.edn"))))
            (is (= :filled (get-in after ["a" :mission :rows 0 :hole :typing :kind])))
            (is (= :low (get-in fill [:verdict 2 :cost])))
+           (is (= [#{} :adequate] (subvec (get-in after ["a" :trail 2]) 2)))
+           (is (not (str/includes? page "No longer asked for")))
+           (is (not (str/includes? page "does not yet check")))
            (is (= [] (get-in fill [:verdict 3]) (get-in after ["a" :trail 3 5])))
            (is (= 31985 (get-in (move-file ending 3 "seats.edn") [:record :step-cost :tokens])))
            (is (= entry/provisional (read-edn ending "provisional.edn")))
@@ -732,7 +736,7 @@
       (with-redefs [jobs/adequacy! (fn [request & _]
                                      (let [exchange {:request request :agent-id "answering-seat"}]
                                        {:kind :adequacy-judgment :judge (:agent-id exchange)
-                                        :adequacy :adequate :receipt example/receipt
+                                        :adequacy :adequate :receipt example/receipt :omitted #{}
                                         :exchange exchange :record {:judge exchange}}))]
         (let [second (entry/click! (assoc options :judge "requested-seat"))
               move (move-file second 1 "record.edn")]
@@ -762,7 +766,8 @@
             move (move-file ending 2 "record.edn")
             view (:view (move-file ending 2 "decision.edn"))
             decision (lifecycle/choose view (:after move))]
-        (is (= :inadequate (last (:verdict move))))
+        (is (= :inadequate (get-in move [:verdict 4])))
+        (is (= #{} (get-in move [:verdict 5])))
         (is (= decision (:decision (move-file ending 2 "next.edn"))))
         (is (= (:selected decision) (:action ending)))
         (is (= 1/10 (get-in move [:beliefs :after :typing])))))))
@@ -907,7 +912,7 @@
 (deftest every-refusal-and-unsure-fit-is-readable
   (let [reasons [:wrong-action :outside-library :no-usable-pattern :wrong-row
                  :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit
-                 :invalid-fit-judge]
+                 :invalid-fit-judge :invalid-omission]
         trail (into [[:fitted {:pattern ["press" "v1"] :judgment (assoc lifecycle/fit-yes :said :could-not-say)} :could-not-say]]
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
                     (conj reasons :future-reason))
@@ -916,7 +921,7 @@
                           nil [{:record record :saved? true}])]
     (is (str/includes? page "could not say whether it fits"))
     (is (str/includes? page ":future-reason"))
-    (is (= 11 (count (re-seq #"The click refused the answer" page))))
+    (is (= 12 (count (re-seq #"The click refused the answer" page))))
     (doseq [reason reasons] (is (not (str/includes? page (str reason)))))))
 
 (deftest custom-library-supplies-the-view-and-the-fitter
@@ -1006,73 +1011,84 @@
 
 ;; NeedsExample.overlap, using the loopback fixture's own reading and
 ;; mission id. The row statements come from LifecycleHoleRows.Apparatus.
-(defn- overlap [input]
+;; The Lean example has both rows at 1/2, where the click takes A1 first.
+;; A9 at 3/5 is this test's own choice, so that the click takes A9 first.
+(defn- overlap [input a9-belief]
   (let [reading ((:text input) "a")
         rows (mapv #(assoc-in % [:hole :place :reading] reading) @#'replies/apparatus-rows)]
     (-> fixture/fresh
-        (assoc-in [:mission :rows] (assoc-in rows [0 :belief] 1/2))
+        (assoc-in [:mission :rows] (assoc-in rows [2 :belief] a9-belief))
         (assoc-in [:mission :want-of] {"A1" #{0} "A5" #{2} "A9" #{0 1}}))))
 
-(defn- with-overlap [named test-fn]
+(defn- with-overlap [a9-belief answers test-fn]
   (#'server/with-repo
    (fn [repo]
-     (let [artifact (select-keys repo [:repo :commit])]
-       (with-click {:fill [{:artifact artifact :value :recorded-mismatch}
-                           {:artifact artifact :value :passing-witness :assumed named}]}
-         (fn [{:keys [options input calls]}]
-           (seed! options "a" (overlap input))
-           (let [ending (entry/click! (assoc options :length 3))]
-             (test-fn options ending (mapv #(get-in % [2 :prompt]) (posts calls))))))))))
+     (with-click {:fill (mapv #(assoc % :artifact (select-keys repo [:repo :commit])) answers)}
+       (fn [{:keys [options input] :as click}]
+         (seed! options "a" (overlap input a9-belief))
+         (test-fn options click))))))
 
 (deftest overlap-open-and-done-across-a-second-jvm
-  (with-overlap ["A1"]
-    (fn [options result prompts]
-      (let [failed (move-file result 1 "record.edn")
-            passed (move-file result 2 "record.edn")
-            pending (:after passed)
+  ;; overlapOpen in one click, overlapDone in the next, from disk.
+  (with-overlap 3/5 [{:value :passing-witness :assumed ["A1"]} {:value :passing-witness}]
+    (fn [options {:keys [calls]}]
+      (let [first-click (entry/click! (assoc options :length 1))
+            {:keys [action verdict after]} (move-file first-click 1 "record.edn")
+            page (ending-page first-click)
+            first-prompts (mapv #(get-in % [2 :prompt]) (posts calls))
             disk (get-in (#'disk/read-in-second-jvm (saved-dir options)) [:saved "a"])
-            page (slurp (io/file (:directory result) "ending.txt"))
-            observation (get-in passed [:verdict 2])
-            a1 [:attempt-fill "A1"]
-            view (:view (read-edn result "decision.edn"))
-            ;; overlapDone is a direct apply. The click chose to stop.
-            verdict [:fill @#'replies/a1-statement (assoc observation :hole-id "A1") []]
-            done (lifecycle/apply view disk a1 verdict)
-            last-page (ending/page {:kind :delivered :mission "a"} disk
-                                   [{:record {:action a1 :before disk :after done :verdict verdict}
-                                     :saved? true}])]
-        (is (= [:stop 2] ((juxt :kind :moves) result)))
-        (is (:valid? (read-edn result "run-check.edn")))
-        (is (= [a1 [:attempt-fill "A9"]] (mapv :action [failed passed])))
-        (is (= 1/10 (lifecycle/prior (:after failed) a1)))
-        (is (= (:after failed) (:before passed)))
-        (is (= [:fill @#'replies/a9-statement observation 1/2 9/10 ["A1"]]
-               (peek (:trail pending))))
-        (is (= :filled (get-in pending [:mission :rows 2 :hole :typing :kind])))
-        (is (= pending disk (get (saved options) "a")))
+            second-click (entry/click! (assoc options :length 3))
+            released (move-file second-click 1 "record.edn")
+            last-page (ending-page second-click)]
+        (is (= [:planned-length 1] ((juxt :kind :moves) first-click)))
+        (is (:valid? (read-edn first-click "run-check.edn")))
+        (is (= [:attempt-fill "A9"] action))
+        (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"]] (peek (:trail after))))
+        (is (= :filled (get-in after [:mission :rows 2 :hole :typing :kind])))
+        (is (= after disk (:before released)))
         (is (= #{} (lifecycle/finish disk)))
         (is (not (lifecycle/delivered disk)))
-        (is (= :stop (:selected (lifecycle/choose view disk))))
-        (is (= 4 (count prompts)))
-        (doseq [prompt (drop 2 prompts)]
+        (is (= 2 (count first-prompts)))
+        (doseq [prompt first-prompts]
           (is (str/includes? prompt (str "A1: " @#'replies/a1-statement))))
         (is (str/includes? page "It is done, and not counted yet: it takes the hole \"A1\" for granted, and that hole is not settled."))
         (is (not (str/includes? page "now counts as done")))
-        (is (= #{0 1} (lifecycle/finish done)))
-        (is (lifecycle/delivered done))
+        (is (= [:delivered 1] ((juxt :kind :moves) second-click)))
+        (is (:valid? (read-edn second-click "run-check.edn")))
+        (is (= [:attempt-fill "A1"] (:action released)))
+        (is (= [] (last (peek (:trail (:after released))))))
+        (is (= #{0 1} (lifecycle/finish (get (saved options) "a"))))
         (is (str/includes? last-page "The hole \"A9\", filled earlier, now counts as done."))
         (is (not (str/includes? last-page "not counted yet")))))))
 
+(deftest a-failed-need-stops-the-click-before-the-row-that-waits-for-it
+  ;; failedMenu at 0fd1e0d027: A1 at 1/10 loses to stopping, so A9 may not
+  ;; assume it, and no worker is asked about A9.
+  (with-overlap 1/2 [{:value :recorded-mismatch} {:value :passing-witness :assumed ["A1"]}]
+    (fn [options {:keys [calls]}]
+      (let [result (entry/click! (assoc options :length 3))
+            {:keys [action after]} (move-file result 1 "record.edn")
+            view (:view (read-edn result "decision.edn"))]
+        (is (= [:stop 1] ((juxt :kind :moves) result)))
+        (is (:valid? (read-edn result "run-check.edn")))
+        (is (= [:attempt-fill "A1"] action))
+        (is (= 1/10 (lifecycle/prior after action)))
+        (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
+        (is (= [action :stop] (lifecycle/actions view after)))
+        (is (= after (get (saved options) "a")))
+        (is (= 2 (count (posts calls))))))))
+
 (deftest wrong-assumptions-keep-the-judges-answer
-  (with-overlap ["A5"]
-    (fn [options result _]
-      (let [{:keys [before after verdict action]} (move-file result 2 "record.edn")
-            page (slurp (io/file (:directory result) "ending.txt"))]
+  (with-overlap 3/5 [{:value :passing-witness :assumed ["A5"]}]
+    (fn [options _]
+      (let [result (entry/click! (assoc options :length 1))
+            {:keys [before after verdict action]} (move-file result 1 "record.edn")
+            page (ending-page result)]
         (is (= [:attempt-fill "A9"] action))
         (is (= ["A5"] (nth verdict 3)))
         (is (= [:rejected action :invalid-fill verdict] (peek (:trail after))))
         (is (= (:mission before) (:mission after)))
-        (is (= 1/2 (get-in after [:mission :rows 2 :belief])))
+        (is (= 3/5 (get-in after [:mission :rows 2 :belief])))
         (is (= after (get (saved options) "a")))
         (is (str/includes? page "the judge's answer did not fit the work: The judge was to name \"A1\" and named \"A5\"."))))))
 
@@ -1115,3 +1131,113 @@
     (is (not (contains? (:credited (fit/credit (:mission after))) a9)))
     (is (str/includes? page "The hole \"A9\", filled earlier, now counts as done."))
     (is (not (str/includes? page "earlier work")))))
+
+;; OmissionExample.startTwo, 011bd50417. No live mission starts with two
+;; facts. Change the fixture's initial goal only, keeping its own reading.
+;; The alternative fit lets a later click ask about the same goal again.
+(defn- with-two-facts [response test-fn]
+  (let [proposal (assoc @#'replies/first-proposal
+                        :square {:if #{} :however #{true} :because #{} :then #{true}}
+                        :cite {true {:start-byte 0 :end-byte 14}}
+                        :statement "Show true.")
+        alternative (assoc proposal :pattern-id "other" :statement "Demonstrate true.")]
+    (with-click (merge {:votes [:fits :fits] :proposals [proposal alternative]} response)
+      (fn [{:keys [options input] :as fixture}]
+        (let [start (lifecycle/fresh {:id "a" :text ((:text input) "a") :benefits [:single "x"]} true)]
+          (seed! options "a" (assoc-in start [:mission :want-of "initial"] #{true false}))
+          (test-fn fixture))))))
+
+(deftest narrow-typing-and-contradiction-survive-the-click
+  (doseq [said [:inadequate :adequate]]
+    (with-two-facts {:adequacy said :leaves-out [1]}
+      (fn [{:keys [options calls]}]
+        (let [result (entry/click! (assoc options :length 2))
+              move (move-file result 2 "record.edn")
+              state (:after move)
+              [tag crumb omitted stated] (peek (:trail state))
+              page (ending-page result)
+              disagreement "The judge said adequate, but named what is left out. It counts as inadequate."
+              disk (#'disk/read-in-second-jvm (saved-dir options))]
+          (is (= :planned-length (:kind result)))
+          (is (:valid? (read-edn result "run-check.edn")))
+          (is (= [said #{false}] (subvec (:verdict move) 4)))
+          (is (= [:typing #{false} said] [tag omitted stated]))
+          (is (= :inadequate (get-in crumb [:observation :verdict])))
+          (is (= 1/10 (lifecycle/typing-belief state "initial")))
+          (is (= :untyped (get-in state [:mission :rows 0 :hole :typing :kind])))
+          (is (= (:mission (:before move)) (:mission state)))
+          (is (= {"a" state} (:saved disk) (saved options)))
+          (is (str/includes? page "The statement was judged inadequate, so the hole still has no accepted statement.\nIt leaves out: false."))
+          (is (= (= :adequate said) (str/includes? page disagreement)))
+          (is (not (str/includes? page "No longer asked for")))
+          (let [next (entry/click! options)
+                question (get-in (last (posts calls)) [2 :prompt])]
+            (is (= [:type-hole "initial" ["other" "other-v1"]] (:action (move-file next 1 "record.edn"))))
+            (is (str/includes? question "What this hole has to deliver:\n1. false\n2. true\n"))))))))
+
+(deftest delivery-reports-lost-facts-and-the-coverage-gap
+  (#'server/with-repo
+   (fn [repo]
+     (with-two-facts {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+       (fn [{:keys [options]}]
+         (let [result (entry/click! (assoc options :length 3))
+               move (move-file result 2 "record.edn")
+               page (ending-page result)]
+           (is (= :delivered (:kind result)))
+           (is (= #{true false} (get-in move [:before :mission :want-of "initial"])))
+           (is (= #{true} (get-in move [:after :mission :want-of "initial"])))
+           (is (= [#{} :adequate] (subvec (peek (get-in move [:after :trail])) 2)))
+           (is (str/includes? page "No longer asked for, because the pattern does not give it: false."))
+           (is (str/includes? page "The click does not yet check that the accepted statements cover everything the mission asked for."))
+           (is (not (str/includes? page "earlier click")))
+           (is (not (str/includes? page "It leaves out:")))))))))
+
+(deftest delivery-after-an-earlier-click-narrowed-the-goal-says-so
+  ;; Click 1 narrows two facts to one; every state of click 2 wants one fact.
+  (#'server/with-repo
+   (fn [repo]
+     (with-two-facts {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
+       (fn [{:keys [options]}]
+         (let [first-page (ending-page (entry/click! (assoc options :length 2)))
+               result (entry/click! options)
+               page (ending-page result)
+               words "A statement was accepted in an earlier click, and this click's record does not show whether it left out part of what the mission asked for."]
+           (is (str/includes? first-page "No longer asked for, because the pattern does not give it: false."))
+           (is (not (str/includes? first-page words)))
+           (is (= :delivered (:kind result)))
+           (is (= #{true} (get-in (move-file result 1 "record.edn") [:before :mission :want-of "initial"])))
+           (is (str/includes? page words))))))))
+
+(deftest invalid-omission-retains-the-rendered-answer
+  ;; The reader would refuse an out-of-range number. Give the click the
+  ;; outside fact directly, as in LifecycleClick.invalidOmission.
+  (with-two-facts {}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 2))
+            {:keys [before action verdict] :as record} (move-file result 2 "record.edn")
+            view (:view (move-file result 2 "decision.edn"))
+            answer (assoc verdict 5 #{:outside})
+            after (lifecycle/apply view before action answer)
+            page (ending/page {:mission "a" :kind :planned-length :length 1 :action action} before
+                              [{:record (assoc record :verdict answer :after after) :saved? true}])]
+        (is (= (update before :trail conj [:rejected action :invalid-omission (lifecycle/describe answer)])
+               after))
+        (is (= 1/2 (lifecycle/typing-belief before "initial") (lifecycle/typing-belief after "initial")))
+        (is (str/includes? page "the judge named something this hole does not have to deliver."))))))
+
+(deftest typing-page-uses-the-same-fact-words-as-the-question
+  (let [initial (assoc-in fixture/fitted [:mission :want-of "initial"] #{"a" :z :b})
+        action [:type-hole "initial" (get-in fixture/v1 [1 :pattern])]
+        view ((:view fixture/input) "a")
+        page (fn [answer]
+               (let [before (assoc-in initial [:trail 0 1 :then] (get-in answer [1 :square :then]))
+                     after (lifecycle/apply view before action answer)]
+                 (is (= :typing (first (peek (:trail after)))))
+                 (ending/page {:kind :planned-length :length 1 :action action :mission "a"} before
+                              [{:record {:action action :before before :after after :verdict answer} :saved? true}])))]
+    (is (str/includes? (page (assoc fixture/v1 5 #{"a" :z :b}))
+                       "It leaves out: the whole of this mission, as its file states it; :b; :z."))
+    (is (str/includes? (page fixture/v1)
+                       "No longer asked for, because the pattern does not give it: :b; :z."))
+    (is (not (str/includes? (page (assoc-in fixture/v1 [1 :square :then] #{"a" :z :b}))
+                            "No longer asked for")))))

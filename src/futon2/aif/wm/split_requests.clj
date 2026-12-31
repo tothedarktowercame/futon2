@@ -2,9 +2,12 @@
   "Pure questions and replies for LifecycleSplit.approved at 1a1bc4ca06.
    Lean does not specify how a question reaches a seat. Nothing is sent
    or applied here. LifecycleSplit.Valid and the rise test belong to the
-   split checker, which also decides what to do with a negative answer."
+   split checker, which also decides what to do with a negative answer.
+   Claude-67's provisional ruling 53 (2026-12-31) adds blueprint reading
+   and the judge's comments outside Lean. Neither enters approval or scoring."
   (:require [clojure.string :as str]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.pattern-catalogue :as library]
             [futon2.aif.wm.seat-requests :as seats]))
 
 (defn- part-text [{:keys [id statement goal resolver needs]}]
@@ -14,7 +17,23 @@
        "Who is to do it: " (if (= :operator (:kind resolver)) "the operator" (:identity resolver)) "\n"
        (when (seq needs) (str "Needs: " (str/join ", " needs) "\n"))))
 
-(defn- question [{:keys [proposal to] :as request}]
+(defn- blueprint-reading [catalogue]
+  (->> (:patterns catalogue)
+       (filter #(str/starts-with? (:id %) "blueprints/"))
+       (sort-by :id)
+       (mapv #(select-keys % [:id :hash :path]))))
+
+(defn- blueprint-text [reading]
+  (when (seq reading)
+    (str "Read these patterns about splitting before you answer. "
+         "Say in words which of them this split fails, if any. "
+         "This does not decide your other answers.\n"
+         "Pattern library: " library/default-library-root "\n"
+         "Each pattern and its file in that directory:\n"
+         (str/join "\n" (map (fn [{:keys [id path]}] (str id " — " path)) reading))
+         "\n\n")))
+
+(defn- question [{:keys [proposal to blueprints] :as request}]
   (str (seats/context request)
        "Read only. Change nothing except one new note of your own under /home/joe/storage/"
        to "/ explaining your judgment. A no is as good an answer as a yes.\n\n"
@@ -26,6 +45,7 @@
        "If every part were done as stated, would the hole's present statement be met, "
        "in the way this text says?\n\n"
        (str/join "\n" (map part-text (:parts proposal))) "\n"
+       (blueprint-text blueprints)
        "For each part, answer both questions in order.\n"
        seats/adequacy-question
        "Can this part be done as it is stated, now, with what exists? Look before you answer. "
@@ -38,11 +58,13 @@
        "  :id the part's id, a string\n"
        "  :adequacy :adequate or :inadequate\n"
        "  :can-be-done true or false\n"
+       ":fails a vector of {:pattern id :words reason} maps, one per listed pattern the split fails. "
+       "Use the pattern id and a nonblank string in your own words. Give [] if none.\n"
        ":receipt the path of your note, a nonblank string"))
 
 (defn split-review-request
   "Ask one independent seat about an unreviewed assembly and its parts."
-  [mission-id benefits titles reading {:keys [parent proposer review parts] :as proposal} seat-id]
+  [mission-id benefits titles reading {:keys [parent proposer review parts] :as proposal} catalogue seat-id]
   (cond
     (not (and (seats/written? seat-id) (seats/written? proposer))) {:refusal :unnamed-seat}
     (= proposer seat-id) {:refusal :same-seat}
@@ -50,7 +72,8 @@
     {:refusal :already-reviewed}
     :else
     (let [request (assoc (seats/row-context mission-id benefits titles reading parent)
-                         :kind :split-review :to seat-id :proposal proposal)]
+                         :kind :split-review :to seat-id :proposal proposal
+                         :blueprints (blueprint-reading catalogue))]
       (assoc request :prompt (question request)))))
 
 (defn- part-error [part]
@@ -71,6 +94,21 @@
         (when (not= (mapv :id (:parts proposal)) (mapv :id parts))
           {:refusal :wrong-parts}))))
 
+(defn- failure-error [ids failure]
+  (if-not (map? failure)
+    {:refusal :invalid-failure}
+    (or (seats/field-error failure #{:pattern :words})
+        (cond
+          (not (contains? ids (:pattern failure)))
+          {:refusal :unknown-pattern :pattern-id (:pattern failure)}
+          (not (seats/written? (:words failure))) {:refusal :blank-words}))))
+
+(defn- blueprint-error [reading fails]
+  (if-not (vector? fails)
+    {:refusal :invalid-fails}
+    (let [ids (set (map :id reading))]
+      (some (partial failure-error ids) fails))))
+
 (defn- vote [evidence text pattern verdict]
   {:proposal text :pattern pattern :verdict verdict
    :evidence (assoc evidence :value (if (= :adequate verdict)
@@ -90,16 +128,19 @@
   (let [{:keys [proposer parent fit parts]} proposal
         {:keys [report exchange refusal] :as checked}
         (seats/checked-report request (seats/read-reply request reply)
-                              #{:text-sha256 :assembly :parts :receipt})]
+                              #{:text-sha256 :assembly :parts :receipt :fails})]
     (cond
       (or (not= :split-review (:kind request)) (not= proposal (:proposal request)))
       {:refusal :wrong-request :exchange exchange}
       (= proposer (:agent-id exchange)) {:refusal :same-seat :exchange exchange}
       refusal checked
-      (nil? cost) {:refusal :missing-cost :exchange exchange}
-      (not (contains? (:cost step/provisional) cost)) {:refusal :invalid-cost :exchange exchange}
       :else
-      (if-let [error (review-error proposal report)]
+      ;; An invalid answer remains invalid even when the job has no measured cost.
+      (if-let [error (or (review-error proposal report)
+                         (blueprint-error (:blueprints request) (:fails report))
+                         (cond
+                           (nil? cost) {:refusal :missing-cost}
+                           (not (contains? (:cost step/provisional) cost)) {:refusal :invalid-cost}))]
         (assoc error :exchange exchange)
         (let [evidence {:instrument (:instrument step/provisional)
                         :cost cost :author proposer :judge (:agent-id exchange)
@@ -108,5 +149,7 @@
               review (vote (assoc evidence :hole-id (get-in parent [:hole :id]))
                            (:assembly proposal) (:pattern (first fit)) (:assembly report))]
           {:exchange exchange
+           :blueprints {:given (mapv #(select-keys % [:id :hash]) (:blueprints request))
+                        :fails (:fails report)}
            :proposal (assoc proposal :review review
                             :parts (mapv (partial reviewed-part evidence) parts (:parts report)))})))))

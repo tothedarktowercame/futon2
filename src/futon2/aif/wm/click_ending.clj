@@ -5,8 +5,10 @@
    which rows are settled and scores or decides nothing."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.set :as set]
             [clojure.string :as str]
-            [futon2.aif.wm.lifecycle-click :as lifecycle]))
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.seat-requests :as seats]))
 
 (defn- counted [n noun]
   (str n " " noun (when (not= 1 n) "s")))
@@ -29,6 +31,7 @@
    :no-usable-pattern "no usable pattern was supplied"
    :wrong-row "the answer concerned a different hole"
    :invalid-fill "the work observation was invalid"
+   :invalid-omission "the judge named something this hole does not have to deliver"
    :refused-before "this pattern had already been answered for this text and hole"
    :invalid-reading "the answer did not match the reading or lacked the required details"
    :invalid-fit-judge "the judge of the fit was not named, or was the seat that proposed it"
@@ -89,6 +92,31 @@
     ;; speaks of the hole and not of whose work supplied it.
     (str "The hole " (pr-str (row-id row)) ", filled earlier, now counts as done.")))
 
+(defn- facts-text [mission-id facts]
+  (str/join "; " (map #(seats/wanted-fact-text mission-id %) (sort-by pr-str facts))))
+
+(defn- typing-text [before after breadcrumb omitted said]
+  (let [id (get-in breadcrumb [:before :id])
+        mission-id (get-in before [:mission :entry :id])
+        adequate? (= :adequate (get-in breadcrumb [:observation :verdict]))
+        [_ disagreement?] (lifecycle/typing-read said omitted)
+        wanted (get-in before [:mission :want-of id])
+        lost (when (and adequate? (> (count wanted) 1))
+               (set/difference wanted (get-in after [:mission :want-of id])))]
+    (str "The statement was judged "
+         (if adequate?
+           "adequate, and is now the hole's statement."
+           "inadequate, so the hole still has no accepted statement.")
+         (when (seq omitted)
+           (str "\nIt leaves out: " (facts-text mission-id omitted) "."))
+         (when disagreement?
+           "\nThe judge said adequate, but named what is left out. It counts as inadequate.")
+         ;; Ruling 56 is not yet verified. This is a comparison of the
+         ;; recorded goals, outside the click's judgment and approval.
+         (when (seq lost)
+           (str "\nNo longer asked for, because the pattern does not give it: "
+                (facts-text mission-id lost) ".")))))
+
 (defn- entry-text [before after [tag value verdict answer posterior assumptions]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
@@ -99,10 +127,7 @@
                    (str " received " (pr-str verdict) "."))
                  (judgment-text true (:judgment value)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
-    :typing (str "The statement was judged "
-                 (if (= :adequate (get-in value [:observation :verdict]))
-                   "adequate, and is now the hole's statement."
-                   "inadequate, so the hole still has no accepted statement."))
+    :typing (typing-text before after value verdict answer)
     :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
@@ -155,7 +180,13 @@
        (when (map? closed-set)
          "\nWhether this work changes the War Machine's own code could not be determined.")))
 
-(defn- delivery-text [moves]
+(defn- multi-fact? [saved]
+  (some #(> (count %) 1) (vals (get-in saved [:mission :want-of]))))
+
+(defn- accepted-typing? [[tag breadcrumb]]
+  (and (= :typing tag) (= :adequate (get-in breadcrumb [:observation :verdict]))))
+
+(defn- delivery-text [before moves]
   (let [artifacts (for [{:keys [artifact record saved?]} moves
                         :when (and saved? (= :passing-witness (get-in record [:verdict 2 :value])))]
                     artifact)
@@ -166,7 +197,17 @@
            "The mission is delivered.")
          (when (some (comp map? :merged) artifacts)
            " Whether all its work is merged could not be determined.")
-         " No hole in it needs more work.")))
+         " No hole in it needs more work."
+         (cond
+           (or (multi-fact? before)
+               (some (fn [{:keys [record]}]
+                       (or (multi-fact? (:before record)) (multi-fact? (:after record))))
+                     moves))
+           " The click does not yet check that the accepted statements cover everything the mission asked for."
+           ;; The saved state keeps the narrowed goal and not the one before it,
+           ;; so a loss in an earlier click cannot be seen from here.
+           (some accepted-typing? (:trail before))
+           " A statement was accepted in an earlier click, and this click's record does not show whether it left out part of what the mission asked for."))))
 
 (defn- move-text [n {:keys [record artifact not-done saved? next-choice]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
@@ -184,13 +225,13 @@
 
 (defn- ending-text
   "One sentence per ending. Endings outside the Lean's three say so.
-   AGAIN? means an earlier click saved a result for this mission."
-  [again? {:keys [kind moves length action refusal reason why unknown commit step class message] :as ending}]
+   BEFORE is the state at the start of this click."
+  [before {:keys [kind moves length action refusal reason why unknown commit step class message] :as ending}]
   (let [outside " This ending is not one of the Lean's."]
     (case kind
-      :delivered (delivery-text (:recorded-moves ending))
+      :delivered (delivery-text before (:recorded-moves ending))
       :stop (if (zero? moves)
-              (str (if again? "Chosen again" "Chosen")
+              (str (if (seq (:trail before)) "Chosen again" "Chosen")
                    ", no move made, stopped. The click judged that stopping was better than any work on this mission.")
               "Stopped. The click judged that stopping was better than any further work on this mission.")
       :planned-length (str "The click reached its planned length of " (counted length "move")
@@ -227,7 +268,7 @@
       (when-let [tie (tie-text "first" (:initial-choice ending))]
         [tie])
       (map-indexed #(move-text (inc %1) %2) moves)
-      [(str "How it ended: " (ending-text (pos? earlier) (assoc ending :moves made :recorded-moves moves)))]
+      [(str "How it ended: " (ending-text before (assoc ending :moves made :recorded-moves moves)))]
       (cond
         (and (seq kept) (= (:mission before) (get-in (last kept) [:record :after :mission])))
         ["The answers above are saved with the mission. None of its holes changed."]
