@@ -709,6 +709,12 @@ parent, and require a checked decomposition before a passing part is banked. (b)
 Replace the parent by a typed remainder and a cited result, which needs a separate
 proof that the original claim is discharged.
 
+**S4 answered (Joe, 2026-12-31): (a).** "I'm happy to follow your yes recommendation
+that makes sense." The parent hole stays, with its parts under it, and counts as filled
+when all its parts are. A partial pass is a split in which one part is already built.
+The same rule holds at every level, including a named benefit over the missions that
+name it (L1).
+
 **S5. What a failed fill says.** Design document line 1441: "how the plan level
 predicts where a set of units leads". The Lean today: a fill outcome leaves the belief
 in the typing unchanged (`LifecycleTurn:335`). (a) The plan predicts facts only, and
