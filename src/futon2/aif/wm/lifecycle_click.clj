@@ -257,16 +257,20 @@
         index (if (= :attempt (channel action)) 0 1)]
     (belief/rollout-state model [index] 1)))
 
-(defn trial
-  "LifecycleClick.trial, sameTrial and directG. Each action installs its own forecast
-   from every source state. The shared initial belief is the base prior.
-   sameTrial assumes equal rows and matching settlement flags."
-  [view saved]
-  (let [offered (actions view saved)
-        transitions (mapv (fn [action]
+(defn trial-on
+  "LifecycleClick.trialOn. Each listed action installs its own forecast
+   from every source state. The shared initial belief is the base prior."
+  [saved offered]
+  (let [transitions (mapv (fn [action]
                             (vec (repeat (count step/states) (forecast saved action))))
                           offered)]
     (step/trial-model offered transitions (:adequacy step/provisional))))
+
+(defn trial
+  "LifecycleClick.trial, sameTrial and directG on the full menu.
+   sameTrial assumes equal rows and matching settlement flags."
+  [view saved]
+  (trial-on saved (actions view saved)))
 
 (defn choose
   "LifecycleClick.minimum, best, choose, selected and chooses. Common F,
