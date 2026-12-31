@@ -750,6 +750,32 @@ can fail repeatedly, which needs a separate retry limit. (b) The machine asks wh
 remaining local action can settle the hole, which needs a certificate that none can
 and a check for a question already pending.
 
+**S6 answered in outline (Joe, 2026-12-31); two further questions raised by him.** "I
+think this sounds Like a reasonable approach to how to work with things at that limit
+... the limit ... was inspired by the work we've been doing with Axolotl And obviously
+by the idea that ... if we split things infinitely, We run into a Xeno's paradox never
+finishing So that would be one more sanity check on your recommendation is this
+recommendation more likely to Lead to finishing or not And how exactly that limit is
+set is is a relevant question ... How do we know how many times we can split? ...
+however, the basic premise you've put forward about how to deal with things when we're
+at that limit makes sense."
+Earlier rulings that bear on it (design document section 10 and lines 1193-1210): fuel
+is "strictly to govern recursion", as in Axolotl; no "arbitrary made-up caps before we
+start"; "depth is the wrong thing to limit; the effort spent searching before a choice
+is what is bounded, and the choice among split, fill and return is made by G"; a split
+counts only if an independent judge accepts it as more definite.
+*What I proposed in reply (mine until agreed):* (1) Within one click, fuel is the
+decreasing argument of the plan's recursive search, so each click ends; its size is
+measured on live missions and set once, provisionally, as layer 1's work limit was.
+(2) Across clicks there is no count of splits or retries. I withdraw the "retry limit".
+Finishing comes from learning: under S5 every failed fill and every rejected typing or
+split lowers a belief, so the score of doing the same again worsens until asking, or
+stopping, has the most mass. (3) That this always happens is NOT proved in the Lean
+today. It is a theorem to state: along any run on one mission, the number of plan moves
+with no passed fill between them is bounded, given the update rule and the stop score.
+If it cannot be proved as the model stands, that is a gap to close in the model, not
+with a cap.
+
 **S7. A tie between plan actions.** `AIF/Turn:482–483`: "With ties, this holds of each
 of the tied actions." (a) A recorded draw, as layer 1 has (`SelectionDecision.drawAt`).
 (b) A fixed order, with its lasting bias. *Decided provisionally: (a)*, because it is
