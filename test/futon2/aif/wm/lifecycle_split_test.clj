@@ -29,8 +29,20 @@
 (def a (part "A" "Show true" #{true} 1/10))
 (def b (part "B" "Show false" #{false} 1/10))
 (def assembly "Together the two facts exhaust Bool")
-(def plan {:parent whole :proposer "author" :assembly assembly
-           :review (ballot "initial" assembly :adequate) :parts [a b]})
+(defn- plan-for [parent text goal parts]
+  (let [id (get-in parent [:hole :id])
+        fact (if (contains? goal true) true 0)
+        key ["split" "split-v1"]
+        pattern {:pattern key :reading (get-in parent [:hole :place :reading])
+                 :row-id id :fitter "author" :judge "judge"
+                 :square {:if #{fact} :however #{fact} :because #{fact} :then goal}
+                 :cite {fact {:start-byte 0 :end-byte 4}}
+                 :joint {:tension true :ground true :result true}}]
+    {:parent parent :proposer "author" :assembly text :parts parts
+     :review (assoc (ballot id text :adequate) :pattern key)
+     :text "Both" :fit [pattern :fits]}))
+
+(def plan (plan-for whole assembly #{true false} [a b]))
 
 (def view {:text "" :text-hash "hash" :library []})
 
@@ -87,6 +99,52 @@
                      (assoc-in result [:saved :mission :rows 1 :belief] 1/10)]]
       (is (false? (split/check initial plan changed))))))
 
+(deftest cited-split
+  ;; citedSplit and Verify.judgesMayDiffer. The fit is independent of
+  ;; the assembly's review, which must name that exact pattern.
+  (let [p (assoc-in plan [:fit 0 :judge] "fit judge")
+        result (split/split initial p)]
+    (is (= ["split" "split-v1"] (get-in p [:review :pattern]) (get-in p [:fit 0 :pattern])))
+    (is (= #{} (:fitted (split/eligibility initial p))))
+    (is (split/accepts? initial p))
+    (is (= p (get-in result [:splits 0 :proposal])))
+    (is (true? (get-in result [:splits 0 :accepted]))))
+  (doseq [pair [nil ["split" "other-hash"]]]
+    (let [proposal (assoc-in plan [:review :pattern] pair)]
+      (is (= #{:pattern} (:review (split/eligibility initial proposal))))
+      (is (false? (split/accepts? initial proposal))))))
+
+(deftest refused-fits
+  ;; noFit, wrongRow, outsideText, Example.refusedFits and Fitted.
+  (doseq [[p reason] [[(assoc plan :fit nil) :missing]
+                      [(assoc-in plan [:fit 0 :row-id] "other") :row-id]
+                      [(assoc plan :text "B") :citation]
+                      [(assoc-in plan [:fit 0 :fitter] "someone else") :proposer]
+                      [(assoc-in plan [:fit 0 :judge] "author") :independent]
+                      [(assoc-in plan [:fit 0 :square :then] #{true false :extra}) :then-covered]
+                      [(assoc-in plan [:fit 0 :square :then] #{true}) :outstanding-covered]
+                      [(assoc-in plan [:fit 1] :does-not) :fits]]]
+    (let [result (split/split initial p)]
+      (is (= #{reason} (:fitted (split/eligibility initial p))))
+      (is (= (:saved initial) (:saved result)))
+      (is (= [false] (mapv :accepted (:splits result))))))
+  ;; A held fact can be left out of THEN, but Valid.covers still needs it.
+  (let [held (assoc-in initial [:saved :mission :stated] #{false})
+        proposal (assoc-in plan [:fit 0 :square :then] #{true})]
+    (is (split/accepts? held proposal))
+    (is (= #{:covers} (:failed (split/eligibility held (assoc-in proposal [:parts 1 :goal] #{:extra})))))))
+
+(deftest restated-fit
+  ;; Fitted does not require openQuestion. Even a negative typing of this
+  ;; exact question does not prevent a split on the same pattern.
+  (let [crumb (second (fixture/expected-typing
+                       {:text (get-in whole [:hole :place :reading])}
+                       (fixture/expected-observation assembly :inadequate ["split" "split-v1"])
+                       1/10 {:kind :untyped}))
+        ledger (assoc-in initial [:saved :trail] [[:typing crumb]])]
+    (is (false? (fit/open-question? (first (:fit plan)) [crumb])))
+    (is (split/accepts? ledger plan))))
+
 (deftest rows-and-scores
   ;; rows, scores, secondScores, deliveredBoth, filled_iff and heldFacts.
   (let [ledger (split/split initial plan)
@@ -141,8 +199,8 @@
         mixed (assoc-in plan [:parts 1 :feasibility :value] :recorded-mismatch)]
     (doseq [[p after posteriors failed]
             [[(assoc plan :review nil) 1/100 [1/10 1/10] #{:review}]
-             [(assoc plan :review (ballot "initial" assembly :inadequate)) 1/4 [1/2 1/2] #{:review}]
-             [(assoc plan :review (ballot "initial" "Other assembly" :adequate)) 1/4 [1/2 1/2] #{:review}]
+             [(assoc plan :review (assoc (ballot "initial" assembly :inadequate) :pattern ["split" "split-v1"])) 1/4 [1/2 1/2] #{:review}]
+             [(assoc plan :review (assoc (:review plan) :proposal "Other assembly")) 1/4 [1/2 1/2] #{:review}]
              [only 1/100 [1/10 1/10] #{:feasibility}]
              [mixed 1/164 [1/2 1/82] #{:feasibility}]]]
       (let [result (split/split initial p)]
@@ -310,7 +368,7 @@
              [untyped untyped-plan :typed]
              [absent absent-plan :prior]
              [initial (-> plan (assoc :assembly "") (assoc-in [:review :proposal] "")) :assembly]
-             [initial (-> plan (assoc :proposer "") (assoc-in [:review :evidence :author] "")
+             [initial (-> plan (assoc :proposer "") (assoc-in [:fit 0 :fitter] "") (assoc-in [:review :evidence :author] "")
                           (assoc-in [:parts 0 :vote :evidence :author] "")
                           (assoc-in [:parts 1 :vote :evidence :author] "")
                           (assoc-in [:parts 0 :feasibility :author] "")
@@ -325,7 +383,8 @@
              [initial (assoc-in plan [:parts 1 :goal] #{:other}) :covers]
              [(-> initial (update-in [:saved :mission :rows] conj other)
                   (assoc-in [:saved :mission :want-of "other"] #{true})) plan :parts]]]
-      (is (= #{reason} (:failed (split/eligibility ledger p))))
+      (is (= (cond-> #{reason} (#{:available :proposer :size :covers} reason) (conj :fitted))
+             (:failed (split/eligibility ledger p))))
       (is (= (:saved ledger) (:saved (split/split ledger p))))))
   (let [proposal (assoc-in plan [:parts 0 :goal] #{true false :new})]
     (is (split/accepts? initial proposal))))
@@ -353,6 +412,8 @@
   ;; Proposal versus Valid. A malformed carrier adds no Entry.
   (doseq [bad [nil (dissoc plan :review) (assoc plan :extra 1)
                (assoc-in plan [:parts 0 :share] 0.1)
+               (dissoc plan :text) (dissoc plan :fit)
+               (assoc-in plan [:fit 0 :verdict] :fits)
                (update-in plan [:parts 0] dissoc :feasibility)
                (assoc-in plan [:parts 0 :feasibility] :adequate)
                (assoc plan :review fixture/pass)
@@ -459,8 +520,7 @@
     ;; multiply to A's current belief, and X's goal covers true.
     (let [x (part "X" "Show true" #{true :extra} 11/20)
           y (part "Y" "Show false" #{:extra} 2/11)
-          inner (assoc plan :parent (first (rows passed)) :parts [x y]
-                       :review (ballot "A" assembly :adequate))
+          inner (plan-for (first (rows passed)) assembly #{true} [x y])
           nested (split/split passed inner)
           ids (mapv #(get-in % [:hole :id]) (rows nested))]
       (is (= [true true] (mapv :accepted (:splits nested))))
@@ -474,17 +534,13 @@
 (def nested-b (part "B" "B" #{2} 1/10))
 (def nested-x (part "X" "X" #{0} 3/4))
 (def nested-y (part "Y" "Y" #{1} 2/3))
-(def outer-plan {:parent whole :proposer "author" :assembly "Combine the facts"
-                 :review (ballot "initial" "Combine the facts" :adequate)
-                 :parts [nested-a nested-b]})
+(def outer-plan (plan-for whole "Combine the facts" #{0 1 2} [nested-a nested-b]))
 (def nested-a-row (-> whole (assoc :belief 1/2)
                       (assoc-in [:hole :id] "A")
                       (assoc-in [:hole :typing :statement] "A")))
 (def nested-b-row (-> nested-a-row (assoc-in [:hole :id] "B")
                       (assoc-in [:hole :typing :statement] "B")))
-(def inner-plan (assoc outer-plan :parent nested-a-row
-                       :review (ballot "A" "Combine the facts" :adequate)
-                       :parts [nested-x nested-y]))
+(def inner-plan (plan-for nested-a-row "Combine the facts" #{0 1} [nested-x nested-y]))
 
 (defn- parent-prior [saved id]
   (click/prior saved [:attempt-fill id]))
@@ -628,17 +684,14 @@
 (deftest nested
   ;; V-LEAN-60 answer 4. Completion is direct, and work never restores A.
   (let [ledger (assoc-in initial [:saved :mission :want-of "initial"] #{0 1 2})
-        outer (assoc plan :parts [(assoc a :goal #{0 1}) (assoc b :goal #{2})])
+        outer (plan-for whole assembly #{0 1 2} [(assoc a :goal #{0 1}) (assoc b :goal #{2})])
         first-split (split/split ledger outer)
         x (part "X" "Show true" #{0} 3/4)
         y (part "Y" "Show false" #{1} 2/3)
-        inner (assoc plan :parent (get-in first-split [:saved :mission :rows 0])
-                     :review (ballot "A" assembly :adequate) :parts [x y])
+        inner (plan-for (get-in first-split [:saved :mission :rows 0]) assembly #{0 1} [x y])
         nested (split/split first-split inner)
         state (:saved nested)
-        deeper (assoc plan :parent (first (get-in state [:mission :rows]))
-                      :review (ballot "X" assembly :adequate)
-                      :parts [(part "K" "Show true" #{0 1 2} 55/56)
+        deeper (plan-for (first (get-in state [:mission :rows])) assembly #{0} [(part "K" "Show true" #{0 1 2} 55/56)
                               (part "L" "Show false" #{3} 54/55)])
         ;; An arbitrary ledger can retain a refused proposal naming A.
         ;; Keep the same active rows to isolate the ancestry condition.
@@ -669,8 +722,7 @@
         ledger (-> initial
                    (assoc-in [:saved :mission :rows 0] parent)
                    (assoc-in [:saved :mission :want-of "initial"] #{0}))
-        proposal (assoc plan :parent parent
-                        :parts [(assoc a :goal #{0 1} :share 1001/2000) (assoc b :goal #{1} :share 2/1001)])
+        proposal (plan-for parent assembly #{0} [(assoc a :goal #{0 1} :share 1001/2000) (assoc b :goal #{1} :share 2/1001)])
         installed (split/split ledger proposal)
         done (:saved (split/work view installed (pass a)))
         other (get-in done [:mission :rows 1])
