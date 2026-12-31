@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
@@ -1056,10 +1057,10 @@
         (doseq [prompt (drop 2 prompts)]
           (is (str/includes? prompt (str "A1: " @#'replies/a1-statement))))
         (is (str/includes? page "It is done, and not counted yet: it takes the hole \"A1\" for granted, and that hole is not settled."))
-        (is (not (str/includes? page "now counts")))
+        (is (not (str/includes? page "now counts as done")))
         (is (= #{0 1} (lifecycle/finish done)))
         (is (lifecycle/delivered done))
-        (is (str/includes? last-page "The earlier work on the hole \"A9\" now counts."))
+        (is (str/includes? last-page "The hole \"A9\", filled earlier, now counts as done."))
         (is (not (str/includes? last-page "not counted yet")))))))
 
 (deftest wrong-assumptions-keep-the-judges-answer
@@ -1092,3 +1093,25 @@
     (is (str/includes? (page after) "takes the holes \"A5\", \"A1\" for granted"))
     (is (str/includes? (page (assoc-in after [:mission :stated] #{1})) "takes the hole \"A1\" for granted"))
     (is (not (str/includes? (page (assoc-in after [:mission :stated] #{2})) "not counted yet")))))
+
+(deftest a-hole-settled-by-another-row-is-not-credited-with-its-own-work
+  ;; settled holds when the goal is held, whoever supplied it.
+  (let [row (first (get-in fixture/typed [:mission :rows]))
+        named (fn [id needs] (assoc (assoc-in row [:hole :id] id) :needs needs))
+        before (assoc fixture/fresh :mission (assoc (:mission fixture/fresh)
+                                                   :rows [(named "A1" []) (named "A5" []) (named "A9" ["A1"])]
+                                                   :want-of {"A1" #{0} "A5" #{2} "A9" #{2}}))
+        fill (fn [saved id assumptions]
+               (lifecycle/apply {} saved [:attempt-fill id]
+                                [:fill fixture/q (assoc fixture/evidence :hole-id id) assumptions]))
+        pending (fill before "A9" ["A1"])
+        after (fill pending "A5" [])
+        page (ending/page {:kind :stop :mission "a"} before
+                          [{:record {:action [:attempt-fill "A5"] :before pending :after after}
+                            :saved? true}])
+        a9 (last (get-in after [:mission :rows]))]
+    (is (not (lifecycle/settled? pending a9)))
+    (is (lifecycle/settled? after a9))
+    (is (not (contains? (:credited (fit/credit (:mission after))) a9)))
+    (is (str/includes? page "The hole \"A9\", filled earlier, now counts as done."))
+    (is (not (str/includes? page "earlier work")))))

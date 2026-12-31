@@ -85,7 +85,9 @@
         :when (and (= :filled (get-in row [:hole :typing :kind]))
                    (not (lifecycle/settled? before row))
                    (lifecycle/settled? after (row-for after (row-id row))))]
-    (str "The earlier work on the hole " (pr-str (row-id row)) " now counts.")))
+    ;; Settled by its own credit or by facts held from another row, so this
+    ;; speaks of the hole and not of whose work supplied it.
+    (str "The hole " (pr-str (row-id row)) ", filled earlier, now counts as done.")))
 
 (defn- entry-text [before after [tag value verdict answer posterior assumptions]]
   (case tag
