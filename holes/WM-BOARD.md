@@ -90,6 +90,19 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
+**Recount at 18:22 UTC 2026-12-31, from each coordinator's own UNITS LEFT line (their
+estimates, not checked by me).** This replaces the totals of the older table below, whose
+rows are kept for what each line is for.
+
+| | Lean to write | Lean to verify | Clojure to write | Clojure to review or merge |
+|---|---|---|---|---|
+| (i) A click that can split a mission and attempt a part | 4 | 5 (includes units still being written) | 17 (claude-78: 10; claude-79: 7; claude-77: 0) | 3 (C25, C26, P-A9-9) |
+| (ii) Everything else in the queues | 14 | 0 | about 24 (claude-78: about 11; claude-79: 10; claude-77: 3), plus the 2 commits that move the old code | 0 |
+
+Entry 7 and fuel are held and not counted. Row (ii) is the less certain: much of its
+Clojure has no Lean yet. Row (i) is what stands between today and a live click that
+attempts work.
+
 A unit is one Lean file or extension with a run example, written by one seat and verified
 by another, or one Clojure packet reviewed by its coordinator. Today's rate with two Lean
 authors was about 25 Lean units written and verified in ten hours; three authors are now
