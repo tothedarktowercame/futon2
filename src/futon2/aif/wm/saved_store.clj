@@ -35,6 +35,12 @@
        (.canEncode (.newEncoder StandardCharsets/UTF_8) id)
        (<= (alength (.getBytes ^String (str id ".edn") StandardCharsets/UTF_8)) 255)))
 
+(defn- not-done? [entry]
+  (let [report (second entry)]
+    (and (vector? entry) (= 2 (count entry)) (map? report)
+         (every? #(or (ratio? %) (integer? %)) [(:prior report) (:posterior report)])
+         (lifecycle/verdict? [:not-done (dissoc report :prior :posterior)]))))
+
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
     (cond
@@ -52,6 +58,8 @@
                   (not (and (vector? entry) (= 6 (count entry))
                             (vector? ids) (every? string? ids))))))
             (:trail saved)) :fill-assumptions
+      (some #(and (sequential? %) (= :not-done (first %)) (not (not-done? %)))
+            (:trail saved)) :not-done
       (some (fn [entry]
               (and (vector? entry) (= :fitted (first entry))
                    (nil? (lifecycle/read-fit-reply (get-in entry [1 :judgment])))))

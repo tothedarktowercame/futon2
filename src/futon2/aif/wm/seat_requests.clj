@@ -194,9 +194,23 @@
          (str/join "\n" (map (fn [{:keys [id statement]}] (str id ": " statement)) assumed))
          "\n")))
 
+(defn- history-text [history]
+  (when (seq history)
+    (str "Earlier attempts on this statement, oldest first:\n"
+         (apply str
+                (for [[tag data evidence] history]
+                  (case tag
+                    :not-done (str "Another worker did not do it. In that worker's words:\n"
+                                   (:reason data) "\n")
+                    :fill (str "The work did not match the statement. Commit "
+                               (:artifact-revision evidence) ". Judge's note: "
+                               (second (:evidence evidence)) "\n"))))
+         "Say whether anything has changed that makes it possible now. Not done is still a good answer.\n")))
+
 (defn work-request
   "Ask about the saved row's statement when LifecycleClick.canFill holds.
-   The question and the click use LifecycleClick.assumed on the same saved state."
+   Read LifecycleClick.assumed and workerHistory from the same saved state.
+   The worker's question and its transport are outside Lean."
   [mission-id benefits titles text reading saved row-id seat-id]
   (let [rows (get-in saved [:mission :rows])
         row (first (filter #(= row-id (get-in % [:hole :id])) rows))]
@@ -207,11 +221,13 @@
       (not (string? (get-in row [:hole :typing :statement]))) {:refusal :missing-statement :row-id row-id}
       :else
       (let [assumptions (assumed-rows saved row)
+            history (click/worker-history saved row)
             request (assoc (row-context mission-id benefits titles reading row)
-                           :kind :work :to seat-id :text text :assumed assumptions)]
+                           :kind :work :to seat-id :text text :assumed assumptions :history history)]
         (assoc request :prompt
                (str (context request)
                     (assumed-text assumptions)
+                    (history-text history)
                     "Do the work this statement calls for. Another seat will judge your commit "
                     "against the statement. It sees the commit, with its message, and not your reply here.\n"
                     "Not done, and why, is as good an answer as a commit.\n"
@@ -256,6 +272,22 @@
       :else (if-let [error (artifact-error (:artifact report))]
               (merge checked error)
               (assoc checked :kind :work)))))
+
+(defn not-done-verdict
+  "LifecycleClick.VerdictOn.notDone at 5a84f8e2e8. Use the sent question,
+   including its ordered assumptions, and the worker's own words. Agency's
+   job identity and its use as a receipt are outside Lean."
+  [{:keys [kind refusal not-done exchange record]}]
+  (let [{:keys [request agent-id job-id]} (or exchange (:work record))]
+    (cond
+      refusal {:refusal refusal}
+      (not= :not-done kind) {:refusal :no-not-done}
+      (not (written? job-id)) {:refusal :missing-job-id}
+      (not (written? agent-id)) {:refusal :missing-worker}
+      :else [:not-done {:row (:row-id request)
+                        :statement (get-in request [:typing :statement])
+                        :worker agent-id :reason not-done :receipt job-id
+                        :assumptions (mapv :id (:assumed request))}])))
 
 (defn- judgment-subject [request work]
   (assoc (select-keys request [:mission-id :benefits :titles :reading :row-id :typing :assumed])

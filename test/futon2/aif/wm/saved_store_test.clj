@@ -633,3 +633,25 @@
           (is (= {:saved {"a" state} :patterns {"a" [p p]} :ignored []} (store/read-store dir)))
           (finally
             (when (.isAlive process) (.destroyForcibly process))))))))
+
+(deftest not-done-entries-have-exactly-the-report-and-two-rational-beliefs
+  (with-directory
+    (fn [dir]
+      (let [m {:row "initial" :statement "A statement" :worker "author" :reason "  No source.\n"
+               :receipt "job-1" :assumptions ["A1" "A1"] :prior 1 :posterior 1/2}
+            state (fn [entry] (update example/typed :trail conj entry))
+            good (state [:not-done m])
+            rejected (state [:rejected [:attempt-fill "initial"] :invalid-fill
+                             [:not-done (dissoc m :prior :posterior)]])]
+        (doseq [s [good rejected]]
+          (is (= {:saved s :patterns []} (store/decode "a.edn" (encode "a" s)))))
+        (doseq [bad (concat [[:not-done] [:not-done m nil] (list :not-done m)
+                             [:not-done (assoc m :extra 0)] [:not-done (assoc m :prior 0.5)]
+                             [:not-done (assoc m :posterior 1M)] [:not-done (assoc m :assumptions '())]
+                             [:not-done (assoc m :assumptions [:A1])]]
+                            (for [key (keys m)] [:not-done (dissoc m key)])
+                            (for [key [:row :statement :worker :reason :receipt]]
+                              [:not-done (assoc m key 1)]))]
+          (let [s (state bad)]
+            (is (= {:file "a.edn" :refusal :not-done} (store/decode "a.edn" (envelope s))))
+            (is (= (refused :not-done s) (store/write! dir {} (work s))))))))))

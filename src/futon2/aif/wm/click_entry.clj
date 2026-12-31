@@ -193,7 +193,26 @@
                    :let [seat (if (= role :author) :work role)]]
                [role (get-in record [seat :cost :unknown])]))))
 
-(defn- outcome [answer limits]
+(defn- repeated-receipt?
+  "Provisional, outside Lean. Replaying a worker's report would lower the
+   belief twice. A rejected report also uses up the receipt."
+  [saved receipt]
+  (some (fn [entry]
+          (let [report (if (= :rejected (first entry)) (nth entry 3 nil) entry)]
+            (and (vector? report) (= :not-done (first report))
+                 (= receipt (get-in report [1 :receipt])))))
+        (:trail saved)))
+
+(defn- report-outcome [saved answer]
+  (let [verdict (seats/not-done-verdict answer)
+        refusal (or (:refusal verdict)
+                    (when (repeated-receipt? saved (get-in verdict [1 :receipt]))
+                      :repeated-receipt))]
+    (if refusal
+      {:kind :no-verdict :outside-lean true :refusal refusal}
+      {:verdict verdict})))
+
+(defn- outcome [answer limits before]
   (let [{:keys [kind refusal record observation]} answer
         exchange (:work record)
         work (when-let [artifact (:artifact exchange)]
@@ -201,7 +220,7 @@
     (cond
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal} work)
       (:answer answer) {:verdict (:answer answer)}
-      (= :not-done kind) {:verdict :nothing}
+      (= :not-done kind) (report-outcome before answer)
       observation
       (if-let [fill (seats/fill-verdict answer (get-in limits [:low :value]) (get-in limits [:medium :value]))]
         {:verdict fill}
@@ -296,7 +315,7 @@
           answer (cond-> response
                    (:file response) (assoc :pattern-file (str (io/file root (get-in response [:file :path])))))
           ids (job-ids (:record answer))
-          result (outcome answer limits)]
+          result (outcome answer limits (:before decision))]
       (vreset! phase :exchanges)
       (write-edn! path "seats.edn" answer)
       (assoc (if-let [verdict (:verdict result)]
