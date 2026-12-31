@@ -276,7 +276,8 @@
       (is (encloses? (:mass (plans (add3 i))) 0.41764182969452)))))
 
 ;; SituatedMissionTrial.Example.view and saved. Q is supplied explicitly.
-(def view {:text fixture/text :catalogue (:catalogue forecast-input)})
+(def view {:text fixture/text :text-hash (:content-sha256 fixture/reading)
+           :library [] :catalogue (:catalogue forecast-input)})
 (def saved {:mission fixture/two :trail []})
 (def prediction (partial choice/example-forecast (zipmap [0 1] (:catalogue view)) {0 1/4 1 1/4}))
 
@@ -335,7 +336,7 @@
 (deftest partial-start
   ;; Example.partialStart, startsAt, firstReading and turnZero.
   (let [partial (assoc-in saved [:mission :stated] #{1})
-        one {:text fixture/text :catalogue [fixture/alt]}
+        one (assoc view :catalogue [fixture/alt])
         model (choice/mission-model one partial unchanged 3)
         result (choice/choose-mission one partial 3)]
     (is (= #{0 1} (choice/wanted partial)))
@@ -361,7 +362,7 @@
                                :want-of {"initial" #{0} "other" #{1} "aside" #{2}})
                :trail []}
         q (fn [_ _] {#{1} 1})
-        model (choice/mission-model {:text "" :catalogue []} state q 2)
+        model (choice/mission-model (assoc view :text "" :catalogue []) state q 2)
         positive (keep-indexed (fn [i p] (when (pos? p) i)) (:D model))]
     (is (= #{0 1} (choice/wanted state)))
     (is (= #{0} (first (get-in (choice/initial state) [0 :snapshot]))))
@@ -381,7 +382,7 @@
                   (assoc-in [:mission :want-of "typed"] #{3}))
         entries [fixture/pattern (assoc-in fixture/second-pattern [:square :then] #{0 1})
                  (assoc fixture/alt :row-id "typed")]
-        model (choice/mission-model {:text fixture/text :catalogue entries} state unchanged 3)
+        model (choice/mission-model (assoc view :catalogue entries) state unchanged 3)
         allowed (supported model)]
     (is (= 64 (count (:plans model))))
     (is (= #{hand3 (add3 0) (add3 1)
@@ -401,9 +402,9 @@
 (deftest only-hand-over
   ;; handOnly, emptyCatalogue, noOpenRow and firstReading. A rejected
   ;; click is not a typing judgment. The refusal remains the latest one.
-  (let [one {:text fixture/text :catalogue [fixture/pattern]}
-        rejected [:rejected [:type-hole "initial"] (fixture/verdict :adequate)]]
-    (doseq [[v s] [[{:text "" :catalogue []} saved]
+  (let [one (assoc view :catalogue [fixture/pattern])
+        rejected [:rejected [:fit-row "initial"] :wrong-action :nothing]]
+    (doseq [[v s] [[(assoc view :text "" :catalogue []) saved]
                    [one (assoc saved :trail [[:typing fixture/refused] rejected])]
                    [one {:mission (assoc fixture/typed-two :stated #{1}) :trail []}]
                    [one (assoc-in saved [:mission :stated] #{0 1})]]]
@@ -425,12 +426,12 @@
          (choice/choose-mission (update-in view [:catalogue 0] dissoc :pattern)
                                 saved 3)))
   ;; EndPrediction is a law on the mission's facts for every build and start.
-  (let [one {:text fixture/text :catalogue [fixture/pattern]}]
+  (let [one (assoc view :catalogue [fixture/pattern])]
     (doseq [q [(fn [_ _] {#{:elsewhere} 1}) (fn [_ start] {start 1/2})
                (fn [_ start] {start 2 #{0 1} -1}) (constantly nil) (constantly {}) :no-law]]
       (is (= [:model :invalid-q] (:refusal (choice/mission-model one saved q 3)))))))
 
-(def one-fit {:text fixture/text :catalogue [fixture/alt]})
+(def one-fit (assoc view :catalogue [fixture/alt]))
 (def handed (observation/step [:hand-over] observation/partial-start))
 (defn mixed [b]
   (let [typed (-> fixture/other
@@ -444,15 +445,15 @@
   ;; SituatedHandOver.offered, excluded and Example.offeredRow.
   (let [s (mixed 9/10)
         row (get-in s [:mission :rows 1])]
-    (is (= #{"other"} (choice/attempts s)))
-    (is (= #{"other"} (choice/attempts (update-in s [:mission :rows] conj row))))
-    (is (= #{"other"} (choice/attempts (assoc-in s [:mission :rows 1 :needs] ["waiting"]))))
+    (is (= #{"other"} (choice/attempts view s)))
+    (is (= #{"other"} (choice/attempts view (update-in s [:mission :rows] conj row))))
+    (is (= #{"other"} (choice/attempts view (assoc-in s [:mission :rows 1 :needs] ["waiting"]))))
     (doseq [excluded [(assoc-in s [:mission :rows 1 :hole :typing :kind] :filled)
                       (assoc-in s [:mission :stated] #{1})
                       (assoc-in s [:mission :rows 1 :hole :resolver] {:kind :operator})
                       (assoc-in s [:mission :rows 1 :scope] :set-aside)
                       saved]]
-      (is (= #{} (choice/attempts excluded))))))
+      (is (= #{} (choice/attempts view excluded))))))
 
 (deftest belief-matters
   ;; rateBounds, different, beliefMatters and typed. The failed fill at
@@ -463,7 +464,7 @@
       (is (= p (choice/rate s "other")))
       (is (= {#{} (- 1 p) #{1} p} (choice/predict one-fit s handed #{})))))
   (let [failed (assoc-in (mixed 1/10) [:mission :rows 0 :scope] :set-aside)]
-    (is (= :stop (:selected (click/choose failed))))
+    (is (= :stop (:selected (click/choose view failed))))
     (is (= 9/50 (get (choice/predict one-fit failed handed #{}) #{1})))))
 
 (deftest products
@@ -517,7 +518,7 @@
         ;; Initial and square 0 both yield 2. At least one succeeds
         ;; with probability 1 - (1/2)(3/4) = 5/8.
         expected {#{} 27/400 #{1} 123/400 #{2} 45/400 #{1 2} 205/400}]
-    (is (= #{"initial" "other"} (choice/attempts s)))
+    (is (= #{"initial" "other"} (choice/attempts view s)))
     (is (= expected (choice/predict one-fit s p #{})
            (choice/predict one-fit reversed p #{})))))
 

@@ -12,41 +12,69 @@
 (defn- action-text [action]
   (let [[kind id] (when (vector? action) action)]
     (case kind
-      :type-hole (str "say what would fill the hole \"" id "\"")
+      :fit-row (str "find patterns that fit the hole \"" id "\"")
+      :type-hole (str "judge the statement for the hole \"" id "\" from pattern " (first (nth action 2)))
+      :write-pattern (str "write a pattern for the hole \"" id "\"")
       :attempt-fill (str "do the work for the hole \"" id "\"")
       (case action
         :stop "stop, and hand the mission back to the operator"
         :done "nothing, the mission is delivered"
         (pr-str action)))))
 
-(defn- result-text
-  "Read the trail entry the move appended, not the seats' own words. A
-   rejected entry says why only where the verdict itself says it."
-  [{:keys [action after]}]
-  (let [[tag value verdict _ posterior] (peek (:trail after))
-        typing? (= :type-hole (first action))]
-    (case tag
-      :typing (str "Pattern " (first (get-in value [:observation :pattern])) " was judged to fit. The statement was judged "
-                   (if (= :adequate (get-in value [:observation :verdict]))
-                     "adequate, and is now the hole's statement."
-                     "inadequate, so the hole still has no accepted statement."))
-      :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
-                                          "to match the statement, and the hole is filled."
-                                          "not to match the statement, so the hole is still unfilled.")
-                 " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior ".")
-      :rejected (cond
-                  (and (= :nothing verdict) typing?) "The fitter found no pattern that fits. Nothing was accepted."
-                  (= :nothing verdict) "The worker reported that the work was not done. Nothing was accepted."
-                  (= :does-not (get-in verdict [1 :fit :verdict]))
-                  (str "Pattern " (first (get-in verdict [1 :fit :pattern])) " was judged not to fit. Nothing was accepted.")
-                  :else "The answer did not meet the conditions for being accepted.")
-      "No result is recorded.")))
+(def ^:private reasons
+  {:wrong-action "the answer was for a different action"
+   :outside-library "the pattern and its hash were not in the library"
+   :no-usable-pattern "no usable pattern was supplied"
+   :wrong-row "the answer concerned a different hole"
+   :invalid-fill "the work observation was invalid"
+   :refused-before "this pattern had already been answered for this text and hole"
+   :invalid-reading "the answer did not match the reading or lacked the required details"
+   :no-fit-in-hand "there was no matching accepted fit in hand"
+   :empty-fit "the list of fits was empty"})
 
-(defn- move-text [n {:keys [record artifact saved?]}]
-  (str "Move " n ": " (action-text (:action record)) ".\n" (result-text record)
-       (when artifact
-         (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) "."))
-       (when-not saved? "\nThis result is not recorded as saved.")))
+(defn- entry-text [[tag value verdict answer posterior]]
+  (case tag
+    :fitted (str "Pattern " (first (:pattern value))
+                 (case verdict
+                   :fits " was judged to fit."
+                   :does-not " was judged not to fit."
+                   :could-not-say " — the judge could not say whether it fits."
+                   (str " received " (pr-str verdict) ".")))
+    :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
+    :typing (str "The statement was judged "
+                 (if (= :adequate (get-in value [:observation :verdict]))
+                   "adequate, and is now the hole's statement."
+                   "inadequate, so the hole still has no accepted statement."))
+    :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
+                                        "to match the statement, and the hole is filled."
+                                        "not to match the statement, so the hole is still unfilled.")
+               " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior ".")
+    :rejected (let [pattern (when (vector? answer) (get-in answer [1 :pattern 0]))]
+                (str (when (and (= :attempt-fill (first value)) (= :nothing answer))
+                       "The worker reported that the work was not done. ")
+                     (when pattern (str "Pattern " pattern ". "))
+                     "The click refused the answer because "
+                     (get reasons verdict (pr-str verdict)) "."))
+    "No result is recorded."))
+
+(defn- tie-text [{:keys [tied selected]}]
+  (when (seq tied)
+    (let [label (fn [action]
+                  (if (and (vector? action) (= :type-hole (first action)))
+                    (first (nth action 2))
+                    (action-text action)))]
+      (str "The next choice was a tie between "
+           (str/join ", " (cons (label selected) (sort (map label (disj tied selected)))))
+           ". The first in order was taken: " (label selected) "."))))
+
+(defn- move-text [n {:keys [record artifact saved? next-choice]}]
+  (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
+    (str "Move " n ": " (action-text (:action record)) ".\n"
+         (str/join "\n" (map entry-text entries))
+         (when-let [tie (tie-text next-choice)] (str "\n" tie))
+         (when artifact
+           (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) "."))
+         (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- ending-text
   "One sentence per ending. Endings outside the Lean's three say so.
@@ -68,7 +96,8 @@
       :no-verdict (str "No usable answer came back: " (pr-str refusal) "."
                        (when commit (str " The work is kept: commit " commit ".")) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside)
-      :not-built (str "The mission needs a step that is not built yet: " (pr-str reason) "." outside)
+      :not-built (str "The mission needs a step that is not built yet: "
+                      (if (= :write-pattern reason) (action-text action) (pr-str reason)) "." outside)
       :exception (str "The click failed at the step " (pr-str step) ": " class
                       (when message (str ", " message)) "." outside)
       (str "The click ended without a result: " (pr-str (or why reason kind)) "." outside))))
@@ -108,6 +137,7 @@
                   (if-let [record (read-edn (io/file path "record.edn"))]
                     (recur (inc n)
                            (conj found {:record record
+                                        :next-choice (:decision (read-edn (io/file path "next.edn")))
                                         :saved? (= :written (:status (read-edn (io/file path "write.edn"))))
                                         :artifact (get-in (read-edn (io/file path "seats.edn"))
                                                           [:record :judge :request :artifact])}))

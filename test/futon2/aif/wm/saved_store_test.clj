@@ -34,7 +34,7 @@
 (defn- names-in [^Path dir]
   (set (map str (.list (.toFile dir)))))
 
-(deftest two-clicks-resume-from-disk
+(deftest three-clicks-resume-from-disk
   (with-directory
     (fn [dir]
       (let [peer (assoc-in example/fresh [:mission :entry :id] "b")
@@ -43,15 +43,15 @@
         (let [original (bytes-of path)
               first-read (:saved (store/read-store dir))]
           (is (= example/fresh (:saved (lifecycle/resume example/x (get first-read "a")))))
-          (loop [memory {"b" peer} verdicts [example/v1 example/v2]]
+          (loop [memory {"b" peer} verdicts [example/fit-reply example/v1 example/v2]]
             (when-let [verdict (first verdicts)]
               (let [disk (:saved (store/read-store dir))
-                    expected (whole/click (assoc example/input :saved memory) verdict)
-                    actual (whole/click (assoc example/input :saved disk) verdict)]
+                    expected (whole/click (assoc example/input :saved memory) (constantly verdict) 1)
+                    actual (whole/click (assoc example/input :saved disk) (constantly verdict) 1)]
                 (is (= memory disk))
                 (is (= (:record expected) (:record actual)))
                 (is (= (:store expected) (:store actual)))
-                (is (= {:status :written :file "a.edn"} (store/write! dir disk actual)))
+                (is (= {:status :written :file "a.edn"} (store/write! dir disk (work (get-in actual [:record :trace :last])))))
                 (is (= original (bytes-of path)))
                 (let [read-back (:saved (store/read-store dir))]
                   (is (= (:store expected) read-back))
@@ -70,7 +70,7 @@
         (assoc-in [:mission :rows] [(assoc row :needs nil)
                                     (assoc-in row [:hole :id] "other")])
         (assoc-in [:mission :want-of] {"initial" #{"claim"} "other" #{"a" "b"}})
-        (assoc-in [:trail 0 1 :observation :pattern] ["pattern" "hash"])
+        (assoc-in [:trail 1 1 :observation :pattern] ["pattern" "hash"])
         (update :trail conj
                 [:rejected [:unknown-action "other"] [:typing {:text "象" :pattern pattern}]]
                 [:unknown-entry {:extra '(a b) :index {[1 2] #{3/7}}}]))))
@@ -93,13 +93,13 @@
           (is (every? set? (vals (get-in saved [:mission :want-of]))))
           (is (vector? trail))
           (is (every? vector? trail))
-          (is (vector? (get-in trail [0 1 :observation :pattern])))
-          (is (ratio? (get-in trail [1 3])))
-          (is (= :unknown-action (get-in trail [2 1 0])))
+          (is (vector? (get-in trail [1 1 :observation :pattern])))
+          (is (ratio? (get-in trail [2 3])))
+          (is (= :unknown-action (get-in trail [3 1 0])))
           (is (= :unknown-entry (first (last trail))))
-          (is (list? (get-in trail [3 1 :extra])))
-          (is (vector? (first (keys (get-in trail [3 1 :index])))))
-          (is (ratio? (first (get-in trail [3 1 :index [1 2]]))))
+          (is (list? (get-in trail [4 1 :extra])))
+          (is (vector? (first (keys (get-in trail [4 1 :index])))))
+          (is (ratio? (first (get-in trail [4 1 :index [1 2]]))))
           (is (= (last trail) (first (rseq trail)))))))))
 
 (deftest repeated-row-ids-are-refused

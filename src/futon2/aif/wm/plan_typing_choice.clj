@@ -152,10 +152,10 @@
 
 (defn attempts
   "SituatedHandOver.attempts and offered. Count each offered fill id once."
-  [saved]
+  [view saved]
   (into #{} (keep (fn [action] (when (and (vector? action) (= :attempt-fill (first action)))
                                 (second action))))
-        (click/actions saved)))
+        (click/actions view saved)))
 
 (defn rate
   "SituatedHandOver.rate and bound. Use the click's default for an absent
@@ -177,7 +177,7 @@
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
   [view saved partial]
   (into {}
-        (concat (for [id (attempts saved)]
+        (concat (for [id (attempts view saved)]
                   [[:row id] {:rate (rate saved id)
                               :goal (get-in saved [:mission :want-of id] #{})}])
                 (for [index (:squares partial)]
