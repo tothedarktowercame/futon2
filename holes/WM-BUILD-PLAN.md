@@ -846,6 +846,26 @@ verdict on the split is evidence, and after it the derived belief in the parent 
 higher than before. A split that does not raise it is not accepted; the plan then
 attempts, or returns. A part may be given to the operator; that is the return action
 for that part, with its own cost, and many returns at once cost more.
+**Where the split rule comes from (Joe, 2026-12-31).** "where we have the most
+experience with this working very well is in the APM workflow in the most recent set of
+problems [where] Claude agents were creating blueprints so this is basically taking the
+blueprint pattern from APM [and] formal theorem proving in general and applying it ...
+splits should increase confidence that it's doable if in fact we think it is doable and
+the splits are not arbitrary the splits are splits into lemmas which have a structure".
+The blueprint practice is already written as patterns in `futon3/library/efficiency/`
+(found 2026-12-31): `review-the-decomposition-before-dispatch` (the decomposition is
+judged once, before any part is worked, by someone other than its author),
+`the-assembly-does-not-move` (the statement the parts assemble into stays fixed while
+they are worked), `give-the-dependent-piece-its-hypothesis` (a part that needs another
+part's result takes it as a stated hypothesis), `split-by-shared-dependency`,
+`split-the-partial-not-retry-it`, `a-false-leaf-goes-back-to-the-statement`.
+*What that adds to the split in the Lean (mine):* a split is not only a list of parts.
+It carries the assembly: the statement that the parts together give the parent's
+statement. The judge's verdict is on that assembly and on each part's statement, and
+that verdict is the evidence that raises (or does not raise) feasibility. The assembly
+is fixed while the parts are worked; a part found false sends the split back to the
+plan (S5). Since every typing has a pattern (S2) and a split is a typing step, a split
+is made by fitting one of these patterns.
 *Finishing, to be shown, not yet shown:* a split uses seats, so it has a cost; belief
 cannot exceed one; so G can prefer a split only while its expected rise is worth more
 than its cost, and the rises along one branch add up to less than one. That would bound
