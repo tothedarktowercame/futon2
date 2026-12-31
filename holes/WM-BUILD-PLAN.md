@@ -420,6 +420,33 @@ Codex seats other than the three the build uses, two at a time.
   (`AIF/RationalCheck*.lean`), an estimated three to five feature packets away.
 - It also reports every `require` from the closed set that reaches outside it.
 
+## 4f. To do, from the paper walk-through (Joe, 2026-12-31, about 14:56 UTC)
+
+Joe went through the paper outline part by part (`p4ng/plop-2026-budget.md`, "Revised
+outline, 2026-12-31"). Where a part touched something not built, or part built, he said:
+"these are not limits these are your shortcomings now in terms of delivering on the design
+... these are not limits these are a list of things to do". This is that list. Each line
+is work, with where it stands; none is to be written up as a limitation.
+
+| # | To do | Stands at | Whose |
+|---|---|---|---|
+| T1 | The preferences make the machine finish: high cost worse than low and a failed attempt worse than not trying; each wanted fact held counts; completing the goal outweighs what one reading can tell | Calculation 6d running. The three orderings are adopted as provisional (mine, 14:56 UTC) so the Lean units follow 6d without waiting; Joe changes them if he disagrees | claude-67, then claude-77's queue |
+| T2 | Layer 1: feasibility as a belief; a skim as an action that finds out; Giraffe's priority inside G, not only sorting | Read-only pass D-L1-8 running (queue entry 15) | claude-67, claude-77 |
+| T3 | Ties at layer 1 are removed by more detail on the cascade, not by a draw (queue entry 7, held) | Follows T2: the skim is the added detail | claude-67 |
+| T4 | The click chooses by the plan (queue entry 13) | First unit running; five rulings given | claude-77 |
+| T5 | Splits: second reading per part (5a3), structure among parts (5b), split as a plan action (5c), the search and its fuel (5d) | 5a, 5e written; 5a3 next | claude-77, split line |
+| T6 | After a failed fill: diagnosis, rebuttal, no identical retry (queue entry 6) | Ruled; four units queued | claude-77 |
+| T7 | No eligible pattern: the click writes one (6c). Naming a benefit as its own act (entry 14) | 6c back for review; 14 queued | claude-77 |
+| T8 | Learning: every parameter that can be learned is learned; structure learning reachable from a click | Read-only pass D-LEARN-1 running (queue entry 16); units after it | claude-67, claude-77 |
+| T9 | The return to the operator carries "not feasible" as a stated reason beside "unclear" | In D-L1-8's scope | claude-67 |
+| T10 | Backlog tickets are admitted to the field beside missions | Not started; where tickets are kept not yet looked at | claude-67 to scope |
+| T11 | Slow motion (A14) and the morning briefing (A15) | A14 not started; A15 added today | claude-79 |
+| T12 | An evaluation protocol for the system as a whole: what is measured, over how many clicks, against what | Not started; proposal from Joe's recorded words after the rough cut of paper part 10 | claude-67 |
+| T13 | The entry on main (A11) and the first live click | A11 waits for the first move, the seats and 6c; a live click needs Joe's word | claude-79; Joe |
+| T14 | The variables diagram brought up to date for print (three uses of one rule, layer 1 by cascades, benefits, typing) | Seven changes listed in `p4ng/walkthrough/S2-the-variables-on-the-diagram.md` | claude-67 to dispatch |
+| T15 | Illustration for the paper: a selection that is not the top-ranked mission, with its reason; the selection under different preferences | Needs T2 and a running layer 1; the second half needs Joe's word before any run | claude-67 |
+| T16 | Each click run inside a harness as an experiment (DiagramProver); a study of the patterns as they show up in interactive sessions | Joe: once the system is working | later |
+
 ## 5. Everything still to do, in order
 
 This is the whole list. Anything agreed but not yet in the Lean or the build is on it;
