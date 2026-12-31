@@ -406,6 +406,34 @@ through that". Nothing in this section is deferred to after the working click.
 7. **A question to Joe is not a refusal.** The hole waits for the answer, other holes
    of the mission and other missions go on.
 
+### What layers 2 and 3 specified before today, and how it relates (2026-12-31)
+
+Joe: "you told me that layers two and three were done ... what was the specification
+that was built in layers two and three?" Read from the Lean (D-L1-6 report and file
+headers), not from memory:
+
+- **Layer 2 as specified:** given a mission that already has a table of holes, the
+  facts held, and what each hole would add, it builds a plan as a cascade of pattern
+  squares by a trial, and hands the plan down.
+- **Layer 3 as specified:** given those holes and the squares fitted to them, it
+  chooses one hole to work or a return, by G, sends it to a worker, has it judged,
+  updates the belief and writes the fill back. Typing a hole is one of its actions,
+  and a hole's history may hold several typings.
+- **What was never specified:** where the table of holes comes from, a mission's
+  start, splitting, a partial fill, the rule that ends the search. Every one of these
+  was an input "supplied" to the statements. So the two layers were complete as
+  trials and ran only on two hand-made missions.
+- **Today's units** (`LifecycleStart`, `LifecycleFirstStep`, `LifecycleClick`) start a
+  fresh mission with one hole and work it. They do not use layer 2's pattern cascade
+  at all (`no_fit`: no square fits a fresh mission). So there are now three partial
+  statements: the old two layers, today's one-hole click, and the seven sentences
+  above. They have to become one.
+- **How they become one (mine, for Joe to confirm):** the tree of holes is the
+  mission's cascade. Layer 2's step is to grow it: apply a pattern to a hole to type
+  it or split it. Layer 3's step is to fill a hole. The seven sentences are then
+  restated with "type" and "split" as layer 2's pattern steps and "fill" as layer 3's
+  action, and the existing Lean for both layers is used, joined by the start.
+
 ## 5b. Closing a mission (Joe, 2026-12-31)
 
 - The machine can close a mission **on technical grounds**: the mission's benefit is a
