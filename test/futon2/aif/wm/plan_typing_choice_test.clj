@@ -119,7 +119,12 @@
     (doseq [edited [(update-in record [:step 0 :G 1] inc)
                     (assoc-in record [:step 0 :C 0 0] 1)]]
       (is (not= :valid (:run (engine/check-record edited))))
-      (is (false? (choice/check single (assoc result :record edited)))))))
+      (is (false? (choice/check single (assoc result :record edited)))))
+    ;; Malformed stored records differ from the recomputed one, so check
+    ;; refuses them before the engine's checker reads their fields.
+    (doseq [malformed [nil {} {:delta 0 :delta-l 0} {:delta 0 :delta-l 0 :stop 0 :step []}
+                       (dissoc record :stop)]]
+      (is (false? (choice/check single (assoc result :record malformed)))))))
 
 ;; Forecast.whole, cat, hand and add. The other row still owes #{1}.
 (def forecast-input
