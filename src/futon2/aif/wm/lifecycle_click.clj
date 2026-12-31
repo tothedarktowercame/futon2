@@ -480,13 +480,14 @@
 (defn next
   "LifecycleClick.next and proposed. Prepend the usable keys of a chosen
    write to the view, without saving that view or assuming a positive fit."
-  [view saved verdict]
-  (let [action (:selected (choose view saved))]
-    (if (and (vector? action) (= :write-pattern (first action))
-             (verdict? verdict) (vector? verdict) (= :supply (first verdict)))
-      (let [patterns (additions view saved (second action) (second verdict))]
-        (update-in view [:library] #(into (mapv :pattern patterns) %)))
-      view)))
+  ([view saved verdict]
+   (next view saved (:selected (choose view saved)) verdict))
+  ([view saved action verdict]
+   (if (and (vector? action) (= :write-pattern (first action))
+            (verdict? verdict) (vector? verdict) (= :supply (first verdict)))
+     (let [patterns (additions view saved (second action) (second verdict))]
+       (update-in view [:library] #(into (mapv :pattern patterns) %)))
+     view)))
 
 (defn click
   "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision sees the view and Saved before the answer."
