@@ -1,0 +1,142 @@
+(ns futon2.aif.wm.click-run
+  "The run and its briefing are outside Lean. The final field reading uses
+   WholeClick's inputs and SelectionFeasibility's saved results."
+  (:refer-clojure :exclude [run!])
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
+            [futon2.aif.wm.click-briefing :as brief]
+            [futon2.aif.wm.click-entry :as entry]
+            [futon2.aif.wm.mission-run-record :as selection]
+            [futon2.aif.wm.seat-jobs :as jobs]
+            [futon2.aif.wm.whole-click :as whole])
+  (:import [java.nio.file Files]
+           [java.nio.file.attribute FileAttribute]
+           [java.time Instant]))
+
+(defn field-choice
+  "Read the field for the briefing alone. Use the caller's current saves.
+   No draw, plan or seat. The result is for the page, never the run file."
+  [paths saved]
+  (try
+    (let [input (whole/read-input! paths saved)
+          run (selection/run (assoc (:raw (whole/ready input)) :draw nil))]
+      (cond-> {:run run :target (selection/selected run)}
+        (:refusal run) (assoc :message (if (vector? (:refusal run))
+                                         (str/join " " (or (seq (rest (:refusal run))) (:refusal run)))
+                                         (str (:refusal run))))))
+    (catch Exception e
+      {:refusal :field-read :message (ex-message e)})))
+
+(defn merge-status
+  "Check only delivered work, once per repository and commit. A failed
+   check overrides the earlier status with an explicit unknown."
+  [clicks]
+  (let [artifacts (->> clicks
+                       (remove :old?)
+                       (mapcat (comp :work brief/changes))
+                       (map #(select-keys % [:repo :commit]))
+                       distinct)]
+    (into {}
+          (for [{:keys [repo commit] :as work} artifacts]
+            [[repo commit]
+             (case (:merged (jobs/read-commit work))
+               true :merged
+               false :not-merged
+               :unknown)]))))
+
+(defn- run-file [root start]
+  (io/file root "runs" start "run.edn"))
+
+(defn- checkpoint! [root {:keys [start] :as run}]
+  (let [text (binding [*print-length* nil *print-level* nil *print-readably* true
+                       *print-namespace-maps* false *print-meta* false *print-dup* false]
+               (pr-str run))]
+    (entry/replace-text! (run-file root start) text)
+    run))
+
+(defn- begin! [root count]
+  (let [start (str (Instant/now))
+        dir (.getParentFile (run-file root start))
+        attrs (make-array FileAttribute 0)]
+    (Files/createDirectories (.toPath (.getParentFile dir)) attrs)
+    (Files/createDirectory (.toPath dir) attrs)
+    (checkpoint! root {:start start :count count :clicks []})))
+
+(defn- finish [run reason]
+  (assoc run :end (str (Instant/now)) :reason reason))
+
+(defn- click-once! [{:keys [root on-start] :as options} run]
+  (let [started (volatile! run)
+        start! (fn [directory]
+                 (let [click {:directory directory :start (.getName (io/file directory))}]
+                   (vreset! started (checkpoint! root (update run :clicks conj click)))
+                   (when on-start (on-start directory))))
+        complete (fn [ending]
+                   (let [i (dec (count (:clicks @started)))]
+                     (if (neg? i)
+                       @started
+                       (update-in @started [:clicks i] merge
+                                  (assoc ending :end (str (Instant/now)))))))]
+    (try
+      (complete (select-keys (entry/click! (assoc options :on-start start!)) [:kind]))
+      (catch Throwable e
+        (let [failure {:kind :exception :class (.getName (class e)) :message (ex-message e)}
+              stopped (-> (complete failure) (merge failure) (finish :exception))]
+          (if (instance? Error e)
+            (do (try (checkpoint! root stopped)
+                     (catch Throwable secondary (.addSuppressed e secondary)))
+                (throw e))
+            stopped))))))
+
+(defn- drive! [{:keys [root] limit :count :as options}]
+  (loop [run (begin! root limit)
+         before (entry/read-saves root)]
+    (let [next (checkpoint! root (click-once! options run))]
+      (if (:end next)
+        next
+        (let [after (entry/read-saves root)
+              reason (cond
+                       (:refusal after) :unreadable-saves
+                       (= (select-keys before [:saved :patterns])
+                          (select-keys after [:saved :patterns])) :no-save
+                       (= limit (count (:clicks next))) :count)]
+          (if reason
+            (checkpoint! root (finish next reason))
+            (recur next after)))))))
+
+(defn- write-briefing! [root run options]
+  (let [input (brief/read-clicks (mapv :directory (:clicks run)))
+        saves (entry/read-saves root)
+        field (if (:refusal saves)
+                {:message (str "Could not read the saves in " (io/file root "saved"))}
+                (field-choice (:paths options) (:saved saves)))
+        text (brief/page (assoc input :run run :field field
+                                :merge-status (merge-status (:clicks input))))
+        file (io/file root "briefings" (str (:start run) ".md"))]
+    (Files/createDirectories (.toPath (.getParentFile file)) (make-array FileAttribute 0))
+    (entry/replace-text! file text)
+    {:run run :path (str file) :text text}))
+
+(defn run!
+  "Run up to :count clicks in sequence, then write one briefing. The run
+   and page are outside Lean. Stop when the saves do not change because
+   the next click would read the same saves and choose the same mission
+   again. Return the run record, briefing path and text."
+  [{:keys [root] limit :count :as options}]
+  (or (entry/argument-refusal options)
+      (cond
+        (nil? limit) {:kind :refused :refusal :missing-argument :key :count}
+        (not (and (integer? limit) (pos? limit))) {:kind :refused :refusal :invalid-count}
+        :else (write-briefing! root (drive! options) options))))
+
+(defn briefing!
+  "Make the page again from this run's own checkpoint, even if the process
+   died. Outside Lean. No clicks are started and the checkpoint is untouched."
+  [root start options]
+  (let [start (str start)
+        _ (Instant/parse start)
+        run (edn/read-string (slurp (run-file root start) :encoding "UTF-8"))]
+    (when-not (= start (:start run))
+      (throw (ex-info "Run start does not match the directory" {:start start})))
+    (write-briefing! root run options)))
