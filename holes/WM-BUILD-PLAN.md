@@ -397,7 +397,7 @@ shown working on an example (rule in section 3).
 | A7 | The 11 open missions with no benefit named can be chosen; first step names the benefit | 4a | Layer 1 Lean done and verified (`WholeClickUnnamed`, `ec57726bfb`): named and unnamed missions score the same at the prior, so the order comes from the habit: while any mission with a named benefit scores below stopping, no unnamed mission is chosen. Open: a benefit named in the first step does not yet reach layer 1 at the next click | They score below every mission with a named benefit |
 | A8 | Where saved states are kept on disk | 2 | Not started | One file per mission under `~/storage/wm/saved/`, provisional; Hazel form when A-stage runs |
 | A9 | Seats that propose and judge on a live click | 2 | Not started | Two Codex seats that did not work on the old plan, judge never the proposer; provisional |
-| A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Not started | Server makes it before the field is read |
+| A10 | The random draw for ties, made at the moment of the click | layer 1 Lean | Reader merged (packet 22, `46700b867`): one draw made before the field is read, kept in the record even when unused. Not yet called by any click; a failed field read loses the draw (it is in memory until the record is written) | The click built from the one statement calls this reader; the draw is written before the read |
 | A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
 | A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean done and verified (`WholeClickTotal`, `46595732a4`): three of the five are proved impossible outright; the other two cannot occur when the text and the field are one reading of the files and each saved state is stored under its own mission. The click then returns one of two records: no mission, or work. Clojure not started | Names in the store with no file are not missions |
 | A14 | Slow motion: a click can be run one step at a time, and at each step the machine says which layer and which part of the active inference it is in (belief, observation, preference, policies, G, choice, update), with the values | Joe 12-31, below | Not started | Each step is a record the build already writes; the slow-motion view prints them in order and waits |
@@ -672,8 +672,11 @@ alternatives of equal mass (`SelectionDecision`). The Lean gives no preference t
 mission whose saved state shows work begun. Ties occur on the live field: once today's
 winner is delivered, `M-essays-edit-cycle` and `M-prior-mathematics` tie, so the next
 click can pick the other while the first is typed and not filled. Is a started mission
-continued, or is each click a fresh choice? (Not yet checked: whether one step of work
-already separates the two scores.)
+continued, or is each click a fresh choice? Checked (packet 20 record, claude-77):
+one step of work does not separate them. Layer 1 takes only `delivered` from a saved
+state, so a typed mission scores exactly as an untouched one; after
+`M-essays-edit-cycle` was typed the two were still tied at G 1.2525 and a second draw
+was needed. While a tie lasts, every click draws again.
 
 Later, not blocking: the grounds for closing a mission whose benefit is not a
 technical capability (D2), and the paper's own words.
