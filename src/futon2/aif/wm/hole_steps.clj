@@ -57,13 +57,20 @@
            "The opening observation is not in the record.")]
         nil))
 
-(defn- belief-step [{:keys [D belief]}]
+(defn- belief-step [actions {:keys [D belief]}]
   (step :belief "What the trial believes now" "StepRecord.belief"
         {:D D :belief belief}
         (cond
           (empty? belief) ["The belief after the observation is not in the record."]
           (and D (every? #(= D %) belief)) ["The observation left the starting belief unchanged for every move."]
-          :else (mapcat belief-lines belief))
+          (apply = belief) (belief-lines (first belief))
+          ;; The entries follow the listed moves. Name the move each is for.
+          :else (mapcat (fn [i distribution]
+                          (cons (if-let [action (:action (get actions i))]
+                                  (str "If the move is to " (plan/action-text action) ".")
+                                  "The move this belief is for is not in the record.")
+                                (belief-lines distribution)))
+                        (range) belief))
         nil))
 
 (defn- outcome-text [[result cost]]
@@ -188,7 +195,7 @@
         parts (when (or reading (not failed?))
                 [(start-step decision reading)
                  (observation-step reading)
-                 (belief-step reading)
+                 (belief-step actions reading)
                  (preference-step provisional reading)
                  (policies-step actions reading)
                  (score-step actions reading)])]

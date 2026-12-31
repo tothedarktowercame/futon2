@@ -156,3 +156,14 @@
     (is (= [:belief :observation :belief :preference :policies :g :choice]
            (mapv :part (steps/steps partial))))
     (is (str/includes? (:text (last (steps/steps partial))) "The calculation failed."))))
+
+(deftest differing-beliefs-name-their-move
+  (let [result (decide ex/typed)
+        path [:decision :hole :trial :step 0 :belief]
+        flipped (vec (reverse (get-in result (conj path 1))))
+        lines (str/split-lines (:text (nth (steps/steps (assoc-in result (conj path 1) flipped)) 2)))
+        [work stop] (split-with #(not= "If the move is to stop." %) lines)]
+    (is (= "If the move is to do the work for “initial”." (first work)))
+    (is (= "If the move is to stop." (first stop)))
+    (is (some #(str/includes? % "has not been tried") work))
+    (is (some #(str/includes? % "has been tried") stop))))
