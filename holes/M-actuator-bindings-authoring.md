@@ -2,7 +2,7 @@
 
 > **Closed 2026-11-08 (already done).** zai-10 authored the spec-derived autoclock-in bindings in `src/futon2/aif/actuator_a3.clj` (s1, s2, s6 bound; s3-s5 left unbound as abstract; s6 endpoint `ReconstitutableLineage` in `reviewed-endpoint-bindings`) and the grounding note `holes/bindings-autoclock-in-grounding.md`. Evidence: futon2 `9a0a2a2a8`; `actuator_a3.clj:34-43` and `:71-82`; clj-kondo 0/0 and check-parens OK on the current file, 2026-11-08. Checked by f2 in the closure pass (claude-6, FIX/WONTFIX sheet).
 
-**Status:** DONE — closed 2026-11-08, see the closure note.
+**Status:** CLOSED — DONE — closed 2026-11-08, see the closure note.
 
 ## Acceptance checklist (2026-09-30)
 

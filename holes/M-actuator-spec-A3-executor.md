@@ -2,7 +2,7 @@
 
 > **Closed 2026-11-08 (already done).** The content-free executor is `extract-build-package` / `run-a3!` in `src/futon2/aif/actuator_a3.clj`, one path over all four `a3-corpus-ids`, with typed `:spec-too-weak` and `:instruction-inadequate` misses and a dry-run branch that returns before any dispatch; the witness gate and a dry-run determinism test are in `test/futon2/aif/actuator_a3_test.clj`. Evidence: futon2 `7c7851889`, `8516ca2ca`; `actuator_a3.clj:209-221`, `:859-872`; tests `extracts-all-a3-corpus-deposits`, `reports-spec-quality-when-typespec-or-structure-missing`, `advance-mission-doc-closes-only-on-resolving-witness-and-present-hole`, `missing-or-unresolved-witness-with-present-hole-does-not-move-dial`, `dry-run-over-corpus-is-deterministic`; `clojure -M:test -n futon2.aif.actuator-a3-test` on 2026-11-08: 21 tests, 102 assertions, 0 failures; clj-kondo 0/0, check-parens OK. Checked by f2 in the closure pass (claude-6, FIX/WONTFIX sheet).
 
-**Status:** DONE — closed 2026-11-08, see the closure note.
+**Status:** CLOSED — DONE — closed 2026-11-08, see the closure note.
 
 ## Acceptance checklist (2026-09-30)
 

@@ -1,6 +1,6 @@
 # M-u88-contextual-preferences — DRAFT — NON-LIVE; independent review and explicit activation required
 
-Status: DRAFT — NON-LIVE; independent review and explicit activation required
+Status: OPEN — DRAFT — NON-LIVE; independent review and explicit activation required
 
 Source: worklist `:U88` (open, owner `:joe`, deps `[]`); issue-board
 `wm-ticket/U88` (:ready-for-lane, as-of 2026-09-10); Joe's 2026-09-10

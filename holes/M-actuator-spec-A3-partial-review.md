@@ -2,7 +2,7 @@
 
 > **Closed 2026-11-08 (already done).** `advance-mission-doc!` and `review-partial` were built in `src/futon2/aif/actuator_a3.clj` with one test per acceptance item (present hole, absent hole, missing or unresolved witness, idempotence, mixed set). Evidence: futon2 `8516ca2ca`; `actuator_a3.clj:703`, `:791`; `test/futon2/aif/actuator_a3_test.clj:306-376`; namespace run on 2026-11-08: 21 tests, 102 assertions, 0 failures. Checked by f2 in the closure pass (claude-6, FIX/WONTFIX sheet).
 
-**Status:** DONE — closed 2026-11-08, see the closure note.
+**Status:** CLOSED — DONE — closed 2026-11-08, see the closure note.
 
 ## Acceptance checklist (2026-09-30)
 

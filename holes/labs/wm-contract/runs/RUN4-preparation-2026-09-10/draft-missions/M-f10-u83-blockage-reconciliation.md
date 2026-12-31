@@ -1,6 +1,6 @@
 # M-f10-u83-blockage-reconciliation — DRAFT — NON-LIVE; independent review and explicit activation required
 
-Status: DRAFT — NON-LIVE; independent review and explicit activation required
+Status: OPEN — DRAFT — NON-LIVE; independent review and explicit activation required
 
 Source: worklist `:F10` (:blocked, class :F) and `:U83` (:blocked, class :I,
 deps `[]`); issue-board blockages both typed "superseded — verify/reconcile"

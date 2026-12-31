@@ -16,7 +16,7 @@ via `classify-status`. The classifier extracts the FIRST `[A-Z][A-Z-]*` token as
 
 M-first-flights' current status line:
 ```
-Status: PHASE A COMPLETE (2026-06-12, operator side-by-side verdict PASS — checkpoint 20)...
+Status: CLOSED — PHASE A COMPLETE (2026-06-12, operator side-by-side verdict PASS — checkpoint 20)...
 ```
 
 The first uppercase token is **PHASE**, not COMPLETE. "PHASE" matches no terminal

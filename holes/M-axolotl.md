@@ -1,4 +1,5 @@
 # M-axolotl: verify the War Machine's Clojure, then clojure.core, in Axolotl
+**Status:** OPEN — Paused verification queue with open items
 
 Owner: Joe. Written by claude-68 on 2026-12-22 so that Kimi seats can run the
 queue without a Claude reviewer; dispatch moved to ppq the same day (claude-44,

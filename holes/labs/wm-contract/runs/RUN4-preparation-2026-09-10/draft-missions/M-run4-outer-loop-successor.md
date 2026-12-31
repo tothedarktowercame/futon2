@@ -1,6 +1,6 @@
 # Mission: RUN4 outer-loop successor fixture experiment
 
-**Status:** DRAFT — NON-LIVE; independent review and explicit activation required
+**Status:** OPEN — DRAFT — NON-LIVE; independent review and explicit activation required
 **Owner:** unassigned Codex/Zai implementation worker; independent reviewer required
 **Primary repository:** futon2
 **Authority:** RUN4 `SERIES.edn` trial `:outer-loop-aif-replacement` and
