@@ -53,12 +53,11 @@
   (let [result {:saved saved :horizon horizon}]
     (if (click/delivered saved)
       (assoc result :selected :done)
-      (let [trial (plan/choose-mission view saved horizon)]
-        (if (or (:refusal trial) (:error trial))
-          (assoc result :plan trial :refusal [:plan (or (:refusal trial) (:error trial))])
-          (let [menu (click/actions view saved)
-                choice (winners trial menu)
-                result (assoc result :plan choice)
+      (let [{:keys [menu plan]} (plan/choose-with-menu view saved horizon)]
+        (if (or (:refusal plan) (:error plan))
+          (assoc result :plan plan :refusal [:plan (or (:refusal plan) (:error plan))])
+          (let [choice (winners plan menu)
+                result (assoc result :plan choice :menu menu)
                 move (first (:tied choice))]
             (cond
               (= :hand-over move) (hand-over result menu)
@@ -67,7 +66,7 @@
 
 (defn check
   "Replay the choice and independently check the stored engine records.
-   Only a complete decision with the same inputs and listed order passes."
+   Replay compares the full menu and both name vectors in index order."
   [view saved horizon result]
   (and (not (:refusal result))
        (= result (choose view saved horizon))
