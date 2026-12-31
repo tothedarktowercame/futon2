@@ -22,6 +22,7 @@
     futon2.aif.wm.pattern-catalogue
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
+    futon2.aif.wm.saved-store
     futon2.aif.wm.whole-click
     futon2.aif.wm.lifecycle-click
     futon2.aif.wm.lifecycle-entry
