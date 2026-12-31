@@ -456,16 +456,76 @@
       (is (= #{} (choice/attempts view excluded))))))
 
 (deftest belief-matters
-  ;; rateBounds, different, beliefMatters and typed. The failed fill at
-  ;; 1/10 still contributes 9/50 since it is offered even when stop wins.
-  (doseq [[belief p] [[-1 1/10] [0 1/10] [1/10 9/50] [nil 1/2]
-                      [9/10 41/50] [1 9/10] [2 9/10]]]
+  ;; retryOut, halfIn, highIn, failed and failedHand. The direct rate
+  ;; still exists for an excluded fill. Its goal never enters the law.
+  (doseq [[belief p included] [[-1 1/10 false] [0 1/10 false] [1/10 9/50 false]
+                               [4/25 57/250 false] [17/100 59/250 true]
+                               [nil 1/2 true] [1/2 1/2 true] [9/10 41/50 true]
+                               [1 9/10 true] [2 9/10 true]]]
     (let [s (mixed belief)]
       (is (= p (choice/rate s "other")))
-      (is (= {#{} (- 1 p) #{1} p} (choice/predict one-fit s handed #{})))))
+      (is (= (if included #{"other"} #{}) (choice/attempts view s)))
+      (is (= (if included {#{} (- 1 p) #{1} p} {#{} 1})
+             (choice/predict one-fit s handed #{})))))
   (let [failed (assoc-in (mixed 1/10) [:mission :rows 0 :scope] :set-aside)]
     (is (= :stop (:selected (click/choose view failed))))
-    (is (= 9/50 (get (choice/predict one-fit failed handed #{}) #{1})))))
+    (is (= {#{} 1} (choice/predict one-fit failed handed #{})))))
+
+(deftest comparison
+  ;; The physical trial has no known rational equality at the crossing.
+  ;; These comparison inputs exercise a certified tie and an unresolved overlap.
+  (let [action [:attempt-fill "other"]
+        decision {:actions [{:action action :g {:lo 2 :hi 3}}
+                            {:action :stop :g {:lo 2 :hi 3}}]}
+        exact (update decision :actions #(mapv (fn [item] (assoc item :g {:lo 2 :hi 2})) %))
+        refused {:refusal [:unseparated-attempt "other"]}]
+    (is (false? (choice/beats exact action)))
+    (is (false? (choice/beats (assoc decision :tied #{action :stop}) action)))
+    (is (= refused (choice/beats decision action)))
+    (with-redefs [click/choose (constantly decision)]
+      (is (= refused (choice/mission-model one-fit (mixed 1/2) 3)))
+      (is (= refused (choice/choose-mission one-fit (mixed 1/2) 3))))))
+
+(deftest once-per-forecast
+  (let [calls (atom 0)
+        choose click/choose]
+    (with-redefs [click/choose (fn [v s] (swap! calls inc) (choose v s))]
+      (let [model (choice/mission-model one-fit (mixed 9/10) 3)]
+        (is (seq (:states model)))
+        (is (= 1 @calls))))))
+
+(defn retries [n]
+  (let [s (mixed 1/10)
+        other (get-in s [:mission :rows 1])
+        ids (take (dec n) ["another" "third" "fourth"])
+        goals (take (dec n) [#{0} #{3} #{4}])]
+    (-> s
+        (update-in [:mission :rows] into (map #(assoc-in other [:hole :id] %) ids))
+        (update-in [:mission :want-of] into (map vector ids goals))
+        (assoc :trail [[:fitted (click/note (dissoc fixture/alt :statement :verdict) "Separate jobs") :fits]]))))
+
+(deftest two-retries
+  ;; Example.twoRetries and V-LEAN-80 calculations. Four retries extend
+  ;; the example. With Z = 4^(n+1) * 3 * 2 * 2 * 16 * 3, hand G = T log Z.
+  ;; The gain is log 2 - H(1/10) + (T-2)(H(1/4) + log(3)/4).
+  (let [v (assoc one-fit :library [["press-alt" "press-v1"]])]
+    (is (= [[:type-hole "initial" ["press-alt" "press-v1"]] [:attempt-fill "other"]
+            [:attempt-fill "another"] :stop] (click/actions v (retries 2))))
+    (doseq [[n h hand-g add-g hand-mass add-mass]
+            [[2 3 31.544972 30.339920 0.230578 0.769422]
+             [4 4 53.150318 51.108277 0.114859 0.885141]]]
+      (let [s (retries n)
+            result (choice/choose-mission v s h)
+            plans (by-plan result)
+            hand (plans (vec (repeat h [:hand-over])))
+            add (plans (into [[:add-square 0]] (repeat (dec h) [:hand-over])))]
+        (is (= #{} (choice/attempts v s)))
+        (is (= {#{} 1} ((choice/forecast v s) handed #{})))
+        (is (= [:add-square 0] (:selected result)))
+        (is (= :valid (get-in result [:certificate :run])))
+        (doseq [[plan g mass] [[hand hand-g hand-mass] [add add-g add-mass]]]
+          (is (< (Math/abs (- g (double (get-in plan [:full-g :lo])))) 0.0000005))
+          (is (< (Math/abs (- mass (double (get-in plan [:mass :lo])))) 0.0000005)))))))
 
 (deftest products
   ;; total, nonnegative, unchanged, single, pairMass and pair.
@@ -484,10 +544,11 @@
     (is (= {#{2} 3/4 #{0 1 2} 1/4} (q both #{2})))
     (is (= {#{0 1 2} 1} (q both #{0 1 2})))
     (doseq [s [saved (mixed 9/10) (mixed 1/10)]
+            :let [q (choice/forecast view s)]
             phase [:building :just-handed :done]
             build [#{} #{0} #{1} #{0 1}]
             start [#{} #{1} #{2} #{0 1 2}]]
-      (let [law (choice/predict view s (assoc handed :phase phase :squares build) start)]
+      (let [law (q (assoc handed :phase phase :squares build) start)]
         (is (= 1 (reduce + (vals law))))
         (is (every? #(and (rational? %) (<= 0 %)) (vals law)))
         (when (not= phase :just-handed)

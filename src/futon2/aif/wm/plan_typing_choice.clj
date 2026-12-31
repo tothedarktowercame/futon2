@@ -2,10 +2,9 @@
   "SituatedMissionTrial, SituatedTypingChoice.Example and Forecast. The reader supplies :fit
    (index, fit bit) and :review (square set, hidden pair) distributions.
    The outcome pairs a situated observation with an optional adequacy verdict.
-   SituatedHandOver forecasts independent successes for offered fills and
-   added squares. A typed row still contributes when its fill scores worse
-   than stopping, including a failed fill at belief 1/10. The forecast
-   follows the offered actions, not a second choice among them.
+   SituatedHandOver forecasts independent successes for offered fills
+   that strictly beat stopping, and for added squares. A failed fill at
+   belief 1/10 loses to stop and contributes nothing.
    The older Forecast examples use a marginal chance for a singleton.
    trialStrict compares the trial's own expected free energy over all three
    steps, for the example's two typings at the prior. typingG and handScore
@@ -150,12 +149,39 @@
       (mix (probabilities i) start (get-in squares [i :square :then])))
     (stay nil start)))
 
+(defn beats
+  "SituatedHandOver.beats and comparison. A certified tie is not a win.
+   Intersecting bounds alone do not establish equality."
+  [decision action]
+  (let [scores (into {} (map (juxt :action :g)) (:actions decision))
+        attempt (scores action)
+        stop (scores :stop)
+        tied (:tied decision)]
+    (case (real/interval-compare attempt stop)
+      :lt true
+      :gt false
+      :overlap (if (or (= (:lo attempt) (:hi attempt) (:lo stop) (:hi stop))
+                       (and (contains? tied action) (contains? tied :stop)))
+                 false
+                 {:refusal [:unseparated-attempt (second action)]}))))
+
 (defn attempts
-  "SituatedHandOver.attempts and offered. Count each offered fill id once."
+  "SituatedHandOver.attempts and offered. Use the click's own trial once
+   for all offered fills. A menu with no fills needs no comparison."
   [view saved]
-  (into #{} (keep (fn [action] (when (and (vector? action) (= :attempt-fill (first action)))
-                                (second action))))
-        (click/actions view saved)))
+  (let [fills (filterv #(and (vector? %) (= :attempt-fill (first %))) (click/actions view saved))]
+    (if (empty? fills)
+      #{}
+      (let [decision (click/choose view saved)]
+        (if-let [error (:build-error decision)]
+          {:refusal [:attempt-trial error]}
+          (reduce (fn [ids action]
+                    (let [win (beats decision action)]
+                      (cond
+                        (:refusal win) (reduced win)
+                        win (conj ids (second action))
+                        :else ids)))
+                  #{} fills))))))
 
 (defn rate
   "SituatedHandOver.rate and bound. Use the click's default for an absent
@@ -175,13 +201,17 @@
 
 (defn units
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
-  [view saved partial]
-  (into {}
-        (concat (for [id (attempts view saved)]
+  ([view saved partial]
+   (units view saved partial (attempts view saved)))
+  ([view saved partial ids]
+   (if (:refusal ids)
+     ids
+     (into {}
+        (concat (for [id ids]
                   [[:row id] {:rate (rate saved id)
                               :goal (get-in saved [:mission :want-of id] #{})}])
                 (for [index (:squares partial)]
-                  [[:square index] {:rate (added) :goal (yields view index)}]))))
+                  [[:square index] {:rate (added) :goal (yields view index)}]))))))
 
 (defn weight
   "SituatedHandOver.weight. The successful units pass and all others fail."
@@ -201,17 +231,23 @@
                 (update law finish (fnil +' 0) (weight units successes))))
             {} subsets)))
 
+(defn forecast
+  "SituatedHandOver.forecast. Resolve the offered fills before closing the
+   state space. Every build uses the same certified comparison."
+  [view saved]
+  (let [ids (attempts view saved)]
+    (if (:refusal ids)
+      ids
+      (fn [partial start]
+        (if (= :just-handed (:phase partial))
+          (mass (units view saved partial ids) start)
+          (stay partial start))))))
+
 (defn predict
   "SituatedHandOver.predict. Only a just-handed build predicts new facts."
   [view saved partial start]
-  (if (= :just-handed (:phase partial))
-    (mass (units view saved partial) start)
-    (stay partial start)))
-
-(defn forecast
-  "SituatedHandOver.forecast. Supply Q from the view and saved mission."
-  [view saved]
-  (partial predict view saved))
+  (let [q (forecast view saved)]
+    (if (:refusal q) q (q partial start))))
 
 (defn- emissions
   "SituatedTypingChoice.likelihood. Enumerate the support of the product
@@ -328,6 +364,7 @@
    (mission-model view saved (forecast view saved) horizon))
   ([{:keys [text catalogue]} {:keys [mission trail] :as saved} prediction horizon]
    (cond
+     (:refusal prediction) prediction
      (not (ifn? prediction)) {:refusal :missing-prediction}
      (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
      :else
