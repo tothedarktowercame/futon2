@@ -450,17 +450,25 @@
                (get-in record [:beliefs :before])))))
     moves))
 
-(deftest failed-fill-repeats-to-the-planned-length
-  ;; LifecycleClick.run_failed_fill. The first mismatch leaves a typed row.
+(deftest failed-fill-stops-with-moves-left
+  ;; WholeClick.Example.failedRun and bounded. At the limit the ending
+  ;; is planned-length even though the next choice is already stop.
   (doseq [length [2 3 5]]
     (with-run :recorded-mismatch
       (fn [{:keys [options calls]}]
-        (let [moves (length-check options calls length)]
-          (is (= (mapv (fn [x] {:typing 9/10 :fill x}) (take length [1/2 1/10 1/82 1/730 1/6562]))
-                 (mapv #(nth % 2) moves)))
-          (is (every? #(= [:attempt-fill "initial"] (nth % 3)) moves))
-          (is (= (* 2 length) (count (posts calls))))
-          (is (= :typed (get-in (saved options) ["a" :mission :rows 0 :hole :typing :kind]))))))))
+        (let [ending (entry/click! (assoc options :length length))
+              mission (get (saved options) "a")]
+          (is (= [(if (= length 2) :planned-length :stop) 2 :stop]
+                 ((juxt :kind :moves :action) ending)))
+          (is (= [[[:type-hole "initial"] {:typing 9/10 :fill 1/2} [:attempt-fill "initial"]]
+                  [[:attempt-fill "initial"] {:typing 9/10 :fill 1/10} :stop]]
+                 (mapv (fn [[action _ after next]] [action after next]) (trace ending))))
+          (is (= 4 (count (posts calls))))
+          (is (= 2 (count (:trail mission))))
+          (is (= 1/10 (get-in mission [:mission :rows 0 :belief])))
+          (is (= :typed (get-in mission [:mission :rows 0 :hole :typing :kind])))
+          (is (= mission (:after (move-file ending 2 "record.edn"))))
+          (is (= #{"1" "2"} (filenames (io/file (:directory ending) "moves")))))))))
 
 (deftest not-done-and-negative-fit-repeat
   (doseq [length [2 3 5]]

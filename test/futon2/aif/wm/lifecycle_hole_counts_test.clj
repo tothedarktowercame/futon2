@@ -36,11 +36,15 @@
     [[5/2 1 5/2] [13/4 1 7/4] [13/4 1 7/4]]))
 
 (defn- lean-risk [z]
-  (reduce trans/add-interval
-          (map (fn [x y]
-                 (trans/scale-interval (/ x 15)
-                                       (trans/ln-interval (:fuel provisional/settings) (/ x y))))
-               z [4 1 1])))
+  ;; LifecycleHoleCellNovelty.risk. The nine other cells have z = 1.
+  ;; For each cell the term is (z/15) log((z/15)/(weight/(33/2))).
+  (let [weights [4 4 2 2 1/2 1/2 1/4 1/4 1 1 1/2 1/2]
+        cells (assoc (vec (repeat 12 1)) 0 (z 0) 6 (z 1) 8 (z 2))]
+    (reduce trans/add-interval
+            (map (fn [x y]
+                   (trans/scale-interval (/ x 15)
+                                         (trans/ln-interval (:fuel provisional/settings) (/ (* 11 x) (* 10 y)))))
+                 cells weights))))
 
 (defn- lean-ambiguity []
   (let [fuel (:fuel provisional/settings)]
@@ -70,9 +74,9 @@
       (is (= 1 (reduce + seed)))
       (is (every? #(apply = %) (partition 4 seed))))
     (doseq [[actual terms] (map vector risks
-                                [[[3/16 45/64] [9/16 45/16] [1/4 15/16]]
-                                 [[1/16 15/64] [3/16 15/16] [3/4 45/16]]
-                                 [[1 15/4]]])]
+                                [[[3/8 99/128] [3/8 99/64] [1/8 33/16] [1/8 33/8]]
+                                 [[1/8 33/128] [1/8 33/64] [3/8 99/16] [3/8 99/8]]
+                                 [[1/2 33/8] [1/2 33/4]]])]
       (is (encloses? actual (log-sum terms))))
     (is (< (:hi (risks 0)) (:lo (risks 1)) (:hi (risks 1)) (:lo (risks 2))))))
 
@@ -177,7 +181,7 @@
 (deftest preference-comes-from-k4
   (let [input (supplied false 2)
         original (counts/count-model input)]
-    (with-redefs [provisional/settings (assoc-in provisional/settings [:preference 1] 2)]
+    (with-redefs [provisional/settings (assoc-in provisional/settings [:preference :pass-weight] 2)]
       (let [changed (counts/count-model input)]
         (is (= (repeat 2 (provisional/preference)) (:C changed)))
         (is (not= (:C original) (:C changed)))

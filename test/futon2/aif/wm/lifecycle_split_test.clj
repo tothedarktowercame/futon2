@@ -105,8 +105,8 @@
     (is (= [:attempt-fill "A"] (:selected decision)))
     (is (= :valid (get-in decision [:certificate :run])))
     (doseq [id ["A" "B"]]
-      (is (fixture/encloses? (:g (scores [:attempt-fill id])) 1.6468388133737677)))
-    (is (fixture/encloses? (:g (scores :stop)) 2.70805020110221))
+      (is (fixture/encloses? (:g (scores [:attempt-fill id])) 2.088722583458065)))
+    (is (fixture/encloses? (:g (scores :stop)) 2.803360380906535))
     ;; Lean permits either first minimiser. Use apply for both orders,
     ;; then work for the unique remaining action.
     (doseq [[i first-part last-part] [[0 a b] [1 b a]]]
@@ -122,7 +122,7 @@
         (is (= whole (split/parent-now half plan)))
         (is (= half (split/restored half plan)))
         (is (= remaining (:selected second-choice)))
-        (is (fixture/encloses? (:g ((fixture/by-action second-choice) remaining)) 1.6468388133737677))
+        (is (fixture/encloses? (:g ((fixture/by-action second-choice) remaining)) 2.088722583458065))
         (is (= (:splits ledger) (:splits result)))
         (is (click/delivered done))
         (is (split/complete? done plan))
@@ -390,7 +390,9 @@
         rows #(get-in % [:saved :mission :rows])
         [row-a row-b] (rows installed)]
     (is (= (rows installed) (rows rejected)))
+    ;; Example.afterMismatch and freshWins.
     (is (= [(assoc row-a :belief 1/10) row-b] (rows failed)))
+    (is (= [:attempt-fill "B"] (:selected (click/choose (:saved failed)))))
     (is (= [(assoc row-a :belief 1/10)
             (-> row-b (assoc :belief 9/10) (assoc-in [:hole :typing :kind] :filled))]
            (rows passed)))
@@ -455,15 +457,17 @@
         two (split/split one inner-plan)
         saved (:saved two)
         d1 (click/choose saved)
-        first-click (split/work two (pass nested-y))
+        first-click (split/work two (pass nested-x))
         d2 (click/choose (:saved first-click))
-        second-click (split/work first-click (pass nested-x))
+        second-click (split/work first-click (pass nested-y))
         d3 (click/choose (:saved second-click))
         end-step (split/work second-click (pass nested-b))
         first-scores (fixture/by-action d1)
-        ;; Nested.sx and sy, evaluated from the two closed forms.
-        sx 1.4414146593340798
-        sy 1.4350717194441036]
+        ;; Nested.sx and sy. Subtract .9 log(.9) + .1 log(.1) from
+        ;; 61/70 log(2013/560) + 9/70 log(297/70) and
+        ;; 163/190 log(5379/1520) + 27/190 log(891/190).
+        sx 1.6258437623532547
+        sy 1.6288817617490523]
     (is (split/accepts? nested-start outer-plan))
     (is (split/accepts? one inner-plan))
     (is (= [true true] (mapv :accepted (:splits two))))
@@ -475,15 +479,19 @@
     (is (= {"initial" #{0 1 2} "A" #{0 1} "B" #{2} "X" #{0} "Y" #{1}}
            (get-in saved [:mission :want-of])))
     (is (= #{} (get-in saved [:mission :stated])))
-    (is (= [[:attempt-fill "Y"] [:attempt-fill "X"] [:attempt-fill "B"]]
+    (is (= [[:attempt-fill "X"] [:attempt-fill "Y"] [:attempt-fill "B"]]
            (mapv :selected [d1 d2 d3])))
+    ;; Nested.oldFirst. The reply for Y is rejected with a trail entry.
+    (let [wrong (:saved (split/work two (pass nested-y)))]
+      (is (= (:mission saved) (:mission wrong)))
+      (is (= (conj (:trail saved) [:rejected [:attempt-fill "X"] (pass nested-y)]) (:trail wrong))))
     (is (= [:valid :valid :valid] (mapv #(get-in % [:certificate :run]) [d1 d2 d3])))
     (doseq [[action expected] [[[:attempt-fill "Y"] sy] [[:attempt-fill "X"] sx]
-                               [[:attempt-fill "B"] 1.6468388133737677] [:stop 2.70805020110221]]]
+                               [[:attempt-fill "B"] 2.088722583458065] [:stop 2.803360380906535]]]
       (is (fixture/encloses? (:g (first-scores action)) expected)))
-    (let [[y x b stop] (mapv #(:g (first-scores %))
-                             [[:attempt-fill "Y"] [:attempt-fill "X"] [:attempt-fill "B"] :stop])]
-      (is (< (:hi y) (:lo x) (:hi x) (:lo b) (:hi b) (:lo stop))))
+    (let [[x y b stop] (mapv #(:g (first-scores %))
+                             [[:attempt-fill "X"] [:attempt-fill "Y"] [:attempt-fill "B"] :stop])]
+      (is (< (:hi x) (:lo y) (:hi y) (:lo b) (:hi b) (:lo stop))))
     (is (= (:saved nested-start) (split/read-all nested-start)))
     (is (= 1/100 (parent-prior (split/read-all nested-start) "initial")))
     (is (= (:saved one) (split/at-entry one 0)))
@@ -492,7 +500,7 @@
     ;; after the outer reading has removed the inner parent.
     (doseq [[ledger root-value inner-value inner-filled? outer-filled?]
             [[two 243/532 243/266 false false]
-             [first-click 2187/4564 2187/2282 false false]
+             [first-click 2187/4636 2187/2318 false false]
              [second-click 19683/39772 19683/19886 true false]
              [end-step 177147/198860 19683/19886 true true]]]
       (let [view (split/read-all ledger)
@@ -520,7 +528,7 @@
       (split/read-all two)
       (is (= original two))
       (is (= d1 (click/choose (:saved two))))
-      (is (= first-click (split/work two (pass nested-y)))))))
+      (is (= first-click (split/work two (pass nested-x)))))))
 
 (deftest rejected-between-splits
   ;; roll on a refusal is identity. V-LEAN-67 answer 7 gives no theorem
@@ -532,15 +540,15 @@
         two (split/split refused inner-plan)]
     (is (= [true false true] (mapv :accepted (:splits two))))
     (is (= (split/read-all one) (split/read-all refused)))
-    (doseq [[ledger expected] (map vector (reductions split/work two (map pass [nested-y nested-x nested-b]))
-                                   [243/532 2187/4564 19683/39772 177147/198860])]
+    (doseq [[ledger expected] (map vector (reductions split/work two (map pass [nested-x nested-y nested-b]))
+                                   [243/532 2187/4636 19683/39772 177147/198860])]
       (let [before (split/at-entry ledger 1)]
         (is (= before (split/roll (second (:splits ledger)) before)
                (split/at-entry ledger 0)))
         (is (= expected (parent-prior (split/read-all ledger) "initial")))))))
 
 (deftest open-parent-settled-by-coverage
-  ;; V-LEAN-67 answer 6. The click chooses Y first, so prepare X and B
+  ;; V-LEAN-67 answer 6. The click chooses X first. Prepare X and B
   ;; filled with apply. This exercises the reader on a supplied state.
   (let [one (split/split nested-start outer-plan)
         x (assoc nested-x :goal #{0 1 3})
@@ -554,7 +562,7 @@
         middle (split/at-entry ledger 0)
         view (split/read-all ledger)]
     (is (= [true true] (mapv :accepted (:splits two))))
-    (is (= [:attempt-fill "Y"] (:selected (click/choose saved))))
+    (is (= [:attempt-fill "X"] (:selected (click/choose saved))))
     (is (= #{0 1 2 3} (click/finish prepared)))
     (is (false? (click/delivered prepared)))
     (is (false? (split/complete? prepared inner)))

@@ -4,7 +4,10 @@
 (def settings
   "PROVISIONAL — Joe, 2026-12-29:
   “I think we could set any of these settings, whatever, and then we run it in the harness with the debugger on and if it comes back to me all the time and says, oh, there's not enough detail, well, we'll have to fix it ... rather than trying to preempt this thing by figuring out what the best values are let's see if we can get it to run at all.”
-  The passing witness at low cost has count four. Every other cell has count one.
+  LifecycleHoleAttemptModel.provisionalPreference has no source for its
+  three values. Claude-67 adopted them on 2026-12-31. Joe may change them.
+  A pass and a mismatch are weighted relative to no verdict. High and
+  over-budget costs multiply the verdict weight by the expensive factor.
   claude-67, 2026-12-29, set the provisional inclusive token ceilings for
   low, medium and high. A total above the high ceiling is over budget.
   claude-67, 2026-12-29, also set the provisional uniform cost mass of 1/4
@@ -55,7 +58,7 @@
             :T1 1
             :leak 1/10
             :readers {:fit reader :review reader}}
-     :preference (mapv #(if (= % [:passing-witness :low]) 4 1) observations)
+     :preference {:pass-weight 4 :failed-weight 1/2 :expensive-factor 1/2}
      :beta 1
      :fuel 20
      :delta-beta 1/4096}))
@@ -104,9 +107,19 @@
       {:status :refused :reason :no-policies}
       (zipmap policies (repeat (/ 1 n))))))
 
+(defn preference-weights
+  "LifecycleHoleAttemptModel.provisionalPreference in the supplied cell order."
+  [observations]
+  (let [{:keys [pass-weight failed-weight expensive-factor]} (:preference settings)
+        verdicts {:passing-witness pass-weight :recorded-mismatch failed-weight nil 1}]
+    (mapv (fn [[verdict cost]]
+            (* (verdicts verdict) (if (#{:high :over-budget} cost) expensive-factor 1)))
+          observations)))
+
 (defn preference
-  "Normalize the provisional counts in observation order."
-  []
-  (let [counts (:preference settings)
-        total (reduce + counts)]
-    (mapv #(/ % total) counts)))
+  "LifecycleHoleChoice.pref. Normalize by the actual sum in either trial's order."
+  ([] (preference (:observations settings)))
+  ([observations]
+   (let [weights (preference-weights observations)
+         total (reduce + weights)]
+     (mapv #(/ % total) weights))))

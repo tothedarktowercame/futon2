@@ -21,7 +21,7 @@
 (deftest scores-and-selection
   ;; LifecycleFirstStep.fixtures, first_actions, scores, free, first_defined,
   ;; first_types and selected. Evaluate the exact expressions independently:
-  ;; log(15/4) - .9 log(.9) - .1 log(.1), log(15), then normalize exp(-G).
+  ;; log(33/2) - 1.5 log(2) - .9 log(.9) - .1 log(.1), log(33/2), then normalize exp(-G).
   (doseq [input fixture/fixtures]
     (let [state (start/start input)
           result (step/decide state)
@@ -30,10 +30,10 @@
           stop (by-action :stop)]
       (is (= #{[:type-hole "initial"] :stop} (step/actions state) (set (keys by-action))))
       (is (= [:type-hole "initial"] (:selected result)))
-      (is (contains-real? (:g typing) 1.6468388133737677))
-      (is (contains-real? (:g stop) 2.70805020110221))
-      (is (contains-real? (:mass typing) 0.7429219750045885))
-      (is (contains-real? (:mass stop) 0.2570780249954116))
+      (is (contains-real? (:g typing) 2.088722583458065))
+      (is (contains-real? (:g stop) 2.803360380906535))
+      (is (contains-real? (:mass typing) 0.6714251324423679))
+      (is (contains-real? (:mass stop) 0.3285748675576321))
       (is (= 0 (:f typing) (:f stop)))
       (is (= :valid (get-in result [:certificate :run])))
       (is (= {:valid? true :failures #{}} (step/check result)))
@@ -45,6 +45,9 @@
   ;; LifecycleTurnModel.likelihood, transition and initial, LifecycleFirstStep.channel.
   (let [state (start/start (first fixture/fixtures))
         model (step/first-step state)]
+    ;; LifecycleHoleChoice.pref in nil, pass, mismatch order.
+    (is (= [2/33 2/33 1/33 1/33 8/33 8/33 4/33 4/33 1/33 1/33 1/66 1/66]
+           (first (:C model))))
     (is (= [0 1/2 0 1/2] (:D model)))
     (is (= [[0 0 0 0 9/10 0 0 0 1/10 0 0 0]
             [1 0 0 0 0 0 0 0 0 0 0 0]

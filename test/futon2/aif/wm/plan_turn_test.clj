@@ -174,8 +174,12 @@
 (deftest zero-writes-nothing
   (with-trial 1/4 first-turn))
 
+;; Under LifecycleHoleStartRisk.values and the handed mass 2√3/(1+2√3),
+;; the 1/4 fixture now returns. Its risk advantage over return is about
+;; 0.233, less than the habit penalty log(1 + 1/(2√3)). At 1/2 the
+;; advantage is about 0.788. Use 1/2 for the steps that need an attempt.
 (deftest zero-and-pass
-  (with-trial 1/4
+  (with-trial 1/2
     (fn [repo path table catalogue kept]
       (let [trial (first-turn repo path table catalogue kept)
             before (plan/plan-belief trial)
@@ -183,11 +187,12 @@
             result (turn/joined-turn trial catalogue table (inputs path receipts/passing))]
         (check-turn repo path catalogue trial before result :observation (conj fixture/start fixture/ninth))
         (is (= :passing-witness (get-in result [:lower :up :value])))
-        (is (= 3/4 (get-in result [:lower :claim :posterior])))))))
+        (is (= 9/10 (get-in result [:lower :claim :posterior])))))))
 
 (deftest later-no-change
-  (doseq [[belief receipt kind up] [[1/4 receipts/mismatch :observation :verdict]
-                                    [1/4 fixture/no-verdict :no-verdict :no-verdict]
+  (doseq [[belief receipt kind up] [[1/2 receipts/mismatch :observation :verdict]
+                                    [1/2 fixture/no-verdict :no-verdict :no-verdict]
+                                    [1/4 receipts/return-receipt :return :returned]
                                     [1/100 receipts/return-receipt :return :returned]]]
     (with-trial belief
       (fn [repo path table catalogue kept]
@@ -200,7 +205,7 @@
             (is (seq (get-in result [:lower :counts])))))))))
 
 (deftest pin-mismatch-before-write
-  (with-trial 1/4
+  (with-trial 1/2
     (fn [repo path table catalogue kept]
       (let [before (bytes-of path)
             commit (head repo)
@@ -230,7 +235,7 @@
         (is (= :ok (get-in (write/write-fit! repo path record library) [:commit :status])))))))
 
 (defn intervening-commit [change]
-  (with-trial 1/4
+  (with-trial 1/2
     (fn [repo path table catalogue kept]
       (let [trial (first-turn repo path table catalogue kept)
             continue enaction/continue-chain!
@@ -266,7 +271,7 @@
     (is (= fixture/start (:finish result)))))
 
 (deftest refusal-after-write-keeps-commit
-  (with-trial 1/4
+  (with-trial 1/2
     (fn [repo path table catalogue kept]
       (let [trial (first-turn repo path table catalogue kept)
             ascend ascent/ascend
@@ -334,7 +339,7 @@
     (assoc kept :model changed)))
 
 (deftest enacted-stop-is-certified
-  (with-trial 1/4
+  (with-trial 1/2
     (fn [repo path table catalogue kept]
       (let [trial (first-turn repo path table catalogue (separating-trial kept fixture/ninth))
             result (turn/joined-turn trial catalogue table (inputs path receipts/passing))]
