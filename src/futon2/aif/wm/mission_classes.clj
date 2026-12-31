@@ -23,8 +23,8 @@
     [q ending (contains? next-tokens :can-begin) (count enabled)]))
 
 (defn label
-  "SelectionLumped.label. Nil is the missing-reading class. An absent
-   link has q = 1. Retain the original pair and reading for the caller."
+  "SelectionLumped.label and WholeClickUnnamed.prior. Nil is the missing
+   reading class. A picked unnamed mission has the uniform prior."
   [menu inputs index [i target :as pair]]
   (let [{:keys [link reading]} (choice/menu-inputs menu inputs)
         key (link target)
@@ -89,6 +89,21 @@
     (nil? key) [:missing index]
     score-refusal [:refused index score-refusal]))
 
+(defn- separate-mixed
+  "WholeClickUnnamed.named. Refine only mixed keys. The first four fields
+   still determine the score, while namedness determines the member weight."
+  [rows]
+  (let [groups (group-by :key rows)
+        mixed (set (for [[key members] groups
+                         :when (and key (some choice/named? members)
+                                    (some (complement choice/named?) members))]
+                     key))]
+    (mapv (fn [row]
+            (if (mixed (:key row))
+              (update row :key conj (if (choice/named? row) :named :unnamed))
+              row))
+          rows)))
+
 (defn- expand-scores [rows classes]
   (let [by-key (into {} (map (juxt :key identity) classes))]
     (mapv (fn [row]
@@ -114,7 +129,7 @@
           (nil? stop) (assoc base :refusal [:missing-argument :preference])
           missing (assoc base :refusal missing)
           :else
-          (let [labels (mapv (partial label menu inputs) (range) pairs)
+          (let [labels (separate-mixed (mapv (partial label menu inputs) (range) pairs))
                 classes (mapv #(merge % (evaluate (:preference inputs) (:key %)))
                               (classes labels))
                 rows (expand-scores labels classes)
@@ -150,9 +165,28 @@
     {:valid? false :build-ending? true :reproduced? same?
      :failures (if same? #{} #{:build-ending})}))
 
+(defn- eligible-classes
+  "WholeClickUnnamed.priority and comparison. A class has one score,
+   so its first member suffices for the strict stop comparison."
+  [rows classes inputs]
+  (let [flags (mapv #(choice/eligible (rows (first (:members %))) inputs) classes)]
+    (or (first (filter :refusal flags))
+        (let [active (keep-indexed (fn [i flag] (when (true? flag) (classes i))) flags)]
+          {:active active
+           :eligible (into #{} (mapcat :members) active)
+           :priority? (choice/priority? (map #(rows (first (:members %))) active))}))))
+
+(defn- weights
+  "WholeClickUnnamed.weights. The engine receives class totals, including
+   the stopped named classes. A zero weight leaves the actual size intact."
+  [rows classes priority?]
+  (mapv (fn [{:keys [size members]}]
+          (* size (choice/weight priority? (rows (first members)))))
+        classes))
+
 (defn class-trial
   "SelectionLumped.weight and Z via SelectionCascadeTrial.taskMass.
-   One policy per class with habit weight equal to its size. An unresolved
+   One policy per class, weighted by the sum of its members. An unresolved
    overlap without an exact tie cannot certify the active step's action."
   [{:keys [classes rows refusal] :as prepared} {:keys [class-limit] :as inputs}]
   (cond
@@ -161,7 +195,10 @@
     (assoc prepared :refusal [:class-limit (count classes) class-limit]
            :build-ending? true :reason (:class-limit build-reasons))
     :else
-    (let [trial (choice/trial classes (assoc inputs :habit (mapv :size classes)))]
+    (let [selection (when (some (complement choice/named?) rows)
+                      (eligible-classes rows classes (assoc inputs :stop-g (:stop-value prepared))))
+          habit (weights rows classes (:priority? selection))
+          trial (if (:refusal selection) selection (choice/trial classes (assoc inputs :habit habit)))]
       (if-let [cause (:refusal trial)]
         (let [refusal (if (= [:unseparated :mass] (take 2 cause))
                         [:uncertified-class-action (last cause)]
@@ -187,20 +224,19 @@
       {:winners (set (map :key possible))})))
 
 (defn choose
-  "SelectionLumped.choose and lumpedDecision. Decide from the minimum G,
-   then draw among distinct original alternatives. All twins of a chosen
-   key contribute their indices."
+  "WholeClickUnnamed.outcome, namedWins, unnamedWins and noUnnamed.
+   Positive member weights are equal. Minimize G within eligible support,
+   retaining all eligible indices. Twins share a target and its namedness."
   [field rows classes inputs]
-  (let [flags (mapv #(choice/eligible (rows (first (:members %))) inputs) classes)
-        active (keep-indexed (fn [i flag] (when (true? flag) (classes i))) flags)
-        eligible (into #{} (mapcat :members) active)]
+  (let [{:keys [active eligible priority? refusal]} (eligible-classes rows classes inputs)]
     (cond
       (empty? rows) (if (empty? field) {:outcome :abstain-empty-field}
                         {:refusal [:empty-menu]})
-      (some :refusal flags) (first (filter :refusal flags))
+      refusal {:refusal refusal}
       (empty? active) {:outcome :stop-epoch :eligible #{} :tied #{}}
       :else
-      (let [{:keys [winners refusal]} (minimum active)]
+      (let [supported (filter #(pos? (choice/weight priority? (rows (first (:members %))))) active)
+            {:keys [winners refusal]} (minimum supported)]
         (if refusal
           {:refusal refusal :eligible eligible}
           (let [tied (into #{} (comp (filter #(winners (:key %))) (map choice/alternative)) rows)]
@@ -230,7 +266,7 @@
 
 (defn run
   "SelectionLumped.run and sameRun. Apply unit 18's budget before the
-   computed stop. Habit is uniform per member, independent of supplied habit.
+   computed stop. WholeClickUnnamed supplies the habit from eligibility.
    The optional :class-limit argument is a limit of the build, not a Lean refusal."
   [menu inputs budget]
   (finish menu inputs (class-trial (prepare menu inputs budget) inputs)))
@@ -238,8 +274,10 @@
 (def ^:private tolerance 1/1000000000)
 
 (defn- meets? [a b]
-  (or (and (nil? a) (nil? b))
-      (record/meets? a b tolerance)))
+  (cond
+    (nil? a) (nil? b)
+    (= a {:lo 0 :hi 0}) (= a b)
+    :else (record/meets? a b tolerance)))
 
 (defn- intervals-match? [expected stored fields]
   (and (= (count expected) (count stored))
@@ -273,6 +311,8 @@
                     (meets? (:stop-g expected) (:stop-g stored)))) (conj :scores)
           (not (and (intervals-match? classes saved [:mass :member-mass])
                     (intervals-match? rows members [:mass]))) (conj :masses)
+          (not= (mapv :value (get-in expected [:trial :step 0 :E]))
+                (mapv :value (get-in trial [:step 0 :E]))) (conj :weights)
           (not= (select-keys expected decision) (select-keys stored decision)) (conj :choice)
           (not= (select-keys expected [:pairs :work :budget :receipt :outside-lean-record
                                        :stop-value :lean-record? :unseparated])

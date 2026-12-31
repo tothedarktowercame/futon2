@@ -2,7 +2,10 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-classes :as lump]
+            [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-menu-test :as fixture]
             [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.mission-survivors-test :as f]))
 
@@ -160,7 +163,7 @@
     (is (= #{[1 [2]] [2 [2]]} (:tied result)))
     (is (= [:draw] (:refusal result)))
     (is (= [0 0 1 0 0] (first (lump/terms-of [3/5 :unrelated true 1]))))
-    (is (= 1 (:q (lump/label (assoc-in f/a [:kinds 0] :none) f/inputs 0 [0 1]))))))
+    (is (= 3/5 (:q (lump/label (assoc-in f/a [:kinds 0] :none) f/inputs 0 [0 1]))))))
 
 (deftest all-admitted-enter-z
   ;; SelectionLumped.Z includes the stopped class. x has G = log(23) − 1/4,
@@ -252,3 +255,148 @@
     (is (not (action-readers (slurp file))) (str file)))
   (is (action-readers "(defn decide [r] (get-in r [:trial :step 0 :action]))"))
   (is (action-readers "(defn decide [r] (:largest-class-total-not-the-layer-1-choice r))")))
+
+;; WholeClickUnnamed.Example.both and lone. Supply accounts directly,
+;; leaving the publication's current exclusion of b in place.
+(def both [{:row fixture/a :status :candidate :remaining ["x"]}
+           {:row fixture/b :status :candidate :remaining []}
+           {:row fixture/e :status :delivered :remaining []}])
+(def lone [{:row fixture/b :status :candidate :remaining []}])
+(def mixed-menu (menu/build (menu/intake both) 120))
+(def lone-menu (menu/build (menu/intake lone) 39))
+
+(defn- weights [result]
+  (mapv :value (get-in result [:trial :step 0 :E])))
+
+(deftest mixed-and-lone
+  ;; costs, originalBudget, scoreMixed, resultMixed, resultLone, comparison.
+  (is (= 120 (survivors/work mixed-menu)))
+  (is (= 39 (survivors/work lone-menu)))
+  (is (= [:over-budget 120 39] (:refusal (lump/run mixed-menu f/inputs 39))))
+  (let [result (checked mixed-menu f/inputs 120)
+        [a b] (:rows result)
+        stop (:stop-g result)]
+    (is (= [[0 1] [1 2]] (:pairs result)))
+    (is (= [120 120] (:receipt result)))
+    (is (= [1 0] (weights result)))
+    (is (= #{0 1} (:eligible result)))
+    (is (= #{[1 [0]]} (:tied result)))
+    (is (= [1 [0]] (:alternative result)))
+    (is (= #{0} (:indices result)))
+    (is (nil? (:used result)))
+    (is (= [3/5 0 2/5 0 0] (:law a)))
+    (is (= [0 0 0 0 1] (:law b)))
+    (is (= 1/4 (:novelty a) (:novelty b)))
+    (f/encloses (:g a) 7737453852408709/10000000000000000)
+    (is (= {:lo (- (:lo stop) 1/4) :hi (- (:hi stop) 1/4)} (:g b)))
+    (is (= {:lo 1 :hi 1} (:mass a)))
+    (is (= {:lo 0 :hi 0} (:mass b)))
+    (agrees mixed-menu f/inputs 120))
+  (let [result (checked lone-menu f/inputs 39)]
+    (is (= [[0 1]] (:pairs result)))
+    (is (= [39 39] (:receipt result)))
+    (is (= [1] (weights result)))
+    (is (= [1 [3]] (:alternative result)))
+    (is (= #{0} (:eligible result)))
+    (is (nil? (:used result)))
+    (is (= {:lo 1 :hi 1} (get-in result [:rows 0 :mass])))
+    (agrees lone-menu f/inputs 39)))
+
+(deftest unnamed-prior
+  ;; menu and prior. Even the empty set is a named link. Neither its
+  ;; evidence nor the mission id may turn the private key into a lookup.
+  (let [inputs (assoc f/inputs :observations {"b" [true]} :store {"b" (belief 0)}
+                      :promised #{"b"})
+        {:keys [link reading]} (choice/menu-inputs mixed-menu inputs)
+        key (link 2)
+        row (lump/label mixed-menu inputs 1 [1 2])
+        empty-set (assoc-in mixed-menu [:kinds 1] [:set []])
+        absent (choice/score-policy mixed-menu inputs {:patterns [] :steps [[:gate :target 3]]})]
+    (is (some? key))
+    (is (not= key (link 1)))
+    (is (= {:origin :prior :belief choice/uniform :members []} (reading key) (:reading row)))
+    (is (= 3/5 (:q row)))
+    (is (nil? (:link row)))
+    (is (= [:unlinked 1 nil] [(get-in absent [:reading :origin]) (:q absent) (:pick absent)]))
+    (is (= ["b" [:set []]] ((:link (choice/menu-inputs empty-set inputs)) 2)))
+    (is (choice/named? (lump/label empty-set inputs 1 [1 2])))
+    (is (= [1 1] (weights (checked empty-set inputs 120))))
+    (doseq [args [(assoc f/inputs :observations {"b" [true]})
+                  (assoc f/inputs :store {"b" (belief 0)})
+                  (assoc f/inputs :promised #{"b"})]]
+      (is (= 3/5 (:q (lump/label mixed-menu args 1 [1 2])))))))
+
+(deftest priority-and-ordinary
+  ;; namedWins, unnamed_scores_lower, noUnnamed, unnamedWins and ordinary.
+  ;; Our control uses q = 1/5 for a. Its G is between b's G and the stop.
+  (let [args (assoc f/inputs :store {"a" (belief 1/5)})
+        result (checked mixed-menu args 120)
+        [a b] (:rows result)]
+    (is (< (get-in b [:g :hi]) (get-in a [:g :lo])))
+    (is (< (get-in a [:g :hi]) (get-in result [:stop-g :lo])))
+    (is (= [1 0] (weights result)))
+    (is (= #{0 1} (:eligible result)))
+    (is (= #{[1 [0]]} (:tied result)))
+    (is (= [1 [0]] (:alternative result)))
+    (is (= #{0} (:indices result)))
+    (agrees mixed-menu args 120))
+  (let [args (assoc f/inputs :store {"a" (belief 0)})
+        prepared (lump/prepare mixed-menu args 120)]
+    (is (= [1 1] (weights (lump/class-trial prepared args)))))
+  (let [args (assoc f/inputs :store {"a" (belief 0)})
+        result (checked mixed-menu args 120)]
+    (is (= [1 1] (weights result)))
+    (is (= #{1} (:eligible result)))
+    (is (= [2 [3]] (:alternative result)))
+    (is (pos? (get-in result [:rows 0 :mass :lo])))
+    (agrees mixed-menu args 120))
+  ;; No priority can be inferred from a score overlapping the stop.
+  (let [prepared (lump/prepare mixed-menu f/inputs 120)
+        ambiguous (assoc-in prepared [:rows 0 :g] (:stop-g prepared))
+        result (lump/class-trial ambiguous f/inputs)]
+    (is (= [:unseparated :stop-g [0 :stop]] (:refusal result)))
+    (is (nil? (:trial result)))))
+
+(deftest shared-key
+  ;; sameTarget, weights and comparison. Two named targets and an unnamed
+  ;; one share the same exact score. The latter gets no part of their mass.
+  (let [m (assoc-in three [:kinds 1] :none)
+        args (assoc f/inputs :draw 1/2)
+        result (checked m args 200)
+        [named unnamed] (:classes result)
+        per-pair (choice/trial (mapv #(dissoc % :mass) (:rows result))
+                               (assoc args :habit [1 0 1]))]
+    (is (= [[0 2] [1]] (mapv :members (:classes result))))
+    (is (= [2 1] (mapv :size (:classes result))))
+    (is (= [2 0] (weights result)))
+    (is (= (:g named) (:g unnamed)))
+    (is (= {:lo 0 :hi 0} (:mass unnamed)))
+    (is (= #{0 1 2} (:eligible result)))
+    (is (= #{[1 [0]] [3 [0]]} (:tied result)))
+    (is (= [3 [0]] (:alternative result)))
+    (is (= #{2} (:indices result)))
+    (is (= 1/2 (:used result)))
+    (is (= :valid (get-in per-pair [:certificate :run])))
+    (doseq [[single grouped] (map vector (:rows per-pair) (:rows result))]
+      (let [a (:mass single) b (:mass grouped)]
+        (is (<= (:lo a) (:hi b)))
+        (is (<= (:lo b) (:hi a)))))
+    (agrees m args 200)
+    (let [uniform (choice/trial (:classes result) (assoc args :habit [2 1]))
+          forged (assoc result :trial (:record uniform) :certificate (:certificate uniform))]
+      (is (= :valid (get-in uniform [:certificate :run])))
+      (is (false? (:valid? (lump/check m args 200 forged))))
+      (is (contains? (:failures (lump/check m args 200 forged)) :weights)))
+    (doseq [changed [(assoc-in result [:rows 1 :mass] {:lo 1 :hi 1})
+                     (assoc-in result [:rows 1 :mass] {:lo 0 :hi 1/10000000000})]]
+      (is (contains? (:failures (lump/check m args 200 changed)) :masses)))))
+
+(deftest named-field
+  ;; ordinary and named_field. The values are those of main 99dcc977a,
+  ;; before unnamed missions could be scored.
+  (let [result (checked f/a (assoc f/inputs :draw 0) 92)]
+    (is (= [2] (weights result)))
+    (is (= [[3/5 :focused true 1]] (mapv :key (:classes result))))
+    (is (= [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}] (mapv :mass (:rows result))))
+    (is (= {:lo 108894982145259/140737488355328 :hi 108894982145339/140737488355328}
+           (get-in result [:rows 0 :g])))))

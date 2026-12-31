@@ -153,15 +153,27 @@
   [key]
   key)
 
+(def ^:private unnamed-key
+  "WholeClickUnnamed.menu. A private scoring key with no benefit component."
+  [::unnamed])
+
 (defn menu-inputs
-  "SelectionMissionEvidence.missionInputs. Retain the read error alongside
-   the optional belief so a missing score can also name its cause."
+  "SelectionMissionEvidence.missionInputs and WholeClickUnnamed.prior.
+   Only a picked unnamed mission gets this prior. A missing pick stays
+   unlinked. The private key never reaches the mission evidence functions."
   [menu inputs]
   {:link (fn [target]
-           (let [i (dec target)]
-             (when-let [key (benefit-key (get (:kinds menu) i :none))]
-               [(nth (:mission-ids menu) i) key])))
-   :reading (fn [[id key]] (read-for inputs id (decode key)))})
+           (when target
+             (let [i (dec target)
+                   kind (get (:kinds menu) i)]
+               (if (= :none kind)
+                 unnamed-key
+                 (when-let [key (benefit-key kind)]
+                   [(nth (:mission-ids menu) i) key])))))
+   :reading (fn [[id key :as lookup]]
+              (if (= unnamed-key lookup)
+                {:origin :prior :belief uniform :members []}
+                (read-for inputs id (decode key))))})
 
 (def endings
   "CTauClassPreference.EndingClass, in classKernel support order."
@@ -420,6 +432,23 @@
         (>= (:lo g) (:hi stop)) false
         :else {:refusal [:unseparated :stop-g [index :stop]]}))))
 
+(defn named?
+  "WholeClickUnnamed.named and sameTarget. Picked alternatives retain the
+   actual link, including a named empty set, or nil for an unnamed row."
+  [row]
+  (some? (:link row)))
+
+(defn priority?
+  "WholeClickUnnamed.priority. Only an eligible named alternative suffices."
+  [eligible-rows]
+  (boolean (some named? eligible-rows)))
+
+(defn weight
+  "WholeClickUnnamed.habit and ordinary. With priority, unnamed alternatives
+   still have scores and eligibility but no posterior mass."
+  [priority row]
+  (if (and priority (not (named? row))) 0 1))
+
 (defn- compare-mass
   "SelectionDecision.best. Equal exact inputs imply the same mass.
    Otherwise only disjoint enclosures establish an order."
@@ -500,6 +529,17 @@
            [:missing-argument %])
         required-inputs))
 
+(defn- trial-inputs
+  "WholeClickUnnamed.weights on the expanded, ungrouped menu. Preserve
+   the caller's habit for ordinary SelectionDecision trials."
+  [menu inputs rows]
+  (if (some #{:none} (:kinds menu))
+    (let [flags (mapv #(eligible % inputs) rows)]
+      (or (first (filter :refusal flags))
+          (let [priority (priority? (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags))]
+            (assoc inputs :habit (mapv (partial weight priority) rows)))))
+    inputs))
+
 (defn run
   "SelectionDecision.run. A fault at the least row index prevents trial
    formation. Otherwise all rows, including those without a pick, enter it."
@@ -514,10 +554,11 @@
                      (range) policies)]
       (if-let [cause (some fault rows)]
         {:rows rows :refusal cause}
-        (let [result (trial rows inputs)]
+        (let [scoring (trial-inputs menu inputs rows)
+              result (if (:refusal scoring) (assoc scoring :rows rows) (trial rows scoring))]
           (if (:refusal result)
             result
-            (merge result (decide field (:rows result) inputs))))))))
+            (merge result (decide field (:rows result) scoring))))))))
 
 (defn bounded-run
   "SelectionBoundedChoice.Bounded.run. Check the work before any reading
