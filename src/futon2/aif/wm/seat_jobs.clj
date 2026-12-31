@@ -132,8 +132,9 @@
            {:refusal :interrupted :job-id job-id})))
      {:refusal :non-loopback :job-id job-id})))
 
-;; About three hours of jobs at the observed rate, shared by both seats.
-(def ^:private usage-window 400)
+;; About eight hours of jobs, shared by both seats. On 2026-12-31 this
+;; measured 141 of 144 finished Codex jobs, 400 measured 125 and 3000 no more.
+(def ^:private usage-window 1000)
 (def ^:private usage-timeout-ms 3000)
 
 (defn- read-window [url]
