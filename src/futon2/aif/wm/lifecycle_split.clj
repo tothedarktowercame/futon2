@@ -2,8 +2,8 @@
   "LifecycleSplit. A Ledger is {:saved SavedOn :splits [Entry ...]}.
    A Proposal holds :parent, :proposer, :assembly, :review and :parts.
    The assembly review and each part vote are optional typing observations.
-   Only Part.feasibility updates a share. A split can still be accepted
-   with a negative feasibility reading if the product rises. The records
+   Only Part.feasibility updates a share. Every part must pass its
+   feasibility reading, even if a mixed product rises. The records
    cannot prove who judged them or what the judge saw. Work keeps the
    parts. The nested reading is a view only. Never save it or give it
    to the click. An open parent in the view is not an action."
@@ -222,12 +222,13 @@
 
 (defn- feasibility-failures
   "LifecycleSplit.approved. Match the part vote's judge and revision.
-   The reading's value enters accepts through the product alone."
+   A mismatch refuses the split independently of the product."
   [proposer {:keys [id vote feasibility]}]
   (if (nil? feasibility)
     #{:missing}
     (let [evidence (:evidence vote)]
       (cond-> (observed-by proposer id feasibility)
+        (not= :passing-witness (:value feasibility)) (conj :value)
         (and vote (not= (:judge evidence) (:judge feasibility))) (conj :same-judge)
         (and vote (not= (:artifact-revision evidence) (:artifact-revision feasibility)))
         (conj :same-revision)))))

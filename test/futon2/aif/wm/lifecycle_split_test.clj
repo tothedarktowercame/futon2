@@ -144,7 +144,7 @@
              [(assoc plan :review (ballot "initial" assembly :inadequate)) 1/4 [1/2 1/2] #{:review}]
              [(assoc plan :review (ballot "initial" "Other assembly" :adequate)) 1/4 [1/2 1/2] #{:review}]
              [only 1/100 [1/10 1/10] #{:feasibility}]
-             [mixed 1/164 [1/2 1/82] #{}]]]
+             [mixed 1/164 [1/2 1/82] #{:feasibility}]]]
       (let [result (split/split initial p)]
         (is (= 1/100 (split/before p)))
         (is (= after (split/after p)))
@@ -156,7 +156,8 @@
         (is (split/check initial p result))))
     (is (= {0 {:id "A" :failed #{:missing}} 1 {:id "B" :failed #{:missing}}}
            (:feasibility (split/eligibility initial only))))
-    (is (split/approved? mixed))))
+    (is (= {1 {:id "B" :failed #{:value}}} (:feasibility (split/eligibility initial mixed))))
+    (is (false? (split/approved? mixed)))))
 
 (deftest refused-votes
   ;; Example.refusedVotes, voteOK, observedBy and selfJudged.
@@ -237,8 +238,10 @@
             result (split/split ledger proposal)]
         (is (= 1/2 (split/before proposal)))
         (is (= expected (split/after proposal)))
-        (is (= #{} (:failed (split/eligibility ledger proposal))))
-        (is (split/approved? proposal))
+        (is (= (if accepted #{} #{:feasibility}) (:failed (split/eligibility ledger proposal))))
+        (is (= accepted (split/approved? proposal)))
+        (when (= no av bv) ;; allMismatch
+          (is (<= (split/after proposal) (split/before proposal))))
         (is (= accepted (split/accepts? ledger proposal) (get-in result [:splits 0 :accepted])))
         (is (= 1 (count (:splits result))))
         (when-not accepted (is (= (:saved ledger) (:saved result))))
@@ -261,15 +264,40 @@
       (is (= false (get-in (split/split ledger proposal) [:splits 0 :accepted]))))))
 
 (deftest one-negative-reading
-  ;; accepts, with the current strict product test. Ruling 27 will reverse
-  ;; this case. Two yes readings give 1/2 each, and a no gives 1/82.
+  ;; mismatch. Two passes give 1/2 each, and one mismatch gives 1/82.
+  ;; The product rises but the negative reading still refuses the split.
   (let [[ledger p] (with-parent (assoc whole :belief 1/1000))
         c (part "C" "Show another fact" #{:extra} 1/10)
         proposal (assoc p :parts [a b (assoc-in c [:feasibility :value] :recorded-mismatch)])]
     (is (= 1/1000 (split/before proposal)))
     (is (= 1/328 (split/after proposal)))
-    (is (split/approved? proposal))
-    (is (true? (get-in (split/split ledger proposal) [:splits 0 :accepted])))))
+    (is (false? (split/approved? proposal)))
+    (is (= {2 {:id "C" :failed #{:value}}} (:feasibility (split/eligibility ledger proposal))))
+    (is (false? (get-in (split/split ledger proposal) [:splits 0 :accepted])))))
+
+(deftest retry
+  ;; Example.retry. The parent stays available, the rejected ids do not.
+  (let [[ledger p] (with-parent (assoc whole :belief 1/50))
+        first-plan (assoc p :parts [(assoc a :share 51/100 :feasibility (assoc fixture/mismatch :hole-id "A"))
+                                    (assoc b :share 2/51)])
+        restated (assoc p :parts [(part "C" "Prove true directly" #{true} 51/100)
+                                  (part "D" "Show false" #{false} 2/51)])
+        rejected (split/split ledger first-plan)
+        result (split/split rejected restated)]
+    (is (= 1/50 (split/before first-plan)))
+    (is (= 153/5494 (split/after first-plan)))
+    (is (< (split/before first-plan) (split/after first-plan)))
+    (is (false? (split/accepts? ledger first-plan)))
+    (is (= (:saved ledger) (:saved rejected)))
+    (is (= [{:original (:saved ledger) :proposal first-plan :accepted false :posteriors [17/164 18/67]}]
+           (:splits rejected)))
+    (is (= ["initial" "initial" "A" "B"] (split/used rejected)))
+    (is (= 4131/17018 (split/after restated)))
+    (is (split/accepts? rejected restated))
+    (is (= [false true] (mapv :accepted (:splits result))))
+    (is (= [459/508 18/67] (get-in result [:splits 1 :posteriors])))
+    (is (= ["C" "D"] (mapv #(get-in % [:hole :id]) (get-in result [:saved :mission :rows]))))
+    (is (= #{"initial" "A" "B" "C" "D"} (set (split/used result))))))
 
 (deftest valid-conditions
   ;; Valid. An extra fact can be shared, but equal goals cannot be repeated.
