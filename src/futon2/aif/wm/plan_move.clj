@@ -1,8 +1,9 @@
 (ns futon2.aif.wm.plan-move
-  "SituatedMove at 3671a7c132. Scan the supplied patterns before planning
+  "SituatedMove at 70c5987089. Scan the supplied patterns before planning
    one move. A filled row whose credit is withheld can still report
    :nothing-to-ask when its own needs are assumable."
-  (:require [futon2.aif.wm.lifecycle-click :as click]
+  (:require [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-step :as first-step]
             [futon2.aif.wm.plan-next-move :as move]))
 
@@ -116,10 +117,24 @@
     {:saved (click/apply view saved action verdict)
      :view (click/next view saved action verdict)}))
 
+(defn certificates-valid?
+  "Check the stored trials without selecting again. The caller must
+   separately compare the entire result with its recomputed choice."
+  [{:keys [kind decision refusal]}]
+  (and (nil? refusal)
+       (case kind
+         (:held-already :missing-pattern) (nil? decision)
+         (:act :returned)
+         (let [{:keys [plan hole]} decision]
+           (and (= :valid (get-in plan [:certificate :run]))
+                (= :valid (:run (engine/check-record (:record plan))))
+                (or (nil? hole)
+                    (and (= :valid (get-in hole [:certificate :run]))
+                         (= :valid (:run (engine/check-record (:trial hole))))))))
+         false)))
+
 (defn check
   "Recompute the result and independently check any stored decision."
   [view saved patterns horizon result]
   (and (= (decide-move view saved patterns horizon) result)
-       (not (:refusal result))
-       (or (nil? (:decision result))
-           (move/check view saved horizon (:decision result)))))
+       (certificates-valid? result)))
