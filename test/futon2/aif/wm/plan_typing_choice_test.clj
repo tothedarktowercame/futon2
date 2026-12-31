@@ -446,11 +446,6 @@
   (is (= {:refusal :invalid-horizon} (choice/choose-mission view saved 1)))
   (is (= {:refusal :unexpected-catalogue}
          (choice/choose-mission (assoc view :catalogue [fixture/pattern]) saved 3)))
-  (doseq [key [:reader :prior]]
-    (let [supplied (assoc view key (get input key))]
-      (is (= {:refusal :unexpected-hidden-settings}
-             (choice/mission-model supplied saved 3)
-             (choice/choose-mission supplied saved 3)))))
   ;; EndPrediction is a law on the mission's facts for every build and start.
   (let [one view]
     (doseq [q [(fn [_ _] {#{:elsewhere} 1}) (fn [_ start] {start 1/2})

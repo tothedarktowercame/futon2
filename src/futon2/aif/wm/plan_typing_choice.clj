@@ -444,7 +444,6 @@
   [view saved horizon prediction]
   (cond
     (contains? view :catalogue) {:refusal :unexpected-catalogue}
-    (or (contains? view :reader) (contains? view :prior)) {:refusal :unexpected-hidden-settings}
     (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
     :else
     (let [entries (mission-entries view saved)
