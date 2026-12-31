@@ -3,6 +3,8 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.seat-requests :as seats]))
 
 (defn- ask [text]
@@ -165,3 +167,184 @@
         verified (seats/read-reply request reply)]
     (with-redefs [seats/read-reply (constantly verified)]
       (is (= "lister" (:lister (conditions/read-conditions (assoc request :to "other") reply)))))))
+
+;; J-L23-11 part B, shortened to a test file. Like the judgment there,
+;; the coherence claim repeats a ticked check, and a later change is optional.
+(def passages ["- [x] The model passes the coherence test."
+               "- [X] The updater is shared."
+               "- [x] The replay is recorded."
+               "The model reconstructs the prior."
+               "The model names its domain."
+               "The predictions differ.\nBoth policies are named."
+               "The report includes a score."
+               "A change needs approval."])
+(def model-text (str "象\n" (str/join "\n" passages) "\nThe report gives limits."))
+(def model-request (ask model-text))
+(defn- passage [words]
+  (let [index (str/index-of model-text words)
+        offset (alength (.getBytes (subs model-text 0 index) "UTF-8"))]
+    (quote-at words offset (+ offset (alength (.getBytes ^String words "UTF-8"))))))
+
+(def listing (conditions/read-conditions model-request
+                                         (job (report model-request (mapv passage passages)))))
+(defn- judge-question [request listing seat]
+  (conditions/conditions-judge-request "a" [:single "x"] (:titles request) (:text request)
+                                      (:reading request) listing seat))
+(def question (judge-question model-request listing "reviewer"))
+(def repeat-strike {:number 4 :why :repeat :same-as 1 :reason "One coherence test settles both."})
+(def optional-strike {:number 8 :why :not-a-condition :reason "Doing nothing satisfies this rule."})
+(def judgment {:text-sha256 (:text-hash listing) :strikes [repeat-strike optional-strike]
+               :left-out [] :receipt "/home/joe/storage/reviewer/note.md"})
+(defn- review-job [answer]
+  (assoc (job answer) :job-id "job-2" :agent-id "reviewer"))
+(defn- review [answer]
+  (conditions/read-conditions-judgment question (review-job answer)))
+
+(defn- judgment-refusal [reply reason]
+  (let [result (conditions/read-conditions-judgment question reply)]
+    (is (= reason (:refusal result)))
+    (is (= {:request question :agent-id (:agent-id reply) :job-id (:job-id reply) :reply (:result reply)}
+           (:exchange result)))
+    (is (nil? (:list result)))
+    result))
+
+(deftest the-question-gives-the-file-and-each-passage-in-order
+  (let [prompt (:prompt question)
+        numbered (apply str (map-indexed (fn [i words]
+                                           (str "Passage " (inc i) ", "
+                                                (if (< i 3) "marked done in the file" "not marked done")
+                                                ":\n" words "\n\n"))
+                                         passages))]
+    (is (= model-text (:text question)))
+    (is (str/starts-with? prompt
+                         (str (seats/mission-context question)
+                              "Another seat read the file and quoted these passages as what must be so "
+                              "for this mission to be complete. Judge its list.\n\n" numbered)))
+    (doseq [phrase ["a single check would settle both" "keep both" "the end of one phase only"
+                    "doing nothing would satisfy" "do not strike a passage because it is marked"
+                    "could still fail with everything kept here satisfied" "only says how to check"
+                    "/home/joe/storage/reviewer/" seats/collected ":strikes" ":left-out" ":receipt"]]
+      (is (str/includes? prompt phrase)))
+    (is (= {:refusal :same-seat} (judge-question model-request listing "lister")))
+    (is (= {:refusal :unnamed-seat} (judge-question model-request listing " \t")))
+    (is (= {:refusal :text-hash} (judge-question (assoc model-request :text "other") listing "reviewer")))
+    (is (= {:refusal :text-hash} (judge-question (assoc-in model-request [:reading :content-sha256] "other")
+                                                listing "reviewer")))
+    (is (= {:refusal :text-hash} (judge-question model-request (assoc listing :text-hash "other") "reviewer")))
+    (let [bad (conditions/read-conditions model-request (job {}))]
+      (is (= bad (judge-question model-request bad "reviewer"))))))
+
+(deftest the-kept-list-and-the-struck-passages-are-whole
+  (let [result (review judgment)
+        conditions (:conditions listing)
+        kept (mapv conditions [0 1 2 4 5 6])
+        expected {:text-hash (:text-hash listing) :lister "lister" :judge "reviewer"
+                  :receipt (:receipt judgment) :conditions kept}
+        struck [(assoc (dissoc repeat-strike :number) :condition (conditions 3) :same-as (first passages))
+                (assoc (dissoc optional-strike :number) :condition (conditions 7))]
+        goals (set (mapv passages [4 5 6]))
+        input (start/start-input "a" (:reading model-request) [:single "x"])
+        state (:saved (click/resume input "a" nil (:list result)))]
+    (is (= {:kind :judged-list :list expected :struck struck} (dissoc result :exchange)))
+    (is (= {:request question :agent-id "reviewer" :job-id "job-2" :reply (:result (review-job judgment))}
+           (:exchange result)))
+    (is (nil? (click/list-issue (:list result) (:text-hash listing))))
+    (is (= goals (click/goals (:list result))))
+    (is (= {"initial" goals} (get-in state [:mission :want-of])))
+    (is (= [[:conditions expected]] (:trail state)))
+    (is (= 1 (count (get-in state [:mission :rows]))))))
+
+(deftest an-omission-returns-the-strikes-and-no-list
+  (let [words "The report gives limits."
+        reason "  The score alone leaves this open.\n象  "
+        missed (assoc (passage words) :reason reason)
+        result (review (assoc judgment :left-out [missed]))
+        place (:place missed)]
+    (is (= {:kind :left-out :judge "reviewer" :receipt (:receipt judgment)
+            :struck (:struck (review judgment))
+            :left-out [{:words words :fact words :ticked false :reason reason
+                        :place [(:start-byte place) (:end-byte place)]}]}
+           (dissoc result :exchange)))
+    (is (not (contains? result :list)))
+    (is (= "job-2" (get-in result [:exchange :job-id])))))
+
+(deftest omissions-may-extend-a-listed-passage
+  (let [words "The report includes a score.\nA change needs approval."
+        missed (assoc (passage words) :reason "The passage was cut short.")
+        result (review (assoc judgment :left-out [missed]))]
+    (is (= :left-out (:kind result)))
+    (is (= [words] (mapv :words (:left-out result))))))
+
+(deftest the-click-decides-if-the-list-is-long-enough
+  (let [empty (conditions/read-conditions model-request
+                                          (job (assoc (report model-request []) :none "No criteria.\nOnly questions.")))
+        q (judge-question model-request empty "reviewer")
+        result (conditions/read-conditions-judgment q (review-job (assoc judgment :strikes [])))
+        one (review (update judgment :strikes into [(assoc optional-strike :number 5)
+                                                   (assoc optional-strike :number 6)]))]
+    (is (str/includes? (:prompt q) "No criteria.\nOnly questions."))
+    (is (str/includes? (:prompt q) "Read the file for anything the list leaves out"))
+    (is (not (str/includes? (:prompt q) "Strike a passage")))
+    (is (str/includes? (:prompt q) ":strikes []"))
+    (is (= [:judged-list :judged-list] (mapv :kind [result one])))
+    (is (= [] (get-in result [:list :conditions])))
+    (is (= #{(passages 6)} (click/goals (:list one))))
+    (doseq [answer [result one]]
+      (is (= :fewer-than-two-open (click/list-issue (:list answer) (:text-hash listing)))))))
+
+(deftest invalid-strikes-keep-the-exchange
+  (doseq [[reason strikes] [[:invalid-strikes '()] [:invalid-strike [nil]]
+                            [:strike-number [(assoc repeat-strike :number 0)]]
+                            [:strike-number [(assoc repeat-strike :number 9)]]
+                            [:strike-number [(assoc repeat-strike :number 1.0)]]
+                            [:strike-number [(assoc repeat-strike :same-as "1")]]
+                            [:strike-number [(assoc repeat-strike :same-as 9)]]
+                            [:repeated-strike [repeat-strike repeat-strike]]
+                            [:unknown-why [(assoc repeat-strike :why :other)]]
+                            [:self-repeat [(assoc repeat-strike :same-as 4)]]
+                            [:struck-target [(assoc repeat-strike :same-as 8) optional-strike]]
+                            [:struck-target [optional-strike (assoc repeat-strike :same-as 8)]]
+                            [:missing-key [(dissoc repeat-strike :same-as)]]
+                            [:unknown-key [(assoc optional-strike :same-as 1)]]
+                            [:blank-reason [(assoc repeat-strike :reason " \n")]]
+                            [:missing-key [(dissoc optional-strike :reason)]]
+                            [:unknown-key [(assoc optional-strike :extra true)]]]]
+    (judgment-refusal (review-job (assoc judgment :strikes strikes)) reason)))
+
+(deftest omissions-must-be-distinct-quotations-at-new-places
+  (let [missed (assoc (passage "The report gives limits.") :reason "An independent check.")
+        shorter (assoc (passage "gives limits.") :reason "A shorter version.")
+        listed (fn [i] (assoc (passage (passages i)) :reason "Already there."))]
+    (doseq [[reason entries] [[:invalid-left-out "none"]
+                              [:already-listed [(listed 0)]] [:already-listed [(listed 3)]]
+                              [:already-listed [(listed 7)]]
+                              [:blank-reason [(assoc missed :reason " ")]]
+                              [:missing-key [(dissoc missed :reason)]]
+                              [:unknown-key [(assoc missed :extra true)]]
+                              [:unreadable-place [(assoc-in missed [:place :start-byte] 1)]]
+                              [:words-not-at-place [(assoc missed :words "Untrue.")]]
+                              [:box-not-at-start [(assoc (passage "The updater is shared.") :reason "Missing.")]]
+                              [:repeated-words [missed missed]]
+                              [:overlapping-places [missed shorter]]]]
+      (judgment-refusal (review-job (assoc judgment :left-out entries)) reason))))
+
+(deftest the-judge-must-answer-for-this-text-and-in-its-own-job
+  (doseq [[reason reply] [[:wrong-seat (assoc (review-job judgment) :agent-id "other")]
+                          [:text-hash (review-job (assoc judgment :text-sha256 "other"))]
+                          [:blank-receipt (review-job (assoc judgment :receipt " \t"))]
+                          [:missing-key (review-job (dissoc judgment :strikes))]
+                          [:missing-key (review-job (dissoc judgment :left-out))]
+                          [:missing-key (review-job (dissoc judgment :receipt))]
+                          [:unknown-key (review-job (assoc judgment :judge "other"))]]]
+    (judgment-refusal reply reason)))
+
+(deftest judge-comes-from-the-job
+  ;; read-reply checks equality first. Isolate the provenance at its output
+  ;; as in lister-comes-from-the-job, for both kinds of answer.
+  (doseq [answer [judgment (assoc judgment :left-out [(assoc (passage "The report gives limits.")
+                                                             :reason "Independent check.")])]]
+    (let [reply (review-job answer)
+          verified (seats/read-reply question reply)]
+      (with-redefs [seats/read-reply (constantly verified)]
+        (let [result (conditions/read-conditions-judgment (assoc question :to "other") reply)]
+          (is (= "reviewer" (or (:judge result) (get-in result [:list :judge])))))))))
