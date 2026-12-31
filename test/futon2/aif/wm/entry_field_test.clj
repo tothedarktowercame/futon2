@@ -1,8 +1,8 @@
 (ns futon2.aif.wm.entry-field-test
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.load-identity :as identity]
             [futon2.aif.wm.mission-files :as registry]
+            [futon2.aif.wm.entry-choice :as choice]
             [futon2.aif.wm.entry-field :as entry]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-inputs :as inputs]
@@ -11,7 +11,7 @@
             [futon2.aif.wm.lifecycle-hole-table :as p1]))
 
 (defn- digest [value]
-  (identity/sha256 (.getBytes ^String value "UTF-8")))
+  (host/sha256 (.getBytes ^String value "UTF-8")))
 
 (defn- mission [id status]
   (let [path (str "/fixtures/" id ".md")]
@@ -21,13 +21,12 @@
 (defn- fixture []
   (let [text (slurp (io/resource "fixtures/wm-p1/M-mission-bookkeeping.md") :encoding "UTF-8")
         open (-> (mission "M-open" :open)
-                 (assoc :mission/work-contract {:status :unknown})
                  (assoc-in [:source :sha256] (digest text)))
-        closed (mission "M-closed" :complete)
+        closed (mission "M-closed" :closed)
         unlinked (mission "M-unlinked" :open)
         scan [open closed unlinked]]
     {:missions {:missions scan}
-     :stored {:missions (conj scan (mission "M-gone" :active))}
+     :stored {:missions (conj scan (mission "M-gone" :open))}
      :p1 {"M-open" (p1/read-hole-table {:path (:path open) :text text})}
      :graph {:status :ok :targets #{"B"}
              :builds [{:item "m-open" :capability "C" :sha256 (digest "build")}]
@@ -42,7 +41,7 @@
         entries (by-id result)]
     (is (= :ok (:status result)))
     (is (= 4 (count (:entries result))))
-    (is (= {"M-open" :admitted "M-closed" :refused
+    (is (= {"M-open" :admitted "M-closed" :closed
             "M-unlinked" :admitted "M-gone" :missing-source}
            (update-vals entries :tag)))
     (is (= #{"M-open"} (:selectable result)))
@@ -58,20 +57,76 @@
     (is (= :ok (get-in result [:pins :p1 "M-open" :status])))
     (is (= :duplicate-id (:reason (entry/field-reading
                                   (update-in (fixture) [:missions :missions] conj
-                                             (mission "M-closed" :complete))))))))
+                                             (mission "M-closed" :closed))))))))
 
 (deftest mismatched-source
-  (let [inputs (assoc-in (fixture) [:p1 "M-open" :reading :content-sha256] (digest "changed"))
-        result (entry/field-reading inputs)]
-    (is (= {:tag :refused :reason :p1-source-mismatch}
-           (select-keys (get (by-id result) "M-open") [:tag :reason])))
-    (is (empty? (:selectable result)))
-    (is (not (contains? (:links result) "M-open"))))
-  (let [inputs (assoc-in (fixture) [:p1 "M-unlinked"]
-                         {:status :refused :reason :missing-breadcrumbs
-                          :reading {:content-sha256 (digest "changed")}})]
-    (is (= :p1-source-mismatch
-           (get-in (by-id (entry/field-reading inputs)) ["M-unlinked" :reason])))))
+  (let [changed (-> (fixture)
+                    (update-in [:missions :missions] conj (mission "M-stable" :open))
+                    (update-in [:graph :builds] conj
+                               {:item "m-stable" :capability "B" :sha256 (digest "stable")})
+                    (assoc-in [:p1 "M-open" :reading :content-sha256] (digest "changed"))
+                    (assoc-in [:p1 "M-unlinked"] {:status :refused :reason :missing-breadcrumbs
+                                                  :reading {:content-sha256 (digest "changed")}}))
+        field (entry/field-reading changed)
+        data (inputs/assemble "/fixtures" field (inputs/giraffe-inputs [] []))
+        ids ["M-open" "M-unlinked"]]
+    (is (= {:status :refused :reason :source-changed-during-read :ids ids} field))
+    (is (= {:stage :reader :lean-record? false :refusal [:field :source-changed-during-read ids]}
+           (run-record/run (or (:inputs data) data))))))
+
+(deftest stale-and-absent-store
+  (let [fixture (fixture)
+        stored (assoc-in (get-in fixture [:stored :missions 0]) [:source :sha256] (digest "old"))]
+    (doseq [[rows differs absent] [[[stored] ["M-open"] ["M-closed" "M-unlinked"]]
+                                   [[] [] ["M-closed" "M-open" "M-unlinked"]]]]
+      (let [field (entry/field-reading (assoc fixture :stored rows))
+            data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))]
+        (is (= differs (:stored-differs field)))
+        (is (= absent (:no-stored-record field)))
+        (is (= :admitted (get-in (by-id field) ["M-open" :tag])))
+        (is (= ["M-open"] (get-in data [:outside-lean-record :dispositions :candidate :reasons :single :ids])))
+        (with-redefs [entry/read-field! (constantly field)
+                      host/observe-repo-head (constantly {:head "fixture"})]
+          (is (= differs (:stored-differs-ids (choice/entry-choice! {})))))))))
+
+(deftest labels-through-assembly
+  (let [repo (.toFile (java.nio.file.Files/createTempDirectory
+                       "wm-labels" (make-array java.nio.file.attribute.FileAttribute 0)))
+        file (io/file repo "holes" "M-open.md")]
+    (try
+      (.mkdirs (io/file repo ".git"))
+      (io/make-parents file)
+      (doseq [[text label unlabelled?] [["Status: OPEN" :open false]
+                                         ["Status: CLOSED" :closed false]
+                                         ["Status: open" :open false]
+                                         ["Status: OPEN — parked" :open false]
+                                         ["Status: OPEN with CLOSED in prose" :open false]
+                                         ["Status: OPENED" :open true]
+                                         ["Status: COMPLETE" :open true]
+                                         ["Status: MAP" :open true]
+                                         ["No label" :open true]
+                                         [(str (apply str (repeat 20 "x\n")) "Status: CLOSED") :open true]
+                                         ["Status: OPEN\nNo checkbox or criteria" :open false]
+                                         ["Status: OPEN\nGate: awaiting Joe" :open false]
+                                         ["- **Status:** **closed** — OPEN" :closed false]
+                                         ["## Status **Open**\nStatus: CLOSED" :open false]
+                                         ["Status: DRAFT\nStatus: CLOSED" :open true]
+                                         ["StatusExtra: CLOSED\nStatus: OPEN" :open false]
+                                         [(str (apply str (repeat 19 "x\n")) "Status: CLOSED") :closed false]]]
+        (spit file text)
+        (let [scan (registry/load-missions-from-repos [repo])
+              mission (first (:missions scan))
+              field (entry/field-reading {:missions scan :stored []
+                                          :graph (:graph (fixture))})
+              report (:outside-lean-record (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))
+              open? (= label :open)]
+          (is (= {:status-class label :unlabelled? unlabelled?}
+                 (select-keys mission [:status-class :unlabelled?])) text)
+          (is (= (if unlabelled? ["M-open"] []) (:unlabelled field)) text)
+          (is (= (if open? :admitted :closed) (get-in field [:entries 0 :tag])) text)
+          (is (= (if open? [1 0 0 0 0 0 0] [0 0 1 0 0 0 0]) (:counts report)) text)))
+      (finally
+        (doseq [path (reverse (file-seq repo))] (io/delete-file path))))))
 
 (deftest edge-without-digest
   (doseq [changed [(assoc-in (fixture) [:graph :of "B"] ["bad"])

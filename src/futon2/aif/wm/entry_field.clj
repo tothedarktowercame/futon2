@@ -8,14 +8,11 @@
             [futon2.aif.wm.mission-candidates :as candidates]
             [futon2.aif.wm.mission-field :as field]))
 
-(defn- check-source [{:keys [id source] :as entry} tables]
-  (if-let [table (get tables id)]
-    (let [digest (get-in table [:reading :content-sha256])]
-      (if (= (:sha256 source) digest)
-        entry
-        (assoc (dissoc entry :work-source :open-holes) :tag :refused
-               :reason :p1-source-mismatch :p1-sha256 digest)))
-    entry))
+(defn- changed-sources [entries tables]
+  (vec (for [{:keys [id source]} entries
+             :let [table (get tables id)]
+             :when (and table (not= (:sha256 source) (get-in table [:reading :content-sha256])))]
+         id)))
 
 (defn- paths
   "Direct targets take precedence over a
@@ -52,23 +49,24 @@
   four Lean records. The edge is neither dropped nor taken as a link."
   [inputs]
   (let [{:keys [missions stored p1 graph]} inputs
-        projection (field/project-field missions stored p1)]
+        projection (field/project-field missions stored)
+        entries (:entries projection)
+        changed (changed-sources entries p1)]
     (cond
       (or (nil? missions) (nil? stored)) {:status :refused :reason :missing-population}
       (= :refused (:status projection)) projection
+      (seq changed) {:status :refused :reason :source-changed-during-read :ids changed}
       (not= :ok (:status graph))
-      {:status :refused :reason :links-unread :graph graph
-       :entries (:entries projection)}
+      (assoc projection :status :refused :reason :links-unread :graph graph)
       :else
-      (let [entries (mapv #(check-source % p1) (:entries projection))
-            edges (paths graph)
+      (let [edges (paths graph)
             links (into {} (for [{:keys [id tag]} entries :when (= :admitted tag)]
                              [id {:edges (get edges (str/lower-case id) [])}]))
             bad (without-digest links)]
         (if (seq bad)
           {:status :refused :reason :edge-without-digest :edges bad :entries entries}
-          (-> (candidates/mission-rows entries links p1)
-              (assoc :status :ok :entries entries :links links
+          (-> (merge-with merge projection (candidates/mission-rows entries links p1))
+              (assoc :links links
                      :pins {:sources (into {} (map (juxt :id :source)) entries)
                             :p1 (into {} (map (fn [[id table]]
                                                 [id (assoc (:reading table) :status (:status table))])) p1)
@@ -124,8 +122,8 @@
 
 (defn read-field!
   "Read the registry and one store graph. No registry refresh, target
-  argument, field fallback or selection. Include inconclusive contracts in
-  the P1 read because breadcrumbs can supply their missing work.
+  argument, field fallback or selection. Read P1 tables for delivery evidence
+  on admitted missions. A changed file refuses the entire field.
   The code-root arity also retains the input tables and both populations
   for mission input assembly from the same read."
   ([] (dissoc (read-field! missions/default-code-root) :input-tables :file-ids :stored-ids))
@@ -136,9 +134,7 @@
            projected (field/project-field missions stored)]
        (if (= :refused (:status projected))
          projected
-         (let [eligible (filter #(or (= :admitted (:tag %))
-                                     (= :source-contract-not-conclusive (:reason %)))
-                                (:entries projected))
+         (let [eligible (filter candidates/in-scope-reading (:entries projected))
                tables (into {} (for [{:keys [id source]} eligible]
                                  [id (read-p1 (:path source))]))]
            (assoc (field-reading {:missions missions :stored stored :p1 tables

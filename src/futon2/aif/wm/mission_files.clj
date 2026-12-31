@@ -22,36 +22,21 @@
   #".*/holes/(?:missions/)?(M-[^/]+)\.md$")
 
 (def ^:private status-line-pattern
-  #"(?i)^\s*(?:[-*]\s*)?(?:#+\s*)?(?:\*\*)?Status:?(?:\*\*)?\s*:?\s*(.+)$")
+  #"(?i)^[\s>*#`_~+\-]*Status(?=$|[\s:*`_~])")
 
-(def ^:private gate-line-pattern
-  #"(?i)^\s*(?:[-*]\s*)?(?:#+\s*)?(?:\*\*)?Gate\b(?::(?:\*\*)?|\*\*:)\s*(.+)$")
-
-(def ^:private operator-gate-pattern
-  "The operator-keyword test an explicit Gate line must pass to gate the
-   doc on the operator. Kept beside `gate-line-pattern` so missions and
-   tickets share ONE rule (TICKET-GATE-1): status prose records work
-   state, not permission -- only an explicit Gate line mentioning one of
-   these words can remove a doc from selection."
-  #"(?i)\b(?:await|pending|acceptance|decision|ratification|operator|Joe)\b")
-
-(defn operator-gate-lines
-  "The doc's explicit Gate lines that gate work on the operator: lines
-   matching `gate-line-pattern` (a leading `Gate:` in any of its prose
-   spellings) whose text passes `operator-gate-pattern`. Prose mentioning
-   Joe elsewhere does not appear here and never gates. Shared by mission
-   and ticket loading."
-  [lines]
-  (->> (or lines [])
-       (keep (fn [line]
-               (when-let [[_ gate] (re-matches gate-line-pattern line)]
-                 (when (re-find operator-gate-pattern gate)
-                   (str/trim line)))))
-       distinct
-       vec))
-
-(def ^:private acceptance-heading-pattern
-  #"(?i)^\s*#{1,6}\s+.*(?:acceptance|walk[- ]?through).*$")
+(defn status-label
+  "Read the first Status line in the first twenty lines. Only the first
+   word after the markdown marks matters. An absent or unfamiliar label
+   stays open and is reported for review."
+  [text]
+  (let [tail (some (fn [line]
+                     (when-let [prefix (re-find status-line-pattern line)]
+                       (subs line (count prefix))))
+                   (take 20 (str/split-lines text)))
+        label (some-> tail (str/replace #"^[\s:*`_~]+" ""))
+        word (some->> label (re-find #"(?U)^\w+") str/upper-case)]
+    {:status-class (if (= "CLOSED" word) :closed :open)
+     :unlabelled? (not (contains? #{"OPEN" "CLOSED"} word))}))
 
 (defn- mission-id-from-path
   [path]
@@ -94,138 +79,11 @@
   [mission-id]
   (str/includes? (or mission-id "") "."))
 
-(defn- classify-status
-  "Classify a mission from its Status line. Terminal / draft / inactive states are
-   recognised ONLY from the LEADING state token (the mission's overall state, after
-   stripping markdown emphasis). Mission statuses describe per-phase progress, so a
-   mid-line keyword — \"HEAD complete; IDENTIFY drafted\", \"… 4 done\", \"MAP completed\",
-   \"PARTIAL (Phases 2-4 deferred)\", \"revised-draft landed\" — must NOT terminally
-   classify a still-live mission; the leading token wins. Bias is toward :unknown
-   (kept live) when the lead is unrecognised — a work queue should not silently hide
-   work."
-  [status-line]
-  (let [upper (str/upper-case (or status-line ""))
-        lead  (-> upper (str/replace #"^[\s>*#`_~-]+" "") str/trim)
-        head  (or (re-find #"[A-Z][A-Z-]*" lead) "")
-        ;; A lifecycle qualifier immediately attached to an otherwise-live lead
-        ;; is part of the overall state, not incidental phase prose.  In
-        ;; particular, `OPEN — parked` must not become runnable merely because
-        ;; OPEN is the first token.  Keep this deliberately narrower than a
-        ;; search of the whole line: `PARTIAL (Phases 2-4 deferred)` remains live.
-        held-qualifier (some-> (re-find
-                                #"^(?:OPEN|ACTIVE|PARTIAL|IDENTIFY|HEAD|INSTANTIATE|MAP|DERIVE|ARGUE|VERIFY)\s*(?:[-—–:/]|\()\s*(PARKED|FROZEN|DEFERRED)\b"
-                                lead)
-                               second)
-        prefix? (fn [coll] (some #(str/starts-with? head %) coll))]
-    (cond
-      (str/includes? upper "SPECIFIED, NOT YET IMPLEMENTED")            :draft
-      (= "DRAFT" head)                                                  :draft
-      ;; Finding-2 (E-live-loop-3): prefix match catches compound forms
-      ;; like SUPERSEDED-AS-MISSION that the old exact-match missed.
-      held-qualifier                                                   :inactive
-      (prefix? #{"ARCHIVED" "PARKED" "SUPERSEDED" "ABANDONED" "DEFERRED"
-                 "FROZEN"})                                           :inactive
-      (prefix? #{"COMPLETE" "COMPLETED" "CLOSED" "DONE" "DISCHARGED"
-                 "ANSWERED" "DISSOLVED"})                                :complete
-      (= "ACTIVE" head)                                                 :active
-      (= "OPEN" head)                                                   :open
-      (= "PARTIAL" head)                                                :partial
-      (= "IDENTIFY" head)                                               :identify
-      (= "HEAD" head)                                                   :open
-      ;; a leading lifecycle-phase token = work in flight = live
-      (#{"INSTANTIATE" "MAP" "DERIVE" "ARGUE" "VERIFY"} head)           :active
-      :else                                                            :unknown)))
-
-(defn- heading-level
-  [line]
-  (some-> (re-find #"^\s*(#{1,6})\s+" line) second count))
-
-(def exit-marker "**Exit criterion:**")
-(def verdict-re #"\*\*(?:Met|Not met|Not started)")
-
-(def criteria-heading-re
-  ;; the heading IS the name, optionally followed by a dash, colon or
-  ;; parenthetical: "Acceptance (2026-09-12)" yes, "Acceptance tests" no
-  #"(?i)^(?:completion criteria|acceptance(?: criteria| evidence)?|success criteria|exit criteria|done when)\s*(?:$|[:(]|[—–-]\s)")
-
-(defn- heading [line]
-  (when-let [[_ hashes title] (re-matches #"^(#+)\s+(.*)$" line)]
-    {:level (count hashes) :title (str/trim title)}))
-
-(defn- paragraph
-  "Lines from I until a blank line or a heading, joined with newlines."
-  [lines i]
-  (str/join "\n" (take-while #(and (not (str/blank? %)) (nil? (heading %)))
-                             (cons (nth lines i) (drop (inc i) lines)))))
-
-(defn- bullet
-  "A bullet's text: its first line and the indented continuation lines."
-  [lines i]
-  (str/join "\n" (cons (nth lines i)
-                       (take-while #(and (not (str/blank? %)) (re-find #"^\s+\S" %)
-                                         (not (re-find #"^\s*[-*]\s" %)))
-                                   (drop (inc i) lines)))))
-
-(defn- retained-finding? [text]
-  (when-let [start (re-find verdict-re text)]
-    (let [verdict (re-find #"^\*\*[^*]*\*\*" (subs text (str/index-of text start)))]
-      (and verdict (re-find #"(?i)^Not met, retained as a finding"
-                            (str/trim (subs verdict 2 (- (count verdict) 2))))))))
-
-(defn- stated-work? [lines]
-  ;; A checkbox is sufficient. Without one, the first non-retained
-  ;; criterion suffices, even if its verdict is already Met.
-  (or (some #(re-find #"^[-*]\s+\[\s\]\s+\S" %) lines)
-      (loop [i 0 level nil]
-        (when-let [line (get lines i)]
-          (if-let [h (heading line)]
-            (recur (inc i) (cond
-                             (re-find criteria-heading-re (:title h)) (:level h)
-                             (and level (<= (:level h) level)) nil
-                             :else level))
-            (let [criterion (cond
-                              (str/starts-with? (str/triml line) exit-marker)
-                              (paragraph lines i)
-                              (and level (re-find #"^[-*]\s+(?!\[[ xX]\])\S" line))
-                              (bullet lines i))]
-              (if (and criterion (not (retained-finding? criterion)))
-                true
-                (recur (inc i) level))))))))
-
-(defn- acceptance-complete? [lines]
-  (loop [remaining lines level nil seen? false]
-    (if-let [line (first remaining)]
-      (let [depth (heading-level line)
-            level (cond
-                    (re-find acceptance-heading-pattern line) depth
-                    (and level depth (<= depth level)) nil
-                    :else level)
-            box? (and level (re-find #"^[-*]\s+\[[ xX]\]\s+\S" line))]
-        (if (and box? (not (re-find #"^[-*]\s+\[[xX]\]" line)))
-          false
-          (recur (rest remaining) level (or seen? box?))))
-      (boolean seen?))))
-
-(defn- contract-status [status lines]
-  (cond
-    (and (not (#{:complete :inactive} status)) (stated-work? lines)) :admitted
-    (acceptance-complete? lines) :empty
-    :else :unknown))
-
 (defn- mission-doc->entry [path]
-  (let [text (slurp path)
-        lines (str/split-lines text)
-        status-line (some #(second (re-matches status-line-pattern %)) (take 20 lines))
-        gated? (boolean (seq (operator-gate-lines lines)))
-        status (if gated? :operator-gated (classify-status status-line))
-        contract (contract-status status lines)]
-    (cond-> {:id (mission-id-from-path path)
-             :source {:path path :sha256 (host/sha256 (.getBytes text "UTF-8"))}
-             :status-class status
-             :operator-gated? gated?
-             :mission/work-contract {:status contract}}
-      (and (= :empty contract) (not (#{:complete :inactive :draft :operator-gated} status)))
-      (assoc :mission/unselectable-reason :open-mission-without-wants))))
+  (let [text (slurp path)]
+    (assoc (status-label text)
+           :id (mission-id-from-path path)
+           :source {:path path :sha256 (host/sha256 (.getBytes text "UTF-8"))})))
 
 (defn- dedupe-by-id
   "Keep the first entry per mission id after path-length/alphabetic sorting.
@@ -254,7 +112,7 @@
 
 (defn load-missions-from-repos
   "Shared file reader for explicit primary repo roots. Uses the registry's
-   path fences, status/gate grammar and ID dedupe; never reads substrate."
+   path fences, status label and ID dedupe; never reads substrate."
   [repos]
   (let [;; The contract admits M-*.md directly in holes/ or holes/missions/.
          ;; Enumerate exactly those two directories in each primary checkout.
@@ -309,14 +167,7 @@
         path (:provenance/path props)
         sha256 (:provenance/sha256 props)]
     {:id (:entity/external-id entity)
-     :source {:path path :sha256 sha256}
-     :status-class (if-some [sc (:mission/status-class props)] (keyword sc) :unknown)
-     :operator-gated? (true? (:mission/operator-gated? props))
-     :mission/work-contract (select-keys (:mission/work-contract props) [:status])
-     :mission/unselectable-reason
-     (or (:mission/unselectable-reason props)
-         (when-not (and (string? path) (seq path) (string? sha256) (seq sha256))
-           :pathless-foreign-entity))}))
+     :source {:path path :sha256 sha256}}))
 
 (defn- strip-api-suffix [s]
   (some-> s (str/replace #"/+$" "")
@@ -370,7 +221,4 @@
                      (map stored-entry)
                      (remove #(derived-mission-id? (:id %)))
                      vec)]
-    (when (empty? entries)
-      (throw (ex-info "substrate-2 mission registry returned no missions"
-                      {:kind :substrate-mission-registry-empty})))
     {:missions entries}))

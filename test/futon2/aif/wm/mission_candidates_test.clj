@@ -57,7 +57,7 @@
 
 (deftest provisional-readings
   (is (c/in-scope-reading entry))
-  (is (not (c/in-scope-reading (assoc entry :tag :stored-differs))))
+  (is (not (c/in-scope-reading (assoc entry :tag :closed))))
   (is (= [] (c/needs-reading entry)))
   (is (= ["x" "y"] (c/needs-reading (assoc entry :mission/needs ["x" "y"]))))
   (is (= {:link "x"} (c/link-reading linked)))
@@ -70,7 +70,7 @@
 (deftest mission-accounting
   (let [entries [entry (assoc entry :id "B" :mission/needs ["x"])
                  (assoc entry :id "C") (assoc entry :id "D")
-                 (assoc entry :id "E" :tag :stored-differs)]
+                 (assoc entry :id "E" :tag :closed)]
         links {"A" linked "B" {:edges [{:benefit "y" :builds (digest "d")
                                         :enlarges (digest "e") :of (digest "f")}]}
                "C" (update linked :edges conj {:benefit "z"})}
