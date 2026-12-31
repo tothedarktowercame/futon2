@@ -440,7 +440,7 @@ is work, with where it stands; none is to be written up as a limitation.
 | T5 | Splits: second reading per part (5a3), structure among parts (5b), split as a plan action (5c), the search and its fuel (5d) | 5a, 5e written; 5a3 next | claude-77, split line |
 | T6 | After a failed fill: diagnosis, rebuttal, no identical retry (queue entry 6) | Ruled; four units queued | claude-77 |
 | T7 | No eligible pattern: the click writes one (6c). Naming a benefit as its own act (entry 14) | 6c back for review; 14 queued | claude-77 |
-| T8 | Learning: every parameter that can be learned is learned; structure learning reachable from a click | D-LEARN-1 back; ruled 15:00 UTC (queue item 28): what is wanted (C) and the rules are not learned; cost is learned first; starting strength 10, provisional; judge and pattern reliability later | claude-67, claude-77 |
+| T8 | Learning: every parameter that can be learned is learned; structure learning reachable from a click | D-LEARN-1 back; ruled 15:00 UTC (queue item 28): cost is learned first, then what is preferred (C), which Joe wants learned (corrected 15:09 UTC: I had ruled C not learned against his words of 12-13 and 12-27); the rules (eligibility, ties, thresholds) are not learned; starting strength 10, provisional; judge and pattern reliability later | claude-67, claude-77 |
 | T9 | The return to the operator carries "not feasible" as a stated reason beside "unclear" | In D-L1-8's scope | claude-67 |
 | T10 | Backlog tickets are admitted to the field beside missions | Not started; where tickets are kept not yet looked at | claude-67 to scope |
 | T11 | Slow motion (A14) and the morning briefing (A15) | A14 not started; A15 added today | claude-79 |

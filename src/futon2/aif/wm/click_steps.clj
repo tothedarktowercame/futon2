@@ -50,34 +50,109 @@
 
 (defn- benefit-name [link]
   (cond
-    (= :none link) "no benefit named yet, starting belief"
+    (= :none link) "no benefit named yet"
     (= :set (first link)) (str/join ", " (second link))
     :else (second link)))
 
-(defn- starting? [alternative]
-  (contains? #{:prior :stored :set} (first (:reading alternative))))
+(defn- refused? [{:keys [start end]}]
+  (or (:refusal start) (:refusal end)))
 
-(defn- belief [alternatives]
-  (let [starting (filter starting? alternatives)
-        shown (if (> (count alternatives) 5) (map second (lowest alternatives)) alternatives)
-        lines (distinct (for [{:keys [link reading]} (filter starting? shown)]
-                          (str (benefit-name link) " — " (decimal (second reading)))))]
-    (step :belief "Starting beliefs" "SelectionMissionReading.readAt"
-          {:readings (mapv #(select-keys % [:link :reading]) starting)}
-          (str "The run starts with a belief about whether each benefit has reached working capability. "
-               (when (and (some #(= :none (:link %)) starting)
-                          (not-any? #(= :none (:link %)) shown))
-                 "For an alternative with no benefit named yet, starting belief is the uniform prior. ")
-               "The record keeps the starting probability only where no report changed it."
-               (when (seq alternatives)
-                 (str "\n" (count starting) " of " (count alternatives) " alternatives kept it."
-                      (when (> (count alternatives) 5) " Showing only the five lowest by G.")
-                      (if (seq lines)
-                        (str "\nProbability of falling short of capability\n" (str/join "\n" lines))
-                        "\nNone of these has a recorded starting probability."))))
-          [:starting-belief-by-benefit])))
+(defn- shown-missions
+  "Match entries by mission id, so that one missing from the beliefs cannot
+   put another mission's numbers on the page."
+  [names beliefs outcome alternatives]
+  (let [by-id (into {} (map (juxt :id identity)) beliefs)
+        chosen (when (= :chosen (:outcome outcome)) (first (:alternative outcome)))
+        targets (map (comp second :pair second) (lowest alternatives))
+        scored (keep #(by-id (get names (dec %))) (remove nil? (cons chosen targets)))]
+    ;; A refused reading has no numeric score and cannot appear in the five.
+    (distinct (concat scored (filter refused? beliefs)))))
 
-(defn- observation [run names alternatives]
+(defn- start-line [common? {:keys [id link start]}]
+  (str id " — " (benefit-name link)
+       (when-not common?
+         (str " — " (if (:refusal start) "reading refused" (decimal (:q start)))))))
+
+(defn- belief [beliefs shown]
+  (let [starts (map :start beliefs)
+        q (:q (first starts))
+        common? (and (number? q) (every? #(= q (:q %)) starts))]
+    (step :belief "Starting beliefs" "SelectionMissionEvidence.readFor"
+          {:beliefs beliefs}
+          (str (cond
+                 (empty? beliefs) "No missions were considered."
+                 common? (str (if (= 1 (count beliefs)) "One mission" (str "All " (count beliefs) " missions"))
+                              " started with the same probability of falling short of working capability — "
+                              (decimal q) ".")
+                 :else "These are the starting probabilities of falling short of working capability.")
+               (when (seq shown)
+                 (str "\nShown are the chosen mission, if there is one, and those with the lowest scores, each with the benefit it is for"
+                      (when-not common? " and its starting probability") ".\n"
+                      (str/join "\n" (map (partial start-line common?) shown)))))
+          [])))
+
+(defn- report-count [reports]
+  (str (count reports) (if (= 1 (count reports)) " report" " reports")))
+
+(defn- record-time [at]
+  (-> (str (java.time.Instant/ofEpochMilli at))
+      (str/replace "T" " ")
+      (str/replace "Z" " UTC")))
+
+(defn- report-line [{:keys [id reports supplied-by]}]
+  (str id " — " (report-count reports)
+       (case (:kind supplied-by)
+         :typing " from an accepted typing."
+         :records (let [{:keys [state at]} (apply max-key :at (:records supplied-by))]
+                    (str " from its own records. Latest entry — " (words state)
+                         " on " (record-time at) "."))
+         :none ". No matching record or accepted typing.")))
+
+(defn- observation [run beliefs shown]
+  (let [reported (filter (comp seq :reports) beliefs)
+        sources (frequencies (map #(get-in % [:supplied-by :kind]) reported))
+        quiet (count (filter #(and (= :records (get-in % [:supplied-by :kind]))
+                                   (empty? (:reports %))) beliefs))]
+    (step :observation "Reports of work started" "SelectionRunRecord.reports"
+          (assoc (select-keys run [:contributors :unread-count :slice :ignored]) :beliefs beliefs)
+          (str (count reported) " of " (count beliefs) " missions had a report. "
+               (get sources :records 0) " from their own records and "
+               (get sources :typing 0) " from an accepted typing.\n"
+               quiet " had records but no report. " (:unread-count run) " records were not read."
+               (when (seq shown) (str "\n" (str/join "\n" (map report-line shown)))))
+          [])))
+
+(defn- update-line [{:keys [id start end reports] :as entry}]
+  (str id " — "
+       (cond
+         (refused? entry) "reading refused"
+         (= :same end) (str (decimal (:q start)) " unchanged")
+         :else (str (decimal (:q start)) " to " (decimal (:q end))
+                    " after " (report-count reports)))))
+
+(defn- update-step [run beliefs shown]
+  (let [calibration (setting run :calibration)]
+    (step :update "Beliefs after the reports" "SelectionMissionEvidence.readFor"
+          {:beliefs beliefs :calibration calibration}
+          (str "A report that work has started is a sign that the benefit is still pending, not yet reached.\n"
+               "The run provisionally assumes that while a benefit is pending, the probability of a report of work started is "
+               (decimal calibration) "."
+               (when (seq shown) (str "\n" (str/join "\n" (map update-line shown)))))
+          [])))
+
+(defn- missing-beliefs [part title]
+  (step part title "SelectionMissionEvidence.readFor" {}
+        "This run has no recorded mission readings." [:beliefs]))
+
+(defn- first-steps [run names alternatives outcome]
+  (if-let [beliefs (get-in run [:outside-lean-record :beliefs])]
+    (let [shown (shown-missions names beliefs outcome alternatives)]
+      [(belief beliefs shown) (observation run beliefs shown) (update-step run beliefs shown)])
+    [(missing-beliefs :belief "Starting beliefs")
+     (missing-beliefs :observation "Reports of work started")
+     (missing-beliefs :update "Beliefs after the reports")]))
+
+(defn- build-observation [run names alternatives]
   (let [sources (:contributors run)
         unread (:unread-count run)
         by-id (into {} sources)
@@ -97,38 +172,6 @@
                (when (> (count sources) 5) "\nMissions among the five lowest scores:")
                (when (seq lines) (str "\n" (str/join "\n" lines))))
           [:individual-start-records])))
-
-(defn- reading-line [names {:keys [pair link reading]}]
-  (let [[origin q] reading
-        description (cond
-                      (= :updated (first (when (vector? origin) origin)))
-                      (str "after " (second origin) (if (= 1 (second origin)) " report" " reports"))
-                      (= :none link) "uniform prior"
-                      (= :prior origin) "starting belief retained"
-                      (= :stored origin) "stored belief retained"
-                      (= :set origin) "one starting belief for the set"
-                      :else "no linked benefit")]
-    (str (mission names (second pair)) " — " (when link (benefit-name link))
-         " " (decimal q) " (" description ")")))
-
-(defn- update-step [run names alternatives]
-  (let [readings (mapv #(select-keys % [:pair :link :reading]) alternatives)
-        scored (set (map #(mission names (second (:pair %))) alternatives))
-        shown (if (> (count alternatives) 5) (map second (lowest alternatives)) alternatives)
-        calibration (setting run :calibration)]
-    (step :update "Beliefs after the reports" "SelectionExpandedExplanation.alternative"
-          {:readings readings :calibration calibration}
-          (str "The run uses reports of starts to update its beliefs. "
-               "Each number gives the probability that the benefit is still below the level of a working capability.\n"
-               "Provisional assumption — while a benefit is pending, a report says so with probability "
-               (decimal calibration) ". A start counts as such a report.\n"
-               (list-heading (count alternatives))
-               (when-let [lines (seq (distinct (map (partial reading-line names) (filter :reading shown))))]
-                 (str "\n" (str/join "\n" lines))))
-          (cond-> [:full-beliefs]
-            (some #(not (contains? scored (first %)))
-                  (:contributors run)) (conj :beliefs-for-unscored-missions)
-            (some #(nil? (:reading %)) readings) (conj :missing-readings)))))
 
 (defn- preference [run stop]
   (let [pref (setting run :preference)
@@ -294,13 +337,14 @@
 (defn- finished [run]
   (let [{:keys [account alternatives stop-g outcome] :as record} (:record run)
         names (mission-names account)
-        initial [(belief alternatives) (observation run names alternatives)]]
+        [start reports updated] (first-steps run names alternatives outcome)
+        initial [start reports]]
     (cond
       (= :over-budget (first (:refusal outcome)))
       (conj initial (preference run stop-g) (budget-ending record))
 
       (#{:missing :refused} (first (:refusal outcome)))
-      (conj initial (update-step run names alternatives) (preference run stop-g)
+      (conj initial updated (preference run stop-g)
             (policies record names alternatives)
             (-> (scores names alternatives)
                 (assoc-in [:values :outcome] outcome)
@@ -311,7 +355,7 @@
             (choice run names alternatives))
 
       :else
-      (conj initial (update-step run names alternatives) (preference run stop-g)
+      (conj initial updated (preference run stop-g)
             (policies record names alternatives) (scores names alternatives)
             (choice run names alternatives)))))
 
@@ -332,7 +376,10 @@
         failure (select-keys run [:refusal :reason])]
     (if (seq rows)
       (let [scored (scores names alternatives)
-            preceding [(belief []) (observation run names alternatives)
+            preceding [(step :belief "Starting beliefs" "SelectionMissionReading.readAt"
+                             {:readings []} "The build did not record starting beliefs."
+                             [:starting-belief-by-benefit])
+                       (build-observation run names alternatives)
                        (step :update "Beliefs after the reports" "SelectionLumped.label"
                              {:readings (mapv #(select-keys % [:pair :link :reading :q]) rows)}
                              "The build recorded the readings for the alternatives before the refusal."

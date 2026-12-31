@@ -7,6 +7,7 @@
             [futon2.aif.wm.mission-record-test :as f]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.mission-run-record-test :as fixture]
+            [futon2.aif.wm.whole-click :as click]
             [futon2.aif.wm.whole-click-test :as whole]))
 
 (def parts [:belief :observation :update :preference :policies :g :choice])
@@ -33,7 +34,8 @@
           page (steps/page reading)]
       (is (= parts (mapv :part reading)))
       (is (every? #(seq (:text %)) reading))
-      (is (str/includes? page "no benefit named yet, starting belief"))
+      (is (str/includes? (:text (first reading)) "b — no benefit named yet"))
+      (is (str/includes? (:text (nth reading 2)) "b — 0.6000 unchanged"))
       (is (= priority? (str/includes? page "Missions naming a benefit go first")))
       (is (= priority? (str/includes? page "The others get no mass"))))))
 
@@ -45,13 +47,13 @@
           alternatives (:alternatives record)
           v (values (steps/steps result))
           setting #(get-in result [:outside-lean-record :provisional % :value])]
-      (is (= {:readings (mapv #(select-keys % [:link :reading])
-                              (filter #(#{:prior :stored :set} (first (:reading %))) alternatives))}
-             (:belief v)))
-      (is (= (select-keys result [:contributors :slice :unread-count :ignored]) (:observation v)))
-      (is (= {:readings (mapv #(select-keys % [:pair :link :reading]) alternatives)
-              :calibration (setting :calibration)}
-             (:update v)))
+      (let [beliefs (get-in result [:outside-lean-record :beliefs])]
+        (is (= {:beliefs beliefs} (:belief v)))
+        (is (= (assoc (select-keys result [:contributors :slice :unread-count :ignored])
+                      :beliefs beliefs)
+               (:observation v)))
+        (is (= {:beliefs beliefs :calibration (setting :calibration)} (:update v)))
+        (is (every? #(not (contains? % :absent)) (take 3 (steps/steps result)))))
       (is (= {:preference (setting :preference) :temperature (setting :temperature)
               :stop-g (:stop-g record)}
              (:preference v)))
@@ -74,13 +76,17 @@
     (is (= [["a" []] ["c" ["c"]]] (get-in two [:observation :contributors])))
     (is (= ["slice" 1] (get-in two [:observation :slice])))
     (is (= 7 (get-in two [:observation :unread-count])))
-    (is (= [[:prior 3/5] [:set 3/5]] (mapv :reading (get-in one [:update :readings]))))
-    (is (= [[:prior 3/5] [[:updated 1] 5/7]] (mapv :reading (get-in two [:update :readings]))))
+    (is (= [[:prior 3/5] [:set 3/5]]
+           (mapv (comp (juxt :origin :q) :start) (get-in one [:update :beliefs]))))
+    (is (= [:same :same] (mapv :end (get-in one [:update :beliefs]))))
+    (is (= [:same [[:updated 1] 5/7]]
+           (mapv #(if (= :same (:end %)) :same ((juxt :origin :q) (:end %)))
+                 (get-in two [:update :beliefs]))))
     (is (= [11/23 7/23 1/23 1/23 3/23] (get-in one [:preference :preference])))
     (is (= 1 (get-in one [:preference :temperature])))
     (is (= 3/4 (get-in two [:update :calibration])))
-    (is (= [{:link [:single "x"] :reading [:prior 3/5]}]
-           (get-in two [:belief :readings])))
+    (is (= [[:single "x"] [:single "y"]] (mapv :link (get-in two [:belief :beliefs]))))
+    (is (= [3/5 3/5] (mapv (comp :q :start) (get-in two [:belief :beliefs]))))
     (is (= {:rows [expanded/ready-row] :pairs [[0 1] [0 2]] :missions ["a" "c"]}
            (dissoc (:policies one) :account)))
     (is (= {:outcome :chosen :receipt [92 92] :alternative [1 [0]] :indices #{0}
@@ -147,10 +153,11 @@
 (deftest a-reader-can-follow-a-mission-through-the-page
   (let [tied (steps/steps (run/run fixture/one))
         text (into {} (map (juxt :part :text)) (steps/steps (run/run fixture/two)))]
-    (is (str/includes? (:update text) "a — x 0.6000 (starting belief retained)"))
-    (is (str/includes? (:update text) "c — y 0.7143 (after 1 report)"))
-    (is (str/includes? (:observation text) "2 missions checked"))
-    (is (str/includes? (:observation text) "c — c"))
+    (is (str/includes? (:update text) "a — 0.6000 unchanged"))
+    (is (str/includes? (:update text) "c — 0.6000 to 0.7143 after 1 report"))
+    (is (str/includes? (:observation text) "1 of 2 missions had a report"))
+    (is (str/includes? (:observation text) "c — 1 report from its own records"))
+    (is (not (str/includes? (:observation text) "c — c")))
     (is (str/includes? (:policies text) "2 can be considered."))
     (is (str/includes? (:policies text) "whose benefit is already reached"))
     (is (str/includes? (:choice text) "Chosen mission c, by these patterns — only what can start now."))
@@ -204,3 +211,71 @@
         (is (= expected (:part (peek reading))))
         (is (= reason (get-in (peek reading) [:values :refusal])))
         (is (str/includes? (:text (peek reading)) "outside the Lean record"))))))
+
+(defn- first-three [result]
+  (mapv :text (take 3 (steps/steps result))))
+
+(deftest typing-and-record-give-the-same-update
+  ;; priorQ, pendingQ and singlePending. The report has a different source.
+  (let [typed (click/feed {"a" whole/typed} whole/raw)
+        event {:mission "a" :about ["x"] :at 1000 :state :started}
+        dated (assoc whole/raw :records [event])
+        [start typing after] (first-three (run/run typed))
+        [_ record updated] (first-three (run/run dated))]
+    (is (= 1 (count (re-seq #"0\.6000" start))))
+    (is (str/includes? start "All 2 missions"))
+    (is (str/includes? start "a — x"))
+    (is (str/includes? typing "a — 1 report from an accepted typing."))
+    (is (str/includes? typing "0 from their own records and 1 from an accepted typing"))
+    (is (str/includes? record "a — 1 report from its own records"))
+    (is (str/includes? record "1970-01-01 00:00:01 UTC"))
+    (is (str/includes? record "1 from their own records and 0 from an accepted typing"))
+    (is (= after updated))
+    (is (str/includes? after "a — 0.6000 to 0.7143 after 1 report"))
+    (is (str/includes? after "b — 0.6000 unchanged"))))
+
+(deftest a-later-backlog-event-gives-no-report
+  (let [started {:mission "a" :about ["x"] :at 1000 :state :started}
+        backlog (assoc started :at 2000 :state :backlog)
+        raw (assoc fixture/one :pending #{"a"} :records [backlog started])
+        [_ reports update] (first-three (run/run raw))]
+    (is (str/includes? reports "0 of 2 missions had a report"))
+    (is (str/includes? reports "1 had records but no report"))
+    (is (str/includes? reports "a — 0 reports from its own records"))
+    (is (str/includes? reports "backlog on 1970-01-01 00:00:02 UTC"))
+    (is (str/includes? update "a — 0.6000 unchanged"))))
+
+(deftest missing-and-refused-readings
+  (let [missing (update (run/run fixture/two) :outside-lean-record dissoc :beliefs)]
+    (doseq [step (take 3 (steps/steps missing))]
+      (is (= [:beliefs] (:absent step)))
+      (is (empty? (:values step)))
+      (is (not (re-find #"\d" (:text step))))))
+  (let [result (run/run (assoc fixture/one :promised #{"a"}))
+        [start _ after] (first-three result)]
+    (is (str/includes? start "a — x — reading refused"))
+    (is (str/includes? after "a — reading refused"))
+    (doseq [text [start after]]
+      (is (not (re-find #"a — .*\d" text))))))
+
+(deftest chosen-first-and-each-mission-keeps-its-numbers
+  (let [result (run/run (fixture/many-classes 7))
+        row (get-in result [:record :alternatives 0])
+        scores (mapv #(assoc row :pair [0 %] :g {:lo % :hi %}) [1 2 2 3 4 5 6 7])
+        edited (-> result
+                   (assoc-in [:record :outcome] {:outcome :chosen :alternative [7 [0]]})
+                   (assoc-in [:record :alternatives] scores))
+        [start reports after] (first-three edited)
+        lines (fn [text] (filterv #(re-find #"^\d —" %) (str/split-lines text)))]
+    (doseq [text [start reports after]]
+      (is (= ["7" "1" "2" "3" "4"] (mapv #(subs % 0 1) (lines text)))))
+    (is (= ["7 — 7 — 0.0700" "1 — 1 — 0.0100" "2 — 2 — 0.0200"
+            "3 — 3 — 0.0300" "4 — 4 — 0.0400"] (lines start)))
+    (is (= ["7 — 0.0700 unchanged" "1 — 0.0100 unchanged" "2 — 0.0200 unchanged"
+            "3 — 0.0300 unchanged" "4 — 0.0400 unchanged"] (lines after)))
+    (is (= 7 (count (get-in (first (steps/steps edited)) [:values :beliefs]))))
+    (testing "an entry missing from the beliefs shifts no other mission's numbers"
+      (let [short-list (update-in edited [:outside-lean-record :beliefs] #(vec (rest %)))]
+        (is (= ["7 — 0.0700 unchanged" "2 — 0.0200 unchanged"
+                "3 — 0.0300 unchanged" "4 — 0.0400 unchanged"]
+               (lines (last (first-three short-list)))))))))
