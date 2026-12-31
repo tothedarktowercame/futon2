@@ -26,10 +26,23 @@ record against the Lean.
 |---|---|---|---|
 | Mission text | The authority, read at the time of work | Mission files in the repos | Joe and agents, as ordinary work |
 | Benefit | What doing the mission is for. A mission naming none is open and its first step is to name one; a mission whose benefit is already realised has nothing left to do | Benefit links in the store graph; the Hazel benefit form | Outside the machine |
-| Hole | What the reading finds still to be done: untyped, typed or filled | The Hazel-checked reading of the mission, pinned to the mission's content hash (`~/storage/ppq-queues/prose-to-hole`) | A reading seat; Hazel checks it |
+| Hole | Something the mission text shows is still to be done: untyped, typed or filled | The mission's **hole record** (defined below) | A seat that reads the mission; a Hazel program checks the record |
 | Breadcrumb | One step of typing a hole, from an informal statement to a clear statement of what is to be built by VERIFY | Hazel (reading: beside the mission's reading, not in the mission file) | Layer 2, judged by a seat that did not propose it |
 | Cascade | Fitted patterns that explain the plan. It grows beside the breadcrumbs; neither is derived from the other | The run record | Layer 2 |
 | Giraffe ranking | What Joe thinks is important. Information the choice reads, not an order it follows | Giraffe's published run | Giraffe |
+
+**Hole record** (this page does not say "reading"). One file per mission under
+`~/storage/ppq-queues/prose-to-hole`, made by a seat that read the mission text. It
+holds a list of holes; each hole quotes the passage of the mission it rests on, asks
+the question still open there, and says who can resolve it (an agent or Joe). It also
+holds a few statements quoted from the mission. It is not the benefit: the benefit
+link is a separate record in the store graph. 197 missions had one on 2026-12-31. They
+were made on 2026-12-20 and still use retired words ("residual", "want-unknown",
+"completion predicate").
+
+**When a hole record is out of date.** Today it is tied to the hash of the whole
+mission file, so any edit anywhere marks it out of date. That is wrong. A hole is out
+of date only when the passage it quotes has changed. To fix in step 3.
 
 Not used: wants, checkboxes as a source of work, completion criteria stated in
 advance, tables written into mission files, the word "residual".
