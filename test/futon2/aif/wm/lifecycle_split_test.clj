@@ -141,7 +141,7 @@
                        {:text (get-in whole [:hole :place :reading])}
                        (fixture/expected-observation assembly :inadequate ["split" "split-v1"])
                        1/10 {:kind :untyped}))
-        ledger (assoc-in initial [:saved :trail] [[:typing crumb]])]
+        ledger (assoc-in initial [:saved :trail] [[:typing crumb #{} :inadequate]])]
     (is (false? (fit/open-question? (first (:fit plan)) [crumb])))
     (is (split/accepts? ledger plan))))
 
@@ -447,7 +447,7 @@
   ;; mentioned, used, rejected and ancestor. A refusal reserves A and B
   ;; even though no child is installed.
   (let [rejected (split/split initial (assoc plan :review nil))
-        trail [[:typing example/accepted]
+        trail [[:typing example/accepted #{} :adequate]
                [:fill "old" (assoc fixture/pass :hole-id "spent") 1/2 9/10 []]
                [:rejected [:attempt-fill "asked"] :wrong-row (pass a)]
                [:rejected [:fit-row "chosen"] :wrong-row [:fit {:row "initial"} :fits]]
@@ -482,7 +482,7 @@
                                 [:batch [[note :fits] [(assoc note :row "b") :does-not]]]]
                                ["r" "initial" "b"]]
                               [[:rejected [:fit-row "r"] :wrong-action
-                                [:typing cited "s" "a" "b" "c" :adequate]] ["r" "initial"]]]]
+                                [:typing cited "s" "a" "b" "c" :adequate #{}]] ["r" "initial"]]]]
       (is (= expected (split/mentioned entry))))))
 
 (deftest row-order
