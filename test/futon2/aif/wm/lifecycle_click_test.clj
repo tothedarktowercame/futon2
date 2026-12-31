@@ -59,9 +59,9 @@
 
 (deftest saved-and-actions
   ;; Saved, resume, actions, idle, prior, canFill, half and direct.
-  (is (= {:saved fresh :source-changed? false} (click/resume (first fixture/fixtures) nil)))
+  (is (= {:saved fresh :source-changed? false} (click/resume (first fixture/fixtures) :unit nil)))
   (is (= {:saved typed :source-changed? true}
-         (click/resume (assoc-in (first fixture/fixtures) [:text :content-sha256] "updated") typed)))
+         (click/resume (assoc-in (first fixture/fixtures) [:text :content-sha256] "updated") :other typed)))
   (is (= [fitting :stop] (click/actions view fresh)))
   (is (= [fill :stop] (click/actions view typed)))
   (is (= 1/2 (click/prior fresh typing) (click/prior typed :stop)))
@@ -165,7 +165,7 @@
 (deftest run-two
   ;; freshFitting, fittedOne, typedChoice, run_two, unnamed_run and resume_run.
   (doseq [[input link] (map vector fixture/fixtures [[:single "x"] [:set ["y" "z"]] nil])]
-    (let [start (:saved (click/resume input nil))
+    (let [start (:saved (click/resume input :unit nil))
           pattern (pattern (:text input))
           reply [:fit [[pattern "proposal" :fits]]]
           proposal [:typing pattern "proposal" "adequacy-review" :adequate]

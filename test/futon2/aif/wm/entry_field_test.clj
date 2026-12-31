@@ -145,7 +145,8 @@
               (is (= {:path (str (io/file repo "holes" (str id ".md")))
                       :sha256 (host/sha256 (documents id))} pin))
               (is (re-matches #"[0-9a-f]{64}" (:sha256 pin))))
-            (is (= :work (:kind (whole/row-to-start row ((:text input) "M-invalid") {})))))))
+            (is (= :work (:kind (whole/row-to-start row ((:text input) "M-invalid") {}
+                                                   ((:fact input) "M-invalid"))))))))
       (finally
         (doseq [path (reverse (file-seq root))] (io/delete-file path))))))
 
