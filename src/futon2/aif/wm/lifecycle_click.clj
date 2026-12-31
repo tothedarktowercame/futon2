@@ -9,7 +9,9 @@
    beside the breadcrumb's effective verdict, the missing facts and the
    partial coverage at judgment time. A typing cannot drop an outstanding
    fact. A fill names its assumptions in order and earns credit only
-   when its needs are settled."
+   when its needs are settled. A worker's not-done report lowers belief
+   once per application. The caller must not submit one report twice:
+   the receipt is retained without checking for reuse."
   (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
             [futon2.aif.generic.belief :as belief]
@@ -478,6 +480,27 @@
             (rseq (:trail saved)))
       (:adequacy step/provisional)))
 
+(defn worker-history
+  "LifecycleClick.workerHistory. Keep the whole failed attempts on this
+   statement since the last effective adequate typing of this row."
+  [saved row]
+  (let [{:keys [id typing]} (:hole row)
+        statement (:statement typing)]
+    (if (= :typed (:kind typing))
+      (->> (rseq (:trail saved))
+           (take-while (fn [[tag crumb]]
+                         (not (and (= :typing tag)
+                                   (= id (get-in crumb [:before :id]))
+                                   (= :adequate (get-in crumb [:observation :verdict]))))))
+           reverse
+           (filterv (fn [[tag data evidence]]
+                      (case tag
+                        :not-done (and (= id (:row data)) (= statement (:statement data)))
+                        :fill (and (= id (:hole-id evidence)) (= statement data)
+                                   (= :recorded-mismatch (:value evidence)))
+                        false))))
+      [])))
+
 (defn update
   "LifecycleClick.update and marginal. Exact binary Bayes using the
    provisional instrument and the unclamped claim prior."
@@ -518,18 +541,25 @@
                                       (mapv #(if (= id (get-in % [:hole :id])) row %) rows)))
         (update-in [:trail] conj entry))))
 
-(defn- fill-row [saved row id statement evidence assumptions]
-  (when (and (can-fill? saved row id)
-             (= assumptions (assumed saved row))
-             (= statement (get-in row [:hole :typing :statement]))
-             (= id (:hole-id evidence))
-             (step/independent? evidence)
-             (= (:instrument step/provisional) (:instrument evidence)))
-    (let [b (prior saved [:attempt-fill id])
-          posterior (update b (:value evidence))
-          next-row (cond-> (assoc row :belief posterior)
-                     (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))]
-      (write-fill saved next-row [:fill statement evidence b posterior assumptions]))))
+(defn- record-attempt [saved row id [tag data evidence assumptions]]
+  (let [report? (= :not-done tag)
+        statement (if report? (:statement data) data)
+        assumptions (if report? (:assumptions data) assumptions)]
+    (when (and (can-fill? saved row id)
+               (= statement (get-in row [:hole :typing :statement]))
+               (if report?
+                 (not (settled? saved row))
+                 (and (step/independent? evidence)
+                      (= (:instrument step/provisional) (:instrument evidence))))
+               (= assumptions (assumed saved row)))
+      (let [b (prior saved [:attempt-fill id])
+            posterior (update b (if report? :recorded-mismatch (:value evidence)))
+            next-row (cond-> (assoc row :belief posterior)
+                       (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))
+            entry (if report?
+                    [:not-done (assoc data :prior b :posterior posterior)]
+                    [:fill statement evidence b posterior assumptions])]
+        (write-fill saved next-row entry)))))
 
 (defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
@@ -559,6 +589,11 @@
                                (= #{:tension :fitter :text-hash} (set (keys data)))
                                (every? string? (vals data))))
              :supply (and (= 2 (count v)) (vector? (second v)) (every? fitted? (second v)))
+             :not-done (let [report (second v)]
+                         (and (= 2 (count v)) (map? report) (not (record? report))
+                              (= #{:row :statement :worker :reason :receipt :assumptions} (set (keys report)))
+                              (every? string? (vals (dissoc report :assumptions)))
+                              (vector? (:assumptions report)) (every? string? (:assumptions report))))
              :fill (and (= 4 (count v)) (string? (second v)) (observation? (v 2))
                         (vector? (v 3)) (every? string? (v 3)))
              false))))
@@ -576,6 +611,19 @@
 
 (defn- reject [saved action reason answer]
   (update-in saved [:trail] conj [:rejected action reason answer]))
+
+(defn- apply-attempt [saved action id [tag data evidence :as verdict]]
+  (let [row (find-row saved id)
+        named (if (= :not-done tag) (:row data) (:hole-id evidence))]
+    (if (and row (= id named))
+      (try
+        (or (record-attempt saved row id verdict)
+            (reject saved action :invalid-fill verdict))
+        (catch clojure.lang.ExceptionInfo e
+          (if-let [reason (:refusal (ex-data e))]
+            {:build-error reason :saved saved}
+            (throw e))))
+      (reject saved action :wrong-row verdict))))
 
 (defn- unjudged [p]
   [:unjudged (citation p) (:fitter p)])
@@ -675,7 +723,7 @@
     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
     :else
     (let [[kind id] (when (vector? action) action)
-          [tag data evidence] (when (vector? verdict) verdict)]
+          [tag data] (when (vector? verdict) verdict)]
       (case [kind tag]
         [:fit-row :fit]
         (if (empty? data)
@@ -697,16 +745,8 @@
                        [:written {:row id :text-hash (:text-hash view) :patterns (mapv :pattern patterns)}])
             (reject saved action :no-usable-pattern (describe verdict))))
 
-        [:attempt-fill :fill]
-        (let [row (find-row saved id)]
-          (if (and row (= id (:hole-id evidence)))
-            (try
-              (or (fill-row saved row id data evidence (verdict 3)) (reject saved action :invalid-fill verdict))
-              (catch clojure.lang.ExceptionInfo e
-                (if-let [reason (:refusal (ex-data e))]
-                  {:build-error reason :saved saved}
-                  (throw e))))
-            (reject saved action :wrong-row verdict)))
+        ([:attempt-fill :fill] [:attempt-fill :not-done])
+        (apply-attempt saved action id verdict)
 
         (reject saved action :wrong-action (describe verdict))))))
 

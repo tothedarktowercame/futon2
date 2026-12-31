@@ -1026,3 +1026,17 @@
     (is (= two (edn/read-string (pr-str two))))
     (is (= (:saved one) (get-in two [:splits 1 :original])))
     (is (= inner (get-in two [:splits 1 :proposal])))))
+
+(deftest report-has-no-revision
+  ;; reportHasNoRevision. A report goes through work without a revision
+  ;; or another observation. mentioned reserves all ids, in order.
+  (let [ledger (assoc initial :saved fixture/typed)
+        after (split/work view ledger fixture/report)
+        entry (peek (get-in after [:saved :trail]))
+        ids ["A1" "A9" "A1"]
+        reply (assoc-in fixture/report [1 :assumptions] ids)
+        rejected (peek (:trail (click/apply view fixture/typed [:attempt-fill "other"] reply)))]
+    (is (= (assoc ledger :saved (click/apply view fixture/typed fixture/fill fixture/report)) after))
+    (is (= :not-done (first entry)))
+    (is (= ["initial" "A1" "A9" "A1"] (split/mentioned (assoc-in entry [1 :assumptions] ids))))
+    (is (= ["other" "initial" "A1" "A9" "A1"] (split/mentioned rejected)))))
