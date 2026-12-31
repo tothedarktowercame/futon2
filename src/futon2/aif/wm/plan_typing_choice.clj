@@ -2,7 +2,11 @@
   "SituatedMissionTrial, SituatedTypingChoice.Example and Forecast. The reader supplies :fit
    (index, fit bit) and :review (square set, hidden pair) distributions.
    The outcome pairs a situated observation with an optional adequacy verdict.
-   Forecast uses a marginal chance, losing the earlier verdict association.
+   SituatedHandOver forecasts independent successes for offered fills and
+   added squares. A typed row still contributes when its fill scores worse
+   than stopping, including a failed fill at belief 1/10. The forecast
+   follows the offered actions, not a second choice among them.
+   The older Forecast examples use a marginal chance for a singleton.
    trialStrict compares the trial's own expected free energy over all three
    steps, for the example's two typings at the prior. typingG and handScore
    give their totals. That both beat handing over, and the masses, are
@@ -86,7 +90,7 @@
                  bits adequate]
              (assoc s :adequacy bits))))))
 
-(defn- mass
+(defn- initial-mass
   "Provisional.independent and startsAt. Independent adequacy bits at the initial build."
   [prior {:keys [partial hidden adequacy]}]
   (if (= partial observation/partial-start)
@@ -137,7 +141,7 @@
   [q start yields]
   (merge-with + {start (- 1 q)} {(set/union start yields) q}))
 
-(defn forecast
+(defn example-forecast
   "Forecast.forecast, noSlot, slot and timing. Only a just-handed singleton
    predicts a new finish. The next transition makes that finish visible."
   [squares probabilities {:keys [phase] selected :squares} start]
@@ -145,6 +149,69 @@
     (let [i (first selected)]
       (mix (probabilities i) start (get-in squares [i :square :then])))
     (stay nil start)))
+
+(defn attempts
+  "SituatedHandOver.attempts and offered. Count each offered fill id once."
+  [saved]
+  (into #{} (keep (fn [action] (when (and (vector? action) (= :attempt-fill (first action)))
+                                (second action))))
+        (click/actions saved)))
+
+(defn rate
+  "SituatedHandOver.rate and bound. Use the click's default for an absent
+   belief and clamp only the value used for the forecast."
+  [saved id]
+  (pass (max 0 (min 1 (click/prior saved [:attempt-fill id])))))
+
+(defn added
+  "SituatedHandOver.added. Average over the judgment of a fresh square."
+  []
+  (chance 1 (:adequacy step/provisional) 1/2))
+
+(defn yields
+  "SituatedHandOver.yields. The added square contributes its THEN."
+  [view index]
+  (get-in view [:catalogue index :square :then]))
+
+(defn units
+  "SituatedHandOver.units. Tag the two kinds of independent contributions."
+  [view saved partial]
+  (into {}
+        (concat (for [id (attempts saved)]
+                  [[:row id] {:rate (rate saved id)
+                              :goal (get-in saved [:mission :want-of id] #{})}])
+                (for [index (:squares partial)]
+                  [[:square index] {:rate (added) :goal (yields view index)}]))))
+
+(defn weight
+  "SituatedHandOver.weight. The successful units pass and all others fail."
+  [units successes]
+  (reduce-kv (fn [product id {:keys [rate]}]
+               (*' product (if (contains? successes id) rate (- 1 rate))))
+             1 units))
+
+(defn mass
+  "SituatedHandOver.mass, total and nonnegative. Sum the weights of all
+   subsets yielding each destination, including coincident unions."
+  [units start]
+  (let [subsets (reduce (fn [sets id] (into sets (map #(conj % id) sets)))
+                        [#{}] (keys units))]
+    (reduce (fn [law successes]
+              (let [finish (reduce set/union start (map #(get-in units [% :goal]) successes))]
+                (update law finish (fnil +' 0) (weight units successes))))
+            {} subsets)))
+
+(defn predict
+  "SituatedHandOver.predict. Only a just-handed build predicts new facts."
+  [view saved partial start]
+  (if (= :just-handed (:phase partial))
+    (mass (units view saved partial) start)
+    (stay partial start)))
+
+(defn forecast
+  "SituatedHandOver.forecast. Supply Q from the view and saved mission."
+  [view saved]
+  (partial predict view saved))
 
 (defn- emissions
   "SituatedTypingChoice.likelihood. Enumerate the support of the product
@@ -229,7 +296,7 @@
                 c (mapv #(/ % retained) prices)]
             {:states states :observations outcomes :actions moves
              :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
-             :B (situated/transitions states moves prediction facts) :D (mapv #(mass prior %) states)
+             :B (situated/transitions states moves prediction facts) :D (mapv #(initial-mass prior %) states)
              :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
              :E {:policies (generic/enumerate-policies moves horizon) :weights (mapv weights plans)}
              :plans plans :chances probabilities :eligibility eligibility
@@ -248,23 +315,26 @@
                 (fn [squares]
                   (if (= horizon three-moves)
                     (let [probabilities (chances mission squares prior reader)]
-                      {:prediction (partial forecast squares probabilities)
+                      {:prediction (partial example-forecast squares probabilities)
                        :probabilities probabilities})
                     {:prediction stay})))))
 
 (defn mission-model
   "SituatedMissionTrial.model, eligible, allowed and Provisional.
    Only the view's text and catalogue and the saved mission's judgments
-   enter eligibility. The caller supplies Q as (partial, start) -> law."
-  [{:keys [text catalogue]} {:keys [mission trail] :as saved} prediction horizon]
-  (cond
-    (not (ifn? prediction)) {:refusal :missing-prediction}
-    (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
-    :else
-    (build-model {:text text :catalogue catalogue :mission mission
-                  :trail (click/judgments trail) :wanted (wanted saved)
-                  :reader reader :prior uniform}
-                 :kept horizon (constantly {:prediction prediction}))))
+   enter eligibility. The four-argument model accepts Q for trial controls.
+   Mission choice uses SituatedHandOver.forecast."
+  ([view saved horizon]
+   (mission-model view saved (forecast view saved) horizon))
+  ([{:keys [text catalogue]} {:keys [mission trail] :as saved} prediction horizon]
+   (cond
+     (not (ifn? prediction)) {:refusal :missing-prediction}
+     (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
+     :else
+     (build-model {:text text :catalogue catalogue :mission mission
+                   :trail (click/judgments trail) :wanted (wanted saved)
+                   :reader reader :prior uniform}
+                  :kept horizon (constantly {:prediction prediction})))))
 
 (defn- score-signature
   "Exact risk and ambiguity inputs up to permutation. The generic engine
@@ -374,9 +444,9 @@
 
 (defn choose-mission
   "SituatedMissionTrial.trial, supported, handOnly and turnZero.
-   Score the saved mission with the supplied prediction and horizon."
-  [view saved prediction horizon]
-  (decide (mission-model view saved prediction horizon)))
+   Score the saved mission with its own hand-over forecast."
+  [view saved horizon]
+  (decide (mission-model view saved horizon)))
 
 (defn check
   "Recompute the choice and full-alphabet shift before checking the
@@ -387,7 +457,7 @@
           (= three-moves (:horizon result)) (= (choose input) result)
           :else false)
         (= :valid (:run (engine/check-record (:record result))))))
-  ([view saved prediction horizon result]
-   (and (= (choose-mission view saved prediction horizon) result)
+  ([view saved horizon result]
+   (and (= (choose-mission view saved horizon) result)
         (= :valid (get-in result [:certificate :run]))
         (= :valid (:run (engine/check-record (:record result)))))))
