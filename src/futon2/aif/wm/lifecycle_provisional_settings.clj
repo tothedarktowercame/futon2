@@ -45,6 +45,7 @@
      :in-effect 1
      :plan-preference {:high 2 :low 1}
      :E1 1
+     :typing-forecast {:horizon 3 :source "SituatedTypingChoice.Forecast.trial3"}
      :plan {:beta2-prior 1
             :delta-beta 1/1000
             :T2 2

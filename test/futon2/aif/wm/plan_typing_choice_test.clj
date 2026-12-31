@@ -1,9 +1,12 @@
 (ns futon2.aif.wm.plan-typing-choice-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-first-fit-test :as fixture]
+            [futon2.aif.wm.plan-observation :as observation]
+            [futon2.aif.wm.plan-preference :as preference]
             [futon2.aif.wm.plan-typing-choice :as choice]))
 
 ;; SituatedTypingChoice.Example.trial, wanted and LifecycleFirstFit.Example.two.
@@ -23,7 +26,7 @@
   ;; Example.price, scores, strict, handAllowed and exampleWins.
   ;; 2 log 46080 and log 23040 - .9 log .9 - .1 log .1 + log 46080.
   ;; The masses are the authors' calculation, not Lean theorems.
-  (let [result (choice/choose input)
+  (let [result (choice/choose-two input)
         plans (by-plan result)
         allowed (filter :allowable? (:plans result))]
     (is (= [232 41 16] [(:states result) (:outcomes result) (count plans)]))
@@ -47,7 +50,7 @@
 (deftest one-pattern
   ;; Example.strict for the uniform fit prior. Author-calculated masses.
   (doseq [[prior states] [[choice/settled 12] [choice/uniform 24]]]
-    (let [result (choice/choose (assoc single :prior prior))
+    (let [result (choice/choose-two (assoc single :prior prior))
           plans (by-plan result)]
       (is (= states (:states result)))
       (is (= [:add-square 0] (:selected result)))
@@ -59,7 +62,7 @@
 (deftest kept-preference
   ;; ClosedTrialScores.hard. The kept preference is canonical, with
   ;; the same value at every outcome of the retained alphabet.
-  (let [model (choice/model single)]
+  (let [model (choice/model single :kept 2)]
     (is (= 7/5760 (:retained-mass model)))
     (is (= (vec (repeat 7 1/7)) (first (:C model))))
     (is (= 1 (reduce + (first (:C model)))))))
@@ -67,17 +70,20 @@
 (deftest product-and-restriction
   ;; channelValues, likelihood, preference and ClosedTrialScores.hard.
   ;; A one-fact case has 2 starts, 12 partials, 4 x 4 verdicts, 3 adequacy
-  ;; values. Half the starts double their weight. Seven outcomes survive.
+  ;; values. Half the starts double their weight. Eight outcomes survive.
   (let [entry (assoc fixture/pattern :square {:if #{} :however #{0} :because #{} :then #{0}}
                      :cite {0 {:start-byte 0 :end-byte 11}})
         case (assoc single :mission (assoc fixture/mission :want-of {"initial" #{0}})
                     :wanted #{0} :catalogue [entry])
         full (choice/model case :full)
         kept (choice/model case)
-        shift (real/scale-interval 2 (real/ln-interval 12 1728/7))]
-    (is (= [1152 7] (mapv (comp count :observations) [full kept])))
-    (is (= 7/1728 (:retained-mass kept)))
-    (is (= (vec (repeat 7 1/7)) (first (:C kept))))
+        shift (real/scale-interval 3 (real/ln-interval 12 192))]
+    (is (= [1152 8] (mapv (comp count :observations) [full kept])))
+    (is (= 1/192 (:retained-mass kept)))
+    (is (= {1/9 7 2/9 1} (frequencies (first (:C kept)))))
+    (let [prices (zipmap (:observations full) (first (:C full)))]
+      (is (= (mapv prices (:observations kept))
+             (mapv #(* (:retained-mass kept) %) (first (:C kept))))))
     (is (= #{1/1728 1/864} (set (first (:C full)))))
     (is (= #{[1] [1/10 9/10]} (set (map #(vec (sort (filter pos? %))) (:A kept)))))
     (doseq [policy (get-in kept [:E :policies])]
@@ -99,7 +105,7 @@
     (is (choice/good? overlap eligible #{0 2} #{})))
   (doseq [case [(assoc single :mission fixture/typed-two)
                 (assoc single :trail [fixture/refused])]]
-    (let [result (choice/choose case)]
+    (let [result (choice/choose-two case)]
       (is (= [:hand-over] (:selected result)))
       (is (= [hand] (mapv :plan (filter :allowable? (:plans result)))))
       (is (= {:lo 1 :hi 1} (:mass ((by-plan result) hand))))
@@ -114,3 +120,132 @@
                     (assoc-in record [:step 0 :C 0 0] 1)]]
       (is (not= :valid (:run (engine/check-record edited))))
       (is (false? (choice/check single (assoc result :record edited)))))))
+
+;; Forecast.whole, cat, hand and add. The other row still owes #{1}.
+(def forecast-input
+  (assoc input :catalogue [(assoc-in fixture/pattern [:square :then] #{0 1}) fixture/alt]))
+(def hand3 [[:hand-over] [:hand-over] [:hand-over]])
+(defn add3 [i] [[:add-square i] [:hand-over] [:hand-over]])
+
+(deftest passing-and-adequate
+  ;; Forecast.passing, adequateValue, chance and fresh.
+  (doseq [[prior expected] [[0 1/10] [1/2 1/2] [1 9/10]]]
+    (is (= expected (choice/pass prior) (choice/adequate prior))))
+  (is (= 1/4 (choice/chance 1 1/2 1/2)))
+  (is (= 9/40 (choice/chance 1/2 1/2 1)))
+  (let [changed (assoc-in forecast-input [:mission :rows 0 :belief] 3/4)
+        missing (update-in forecast-input [:mission :rows 0] dissoc :belief)
+        reader (assoc choice/reader :fit (fn [_ bit] (if bit {:fits 1} {:does-not 1})))
+        mixed (assoc changed :prior choice/uniform :reader reader)]
+    (is (= {0 7/20 1 7/20} (:chances (choice/model changed))))
+    (is (= {0 1/4 1 1/4} (:chances (choice/model missing))))
+    (is (= {0 7/40 1 7/40} (:chances (choice/model mixed))))))
+
+(deftest slot-and-timing
+  ;; Forecast.noSlot, slot, mix, timing, atThree, outcomeThree and ambiguityThree.
+  (let [squares (zipmap [0 1] (:catalogue forecast-input))
+        built (observation/step [:add-square 0] observation/partial-start)
+        handed (observation/step [:hand-over] built)
+        done (observation/step [:hand-over] handed)
+        predict #(choice/forecast squares {0 1/4 1 1/4} % #{2})]
+    (doseq [p [observation/partial-start built done (assoc handed :squares #{})
+               (assoc handed :squares #{0 1})]]
+      (is (= {#{2} 1} (predict p))))
+    (is (= {#{2} 3/4 #{0 1 2} 1/4} (predict handed)))
+    (is (= {#{0 1} 1} (choice/mix 1/4 #{0 1} #{0})))
+    (let [model (choice/model forecast-input)
+          policy [0 2 2]
+          visible (fn [n]
+                    (into {} (for [[[obs verdict] p]
+                                   (map vector (:observations model)
+                                        (belief/predicted-outcomes model policy n))
+                                   :when (pos? p)]
+                               [[(:snapshot obs) (:fit obs) (:review obs) verdict] p])))]
+      (is (= {[[#{} built] :fits nil :adequate] 1/2
+              [[#{} built] :fits nil :inadequate] 1/2} (visible 1)))
+      (is (= {[[#{} handed] nil :fits nil] 1} (visible 2)))
+      (is (= {[[#{} done] nil nil nil] 3/4
+              [[#{0 1} done] nil nil nil] 1/4} (visible 3)))
+      (is (= 0 (:lo (efe/step-ambiguity 12 model policy 3))))
+      (is (= 0 (:hi (efe/step-ambiguity 12 model policy 3)))))))
+
+(deftest forecast-scores
+  ;; Forecast.price3, scores and strict. Third-step risk is proved in
+  ;; riskThree. The first two terms, hand total and posterior are calculations.
+  (let [result (choice/choose forecast-input)
+        plans (by-plan result)
+        allowed (filter :allowable? (:plans result))
+        full (choice/model forecast-input :full)
+        kept (choice/model forecast-input)
+        prices (zipmap (:observations full) (first (:C full)))
+        difference (real/scale-interval 1/4 (real/ln-interval 12 2))]
+    (is (= [3 68 19 27] [(:horizon result) (:states result) (:outcomes result) (count plans)]))
+    (is (= #{hand3 (add3 0) (add3 1)} (set (map :plan allowed))))
+    (is (= 1/17280 (:price result)))
+    (is (= 1/864 (:retained-mass result)))
+    (is (= {1/17280 10368 1/8640 3456} (frequencies (first (:C full)))))
+    (is (= {1/20 18 1/10 1} (frequencies (first (:C kept)))))
+    (is (= (mapv prices (:observations kept)) (mapv #(* 1/864 %) (first (:C kept)))))
+    (is (= [:add-square 0] (:selected result)))
+    (is (= :valid (get-in result [:certificate :run])))
+    (doseq [[plan g mass] [[hand3 29.271915127074138 0.1526535352614917]
+                           [(add3 0) 28.168228980146843 0.46029013784663503]
+                           [(add3 1) 28.34151577528683 0.3870563268918733]]]
+      (is (encloses? (:full-g (plans plan)) g))
+      (is (encloses? (:mass (plans plan)) mass)))
+    (let [a (:full-g (plans (add3 0))) b (:full-g (plans (add3 1)))
+          gap (real/add-interval b (real/negate-interval a))]
+      (is (< (:hi a) (:lo b)))
+      (is (<= (:lo gap) (:lo difference) (:hi difference) (:hi gap))))
+    (let [uniform (by-plan (choice/choose (assoc forecast-input :prior choice/uniform)))]
+      (doseq [plan [hand3 (add3 0) (add3 1)]]
+        (is (= (:full-g (plans plan)) (:full-g (uniform plan))))
+        (let [a (:mass (plans plan)) b (:mass (uniform plan))]
+          (is (<= (:lo a) (:hi b)))
+          (is (<= (:lo b) (:hi a))))))))
+
+(deftest certain-failure
+  ;; Forecast.zeroFinish and failComparison. The control sets the end
+  ;; probability to zero, leaving the adequacy channel unchanged.
+  (let [zero (with-redefs [choice/chance (constantly 0)] (choice/choose forecast-input))
+        plans (by-plan zero)
+        two (by-plan (choice/choose-two forecast-input))
+        gap (fn [p a b] (real/add-interval (:full-g (p a))
+                                            (real/negate-interval (:full-g (p b)))))]
+    (is (= #{[:add-square 0] [:add-square 1]} (:selected zero)))
+    (is (= (:full-g (plans (add3 0))) (:full-g (plans (add3 1)))))
+    (is (encloses? (:mass (plans hand3)) 0.2570780249954115))
+    (doseq [i [0 1]]
+      (is (encloses? (:full-g (plans (add3 i))) 28.90385091990564))
+      (is (encloses? (:mass (plans (add3 i))) 0.3714609875022943))
+      (let [g2 (gap two (add i) hand) g3 (gap plans (add3 i) hand3)]
+        (is (<= (:lo g2) (:hi g3)))
+        (is (<= (:lo g3) (:hi g2)))))))
+
+(deftest forecast-ties
+  ;; Forecast.partTies and tie. A partial gain gets the same grade as
+  ;; an unwanted gain. Both a complete gain and its superset get grade 2.
+  (doseq [[a b] [[#{0} #{2}] [#{0 1} #{0 1 2}]]]
+    (let [case (assoc forecast-input :catalogue [(assoc-in fixture/pattern [:square :then] a)
+                                                 (assoc-in fixture/alt [:square :then] b)])
+          result (choice/choose case)
+          plans (by-plan result)]
+      (is (= #{[:add-square 0] [:add-square 1]} (:selected result)))
+      (is (= (:full-g (plans (add3 0))) (:full-g (plans (add3 1)))))
+      (is (= :selected-tied (get-in result [:record :step 0 :engine-action :status])))))
+  (is (= [1 1 2 2] (mapv #(preference/plan-preference #{0 1} {:snapshot [% nil]})
+                           [#{0} #{2} #{0 1} #{0 1 2}]))))
+
+(deftest one-row-foreign-goals
+  ;; Forecast.tie. Both yields miss the original goal and change the
+  ;; start. Scores and masses here are calculations for this fixture.
+  (let [case (assoc forecast-input :mission (assoc fixture/mission :want-of {"initial" #{0}})
+                    :wanted #{0} :catalogue [(assoc-in fixture/pattern [:square :then] #{1}) fixture/alt])
+        result (choice/choose case)
+        plans (by-plan result)]
+    (is (= #{[:add-square 0] [:add-square 1]} (:selected result)))
+    (is (encloses? (:full-g (plans hand3)) 29.818879797455))
+    (is (encloses? (:mass (plans hand3)) 0.16471634061095))
+    (doseq [i [0 1]]
+      (is (encloses? (:full-g (plans (add3 i))) 28.888480445668))
+      (is (encloses? (:mass (plans (add3 i))) 0.41764182969452)))))

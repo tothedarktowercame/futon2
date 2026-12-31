@@ -1,8 +1,10 @@
 (ns futon2.aif.wm.plan-typing-choice
-  "SituatedTypingChoice at horizon two. The supplied reader has :fit
+  "SituatedTypingChoice.Example and Forecast. The reader supplies :fit
    (index, fit bit) and :review (square set, hidden pair) distributions.
-   The fit prior is a function of the bit map. The outcome is a pair of
-   a situated observation and an optional adequacy verdict."
+   The outcome pairs a situated observation with an optional adequacy verdict.
+   Forecast uses a marginal chance, losing the earlier verdict association.
+   Strict compares a reduced score. Lean proves the third trial step, while
+   the first two terms and hand-over total are independent calculations."
   (:require [clojure.set :as set]
             [futon2.aif.generic.action :as action]
             [futon2.aif.generic.belief :as belief]
@@ -11,6 +13,7 @@
             [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
@@ -19,7 +22,8 @@
             [futon2.aif.wm.plan-preference :as preference]
             [futon2.aif.wm.plan-situated-model :as situated]))
 
-(def ^:private horizon (get-in settings/settings [:plan :T2]))
+(def ^:private two-moves (get-in settings/settings [:plan :T2]))
+(def ^:private three-moves (get-in settings/settings [:typing-forecast :horizon]))
 (def ^:private fuel 12)
 (def ^:private adequacy-values [nil :adequate :inadequate])
 
@@ -61,9 +65,9 @@
   "Example.mass and ClosedTrial.Closed. Close the build under every move,
    including masked ones. Hidden bits stay fixed. Retain all adequacy
    assignments and precisely the fit assignments with positive mass."
-  [facts squares start prior]
+  [facts squares start prior prediction]
   (let [base (situated/closed-states {:facts facts :squares squares :sigma0 start
-                                      :q stay :capacity Long/MAX_VALUE})
+                                      :end-prediction prediction :capacity Long/MAX_VALUE})
         ids (keys squares)
         adequate (assignments ids)]
     (vec (for [s base :when (pos? (prior (:hidden s)))
@@ -77,19 +81,6 @@
     (* (prior hidden) (reduce * 1 (repeat (count adequacy) (:adequacy step/provisional))))
     0))
 
-(defn- transitions
-  "SituatedTypingChoice.extend. Stay fixes both fact coordinates, and the
-   partial build follows CascadeBuild.step without changing either bit map."
-  [states moves]
-  (let [index (zipmap states (range))
-        zero-row (vec (repeat (count states) 0))]
-    (mapv (fn [move]
-            (mapv (fn [s]
-                    (let [next (update s :partial #(observation/step move %))]
-                      (assoc zero-row (index next) 1)))
-                  states))
-          moves)))
-
 (defn adequacy
   "SituatedTypingChoice.adequacy and channelValues. Only the last added
    square has a due judgment."
@@ -100,6 +91,48 @@
       {:adequate (step/instrument-likelihood instrument truth :passing-witness)
        :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
     {nil 1}))
+
+(defn pass
+  "Forecast.pass and passing. Marginal passing witness at low cost."
+  [b]
+  (+ (* b (step/likelihood [:holds :probed] [:passing-witness :low]))
+     (* (- 1 b) (step/likelihood [:fails :probed] [:passing-witness :low]))))
+
+(defn adequate
+  "Forecast.adequate and adequateValue. Marginal adequate judgment."
+  [a]
+  (let [channel #(get (adequacy {:partial {:last 0} :adequacy {0 %}}) :adequate)]
+    (+ (* a (channel true)) (* (- 1 a) (channel false)))))
+
+(defn chance
+  "Forecast.chance and fresh. Multiply three independent predictions."
+  [fits a b]
+  (* fits (adequate a) (pass b)))
+
+(defn- chances
+  "Predict fits under the supplied prior before any verdict is observed."
+  [mission squares prior reader]
+  (let [bits (filter #(pos? (prior %)) (assignments (keys squares)))]
+    (into {}
+          (for [[i entry] squares
+                :let [fits (reduce + (for [b bits]
+                                       (* (prior b) (get ((:fit reader) i (b i)) :fits 0))))
+                      belief (click/prior {:mission mission} [:attempt-fill (:row-id entry)])]]
+            [i (chance fits (:adequacy step/provisional) belief)]))))
+
+(defn mix
+  "Forecast.mix. Combine coincident destinations, including a no-change yield."
+  [q start yields]
+  (merge-with + {start (- 1 q)} {(set/union start yields) q}))
+
+(defn forecast
+  "Forecast.forecast, noSlot, slot and timing. Only a just-handed singleton
+   predicts a new finish. The next transition makes that finish visible."
+  [squares probabilities {:keys [phase] selected :squares} start]
+  (if (and (= :just-handed phase) (= 1 (count selected)))
+    (let [i (first selected)]
+      (mix (probabilities i) start (get-in squares [i :square :then])))
+    (stay nil start)))
 
 (defn- emissions
   "SituatedTypingChoice.likelihood. Enumerate the support of the product
@@ -117,17 +150,18 @@
                [[outcome d] probability]))))
 
 (defn- full-price
-  "SituatedTypingChoice.preference and Example.price. Count the full
+  "SituatedTypingChoice.preference, Example.price and Forecast.price3. Count the full
    alphabet without allocating it. Every visible start has equal numbers
    of builds and verdict combinations. Exactly 2^(|V|-|wanted|) starts
    contain the wanted set."
-  [facts squares wanted start]
+  [facts squares wanted]
   (let [total (*' (count adequacy-values) (:outcomes (situated/space-counts facts squares)))
         high-count (/ total (reduce *' 1 (repeat (count wanted) 2)))
-        weight #(preference/plan-preference wanted {:snapshot [% nil]})
-        low (weight #{})
-        high (weight facts)]
-    (/ (weight start) (+ (* high-count high) (* (- total high-count) low)))))
+        weight #(preference/plan-preference wanted %)
+        low (weight {:snapshot [#{} nil]})
+        high (weight {:snapshot [facts nil]})
+        scale (+ (* high-count high) (* (- total high-count) low))]
+    (fn [outcome] (/ (weight outcome) scale))))
 
 (defn- domain
   "Include every supplied fact, also those mentioned only in THEN."
@@ -136,11 +170,12 @@
           (concat (vals (:want-of mission)) (mapcat #(vals (:square %)) catalogue))))
 
 (defn model
-  "SituatedTypingChoice.Example.model and trial, restricted by ClosedTrial.
+  "Example.model and trial, Forecast.model3 and trial3, restricted by ClosedTrial.
    The optional second argument :full keeps the entire observation alphabet
    for small controls. The default retains only positive emissions."
   ([input] (model input :kept))
-  ([{:keys [mission text trail catalogue wanted reader prior] :as input} alphabet]
+  ([input alphabet] (model input alphabet three-moves))
+  ([{:keys [mission text trail catalogue wanted reader prior] :as input} alphabet horizon]
    (let [indices (vec (range (count catalogue)))
          entries (vec catalogue)
          eligibility (mapv #(fit/eligibility mission text trail %) entries)
@@ -154,23 +189,25 @@
              plans (habit/policies indices [] horizon)
              weights (habit/build-habit indices [] horizon (partial good? entries eligibility)
                                         (settings/uniform-e0 plans))
-             states (states facts squares start prior)
+             probabilities (when (= horizon three-moves) (chances mission squares prior reader))
+             prediction (if probabilities (partial forecast squares probabilities) stay)
+             states (states facts squares start prior prediction)
              rows (mapv #(emissions reader %) states)
              outcomes (if (= :full alphabet)
                         (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
                         (vec (distinct (mapcat keys rows))))
-             price (full-price facts squares wanted start)
-             retained (if (= :full alphabet) 1 (* price (count outcomes)))
-             c (if (= :full alphabet)
-                 (let [base (preference/canonical-plan wanted (situated/outcomes facts squares))]
-                   (mapv #(/ (base (first %)) (count adequacy-values)) outcomes))
-                 (vec (repeat (count outcomes) (/ price retained))))]
+             ;; Forecast.grade uses the visible start. Even with both weights
+             ;; present, every full price is the kept price times retained.
+             price (full-price facts squares wanted)
+             prices (mapv (comp price first) outcomes)
+             retained (reduce + prices)
+             c (mapv #(/ % retained) prices)]
          {:states states :observations outcomes :actions moves
           :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
-          :B (transitions states moves) :D (mapv #(mass prior %) states)
+          :B (situated/transitions states moves prediction facts) :D (mapv #(mass prior %) states)
           :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
           :E {:policies (generic/enumerate-policies moves horizon) :weights (mapv weights plans)}
-          :plans plans :eligibility eligibility :price price :retained-mass retained
+          :plans plans :chances probabilities :eligibility eligibility :price (price {:snapshot [start nil]}) :retained-mass retained
           :horizon horizon :beta-prior (get-in settings/settings [:plan :beta2-prior])
           :delta-beta (get-in settings/settings [:plan :delta-beta]) :record-options {:fuel fuel :n 256}})))))
 
@@ -186,7 +223,7 @@
            pref (generic/preference-at model n)]
        [(frequencies (map vector predicted pref))
         (frequencies (map (fn [p row] [p (frequencies row)]) state (:A model)))]))
-   (range 1 (inc horizon))))
+   (range 1 (inc (:horizon model)))))
 
 (defn- certify-tie
   "Use the engine's exact signature test on supported policies. The first
@@ -223,22 +260,21 @@
   "ClosedTrialScores.hard. At time zero the full G is the kept G minus
    horizon times log of the retained preference mass. Posterior is shared."
   [model state]
-  (let [shift (real/scale-interval horizon (real/ln-interval fuel (/ 1 (:retained-mass model))))]
+  (let [shift (real/scale-interval (:horizon model) (real/ln-interval fuel (/ 1 (:retained-mass model))))]
     (mapv (fn [plan weight g mass]
             {:plan plan :allowable? (pos? weight) :kept-g (select-keys g [:lo :hi])
              :full-g (real/add-interval g shift) :mass (select-keys mass [:lo :hi])})
           (:plans model) (get-in model [:E :weights]) (:G state)
           (get-in state [:posterior-enclosure :posterior]))))
 
-(defn choose
-  "Score the horizon-two trial at the initial snapshot. Complete the engine
-   record at that decision, before any future observation. Leave ties intact."
-  [input]
-  (let [model (model input)]
+(defn- decide
+  "Complete the engine record at the initial decision. Leave ties intact."
+  [input horizon]
+  (let [model (model input :kept horizon)]
     (if (:error model)
       model
       (let [;; Record just the initial choice. Estimate uncertainty is at most
-            ;; one for any distribution. The forecast still has two moves.
+            ;; one for any distribution. Score the entire horizon.
             started (engine/begin (assoc model :stop-test {:statistic :estimate-uncertainty :bound 1}))
             first-step (when (= :ok (:status started))
                          (engine/step fuel started {:kind :said :value 0}))]
@@ -257,14 +293,28 @@
                :selected (case (:status selection)
                            :selected (get (:actions model) (:action selection))
                            :selected-tied (set (map (:actions model) (:actions selection))))
+               :horizon horizon :chances (:chances model)
                :price (:price model) :retained-mass (:retained-mass model)
                :states (count (:states model)) :outcomes (count (:observations model))
                :record (:record finished) :certificate (:verdict finished)}
               {:refusal [:trial (or (:reason finished) :invalid-certificate)]})))))))
+
+(defn choose
+  "Forecast.trial3. Score the three-move forecast at the initial snapshot."
+  [input]
+  (decide input three-moves))
+
+(defn choose-two
+  "Example.trial, retained for the Forecast.failComparison control."
+  [input]
+  (decide input two-moves))
 
 (defn check
   "Check the engine record and replay the supplied choice, including the
    full-alphabet shift and the allowable plans."
   [input result]
   (and (= :valid (:run (engine/check-record (:record result))))
-       (= (choose input) result)))
+       (cond
+         (= two-moves (:horizon result)) (= (choose-two input) result)
+         (= three-moves (:horizon result)) (= (choose input) result)
+         :else false)))
