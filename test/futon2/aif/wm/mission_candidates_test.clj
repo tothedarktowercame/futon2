@@ -1,6 +1,5 @@
 (ns futon2.aif.wm.mission-candidates-test
   (:require [clojure.test :refer [deftest is testing]]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.mission-candidates :as c]))
 
 (def a {:id "A" :link "x" :needs [] :delivered false :in-scope true})
@@ -35,20 +34,6 @@
     (is (= #{"y"} (c/waiting-on #{"x"} rows (assoc b :needs ["x" "y"]))))
     (is (not (c/available? #{} [(assoc a :link nil :delivered true)] "x")))))
 
-(defn- table [state scope]
-  (p1/read-hole-table
-   {:path "fixture.md"
-    :text (str "## Breadcrumbs\n### Breadcrumb H — " state " — work\n"
-               "Resolver: operator\nScope: " scope "\nNeeds: none\nStatement: a fact\n")}))
-
-(deftest delivery-evidence
-  (is (false? (c/delivered-reading nil)))
-  (is (false? (c/delivered-reading {:status :refused :reason :missing-breadcrumbs})))
-  (is (false? (c/delivered-reading (table "typed" "in scope"))))
-  (is (true? (c/delivered-reading (table "filled" "in scope"))))
-  (is (true? (c/delivered-reading (table "typed" "set aside"))))
-  (is (false? (c/delivered-reading {:status :ok :holes []}))))
-
 (defn- digest [digit]
   (apply str (repeat 64 digit)))
 
@@ -74,7 +59,7 @@
         links {"A" linked "B" {:edges [{:benefit "y" :builds (digest "d")
                                         :enlarges (digest "e") :of (digest "f")}]}
                "C" (update linked :edges conj {:benefit "z" :builds (digest "d") :of (digest "f")})}
-        result (c/mission-rows entries links {})]
+        result (c/mission-rows entries links)]
     (is (= {:admitted 4 :rows 3 :unread-by-reason {:no-benefit-row 1}
             :stated-needs 1 :delivered 0 :selectable 2}
            (:counts result)))
@@ -82,17 +67,15 @@
     (is (= (c/pin-reading entry linked) (get-in result [:rows 0 :pins])))
     (is (= ["D"] (mapv :id (:unread result))))
     (is (= #{"A" "C"} (:selectable result)))
-    (is (= #{"A" "B" "C"} (:selectable (c/mission-rows entries links {} #{"x"}))))
-    (let [after (c/mission-rows entries links {"A" (table "filled" "in scope")})]
-      (is (= 1 (get-in after [:counts :delivered])))
-      (is (= #{"B" "C"} (:selectable after))))))
+    (is (= #{"A" "B" "C"} (:selectable (c/mission-rows entries links #{"x"}))))
+    (is (every? (comp false? :delivered) (:rows result)))))
 
 (deftest missing-edge-pins
   (doseq [edges [[(first (:edges linked)) {:benefit "y" :builds (digest "d") :of nil}]
                  [{:benefit "x" :builds nil :of (digest "c")}]
                  [{:benefit "x" :builds (digest "b") :enlarges nil :of (digest "c")}]
                  [{:benefit "x" :builds (digest "b") :of "bad"}]]]
-    (let [result (c/mission-rows [entry] {"A" (assoc linked :edges edges)} {})]
+    (let [result (c/mission-rows [entry] {"A" (assoc linked :edges edges)})]
       (is (= :missing-edge-pins (get-in result [:unread 0 :reason])))
       (is (empty? (:selectable result))))))
 
@@ -106,7 +89,7 @@
              [[x other-path] {:link "x"} #{"A"}]
              [[y x] {:link [:set ["x" "y"]]} #{"A"}]]]
       (let [reading {:edges edges}
-            result (c/mission-rows [entry] {"A" reading} {})
+            result (c/mission-rows [entry] {"A" reading})
             row (first (concat (:rows result) (:unread result)))]
         (is (= expected (c/link-reading reading)))
         (is (= selectable (:selectable result)))
@@ -114,6 +97,6 @@
         (is (= edges (get-in row [:pins :edges])))))))
 
 (deftest absent-needs-count
-  (let [result (c/mission-rows [entry] {"A" linked} {})]
+  (let [result (c/mission-rows [entry] {"A" linked})]
     (is (= 0 (get-in result [:counts :stated-needs])))
     (is (= [] (get-in result [:rows 0 :needs])))))

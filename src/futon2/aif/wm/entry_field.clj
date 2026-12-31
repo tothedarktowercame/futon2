@@ -4,14 +4,19 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-files :as missions]
             [futon2.aif.wm.store-graph :as store]
-            [futon2.aif.wm.lifecycle-hole-table :as p1]
             [futon2.aif.wm.mission-candidates :as candidates]
-            [futon2.aif.wm.mission-field :as field]))
+            [futon2.aif.wm.mission-field :as field])
+  (:import [java.nio.file Files NoSuchFileException Path]))
 
-(defn- changed-sources [entries tables]
-  (vec (for [{:keys [id source]} entries
-             :let [table (get tables id)]
-             :when (and table (not= (:sha256 source) (get-in table [:reading :content-sha256])))]
+(defn- source-digest [path]
+  (try
+    (host/sha256 (Files/readAllBytes (Path/of path (make-array String 0))))
+    (catch NoSuchFileException _ nil)))
+
+(defn- changed-sources [entries]
+  (vec (for [{:keys [id source tag]} entries
+             :when (and (= :admitted tag)
+                        (not= (:sha256 source) (source-digest (:path source))))]
          id)))
 
 (defn- paths
@@ -39,8 +44,8 @@
                          [id (:benefit edge)])))))
 
 (defn field-reading
-  "Project a scan and stored registry (sequences or loader maps) with P1
-  readings by id and one pinned graph. The graph holds
+  "Project a scan and stored registry (sequences or loader maps) with one
+  pinned graph. The graph holds
   :targets, :builds and :enlarges with :sha256, and :of digests by target.
   K31 accounts for the union. K36 partitions admitted ids into rows and
   unread readings. Selectable is a subset of rows, not a second field tag.
@@ -48,14 +53,12 @@
   name, stating [mission benefit]. This is a reader failure, outside the
   four Lean records. The edge is neither dropped nor taken as a link."
   [inputs]
-  (let [{:keys [missions stored p1 graph]} inputs
+  (let [{:keys [missions stored graph]} inputs
         projection (field/project-field missions stored)
-        entries (:entries projection)
-        changed (changed-sources entries p1)]
+        entries (:entries projection)]
     (cond
       (or (nil? missions) (nil? stored)) {:status :refused :reason :missing-population}
       (= :refused (:status projection)) projection
-      (seq changed) {:status :refused :reason :source-changed-during-read :ids changed}
       (not= :ok (:status graph))
       (assoc projection :status :refused :reason :links-unread :graph graph)
       :else
@@ -65,21 +68,11 @@
             bad (without-digest links)]
         (if (seq bad)
           {:status :refused :reason :edge-without-digest :edges bad :entries entries}
-          (-> (merge-with merge projection (candidates/mission-rows entries links p1))
+          (-> (merge-with merge projection (candidates/mission-rows entries links))
               (assoc :links links
                      :pins {:sources (into {} (map (juxt :id :source)) entries)
-                            :p1 (into {} (map (fn [[id table]]
-                                                [id (assoc (:reading table) :status (:status table))])) p1)
                             :graph-counts (:counts graph)})
               (assoc-in [:counts :edges-without-digest] 0)))))))
-
-(defn- read-p1 [path]
-  ;; P1 refusals have no :reading. Pin even those bytes, without a second read.
-  (let [text (slurp path :encoding "UTF-8")
-        table (p1/read-hole-table {:path path :text text})]
-    (if (:reading table)
-      table
-      (assoc table :reading {:path path :content-sha256 (host/sha256 (.getBytes text "UTF-8"))}))))
 
 (defn- capture [ask records]
   (fn [query]
@@ -122,11 +115,9 @@
 
 (defn read-field!
   "Read the registry and one store graph. No registry refresh, target
-  argument, field fallback or selection. Read P1 tables for delivery evidence
-  on admitted missions. A changed file refuses the entire field.
-  The code-root arity also retains the input tables and both populations
-  for mission input assembly from the same read."
-  ([] (dissoc (read-field! missions/default-code-root) :input-tables :file-ids :stored-ids))
+  argument, field fallback or selection. Check each open file digest after
+  the graph read. A changed or removed source refuses the entire field."
+  ([] (dissoc (read-field! missions/default-code-root) :file-ids :stored-ids))
   ([code-root]
    (try
      (let [missions (missions/load-missions-from-files code-root)
@@ -134,14 +125,13 @@
            projected (field/project-field missions stored)]
        (if (= :refused (:status projected))
          projected
-         (let [eligible (filter candidates/in-scope-reading (:entries projected))
-               tables (into {} (for [{:keys [id source]} eligible]
-                                 [id (read-p1 (:path source))]))]
-           (assoc (field-reading {:missions missions :stored stored :p1 tables
-                                  :graph (read-graph)})
-                  :input-tables tables
-                  :file-ids (set (map :id (:missions missions)))
-                  :stored-ids (set (map :id (:missions stored)))))))
+         (let [graph (read-graph)
+               changed (changed-sources (:entries projected))]
+           (if (seq changed)
+             {:status :refused :reason :source-changed-during-read :ids changed}
+             (assoc (field-reading {:missions missions :stored stored :graph graph})
+                    :file-ids (set (map :id (:missions missions)))
+                    :stored-ids (set (map :id (:missions stored))))))))
      (catch java.io.FileNotFoundException e
        {:status :refused :reason :source-unavailable :message (.getMessage e)})
      (catch clojure.lang.ExceptionInfo e

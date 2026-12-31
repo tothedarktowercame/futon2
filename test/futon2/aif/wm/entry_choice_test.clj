@@ -27,7 +27,7 @@
    :counts {:admitted 2 :selectable 1}
    :links {"M-x" {:edges (:edges pins)} "M-y" {:edges (:edges pins)}}
    :rows [{:id "M-x" :pins pins} {:id "M-y" :pins pins :delivered true}]
-   :selectable #{"M-x"} :pins {:p1 {"M-x" {:status :ok} "M-y" {:status :ok}}}})
+   :selectable #{"M-x"}})
 
 (def matching {:mission "M-x" :mission-sha (:mission-sha256 pins)
                :benefit-pins (:edges pins) :field-run fixture})
@@ -64,7 +64,7 @@
              [[x (assoc y :of nil)] {:status :refused :reason :no-entry-field-choice
                                       :detail :not-selectable}]]]
       (let [links {"A" {:edges edges}}
-            field (assoc (candidates/mission-rows [entry] links {}) :status :ok :links links)
+            field (assoc (candidates/mission-rows [entry] links) :status :ok :links links)
             choice {:mission "A" :mission-sha digest :benefit-pins edges :field-run field}]
         (is (= expected (choice/choice-ok? field choice)))
         (when (= :ok (:status expected))
@@ -73,7 +73,7 @@
 
 (def expected-details
   {:detail :no-layer-1-chooser :futon0-sha "fixture-head"
-   :counts {:ids 2 :admitted 2 :selectable 1 :selectable-with-p1 1}})
+   :counts {:ids 2 :admitted 2 :selectable 1}})
 
 (defn- check-ingress [opts invoke reason]
   (let [calls (atom [])

@@ -21,8 +21,8 @@
 
 (deftest dispositions
   ;; SelectionMissionField.reason, SelectionBenefitRequired.revise and
-  ;; SelectionBenefitUnrealised.dispose. Delivery of x retires h, while
-  ;; the two-member set still has an unrealised benefit.
+  ;; SelectionBenefitUnrealised.dispose. The supplied delivery fixture retires h;
+  ;; live assembly supplies no delivery evidence.
   (let [field {:status :ok
                :entries [(entry-row "a") (entry-row "b") (entry-row "c")
                          (assoc (entry-row "d") :tag :closed)
@@ -30,11 +30,11 @@
                          (assoc (entry-row "f") :mission/needs ["absent"])
                          (entry-row "g") (entry-row "h")]
                :links {"a" (reading "y") "b" (reading "z" "x" "z")
-                       "c" (reading "x") "f" (reading "y") "h" (reading "x")}
-               :input-tables {"c" {:status :ok :holes [{:scope :in-scope :typing {:kind :filled}}]}}}
+                       "c" (reading "x") "f" (reading "y") "h" (reading "x")}}
         giraffe (inputs/giraffe-inputs [(order-row :a :ready)] [])
         {:keys [pub roster stated]} (:inputs (inputs/assemble "root" field giraffe))
-        account (:account (menu/dispose pub roster stated))]
+        account (:account (menu/dispose pub (assoc-in roster [2 :delivered] true) stated))]
+    (is (every? (comp false? :delivered) roster))
     (is (= ["a" "b" "c" "d" "e" "f" "g" "h"] (:candidates pub)))
     (is (= [:candidate :candidate :delivered :out-of-scope :unpinned
             [:waiting "absent"] :no-benefit-stated [:benefit-realised ["x"]]]
@@ -183,12 +183,11 @@
 
 (deftest closed-is-not-delivered
   ;; SelectionBenefitUnrealised.held. A closed mission does not make
-  ;; its named benefit available, even with a filled hole table.
+  ;; its named benefit available, and has no delivery source.
   (let [field {:status :ok
                :entries [(assoc (entry-row "a") :tag :closed)
                          (entry-row "b")]
-               :links {"a" (reading "x") "b" (reading "x")}
-               :input-tables {"a" {:status :ok :holes [{:scope :in-scope :typing {:kind :filled}}]}}}
+               :links {"a" (reading "x") "b" (reading "x")}}
         {:keys [pub roster stated]} (:inputs (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))]
     (is (false? (:delivered (first roster))))
     (is (false? (stated "x")))

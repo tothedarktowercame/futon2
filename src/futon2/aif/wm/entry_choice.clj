@@ -34,12 +34,11 @@
   [_field]
   (refusal :no-layer-1-chooser))
 
-(defn- field-counts [{:keys [entries counts selectable pins]}]
+(defn- field-counts [{:keys [entries counts selectable]}]
   (when (and entries counts)
     {:ids (count entries)
      :admitted (:admitted counts)
-     :selectable (count selectable)
-     :selectable-with-p1 (count (filter #(= :ok (get-in pins [:p1 % :status])) selectable))}))
+     :selectable (count selectable)}))
 
 (defn entry-choice!
   "Read K64 once. Ignore all caller options. Retain the observed futon0 HEAD

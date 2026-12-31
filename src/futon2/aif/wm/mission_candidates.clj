@@ -2,8 +2,7 @@
   "Mission-grain intake and SelectionMissionNeeds over supplied readings.
   The stated predicate concerns available benefits, independently of the
   needs a mission names. No ranking or scoring takes place here."
-  (:require [futon2.aif.wm.lifecycle-hole-context :as context]
-            [futon2.aif.wm.mission-menu :as menu]))
+  (:require [futon2.aif.wm.mission-menu :as menu]))
 
 (defn in-scope-reading
   "provisional, claude-67 2026-12-29, defproject C2a :mission-grain-reading.
@@ -18,17 +17,6 @@
   mission-file reader must supply this field. Hole Needs name holes."
   [entry]
   (vec (:mission/needs entry)))
-
-(defn delivered-reading
-  "provisional, claude-67 2026-12-29, defproject C2a :mission-grain-reading.
-  Use P1 filled typing as evidence for the plan owner's eventual finish
-  report. LifecyclePlanBoundary.missing ranges over in-scope wants only.
-  A nonempty table with every in-scope hole filled has no missing wants.
-  Without a table there is no delivery evidence."
-  [table]
-  (and (= :ok (:status table))
-       (boolean (seq (:holes table)))
-       (every? context/filled? (filter #(= :in-scope (:scope %)) (:holes table)))))
 
 (defn benefit-names
   "Distinct graph targets in SelectionMissionField.ids order."
@@ -81,7 +69,7 @@
 (defn- pinned-path? [benefit edge]
   (and (= benefit (:benefit edge)) (digests? edge)))
 
-(defn- read-row [entry reading table]
+(defn- read-row [entry reading]
   (let [link (link-reading reading)
         names (benefit-names reading)
         pins (pin-reading entry reading)
@@ -92,23 +80,23 @@
       (assoc base :status :unread :reason :missing-edge-pins :benefits names)
       :else (assoc base :link (:link link)
                    :needs (needs-reading entry)
-                   :delivered (delivered-reading table)
+                   :delivered false
                    :in-scope (in-scope-reading entry)))))
 
 (defn mission-rows
-  "Project admitted field entries using graph links and P1 maps keyed by mission id.
+  "Project admitted field entries using graph links keyed by mission id.
   Each link carries :edges, the benefit paths from the same graph
   read, with :benefit, :builds, optional :enlarges and :of SHA-256 pins.
   Each benefit needs a matching pinned path.
   Return rows, unread records, selectable ids and counts. Count missions
-  naming a need before link refusals. The three-argument form supplies no
-  independently stated benefits. The optional fourth argument is a predicate
+  naming a need before link refusals. The two-argument form supplies no
+  independently stated benefits. The optional third argument is a predicate
   or set of stated benefits."
-  ([entries links tables] (mission-rows entries links tables #{}))
-  ([entries links tables stated]
+  ([entries links] (mission-rows entries links #{}))
+  ([entries links stated]
    (let [admitted (filterv in-scope-reading entries)
          readings (mapv (fn [{:keys [id] :as entry}]
-                          (read-row entry (get links id) (get tables id)))
+                          (read-row entry (get links id)))
                         admitted)
          rows (filterv :link readings)
          unread (filterv #(= :unread (:status %)) readings)
