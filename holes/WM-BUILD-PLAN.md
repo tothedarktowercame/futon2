@@ -135,6 +135,9 @@ because the first learns counts over verdict-and-cost cells (book §7.5, eqs. 7.
 with the novelty term) and the second uses a fixed 9/10 instrument. For a run that
 learns, the learned trial is the one to use; the place where the two meet already
 exists (`LifecycleCountSlice`, `LifecycleCountSliceClick:330–343`).
+*Corrected 2026-12-31 (queue rulings 24(b), 28(f)):* the click uses the direct trial, and
+learning is added inside that trial, cost first, so the click does not change trial once
+it learns.
 
 **Each gap, where it is completed.** "Question" refers to section 6.
 
@@ -420,6 +423,33 @@ Codex seats other than the three the build uses, two at a time.
   (`AIF/RationalCheck*.lean`), an estimated three to five feature packets away.
 - It also reports every `require` from the closed set that reaches outside it.
 
+## 4f. To do, from the paper walk-through (Joe, 2026-12-31, about 14:56 UTC)
+
+Joe went through the paper outline part by part (`p4ng/plop-2026-budget.md`, "Revised
+outline, 2026-12-31"). Where a part touched something not built, or part built, he said:
+"these are not limits these are your shortcomings now in terms of delivering on the design
+... these are not limits these are a list of things to do". This is that list. Each line
+is work, with where it stands; none is to be written up as a limitation.
+
+| # | To do | Stands at | Whose |
+|---|---|---|---|
+| T1 | The preferences make the machine finish: high cost worse than low and a failed attempt worse than not trying; each wanted fact held counts; completing the goal outweighs what one reading can tell | Ruled 15:00 UTC (queue item 29): the plan's weight is 3 to the number of wanted facts held; in the hole trial a failed attempt weighs half of not trying and high cost halves a weight, so after one failed fill stopping wins. Numbers provisional, with their ranges. Units queued; layer 1's preference gets the same treatment (item 26) | claude-67, then claude-77's queue |
+| T2 | Layer 1: feasibility as a belief; a skim as an action that finds out; Giraffe's priority inside G, not only sorting | D-L1-8 back; ruled 15:00 UTC (queue item 26): three answers (none, part, all); priority through the existing broad class; the skim competes on every click; no new exclusion, the belief and a corrected preference keep a hopeless mission from being chosen again. Units after entries 13 and 14 | claude-67, claude-77 |
+| T3 | Ties at layer 1 are removed by more detail on the cascade, not by a draw (queue entry 7, held) | Follows T2: the skim is the added detail | claude-67 |
+| T4 | The click chooses by the plan (queue entry 13) | First unit running; five rulings given | claude-77 |
+| T5 | Splits: second reading per part (5a3), structure among parts (5b), split as a plan action (5c), the search and its fuel (5d) | 5a, 5e written; 5a3 next | claude-77, split line |
+| T6 | After a failed fill: diagnosis, rebuttal, no identical retry (queue entry 6) | Ruled; four units queued | claude-77 |
+| T7 | No eligible pattern: the click writes one (6c). Naming a benefit as its own act (entry 14) | 6c back for review; 14 queued | claude-77 |
+| T8 | Learning: every parameter that can be learned is learned; structure learning reachable from a click | D-LEARN-1 back; ruled 15:00 UTC (queue item 28): what is wanted (C) and the rules are not learned; cost is learned first; starting strength 10, provisional; judge and pattern reliability later | claude-67, claude-77 |
+| T9 | The return to the operator carries "not feasible" as a stated reason beside "unclear" | In D-L1-8's scope | claude-67 |
+| T10 | Backlog tickets are admitted to the field beside missions | Not started; where tickets are kept not yet looked at | claude-67 to scope |
+| T11 | Slow motion (A14) and the morning briefing (A15) | A14 not started; A15 added today | claude-79 |
+| T12 | An evaluation protocol for the system as a whole: what is measured, over how many clicks, against what | Not started; proposal from Joe's recorded words after the rough cut of paper part 10 | claude-67 |
+| T13 | The entry on main (A11) and the first live click | A11 waits for the first move, the seats and 6c; a live click needs Joe's word | claude-79; Joe |
+| T14 | The variables diagram brought up to date for print (three uses of one rule, layer 1 by cascades, benefits, typing) | Seven changes listed in `p4ng/walkthrough/S2-the-variables-on-the-diagram.md` | claude-67 to dispatch |
+| T15 | Illustration for the paper: a selection that is not the top-ranked mission, with its reason; the selection under different preferences | Needs T2 and a running layer 1; the second half needs Joe's word before any run | claude-67 |
+| T16 | Each click run inside a harness as an experiment (DiagramProver); a study of the patterns as they show up in interactive sessions | Joe: once the system is working | later |
+
 ## 5. Everything still to do, in order
 
 This is the whole list. Anything agreed but not yet in the Lean or the build is on it;
@@ -445,7 +475,7 @@ shown working on an example (rule in section 3).
 | A11 | Connect the click to the whole-click function | Joe 12-31 ("procedural") | Not started | After A5, A6, B1 |
 | A13 | The whole click has no named errors: four impossible states are removed from the function, and a file changed mid-click means the field is read again | Joe 12-31 ("no more special cases") | Lean done and verified (`WholeClickTotal`, `46595732a4`): three of the five are proved impossible outright; the other two cannot occur when the text and the field are one reading of the files and each saved state is stored under its own mission. The click then returns one of two records: no mission, or work. Clojure not started | Names in the store with no file are not missions |
 | A14 | Slow motion: a click can be run one step at a time, and at each step the machine says which layer and which part of the active inference it is in (belief, observation, preference, policies, G, choice, update), with the values | Joe 12-31, below | Not started | Each step is a record the build already writes; the slow-motion view prints them in order and waits |
-| A15 | Morning briefing: after clicks have run unattended, the operator gets something back from the machine and decides whether it is worth using. It is what he evaluates (paper part 10.4) | Joe 12-31: "we had this notion of the morning briefing whereby I would get something back from the machine and I could decide if it was worth using or not so that's something that we need to make sure is built into it so that I have something to evaluate" | Not started; not in the Lean | Read first: `holes/M-run-produces-its-own-brief.md`. Built from the click records the build already writes (what was chosen and why, what was typed, filled, returned, where the work is); it adds no step the operator must take for the machine to go on. claude-79, after A14 |
+| A15 | Morning briefing: after clicks have run unattended, the operator gets something back from the machine and decides whether it is worth using. It is what he evaluates (paper part 10.4) | Joe 12-31: "we had this notion of the morning briefing whereby I would get something back from the machine and I could decide if it was worth using or not so that's something that we need to make sure is built into it so that I have something to evaluate" | Not started; not in the Lean | Read first: `holes/missions/M-run-produces-its-own-brief.md`. Built from the click records the build already writes (what was chosen and why, what was typed, filled, returned, where the work is); it adds no step the operator must take for the machine to go on. claude-79, after A14 |
 | A12 | Move the old code out of the source roots, one commit | CLAUDE.md | Not started | After A11 runs once |
 
 **Stage B. A mission is many holes (section 5c).**

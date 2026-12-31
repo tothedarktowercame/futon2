@@ -154,7 +154,6 @@
     :out-of-scope (str n " out of scope")
     :unpinned (str n " without a fixed version of the text")
     :waiting (str n " waiting on another mission")
-    :no-benefit-stated (str n " with no benefit named")
     :benefit-realised (str n " whose benefit is already reached")))
 
 (defn- field-line [account]
