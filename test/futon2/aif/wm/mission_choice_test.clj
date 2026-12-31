@@ -29,7 +29,7 @@
 
 (deftest bounded-choice
   ;; SelectionBoundedChoice.Example.at42 and SelectionBenefitRequired.Example.scoreNow.
-  (let [m (menu/menu fixture/pub fixture/rs fixture/s 42)
+  (let [m (menu/menu fixture/pub fixture/named-rs fixture/s 42)
         result (scored (choice/bounded-run m inputs))
         row (first (:rows result))]
     (is (= [42 42] (:receipt result)))
@@ -44,9 +44,9 @@
            (select-keys result [:outcome :alternative :indices :tied :used]))))
   ;; SelectionBoundedChoice.Example.at41. No readings can be requested.
   (is (= {:refusal [:over-budget 42 41]}
-         (choice/bounded-run (menu/menu fixture/pub fixture/rs fixture/s 41) {})))
+         (choice/bounded-run (menu/menu fixture/pub fixture/named-rs fixture/s 41) {})))
   ;; SelectionBoundedChoice.Example.at24, SelectionBenefitUnrealised.Example.scoreNow.
-  (let [m (menu/menu fixture/pub-six fixture/roster fixture/stated-x 24)
+  (let [m (menu/menu fixture/pub-six fixture/named-roster fixture/stated-x 24)
         result (scored (choice/bounded-run m inputs))
         row (first (:rows result))]
     (is (= [24 24] (:receipt result)))
@@ -252,7 +252,7 @@
   (let [near (assoc pair-inputs :store {"a" low "b" low}
                     :habit [1 100000000000001/100000000000000])]
     (is (= [:unseparated :mass [0 1]] (:refusal (choice/run pair-menu near)))))
-  (let [m (menu/menu fixture/pub fixture/rs fixture/s 42)
+  (let [m (menu/menu fixture/pub fixture/named-rs fixture/s 42)
         stop (assoc inputs :stop-g 77374538524087/100000000000000)]
     (is (= [:unseparated :stop-g [0 :stop]]
            (:refusal (scored (choice/bounded-run m stop)))))))

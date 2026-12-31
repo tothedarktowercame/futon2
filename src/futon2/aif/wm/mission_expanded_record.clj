@@ -153,7 +153,7 @@
 
 (defn explain
   "SelectionExpandedExplanation.explain with an explicit stop, for
-   Example.wrongStop. The class trial still uses uniform member weights."
+   Example.wrongStop. The trial uses the live habit."
   [inputs]
   (explain-run inputs true))
 
@@ -164,21 +164,36 @@
   (explain-run inputs false))
 
 (defn live?
-  "SelectionLiveInputs.Live. Check the empty-chain stop and uniform
-   member habit. A class of n members contributes n unit weights."
+  "WholeClickUnnamed.weights and SelectionLiveInputs.Live. Check the stop
+   and derive class weights from the eligible alternatives. The full check
+   independently replays the account, eligibility and class membership."
   [inputs record]
   (let [stop (record/stop-score (:preference inputs))
-        {:keys [trial classes]} (:outside-lean-record record)]
+        {:keys [trial classes]} (:outside-lean-record record)
+        eligible (get-in record [:comparison :eligible])
+        rows (mapv #(update % :link choice/benefit-key) (:alternatives record))]
     (and (record/meets? (:stop-g record) (:interval stop) (:tolerance precision))
          (or (nil? trial)
-             (and (vector? classes)
-                  (= (mapv :size classes) (mapv :value (get-in trial [:step 0 :E]))))))))
+             (and (vector? classes) (set? eligible)
+                  (every? #(contains? rows %) eligible)
+                  (every? #(and (pos-int? (:size %)) (vector? (:members %)) (seq (:members %))
+                                (every? (fn [i] (contains? rows i)) (:members %))) classes)
+                  (let [priority? (choice/priority? (map rows eligible))]
+                    (= (lump/weights rows classes priority?)
+                       (mapv :value (get-in trial [:step 0 :E])))))))))
 
 (defn- class-match? [a b tolerance]
   (let [fields [:g :risk :mass :member-mass]]
     (and (map? a) (= (apply dissoc a fields) (apply dissoc b fields))
          (every? #(and (= (contains? a %) (contains? b %))
                        (record/score-match? (get a %) (get b %) tolerance)) fields))))
+
+(defn- mass-match?
+  "WholeClickUnnamed.comparison. Zero weight means exactly zero mass."
+  [actual expected tolerance]
+  (if (= {:lo 0 :hi 0} expected)
+    (= actual expected)
+    (record/meets? actual expected tolerance)))
 
 (defn- certified?
   "SelectionLumped.lumpedMass and classMass. Check the engine's own
@@ -198,10 +213,10 @@
                           (map (fn [{:keys [size members mass member-mass]} total]
                                  (and (pos-int? size) (vector? members)
                                       (= size (count members))
-                                      (record/meets? mass total tolerance)
+                                      (mass-match? mass total tolerance)
                                       (let [share (real/scale-interval (/ 1 size) total)]
-                                        (and (record/meets? member-mass share tolerance)
-                                             (every? #(record/meets? (get masses %) share tolerance)
+                                        (and (mass-match? member-mass share tolerance)
+                                             (every? #(mass-match? (get masses %) share tolerance)
                                                      members)))))
                                classes totals))))
            (nil? (:comparison actual))))))

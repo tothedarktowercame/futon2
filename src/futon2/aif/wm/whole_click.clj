@@ -1,6 +1,8 @@
 (ns futon2.aif.wm.whole-click
-  "WholeClickDelivered. The input supplies Raw, a mission reading function and a
-   map of saved missions. The verdict enters only after the decision."
+  "WholeClickUnnamed. The input supplies Raw, a mission reading function and a
+   map of saved missions. The verdict enters only after the decision. An unnamed
+   mission starts by typing its initial hole. Until there is a separate rule for
+   recording a benefit name, it stays unnamed even after an accepted typing."
   (:require [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.host-reads :as host]

@@ -176,7 +176,7 @@
            :eligible (into #{} (mapcat :members) active)
            :priority? (choice/priority? (map #(rows (first (:members %))) active))}))))
 
-(defn- weights
+(defn weights
   "WholeClickUnnamed.weights. The engine receives class totals, including
    the stopped named classes. A zero weight leaves the actual size intact."
   [rows classes priority?]

@@ -61,20 +61,46 @@
 (defn pattern-sets [rows]
   (mapv #(set (map :pattern (:units %))) rows))
 
+;; Controls for units 12 and 13 keep the original candidate field with
+;; explicitly empty sets on b and d. The original :none rows now enter.
+(def empty-b (assoc b :kind [:set []]))
+(def empty-d (assoc d :kind [:set []]))
+(def named-rs [empty-d c e a empty-b])
+
+(deftest unnamed-dispositions
+  ;; WholeClickUnnamed.entry, dispose and unnamedCandidate.
+  (let [account (:account (menu/dispose pub rs s))]
+    (is (= [:candidate :candidate :candidate [:waiting "x"] :delivered] (mapv :status account)))
+    (is (= [[] [] []] (mapv :remaining (map account [1 3 4]))))
+    (is (= [3 1 0 0 1 0 0] (menu/counts account))))
+  (doseq [[row status] [[(assoc b :in-scope false) :out-of-scope]
+                        [(assoc b :pin nil) :unpinned]
+                        [(assoc b :delivered true) :delivered]
+                        [(assoc b :needs ["x"]) [:waiting "x"]]
+                        [empty-b [:benefit-realised []]]]]
+    (let [publication {:candidates ["b"] :sources [["b" (:pin row)]]}]
+      (is (= [{:row row :status status :remaining []}]
+             (:account (menu/dispose publication [row] s)))))))
+
+(deftest unnamed-need
+  ;; WholeClickUnnamed.entry preserves SelectionMissionField.reason.
+  (let [waiting (assoc b :needs ["x"])
+        publication {:candidates ["a" "b"] :sources [["a" pin] ["b" pin]]}]
+    (doseq [[supplier expected] [[a [:waiting "x"]] [(assoc a :delivered true) :candidate]]]
+      (is (= {:row waiting :status expected :remaining []}
+             (get-in (menu/dispose publication [waiting supplier] s) [:account 1]))))))
+
 (deftest benefit-required
-  ;; SelectionBenefitRequired.Example.disposed through SelectionBenefitUnrealised.dispose.
-  (is (= {:account [[a :candidate] [b :no-benefit-stated] [c :candidate]
-                    [d :no-benefit-stated] [e :delivered]]}
-         (menu/dispose-required pub rs s)))
-  (let [result (menu/menu pub rs s 42)]
+  ;; SelectionBenefitRequired.Example.shape and cost on the empty-set control.
+  (let [result (menu/menu pub named-rs s 42)]
     (is (= [{:row a :status :candidate :remaining ["x"]}
-            {:row b :status :no-benefit-stated :remaining []}
+            {:row empty-b :status [:benefit-realised []] :remaining []}
             {:row c :status :candidate :remaining ["y" "z"]}
-            {:row d :status :no-benefit-stated :remaining []}
+            {:row empty-d :status [:benefit-realised []] :remaining []}
             {:row e :status :delivered :remaining []}]
            (:account result)))
     ;; SelectionBenefitUnrealised.tag, SelectionBenefitRequired.Example.profilesNow.
-    (is (= [2 1 0 0 0 2 0] (:counts result)))
+    (is (= [2 1 0 0 0 0 2] (:counts result)))
     (is (= [{:target 1 :reach 1} {:target 2 :reach 1}] (:field result)))
     (is (= [[0 2] [1 0] [2 0] [3 0] [4 0]] (:supports result)))
     (is (= [[0] [0]] (:candidate-profiles result)))
@@ -84,7 +110,7 @@
     (is (= [{:patterns [:only-what-can-start-now] :steps [:ready-gate]}] (:policies result)))
     (is (= 42 (:work result))))
   ;; SelectionBoundedChoice.Bounded.refusesOver.
-  (is (= [:over-budget 42 41] (:refusal (menu/menu pub rs s 41)))))
+  (is (= [:over-budget 42 41] (:refusal (menu/menu pub named-rs s 41)))))
 
 ;; SelectionBenefitUnrealised.Example.e, f, roster, pub'.
 (def delivered-x (assoc e :link "x" :kind [:single "x"]))
@@ -96,28 +122,30 @@
               :candidates ["d" "c" "e" "a" "b" "f"]
               :sources [["a" pin] ["b" pin] ["c" pin] ["d" pin] ["e" pin] ["f" pin]]})
 
+(def named-roster [empty-d c delivered-x a empty-b f])
+
 (defn stated-x [benefit] (= "x" benefit))
 
 (deftest unrealised-benefits
-  ;; SelectionBenefitUnrealised.Example.disposed, profilesNow, shape and cost.
-  (let [result (menu/menu pub-six roster stated-x 24)]
+  ;; SelectionBenefitUnrealised.Example.profilesNow, shape and cost on named-roster.
+  (let [result (menu/menu pub-six named-roster stated-x 24)]
     (is (= [{:row a :status [:benefit-realised ["x"]] :remaining []}
-            {:row b :status :no-benefit-stated :remaining []}
+            {:row empty-b :status [:benefit-realised []] :remaining []}
             {:row c :status :candidate :remaining ["y" "z"]}
-            {:row d :status :no-benefit-stated :remaining []}
+            {:row empty-d :status [:benefit-realised []] :remaining []}
             {:row delivered-x :status :delivered :remaining []}
             {:row f :status [:benefit-realised ["x"]] :remaining []}]
            (:account result)))
-    (is (= [1 1 0 0 0 2 2] (:counts result)))
+    (is (= [1 1 0 0 0 0 4] (:counts result)))
     (is (= [{:target 1 :reach 1}] (:field result)))
     (is (= [[0]] (:profiles result)))
     (is (= [#{0}] (pattern-sets (:rows result))))
     (is (= 24 (:work result))))
   ;; SelectionBoundedChoice.Bounded.refusesOver.
   ;; SelectionExplanation.Example.refused.
-  (let [refused (menu/menu pub-six roster stated-x 23)]
+  (let [refused (menu/menu pub-six named-roster stated-x 23)]
     (is (= [:over-budget 24 23] (:refusal refused)))
-    (is (= [1 1 0 0 0 2 2] (:counts refused)))
+    (is (= [1 1 0 0 0 0 4] (:counts refused)))
     (is (= ["a" "b" "c" "d" "e" "f"] (mapv (comp :id :row) (:account refused))))
     (is (= [[0 1] [1 0] [2 0] [3 0] [4 0]] (:supports refused)))
     (is (= [[0]] (:profiles refused)))
@@ -131,9 +159,9 @@
   ;; SelectionBenefitUnrealised.Example.sharedKind and remaining_iff.
   (let [account (:account (menu/dispose pub-six roster s))]
     (is (= [{:row a :status :candidate :remaining ["x"]}
-            {:row b :status :no-benefit-stated :remaining []}
+            {:row b :status :candidate :remaining []}
             {:row c :status :candidate :remaining ["y" "z"]}
-            {:row d :status :no-benefit-stated :remaining []}
+            {:row d :status :candidate :remaining []}
             {:row delivered-x :status :delivered :remaining ["x"]}
             {:row f :status :candidate :remaining ["x"]}] account))
     (is (true? (menu/held? s roster "x")))))
@@ -156,11 +184,11 @@
 
 (deftest one-disposition-per-id
   ;; SelectionBenefitUnrealised.total, SelectionMissionField.orderFree.
-  (let [result (menu/menu pub-six roster stated-x 24)]
+  (let [result (menu/menu pub-six named-roster stated-x 24)]
     (is (= 6 (menu/tally (:account result))))
     (is (= ["a" "b" "c" "d" "e" "f"] (mapv (comp :id :row) (:account result))))
     (is (= result (menu/menu (assoc pub-six :candidates ["f" "b" "a" "e" "d" "c"])
-                             [a f b d delivered-x c] stated-x 24)))))
+                             [a f empty-b empty-d delivered-x c] stated-x 24)))))
 
 (deftest per-candidate-reading
   ;; SelectionCandidateReading.Example.candidates, distinct, shape, compiled, costs.

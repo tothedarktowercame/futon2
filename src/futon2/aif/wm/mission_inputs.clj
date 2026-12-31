@@ -228,7 +228,7 @@
                           rows))))
 
 (def ^:private dispositions
-  [:candidate :delivered :out-of-scope :waiting :no-benefit-stated :benefit-realised])
+  [:candidate :delivered :out-of-scope :waiting :benefit-realised])
 
 (defn- report-line
   "Assign every ID to its Lean disposition and reason, or flag an unexpected tag."
@@ -238,7 +238,7 @@
     reason [:unruled reason]
     (= tag :closed) [:out-of-scope :closed]
     (not= tag :admitted) [:unruled tag]
-    (= :candidate status) [:candidate (first (:kind row))]
+    (= :candidate status) [:candidate (if (= :none (:kind row)) :none (first (:kind row)))]
     (= :delivered status) [:delivered :filled-in-scope-holes]
     :else [(if (vector? status) (first status) status) status]))
 

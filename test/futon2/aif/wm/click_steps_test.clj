@@ -6,7 +6,8 @@
             [futon2.aif.wm.mission-menu-test :as m]
             [futon2.aif.wm.mission-record-test :as f]
             [futon2.aif.wm.mission-run-record :as run]
-            [futon2.aif.wm.mission-run-record-test :as fixture]))
+            [futon2.aif.wm.mission-run-record-test :as fixture]
+            [futon2.aif.wm.whole-click-test :as whole]))
 
 (def parts [:belief :observation :update :preference :policies :g :choice])
 
@@ -24,6 +25,17 @@
                                              (str/split-lines page)))))
     (doseq [title titles]
       (is (= (str/index-of page title) (str/last-index-of page title))))))
+
+(deftest unnamed-pages
+  ;; WholeClickUnnamed.Example.resultMixed and resultLone.
+  (doseq [[raw priority?] [[whole/raw true] [whole/only-b false]]]
+    (let [reading (steps/steps (run/run raw))
+          page (steps/page reading)]
+      (is (= parts (mapv :part reading)))
+      (is (every? #(seq (:text %)) reading))
+      (is (str/includes? page "no benefit named yet, starting belief"))
+      (is (= priority? (str/includes? page "Missions naming a benefit go first")))
+      (is (= priority? (str/includes? page "The others get no mass"))))))
 
 (deftest exact-record-paths
   ;; Compare whole projections, including both endpoints of every interval.
@@ -140,7 +152,7 @@
     (is (str/includes? (:observation text) "2 missions checked"))
     (is (str/includes? (:observation text) "c — c"))
     (is (str/includes? (:policies text) "2 can be considered."))
-    (is (str/includes? (:policies text) "with no benefit named"))
+    (is (str/includes? (:policies text) "whose benefit is already reached"))
     (is (str/includes? (:choice text) "Chosen mission c, by these patterns — only what can start now."))
     (is (str/includes? (:text (peek tied))
                        "Tied alternatives — a (only what can start now), c (only what can start now)."))))
@@ -148,8 +160,8 @@
 (deftest endings
   (let [one fixture/one
         empty-field (assoc one :stated (constantly true))
-        empty-menu (assoc one :roster [m/d (assoc m/c :facts [:not-ready 0 0])
-                                       m/e (assoc m/a :facts [:not-ready 0 0]) m/b])
+        empty-menu (assoc one :roster [m/empty-d (assoc m/c :facts [:not-ready 0 0])
+                                       m/e (assoc m/a :facts [:not-ready 0 0]) m/empty-b])
         stopped (assoc fixture/two :store {"a" {[:capability false :none] 1}
                                             "c" {[:capability false :none] 1}})
         coincident (assoc expanded/three-input :records [] :slice ["slice" 0]

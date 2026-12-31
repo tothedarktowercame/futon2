@@ -70,22 +70,6 @@
 (defn- candidate-or-waiting? [status]
   (or (= :candidate status) (and (vector? status) (= :waiting (first status)))))
 
-(defn revise
-  "SelectionBenefitRequired.revise. The old constructors retain their names."
-  [row status]
-  (if (and (= :none (:kind row))
-           (candidate-or-waiting? status))
-    :no-benefit-stated
-    status))
-
-(defn dispose-required
-  "SelectionBenefitRequired.dispose, applying reason = revise after field-reason."
-  [publication rows stated]
-  (let [{:keys [ledger] :as result} (dispose-field publication rows stated)]
-    (if ledger
-      {:account (mapv (fn [[row status]] [row (revise row status)]) ledger)}
-      result)))
-
 (defn benefit-names
   "SelectionBenefitUnrealised.names."
   [kind]
@@ -103,26 +87,27 @@
   (filterv #(not (stated %)) (benefit-names kind)))
 
 (defn entry
-  "SelectionBenefitUnrealised.entry and reason, given the revised disposition."
+  "WholeClickUnnamed.entry. An unnamed row keeps its field disposition.
+   A named set with no remaining members is realised, even for an empty set."
   [stated rows [row status]]
   (let [remaining (unrealised-members stated rows (:kind row))]
     {:row row
-     :status (if (and (empty? remaining)
+     :status (if (and (not= :none (:kind row)) (empty? remaining)
                       (candidate-or-waiting? status))
                [:benefit-realised (benefit-names (:kind row))]
                status)
      :remaining remaining}))
 
 (defn dispose
-  "SelectionBenefitUnrealised.dispose. Keep one entry for every published ID."
+  "WholeClickUnnamed.dispose. Keep one entry for every published ID."
   [publication rows stated]
-  (let [{:keys [account] :as result} (dispose-required publication rows stated)]
-    (if account
-      {:account (mapv #(entry stated rows %) account)}
+  (let [{:keys [ledger] :as result} (dispose-field publication rows stated)]
+    (if ledger
+      {:account (mapv #(entry stated rows %) ledger)}
       result)))
 
 (defn tag
-  "SelectionBenefitUnrealised.tag."
+  "SelectionBenefitUnrealised.tag. Slot five stays reserved in the seven counts."
   [status]
   (case (if (vector? status) (first status) status)
     :candidate 0
@@ -476,7 +461,7 @@
              :policies (mapv #(compile-policy code %) rows)))))
 
 (defn menu
-  "SelectionBenefitUnrealised.dispose and intake followed by bounded construction.
+  "WholeClickUnnamed.dispose and intake followed by bounded construction.
    SelectionExplanation.Example.refused retains the account and construction
    summary when the work exceeds the budget."
   [publication rows stated budget]
