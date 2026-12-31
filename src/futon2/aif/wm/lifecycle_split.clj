@@ -5,9 +5,12 @@
    library membership, whether IF is held and the text hash are unchecked.
    The assembly review and each part vote are optional typing observations.
    Only Part.feasibility enters the rise test. A built part installs as
-   filled with a further belief update. The same observation may be used
-   twice, and an open sibling may still lose to stop. Every part must pass its
-   feasibility reading, even if a mixed product rises. The records
+   filled with a further belief update. A build supplied with the split
+   needs a different revision from that part's feasibility reading. A later
+   click does not compare revisions. An open sibling may still lose to stop.
+   Every part must pass its feasibility reading, even if a mixed product
+   rises. A part inherits its parent's needs and may also name earlier
+   siblings. The records
    cannot prove who judged them or what the judge saw. Work keeps the
    parts. The nested reading is a view only. Never save it or give it
    to the click. An open parent in the view is not an action."
@@ -62,8 +65,10 @@
            (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
        (string? proposal) (click/observation? evidence)))
 
-(defn- part? [{:keys [id statement resolver goal share] :as part}]
-  (and (map? part) (= #{:id :statement :resolver :goal :share :vote :feasibility :built} (set (keys part)))
+(defn- part? [{:keys [id statement resolver goal share needs] :as part}]
+  (and (map? part)
+       (= #{:id :statement :resolver :goal :share :vote :feasibility :built :needs} (set (keys part)))
+       (vector? needs) (every? string? needs)
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
        (or (nil? (:vote part)) (vote? (:vote part)))
@@ -290,7 +295,7 @@
 
 (defn- built-failures
   "LifecycleSplit.BuiltOK. The builder need not be the proposer."
-  [{:keys [id statement resolver built]}]
+  [{:keys [id statement resolver built feasibility]}]
   (let [[q observation] built]
     (cond-> #{}
       (and built (= :operator (:kind resolver))) (conj :resolver)
@@ -298,7 +303,18 @@
       (and built (not= id (:hole-id observation))) (conj :hole-id)
       (and built (not (step/independent? observation))) (conj :independent)
       (and built (not= (:instrument step/provisional) (:instrument observation))) (conj :instrument)
-      (and built (not= :passing-witness (:value observation))) (conj :value))))
+      (and built (not= :passing-witness (:value observation))) (conj :value)
+      (and built feasibility (= (:artifact-revision feasibility) (:artifact-revision observation)))
+      (conj :different-revision))))
+
+(defn- earlier?
+  "LifecycleSplit.Valid.earlier. Compare first positions in this proposal."
+  [parts]
+  (let [ids (mapv :id parts)]
+    (every? (fn [{:keys [id needs]}]
+              (let [position (.indexOf ids id)]
+                (every? #(< -1 (.indexOf ids %) position) needs)))
+            parts)))
 
 (defn eligibility
   "LifecycleSplit.Valid, allocation and approved. Part, vote and feasibility
@@ -331,6 +347,8 @@
                    (not (unique? (map row-id rows))) (conj :unique)
                    (< (count parts) 2) (conj :size)
                    (not (unique? (map :id parts))) (conj :ids)
+                   (some #{id} (:needs parent)) (conj :parent-not-self)
+                   (not (earlier? parts)) (conj :earlier)
                    (not (unique? (map :goal parts))) (conj :distinct)
                    (seq details) (conj :parts)
                    (seq fitted) (conj :fitted)
@@ -351,8 +369,18 @@
   (let [belief (posterior part)]
     {:hole {:id id :place (get-in p [:parent :hole :place]) :resolver resolver
             :typing {:kind (if built :filled :typed) :statement statement}}
-     :scope :in-scope :needs []
+     :scope :in-scope :needs (into (vec (get-in p [:parent :needs])) (:needs part))
      :belief (if built (click/update belief (:value (second built))) belief)}))
+
+(defn route
+  "LifecycleSplit.route and routed. Expand every occurrence of the parent
+   in an outside row's needs, keeping order, repetitions and absent lines."
+  [{:keys [parent parts]} row]
+  (if (nil? (:needs row))
+    row
+    (let [id (row-id parent)
+          ids (mapv :id parts)]
+      (update row :needs #(into [] (mapcat (fn [need] (if (= id need) ids [need]))) %)))))
 
 (defn- install
   "LifecycleSplit.install, install_unique, replace and goals. Keep the parent goal and every
@@ -362,7 +390,7 @@
         children (mapv #(child p %) parts)]
     (-> saved
         (update-in [:mission :rows]
-                   #(into [] (mapcat (fn [row] (if (= id (row-id row)) children [row]))) %))
+                   #(into [] (mapcat (fn [row] (if (= id (row-id row)) children [(route p row)]))) %))
         (update-in [:mission :want-of] into (map (juxt :id :goal) parts)))))
 
 (defn split
@@ -400,13 +428,23 @@
       (= :typed (get-in parent [:hole :typing :kind])) (assoc-in [:hole :typing :kind] :filled))
     parent))
 
+(defn back
+  "LifecycleSplit.back and restoredNeeds. Collapse the parts to their
+   parent and keep the first occurrence of every name, including others."
+  [{:keys [parent parts]} row]
+  (if (nil? (:needs row))
+    row
+    (let [id (row-id parent)
+          ids (set (map :id parts))]
+      (update row :needs #(into [] (comp (map (fn [need] (if (ids need) id need))) (distinct)) %)))))
+
 (defn restored
   "LifecycleSplit.restored. Return a view with the completed parent first."
   [saved p]
   (if (complete? saved p)
     (let [ids (set (map :id (:parts p)))]
       (update-in saved [:mission :rows]
-                 #(into [(parent-now saved p)] (remove (comp ids row-id)) %)))
+                 #(into [(parent-now saved p)] (comp (remove (comp ids row-id)) (map (partial back p))) %)))
     saved))
 
 (defn roll
