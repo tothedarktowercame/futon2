@@ -981,6 +981,21 @@ separated the action of most mass is "read mission X against pattern P" (two sea
 fit verdict); the verdict is kept as a breadcrumb in the mission's saved state and the
 cascade grows by that pattern; score again. Some clicks are therefore reading clicks.
 
+**What the Lean lacks for that (read-only pass D-L1-7, codex-43, as summarised by
+claude-77; I have not yet read the report in full).** (1) My account of the tie holds,
+with a correction: layer 1's score does contain an information term, the uncertainty
+about how the pick will end; it is equal only between missions with equal forecasts.
+(2) Feasibility is not in the Lean. Layer 1's three axes describe the benefit
+(available, used, reached); none says how hard the mission is or what is really open.
+(3) Giraffe's priority is not in G either: it only sorts, inside the steps that use
+it. So today G combines neither. (4) A real reading needs: a hidden "this pattern fits
+this mission" per pair with a prior, the judge's error rates, a record per mission, a
+reading action and a two-step trial. A smaller shortcut exists (a citation sets one
+existing flag) and is not taken, because it moves no belief about the mission.
+*Open with Joe:* where each enters G. My proposal: his priority is the preference (what
+he would rather see realised); feasibility is a belief (can this be done), moved by the
+skim; G's risk term then weighs the one by the other.
+
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
 register "or a delivered mission's single link names it"
