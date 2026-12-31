@@ -1079,6 +1079,14 @@ counts, all of them most; (iii) the preference for completing the goal exceeds t
 one reading can tell the machine, so a sure completion beats an uncertain one. A
 read-only calculation of what each does to the scores is queued (6d).
 
+**Splits: Lean under way (13:08 UTC 12-31, at Joe's word).** A second pair of seats
+(codex-41 author, codex-55 verifier) runs the split line of `~/storage/c67/QUEUE.md`:
+5a the judged split with its assembly and the parent kept; 5e a row whose goal is already
+held is not a hole and does not hold up delivery (found by V-LEAN-58: with two rows a
+mission could otherwise never be delivered); 5b structure among parts; 5c split as an
+action of the plan trial; 5d the search inside a click and its fuel. Entry 4b (several
+rows, each owing its own facts) passed V-LEAN-58.
+
 **L1. Missions that name the same benefit.** The Lean: a mission is a candidate only
 while its own benefit is unrealised, and a benefit counts as held when it is in the
 register "or a delivered mission's single link names it"
