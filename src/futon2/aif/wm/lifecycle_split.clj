@@ -5,8 +5,10 @@
    library membership, whether IF is held and the text hash are unchecked.
    The assembly review and each part vote are optional typing observations.
    Only Part.feasibility enters the rise test. A built part installs as
-   filled with a further belief update. The same observation may be used
-   twice, and an open sibling may still lose to stop. Every part must pass its
+   filled with a further belief update. A build supplied with the split
+   needs a different revision from that part's feasibility reading. A later
+   click does not compare revisions. An open sibling may still lose to stop.
+   Every part must pass its
    feasibility reading, even if a mixed product rises. The records
    cannot prove who judged them or what the judge saw. Work keeps the
    parts. The nested reading is a view only. Never save it or give it
@@ -290,7 +292,7 @@
 
 (defn- built-failures
   "LifecycleSplit.BuiltOK. The builder need not be the proposer."
-  [{:keys [id statement resolver built]}]
+  [{:keys [id statement resolver built feasibility]}]
   (let [[q observation] built]
     (cond-> #{}
       (and built (= :operator (:kind resolver))) (conj :resolver)
@@ -298,7 +300,9 @@
       (and built (not= id (:hole-id observation))) (conj :hole-id)
       (and built (not (step/independent? observation))) (conj :independent)
       (and built (not= (:instrument step/provisional) (:instrument observation))) (conj :instrument)
-      (and built (not= :passing-witness (:value observation))) (conj :value))))
+      (and built (not= :passing-witness (:value observation))) (conj :value)
+      (and built feasibility (= (:artifact-revision feasibility) (:artifact-revision observation)))
+      (conj :different-revision))))
 
 (defn eligibility
   "LifecycleSplit.Valid, allocation and approved. Part, vote and feasibility

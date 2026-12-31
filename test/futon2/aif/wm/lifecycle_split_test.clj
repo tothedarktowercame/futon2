@@ -823,25 +823,37 @@
     (is (= :stop (:selected (click/choose view after))))
     (is (= after (:saved (click/click view after :nothing))))))
 
+(deftest refuses-repeated
+  ;; Example.reused, refusesRepeated and sameRevision. Changing only the
+  ;; build revision makes the same proposal acceptable.
+  (let [reused (assoc a :built [(:statement a) (assoc (:feasibility a) :author "worker")])
+        repeated (assoc-in plan [:parts 0] reused)
+        different (assoc-in repeated [:parts 0 :built 1 :artifact-revision] "built")
+        result (split/split initial repeated)
+        checks (split/eligibility initial repeated)]
+    (is (= #{:built} (:failed checks)))
+    (is (= {0 {:id "A" :failed #{:different-revision}}} (:built checks)))
+    (is (false? (split/accepts? initial repeated)))
+    (is (= (:saved initial) (:saved result)))
+    (is (= [false] (mapv :accepted (:splits result))))
+    (is (split/accepts? initial different))
+    (is (= :filled (get-in (split/split initial different) [:saved :mission :rows 0 :hole :typing :kind])))))
+
 (deftest already-built
-  ;; Verify.done and V-LEAN-73 answer 5. The same observation may be
-  ;; supplied twice. The second update still enters the installed row.
-  (doseq [parts [[(built-part a) (built-part b)]
-                 [(assoc a :built ["Show true" (:feasibility a)])
-                  (assoc b :built ["Show false" (:feasibility b)])]]]
-    (let [p (assoc plan :parts parts)
-          result (split/split initial p)
-          saved (:saved result)]
-      (is (split/accepts? initial p))
-      (is (= [1/2 1/2] (get-in result [:splits 0 :posteriors])))
-      (is (= [9/10 9/10] (mapv :belief (get-in saved [:mission :rows]))))
-      (is (= 1/4 (split/after p)))
-      (is (= 81/100 (split/belief saved p)))
-      (is (= 81/100 (get-in (split/read-all result) [:mission :rows 0 :belief])))
-      (is (click/delivered saved))
-      (is (= :done (:selected (click/choose view saved))))
-      (is (= (:trail (:saved initial)) (:trail saved)))
-      (is (= saved (:saved (click/click view saved :nothing)))))))
+  ;; Verify.done. Each build has its own revision distinct from feasibility.
+  (let [p (assoc plan :parts [(built-part a) (built-part b)])
+        result (split/split initial p)
+        saved (:saved result)]
+    (is (split/accepts? initial p))
+    (is (= [1/2 1/2] (get-in result [:splits 0 :posteriors])))
+    (is (= [9/10 9/10] (mapv :belief (get-in saved [:mission :rows]))))
+    (is (= 1/4 (split/after p)))
+    (is (= 81/100 (split/belief saved p)))
+    (is (= 81/100 (get-in (split/read-all result) [:mission :rows 0 :belief])))
+    (is (click/delivered saved))
+    (is (= :done (:selected (click/choose view saved))))
+    (is (= (:trail (:saved initial)) (:trail saved)))
+    (is (= saved (:saved (click/click view saved :nothing))))))
 
 (deftest stalled-sibling
   ;; V-LEAN-73 answer 7, Verify.stalled. The accepted split leaves a
