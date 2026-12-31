@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.whole-click
-  "WholeClickUnnamed. The input supplies Raw, a mission reading function and a
-   map of saved missions. Replies enter only after each decision. An unnamed
-   mission starts by fitting its initial hole. Until there is a separate rule for
+  "WholeClick.ClickInputOn. The input supplies Raw, a mission reading and
+   a starting fact per id, and a map of saved missions. Replies enter only
+   after each decision. An unnamed mission starts by fitting its initial hole.
+   Until there is a separate rule for
    recording a benefit name, it stays unnamed even after an accepted typing."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
@@ -58,8 +59,8 @@
 
 (defn row-to-start
   "WholeClick.decide's row checks in Failure order, then LifecycleStart.fromRow
-   and LifecycleClick.resume. A missing target is handled before reading text."
-  [{:keys [id pin kind]} text store]
+   and LifecycleClick.resumeOn. A missing target is handled before reading text."
+  [{:keys [id pin kind]} text store fact]
   (cond
     (= [:set []] kind) {:kind :error :why [:empty-set id]}
     (nil? pin) {:kind :error :why [:missing-pin id]}
@@ -68,17 +69,35 @@
     {:kind :error :why [:stale-reading id]}
     :else
     (let [input (start/start-input id text kind)
-          before (:saved (lifecycle/resume input (get store id)))]
-      (if (= id (get-in before [:mission :entry :id]))
-        {:kind :work :start input :before before}
-        {:kind :error :why [:wrong-saved-id id]}))))
+          {:keys [saved refusal]} (lifecycle/resume input fact (get store id))]
+      (cond
+        refusal (outside refusal)
+        (not= id (get-in saved [:mission :entry :id])) {:kind :error :why [:wrong-saved-id id]}
+        :else {:kind :work :start input :before saved}))))
+
+(defn- starting-facts
+  "The build requires distinct facts for fresh missions. Read each once.
+   The Lean takes a total function and does not check distinctness."
+  [{:keys [raw saved fact]}]
+  (if-not (ifn? fact)
+    {:refusal :missing-fact}
+    (reduce (fn [{:keys [owners] :as result} id]
+              (let [value (fact id)]
+                (cond
+                  (nil? value) (reduced {:refusal [:missing-fact id]})
+                  (contains? owners value) (reduced {:refusal [:shared-fact value (owners value) id]})
+                  :else (-> result (assoc-in [:owners value] id) (assoc-in [:facts id] value)))))
+            {:owners {} :facts {}}
+            (remove #(get saved %) (distinct (map :id (:roster raw)))))))
 
 (defn decision-for-target
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
    request a reading. Keep the local trial beside its chosen action."
-  [{:keys [text view saved] :as input} result target]
+  [{:keys [text view saved fact] :as input} result target]
   (if-let [row (lookup input target)]
-    (let [handoff (row-to-start row (text (:id row)) saved)]
+    (let [id (:id row)
+          handoff (row-to-start row (text id) saved (when (and (ifn? fact) (not (get saved id)))
+                                                        (fact id)))]
       (if (= :work (:kind handoff))
         (let [current (view (:id row))]
           (cond
@@ -98,13 +117,15 @@
   "WholeClick.decide on WholeClickDelivered.ready. Selection and lookup
    use the same saved deliveries. Reader and build failures stay outside Lean."
   [input]
-  (let [result (run/run (:raw (ready input)))
-        target (run/selected result)]
-    (cond
-      (not (:lean-record? result))
+  (let [result (run/run (:raw (ready input)))]
+    (if-not (:lean-record? result)
       (assoc (outside [:layer-1 (:stage result) (:refusal result)]) :run result)
-      target (decision-for-target input result target)
-      :else {:kind :no-mission :run result})))
+      (let [{:keys [facts refusal]} (starting-facts input)
+            target (run/selected result)]
+        (cond
+          refusal (assoc (outside refusal) :run result)
+          target (decision-for-target (assoc input :fact facts) result target)
+          :else {:kind :no-mission :run result})))))
 
 (defn kind
   "WholeClick.Decision.kind and ClickRecord.kind. The work case retains
@@ -293,7 +314,7 @@
         {:keys [sources ref]} (:pub raw)
         pins (into {} (reverse sources))
         library (delay (mapv (juxt :id :hash) (:patterns (catalogue/read-library))))]
-    {:raw raw :saved saved :titles (:titles data)
+    {:raw raw :saved saved :titles (:titles data) :fact identity
      :text (fn [id] (when-let [pin (pins id)] (read-text id pin ref)))
      :view (fn [id] (when-let [pin (pins id)] (read-view id pin library)))}))
 
