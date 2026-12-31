@@ -682,6 +682,20 @@ text; the order is the same.
   this move scores better than handing over at once (queue 1c); that the two writers of
   a typing agree (queue 3a); that a rejected typing changes anything the plan reads
   (waits for the finishing claim).
+- **Typing wins on a fresh mission** (2026-12-31, mathlib4 `e9ddbd5e28`,
+  `SituatedTypingChoice.lean`, verification pending; from `~/storage/c77/RESULTS.md`).
+  With fit and adequacy as two readings and no preference over the adequacy verdict, G
+  is 21.108 for "type, then hand over" against 21.476 for handing over at once (order
+  proved in Lean for any prior on the fit; masses calculated: 0.81 for typing on the
+  two-row example, 0.59 with a single pattern). The gain is what the judge's verdict is
+  expected to tell. Prior one half and judge nine in ten are provisional. **Limit:**
+  every typing has the same G, by theorem; the score reads neither the THEN nor the
+  citations, so two fitting patterns tie. Queue entry 9 makes the forecast run through
+  the fill.
+- **Two-hole missions** could not finish over one shared fact (proved,
+  `LifecycleClick.blockedSecond`); repair queued as 4b.
+- **Layer 1 build** (futon2 `f7038dab8`, packet 24): delivering a mission now removes
+  0 other missions (23 before).
 - **S2 settled with it (Joe, 2026-12-31: "I think this is a good interpretation ... your
   comments about that makes sense").** Every typing has a pattern, option (b) of S2;
   where none fits, one is written.
