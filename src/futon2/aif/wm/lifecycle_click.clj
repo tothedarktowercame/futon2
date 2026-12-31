@@ -2,8 +2,10 @@
   "LifecycleClick.SavedOn carries a mission and its ordered trail as EDN.
    A click can use several facts with separate citations. Typing goes
    only through LifecycleFirstFit.write. The view is supplied afresh.
-   Unlike the merged Lean note at dd1120b2f7, the three span sets stay
-   separate. This can only refuse more matches, never accept more."
+   FitNote keeps the full reading and three separate sets of spans.
+   The fit judge and the statement judge may differ. This build requires
+   an independent named fit judge even for a negative verdict, stricter
+   than c409f86ef3. The Lean repair is being written."
   (:refer-clojure :exclude [apply next update])
   (:require [clojure.set :as set]
             [futon2.aif.generic.belief :as belief]
@@ -88,23 +90,23 @@
   {:row row-id :pattern pattern :text-hash (:content-sha256 reading)})
 
 (defn note
-  "LifecycleClick.note. Keep the three span sets apart. Unlike the merged
-   Lean note at dd1120b2f7, this can refuse more matches, never accept more."
-  [{:keys [square cite fitter judge] :as fitted} statement]
+  "LifecycleClick.note and sameFacts. Keep the reading and each corner's
+   citations with the fit judge and the exact statement."
+  [{:keys [square cite reading fitter judge] :as fitted} statement]
   (let [span (fn [fact]
                (let [{:keys [start-byte end-byte]} (cite fact)]
                  [fact start-byte end-byte]))]
-    (assoc (citation fitted) :fitter fitter :judge judge :statement statement
+    (assoc (citation fitted) :reading reading :fitter fitter :judge judge :statement statement
            :then (:then square)
            :spans (into {} (for [corner [:if :however :because]]
                              [corner (into #{} (map span) (square corner))])))))
 
 (defn rebuild
-  "LifecycleClick.fitsInHand. The row supplies the only eligible reading,
-   and eligibility requires all three joint judgments. Rebuild the cited
-   square without searching the library or storing a function."
-  [{:keys [row pattern spans then fitter judge]} current-row]
-  {:row-id row :pattern pattern :reading (get-in current-row [:hole :place :reading])
+  "LifecycleClick.sameEligibility. The saved reading must still match the
+   row at eligibility time. The witness assumes true joint judgments.
+   Typing checks the supplied predicates afresh."
+  [{:keys [row pattern reading spans then fitter judge]} _current-row]
+  {:row-id row :pattern pattern :reading reading
    :fitter fitter :judge judge :joint {:tension true :ground true :result true}
    :square (assoc (update-vals spans #(into #{} (map first) %)) :then then)
    :cite (into {} (for [[fact start end] (mapcat identity (vals spans))]
@@ -168,6 +170,9 @@
                                                (judgments (:trail saved)) (entry fitted statement))]
     (when (and row (empty? failed)) row)))
 
+(defn- independent-fit-judge? [{:keys [fitter judge]}]
+  (and (seq fitter) (seq judge) (not= fitter judge)))
+
 (defn fits-in-hand
   "LifecycleClick.fitsInHand. Recheck each positive note against the current
    view, row, trail and goal. The three separate corners fix the witness."
@@ -177,6 +182,7 @@
     (into []
           (keep (fn [[tag data verdict]]
                   (when (and (= :fitted tag) (= :fits verdict)
+                             (independent-fit-judge? data)
                              (= id (:row data)) (= (:text-hash view) (:text-hash data))
                              (not (blocked (second (:pattern data)))))
                     (let [fitted (rebuild data row)]
@@ -416,14 +422,23 @@
       (not (listed-pattern? view id p))
       (reject saved action (if (= id (:row-id p)) :outside-library :wrong-row) answer)
 
+      (not (independent-fit-judge? data))
+      (reject saved action :invalid-judge answer)
+
       :else (update-in saved [:trail] conj [:fitted data d]))))
 
 (defn held-fit?
-  "LifecycleClick.heldFit. Require the exact positive note and statement."
+  "LifecycleClick.heldFit. Match the entire positive note using its own
+   fit judge. The supplied statement judge is checked by eligibility."
   [view saved id p q]
-  (and (listed-pattern? view id p)
-       (some #{[:fitted (note p q) :fits]} (:trail saved))
-       (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
+  (let [expected (note p q)]
+    (and (listed-pattern? view id p)
+         (some (fn [[tag data verdict]]
+                 (and (= :fitted tag) (= :fits verdict)
+                      (independent-fit-judge? data)
+                      (= data (assoc expected :judge (:judge data)))))
+               (:trail saved))
+         (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved))))))
 
 (defn- type-hole [view saved [_ id key :as action] [_ p q receipt verdict :as v]]
   (cond
