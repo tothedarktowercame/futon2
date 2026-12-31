@@ -69,6 +69,33 @@
     (is (= second-run (run/run (assoc two :observations (constantly []) :kernel (constantly 0)
                                       :stop-g 0 :habit [10 1] :sources {"y" ["wrong"]}))))))
 
+(deftest sealed-input-replay
+  ;; SelectionSurvivors.Example.draw and missing, SelectionDraw.expectedOutput.
+  ;; The same unit 12 inputs can replay the choice from the recorded draw
+  ;; without consulting entropy. The original Raw anchors the edit check.
+  (let [path [:outside-lean-record :provisional :draw :value]]
+    (with-redefs [inputs/random-word (fn [] (throw (ex-info "Unexpected draw" {})))]
+      (doseq [[source draw winner used] [[one 0 "a" 0] [one 1/2 "c" 1/2]
+                                         [one nil nil nil] [two 1/2 "c" nil]]]
+        (let [raw (assoc source :draw draw)
+              stored (edn/read-string (pr-str (run/run raw)))
+              outcome (get-in stored [:record :outcome])
+              target (run/selected stored)
+              candidates (filter #(= :candidate (:status %)) (get-in stored [:record :account]))
+              replay (assoc (dissoc source :draw) :draw (get-in stored path))]
+          (is (= winner (when target (get-in (nth candidates (dec target)) [:row :id]))))
+          (is (= used (:used outcome)))
+          (is (= draw (get-in stored path)))
+          (is (= stored (run/run replay)))
+          (is (:valid? (run/check replay stored)))
+          (if (nil? draw)
+            (is (= [:draw] (:refusal outcome)))
+            (let [edited (assoc-in stored path 1/4)]
+              (is (= #{:outside-lean-record} (:failures (run/check raw edited))))
+              (is (false? (:valid? (run/check raw edited))))))
+          (when used
+            (is (false? (:valid? (run/check raw (assoc-in stored [:record :outcome :used] 1/4)))))))))))
+
 (deftest publication
   ;; SelectionRunRecord.Example.duplicate and SelectionMissionField.check.
   (doseq [[raw cause] [[(assoc-in one [:pub :candidates] ["a" "a"]) [:duplicate "a"]]

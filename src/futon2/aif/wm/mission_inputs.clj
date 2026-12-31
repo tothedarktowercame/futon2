@@ -13,6 +13,7 @@
             [futon2.aif.wm.mission-menu :as menu])
   (:import [java.nio.charset StandardCharsets]
            [java.nio.file Files]
+           [java.security SecureRandom]
            [java.sql DriverManager]))
 
 (def live-paths
@@ -56,7 +57,9 @@
                 :value [11/23 7/23 1/23 1/23 3/23]}
    :temperature {:reason "No live temperature. SelectionLiveInputs.massOrder preserves the winner."
                  :value 1}
-   :draw {:reason "No sealed draw is supplied to the diagnostic." :value nil}
+   :draw {:reason "A tie needs a sealed draw. The diagnostic reader supplies none."
+          :source "The build draws 53 bits of SecureRandom before the field read."
+          :value nil}
    :budget {:reason "Ruled 2026-12-30 on SelectionSurvivors.work. It does not bound the class trial's time."
             :value 1000000}
    :class-limit {:reason "a limit of the build, not a Lean refusal" :value 32}})
@@ -295,6 +298,17 @@
                               (select-keys (:counts field) [:files :open :closed])
                               (select-keys field [:skipped :unlabelled])))))))
 
+(def ^:private ^SecureRandom random-source (SecureRandom.))
+
+(defn- random-word []
+  (.nextLong random-source))
+
+(defn draw!
+  "SelectionDraw.Draw.Valid. Use the high 53 bits of one random word
+   as the numerator of an exact rational in [0, 1)."
+  []
+  (/ (unsigned-bit-shift-right (random-word) 11) (bit-shift-left 1 53)))
+
 (defn read-inputs!
   "SelectionRunRecord.Raw at the reader boundary. Keep the file digest
    beside the source and latest time. Reader failures precede the run."
@@ -317,3 +331,13 @@
                       :slice-sha256 (:sha256 slice) :unread-count count-unread)))))
     (catch java.io.IOException e {:refusal [:reader (.getMessage e)]})
     (catch java.sql.SQLException e {:refusal [:giraffe-reader (.getMessage e)]})))
+
+(defn read-inputs-with-draw!
+  "SelectionDraw.SelectionInputs. Seal one draw before reading the field.
+   Preserve reader refusals and supply the draw only to a successful Raw."
+  [paths]
+  (let [draw (draw!)
+        data (read-inputs! paths)]
+    (if (:inputs data)
+      (assoc-in data [:inputs :draw] draw)
+      data)))

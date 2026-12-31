@@ -88,6 +88,54 @@
     (is (= {:status :refused :reason :no-entry-field-choice :detail :no-layer-1-chooser}
            (entry/layer-1-choice field)))))
 
+(deftest exact-draw
+  ;; SelectionDraw.Draw.Valid. The low 11 bits do not affect the draw.
+  (doseq [[word expected] [[0 0] [2047 0] [2048 1/9007199254740992]
+                           [Long/MIN_VALUE 1/2] [-1 9007199254740991/9007199254740992]]]
+    (with-redefs [inputs/random-word (constantly word)]
+      (let [u (inputs/draw!)]
+        (is (rational? u))
+        (is (<= 0 u))
+        (is (< u 1))
+        (is (= expected u))))))
+
+(deftest draw-before-field
+  ;; SelectionDraw.SelectionInputs. The caller cannot supply the draw.
+  (let [events (atom [])
+        paths (assoc inputs/live-paths :draw 1/4)]
+    (with-redefs [inputs/random-word (fn [] (swap! events conj :draw) Long/MIN_VALUE)
+                  field/read-field! (fn [_] (swap! events conj :field) {:status :ok :entries []})
+                  inputs/read-giraffe! (constantly (inputs/giraffe-inputs [] []))
+                  obs/read-records (constantly {:records [] :sha256 "hash"})
+                  obs/count-unread-lines (constantly 7)]
+      (let [sealed (inputs/read-inputs-with-draw! paths)]
+        (is (= [:draw :field] @events))
+        (is (= 1/2 (get-in sealed [:inputs :draw])))
+        (let [plain (inputs/read-inputs! paths)]
+          (is (nil? (get-in plain [:inputs :draw])))
+          (is (= (run/run (assoc (:inputs sealed) :draw nil))
+                 (run/run (:inputs plain)))))
+        (is (= [:draw :field :field] @events)))
+      (with-redefs [field/read-field! (fn [_] (swap! events conj :refused)
+                                        {:status :refused :reason :links-unread})]
+        (is (= {:refusal [:field :links-unread]} (inputs/read-inputs-with-draw! paths)))
+        (is (= [:draw :field :field :draw :refused] @events))))))
+
+(deftest draw-boundaries
+  ;; SelectionDraw.selectTied and SelectionDecision.drawAt. At boundary j/n
+  ;; the first admissible numerator is ceil(j * 2^53 / n). Its predecessor
+  ;; chooses j-1, even when j/n itself is not representable on this grid.
+  (let [denominator 9007199254740992]
+    (doseq [n (range 1 8)
+            :let [keys (set (for [t (range 1 (inc n))] [t [0]]))]
+            j (range (inc n))
+            :let [k (quot (+ (* j denominator) (dec n)) n)]
+            [numerator index] [[(dec k) (dec j)] [k j]]
+            :when (<= 0 numerator (dec denominator))]
+      (with-redefs [inputs/random-word (constantly (bit-shift-left numerator 11))]
+        (let [u (inputs/draw!)]
+          (is (= [[(inc index) [0]] (when (> n 1) u)] (choice/draw-at keys u))))))))
+
 (deftest raw-slice
   ;; SelectionRunRecord.Raw. Only the reader assigns the provisional cutoff.
   (with-redefs [field/read-field! (constantly {:status :ok :entries []})
