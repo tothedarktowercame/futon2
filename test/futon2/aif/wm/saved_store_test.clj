@@ -655,3 +655,27 @@
           (let [s (state bad)]
             (is (= {:file "a.edn" :refusal :not-done} (store/decode "a.edn" (envelope s))))
             (is (= (refused :not-done s) (store/write! dir {} (work s))))))))))
+
+(deftest a-save-without-splits-is-readable-and-a-split-is-never-dropped
+  ;; LifecycleClick.SavedOn.splits, 1ecc53eb72. The form on disk is open.
+  (with-directory
+    (fn [dir]
+      (let [older (dissoc example/typed :splits)
+            newer (assoc example/typed :splits [])
+            split (assoc example/typed :splits [{:original example/typed :proposal {}
+                                                 :accepted false :posteriors []}])]
+        (is (= :written (:status (store/write! dir {} (work older)))))
+        (is (= older (get-in (store/read-store dir) [:saved "a"])))
+        (is (= :written (:status (store/write! dir (store/read-store dir) (work newer)))))
+        (is (= newer (get-in (store/read-store dir) [:saved "a"])))
+        (let [path (.resolve dir "a.edn")
+              before (bytes-of path)]
+          (doseq [[check saved] [[:splits-form-open split]
+                                 [:splits (assoc newer :splits nil)]
+                                 [:splits (assoc newer :splits '())]]]
+            (is (= (refused check saved) (store/write! dir (store/read-store dir) (work saved))))
+            (is (= before (bytes-of path)))
+            (write-text dir "a.edn" (pr-str {:form :wm/saved-mission-provisional-2 :mission-id "a"
+                                             :saved saved :patterns []}))
+            (is (= [{:file "a.edn" :refusal check}] (:failures (store/read-store dir))))
+            (Files/write path (byte-array before) (make-array java.nio.file.OpenOption 0))))))))
