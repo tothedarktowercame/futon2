@@ -7,17 +7,17 @@
             [futon2.aif.wm.mission-choice :as mission-choice])
   (:import [java.util Locale]))
 
-(defn- decimal [x]
+(defn decimal [x]
   (when (number? x)
     (String/format Locale/ROOT "%.4f" (object-array [(double x)]))))
 
-(defn- number-text [x]
+(defn number-text [x]
   (if (map? x)
     (let [lo (decimal (:lo x)) hi (decimal (:hi x))]
       (if (= lo hi) lo (str lo " to " hi)))
     (decimal x)))
 
-(defn- words [k]
+(defn words [k]
   (str/replace (name k) "-" " "))
 
 (defn- step [part title lean values text absent]
