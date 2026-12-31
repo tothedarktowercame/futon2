@@ -34,7 +34,7 @@
                   "Give :text-sha256, the hash of the bytes you read, as a string, and :conditions, "
                   "a vector of maps with exactly these keys:\n"
                   ":words the passage as it stands in the file, a string. "
-                  "For a box, start at the \"-\" and include the brackets.\n"
+                  "For a box, start at its list marker, such as \"-\", and include the brackets.\n"
                   ":place {:start-byte n :end-byte m}, counting UTF-8 bytes from zero, "
                   "end exclusive. Cut the bytes to check them.\n"
                   "If the file states no condition, give :conditions [] and one more key, "
@@ -46,8 +46,18 @@
   (let [marker (re-matcher box-line words)]
     (boolean (and (.lookingAt marker) (#{"x" "X"} (.group marker 1))))))
 
+(defn- line-before
+  "What stands on the passage's first line before the passage."
+  [^bytes bytes start]
+  (let [line-start (loop [i start]
+                     (if (or (zero? i) (= 10 (aget bytes (dec i)))) i (recur (dec i))))]
+    (String. bytes (int line-start) (int (- start line-start)) StandardCharsets/UTF_8)))
+
 (defn- excerpt [^String text]
   (subs text 0 (.offsetByCodePoints text 0 (min 200 (.codePointCount text 0 (.length text))))))
+
+(defn- condition-at [words {:keys [start-byte end-byte]}]
+  {:words words :fact words :place [start-byte end-byte] :ticked (ticked? words)})
 
 (defn- read-condition [bytes entry]
   (if-not (map? entry)
@@ -61,10 +71,14 @@
             (not (string? words)) {:refusal :invalid-words}
             (not= words actual) {:refusal :words-not-at-place :actual (excerpt actual)}
             :else
-            (if (next (re-seq box-line words))
-              {:refusal :several-boxes}
-              {:words words :fact words :place [(:start-byte place) (:end-byte place)]
-               :ticked (ticked? words)}))))))
+            ;; A box cut off its passage, or standing after other words,
+            ;; would make a ticked condition read as open.
+            (case (count (re-seq box-line (str (line-before bytes (:start-byte place)) words)))
+              0 (condition-at words place)
+              1 (if (.lookingAt (re-matcher box-line words))
+                  (condition-at words place)
+                  {:refusal :box-not-at-start})
+              {:refusal :several-boxes}))))))
 
 (defn- overlaps? [[start end] [other-start other-end]]
   (and (< start other-end) (< other-start end)))

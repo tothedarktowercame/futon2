@@ -115,11 +115,18 @@
 (deftest a-passage-cannot-join-boxes
   (let [s "Heading\r\n- [ ] One\r\n  + [X] Two"
         q (ask s)]
-    (refusal q (job (report q [(quote-at s 0 (count s))])) :several-boxes 0))
-  (let [s "Heading\n- [x] One"
+    (refusal q (job (report q [(quote-at s 0 (count s))])) :several-boxes 0)))
+
+(deftest a-ticked-box-cannot-read-as-open
+  ;; Without its marker, "- [x] One" would be listed as still owed.
+  (let [s "Heading\n  - [x] One. Two."
         q (ask s)]
-    (is (false? (get-in (conditions/read-conditions q (job (report q [(quote-at s 0 (count s))])))
-                        [:conditions 0 :ticked])))))
+    (doseq [[words start] [["Heading\n  - [x] One. Two." 0] ["[x] One. Two." 12]
+                           ["One. Two." 16] ["Two." 21]]]
+      (refusal q (job (report q [(quote-at words start 25)])) :box-not-at-start 0))
+    (doseq [[words start] [["  - [x] One. Two." 8] ["- [x] One. Two." 10]]]
+      (is (true? (get-in (conditions/read-conditions q (job (report q [(quote-at words start 25)])))
+                         [:conditions 0 :ticked]))))))
 
 (deftest a-mismatch-shows-only-the-first-200-characters
   (let [s (str (apply str (repeat 200 "象")) "tail")
