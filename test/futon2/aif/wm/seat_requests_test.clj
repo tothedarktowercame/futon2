@@ -2,11 +2,13 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.entry-field-test :as field]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
-            [futon2.aif.wm.seat-requests :as seats]))
+            [futon2.aif.wm.seat-requests :as seats])
+  (:import [java.nio.charset StandardCharsets]))
 
 (def ^:private catalogue
   {:patterns [{:id "press" :hash "press-v1" :if "A press is needed."
@@ -517,3 +519,61 @@
                              [:unknown-key (assoc-in fit-judgment [:joint :extra] true)]
                              [:blank-receipt (assoc fit-judgment :receipt " ")]]]
       (is (= reason (:refusal (seats/read-fit-judgment question (job "reader" report))))))))
+
+(def ^:private text-hash (host/sha256 (.getBytes ^String example/text StandardCharsets/UTF_8)))
+
+(defn- accepted-statement []
+  (let [question (assoc-in batch-request [:reading :content-sha256] text-hash)
+        report {:text-sha256 text-hash :fits [first-proposal]}
+        fits (seats/read-fits question (job "writer" report))
+        judgment (seats/read-fit-judgment
+                  (seats/fit-judge-request fits 0 "reader")
+                  (job "reader" (assoc fit-judgment :text-sha256 text-hash)))]
+    (get-in (seats/fits-answer fits [judgment]) [:answer 1 0])))
+
+(defn- ask-adequacy [seat]
+  (let [[fitted statement] (accepted-statement)]
+    (seats/adequacy-request "a" [:single "Jobs"] {"Jobs" "Jobs run on time"}
+                            example/text example/row catalogue fitted statement seat)))
+
+(def ^:private adequacy-report
+  {:text-sha256 text-hash :adequacy :inadequate :receipt example/receipt})
+
+(deftest standalone-question-shares-the-original-wording
+  ;; SHA-256 of the UTF-8 prompt from main d2e5067ed, with this same example.
+  (is (= "4dcf8c78f61750b21e676dd59b3b2016d913ad4afb44241e6b11c734b3f6458a"
+         (host/sha256 (.getBytes ^String (:prompt judging) StandardCharsets/UTF_8))))
+  (let [question (ask-adequacy "reader")
+        prompt (:prompt question)
+        other (ask-adequacy "another-reader")]
+    (is (= "another-reader" (:to other)))
+    (is (= "reader" (:to question)))
+    (is (= text-hash (get-in question [:reading :content-sha256])))
+    (is (not (contains? question :catalogue)))
+    (doseq [phrase ["Jobs run on time" "initial" text-hash "Pattern press"
+                    "A press is needed." "Jobs clash." "Only one job can run at a time."
+                    "Arrange separate slots." (pr-str (:square example/pattern))
+                    "Press busy." example/statement "Take the pattern as fitting"
+                    "Send no bell or whistle." @#'seats/adequacy-question]]
+      (is (str/includes? prompt phrase) phrase))
+    (doseq [phrase ["Does the pattern fit?" "2. Is" ":joint" ":verdict" "Not in the prompt."]]
+      (is (not (str/includes? prompt phrase)) phrase))))
+
+(deftest adequacy-judge-comes-from-the-job
+  ;; Isolate provenance after the reader has checked that the two ids agree.
+  (let [question (ask-adequacy "reader")
+        reply (job "reader" adequacy-report)
+        checked (@#'seats/read-reply question reply)]
+    (with-redefs-fn {#'seats/read-reply (fn [_ _] checked)}
+      #(is (= "reader" (:judge (seats/read-adequacy (assoc question :to "other") reply)))))))
+
+(deftest adequacy-requires-one-exact-report
+  (let [question (ask-adequacy "reader")
+        reply (job "reader" adequacy-report)]
+    (doseq [[reason bad] [[:no-block "No answer"]
+                          [:multiple-blocks (str (:result reply) "\n" (:result reply))]
+                          [:unreadable "```edn\n{\n```"]
+                          [:unknown-key (:result (job "reader" (assoc adequacy-report :judge "x")))]
+                          [:missing-key (:result (job "reader" (dissoc adequacy-report :adequacy)))]
+                          [:missing-key (:result (job "reader" (dissoc adequacy-report :text-sha256)))]]]
+      (is (= reason (:refusal (seats/read-adequacy question (assoc reply :result bad))))))))

@@ -101,14 +101,29 @@
                       (range (count (:D last-step))))))
             (range (inc stop))))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QTest"} stopping-statistic
-  "Return 1 minus the largest state mass. For :estimate-uncertainty use
-  the current estimate. For :first-state-uncertainty use the estimate at
-  tau = 0 through this step only (QTrialRecord.prefixFirst). Earlier steps
-  supply filters, transitions and predictions, the current step supplies
-  the policy posterior. A failed supported path refuses the statistic."
+(defn ^:no-doc checked-result
+  "Force nested lazy results inside the catch, preserving the original value."
+  [check on-failure]
+  (try
+    (let [result (check)]
+      (dorun (tree-seq coll? seq result))
+      result)
+    (catch Exception e (on-failure e))
+    (catch AssertionError e (on-failure e))))
+
+(defn ^:no-doc fault-errors [exception fields]
+  ;; A diagnostic can itself encounter a broken collection or key lookup.
+  (let [unknown [{:part :malformed-record :field :unidentified
+                  :exception (.getName (class exception))}]]
+    (checked-result
+     #(if-let [names (seq (distinct (fields)))]
+        (mapv (fn [field] {:part :malformed-record :field field}) names)
+        unknown)
+     (constantly unknown))))
+
+(defn- stopping-statistic*
   ([statistic step]
-   (stopping-statistic statistic step []))
+   (stopping-statistic* statistic step []))
   ([statistic step previous]
    {:pre [(keyword? statistic) (map? step) (vector? previous)]
     :post [(or (map? %) (exact-rational? %))]}
@@ -123,9 +138,66 @@
        {:status :refused :reason :missing-step-prefix})
      {:status :refused :reason :unknown-stop-statistic :statistic statistic})))
 
+(defn- numeric-row? [row]
+  (and (sequential? row) (every? number? row)))
+
+(defn- rows? [width rows]
+  (and (vector? rows)
+       (every? #(and (numeric-row? %) (= width (count %))) rows)))
+
+(defn- smoothing-fields [step previous]
+  (let [states (when (vector? (:D step)) (count (:D step)))
+        steps (conj previous step)]
+    (cond-> []
+      ;; RationalCheck.lean:163–164,173,176 QStepRecord.B, D, priorUnder, belief
+      (not states) (conj :D)
+      (some #(not (and (vector? (:B %)) (every? (partial rows? states) (:B %)))) previous)
+      (conj :B)
+      (some #(not (and (vector? (:belief %)) (rows? states (filterv some? (:belief %))))) steps)
+      (conj :belief)
+      (some #(not (and (vector? (:priorUnder %)) (rows? states (filterv some? (:priorUnder %)))))
+            (rest steps)) (conj :priorUnder))))
+
+(defn- statistic-fields [statistic step previous]
+  (cond-> []
+    (not (keyword? statistic)) (conj :statistic)
+    (not (map? step)) (conj :step)
+    (not (vector? previous)) (conj :previous)
+    ;; RationalCheck.lean:187 QStepRecord.stateEstimate
+    (and (map? step) (or (= :estimate-uncertainty statistic) (empty? previous))
+         (not (and (numeric-row? (:stateEstimate step)) (seq (:stateEstimate step))
+                   (every? exact-rational? (:stateEstimate step)))))
+    (conj :stateEstimate)
+    ;; RationalCheck.lean:171,183 QStepRecord.policy, posterior
+    (and (= :first-state-uncertainty statistic) (map? step)
+         (not (or (nil? (:policy step)) (sequential? (:policy step))))) (conj :policy)
+    (and (= :first-state-uncertainty statistic) (map? step)
+         (sequential? (:policy step)) (seq (:policy step))
+         (not (and (vector? (:posterior step)) (numeric-row? (:posterior step))
+                   (<= (count (:policy step)) (count (:posterior step)))))) (conj :posterior)
+    (and (= :first-state-uncertainty statistic) (vector? previous) (seq previous))
+    (into (smoothing-fields step previous))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QTest"} stopping-statistic
+  "Return 1 minus the largest state mass. For :estimate-uncertainty use
+  the current estimate. For :first-state-uncertainty use the estimate at
+  tau = 0 through this step only (QTrialRecord.prefixFirst). Earlier steps
+  supply filters, transitions and predictions, the current step supplies
+  the policy posterior. A failed supported path refuses the statistic.
+  A thrown check returns a named malformed-record refusal."
+  ([statistic step]
+   (stopping-statistic statistic step []))
+  ([statistic step previous]
+   (checked-result
+    #(stopping-statistic* statistic step previous)
+    (fn [e]
+      (let [errors (fault-errors e #(statistic-fields statistic step previous))]
+        {:status :refused :reason :malformed-record
+         :fields (mapv :field errors) :errors errors})))))
+
 (defn- stopping-values [statistic steps]
   (mapv (fn [t]
-          (stopping-statistic statistic (get steps t) (subvec steps 0 t)))
+          (stopping-statistic* statistic (get steps t) (subvec steps 0 t)))
         (range (count steps))))
 
 (defn- learning-missing []
@@ -780,10 +852,7 @@
       {:run :invalid :errors errors :delta delta :delta-l (:delta-l record)
        :n (:n record)})))
 
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
-  "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
-  clause names. First-state replay also requires QFirstStop at every prefix.
-  Soft receipts must pass QBeliefSoft, including QSoftLik at δ/12."
+(defn- check-run-valid*
   [record]
   {:pre [(map? record)] :post [(map? %)]}
   ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's
@@ -799,3 +868,150 @@
       {:run :invalid :errors entry-errors :delta (:delta record)
        :delta-l (:delta-l record) :n (:n record)}
       (check-run-clauses record))))
+
+(defn- distribution-row? [row]
+  (and (numeric-row? row) (every? #(>= % 0) row) (= 1 (reduce +' 0 row))))
+
+(defn- log-fields [step logs]
+  (let [certs (:certificates logs)
+        future? (and (integer? (:step step)) (sequential? (:policy step))
+                     (sequential? (first (:policy step)))
+                     (< (:step step) (count (first (:policy step)))))
+        log-row? #(and (numeric-row? %) (every? exact-rational? %))]
+    (cond-> []
+      ;; RationalCheckRollout.lean:66,68,71 QRollout.logA, logC, logPred
+      (not (or (map? logs) (and (nil? logs) (not future?)))) (conj :logs)
+      (and (some? (:logA logs)) (not (and (vector? (:logA logs)) (every? log-row? (:logA logs)))))
+      (conj :logA)
+      (and (some? (:logC logs)) (not (and (vector? (:logC logs)) (every? log-row? (:logC logs)))))
+      (conj :logC)
+      (and (some? (:logPred logs))
+           (not (and (vector? (:logPred logs))
+                     (every? #(and (vector? %) (every? (fn [row] (or (nil? row) (log-row? row))) %))
+                             (:logPred logs))))) (conj :logPred)
+      ;; The adapter's certificate paths supply LogCert.l and v (RationalCheck.lean:116).
+      (not (or (nil? certs) (sequential? certs))) (conj :certificates)
+      (and (sequential? certs)
+           (some #(not (and (vector? (:path %)) (exact-rational? (get-in logs (:path %))))) certs))
+      (conj :certificates :path)
+      (and (sequential? certs)
+           (some #(not (and (exact-rational? (:value %)) (>= (:value %) 0))) certs))
+      (conj :certificates :value))))
+
+(defn- step-fields [step received]
+  (let [states (when (vector? (:D step)) (count (:D step)))
+        outcomes (when (and (vector? (:A step)) (vector? (first (:A step))))
+                   (count (first (:A step))))
+        actions (when (vector? (:B step)) (count (:B step)))
+        policies (when (sequential? (:policy step)) (count (:policy step)))]
+    (cond-> []
+      ;; RationalCheck.lean:161–166 QStepRecord.step, A, B, D, W, C
+      (not (integer? (:step step))) (conj :step)
+      (not (numeric-row? (:D step))) (conj :D)
+      (not (and (rows? outcomes (:A step)) (= states (count (:A step)))
+                (every? distribution-row? (:A step)))) (conj :A)
+      (not (and (vector? (:B step))
+                (every? #(and (rows? states %) (= states (count %))
+                              (every? distribution-row? %)) (:B step)))) (conj :B)
+      (not (and (rows? states (:W step)) (= outcomes (count (:W step))))) (conj :W)
+      (and (some? (:C step)) (not (rows? outcomes (:C step)))) (conj :C)
+      ;; RationalCheck.lean:170–172,186 QStepRecord.beta0, policy, obs, beta
+      (not (number? (:beta0 step))) (conj :beta0)
+      (not (and (exact-rational? (:beta step)) (pos? (:beta step)))) (conj :beta)
+      (not (and actions (vector? (:policy step))
+                (every? #(and (vector? %) (every? (fn [a] (and (integer? a) (<= 0 a)
+                                                                 (< a actions))) %))
+                        (:policy step)))) (conj :policy)
+      (and (= :said (:kind received))
+           (not (and outcomes (integer? (:obs step)) (<= 0 (:obs step)) (< (:obs step) outcomes))))
+      (conj :obs)
+      ;; RationalCheck.lean:173,176 QStepRecord.priorUnder, belief
+      (not (and (vector? (:priorUnder step)) (rows? states (filterv some? (:priorUnder step)))))
+      (conj :priorUnder)
+      (not (and (vector? (:belief step)) (rows? states (filterv some? (:belief step)))
+                (every? distribution-row? (filterv some? (:belief step)))))
+      (conj :belief)
+      ;; RationalCheck.lean:187–190 QStepRecord.stateEstimate, action, handedDown, handedFirst
+      (not (and (numeric-row? (:stateEstimate step)) (seq (:stateEstimate step))
+                (or (nil? states) (<= (count (:stateEstimate step)) states))))
+      (conj :stateEstimate)
+      (and (some? (:action step))
+           (not (and actions (integer? (:action step)) (<= 0 (:action step)) (< (:action step) actions))))
+      (conj :action)
+      (and (some? (:handedDown step)) (not (numeric-row? (:handedDown step)))) (conj :handedDown)
+      (and (some? (:handedFirst step)) (not (numeric-row? (:handedFirst step)))) (conj :handedFirst)
+      ;; RationalCheckTrial.lean:107–108 QRcv.soft.lik
+      (and (= :soft (:kind received)) (not (numeric-row? (:likelihood step)))) (conj :likelihood)
+      ;; RationalCheck.lean:169,181,183,185 QStepRecord.logE, G, posterior, policyPrior
+      policies
+      (into (for [k [:logE :G :posterior :policyPrior]
+                  :let [v (get step k)]
+                  :when (not (and (numeric-row? v) (<= policies (count v))
+                                  (or (= k :G) (every? exact-rational? v))))]
+              k))
+      ;; RationalCheck.lean:174–175,182,184 QStepRecord optional logs and scores
+      true
+      (into (for [k [:FBefore :logEvidence :logPosterior :logPrior]
+                  :let [v (get step k)]
+                  :when (not (or (nil? v) (and (vector? v)
+                                               (every? #(or (nil? %) (exact-rational? %)) v))))]
+              k))
+      ;; RationalCheck.lean:167,177–180 QStepRecord.E, F, risk, ambiguity, novelty
+      policies
+      (into (for [k [:E :F :risk :ambiguity :novelty]
+                  :let [v (get step k)]
+                  :when (not (and (vector? v) (<= policies (count v))
+                                  (every? #(or (number? (:value %))
+                                               (and (= k :F) (nil? (:value %)))) v)))]
+              k)))))
+
+(defn- run-fields [record]
+  (let [steps (:step record)
+        stop (:stop record)]
+    (cond-> []
+      (not (map? record)) (conj :record)
+      ;; RationalCheckTrial.lean:487 QRunValid parameters δ, δl, n
+      (not (exact-rational? (:delta record))) (conj :delta)
+      (not (exact-rational? (:delta-l record))) (conj :delta-l)
+      (not (and (int? (:n record)) (<= 0 (:n record)))) (conj :n)
+      ;; RationalCheckTrial.lean:311–313 QTrialRecord.stop, step, rcv
+      (not (and (integer? stop) (<= 0 stop))) (conj :stop)
+      (not (and (vector? steps) (seq steps) (every? #(or (nil? %) (map? %)) steps)
+                (or (not (integer? stop)) (< stop (count steps))))) (conj :step)
+      (not (vector? (:rcv record))) (conj :rcv)
+      ;; RationalCheckTrial.lean:315–316 QTrialRecord.logs, smoothed
+      (not (vector? (:logs record))) (conj :logs)
+      (not (and (vector? (:smoothed record))
+                (every? #(or (nil? %) (numeric-row? %)) (:smoothed record)))) (conj :smoothed)
+      ;; RationalCheckTrial.lean:324–325,332 QTrialRecord.testValue, testBound, dHanded
+      (not (vector? (:testValue record))) (conj :testValue)
+      (and (vector? steps) (> (count steps) 1) (not (number? (:testBound record)))) (conj :testBound)
+      (and (some? (:dHanded record)) (not (numeric-row? (:dHanded record)))) (conj :dHanded)
+      ;; The adapter chooses the replay statistic.
+      (not (keyword? (:testStatistic record))) (conj :testStatistic)
+      (and (vector? steps) (integer? stop) (<= 0 stop) (< stop (count steps)))
+      (into (mapcat #(concat (step-fields (get steps %) (get-in record [:rcv %]))
+                             (log-fields (get steps %) (get-in record [:logs %])))
+                    (range (inc stop)))))))
+
+(defn- run-failure [record e]
+  (let [parameters (checked-result #(select-keys record [:delta :delta-l :n]) (constantly {}))
+        n (:n parameters)
+        errors (fault-errors
+                e #(cond
+                     ;; LogCert casts nonunit exponents to int and increments its fuel.
+                     ;; RationalCheckTrial.lean:487 QRunValid.n, logcert.clj:16–21,61–74.
+                     (and (instance? ArithmeticException e) (int? n)
+                          (or (and (> n Integer/MAX_VALUE) (= "integer overflow" (ex-message e)))
+                              (and (= n Long/MAX_VALUE) (= "long overflow" (ex-message e))))) [:n]
+                     (instance? ArithmeticException e) []
+                     :else (run-fields record)))]
+    (assoc parameters :run :invalid :errors errors)))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
+  "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
+  clause names. First-state replay also requires QFirstStop at every prefix.
+  Soft receipts must pass QBeliefSoft, including QSoftLik at δ/12.
+  Diagnose malformed fields only after the checker throws."
+  [record]
+  (checked-result #(check-run-valid* record) #(run-failure record %)))

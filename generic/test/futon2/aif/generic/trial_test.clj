@@ -498,3 +498,46 @@
     (is (thrown-with-msg? AssertionError #"vector\? weights"
                           (#'trial/recorded-habits weights true))))
   (is (= [{:value 1 :status :computed}] (#'trial/recorded-habits [1] true))))
+
+(deftest malformed-record-names-the-field
+  (doseq [[record field] [[{:delta 0 :delta-l 0} :stop]
+                          [{:delta 0 :delta-l 0 :stop 0 :step []} :step]]]
+    (let [result (trial/check-record record)]
+      (is (= :invalid (:run result)))
+      (is (some #(= field (:field %)) (:errors result)))))
+  (let [result (trial/check-record (assoc (:record (trial/begin small-model)) :step 7))]
+    (is (= [:refused :invalid-record] ((juxt :status :reason) result)))
+    (is (some #(= :step (:field %)) (:errors result)))))
+
+(deftest malformed-count-fields-refuse-before-learning
+  (let [record (:record @run-fixture/counts-finished)]
+    (doseq [[path value] [[[:wholeCounts :aBefore 0] [0 0]]
+                          [[:wholeCounts :aAfter] 7]
+                          [[:wholeCounts :cBefore] [0 0]]
+                          [[:wholeCounts :cAfter] 7]
+                          [[:dBefore] [0 0]] [[:dAfter] 7] [[:eBefore] 7] [[:eAfter] 7]
+                          [[:etaA] nil] [[:etaC] nil] [[:etaE] nil]
+                          [[:omegaA] nil] [[:omegaC] nil] [[:omegaD] nil] [[:omegaE] nil]]]
+      (let [result (trial/check-record (assoc-in record path value))]
+        (is (= :valid (:run result)) (pr-str path))
+        (is (= :invalid (get-in result [:counts :QCountsValid])) (pr-str path))
+        (is (not-any? #(contains? result %) [:reads-as :soundness]) (pr-str path))
+        (is (some #(= (last (filter keyword? path)) (:field %)) (get-in result [:counts :errors]))
+            (pr-str path))))))
+
+(deftest absent-or-non-map-count-table-keeps-the-base-verdicts
+  (let [record (:record @run-fixture/counts-finished)]
+    (doseq [changed [(dissoc record :wholeCounts) (assoc record :wholeCounts 7)]]
+      (let [result (trial/check-record changed)]
+        (is (= :valid (:run result)))
+        (is (= {:QCounts :invalid :QLearn :invalid :QCountsValid :invalid}
+               (select-keys (:counts result) [:QCounts :QLearn :QCountsValid])))))))
+
+(deftest count-check-does-not-read-a-damaged-step-after-stop
+  (let [record (:record @run-fixture/counts-finished)
+        result (trial/check-record (-> record
+                                       (assoc :stop 0)
+                                       (assoc-in [:step 1] {:A 7})))]
+    (is (= :invalid (:run result)))
+    (is (= :invalid (get-in result [:counts :QCountsValid])))
+    (is (some #(= :step (:field %)) (get-in result [:counts :errors])))))
