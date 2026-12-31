@@ -83,11 +83,11 @@
 (defn- overlaps? [[start end] [other-start other-end]]
   (and (< start other-end) (< other-start end)))
 
-(defn- read-list [bytes entries]
+(defn- read-list [bytes entries read-entry]
   (loop [index 0 accepted [] words #{}]
     (if (= index (count entries))
       {:conditions (vec (sort-by :place accepted))}
-      (let [condition (read-condition bytes (entries index))
+      (let [condition (read-entry bytes (entries index))
             error (cond
                     (:refusal condition) condition
                     (contains? words (:words condition)) {:refusal :repeated-words}
@@ -110,9 +110,150 @@
                  refusal checked
                  (not (vector? entries)) {:refusal :invalid-conditions}
                  (and none? (not (seats/written? (:none report)))) {:refusal :blank-none}
-                 :else (read-list (bytes-of (:text request)) entries))]
+                 :else (read-list (bytes-of (:text request)) entries read-condition))]
     (if (:refusal result)
       (assoc result :exchange exchange)
       (merge {:kind :conditions :lister (:agent-id exchange)
               :text-hash (:text-sha256 report) :exchange exchange}
              (select-keys report [:none]) result))))
+
+(defn- passages-text [{:keys [conditions none]}]
+  (if (empty? conditions)
+    (str "The lister found no conditions. In the lister's words:\n" none "\n\n")
+    (str (apply str
+                (map-indexed (fn [i {:keys [words ticked]}]
+                               (str (inc i) ". " (if ticked "marked done in the file" "not marked done")
+                                    "\n" words "\n\n"))
+                             conditions))
+         "The list should hold what must be so for this mission to be complete, as its own file says it, each thing once.\n"
+         "Strike a passage if it repeats another one: a single check would settle both. Say which. "
+         "If either could still fail when the other holds, keep both.\n"
+         "Strike a passage if it is not a condition of the whole mission: a step, a suggestion, "
+         "a question, the end of one phase only, or a rule about a later change that doing nothing would satisfy.\n"
+         "A mark in the file is what the file says. Do not judge whether the work was done, "
+         "and do not strike a passage because it is marked.\n\n")))
+
+(defn- judgment-prompt [{:keys [listing to] :as request}]
+  (str (seats/mission-context request)
+       (passages-text listing)
+       (if (seq (:conditions listing)) "Then read" "Read")
+       " the file for anything the list leaves out: a condition that could still fail "
+       "with everything kept here satisfied. Quote it. Do not name a passage that only says "
+       "how to check something already listed.\n\n"
+       "Read only. Change nothing except one new note of your own under "
+       "/home/joe/storage/" to "/, holding your reasons.\n\n"
+       seats/collected
+       "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+       ":text-sha256 the hash of the mission bytes you read, a string\n"
+       (if (seq (:conditions listing))
+         (str ":strikes a vector, [] if none. For each strike give exactly "
+              "{:number n :why :repeat :same-as m :reason \"…\"} or "
+              "{:number n :why :not-a-condition :reason \"…\"}. Use the numbers above. "
+              "For a repeat, m must be another passage you kept.\n")
+         ":strikes []\n")
+       ":left-out a vector, [] if none. For each omission give exactly "
+       "{:words \"the passage as it stands in the file\" :place {:start-byte n :end-byte m} :reason \"…\"}. "
+       "Count UTF-8 bytes from zero, end exclusive. Cut the bytes to check them. "
+       "For a box, start at its list marker and include the brackets. Each reason must be a nonblank string.\n"
+       ":receipt the path of your note, a nonblank string"))
+
+(defn conditions-judge-request
+  "Ask a second seat to review the lister's quotations. The question,
+   strikes and omissions are outside Lean under claude-67's provisional
+   ruling on item 25, 2026-12-31 21:24 UTC. Nothing is sent here."
+  [mission-id benefits titles text reading listing seat-id]
+  (cond
+    (:refusal listing) listing
+    (not (and (string? text) (= (:content-sha256 reading) (:text-hash listing)
+                                (host/sha256 (bytes-of text))))) {:refusal :text-hash}
+    (not (seats/written? seat-id)) {:refusal :unnamed-seat}
+    (= seat-id (:lister listing)) {:refusal :same-seat}
+    :else
+    (let [request (assoc (seats/row-context mission-id benefits titles reading)
+                         :kind :conditions-judge :to seat-id :text text
+                         :listing (select-keys listing [:text-hash :lister :conditions :none]))]
+      (assoc request :prompt (judgment-prompt request)))))
+
+(defn- listed-number? [conditions n]
+  (and (integer? n) (<= 1 n (count conditions))))
+
+(defn- strike-error [conditions {:keys [number why same-as reason] :as strike}]
+  (let [repeat? (= :repeat why)]
+    (cond
+      (not (map? strike)) {:refusal :invalid-strike}
+      (not (contains? strike :why)) {:refusal :missing-key :key :why}
+      (not (#{:repeat :not-a-condition} why)) {:refusal :unknown-why}
+      :else
+      (or (seats/field-error strike (cond-> #{:number :why :reason} repeat? (conj :same-as)))
+          (when-not (listed-number? conditions number) {:refusal :strike-number :number number})
+          (when (and repeat? (not (listed-number? conditions same-as)))
+            {:refusal :strike-number :number same-as})
+          (when (and repeat? (= number same-as)) {:refusal :self-repeat :number number})
+          (when-not (seats/written? reason) {:refusal :blank-reason})))))
+
+(defn- read-strikes [conditions strikes]
+  (if-not (vector? strikes)
+    {:refusal :invalid-strikes}
+    (let [numbers (set (map :number strikes))]
+      (loop [remaining strikes seen #{} struck []]
+        (if (seq remaining)
+          (let [strike (first remaining)
+                {:keys [number same-as]} strike
+                error (or (strike-error conditions strike)
+                          (when (seen number) {:refusal :repeated-strike :number number})
+                          (when (numbers same-as) {:refusal :struck-target :number same-as}))]
+            (if error
+              (assoc error :index (count struck))
+              (let [entry (assoc (dissoc strike :number) :condition (conditions (dec number)))]
+                (recur (next remaining) (conj seen number)
+                       (conj struck (cond-> entry
+                                      same-as (assoc :same-as (:words (conditions (dec same-as))))))))))
+          {:struck struck
+           :kept (into [] (keep-indexed (fn [i condition] (when-not (seen (inc i)) condition)))
+                       conditions)})))))
+
+(defn- read-omission [listed bytes entry]
+  (if-not (map? entry)
+    {:refusal :invalid-condition}
+    (let [condition (read-condition bytes (dissoc entry :reason))]
+      (cond
+        (:refusal condition) condition
+        (not (contains? entry :reason)) {:refusal :missing-key :key :reason}
+        (not (seats/written? (:reason entry))) {:refusal :blank-reason}
+        (contains? listed (:place condition)) {:refusal :already-listed}
+        :else (assoc condition :reason (:reason entry))))))
+
+(defn- read-omissions [text conditions entries]
+  (if-not (vector? entries)
+    {:refusal :invalid-left-out}
+    (read-list (bytes-of text) entries (partial read-omission (set (map :place conditions))))))
+
+(defn read-conditions-judgment
+  "Build LifecycleClick.JudgedList at b000c54228 only when nothing was
+   left out. JudgedList.issue decides sufficiency. The question, strikes
+   and omissions follow claude-67's provisional item 25 ruling of
+   2026-12-31 21:24 UTC, outside Lean. Keep the job exchange on every reply."
+  [{:keys [listing text] :as request} reply]
+  (let [response (seats/read-reply request reply)
+        {:keys [report exchange refusal] :as checked}
+        (seats/checked-report request response #{:text-sha256 :strikes :left-out :receipt})
+        {:keys [receipt strikes left-out]} report
+        {:keys [conditions lister text-hash]} listing
+        judge (:agent-id exchange)
+        result (cond
+                 refusal checked
+                 (not (seats/written? receipt)) {:refusal :blank-receipt}
+                 :else
+                 (let [{:keys [kept struck] :as review} (read-strikes conditions strikes)
+                       omissions (when-not (:refusal review) (read-omissions text conditions left-out))]
+                   (cond
+                     (:refusal review) review
+                     (:refusal omissions) omissions
+                     (seq (:conditions omissions))
+                     {:kind :left-out :left-out (:conditions omissions) :struck struck
+                      :judge judge :receipt receipt}
+                     :else
+                     {:kind :judged-list :struck struck
+                      :list {:text-hash text-hash :lister lister :judge judge
+                             :receipt receipt :conditions kept}})))]
+    (assoc result :exchange exchange)))
