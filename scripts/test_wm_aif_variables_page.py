@@ -140,7 +140,9 @@ function mkCard(id) {
   card.closest = sel => sel === '.card' ? card : row;
   row.querySelector = sel =>
     sel === 'details.where' ? where :
-    sel === '[data-context="a0"]' ? a0 : null;
+    // Only the detail block answers this selector; the row's status line also
+    // holds a span with data-context="a0" (the chip), which the heads-up must not copy.
+    sel === '.ctx[data-context="a0"]' ? a0 : null;
   card.cloneNode = () => mkClone(card);
   a0.cloneNode = () => mkClone(a0);
   return {card, row, where, a0};

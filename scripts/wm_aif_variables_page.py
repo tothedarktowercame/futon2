@@ -259,7 +259,8 @@ SCRIPT = """<script>
   function showHeadsUp(key) {
     const card = document.getElementById(key)?.closest('.card');
     if (!card || !panels['variables-panel'].contains(card)) return;
-    const a0 = card.closest('tr').querySelector('[data-context="a0"]');
+    // The A0 detail block, not the A0 chip in the row's status line.
+    const a0 = card.closest('tr').querySelector('.ctx[data-context="a0"]');
     headsUp.replaceChildren();
     const nav = document.createElement('p');
     nav.className = 'heads-up-nav';
