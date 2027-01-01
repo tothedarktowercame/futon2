@@ -100,10 +100,17 @@
 
 (defn fault
   "SelectionLumped.fault. The index is the expanded member, never its class."
-  [{:keys [key index score-refusal]}]
-  (cond
-    (nil? (first key)) [:missing index]
-    score-refusal [:refused index score-refusal]))
+  [row]
+  {:pre [(map? row) (vector? (:key row))]}
+  (let [key (:key row)
+        index (:index row)
+        score-refusal (:score-refusal row)]
+    (cond
+      (nil? (get key 0)) [:missing index]
+      score-refusal [:refused index score-refusal])))
+
+(defn- unnamed-row? [row]
+  (not (choice/named? row)))
 
 (defn- separate-mixed
   "WholeClickUnnamed.named. Refine only mixed keys. The label
@@ -112,7 +119,7 @@
   (let [groups (group-by :key rows)
         mixed (set (for [[key members] groups
                          :when (and key (some choice/named? members)
-                                    (some (complement choice/named?) members))]
+                                    (some unnamed-row? members))]
                      key))]
     (mapv (fn [row]
             (if (mixed (:key row))
@@ -203,7 +210,7 @@
 (defn- selection
   "WholeClickUnnamed.priority for the class trial."
   [rows classes stop-value inputs]
-  (when (some (complement choice/named?) rows)
+  (when (some unnamed-row? rows)
     (eligible-classes rows classes (assoc inputs :stop-g stop-value))))
 
 (defn intended-settings

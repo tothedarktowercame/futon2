@@ -78,9 +78,12 @@
    Never use the overlap of two enclosures as evidence of equality."
   [a b]
   {:pre [(map? a) (map? b)]}
-  (or (= (:terms a) (:terms b))
-      (= (get-in a [:score :lo]) (get-in a [:score :hi])
-         (get-in b [:score :lo]) (get-in b [:score :hi]))))
+  (let [a-low (get-in a [:score :lo])
+        a-high (get-in a [:score :hi])
+        b-low (get-in b [:score :lo])
+        b-high (get-in b [:score :hi])]
+    (or (= (:terms a) (:terms b))
+        (and (= a-low a-high) (= a-low b-low) (= a-low b-high)))))
 
 (defn- order-of
   "SelectionSkim.lowest and bids. A comparison outside the final precision
@@ -172,8 +175,8 @@
 (defn- target-of
   "SelectionSkim.target, in the run's expanded pair order."
   [alternative]
-  {:pre [(map? alternative)]}
-  (second (:pair alternative)))
+  {:pre [(map? alternative) (vector? (:pair alternative))]}
+  (get (:pair alternative) 1))
 
 (defn- initial-score
   "SelectionSkim.cost with the saved chance."

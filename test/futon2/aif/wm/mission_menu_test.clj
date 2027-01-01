@@ -253,3 +253,20 @@
     ;; CascadeSpec.Cascade.structuralIdentity on the same row.
     (is (= {:units #{[1 1] [2 2]} :precedes #{[1 2]} :overlap #{}}
            (menu/structural-identity row)))))
+
+(deftest intake-and-rank-forms
+  ;; SelectionBenefitUnrealised.tag, tally, intake and SelectionMissionField.lastRank.
+  (let [statuses [:delivered [:waiting "x"] :candidate :out-of-scope
+                  :unpinned :benefit-realised :no-benefit-stated]
+        account (mapv (fn [status] {:row {:id (str status)} :status status}) statuses)]
+    (is (= [1 4 0 2 3 6 5] (mapv menu/tag statuses)))
+    (is (nil? (menu/tag :unknown-status)))
+    (is (= (mapv (fn [{:keys [row status]}] [row status]) (take 5 account))
+           (menu/intake account)))
+    (is (= 7 (menu/tally account)))
+    (is (= 0 (menu/tally [])))
+    (is (= [] (menu/intake []))))
+  (is (= 1 (menu/last-rank [])))
+  (is (= 10 (menu/last-rank [[{:rank 2} :candidate]
+                            [{} [:waiting "x"]]
+                            [{:rank 9} :delivered]]))))

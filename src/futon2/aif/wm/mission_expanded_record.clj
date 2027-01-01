@@ -3,7 +3,6 @@
    liveRun. SelectionLumped.lumpedDecision and lumpedMass justify writing
    its decision and member masses from the unit 20 class run. The caller
    supplies :sources by mission and :unread-count alongside the live inputs."
-  (:refer-clojure :exclude [compare])
   (:require [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.mission-choice :as choice]
@@ -53,7 +52,7 @@
   [result]
   (<= (:work result) (:budget result)))
 
-(defn compare
+(defn comparison
   "SelectionExpandedExplanation.compare and used. The admitted nonempty
    menu has one mass per member, including on a failed draw."
   [result]
@@ -112,7 +111,7 @@
         alternatives (when (reached result) (mapv #(alternative menu (:preference inputs) %) (:rows result)))]
     {:ref (get-in inputs [:pub :ref]) :account (:account menu)
      :counts (record/counts menu) :support (record/supports menu) :profiles (record/groups menu)
-     :rows rows :alternatives alternatives :stop-g stop :comparison (compare result)
+     :rows rows :alternatives alternatives :stop-g stop :comparison (comparison result)
      :outcome (select-keys result [:refusal :receipt :outcome :alternative :indices :tied :used])
      :original (original menu) :added (added menu result) :budget (:budget result)
      :ranking (ranking menu result rows alternatives)
