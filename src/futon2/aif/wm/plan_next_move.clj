@@ -94,9 +94,17 @@
   (when-not (some #(#{:fit-row :type-hole} (first %)) (filter vector? menu))
     (filter #(and (vector? %) (= :write-pattern (first %))) menu)))
 
+(defn- hole-action? [action]
+  {:pre []}
+  (or (= :stop action) (and (vector? action) (= :attempt-fill (first action)))))
+
+(defn- hole-model [saved menu]
+  {:pre [(map? saved) (vector? menu)]}
+  (click/trial-on saved (filterv hole-action? menu)))
+
 (defn- hand-over [result menu]
-  (let [offered (filterv #(or (= :stop %) (= :attempt-fill (first %))) menu)
-        model (click/trial-on (:saved result) offered)
+  (let [model (hole-model (:saved result) menu)
+        offered (:actions model)
         trial (if (:refusal model) model (step/run-trial model))]
     (if (:refusal trial)
       (assoc result :refusal [:hole (:refusal trial)] :hole trial)
@@ -134,12 +142,35 @@
               move (assoc result :selected move)
               :else (assoc result :refusal [:plan :winner-not-offered]))))))))
 
+(defn decision-settings
+  "Rebuild settings using the same ordinary or split trial and hole
+   menu as choose. The caller requests a hole check only if present."
+  [view saved horizon hole?]
+  {:pre [(map? view) (map? saved)]}
+  (let [candidates (extra view saved)
+        prepared (if (seq candidates)
+                   (split-plan/prepared view saved candidates horizon)
+                   (plan/prepare view saved horizon))
+        settings (plan/settings-for (get prepared :model prepared))]
+    {:plan settings
+     :hole (when (and hole? (nil? (:refusal settings)))
+             (step/settings-for (hole-model saved (:menu prepared))))}))
+
+(defn- record-valid? [record settings]
+  {:pre []}
+  (and (step/checkable-record? record) (map? settings) (nil? (:refusal settings))
+       (= :valid (:run (engine/check-record record settings)))))
+
 (defn check
-  "Replay the choice and independently check the stored engine records.
-   Replay compares the full menu and both name vectors in index order."
+  "Replay the choice and check the stored engine records against the
+   intended settings. Compare the menu and names in index order."
   [view saved horizon result]
-  (and (not (:refusal result))
-       (= result (choose view saved horizon))
-       (every? #(= :valid (:run (engine/check-record %)))
-               (keep identity [(get-in result [:plan :record])
-                               (get-in result [:hole :trial])]))))
+  {:pre [(map? view) (map? saved) (map? result)]}
+  (boolean
+   (and (not (:refusal result))
+        (let [plan (:plan result)
+              hole (:hole result)
+              intended (when (or plan hole) (decision-settings view saved horizon (some? hole)))]
+          (and (or (nil? plan) (record-valid? (:record plan) (:plan intended)))
+               (or (nil? hole) (record-valid? (:trial hole) (:hole intended)))
+               (= result (choose view saved horizon)))))))

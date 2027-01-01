@@ -8,6 +8,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.seat-requests :as seats]))
 
 (defn counted [n noun]
@@ -234,7 +235,15 @@
            (nil? failures) "\nThe judge's words about the blueprints are missing."
            (seq failures) (str "\nThe judge's words about the blueprints:\n" failures)))))
 
-(defn- accepted-split-text [{:keys [proposal posteriors]}]
+(defn- added-items-text [before proposal]
+  (when (map? before)
+    (let [items (sort-by pr-str (split/new-names before proposal))]
+      (when (seq items)
+        (str "\n" (if (= 1 (count items)) "New item: " "New items: ")
+             (str/join ", " (mapv pr-str items))
+             ". " (if (= 1 (count items)) "It was" "They were") " not in the mission file.")))))
+
+(defn- accepted-split-text [before {:keys [proposal posteriors]}]
   (str "The division " (pr-str (shown (:name proposal))) " was accepted. "
        "These parts are now open in place of the hole "
        (pr-str (shown (row-id (:parent proposal)))) ".\n"
@@ -244,13 +253,23 @@
                              (str "\nPart " (pr-str (shown (:id part))) ": "
                                   (shown (:statement part)) " Chance of success: "
                                   (shown (nth posteriors n nil)) "."))
-                           (:parts proposal)))))
+                           (:parts proposal)))
+       (added-items-text before proposal)))
 
-(defn- split-refusal [mission-id action reason answer]
-  (str "The click refused the " (if (= :ask-split (first action)) "draft" "division")
-       " because " (if (= :outside-library reason)
-                     "the pattern was outside the library for this hole and text"
-                     (get reasons reason "the reason is missing")) "."
+(defn- limit-sentence [reason]
+  (case reason
+    :too-many-names "The mission has used its spare items. This draft needs more, so it was refused."
+    :ancestor-goal "A part would deliver exactly what a hole above it was to deliver. That is not allowed."
+    nil))
+
+(defn- split-refusal [mission-id action reason answer limits]
+  (str (when-not (some #{reason} limits)
+         (str "The click refused the " (if (= :ask-split (first action)) "draft" "division")
+              " because " (if (= :outside-library reason)
+                            "the pattern was outside the library for this hole and text"
+                            (get reasons reason "the reason is missing")) "."
+              (when (seq limits) "\n")))
+       (str/join "\n" (keep limit-sentence limits))
        (case (when (vector? answer) (first answer))
          :proposals (apply str (map #(str "\n" (draft-text mission-id %)) (second answer)))
          :review (str "\n" (review-text (second answer)))
@@ -279,7 +298,20 @@
   (str writer " wrote pattern " (first pattern) ". The writer cannot judge its fit. "
        "No fit judgment was requested. Another seat may be asked."))
 
-(defn entry-text [before after [tag value verdict answer posterior assumptions words :as entry]]
+(defn- recorded-limits [before entry limits]
+  ;; Older move records still have their before state, but may predate
+  ;; the checked proposal shape.
+  (let [answer (get entry 3)]
+    (or limits (when (and (map? before) (vector? answer)
+                          (case (first answer)
+                            :proposals (and (vector? (second answer))
+                                            (every? split/proposal? (second answer)))
+                            :review (split/proposal? (second answer))
+                            false))
+                 (split/limit-words before entry)))))
+
+(defn- entry-text-with-limits
+  [before after [tag value verdict answer posterior assumptions words :as entry] limits]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
                  (case verdict
@@ -316,7 +348,8 @@
                        "Another seat may be asked."
                        (judge-reason (get-in answer [1 :judgment :words])))
                   (#{:ask-split :split-by} (first value))
-                  (split-refusal (get-in before [:mission :entry :id]) value verdict answer)
+                  (split-refusal (get-in before [:mission :entry :id]) value verdict answer
+                                 (recorded-limits before entry limits))
                   (and (= :attempt-fill (first value)) (= :nothing answer))
                   "No answer was given for this attempt."
                   (and (vector? answer) (= :not-done (first answer)))
@@ -337,6 +370,10 @@
                          (judge-reason (get answer 8))))))
     "No result is recorded."))
 
+(defn entry-text
+  ([before after entry] (entry-text-with-limits before after entry nil))
+  ([before after entry limits] (entry-text-with-limits before after entry limits)))
+
 (defn split-results
   "LifecycleClick.reviewReply and restoreCompleted at 6eb3288f90.
    An accepted review appends a split alone. A refusal is told by its
@@ -345,7 +382,7 @@
   (case (when (vector? action) (first action))
     :split-by (let [added (drop (count (:splits before)) (:splits after))]
                 (cond
-                  (some :accepted added) (map accepted-split-text (filter :accepted added))
+                  (some :accepted added) (map (partial accepted-split-text before) (filter :accepted added))
                   (= (count (:trail before)) (count (:trail after))) ["The result of the review is missing."]))
     :attempt-fill
     (for [{:keys [accepted proposal]} (:splits before)
@@ -426,7 +463,7 @@
          (str/join "\n" (concat (for [entry entries]
                                     (if (and pattern (= :written (first entry)))
                                       pattern
-                                      (entry-text (:before record) (:after record) entry)))
+                                      (entry-text (:before record) (:after record) entry (:limit-words record))))
                                  (split-results record)
                                  (newly-settled-text (:before record) (:after record))))
          (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
@@ -437,7 +474,7 @@
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
-  (remove #(#{:conditions :returned :operator-answer} (first %)) (:trail before)))
+  (remove #(#{:conditions :returned :operator-answer :length-reached} (first %)) (:trail before)))
 
 ;; Display only. The saved list keeps the file's words with their markers.
 (defn- one-line [words]
@@ -537,6 +574,49 @@
     (str "The judge reviewed the division " (pr-str (nth action 2 nil))
          ", but its tokens could not be counted. The review was not saved with the mission.")))
 
+(defn- left-item-text [item]
+  (let [row (pr-str (get item 1))
+        name (get item 3)]
+    (case (first item)
+      :written (str "The pattern " (pr-str (first name)) " was written for the hole " row " and has not been tried.")
+      :fitted (str "The fit of " (pr-str (first name)) " for the hole " row " was judged and the hole has not yet been typed with it.")
+      :draft (str "The division " (pr-str name) " of the hole " row " has not been reviewed.")
+      "")))
+
+(defn- draft-left? [item]
+  (= :draft (first item)))
+
+(defn listed? [items item]
+  (boolean (some (fn [other] (= item other)) items)))
+
+(defn- free-length? [entry]
+  (and (seq (get entry 4)) (false? (get entry 2)) (false? (get entry 3))
+       (false? (get entry 5))))
+
+(defn waiting-drafts-text [{:keys [pending-drafts length-entry]}]
+  (let [told (if (free-length? length-entry)
+               (filterv draft-left? (get length-entry 4))
+               [])
+        waiting (filterv (fn [item] (not (listed? told item))) pending-drafts)]
+    (when (seq waiting)
+      (str/join "\n" (mapv left-item-text waiting)))))
+
+(defn length-ending-text
+  "Tell the saved length entry. An older ending has no entry."
+  [ending]
+  (let [entry (:length-entry ending)
+        left (get entry 4)
+        previous (get entry 5)]
+    (cond
+      (not (contains? ending :length-entry)) nil
+      (nil? entry) "\nThis ending was not saved."
+      (or (get entry 2) (get entry 3)) "\nThis ending does not count as a failure of the mission."
+      (free-length? entry)
+      (str "\nThis ending does not count as a failure this once. The one free ending is a provisional rule.\n"
+           (str/join "\n" (mapv left-item-text left)))
+      :else (str "\nThis ending counts as one failed click of this mission."
+                 (when (and previous (seq left)) " The one free ending was already used.")))))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -549,7 +629,8 @@
       :returned (return-text (:reasons ending) (:current-hash ending))
       :length-reached (str "The click reached its planned length of " (counted length "move")
                            ". Its next choice would have been: " (action-text action) "."
-                           (unattempted-text (:recorded-moves ending)))
+                           (unattempted-text (:recorded-moves ending))
+                           (length-ending-text ending))
       :no-mission "Layer 1 chose no mission. No move was made."
       :unknown-cost (or (split-ending ending)
                         (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
@@ -568,6 +649,7 @@
                                       (pr-str refusal)) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside
+                    (length-ending-text ending)
                     (when (and (= :returned (:ended ending)) (:reasons ending))
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
@@ -619,7 +701,8 @@
       (map-indexed #(move-text (inc %1) %2) moves)
       (when-let [{:keys [action history]} (:unrecorded ending)]
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
-      [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves)))]
+      [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
+            (when-let [waiting (waiting-drafts-text ending)] (str "\n" waiting)))]
       (when (:list-not-saved ending) [list-not-saved-text])
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])

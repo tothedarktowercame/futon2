@@ -11,6 +11,7 @@
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io PushbackReader]
@@ -80,6 +81,13 @@
 (defn- reversal-count [click]
   (:reversals click))
 
+(defn- drafted-and-waiting? [ending entries]
+  (boolean (some (fn [item] (ending/listed? (:pending-drafts ending) item))
+                 (for [entry entries
+                       :when (= :proposals (get entry 0))
+                       draft (get entry 3)]
+                   [:draft (get entry 1) (get entry 2) (:name draft)]))))
+
 (defn changes [{:keys [moves decision ending]}]
   (let [kept (take-while saved? moves)
         before (get-in (first moves) [:record :before])
@@ -99,8 +107,7 @@
      :reversals (count (filter reversed-reading? entries))
      :divided (when decision (count (filter :accepted (drop (count (:splits before)) (:splits after)))))
      :declined? (boolean (some #(= :no-answer (first %)) entries))
-     :drafted? (boolean (and (some #(= :proposals (first %)) entries)
-                             (= (count (:splits before)) (count (:splits after)))))
+     :drafted? (drafted-and-waiting? ending entries)
      :judgments? (boolean (or (some #(#{:typing :fitted :fill} (first %)) entries)
                               (> (count (:splits after)) (count (:splits before)))))
      :work (when delivered?
@@ -287,7 +294,7 @@
 
 (defn- entry-line [{:keys [n record seats]} [tag data result :as entry]]
   (let [{:keys [before after]} record
-        answer (ending/entry-text before after entry)]
+        answer (ending/entry-text before after entry (:limit-words record))]
     (case tag
       :fitted (str (:fitter data) " proposed " (quotation (:statement data) n)
                    "\n" (:judge data) " judged the fit. " answer)
@@ -398,7 +405,8 @@
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
     :returned "The mission came back to you. The reasons are above."
     :delivered "The mission was delivered."
-    :length-reached (str "The click reached its planned length of " (ending/counted length "move") ".")
+    :length-reached (str "The click reached its planned length of " (ending/counted length "move") "."
+                         (ending/length-ending-text ending))
     :missing-pattern (str "The full text of pattern " (first key) " is missing for the hole “" row "”.")
     :no-mission "No mission was chosen."
     :unknown-cost (or (ending/split-ending ending) "The cost was unknown, so the work was not saved as a fill.")
@@ -414,7 +422,8 @@
                   (if role
                     "No usable answer came back about the mission's list of conditions."
                     "No usable answer came back.")))
-    :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
+    :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."
+                  (ending/length-ending-text ending))
     "The click stopped without a result."))
 
 (defn- verdict-text [{:keys [decision mission old? review]}]
@@ -462,6 +471,7 @@
                                         [(if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
                                            (when (or ending (not timing)) (ending-line ending)))
+                                         (ending/waiting-drafts-text ending)
                                          (when (:list-not-saved ending) ending/list-not-saved-text)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))
                               (map #(str "Could not read " % ".") errors)
@@ -607,9 +617,25 @@
                           [(str (ending/counted unlinked "case") " of work on statements that no recorded pattern use supplied.")])
                         ["No choice reads this yet."])))))
 
-(defn- patterns-text [summaries]
-  (let [histories (vec (keep written-history summaries))]
-    (pattern-section (mapv pattern-use/uses (latest-saves histories)))))
+(defn- patterns-text [saves]
+  (pattern-section (mapv pattern-use/uses saves)))
+
+(defn- counted-batch? [entry]
+  {:pre []}
+  (> (split/over-limit-count {:trail [entry]}) 1))
+
+(defn- draft-limit-line [saved]
+  (let [n (split/over-limit-count saved)]
+    (when (pos? n)
+      (str (get-in saved [:mission :entry :id]) " had " (ending/counted n "draft")
+           " refused for adding too many new items"
+           (when (some counted-batch? (:trail saved))
+             ", counting every draft of a batch in which one did")
+           "."))))
+
+(defn- draft-limit-text [saves]
+  (when-let [lines (seq (keep draft-limit-line saves))]
+    (str/join "\n" lines)))
 
 (defn- start-time [{:keys [directory]}]
   (try (Instant/parse (.getName (io/file directory)))
@@ -641,7 +667,8 @@
     (let [ordered (sort-by (juxt start-time :directory) #(compare %2 %1) clicks)
           times (into {} (map (juxt :directory identity)) (:clicks run))
           summaries (mapv #(merge % (changes %) {:timing (get times (:directory %))}) ordered)
-          current (remove :old? summaries)]
+          current (remove :old? summaries)
+          saves (latest-saves (vec (keep written-history summaries)))]
       (str/join "\n\n"
                 (remove nil? (concat [(when run (run-text run))
                                       (when (seq clicks)
@@ -652,7 +679,8 @@
                            (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted.")))
                          (when (seq current) (decisions current merge-status))
                          (when (some verdict-shown? current) "No choice reads your verdict yet.")
-                         (patterns-text summaries)]
+                         (patterns-text saves)
+                         (draft-limit-text saves)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run

@@ -36,10 +36,10 @@
       (is (contains-real? (:mass stop) 0.3285748675576321))
       (is (= 0 (:f typing) (:f stop)))
       (is (= :valid (get-in result [:certificate :run])))
-      (is (= {:valid? true :failures #{}} (step/check result)))
+      (is (= {:valid? true :failures #{}} (step/check state result)))
       (is (= {:valid? false :failures #{:actions}}
-             (step/check (update-in result [:actions 0 :g :lo] inc))))
-      (is (false? (:valid? (step/check (update-in result [:trial :step 0 :G 0] inc))))))))
+             (step/check state (update-in result [:actions 0 :g :lo] inc))))
+      (is (false? (:valid? (step/check state (update-in result [:trial :step 0 :G 0] inc))))))))
 
 (deftest model
   ;; LifecycleTurnModel.likelihood, transition and initial, LifecycleFirstStep.channel.

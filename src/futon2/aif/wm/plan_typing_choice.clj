@@ -1037,6 +1037,16 @@
           (:plans model) (get-in model [:E :weights]) (:G state)
           (get-in state [:posterior-enclosure :posterior]))))
 
+(defn- trial-input [model]
+  {:pre [(map? model)]}
+  (assoc model :stop-test {:statistic :estimate-uncertainty :bound 1}))
+
+(defn settings-for
+  "The model and stop test of the plan's initial decision, ties included."
+  [model]
+  {:pre []}
+  (step/settings-for (if (map? model) (trial-input model) model)))
+
 (defn- decide
   "Complete the engine record at the initial decision. Leave ties intact."
   [{:keys [horizon] :as model}]
@@ -1044,7 +1054,7 @@
       model
       (let [;; Record just the initial choice. Estimate uncertainty is at most
             ;; one for any distribution. Score the entire horizon.
-            started (engine/begin (assoc model :stop-test {:statistic :estimate-uncertainty :bound 1}))
+            started (engine/begin (trial-input model))
             first-step (when (= :ok (:status started))
                          (engine/step fuel started {:kind :said :value 0}))]
         (cond
@@ -1068,24 +1078,38 @@
                :record (:record finished) :certificate (:verdict finished)}
               {:refusal [:trial (or (:reason finished) :invalid-certificate)]}))))))
 
-(defn- example-choice
+(defn- scale-habit [weights]
+  {:pre [(vector? weights)]}
+  (let [n (count weights)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i scaled []]
+      (if (= i n)
+        scaled
+        (recur (inc' i) (conj scaled (/ (get weights i) n)))))))
+
+(defn- example-model
   "Keep the original examples' recorded uniform base mass. The common
    scale cancels in the posterior. Mission trials use Lean's unit weights."
   [input horizon]
+  {:pre [(map? input)]}
   (let [trial (model input :kept horizon)]
-    (decide (if (or (:error trial) (:refusal trial))
-              trial
-              (update-in trial [:E :weights] #(mapv (fn [w] (/ w (count %))) %))))))
+    (if (or (:error trial) (:refusal trial))
+      trial
+      (let [habit (:E trial)]
+        (assoc trial :E (assoc habit :weights (scale-habit (:weights habit))))))))
 
 (defn choose
   "Forecast.trial3. Score the three-move forecast at the initial snapshot."
   [input]
-  (example-choice input three-moves))
+  {:pre [(map? input)]}
+  (decide (example-model input three-moves)))
 
 (defn choose-two
   "Example.trial, retained for the Forecast.failComparison control."
   [input]
-  (example-choice input two-moves))
+  {:pre [(map? input)]}
+  (decide (example-model input two-moves)))
 
 (defn choose-trial
   "Score a prepared mission trial. Keep the small state's EDN names and
@@ -1102,11 +1126,18 @@
           (assoc :state-names (:states model) :observation-names (:observations model)))
         result))))
 
+(defn prepare
+  "Build the same ordinary mission trial for scoring and checking."
+  [view saved horizon]
+  {:pre [(map? view) (map? saved)]}
+  (mission-trial view saved horizon :forecast))
+
 (defn choose-with-menu
   "Return the plan and the same click menu used to prepare its entries
    and forecast. The next-move chooser uses that order for ties."
   [view saved horizon]
-  (let [trial (mission-trial view saved horizon :forecast)]
+  {:pre [(map? view) (map? saved)]}
+  (let [trial (prepare view saved horizon)]
     {:menu (:menu trial) :plan (choose-trial saved trial)}))
 
 (defn choose-mission
@@ -1143,28 +1174,40 @@
                         (= (mapv weights submitted) (mapv :value E))))
                  (remove nil? steps)))))
 
+(defn- submitted-plan [column]
+  {:pre [(map? column)]}
+  (:plan column))
+
 (defn check-trial
-  "Check support and binding independently, then replay in the submitted
-   column order. Replay compares the state and observation names in
-   model order. The run certificate alone does not bind the mission.
-   The click menu is checked by plan-next-move, outside this trial."
+  "Check the allowed list, then replay in the submitted column order.
+   Compare the stored engine record with the independently rebuilt model."
   [saved {:keys [model] :as rebuilt} result]
-  (and model (check-list model result) (bound-to model result)
-       (let [plans (mapv :plan (:plans result))
-             ordered (assoc model :plans plans
-                            :E (short-habit (:actions model) (:horizon model) plans))]
-         (= (choose-trial saved (assoc rebuilt :model ordered)) result))
-       (= :valid (get-in result [:certificate :run]))
-       (= :valid (:run (engine/check-record (:record result))))))
+  {:pre [(map? saved) (map? result)]}
+  (let [record (:record result)]
+    (and model (step/checkable-record? record) (check-list model result)
+         (let [plans (mapv submitted-plan (:plans result))
+               ordered (assoc model :plans plans
+                              :E (short-habit (:actions model) (:horizon model) plans))
+               settings (settings-for ordered)]
+           (and (nil? (:refusal settings))
+                (= :valid (:run (engine/check-record record settings)))
+                (bound-to model result)
+                (= (choose-trial saved (assoc rebuilt :model ordered)) result)
+                (= :valid (get-in result [:certificate :run])))))))
 
 (defn check
   "Recompute the choice and full-alphabet shift before checking the
    engine certificate. Mission trials replay their original inputs."
-  ([input result]
-   (and (cond
-          (= two-moves (:horizon result)) (= (choose-two input) result)
-          (= three-moves (:horizon result)) (= (choose input) result)
-          :else false)
-        (= :valid (:run (engine/check-record (:record result))))))
+  ([input horizon result]
+   {:pre [(map? input) (map? result)]}
+   (let [record (:record result)]
+     (and (or (= two-moves horizon) (= three-moves horizon))
+          (step/checkable-record? record)
+          (let [model (example-model input horizon)
+                settings (settings-for model)]
+            (and (nil? (:refusal settings))
+                 (= :valid (:run (engine/check-record record settings)))
+                 (= (decide model) result))))))
   ([view saved horizon result]
-   (check-trial saved (mission-trial view saved horizon :forecast) result)))
+   {:pre [(map? view) (map? saved) (map? result)]}
+   (check-trial saved (prepare view saved horizon) result)))

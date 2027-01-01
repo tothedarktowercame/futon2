@@ -59,9 +59,13 @@ CSS = """<style id="wm-variables-style">
   justify-content:space-between;margin-bottom:.4rem}
 #wm-variables .heads-up .turn {margin-top:.4rem}
 #wm-variables .turn {display:block;font-size:.8rem;color:#0c5a3c;font-weight:600}
-#wm-variables tr.has-turn > th:first-child {box-shadow:inset 4px 0 0 #1d8f5f}
-#wm-variables .grid td.turn {font-size:.72rem;white-space:normal;color:#0c5a3c;text-align:left}
-#wm-variables .turn-heading {font-weight:650;margin:.6rem 0 0}
+#wm-variables .chips {margin:.1rem 0 .55rem}
+#wm-variables .chips > span {display:inline-block;margin:.08em .6em .08em 0}
+#wm-variables .chips .ctx-label {font-size:.78rem;color:#465c67;margin-right:.3em}
+#wm-variables .where > summary {font-weight:650}
+#wm-variables .where .ctx {border-top:1px solid var(--line);padding:.45rem 0 .55rem}
+#wm-variables .where .ctx h4 {display:inline;margin:0 .55em 0 0;font-size:1rem}
+#wm-variables .literature {font-size:.9rem;color:#465c67}
 @media (min-width:74rem) {
   #wm-variables.split {display:grid;grid-template-columns:34rem minmax(0,1fr);gap:0 1.5rem;
     grid-template-areas:"title title" "tabs tabs" "link link" "ant main"}
@@ -114,7 +118,7 @@ CSS = """<style id="wm-variables-style">
   margin:0;font: .91rem/1.45 system-ui,sans-serif}
 #wm-variables th,#wm-variables td {border:0; border-right:1px solid var(--line);
   border-bottom:1px solid var(--line);vertical-align:top; text-align:left; padding:.65rem .6rem}
-#wm-variables th:first-child {border-left:1px solid var(--line);width:18%}
+#wm-variables th:first-child {border-left:1px solid var(--line);width:46%}
 #wm-variables thead th {position:sticky;top:0;z-index:1;background:#173c4d;color:white;
   font-size:.88rem;letter-spacing:.01em}
 #wm-variables tbody th {font-weight:400;background:var(--paper)}
@@ -136,7 +140,6 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .grid tfoot td {background:var(--paper);font-size:.72rem;font-weight:600;color:#43505b;text-align:center}
 #wm-variables .grid .sub th a::before {content:"G · ";font-size:.88em;color:#3a6574}
 #wm-variables .related {font-size:.87rem; margin-top:.6em}
-#wm-variables .label, #wm-variables .phone {display:none}
 #wm-variables .lead {display:block;margin:.26em 0}
 #wm-variables .detail {margin-top:.55em; border-top:1px solid var(--line);padding-top:.45em}
 #wm-variables ul {padding-left:1.12em;margin:.45em 0}
@@ -161,12 +164,7 @@ CSS = """<style id="wm-variables-style">
   #wm-variables .vars .sub th:first-child {padding-left:1.3rem}
   #wm-variables .vars tbody tr:nth-child(even) td {background:white}
   #wm-variables .vars td {border-top:1px solid var(--line)}
-  #wm-variables .label {display:inline;font-weight:600}
-  #wm-variables .lead, #wm-variables .wide {display:none}
-  #wm-variables .label + .mark {margin-left:.5rem}
-  #wm-variables .phone {display:block}
   #wm-variables .vars td summary {padding:.65rem 0; min-height:2.8rem}
-  #wm-variables .vars td .chip {float:right;margin:0}
   #wm-variables .vars .detail {margin:0;padding:0 0 .75rem;border:0}
   #wm-variables .term,#wm-variables .name {display:inline}
   #wm-variables .term {margin-right:.45em}
@@ -175,17 +173,15 @@ CSS = """<style id="wm-variables-style">
 }
 @media print {
   #wm-variables .tabs,#wm-variables #ant-panel,#wm-variables .heads-up {display:none!important}
-  #wm-variables .turn,#wm-variables .turn-heading,#wm-variables .ants-mount {display:none!important}
+  #wm-variables .turn,#wm-variables .ants-mount {display:none!important}
   #wm-variables #variables-panel,#wm-variables #grid-panel {display:block!important}
   #wm-variables {width:100%;max-width:none;color:black;font-size:10pt}
-  #wm-variables .filters,#wm-variables .index,#wm-variables .vars thead,
-  #wm-variables .phone {display:none!important}
+  #wm-variables .filters,#wm-variables .index,#wm-variables .vars thead {display:none!important}
   #wm-variables .vars,#wm-variables .vars tbody,#wm-variables .vars tr,
   #wm-variables .vars th:first-child,
   #wm-variables .vars td,#wm-variables .lead,#wm-variables .vars tr[hidden],
   #wm-variables .vars td[hidden] {
     display:block!important;width:100%;font-size:10pt}
-  #wm-variables .label {display:inline;font-weight:700}
   #wm-variables .vars .detail {break-inside:avoid}
   #wm-variables .wide {display:block}
   #wm-variables details::details-content {content-visibility:visible!important;display:block!important}
@@ -264,7 +260,8 @@ SCRIPT = """<script>
   function showHeadsUp(key) {
     const card = document.getElementById(key)?.closest('.card');
     if (!card || !panels['variables-panel'].contains(card)) return;
-    const a0 = card.closest('tr').querySelector('[data-context="a0"] details');
+    // The A0 detail block, not the A0 chip in the row's status line.
+    const a0 = card.closest('tr').querySelector('.ctx[data-context="a0"]');
     headsUp.replaceChildren();
     const nav = document.createElement('p');
     nav.className = 'heads-up-nav';
@@ -285,12 +282,17 @@ SCRIPT = """<script>
     headsUp.append(cardClone);
     if (a0) {
       const a0Clone = a0.cloneNode(true);
-      a0Clone.open = true;
-      const turn = a0Clone.querySelector('.turn');
-      if (turn) turn.id = 'turn-hud-' + key;
-      stripIds(a0Clone, turn);
+      stripIds(a0Clone, null);
       headsUp.append(a0Clone);
     }
+    // The this-turn line is built here and kept live by applyTurn under its id.
+    const turn = document.createElement('p');
+    turn.className = 'turn';
+    turn.id = 'turn-hud-' + key;
+    const html = hudHtml(key);
+    turn.innerHTML = html;
+    turn.hidden = !html;
+    headsUp.append(turn);
     headsUp.hidden = false;
     section.classList.add('split');
     panels['ant-panel'].hidden = false;
@@ -361,7 +363,7 @@ SCRIPT = """<script>
     closeHeadsUp(false);
     select(variablesTab);
     if (card.closest('tr').hidden) filter('all');
-    card.closest('tr').querySelector('[data-context="a0"] details').open = true;
+    card.closest('tr').querySelector('details.where').open = true;
     if (location.hash !== '#' + key) history.pushState(null, '', '#' + key);
     card.scrollIntoView();
   }
@@ -439,27 +441,24 @@ SCRIPT = """<script>
     }
     return out;
   }
+  // The ant's per-turn values live only in the heads-up card's this-turn line.
+  let lastTurnValues = null;
+  function hudHtml(id) {
+    const segments = lastTurnValues ? lastTurnValues.get(id) : null;
+    return segments
+      ? `${esc(id)}: ` + segments.map(([text, bold]) =>
+          bold ? LT + 'b' + GT + esc(text) + LT + '/b' + GT : esc(text)).join('')
+      : '';
+  }
   function applyTurn(detail) {
-    const values = turnValues(detail.variables || {});
+    lastTurnValues = turnValues(detail.variables || {});
     for (const id of VARIABLE_IDS) {
-      const segments = values.get(id);
-      const html = segments
-        ? `${esc(id)}: ` + segments.map(([text, bold]) =>
-            bold ? LT + 'b' + GT + esc(text) + LT + '/b' + GT : esc(text)).join('')
-        : '';
-      for (const el of [document.getElementById('turn-a0-' + id),
-                        document.getElementById('turn-grid-' + id),
-                        document.getElementById('turn-hud-' + id)]) {
-        if (!el) continue;
-        el.innerHTML = html;
-        el.hidden = !html;
-      }
-      for (const rowId of ['row-' + id, 'grow-' + id])
-        document.getElementById(rowId)?.classList.toggle('has-turn', Boolean(html));
+      const el = document.getElementById('turn-hud-' + id);
+      if (!el) continue;
+      const html = hudHtml(id);
+      el.innerHTML = html;
+      el.hidden = !html;
     }
-    const heading = document.getElementById('turn-heading');
-    heading.textContent = `${detail.name}, round ${detail.round}`;
-    heading.hidden = false;
   }
   mountDiv.addEventListener('ants:variable', event => {
     if (typeof event.detail?.key !== 'string') return;
@@ -476,6 +475,11 @@ SCRIPT = """<script>
   section.querySelector('.ant-link').hidden = true;
   bar.hidden = false;
   followHash();
+  // The script runs while the page is still being parsed, and the supplement
+  // above this section grows afterwards, which leaves a deep link (#B) far
+  // above its card. Scroll again once the page has loaded.
+  if (document.readyState !== 'complete')
+    window.addEventListener('load', followHash, {once: true});
 })();
 </script>"""
 
@@ -528,7 +532,8 @@ def ant_detail(a0, pins):
             f'<p><b>Axolotl · {escape(a0["axolotl"])}</b> {escape(a0["axolotl_note"])}</p>')
 
 
-def context_cell(var, key, pins, sources):
+def detail_block(var, key, pins, sources):
+    """One context's detail block, inside the row's 'Where it is implemented'."""
     status = ""
     if key == "literature":
         refs = var[key]
@@ -539,10 +544,7 @@ def context_cell(var, key, pins, sources):
             for r in refs) + '</ul>'
     elif key == "lean":
         refs = var[key]
-        cited = sum(bool(r.get("cites")) for r in refs)
-        status = (f'<span class="mark gold">◆ {cited}</span> ' if cited else "")
-        if cited != len(refs):
-            status += f'<span class="mark plain">○ {len(refs) - cited}</span>'
+        status = lean_marks(refs)
         brief = f'{len(refs)} declarations' if len(refs) != 1 else '1 declaration'
         body = declarations(refs, pins)
     else:
@@ -556,20 +558,25 @@ def context_cell(var, key, pins, sources):
             body = declarations(info["lean"], pins)
             for value in info.get("provisional", []):
                 body += f'<p><b>Provisional</b> {escape(value)}</p>'
-    label = f'<span class="label">{CONTEXTS[key]}</span>'
-    phone = ""
     if key in ("a1", "L1", "L2", "L3"):
-        phone = f'<p class="phone">{escape(brief)}</p>'
         first, sep, rest = brief.partition(". ")
         if sep:
             brief = first + "."
             body = f'<p class="wide">{escape(rest)}</p>' + body
-    lead = f'<span class="lead">{escape(brief)}</span>'
-    turn = ""
-    if key == "a0":
-        turn = f'<span class="turn" id="turn-a0-{escape(var["id"])}" hidden="hidden"></span>'
-    return (f'<td data-context="{key}"><details><summary>{label}{status}{lead}{turn}</summary>'
-            f'<div class="detail">{phone}{body}</div></details></td>')
+    return (f'<div class="ctx" data-context="{key}"><h4>{CONTEXTS[key]}</h4>{status}'
+            f'<span class="lead">{escape(brief)}</span>'
+            f'<div class="detail">{body}</div></div>')
+
+
+def chip_line(var):
+    """The compact status line: Lean citation marks, then one chip per context."""
+    # Each chip carries its context's short label, so the line reads on its own.
+    parts = [f'<span data-context="lean" title="{CONTEXTS["lean"]}">'
+             f'<b class="ctx-label">Lean</b>{lean_marks(var["lean"])}</span>']
+    for key in ("a0", "a1", "L1", "L2", "L3"):
+        parts.append(f'<span data-context="{key}" title="{CONTEXTS[key]}">'
+                     f'<b class="ctx-label">{key.upper()}</b>{chip(var_status(var, key))}</span>')
+    return '<p class="chips">' + " ".join(parts) + "</p>"
 
 
 def variable_row(var, pins, sources, anchors, supplement):
@@ -583,13 +590,23 @@ def variable_row(var, pins, sources, anchors, supplement):
         links += f' · <a href="#gap-{name}">Gaps</a>'
     if ident == "a":
         links += '<p>Learning counts · <a href="#b">b</a> <a href="#c">c</a> <a href="#d">d</a> <a href="#e">e</a></p>'
-    cells = "".join(context_cell(var, key, pins, sources) for key in CONTEXTS)
+    more = ""
+    if var.get("more"):
+        more = "".join(f'<p class="more">{escape(paragraph)}</p>' for paragraph
+                       in re.split(r"\n\s*\n", var["more"].strip()))
+    literature = ", ".join(dict.fromkeys(r["source"] for r in var["literature"]))
+    blocks = "".join(detail_block(var, key, pins, sources) for key in CONTEXTS)
     return (f'<tr id="row-{name}"{sub} data-gap="{len(var["gaps"])}">'
             f'<th scope="row"><div class="card" id="{name}">{alias}'
             f'<span class="term">{escape(var["symbol"])}</span>'
             f'<span class="name">{escape(var["name"])}</span>'
-            f'<p>{escape(var["says"])}</p><div class="related">{links}</div>'
-            f'</div></th>{cells}</tr>')
+            f'<p>{escape(var["says"])}</p>{more}'
+            f'<p class="literature">Literature · {escape(literature)}</p>'
+            f'<div class="related">{links}</div>'
+            f'</div></th>'
+            f'<td>{chip_line(var)}'
+            f'<details class="where"><summary>Where it is implemented</summary>'
+            f'{blocks}</details></td></tr>')
 
 
 def var_status(var, key):
@@ -613,8 +630,7 @@ def lean_marks(entries):
 def grid_table(variables, base=""):
     """One compact row per variable: symbol, Lean citation counts, status chips.
     The standalone page links each symbol to its card in the supplement (base)."""
-    header = ('<tr><th scope="col">Variable</th><th scope="col" class="turn">This turn</th>'
-              '<th scope="col">Lean</th>'
+    header = ('<tr><th scope="col">Variable</th><th scope="col">Lean</th>'
               + "".join(f'<th scope="col">{CONTEXTS[key]}</th>' for key in GRID_CONTEXTS)
               + '</tr>')
     rows = []
@@ -624,9 +640,8 @@ def grid_table(variables, base=""):
         cells = "".join(
             f'<td data-grid-context="{key}">{chip(var_status(var, key))}</td>'
             for key in GRID_CONTEXTS)
-        rows.append(f'<tr id="grow-{ident}"{sub}><th scope="row"><a href="{base}#{ident}" title="{escape(var["name"])}">'
+        rows.append(f'<tr{sub}><th scope="row"><a href="{base}#{ident}" title="{escape(var["name"])}">'
                     f'{escape(var["symbol"])}</a></th>'
-                    f'<td class="turn" id="turn-grid-{ident}" hidden="hidden"></td>'
                     f'<td>{lean_marks(var["lean"])}</td>{cells}</tr>')
     totals_gold = sum(bool(e.get("cites")) for v in variables for e in v["lean"])
     totals_plain = sum(not e.get("cites") for v in variables for e in v["lean"])
@@ -683,8 +698,6 @@ def fragment(data, anchors, supplement=""):
     sources = {s["key"]: s["cite"] for s in data["sources"]}
     index = "".join(f'<a href="#{escape(v["id"])}" title="{escape(v["name"])}">'
                     f'{escape(v["id"] if v["id"] in G_TERMS else v["symbol"])}</a>' for v in variables)
-    headers = "".join(f'<th scope="col" data-context="{key}">{label}</th>'
-                      for key, label in CONTEXTS.items())
     rows = "\n".join(variable_row(v, pins, sources, anchors, supplement) for v in variables)
     revisions = " · ".join(source_link(pins, repo, path, f"{repo} {pins[repo][:10]}")
                            for repo, path in (("mathlib4", "DarkTower/AIF"), ("futon2", "generic/src"),
@@ -695,13 +708,12 @@ def fragment(data, anchors, supplement=""):
         TABS, '<div id="variables-panel" role="tabpanel" aria-labelledby="variables-tab">',
         '<p class="intro">Follow a variable from the literature through Lean to the ants and the three War Machine layers. '
         'A0 shows the updated v2 ant. A1 covers the two-level v3 design and its implemented parts. '
-        'Open a cell for sources, examples and provisional values.</p>',
+        'Each row carries a compact status line; open a row for sources, examples and provisional values.</p>',
         f'<p class="source">{revisions}</p>',
         f'<nav class="index" aria-label="Variables">{index}<a href="#wm-variable-gaps">Gaps</a></nav>',
         legend(), filters(sum(bool(v["gaps"]) for v in variables)),
-        '<p class="turn-heading" id="turn-heading" hidden="hidden"></p>',
         '<table class="vars" aria-labelledby="wm-variables-title"><thead><tr><th scope="col">Variable</th>'
-        + headers + '</tr></thead><tbody>', rows, '</tbody></table>',
+        '<th scope="col">Status · where it is implemented</th></tr></thead><tbody>', rows, '</tbody></table>',
         gaps(variables), '</div>',
         '<div id="grid-panel" role="tabpanel" aria-labelledby="grid-tab" hidden="hidden">',
         grid_table(variables), '</div>',

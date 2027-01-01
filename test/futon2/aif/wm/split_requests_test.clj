@@ -1100,7 +1100,7 @@
             state (saved-entry saved entry)]
         (is (= [:rejected [:ask-split "initial"] :too-many-names [:proposals [proposal]]] entry))
         (is (str/includes? (ending/entry-text saved state entry)
-                           "the division adds more new items than this mission may still add"))))
+                           "The mission has used its spare items. This draft needs more, so it was refused."))))
     (doseq [bad [[:new] [:new 1] [1 :new]]]
       (is (= :invalid-delivers (:refusal (read-first q (assoc-in answer [:parts 0 :delivers] bad))))))))
 
@@ -1168,13 +1168,13 @@
       (@#'worker/lemma-reply saved view action))))
 
 (deftest whole-click-lemma-through-the-readers
-  ;; As in whole-click-test/whole-click-lemma, resume with the operator's
-  ;; answer to the bare entry. The length entry itself waits for C60.
+  ;; WholeClickLemma.savedFirstWork and nextReady. A yes answers the
+  ;; saved length ending and puts back the belief for the next click.
   (let [input (lemma-input)
         first-run (whole/click input lemma-replies)
         asked (get-in first-run [:store "a"])
         draft (get-in asked [:trail 3 3 0])
-        restored (click/answer asked 3 "The missing input is ready." "answer" true)
+        restored (click/answer asked 4 "The missing input is ready." "answer" true)
         later (assoc input :saved {"a" restored}
                      :patterns {"a" (get-in first-run [:record :trace :patterns])})
         next-run (whole/click later lemma-replies)
@@ -1191,4 +1191,9 @@
     (is (= #{true "Show false"} (click/finish finished)))
     (is (click/delivered finished))
     (is (:valid? (whole/check input first-run)))
-    (is (:valid? (whole/check later next-run)))))
+    (is (:valid? (whole/check later next-run)))
+    (let [moves (mapv (fn [record] {:record record :saved? true}) (:moves trace))
+          page (ending/page {:mission "a" :kind :delivered} restored moves)]
+      (is (str/includes? page "New item: \"Show false\". It was not in the mission file."))
+      (when-let [dir (System/getProperty "limits.report")]
+        (spit (io/file dir "accepted.txt") page)))))

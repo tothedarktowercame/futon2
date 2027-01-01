@@ -2,12 +2,14 @@
 (ns wm-house-style
   "Read the closed set as syntax. No source namespace is loaded or evaluated."
   (:require [babashka.fs :as fs]
+            [babashka.process :as process]
             [clojure.string :as str]
             [clojure.test :refer [deftest is run-tests]]
             [rewrite-clj.node :as node]
             [rewrite-clj.parser :as parser]))
 
 (def roots ["generic/src" "src/futon2/aif/wm"])
+(def census-root "/home/joe/storage/axolotl-census")
 
 (def allowances
   {["generic/src/futon2/aif/generic/shell/convert.clj" 1]
@@ -202,14 +204,105 @@
        (sort-by :line)
        vec))
 
+(defn- top-definitions [file tree]
+  (loop [forms (children tree) ns-name nil result []]
+    (if-let [form (first forms)]
+      (let [[op name-form] (when (= :list (node/tag form)) (children form))
+            op (core-name op)
+            name (some-> name-form unhinted token)]
+        (cond
+          (= 'ns op) (recur (next forms) name result)
+          (and ns-name (symbol? name) (#{'def 'defonce 'defn 'defn- 'defmacro 'defmulti
+                                        'defrecord 'deftype 'defstruct 'defprotocol} op))
+          (recur (next forms) ns-name
+                 (conj result {:file file :line (:row (meta form)) :ns ns-name :name name}))
+          :else (recur (next forms) ns-name result)))
+      result)))
+
 (defn- files []
   (->> roots
        (mapcat #(fs/glob % "**.{clj,cljc,cljs}"))
        (map str)
        sort))
 
-(defn- findings []
-  (vec (mapcat (fn [file] (scan file (slurp file))) (files))))
+(defn- inspect-files [paths syntax?]
+  (reduce (fn [result file]
+            (let [tree (parser/parse-string-all (slurp file))
+                  definitions (top-definitions file tree)]
+              (cond-> (update result :definitions into definitions)
+                syntax? (update :findings into (sort-by :line (walk file nil tree))))))
+          {:definitions [] :findings []}
+          paths))
+
+(defn- git [repo & args]
+  (apply process/shell {:dir repo :out :string :err :string :continue true} "git" args))
+
+(defn- nearest-pin [repo census]
+  (when (fs/directory? census)
+    (->> (fs/list-dir census)
+         (keep (fn [dir]
+                 (when-let [[_ sha] (re-matches #"futon2-([0-9a-f]{40})" (fs/file-name dir))]
+                   (let [verdicts (fs/path dir "verdicts.tsv")]
+                     (when (and (fs/regular-file? verdicts)
+                                (zero? (:exit (git repo "merge-base" "--is-ancestor" sha "HEAD"))))
+                       (let [{:keys [exit out]} (git repo "rev-list" "--count" (str sha "..HEAD"))]
+                         (when (zero? exit)
+                           {:pin sha :ahead (parse-long (str/trim out)) :verdicts verdicts})))))))
+         (sort-by (juxt :ahead :pin))
+         first)))
+
+(defn- read-verdicts [path]
+  (let [[header & rows] (str/split-lines (slurp (fs/file path)))]
+    (when-not (= header "scope\tpath\tline\tns\tname\tstatus\tgap\tgaps\tdetail")
+      (throw (ex-info "Unexpected Axolotl TSV header" {:path (str path)})))
+    (into {} (map (fn [row]
+                    (let [[_ path _ ns-name definition status gap] (str/split row #"\t" -1)]
+                      [[(symbol ns-name) (symbol definition)]
+                       {:path path :pin-status (keyword status) :gap (not-empty gap)}])))
+          rows)))
+
+(def verdict-columns
+  [:checked :refused :dependency-only :not-classified :stale :edge])
+
+(defn- verdict-counts [rows]
+  (merge (zipmap verdict-columns (repeat 0)) (frequencies (map :status rows))))
+
+(defn- classify [edge-files changed verdicts {:keys [file ns name] :as definition}]
+  (let [{:keys [path gap pin-status]} (verdicts [ns name])
+        stale? (and pin-status (or (changed file) (changed path)))
+        edge? (or (edge-files file) (contains? (get edge-functions file) name))]
+    (cond-> (assoc definition :status (cond edge? :edge
+                                           stale? :stale
+                                           pin-status pin-status
+                                           :else :not-classified))
+      pin-status (assoc :pin-status pin-status)
+      gap (assoc :gap gap)
+      stale? (assoc :note "stale: file changed since the pin"))))
+
+(defn- changed-paths [repo & args]
+  (let [{:keys [exit out err]} (apply git repo "diff" "--name-only" "--no-renames" "-z" args)]
+    (when-not (zero? exit)
+      (throw (ex-info "Could not read the changed files" {:error err})))
+    (vec (remove empty? (str/split out #"\u0000")))))
+
+(defn- census [repo root paths definitions]
+  (if-let [{:keys [pin ahead verdicts]} (nearest-pin repo root)]
+    (let [changed (changed-paths repo pin "HEAD")
+          dirty (apply changed-paths repo "HEAD" "--" roots)
+          edge-files (into #{} (map (comp first key)) allowances)
+          rows (mapv (partial classify edge-files (into (set changed) dirty) (read-verdicts verdicts))
+                     definitions)
+          by-file (group-by :file rows)]
+      {:status :ok :pin pin :ahead ahead :changed-files changed :working-tree-files dirty
+       :files (mapv (fn [path]
+                      (let [definitions (get by-file path [])]
+                        {:file path :counts (verdict-counts definitions) :definitions definitions}))
+                    paths)
+       :scopes (into (sorted-map)
+                     (for [[scope root] (map vector ["A" "B"] roots)]
+                       [scope (verdict-counts (filter #(str/starts-with? (:file %) (str root "/")) rows))]))
+       :counts (verdict-counts rows)})
+    {:status :unavailable :reason "no saved Axolotl census pin is an ancestor of HEAD"}))
 
 (defn- totals [hits]
   (let [counts (frequencies (map :kind hits))]
@@ -222,7 +315,7 @@
     (println (str/join "\t" (cons key (totals hits)))))
   (println (str/join "\t" (cons "Total" (totals (mapcat second groups))))))
 
-(defn- print-table [hits]
+(defn- print-table [paths hits]
   (println "axolotl-exact-v1 | Rule 2 omitted (plain arithmetic). Rule 7 requires a support check.")
   (println "file\tline\trule\tkind\treason\tform")
   (doseq [{:keys [file line rule kind reason form]} hits]
@@ -230,7 +323,37 @@
   (print-totals "rule" (for [rule [1 3 4 5 6]]
                          [rule (filter #(= rule (:rule %)) hits)]))
   (let [by-file (group-by :file hits)]
-    (print-totals "file" (for [file (files)] [file (get by-file file)]))))
+    (print-totals "file" (for [file paths] [file (get by-file file)]))))
+
+(defn- verdict-label [status]
+  (if (= :not-classified status) "not classified at this pin" (name status)))
+
+(defn- census-summary [{:keys [status pin ahead counts reason]}]
+  (if (= :ok status)
+    (str "Axolotl pin " pin " | HEAD ahead by " ahead " commits | "
+         (str/join ", " (for [key verdict-columns] (str (verdict-label key) "=" (counts key)))))
+    (str "Axolotl unavailable | " reason)))
+
+(defn- print-census [{:keys [status files changed-files working-tree-files] :as report}]
+  (when (= :ok status)
+    (println "Files changed from the pin to HEAD:")
+    (doseq [path changed-files] (println path))
+    (when (seq working-tree-files)
+      (println "Additional closed-set working-tree changes:")
+      (doseq [path working-tree-files] (println path)))
+    (println (str/join "\t" (cons "file" (map verdict-label verdict-columns))))
+    (doseq [{:keys [file counts]} files]
+      (println (str/join "\t" (cons file (map counts verdict-columns)))))
+    (println "file\tline\tdefinition\tstatus\tfirst gap\tnote")
+    (doseq [{:keys [file line ns name status gap note]} (mapcat :definitions files)
+            :when (#{:refused :stale :edge} status)]
+      (println (str/join "\t" [file line (str ns "/" name) (verdict-label status) gap note]))))
+  (println (census-summary report)))
+
+(defn- print-edn [hits report]
+  (println "{:findings" (pr-str hits))
+  (println " :axolotl" (pr-str report))
+  (println " :axolotl-summary" (str (pr-str (census-summary report)) "}")))
 
 (deftest syntax-and-lines
   (let [fixture (str/join "\n"
@@ -276,13 +399,94 @@
     (is (= [[2 6] [2 1] [3 1]] (map (juxt :line :rule) (scan file source))))
     (is (= [[1 1] [2 6] [2 1] [3 1]] (map (juxt :line :rule) (scan "other.clj" source))))))
 
+(defn- fixture-git [repo & args]
+  (let [{:keys [exit out err]} (apply git repo "-c" "user.name=Style fixture"
+                                     "-c" "user.email=style-fixture@example.invalid" args)]
+    (when-not (zero? exit) (throw (ex-info "Fixture git command failed" {:args args :error err})))
+    (str/trim out)))
+
+(deftest joins-saved-verdicts-at-the-nearest-ancestor
+  (let [temp (fs/create-temp-dir {:prefix "wm-style-test-"})
+        repo (fs/create-dir (fs/path temp "repo"))
+        published (fs/create-dir (fs/path temp "census"))
+        file "generic/src/fixture.clj"
+        stale-file "generic/src/stale.clj"
+        edge-file "src/futon2/aif/wm/click_steps.clj"
+        allowed-file "src/futon2/aif/wm/mission_files.clj"
+        sources {file "(ns fixture)\n\n(defn checked [] 1)\n(defn- refused [] 2)\n(def dependency 3)\n(defonce absent 4)"
+                 stale-file "(ns stale)\n(defn value [] 1)"
+                 edge-file "(ns edge)\n(defn- decimal [] 1)"
+                 allowed-file "(ns allowed)\n(defn- read-mission [] 1)"}
+        paths (sort (keys sources))
+        publish! (fn [pin]
+                   (let [dir (fs/create-dir (fs/path published (str "futon2-" pin)))]
+                     (spit (fs/file dir "verdicts.tsv")
+                           (str/join "\n"
+                                     ["scope\tpath\tline\tns\tname\tstatus\tgap\tgaps\tdetail"
+                                      (str "A\t" file "\t18\tfixture\tchecked\tchecked\t\t#{}\t")
+                                      (str "A\t" file "\t19\tfixture\trefused\trefused\t:gap/seqs\t#{}\tdetail")
+                                      (str "A\t" file "\t20\tfixture\tdependency\tdependency-only\t\t#{}\t")
+                                      (str "A\t" stale-file "\t2\tstale\tvalue\tchecked\t\t#{}\t")
+                                      (str "B\t" edge-file "\t2\tedge\tdecimal\trefused\t:gap/calls\t#{}\tdetail")
+                                      (str "B\t" allowed-file "\t2\tallowed\tread-mission\trefused\t:gap/calls\t#{}\tdetail")]))))
+        commit! (fn [message]
+                  (fixture-git repo "add" ".")
+                  (let [tree (fixture-git repo "write-tree")
+                        parent (git repo "rev-parse" "--verify" "HEAD")
+                        revision (apply fixture-git repo "commit-tree" tree "-m" message
+                                        (when (zero? (:exit parent)) ["-p" (str/trim (:out parent))]))]
+                    (fixture-git repo "update-ref" "HEAD" revision)
+                    revision))]
+    (try
+      (fixture-git repo "init" "--quiet")
+      (doseq [[path source] sources
+              :let [target (fs/path repo path)]]
+        (fs/create-dirs (fs/parent target))
+        (spit (fs/file target) source))
+      (let [older (commit! "older")
+            pin (commit! "census")
+            tree (fixture-git repo "rev-parse" "HEAD^{tree}")
+            unrelated (fixture-git repo "commit-tree" tree "-m" "unrelated")]
+        (spit (fs/file repo stale-file) "(ns stale)\n(defn value [] 2)")
+        (commit! "changed")
+        (publish! unrelated)
+        (let [definitions (mapcat (fn [path]
+                                    (top-definitions path (parser/parse-string-all (slurp (fs/file repo path)))))
+                                  paths)]
+          (is (= :unavailable (:status (census repo published paths definitions))))
+          (publish! older)
+          (publish! pin)
+          (let [report (census repo published paths definitions)
+                by-name (into {} (map (juxt :name identity)) (mapcat :definitions (:files report)))]
+            (is (= [pin 1 [stale-file]] ((juxt :pin :ahead :changed-files) report)))
+            (is (= {:checked 1 :refused 1 :dependency-only 1 :not-classified 1 :stale 1 :edge 2}
+                   (:counts report)))
+            (is (= [3 :checked] ((juxt :line :status) (by-name 'checked))))
+            (is (= :not-classified (:status (by-name 'absent))))
+            (is (= ":gap/seqs" (:gap (by-name 'refused))))
+            (is (= [:stale :checked "stale: file changed since the pin"]
+                   ((juxt :status :pin-status :note) (by-name 'value))))
+            (is (= [:edge :edge] (mapv (comp :status by-name) '[decimal read-mission]))))
+          ;; The working tree is what the syntax reader sees.
+          (spit (fs/file repo file) (str (sources file) "\n; uncommitted edit"))
+          (is (= [file] (:working-tree-files (census repo published paths definitions))))))
+      (finally (fs/delete-tree temp)))))
+
 (defn- main [args]
   (if (= ["--self-test"] args)
     (let [{:keys [fail error]} (run-tests 'wm-house-style)]
       (if (zero? (+ fail error)) 0 1))
-    (let [hits (findings)]
-      (if (= ["--edn"] args) (prn hits) (print-table hits))
-      (if (some #(= :violation (:kind %)) hits) 1 0))))
+    (let [axolotl? (= ["--axolotl"] args)
+          paths (files)
+          {:keys [findings definitions]} (inspect-files paths (not axolotl?))
+          report (census "." census-root paths definitions)]
+      (cond
+        axolotl? (print-census report)
+        (= ["--edn"] args) (print-edn findings report)
+        :else (do (print-table paths findings)
+                  (println (census-summary report))))
+      (if (if axolotl? (not= :ok (:status report)) (some #(= :violation (:kind %)) findings))
+        1 0))))
 
 (when (= *file* (System/getProperty "babashka.file"))
   (System/exit (main *command-line-args*)))

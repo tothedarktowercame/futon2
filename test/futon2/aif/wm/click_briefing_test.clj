@@ -462,7 +462,7 @@
             lines (pattern-lines page)
             latest (get-in input [:clicks 1 :moves 0 :record :after])]
         (is (= [latest] @calls))
-        (is (= [:fitted :typing :not-done] (mapv first (:trail latest))))
+        (is (= [:fitted :typing :length-reached :not-done] (mapv first (:trail latest))))
         (is (= page (brief/page (brief/read-clicks [two one]))))
         (is (= lines (pattern-lines (verdict-page [two]))))
         (is (= "What came of the patterns used" (first lines)))
@@ -561,3 +561,33 @@
     (is (str/includes? page "No usable answer came back: repeated receipt."))
     (is (str/includes? briefing "No usable answer came back."))
     (is (not (str/includes? (str page briefing) ":repeated-receipt")))))
+
+(defn- budget-click [directory before after]
+  {:directory directory :decision {:kind :work :row {:id "a"}}
+   :moves [{:n 1 :record {:before before :after after} :write {:status :written}}]})
+
+(deftest draft-limit-counts-the-latest-save-once-and-counts-drafts
+  (let [before (division/lemma-miss (division/lemma-start #{0}))
+        p (division/lemma-inner before)
+        d (split/draft p)
+        action [:ask-split "L"]
+        view (division/lemma-view p)
+        one (update before :trail conj (split/ask-reply view before "L" [d]))
+        second-draft (-> d (assoc :name "Second draft")
+                         (assoc-in [:parts 0 :id] "new idea") (assoc-in [:parts 1 :id] "new last step")
+                         (assoc-in [:parts 0 :goal] #{1}))
+        two (update one :trail conj (split/ask-reply view one "L" [d second-draft])
+                    [:rejected [:split-by "L" "inner"] :too-many-names [:review p]])
+        first-click (budget-click "2027-01-01T10:00:00Z" before one)
+        second-click (budget-click "2027-01-01T11:00:00Z" one two)
+        page-one (brief/page {:clicks [first-click]})
+        page-both (brief/page {:clicks [first-click second-click]})
+        line "a had 3 drafts refused for adding too many new items, counting every draft of a batch in which one did."]
+    (is (= [:rejected action :too-many-names [:proposals [d second-draft]]] (peek (pop (:trail two)))))
+    (is (= [] (split/limit-words one [:rejected action :invalid-drafts [:proposals [second-draft]]])))
+    (is (str/includes? page-one "a had 1 draft refused for adding too many new items."))
+    (is (not (str/includes? page-one "counting every draft")))
+    (is (= [line] (filterv #(str/starts-with? % "a had ") (str/split-lines page-both))))
+    (is (= page-both (brief/page {:clicks [second-click first-click]})))
+    (is (= [line] (filterv #(str/starts-with? % "a had ")
+                           (str/split-lines (brief/page {:clicks [second-click]})))))))
