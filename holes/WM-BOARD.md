@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-10:49 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+11:50 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -183,6 +183,8 @@ in certified logarithms and exponentials, 5.9 checked ant moves a second on one 
 **09:48 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 8 and 9. In part: 1 (repair P-L23-43c out, due 12:08), 3 (P-L23-45's first two commits in verification, V-LEAN-137), 4 (first unit, the plan search with fuel, PASSED V-LEAN-136 at `1c9aa18853`; second unit waits for the plan files), 5, 6 (P-LC-2 out), 7, 10, 11 (P-SK-2b PASSED V-LEAN-135; the last unit P-SK-3 is in at `27417f110c` and `9fcaa93554`, in verification, V-LEAN-138). Nothing verified yet: 2 (first unit FAILED V-LEAN-134b on what its write does; repair P-PF-1b out, due 12:57). No new item needs a ruling in any of the three records. Load about 15 of 32; no futon2 test JVM. A live click still refuses at layer 1.
 
 **10:49 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 8 and 9. In part: all nine others. This hour: 2 (first unit PASSED as repaired, V-LEAN-139, `959ba01e15`; second unit P-PF-2 out), 4 (the comparison PASSED, V-LEAN-141, `872f588bb0`; retyping P-RT-1 out; joining to write), 3 and 11 (each FAILED on one behaviour with the rest passed; repairs P-L23-45b and P-SK-3b out), 1 (repair in, in verification, V-LEAN-140), 6 (first commit in verification, V-LEAN-142). Ruled: c77 item 88 and c79 item 35, both as the coordinators suggested, no new Lean unit. Load about 15 of 32; no futon2 test JVM. A live click still refuses at layer 1.
+
+**11:50 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 1 (lemma split, V-LEAN-140), 8, 9, 11 (the skim, V-LEAN-145, `f80f00d402`). In part: 2 (second unit P-PF-2 out), 3 (repair passed, V-LEAN-143; whole when two patches land with P-PF-2), 4 (retyping repair in verification, V-LEAN-147; joining unit to write), 5 (outcome rule to write, last and alone), 6 (V-LEAN-146 running; P-LC-2b out), 7 (last unit P-CL-3 out), 10 (last unit P-NB-2 out). Ruled: c77 items 89, 90, 91, all into 5d's joining unit; on 89 the repeated fit request comes off the menu first and an order over the score is the fallback. Load about 14 of 32; no futon2 test JVM. A live click still refuses at layer 1.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
