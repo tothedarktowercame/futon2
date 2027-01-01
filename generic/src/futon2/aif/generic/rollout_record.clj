@@ -576,9 +576,13 @@
 
 (defn ^:no-doc stored-log [logs path]
   {:pre [(map? logs) (vector? path) (seq path)]}
-  (reduce (fn [table i]
-            (when (vector? table) (get table i)))
-          (get logs (first path)) (rest path)))
+  (let [i 1]
+    ^{:decreases (-' (count path) i)}
+    (loop [i i entry (get logs (first path))]
+      (cond
+        (= i (count path)) entry
+        (vector? entry) (recur (inc' i) (get entry (get path i)))
+        :else nil))))
 
 (defn- log-errors [logs entries]
   {:pre [(map? logs) (sequential? entries) (int? (:n logs)) (>= (:n logs) 0)
@@ -1410,7 +1414,8 @@
                                    :missing-fields missing)))))))))))))))
 
 (defn ^:no-doc likelihood-at [step-input state]
-  {:pre [(map? step-input) (integer? state) (<= 0 state) (< state (count (:A step-input)))]}
+  {:pre [(map? step-input) (vector? (:A step-input))
+         (integer? state) (<= 0 state) (< state (count (:A step-input)))]}
   (if (= :soft (:received-kind step-input))
     (get-in step-input [:likelihood state])
     (get-in step-input [:A state (:obs step-input)])))
