@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-22:05 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+23:10 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,15 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**23:10 UTC 2027-01-01, hourly check.** Lean: eight of the eleven are verified whole (item 7,
+learned preferences, passed at `58c9dbb474`); left are 4, 5 and 10, all written and checked or
+landing. Completion excursion: the first-move statements are checked (they close no cell); trust
+in a reviewer as one number is in and being checked (due 01:29); the record of occasions and
+operator help, and the plan-to-work example, went out at 22:57 (due 02:27). Ruled: item 109, the
+frame is asked whether it can promise a whole cost measurement before a choice. Layer 1 Clojure:
+the learned-preferences table is out (P-L1-39, due 01:33). Engine: the belief kernel's repair is
+due 01:20. A live click still refuses at layer 1; nothing is wired.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
