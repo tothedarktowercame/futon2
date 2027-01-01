@@ -2,6 +2,8 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-move-test :as example]
             [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.plan-next-move :as next-move]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]))
@@ -199,3 +201,61 @@
     (is (nil? (:kind bad)))
     (is (nil? (:kind overlap)))
     (is (false? (move/check ex/view ex/fresh [] 1 bad)))))
+
+
+(deftest no-judged-list
+  ;; Construct the no-list case from C50's refusalOnList. The operator
+  ;; takes over the row after the refusal, so the click can return it.
+  (let [listed example/refused-on-list
+        unlisted (update listed :trail #(subvec % 1))
+        operator (assoc-in unlisted [:mission :rows 0 :hole :resolver] {:kind :operator})
+        reasons [["initial" [:no-judged-list :operator]]]
+        result (checked ex/view operator [] 4)]
+    (is (= [["initial" [:no-judged-list]]] (move/reasons unlisted)))
+    (is (= [["initial" []]] (move/reasons listed)))
+    (is (= :returned (:kind result)))
+    (is (= reasons (:reasons result) (move/reasons operator)))
+    (is (= [:stop] (click/actions ex/view operator)))
+    (is (= [["initial" [:no-judged-list :operator [:waiting "other"]]]]
+           (move/reasons (assoc-in operator [:mission :rows 0 :needs] ["other"]))))
+    (doseq [s [listed unlisted operator ex/fresh ex/typed]]
+      (let [before (move/reasons s)
+            returned (-> s (click/append-return before false) (click/append-return before true))]
+        (is (= before (move/reasons returned)))
+        (doseq [row (get-in s [:mission :rows])]
+          (is (= (move/why s row) (move/why returned row))))))))
+
+(deftest list-and-refusal-boundaries
+  ;; trueWhy. parentStatement looks at the leading list's hash,
+  ;; even if that list could no longer supply the row's goals.
+  (let [s example/refused-on-list
+        wrong-hash (assoc-in s [:trail 0 1 :text-hash] "different")
+        wrong-goals (assoc-in s [:trail 0 1 :conditions 0 :fact] :other)
+        unlisted (update s :trail #(subvec % 1))
+        typed (assoc-in unlisted [:mission :rows 0 :hole :typing] {:kind :typed :statement "old"})
+        settled (assoc-in unlisted [:mission :stated] #{true false})
+        empty-coverage (assoc-in unlisted [:trail 1 5] #{})
+        different-text (assoc-in unlisted [:trail 1 1 :observation :evidence :artifact-revision] "old")
+        singleton (click/apply ex/view ex/fitted ex/typing ex/decline)]
+    (is (= [["initial" [:no-judged-list]]] (move/reasons wrong-hash)))
+    (is (not (split/can-ask? ex/view wrong-goals (get-in wrong-goals [:mission :rows 0]))))
+    (is (= [["initial" []]] (move/reasons wrong-goals)))
+    (is (= [] (move/reasons settled)))
+    (doseq [saved [typed settled empty-coverage different-text singleton ex/fresh]]
+      (let [r (get-in saved [:mission :rows 0])]
+        (is (not (click/may-split? ex/view saved r)))
+        (is (not (some #{:no-judged-list} (move/why saved r))))))))
+
+(deftest refusal-on-row-reading
+  ;; A different view does not erase the refusal on the saved row.
+  (let [view (assoc ex/view :text-hash "hash-2")
+        pattern (assoc (ex/pattern (:text ex/revised-input))
+                       :square {:if #{} :however #{true} :because #{} :then #{true}}
+                       :cite {true {:start-byte 0 :end-byte 14}})
+        start (click/fresh-for ex/revised-input #{true false})
+        fitted (click/apply view start ex/fitting [:fit [[pattern "One fact" click/fit-yes]]])
+        saved (click/apply view fitted ex/typing [:typing pattern "One fact" "receipt" :inadequate #{false} ""])
+        r (get-in saved [:mission :rows 0])]
+    (is (click/may-split? view saved r))
+    (is (not (click/may-split? ex/view saved r)))
+    (is (= [:no-judged-list] (move/why saved r)))))

@@ -275,6 +275,8 @@
 
 (defn- reason-text [cause]
   (case cause
+    :no-judged-list (str "a pattern was refused for leaving something out, and a split needs a "
+                         "current judged list of conditions, which there is not")
     :operator "you must act"
     :not-better "trying again scores worse than stopping"
     :nothing-to-ask "there is nothing to ask"
