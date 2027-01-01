@@ -496,3 +496,73 @@
                                  :cite (update-vals passages :span)}
                            :source (update-vals passages :source))
              :exchange exchange}))))))
+
+(defn- first-fit-subject [{:keys [draft exchange]}]
+  (assoc (select-keys (:request exchange) [:mission-id :benefits :titles :reading :row-id :typing])
+         :draft-job-id (:job-id exchange) :draft draft))
+
+(defn- first-fit-question [{:keys [mission-id to draft] :as request} pattern passages]
+  (let [square (get-in draft [:fit :square])]
+    (str (seats/context request)
+         "Read only. Change nothing except one new note of your own under "
+         "/home/joe/storage/" to "/ explaining your judgment. A no is as good an answer as a yes.\n\n"
+         "Pattern " (:id pattern) "\n"
+         "IF: " (:if pattern) "\nHOWEVER: " (:however pattern)
+         "\nBECAUSE: " (:because pattern) "\nTHEN: " (:then pattern)
+         "\n\nThe drafter's facts for this hole:\n"
+         "IF: " (pr-str (:if square)) "\nHOWEVER: " (pr-str (:however square))
+         "\nBECAUSE: " (pr-str (:because square)) "\n\n"
+         "Cited passages:\n" (str/join "\n" passages) "\n\n"
+         (seats/wanted-text mission-id (sort-by pr-str (:then square)))
+         "THEN is taken here to give the whole numbered list.\n"
+         "Does the pattern fit? Do the cited passages say these facts, and are the "
+         "facts what the pattern's IF, HOWEVER and BECAUSE speak of? "
+         "Another question will judge the division into parts.\n\n"
+         seats/collected
+         "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+         ;; Proposal has no place for these words, so they are not saved with the mission.
+         (seats/fit-judgment-fields
+          ":words your reason in one or two sentences, a nonblank string; it is kept with your answer as you write it\n"))))
+
+(defn first-fit-judge-request
+  "Ask an independent judge about the fit in a first draft. LifecycleSplit
+   at dd80d94311 checks each passage on its named source. The draft and job
+   identify the subject but the question shows no parts. No seat is called."
+  [{:keys [draft] :as drafted} saved catalogue seat-id]
+  (let [key (get-in draft [:fit :pattern])
+        pattern (some #(when (= key [(:id %) (:hash %)]) %) (:patterns catalogue))]
+    (cond
+      (nil? draft) {:refusal :no-draft}
+      (not (seats/written? seat-id)) {:refusal :unnamed-seat}
+      (= seat-id (:proposer draft)) {:refusal :same-seat}
+      (nil? pattern) {:refusal :unknown-pattern}
+      :else
+      (let [subject (first-fit-subject drafted)
+            passages (mapv (partial passage-line (:mission-id subject) saved draft)
+                           (get-in draft [:fit :cite]))]
+        (or (some #(when (:refusal %) %) passages)
+            (assoc subject :kind :first-fit-judge :to seat-id
+                   :prompt (first-fit-question (assoc subject :to seat-id) pattern passages)))))))
+
+(defn judged-draft
+  "Join read-first-split and read-fit-judgment for LifecycleSplit.Proposal
+   at dd80d94311. Preserve the verdict and joint answers as given. The
+   checker decides whether they fit. The judge's words stay in the exchange."
+  [{:keys [draft] :as drafted} judgment]
+  (let [judge (:exchange judgment)
+        agent (:agent-id judge)
+        {:keys [joint verdict]} (:report judgment)
+        record (cond-> {}
+                 (:exchange drafted) (assoc :draft (update (:exchange drafted) :request dissoc :patterns))
+                 judge (assoc :judge judge))
+        result {:record record}]
+    (cond
+      (nil? draft) (assoc result :refusal :no-draft)
+      (:refusal judgment) (merge result (select-keys judgment [:refusal :key]))
+      (not= :fit-judgment (:kind judgment)) (assoc result :refusal :no-judgment)
+      (= agent (:proposer draft)) (assoc result :refusal :same-seat)
+      (or (not= :first-fit-judge (get-in judge [:request :kind]))
+          (not= (first-fit-subject drafted) (dissoc (:request judge) :kind :to :prompt)))
+      (assoc result :refusal :wrong-request)
+      :else
+      (assoc result :proposal (assoc draft :fit [(assoc (:fit draft) :judge agent :joint joint) verdict])))))

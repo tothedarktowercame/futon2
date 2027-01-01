@@ -583,14 +583,29 @@
 (defn- read-first [q answer]
   (requests/read-first-split q (draft-job answer)))
 
+(def ^:private first-judgment
+  {:text-sha256 list-hash :verdict :fits
+   :joint {:tension true :ground true :result true}
+   :words "The second fact is missing from the first statement.\nThe pattern accounts for it."
+   :receipt "fit-note.md"})
+
+(defn- judge-first [drafted saved]
+  (requests/first-fit-judge-request drafted saved draft-library "judge"))
+
+(defn- first-vote [question answer]
+  (seats/read-fit-judgment question (job answer)))
+
 (deftest the-list-and-the-refusal-supply-the-first-draft
   (let [ledger (list-ledger)
         saved (:saved ledger)
         row (get-in saved [:mission :rows 0])
         q (ask-first ledger)
-        {:keys [draft exchange]} (read-first q first-answer)
+        {:keys [draft exchange] :as drafted} (read-first q first-answer)
         fit (:fit draft)
-        judged (assoc draft :fit [(assoc fit :judge "judge" :joint (:joint (first first-fit))) :fits])
+        question (judge-first drafted saved)
+        judgment (first-vote question first-judgment)
+        result (requests/judged-draft drafted judgment)
+        judged (:proposal result)
         checks (split/eligibility ledger judged)]
     (is (split/can-ask? list-view saved row))
     (is (= [false true] (:facts q)))
@@ -612,6 +627,15 @@
     (is (= "" (:failures draft)))
     (is (nil? (:review draft)))
     (is (false? (split/proposal? draft)))
+    (is (split/proposal? judged))
+    (is (= [:fits "judge" (:joint first-judgment)]
+           [(second (:fit judged)) (get-in judged [:fit 0 :judge]) (get-in judged [:fit 0 :joint])]))
+    (is (= draft (assoc judged :fit (dissoc (first (:fit judged)) :judge :joint))))
+    (is (= {:draft (update exchange :request dissoc :patterns) :judge (:exchange judgment)}
+           (:record result)))
+    (is (str/includes? (get-in result [:record :judge :reply]) (pr-str (:words first-judgment))))
+    (is (not (str/includes? (pr-str judged) "The pattern accounts for it.")))
+    (is (not (contains? (get-in result [:record :draft :request]) :patterns)))
     (is (= #{} (:fitted checks)))
     (is (= #{:review :votes :feasibility} (:failed checks)))
     (is (not (str/includes? (:prompt q) "Text 1: the mission file named above. Read it there.\nName required.")))
@@ -698,3 +722,102 @@
     (let [declined {:text-sha256 list-hash :no-split "The work must be checked together."}]
       (is (= (:no-split declined) (:no-split (read-first q declined)))))
     (is (= :wrong-seat (:refusal (requests/read-first-split q (job first-answer)))))))
+
+(deftest the-fit-judge-sees-the-passages-and-the-list
+  (doseq [words ["This omits the second fact." "雪é second"]]
+    (let [ledger (assoc-in (list-ledger) [:saved :trail 2 6] words)
+          drafted (read-first (ask-first ledger) first-answer)
+          q (judge-first drafted (:saved ledger))
+          prompt (:prompt q)]
+      (is (str/starts-with? prompt (seats/context (get-in drafted [:exchange :request]))))
+      (doseq [line ["Pattern split" "IF: There are two facts." "HOWEVER: Both are needed."
+                    "BECAUSE: Each needs its own check." "THEN: Show both facts."
+                    "IF: #{true}\nHOWEVER: #{true}\nBECAUSE: #{true}"
+                    "true — in the judge's words about an earlier statement:\nsecond"
+                    "1. false\n2. true" "THEN is taken here to give the whole numbered list."
+                    "A no is as good an answer as a yes." "Another question will judge the division into parts."
+                    "Do the cited passages say these facts" "it is kept with your answer as you write it"
+                    ":receipt the path of your note, a string"]]
+        (is (str/includes? prompt line) line))
+      (doseq [hidden ["Show true" "Show false" "Together the two facts exhaust Bool"
+                      "Its present statement:" "Name required." "in the mission:"
+                      "it is saved with the mission"]]
+        (is (not (str/includes? prompt hidden)) hidden))
+      (is (not (contains? q :patterns)))
+      (is (not (contains? q :catalogue))))))
+
+(deftest what-the-fit-judge-said-goes-to-the-checker
+  (let [ledger (list-ledger)
+        drafted (read-first (ask-first ledger) first-answer)
+        q (judge-first drafted (:saved ledger))]
+    (doseq [[answer clause] [[(assoc first-judgment :verdict :does-not) :fits]
+                             [(assoc first-judgment :verdict :could-not-say) :fits]
+                             [(assoc-in first-judgment [:joint :tension] false) :tension]
+                             [(assoc-in first-judgment [:joint :ground] false) :ground]
+                             [(assoc-in first-judgment [:joint :result] false) :result]]]
+      (let [result (requests/judged-draft drafted (first-vote q answer))
+            p (:proposal result)
+            checks (split/eligibility ledger p)]
+        (is (= (:verdict answer) (second (:fit p))))
+        (is (= (:joint answer) (get-in p [:fit 0 :joint])))
+        (is (= #{clause} (:fitted checks)))
+        (is (= #{:fitted :review :votes :feasibility} (:failed checks)))
+        (is (= "" (:failures p)))))))
+
+(deftest an-untyped-hole-through-both-judgments
+  (let [ledger (list-ledger)
+        saved (:saved ledger)
+        drafted (read-first (ask-first ledger) first-answer)
+        fit-question (judge-first drafted saved)
+        judgment (first-vote fit-question first-judgment)
+        p (:proposal (requests/judged-draft drafted judgment))
+        review-question (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
+                                                      (:reading fit-question) saved p draft-library "reviewer")
+        reply (assoc (job (assoc report :text-sha256 list-hash)) :agent-id "reviewer")
+        reviewed (:proposal (requests/reviewed-proposal review-question p reply :medium))]
+    (is (str/includes? (:prompt review-question) "in the judge's words about an earlier statement:\nsecond"))
+    (is (= p (unreviewed reviewed)))
+    (is (= #{} (:failed (split/eligibility ledger reviewed))))
+    (is (split/accepts? ledger reviewed))))
+
+(deftest a-fit-question-needs-an-independent-judge-and-readable-sources
+  (let [ledger (list-ledger)
+        saved (:saved ledger)
+        request (ask-first ledger)
+        drafted (read-first request first-answer)
+        declined (read-first request {:text-sha256 list-hash :no-split "No division."})
+        refused (read-first request (assoc first-answer :name " "))]
+    (doseq [[draft patterns seat error]
+            [[declined draft-library "judge" {:refusal :no-draft}]
+             [refused draft-library "judge" {:refusal :no-draft}]
+             [drafted draft-library " " {:refusal :unnamed-seat}]
+             [drafted draft-library "author" {:refusal :same-seat}]
+             [drafted catalogue "judge" {:refusal :unknown-pattern}]
+             [drafted (assoc-in draft-library [:patterns 5 :hash] "old") "judge" {:refusal :unknown-pattern}]
+             [(assoc-in drafted [:draft :source true] [:words 0]) draft-library "judge"
+              {:refusal :source-text :fact true}]
+             [(assoc-in drafted [:draft :fit :cite true :end-byte] 500) draft-library "judge"
+              {:refusal :citation :fact true}]]]
+      (is (= error (requests/first-fit-judge-request draft saved patterns seat))))))
+
+(deftest a-judgment-belongs-to-one-draft-and-keeps-its-exchanges
+  (let [ledger (list-ledger)
+        request (ask-first ledger)
+        drafted (read-first request first-answer)
+        q (judge-first drafted (:saved ledger))
+        judgment (first-vote q first-judgment)
+        other (read-first request (assoc first-answer :name "Another division"))
+        refused (first-vote q (assoc first-judgment :words " "))
+        declined (read-first request {:text-sha256 list-hash :no-split "No division."})]
+    (doseq [[draft vote reason] [[other judgment :wrong-request]
+                                 [(assoc-in drafted [:exchange :job-id] "other-job") judgment :wrong-request]
+                                 [drafted (assoc-in judgment [:exchange :agent-id] "author") :same-seat]
+                                 [drafted refused :blank-words]
+                                 [drafted nil :no-judgment]
+                                 [declined nil :no-draft]]]
+      (let [result (requests/judged-draft draft vote)]
+        (is (= reason (:refusal result)))
+        (is (nil? (:proposal result)))
+        (is (= (update (:exchange draft) :request dissoc :patterns)
+               (get-in result [:record :draft])))
+        (is (= (:exchange vote) (get-in result [:record :judge])))))))
