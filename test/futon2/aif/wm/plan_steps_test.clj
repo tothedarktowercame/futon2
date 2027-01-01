@@ -3,12 +3,15 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as page]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-split-move-test :as split-example]
+            [futon2.aif.wm.lifecycle-split-test :as split-fixture]
             [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.plan-steps :as steps]
-            [futon2.aif.wm.plan-typing-choice-test :as fixture]))
+            [futon2.aif.wm.plan-typing-choice-test :as fixture]
+            [futon2.aif.wm.whole-click :as whole]))
 
 (defn tied []
   ;; SituatedMove.ties, as in plan-move-test/ties-and-write.
@@ -194,3 +197,93 @@
     (is (str/includes? (text no-full :g) "not in the record on the full scale."))
     (is (= [:gamma :selected] (:absent (nth (steps/steps no-choice) 6))))
     (is (str/includes? (text no-choice :choice) "The move chosen is not in the record."))))
+
+;; WholeClickSplitMoves at 6eb3288f90. These are the saved states of the
+;; narrow refusal, waiting division and accepted review. The planner makes
+;; each choice at the full horizon, just as it does in the loopback click.
+(defn- split-decision [saved]
+  (whole/plan saved split-example/written-view [split-fixture/narrow-pattern split-example/q]))
+
+(deftest the-planner-names-the-question-and-the-review
+  (doseq [[saved action words score mass] [[split-example/refused-on-list split-example/ask
+                                          "get a division of the hole “initial” into parts" "38.3179" "0.7303"]
+                                         [split-example/drafted split-example/review
+                                          "judge the division “two facts” of the hole “initial”" "38.3403" "0.7258"]]]
+    (let [result (split-decision saved)
+          decision (:decision result)
+          parts (steps/steps result)
+          policies (text result :policies)
+          choice (text result :choice)
+          scores (text result :g)]
+      (is (= action (:action result)))
+      (is (= [[:gamma]] (keep :absent parts)))
+      (is (not (str/includes? (page/page parts) "not in the record")))
+      (is (= (page/page parts) (page/page (steps/steps (select-keys result [:decision :action])))))
+      (is (str/includes? (text result :belief) "“initial” has no accepted statement. An earlier statement was refused."))
+      (is (= (:menu decision) (get-in parts [4 :values :menu])))
+      (is (= (:proposal-adequacy decision) (get-in parts [4 :values :proposal-adequacy])))
+      (is (str/includes? policies (str "The planner also considered this move: " words ".")))
+      (is (str/includes? policies "Before review, the chance that a proposed division is adequate is 0.5000. This is a provisional setting."))
+      (is (str/includes? policies "For “initial” the listed facts are “false”, “true”."))
+      (is (str/includes? policies (str "Plan 2. " words ", then hand over.")))
+      (is (str/includes? scores (str "Plan 2. " words ", then hand over. Risk ")))
+      (is (str/includes? scores (str score " on the full scale.")))
+      (is (str/includes? choice (str "Weight " mass " to " words ".")))
+      (is (str/includes? choice (str "The planner chose to " words ".")))
+      (is (str/includes? (text result :preference) "Each shows 2 wanted facts."))
+      (is (not (str/includes? (text result :preference) "different numbers of wanted facts"))))))
+
+(deftest a-question-and-an-ordinary-request-can-tie
+  ;; A second fresh hole wants the same facts. The planner can add only
+  ;; one of these pieces. No change to a decision or its scores is needed.
+  (let [saved split-example/refused-on-list
+        other (assoc-in (get-in saved [:mission :rows 0]) [:hole :id] "other")
+        two (-> saved (update-in [:mission :rows] conj other)
+                (assoc-in [:mission :want-of "other"] #{true false}))
+        result (split-decision two)]
+    (is (= [[:fit-row "other"] split-example/ask] (:plan-ties result)))
+    (is (= [:fit-row "other"] (:action result)))
+    (is (str/includes? (text result :choice)
+                       "Tied: ask for a pattern that fits “other”; get a division of the hole “initial” into parts. The first in listed order wins."))
+    (is (str/ends-with? (text result :choice) "The planner chose to ask for a pattern that fits “other”."))))
+
+(deftest a-review-leaves-the-two-parts-open
+  (let [result (split-decision split-example/accepted)
+        parts (steps/steps result)
+        start (text result :belief)]
+    (is (= [:attempt-fill "A"] (:action result)))
+    (is (= [[:gamma]] (keep :absent parts)))
+    (is (not (str/includes? (page/page parts) "not in the record")))
+    (is (str/starts-with? start "The mission has 2 open holes."))
+    (is (str/includes? start "“A” has a statement. Saved chance that its work succeeds: 0.9643."))
+    (is (str/includes? start "“B” has a statement. Saved chance that its work succeeds: 0.9474."))
+    (is (not (str/includes? start "“initial”")))
+    (is (str/includes? (text result :choice) "The next layer chose to do the work for “A”."))
+    (is (not (str/includes? (text result :policies) "proposed division")))
+    (is (str/includes? (text result :preference) "It shows 2 wanted facts."))))
+
+(deftest split-pieces-already-added-and-missing-values
+  (doseq [[state words] [[split-example/refused-on-list "get a division of the hole “initial” into parts"]
+                         [split-example/drafted "judge the division “two facts” of the hole “initial”"]]]
+    (let [result (split-decision state)
+          ;; The initial reading never has a last piece. Exercise the
+          ;; display of a named partial plan separately from the choice.
+          partial {:squares #{1} :joinings #{} :phase :building :last 1}
+          changed (assoc-in result [:decision :plan :state-names 0 :partial] partial)]
+      (is (str/includes? (text changed :belief) (str "Pieces added: " words ". Last added: " words ".")))
+      (is (not (str/includes? (text changed :belief) "The last statement is")))))
+  (let [result (split-decision split-example/drafted)
+        missing (-> result
+                    (update-in [:decision :plan :entries 1 :proposal] dissoc :name)
+                    (update-in [:decision :proposal-adequacy] dissoc :value))]
+    (is (= [:proposal-adequacy :division-name] (:absent (nth (steps/steps missing) 4))))
+    (is (str/includes? (text missing :policies) "judge the division “not in the record”"))
+    (is (str/includes? (text missing :policies) "adequate is not in the record."))))
+
+(deftest ordinary-pages-match-main-byte-for-byte
+  ;; UTF-8 bytes from main d3ff00c88, before adding the split display.
+  (doseq [[result digest] [[(fresh) "65cfdc78573c1862ebe1ee9198beda620316a0d6b0f1116445d9785e81f46cd8"]
+                           [(tied) "d33d4434b555a0416720a3607c2123e2398efa2a6939eb4fe7a32d55e64fd008"]]]
+    (let [text (page/page (steps/steps result))]
+      (is (not (str/includes? text "proposed division")))
+      (is (= digest (host/sha256 (.getBytes ^String text "UTF-8")))))))
