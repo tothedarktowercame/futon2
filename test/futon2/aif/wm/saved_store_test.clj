@@ -6,6 +6,8 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-move :as split-move]
+            [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-split-test :as fixture]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.whole-click :as whole]
@@ -850,3 +852,20 @@
         (is (= {:mission-id "a" :refusal :proposals :entry 1} (encode "a" state)))
         (is (= {:file "a.edn" :refusal :proposals :entry 1}
                (store/decode "a.edn" (envelope state))))))))
+
+(deftest each-move-of-a-split-is-saved-and-goes-on-from-disk
+  ;; LifecycleSplit.Example.Refusal, 6eb3288f90: batch, pendingDraft,
+  ;; validAnswer and installed, each step taken from the state on disk.
+  (with-directory
+    (fn [dir]
+      (let [disk #(get-in (store/read-store dir) [:saved "a"])
+            save! (fn [saved]
+                    (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
+                    (is (= saved (disk))))]
+        (save! moves/sent)
+        (save! (split-move/apply moves/written-view (disk) moves/ask moves/proposals))
+        (is (= moves/drafted (disk)))
+        (is (= [moves/offered-draft] (split/pending moves/written-view (disk) "initial")))
+        (save! (split-move/apply moves/written-view (disk) moves/review [:review moves/answer]))
+        (is (= moves/accepted (disk)))
+        (is (split/reviewed-name? (disk) "initial" "two facts"))))))
