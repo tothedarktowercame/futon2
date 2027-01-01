@@ -12,11 +12,13 @@
    even when every part is already built. A passing fill runs restoration.
    Every part must pass its feasibility reading, even if a mixed product
    rises. A part inherits its parent's needs and may also name earlier
-   siblings. The records
+   siblings. Every existing need must name a row. A current judged list
+   can supply the typed parent of an untyped initial row. The records
    cannot prove who judged them or what the judge saw. Work keeps the
    parts. The nested reading is a view only. Never save it or give it
    to the click. An open parent in the view is not an action."
   (:require [clojure.set :as set]
+            [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-first-fit :as fit]))
@@ -207,6 +209,60 @@
 (defn- goal [saved id]
   (get-in saved [:mission :want-of id] #{}))
 
+(defn parent-statement
+  "LifecycleSplit.parentStatement. Only the leading list can supply the
+   initial row's statement, on the reading that row still carries."
+  [saved row]
+  (let [[tag judged] (first (:trail saved))]
+    (when (and (= :conditions tag) (= "initial" (row-id row))
+               (= (:text-hash judged) (get-in row [:hole :place :reading :content-sha256])))
+      judged)))
+
+(defn parent-quote
+  "LifecycleSplit.parentQuote. Match a place among all the quotations."
+  [saved row place]
+  (first (filter #(= place (:place %)) (:conditions (parent-statement saved row)))))
+
+(defn from-list
+  "LifecycleSplit.fromList. Keep every quotation in order, including ticks.
+   The parent's belief is the row's own fill prior."
+  [row judged]
+  (let [words (str/join "\n" (map :words (:conditions judged)))]
+    (-> row
+        (assoc-in [:hole :typing] {:kind :typed :statement words})
+        (assoc :belief (or (:belief row) (:adequacy step/provisional))))))
+
+(defn- current-list [saved row hash]
+  (when-let [judged (parent-statement saved row)]
+    (when (and (nil? (click/list-issue judged hash))
+               (= (click/goals judged) (goal saved (row-id row))))
+      judged)))
+
+(defn parent-on?
+  "LifecycleSplit.parentOn. Match the row itself or the exact typed
+   statement supplied by a usable list for this untyped row."
+  [saved row parent]
+  (or (= row parent)
+      (and (= :untyped (get-in row [:hole :typing :kind]))
+           (when-let [judged (current-list saved row (get-in row [:hole :place :reading :content-sha256]))]
+             (= parent (from-list row judged))))))
+
+(defn names-present?
+  "LifecycleSplit.namesPresent. Check all needs before rerouting, including
+   those of set-aside rows."
+  [saved]
+  (let [rows (get-in saved [:mission :rows])
+        ids (set (map row-id rows))]
+    (every? ids (mapcat :needs rows))))
+
+(defn can-ask?
+  "LifecycleSplit.canAsk. A narrow refusal must also have a workable
+   row and a current judged list. The click does not offer a split here."
+  [view saved row]
+  (and (click/may-split? view saved row)
+       (step/can-work? (get-in saved [:mission :rows]) row)
+       (some? (current-list saved row (:text-hash view)))))
+
 (defn- part-failures
   "Valid.parts. Compare whole goals, including those of set-aside rows."
   [reserved current ancestors operator? {:keys [id statement share goal resolver]}]
@@ -343,7 +399,9 @@
           checks (approval-failures p)
           approval (:approval checks)
           failed (cond-> approval
-                   (not (and (= :in-scope (:scope parent)) (some #{parent} rows))) (conj :available)
+                   (not (some #(and (= :in-scope (:scope %)) (parent-on? saved % parent)) rows))
+                   (conj :available)
+                   (not (names-present? saved)) (conj :names-present)
                    (not= :typed (get-in parent [:hole :typing :kind])) (conj :typed)
                    (not= (:belief parent) (before p)) (conj :prior)
                    (not= (mapv :share parts) (shares (before p) (count parts))) (conj :allocation)
