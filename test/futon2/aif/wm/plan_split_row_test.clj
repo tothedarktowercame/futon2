@@ -241,3 +241,23 @@
     (doseq [entry [other {:kind :request :row-id "initial"}]]
       (is (= 9/100 (plan/chance-of after-refusal entry)))
       (is (= 1/4 (plan/chance-of revised entry))))))
+
+
+(deftest replaces-only-its-own-row
+  ;; remaining and replaces. A second typed row still contributes
+  ;; its own independent attempt at rate 1/2.
+  (let [typed (assoc-in start-save [:mission :rows 0 :hole :typing] {:kind :typed :statement "Both"})
+        other (assoc-in (get-in typed [:mission :rows 0]) [:hole :id] "other")
+        saved (-> typed (update-in [:mission :rows] conj other)
+                  (assoc-in [:mission :want-of "other"] #{:other}))
+        law (split/forecast view saved named)
+        predict (split/prediction view saved [named])
+        expected (into {} (mapcat (fn [[facts p]]
+                                    [[facts (/ p 2)] [(conj facts :other) (/ p 2)]]) law))]
+    (is (= #{"initial" "other"} (plan/attempts view saved)))
+    (is (= expected (predict (build 0) #{})))
+    (is (= {#{} 1/4 #{true false} 1/4 #{:other} 1/4 #{true false :other} 1/4}
+           (predict handed #{})))
+    (is (split/ready-entry? saved "initial"))
+    (is (split/ready-entry? saved named))
+    (is (not (split/ready-entry? saved (proposal 0 0))))))

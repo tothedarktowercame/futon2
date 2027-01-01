@@ -1,18 +1,41 @@
 (ns futon2.aif.wm.plan-next-move
-  "SituatedNextMove at d1795c17c3. Plan afresh at the supplied horizon.
+  "SituatedNextMove at 6eb3288f90. Plan afresh at the supplied horizon.
    The click menu accounts for needs before offering an attempt."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.plan-split-row :as split-plan]
             [futon2.aif.wm.plan-typing-choice :as plan]))
+
+(defn extra
+  "SituatedNextMove.extra. Row order, then waiting drafts in trail order.
+   An outstanding write takes precedence over either kind of split move."
+  [view saved]
+  (into []
+        (mapcat (fn [row]
+                  (let [id (get-in row [:hole :id])]
+                    (cond
+                      (split/ask-now? view saved row) [id]
+                      (and (split/can-ask? view saved row)
+                           (not (click/needs-write? id (:text-hash view) (:trail saved))))
+                      (split/pending view saved id)))))
+        (get-in saved [:mission :rows])))
+
+(defn split-action [candidate]
+  (if (string? candidate)
+    [:ask-split candidate]
+    [:split-by (split-plan/row-id candidate) (:name candidate)]))
 
 (defn- translate [entries [move index]]
   (if (= :hand-over move)
     :hand-over
-    (let [{:keys [kind row pattern]} (entries index)]
+    (let [{:keys [kind row pattern proposal]} (entries index)]
       (case kind
         :fit [:type-hole row pattern]
-        :request [:fit-row row]))))
+        :request [:fit-row row]
+        :question (split-action row)
+        :split (split-action proposal)))))
 
 (defn- leaders [trial]
   (let [selected (:selected trial)]
@@ -53,11 +76,18 @@
   (let [result {:saved saved :horizon horizon}]
     (if (click/delivered saved)
       (assoc result :selected :done)
-      (let [{:keys [menu plan]} (plan/choose-with-menu view saved horizon)]
+      (let [candidates (extra view saved)
+            {:keys [menu plan]} (if (seq candidates)
+                                 (split-plan/choose-with-menu view saved candidates horizon)
+                                 (plan/choose-with-menu view saved horizon))]
         (if (or (:refusal plan) (:error plan))
           (assoc result :plan plan :refusal [:plan (or (:refusal plan) (:error plan))])
-          (let [choice (winners plan menu)
-                result (assoc result :plan choice :menu menu)
+          (let [offered (into menu (map split-action) candidates)
+                choice (winners plan offered)
+                result (cond-> (assoc result :plan choice :menu offered)
+                         (seq candidates) (assoc :proposal-adequacy
+                                                 {:value (:proposal-adequacy step/provisional)
+                                                  :provisional? true}))
                 move (first (:tied choice))]
             (cond
               (= :hand-over move) (hand-over result menu)
