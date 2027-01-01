@@ -462,7 +462,7 @@
             lines (pattern-lines page)
             latest (get-in input [:clicks 1 :moves 0 :record :after])]
         (is (= [latest] @calls))
-        (is (= [:fitted :typing :not-done] (mapv first (:trail latest))))
+        (is (= [:fitted :typing :length-reached :not-done] (mapv first (:trail latest))))
         (is (= page (brief/page (brief/read-clicks [two one]))))
         (is (= lines (pattern-lines (verdict-page [two]))))
         (is (= "What came of the patterns used" (first lines)))

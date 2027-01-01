@@ -933,6 +933,57 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 
 - An empty set means compared and nothing left out. `nil` in the Lean means not compared; the code never writes it.
 
+### A failed fill with an argument, a second verdict and a diagnosis, at mathlib4 `164c727567` (V-LEAN-124; C64)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleClick.FillReview`:200, `validReview`:2527 | `lifecycle_click/valid-review?` 1183 | `fill-review-carrier` lifecycle_click_test:517<br>`invalid-fill-reviews` lifecycle_click_test:538, fifteen reviews refused whole |
+| `LifecycleClick.finalVerdict`:2524 | `lifecycle_click/final-verdict` 1177 | `fill-review-carrier` lifecycle_click_test:517<br>`review-without-second-verdict` lifecycle_click_test:570 |
+| `LifecycleClick.FillAudit`:204, `auditOf`:2541 | `lifecycle_click/audit-of` 1200 | `fill-review-carrier` lifecycle_click_test:517<br>`diagnosis-examples` whole_click_test:2228 |
+| `LifecycleClick.typingBelief`:454, a fault in the statement | `lifecycle_click/typing-belief` 708 | `diagnosis-examples` whole_click_test:2228<br>`after-diagnosis` whole_click_test:2256<br>`only-a-statement-fault-opens-a-split` whole_click_test:2303 |
+
+- The seat half (asking for the argument, the second verdict and the diagnosis) is claude-79's and not built: today every review in a test is supplied by a script.
+
+### A split may add one lemma, at mathlib4 `717bc2ca81` (V-LEAN-140; C67)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleClick.spareNames`:2085 | `lifecycle_split/spare-names` 323 | `lemma-names` lifecycle_split_test:1629 |
+| `LifecycleClick.rowFacts`:2090, `reservedNames`:2093, `newNames`:2097 | `lifecycle_split/row-facts` 342, `reserved-names` 360, `new-names` 366 | `lemma-names` lifecycle_split_test:1629 |
+| `LifecycleClick.inheritedNames`:2104, `namesOK`:2107 | `lifecycle_split/inherited-names?` 371, `names-ok?` 389 | `inherited-name-at-live-limit` lifecycle_split_test:1672<br>`inference-exception` lifecycle_split_test:1684<br>`name-limit-reasons` lifecycle_split_move_test:324 |
+| `LifecycleClick.fromList`:2030, `singleMiss`:2052, `listedAsk`:2065 | `lifecycle_split/from-list` 252, `single-miss?` 300, `listed-ask?` 307 | `single-list-and-empty-list` lifecycle_click_test:1396<br>`single-miss` lifecycle_split_test:1711 |
+| `LifecycleClick.workerReady`:1030 | `lifecycle_click/worker-ready?` 875 | `whole-click-lemma` whole_click_test:2508, checks it without naming it |
+
+- **Known difference, until C69B:** the plan counts a last part's success without its lemma. In the quoted example the code chooses review where the Lean chooses two more fits.
+
+### Hand-over knows that one row needs another, `SituatedHandOver.lean` at mathlib4 `1a8cc3822e` (V-LEAN-122, 137, 143; C69A)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `mark`:141, `written`:146, `result`:151 | `plan_typing_choice/mark` 355, `written` 370, `result` 384 | `overlapping-needs` plan_typing_choice_test:1337<br>`release-and-free` plan_typing_choice_test:1357<br>`future-typing-releases-work` plan_typing_choice_test:1386 |
+| `free`:156 | `plan_typing_choice/free?` 342 | `release-and-free` plan_typing_choice_test:1357<br>`free-forecast-controls` plan_typing_choice_test:1419 |
+| `endpoint`:303, `massBy`:103, `predict`:312 | `plan_typing_choice/endpoint` 392, `mass-by` 448, `predict` 482 | `overlapping-needs` plan_typing_choice_test:1337<br>`released-outcome-and-replay` plan_typing_choice_test:1405 |
+
+- **Live:** none of 221 open missions has an unmet need at a fresh start, so they go through the old path. The new path has run on prepared missions only.
+- **Limit:** needs inside a split are ignored in the forecast until C69B.
+
+### What steps cost, `LifecycleCostTable.lean`, `LifecycleCostLearning.lean` and `LifecycleClick.lean` at mathlib4 `10cdf1a1fb` (V-LEAN-142, 146, 148, 149; C70A)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `Counts`:34, `seed`:41, `Table`:118, `initial`:124 | `lifecycle_cost/initial-costs` 106 | `starting-columns` lifecycle_cost_test:22 |
+| `seedTotal`:49, `startLaw`:69, `otherColumn`:90 (theorems); `one`:113, `many`:119 in `LifecycleCostLearning` | `lifecycle_cost/cost-forecast` 117 | `starting-columns` lifecycle_cost_test:22 |
+| `column`:12 in `LifecycleCostLearning`; `usedForChoice`:432 | `lifecycle_cost/cost-kind` 14, `used-for-choice?` 22 | `column-and-reading` lifecycle_cost_test:41 |
+| `Measurement`:100, `Receipt`:108, `Receipt.level`:113 | `lifecycle_cost/receipt-error` 49, `receipt-level` 58 | `column-and-reading` lifecycle_cost_test:41<br>`malformed-costs` lifecycle_cost_test:68 |
+| `add`:77, `update`:126, `carry`:177; `updateNames`:150, `firstReceipt`:163, `betweenClicks`:228 (theorems) | `lifecycle_cost/update-costs` 142, `carry-costs` 149 | `column-and-reading` lifecycle_cost_test:41 |
+| `LifecycleClick.liveWins`:973, `beats`:978; `score`:261, `wins`:268 | `lifecycle_click/wins` 611, `beats` 638 | `learned-scores` lifecycle_cost_test:106<br>`learned-retry` lifecycle_cost_test:136 |
+| `LifecycleClick.holeScore`:1612 | `lifecycle_click/trial-on` 602 | `learned-scores` lifecycle_cost_test:106 |
+| `LifecycleClick.startWin`:982, `liveHalf`:985; `SituatedNextMove.startingScore`:332 (theorems) | the same functions | `learned-scores` lifecycle_cost_test:106<br>`fresh-and-failed-scores` hole_steps_test |
+| `SituatedSplitRow.fillChance`:43, its counts | `plan_split_row/fill-chance` 20 | `split-uses-current` lifecycle_cost_test:173 |
+
+- **Nothing gives the table a reading yet.** The receipts of a click, and the saved counts, are C70's second half. Until then every choice is the one made without a table.
+- At the starting counts every hole score is log 2 / 42 higher than the fixed one, for every action alike. This replaces the G values of the hole trial given in the older rows of this page.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
@@ -1718,6 +1769,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `WholeClick.plan`, `step`, `extend`, `drive`, `SituatedMove.decideMove`, one mission worked to an ending by the plan (70c5987089, V-LEAN-100); `WholeClick.plannedLength`, 4 | `click-entry/click!` takes each move from `whole-click/plan` over the full length, whatever the run's own limit, applies it with `step`, extends the patterns from the state before the move, checks decision and step again, then saves. At an ending it replays the run with `whole-click/check-trace` (`run-check.edn`). It does not call `drive`, because seats are asked and states saved between moves. The check cannot tell who gave a verdict | `click-entry-test/accepted-and-resumed-from-disk`, `the-run-limit-does-not-change-the-plan`, `the-supply-is-extended-from-the-pre-move-state`, `a-different-replayed-step-is-refused-before-saving`, `a-written-and-fitted-pattern-is-typed-from-disk` |
 | `LifecycleClick.refusedTyping` | `click-entry/click!` | `click-entry-test/rejected-fit-is-named-next-time`: one rejected entry, the row still untyped |
 | `WholeClick.Ending` (four), `WholeClick.bounded`, `WholeClick.closeStore` (70c5987089, V-LEAN-100), with `LifecycleClick.EntryOn.returned` at 82cecabe99 (V-LEAN-107) | `click-entry/click!`: `:delivered`, `:missing-pattern` with row and key, `:returned` with the causes of each open hole, `:length-reached`; every other ending is outside the Lean and says so or names the refusal. A return is saved by `whole-click/close-store` only after the run check holds, also when no move was made. Every return adds an entry, which says whether this click held an attempt's result | `click-entry-test/failed-fill-stops-with-moves-left`, `a-missing-full-pattern-ends-before-any-question` (absent, or with another THEN under the right name), `return-without-a-move-creates-the-first-file`, `a-click-without-a-move-says-so-and-is-saved-each-time`, `each-zero-move-return-is-published-with-the-refreshed-state`, `a-failed-run-check-never-saves-a-return`, `a-refused-return-write-keeps-the-checked-prefix` |
+| `WholeClick.closeStore`, `TraceOn.lengthEntry`, `previousBare`, `LifecycleClick.oneLengthGrace` for a click that reaches its length (944b9ed128, V-LEAN-115) | `click-entry/save-ending!` appends the entry after a valid run check; `saved-store/length-ending?` checks its form and its last flag against the trail before it; `click-ending/length-ending-text` says from the entry whether it counts | `checked-last-move-saves-length-without-changing-the-plan` (`LastMove.firstRun`), `an-empty-length-counts-and-no-mission-is-chosen-next` (`emptyWrites`, 2/11), `the-written-pattern-gives-one-free-ending` (`oneInARow`), `length-endings-check-shape-and-the-previous-flag` | built | the store cannot check whether a statement was typed, a result held or work left: only the run shows that |
 | `WholeClick.Ending`, in words | `click-ending/page`, written as `ending.txt` beside `ending.edn`: the mission, each move's result from the trail entry it appended, the ending with each open hole's causes, ties in listed order and the location of judged or retained work; it scores and decides nothing. By claude-67's rulings of 21:24 and 21:25 UTC it says when a mission began without a list of conditions, and when a pattern was written and no work attempted | `click-entry-test/a-click-without-a-move-says-so`, `the-ending-page-tells-each-result-apart`, `a-return-page-names-each-open-hole-and-cause`, `a-fresh-mission-without-a-list-says-so-once`, `a-result-that-was-not-saved-is-not-called-saved`, `page-names-unmerged-work-and-its-closed-files`, `page-distinguishes-no-branch-from-unknown` |
 | `LifecycleClick.EntryOn`, `Cause`, `delivered`, `WholeClick.Ending` (82cecabe99, V-LEAN-107), counted over several clicks | `click-briefing/page`: one page for Joe from the click directories a caller names, each click counted by its own saved changes; outside the Lean, and it scores nothing. `click-run` calls it; it has no place for a verdict yet | `click-briefing-test/only-new-fills`: the overlapping fills A9 and A1 over two clicks; `counts-and-judgments`; `missing-write-is-not-a-save`; `decisions-still-standing`; `a-tie-between-missions-is-named` |
 | `BriefingAnswer.write`, `read`, `Review.replace`; `absent`, `unknown`, `replaced`, `unchanged` (20dd32b07b, V-LEAN-117) | `click-review/write!` keeps the operator's verdict and words as `review.edn` beside the click it is about, `read-review` reads it back, and `click-briefing/page` shows it or says there is none. Known clicks are the click directories whose decision chose a mission. **Nothing calls `write!`**: the command is Joe's to choose, and `closed-set-test/no-review-writers` refuses a caller in the closed set. The other places of `EnactmentHabit.Record` are not written (claude-67, item 32). No choice reads it, as the Lean says | `click-review-test/two-clicks`, `same-mission`, `unknown-click`, `absent-answer`, `unchanged` (the Lean's examples and theorems; layer 1's choice equal before and after), `mismatched-or-unreadable`; `click-briefing-test/verdicts-belong-to-clicks` |

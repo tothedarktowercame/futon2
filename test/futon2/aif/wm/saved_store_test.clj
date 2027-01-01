@@ -66,7 +66,7 @@
                 (is (= memory disk))
                 (is (= (:record expected) (:record actual)))
                 (is (= (:store expected) (:store actual)))
-                (is (= {:status :written :file "a.edn"} (store/write! dir disk (work (:last trace) (:patterns trace)))))
+                (is (= {:status :written :file "a.edn"} (store/write! dir disk (work (get-in actual [:store "a"]) (:patterns trace)))))
                 (is (= original (bytes-of path)))
                 (let [read-back (select-keys (store/read-store dir) [:saved :patterns])
                       next-memory {:saved (:store expected)
@@ -460,7 +460,7 @@
           (is (= (:store expected) (:store actual)))
           (is (= :typed (get-in after [:mission :rows 0 :hole :typing :kind])))
           (is (= (:judge pattern) (get-in after [:trail 0 1 :judge])))
-          (is (= "third-seat" (get-in after [:trail 1 1 :observation :evidence :judge])))
+          (is (= "third-seat" (get-in after [:trail 2 1 :observation :evidence :judge])))
           (is (= {:status :written :file "a.edn"} (store/write! dir disk (work after [pattern]))))
           (is (= (:store expected) (:saved (store/read-store dir)))))))))
 
@@ -1177,3 +1177,31 @@ The first reading stands."))
         (is (= {:mission-id "a" :refusal :fill-review :entry 2} (encode "a" state)))
         (is (= {:file "a.edn" :refusal :fill-review :entry 2}
                (store/decode "a.edn" (envelope state))))))))
+
+
+(deftest length-endings-check-shape-and-the-previous-flag
+  (with-directory
+    (fn [dir]
+      (let [left [[:written "initial" "hash" ["p" "v"]]
+                  [:fitted "initial" "hash" ["p" "v"]]
+                  [:draft "initial" "hash" "division"]]
+            first-end [:length-reached 0 false false left false]
+            second-end [:length-reached 4 false false (into left left) true]
+            valid (assoc example/fresh :trail [first-end second-end])]
+        (is (= :written (:status (store/write! dir {} (work valid)))))
+        (is (= {"a" valid} (:saved (store/read-store dir))))
+        (doseq [[prefix entry]
+                [[[] (pop first-end)] [[] (conj first-end nil)]
+                 [[] (assoc first-end 1 -1)] [[] (assoc first-end 1 1/2)] [[] (assoc first-end 1 0.0)]
+                 [[] (assoc first-end 2 "true")] [[] (assoc first-end 3 nil)] [[] (assoc first-end 5 0)]
+                 [[] (assoc-in first-end [4 0 0] :unknown)]
+                 [[] (assoc-in first-end [4 1 3 1] " ")]
+                 [[] (assoc-in first-end [4 2 3] "")]
+                 [[] (assoc-in first-end [4 1 3] '("p" "v"))]
+                 [[] (assoc first-end 4 (apply list left))]
+                 [[] (assoc first-end 5 true)] [[first-end] (assoc second-end 5 false)]]]
+          (let [position (count prefix)
+                bad (assoc example/fresh :trail (conj prefix entry))]
+            (is (= {:mission-id "a" :refusal :length-ending :entry position} (encode "a" bad)))
+            (is (= {:file "a.edn" :refusal :length-ending :entry position}
+                   (store/decode "a.edn" (envelope bad))))))))))

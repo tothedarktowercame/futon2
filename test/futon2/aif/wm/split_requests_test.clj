@@ -1168,13 +1168,13 @@
       (@#'worker/lemma-reply saved view action))))
 
 (deftest whole-click-lemma-through-the-readers
-  ;; As in whole-click-test/whole-click-lemma, resume with the operator's
-  ;; answer to the bare entry. The length entry itself waits for C60.
+  ;; WholeClickLemma.savedFirstWork and nextReady. A yes answers the
+  ;; saved length ending and puts back the belief for the next click.
   (let [input (lemma-input)
         first-run (whole/click input lemma-replies)
         asked (get-in first-run [:store "a"])
         draft (get-in asked [:trail 3 3 0])
-        restored (click/answer asked 3 "The missing input is ready." "answer" true)
+        restored (click/answer asked 4 "The missing input is ready." "answer" true)
         later (assoc input :saved {"a" restored}
                      :patterns {"a" (get-in first-run [:record :trace :patterns])})
         next-run (whole/click later lemma-replies)

@@ -437,7 +437,7 @@
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
-  (remove #(#{:conditions :returned :operator-answer} (first %)) (:trail before)))
+  (remove #(#{:conditions :returned :operator-answer :length-reached} (first %)) (:trail before)))
 
 ;; Display only. The saved list keeps the file's words with their markers.
 (defn- one-line [words]
@@ -537,6 +537,31 @@
     (str "The judge reviewed the division " (pr-str (nth action 2 nil))
          ", but its tokens could not be counted. The review was not saved with the mission.")))
 
+(defn- left-item-text [item]
+  (let [row (pr-str (get item 1))
+        name (get item 3)]
+    (case (first item)
+      :written (str "The pattern " (pr-str (first name)) " was written for the hole " row " and has not been tried.")
+      :fitted (str "The fit of " (pr-str (first name)) " for the hole " row " was judged and the hole has not yet been typed with it.")
+      :draft (str "The division " (pr-str name) " of the hole " row " has not been reviewed.")
+      "")))
+
+(defn length-ending-text
+  "Tell the saved length entry. An older ending has no entry."
+  [ending]
+  (let [entry (:length-entry ending)
+        left (get entry 4)
+        previous (get entry 5)]
+    (cond
+      (not (contains? ending :length-entry)) nil
+      (nil? entry) "\nThis ending was not saved."
+      (or (get entry 2) (get entry 3)) "\nThis ending does not count as a failure of the mission."
+      (and (seq left) (not previous))
+      (str "\nThis ending does not count as a failure this once. The one free ending is a provisional rule.\n"
+           (str/join "\n" (mapv left-item-text left)))
+      :else (str "\nThis ending counts as one failed click of this mission."
+                 (when (and previous (seq left)) " The one free ending was already used.")))))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -549,7 +574,8 @@
       :returned (return-text (:reasons ending) (:current-hash ending))
       :length-reached (str "The click reached its planned length of " (counted length "move")
                            ". Its next choice would have been: " (action-text action) "."
-                           (unattempted-text (:recorded-moves ending)))
+                           (unattempted-text (:recorded-moves ending))
+                           (length-ending-text ending))
       :no-mission "Layer 1 chose no mission. No move was made."
       :unknown-cost (or (split-ending ending)
                         (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
@@ -568,6 +594,7 @@
                                       (pr-str refusal)) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside
+                    (length-ending-text ending)
                     (when (and (= :returned (:ended ending)) (:reasons ending))
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
