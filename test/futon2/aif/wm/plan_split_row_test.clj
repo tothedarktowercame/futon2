@@ -192,6 +192,15 @@
     (is (< (Math/abs (- expected gap)) 1e-9))
     (is (< (Math/abs (- gap 1.200308)) 0.0000005))))
 
+(deftest proposal-metadata
+  (let [other-plan (assoc named :name "Draft" :blueprints ["One" "Two"] :failures "A concern.")
+        a (split/choose view start-save [named] 3)
+        b (split/choose view start-save [other-plan] 3)]
+    (is (= :valid (get-in a [:certificate :run]) (get-in b [:certificate :run])))
+    (is (= (:plans a) (:plans b)))
+    (is (= (:selected a) (:selected b)))
+    (is (= other-plan (get-in b [:entries 1 :proposal])))))
+
 (deftest proposal-order
   ;; proposalOrder uses a set of proposals. Two for one parent may
   ;; never appear together, even with different shares and part goals.

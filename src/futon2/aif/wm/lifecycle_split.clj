@@ -1,7 +1,9 @@
 (ns futon2.aif.wm.lifecycle-split
   "LifecycleSplit. A Ledger is {:saved SavedOn}. Its split history lives in SavedOn.
-   A Proposal holds :parent, :proposer, :assembly, :review, :parts, :text and :fit.
-   The cited pattern is checked against the parent and supplied text. Its
+   A Proposal holds :parent, :proposer, :assembly, :review, :parts, :text,
+   :fit, :source, :name, :blueprints and :failures. Each cited fact names
+   one source of UTF-8 bytes. The last three fields are retained with the
+   proposal. The cited pattern is checked against the parent. Its
    library membership, whether IF is held and the text hash are unchecked.
    The assembly review and each part vote are optional typing observations.
    Only Part.feasibility enters the rise test. A built part installs as
@@ -82,16 +84,31 @@
              (and (vector? built) (= 2 (count built))
                   (string? (first built)) (click/observation? (second built)))))))
 
+(defn- source? [source]
+  (and (vector? source)
+       (= (count source) (case (first source)
+                           :mission 1
+                           (:statement :words :reason) 2
+                           :condition 3
+                           nil))
+       (every? #(and (integer? %) (not (neg? %))) (rest source))))
+
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
    The assembly review has the vote shape. Feasibility uses the fill carrier."
-  [{:keys [parent proposer assembly review parts text fit] :as p}]
-  (and (map? p) (= #{:parent :proposer :assembly :review :parts :text :fit} (set (keys p)))
+  [{:keys [parent proposer assembly review parts text fit source name blueprints failures] :as p}]
+  (and (map? p)
+       (= #{:parent :proposer :assembly :review :parts :text :fit :source :name :blueprints :failures}
+          (set (keys p)))
+       (string? name) (vector? blueprints) (every? string? blueprints) (string? failures)
        (row? parent) (string? proposer) (string? assembly) (string? text)
        ;; Proposal.fit is a FittedPattern × Verdict, independent of VerdictOn.fit.
        (or (nil? fit) (and (vector? fit) (= 2 (count fit))
                            (click/fitted? (first fit))
                            (#{:fits :does-not :could-not-say} (second fit))))
+       ;; fitted? already requires cite to have exactly the three input sets.
+       (map? source) (= (set (keys source)) (set (keys (:cite (first fit)))))
+       (every? source? (vals source))
        (or (nil? review) (vote? review))
        (sequential? parts) (every? part? parts)))
 
@@ -337,22 +354,61 @@
 
 (defn- unique? [xs] (= (count xs) (count (set xs))))
 
+(defn- at-index [xs i]
+  (when (< i (count xs))
+    (nth xs i)))
+
+(defn source-text
+  "LifecycleSplit.sourceText and refusalText. Read a zero-based trail
+   position on the proposed parent's own reading. A refusal need not be
+   recent or cover a nonempty part. An empty string is still a source."
+  [saved parent text [kind i j :as source]]
+  (when (source? source)
+    (let [id (row-id parent)
+          hash (get-in parent [:hole :place :reading :content-sha256])
+          [tag data omitted _said found covered words] (when i (at-index (:trail saved) i))]
+      (case kind
+        :mission text
+        (:statement :words)
+        (when (and (= :typing tag)
+                   (= id (get-in data [:before :id]))
+                   (= hash (get-in data [:observation :evidence :artifact-revision]))
+                   (click/leaves-out? data (set/union omitted found) covered))
+          (if (= :words kind) words (get-in data [:observation :proposal])))
+        :condition (when (zero? i)
+                     (:words (at-index (:conditions (parent-statement saved parent)) j)))
+        :reason (when (and (= :not-done tag) (= id (:row data))
+                           (seq (:text-hash data)) (= hash (:text-hash data)))
+                  (:reason data))))))
+
 (defn- fitted-failures
-  "LifecycleSplit.Fitted. A refused proposal may reuse the same fit.
-   THEN must cover outstanding wants and be covered by the parts."
-  [saved {:keys [parent text proposer parts fit]}]
+  "LifecycleSplit.Fitted, splitFit and citedAt. Check the common conditions
+   even with no citations, then each span on the bytes of its own source."
+  [saved {:keys [parent text proposer parts fit source]}]
   (if-not fit
-    #{:missing}
+    {:fitted #{:missing} :citations {}}
     (let [[pattern verdict] fit
           mission (:mission saved)
           held (fit/facts mission)
           then (get-in pattern [:square :then])
           wanted (goal saved (row-id parent))
-          covered (reduce set/union #{} (map :goal parts))]
-      (cond-> (fit/cited-conditions mission held text parent (assoc pattern :verdict verdict))
-        (not= proposer (:fitter pattern)) (conj :proposer)
-        (not (set/subset? then covered)) (conj :then-covered)
-        (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered)))))
+          covered (reduce set/union #{} (map :goal parts))
+          check (fn [content cite]
+                  (fit/cited-conditions mission held content parent
+                                        (assoc pattern :verdict verdict :cite cite)))
+          citations (into {}
+                          (keep (fn [[fact span]]
+                                  (let [content (source-text saved parent text (get source fact))]
+                                    (cond
+                                      (nil? content) [fact #{:source}]
+                                      (contains? (check content {fact span}) :citation) [fact #{:citation}]))))
+                          (:cite pattern))
+          common (check text {})]
+      {:citations citations
+       :fitted (cond-> (reduce set/union common (vals citations))
+                 (not= proposer (:fitter pattern)) (conj :proposer)
+                 (not (set/subset? then covered)) (conj :then-covered)
+                 (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered))})))
 
 (defn- built-failures
   "LifecycleSplit.BuiltOK. The builder need not be the proposer."
@@ -394,7 +450,7 @@
                            (goal original old-id)))
           operator? (= :operator (get-in parent [:hole :resolver :kind]))
           details (failures-by-part parts #(part-failures reserved current ancestors operator? %))
-          fitted (fitted-failures saved p)
+          {:keys [fitted citations]} (fitted-failures saved p)
           built (failures-by-part parts built-failures)
           checks (approval-failures p)
           approval (:approval checks)
@@ -418,7 +474,7 @@
                    (seq built) (conj :built)
                    (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
                    (conj :covers))]
-      (assoc checks :failed failed :parts details :fitted fitted :built built))))
+      (assoc checks :failed failed :parts details :fitted fitted :citations citations :built built))))
 
 (defn accepts?
   "LifecycleSplit.accepts and rise. Equality at either endpoint is insufficient."

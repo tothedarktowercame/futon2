@@ -888,7 +888,7 @@
 ;; LifecycleSplit.Example.plan, mixedPlan and votesOnly at 1a1bc4ca06.
 ;; The loopback server stands in for Agency. The draft has no meter here.
 (def ^:private split-question @#'review/with-reading)
-(def ^:private draft @#'review/proposal)
+(def ^:private draft (:proposal split-question))
 (def ^:private split-report (assoc @#'review/report :fails @#'review/failures))
 (def ^:private split-previous (assoc previous60 :agent-id "judge"))
 
