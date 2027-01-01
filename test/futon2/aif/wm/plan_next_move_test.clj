@@ -75,6 +75,26 @@
     (is (= expected (:selected result)))
     (is (= [expected] (get-in result [:plan :tied])))))
 
+(deftest greatest-sum-not-best-plan
+  ;; tied and winners. Two covering fits on initial and a request on other.
+  ;; The best single plan starts with a typing. The sum over the plans that
+  ;; share a first move picks the request.
+  (let [[full alt] (:catalogue fixture/forecast-input)
+        alt (assoc-in alt [:square :then] #{0 2})
+        saved (assoc fixture/saved :mission fit/two
+                     :trail (mapv fixture/fitted-note [full alt]))
+        result (decision fixture/view saved 3)
+        best (apply max-key #(get-in % [:mass :lo]) (get-in result [:plan :plans]))]
+    (is (= [[:type-hole "initial" (:pattern full)] [:type-hole "initial" (:pattern alt)]
+            [:fit-row "other"] :stop]
+           (:menu result)))
+    (is (= :add-square (ffirst (:plan best))))
+    (is (not= [:add-square 2] (first (:plan best))))
+    (is (= [:fit-row "other"] (:selected result)))
+    (is (= [[:fit-row "other"]] (get-in result [:plan :tied])))
+    (is (every? #(> (nth (masses result) 2) %) (map (masses result) [0 1 3]))
+        (str "First-move masses " (masses result)))))
+
 (deftest hand-and-return
   ;; sameScore, returns, noAttempt. The attempt stays offered after the failure.
   (let [failed (click/apply ex/view ex/typed ex/fill ex/failing)]
