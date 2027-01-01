@@ -2693,3 +2693,27 @@
           (is (= (:result job) (get-in answer [:record :judge :reply])))
           (is (nil? (:answer answer)))
           (is (= ["author" "judge" "judge"] (mapv :agent-id (split-posts calls)))))))))
+
+(deftest a-question-names-only-the-divisions-closed-for-its-own-row
+  ;; reviewedName also closes a name by an unjudged review in the trail.
+  (with-split-seats [(reply "author" {:text-sha256 @#'review/list-hash :no-split "No division."})] {}
+    (fn [{:keys [drafted]} ask calls]
+      (let [draft (-> drafted :trail peek peek first)
+            [_ id _] moves/review
+            closed (update drafted :trail conj
+                           [:rejected moves/review :wrong-draft [:review draft]]
+                           [:rejected [:split-by id "never reviewed"] :no-draft nil]
+                           [:rejected [:split-by "elsewhere" "another row's"] :wrong-draft [:review draft]])]
+        (is (= :no-split (:refusal (:answer (ask closed moves/ask)))))
+        (is (str/includes? (:prompt (first (split-posts calls)))
+                           "already reviewed for this hole: \"two facts\".\n"))))))
+
+(deftest the-review-is-of-the-named-draft-among-several
+  (with-split-seats [(review-job @#'review/report)] {}
+    (fn [{:keys [drafted]} ask calls]
+      (let [draft (-> drafted :trail peek peek first)
+            other (assoc draft :name "first in line" :assembly "Another reason")
+            several (update drafted :trail #(conj (pop %) (assoc (peek %) 3 [other draft])))
+            {:keys [answer]} (ask several moves/review)]
+        (is (= draft (split/draft (:proposal answer))))
+        (is (not (str/includes? (:prompt (first (split-posts calls))) "Another reason")))))))
