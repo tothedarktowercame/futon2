@@ -340,7 +340,7 @@
                (= :refused (:status write)) "The save was refused."
                (nil? record) "The move record is missing.")])))
 
-(defn- ending-line [{:keys [kind step length reason refusal row key]}]
+(defn- ending-line [{:keys [kind step length reason refusal row key role]}]
   (case kind
     nil "No ending was written. It cannot be told whether the click was still running."
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
@@ -357,7 +357,9 @@
     :no-verdict (case refusal
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
-                  "No usable answer came back.")
+                  (if role
+                    "No usable answer came back about the mission's list of conditions."
+                    "No usable answer came back."))
     :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
     "The click stopped without a result."))
 

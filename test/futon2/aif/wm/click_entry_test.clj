@@ -2892,3 +2892,31 @@
                                    [{:returns -1} :invalid-returns]]]
          (is (= {:kind :refused :refusal reason} (entry/click! (merge options overrides))))
          (is (empty? (filenames (str root)))))))))
+
+(deftest a-silence-in-the-second-round-does-not-start-on-the-single-fact
+  ;; The judge has already named an omission. Only the same finding after the
+  ;; last return starts the mission on one fact; a silent seat never does.
+  (doseq [[position role] [[2 :lister] [3 :judge]]]
+    (with-list-click (update (list-jobs [:omitted :omitted]) position assoc :state "running")
+      (fn [{:keys [options calls]}]
+        (let [result (entry/click! (assoc options :deadline-ms 400))
+              page (ending-page result)]
+          (is (= [:no-verdict :deadline role 2 0]
+                 ((juxt :kind :refusal :role :round :moves) result)))
+          (is (= (subvec ["lister" "reader" "lister" "reader"] 0 (inc position)) (list-posts calls)))
+          (is (not (.exists (saved-dir options))))
+          (is (str/includes? page "failed in round 2"))
+          (is (not (str/includes? page "The mission starts as one thing")))
+          (is (str/includes? (briefing/page {:clicks [{:directory "one" :ending result}]})
+                             "No usable answer came back about the mission's list of conditions.")))))))
+
+(deftest a-silent-fitter-after-a-settled-list-is-not-a-failed-list
+  (with-list-click (list-jobs [:settled])
+    (fn [{:keys [options]}]
+      (with-redefs [jobs/fits! (constantly {:refusal :deadline})]
+        (let [result (entry/click! options)
+              page (ending-page result)]
+          (is (= [:no-verdict :deadline nil] ((juxt :kind :refusal :role) result)))
+          (is (= :judged-list (get-in result [:conditions :kind])))
+          (is (not (str/includes? page "question about the list of conditions failed")))
+          (is (not (.exists (saved-dir options)))))))))
