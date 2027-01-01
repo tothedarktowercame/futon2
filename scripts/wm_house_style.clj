@@ -85,7 +85,9 @@
        (map-value conditions :pre)))
 
 (defn- unchecked-defn? [[_ fname & tail]]
-  (let [tail (if (string? (token (first tail))) (next tail) tail)
+  (let [docstring? (or (string? (token (first tail)))
+                       (= :multi-line (some-> (first tail) node/tag)))
+        tail (if docstring? (next tail) tail)
         attrs (when (= :map (node/tag (first tail))) (first tail))
         signatures (if attrs (next tail) tail)
         arities (if (= :vector (node/tag (unhinted (first signatures))))
@@ -223,7 +225,8 @@
                            "(defn ^:private hidden [x] x)" "(defn ok [x] {:pre [(number? x)]} x)"
                            "(defn multi ([] {:pre []} 0) ([x] x))"
                            "^BigInteger x" "^String x" "^objects xs"
-                           "(sort-by pr-str xs)" "(every? int? xs)" "^\"[D\" ds" "#{[1] :ok}" "#{:ok :other}"])
+                           "(sort-by pr-str xs)" "(every? int? xs)" "^\"[D\" ds" "#{[1] :ok}" "#{:ok :other}"
+                           "(defn documented \"first line\nsecond line\" [x] {:pre [(number? x)]} x)"])
         hits (scan "fixture.clj" fixture)
         expected (concat (map #(vector % 1) (range 7 18))
                          (map #(vector % 3) (range 18 38))
@@ -237,8 +240,8 @@
 (deftest allowance-is-file-and-rule-specific
   (let [file "generic/src/futon2/aif/generic/shell/convert.clj"
         source (str (slurp file) "\n(double 0.125)\n(sorted-set)\n")]
-    (is (= [6 3] (map :rule (scan file source))))
-    (is (= [6 1 1 3] (map :rule (scan "other.clj" source))))))
+    (is (= [3] (map :rule (scan file source))))
+    (is (= [1 1 3] (map :rule (scan "other.clj" source))))))
 
 (defn- main [args]
   (if (= ["--self-test"] args)

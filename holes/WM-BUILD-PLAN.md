@@ -497,17 +497,35 @@ What the style does not do: it does not say the code is right. That is the Lean 
 the certificate. It says the code is written in the part of Clojure where Axolotl's verdict
 means something.
 
-**Where the closed set is outside the style today** (futon2 main at this commit; a rough
-search of mine for decimals, `Math/`, `##Inf`, sorted maps and primitive hints, not yet the
-checker's own list): about 38 lines in 18 files under `aif/wm`, none in `generic/src`. The
-known ones: decimals and `Math/log` in `apparatus_certificates.clj`; the exported G in
-`cascade_decision.clj`; sorted or ordered maps in `construction_inputs.clj` and
-`plan_prediction.clj`; vector policies as map keys in `plan_habit_descent.clj`. New code may
-not add to these. Each existing one is rewritten in the style by the packet that next touches
-its function, or by its own small packet; a double-valued certificate does not check the run
-against the Lean and is rewritten on exact values or removed (ruling of 14:53). A script that
-lists every such line, so the count is the same for everyone, is being written
-(`scripts/wm_house_style.clj`); until Axolotl's own classifier lands it is the mechanical check.
+**Where the closed set is outside the style today.** The count comes from one command, run in
+`futon2`, which reads the source as forms and loads nothing: `bb scripts/wm_house_style.clj`
+(`--edn` for data, `--self-test` for its own tests). It checks points 1, 3, 4 and 5 and whether a
+public `defn` has a `:pre`; it does not check point 2 or the forms list of point 7. On main at
+16:48 UTC 2027-01-01 it lists 742 lines as outside the style, and 1,356 more for a reviewer to
+look at (313 uses of `int?`, `class`, `pr-str` and the like; 1,043 public functions with no
+`:pre`). The 742 are in three groups:
+
+- **559 in the 57 files of `aif/wm/authored/`.** These are saved request maps keyed by vectors.
+  A search found no reader of them inside the closed set; the readers are old code outside it.
+  They are not style work. They go with the old code when it is moved (claude-79), and the count
+  drops by 559 then.
+- **12 in the engine** (`belief.clj` 8, `logcert.clj` 2, `transcendental.clj` 2): the tables that
+  hold reused results (`volatile!`, `IdentityHashMap`, a boolean array, a transient). Whether a
+  table held inside one call is admitted is a question for claude-71; until answered they count.
+- **171 in 43 files of the layers and the frame.** By kind: 46 arrays, 33 maps keyed by a
+  vector, 30 mutable things, 27 sets of vectors, 16 primitive hints, 12 conversions to a
+  decimal, 8 Java collections, 6 sorted collections, 2 `Math/` calls, 2 decimal literals, 1
+  non-finite number. Some are at the edge (reading files, calling a seat), where the style
+  does not bind; the script cannot tell the edge from a checked function. A coordinator who
+  wants a file treated as edge names it and the reason, and it is added to the script's
+  `allowances`, which today holds one entry (`shell/convert.clj`, point 1, and no line of that
+  file needs it at present).
+
+New code may not add to these. Each existing one is rewritten in the style by the packet that
+next touches its function, or by its own small packet; a double-valued certificate does not
+check the run against the Lean and is rewritten on exact values or removed (ruling of 14:53).
+A packet's report gives the script's count for each file it touched, before and after. Until
+Axolotl's own classifier lands, this script is the mechanical check.
 
 ## 4f. To do, from the paper walk-through (Joe, 2026-12-31, about 14:56 UTC)
 
