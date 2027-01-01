@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-14:57 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+15:58 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -191,6 +191,8 @@ in certified logarithms and exponentials, 5.9 checked ant moves a second on one 
 **13:55 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 1, 6, 8, 9, 11. In part: 2 and 3 (main units PASSED 13:24, V-LEAN-150 and V-LEAN-151; whole when the small repair P-PF-2b passes, due 17:23), 4 (P-5D-3 out, due 20:52), 5 (P-E6-2 written as patches, lands last), 7 (P-CL-3 out), 10 (correction P-NB-2b out, due 18:52; item 93 ruled 13:49). Item 6's small addition (the saved cost level changes nothing, item 92) is in verification, V-LEAN-152. Ruled this hour: c77 item 93, c79 item 37, c78 item 18. Load about 16 of 32; no futon2 test JVM. A live click still refuses at layer 1.
 
 **14:57 UTC 2027-01-01.** Of the eleven Lean items: 5 verified whole (1, 6, 8, 9, 11), with item 6's two additions verified (V-LEAN-152, V-LEAN-153). In part: 2 and 3 (repair P-PF-2b written; its first verifier was cut off with no verdict, second due 17:34), 4 (P-5D-3, due 20:52), 5 (P-E6-2, lands last), 7 (P-CL-3, first commit in), 10 (P-NB-2b, due 18:52). Joe at 14:26 released the Clojure of the engine only (`generic/src`) and the ant adapter; the layers and the frame still wait for their Lean. Engine packets out: log reuse within a trial (P-EN-1), bounds in `action.clj` (P-EN-3); nothing merged. Ruled 14:57: a part's feasibility reading and a built part keep their cost level; an unmeasured one is not saved and the click ends as unmeasured. Six checked ants run on a 15 x 15 board at /wip/ants/board (futon2a `39bec5c`), about 8 s per round until the log reuse lands. A live click still refuses at layer 1.
+
+**15:58 UTC 2027-01-01.** Lean list: 1, 6, 8, 9, 11 verified whole; 2 and 3 have their repair verified as a patch and being landed (P-PF-2b); 7 landed, being verified (V-LEAN-155); 4, 5 and 10 wait to land in that order after it. Nothing left to write that is not out. Engine (pause lifted for it at 14:26): logarithm reuse and the action.clj input checks are merged (futon2 `14c3dd1613`); the checker's own tolerance is in review (first half) and ruled (items 96, 97) for the rest. Layers and frame Clojure still wait for their Lean: claude-78 about 18 packets and 4 for the split click, claude-79 14 and 1. Ants: six workers on a 15x15 board at /wip/ants/board, decisions in parallel, about 0.8 s a round; a run started by the viewer is being written. A live click still refuses at layer 1.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
