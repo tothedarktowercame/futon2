@@ -70,7 +70,8 @@
     (fn [[method _ payload :as call]]
       (when (and (= method "POST") (= "worker" (:agent-id payload)))
         (swap! index inc))
-      ((nth handlers @index) call))))
+      ;; The first fit and typing can precede the first worker.
+      ((if (neg? @index) typing (nth handlers @index)) call))))
 
 (def ^:private judge-words "  The \"test\" is clear.\r\nÉpreuve.  ")
 
@@ -3099,3 +3100,45 @@
     (is (str/includes? text "The click refused the division because the division did not improve the chance of success."))
     (is (not (str/includes? text "The judge found")))
     (is (not (str/includes? text "The judge said")))))
+
+(deftest a-worker-is-told-the-operators-answer-after-a-return
+  ;; The answer is made only in this test's scratch store. Layer 1 does
+  ;; not yet restore its chance, so resume at the local work boundary.
+  (#'server/with-repo
+   (fn [repo]
+     (with-click {:fill [{:value :not-done}
+                         {:value :passing-witness :artifact (select-keys repo [:repo :commit])}]}
+       (fn [{:keys [options calls]}]
+         (let [first-click (entry/click! (assoc options :length 4))
+               dir (saved-dir options)
+               previous (store/read-store dir)
+               state (get-in previous [:saved "a"])
+               words "  The \"checker\" is ready.\r\nÉpreuve.  "
+               answered (lifecycle/answer state (dec (count (:trail state))) words "operator-note" true)
+               message (peek (:trail answered))]
+           (is (= :returned (:kind first-click)))
+           (is (= [:operator-answer 3 words "operator-note" true ["initial"]] message))
+           (is (= :written (:status (store/write! dir previous (#'disk/work answered (get-in previous [:patterns "a"]))))))
+           (is (= answered (get-in (store/read-store dir) [:saved "a"])))
+           (let [retry (resume-local-work options)
+                 sent (:record (move-file retry 1 "seats.edn"))
+                 history (get-in sent [:work :request :history])
+                 worker (get-in sent [:work :request :prompt])
+                 judge (get-in sent [:judge :request :prompt])
+                 page (ending-page retry)
+                 brief (briefing/page (briefing/read-clicks [(:directory retry)]))
+                 passage (str "The operator said the work can be done now.\n"
+                              "The chance of success was put back for \"initial\".\n"
+                              "In the operator's words:\n" words)]
+             (is (= :delivered (:kind retry)))
+             (is (:valid? (read-edn retry "run-check.edn")))
+             (is (= [(get-in state [:trail 2]) message] history))
+             (is (= worker (get-in (nth (vec (posts calls)) 4) [2 :prompt])))
+             (is (str/includes? worker (str "No source.\n" passage)))
+             (is (not (str/includes? judge words)))
+             (is (not (contains? (get-in sent [:judge :request]) :history)))
+             (is (str/includes? page (str "No source.\nThe worker was told the operator's answer.\n" passage)))
+             (is (str/includes? page "Earlier clicks had already saved 3 results"))
+             (is (str/includes? brief passage))
+             (is (= passage (ending/entry-text state answered message)))
+             (is (= page (ending/read-page (:directory retry)))))))))))
