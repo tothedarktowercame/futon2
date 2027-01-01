@@ -83,7 +83,11 @@
         delivered? (and (= :delivered (:kind ending)) after (lifecycle/delivered after))]
     {:mission (get-in decision [:row :id])
      :typed typed :filled filled :delivered? delivered?
-     :judgments? (boolean (some #(#{:typing :fitted :fill} (first %)) entries))
+     :divided (when decision (count (filter :accepted (drop (count (:splits before)) (:splits after)))))
+     :drafted? (boolean (and (some #(= :proposals (first %)) entries)
+                             (= (count (:splits before)) (count (:splits after)))))
+     :judgments? (boolean (or (some #(#{:typing :fitted :fill} (first %)) entries)
+                              (> (count (:splits after)) (count (:splits before)))))
      :work (when delivered?
              (for [move kept :when (and (= :fill (get-in move [:record :verdict 0]))
                                         (contains? filled (get-in move [:record :verdict 2 :hole-id])))
@@ -93,12 +97,19 @@
 (defn- totals [clicks]
   (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
         died (count (filter died? clicks))
-        nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (died? %)) clicks)
+        divided (reduce + (keep :divided clicks))
+        ;; A draft still to be reviewed is something new for the next click.
+        drafted (count (filter #(and (:drafted? %) (not (died? %))) clicks))
+        nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
+                             (:drafted? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
-         (ending/counted (count (filter :delivered? clicks)) "mission") " delivered.\n"
+         (ending/counted (count (filter :delivered? clicks)) "mission") " delivered."
+         (when (pos? divided) (str " " (ending/counted divided "hole") " divided into parts."))
+         (when (pos? drafted) (str " " (ending/counted drafted "click") " left a division waiting for review."))
+         "\n"
          (ending/counted (count nowhere) "click") " got nowhere. "
          judgments " of those still saved judgments."
          (when (pos? died) (str " " (ending/counted died "click") " did not end.")))))
@@ -259,6 +270,7 @@
       :not-done (str (:worker data) " reported “not done”. " (:reason data))
       :none-fits (str (:fitter data) " searched. " answer)
       :written (ending/pattern-text entry seats)
+      :proposals answer
       :rejected (if (= result :reused-revision)
                   "The click refused the answer: this commit had already been counted for this hole."
                   answer)
@@ -322,13 +334,14 @@
         work (artifact move)]
     (concat [(str "Move " n ". " (when action (str "Asked to " (ending/action-text action) ".")))]
             (keep #(entry-line move %) entries)
+            (when record (ending/split-results record))
             (when (and (nil? record) (= :not-done (:kind seats)))
               [(str (get-in seats [:record :work :agent-id]) " reported “not done”. " (:not-done seats))])
             (when (and before after) (ending/newly-settled-text before after))
             [(ending/tie-text "plan" (:plan-ties record))
              (ending/tie-text "hole" (:hole-ties record))
              (when work (work-text merge-status work))
-             (when-let [cause (:refusal seats)]
+             (when-let [cause (when-not (#{:no-split :missing-cost} (:refusal seats)) (:refusal seats))]
                (str "Question refused: " (case cause
                                            :no-block "the seat sent no answer block"
                                            :text-hash "the text did not match"
@@ -340,7 +353,7 @@
                (= :refused (:status write)) "The save was refused."
                (nil? record) "The move record is missing.")])))
 
-(defn- ending-line [{:keys [kind step length reason refusal row key role]}]
+(defn- ending-line [{:keys [kind step length reason refusal row key role] :as ending}]
   (case kind
     nil "No ending was written. It cannot be told whether the click was still running."
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
@@ -349,12 +362,13 @@
     :length-reached (str "The click reached its planned length of " (ending/counted length "move") ".")
     :missing-pattern (str "The full text of pattern " (first key) " is missing for the hole “" row "”.")
     :no-mission "No mission was chosen."
-    :unknown-cost "The cost was unknown, so the work was not saved as a fill."
+    :unknown-cost (or (ending/split-ending ending) "The cost was unknown, so the work was not saved as a fill.")
     :not-built (case reason
                  :name-benefit "The mission needs a named benefit."
                  :write-pattern "A pattern cannot yet be written to the live library."
                  "The next step is not built yet.")
     :no-verdict (case refusal
+                  :no-split (ending/split-ending ending)
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role
