@@ -341,6 +341,7 @@
   (mapv (fn [t] (if (<= t stop) (get values t) nil)) (range (inc horizon))))
 
 (defn- certify-soft-row [row xi options]
+  {:pre [(vector? row) (vector? xi) (= (count row) (count xi)) (map? options)]}
   ;; QSoftLik (RationalCheckSoft.lean:335–341). Unweighted entries and
   ;; weighted zeros have no log obligation. Even in a zero row, certify
   ;; each other active positive entry for the receipt.
@@ -672,6 +673,14 @@
        (every? #(and (vector? %) (= width (count %)) (every? exact-rational? %))
                matrix)))
 
+(defn- weighted-log [xi logs i total]
+  {:pre [(vector? xi) (vector? logs) (= (count xi) (count logs))
+         (integer? i) (<= 0 i (count xi)) (exact-rational? total)]
+   :decreases (-' (count xi) i)}
+  (if (= i (count xi))
+    total
+    (recur xi logs (inc' i) (+' total (*' (get xi i) (get logs i))))))
+
 (defn- soft-state-error [n tolerance xi active kernel logs likelihood]
   ;; QSoftLik is a disjunction per state. In the zero branch no logarithm
   ;; is read, even for the other weighted coordinates of the same state.
@@ -681,7 +690,7 @@
                                         (:valid (logcert/log-cert? n tolerance (logs %) (kernel %))))
                                  active))]
       {:part :soft-kernel-log :omega omega}
-      (let [weighted (reduce + 0 (map #(* (xi %) (logs %)) active))]
+      (let [weighted (weighted-log xi logs 0 0)]
         (when-not (:valid (logcert/log-cert? n tolerance weighted likelihood))
           {:part :soft-likelihood-log})))))
 
@@ -690,6 +699,7 @@
   depth and exactly delta/12 for both LogCert checks. Stored search budgets
   are diagnostics only. QBeliefRcv ignores the outcome vector :l."
   [{:keys [K xi logK likelihood] :as received} delta n]
+  {:pre [(map? received) (exact-rational? delta) (integer? n)]}
   (let [missing (filterv #(nil? (get received %)) [:K :xi :logK])
         states (count likelihood)]
     (cond
@@ -698,7 +708,7 @@
       (not (and (int? n) (>= n 0))) {:part :soft-depth}
       (not (and (vector? xi) (every? exact-rational? xi))) {:part :soft-xi-shape}
       (some neg? xi) {:part :soft-xi-negative}
-      (> (reduce + 0 xi) 2) {:part :soft-xi-total}
+      (> (reduce +' 0 xi) 2) {:part :soft-xi-total}
       (not (soft-matrix? K states (count xi))) {:part :soft-kernel-shape}
       (not (soft-matrix? logK states (count xi))) {:part :soft-logK-shape}
       :else
@@ -709,6 +719,50 @@
                                                    (logK s) (likelihood s))]
                   (assoc error :state s)))
               (range states))))))
+
+(defn- point-weights? [xi i seen]
+  {:pre [(vector? xi) (integer? i) (<= 0 i (count xi)) (boolean? seen)]
+   :decreases (-' (count xi) i)}
+  (if (= i (count xi))
+    seen
+    (let [weight (get xi i)]
+      (cond
+        (= 0 weight) (recur xi (inc' i) seen)
+        (and (= 1 weight) (not seen)) (recur xi (inc' i) true)
+        :else false))))
+
+(defn- kernel-logs [receipt options s rows delta]
+  {:pre [(map? receipt) (vector? (:K receipt)) (vector? (:xi receipt))
+         (map? options) (integer? s) (<= 0 s (count (:K receipt)))
+         (vector? rows) (exact-rational? delta) (>= delta 0)]
+   :decreases (-' (count (:K receipt)) s)}
+  (if (= s (count (:K receipt)))
+    {:logs rows :delta delta}
+    (let [row (certify-soft-row (get (:K receipt) s) (:xi receipt) options)]
+      (if (:reason row)
+        {:status :refused :reason :soft-log-certification-failed :detail (:reason row) :state-index s}
+        (recur receipt options (inc' s) (conj rows (:logs row))
+               (max delta (*' 12 (:delta row))))))))
+
+(defn ^:no-doc soft-admission-error
+  "Check a shape-validated receipt before use. The kernel alone fixes a
+  lower bound on the final run delta. A later step can only raise it.
+  Point messages already passed the exact column check in model/soft-error."
+  [receipt settings]
+  {:pre [(map? receipt) (vector? (:K receipt)) (vector? (:xi receipt))
+         (vector? (:likelihood receipt)) (or (nil? settings) (map? settings))]}
+  (when-not (point-weights? (:xi receipt) 0 false)
+    (let [n (get settings :n 256)
+          fuel (get settings :fuel 8)
+          certified (kernel-logs receipt {:n n :fuel fuel :delta-max n} 0 [] 0)
+          delta (:delta certified)]
+      (cond
+        (:reason certified) certified
+        (> delta 1) {:status :refused :reason :soft-delta-exceeds-one :delta delta}
+        :else
+        (let [error (soft-likelihood-error (assoc receipt :logK (:logs certified)) delta n)]
+          (when error
+            {:status :refused :reason (:part error) :detail error :n n :bound (/ delta 12)}))))))
 
 (defn soft-record-errors
   "Bind the step's likelihood to the received message before any

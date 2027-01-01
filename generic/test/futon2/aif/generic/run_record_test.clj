@@ -676,8 +676,9 @@
   (let [started (trial/begin (assoc input :record-options {:n n :fuel 8}))
         message (model/received :soft data)
         stepped (trial/step 8 started message)]
-    (is (= :ok (:status stepped)))
-    (trial/finish (:state stepped))))
+    (if (= :ok (:status stepped))
+      (trial/finish (:state stepped))
+      stepped)))
 
 (deftest engine-builds-lean-soft-receipts
   ;; RationalCheckTrial.lean:828–869 and :921–990. Use the same values
@@ -701,10 +702,25 @@
     (is (= :soft-point-mismatch
            (:reason (model/received :soft {:K [[1/2]] :xi [1] :likelihood [1] :l [1]}))))))
 
-(deftest non-point-engine-defers-to-the-checker
-  (let [data {:K [[1/4 1] [1/4 1]] :xi [1/2 1/2] :l [0]}]
-    (doseq [likelihood [[1/2 1/2] [5/8 5/8]]]
-      (is (= :soft (:kind (model/received :soft (assoc data :likelihood likelihood))))))))
+(deftest weighted-receipts-are-checked-before-acting
+  (let [data {:K [[1/4 1] [1/4 1]] :xi [1/2 1/2] :l [0]}
+        state (trial/begin (assoc (first-stop-input 1/2) :record-options {:n 256 :fuel 8}))]
+    (doseq [likelihood [[1 1/2] [5/8 5/8]]]
+      (let [receipt (model/received :soft (assoc data :likelihood likelihood))
+            result (trial/step 8 state receipt)]
+        (is (= :soft (:kind receipt)))
+        (is (= :refused (:status result)))
+        (is (= :soft-likelihood-log (:reason result)))
+        (is (= 0 (get-in result [:detail :state])))
+        (is (identical? state (:state result)))))
+    (doseq [likelihood [[1/2 1/2] [500001/1000000 1/2]]]
+      (let [result (trial/step 8 state (model/received :soft (assoc data :likelihood likelihood)))]
+        (is (= :ok (:status result)))
+        (is (= :valid (get-in (trial/finish (:state result)) [:verdict :run])))))
+    (let [zero (assoc data :xi [0 0] :likelihood [1 1])
+          bad (assoc zero :likelihood [1/2 1])]
+      (is (= :ok (:status (trial/step 8 state (model/received :soft zero)))))
+      (is (= :soft-likelihood-log (:reason (trial/step 8 state (model/received :soft bad))))))))
 
 (deftest non-point-uses-weighted-log
   ;; sqrt(1/4 * 1) = 1/2. The arithmetic sum 5/8 is not the likelihood.
@@ -712,8 +728,16 @@
         good (finish-soft (first-stop-input 1/2) (assoc data :likelihood [1/2 1/2]) 256)
         bad (finish-soft (first-stop-input 1/2) (assoc data :likelihood [5/8 5/8]) 256)]
     (is (= :valid (get-in good [:verdict :run])))
-    (is (= :invalid (get-in bad [:verdict :run])))
-    (is (contains? (run-parts (:record bad)) :soft-likelihood-log))))
+    (is (= :soft-likelihood-log (:reason bad)))
+    (is (nil? (:record bad)))
+    (is (contains? (run-parts (assoc-in (:record good) [:rcv 0 :logK 0 0] 0))
+                   :soft-kernel-log))))
+
+(deftest a-point-receipt-skips-early-log-search
+  (let [receipt (model/received :soft {:K [[1/2] [1/2]] :xi [1] :l [0]
+                                      :likelihood [1/2 1/2]})]
+    (with-redefs [logcert/certify-log (fn [& _] (throw (AssertionError. "unexpected search")))]
+      (is (nil? (run-record/soft-admission-error receipt {:n 64 :fuel 8}))))))
 
 (defn- zero-row-data [value]
   {:K [[0 value] [1 1]] :xi [1 1] :likelihood [0 1] :l [0]})
