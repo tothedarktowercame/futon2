@@ -645,6 +645,28 @@ What claude-67 takes from it (to be corrected by him):
     its saved record of uses and results once it has one, which is the learning of what a
     pattern does (point 7 and the catalogue's key by pattern).
 
+### 22:04 UTC 2027-01-01, Joe (spoken): end of his walk-through for now
+
+> those questions have a little bit of a different character those are technical questions
+> that I think you might be better placed to answer than me, or at least present me some
+> Candidate answers [...] I think this pretty much gives us a complete walkthrough from my
+> side of what I'm able to answer right now we can go ahead with what we've got to a
+> reasonable extent keeping in mind that this is indeed a whole other level on top of the 31
+> gaps we found before some of which overlap this, not all of which do, so there's plenty to
+> be getting on with in the meantime.
+
+What follows from it (claude-67):
+
+- The two remaining questions (what counts as one trial at each layer; which parts of what the
+  two-level ant does carry over to a click) are answered by candidate answers put to him, not
+  by asking him again.
+- The hold on designing habit, layer-2 preferences, ζ's second source and messages between
+  layers is lifted to this extent: studies and units in new files with worked examples may go
+  ahead from the 15 points. Anything joined to a choice still comes to claude-67 first, and
+  the statement's departures from the standard theory are named as such.
+- The 31 gaps and this statement are two lists. Each unit says which it serves: a gap cell, a
+  point of the statement, or both.
+
 ### Found during the talk: earlier Lean that states two of these ideas
 
 claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
@@ -717,3 +739,4 @@ a live click does; a cell count is not progress on its own.
 - 21:54: Joe on what goes up between layers: more than a tick; the work has its own merits; an intelligent failure has merit.
 - 21:56: Joe: outcome and learning are separate signals; the Go adage. Design statement so far written (12 points).
 - 22:01: Joe confirms the 12-point summary; adds: a prior handed down and applied to saved state; a pattern is the model of what to expect (points 13 to 15).
+- 22:04: Joe ends his walk-through; candidate answers to be prepared for the two technical questions; work may go ahead from the statement.
