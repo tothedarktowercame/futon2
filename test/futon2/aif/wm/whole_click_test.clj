@@ -255,7 +255,7 @@
 (defn written-run [saved _ action]
   (case (first action)
     :fit-row (if (empty? (:trail saved)) local/none-answer [:fit [[alternative q lifecycle/fit-yes]]])
-    :write-pattern [:supply [alternative]]
+    :write-pattern [:supply [(local/draft alternative)]]
     :type-hole [:typing alternative q "adequacy-review" :adequate #{} ""]
     :attempt-fill v2))
 
@@ -370,7 +370,7 @@
   (let [empty-view {:text "" :text-hash "hash" :library []}
         requested (assoc fresh :trail [[:none-fits (assoc (second local/none-answer) :row "initial")]])
         keys [["0" "0"] ["1" "1"] ["2" "2"] ["3" "3"]]
-        four (assoc local/view :library keys)
+        four (assoc local/view :library (mapv local/listing keys))
         declines (fn [s _ _] [:fit [[(assoc (pattern-for "a") :pattern (keys (count (:trail s)))) q local/negative-fit]]])]
     (doseq [n (range 5)]
       (let [empty (whole/drive (constantly [:supply []]) n requested empty-view)
@@ -891,10 +891,10 @@
     (try
       (spit file "text")
       (with-redefs [catalogue/read-library (fn [] (swap! calls inc)
-                                             {:patterns [{:id "p" :hash "h"}]})]
+                                             {:patterns [(assoc local/sample-parts :id "p" :hash "h")]})]
         (let [i (whole/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
           (is (zero? @calls))
-          (is (= [["p" "h"]] (:library ((:view i) "a")) (:library ((:view i) "b"))))
+          (is (= [(local/listing ["p" "h"])] (:library ((:view i) "a")) (:library ((:view i) "b"))))
           (is (= 1 @calls))))
       (finally (.delete file)))))
 
@@ -1288,8 +1288,8 @@
         requested (lifecycle/apply local/view fresh local/fitting local/none-answer)]
     (is (= [p alternative p] (whole/extend-patterns [p] fresh local/view local/fill batch)))
     (is (= [p alternative] (whole/extend-patterns [p] requested local/view local/writing
-                                                 [:supply [alternative (assoc p :row-id "other")]])))
-    (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting [:supply [alternative]])))
+                                                 [:supply [(local/draft alternative) (local/draft (assoc p :row-id "other"))]])))
+    (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting [:supply [(local/draft alternative)]])))
     (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting :nothing)))
     (let [seen (atom [])
           i (assoc input :patterns (fn [id] (swap! seen conj id) [alternative]))
@@ -1769,7 +1769,7 @@
         reply (fn [_ _ action]
                 (case (first action)
                   :attempt-fill (misses nil nil action)
-                  :write-pattern [:supply [weak]]
+                  :write-pattern [:supply [(local/draft weak)]]
                   :fit-row [:fit [[weak q lifecycle/fit-yes]]]))
         trace (whole/drive reply 4 start local/view)
         record {:id "a" :trace trace}
@@ -1806,7 +1806,7 @@
     :type-hole [:typing parts/narrow-pattern "One fact" "receipt" :inadequate #{false}
                 "This omits the second fact."]
     :ask-split (if (= 3 (count (:trail saved))) local/none-answer division/proposals)
-    :write-pattern [:supply [division/q]]
+    :write-pattern [:supply [(local/draft division/q)]]
     :split-by [:review division/answer]
     :attempt-fill (let [part (if (= "A" (second action)) parts/a parts/b)]
                     [:fill (:statement part) (assoc local/pass :hole-id (:id part) :artifact-revision "fill") []])
@@ -1965,3 +1965,179 @@
     (is (= (:last trace) saved))
     (is (:valid? (whole/check i result)))
     (is (false? (:valid? (whole/check i (assoc-in result [:store "a" :trail 3 1 :words] "changed")))))))
+
+(deftest mixed-writing-replay
+  (let [copy (assoc (local/draft (assoc alternative :pattern ["renamed" "other"])) :parts local/sample-parts)
+        reply (fn [s v action]
+                (if (= local/writing action)
+                  [:supply [copy (local/draft alternative)]]
+                  (written-run s v action)))
+        result (round-trip (whole/click input reply))
+        trace (get-in result [:record :trace])
+        saved (get-in result [:store "a"])]
+    (is (= [:none-fits :rejected :written :fitted :typing] (mapv first (:trail saved))))
+    (is (= [:rejected local/writing :copy [:supply [(lifecycle/citation (:pattern copy))]]]
+           (get-in saved [:trail 1])))
+    (is (= local/enlarged (:view trace)))
+    (is (= [alternative alternative] (:patterns trace)))
+    (is (:valid? (whole/check input result)))
+    (is (false? (:valid? (whole/check input (assoc-in result [:store "a" :trail 2 1 :patterns 0 1] "other")))))))
+
+;; WholeClick.SplitExample.Worker at 53effdc754.
+(def ^:private both-facts
+  (assoc parts/narrow-pattern :pattern ["both" "both-v1"]
+         :square {:if #{} :however #{true} :because #{} :then #{true false}}))
+
+(def ^:private worker-view
+  (assoc division/view :library [(local/listing (:pattern both-facts))
+                                 (local/listing (:pattern division/q))]))
+
+(def ^:private worker-input (assoc (split-input) :view (constantly worker-view)))
+
+(def ^:private worker-verdict
+  [:not-done {:row "initial" :statement "Both facts" :worker "worker"
+              :reason "One part at a time" :receipt "worker receipt" :assumptions []}])
+
+(defn- worker-row [saved]
+  (get-in saved [:mission :rows 0]))
+
+(defn- worker-division [saved]
+  (-> parts/plan
+      (assoc :parent (worker-row saved) :name "divide" :text (:text worker-view)
+             :source {true [:reason 3] false [:mission]})
+      (assoc-in [:fit 0 :square] {:if #{true} :however #{false} :because #{true}
+                                  :then #{true false}})
+      (assoc-in [:fit 0 :cite false] {:start-byte 0 :end-byte 4})
+      (assoc-in [:parts 0 :share] 11/20)
+      (assoc-in [:parts 1 :share] 2/11)))
+
+(defn- worker-reply [saved _ action]
+  (case (first action)
+    :fit-row [:fit [[both-facts "Both facts" lifecycle/fit-yes]]]
+    :type-hole [:typing both-facts "Both facts" "receipt" :adequate #{} ""]
+    :attempt-fill worker-verdict
+    :ask-split [:proposals [(split/draft (worker-division saved))]]
+    :nothing))
+
+(deftest worker-first-work
+  ;; firstWork, reportOpens, shareValues, validReview, stopped and resumeChoice.
+  (let [result (round-trip (whole/click worker-input worker-reply))
+        trace (get-in result [:record :trace])
+        [fit typing attempt question] (:moves trace)
+        before (:after typing)
+        reported (:after attempt)
+        row (worker-row reported)
+        saved (:last trace)
+        proposal (worker-division reported)
+        draft (split/draft proposal)
+        review [:split-by "initial" "divide"]
+        resumed (whole/plan saved worker-view (:patterns trace))
+        later (assoc worker-input :saved (:store result) :patterns (constantly [both-facts]))
+        mixed (whole/click later worker-reply)
+        ;; The pinned account excludes b. WholeClickUnnamed admits it.
+        ;; Exercise the single named candidate with the same saved work.
+        pin-a (get-in both-facts [:reading :source])
+        named (assoc later :raw (-> only-a
+                                    (assoc-in [:pub :sources 0 1] pin-a)
+                                    (assoc-in [:roster 0 :pin] pin-a)))
+        stopped (whole/click named worker-reply)]
+    (is (= [local/fitting [:type-hole "initial" (:pattern both-facts)] local/fill division/ask]
+           (mapv :action (:moves trace))))
+    (is (= parts/listed-start (:before fit)))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= saved (:after question) (get-in result [:store "a"])))
+    (is (not (lifecycle/delivered saved)))
+    (is (= 1/2 (lifecycle/prior before local/fill)))
+    (is (= 1/10 (lifecycle/prior reported local/fill)))
+    (is (= "Both facts" (get-in row [:hole :typing :statement])))
+    (is (= #{true false} (get-in reported [:mission :want-of "initial"])))
+    (is (= #{} (lifecycle/finish reported)))
+    (is (not (split/can-ask? worker-view before (worker-row before))))
+    (is (lifecycle/worker-ready? worker-view reported row))
+    (is (not (split/listed-ask? worker-view reported row)))
+    (is (split/ask-now? worker-view reported row))
+    (is (= [local/fill :stop division/ask] (get-in trace [:decisions 3 :decision :menu])))
+    (is (= [local/fill :stop review] (get-in resumed [:decision :menu])))
+    (is (= review (:action resumed)))
+    ;; tryChoice has no extra entry. The cited 31.139507 uses one square,
+    ;; which multiplies the full alphabet by 4 at each of the four turns.
+    (is (empty? (get-in trace [:decisions 2 :decision :plan :entries])))
+    (let [{:keys [lo hi]} (get-in trace [:decisions 2 :decision :plan :plans 0 :full-g])
+          shift (* 4 (Math/log 4))]
+      (is (<= (- 31.139507 1e-6) (+ (double lo) shift) (+ (double hi) shift)
+              (+ 31.139507 1e-6))))
+    (split-scores [(last (:decisions trace))] [[33.923439 36.514786]])
+    (split-scores [resumed] [[35.350735 36.514786]])
+    (is (= [11/20 2/11] (split/shares (lifecycle/prior reported local/fill) 2)
+           (mapv :share (:parts proposal))))
+    (is (= [draft] (split/pending worker-view saved "initial")))
+    (is (= "One part at a time" (split/source-text saved row (:text worker-view) [:reason 3])))
+    (is (split/parent-on? saved row (:parent proposal)))
+    (is (not (split/parent-on? saved row (split/from-list row parts/conditions))))
+    (is (split/accepts? {:saved saved} proposal))
+    (let [reviewed (:saved (move/step worker-view saved review [:review proposal]))]
+      (is (:accepted (peek (:splits reviewed)))))
+    (is (= :no-mission (get-in stopped [:record :kind])))
+    (is (= :stop-epoch (get-in stopped [:record :run :record :outcome :outcome])))
+    (is (= :candidate (get-in mixed [:record :run :record :account 1 :status])))
+    (is (= 2/11 (get-in stopped [:record :run :record :alternatives 0 :chance])))
+    (is (= [:not-done] (mapv :kind (:readings (feasibility/from-save saved)))))
+    (is (= (:store result) (:store stopped)))
+    (is (:valid? (whole/check worker-input result)))
+    (is (:valid? (whole/check named stopped)))
+    (let [restored (lifecycle/answer saved 4 "Ready" "receipt" true)
+          choice (whole/plan restored worker-view [both-facts])]
+      (is (= 1/2 (lifecycle/prior restored local/fill)))
+      (is (= (:trail saved) (pop (:trail restored))))
+      (is (empty? (split/pending worker-view restored "initial")))
+      (is (split/ask-now? worker-view restored (worker-row restored)))
+      (is (= [local/fill :stop division/ask] (get-in choice [:decision :menu])))
+      (is (= local/fill (:action choice)))
+      (split-scores [choice] [[33.923439 31.139507]]))))
+
+(deftest worker-readiness
+  (let [first-three (whole/click worker-input worker-reply 3)
+        saved (get-in first-three [:store "a"])
+        trail (:trail saved)
+        before (get-in first-three [:record :trace :moves 2 :before])
+        mismatch (lifecycle/apply worker-view before local/fill
+                                  [:fill "Both facts" local/mismatch []])
+        without-list (assoc saved :trail (vec (rest trail)))
+        waiting (-> saved
+                    (assoc-in [:mission :rows 0 :needs] ["earlier"])
+                    (update-in [:mission :rows] conj
+                               (assoc-in (worker-row parts/listed-start) [:hole :id] "earlier"))
+                    (assoc-in [:mission :want-of "earlier"] #{:earlier}))]
+    (is (nil? (split/parent-statement without-list (worker-row without-list))))
+    (is (split/ask-now? worker-view without-list (worker-row without-list)))
+    (is (= [division/ask] (split/split-offers worker-view without-list (worker-row without-list))))
+    (is (= [local/fill :stop] (lifecycle/actions worker-view saved)))
+    (is (= :fill (first (peek (:trail mismatch)))))
+    (doseq [[reason state]
+            [[:fresh parts/listed-start]
+             [:one (assoc-in saved [:mission :want-of "initial"] #{true})]
+             [:held (assoc-in saved [:mission :stated] #{true})]
+             [:settled (assoc-in saved [:mission :stated] #{true false})]
+             [:failed-fill mismatch]
+             [:operator-answer (lifecycle/answer mismatch 3 "Ready" "receipt" true)]
+             [:earlier-report (update saved :trail conj (nth trail 2))]
+             [:old-report (assoc-in saved [:trail 3 1 :text-hash] "old")]
+             [:old-row (assoc-in saved [:mission :rows 0 :hole :place :reading :content-sha256] "old")]
+             [:other-statement (assoc-in saved [:trail 3 1 :statement] "Other facts")]
+             [:operator (assoc-in saved [:mission :rows 0 :hole :resolver] {:kind :operator})]
+             [:waiting waiting]]]
+      (is (false? (lifecycle/worker-ready? worker-view state (worker-row state))) (name reason))
+      (is (false? (split/can-ask? worker-view state (worker-row state))) (name reason))
+      (is (= [] (split/split-offers worker-view state (worker-row state))) (name reason)))))
+
+(deftest no-worker-report-keeps-plan
+  (doseq [[view saved patterns] [[local/view local/fresh []]
+                                 [local/view local/fitted [local/p]]
+                                 [division/written-view division/drafted []]]]
+    (let [old (with-redefs [split/can-ask? split/listed-ask?]
+                (whole/plan saved view patterns))
+          current (whole/plan saved view patterns)]
+      (is (= (:action old) (:action current)))
+      (is (= (get-in old [:decision :menu]) (get-in current [:decision :menu])))
+      (is (= (get-in old [:decision :plan :plans]) (get-in current [:decision :plan :plans])))
+      (is (= old current)))))
