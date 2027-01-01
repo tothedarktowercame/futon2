@@ -6,6 +6,7 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as split-example]
             [futon2.aif.wm.lifecycle-split-test :as split-fixture]
             [futon2.aif.wm.plan-move :as move]
@@ -288,3 +289,42 @@
     (let [text (page/page (steps/steps result))]
       (is (not (str/includes? text "proposed division")))
       (is (= digest (host/sha256 (.getBytes ^String text "UTF-8")))))))
+
+(deftest earlier-declines-stay-attributed-to-their-text
+  ;; SituatedMove.given and why at 53effdc754. A new reading clears
+  ;; both closures. The old list cannot supply the new parent.
+  (let [view split-example/view
+        id "initial"
+        write [:write-pattern id]
+        ask [:ask-split id]
+        decline (fn [s action words]
+                  (click/apply view s action [:no-answer {:who "author" :words words}]))
+        first-answer (decline split-example/refused-on-list ask "Not divisible.")
+        none (click/apply view first-answer [:fit-row id] ex/none-answer)
+        both (decline none write "No pattern.")
+        changed (assoc view :text-hash "new")
+        reading (assoc (get-in both [:mission :rows 0 :hole :place :reading]) :content-sha256 "new")
+        refreshed (:saved (click/resume {:id "a" :text reading} "a" both))
+        row (get-in refreshed [:mission :rows 0])
+        again (click/apply changed refreshed [:fit-row id] (assoc-in ex/none-answer [1 :text-hash] "new"))
+        finished (click/apply changed again write [:no-answer {:who "writer" :words "Still none."}])
+        result (move/decide-move changed finished [] 4)
+        reasons (:reasons result)
+        text (:text (last (steps/steps result)))]
+    (is (= text (:text (last (steps/steps (assoc result :view changed))))))
+    (is (= :returned (:kind result)))
+    (is (= [[:fit-row id] :stop] (click/actions changed refreshed)))
+    (is (= [write :stop] (click/actions changed again)))
+    (is (nil? (split/parent-statement refreshed row)))
+    (doseq [kind [:split :write]]
+      (is (click/closed? both id (:text-hash view) kind))
+      (is (not (click/closed? refreshed id "new" kind))))
+    (is (= [["initial" [[:no-answer :split "hash" "author" "Not divisible."]
+                        [:no-answer :write "hash" "author" "No pattern."]
+                        [:no-answer :write "new" "writer" "Still none."]]]] reasons))
+    (doseq [page [text (ending/return-text reasons "new")]]
+      (is (= 2 (count (re-seq #"This answer was about an earlier text" page))))
+      (is (str/includes? page "author saw no division of the hole into parts. In the seat's words: “Not divisible.”. This answer was about an earlier text"))
+      (is (str/includes? page "author declined to write a pattern. In the seat's words: “No pattern.”. This answer was about an earlier text"))
+      (is (str/includes? page "“No pattern.”. This answer was about an earlier text"))
+      (is (str/ends-with? page "“Still none.”.")))))

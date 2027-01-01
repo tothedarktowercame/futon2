@@ -122,8 +122,7 @@
         {:answer [:supply [fitted]] :file {:path path :text text :hash hash}}))))
 
 (defn written-pattern
-  "Read one job. A reason for not writing is an empty supply, not a fit or
-   a reader refusal. The date comes from the caller. Keep the exchange without
+  "Read one job. A decline is LifecycleClick.VerdictOn.noAnswer at 53effdc754. The date comes from the caller. Keep the exchange without
    the catalogue, including on refusal."
   [request reply date]
   (let [response (seats/read-reply request reply)
@@ -136,7 +135,7 @@
      (cond
        refusal checked
        not-written? (if (seats/written? (:not-written report))
-                {:answer [:supply []] :not-written (:not-written report)}
+                {:answer [:no-answer {:who (:agent-id exchange) :words (:not-written report)}]}
                 {:refusal :blank-not-written})
        :else
        (let [id (:pattern-id report)

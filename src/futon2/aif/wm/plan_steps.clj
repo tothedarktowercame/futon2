@@ -3,6 +3,7 @@
    Read the saved columns in order. Only the display groups, counts, sorts
    and rounds. In particular, it does not rerun a trial or settle a tie."
   (:require [clojure.string :as str]
+            [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as page]))
 
 (defn decision-result [result]
@@ -319,26 +320,33 @@
                   (when (empty? masses) [:masses])
                   (when (and (< 1 (count tied)) (nil? tie-order)) [:tie-order])))))
 
-(defn- reason-text [cause]
+(defn- reason-text [current-hash cause]
   (case cause
     :no-judged-list (str "a pattern was refused for leaving something out, and a split needs a "
                          "current judged list of conditions, which there is not")
     :operator "you must act"
     :not-better "trying again scores worse than stopping"
     :nothing-to-ask "there is nothing to ask"
-    (if (= :waiting (first cause))
-      (str "it waits for “" (second cause) "”")
+    (case (first cause)
+      :waiting (str "it waits for “" (second cause) "”")
+      :no-answer (ending/decline-cause current-hash cause)
       "the reason is not in the record")))
 
-(defn- return-step [reasons]
-  (step :choice "Why the mission comes back to you" "SituatedMove.why"
-        {:reasons reasons}
-        (if (seq reasons)
-          (for [[row causes] reasons]
-            (str "“" row "”: " (str/join "; " (map reason-text causes)) "."))
-          ["The reasons are not in the record."]) nil))
+(defn- return-step [reasons view saved]
+  ;; A bare planner result has no view. LifecycleClick.refresh brings
+  ;; untyped rows up to date, while a typed row can keep an old reading.
+  (let [readings (into {} (for [{:keys [hole]} (get-in saved [:mission :rows])
+                                :when (= :untyped (get-in hole [:typing :kind]))]
+                            [(:id hole) (get-in hole [:place :reading :content-sha256])]))]
+    (step :choice "Why the mission comes back to you" "SituatedMove.why"
+          {:reasons reasons}
+          (if (seq reasons)
+            (for [[row causes] reasons
+                  :let [hash (or (:text-hash view) (get readings row))]]
+              (str "“" row "”: " (str/join "; " (map (partial reason-text hash) causes)) "."))
+            ["The reasons are not in the record."]) nil)))
 
-(defn- trial-steps [{:keys [action decision kind reasons]}]
+(defn- trial-steps [{:keys [action decision kind reasons view]}]
   (let [{:keys [saved plan]} decision
         record (get-in plan [:record :step 0])]
     (cond-> [(start-step saved plan record)
@@ -353,7 +361,7 @@
                    [(if (= kind :returned)
                       "Nothing has been learned from this choice. No seat is asked."
                       "Nothing has been learned from this choice yet. Only a seat’s answer can change what the mission has saved.")] nil)]
-      (= kind :returned) (conj (return-step reasons)))))
+      (= kind :returned) (conj (return-step reasons view saved)))))
 
 (defn- ending-step [{:keys [kind row key refusal]}]
   (step :choice "Why there was no plan" "SituatedMove.Result"
