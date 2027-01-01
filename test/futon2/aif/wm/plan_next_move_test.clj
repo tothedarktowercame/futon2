@@ -5,7 +5,12 @@
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-fit-test :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-split-move :as split-move]
+            [futon2.aif.wm.lifecycle-split-move-test :as example]
+            [futon2.aif.wm.plan-move :as planned]
             [futon2.aif.wm.plan-next-move :as move]
+            [futon2.aif.wm.plan-split-row :as split]
+            [futon2.aif.wm.plan-split-row-test :as split-test]
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]))
 
@@ -178,3 +183,139 @@
     (is (= [ex/fitting :stop] (:menu before)))
     (is (= [ex/typing :stop] (click/actions ex/view after)))
     (is (false? (move/check ex/view ex/fresh 2 (assoc before :menu (click/actions ex/view after)))))))
+
+
+(deftest split-choices
+  ;; WholeClickSplitMoves.asks, questionAgain, writePlan, reviewPlan.
+  ;; The orders are proved. The numerical scores are independent
+  ;; calculations, compared individually to six decimal places.
+  (let [supply [ex/p example/q]
+        request {#{} 91/100 #{true false} 9/100}
+        question {#{} 3/4 #{true false} 1/4}
+        review (zipmap split-test/outcomes split-test/masses)]
+    (doseq [[view saved action kind gain score]
+            [[example/view example/refused-on-list example/ask :question question 38.317888]
+             [example/written-view example/sent example/ask :question question 38.317888]
+             [example/written-view example/drafted example/review :split review 38.340287]]]
+      (let [result (planned/decide-move view saved supply 4)
+            decision (:decision result)
+            trial (:plan decision)
+            entries (:entries trial)
+            candidates (move/extra view saved)
+            prediction (split/prediction view saved candidates)]
+        (is (= :act (:kind result)))
+        (is (= action (:action result) (:selected decision)))
+        (is (= [] (:plan-ties result) (:hole-ties result)))
+        (is (= [action] (:tied trial)))
+        (is (= [ex/fitting :stop action] (:menu decision)))
+        (is (= {:value 1/2 :provisional? true} (:proposal-adequacy decision)))
+        (is (= [:request kind] (mapv :kind entries)))
+        (is (= ["initial" "initial"] (mapv :row entries)))
+        (is (= [#{true false} #{true false}] (mapv :yield entries)))
+        (is (= request (prediction (split-test/build 0) #{})))
+        (is (= gain (prediction (split-test/build 1) #{})))
+        (is (= [[:add-square 0] [:add-square 1] [:hand-over]]
+               (mapv (comp first :plan) (:plans trial))))
+        (doseq [[p expected] (map vector (:plans trial) [39.540594 score 40.909235])]
+          (is (< (Math/abs (- expected (double (get-in p [:full-g :lo])))) 0.000001)))
+        (is (planned/check view saved supply 4 result))
+        (is (move/check view saved 4 decision))
+        (doseq [bad [(update decision :menu pop)
+                     (update-in decision [:plan :entries] pop)
+                     (assoc-in decision [:proposal-adequacy :value] 1/3)
+                     (dissoc decision :proposal-adequacy)
+                     (assoc-in decision [:plan :plans 1 :full-g :lo] 0)]]
+          (is (not (move/check view saved 4 bad))))))
+    (let [write (move/choose example/view example/denied 4)]
+      (is (= [] (move/extra example/view example/denied)))
+      (is (= ex/writing (:selected write)))
+      (is (= [ex/writing :stop] (:menu write)))
+      (is (nil? (:proposal-adequacy write))))))
+
+(deftest accepted-choices
+  ;; WholeClickSplitMoves.noEntries, choices. A passing fill of A
+  ;; leaves B as the sole attempt on the next step.
+  (let [v example/written-view
+        a [:attempt-fill "A"]
+        b [:attempt-fill "B"]
+        after (split-move/apply v example/accepted a
+                                [:fill "Show true" (assoc ex/pass :hole-id "A" :artifact-revision "fill") []])]
+    (doseq [[s action menu] [[example/accepted a [a b :stop]] [after b [b :stop]]]]
+      (let [result (planned/decide-move v s [example/q] 4)
+            decision (:decision result)]
+        (is (= [] (move/extra v s) (:plan-ties result) (:hole-ties result)))
+        (is (= action (:action result)))
+        (is (= menu (:menu decision) (mapv :action (get-in decision [:hole :actions]))))
+        (is (= [:hand-over] (get-in decision [:plan :tied])))
+        (is (nil? (:proposal-adequacy decision)))))))
+
+(deftest draft-order
+  ;; proposalOrder. Identical gain laws tie exactly. Only the trail
+  ;; order breaks the tie. Each proposal gets its own part names.
+  (let [v example/written-view
+        first-draft example/offered-draft
+        other (-> first-draft (assoc :name "second")
+                  (assoc-in [:parts 0 :id] "X") (assoc-in [:parts 1 :id] "Y"))
+        second-action [:split-by "initial" "second"]
+        run (fn [ds]
+              (let [s (split-move/apply v example/sent example/ask [:proposals ds])
+                    result (planned/decide-move v s [example/q] 4)
+                    actions (mapv move/split-action ds)]
+                (is (= ds (move/extra v s)))
+                (is (= (into [ex/fitting :stop] actions) (get-in result [:decision :menu])))
+                (is (= actions (:plan-ties result)))
+                (is (= [] (:hole-ties result)))
+                (is (= (first actions) (:action result)))
+                (is (planned/check v s [example/q] 4 result))
+                (mapv :mass (get-in result [:decision :plan :plans]))))
+        forward (run [first-draft other])
+        backward (run [other first-draft])]
+    (is (= example/review (move/split-action first-draft)))
+    (is (= second-action (move/split-action other)))
+    (is (= forward backward))
+    (is (= (forward 1) (forward 2)))))
+
+(deftest extra-conditions
+  (let [v example/written-view
+        stale (assoc-in example/drafted [:mission :rows 0 :belief] 1/10)
+        writing (click/apply v example/drafted ex/fitting ex/none-answer)]
+    (is (= ["initial"] (move/extra v stale) (move/extra v example/sent)))
+    (is (= [] (move/extra v writing)))
+    (is (= ex/writing (:selected (move/choose v writing 4))))
+    (is (= [example/offered-draft] (move/extra v example/drafted)))
+    (is (= [] (move/extra example/view example/on-list)
+           (move/extra example/view ex/fresh)
+           (move/extra (assoc v :text-hash "other") example/drafted)))))
+
+(deftest extra-tie-order
+  ;; ordered and handOver. Supply an exact winning set to exercise
+  ;; all three places. The ordinary request precedes the question.
+  (let [trial {:entries [{:kind :request :row "initial"} {:kind :question :row "initial"}]
+               :selected #{[:hand-over] [:add-square 1] [:add-square 0]}}
+        menu [ex/fitting :stop]]
+    (with-redefs [split/choose-with-menu (constantly {:menu menu :plan trial})]
+      (let [result (planned/decide-move example/view example/refused-on-list [] 4)]
+        (is (= [ex/fitting example/ask :hand-over] (:plan-ties result)))
+        (is (= ex/fitting (:action result)))
+        (is (= [] (:hole-ties result)))))
+    (with-redefs [split/choose-with-menu (constantly {:menu menu :plan (assoc trial :selected [:hand-over])})]
+      (let [result (move/choose example/view example/refused-on-list 4)]
+        (is (= [:stop] (mapv :action (get-in result [:hole :actions]))))
+        (is (= :stop (:selected result)))))))
+
+(deftest ordinary-path
+  ;; ordinaryMenu and ordinaryTrial. No split builder is needed.
+  (let [calls (atom [])
+        build split/choose-with-menu]
+    (with-redefs [split/choose-with-menu (fn [v s candidates h]
+                                          (swap! calls conj candidates)
+                                          (build v s candidates h))]
+      (doseq [s [ex/fresh ex/fitted ex/typed example/on-list example/denied]]
+        (let [v example/view
+              {:keys [plan menu]} (plan/choose-with-menu v s 3)
+              result (move/choose v s 3)]
+          (is (= [] (move/extra v s)))
+          (is (= menu (:menu result)))
+          (is (= plan (dissoc (:plan result) :tied :tie-order)))
+          (is (not (contains? result :proposal-adequacy)))))
+      (is (empty? @calls)))))
