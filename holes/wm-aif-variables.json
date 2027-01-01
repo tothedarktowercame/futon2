@@ -1,0 +1,4399 @@
+{
+  "pins": {
+    "futon2": "b1155abcf655b0566a5cf6d625cd0f841e419203",
+    "mathlib4": "42dcac8f879b4f0c2198f78fd8595554478ef400",
+    "futon2a": "fd4e01b05b262e5ca39f403f6305b8f24fd7bf53",
+    "futon2a_v2_previous_engine": "351d306a7710b7730c4e9960619932ce83d76222"
+  },
+  "sources": [
+    {
+      "key": "PPF",
+      "cite": "Parr, Pezzulo, Friston 2022, Active Inference"
+    },
+    {
+      "key": "DC",
+      "cite": "Da Costa et al. 2020, Active inference on discrete state-spaces: a synthesis"
+    },
+    {
+      "key": "F17",
+      "cite": "Friston et al. 2017, Active inference: a process theory"
+    },
+    {
+      "key": "FD",
+      "cite": "Friston et al. 2017, Deep temporal models and active inference (republished 2018)"
+    },
+    {
+      "key": "S22",
+      "cite": "Smith, Friston and Whyte 2022, A step-by-step tutorial on active inference and its application to empirical data"
+    },
+    {
+      "key": "F16",
+      "cite": "Friston et al. 2016, Active inference and learning"
+    },
+    {
+      "key": "FPZ",
+      "cite": "Friston, Parr and Zeidman 2018, Bayesian model reduction"
+    }
+  ],
+  "variables": [
+    {
+      "id": "o",
+      "symbol": "o",
+      "name": "Observation",
+      "says": "A reading is what arrives at one step. Its likelihood tells us which hidden states could have produced it.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 p. 75, §7.3 pp. 131–133",
+          "what": "An outcome is observed and used to infer its hidden causes."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Received.lean",
+          "decl": "Received",
+          "what": "Distinguishes a reported value, an explicit inability to say and no receipt.",
+          "cites": ""
+        },
+        {
+          "file": "DarkTower/AIF/ReceivedTurn.lean",
+          "decl": "Trial.likelihoodReceived",
+          "what": "Uses unit likelihood for a missing receipt.",
+          "cites": "F17, DC, S22"
+        },
+        {
+          "file": "DarkTower/AIF/Received.lean",
+          "decl": "Received.vector",
+          "what": "Uses a point for a reported value or explicit inability to say and zero for nothing received.",
+          "cites": ""
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.beliefUnder",
+          "what": "Conditions each policy on the stream.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R2",
+        "R20"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :o · src/ants/v2/world.clj:14 · model/received · step 1 · Sensor cue (:cargo-cue).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "received",
+            "line": 330
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/trial.clj",
+            "fn": "step",
+            "line": 170
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The ant sends a hard cue. The generic trial also admits nothing and soft likelihoods. A missing receipt is distinct from an outcome reporting uncertainty.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · model/received first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun.passedUp",
+            "what": "Upper evidence is the projected lower estimate."
+          }
+        ],
+        "note": "src/ants/v3/reader.clj maps a reply to a cue or returns unread. A reply saying nothing unusual is a cue, not a missing receipt. DESIGN.md §Reader and amendment 1 require a separate at-goal outcome for the lower model."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionBenefitObservations.lean",
+              "decl": "decode",
+              "what": "The latest started report supplies one reading. Repeats do not multiply it."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionRunRecord.lean",
+              "decl": "reports",
+              "what": "An adequate typing can supply a pending report in the absence of a dated record."
+            }
+          ],
+          "says": "The latest started report supplies one reading. Repeats do not multiply it.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "initial",
+              "what": "The plan starts from a snapshot with no verdicts. Fit and review readings can follow."
+            }
+          ],
+          "says": "The plan starts from a snapshot with no verdicts. Fit and review readings can follow.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurn.lean",
+              "decl": "HoleObservation",
+              "what": "A judgment identifies a hole, a verdict, a cost and the evidence source."
+            }
+          ],
+          "says": "A judgment identifies a hole, a verdict, a cost and the evidence source.",
+          "provisional": [
+            "The separate cell trial uses four cost buckets."
+          ]
+        }
+      },
+      "gaps": [
+        "The v3 reader exists, but its seven reply labels have no at-goal label. The two-level trial is still a design.",
+        "The ant table exercises hard cues only.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "s",
+      "symbol": "s",
+      "name": "Hidden state",
+      "says": "A state describes one possible situation behind a reading. The model enumerates states and assigns chances to them.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 pp. 75–77, §7.3 pp. 129–130",
+          "what": "Hidden states generate observable outcomes and evolve under actions."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyRollout.lean",
+          "decl": "ForwardModel",
+          "what": "The state type indexes the initial law, transition and observation kernels.",
+          "cites": "DC"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "planningModel",
+          "what": "Starts a forecast from the current belief.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R1",
+        "R4"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :s · src/ants/v2/world.clj:23 · model/model-from-counts · step 1 · Hidden world after pickup ({:tile :food, :cargo? true, :delivered? false}).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "make-model",
+            "line": 268
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "State labels index vectors and rows. The ant world supplies the actual hidden situation separately from the inference model.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · model/model-from-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "src/ants/v3/world.clj places a nest, food and key. DESIGN.md amendment 1 specifies room × holding × door × subgoal, 270 lower states, and five upper stages."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/R1ThreeAxes.lean",
+              "decl": "BenefitState",
+              "what": "Availability, use and reach give 15 benefit states. The scoring trial separately pairs cascade index with ending class."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "S",
+              "what": "One state per index and ending."
+            }
+          ],
+          "says": "Availability, use and reach give 15 benefit states. The scoring trial separately pairs cascade index with ending class.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "State",
+              "what": "The visible start, possible finish, partial build and hidden fit and adequacy bits travel together."
+            }
+          ],
+          "says": "The visible start, possible finish, partial build and hidden fit and adequacy bits travel together.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "The direct trial tracks claim truth and probe status. The cell trial uses unit and verdict-cost cell."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean",
+              "decl": "model",
+              "what": "A different state space for cell counts."
+            }
+          ],
+          "says": "The direct trial tracks claim truth and probe status. The cell trial uses unit and verdict-cost cell.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The 270-state inference model is a v3 design. The world alone does not establish its state estimates.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "Q(s)",
+      "symbol": "Q(s)",
+      "name": "State belief",
+      "says": "The belief gives each hidden state a probability under a policy. It starts from D, predicts with B and conditions on the observation through A.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 pp. 75–77, §7.3 pp. 129–130",
+          "what": "Inference estimates hidden states under possible courses of action."
+        },
+        {
+          "source": "F17",
+          "where": "§2.4 eq. 2.7",
+          "what": "State estimates contribute to policy inference."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.beliefUnder",
+          "what": "Replays the evidence under the policy's own actions.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "bayesUpdate_p",
+          "what": "Gives the normalised state mass.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/SoftPerception.lean",
+          "decl": "Trial.softBeliefUnder",
+          "what": "Uses a supplied likelihood for soft evidence.",
+          "cites": "FD"
+        }
+      ],
+      "r_numbers": [
+        "R1",
+        "R3"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :belief · src/ants/v2/demo.clj:86 · belief/belief-under · step 1 · Carrying probability under forage then return (1239623/1257078).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "belief-under",
+            "line": 291
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "condition-on",
+            "line": 154
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "soft-update",
+            "line": 245
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine replays the prefix through t. Impossible evidence yields nil. A soft likelihood is supplied by the caller, so its relation to A needs separate evidence.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/belief-under first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "A lower belief can revise the subgoal inferred from the upper prediction. The upper step uses the estimate passed up."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionMissionEvidence.lean",
+              "decl": "readFor",
+              "what": "A mission reads its own benefit evidence. Its feasibility belief is separate."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionFeasibilityTrail.lean",
+              "decl": "fromSave",
+              "what": "Reads evidence of useful unattended work."
+            }
+          ],
+          "says": "A mission reads its own benefit evidence. Its feasibility belief is separate.",
+          "provisional": [
+            "Uniform benefit example gives below-capability mass 3/5. Fresh feasibility chance 2/3."
+          ]
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "turnZero",
+              "what": "Condition on the first snapshot before comparing plans. Later moves replan on a changed save."
+            }
+          ],
+          "says": "Condition on the first snapshot before comparing plans. Later moves replan on a changed save.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "prior",
+              "what": "Read the row's claim belief for a fill. Typing has its own belief."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "typingBelief",
+              "what": "Reads the saved typing posterior."
+            }
+          ],
+          "says": "Read the row's claim belief for a fill. Typing has its own belief.",
+          "provisional": [
+            "Fresh claim and adequacy each start at 1/2."
+          ]
+        }
+      },
+      "gaps": [
+        "Turn uses exact filtering. The literature's mean-field prediction-error iterations are a different procedure.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "A",
+      "symbol": "A",
+      "name": "Observation likelihood",
+      "says": "For each state, A gives the chances of the readings it could produce. The same table supports inference and forecasts.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 p. 75, §7.3 pp. 132–133, eq. 4.5",
+          "what": "A gives P(o|s)."
+        },
+        {
+          "source": "DC",
+          "where": "Table 2",
+          "what": "The likelihood maps states to outcomes."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "likelihood",
+          "what": "Identifies A with the model likelihood.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/PolicyRollout.lean",
+          "decl": "ForwardModel.A",
+          "what": "Indexes the row by state, then outcome.",
+          "cites": "DC"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.model_A",
+          "what": "Normalises a within each state.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R2",
+        "R4"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :A · src/ants/v2/variables.clj:15 · model/model-from-counts · step 0 · Cue probabilities at the food tile ([1/12 3/4 1/12 1/12]).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "condition-on",
+            "line": 154
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "predicted-outcomes",
+            "line": 216
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine stores A[state][outcome]. The Lean counts are indexed outcome first. The model table itself is state first in both.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · model/model-from-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "DESIGN.md amendment 1 adds an at-goal outcome to the lower likelihood. carry.clj successor-input passes a to the next model."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "trial",
+              "what": "The scoring reader reports the ending class exactly. A separate benefit reader interprets started reports."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionMissionReading.lean",
+              "decl": "pendingQ",
+              "what": "One positive report changes the example below-capability mass to 5/7."
+            }
+          ],
+          "says": "The scoring reader reports the ending class exactly. A separate benefit reader interprets started reports.",
+          "provisional": [
+            "Pending gives a started report chance 3/4, otherwise 1/4."
+          ]
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedTypingChoice.lean",
+              "decl": "likelihood",
+              "what": "A snapshot and fit or review reading can be accompanied by a typing judgment."
+            }
+          ],
+          "says": "A snapshot and fit or review reading can be accompanied by a typing judgment.",
+          "provisional": [
+            "Adequacy channel 9/10 versus 1/10. The plan adapter uses equal thirds for fit and review verdicts."
+          ]
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurnModel.lean",
+              "decl": "likelihood",
+              "what": "The direct trial reads the judgment and cost given claim truth and probe status. The cell trial reads the chosen cell exactly."
+            }
+          ],
+          "says": "The direct trial reads the judgment and cost given claim truth and probe status. The cell trial reads the chosen cell exactly.",
+          "provisional": [
+            "Direct instrument reliability 9/10 and low point cost. The cell adapter starts with uniform cost mass."
+          ]
+        }
+      },
+      "gaps": [
+        "The v3 at-goal channel remains a design. The current click does not learn a general judgment likelihood.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "B",
+      "symbol": "B",
+      "name": "Transition law",
+      "says": "B says what could happen to the state after an action. Applying it repeatedly gives the possible futures of a policy.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 p. 75, §7.3 pp. 132–134, eq. 4.6",
+          "what": "B gives the successor law conditional on state and action."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "transition",
+          "what": "Identifies B with the action-indexed kernel.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/PolicyRollout.lean",
+          "decl": "rolloutState_succ",
+          "what": "Pushes the current distribution through B.",
+          "cites": "DC"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.model_B",
+          "what": "Normalises the next-state counts.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R4",
+        "R13"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :B · resources/ants/v2/model.edn:8 · belief/predicted-state · step 1 · Chance of carrying from home by action ([7/8 0]).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "predicted-state",
+            "line": 132
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "rollout-state",
+            "line": 197
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "Each action selects a matrix. The engine can share identical prefix forecasts. Its count adapter takes B as input.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/predicted-state first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun.lower_initial",
+            "what": "The upper estimate changes the lower initial law."
+          }
+        ],
+        "note": "DESIGN.md amendment 1 fixes the map in v1. carry.clj fixed-b-error checks the reduction. Learning the map awaits a separate B seam."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "trial",
+              "what": "Choosing a cascade index sets the successor distribution over that index and its ending."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionForecast.lean",
+              "decl": "forecast",
+              "what": "Feasibility mixes a possible ending with stopping."
+            }
+          ],
+          "says": "Choosing a cascade index sets the successor distribution over that index and its ending.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "model",
+              "what": "The build kernel changes the partial construction and forecasts the finish under hand-over."
+            }
+          ],
+          "says": "The build kernel changes the partial construction and forecasts the finish under hand-over.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "forecast",
+              "what": "The direct trial uses an action-specific forecast based on the row prior. Attempt probes the claim. Return leaves it unprobed."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurnModel.lean",
+              "decl": "transition",
+              "what": "Preserves truth and sets probe status."
+            }
+          ],
+          "says": "The direct trial uses an action-specific forecast based on the row prior. Attempt probes the claim. Return leaves it unprobed.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The ant exercises action-dependent B. Generic learned-counts does not produce b or learn B.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "C",
+      "symbol": "C",
+      "name": "Outcome preferences",
+      "says": "C distributes preference over possible outcomes at each step. Risk measures the difference between the forecast and those shares.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 p. 75, §7.3 p. 134, §B.2.5 p. 252, eq. 4.10",
+          "what": "C specifies categorical prior probabilities over outcomes."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "Preference.mass",
+          "what": "Gives each outcome its mass at a step.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "Preference.IsCanonical",
+          "what": "Requires unit total at each step.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Preference.shift",
+          "what": "Reads preferences at the remaining absolute times.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R19",
+        "R5"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :C · resources/ants/v2/model.edn:11 · model/preference-at · step 0 · Preferred cues in sensor order ([1/34 1/34 4/17 12/17]).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "preference-at",
+            "line": 42
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "Direct models can give time-indexed rows. Count mode normalises one c row and repeats it. The adapter can extend the final row.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · model/preference-at first gap :gap/seqs."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun.lower_initial",
+            "what": "Only the lower prior is handed down."
+          }
+        ],
+        "note": "Amendment 1 fixes the lower preference for at-goal. The upper level prefers delivery. Subgoals enter through D. The carry adapter passes c, so the proposed fixed lower C needs an explicit treatment of c updates."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionFeasibilityCore.lean",
+              "decl": "preference",
+              "what": "Compare ending classes with the preference kernel. The stopping score is computed separately."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "upper",
+              "what": "A separate learning unit seeds a selection table."
+            }
+          ],
+          "says": "Compare ending classes with the preference kernel. The stopping score is computed separately.",
+          "provisional": [
+            "Stop-the-line weight 3/10 before normalisation."
+          ]
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedTypingChoice.lean",
+              "decl": "preference",
+              "what": "The plan favours visible starts containing wanted facts. The typing extension shares mass across its three verdict values."
+            }
+          ],
+          "says": "The plan favours visible starts containing wanted facts. The typing extension shares mass across its three verdict values.",
+          "provisional": [
+            "Canonical plan fact base 3."
+          ]
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleFirstStep.lean",
+              "decl": "Defaults.provisional",
+              "what": "The direct trial favours a pass at low cost. The cell adapter uses a separately supplied preference."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "lower",
+              "what": "Seeds a separate table for actions."
+            }
+          ],
+          "says": "The direct trial favours a pass at low cost. The cell adapter uses a separately supplied preference.",
+          "provisional": [
+            "Direct trial low-cost pass 4/15, other cells 1/15. Adapter pass weight 4, failure and expensive factors 1/2."
+          ]
+        }
+      },
+      "gaps": [
+        "LifecyclePreferenceLearning.click specifies learning for selection and actions. WholeClick does not call it to change the next choice.",
+        "The v3 fixed-C design and the carried c update need an explicit setting.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "D",
+      "symbol": "D",
+      "name": "Initial-state prior",
+      "says": "D gives the belief before the first observation. A higher level can hand down a different starting distribution.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 p. 75, §7.3 pp. 134–135",
+          "what": "D is the distribution over initial hidden states."
+        },
+        {
+          "source": "DC",
+          "where": "Appendix A.4",
+          "what": "Upper states can condition lower initial states."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "initialBelief",
+          "what": "Identifies D with q₀.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.model_q₀",
+          "what": "Divides d by its total.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/DeepTrial.lean",
+          "decl": "DeepRun.lower_initial",
+          "what": "The link sets the lower initial law.",
+          "cites": "DC, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R1",
+        "R4",
+        "R15"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :D · resources/ants/v2/model.edn:12 · model/model-from-counts · step 0 · Initial state probabilities ([29/32 1/32 1/32 1/32]).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/trial.clj",
+            "fn": "begin",
+            "line": 124
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The default is normalised d. A handed D can override the trial prior without overwriting d.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · model/model-from-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun.lower_initial",
+            "what": "The lower trial starts at the descending prediction."
+          }
+        ],
+        "note": "The upper prediction supplies a fresh handed D including the subgoal. carry.clj successor-input never inherits the preceding handed D."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "trial",
+              "what": "The scoring trial starts at index zero and focused with mass one. The benefit prior is separate."
+            }
+          ],
+          "says": "The scoring trial starts at index zero and focused with mass one. The benefit prior is separate.",
+          "provisional": [
+            "Benefit prior 1/15 per state in the uniform example."
+          ]
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "startsAt",
+              "what": "The saved facts anchor the start. The model assigns a prior to hidden conditions."
+            }
+          ],
+          "says": "The saved facts anchor the start. The model assigns a prior to hidden conditions.",
+          "provisional": [
+            "Uniform hidden bits, each with chance 1/2."
+          ]
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "The trial has a common initial law. Row belief changes the action forecast. The cell adapter starts on return."
+            }
+          ],
+          "says": "The trial has a common initial law. Row belief changes the action forecast. The cell adapter starts on return.",
+          "provisional": [
+            "Direct base adequacy 1/2."
+          ]
+        }
+      },
+      "gaps": [
+        "The explicit cross-level D link is not a single three-level WholeClick run.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "E",
+      "symbol": "E",
+      "name": "Policy habit",
+      "says": "E weights whole policies before the evidence and forecast are combined. Zero weight excludes a policy.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.2 pp. 246–247, §B.2.3 p. 247",
+          "what": "The habitual extension adds a policy prior to the score."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "Habit.weight",
+          "what": "A nonnegative weight for each policy.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "extendedPolicyWeight",
+          "what": "Multiplies the exponential score by the habit.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :E · src/ants/v2/variables.clj:17 · trial/recorded-habits · step 0 · Habit weights in policy order ([1 3 1 1]).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/trial.clj",
+            "fn": "recorded-habits",
+            "line": 69
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/posterior.clj",
+            "fn": "policy-posterior",
+            "line": 156
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "Weights can be unnormalised. The posterior normalises over the menu. The engine masks the prior by finite F. Trial.policyPrior uses zero F with G. TurnSupport proves the required support implication for hard observations. General receipts need their own argument.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · trial/recorded-habits first gap :gap/seqs."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "carry.clj passes e in the same policy order. The design has no measured subgoal habit."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/WholeClickUnnamed.lean",
+              "decl": "habit",
+              "what": "Uniform weights ordinarily. If a named option is eligible, unnamed alternatives get zero."
+            }
+          ],
+          "says": "Uniform weights ordinarily. If a named option is eligible, unnamed alternatives get zero.",
+          "provisional": [
+            "Uniform base weight 1."
+          ]
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "Provisional.habit",
+              "what": "Mask sequences that violate the build rules."
+            }
+          ],
+          "says": "Mask sequences that violate the build rules.",
+          "provisional": [
+            "Uniform base on allowed plans."
+          ]
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "The direct trial starts with equal weights. The cell trial can take a handed habit."
+            }
+          ],
+          "says": "The direct trial starts with equal weights. The cell trial can take a handed habit.",
+          "provisional": [
+            "Base weight 1 for each one-step policy."
+          ]
+        }
+      },
+      "gaps": [
+        "No click-wide learned policy habit is established by the current uniform and masked rules.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "F",
+      "symbol": "F",
+      "name": "Variational free energy",
+      "says": "F prices the evidence already received under a policy. At the exact posterior a step costs the negative log of its evidence.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.1 pp. 72–74, §B.2.1 pp. 244–246",
+          "what": "The variational objective compares a state belief with the joint model of states and evidence."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyVariationalFreeEnergy.lean",
+          "decl": "variationalFreeEnergy",
+          "what": "Sums the belief-weighted log ratio of posterior to joint mass.",
+          "cites": "PPF"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.freeEnergy",
+          "what": "Adds step free energies up to the present inclusive.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Smoothing.lean",
+          "decl": "Trial.freeEnergy_eq_neg_log_evidence",
+          "what": "Identifies the exact filtered value with negative log evidence.",
+          "cites": "F17"
+        },
+        {
+          "file": "DarkTower/AIF/ReceivedTurn.lean",
+          "decl": "Trial.stepFreeEnergyReceived_nothing_zero",
+          "what": "Nothing received at step zero contributes zero.",
+          "cites": "F17, DC, S22"
+        }
+      ],
+      "r_numbers": [
+        "R8",
+        "R18"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :F · src/ants/v2/demo.clj:86 · free-energy/free-energy · step 1 · Free energy of the observed prefix for policy 1 (0.5368638911880002).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/free_energy.clj",
+            "fn": "free-energy",
+            "line": 174
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/free_energy.clj",
+            "fn": "step-free-energy",
+            "line": 118
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/free_energy.clj",
+            "fn": "variational-free-energy",
+            "line": 80
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine bounds the variational sum. This does not identify a particular negative-log-evidence interval. Top absorbs later terms. The engine masks the prior by finite F. Trial.policyPrior uses zero F with G. TurnSupport proves the required support implication for hard observations. General receipts need their own argument.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · free-energy/free-energy first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "Each trial would compute its own prefix F. The upper level sees a message about the first state, not the lower F."
+      },
+      "layers": {
+        "L1": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "freeZero",
+              "what": "Neutral soft evidence at step zero gives zero F for every policy. A benefit report can still change the forecast."
+            }
+          ],
+          "says": "Neutral soft evidence at step zero gives zero F for every policy. A benefit report can still change the forecast.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "turnZero",
+              "what": "The plan starts from a certain snapshot with common initial evidence. Later observations can change F in a longer trial."
+            }
+          ],
+          "says": "The plan starts from a certain snapshot with common initial evidence. Later observations can change F in a longer trial.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "The direct comparison has the same initial evidence for every action. The separate cell trial starts at zero F."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleChoice.lean",
+              "decl": "freeZero",
+              "what": "The neutral cell start gives zero."
+            }
+          ],
+          "says": "The direct comparison has the same initial evidence for every action. The separate cell trial starts at zero F.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The full free energy including policy and precision terms in PPF B.16–17 is outside Turn. The direct click compares one-step scores with common F. This does not establish a cumulative F across clicks.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "G",
+      "symbol": "G",
+      "name": "Expected free energy",
+      "says": "G prices the remaining steps of a policy. Add risk and ambiguity, then subtract expected novelty. Lower values favour a policy.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§7.5 p. 144, §B.2.5 pp. 250–253, eq. 7.11",
+          "what": "Future outcomes and information about parameters enter the score."
+        },
+        {
+          "source": "DC",
+          "where": "eqs. 42–44, 58",
+          "what": "Expected free energy uses the predicted laws and a novelty contribution."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Terms.lean",
+          "decl": "expectedFreeEnergy",
+          "what": "The census expression is the sum of risk and ambiguity.",
+          "cites": "DC, PPF, F16"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.expectedFreeEnergy",
+          "what": "Scores the remaining policy from the current belief and subtracts novelty.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "horizonEFE",
+          "what": "Sums risk and ambiguity over future steps.",
+          "cites": "DC, F17"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.expectedFreeEnergy_final_toReal",
+          "what": "The surviving terminal score is zero.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R5",
+        "R13"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :G · src/ants/v2/demo.clj:86 · efe/expected-free-energies · step 0 · Expected free energy for policy 1 (1.95021058356092).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "expected-free-energies",
+            "line": 180
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "policy-efe",
+            "line": 153
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine scores each policy, shifts C and sums only remaining steps. A supported terminal policy has G = 0. It returns top for an impossible belief. The numerical interval is compared with the real-valued expression by containment.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · efe/expected-free-energies first gap :gap/closures."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "DESIGN.md specifies a two-move horizon at each level. The upper score would compare subgoals and the lower score commands."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "exactG",
+              "what": "The one-step cascade row agrees with the trial score. The chosen row must beat the empty-chain score."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionDecision.lean",
+              "decl": "eligible",
+              "what": "Tests the strict comparison against stopping."
+            }
+          ],
+          "says": "The one-step cascade row agrees with the trial score. The chosen row must beat the empty-chain score.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "tied",
+              "what": "The plan compares the remaining build moves using the shared trial posterior."
+            }
+          ],
+          "says": "The plan compares the remaining build moves using the shared trial posterior.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "scoreOn",
+              "what": "The direct action menu compares one-step G for work and return."
+            },
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "sameScore",
+              "what": "Identifies the action score used in hand-over."
+            }
+          ],
+          "says": "The direct action menu compares one-step G for work and return.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The two-term census entry omits novelty. Turn subtracts it separately. The upper and lower ant runs are not scheduled by carry. The War Machine's two scoring routes are separate comparisons.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "G.risk",
+      "symbol": "risk",
+      "name": "Outcome risk",
+      "says": "Risk is the KL divergence from predicted outcomes to preferred outcomes. It is infinite if a possible outcome has zero preferred mass.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§7.5 p. 144, §B.2.5 pp. 250–252",
+          "what": "Compare the predicted outcome distribution with C."
+        },
+        {
+          "source": "DC",
+          "where": "eq. 44",
+          "what": "The risk term uses the forecast of observations."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "stepRisk",
+          "what": "Compares the forecast at one step with that step's preferences.",
+          "cites": "DC, F17"
+        },
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "stepRisk_nonneg",
+          "what": "Risk is nonnegative.",
+          "cites": "DC, F17"
+        }
+      ],
+      "r_numbers": [
+        "R5",
+        "R19"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :risk · src/ants/v2/demo.clj:86 · efe/step-risk · step 0 · Policy 1 mismatch with preferred cues over the horizon (1.223709940357367).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "step-risk",
+            "line": 89
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine bounds KL from the rolled-forward outcome law. Positive mass outside support gives top.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · efe/step-risk first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The lower calculation compares cues with the at-goal preference. The upper calculation compares predicted stages with delivery."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionForecast.lean",
+              "decl": "assess",
+              "what": "Compare the mixed ending law with the class shares. Unsupported predictions refuse."
+            }
+          ],
+          "says": "Compare the mixed ending law with the class shares. Unsupported predictions refuse.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "The shared forecast compares snapshots and verdicts with the plan preference."
+            }
+          ],
+          "says": "The shared forecast compares snapshots and verdicts with the plan preference.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleChoice.lean",
+              "decl": "risk",
+              "what": "The cell trial compares predicted verdict and cost with preferred cells. The direct trial also includes ambiguity."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "directG",
+              "what": "Relates the direct action calculation to the trial."
+            }
+          ],
+          "says": "The cell trial compares predicted verdict and cost with preferred cells. The direct trial also includes ambiguity.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "Risk is one term of G. The separate want objective is not the standard KL term.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "G.ambiguity",
+      "symbol": "ambiguity",
+      "name": "Expected ambiguity",
+      "says": "For each possible state, measure the entropy of its observation row. Average those uncertainties using the predicted state probabilities.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§7.4 pp. 135–139, §B.2.5 pp. 250–251",
+          "what": "A noisy state-to-observation mapping contributes expected ambiguity."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "rowEntropy",
+          "what": "Computes the entropy of a likelihood row.",
+          "cites": "DC, F17"
+        },
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "stepAmbiguity",
+          "what": "Weights row entropies by the rolled-out state law.",
+          "cites": "DC, F17"
+        }
+      ],
+      "r_numbers": [
+        "R5",
+        "R4"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :ambiguity · src/ants/v2/variables.clj:15 · efe/step-ambiguity · step 0 · Policy 1 expected cue uncertainty over the horizon (1.09327923107769).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "step-ambiguity",
+            "line": 60
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "ambiguity-with-rows",
+            "line": 50
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "row-entropy",
+            "line": 37
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The active path shares row entropies across policies. The single-step entry has the same mathematical target. AXL-CORE-2 reports :gap/param-types for the active ambiguity-with-rows helper.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · efe/step-ambiguity first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The proposed noisy cue channel can contribute ambiguity. No v3 trial values are available."
+      },
+      "layers": {
+        "L1": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "exactG",
+              "what": "The state reveals its ending class exactly, so every scoring row has zero entropy. The separate started reader can be noisy."
+            }
+          ],
+          "says": "The state reveals its ending class exactly, so every scoring row has zero entropy. The separate started reader can be noisy.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedTypingChoice.lean",
+              "decl": "likelihood",
+              "what": "One hidden condition can yield different judgments. The trial weights their entropy by predicted state mass."
+            }
+          ],
+          "says": "One hidden condition can yield different judgments. The trial weights their entropy by predicted state mass.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurnModel.lean",
+              "decl": "likelihood",
+              "what": "The direct instrument can misreport truth. In the separate cell model the exact cell projection gives zero ambiguity."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean",
+              "decl": "ambiguity",
+              "what": "The cell model has point observations."
+            }
+          ],
+          "says": "The direct instrument can misreport truth. In the separate cell model the exact cell projection gives zero ambiguity.",
+          "provisional": [
+            "Reliability 9/10 for the direct instrument."
+          ]
+        }
+      },
+      "gaps": [
+        "The exact cell trial and the direct instrument have different ambiguity terms.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "G.novelty",
+      "symbol": "novelty",
+      "name": "Expected parameter information",
+      "says": "Novelty gives credit for learning about the model. The score subtracts the expectation of the novelty weights over possible state and observation pairs.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§7.5 pp. 140–145, §B.2.5 pp. 252–253",
+          "what": "Learning about parameters contributes to expected value."
+        },
+        {
+          "source": "DC",
+          "where": "eqs. 42, 57–58",
+          "what": "The count approximation assigns more credit to less familiar cells."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.noveltyStep",
+          "what": "Averages W under the predicted state and likelihood.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.noveltyFrom",
+          "what": "Sums remaining novelty.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.trial_novelty",
+          "what": "Gives the count-based weight.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R5",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :novelty · src/ants/v2/variables.clj:18 · efe/novelty-from · step 0 · Policy 1 credit for less familiar state and cue pairs (0.3667785878741366).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "novelty-from",
+            "line": 137
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "novelty-step",
+            "line": 128
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 takes a supplied observation-by-state W. The ant supplies 1/a rather than the half-difference in Lean. The count model does not automatically derive W from a.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · efe/novelty-from first gap :gap/vectors."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "carry.clj retains the supplied novelty setting. Rebuilding the weights from updated counts for the next trial is a separate requirement."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "info",
+              "what": "Pattern counts give the expected novelty of the cascade."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionForecast.lean",
+              "decl": "termsOf",
+              "what": "Uses firing count in the score."
+            }
+          ],
+          "says": "Pattern counts give the expected novelty of the cascade.",
+          "provisional": [
+            "The current lumped forecast subtracts 1/4 per firing."
+          ]
+        },
+        "L2": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "The plan takes the trial default W = 0. A noisy judge may still contribute ambiguity."
+            }
+          ],
+          "says": "The plan takes the trial default W = 0. A noisy judge may still contribute ambiguity.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "directG",
+              "what": "The direct comparison uses zero novelty. A separate cell trial computes it from counts."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean",
+              "decl": "noveltyLaw",
+              "what": "The cell model supplies its own weights."
+            }
+          ],
+          "says": "The direct comparison uses zero novelty. A separate cell trial computes it from counts.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The ant uses reciprocal counts, so the weights differ from Lean even for the same counts. Turn omits exact digamma novelty and learning credit for B and D.",
+        "There is no demonstrated end-to-end update of W in the direct click. The likelihood-count approximation does not include every form of parameter information.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "π",
+      "symbol": "π",
+      "name": "Policy",
+      "says": "A policy is a sequence of actions over a declared horizon. Two policies can agree on the next action and differ later.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§C.6 pp. 263–264, §7.3 pp. 129–131",
+          "what": "The modeller specifies which action sequences are available."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyRollout.lean",
+          "decl": "policySeq",
+          "what": "Extends a finite policy by repeating its last action.",
+          "cites": "DC"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.actionAt",
+          "what": "Reads an action at a particular time.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R13"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :policy-posterior gives FF, FR, RF and RR in policy order. Each letter stands for forage or return.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "enumerate-policies",
+            "line": 25
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "policy-action",
+            "line": 169
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine enumerates sequences or validates a declared smaller policy menu. Indexing past the end repeats the final action.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · model/enumerate-policies first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "DESIGN.md gives 49 lower command pairs and 25 upper subgoal pairs, each at horizon two."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionSurvivors.lean",
+              "decl": "pairs",
+              "what": "An expanded alternative pairs a cascade with a surviving target. The scored policy takes one index."
+            }
+          ],
+          "says": "An expanded alternative pairs a cascade with a surviving target. The scored policy takes one index.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedFitRow.lean",
+              "decl": "supported",
+              "what": "A plan is a sequence of build moves. Only allowable sequences have positive habit."
+            }
+          ],
+          "says": "A plan is a sequence of build moves. Only allowable sequences have positive habit.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "A one-step policy names one offered action, including return or stop."
+            }
+          ],
+          "says": "A one-step policy names one offered action, including return or stop.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The two-level ant policy sets are designed. Turn does not state Occam’s window or the reference pruning rule. No v3 episode is recorded here.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "Q(π)",
+      "symbol": "Q(π)",
+      "name": "Policy posterior",
+      "says": "The posterior shares probability among complete policies. The weight is E times exp(−F−γG), normalised over the supported menu.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 p. 75, eq. 4.14, §B.2.2 pp. 246–247",
+          "what": "Evidence and expected free energy determine policy probabilities."
+        },
+        {
+          "source": "F17",
+          "where": "eq. 2.7",
+          "what": "Policy precision scales the contribution of G."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TurnSupport.lean",
+          "decl": "Trial.policyPrior_eq_zero_of_freeEnergy_eq_top",
+          "what": "Under hard readings, impossible past evidence also excludes the policy from the reference prior.",
+          "cites": ""
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.policyPosterior",
+          "what": "Uses E, F, G and the supplied temperature.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "extendedPolicyPosterior",
+          "what": "Normalises the extended weights with zero mass for ruled-out policies.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R14"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :policy-posterior · src/ants/v2/demo.clj:86 · rollout-record/attach-posterior · step 1 · Policy probabilities in order FF FR RF RR ([0.1048678748995577 0.8869857251345243 0.007050772790958649 0.001095627174959329]).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/posterior.clj",
+            "fn": "policy-posterior",
+            "line": 156
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/posterior.clj",
+            "fn": "policy-posterior-over-bracket",
+            "line": 184
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/rollout_record.clj",
+            "fn": "attach-posterior",
+            "line": 712
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "Point and bracket calculations enclose probabilities. The ordinary exponential enclosure and the rational record Taylor enclosure use different remainders, scaling and rounding schedules (transcendental.clj:299–324 and logcert.clj:133–153). The engine masks the prior by finite F. Trial.policyPrior uses zero F with G. TurnSupport proves the required support implication for hard observations. General receipts need their own argument.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · posterior/policy-posterior first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The upper posterior weights subgoal policies. The lower posterior weights command policies. The level link passes a state estimate."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "taskMass",
+              "what": "At horizon one each policy has a single action. The expanded comparison uses individual alternative mass."
+            }
+          ],
+          "says": "At horizon one each policy has a single action. The expanded comparison uses individual alternative mass.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "tied",
+              "what": "The plan uses the trial's posterior and sums mass for each first move."
+            }
+          ],
+          "says": "The plan uses the trial's posterior and sums mass for each first move.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "holeSelected",
+              "what": "The lowest direct G is selected by the trial with uniform habit and common evidence. The menu need not form a numerical posterior."
+            }
+          ],
+          "says": "The lowest direct G is selected by the trial with uniform habit and common evidence. The menu need not form a numerical posterior.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The direct layer 3 comparison proves selection equivalence, not a stored posterior over all actions.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "u",
+      "symbol": "u",
+      "name": "Action",
+      "says": "Group policy mass by the action due now. Select an action with greatest total mass, preserving ties for the caller's rule.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§4.4.2 pp. 75–77, §7.3 pp. 129–131",
+          "what": "Use policy probabilities to choose the next action."
+        },
+        {
+          "source": "DC",
+          "where": "eq. 11",
+          "what": "Sum policy weights over the policies that take the action."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.actionMass",
+          "what": "Sums posterior mass over matching policies.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.Selects",
+          "what": "Any maximal action mass qualifies.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.Yields",
+          "what": "Combines the choice with a precision condition.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R16"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :action · src/ants/v2/demo.clj:119 · action/select-action · step 1 · Second action delivers food (:return).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/action.clj",
+            "fn": "select-action",
+            "line": 110
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/action.clj",
+            "fn": "action-mass",
+            "line": 32
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/action.clj",
+            "fn": "certify-tie",
+            "line": 143
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The selector distinguishes interval dominance, certified ties and unresolved overlap. A reported winner is compared with membership in Selects. The ordinary exponential enclosure and the rational record Taylor enclosure use different remainders, scaling and rounding schedules (transcendental.clj:299–324 and logcert.clj:133–153).",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · action/select-action first gap :gap/seqs."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The upper action is a subgoal. The lower action is a command read by the world. The world exists, but an upper and lower controller is still designed."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionDecision.lean",
+              "decl": "decide",
+              "what": "Choose an eligible expanded alternative and its mission. A tie across keys can require a draw."
+            },
+            {
+              "file": "DarkTower/WarMachine/SelectionDecision.lean",
+              "decl": "drawAt",
+              "what": "Handles tied keys."
+            }
+          ],
+          "says": "Choose an eligible expanded alternative and its mission. A tie across keys can require a draw.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "choose",
+              "what": "A winning first move adds work or hands over. Ordering can resolve ties between moves."
+            }
+          ],
+          "says": "A winning first move adds work or hands over. Ordering can resolve ties between moves.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "handOver",
+              "what": "Choose an ordered attempt among minima or stop. Writing can follow a stop as a fallback."
+            }
+          ],
+          "says": "Choose an ordered attempt among minima or stop. Writing can follow a stop as a fallback.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "Turn does not model a separate stochastic action precision. The layer-specific tie and fallback rules are additional decisions. The generic trial does not implement the reference action sampling precision α.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "β",
+      "symbol": "β, γ",
+      "name": "Policy temperature and precision",
+      "says": "β sets the temperature of policy choice. Its reciprocal γ scales G. The trial compares posterior and prior expected G to settle the temperature.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.4 pp. 248–249",
+          "what": "Policy precision changes the influence of expected free energy."
+        },
+        {
+          "source": "F17",
+          "where": "eq. 2.7",
+          "what": "The precision update uses the difference between two policy expectations."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyPrecision.lean",
+          "decl": "policyPrecision",
+          "what": "Defines γ as 1/β.",
+          "cites": "F17, DC"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.PrecisionSettled",
+          "what": "Requires zero precision error.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.precisionError",
+          "what": "Computes β₀ − β + (π − π₀)·G.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/PrecisionFirstRoot.lean",
+          "decl": "Trial.PrecisionSettledFromPrior",
+          "what": "Requires settlement from the prior.",
+          "cites": "F17"
+        }
+      ],
+      "r_numbers": [
+        "R14"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :precision · src/ants/v2/demo.clj:86 · precision/settle-precision · step 1 · Settled inverse temperature and its reciprocal ({:beta 14995309/16777216, :gamma 16777216/14995309, :bracket [7321/8192 12815/14336]}).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/precision.clj",
+            "fn": "settle-precision",
+            "line": 775
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/precision.clj",
+            "fn": "precision-error",
+            "line": 57
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 tests cancellation or brackets a first root from β₀. A record walk alone does not prove a first root of unrounded values. The engine masks the prior by finite F. Trial.policyPrior uses zero F with G. TurnSupport proves the required support implication for hard observations. General receipts need their own argument. The ordinary exponential enclosure and the rational record Taylor enclosure use different remainders, scaling and rounding schedules (transcendental.clj:299–324 and logcert.clj:133–153).",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · precision/settle-precision first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "carry.clj retains the declared β prior as a setting. The two-level ant has no measured settlement trace."
+      },
+      "layers": {
+        "L1": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "mass",
+              "what": "The one-step comparison uses the supplied temperature. No search for settlement is part of the selection rule."
+            }
+          ],
+          "says": "The one-step comparison uses the supplied temperature. No search for settlement is part of the selection rule.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "Provisional.temperature",
+              "what": "The plan compares the first move at the prior temperature."
+            }
+          ],
+          "says": "The plan compares the first move at the prior temperature.",
+          "provisional": [
+            "β₀ = 1."
+          ]
+        },
+        "L3": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "The direct action comparison uses precision one."
+            }
+          ],
+          "says": "The direct action comparison uses precision one.",
+          "provisional": [
+            "β = 1."
+          ]
+        }
+      },
+      "gaps": [
+        "A choice at a supplied temperature alone does not prove settlement. Turn uses a settled first root where the reference implementation takes 16 half-steps.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "a",
+      "symbol": "a",
+      "name": "Likelihood counts",
+      "says": "Each cell records evidence for a state and a reading together. Normalising a row gives A. The learning step adds the observation weighted by the smoothed state estimate.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "eq. 21",
+          "what": "Add the outer product of observation and state estimates."
+        },
+        {
+          "source": "PPF",
+          "where": "§7.5 pp. 142–144",
+          "what": "Dirichlet counts accumulate evidence for the observation model."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.a",
+          "what": "Stores positive observation-by-state counts.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.learnSoft",
+          "what": "Uses estimated pairs at each observed step.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R4",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}). The episode changes a. The table shows the habit example and reports the change to A.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "learned-counts",
+            "line": 228
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 stores state first and applies ωA to the old counts and ηA to the added pairs. An unreceived observation adds no pair.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/learned-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/RationalCarryRounded.lean",
+            "decl": "QTrialRecord.QCarriesRounded",
+            "what": "The next counts are rounded from the previous result."
+          }
+        ],
+        "note": "carry.clj passes aAfter to aBefore. Rounded mode rounds upward at the seam."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The started channel and the exact ending reader have no a update in the selection run.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The plan reader is supplied. No count update is used by the plan.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleCostLearning.lean",
+              "decl": "addStep",
+              "what": "The separate cost learner counts measured cost by action kind. It does not learn verdict reliability."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean",
+              "decl": "counts",
+              "what": "The cell calculation uses a separate count table."
+            }
+          ],
+          "says": "The separate cost learner counts measured cost by action kind. It does not learn verdict reliability.",
+          "provisional": [
+            "Cost seed strength 10 and floor 1/8."
+          ]
+        }
+      },
+      "gaps": [
+        "The cost learner still needs machine-wide carry through WholeClick.store'. The direct trial's full A is not updated by that learner.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "b",
+      "symbol": "b",
+      "name": "Transition counts",
+      "says": "b records evidence for a move from one state to another under an action. Its normalised rows would give B.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "eq. 32",
+          "what": "Weight consecutive state estimates by policy probability and the relevant action."
+        },
+        {
+          "source": "PPF",
+          "where": "§7.5 pp. 142–144",
+          "what": "Transitions can be learned from sequences of evidence."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.b",
+          "what": "Indexes the count by action, source and successor.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Trial.softTransitionCount",
+          "what": "Accumulates each policy's adjacent state estimates weighted by the final posterior.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.model_B",
+          "what": "Normalises each transition row.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R4",
+        "R12"
+      ],
+      "a0": {
+        "status": "absent",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts names A, C, D and E. :B uses the supplied transition matrix in resources/ants/v2/model.edn:8. There is no b table.",
+        "clojure": [],
+        "lean_link": "none",
+        "lean_link_note": "run-record.clj learned-counts returns aAfter, cAfter, dAfter and eAfter only. The supplied B is used as a probability kernel.",
+        "axolotl": "refused",
+        "axolotl_note": "No engine function to check. Not determined in AXL-CORE-2."
+      },
+      "a1": {
+        "status": "absent",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/TrialLearning.lean",
+            "decl": "Concentrations.b",
+            "what": "The general trial has a transition table."
+          }
+        ],
+        "note": "DESIGN.md amendment 1 defers learned B. carry.clj fixed-b-error checks a fixed reduction. There is no v1 b seam."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "No transition counts update the one-step selection kernel.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The plan takes its build transition from the model.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "The direct trial fixes probe transitions. The separate count example is not a transition learner in the click.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "Lean states b learning. The generic count producer, carry and current click have no corresponding b update."
+      ]
+    },
+    {
+      "id": "c",
+      "symbol": "c",
+      "name": "Preference counts",
+      "says": "c stores weight for each outcome. Adding observations and normalising that table gives a constant preference for the next trial.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.3 p. 247, eq. B.12",
+          "what": "Observations can add to preference counts."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.c",
+          "what": "A positive count per outcome.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.preference",
+          "what": "Normalises one row for all times.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.learn_c_total",
+          "what": "Counts the total increment from observations.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R19",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}). The ant reports changed C. Its initial c is [1 1 8 24] in resources/ants/v2/model.edn:11.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "learned-counts",
+            "line": 228
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 scales old c by ωC and adds ηC times the observation vector sum. The next model has a constant C in count mode.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/learned-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/RationalCheckLevels.lean",
+            "decl": "QTrialRecord.QCarries",
+            "what": "The successor reads the previous c result."
+          }
+        ],
+        "note": "carry.clj passes c. A fixed lower C in DESIGN.md amendment 1 needs a setting that prevents relative changes to those counts."
+      },
+      "layers": {
+        "L1": {
+          "status": "learned",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "close",
+              "what": "A separate machine table adds a classified ending once for each new receipt at close."
+            }
+          ],
+          "says": "A separate machine table adds a classified ending once for each new receipt at close.",
+          "provisional": [
+            "Starting strength 10, unit addition."
+          ]
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The canonical plan preference has no counts or learning rate in the plan adapter.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "learned",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "move",
+              "what": "The separate machine table counts each observed verdict-cost cell once by receipt."
+            }
+          ],
+          "says": "The separate machine table counts each observed verdict-cost cell once by receipt.",
+          "provisional": [
+            "Starting strength 10, unit addition."
+          ]
+        }
+      },
+      "gaps": [
+        "The new tables have a proved update and worked examples. WholeClick does not yet feed those tables into selection or hand-over.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "d",
+      "symbol": "d",
+      "name": "Initial-state counts",
+      "says": "d records evidence about the first state of a trial. The update adds the smoothed estimate of that state, even when a higher level supplied the initial prior.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "eq. 33",
+          "what": "The first-state estimate supplies an initial-state update."
+        },
+        {
+          "source": "PPF",
+          "where": "§7.5 pp. 142–144",
+          "what": "Accumulated evidence changes the next starting belief."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.d",
+          "what": "Stores a positive count per initial state.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.learn_d",
+          "what": "Adds the first-state estimate.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R1",
+        "R12",
+        "R15"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}). The ant reports changed D. Initial d is [29 1 1 1] in resources/ants/v2/model.edn:12.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "learned-counts",
+            "line": 228
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 scales d by ωD and adds the first smoothed state estimate with unit coefficient. Its handed D does not replace these counts.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/learned-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/RationalCheckLevels.lean",
+            "decl": "QTrialRecord.QCarries",
+            "what": "Relates consecutive d tables."
+          }
+        ],
+        "note": "carry.clj passes d even when the new trial is handed D from above."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The one-step scoring start is a point. The separate benefit belief is updated without d counts.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The plan starts from saved facts and a hidden prior. No d learning is specified in plan-trial.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "The direct trial reads the row's belief and the cell model starts on return. No d update reaches the next choice.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "A first-state estimate is available in separate trials. The click does not establish a carried d learner.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "e",
+      "symbol": "e",
+      "name": "Policy counts",
+      "says": "e accumulates support for policies. The final posterior adds weight to each policy according to its probability.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.3 p. 247, eq. B.12",
+          "what": "Posterior policy weights supply the habit increment."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.e",
+          "what": "Stores the habit over policies.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.learn_e",
+          "what": "Adds the weighted final posterior.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}).",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "learned-counts",
+            "line": 228
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/trial.clj",
+            "fn": "recorded-habits",
+            "line": 69
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 applies ωE and adds ηE times the stop posterior. A new menu cannot silently inherit a different policy order.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/learned-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/RationalCarryRounded.lean",
+            "decl": "QTrialRecord.QCarriesRounded.e_zero",
+            "what": "Zero habit counts remain zero when rounded."
+          }
+        ],
+        "note": "carry.clj checks policy order and passes e. Rounded mode preserves zero habit entries at the seam."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "Uniform habit and the named-row rule do not accumulate e.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "Allowed plans get equal base weights without a learned count.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "A handed weight can affect the cell trial. There is no e update in the direct trial.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "No explicit transfer of learned e into the three-layer policy menus is established.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "η",
+      "symbol": "η",
+      "name": "Learning rate",
+      "says": "η scales new evidence added to a count table. A zero rate suppresses the increment it governs.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§6.5.2 pp. 117–118, §7.5 pp. 142–144",
+          "what": "Learning rates govern the size of the count increment."
+        },
+        {
+          "source": "S22",
+          "where": "eq. 34",
+          "what": "The increment is scaled separately from retention."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.learnSoft",
+          "what": "Scales a, b, c and e increments. The d increment is unscaled.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/Forgetting.lean",
+          "decl": "Concentrations.learnForgetting",
+          "what": "Combines addition with retention.",
+          "cites": "S22, PPF, DC, FPZ"
+        }
+      ],
+      "r_numbers": [
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}). resources/ants/v2/model.edn specifies ηA = ηC = ηE = 1/2. The table reports the resulting count changes.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "learned-counts",
+            "line": 228
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The adapter requires separate nonnegative rates for a, c and e. Generic d has unit increment and b is absent.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/learned-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/RationalCheckLevels.lean",
+            "decl": "QTrialRecord.QCarries",
+            "what": "Checks the rate settings at the seam."
+          }
+        ],
+        "note": "carry.clj successor-input carries the rate settings. The demo has no separate rate experiment."
+      },
+      "layers": {
+        "L1": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "close",
+              "what": "The separate ending-count table adds a unit per receipt."
+            }
+          ],
+          "says": "The separate ending-count table adds a unit per receipt.",
+          "provisional": [
+            "Unit rate."
+          ]
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "No plan learning rate is supplied.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "move",
+              "what": "The separate observation table adds a unit per receipt."
+            }
+          ],
+          "says": "The separate observation table adds a unit per receipt.",
+          "provisional": [
+            "Unit rate."
+          ]
+        }
+      },
+      "gaps": [
+        "The three-layer click does not yet carry a general learning-rate schedule.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "ω",
+      "symbol": "ω",
+      "name": "Retention before learning",
+      "says": "ω multiplies the old counts before the new evidence is added. A value of one retains all prior weight.",
+      "literature": [
+        {
+          "source": "S22",
+          "where": "eq. 34",
+          "what": "Discount the existing table before adding the new estimate."
+        },
+        {
+          "source": "PPF",
+          "where": "§7.5 pp. 142–144",
+          "what": "Prior concentrations and new evidence jointly determine the learned table."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Forgetting.lean",
+          "decl": "ForgetRate",
+          "what": "A positive retention factor at most one.",
+          "cites": "S22, PPF, DC, FPZ"
+        },
+        {
+          "file": "DarkTower/AIF/Forgetting.lean",
+          "decl": "Concentrations.forget",
+          "what": "Scales each table separately.",
+          "cites": "S22, PPF, DC, FPZ"
+        },
+        {
+          "file": "DarkTower/AIF/Forgetting.lean",
+          "decl": "Concentrations.learnForgetting_one",
+          "what": "Unit retention recovers the unforgotten update.",
+          "cites": "S22, PPF, DC, FPZ"
+        }
+      ],
+      "r_numbers": [
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}). resources/ants/v2/model.edn uses 9/10 for a, c, d and e.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "learned-counts",
+            "line": 228
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "model-from-counts",
+            "line": 114
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "Each of the four count tables has its own factor in (0,1]. Changing all cells equally preserves the normalised row before additions.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/learned-counts first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/RationalCheckLevels.lean",
+            "decl": "QTrialRecord.QCarries",
+            "what": "Checks the retention settings at the seam."
+          }
+        ],
+        "note": "carry.clj includes the four retention factors. The design has no measured multi-trial drift."
+      },
+      "layers": {
+        "L1": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePreferenceLearning.lean",
+              "decl": "update",
+              "what": "The separate preference update adds counts without scaling the old table."
+            }
+          ],
+          "says": "The separate preference update adds counts without scaling the old table.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "There is no retention parameter in the plan.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleCostLearning.lean",
+              "decl": "addStep",
+              "what": "The separate cost table adds to the old count without discounting it."
+            }
+          ],
+          "says": "The separate cost table adds to the old count without discounting it.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The general forgetting rule has no demonstrated three-layer carry in WholeClick.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "Q(o)",
+      "symbol": "Q(o | π)",
+      "name": "Predicted observations",
+      "says": "A policy predicts a distribution over states at each future step. Mixing their likelihood rows gives the chances of the observations that policy could produce.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "eq. 44",
+          "what": "The risk term compares predictions about observations with preferences."
+        },
+        {
+          "source": "PPF",
+          "where": "§B.2.5 pp. 250–252",
+          "what": "The outcome prediction is obtained through the likelihood."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyRollout.lean",
+          "decl": "predictedOutcome",
+          "what": "Pushes the policy rollout through A.",
+          "cites": "DC"
+        },
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "stepRisk",
+          "what": "Uses this forecast at one step.",
+          "cites": "DC, F17"
+        }
+      ],
+      "r_numbers": [
+        "R4",
+        "R5"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :risk · src/ants/v2/demo.clj:86 · efe/step-risk · step 0 · Policy 1 mismatch with preferred cues over the horizon (1.223709940357367). The risk calculation uses a cue forecast. The separate forecast vector is not determined from the table.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "predicted-outcomes",
+            "line": 216
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 multiplies the predicted state law by the state-first matrix. It can reuse a forecast across equivalent prefixes.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/predicted-outcomes first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "Trial.predictedOutcomeAt",
+            "what": "Forecasts an outcome law under the trial."
+          }
+        ],
+        "note": "The two-level design predicts lower cues and upper reports from their respective state laws."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "law",
+              "what": "Each cascade predicts a distribution of ending classes."
+            }
+          ],
+          "says": "Each cascade predicts a distribution of ending classes.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "The shared forecast concerns the state of work and the reader's report."
+            }
+          ],
+          "says": "The shared forecast concerns the state of work and the reader's report.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurnModel.lean",
+              "decl": "predictedObservation",
+              "what": "An action predicts a report through its instrument."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean",
+              "decl": "forecast",
+              "what": "The separate count model forecasts cells."
+            }
+          ],
+          "says": "An action predicts a report through its instrument.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The ant table reports risk rather than each forecast vector.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "W",
+      "symbol": "W",
+      "name": "Novelty weights",
+      "says": "W assigns learning credit to each possible observation and state pair. The trial uses it to estimate the benefit of seeing an unfamiliar pair.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "eqs. 56–58",
+          "what": "The asymptotic count expression approximates information about the likelihood."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Concentrations.trial_novelty",
+          "what": "The weight is half the difference between the reciprocal cell count and the reciprocal total for its state.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.noveltyStep",
+          "what": "Takes the joint expectation of W.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R5",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :novelty · src/ants/v2/variables.clj:18 · efe/novelty-from · step 0 · Policy 1 credit for less familiar state and cue pairs (0.3667785878741366). src/ants/v2/variables.clj:7–18 transposes 1/a into observation-first order.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "novelty-rows",
+            "line": 83
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "novelty-step",
+            "line": 128
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 accepts W as input. The ant's 1/a differs from the half-difference in the count theorem.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/novelty-rows first gap :gap/maps."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/TrialLearning.lean",
+            "decl": "Concentrations.trial_novelty",
+            "what": "A count model determines a novelty weight."
+          }
+        ],
+        "note": "carry.clj:85 retains the supplied W setting. DESIGN.md does not specify a recomputation from the new a table."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionForecast.lean",
+              "decl": "termsOf",
+              "what": "The lumped forecast uses an amount per predicted firing."
+            }
+          ],
+          "says": "The lumped forecast uses an amount per predicted firing.",
+          "provisional": [
+            "1/4 per firing."
+          ]
+        },
+        "L2": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "No novelty weights are supplied to this plan trial."
+            }
+          ],
+          "says": "No novelty weights are supplied to this plan trial.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "directG",
+              "what": "The direct trial uses zero weights. The separate cell model builds a table from a."
+            },
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleCellNovelty.lean",
+              "decl": "learnTrial",
+              "what": "Uses the weight for the predicted cell and action."
+            }
+          ],
+          "says": "The direct trial uses zero weights. The separate cell model builds a table from a.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The ant does not implement the Lean count formula for W. The direct click has no count-to-W carry.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "π0",
+      "symbol": "π₀",
+      "name": "Policy prior for precision",
+      "says": "Before accounting for the observed prefix, habits and expected free energy give a reference distribution over policies. Its expected G is compared with the posterior expectation to update β.",
+      "literature": [
+        {
+          "source": "F17",
+          "where": "eq. 2.7",
+          "what": "The precision update compares two policy distributions."
+        },
+        {
+          "source": "PPF",
+          "where": "§B.2.4 pp. 248–249",
+          "what": "The policy prior enters the precision calculation."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TurnSupport.lean",
+          "decl": "Trial.policyPrior_eq_zero_of_freeEnergy_eq_top",
+          "what": "The hard-observation prior excludes a policy with infinite F.",
+          "cites": ""
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.policyPrior",
+          "what": "Normalises the habit-weighted G scores without a past F penalty.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.precisionError",
+          "what": "Compares the expected G values.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R14"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :precision · src/ants/v2/demo.clj:86 · precision/settle-precision · step 1 · Settled inverse temperature and its reciprocal ({:beta 14995309/16777216, :gamma 16777216/14995309, :bracket [7321/8192 12815/14336]}). The settlement uses a prior. The separate prior vector is not determined from the ant table.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/posterior.clj",
+            "fn": "policy-prior",
+            "line": 210
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/precision.clj",
+            "fn": "live-model",
+            "line": 50
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The engine masks the prior by finite F. Trial.policyPrior uses zero F with G. TurnSupport proves the required support implication for hard observations. General receipts need their own argument. The ordinary exponential enclosure and the rational record Taylor enclosure use different remainders, scaling and rounding schedules (transcendental.clj:299–324 and logcert.clj:133–153).",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · posterior/policy-prior first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "Each designed trial would use its own reference distribution. carry.clj passes the setting for β₀, not a policy vector."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The mission comparison uses a supplied temperature without the prior comparison.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The situated plan's first choice uses the supplied temperature.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "The direct action rule compares scores at a given temperature.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The finite-F mask and exponential rounding differ from the unrounded policy prior.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "β0",
+      "symbol": "β₀",
+      "name": "Prior temperature",
+      "says": "A positive starting temperature sets the reference for precision settlement. It is also the settled temperature when no future cost remains.",
+      "literature": [
+        {
+          "source": "F17",
+          "where": "eq. 2.7",
+          "what": "The update includes a prior term."
+        },
+        {
+          "source": "PPF",
+          "where": "§B.2.4 pp. 248–249",
+          "what": "Precision is adjusted using a prior and expected costs."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.betaPrior",
+          "what": "Supplies the prior temperature.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Stopping.lean",
+          "decl": "Trial.settledFrom_last_iff",
+          "what": "Settlement at the last step is exactly at the prior.",
+          "cites": "FD, DC"
+        }
+      ],
+      "r_numbers": [
+        "R14"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :precision · src/ants/v2/demo.clj:86 · precision/settle-precision · step 1 · Settled inverse temperature and its reciprocal ({:beta 14995309/16777216, :gamma 16777216/14995309, :bracket [7321/8192 12815/14336]}). resources/ants/v2/model.edn:17 sets :beta-prior to 1. src/ants/v2/variables.clj:84–87 checks a change from β₀.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/precision.clj",
+            "fn": "settle-precision",
+            "line": 775
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The solver starts its search at the prior temperature. The ordinary exponential enclosure and the rational record Taylor enclosure use different remainders, scaling and rounding schedules (transcendental.clj:299–324 and logcert.clj:133–153).",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · precision/settle-precision first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "implemented",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/Turn.lean",
+            "decl": "Trial.betaPrior",
+            "what": "The trial supplies its own prior."
+          }
+        ],
+        "note": "carry.clj:85 retains :beta-prior across calls. No two-level temperature trace is available."
+      },
+      "layers": {
+        "L1": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "trial",
+              "what": "The one-step trial takes β as its prior."
+            }
+          ],
+          "says": "The one-step trial takes β as its prior.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "Provisional.temperature",
+              "what": "The plan starts at one."
+            }
+          ],
+          "says": "The plan starts at one.",
+          "provisional": [
+            "β₂ = 1."
+          ]
+        },
+        "L3": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "The direct trial inherits the slice temperature."
+            }
+          ],
+          "says": "The direct trial inherits the slice temperature.",
+          "provisional": [
+            "β = 1."
+          ]
+        }
+      },
+      "gaps": [
+        "The fixed comparisons do not run the generic first-root search.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "Q(u)",
+      "symbol": "Q(u)",
+      "name": "Next-action mass",
+      "says": "Sum the posterior weights of policies that prescribe the same next action. The best-supported action can differ from the first move of the most probable policy.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "eq. 11",
+          "what": "Marginalise the policy posterior by action."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.actionMass",
+          "what": "Sums the posterior over policies that take the action at the current step.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.sum_actionMass",
+          "what": "The action masses sum to one on supported input.",
+          "cites": "DC, F17, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R16"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :action · src/ants/v2/demo.clj:119 · action/select-action · step 1 · Second action delivers food (:return). The selected move is recorded. The separate mass vector is not determined from this table.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/action.clj",
+            "fn": "action-mass",
+            "line": 32
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 groups policies by their next move and sums enclosed posterior weights. The ordinary exponential enclosure and the rational record Taylor enclosure use different remainders, scaling and rounding schedules (transcendental.clj:299–324 and logcert.clj:133–153).",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · action/action-mass first gap :gap/closures."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The lower action mass concerns commands, the upper one subgoals. The two-level run is designed."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "mass",
+              "what": "One index per policy makes each action mass a single posterior weight."
+            }
+          ],
+          "says": "One index per policy makes each action mass a single posterior weight.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "Sum plan probabilities by first move."
+            }
+          ],
+          "says": "Sum plan probabilities by first move.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "directG",
+              "what": "One action per policy lets the direct comparison use the ordering of G."
+            }
+          ],
+          "says": "One action per policy lets the direct comparison use the ordering of G.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The direct comparison does not expose a full distribution over actions.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "T",
+      "symbol": "T",
+      "name": "Planning horizon",
+      "says": "T bounds the number of actions in a trial. As observations arrive the remaining horizon shrinks, and the final step has no action left to select.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.5 pp. 250–253",
+          "what": "Expected free energy is accumulated over future steps."
+        },
+        {
+          "source": "DC",
+          "where": "appendix A.4",
+          "what": "A step at one level can cover a sequence at the next."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "Trial.horizon_pos",
+          "what": "The trial has a positive horizon.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/Stopping.lean",
+          "decl": "Trial.Stopped.stop_le",
+          "what": "The realised length cannot exceed the planned horizon.",
+          "cites": "FD, DC"
+        }
+      ],
+      "r_numbers": [
+        "R6",
+        "R13"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :policy-posterior · src/ants/v2/demo.clj:86 · rollout-record/attach-posterior · step 1 · Policy probabilities in order FF FR RF RR ([0.1048678748995577 0.8869857251345243 0.007050772790958649 0.001095627174959329]). resources/ants/v2/model.edn:5 sets T = 2. The order FF, FR, RF, RR covers the four pairs.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/model.clj",
+            "fn": "enumerate-policies",
+            "line": 25
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The model enumerates sequences at a finite horizon. A separately declared policy menu may be smaller.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · model/enumerate-policies first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "DESIGN.md gives two commands per lower policy and two subgoals per upper policy. carry.clj requires a declared horizon."
+      },
+      "layers": {
+        "L1": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "trial",
+              "what": "One action chooses an alternative."
+            }
+          ],
+          "says": "One action chooses an alternative.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "A plan has at least two moves. WholeClick replans with length four."
+            },
+            {
+              "file": "DarkTower/WarMachine/WholeClick.lean",
+              "decl": "plannedLength",
+              "what": "The whole click uses four."
+            }
+          ],
+          "says": "A plan has at least two moves. WholeClick replans with length four.",
+          "provisional": [
+            "The separate plan adapter sets T₂ = 2, fuel 2. The typing forecast uses 3."
+          ]
+        },
+        "L3": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "trialOn",
+              "what": "One comparison chooses one hole action."
+            }
+          ],
+          "says": "One comparison chooses one hole action.",
+          "provisional": [
+            "The plan adapter sets T₁ = 1."
+          ]
+        }
+      },
+      "gaps": [
+        "The plan adapter and WholeClick use different lengths.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "Q(s).smoothed",
+      "symbol": "Q(sτ | o₀:ₜ, π)",
+      "name": "Smoothed state belief",
+      "says": "Later observations can revise the estimate of an earlier state. The smoother combines forward and backward probabilities for each policy.",
+      "literature": [
+        {
+          "source": "F17",
+          "where": "eq. 2.7",
+          "what": "A backward message from the next state contributes to the earlier estimate."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Smoothing.lean",
+          "decl": "Smoothing.smoothed",
+          "what": "Normalises the forward and backward product by the evidence.",
+          "cites": "F17"
+        },
+        {
+          "file": "DarkTower/AIF/Smoothing.lean",
+          "decl": "Trial.smoothedBelief",
+          "what": "Returns a belief for a supported observation sequence.",
+          "cites": "F17"
+        },
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "Trial.softSmoothedMass",
+          "what": "Provides the soft-evidence version for learning.",
+          "cites": "DC, PPF, F17"
+        }
+      ],
+      "r_numbers": [
+        "R1",
+        "R3",
+        "R12"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts · src/ants/v2/demo.clj:109 · run-record/learned-counts · step :finish · A C D E all changed. Policy 1 habit before and after ({:E1 [3 3.189437893819396]}). The finished count record uses smoothing. The separate smoothed rows are not determined from the table.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "smoothed-run",
+            "line": 80
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The record computes policy-specific backward updates over the realised prefix. This is distinct from belief-under at decision time.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/smoothed-run first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "DESIGN.md hands the lower estimate of its first state upward after smoothing over the lower prefix."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The one-step choice uses the current belief.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePlanAscent.lean",
+              "decl": "status",
+              "what": "The ascent construction reads the estimate of the initial plan state."
+            }
+          ],
+          "says": "The ascent construction reads the estimate of the initial plan state.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "The direct comparison uses a current belief. Its separate learner reads receipts.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "Smoothing in the record does not establish a three-level estimate across clicks.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "X",
+      "symbol": "X₀",
+      "name": "Estimate passed up",
+      "says": "Average the smoothed beliefs about the first state using the policy posterior at the stop. This tells the upper level what the lower level thinks its starting situation was.",
+      "literature": [
+        {
+          "source": "FD",
+          "where": "Fig. 2, eq. 2.a",
+          "what": "A lower state estimate supplies evidence to the level above."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/TrialLearning.lean",
+          "decl": "TrialRun.stateEstimate",
+          "what": "Averages smoothed estimates over policies.",
+          "cites": "DC, PPF, F17"
+        },
+        {
+          "file": "DarkTower/AIF/Stopping.lean",
+          "decl": "Trial.Stopped.estimate",
+          "what": "Reads the estimate of time zero at the actual stop.",
+          "cites": "FD, DC"
+        },
+        {
+          "file": "DarkTower/AIF/DeepTrial.lean",
+          "decl": "DeepRun.passedState",
+          "what": "The upward state message equals the lower run's first-state estimate.",
+          "cites": "DC, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R13",
+        "R15"
+      ],
+      "a0": {
+        "status": "partial",
+        "ants": "futon2a/resources/ants-a0-variables.edn :learning-counts reports the finished count update. No upper trial consumes an estimate in the single v2 run.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "smoothed-run",
+            "line": 80
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "stopping-statistic",
+            "line": 181
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The record computes estimates for the stopping statistic. A0 does not itself run an upper trial.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/smoothed-run first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun.passedUp",
+            "what": "Maps the lower estimate into upper outcomes."
+          }
+        ],
+        "note": "DESIGN.md passes the lower estimate upward. carry.clj passes counts to the next lower call, so it cannot establish that an upper run received X."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The top layer has no upper recipient.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecyclePlanAscent.lean",
+              "decl": "status",
+              "what": "The plan's first-state estimate determines the report about the starting status."
+            }
+          ],
+          "says": "The plan's first-state estimate determines the report about the starting status.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleHoleAscent.lean",
+              "decl": "holeUp",
+              "what": "A separate ascent maps the outcome law into possible sets of facts."
+            }
+          ],
+          "says": "A separate ascent maps the outcome law into possible sets of facts.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "No paired upper and lower ant records establish the handoff. A hole outcome projection is not itself a smoothed first-state estimate.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "D.down",
+      "symbol": "D↓",
+      "name": "Prior passed down",
+      "says": "The upper level predicts a distribution for the lower run's initial state. That prediction supplies D for the new trial without overwriting the lower level's learned initial counts.",
+      "literature": [
+        {
+          "source": "FD",
+          "where": "Fig. 2, eqs. 1.a and 2.a",
+          "what": "Higher states generate lower initial states."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/DeepTrial.lean",
+          "decl": "DeepRun.lower_initial",
+          "what": "The lower initial law equals the upper prediction passed through the link.",
+          "cites": "DC, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R13",
+        "R15"
+      ],
+      "a0": {
+        "status": "partial",
+        "ants": "futon2a/resources/ants-a0-variables.edn :D shows the initial law of a single run. The v2 ant has no upper trial.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/carry.clj",
+            "fn": "successor-input",
+            "line": 65
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "carry.clj:89–94 accepts :handed-D separately from d. It does not derive this prediction from an upper policy.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · carry/successor-input first gap :gap/maps."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun.lower_initial",
+            "what": "The upper prediction supplies the lower initial law."
+          }
+        ],
+        "note": "DESIGN.md amendment 1 puts the subgoal in the lower hidden state. carry.clj can accept the handed law. The producer of that law is still a design."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The mission choice has no higher level.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "model",
+              "what": "The plan starts from the chosen mission's saved condition."
+            }
+          ],
+          "says": "The plan starts from the chosen mission's saved condition.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurnModel.lean",
+              "decl": "initial",
+              "what": "The direct calculation starts from the relevant claim belief. The joint menu trial uses its own base and puts the action-specific forecast in B."
+            }
+          ],
+          "says": "The direct calculation starts from the relevant claim belief. The joint menu trial uses its own base and puts the action-specific forecast in B.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The current click uses saved state rather than a demonstrated deep prediction from an upper posterior.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "ξ",
+      "symbol": "ξ",
+      "name": "Soft evidence",
+      "says": "An observation can be a vector of weights. The update exponentiates the weighted log likelihood. A point mass gives ordinary observation conditioning.",
+      "literature": [
+        {
+          "source": "FD",
+          "where": "Fig. 2, eq. 2.a",
+          "what": "A distribution over outcomes enters the expected log likelihood."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/SoftPerception.lean",
+          "decl": "softLikelihood",
+          "what": "Uses the weighted log likelihood.",
+          "cites": "FD"
+        },
+        {
+          "file": "DarkTower/AIF/SoftPerception.lean",
+          "decl": "Trial.softBeliefUnder",
+          "what": "Filters an evidence stream through a likelihood kernel.",
+          "cites": "FD"
+        },
+        {
+          "file": "DarkTower/AIF/SoftPerception.lean",
+          "decl": "softUpdate_point",
+          "what": "A point observation recovers hard conditioning.",
+          "cites": "FD"
+        }
+      ],
+      "r_numbers": [
+        "R2",
+        "R3",
+        "R15"
+      ],
+      "a0": {
+        "status": "partial",
+        "ants": "futon2a/resources/ants-a0-variables.edn :o records a discrete cue. The v2 reader supplies no soft vector.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "soft-update",
+            "line": 245
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The generic update accepts soft evidence. The discrete cue demonstration only tests the point case.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/soft-update first gap :gap/arity."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/SoftPerception.lean",
+            "decl": "Trial.softBeliefUnder",
+            "what": "Updates with a stream of soft evidence."
+          }
+        ],
+        "note": "The upper run would read the distribution handed up by the lower run. The text reader provides discrete lower cues."
+      },
+      "layers": {
+        "L1": {
+          "status": "zero",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "bel",
+              "what": "The comparison starts with the zero evidence vector. It has no effect on belief."
+            }
+          ],
+          "says": "The comparison starts with the zero evidence vector. It has no effect on belief.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The initial snapshot is a hard reading. A general soft stream is not specified in the plan.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "The direct action comparison starts with a hard observation. The separate cell trial can take a neutral soft input.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "No soft evidence example appears in the ant table.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "ζ",
+      "symbol": "ζ",
+      "name": "Likelihood precision",
+      "says": "ζ changes how strongly an observation channel discriminates states. Raising each likelihood to ζ and normalising makes the channel uniform at zero and restores the original at one.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.4 pp. 248–249, eqs. B.13–B.20",
+          "what": "Likelihood precision scales log likelihoods before normalisation."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/LikelihoodPrecision.lean",
+          "decl": "Modal.temper",
+          "what": "Tempers each likelihood row.",
+          "cites": "PPF"
+        },
+        {
+          "file": "DarkTower/AIF/LikelihoodPrecision.lean",
+          "decl": "Modal.temper_zero_const",
+          "what": "At zero the row is independent of state.",
+          "cites": "PPF"
+        },
+        {
+          "file": "DarkTower/AIF/PrecisionLearning.lean",
+          "decl": "Modal.precisionRateOn",
+          "what": "Updates the rate using received observations.",
+          "cites": "PPF, S22"
+        }
+      ],
+      "r_numbers": [
+        "R7"
+      ],
+      "a0": {
+        "status": "absent",
+        "ants": "futon2a/resources/ants-a0-variables.edn :precision is policy precision. The ant supplies likelihood rows directly.",
+        "clojure": [],
+        "lean_link": "none",
+        "lean_link_note": "A0 does not separately temper or learn a modality's precision.",
+        "axolotl": "refused",
+        "axolotl_note": "No engine function to check. Not determined in AXL-CORE-2."
+      },
+      "a1": {
+        "status": "absent",
+        "lean": [],
+        "note": "DESIGN.md specifies sensor noise through A. carry.clj has no separate ζ setting."
+      },
+      "layers": {
+        "L1": {
+          "status": "absent",
+          "lean": [],
+          "says": "The exact ending-class reader has no precision parameter.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "absent",
+          "lean": [],
+          "says": "The reader's error model is supplied directly.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "absent",
+          "lean": [],
+          "says": "Instrument reliability sets probabilities directly. No separate ζ update is specified.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "A0 and the current click lack the separate likelihood-precision learner. A fixed reliability probability is not ζ."
+      ]
+    },
+    {
+      "id": "stop",
+      "symbol": "χ",
+      "name": "Stopping test",
+      "says": "A lower trial can end before its horizon if a test holds of the estimate it would pass up. The estimate and the record then use the prefix actually observed.",
+      "literature": [
+        {
+          "source": "FD",
+          "where": "Lower sequence termination, quoted in Stopping.lean:8–11",
+          "what": "The example stops when uncertainty is at most 1/64 nats."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/Stopping.lean",
+          "decl": "Trial.Stopped",
+          "what": "Requires the test to fail at all earlier steps and to hold at an early stop.",
+          "cites": "FD, DC"
+        },
+        {
+          "file": "DarkTower/AIF/Stopping.lean",
+          "decl": "entropyAtMost",
+          "what": "Compares the entropy of an estimate with a threshold.",
+          "cites": "FD, DC"
+        }
+      ],
+      "r_numbers": [
+        "R13",
+        "R15"
+      ],
+      "a0": {
+        "status": "partial",
+        "ants": "futon2a/resources/ants-a0-variables.edn :action shows delivery on the second move. The model at resources/ants/v2/model.edn:5 uses horizon two. No separate early-stop test is reported.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/run_record.clj",
+            "fn": "stopping-statistic",
+            "line": 181
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The record supports one minus the largest current or smoothed first-state mass. That statistic differs from entropy in nats.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-DESTR-1/A.tsv, outside the AXL-CORE-2 decision slice · run-record/stopping-statistic first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/Stopping.lean",
+            "decl": "Trial.Stopped",
+            "what": "The test applies to the estimate at the actual stopping step."
+          }
+        ],
+        "note": "carry.clj:76 carries the bound. DESIGN.md ends the world on delivery or fuel exhaustion, independently of a lower trial's estimate test."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionDecision.lean",
+              "decl": "eligible",
+              "what": "A mission must beat the stop score. This is a comparison of G values."
+            }
+          ],
+          "says": "A mission must beat the stop score. This is a comparison of G values.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/WholeClick.lean",
+              "decl": "plannedLength",
+              "what": "The whole click bounds the plan and records early returns."
+            }
+          ],
+          "says": "The whole click bounds the plan and records early returns.",
+          "provisional": [
+            "The separate plan adapter sets a stop bound of 1/8."
+          ]
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedNextMove.lean",
+              "decl": "handOver",
+              "what": "The move menu can hand over or stop. This decision does not test entropy."
+            }
+          ],
+          "says": "The move menu can hand over or stop. This decision does not test entropy.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The threshold in nats is not the engine's maximum-mass statistic. Stopping work and ending a trial have different tests.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "Q(s).predicted",
+      "symbol": "Q(s′ | π)",
+      "name": "Predicted states",
+      "says": "A transition pushes the current state probabilities through the next action. Repeating the push gives the state forecast for each remaining step.",
+      "literature": [
+        {
+          "source": "DC",
+          "where": "Table 2, eqs. 42–44",
+          "what": "The future state law under a policy is used to predict outcomes."
+        },
+        {
+          "source": "FD",
+          "where": "Fig. 2, eq. 2.d",
+          "what": "An upper level also averages predictions across policies."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyRollout.lean",
+          "decl": "rolloutState",
+          "what": "Propagates the state law through the action sequence.",
+          "cites": "DC"
+        },
+        {
+          "file": "DarkTower/AIF/Turn.lean",
+          "decl": "planningModel",
+          "what": "Replaces the initial law with the current belief for a remaining-horizon forecast.",
+          "cites": "DC, F17, PPF, FD"
+        },
+        {
+          "file": "DarkTower/AIF/DeepTrial.lean",
+          "decl": "Trial.predictedStateAt",
+          "what": "Mixes the upper predictions using policy probabilities.",
+          "cites": "DC, PPF, FD"
+        }
+      ],
+      "r_numbers": [
+        "R4",
+        "R13",
+        "R15"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :B · resources/ants/v2/model.edn:8 · belief/predicted-state · step 1 · Chance of carrying from home by action ([7/8 0]). The table reports an action-dependent transition probability. The resulting forecast enters risk and ambiguity.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "predicted-state",
+            "line": 132
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "rollout-state",
+            "line": 197
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "A0 multiplies state-first matrices and can share forecasts for common prefixes. The upper-level mixture is a separate operation.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/predicted-state first gap :gap/calls-refused."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "Trial.predictedStateAt",
+            "what": "The upper forecast averages across policies."
+          }
+        ],
+        "note": "The upper forecast supplies the lower prior through a link. The lower forecast compares command sequences."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionCascadeTrial.lean",
+              "decl": "trial",
+              "what": "The chosen index predicts a state consisting of that index and an ending class."
+            }
+          ],
+          "says": "The chosen index predicts a state consisting of that index and an ending class.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "model",
+              "what": "The build kernel predicts which facts and stages a plan can reach."
+            }
+          ],
+          "says": "The build kernel predicts which facts and stages a plan can reach.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "forecast",
+              "what": "The action-specific prior is pushed through the probe or return transition."
+            }
+          ],
+          "says": "The action-specific prior is pushed through the probe or return transition.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The single ant run has no upper mixture of policy forecasts.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "evidence",
+      "symbol": "P(o₀:ₜ | π)",
+      "name": "Evidence for a policy",
+      "says": "The probability of the observed prefix measures how well a policy accounts for the record. With exact conditioning, its negative log gives the policy's F.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§B.2.1 pp. 244–246, eq. B.4",
+          "what": "Past observations contribute to free energy through the likelihood and predicted belief."
+        },
+        {
+          "source": "F17",
+          "where": "eq. 2.7",
+          "what": "Forward and backward messages inform the state estimates."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyVariationalFreeEnergy.lean",
+          "decl": "evidence",
+          "what": "Sums prior times likelihood for one reading.",
+          "cites": "PPF"
+        },
+        {
+          "file": "DarkTower/AIF/Smoothing.lean",
+          "decl": "Trial.evidence",
+          "what": "Sums the forward masses over states.",
+          "cites": "F17"
+        },
+        {
+          "file": "DarkTower/AIF/Smoothing.lean",
+          "decl": "Trial.freeEnergy_eq_neg_log_evidence",
+          "what": "Relates F to the evidence of the prefix.",
+          "cites": "F17"
+        }
+      ],
+      "r_numbers": [
+        "R3",
+        "R8"
+      ],
+      "a0": {
+        "status": "implemented",
+        "ants": "futon2a/resources/ants-a0-variables.edn :F · src/ants/v2/demo.clj:86 · free-energy/free-energy · step 1 · Free energy of the observed prefix for policy 1 (0.5368638911880002). The table reports F. It does not record a separate prefix likelihood.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "condition-on",
+            "line": 154
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "observation-probability",
+            "line": 144
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/free_energy.clj",
+            "fn": "free-energy",
+            "line": 174
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The conditioning divisor is computed at each step. The engine sums variational terms rather than evaluating a single log of the prefix probability.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · belief/condition-on first gap :gap/unregistered-call."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The proposed runs each use evidence from their own observation stream. The lower estimate is the upward message."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SelectionFeasibilityCore.lean",
+              "decl": "evidence",
+              "what": "The feasibility reader gives positive probability to any sequence of its verdicts. The selection trial itself has a neutral first reading."
+            }
+          ],
+          "says": "The feasibility reader gives positive probability to any sequence of its verdicts. The selection trial itself has a neutral first reading.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "fixed",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "firstReading",
+              "what": "The initial snapshot has probability one."
+            }
+          ],
+          "says": "The initial snapshot has probability one.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleTurnModel.lean",
+              "decl": "predictedObservation",
+              "what": "The one-step reader mixes the observation probabilities over the possible next states."
+            }
+          ],
+          "says": "The one-step reader mixes the observation probabilities over the possible next states.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "The ant table does not provide a separate evidence trace for each policy.",
+        "Lean does not cite its source"
+      ]
+    },
+    {
+      "id": "G.information",
+      "symbol": "I(s; o)",
+      "name": "State information gain",
+      "says": "A predicted observation can reduce uncertainty about the state. This gain is the entropy of the predicted outcomes minus expected ambiguity.",
+      "literature": [
+        {
+          "source": "PPF",
+          "where": "§7.3 pp. 130–131, §7.4 pp. 135–137",
+          "what": "State information gain gives an epistemic reason to select a policy."
+        }
+      ],
+      "lean": [
+        {
+          "file": "DarkTower/AIF/PolicyHorizon.lean",
+          "decl": "stepAmbiguity",
+          "what": "The expected conditional entropy is the ambiguity term.",
+          "cites": "DC, F17"
+        },
+        {
+          "file": "DarkTower/AIF/ExpectedFreeEnergyRelations.lean",
+          "decl": "holes_expectedFreeEnergy_value_eq",
+          "what": "Relates the two-term score to the census expression.",
+          "cites": "DC"
+        }
+      ],
+      "r_numbers": [
+        "R5"
+      ],
+      "a0": {
+        "status": "partial",
+        "ants": "futon2a/resources/ants-a0-variables.edn :risk and :ambiguity report the two terms. A separate state information value is not determined from the table.",
+        "clojure": [
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/efe.clj",
+            "fn": "ambiguity-with-rows",
+            "line": 50
+          },
+          {
+            "repo": "futon2",
+            "file": "generic/src/futon2/aif/generic/belief.clj",
+            "fn": "predicted-outcomes",
+            "line": 216
+          }
+        ],
+        "lean_link": "side-by-side",
+        "lean_link_note": "The risk and ambiguity formulation accounts for state information implicitly. A0 does not report a separate information-gain field.",
+        "axolotl": "refused",
+        "axolotl_note": "AXL-CORE-2 · efe/ambiguity-with-rows first gap :gap/param-types."
+      },
+      "a1": {
+        "status": "designed",
+        "lean": [
+          {
+            "file": "DarkTower/AIF/DeepTrial.lean",
+            "decl": "DeepRun",
+            "what": "A lower trial runs at each upper step."
+          }
+        ],
+        "note": "The proposed trials use the same risk and ambiguity terms. There is no separate information-gain trace."
+      },
+      "layers": {
+        "L1": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/CascadeEFE.lean",
+              "decl": "step_decomposition",
+              "what": "A cascade's two-term cost equals pragmatic cost less state information."
+            },
+            {
+              "file": "DarkTower/WarMachine/CascadeEFE.lean",
+              "decl": "information_entropy_identity",
+              "what": "Relates state information to outcome entropy and ambiguity."
+            }
+          ],
+          "says": "A cascade's two-term cost equals pragmatic cost less state information.",
+          "provisional": []
+        },
+        "L2": {
+          "status": "engine",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/SituatedMissionTrial.lean",
+              "decl": "trial",
+              "what": "The plan trial uses risk and ambiguity together."
+            }
+          ],
+          "says": "The plan trial uses risk and ambiguity together.",
+          "provisional": []
+        },
+        "L3": {
+          "status": "specialised",
+          "lean": [
+            {
+              "file": "DarkTower/WarMachine/LifecycleClick.lean",
+              "decl": "directG",
+              "what": "The direct action rule uses the same combination with the instrument's observation law."
+            }
+          ],
+          "says": "The direct action rule uses the same combination with the instrument's observation law.",
+          "provisional": []
+        }
+      },
+      "gaps": [
+        "A separate state information result is not reported by A0. The information identity does not supply the parameter novelty term.",
+        "Lean does not cite its source"
+      ]
+    }
+  ]
+}
