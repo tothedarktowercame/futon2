@@ -56,31 +56,36 @@
       :else value)))
 
 (defn- compare-fields [row settings t fields i errors]
-  {:pre [(map? row) (map? settings) (or (nil? t) (integer? t))
+  {:pre [(or (nil? row) (map? row)) (map? settings) (or (nil? t) (integer? t))
          (vector? fields) (integer? i) (<= 0 i (count fields)) (vector? errors)]
    :decreases (-' (count fields) i)}
   (if (= i (count fields))
     errors
     (let [field (get fields i)
-          recorded (recorded-value row field)
-          supplied (get settings field :missing)]
+          recorded (if (nil? row) :missing (recorded-value row field))
+          supplied (get settings field :missing)
+          ;; Without a present step only the caller's key is required.
+          matches? (if (nil? row)
+                     (contains? settings field)
+                     (and (not= :missing supplied) (not= :missing recorded) (= recorded supplied)))]
       (recur row settings t fields (inc' i)
-             (if (and (not= :missing supplied) (not= :missing recorded) (= recorded supplied))
+             (if matches?
                errors
                (conj errors {:part :settings-mismatch :field field :t t
                              :recorded recorded :supplied supplied}))))))
 
-(defn- compare-steps [steps settings t errors]
+(defn- compare-steps [steps settings t present? errors]
   {:pre [(vector? steps) (map? settings) (integer? t) (<= 0 t (count steps))
-         (vector? errors)]
+         (boolean? present?) (vector? errors)]
    :decreases (-' (count steps) t)}
-  (if (= t (count steps))
-    errors
-    (let [step (get steps t)]
-      (recur steps settings (inc' t)
-             (if (map? step)
-               (compare-fields step settings t [:A :B :D :W :C :E :beta0 :policy] 0 errors)
-               errors)))))
+  (let [fields [:A :B :D :W :C :E :beta0 :policy]]
+    (if (= t (count steps))
+      (if present? errors (compare-fields nil settings nil fields 0 errors))
+      (let [step (get steps t)]
+        (recur steps settings (inc' t) (or present? (map? step))
+               (if (map? step)
+                 (compare-fields step settings t fields 0 errors)
+                 errors))))))
 
 (defn mismatches
   "Run fields first, then QSame fields in step order. Missing values are
@@ -93,7 +98,7 @@
                                 :aBefore :cBefore :dBefore :eBefore
                                 :etaA :etaC :etaE :omegaA :omegaC :omegaD :omegaE
                                 :n :refinement-steps :delta-beta] 0 [])]
-    (compare-steps (if (vector? steps) steps []) settings 0 errors)))
+    (compare-steps (if (vector? steps) steps []) settings 0 false errors)))
 
 (defn refusal [errors]
   {:pre [(vector? errors) (seq errors)]}

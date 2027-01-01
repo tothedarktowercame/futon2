@@ -1115,10 +1115,13 @@
     (is (= (pr-str (:verdict uncached)) (pr-str (:verdict cached))))))
 
 (deftest legal-nil-steps-after-stop
-  (let [record (:record (finished (first-stop-input 1/2) [(model/received :nothing)]))]
+  (let [{:keys [record state]} (finished (first-stop-input 1/2) [(model/received :nothing)])
+        intended (trial/intended-settings state)]
     (is (= [true false] (mapv some? (:step record))))
-    (is (= :valid (:run (run-record/check-run-valid record))))
-    (is (= :valid (:run (trial/check-record record))))))
+    (doseq [check [run-record/check-run-valid trial/check-record]]
+      (is (= :valid (:run (check record))))
+      (is (= (assoc (check record) :settings-source :supplied) (check record intended)))
+      (is (= [0] (mapv :t (:errors (check record (dissoc intended :A)))))))))
 
 (deftest unused-fields-retain-their-existing-run-verdict
   (let [record (:record @counts-finished)
@@ -1611,6 +1614,27 @@
       (is (= (trial/check-record bad changed) (run-record/check-run-valid bad changed))))
     (is (= [1] (mapv :t (:errors (trial/check-record
                                   (assoc-in record [:step 1 :E 0 :value] 42) intended)))))))
+
+(deftest absent-steps-still-require-all-supplied-fields
+  (let [{:keys [record state]} @counts-finished
+        absent (assoc record :step [nil nil nil])
+        intended (trial/intended-settings state)
+        fields [:A :B :D :W :C :E :beta0 :policy]
+        missing (apply dissoc intended fields)]
+    (doseq [check [run-record/check-run-valid trial/check-record]]
+      (is (= {:run :invalid :settings-source :supplied
+              :errors [{:part :settings-mismatch :field :A :t nil
+                        :recorded :missing :supplied :missing}]}
+             (check absent (dissoc intended :A))))
+      (let [errors (:errors (check absent (dissoc missing :n)))]
+        (is (= (into [:n] fields) (mapv :field errors)))
+        (is (= (mapv (fn [field] {:part :settings-mismatch :field field :t nil
+                                  :recorded :missing :supplied :missing}) fields)
+               (subvec errors 1))))
+      (let [result (check absent intended)]
+        (is (= :invalid (:run result)))
+        (is (= (assoc (check absent) :settings-source :supplied) result))
+        (is (not-any? #(= :settings-mismatch (:part %)) (:errors result)))))))
 
 (deftest a-valid-run-of-another-model-is-not-the-intended-run
   (let [intended (trial/intended-settings (:state @counts-finished))
