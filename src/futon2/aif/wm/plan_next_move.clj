@@ -122,7 +122,7 @@
    by that order. A refusal names the trial and leaves the move unset."
   [view saved horizon]
   (let [result {:saved saved :horizon horizon}]
-    (if (and (click/delivered saved) (nil? (click/writing-error saved)))
+    (if (and (click/delivered saved) (nil? (click/save-error saved)))
       (assoc result :selected :done)
       (let [candidates (extra view saved)
             {:keys [menu plan]} (if (seq candidates)

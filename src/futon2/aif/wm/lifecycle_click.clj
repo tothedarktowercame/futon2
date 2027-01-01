@@ -120,6 +120,18 @@
                      [:missing-pattern-writer i]))
                  (:trail saved))))
 
+(defn save-error
+  "Refuse a split history without explicit end marks before reading the save."
+  [saved]
+  {:pre [(map? saved)]}
+  (let [entries (:splits saved) n (count entries) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i 0]
+      (cond
+        (= i n) (writing-error saved)
+        (boolean? (:ended (get entries i))) (recur (inc' i))
+        :else [:split-ended i]))))
+
 (defn- preamble? [entry]
   {:pre [(vector? entry)]}
   (contains? #{:skim :operator-answer} (first entry)))
@@ -160,7 +172,7 @@
                                        :trail (conj (get saved :trail []) [:conditions judged]))
 
                    saved
-                   (let [error (writing-error saved)]
+                   (let [error (save-error saved)]
                      (if error
                        {:refusal error}
                        (refresh input (assoc saved :splits (or (:splits saved) [])))))
@@ -574,7 +586,7 @@
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
   [view saved]
-  (if-let [error (writing-error saved)]
+  (if-let [error (save-error saved)]
     {:refusal error}
     (let [credit (fit/credit (:mission saved))]
       (menu saved #(settled? saved % credit) (partial offer view saved)))))
@@ -703,7 +715,7 @@
    uniform habit and unit temperature equate least G with largest mass.
    Ties use this build's row order, not a Lean preference."
   [view saved]
-  (if (and (delivered saved) (nil? (writing-error saved)))
+  (if (and (delivered saved) (nil? (save-error saved)))
     {:selected :done :actions []}
     (let [model (trial view saved)
           decision (if (:refusal model) model (step/run-trial model))
@@ -1122,12 +1134,83 @@
                        (get-in r [:hole :id])))]
     (every? #(contains? settled (:id %)) (:parts p))))
 
+(defn active?
+  "LifecycleClick.SplitEntry.active. An ended split is retained as history."
+  [entry]
+  {:pre []}
+  (and (true? (:accepted entry)) (false? (:ended entry))))
+
+(defn- parent-id [proposal]
+  {:pre [(map? proposal)]}
+  (get-in proposal [:parent :hole :id]))
+
+(defn part-id [part]
+  {:pre [(map? part)]}
+  (:id part))
+
+(defn route
+  "LifecycleSplit.route. Expand each occurrence of the parent in the needs."
+  [proposal row]
+  {:pre [(map? proposal) (map? row)]}
+  (let [needs (:needs row) parent (parent-id proposal) parts (mapv part-id (:parts proposal)) i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i routed []]
+      (if (= i (count needs))
+        (if (nil? needs) row (assoc row :needs routed))
+        (let [need (get needs i)]
+          (recur (inc' i) (if (= need parent) (into routed parts) (conj routed need))))))))
+
+(defn- present-needs? [saved needs]
+  {:pre [(map? saved)]}
+  (let [i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i]
+      (cond
+        (= i (count needs)) true
+        (find-row saved (get needs i)) (recur (inc' i))
+        :else false))))
+
+(defn- last-active [entries parent]
+  {:pre [(vector? entries)]}
+  (let [n (count entries)]
+    ^{:decreases n}
+    (loop [n n]
+      (when (pos? n)
+        (let [i (dec n) entry (get entries i)]
+          (if (and (active? entry) (= parent (parent-id (:proposal entry))))
+            entry
+            (recur i)))))))
+
+(defn return-needs
+  "LifecycleSplit.returnNeeds. Expand absent parents in installation order,
+   using the most recent active entry for each parent."
+  [saved row]
+  {:pre [(map? saved) (map? row)]}
+  (if (present-needs? saved (:needs row))
+    row
+    (let [entries (vec (:splits saved)) i 0]
+      ^{:decreases (-' (count entries) i)}
+      (loop [i i current row]
+        (if (= i (count entries))
+          current
+          (let [entry (get entries i) proposal (:proposal entry) id (parent-id proposal)]
+            (recur (inc' i)
+                   (if (and (active? entry) (nil? (find-row saved id))
+                            (= entry (last-active entries id)))
+                     (route proposal current)
+                     current))))))))
+
 (defn parent-now
   "LifecycleSplit.parentNow and filled_iff."
   [saved {:keys [parent] :as p}]
+  {:pre [(map? saved) (map? p)]}
   (if (complete? saved p)
-    (cond-> (assoc parent :belief (belief saved p))
-      (= :typed (get-in parent [:hole :typing :kind])) (assoc-in [:hole :typing :kind] :filled))
+    (let [row (assoc parent :belief (belief saved p))
+          hole (:hole row)]
+      (return-needs saved
+                    (if (= :typed (get-in hole [:typing :kind]))
+                      (assoc row :hole (assoc hole :typing (assoc (:typing hole) :kind :filled)))
+                      row)))
     parent))
 
 (defn back
@@ -1163,14 +1246,33 @@
   [saved p]
   (nil? (find-row saved (get-in p [:parent :hole :id]))))
 
-(defn restored
-  "LifecycleSplit.restored. Insert a completed parent once, keeping the
-   parts and their evidence in the table."
+(defn restore-rows
+  "LifecycleSplit.restoreRows. Restore a completed parent without rewriting
+   the split entries. Entry-based readers already checked activity."
   [saved p]
+  {:pre [(map? saved) (map? p)]}
   (if (and (complete? saved p) (absent? saved p))
-    (update-in saved [:mission :rows]
-               #(into [(parent-now saved p)] (map (partial joined saved p)) %))
+    (let [mission (:mission saved) rows (:rows mission) i 0]
+      ^{:decreases (-' (count rows) i)}
+      (loop [i i result [(parent-now saved p)]]
+        (if (= i (count rows))
+          (assoc saved :mission (assoc mission :rows result))
+          (recur (inc' i) (conj result (joined saved p (get rows i)))))))
     saved))
+
+(defn restored
+  "LifecycleSplit.restored. An ended proposal cannot restore its parent."
+  [saved p]
+  {:pre [(map? saved) (map? p)]}
+  (let [entries (:splits saved) i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i]
+      (if (= i (count entries))
+        (restore-rows saved p)
+        (let [entry (get entries i)]
+          (if (and (true? (:ended entry)) (= p (:proposal entry)))
+            saved
+            (recur (inc' i))))))))
 
 (defn repeated-revision?
   "LifecycleSplit.repeatedRevision. Only an accepted split's own part
@@ -1226,12 +1328,16 @@
             (recur (inc' i))))))))
 
 (defn restore-completed
-  "LifecycleSplit.restoreCompleted. The newest split is read first so
-   an inner parent can complete its own parent in the same fill."
+  "LifecycleSplit.restoreCompleted. Restore active entries newest first."
   [saved]
-  (reduce (fn [state {:keys [accepted proposal]}]
-            (if accepted (restored state proposal) state))
-          saved (reverse (:splits saved))))
+  {:pre [(map? saved)]}
+  (let [entries (:splits saved) n (count entries)]
+    ^{:decreases n}
+    (loop [n n state saved]
+      (if (zero? n)
+        state
+        (let [i (dec n) entry (get entries i)]
+          (recur i (if (active? entry) (restore-rows state (:proposal entry)) state)))))))
 
 (defn- write-fill
   "LifecycleClick.writeFill. Replace matching rows and append the fill,
@@ -1519,7 +1625,7 @@
   [view saved action verdict]
   (cond
     (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
-    (writing-error saved) {:build-error (writing-error saved) :saved saved}
+    (save-error saved) {:build-error (save-error saved) :saved saved}
     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
     :else
     (let [[kind id] (when (vector? action) action)

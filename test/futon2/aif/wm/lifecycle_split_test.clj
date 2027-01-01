@@ -327,7 +327,7 @@
     (is (= 1/100 (split/before plan)))
     (is (= 1/4 (split/after plan)))
     (is (= 1/2 (split/posterior a) (split/posterior b)))
-    (is (= [{:original (:saved initial) :proposal plan :accepted true :posteriors [1/2 1/2]}]
+    (is (= [{:original (:saved initial) :proposal plan :accepted true :ended false :posteriors [1/2 1/2]}]
            (get-in result [:saved :splits])))
     (is (= {"initial" #{true false} "A" #{true} "B" #{false}} (get-in saved [:mission :want-of])))
     (is (= [] (:trail saved)))
@@ -451,7 +451,7 @@
         (is (= failed (:failed (split/eligibility initial p))))
         (is (false? (split/accepts? initial p)))
         (is (= (dissoc (:saved initial) :splits) (dissoc (:saved result) :splits)))
-        (is (= [{:original (:saved initial) :proposal p :accepted false :posteriors posteriors}]
+        (is (= [{:original (:saved initial) :proposal p :accepted false :ended false :posteriors posteriors}]
                (get-in result [:saved :splits])))
         (is (split/check initial p result))))
     (is (= {0 {:id "A" :failed #{:missing}} 1 {:id "B" :failed #{:missing}}}
@@ -483,7 +483,7 @@
         (is (= #{location} (:failed checks))))
       (is (false? (split/approved? p)))
       (is (= (dissoc (:saved initial) :splits) (dissoc (:saved result) :splits)))
-      (is (= [{:original (:saved initial) :proposal p :accepted false :posteriors [1/2 1/2]}]
+      (is (= [{:original (:saved initial) :proposal p :accepted false :ended false :posteriors [1/2 1/2]}]
              (get-in result [:saved :splits])))
       (is (split/check initial p result))))
   (let [p (-> plan (assoc-in [:parts 1 :vote :evidence :judge] "second judge")
@@ -509,7 +509,7 @@
       (is (= {0 {:id "A" :failed reasons}} (:feasibility checks)))
       (is (false? (split/approved? p)))
       (is (= (dissoc (:saved initial) :splits) (dissoc (:saved result) :splits)))
-      (is (= [{:original (:saved initial) :proposal p :accepted false :posteriors [1/2 1/2]}]
+      (is (= [{:original (:saved initial) :proposal p :accepted false :ended false :posteriors [1/2 1/2]}]
              (get-in result [:saved :splits]))))))
 
 (deftest feasibility-controls-posterior
@@ -589,7 +589,7 @@
     (is (< (split/before first-plan) (split/after first-plan)))
     (is (false? (split/accepts? ledger first-plan)))
     (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved rejected) :splits)))
-    (is (= [{:original (:saved ledger) :proposal first-plan :accepted false :posteriors [17/164 18/67]}]
+    (is (= [{:original (:saved ledger) :proposal first-plan :accepted false :ended false :posteriors [17/164 18/67]}]
            (get-in rejected [:saved :splits])))
     (is (= ["initial" "initial" "A" "B"] (split/used rejected)))
     (is (= 4131/17018 (split/after restated)))
@@ -1151,7 +1151,7 @@
                                     [both-built true [1/2 1/2]]
                                     [refused false [1/10 1/10]]]]
       (let [saved (:saved (split/split-row initial p))]
-        (is (= [{:original before :proposal p :accepted accepted :posteriors posteriors}]
+        (is (= [{:original before :proposal p :accepted accepted :ended false :posteriors posteriors}]
                (:splits saved)))
         (is (= (:trail before) (:trail saved)))
         (when-not accepted
@@ -1280,7 +1280,7 @@
         (is (false? (split/accepts? ledger p)))
         (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved result) :splits)))
         (is (= (conj (get-in ledger [:saved :splits])
-                     {:accepted false :original (:saved ledger) :proposal p
+                     {:accepted false :ended false :original (:saved ledger) :proposal p
                       :posteriors (mapv split/posterior (:parts p))})
                (get-in result [:saved :splits])))))
     ;; dangling. All existing needs must be named before the split.
@@ -1755,3 +1755,48 @@
         (is (false? (split/can-ask? v s r)))))
     (is (not (split/single-miss? (assoc v :text-hash "old") fitted row)))
     (is (not (split/single-miss? v (assoc-in fitted [:mission :rows] []) row)))))
+
+(deftest ended-splits-stay-in-history
+  ;; endedRestored, skipped, and the historical reserve.
+  (let [installed (:saved (split/split-row initial plan))
+        entry (first (:splits installed))
+        retired (-> installed
+                    (assoc-in [:splits 0 :ended] true)
+                    (assoc-in [:mission :stated] #{true false}))
+        old (update-in installed [:splits 0] dissoc :ended)]
+    (is (click/active? entry))
+    (is (= retired (click/restored retired plan) (click/restore-completed retired)
+           (split/read-all {:saved retired}) (split/at-entry {:saved retired} -1)))
+    (is (not (split/ancestor? {:saved retired} "initial" "A")))
+    (is (split/ancestor? {:saved installed} "initial" "A"))
+    (is (= (split/used {:saved installed}) (split/used {:saved retired})))
+    (is (= [:split-ended 0] (click/save-error old)))
+    (is (= {:refusal [:split-ended 0]} (click/actions view old)))))
+
+(deftest returned-needs-follow-the-current-division
+  ;; returnKnown, returnFree and the latest-active rule. The supplied
+  ;; history includes two accepted entries for A to distinguish the test.
+  (let [a-parent (assoc-in whole [:hole :id] "A")
+        t {:accepted true :ended false :proposal {:parent a-parent :parts [{:id "T"}]}}
+        z {:accepted true :ended false :proposal {:parent a-parent :parts [{:id "Z"} {:id "W"}]}}
+        x {:accepted true :ended false
+           :proposal {:parent (assoc-in whole [:hole :id] "Z") :parts [{:id "X"}]}}
+        row (assoc whole :needs ["A"])
+        saved (-> (:saved initial)
+                  (assoc-in [:mission :rows] [])
+                  (assoc :splits [t z x]))
+        updated (click/return-needs saved row)
+        with-a (assoc-in saved [:mission :rows] [a-parent])]
+    (is (= (assoc row :needs ["X" "W"]) updated))
+    (is (= row (click/return-needs with-a row)))
+    (is (= (assoc row :needs nil) (click/return-needs saved (assoc row :needs nil))))))
+
+(deftest taken-name-stops-a-pending-draft
+  (let [draft (split/draft plan)
+        saved (:saved initial)
+        ready (assoc saved :trail [[:proposals "initial" (:text-hash view) [draft]]])
+        ended (assoc ready :splits [{:proposal (assoc plan :name "other")
+                                     :accepted true :ended true}])]
+    (is (= [draft] (split/pending view ready "initial")))
+    (is (empty? (split/pending view ended "initial")))
+    (is (= (:trail ready) (:trail ended)))))

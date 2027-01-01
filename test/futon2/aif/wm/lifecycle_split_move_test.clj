@@ -72,7 +72,7 @@
     (is (split/can-ask? written-view resumed current))
     (is (split/accepts? {:saved resumed} answer))
     (is (= (:trail resumed) (:trail result)))
-    (is (= [{:original resumed :proposal answer :accepted true :posteriors [27/28 18/19]}]
+    (is (= [{:original resumed :proposal answer :accepted true :ended false :posteriors [27/28 18/19]}]
            (:splits result)))))
 
 (deftest moved-draft-parent-conditions
@@ -125,7 +125,7 @@
   (is (= {:saved accepted :view written-view} (step written-view drafted review [:review answer])))
   (is (= (:saved (split/split-row {:saved drafted} answer)) accepted))
   (is (= (:trail drafted) (:trail accepted)))
-  (is (= [{:original drafted :proposal answer :accepted true :posteriors [27/28 18/19]}]
+  (is (= [{:original drafted :proposal answer :accepted true :ended false :posteriors [27/28 18/19]}]
          (:splits accepted)))
   (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in accepted [:mission :rows]))))
   (is (= [] (split/pending written-view accepted id)))

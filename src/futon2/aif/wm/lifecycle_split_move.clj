@@ -26,7 +26,7 @@
   [view saved action verdict]
   (cond
     (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
-    (click/writing-error saved) {:error (click/writing-error saved) :saved saved}
+    (click/save-error saved) {:error (click/save-error saved) :saved saved}
     :else
     (let [[kind id name] (when (vector? action) action)
           [tag data] (when (vector? verdict) verdict)]

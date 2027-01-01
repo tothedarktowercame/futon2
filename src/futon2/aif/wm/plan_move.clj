@@ -159,7 +159,7 @@
    before scoring. The chooser reads the same offered notes by name.
    Retain its complete decision for replay."
   [view saved patterns horizon]
-  (if (and (click/delivered saved) (nil? (click/writing-error saved)))
+  (if (and (click/delivered saved) (nil? (click/save-error saved)))
     {:kind :held-already}
     (let [scan (catalogue view saved patterns)]
       (cond
