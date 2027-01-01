@@ -168,8 +168,8 @@
 (defn- refusal-value? [value]
   (and (map? value) (= :refused (:status value))))
 
-(defn- step* [fuel state received]
-  {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
+(defn- validate-receipt [state received]
+  {:pre [(map? state) (map? received)]
    :post [(map? %)]}
   (cond
     (or (= :stopped-by-test (:phase state)) (= :stopped-at-horizon (:phase state)))
@@ -201,7 +201,17 @@
     {:status :refused :reason :trial-complete :state state}
 
     :else
-    (let [t (:t state)
+    (let [error (when (= :soft (:kind received))
+                  (run-record/soft-admission-error received (:record-options state)))]
+      (if error (assoc error :state state) {:status :ok}))))
+
+(defn- step* [fuel state received]
+  {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
+   :post [(map? %)]}
+  (let [admission (validate-receipt state received)]
+    (if (refusal-value? admission)
+      admission
+      (let [t (:t state)
           history (conj (:observations state) received)
           priors (prior-under state t)
           beliefs (mapv #(belief/belief-under (:model state) % history t)
@@ -295,7 +305,7 @@
                 (or (refusal-value? assembled) (= :indeterminate (:status assembled)))
                 (assoc assembled :state with-action)
                 (refusal-value? statistic) (assoc statistic :state state)
-                :else {:status :ok :state final-state :received received}))))))))
+                :else {:status :ok :state final-state :received received})))))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
   "Run generic perception, F, G, precision and action selection for one turn,
