@@ -12,6 +12,8 @@
    SituatedSmallState.sameChoice is for the initial reading only. A click
    plans afresh at each move. After an adequate reading, repeating the
    square predicts 41/50 in the full model and 1/2 with a fresh draw.
+   SituatedReachableStates and SituatedReachableOutcomes keep only
+   positive prefixes and the readings they can emit at the first decision.
    SituatedAllowedRecord covers only allowed plans. The run check does
    not identify a mission, so replay compares the rebuilt trial. Ties use
    exact signatures from the trial, not the record. This checks the first
@@ -388,34 +390,304 @@
    Agreement requires the same fair 1/2 marginal as the uniform hidden
    assignment. A 2/3 draw would give 19/30 for the first adequate reading."
   [partial]
+  {:pre [(map? partial)]}
   (if (nil? (:last partial))
     [[false 1]]
     (let [p (:adequacy step/provisional)]
-      [[false (- 1 p)] [true p]])))
+      [[false (-' 1 p)] [true p]])))
 
-(defn- lift
-  "SituatedSmallState.lift. Supply the original likelihood with constant
-   bit functions. Only the last square's adequacy is read."
-  [state]
-  (assoc state :hidden (constantly false) :adequacy (constantly (:adequacy state))))
+(defn- position [values item]
+  {:pre [(vector? values)]}
+  (let [i 0]
+    ^{:decreases (-' (count values) i)}
+    (loop [i i]
+      (cond
+        (= (count values) i) i
+        (= item (get values i)) i
+        :else (recur (inc' i))))))
 
-(defn- with-draw
-  "SituatedSmallState.withDraw. Expand each visible destination using its
-   new partial build. Keep the two likelihood rows separate for ambiguity."
-  [closure moves draw-law]
-  (let [visible (situated/visible-states closure)
-        expand (fn [[target mass]]
-                 (for [[bit probability] (draw-law (:partial target))]
-                   [(assoc target :adequacy bit) (* mass probability)]))]
-    (if (= :refused (:status visible))
-      visible
-      (let [states (vec (mapcat #(map first (expand [% 1])) visible))]
-        {:states states :rows (mapv #(emissions reader (lift %)) states)
-         :D (mapv #(if (= observation/partial-start (:partial %)) 1 0) states)
-         :B (situated/transitions states moves (:end-prediction closure) (:facts closure) expand)}))))
+(defn- fact-order [x]
+  {:pre []}
+  ;; Facts are scalars. Compare within each kind, including exact numbers.
+  (cond
+    (nil? x) [0 0]
+    (boolean? x) [1 x]
+    (number? x) [2 x]
+    (keyword? x) [3 x]
+    :else [4 x]))
 
-(defn- small [closure moves _]
-  (with-draw closure moves draw))
+(defn- finish-order [entry]
+  {:pre [(vector? entry)]}
+  (mapv fact-order (sort-by fact-order (first entry))))
+
+(defn- fact-set? [x]
+  {:pre []}
+  (set? x))
+
+(defn- valid-finish? [facts finish]
+  {:pre [(set? facts)]}
+  (and (set? finish) (= finish (set/intersection facts finish))))
+
+(defn- destinations [facts start partial law]
+  ;; The existing forecaster supplies a finite law. Consume it at this
+  ;; boundary as ordered pairs. Only positive edges receive a state index.
+  {:pre [(set? facts) (set? start) (map? partial) (vector? law)]}
+  (let [i 0]
+    ^{:decreases (-' (count law) i)}
+    (loop [i i total 0 edges []]
+      (if (= i (count law))
+        (if (= 1 total)
+          edges
+          {:status :refused :reason :invalid-q})
+        (let [entry (get law i)
+              finish (first entry)
+              mass (second entry)]
+          (cond
+            (not (and (valid-finish? facts finish)
+                      (or (integer? mass) (ratio? mass)) (<= 0 mass)))
+            {:status :refused :reason :invalid-q}
+            (zero? mass) (recur (inc' i) total edges)
+            :else
+            (let [target {:start start :finish finish :partial partial}
+                  draws (draw partial)
+                  first-draw (first draws)
+                  other (second draws)
+                  added (conj edges [(assoc target :adequacy (first first-draw))
+                                     (*' mass (second first-draw))])]
+              (recur (inc' i) (+' total mass)
+                     (if other
+                       (conj added [(assoc target :adequacy (first other))
+                                    (*' mass (second other))])
+                       added)))))))))
+
+(defn- index-edges [states edges]
+  {:pre [(vector? states) (vector? edges)]}
+  (let [i 0]
+    ^{:decreases (-' (count edges) i)}
+    (loop [i i names states row []]
+      (if (= i (count edges))
+        {:states names :row row}
+        (let [edge (get edges i)
+              target (first edge)
+              j (position names target)]
+          (recur (inc' i) (if (= j (count names)) (conj names target) names)
+                 (conj row [j (second edge)])))))))
+
+(defn- join-frontier [frontier row]
+  {:pre [(set? frontier) (vector? row)]}
+  (let [i 0]
+    ^{:decreases (-' (count row) i)}
+    (loop [i i ids frontier]
+      (if (= i (count row))
+        ids
+        (recur (inc' i) (conj ids (first (get row i))))))))
+
+(defn- visit [graph action source edges]
+  {:pre [(map? graph) (integer? action) (integer? source) (vector? edges)]}
+  (let [indexed (index-edges (:states graph) edges)]
+    (assoc graph :states (:states indexed)
+           :rows (assoc-in (:rows graph) [action source] (:row indexed)))))
+
+(defn- complete-row [empty-row id edges]
+  {:pre [(vector? empty-row) (integer? id) (or (nil? edges) (vector? edges))]}
+  (if (nil? edges)
+    (assoc empty-row id 1)
+    (let [i 0]
+      ^{:decreases (-' (count edges) i)}
+      (loop [i i row empty-row]
+        (if (= i (count edges))
+          row
+          (let [edge (get edges i)]
+            (recur (inc' i) (assoc row (first edge) (second edge)))))))))
+
+(defn- complete-matrix [empty-row rows]
+  {:pre [(vector? empty-row) (or (map? rows) (nil? rows))]}
+  (let [i 0]
+    ^{:decreases (-' (count empty-row) i)}
+    (loop [i i matrix []]
+      (if (= i (count empty-row))
+        matrix
+        (recur (inc' i) (conj matrix (complete-row empty-row i (get rows i))))))))
+
+(defn- complete-steps [graph action-count]
+  {:pre [(map? graph) (integer? action-count) (<= 0 action-count)]}
+  (let [empty-row (vec (repeat (count (:states graph)) 0))
+        i 0]
+    ^{:decreases (-' action-count i)}
+    (loop [i i matrices []]
+      (if (= i action-count)
+        matrices
+        (recur (inc' i) (conj matrices (complete-matrix empty-row (get (:rows graph) i))))))))
+
+(defn- small
+  "SituatedReachableStates.prefixSet and used. Start each positive plan
+   at D, keeping only that plan's frontier at each step. The sparse rows
+   are indexed by move and source. Complete missing pairs with stay."
+  [closure moves input]
+  {:pre [(map? closure) (vector? moves) (map? input)]}
+  (let [start (:sigma0 closure)
+        seed {:start start :finish start :partial observation/partial-start :adequacy false}
+        policies (:policies input)
+        q (:end-prediction closure)
+        graph {:states [seed] :rows {}}
+        k 0]
+    ^{:decreases (-' (count policies) k)}
+    (loop [k k graph graph]
+      (if (= k (count policies))
+        {:states (:states graph)
+         :D (assoc (vec (repeat (count (:states graph)) 0)) 0 1)
+         :B (complete-steps graph (count moves))}
+        (let [policy (get policies k)
+              t 0
+              result
+              ^{:decreases (-' (count policy) t)}
+              (loop [t t current graph frontier [0]]
+                (if (= t (count policy))
+                  current
+                  (let [action (get policy t)
+                        move (get moves action)
+                        i 0
+                        step
+                        ^{:decreases (-' (count frontier) i)}
+                        (loop [i i current current reached #{}]
+                          (if (= i (count frontier))
+                            {:graph current :frontier (vec (sort reached))}
+                            (let [id (get frontier i)
+                                  known (get-in current [:rows action id])
+                                  state (get (:states current) id)
+                                  partial (observation/step move (:partial state))
+                                  finish (:finish state)
+                                  law (when-not known (q partial finish))
+                                  edges (cond
+                                          known nil
+                                          (= :refused (:status law)) law
+                                          (and (map? law) (every? fact-set? (keys law)))
+                                          (destinations (:facts closure) finish partial
+                                                        (vec (sort-by finish-order law)))
+                                          :else {:status :refused :reason :invalid-q})]
+                              (if (:status edges)
+                                edges
+                                (let [next-graph (if known current (visit current action id edges))
+                                      row (get-in next-graph [:rows action id])]
+                                  (recur (inc' i) next-graph (join-frontier reached row)))))))]
+                    (if (:status step)
+                      step
+                      (recur (inc' t) (:graph step) (:frontier step))))))]
+          (if (:status result)
+            result
+            (recur (inc' k) result)))))))
+
+(defn- outcome-row [state]
+  ;; SituatedReachableOutcomes.fromRows. The provisional reader always
+  ;; says fits when due. Only the last square can give an adequacy verdict.
+  {:pre [(map? state)]}
+  (let [partial (:partial state)
+        outcome (observation/observation (:start state) partial
+                                         (when (observation/fit-due? partial) :fits)
+                                         (when (observation/review-due? partial) :fits))]
+    (if (nil? (:last partial))
+      [[[outcome nil] 1]]
+      (let [truth (if (:adequacy state) :holds :fails)
+            instrument (:instrument step/provisional)]
+        [[[outcome :adequate] (step/instrument-likelihood instrument truth :passing-witness)]
+         [[outcome :inadequate] (step/instrument-likelihood instrument truth :recorded-mismatch)]]))))
+
+(defn- include-outcomes [names row]
+  {:pre [(vector? names) (vector? row)]}
+  (let [i 0]
+    ^{:decreases (-' (count row) i)}
+    (loop [i i names names]
+      (if (= i (count row))
+        names
+        (let [edge (get row i)
+              outcome (first edge)]
+          (recur (inc' i)
+                 (if (and (pos? (second edge)) (= (count names) (position names outcome)))
+                   (conj names outcome)
+                   names)))))))
+
+(defn- outcome-names [rows]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i names []]
+      (if (= (count rows) i)
+        names
+        (recur (inc' i) (include-outcomes names (get rows i)))))))
+
+(defn- likelihood-row [names row]
+  {:pre [(vector? names) (vector? row)]}
+  (let [i 0]
+    ^{:decreases (-' (count row) i)}
+    (loop [i i values (vec (repeat (count names) 0))]
+      (if (= i (count row))
+        values
+        (let [edge (get row i)]
+          (recur (inc' i) (if (pos? (second edge))
+                            (assoc values (position names (first edge)) (second edge))
+                            values)))))))
+
+(defn- likelihoods [names rows]
+  {:pre [(vector? names) (vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i matrix []]
+      (if (= i (count rows))
+        matrix
+        (recur (inc' i) (conj matrix (likelihood-row names (get rows i))))))))
+
+(defn- initial-law? [D A]
+  {:pre [(vector? D) (vector? A)]}
+  (let [i 0]
+    ^{:decreases (-' (count D) i)}
+    (loop [i i]
+      (cond
+        (= (count D) i) true
+        (and (pos? (get D i)) (not= 1 (get-in A [i 0]))) false
+        :else (recur (inc' i))))))
+
+(defn- zero-value? [x]
+  {:pre []}
+  (and (or (integer? x) (ratio? x)) (zero? x)))
+
+(defn- zero-row? [row]
+  {:pre []}
+  (and (vector? row) (every? zero-value? row)))
+
+(defn- positive-price? [x]
+  {:pre []}
+  (and (or (integer? x) (ratio? x)) (pos? x)))
+
+(defn- unchanged-prices? [prices]
+  {:pre [(vector? prices)]}
+  (let [row (first prices)
+        i 0]
+    ^{:decreases (-' (count prices) i)}
+    (loop [i i]
+      (cond
+        (= i (count prices)) true
+        (not= row (get prices i)) false
+        :else (recur (inc' i))))))
+
+(defn reduction-refusal
+  "Check the original trial before dropping hidden bits or outcomes.
+   Absent novelty means the engine's zero table. The click's implicit
+   full preference is the constant fact price, positive by fact-base."
+  [trial]
+  {:pre [(map? trial)]}
+  (let [horizon (:horizon trial)
+        novelty (:novelty trial)
+        prices (:C trial)]
+    (cond
+      (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
+      (and (some? novelty) (not (and (vector? novelty) (every? zero-row? novelty))))
+      {:refusal :nonzero-novelty}
+      (nil? prices) (when (map? (preference/fact-base)) {:refusal :invalid-plan-weights})
+      (not (and (vector? prices) (seq prices) (vector? (first prices))
+                (seq (first prices)) (every? positive-price? (first prices))))
+      {:refusal :nonpositive-preference}
+      (not (unchanged-prices? prices)) {:refusal :varying-preference}
+      :else nil)))
 
 (defn- full-price
   "SituatedTypingChoice.preference, Example.price and Forecast.price3.
@@ -494,26 +766,33 @@
                              (stay partial facts)
                              (prediction partial facts)))
             closure {:facts facts :squares squares :sigma0 start :end-prediction seed-or-step}
-            {:keys [states rows B D status reason] :as space} (state-builder closure moves input)]
+            cut? (= :reachable alphabet)
+            source (if cut? {:policies (:policies habit)} input)
+            {:keys [states rows B D status reason] :as space} (state-builder closure moves source)]
         (if (= :refused status)
           {:refusal [:model reason] :input (:input space)}
-          (let [outcomes (if (= :full alphabet)
-                           (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
-                           (vec (distinct (mapcat keys rows))))
+          (let [positive (when cut? (mapv outcome-row states))
+                outcomes (cond
+                           cut? (outcome-names positive)
+                           (= :full alphabet) (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
+                           :else (vec (distinct (mapcat keys rows))))
+                A (if cut? (likelihoods outcomes positive)
+                      (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows))
                 ;; Every full price is the kept price times retained.
                 price (full-price facts squares wanted)
                 prices (mapv (comp price first) outcomes)
-                retained (reduce + prices)
+                retained (reduce +' prices)
                 c (mapv #(/ % retained) prices)]
-            {:states states :observations outcomes :actions moves
-             :A (mapv (fn [row] (mapv #(get row % 0) outcomes)) rows)
-             :B B :D D
-             :C (vec (repeat (inc horizon) c)) :preference-extension :repeat-last
-             :E habit
-             :plans plans :chances probabilities :eligibility eligibility
-             :price (price {:snapshot [start nil]}) :retained-mass retained
-             :horizon horizon :beta-prior (get-in settings/settings [:plan :beta2-prior])
-             :delta-beta (get-in settings/settings [:plan :delta-beta]) :record-options {:fuel fuel :n 256}}))))))
+            (if (and cut? (not (initial-law? D A)))
+              {:refusal :invalid-initial-law}
+              {:states states :observations outcomes :actions moves
+               :A A :B B :D D
+               :C (vec (repeat (inc' horizon) c)) :preference-extension :repeat-last
+               :E habit
+               :plans plans :chances probabilities :eligibility eligibility
+               :price (price {:snapshot [start nil]}) :retained-mass retained
+               :horizon horizon :beta-prior (get-in settings/settings [:plan :beta2-prior])
+               :delta-beta (get-in settings/settings [:plan :delta-beta]) :record-options {:fuel fuel :n 256}})))))))
 
 (defn model
   "Example.model and trial, Forecast.model3 and trial3. The examples
@@ -535,7 +814,7 @@
   "SituatedFitRow.buildTrial. Prepare the entries, prediction and optional
    allowed predicate against one menu. Only the small initial trial is
    exposed for a saved mission. The full action alphabet is retained;
-   only the allowed orders receive columns."
+   only the allowed orders receive columns. Rebuild after every move."
   [view saved horizon prepare]
   (cond
     (contains? view :catalogue) {:refusal :unexpected-catalogue}
@@ -545,8 +824,11 @@
           base (mission-entries view saved menu)]
       (if (:refusal base)
         base
-        (let [{:keys [entries prediction allowed facts]} (prepare menu base)]
+        (let [{:keys [entries prediction allowed facts] :as original} (prepare menu base)
+              refusal (reduction-refusal (assoc original :horizon horizon))]
           (cond
+            refusal refusal
+            (some? (:C original)) {:refusal :unsupported-preference}
             (:refusal prediction) prediction
             (not (ifn? prediction)) {:refusal :missing-prediction}
             :else
@@ -555,7 +837,7 @@
              :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
                                   :trail (click/judgments (:trail saved)) :wanted (wanted saved)
                                   :facts facts :allowed (or allowed (partial good? saved))}
-                                 :kept horizon (constantly {:prediction prediction}) small true)}))))))
+                                 :reachable horizon (constantly {:prediction prediction}) small true)}))))))
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."
@@ -591,7 +873,8 @@
 (defn- certify-tie
   "Use the engine's exact signature test on supported policies. The first
    observation has likelihood one on every initially supported state, so F
-   is common. All policies share the same precision and zero novelty."
+   is common. All policies share the same precision. trial-for checks
+   zero novelty on the original trial before the one-bit reduction."
   [{:keys [model policies action] :as state}]
   (if (= :action-masses-overlap (:reason action))
     (let [weights (get-in model [:E :weights])
@@ -621,7 +904,8 @@
 
 (defn- score-plans
   "ClosedTrialScores.hard. At time zero the full G is the kept G minus
-   horizon times log of the retained preference mass. Posterior is shared."
+   horizon times log of the retained preference mass. Posterior is shared.
+   SituatedReachableOutcomes.score applies to positive habit weights only."
   [model state]
   (let [shift (real/scale-interval (:horizon model) (real/ln-interval fuel (/ 1 (:retained-mass model))))]
     (mapv (fn [plan weight g mass]
