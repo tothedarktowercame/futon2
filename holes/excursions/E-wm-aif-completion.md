@@ -145,6 +145,58 @@ layers. What would close them is not yet planned in units:
    before a unit; the study found none in the click as built. Joe: these variables "*can* all
    serve a useful purpose".
 
+## For the design talk with Joe (opened 21:06 UTC 2027-01-01)
+
+Joe: ""learn what can be learned" and the "learning between layers" are not things that we
+should set aside or leave out of the paper but things that, if the design work needs doing, we
+need to talk through as a matter of priority. That said, it will be easier to talk through when
+we are confident in the capabilities that are implied by the circa-31 gaps being filled".
+
+The talk happens when the first wave is verified and the carry-through study is in. This
+section is filled as units land; nothing here is designed ahead of him.
+
+**What we will be able to say the machine does** (one entry per verified unit: the capability
+in plain words, the situation, the worked example's numbers, the Lean declaration):
+
+- S, learning on the allowed entries: *pending*
+- A, b at layer 2 (requests that keep bringing partial fits): *pending*
+- B, d at layer 3 (a fresh row's starting chance): *pending; not joined until its "stops
+  trying" number and guard are seen*
+- C, a at layer 2 (the reviewer who may be wrong): *pending; claude-77's caution: nearly all
+  evidence starts from "adequate", so the learned reviewer may drift to one whose word means
+  nothing; the unit shows it in numbers and proposes a repair*
+- D, novelty at layer 3: *pending*
+- First-move theorems (P-FM-1): *pending*
+
+**Questions for "learn what can be learned"**
+
+1. What counts as "can be learned": every table with something uncertain in it, leaving out
+   what is fixed by construction (b at layer 3, d at layer 1)?
+2. Habit e at each layer: what is the habit of, when the menu of missions, plans and rows
+   changes from click to click? (The study: carry across a changed menu needs stable keys and
+   a rule for new entries.)
+3. Preferences c at layer 2: the plan's goal is given by the mission; what would it learn,
+   and what guards it (as learned C is guarded at layers 1 and 3)?
+4. ζ: which second source tells the machine a channel has become unreliable?
+5. The six "cannot tell" cells (a and b at layer 1, d at layer 2, ζ x3): what evidence would
+   decide each.
+6. Rates and forgetting: one setting per table, and who may change it.
+
+**Questions for "learning between layers"**
+
+1. What goes up: the study says nothing is handed up at layers 2 and 3 as the theory's X (a
+   smoothed estimate of where the lower run began). What does a finished hole attempt tell the
+   plan, and a finished plan tell the mission choice, beyond the one observation each sends
+   back today?
+2. What comes down: is the plan's forecast for a row a prior handed to the hole level, in the
+   theory's sense, or saved state read afresh?
+3. Clocks: the three layers step at different rates and replan; what is "one trial" at each,
+   so that smoothing has later observations to work from?
+4. The two-level ant does this on the engine (X up, D down, stop); which parts of that carry
+   over to a click and which do not.
+5. Joe's words of about 15:11 UTC 2026-12-31 on learning between layers within a click (after
+   the harvest; outline item 8.2.1) are to be pulled into this section from the record.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -183,3 +235,4 @@ a live click does; a cell count is not progress on its own.
 - 20:23: this note opened.
 - 20:30: Joe on "impossible" entries and the reviewer who may be wrong; split recorded.
 - 20:52: parcels by outline intent; three intents still ahead of the schedule.
+- 21:06: Joe: the two intents are priority design talks; section opened for it.
