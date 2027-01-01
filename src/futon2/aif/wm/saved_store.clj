@@ -44,6 +44,19 @@
          (every? #(or (ratio? %) (integer? %)) [(:prior report) (:posterior report)])
          (lifecycle/verdict? [:not-done (dissoc report :prior :posterior :text-hash)]))))
 
+(defn- operator-answer?
+  "LifecycleClick.EntryOn.operatorAnswer at 9070fea54d. Words may be
+   empty. The file requires a written receipt and checks the reference,
+   not whether this was the right ending or which beliefs to restore."
+  [index [_ at words receipt can-now restored :as entry]]
+  (and (vector? entry) (= 6 (count entry))
+       (integer? at) (<= 0 at) (< at index)
+       (string? words) (string? receipt) (not (str/blank? receipt))
+       (boolean? can-now) (vector? restored)
+       (every? #(and (string? %) (not (str/blank? %))) restored)
+       (= (count restored) (count (set restored)))
+       (or can-now (empty? restored))))
+
 (defn- trail-error [index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -53,6 +66,7 @@
                           (vector? ids) (every? string? ids))) :fill-assumptions
                 (not (lifecycle/observation? (nth entry 2))) :fill-observation))
       :not-done (when-not (not-done? entry) :not-done)
+      :operator-answer (when-not (operator-answer? index entry) :operator-answer)
       :fitted (when-not (lifecycle/read-fit-reply (get-in entry [1 :judgment])) :fit-judgment)
       :typing (cond
                 (not (and (vector? entry) (<= 6 (count entry))
@@ -90,7 +104,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :not-done :fit-judgment
-           :typing-omissions :judge-words :return-held-result :conditions :proposals])))
+           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
