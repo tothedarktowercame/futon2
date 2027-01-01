@@ -922,6 +922,17 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 - **Two places where the code is narrower than the Lean.** `coversKey` takes any covering note of a key that is in hand; the code takes a covering note that is itself usable, because `heldFit` asks for one before the typing is done. `typingKeys` can list a key twice; the menu lists it once, as `names` does.
 - **Scores after the draft.** The code's G is 4 log 3 above the decimals in V-LEAN-121 section 8 (38.317888 against 33.923439) for every plan alike. Its trial counts outcomes over two entries, the request and the draft; the decimals are what one entry gives. The decimals are not a theorem; the comparison is, and it agrees.
 
+### What a fit leaves out, saved with it, at mathlib4 `8bb263321b` (V-LEAN-128; C66)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `EntryOn.fitted`, its comparison; `recordFit` | `lifecycle_click/record-fit` 1193 | `saved-fit-comparison` lifecycle_click_test:2063<br>`rejected-fit-has-no-comparison` lifecycle_click_test:2093 |
+| `missing`:641 | `lifecycle_click/missing` 414 | `saved-fit-comparison` lifecycle_click_test:2063 |
+| `comparisonIndependent`:3589 (theorem) | no reader of the comparison in `lifecycle_click` or `plan_move` | `comparison-independent` plan_move_test:313, which also compares menus, scores and the choice; the theorem covers the parts only |
+| `WholeClickSplit.firstFitRecorded`:156 (theorem) | `whole_click/click` | the three clicks with a partial fit, whole_click_test:2023 |
+
+- An empty set means compared and nothing left out. `nil` in the Lean means not compared; the code never writes it.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
@@ -1506,7 +1517,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `Supply`:40 | `whole_click/extend-patterns` 174 | `counterexample` whole_click_test:991, names it |
 | `plannedLength`:43 | `whole_click/planned-length` 105 | `fixture-clicks` whole_click_test:262, calls it |
 | `plan`:45 | `whole_click/plan` 109<br>`plan_move/decide-move` 124 | `return-ordered` whole_click_test:1322, names it |
-| `ClickInputOn`:48 | `whole_click/click-input` 379 | `distinct-starting-facts` whole_click_test:944, names it |
+| `ClickInputOn`:48 | `click_readings/click-input` 31 | `distinct-starting-facts` whole_click_test:944, names it |
 | `pending`:70 | `whole_click/pending` 27 | `conditions-are-not-typing-evidence` whole_click_test:1118<br>`return-ordered` whole_click_test:1322, calls it |
 | `startIssue`:99 | `whole_click/start-issue` 76 | `resumed-with` whole_click_test:1050, names it |
 | `Failure`:104 | `whole_click/row-to-start` 86 | `errors-preserve-store` whole_click_test:754, names it |
@@ -1523,7 +1534,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `saveMoves`:217 | `whole_click/save-moves` 251 |  |
 | `replay`:221 | `whole_click/replay` 307 | `fixture-clicks` whole_click_test:262, calls it |
 | `reusedStep`:230 (theorem) | `whole_click/step` 182 | `reused-drive` whole_click_test:1606, names it |
-| `reusedReplay`:239 (theorem) | `whole_click/check-trace` 327 | `reused-drive` whole_click_test:1606, names it |
+| `reusedReplay`:239 (theorem) | `whole_click/check-trace` 346<br>`whole_click/recorded-replies` 320 | `reused-drive` whole_click_test:1606, names it<br>`recorded-verdict-count-and-order` whole_click_test:293<br>`recorded-answers-follow-the-prefix` whole_click_test:315 |
 | `reusedDrive`:248 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1606, names it |
 | `driveSplits`:263 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1606<br>`without-splits` whole_click_test:1652, names it |
 | `bounded`:301 (theorem) | `whole_click/drive` 199 | `bounded` whole_click_test:368<br>`choice-after-failure-at-length` whole_click_test:1163, names it |
@@ -1541,7 +1552,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `checkpoint`:526 (theorem) | `whole_click/store-at` 273 | `fixture-clicks` whole_click_test:262<br>`keep-statement` whole_click_test:1529, names it |
 | `chosen_is_layer1`:544 (theorem) | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:99, calls it |
 | `worked`:559 (theorem) | `whole_click/check` 338 | `named-field` whole_click_test:166<br>`mixed-record-check` whole_click_test:197<br>`fixture-clicks` whole_click_test:262, calls it |
-| `ClickInput`:572 | `whole_click/click-input` 379 | `live-reading-boundary` whole_click_test:857, names it |
+| `ClickInput`:572 | `click_readings/click-input` 31 | `live-reading-boundary` whole_click_test:857, names it |
 | `Decision`:573 | `whole_click/decision-for-target` 121<br>`whole_click/kind` 164 | `ordered-failures` whole_click_test:99<br>`named-field` whole_click_test:166<br>`released-need` whole_click_test:494, calls it |
 | `ClickRecord`:577 | `whole_click/kind` 164 | `named-field` whole_click_test:166<br>`released-need` whole_click_test:494<br>`fresh-peer` whole_click_test:583, calls it |
 | `Decision.work`:578 | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:99, calls it |
@@ -1694,6 +1705,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `LifecycleClick.fillClick`, `LifecycleClick.run_failed_fill` | the same observation with a cost, given to `lifecycle-click/apply` | the same test: 9/10 and filled, 1/10 and still typed; the cost is supplied by the test |
 | `LifecycleClick.VerdictOn.fill` and `EntryOn.fill` with their assumptions, `wrongAssumptions` (1a1bc4ca06, V-LEAN-91) | `seat-requests/read-work-judgment`, `fill-verdict` hand on the judge's own list; `saved-store` refuses a fill without a list as `:fill-assumptions` | `click-entry-test/wrong-assumptions-keep-the-judges-answer`, `saved-store-test/fills-require-an-explicit-vector-of-strings-on-read-and-write`, `seat-requests-test/the-judges-list-is-carried-verbatim` |
 | `LifecycleClick.VerdictOn.notDone`, `EntryOn.notDone`, `workerHistory` (5a84f8e2e8, V-LEAN-103) | `seat-requests/not-done-verdict` makes the answer from the question as sent, the worker's exact words and the job; `work-request` tells the next worker what was tried on this statement, and the judge is not told; `saved-store/saved-error` checks the entry as `:not-done`; `click-ending/page` gives the reason, the belief, and that an attempt follows an earlier one. A report handed in twice goes to the click, which refuses it itself (`seenReport`, 164c727567, P-A9-56). Outside the Lean: the job id as the receipt, which is new for every question | `click-entry-test/not-done-is-a-saved-report-even-without-a-cost`, `the-next-worker-sees-the-reason-and-the-judge-does-not`, `a-repeated-job-cannot-lower-belief-twice`, `a-refused-report-does-not-spend-the-receipt`, `a-receipt-belongs-to-the-worker`, `a-commit-repeated-on-one-statement-is-refused`, `a-job-repeated-within-one-click-and-an-interrupted-page-names-the-attempt`, `assumptions-come-from-the-sent-question-even-when-the-state-would-differ`, `a-new-accepted-statement-cuts-off-earlier-reasons`; `saved-store-test/not-done-entries-have-exactly-the-report-and-two-rational-beliefs` |
+| `LifecycleClick.FillReview`, `FillAudit`, `finalVerdict`, `validReview`, when `auditOf` gives a belief; `WholeClickSplitMoves.faultNote` (164c727567, V-LEAN-124) | The reading half only. `seat-requests/fill-verdict` gives every fill a nil review, so no click makes a review yet: the seats' questions wait for P-E6-2. `saved-store/fill-audit?` checks a saved fill with the click's own rule, by name `:fill-review`, and that a belief in the statement stands exactly beside a fault of the statement; its value is not worked out again from the file. `click-ending/fill-review-text`, `audit-text` tell both readings, whose words each are, and that the second counts alone; `click-briefing` counts reversed first readings; `seat-requests/fill-history-text` does not tell the next worker that a passed fill failed; `split-requests` offers the judge's words on a statement at fault as a text to cite | `saved-store-test/four-reviewed-results` (Lean values 1/10, 9/10, 2/11; 1/10, 1/2, 2/11; 9/10, 9/10, 18/19; 1/10, 9/10, 2/11), `malformed-fill-reviews-name-the-entry`, `an-argument-alone-and-a-refused-review`, `reviewed-fill-in-a-second-jvm`; `split-requests-test/a-statement-fault-supplies-the-judges-words` |
 | `LifecycleClick.EntryOn.operatorAnswer`, `answerFor`, `workerHistory` (9070fea54d, V-LEAN-112) | The entry is made by `lifecycle-click/answer` (claude-78's C53); **nothing calls it yet**. The frame: `saved-store/encode` and `decode` refuse a malformed one as `:operator-answer` with its place (a "no" that restores a row, a place not before its own); a blank receipt is refused too, which is the file's rule and not the Lean's. `seat-requests/work-request` gives the next worker the operator's exact words, in trail order with the failures; the work judge is not given them. `click-ending` and `click-briefing` tell the answer | `saved-store-test/operator-answers-round-trip-with-their-original-words`, `malformed-operator-answers-name-their-place`; `seat-requests-test/the-worker-reads-the-failure-then-the-operators-words`, `an-operator-handoff-does-not-invent-an-earlier-attempt`, `an-answer-about-another-hole-is-not-told-to-this-worker`; `click-entry-test/a-worker-is-told-the-operators-answer-after-a-return` (the retry starts past layer 1, which does not read answers yet) |
 | `LifecycleClick.settled`, `NeedsExample.overlapOpen`, `overlapDone` (1a1bc4ca06, V-LEAN-91) | `click-entry/click!`; `click-ending/page` says when finished work is not counted yet, for which holes it waits, and when the hole counts as done | `click-entry-test/overlap-open-and-done-across-a-second-jvm` (two clicks; A9 starts at 3/5 so that it is chosen first), `a-failed-need-stops-the-click-before-the-row-that-waits-for-it` (`failedMenu`, 0fd1e0d027, V-LEAN-95), `a-hole-settled-by-another-row-is-not-credited-with-its-own-work`, `page-names-only-distinct-open-needs` |
 | `SelectionMissionReading.priorQ`, `pendingQ` | `click-steps/steps`, steps 1 to 3 | `click-steps-test/lean-examples`: 3/5 and 5/7 |

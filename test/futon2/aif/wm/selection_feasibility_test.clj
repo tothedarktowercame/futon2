@@ -64,10 +64,9 @@
 (deftest malformed-trail
   ;; EntryOn.fill and notDone require carriers. The disk refuses this
   ;; observation, and the reader refuses it on its own as well.
-  (let [bad [:fill "s" {} 1/2 1/10 []]
+  (let [bad [:fill "s" {} 1/2 1/10 [] nil]
         saved (assoc w/fresh :trail [passed bad])
-        ;; The disk codec still uses the six-place form, before the joint merge.
-        refusal (disk/encode "a" (assoc saved :trail [(pop passed) bad]) [])]
+        refusal (disk/encode "a" saved [])]
     (is (= {:mission-id "a" :refusal :fill-observation :entry 1} refusal))
     (is (= {:refusal [:malformed-fill "a" 1]} (whole/feed {"a" saved} w/raw)))
     (doseq [[entry reason] [[[:fill "s"] :malformed-fill]
@@ -192,9 +191,8 @@
                  (assoc entry 5 ["A" "A"]) (assoc entry 5 [" "]) (assoc entry 5 [nil])
                  (assoc entry 5 '("A")) (pop entry) (conj entry :extra) (apply list entry)]]
       (let [saved (assoc w/fresh :trail [failed bad])]
-        ;; Check the disk boundary with the current six-place disk fixture.
         (is (= {:mission-id "a" :entry 1 :refusal :operator-answer}
-               (disk/encode "a" (assoc saved :trail [(pop failed) bad]) [])))
+               (disk/encode "a" saved [])))
         (is (= {:refusal [:malformed-operator-answer "a" 1]} (whole/feed {"a" saved} pair)))))
     (is (= {:refusal [:malformed-operator-answer "f" 0]}
            (whole/feed {"f" (assoc w/fresh :trail [entry])} pair)))))
