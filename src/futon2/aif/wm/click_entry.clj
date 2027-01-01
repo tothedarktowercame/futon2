@@ -9,6 +9,7 @@
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
@@ -34,6 +35,7 @@
 
 (def provisional
   {:length whole/planned-length
+   :returns {:value 1 :reason "claude-67, 2026-12-31 21:24 UTC, item 25. Return a named omission to the lister once."}
    :low {:value 60000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded first tercile (57,099) of 83 measured single-seat Codex jobs, none a fill. A fill's cost adds its worker and its judge. Replace with measured fills."}
    :medium {:value 130000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded second tercile (131,475) of the same 83 jobs. Replace with measured fills."}})
 
@@ -559,6 +561,41 @@
 (defn read-saves [root]
   (store/read-store (io/file root "saved")))
 
+(defn- list-summary [{:keys [kind refusal left-out record]}]
+  (cond-> {:kind (or kind refusal)
+           :step-cost (:step-cost record)
+           :jobs (mapv (fn [round]
+                         (into {} (keep (fn [[role exchange]]
+                                          (when-let [id (:job-id exchange)] [role id])))
+                               round))
+                       (:rounds record))}
+    (seq left-out) (assoc :left-out (mapv :words left-out))))
+
+(defn- ask-conditions!
+  "WholeClick.startIssue and LifecycleClick.JudgedList.issue at 6eb3288f90.
+   The seats, questions, deadlines, token counts and returns are outside
+   Lean. Only the chosen fresh row can ask. Before posting, check the
+   ordinary start without a list and the same pinned view it will use."
+  [dir phase {:keys [raw saved text view fact titles]} options limits result id]
+  (when-not (get saved id)
+    (let [row (some #(when (= id (:id %)) %) (:roster raw))
+          reading (text id)]
+      (when (and row (not= :none (:kind row))
+                 (= :work (:kind (whole/row-to-start row reading saved (fact id))))
+                 (let [current (view id)]
+                   (and (not (:refusal current))
+                        (= (:content-sha256 reading) (:text-hash current)))))
+        (vreset! phase :conditions)
+        (let [request (conditions/conditions-request id (:kind row) titles (:text (view id))
+                                                     reading (:lister options))
+              answer (jobs/settle-conditions! request (:judge options) (get-in limits [:returns :value])
+                                              (or (:base options) @#'jobs/default-base)
+                                              (or (:deadline-ms options) @#'jobs/default-deadline-ms)
+                                              (or (:pause-ms options) @#'jobs/default-pause-ms))]
+          (write-edn! dir "conditions.edn" answer)
+          (vreset! result answer)
+          (:list answer))))))
+
 (defn- run-click! [dir phase {:keys [paths root] :as options} ties published]
   (let [saved-dir (io/file root "saved")
         previous (read-saves root)]
@@ -566,20 +603,27 @@
       (assoc previous :kind :refused)
       (do
         (vreset! phase :read-field)
-        (let [input (cond-> (-> (whole/read-input! paths (:saved previous))
+        (let [limits (settings options)
+              listing (volatile! nil)
+              initial (-> (whole/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
                                (assoc :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                       :published published))
-                      (:conditions options) (assoc :conditions (memoize (:conditions options))))
+              input (cond-> initial
+                      (:conditions options) (assoc :conditions (memoize (:conditions options)))
+                      (:lister options) (assoc :conditions
+                                               (memoize (partial ask-conditions! dir phase initial
+                                                                 options limits listing))))
               _ (vreset! phase :decide)
               decision (whole/decide input)
+              list-refusal (when (and (:refusal @listing) (not= :still-left-out (:refusal @listing)))
+                             (select-keys @listing [:refusal :role :round]))
               id (get-in decision [:row :id])
               issue (when (= :work (:kind decision)) (whole/start-issue input id))
               changed (when (= :work (:kind decision))
                         (text-change (get-in previous [:saved id]) (get-in decision [:start :text])))
               moved (when (= :work (:kind decision))
-                      (text-move (get-in previous [:saved id]) (get-in decision [:start :text])))
-              limits (settings options)]
+                      (text-move (get-in previous [:saved id]) (get-in decision [:start :text])))]
           (vreset! phase :decision)
           (write-edn! dir "decision.edn" decision)
           (vreset! phase :page)
@@ -588,6 +632,8 @@
           (write-edn! dir "provisional.edn" limits)
           (cond->
            (cond
+            list-refusal
+            (merge {:kind :no-verdict :outside-lean true :mission id} list-refusal)
             (and (= :outside-lean (:kind decision)) (realized? (:catalogue input))
                  (:refusal @(:catalogue input)))
             {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
@@ -601,25 +647,32 @@
                      (work! dir phase input decision options limits ties issue)
                      {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
                    :mission id))
+            @listing (assoc :conditions (list-summary @listing))
             changed (assoc :text-changed changed)
             moved (assoc :text-moved moved)))))))
 
 (defn argument-refusal
   "Check the click arguments before any I/O. Return nil when usable."
-  [{:keys [fitter judge worker work-judge] :as options}]
+  [{:keys [fitter judge worker work-judge lister] :as options}]
   (if-let [missing (some #(when (nil? (get options %)) %) [:root :paths :fitter :judge :worker :work-judge])]
     {:kind :refused :refusal :missing-argument :key missing}
     (if-let [reason (cond
                       (not-every? #(and (string? %) (not (str/blank? %)))
                                   [fitter judge worker work-judge]) :unnamed-seat
-                      (or (= fitter judge) (= worker work-judge)) :same-seat)]
+                      (and (contains? options :lister) (not (seats/written? lister))) :unnamed-seat
+                      (or (= fitter judge) (= worker work-judge) (= lister judge)) :same-seat
+                      (and lister (contains? options :conditions)) :conflicting-conditions
+                      (and lister (contains? options :returns)
+                           (not (and (integer? (:returns options)) (<= 0 (:returns options))))) :invalid-returns)]
       {:kind :refused :refusal reason}
       nil)))
 
 (defn click!
   "Run one click and return the ending also written to ending.edn.
    Optional :on-start receives the new directory as a string before any read.
-   Optional :conditions supplies a judged list by mission id. The decision,
+   Optional :conditions supplies a judged list by mission id. Alternatively
+   :lister asks for it once, with :judge and the provisional :returns limit.
+   The decision,
    start issue and replay share one reading before any save.
    Missing arguments, a seat with no name and a repeated seat are refused
    before any I/O. LifecycleClick's invalidFitJudge (25f9208733) rejects an

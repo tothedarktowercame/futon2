@@ -268,8 +268,20 @@
    :fewer-than-two-open "fewer than two conditions are still open"})
 
 (defn- list-opening [ending before]
-  (when (contains? ending :list-issue)
-    (let [issue (:list-issue ending)]
+  (let [{:keys [kind left-out]} (:conditions ending)
+        issue (:list-issue ending)]
+    (cond
+      (= :still-left-out kind)
+      (str "Two seats were asked, but no list was settled. The judge said the list left out:\n"
+           (str/join "\n" (map #(str "“" % "”") left-out))
+           "\nThe mission starts as one thing to deliver, the whole of the mission.")
+
+      (:role ending)
+      (str "The question about the list of conditions failed in round " (:round ending)
+           ". The " (if (= :lister (:role ending)) "lister" "judge")
+           " gave no usable answer. Nothing was saved.")
+
+      (contains? ending :list-issue)
       (if (nil? issue)
         (when-let [judged (get-in before [:trail 0 1])]
           (list-text judged))

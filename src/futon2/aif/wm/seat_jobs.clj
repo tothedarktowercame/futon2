@@ -323,7 +323,7 @@
    JudgedList.lister at b000c54228 describe the passages and their lister.
    Transport and token costs are outside Lean. A list supplies no observation,
    so unknown cost leaves it intact. Keep the reading and hash in the exchange
-   without repeating the mission text. No click calls this function yet."
+   without repeating the mission text."
   ([request]
    (list-conditions! request default-base default-deadline-ms default-pause-ms))
   ([request base deadline-ms pause-ms]
@@ -377,7 +377,7 @@
    the list's shape. The questions, returns and token costs are outside
    Lean under claude-67's provisional item 25 ruling of 2026-12-31 21:24 UTC.
    The caller supplies the limit. Unknown cost does not withhold a list.
-   No click calls this function. Record each listing once, referenced by
+   Record each listing once, referenced by
    its round from the judge's request. Cost keys are [round role]."
   ([request judge returns]
    (settle-conditions! request judge returns default-base default-deadline-ms default-pause-ms))
