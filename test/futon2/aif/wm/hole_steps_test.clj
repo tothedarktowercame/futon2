@@ -51,15 +51,18 @@
 (deftest fresh-and-failed-scores
   ;; LifecycleClick.wins and LifecycleFirstStep.scores, as checked in
   ;; lifecycle-click-test/mixed-priors and the failed attempt there.
+  ;; SituatedNextMove.startingScore (mathlib4 10cdf1a1fb): the starting
+  ;; cost law adds log(2)/42 to each fixed G. LifecycleCostLearning.startLaw
+  ;; gives the cost entropy 0.1933, which moves from risk to ambiguity.
   (let [fresh (decide ex/typed)
         retry (failed)]
     (is (str/includes? (text fresh :belief) "“initial” has a saved chance of success of 0.5000."))
     (is (str/includes? (text retry :belief) "“initial” has a saved chance of success of 0.1000."))
     (is (str/includes? (text retry :belief) "The work can be done and has not been tried. Chance 0.5000."))
-    (is (str/includes? (text fresh :g) "To do the work for “initial”. Risk 1.7636, ambiguity 0.3251, novelty 0.0000. G 2.0887."))
-    (is (str/includes? (text retry :g) "To do the work for “initial”. Risk 2.6508, ambiguity 0.3251, novelty 0.0000. G 2.9759."))
+    (is (str/includes? (text fresh :g) "To do the work for “initial”. Risk 1.5868, ambiguity 0.5184, novelty 0.0000. G 2.1052."))
+    (is (str/includes? (text retry :g) "To do the work for “initial”. Risk 2.4740, ambiguity 0.5184, novelty 0.0000. G 2.9924."))
     (doseq [result [fresh retry]]
-      (is (str/includes? (text result :g) "To stop. Risk 2.8034, ambiguity 0.0000, novelty 0.0000. G 2.8034.")))
+      (is (str/includes? (text result :g) "To stop. Risk 2.6266, ambiguity 0.1933, novelty 0.0000. G 2.8199.")))
     (is (str/includes? (text retry :choice) "The trial chose to stop."))
     (is (str/includes? (text retry :choice) "The reasons are on the layer 2 page."))
     (is (str/includes? (page/page (plan/steps retry)) "trying again scores worse than stopping"))
@@ -76,8 +79,8 @@
           (is (str/starts-with? line (str "To " (plan/action-text (:action (actions i))) ".")))
           (is (str/ends-with? line (str "G " (page/decimal (G i)) "."))))))
     (is (str/includes? (text mixed :belief) "“other” has a saved chance of success of 0.1000."))
-    (is (str/includes? (text mixed :g) "To do the work for “other”. Risk 2.6508"))
-    (is (str/includes? (text mixed :g) "To do the work for “initial”. Risk 1.7636"))))
+    (is (str/includes? (text mixed :g) "To do the work for “other”. Risk 2.4740"))
+    (is (str/includes? (text mixed :g) "To do the work for “initial”. Risk 1.5868"))))
 
 (deftest tie-in-listed-order
   (let [result (decide (two-holes 1/2 []))]
