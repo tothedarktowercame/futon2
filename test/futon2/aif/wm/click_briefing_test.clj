@@ -47,6 +47,8 @@
     (fn [[method path payload]]
       (if (= "POST" method)
         (let [job (cond
+                    (str/includes? (:prompt payload) "A worker reported \"not done\".")
+                    (reply "writer" {:text-sha256 hash :no-split "No division."})
                     (= "writer" (:agent-id payload)) proposal
                     (str/includes? (:prompt payload) "Is the statement adequate?") review
                     :else vote)]

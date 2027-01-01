@@ -274,13 +274,21 @@
         ids (set (map row-id rows))]
     (every? ids (mapcat :needs rows))))
 
-(defn can-ask?
-  "LifecycleSplit.canAsk. A narrow refusal must also have a workable
-   row and a current judged list. The click does not offer a split here."
+(defn listed-ask?
+  "LifecycleClick.listedAsk. A narrow refusal needs a workable row and
+   a current judged list."
   [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
   (and (click/may-split? view saved row)
        (step/can-work? (get-in saved [:mission :rows]) row)
        (some? (current-list saved row (:text-hash view)))))
+
+(defn can-ask?
+  "LifecycleClick.canAsk. A worker's report needs no judged list."
+  [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (or (listed-ask? view saved row)
+      (click/worker-ready? view saved row)))
 
 (defn- part-failures
   "Valid.parts. Compare whole goals, including those of set-aside rows."

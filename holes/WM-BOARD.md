@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-17:59 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+19:00 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -216,6 +216,17 @@ main: P-L1-35 (first commit), P-L1-36, P-A9-48. The move stands at 132 files (ca
 A1 ant (futon2a): world `77fc8eb` and models `367d176` in; the stopped lower run is with codex-3.
 House style point 2 follows Joe's 17:37 ruling (Long range, "narrow"). A live click still refuses
 at layer 1.
+
+**19:00 UTC 2027-01-01.** Lean verified whole unchanged: 1, 2, 3, 6, 8, 9, 11; left 4, 5, 7, 10.
+Item 7: first repair landed 18:13 (`6396ecd618`), two more due 23:12, then one verification. Item
+10: both conditions hold by theorem (18:11); one repair due 22:01, then one check and the landing.
+Item 4: joining unit with codex-96, due 20:52. Item 5 lands last. b and ζ: three Lean commits in
+since 18:03, none verified. Layer and frame Clojure merged to main since 18:00: P-L1-34, P-L1-35
+(with 35b), P-A9-40 with C56, C74 (the Lean-checked cases of five staying files). Engine main:
+`7ef85d8cb` (P-EN-2b-1); 2b-2 is out. A1 ant (futon2a): five pieces in and one whole round passing
+every check at `1237dc9`, but in 163.7 s because counts were carried unrounded; the rounded,
+checked carry (ANT-A1-7) is queued on codex-3. Joe 18:20: no float path now; the verified exact
+version first. A live click still refuses at layer 1.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh

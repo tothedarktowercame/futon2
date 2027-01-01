@@ -203,14 +203,35 @@
               (assoc evidence :id id :link kind :start start :end (if (= start end) :same end))))
           (iterate inc 1) candidates info)))
 
+(defn- set-aside?
+  "SelectionFeasibility.keep, evidence discarded at an operator answer."
+  [reading]
+  {:pre [(map? reading)]}
+  (some? (:set-aside-by reading)))
+
+(defn- retained?
+  "SelectionFeasibility.keep, evidence still used by the chance."
+  [reading]
+  {:pre [(map? reading)]}
+  (not (set-aside? reading)))
+
 (defn- feasibility-evidence
   "Beside the Lean record. A standalone Raw may supply a chance without
-   a trail. WholeClickDelivered.feedOn supplies the readings for every id."
-  [raw candidates]
-  (mapv (fn [{:keys [id]}]
-          {:id id :chance (choice/rate (:feasible raw) id)
-           :readings (get (:feasibility-readings raw) id)})
-        candidates))
+   a trail. WholeClickDelivered.feedOn supplies the readings for every id.
+   Preserve candidate order and the order of each evidence vector."
+  [raw candidates index rows]
+  {:pre [(map? raw) (vector? candidates) (integer? index)
+         (<= 0 index (count candidates)) (vector? rows)]
+   :decreases (- (count candidates) index)}
+  (if (= index (count candidates))
+    rows
+    (let [id (:id (candidates index))
+          evidence (get (:feasibility-readings raw) id)
+          aside (filterv set-aside? evidence)
+          row {:id id :chance (choice/rate (:feasible raw) id)
+               :readings (when evidence (filterv retained? evidence))}]
+      (recur raw candidates (inc' index)
+             (conj rows (if (empty? aside) row (assoc row :set-aside aside)))))))
 
 (defn finish
   "SelectionRunRecord.finish and finishValid. A finished case contains
@@ -226,7 +247,7 @@
       {:stage :finished :slice (:slice raw) :ignored (ignored raw account)
        :contributors sources :unread-count (:unread-count raw) :record (:record result)
        :outside-lean-record {:beliefs (beliefs decoded candidates info)
-                             :feasibility (feasibility-evidence raw candidates)}}
+                             :feasibility (feasibility-evidence raw candidates 0 [])}}
       (assoc result :context (context raw account) :contributors sources
              :unread-count (:unread-count raw)))))
 

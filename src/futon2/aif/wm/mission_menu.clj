@@ -143,7 +143,8 @@
 (defn target
   "SelectionMissionField.target."
   [index]
-  (inc index))
+  {:pre []}
+  (inc' index))
 
 (defn field
   "SelectionMissionField.field."
@@ -154,7 +155,8 @@
 (defn at-target
   "SelectionMissionField.atTarget. Target zero is outside this numbered field."
   [ledger t]
-  (get (candidates ledger) (dec t)))
+  {:pre []}
+  (get (candidates ledger) (dec' t)))
 
 (defn facts
   "SelectionMissionField.facts. Missing Giraffe facts retain the extra flags."
@@ -291,7 +293,8 @@
 (defn- pair
   "Nat.pair for the unit ID in CascadeSpec.unitsAtAux."
   [a b]
-  (if (< a b) (+ (* b b) a) (+ (* a a) a b)))
+  {:pre []}
+  (if (< a b) (+' (*' b b) a) (+' (*' a a) a b)))
 
 (defn- supported-units
   "CascadeSpec.supportedUnits. Number fragments before discarding empty ones."
