@@ -157,6 +157,13 @@
       (agrees three args 200)
       (is (= [3 [0]] (:alternative (lump/run three args 200)))))))
 
+(deftest predict-mass-promotes
+  ;; SelectionLumped.predictMass takes q as a real. Exercise the exact
+  ;; integer boundary before a caller narrows it to a probability.
+  (is (= 9223372036854775809N
+         (lump/predict-mass Long/MIN_VALUE :other true :unrelated)))
+  (is (= 1 (lump/predict-mass Long/MIN_VALUE :unrelated true :unrelated))))
+
 (deftest exact-terms
   ;; SelectionLumped.sameTerms. No can-begin, so both q values predict
   ;; not-yet-evaluated. One enabled occurrence makes both eligible.

@@ -60,15 +60,22 @@
   [{:keys [risk novelty g]}]
   (when g [risk novelty]))
 
+(defn rank-step?
+  "SelectionExplanation.rankStep and SelectionExpandedExplanation.structural."
+  [step]
+  {:pre []}
+  (= [:order :rank] step))
+
 (defn line
   "SelectionExplanation.line. The pattern set comes from the constructed
    cascade, while the steps and rank flag come from its compiled policy."
   [menu {:keys [index policy pick g score-refusal] :as row}]
+  {:pre []}
   (let [units (get-in menu [:rows index :units])
         steps (:steps policy)
         [risk novelty] (components row)]
     {:index index :patterns (set (map :pattern units)) :steps steps
-     :rank (boolean (some #{[:order :rank]} steps))
+     :rank (boolean (some rank-step? steps))
      :pick pick :link (when pick (nth (:kinds menu) (dec pick)))
      :reading (read-value row) :risk risk :novelty novelty
      :g (if score-refusal [:error score-refusal] g)}))
