@@ -250,4 +250,3 @@
 
 (when (= *file* (System/getProperty "babashka.file"))
   (System/exit (main *command-line-args*)))
-
