@@ -313,7 +313,7 @@
          (or (empty? (:state-rollouts rollout))
              (and (vector? ambiguity-rows) (vector? slack-rows) (vector? novelty-rows)))]}
   (if (nil? rollout)
-    {:risk 0 :ambiguity 0 :novelty 0}
+    {:requirements {:risk 0 :ambiguity 0 :novelty 0} :risk-gap 0 :ambiguity-gap 0}
     (let [{:keys [state-rollouts outcome-rollouts]} rollout
           delta-l (:delta-l logs)
           risk-record (get-in terms [policy-index :risk :value])
@@ -321,16 +321,18 @@
           novelty-record (get-in terms [policy-index :novelty :value])
           risk-computed (risk-from-outcomes (:step step-input) logs policy-index outcome-rollouts)
           ambiguity-computed (ambiguity-from-rollouts ambiguity-rows state-rollouts)
-          novelty-computed (novelty-from-rollouts novelty-rows state-rollouts)]
-      {:risk (/ (+ (abs (- risk-record risk-computed))
-                   (* 2 delta-l (risk-slack-from-outcomes outcome-rollouts)))
-                beta)
-       :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
-                        (* delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
-                     beta)
-       :novelty (/ (abs (- novelty-record novelty-computed)) beta)})))
+          novelty-computed (novelty-from-rollouts novelty-rows state-rollouts)
+          risk-gap (abs (-' risk-record risk-computed))
+          ambiguity-gap (abs (-' ambiguity-record ambiguity-computed))]
+      {:risk-gap risk-gap :ambiguity-gap ambiguity-gap
+       :requirements
+       {:risk (/ (+' risk-gap (*' 2 delta-l (risk-slack-from-outcomes outcome-rollouts))) beta)
+        :ambiguity (/ (+' ambiguity-gap
+                          (*' delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
+                      beta)
+        :novelty (/ (abs (-' novelty-record novelty-computed)) beta)}})))
 
-(defn- record-rollouts [model step-input]
+(defn ^:no-doc record-rollouts [model step-input]
   {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
   (mapv (fn [p]
           (when (some? (get (:belief step-input) p))
@@ -363,7 +365,7 @@
       (recur step-input logs terms beta rollouts ambiguity-rows slack-rows
              novelty-rows (inc' p) (conj requirements required)))))
 
-(defn- policy-requirements [model step-input logs terms beta rollouts novelty-rows]
+(defn- policy-measurements [model step-input logs terms beta rollouts novelty-rows]
   {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
          (exact-rational? beta) (pos? beta) (vector? rollouts)
          (or (nil? novelty-rows) (vector? novelty-rows))]}
@@ -372,7 +374,37 @@
                      (when novelty-rows (ambiguity-slack-rows model))
                      novelty-rows 0 []))
 
-(defn- required-logs
+(defn- requirements-only [measurement]
+  {:pre [(map? measurement)]}
+  (:requirements measurement))
+
+(defn- policy-requirements [model step-input logs terms beta rollouts novelty-rows]
+  {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
+         (exact-rational? beta) (pos? beta) (vector? rollouts)
+         (or (nil? novelty-rows) (vector? novelty-rows))]}
+  (mapv requirements-only
+        (policy-measurements model step-input logs terms beta rollouts novelty-rows)))
+
+(defn- policy-terms [step p terms]
+  {:pre [(map? step) (vector? (:policy step)) (integer? p) (<= 0 p (count (:policy step)))
+         (vector? terms)] :decreases (-' (count (:policy step)) p)}
+  (if (= p (count (:policy step)))
+    terms
+    (recur step (inc' p)
+           (conj terms {:risk (get (:risk step) p)
+                        :ambiguity (get (:ambiguity step) p)
+                        :novelty (get (:novelty step) p)}))))
+
+(defn ^:no-doc measure-rollout
+  "Unscaled gaps and QRolloutValid requirements from the same projections."
+  [model step logs rollouts]
+  {:pre [(map? model) (map? step) (map? logs) (vector? rollouts)
+         (exact-rational? (:beta step)) (pos? (:beta step))]}
+  (policy-measurements model step logs (policy-terms step 0 []) (:beta step) rollouts
+                       (when (needs-rollout-rows? model step)
+                         (belief/compute-novelty-rows model (:W step)))))
+
+(defn ^:no-doc required-logs
   "QRolloutValid quantifies over the model and the current beliefs. Enumerate
   independently of the producer and reuse the outcomes used for risk."
   [model step-input rollouts]
@@ -395,7 +427,7 @@
            :when (not (zero? value))]
        {:path [:logPred p (+ (:step step-input) k 1) o] :value value}))))
 
-(defn- stored-log [logs path]
+(defn ^:no-doc stored-log [logs path]
   {:pre [(map? logs) (vector? path) (seq path)]}
   (reduce (fn [table i]
             (when (vector? table) (get table i)))
@@ -1140,7 +1172,9 @@
     (get-in step-input [:likelihood state])
     (get-in step-input [:A state (:obs step-input)])))
 
-(defn- qev [step-input policy-index]
+(defn ^:no-doc qev [step-input policy-index]
+  {:pre [(map? step-input) (vector? (:priorUnder step-input))
+         (integer? policy-index) (<= 0 policy-index) (< policy-index (count (:priorUnder step-input)))]}
   (let [prior (get (:priorUnder step-input) policy-index)]
     (if (nil? prior)
       0

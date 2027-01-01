@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]
             [futon2.aif.generic.record-values :as record-values]
@@ -231,7 +232,8 @@
       (is (= [true true false] (mapv some? (get-in result [:record :step]))))
       (is (nil? (get-in result [:record :step 1 :action])))
       (is (= :trial-stopped (:reason (trial/step 8 second-state (first observations)))))
-      (is (= :valid (get-in result [:verdict :run])))
+      (is (= [:precision] (mapv :part (get-in result [:verdict :errors]))))
+      (is (= :valid (:run (trial/check-record (dissoc (:record result) :refinement-steps)))))
       (let [lower (assoc-in mdl [:stop-test :bound] (- value-1 1/1000000000000000000000000000000))
             after-two (run-state lower [(first observations) (first observations)])]
         (is (= :active (:phase after-two)))))))
@@ -570,6 +572,7 @@
   ;; the kernel and message, and the engine generates its own log grid.
   (let [message (model/received :soft (assoc (dissoc receipt :logK) :likelihood likelihood))]
     (-> (:record (finished input [message]))
+        (dissoc :refinement-steps)
         (assoc :delta delta :n n)
         (update-in [:rcv 0] merge receipt))))
 
@@ -861,6 +864,7 @@
         corrected (soft-record (first-stop-input 2/5) [1/2 3/4] 1/10 256 two-state-receipt)
         control (assoc-in corrected [:testValue 0] 0)
         two (-> (:record (finished (first-stop-input 2/5) [nothing soft]))
+                (dissoc :refinement-steps)
                 (assoc :delta 1/10 :n 256)
                 (update-in [:rcv 1] merge two-state-receipt))
         reused (assoc-in two [:testValue 0] 2/5)
@@ -949,6 +953,7 @@
 
 (deftest first-state-replay-checks-the-crossing
   (let [record (-> (:record (trial/finish (discriminating-state)))
+                   (dissoc :refinement-steps)
                    (assoc :delta 1/5 :n 256)
                    (update-in [:rcv 1] merge {:K [[1] [1/9]] :logK [[0] [-21972/10000]]
                                               :xi [1] :l [0 0]}))]
@@ -1189,9 +1194,11 @@
 (deftest original-inexact-residual-results
   (let [record (counted-one-step)
         run {:run :valid :delta 1/100 :delta-l 1/100 :n 4
+             :settings-source :record :allowance-check :legacy-record-tolerances-only
              :reads-as "TrialRecord.RunValid at 3δ (checkRun_sound), soft receipts checked at δ/12"
              :counts :unchecked :soundness "DarkTower.AIF.QTrialRecord.checkRun_sound"}
         full {:run :valid :delta 1/100 :delta-l 1/100 :n 4
+              :settings-source :record :allowance-check :legacy-record-tolerances-only
               :reads-as "TrialRecord.Valid at 3δ, soft receipts checked at δ/12"
               :counts {:QCounts :valid :QLearn :valid :QCountsValid :valid :errors []}
               :soundness "DarkTower.AIF.QTrialRecord.check_sound"}]
@@ -1207,6 +1214,7 @@
       (let [changed (assoc-in record path (list 1))]
         (is (= :valid (:run (run-record/check-run-valid changed))))
         (is (= {:run :valid :delta 1/100 :delta-l 1/100 :n 4
+                :settings-source :record :allowance-check :legacy-record-tolerances-only
                 :counts {:QCountsValid :invalid
                          :errors [{:part :malformed-record :field (peek path)}]}}
                (trial/check-record changed)))))))
@@ -1224,6 +1232,7 @@
 (deftest replay-uses-the-throwing-statistic
   (let [record (assoc-in (counted-one-step) [:step 0 :stateEstimate] [])]
     (is (= {:run :invalid :delta 1/100 :delta-l 1/100 :n 4
+            :settings-source :record :allowance-check :legacy-record-tolerances-only
             :errors [{:part :malformed-record :field :stateEstimate}]}
            (run-record/check-run-valid record)))))
 
@@ -1466,7 +1475,8 @@
         rollout-step (assoc step :rollout logs)
         expected (trial/check-record clean)
         attach rollout/attach-rollout]
-    (is (= :valid (:run expected)))
+    (is (= [:precision] (mapv :part (:errors expected))))
+    (is (= :valid (:run (trial/check-record (dissoc clean :refinement-steps)))))
     (doseq [[kind failure] [[:prefix :LogCert] [:projection :LogCert]
                             [:transition :predicted-next] [:novelty :novelty]]]
       (testing (name kind)
@@ -1486,3 +1496,87 @@
                                                          (:beta step) (:delta clean))))
                 (is (= expected (trial/check-record clean)))
                 (is (= damaged (trial/check-record bad)))))))))))
+
+(deftest measured-allowances-follow-required-probabilities
+  (let [model (assoc collapse-model
+                     :B [[[1/2 1/2] [0 1]]]
+                     :E {:policies [[0]] :weights [1]}
+                     :horizon 1 :C [[1/2 1/2] [1/2 1/2]])
+        record (:record (finished model (vec (repeat 2 (model/received :nothing)))))
+        verdict (trial/check-record record)
+        weighted (:record (finish-soft (first-stop-input 1/2)
+                                       {:xi [1/2 1/2] :K [[1/4 1] [1/4 1]]
+                                        :l [0] :likelihood [1/2 1/2]} 256))]
+    (is (= 8 (:refinement-steps record)))
+    (is (= :checker-derived (:allowance-check verdict)))
+    (is (= :record (:settings-source verdict)))
+    (is (= :valid (:run verdict)))
+    (is (= 2128394321685/140737488355328 (:delta-l verdict)))
+    (is (= 0 (:delta-l (trial/check-record weighted))))
+    (is (= :valid (:run (trial/check-record weighted))))
+    (is (= :legacy-record-tolerances-only
+           (:allowance-check (trial/check-record (dissoc record :refinement-steps)))))))
+
+(deftest self-selected-controls-cannot-buy-tolerance
+  (let [record (ant-demo-record)]
+    (doseq [[change parts] [[{:delta 1} [:delta]]
+                            [{:delta 1 :delta-l 1/5} [:delta :delta-l]]
+                            [{:delta 2 :delta-l 1/4} [:delta :delta-l]]
+                            [{:n 128} [:delta :delta-l]]]]
+      (let [bad (merge record change)
+            verdict (trial/check-record bad)]
+        (is (= :invalid (:run verdict)))
+        (doseq [part parts]
+          (is (some #(and (= part (:part %)) (= (get bad part) (:recorded %))
+                          (= (get verdict part) (:measured %)))
+                    (:errors verdict))))))
+    (is (= :invalid (:run (trial/check-record (assoc record :refinement-steps nil)))))
+    (is (contains? (run-parts (assoc record :n 128)) :n))
+    (is (= :legacy-record-tolerances-only
+           (:allowance-check (trial/check-record (dissoc record :refinement-steps)))))))
+
+(deftest false-logarithm-cannot-set-the-allowance
+  (let [ln real/ln-interval
+        bad (with-redefs [real/ln-interval
+                          (fn [fuel value]
+                            (let [interval (ln fuel value)]
+                              (if (= value 1/2) (assoc interval :lo 0 :hi 0) interval)))]
+              (:record (finished counts-switching-model observations)))
+        verdict (trial/check-record bad)]
+    (is (> (:delta bad) 2))
+    (is (= :valid (:run (trial/check-record (dissoc bad :refinement-steps)))))
+    (is (= :invalid (:run verdict)))
+    (is (contains? (run-parts bad) :delta-l))
+    (is (contains? (run-parts bad) :LogCert))
+    (is (contains? (run-parts bad) :free-energy))))
+
+(deftest stored-policy-logs-use-independent-allowances
+  (let [record (:record @counts-finished)]
+    (doseq [column [:logEvidence :logE :logPrior :logPosterior]]
+      (let [bad (update-in record [:step 0 column 0] + 1)
+            verdict (trial/check-record bad)]
+        (is (= :invalid (:run verdict)))
+        (is (some #(and (= :LogCert (:part %)) (= [column 0] (:path %))
+                        (<= (:bound %) (:delta record)))
+                  (:errors verdict)))))))
+
+(deftest provisional-ceilings-are-separate
+  (let [record (:record @counts-finished)]
+    (doseq [[part path bump] [[:risk [:step 0 :risk 0 :value] 1/1000000]
+                              [:ambiguity [:step 0 :ambiguity 0 :value] 1/1000000]
+                              [:free-energy [:step 0 :F 0 :value] 1/1000000]
+                              [:odds [:step 0 :G 0] 1/1000]
+                              [:precision [:step 0 :beta0] 1/10]]]
+      (let [verdict (trial/check-record (update-in record path + bump))]
+        (is (= :invalid (:run verdict)))
+        (is (some #(and (= part (:part %)) (> (:measured %) (:bound %)))
+                  (:errors verdict)))))))
+
+(deftest malformed-matrices-have-names
+  (let [record (:record @counts-finished)]
+    (doseq [field [:W :A]]
+      (let [bad (assoc-in record [:step 0 field 0 0] 1.0)]
+        (is (= field (get-in (trial/check-record bad) [:errors 0 :field])))))
+    (doseq [field [:aBefore :aAfter]]
+      (let [bad (update-in record [:wholeCounts field] conj nil)]
+        (is (= field (get-in (trial/check-record bad) [:counts :errors 0 :field])))))))
