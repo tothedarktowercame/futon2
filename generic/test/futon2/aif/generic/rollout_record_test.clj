@@ -650,9 +650,9 @@
         calls (volatile! [])
         original belief/q-predicted-state]
     (is (= :valid (:run verdict)))
-    (with-redefs [belief/q-predicted-state (fn [matrix prior]
+    (with-redefs [belief/q-predicted-state (fn [matrix prior prepared]
                                             (vswap! calls conj [matrix prior])
-                                            (original matrix prior))]
+                                            (original matrix prior prepared))]
       (let [expected (vec (for [move [0 1]
                                 [action prior] [[move (first (:belief step))]
                                                 [0 (original (get (:B model) move) (first (:belief step)))]
@@ -761,9 +761,9 @@
       (fn []
         (doseq [[policy prior] (map vector (:policy step) (:belief step))]
           (belief/rollout-state (assoc model :D prior) policy 2))
-        (with-redefs [belief/q-predicted-state (fn [matrix p]
+        (with-redefs [belief/q-predicted-state (fn [matrix p prepared]
                                               (vswap! calls inc)
-                                              (push matrix p))]
+                                              (push matrix p prepared))]
           (is (:valid (rollout/check-rollout-valid model emitted 1 delta)))
           (is (= 6 @calls))
           (vreset! calls 0)

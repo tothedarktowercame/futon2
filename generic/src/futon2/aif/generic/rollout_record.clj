@@ -196,9 +196,60 @@
         (get-in previous [i :state-rollouts (dec' depth)])
         (recur step-input previous policy-index depth (inc' i))))))
 
-(defn- prefix-laws [model step-input policy-index previous depth laws]
+(defn- moves-from [policy start end used]
+  {:pre [(integer? start) (integer? end) (<= 0 start end) (set? used)]
+   :decreases (-' end start)}
+  (if (= start end)
+    used
+    (recur policy (inc' start) end (conj used (get policy start)))))
+
+(defn- used-moves [model step-input handoff? i used]
+  {:pre [(map? model) (map? step-input) (boolean? handoff?)
+         (integer? i) (<= 0 i (count (:policy step-input))) (set? used)]
+   :decreases (-' (count (:policy step-input)) i)}
+  (if (= i (count (:policy step-input)))
+    used
+    (let [t (:step step-input)
+          horizon (:horizon model)
+          policy (get (:policy step-input) i)]
+      (recur model step-input handoff? (inc' i)
+             (cond
+               (>= t horizon) used
+               (some? (get (:belief step-input) i)) (moves-from policy t horizon used)
+               handoff? (conj used (get policy t))
+               :else used)))))
+
+(defn- prepare-transition [used action matrix]
+  {:pre [(set? used) (integer? action) (>= action 0)]}
+  (when (and (contains? used action) (vector? matrix))
+    (belief/prepare matrix (count matrix))))
+
+(defn ^:no-doc prepare-matrices
+  "Prepare the model's used transition slices in action order, and its
+   observation matrix. These values belong to this checked step alone."
+  [model step-input handoff?]
+  {:pre [(map? model) (map? step-input) (boolean? handoff?)]}
+  (let [used (used-moves model step-input handoff? 0 #{})]
+    {:B (mapv prepare-transition (repeat used) (range (count (:B model))) (:B model))
+     :A (when (and (vector? (:A model))
+                   (or (seq used) (and handoff? (= 0 (:step step-input)))))
+          (belief/prepare (:A model) (count (:observations model))))}))
+
+(defn ^:no-doc prepared-push [matrix prior prepared]
+  {:pre [(vector? matrix) (vector? prior) (or (nil? prepared) (map? prepared))]}
+  (if prepared
+    (belief/prefix-step matrix prior true prepared)
+    (belief/prefix-step matrix prior true)))
+
+(defn- prepared-projection [model law prepared]
+  {:pre [(map? model) (vector? law) (or (nil? prepared) (map? prepared))]}
+  (if prepared
+    (belief/q-predicted-outcomes model law prepared)
+    (belief/q-predicted-outcomes model law)))
+
+(defn- prefix-laws [model step-input matrices policy-index previous depth laws]
   {:pre [(map? model) (map? step-input) (integer? policy-index) (>= policy-index 0)
-         (vector? previous) (integer? depth) (pos? depth) (vector? laws)
+         (map? matrices) (vector? previous) (integer? depth) (pos? depth) (vector? laws)
          (= (count laws) (dec' depth))]
    :decreases (-' (inc' (:horizon model)) (:step step-input) depth)}
   (let [t (:step step-input)
@@ -206,27 +257,27 @@
     (if (>= position (:horizon model))
       laws
       (let [prior (if (= depth 1) (get (:belief step-input) policy-index) (peek laws))
-            policy (get (:policy step-input) policy-index)
+            action (get-in step-input [:policy policy-index position])
             law (or (earlier-prefix step-input previous policy-index depth 0)
-                    (belief/prefix-step (get (:B model) (get policy position)) prior true))]
-        (recur model step-input policy-index previous (inc' depth) (conj laws law))))))
+                    (prepared-push (get (:B model) action) prior (get (:B matrices) action)))]
+        (recur model step-input matrices policy-index previous (inc' depth) (conj laws law))))))
 
 (defn- policy-rollouts [model step-input policy-index]
   {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
-  (prefix-laws model step-input policy-index [] 1 []))
+  (prefix-laws model step-input {} policy-index [] 1 []))
 
-(defn- outcomes-from [model state-rollouts i outcomes]
-  {:pre [(map? model) (vector? state-rollouts) (integer? i) (<= 0 i (count state-rollouts))
+(defn- outcomes-from [model prepared state-rollouts i outcomes]
+  {:pre [(map? model) (or (nil? prepared) (map? prepared)) (vector? state-rollouts) (integer? i) (<= 0 i (count state-rollouts))
          (vector? outcomes)]
    :decreases (-' (count state-rollouts) i)}
   (if (= i (count state-rollouts))
     outcomes
-    (recur model state-rollouts (inc' i)
-           (conj outcomes (belief/q-predicted-outcomes model (get state-rollouts i))))))
+    (recur model prepared state-rollouts (inc' i)
+           (conj outcomes (prepared-projection model (get state-rollouts i) prepared)))))
 
 (defn- policy-outcomes [model state-rollouts]
   {:pre [(map? model) (vector? state-rollouts)]}
-  (outcomes-from model state-rollouts 0 []))
+  (outcomes-from model nil state-rollouts 0 []))
 
 (defn- novelty-from-rollouts [rows state-rollouts]
   {:pre [(vector? state-rollouts) (or (empty? state-rollouts) (vector? rows))]
@@ -386,23 +437,27 @@
                       beta)
         :novelty (/ (abs (-' novelty-record novelty-computed)) beta)}})))
 
-(defn- record-rollouts-from [model step-input p result]
+(defn- record-rollouts-from [model step-input matrices p result]
   {:pre [(map? model) (map? step-input) (vector? (:belief step-input))
-         (sequential? (:policy step-input)) (integer? p) (<= 0 p (count (:policy step-input)))
-         (vector? result) (= p (count result))]
+         (sequential? (:policy step-input)) (map? matrices)
+         (integer? p) (<= 0 p (count (:policy step-input))) (vector? result) (= p (count result))]
    :decreases (-' (count (:policy step-input)) p)}
   (if (= p (count (:policy step-input)))
     result
     (let [row (when (some? (get (:belief step-input) p))
-                (let [states (prefix-laws model step-input p result 1 [])]
-                  {:state-rollouts states :outcome-rollouts (policy-outcomes model states)}))]
-      (recur model step-input (inc' p) (conj result row)))))
+                (let [states (prefix-laws model step-input matrices p result 1 [])]
+                  {:state-rollouts states
+                   :outcome-rollouts (outcomes-from model (:A matrices) states 0 [])}))]
+      (recur model step-input matrices (inc' p) (conj result row)))))
 
-(defn ^:no-doc record-rollouts [model step-input]
-  {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
-  ;; Earlier policies are plain output values. A shared prefix is valid
-  ;; only with the same starting law and the same sequence of moves.
-  (record-rollouts-from model step-input 0 []))
+(defn ^:no-doc record-rollouts
+  ([model step-input]
+   {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
+   (record-rollouts model step-input (prepare-matrices model step-input false)))
+  ([model step-input matrices]
+   {:pre [(map? model) (map? step-input) (vector? (:belief step-input)) (map? matrices)]}
+   ;; Earlier policies are plain output values.
+   (record-rollouts-from model step-input matrices 0 [])))
 
 (defn- producer-prefixes [model policy remaining n states outcomes]
   {:pre [(map? model) (vector? policy) (integer? remaining) (integer? n) (pos? n)
@@ -575,8 +630,9 @@
 (defn- recompute-check
   "Rebuild the checker inputs once for this record, independently of
    the producer. Both delta thresholds use the same exact residuals."
-  [model step-input beta]
-  {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)]}
+  [model step-input beta matrices]
+  {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)
+         (or (nil? matrices) (map? matrices))]}
   (if (not (w-observation-by-state? model step-input))
     {:valid false
      :errors [{:part :qnovelty/W-index-order
@@ -587,7 +643,8 @@
                       (range (count (:policy step-input))))]
       (if-not (and (exact-rational? delta-l) (>= delta-l 0))
         {:valid false :errors [{:part :delta_l_nonneg}]}
-        (let [rollouts (record-rollouts model step-input)
+        (let [rollouts (record-rollouts model step-input
+                                        (or matrices (prepare-matrices model step-input false)))
               errors (log-errors logs (required-logs model step-input rollouts))]
           (if (some :reason errors)
             {:valid false :errors errors}
@@ -611,6 +668,12 @@
           errors (into errors failures)]
       {:valid (empty? errors) :errors errors :requirements requirements})))
 
+(defn ^:no-doc check-rollout-with-matrices [model step-input beta delta matrices]
+  {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)
+         (exact-rational? delta) (>= delta 0) (or (nil? matrices) (map? matrices))]}
+  ;; QRolloutValid: only the novelty inequality has no logarithmic slack.
+  (check-at (recompute-check model step-input beta matrices) delta 0))
+
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} check-rollout-valid
   "Check the required stored logs against the model and the three
   QRolloutValid inequalities at DELTA. Producer certificates are optional
@@ -620,8 +683,7 @@
          (exact-rational? beta) (pos? beta) (number? delta)
          (exact-rational? delta) (>= delta 0)]
    :post [(map? %) (boolean? (:valid %))]}
-  ;; QRolloutValid: only the novelty inequality has no logarithmic slack.
-  (check-at (recompute-check model step-input beta) delta 0))
+  (check-rollout-with-matrices model step-input beta delta nil))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} rollout-least-delta
   "Derive the least QRolloutValid delta for the stored representatives and
@@ -645,7 +707,7 @@
                                :risk (mapv :risk terms)
                                :ambiguity (mapv :ambiguity terms)
                                :novelty (mapv :novelty terms))
-            check (recompute-check model provisional beta)
+            check (recompute-check model provisional beta nil)
             at-delta (check-at check delta delta)
             below-delta (if (zero? delta)
                           at-delta
@@ -1020,8 +1082,8 @@
     result
     (recur step-input p (inc' j) (conj result (qbelief-mass step-input p j)))))
 
-(defn- predictions-from [step-input producer? p results]
-  {:pre [(map? step-input) (boolean? producer?)
+(defn- predictions-from [step-input producer? matrices p results]
+  {:pre [(map? step-input) (boolean? producer?) (or (nil? matrices) (map? matrices))
          (integer? p) (<= 0 p (count (:policy step-input))) (vector? results)]
    :decreases (-' (count (:policy step-input)) p)}
   (if (= p (count (:policy step-input)))
@@ -1030,8 +1092,8 @@
           matrix (get (:B step-input) action)
           prior (belief-vector-from step-input p 0 [])
           value (if producer? (reuse/q-predicted-state matrix prior)
-                    (belief/q-predicted-state matrix prior))]
-      (recur step-input producer? (inc' p) (conj results value)))))
+                    (prepared-push matrix prior (get (:B matrices) action)))]
+      (recur step-input producer? matrices (inc' p) (conj results value)))))
 
 (defn- predicted-coordinate [posterior predictions j p total]
   {:pre [(vector? posterior) (vector? predictions) (integer? j) (>= j 0)
@@ -1054,19 +1116,42 @@
 (defn- qpredicted-next
   ([step-input]
    {:pre [(map? step-input)]}
-   (qpredicted-next step-input false))
-  ([step-input producer?]
-   {:pre [(map? step-input) (boolean? producer?)]}
-   (predicted-next-from (:posterior step-input) (predictions-from step-input producer? 0 [])
+   (qpredicted-next step-input false nil))
+  ([step-input producer? matrices]
+   {:pre [(map? step-input) (boolean? producer?) (or (nil? matrices) (map? matrices))]}
+   (predicted-next-from (:posterior step-input) (predictions-from step-input producer? matrices 0 [])
                         (count (:D step-input)) 0 [])))
 
 (defn- handed-model [step-input]
   {:pre [(map? step-input) (vector? (:A step-input))]}
-  {:A (:A step-input) :observations (vec (range (count (first (:A step-input)))))})
+  {:A (:A step-input) :B (:B step-input)
+   :observations (vec (range (count (first (:A step-input)))))
+   :horizon (count (first (:policy step-input)))})
 
-(defn- handed-from-state [step-input state-mass]
-  {:pre [(map? step-input) (vector? (:A step-input)) (vector? state-mass)]}
-  (belief/q-predicted-outcomes (handed-model step-input) state-mass))
+(defn- handed-from-state
+  ([step-input state-mass]
+   {:pre [(map? step-input) (vector? state-mass)]}
+   (handed-from-state step-input state-mass nil))
+  ([step-input state-mass prepared]
+   {:pre [(map? step-input) (vector? state-mass) (or (nil? prepared) (map? prepared))]}
+   (prepared-projection (handed-model step-input) state-mass prepared)))
+
+(defn- handoff-matrices [step-input]
+  {:pre [(map? step-input)]}
+  (let [model (handed-model step-input)
+        t (:step step-input)]
+    (prepare-matrices (assoc model :horizon (min (:horizon model) (inc' t)))
+                      step-input true)))
+
+(defn- handed-values [step-input matrices]
+  {:pre [(map? step-input) (vector? (:A step-input)) (map? matrices)]}
+  (let [t (:step step-input)
+        model (handed-model step-input)
+        active? (< t (:horizon model))
+        predicted (when active? (qpredicted-next step-input false matrices))]
+    {:predicted predicted
+     :down (when active? (handed-from-state step-input predicted (:A matrices)))
+     :first (when (= t 0) (handed-from-state step-input (:D step-input) (:A matrices)))}))
 
 (defn- selected-index [engine-action]
   (cond
@@ -1082,7 +1167,7 @@
     (if (= :indeterminate (:status engine-action))
       engine-action
       (let [active? (< t horizon)
-            predicted (if active? (qpredicted-next step-input true) nil)
+            predicted (if active? (qpredicted-next step-input true nil) nil)
             masses (if active? (point-action-masses step-input) nil)
             point-selection
             (if active?
@@ -1143,19 +1228,14 @@
                  (conj {:part :most}))]
     {:valid (empty? errors) :errors errors}))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QHanded"} check-handed-valid
-  "Transcribe QHanded at DELTA using the stored posterior point and beliefs.
-  Check the auxiliary predictedNext exactly, including before an early stop."
-  [step-input delta]
-  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+(defn- check-handoff
+  [step-input delta expected]
+  {:pre [(map? step-input) (map? expected) (number? delta) (exact-rational? delta) (>= delta 0)]
    :post [(map? %) (boolean? (:valid %))]}
   (let [t (:step step-input)
         horizon (count (first (:policy step-input)))
         active? (< t horizon)
-        [predicted expected-down expected-first]
-        (let [next (when active? (qpredicted-next step-input))]
-          [next (when active? (handed-from-state step-input next))
-           (when (= t 0) (handed-from-state step-input (:D step-input)))])
+        {predicted :predicted expected-down :down expected-first :first} expected
         errors (cond-> []
                  (not= predicted (:predictedNext step-input))
                  (conj {:part :predicted-next})
@@ -1173,12 +1253,20 @@
                  (conj {:part :handed_first}))]
     {:valid (empty? errors) :errors errors}))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QAction"} action-least-delta
-  "Derive the least absolute delta required by QAction and QHanded at the
-  stored posterior point. Exact engine-derived fields normally make every
-  residual zero; no delta is chosen to force an action."
-  [step-input]
-  {:pre [(map? step-input)] :post [(map? %)]}
+(defn ^:no-doc check-handed-with-matrices [step-input delta matrices]
+  {:pre [(map? step-input) (exact-rational? delta) (>= delta 0) (map? matrices)]}
+  (check-handoff step-input delta (handed-values step-input matrices)))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QHanded"} check-handed-valid
+  "Transcribe QHanded at DELTA using the stored posterior point and beliefs.
+  Check the auxiliary predictedNext exactly, including before an early stop."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]}
+  (check-handed-with-matrices step-input delta
+                              (handoff-matrices step-input)))
+
+(defn- action-budget-from [step-input expected]
+  {:pre [(map? step-input) (map? expected)] :post [(map? %)]}
   (let [t (:step step-input)
         horizon (count (first (:policy step-input)))
         active? (< t horizon)
@@ -1194,15 +1282,24 @@
         handed-down (if active?
                       (vector-max-residual
                        (:handedDown step-input)
-                       (handed-from-state step-input (qpredicted-next step-input))) 0)
+                       (:down expected)) 0)
         handed-first (if (= t 0)
                        (vector-max-residual
                         (:handedFirst step-input)
-                        (handed-from-state step-input (:D step-input))) 0)
+                        (:first expected)) 0)
         requirements {:estimate estimate :most most
                       :handed-down handed-down :handed-first handed-first}]
     {:status :ok :delta (reduce max 0 (vals requirements))
      :requirements requirements}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QAction"} action-least-delta
+  "Derive the least absolute delta required by QAction and QHanded at the
+  stored posterior point. Exact engine-derived fields normally make every
+  residual zero; no delta is chosen to force an action."
+  [step-input]
+  {:pre [(map? step-input)] :post [(map? %)]}
+  (action-budget-from step-input
+                 (handed-values step-input (handoff-matrices step-input))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRunValid"} assemble-step
   "Assemble one rational step at a beta fixed solely by beta-representative's
@@ -1252,16 +1349,18 @@
                                 (= :indeterminate (:status action-step)))
                           action-step
                           (let [posterior-budget (posterior-least-delta action-step)
-                                action-budget (action-least-delta action-step)
+                                matrices (handoff-matrices action-step)
+                                expected-handoff (handed-values action-step matrices)
+                                action-budget (action-budget-from action-step expected-handoff)
                                 parts (assoc (:delta-parts action-step)
                                              :posterior (:delta posterior-budget)
                                              :action (:delta action-budget))
                                 delta-step (reduce max 0 (vals parts))
                                 posterior-check (check-posterior-valid action-step delta-step)
                                 action-check (check-action-valid action-step delta-step)
-                                handed-check (check-handed-valid action-step delta-step)
+                                handed-check (check-handoff action-step delta-step expected-handoff)
                                 below (* delta-step 999/1000)
-                                rollout-checks (recompute-check model action-step beta)
+                                rollout-checks (recompute-check model action-step beta nil)
                                 rollout-check (check-at rollout-checks delta-step delta-step)
                                 belief-check (if (= :nothing (:received-kind action-step))
                                                (check-belief-nothing action-step delta-step)
@@ -1269,7 +1368,7 @@
                                 gsum-check (check-gsum action-step beta delta-step)
                                 posterior-below (check-posterior-valid action-step below)
                                 action-below (check-action-valid action-step below)
-                                handed-below (check-handed-valid action-step below)
+                                handed-below (check-handoff action-step below expected-handoff)
                                 rollout-below (check-at rollout-checks below below)
                                 belief-below (if (= :nothing (:received-kind action-step))
                                                (check-belief-nothing action-step below)
@@ -1634,7 +1733,7 @@
                            (check-belief-nothing with-values delta-step)
                            (check-belief-valid with-values delta-step))
             gsum-check (check-gsum with-values beta delta-step)
-            rollout-checks (recompute-check model with-values beta)
+            rollout-checks (recompute-check model with-values beta nil)
             rollout-check (check-at rollout-checks delta-step delta-step)
             below (* delta-step 999/1000)
             belief-below (if (= :nothing received-kind)

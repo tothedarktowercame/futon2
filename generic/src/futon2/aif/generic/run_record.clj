@@ -13,8 +13,7 @@
   before the stop is Lean's declared trust boundary (RunRecord.lean:150-160):
   its correctness rests on the engine's forward-backward calculation, while
   QLearn checks that the stored values are used exactly."
-  (:require [futon2.aif.generic.belief :as belief]
-            [futon2.aif.generic.logcert :as logcert]
+  (:require [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.precision-certificate :as certificate]
@@ -645,7 +644,9 @@
        (= (:C left) (:C right)) (= (mapv :value (:E left)) (mapv :value (:E right)))
        (= (:beta0 left) (:beta0 right)) (= (:policy left) (:policy right))))
 
-(defn- chain-step-errors [left right delta t]
+(defn- chain-step-errors [left right delta t matrices]
+  {:pre [(map? left) (map? right) (exact-rational? delta) (integer? t) (>= t 0)
+         (map? matrices)]}
   (reduce
    (fn [result p]
      (let [b (get (:belief left) p)
@@ -660,7 +661,8 @@
          (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
          :else
          (let [action-index (get-in left [:policy p t])
-               pushed (belief/q-predicted-state (get-in left [:B action-index]) b)
+               pushed (rollout/prepared-push (get-in left [:B action-index]) b
+                                             (get (:B matrices) action-index))
                state-errors
                (reduce (fn [errors state]
                          (cond-> errors
@@ -863,11 +865,12 @@
           logs (get (:logs record) t)
           receipt (get (:rcv record) t)
           model (step-model step)
-          rollouts (rollout/record-rollouts model step)
+          matrices (rollout/prepare-matrices model step true)
+          rollouts (rollout/record-rollouts model step matrices)
           paths (vec (rollout/required-logs model step rollouts))
           policy (policy-requests step t 0 (rollout-requests paths logs t 0 requests) [])
           required (:requests policy)]
-      (recur record (inc' t) (conj steps {:model model :rollouts rollouts
+      (recur record (inc' t) (conj steps {:model model :matrices matrices :rollouts rollouts
                                            :evidence (:evidence policy)})
              (if (= :soft (:kind receipt))
                (kernel-requests receipt t 0 required)
@@ -943,6 +946,7 @@
      :prior-odds (:prior-odds boxes) :posterior-odds (:posterior-odds boxes)
      :fs (:fs boxes) :ratios (:ratios boxes) :errors (:errors boxes)
      :evidence (:evidence prepared)
+     :matrices (:matrices prepared)
      :delta (max (:rollout gaps) f odds precision)}))
 
 (defn- step-faults [errors t i result]
@@ -1010,7 +1014,8 @@
   {:pre [(map? error)]}
   (and (not= :handed_down (:part error)) (not= :handed_down_iff (:part error))))
 
-(defn- step-errors [record measured]
+(defn- step-errors [record measured matrices]
+  {:pre [(map? record) (or (nil? measured) (map? measured)) (vector? matrices)]}
   (let [delta (:delta record)
         stop (:stop record)]
     (vec
@@ -1024,8 +1029,8 @@
               model-check (check-model step delta)
               common (concat (:errors model-check)
                              (when (nil? measured)
-                               (:errors (rollout/check-rollout-valid
-                                         (step-model step) step (:beta step) delta)))
+                               (:errors (rollout/check-rollout-with-matrices
+                                         (step-model step) step (:beta step) delta (get matrices t))))
                              (:errors (rollout/check-posterior-measured step delta measured-step))
                              ;; QBeliefRcv (RationalCheckTrial.lean:186-190): the
                              ;; branch comes from the retained rcv, and .said o
@@ -1047,7 +1052,7 @@
                                  :kind (:kind received)}])
                              (:errors (rollout/check-gsum step (:beta step) 0)))
               action-errors (:errors (rollout/check-action-valid step 0))
-              handed-errors (:errors (rollout/check-handed-valid step 0))]
+              handed-errors (:errors (rollout/check-handed-with-matrices step 0 (get matrices t)))]
           (if (= t stop)
             (concat common
                     ;; QAtStop's estimate conjunct (RationalCheckTrial.lean:232);
@@ -1063,6 +1068,14 @@
                     (when (some? (:handedDown step)) [{:part :atStop/handedDown}]))
             (concat common action-errors handed-errors))))
       (range (inc stop))))))
+
+(defn- step-matrices [step]
+  {:pre [(map? step)]}
+  (rollout/prepare-matrices (step-model step) step true))
+
+(defn- measured-matrices [measured-step]
+  {:pre [(map? measured-step)]}
+  (:matrices measured-step))
 
 (defn- check-run-clauses
   [record measured]
@@ -1083,6 +1096,9 @@
                       (conj {:part :test_iff :t t}))))
                 [] (range (inc horizon)))
         present-steps (subvec (:step record) 0 (inc stop))
+        matrices (if measured
+                   (mapv measured-matrices (:steps measured))
+                   (mapv step-matrices present-steps))
         first-state? (= :first-state-uncertainty (:testStatistic record))
         soft? (some #(= :soft (:kind %)) (:rcv record))
         ;; Replay the record's own prefixes before collecting :same errors.
@@ -1100,7 +1116,7 @@
                                (into result
                                      (chain-step-errors (get present-steps t)
                                                         (get present-steps (inc t))
-                                                        0 t)))
+                                                        0 t (get matrices t))))
                              [] (range stop))
         smoothed-errors
         (reduce (fn [result t]
@@ -1149,7 +1165,7 @@
                       (conj {:part :test_met})
                       earlier-met? (conj {:part :test_not_before}))
         errors (vec (concat (:errors measured) storage-errors index-errors same-errors
-                            (step-errors record measured) chain-errors
+                            (step-errors record measured matrices) chain-errors
                             smoothed-errors handed-errors statistic-errors
                             test-errors))]
     (if (empty? errors)
@@ -1220,7 +1236,7 @@
 
 (defn- public-measurement [step]
   {:pre [(map? step)]}
-  (dissoc step :evidence))
+  (dissoc step :evidence :matrices))
 
 (defn- check-measured [record]
   {:pre [(map? record)]}

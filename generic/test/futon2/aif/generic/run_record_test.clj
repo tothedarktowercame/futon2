@@ -1732,3 +1732,17 @@
     (doseq [field [:aBefore :aAfter]]
       (let [bad (update-in record [:wholeCounts field] conj nil)]
         (is (= field (get-in (trial/check-record bad) [:counts :errors 0 :field])))))))
+
+(deftest measured-check-prepares-each-step-matrix-once
+  (let [record (:record @counts-finished)
+        control (run-record/check-run-valid record)
+        calls (atom [])
+        prepare belief/prepare]
+    (with-redefs [belief/prepare (fn [matrix width]
+                                  (swap! calls conj [matrix width])
+                                  (prepare matrix width))]
+      (is (= control (run-record/check-run-valid record))))
+    (let [step (get-in record [:step 0])
+          expected (into [[(:A step) (count (first (:A step)))]]
+                         (map (fn [matrix] [matrix (count matrix)]) (:B step)))]
+      (is (= (frequencies (concat expected expected)) (frequencies @calls))))))
