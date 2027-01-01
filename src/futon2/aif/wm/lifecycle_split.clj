@@ -183,7 +183,7 @@
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
     :not-done (into [(:row entry)] (:assumptions entry))
-    (:returned :conditions :operator-answer :length-reached) []
+    (:returned :conditions :operator-answer :length-reached :skim) []
     :proposals [entry]
     (:none-fits :written :fitted :no-answer) [(:row entry)]
     :rejected
@@ -232,10 +232,13 @@
 
 (defn parent-statement
   "LifecycleSplit.parentStatement. Only the leading list can supply the
-   initial row's statement, on the reading that row still carries."
+   initial row's statement. Leading skims and answers reserve no list."
   [saved row]
-  (let [[tag judged] (first (:trail saved))]
-    (when (and (= :conditions tag) (= "initial" (row-id row))
+  {:pre [(map? saved) (vector? (:trail saved)) (map? row)]}
+  (let [trail (:trail saved)
+        entry (get trail (click/preamble-size trail))
+        judged (second entry)]
+    (when (and (= :conditions (first entry)) (= "initial" (row-id row))
                (= (:text-hash judged) (get-in row [:hole :place :reading :content-sha256])))
       judged)))
 
@@ -555,7 +558,7 @@
                    (= hash (get-in data [:observation :evidence :artifact-revision]))
                    (click/leaves-out? data (set/union omitted found) covered))
           (if (= :words kind) words (get-in data [:observation :proposal])))
-        :condition (when (zero? i)
+        :condition (when (= i (click/preamble-size (:trail saved)))
                      (:words (at-index (:conditions (parent-statement saved parent)) j)))
         :reason (case tag
                   :fill (when (and (= id (:hole-id omitted))
@@ -567,7 +570,8 @@
                   :not-done (when (and (= id (:row data))
                                        (seq (:text-hash data)) (= hash (:text-hash data)))
                               (:reason data))
-                  nil)))))
+                  nil)
+        nil))))
 
 (defn- fitted-failures
   "LifecycleSplit.Fitted, splitFit and citedAt. Check the common conditions

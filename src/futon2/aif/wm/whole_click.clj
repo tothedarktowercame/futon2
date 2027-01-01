@@ -70,13 +70,13 @@
   {:kind :outside-lean :lean-record? false :reason reason})
 
 (defn start-issue
-  "WholeClick.startIssue. A saved mission takes precedence over the list.
-   Only a fresh start compares the list against this click's reading."
+  "WholeClick.startIssue. A begun mission takes precedence over the list.
+   A preamble alone still allows a list to start the mission."
   [{:keys [conditions saved text]} id]
   (let [judged (when conditions (conditions id))]
     (cond
       (nil? judged) :no-list
-      (get saved id) :already-saved
+      (lifecycle/begun? (get saved id)) :already-saved
       :else (lifecycle/list-issue judged (:content-sha256 (text id))))))
 
 (defn row-to-start
@@ -117,13 +117,15 @@
 (defn decision-for-target
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
    request a reading. Only its own starting fact is read, and only when it
-   has no saved state. Keep the local trial beside its chosen action."
+   has no saved state. A preamble alone still allows a judged list.
+   Keep the local trial beside its chosen action."
   [{:keys [text view saved fact conditions patterns] :as input} result target]
   (if-let [row (lookup input target)]
     (let [id (:id row)
           reading (text id)
-          fresh? (nil? (get saved id))
-          judged (when (and fresh? conditions) (conditions id))
+          snapshot (get saved id)
+          fresh? (nil? snapshot)
+          judged (when (and conditions (not (lifecycle/begun? snapshot))) (conditions id))
           starting-fact (when (and fresh? (ifn? fact)
                                    (or (nil? judged)
                                        (lifecycle/list-issue judged (:content-sha256 reading))))
