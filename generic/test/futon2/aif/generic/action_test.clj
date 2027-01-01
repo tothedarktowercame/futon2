@@ -13,6 +13,30 @@
 (defn- exact-interval [value]
   {:lo value :hi value :error-bound 0 :convergence :exact})
 
+(deftest lookup-capable-rows-must-be-clojure-maps
+  (let [row (java.util.HashMap. {:lo 1 :hi 1})]
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? map\? posterior\)"
+                          (#'action/sum-endpoint [row] [[0]] 0 0 :lo)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or .*\(every\? map\? \(:posterior posterior-result\)\)"
+                          (action/action-mass {:posterior [row]} [[0]] 0 1)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? map\? masses\)"
+                          (#'action/dominates-all? [row] 0)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? map\? masses\)"
+                          (#'action/dominated? [row] 0)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? .*\(map\? mass\)"
+                          (#'action/degenerate-equal? [row] [0])))))
+
+(deftest degenerate-equal-checks-indices-before-rows
+  (let [masses [(exact-interval 1)]]
+    (doseq [index [0.0 -1 (count masses)]]
+      (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? \(fn \[a\] \(and \(int\? a\)"
+                            (#'action/degenerate-equal? masses [index]))
+          (str "index " index)))))
+
+(deftest sum-endpoint-checks-unmatched-rows
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? .*exact-rational\?"
+                        (#'action/sum-endpoint [{:lo 1} {:lo nil}] [[0] [1]] 0 0 :lo))))
+
 (deftest sum-endpoint-checks-the-requested-end
   (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{}] [[0]] 0 0 :lo)))
   (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{:lo nil}] [[0]] 0 0 :lo)))
@@ -46,7 +70,6 @@
       (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/dominated? masses 0)))
       (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/degenerate-equal? masses [1])))))
   (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/degenerate-equal? [{}] [0])))
-  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/degenerate-equal? [(exact-interval 1)] [1])))
   (is (#'action/degenerate-equal? [(exact-interval 1) {}] [0])))
 
 (deftest exact-action-masses-select-the-dominant-action
