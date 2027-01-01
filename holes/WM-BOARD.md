@@ -263,7 +263,7 @@ not joined to any choice: learned replies to a pattern request (A), how often a 
 (C), a fresh row's learned start (B), the value of a cost reading (D, passed its check). Three of
 them showed traps that are held for a ruling after their checks: C goes wrong when only approved
 statements are tested; B stops trying after 29 failed first attempts without a floor; D does
-next to nothing in a real click. No cell is closed. A design talk with Joe (21:24 to 22:05) gave a
+next to nothing in a real click. No cell is closed. A design talk with Joe (21:24 to about 22:03) gave a
 15-point statement in the excursion note: preferences from signals of value, credited back along
 a run and across layers; self-observation as a second kind of observation in each layer; habit as
 a rate over occasions needed. A study for candidate answers and a unit plan from it
