@@ -993,6 +993,14 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 | `previousBare` | `lifecycle_click/previous-bare?` | `saved-length-and-grace` whole_click_test |
 | `LifecycleClick.oneLengthGrace`, as layer 1 reads it | claude-77's `selection_feasibility` (P-L1-34) | `saved-length-and-grace` whole_click_test: 2/11 after a bare ending, 2/3 when a usable fit is left |
 
+### Which class a click's ending teaches layer 1: `WholeClick.lean` at mathlib4 `58c9dbb474` (V-LEAN-167; C76). Nothing calls it yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `MoveOn.outcome` | `click_ending_class/outcome` | `outcome-reads-the-new-fill` click_ending_class_test |
+| `TraceOn.endingClass` | `click_ending_class/ending-class` | `typed-return` (theorem `Wait.typedReturn`), `held-failure-and-other-endings`, `pass-and-delivery-precedence`, `length-grace-and-return` click_ending_class_test |
+| `ClickRecordOn.endingClass` | `click_ending_class/record-class` | `delivered-and-records` click_ending_class_test |
+
 ### The certificates of layers 2 and 3 are checked against the intended model (claude-67's item 97 (c); C75)
 
 This is a rule of the engine's checker (`trial/intended-settings`, `trial/check-record` with settings), not a statement of the layer's own Lean. The model, its preference, habit, horizon and stop test are built again from the save, the view and the planned length that the checker is given. They are never read from the record.
