@@ -3381,7 +3381,10 @@
               _ (save-writer! options "e" key second-writer)
               _ (save-writer! options "b" key "alice")
               before (saved options)
-              result (entry/click! (cond-> options (= second-writer "bob") (assoc :lister "lister")))]
+              result (entry/click! (cond-> options (= second-writer "bob") (assoc :lister "lister")))
+              brief (briefing/page (briefing/read-clicks [(:directory result)]))
+              counted "1 click refused because saved missions name two writers for one pattern."]
+          (is (= (= second-writer "bob") (str/includes? brief counted)))
           (if (= second-writer "alice")
             (do (is (= :length-reached (:kind result)))
                 (is (= [key "alice"] (get-in (read-edn result "decision.edn") [:view :library :listings 0]))))

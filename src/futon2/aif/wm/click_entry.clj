@@ -115,7 +115,10 @@
 
 (defn- writers
   "Read checked writer pairs in mission id, trail and pair order. A conflict
-   is a refusal even if the corresponding file has since disappeared."
+   is a refusal even if the corresponding file has since disappeared.
+   :two-writers is a refusal at the boundary of the specification, not a Lean
+   statement: a Listing has one writer, and the Lean does not say how two saves
+   come to disagree (claude-67, 2027-01-01). Neither writer is picked."
   ([pairs]
    {:pre [(vector? pairs)]}
    (writers pairs 0 []))

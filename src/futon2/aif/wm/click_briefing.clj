@@ -98,6 +98,9 @@
                    :let [item (artifact move)] :when item]
                item))}))
 
+(defn- two-writers? [click]
+  (= :two-writers (get-in click [:ending :refusal])))
+
 (defn- totals [clicks]
   (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
         died (count (filter died? clicks))
@@ -108,7 +111,8 @@
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
                              (:drafted? %) (:declined? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))
-        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))]
+        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
+        conflicts (count (filter two-writers? clicks))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
@@ -121,7 +125,9 @@
          judgments " of those still saved judgments."
          (when (pos? died) (str " " (ending/counted died "click") " did not end."))
          (when (pos? lists) (str " " (ending/counted lists "settled list")
-                                 " not saved because the click saved nothing.")))))
+                                 " not saved because the click saved nothing."))
+         (when (pos? conflicts) (str " " (ending/counted conflicts "click")
+                                     " refused because saved missions name two writers for one pattern.")))))
 
 (defn- status [merge-status {:keys [repo commit merged]}]
   (get merge-status [repo commit]

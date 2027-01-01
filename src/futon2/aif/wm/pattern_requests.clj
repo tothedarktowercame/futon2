@@ -17,7 +17,7 @@
 (defn- sections
   "The sections a new id can name: those in use whose name id-error accepts."
   [catalogue]
-  (into (sorted-set)
+  (into #{}
         (comp (map #(first (str/split (:id %) #"/" 2)))
               (filter #(re-matches #"[a-z0-9-]+" %)))
         (:patterns catalogue)))
@@ -67,7 +67,7 @@
        "The fitter's words about the tension:\n" tension "\n\n"
        (seats/wanted-text mission-id wanted)
        (seats/library-text catalogue answered-hashes)
-       "Library sections: " (str/join ", " (sections catalogue)) "\n\n"
+       "Library sections: " (str/join ", " (sort (sections catalogue))) "\n\n"
        (when (seq copies)
          (str "The click refused these patterns for this hole and text: "
               (str/join ", " copies) ". Their four parts equalled those of a pattern already in the library.\n\n"))
