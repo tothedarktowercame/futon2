@@ -48,7 +48,7 @@
 (def view {:text "" :text-hash "hash" :library []})
 
 (defn- pass [part]
-  [:fill (:statement part) (assoc fixture/pass :hole-id (:id part) :artifact-revision "fill") []])
+  [:fill (:statement part) (assoc fixture/pass :hole-id (:id part) :artifact-revision "fill") [] nil])
 
 (defn- with-parent [parent]
   [(assoc-in initial [:saved :mission :rows 0] parent) (assoc plan :parent parent)])
@@ -690,7 +690,7 @@
   ;; even though no child is installed.
   (let [rejected (split/split initial (assoc plan :review nil))
         trail [[:typing example/accepted #{} :adequate #{} #{} ""]
-               [:fill "old" (assoc fixture/pass :hole-id "spent") 1/2 9/10 []]
+               [:fill "old" (assoc fixture/pass :hole-id "spent") 1/2 9/10 [] nil]
                [:rejected [:attempt-fill "asked"] :wrong-row (pass a)]
                [:rejected [:fit-row "chosen"] :wrong-row [:fit {:row "initial"} :fits]]
                [:rejected :stop :wrong-action :nothing]]
@@ -742,13 +742,25 @@
     (is (= #{:right} (get-in mission [:want-of "right"])))
     (is (fit/distinct-goals? mission))))
 
+(deftest new-part-statement-fault
+  ;; typingOnFault starts at 1/2 when the installed part has no typing entry.
+  (let [installed (:saved (split/split initial plan))
+        row (get-in installed [:mission :rows 0])
+        failure (assoc fixture/mismatch :hole-id "A" :artifact-revision "fill")
+        review {:rebuttal nil :diagnosis {:fault :statement :judge "judge" :receipt "fault" :words ""}}
+        result (click/apply view installed [:attempt-fill "A"] [:fill "Show true" failure [] review])]
+    (is (= 1/2 (click/typing-belief installed "A")))
+    (is (= 1/10 (click/typing-belief result "A")))
+    (is (= 1/10 (get-in result [:trail 0 6 :typing-after])))
+    (is (= "" (split/source-text result row "" [:reason 0])))))
+
 (deftest stable-work
   ;; install_unique, claim, Stable, preserves, work_step, work_list and
   ;; part_statements. A rejected verdict leaves A first. A mismatch on A
   ;; lowers its belief to 1/10, so the passing fill goes to B.
   (let [installed (split/split initial plan)
         rejected (split/work view installed (pass b))
-        failed (split/work view rejected [:fill "Show true" (assoc fixture/mismatch :hole-id "A" :artifact-revision "fill") []])
+        failed (split/work view rejected [:fill "Show true" (assoc fixture/mismatch :hole-id "A" :artifact-revision "fill") [] nil])
         passed (split/work view failed (pass b))
         rows #(get-in % [:saved :mission :rows])
         [row-a row-b] (rows installed)]
@@ -1025,14 +1037,14 @@
                :scope :in-scope :needs [] :belief 1/2}
         single (-> saved (assoc :splits []) (assoc-in [:mission :rows] [(-> row-a (assoc :belief 1/2)
                                                           (assoc-in [:hole :typing :kind] :typed))]))
-        clicked (:saved (click/click view single (conj (into [:fill] (:built ready)) [])))]
+        clicked (:saved (click/click view single (conj (into [:fill] (:built ready)) [] nil)))]
     (is (split/accepts? initial partial))
     (is (= 1/100 (split/before partial)))
     (is (= 1/4 (split/after partial)))
     (is (= [1/2 1/2] (get-in installed [:saved :splits 0 :posteriors])))
     (is (= [row-a row-b] (get-in saved [:mission :rows])))
     (is (= row-a (split/child partial ready) (get-in clicked [:mission :rows 0])))
-    (is (= [[:fill "Show true" (second (:built ready)) 1/2 9/10 []]] (:trail clicked)))
+    (is (= [[:fill "Show true" (second (:built ready)) 1/2 9/10 [] nil]] (:trail clicked)))
     (is (= {"initial" #{true false} "A" #{true} "B" #{false}} (get-in saved [:mission :want-of])))
     (is (= #{} (get-in saved [:mission :stated])))
     (is (= #{true} (click/finish saved)))
@@ -1045,7 +1057,7 @@
     (is (= [(-> whole (assoc :belief 81/100) (assoc-in [:hole :typing :kind] :filled))
             row-a (-> row-b (assoc :belief 9/10) (assoc-in [:hole :typing :kind] :filled))]
            (get-in after [:mission :rows])))
-    (is (= [[:fill "Show false" (assoc (:feasibility b) :artifact-revision "fill") 1/2 9/10 []]] (:trail after)))
+    (is (= [[:fill "Show false" (assoc (:feasibility b) :artifact-revision "fill") 1/2 9/10 [] nil]] (:trail after)))
     (is (split/check initial partial (edn/read-string (pr-str installed))))))
 
 (deftest refused-builds
@@ -1243,9 +1255,9 @@
   ;; LifecycleSplit.mentioned. Reserve both the attempted row and the ids
   ;; in the answer, even when the answer was rejected.
   (let [ids ["A1" "A9" "A1"]
-        accepted [:fill "proposal" fixture/pass 1/2 9/10 ids]
+        accepted [:fill "proposal" fixture/pass 1/2 9/10 ids nil]
         rejected [:rejected [:attempt-fill "other"] :wrong-row
-                  [:fill "proposal" fixture/pass ids]]]
+                  [:fill "proposal" fixture/pass ids nil]]]
     (is (= ["initial" "A1" "A9" "A1"] (split/mentioned accepted)))
     (is (= ["other" "initial" "A1" "A9" "A1"] (split/mentioned rejected)))))
 
@@ -1405,11 +1417,11 @@
   (let [ledger (split/split initial plan)
         s (:saved ledger)
         action [:attempt-fill "A"]
-        reused [:fill "Show true" (:feasibility a) []]
+        reused [:fill "Show true" (:feasibility a) [] nil]
         expected (update s :trail conj [:rejected action :reused-revision reused])
         missing (update-in s [:mission :rows] subvec 1)
         built (split/split initial (assoc-in plan [:parts 0] (built-part a)))
-        built-reply [:fill "Show true" (second (:built (built-part a))) []]]
+        built-reply [:fill "Show true" (second (:built (built-part a))) [] nil]]
     (is (= expected (:saved (click/click view s reused))))
     (is (= {:saved expected} (split/work view ledger reused)))
     (is (= (click/actions view s) (click/actions view expected)))

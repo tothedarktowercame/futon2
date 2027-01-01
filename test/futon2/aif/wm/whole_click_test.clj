@@ -144,7 +144,7 @@
 (defn fit-first [i]
   (let [result (whole/click i (constantly fit-reply) 1)]
     (assoc i :saved (:store result) :patterns {"a" (get-in result [:record :trace :patterns])})))
-(def v2 [:fill q evidence []])
+(def v2 [:fill q evidence [] nil])
 (def before-hole
   {:id "initial" :place {:reading reading :span [0 0]}
    :resolver {:kind :agent :identity "agent"} :typing {:kind :untyped}})
@@ -161,7 +161,7 @@
                 (assoc-in [:rows 0 :hole] (assoc before-hole :typing {:kind :filled :statement q}))
                 (assoc-in [:rows 0 :belief] 9/10))
    :splits []
-   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10 []])})
+   :trail (conj (:trail typed) [:fill q evidence 1/2 9/10 [] nil])})
 
 (deftest named-field
   ;; WholeClickUnnamed.named_field. Main's named-only record and store.
@@ -247,7 +247,7 @@
 
 (defn misses [saved view action]
   (if (= :attempt-fill (first action))
-    [:fill q (assoc evidence :value :recorded-mismatch) []]
+    [:fill q (assoc evidence :value :recorded-mismatch) [] nil]
     (replies saved view action)))
 
 (def alternative (assoc (pattern-for "a") :pattern (:pattern local/alt)))
@@ -724,7 +724,7 @@
 (deftest refused-typing-failed-fill-and-partial-fill
   ;; WholeClickEvidence.refusedTyping, failedFill, partialFill, operatorAnswer.
   (let [refused (:saved (lifecycle/click local/view fitted (assoc v1 4 :inadequate)))
-        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch) []]))
+        failed (:saved (lifecycle/click local/view typed [:fill q (assoc evidence :value :recorded-mismatch) [] nil]))
         other (assoc-in (first (get-in fresh [:mission :rows])) [:hole :id] "other")
         two (-> typed (update-in [:mission :rows] conj other)
                 (assoc-in [:mission :want-of "other"] #{"a"}))
@@ -921,7 +921,7 @@
                  :view (constantly (assoc local/view :library [])))
         reply (fn [_ _ action]
                 (if (= [:attempt-fill "other"] action)
-                  [:fill "Show the other fact" (assoc evidence :hole-id "other") []]
+                  [:fill "Show the other fact" (assoc evidence :hole-id "other") [] nil]
                   v2))
         result (whole/click i reply 4)
         trace (get-in result [:record :trace])
@@ -998,7 +998,7 @@
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
                    :type-hole [:typing pattern "Name" "review" :adequate #{} ""]
                    ;; Conditions.answer supplies pass to every other action.
-                   [:fill "Name" evidence []]))
+                   [:fill "Name" evidence [] nil]))
         view (assoc local/view :text "Name required. Proof required. [x] Date recorded.")
         i (assoc input :conditions {"a" local/judged-list} :fact {"a" 0} :view (constantly view))
         result (whole/click i answer)
@@ -1025,7 +1025,7 @@
     (is (= [:length-reached 4] (:ending trace)))
     (let [ask [:ask-split "initial"]]
       (is (= [local/fitting ask ask ask] (mapv :action moves)))
-      (is (= (repeat 3 [:rejected ask :wrong-action [:fill "Name" evidence []]])
+      (is (= (repeat 3 [:rejected ask :wrong-action [:fill "Name" evidence [] nil]])
              (drop (count (:trail fitted)) (:trail (:last trace))))))
     (is (= #{} (lifecycle/finish (:last trace))))
     (is (not (lifecycle/delivered (:last trace))))
@@ -1097,7 +1097,7 @@
                  (case (first action)
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
                    :type-hole [:typing pattern "Name" "review" :adequate #{} ""]
-                   :attempt-fill [:fill "Name" evidence []]))
+                   :attempt-fill [:fill "Name" evidence [] nil]))
         result (round-trip (whole/click i answer))
         trace (get-in result [:record :trace])
         start (get-in trace [:moves 0 :before])
@@ -1201,7 +1201,7 @@
         answer (fn [s _ _]
                  (if (< (count (:trail s)) 3)
                    :nothing
-                   [:fill "Show the other fact" (assoc evidence :hole-id "other") []]))
+                   [:fill "Show the other fact" (assoc evidence :hole-id "other") [] nil]))
         run (whole/click i answer)
         trace (get-in run [:record :trace])
         before (whole/store-at (:saved i) (:record run) 3)
@@ -1239,7 +1239,7 @@
   ;; constructed return to test the store independently of plan termination.
   (let [s (:saved (split/split parts/initial parts/plan))
         decision (whole/plan s parts/view [])
-        pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") []]]
+        pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") [] nil]]
     (doseq [[answer cause] [[:nothing :wrong-action]
                             [(assoc-in pass [2 :hole-id] "B") :wrong-row]
                             [(assoc pass 1 "other statement") :invalid-fill]
@@ -1255,7 +1255,7 @@
   ;; As above, the last rejection would allow another attempt. The first
   ;; pass must still count when closing this prefix with a return.
   (let [s (:saved (split/split parts/initial parts/plan))
-        pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") []]
+        pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") [] nil]
         trace (whole/drive (fn [_ _ action] (if (= "A" (second action)) pass :nothing))
                            2 s parts/view)
         saved (get (whole/close-store {} "a" (assoc trace :ending returned) 2) "a")]
@@ -1272,7 +1272,7 @@
               (assoc-in [:mission :want-of "other"] #{:other}))
         reply (fn [_ _ [_ id]]
                 (let [part ({"A" parts/a "B" parts/b} id)]
-                  [:fill (:statement part) (assoc local/pass :hole-id id :artifact-revision "fill") []]))
+                  [:fill (:statement part) (assoc local/pass :hole-id id :artifact-revision "fill") [] nil]))
         trace (whole/drive reply 4 s parts/view)
         reasons [["other" [:operator]]]
         saved (get (whole/close-store {} "a" trace 4) "a")]
@@ -1326,7 +1326,7 @@
   ;; returnOrdered through savedPlan. A return cannot change the offered
   ;; moves, tie order or plan, though the retained save is longer.
   (let [p (pattern-for "a")
-        failed (lifecycle/apply local/view typed local/fill [:fill q (assoc evidence :value :recorded-mismatch) []])]
+        failed (lifecycle/apply local/view typed local/fill [:fill q (assoc evidence :value :recorded-mismatch) [] nil])]
     (doseq [[saved supply] [[fresh []] [fitted [p]] [failed []]]
             held-result [false true]]
       (let [s (lifecycle/append-return saved reason held-result)
@@ -1400,7 +1400,7 @@
   ;; SelectionFeasibilityClicks.Answer.statementKey. This supplied save shows
   ;; a known difference between the two readers. No path from fresh work was
   ;; found. The hole distinguishes statements, layer 1 keeps the first result.
-  (let [failed [:fill "Earlier statement" (assoc evidence :value :recorded-mismatch) 1/2 1/10 []]
+  (let [failed [:fill "Earlier statement" (assoc evidence :value :recorded-mismatch) 1/2 1/10 [] nil]
         saved (assoc typed :trail [failed])
         result (lifecycle/apply local/view saved local/fill v2)]
     (is (lifecycle/delivered result))
@@ -1414,7 +1414,7 @@
                   (assoc-in [:hole :id] "other")
                   (assoc-in [:hole :typing] {:kind :filled :statement "Show the other fact"})
                   (assoc :belief 9/10))
-        success [:fill "Show the other fact" (assoc evidence :hole-id "other") 1/2 9/10 []]
+        success [:fill "Show the other fact" (assoc evidence :hole-id "other") 1/2 9/10 [] nil]
         start (-> typed (assoc :trail [success])
                   (assoc-in [:mission :rows 0 :belief] 1)
                   (update-in [:mission :rows] conj other)
@@ -1692,7 +1692,7 @@
   ;; reusedStep, reusedDrive, reusedReplay and driveSplits.
   (let [s (:saved (split/split parts/initial parts/plan))
         action [:attempt-fill "A"]
-        reply [:fill "Show true" (:feasibility parts/a) []]
+        reply [:fill "Show true" (:feasibility parts/a) [] nil]
         expected (update s :trail conj [:rejected action :reused-revision reply])
         decision (whole/plan s parts/view [])
         trace (whole/drive (constantly reply) 1 s parts/view)]
@@ -1713,7 +1713,7 @@
         i (assoc input :saved {"a" saved})
         answer (fn [_ _ [_ id]]
                  (let [part (if (= id "A") parts/a parts/b)]
-                   [:fill (:statement part) (assoc (:feasibility part) :artifact-revision "fill") []]))
+                   [:fill (:statement part) (assoc (:feasibility part) :artifact-revision "fill") [] nil]))
         result (round-trip (whole/click i answer))
         trace (get-in result [:record :trace])
         entries (:splits saved)]
@@ -1929,7 +1929,7 @@
                          [:no-answer {:who "writer" :words "no other pattern"}])
       :split-by [:review split-answer]
       :attempt-fill (let [part (if (= "A" (second action)) parts/a parts/b)]
-                      [:fill (:statement part) (assoc local/pass :hole-id (:id part) :artifact-revision "fill") []])
+                      [:fill (:statement part) (assoc local/pass :hole-id (:id part) :artifact-revision "fill") [] nil])
       :nothing)))
 
 (defn- split-scores [decisions expected]
@@ -2162,6 +2162,103 @@
     :ask-split [:proposals [(split/draft (worker-division saved))]]
     :nothing))
 
+(deftest diagnosis-examples
+  ;; SelectionFeasibilityClicks.DiagnosisExamples.workFault, failedAgain, passInstead.
+  (let [first-reading (assoc evidence :value :recorded-mismatch)
+        work {:fault :work :judge "judge" :receipt "second receipt"
+              :words "The wrong thing was checked."}
+        argument "Please check the replay."]
+    (doseq [[review final posterior chance ending]
+            [[{:diagnosis work :rebuttal nil} first-reading 1/10 2/11 [:returned reason]]
+             [{:diagnosis nil :rebuttal [argument first-reading]} first-reading 1/10 2/11 [:returned reason]]
+             [{:diagnosis nil :rebuttal [argument evidence]} evidence 9/10 18/19 :delivered]]]
+      (let [reply [:fill q first-reading [] review]
+            answer (fn [s v action] (if (= local/fill action) reply (replies s v action)))
+            result (whole/click input answer)
+            trace (get-in result [:record :trace])
+            saved (get-in result [:store "a"])
+            entry (get-in saved [:trail 2])
+            audit {:first first-reading :review review :text-hash "hash" :typing-after nil}
+            reading (feasibility/from-save saved)]
+        (is (= [local/fitting local/typing local/fill] (mapv :action (:moves trace))))
+        (is (= ending (:ending trace)))
+        (is (= [:fill q final 1/2 posterior [] audit] entry))
+        (is (= posterior (lifecycle/prior saved local/fill)))
+        (is (= 9/10 (lifecycle/typing-belief saved "initial")))
+        (is (= [(:value final)] (mapv :value (:readings reading))))
+        (is (= chance (:chance reading)))
+        (is (= [entry] (lifecycle/worker-history saved (worker-row typed))))
+        (is (:valid? (whole/check input result)))))))
+
+(deftest after-diagnosis
+  ;; WholeClick.SplitExample.Worker.diagnosed, faultChoice and afterDiagnosis.
+  (let [d {:fault :statement :judge "judge" :receipt "receipt 2"
+           :words "The claim joins two independent facts."}
+        reply [:fill "Both facts" local/mismatch [] {:rebuttal nil :diagnosis d}]
+        answer (fn [s v action]
+                 (case (first action)
+                   :attempt-fill reply
+                   :ask-split :nothing
+                   (worker-reply s v action)))
+        result (whole/click worker-input answer)
+        trace (get-in result [:record :trace])
+        [_ typing attempt question] (:moves trace)
+        before (:after typing)
+        saved (:after attempt)
+        row (worker-row saved)
+        entry (peek (:trail saved))
+        changed (assoc worker-view :text-hash "changed")
+        resumed (:saved (lifecycle/resume local/revised-input nil saved))
+        read-back (feasibility/from-save (:last trace))]
+    (is (= [local/fitting [:type-hole "initial" (:pattern both-facts)] local/fill division/ask]
+           (mapv :action (:moves trace))))
+    (is (= :nothing (:verdict question)))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= [:fill "Both facts" local/mismatch 1/2 1/10 []
+            {:first local/mismatch :review (get reply 4) :text-hash "hash" :typing-after 1/2}] entry))
+    (is (= 1/10 (lifecycle/prior saved local/fill)))
+    (is (= 9/10 (lifecycle/typing-belief before "initial")))
+    (is (= 1/2 (lifecycle/typing-belief saved "initial")))
+    (is (= [:recorded-mismatch] (mapv :value (:readings read-back))))
+    (is (= 2/11 (:chance read-back)))
+    (is (split/ask-now? worker-view saved row))
+    (is (= division/ask (:action (whole/plan saved worker-view [both-facts]))))
+    (is (= (:words d) (split/source-text saved row (:text worker-view) [:reason 3])))
+    (is (= row (worker-row resumed)))
+    (is (= 1/2 (lifecycle/typing-belief resumed "initial")))
+    (is (not (split/ask-now? changed resumed (worker-row resumed))))
+    (is (= (:words d) (split/source-text resumed row (:text changed) [:reason 3])))
+    (is (= 9/10 (lifecycle/typing-belief (update saved :trail conj (peek (:trail before))) "initial")))
+    (doseq [[path value] [[[1] "other"] [[2 :hole-id] "other"] [[2 :value] :passing-witness]
+                          [[6 :text-hash] "other"] [[6 :review :diagnosis :fault] :work]]]
+      (let [altered (assoc-in saved (into [:trail 3] path) value)]
+        (is (nil? (split/source-text altered row (:text worker-view) [:reason 3])))))
+    (is (= 9/10 (lifecycle/typing-belief (assoc-in saved [:trail 3 1] "other") "initial")))
+    (is (= 9/10 (lifecycle/typing-belief (assoc-in saved [:trail 3 6 :text-hash] "other") "initial")))
+    (is (:valid? (whole/check worker-input result)))))
+
+(deftest only-a-statement-fault-opens-a-split
+  ;; Start at the original two-fact typing, with no worker report.
+  (let [checked (lifecycle/apply worker-view parts/listed-start local/fitting
+                                 (worker-reply parts/listed-start worker-view local/fitting))
+        before (lifecycle/apply worker-view checked [:type-hole "initial" (:pattern both-facts)]
+                                (worker-reply checked worker-view local/typing))
+        diagnosis {:fault :work :judge "judge" :receipt "second receipt" :words ""}
+        reviews [{:diagnosis diagnosis :rebuttal nil}
+                 {:diagnosis nil :rebuttal ["Only an argument" nil]}
+                 {:diagnosis nil :rebuttal ["Replay" local/mismatch]}]]
+    (doseq [review reviews]
+      (let [saved (lifecycle/apply worker-view before local/fill [:fill "Both facts" local/mismatch [] review])]
+        (is (= 1/10 (lifecycle/prior saved local/fill)))
+        (is (= 9/10 (lifecycle/typing-belief saved "initial")))
+        (is (not (split/can-ask? worker-view saved (worker-row saved))))))
+    (let [bad (assoc-in diagnosis [:receipt] "")
+          reply [:fill "Both facts" local/mismatch [] {:diagnosis bad :rebuttal nil}]
+          saved (lifecycle/apply worker-view before local/fill reply)]
+      (is (= [:rejected local/fill :invalid-fill reply] (peek (:trail saved))))
+      (is (= (feasibility/readings before) (feasibility/readings saved)))
+      (is (= local/fill (:action (whole/plan saved worker-view [both-facts])))))))
+
 (deftest worker-first-work
   ;; firstWork, reportOpens, shareValues, validReview, stopped and resumeChoice.
   (let [result (round-trip (whole/click worker-input worker-reply))
@@ -2244,7 +2341,7 @@
         trail (:trail saved)
         before (get-in first-three [:record :trace :moves 2 :before])
         mismatch (lifecycle/apply worker-view before local/fill
-                                  [:fill "Both facts" local/mismatch []])
+                                  [:fill "Both facts" local/mismatch [] nil])
         without-list (assoc saved :trail (vec (rest trail)))
         waiting (-> saved
                     (assoc-in [:mission :rows 0 :needs] ["earlier"])
