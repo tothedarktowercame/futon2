@@ -19,6 +19,7 @@
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.selection-feasibility :as feasibility]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
 
@@ -847,12 +848,23 @@
 (deftest titles-pass-beside-raw
   (let [titles {"x" "The benefit"}
         i (with-redefs [inputs/read-inputs! (constantly {:inputs raw :titles titles})]
-            (whole/read-input! {} {}))
+            (readings/read-input! {} {}))
         supplied (assoc i :text (constantly reading) :view (constantly local/view))]
     (is (= titles (:titles i)))
     (is (= raw (:raw i)))
     (is (= (whole/decide input) (whole/decide supplied)))
     (is (= (whole/click input (constantly v2) 1) (whole/click supplied (constantly v2) 1)))))
+
+(deftest whole-click-keeps-file-readers-at-the-edge
+  (let [header (edn/read-string (slurp "src/futon2/aif/wm/whole_click.clj"))
+        clauses (drop 2 header)
+        libraries (map first (rest (first clauses)))]
+    (is (= [:require] (mapv first clauses)))
+    (is (not-any? '#{futon2.aif.wm.click-readings
+                     futon2.aif.wm.host-reads
+                     futon2.aif.wm.mission-inputs
+                     futon2.aif.wm.pattern-catalogue}
+                  libraries))))
 
 (deftest live-reading-boundary
   ;; WholeClick.ClickInput.text and decide. The same pinned input is used
@@ -868,7 +880,7 @@
       (Files/write path bytes (make-array java.nio.file.OpenOption 0))
       (with-redefs [inputs/read-inputs! (constantly {:inputs submitted})
                     catalogue/read-library (constantly {:patterns []})]
-        (let [i (whole/read-input! {} store)]
+        (let [i (readings/read-input! {} store)]
           (is (= {:source source :content-sha256 (:sha256 source) :receipt (get-in raw [:pub :ref])}
                  ((:text i) "a")))
           (is (= :work (:kind (whole/decide i))))
@@ -877,6 +889,10 @@
             (is (= [:stale-reading "a"] (get-in changed [:record :why])))
             (is (= store (:store changed))))
           (Files/delete path)
+          (let [refusal {:refusal [:mission-reading-unavailable "a"]}]
+            (is (= refusal (readings/read-text "a" source (get-in raw [:pub :ref]))))
+            (is (= refusal ((:text i) "a")))
+            (is (= refusal ((:view i) "a"))))
           (let [missing (whole/click i (constantly v2) 1)]
             (is (= {:kind :outside-lean :lean-record? false :reason [:mission-reading-unavailable "a"]}
                    (dissoc (:record missing) :run)))
@@ -892,7 +908,7 @@
       (spit file "text")
       (with-redefs [catalogue/read-library (fn [] (swap! calls inc)
                                              {:patterns [(assoc local/sample-parts :id "p" :hash "h")]})]
-        (let [i (whole/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
+        (let [i (readings/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
           (is (zero? @calls))
           (is (= [(local/listing ["p" "h"])] (:library ((:view i) "a")) (:library ((:view i) "b"))))
           (is (= 1 @calls))))
@@ -900,7 +916,7 @@
 
 (deftest reader-refusal
   (with-redefs [inputs/read-inputs! (constantly {:refusal [:field :links-unread]})]
-    (let [i (whole/read-input! {} {"a" fresh})
+    (let [i (readings/read-input! {} {"a" fresh})
           result (whole/click i (constantly v1) 1)]
       (is (= [:layer-1 :reader [:field :links-unread]] (get-in result [:record :reason])))
       (is (= {"a" fresh} (:store result)))
@@ -944,7 +960,7 @@
 (deftest distinct-starting-facts
   ;; ClickInputOn.fact and resumeOn. The reader supplies the id for each
   ;; mission. Filling a does not establish a fact in b's saved mission.
-  (let [i (assoc (whole/click-input raw {}) :text (constantly reading)
+  (let [i (assoc (readings/click-input raw {}) :text (constantly reading)
                  :view (constantly local/view))
         first-run (whole/click i replies)
         next-input (assoc i :saved (:store first-run))

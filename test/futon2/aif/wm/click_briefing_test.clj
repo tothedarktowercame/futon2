@@ -20,6 +20,7 @@
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-jobs-test :as server]
             [futon2.aif.wm.seat-requests-test :as replies]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
   (:import [java.nio.file Files]))
@@ -107,7 +108,7 @@
                          :base base :deadline-ms 2000 :pause-ms 5 :library-root "test-library"
                          :length (or (:length response) 4)}
                 data {:inputs raw :titles {"x" "Working press"}}]
-            (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))
+            (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))
                           catalogue/read-library (fn [& _] @#'replies/catalogue)]
               (test-fn options)))))))))
 
@@ -127,7 +128,7 @@
 (defn- no-move []
   (with-click {}
     (fn [options]
-      (with-redefs [whole/read-input! (constantly (assoc fixture/input :raw
+      (with-redefs [readings/read-input! (constantly (assoc fixture/input :raw
                                                          (assoc fixture/raw :stated (constantly true)
                                                                 :roster [fixture/e fixture/a fixture/empty-b])))]
         (let [dir (:directory (entry/click! options))]
@@ -236,7 +237,7 @@
        (with-click {:fills [first-work second-work]}
          (fn [options]
            (let [file (io/file (:root options) "saved" "a.edn")
-                 reading ((:text (whole/read-input! nil {})) "a")
+                 reading ((:text (readings/read-input! nil {})) "a")
                  rows (mapv #(assoc-in % [:hole :place :reading] reading) @#'replies/apparatus-rows)
                  saved (-> fixture/fresh
                            (assoc-in [:mission :rows] (assoc-in rows [2 :belief] 3/5))
@@ -368,7 +369,7 @@
   (with-click {:length 2 :fills [{:value :not-done} {:value :not-done}]}
     (fn [options]
       (let [file (io/file (:root options) "saved" "a.edn")
-            reading ((:text (whole/read-input! nil {})) "a")
+            reading ((:text (readings/read-input! nil {})) "a")
             saved (-> fixture/typed
                       (assoc-in [:mission :rows 0 :belief] 9/10)
                       (assoc-in [:mission :rows 0 :hole :place :reading] reading))]
