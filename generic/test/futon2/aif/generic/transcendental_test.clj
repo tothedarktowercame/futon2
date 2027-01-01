@@ -44,13 +44,29 @@
 
 (deftest scale-interval-guards-nonnumeric-endpoints
   (is (= {:lo 2 :hi 4} (scale-interval* 2 {:lo 1 :hi 2})))
-  (is (= :invalid-interval
-         (ex-reason #(scale-interval* 2 {:lo 1 :hi "2"})))))
+  (is (thrown-with-msg? AssertionError #"exact-rational\? \(:hi interval\)"
+                        (scale-interval* 2 {:lo 1 :hi "2"}))))
 
 (deftest negate-interval-guards-nonnumeric-endpoints
   (is (= {:lo -2 :hi -1} (negate-interval* {:lo 1 :hi 2})))
-  (is (= :invalid-interval
-         (ex-reason #(negate-interval* {:lo 1 :hi "2"})))))
+  (is (thrown-with-msg? AssertionError #"exact-rational\? \(:hi interval\)"
+                        (negate-interval* {:lo 1 :hi "2"}))))
+
+(deftest interval-helpers-check-each-end-before-arithmetic
+  (doseq [row [{:hi 1} {:lo nil :hi 1} {:lo 0.0 :hi 1}
+               {:lo 0} {:lo 0 :hi nil} {:lo 0 :hi 1.0} {:lo 1 :hi 0}]]
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? exact-rational\?|Assert failed: \(<="
+                          (t/add-interval row {:lo 0 :hi 0})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? exact-rational\?|Assert failed: \(<="
+                          (t/add-interval {:lo 0 :hi 0} row)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(exact-rational\?|Assert failed: \(<= \(:lo interval\)"
+                          (t/scale-interval 0 row)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(exact-rational\?|Assert failed: \(<= \(:lo interval\)"
+                          (t/negate-interval row)))))
+
+(deftest kl-checks-both-distributions-before-testing-support
+  (is (thrown-with-msg? AssertionError #"every\?.* q\)" (t/kl 8 [-1 2] [1 0])))
+  (is (thrown-with-msg? AssertionError #"every\?.* c\)" (t/kl 8 [0 1] [-1 2]))))
 
 (deftest interval-compare-guards-nonnumeric-endpoints
   (is (= :lt (interval-compare* {:lo 0 :hi 1} {:lo 2 :hi 3})))
@@ -109,6 +125,40 @@
 (deftest logarithm-domain-and-one
   (is (= [0 0] ((juxt :lo :hi) (t/ln-interval 0 1))))
   (is (= :log-domain (:reason (t/ln-interval 5 0)))))
+
+(deftest log-cache-preserves-fuel-and-representation
+  (let [inputs [[0 3/2] [8 3/2] [8 1] [8 1N] [8 (int 1)] [8 (biginteger 1)]
+                [8 0] [8 0N]]
+        compute (fn [] (mapv #(apply t/ln-interval %) inputs))
+        expected (compute)]
+    (t/with-ln-interval-cache
+     (fn []
+       (let [actual (compute)]
+         (is (= expected actual))
+         (is (= (mapv (comp class :input) expected) (mapv (comp class :input) actual)))
+         (is (= (mapv :fuel expected) (mapv :fuel actual)))
+         (is (every? true? (map identical? actual (compute)))))))))
+
+(deftest log-cache-lasts-one-outer-call
+  (let [plain #'t/ln-interval-uncached
+        original @plain
+        calls (atom 0)
+        read-log #(t/ln-interval 8 3/2)]
+    (with-redefs-fn
+      {plain (fn [fuel x]
+               (swap! calls inc)
+               (original fuel x))}
+      (fn []
+        (dotimes [_ 2]
+          (t/with-ln-interval-cache
+           (fn []
+             (read-log)
+             (t/with-ln-interval-cache read-log)
+             (read-log))))
+        (is (= 2 @calls))
+        (read-log)
+        (read-log)
+        (is (= 4 @calls))))))
 
 (deftest exponential-intervals-contain-oracle
   (doseq [x [0 1/3 -1/3 1 -5 10 -20 7/2]]

@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""Render the pinned AIF variable catalogue as a supplement fragment or a page."""
+
+import argparse
+from html import escape
+import json
+from pathlib import Path
+import re
+from urllib.parse import quote
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "holes/wm-aif-variables.json"
+SUPPLEMENT = ROOT / "holes/labs/wm-contract/SUPPLEMENT-wm.md"
+BLOB = "https://github.com/tothedarktowercame"
+CONTEXTS = {
+    "literature": "Literature", "lean": "Lean", "a0": "A0 ants", "a1": "A1 ants",
+    "L1": "WM 1 · Mission", "L2": "WM 2 · Plan", "L3": "WM 3 · Hole",
+}
+# The ant viewer links by its own keys. Its count report covers all five tables.
+ANT_KEYS = {
+    "Q(s)": "belief", "Q(π)": "policy-posterior", "u": "action",
+    "β": "precision", "a": "learning-counts",
+}
+G_TERMS = {"G.risk", "G.ambiguity", "G.novelty"}
+STATUS = {
+    "implemented": "Code exists for this use.",
+    "partial": "Only part of the operation is shown.",
+    "designed": "The design describes the operation.",
+    "absent": "This context has no such operation.",
+    "engine": "The layer uses the shared calculation unchanged.",
+    "specialised": "The layer supplies a particular instance.",
+    "fixed": "The value is held constant.",
+    "zero": "The term is present and always zero here.",
+    "learned": "An update uses evidence to change the value.",
+}
+
+CSS = """<style id="wm-variables-style">
+#wm-variables {
+  --ink:#192e3c; --line:#c8d6db; --link:#075a74; --paper:#f4f8fa;
+  clear:both; width:92vw; max-width:110rem; color:var(--ink);
+  font: 1rem/1.48 system-ui,sans-serif; overflow-wrap:anywhere;
+}
+#wm-variables *, #wm-variables {box-sizing:border-box}
+#wm-variables h2 {margin-top:2rem; border-top:3px solid #166477}
+#wm-variables h3 {font-size:1.2rem; margin:.6em 0}
+#wm-variables p {margin:.45em 0}
+#wm-variables a,.wm-var-back a {color:#075a74; text-decoration:underline; text-underline-offset:.16em}
+#wm-variables a:hover,.wm-var-back a:hover {color:#7d3b0d}
+#wm-variables :focus-visible {outline:3px solid #135ba4; outline-offset:3px}
+#wm-variables [hidden] {display:none!important}
+#wm-variables .tabs {display:flex;gap:.4rem;border-bottom:1px solid var(--line);margin:1rem 0}
+#wm-variables .tabs button {border-radius:.45rem .45rem 0 0;padding:.65rem 1rem}
+#wm-variables .tabs [aria-selected=true] {color:white;background:#114f61;border-color:#114f61}
+#wm-variables iframe {display:block;width:100%;height:max(50rem,90dvh);border:1px solid var(--line)}
+#wm-variables summary {cursor:pointer; color:var(--ink)}
+#wm-variables summary::marker {color:var(--link)}
+#wm-variables summary:hover {color:var(--link)}
+#wm-variables .intro {max-width:76ch}
+#wm-variables .index, #wm-variables .filters {display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+#wm-variables .index {margin:.9rem 0}
+#wm-variables .index a {padding:.25em .48em; border:1px solid var(--line);border-radius:.32em;
+  background:var(--paper);text-decoration:none;font-weight:600}
+#wm-variables .index a:hover {background:#d9eef4}
+#wm-variables .legend {padding:.65rem 1rem;border:1px solid var(--line);background:var(--paper)}
+#wm-variables .legend ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
+  padding:0;gap:.5rem 1rem;list-style:none}
+#wm-variables .filters {margin:1rem 0}
+#wm-variables button {font:inherit; font-size:.92rem;font-weight:600; color:var(--link);background:white;
+  border:1px solid #7595a2; border-radius:.4em;padding:.48em .74em;cursor:pointer}
+#wm-variables button[aria-pressed=true] {color:white;background:#114f61;border-color:#114f61}
+#wm-variables button:hover {box-shadow:inset 0 0 0 1px currentColor}
+#wm-variables .chip {display:inline-block;font-size:.81rem;font-weight:650;line-height:1.35;
+  border:1px solid transparent;border-radius:1em;padding:.12em .55em; margin:.08em .12em .24em 0}
+#wm-variables .implemented,#wm-variables .learned {background:#d9f2e7;color:#125035}
+#wm-variables .engine,#wm-variables .specialised {background:#e2eefc;color:#154674}
+#wm-variables .designed,#wm-variables .partial {background:#fff0d5;color:#754005}
+#wm-variables .fixed,#wm-variables .zero {background:#eee5fc;color:#533280}
+#wm-variables .absent {background:#e9edf0;color:#43505b}
+#wm-variables .gold {color:#815400;font-weight:700}
+#wm-variables .plain {color:#445762;font-weight:600}
+#wm-variables .mark {display:inline-block; font-size:.85em}
+#wm-variables summary .mark {margin-right:.35em}
+#wm-variables .source {overflow-wrap:anywhere}
+#wm-variables table {display:table;overflow:visible;border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;
+  margin:0;font: .91rem/1.45 system-ui,sans-serif}
+#wm-variables th,#wm-variables td {border:0; border-right:1px solid var(--line);
+  border-bottom:1px solid var(--line);vertical-align:top; text-align:left; padding:.65rem .6rem}
+#wm-variables th:first-child {border-left:1px solid var(--line);width:18%}
+#wm-variables thead th {position:sticky;top:0;z-index:1;background:#173c4d;color:white;
+  font-size:.88rem;letter-spacing:.01em}
+#wm-variables tbody th {font-weight:400;background:var(--paper)}
+#wm-variables tbody tr:nth-child(even) td {background:#fafcfd}
+#wm-variables .term {display:block;color:#11596c;font-size:1.33rem;line-height:1.25;font-weight:700}
+#wm-variables .name {display:block;font-weight:650; margin:.25em 0}
+#wm-variables .card, #wm-variables .alias, #wm-variables .gap {scroll-margin-top:4rem}
+#wm-variables .alias {display:block}
+#wm-variables .card:target,#wm-variables .card:has(.alias:target),#wm-variables .gap:target {
+  outline:2px solid #187288;outline-offset:4px;background:#e5f5f8}
+#wm-variables .sub th {border-left:4px solid #3a8192;padding-left:1rem}
+#wm-variables .sub .term {font-size:1.12rem}
+#wm-variables .sub .term::before {content:"G · ";font-size:.88em;color:#3a6574}
+#wm-variables .related {font-size:.87rem; margin-top:.6em}
+#wm-variables .label, #wm-variables .phone {display:none}
+#wm-variables .lead {display:block;margin:.26em 0}
+#wm-variables .detail {margin-top:.55em; border-top:1px solid var(--line);padding-top:.45em}
+#wm-variables ul {padding-left:1.12em;margin:.45em 0}
+#wm-variables li+li {margin-top:.5em}
+#wm-variables .refs {padding:0;list-style:none}
+#wm-variables .refs li+li {border-top:1px solid var(--line);padding-top:.5em}
+#wm-variables .refs code {font-size:.88em}
+#wm-variables .source {display:block;color:#465c67;font-size:.88em}
+#wm-variables .gaps {max-width:80ch}
+#wm-variables .gap {padding:.7rem 0;border-top:1px solid var(--line)}
+#wm-variables .gap ul {margin:0}
+.wm-var-back {font: .92rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+@media (max-width:74rem) {
+  #wm-variables iframe {height:max(72rem,100dvh)}
+  #wm-variables table, #wm-variables tbody, #wm-variables tr,
+  #wm-variables th:first-child, #wm-variables td {display:block;width:100%}
+  #wm-variables thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #wm-variables tr {border:1px solid var(--line);border-radius:.6rem;margin:0 0 1rem;
+    background:white;overflow:hidden}
+  #wm-variables th:first-child,#wm-variables td {border:0;padding:0 1rem}
+  #wm-variables th:first-child {padding:1rem}
+  #wm-variables .sub {border-left:4px solid #3a8192}
+  #wm-variables .sub th:first-child {padding-left:1.3rem}
+  #wm-variables tbody tr:nth-child(even) td {background:white}
+  #wm-variables td {border-top:1px solid var(--line)}
+  #wm-variables .label {display:inline;font-weight:600}
+  #wm-variables .lead, #wm-variables .wide {display:none}
+  #wm-variables .label + .mark {margin-left:.5rem}
+  #wm-variables .phone {display:block}
+  #wm-variables td summary {padding:.65rem 0; min-height:2.8rem}
+  #wm-variables td .chip {float:right;margin:0}
+  #wm-variables .detail {margin:0;padding:0 0 .75rem;border:0}
+  #wm-variables .term,#wm-variables .name {display:inline}
+  #wm-variables .term {margin-right:.45em}
+  #wm-variables .card,#wm-variables .alias,#wm-variables .gap {scroll-margin-top:1rem}
+  #wm-variables .legend {padding:.6rem}
+}
+@media print {
+  #wm-variables .tabs,#wm-variables #ant-panel {display:none!important}
+  #wm-variables #variables-panel {display:block!important}
+  #wm-variables {width:100%;max-width:none;color:black;font-size:10pt}
+  #wm-variables .filters,#wm-variables .index,#wm-variables thead,
+  #wm-variables .phone {display:none!important}
+  #wm-variables table,#wm-variables tbody,#wm-variables tr,#wm-variables th:first-child,
+  #wm-variables td,#wm-variables .lead,#wm-variables tr[hidden],#wm-variables td[hidden] {
+    display:block!important;width:100%;font-size:10pt}
+  #wm-variables .label {display:inline;font-weight:700}
+  #wm-variables .detail {break-inside:avoid}
+  #wm-variables .wide {display:block}
+  #wm-variables details::details-content {content-visibility:visible!important;display:block!important}
+  #wm-variables details:not([open]) > :not(summary) {display:block!important}
+  #wm-variables summary {list-style:none}
+  #wm-variables .chip {background:white;color:black;border:1px solid black;float:none}
+  #wm-variables .gold,#wm-variables .plain,#wm-variables a {color:black}
+  #wm-variables tr {break-before:page}
+  #wm-variables td,#wm-variables .gap {break-inside:avoid}
+}
+</style>"""
+
+TABS = """<div class="tabs" role="tablist" aria-label="Variable views" hidden="hidden">
+<button type="button" id="variables-tab" role="tab" aria-selected="true" aria-controls="variables-panel">Variables</button>
+<button type="button" id="ant-tab" role="tab" aria-selected="false" aria-controls="ant-panel" tabindex="-1">Ant, live</button>
+</div>
+<p class="ant-link"><a href="ants/">Open the live ant viewer</a></p>
+<div id="ant-panel" role="tabpanel" aria-labelledby="ant-tab" hidden="hidden">
+<p>The server runs the engine and checks each run before display, and the viewer asks for the site password.</p>
+<template><iframe title="Alice, the live ant viewer" src="ants/"></iframe></template>
+</div>"""
+
+SCRIPT = """<script>
+(() => {
+  const section = document.getElementById('wm-variables');
+  const bar = section.querySelector('.filters');
+  const tabs = section.querySelector('.tabs');
+  const variables = section.querySelector('#variables-panel');
+  const ant = section.querySelector('#ant-panel');
+  const [variablesTab, antTab] = tabs.querySelectorAll('button');
+  function select(tab) {
+    const live = tab === antTab;
+    for (const button of [variablesTab, antTab]) {
+      button.setAttribute('aria-selected', String(button === tab));
+      button.tabIndex = button === tab ? 0 : -1;
+    }
+    variables.hidden = live;
+    ant.hidden = !live;
+    if (!live || ant.querySelector('iframe')) return;
+    ant.append(ant.querySelector('template').content.cloneNode(true));
+  }
+  tabs.addEventListener('click', event => {
+    if (event.target.matches('button')) select(event.target);
+  });
+  tabs.addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const tab = event.key === 'Home' ? variablesTab : event.key === 'End' ? antTab :
+      event.target === variablesTab ? antTab : variablesTab;
+    select(tab);
+    tab.focus();
+  });
+  function filter(key) {
+    for (const button of bar.querySelectorAll('button'))
+      button.setAttribute('aria-pressed', String(button.dataset.show === key));
+    for (const row of section.querySelectorAll('tbody tr'))
+      row.hidden = key === 'gaps' ? !row.dataset.gap : false;
+    for (const cell of section.querySelectorAll('[data-context]'))
+      cell.hidden = ['all','gaps'].includes(key) ? false : cell.dataset.context !== key;
+  }
+  bar.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) filter(button.dataset.show);
+  });
+  function showCard(key, fromAnt) {
+    const card = document.getElementById(key)?.closest('.card');
+    if (!card || !variables.contains(card)) return;
+    select(variablesTab);
+    if (fromAnt || card.closest('tr').hidden) filter('all');
+    if (fromAnt) {
+      card.closest('tr').querySelector('[data-context="a0"] details').open = true;
+      if (location.hash !== '#' + key) history.pushState(null, '', '#' + key);
+    }
+    card.scrollIntoView();
+  }
+  function followHash() {
+    if (location.hash) showCard(decodeURIComponent(location.hash.slice(1)), false);
+  }
+  window.addEventListener('hashchange', followHash);
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== ant.querySelector('iframe')?.contentWindow) return;
+    if (event.data?.type !== 'ants:variable' || typeof event.data.key !== 'string') return;
+    showCard(event.data.key, true);
+  });
+  tabs.hidden = false;
+  section.querySelector('.ant-link').hidden = true;
+  bar.hidden = false;
+  followHash();
+})();
+</script>"""
+
+
+def source_link(pins, repo, path, text, line=None):
+    url = f"{BLOB}/{repo}/blob/{quote(pins[repo])}/{quote(path)}"
+    if line:
+        url += f"#L{line}"
+    return f'<a href="{escape(url)}"><code>{escape(text)}</code></a>'
+
+
+def chip(status):
+    return f'<span class="chip {escape(status)}">{escape(status)}</span>'
+
+
+def mark(cites):
+    if cites:
+        return f'<span class="mark gold" title="Cited in Lean">◆ {escape(cites)}</span>'
+    return '<span class="mark plain" title="No citation listed">○</span>'
+
+
+def declarations(entries, pins):
+    items = []
+    for entry in entries:
+        file = entry["file"]
+        link = source_link(pins, "mathlib4", file, entry["decl"])
+        items.append(f'<li>{mark(entry.get("cites"))} {link}'
+                     f'<span class="source">{escape(Path(file).name)}</span>'
+                     f'{escape(entry["what"])}</li>')
+    return '<ul class="refs">' + "".join(items) + '</ul>' if items else ""
+
+
+def ant_summary(ants):
+    # The episode table gives a source, function and step before the example.
+    fields = ants.split(" · ", 4)
+    if len(fields) == 5:
+        example, _, note = fields[-1].partition("). ")
+        return note or example.split(" (", 1)[0].rstrip(".") + "."
+    return ants.removeprefix("futon2a/resources/ants-a0-variables.edn ")
+
+
+def ant_detail(a0, pins):
+    calls = "".join(
+        f'<li>{source_link(pins, ref["repo"], ref["file"], ref["fn"], ref["line"])}'
+        f'<span class="source">{escape(Path(ref["file"]).name)}:{ref["line"]}</span></li>'
+        for ref in a0["clojure"])
+    functions = f'<ul class="refs">{calls}</ul>' if calls else ""
+    return (f'<p>{escape(a0["ants"])}</p>{functions}'
+            f'<p><b>Lean · {escape(a0["lean_link"])}</b> {escape(a0["lean_link_note"])}</p>'
+            f'<p><b>Axolotl · {escape(a0["axolotl"])}</b> {escape(a0["axolotl_note"])}</p>')
+
+
+def context_cell(var, key, pins, sources):
+    status = ""
+    if key == "literature":
+        refs = var[key]
+        brief = ", ".join(dict.fromkeys(r["source"] for r in refs))
+        body = '<ul class="refs">' + "".join(
+            f'<li><b>{escape(r["source"])} · {escape(r["where"])}</b>'
+            f'<p>{escape(r["what"])}</p><span class="source">{escape(sources[r["source"]])}</span></li>'
+            for r in refs) + '</ul>'
+    elif key == "lean":
+        refs = var[key]
+        cited = sum(bool(r.get("cites")) for r in refs)
+        status = (f'<span class="mark gold">◆ {cited}</span> ' if cited else "")
+        if cited != len(refs):
+            status += f'<span class="mark plain">○ {len(refs) - cited}</span>'
+        brief = f'{len(refs)} declarations' if len(refs) != 1 else '1 declaration'
+        body = declarations(refs, pins)
+    else:
+        info = var[key] if key in ("a0", "a1") else var["layers"][key]
+        status = chip(info["status"])
+        if key == "a0":
+            brief = ant_summary(info["ants"])
+            body = ant_detail(info, pins)
+        else:
+            brief = info["note"] if key == "a1" else info["says"]
+            body = declarations(info["lean"], pins)
+            for value in info.get("provisional", []):
+                body += f'<p><b>Provisional</b> {escape(value)}</p>'
+    label = f'<span class="label">{CONTEXTS[key]}</span>'
+    phone = ""
+    if key in ("a1", "L1", "L2", "L3"):
+        phone = f'<p class="phone">{escape(brief)}</p>'
+        first, sep, rest = brief.partition(". ")
+        if sep:
+            brief = first + "."
+            body = f'<p class="wide">{escape(rest)}</p>' + body
+    lead = f'<span class="lead">{escape(brief)}</span>'
+    return (f'<td data-context="{key}"><details><summary>{label}{status}{lead}</summary>'
+            f'<div class="detail">{phone}{body}</div></details></td>')
+
+
+def variable_row(var, pins, sources, anchors, supplement):
+    ident = var["id"]
+    name = escape(ident)
+    sub = ' class="sub"' if ident in G_TERMS else ""
+    alias = f'<span id="{ANT_KEYS[ident]}" class="alias"></span>' if ident in ANT_KEYS else ""
+    links = " ".join(
+        f'<a href="{supplement}#{escape(anchors[r])}">{escape(r)}</a>' for r in var["r_numbers"])
+    if var["gaps"]:
+        links += f' · <a href="#gap-{name}">Gaps</a>'
+    if ident == "a":
+        links += '<p>Learning counts · <a href="#b">b</a> <a href="#c">c</a> <a href="#d">d</a> <a href="#e">e</a></p>'
+    cells = "".join(context_cell(var, key, pins, sources) for key in CONTEXTS)
+    return (f'<tr id="row-{name}"{sub} data-gap="{len(var["gaps"])}">'
+            f'<th scope="row"><div class="card" id="{name}">{alias}'
+            f'<span class="term">{escape(var["symbol"])}</span>'
+            f'<span class="name">{escape(var["name"])}</span>'
+            f'<p>{escape(var["says"])}</p><div class="related">{links}</div>'
+            f'</div></th>{cells}</tr>')
+
+
+def legend():
+    statuses = "".join(f'<li>{chip(key)} {meaning}</li>' for key, meaning in STATUS.items())
+    return ('<details class="legend"><summary>How to read the marks and status words</summary>'
+            '<p><span class="gold">◆</span> The Lean file cites the sources named beside the diamond. '
+            '<span class="plain">○</span> No citation is listed for this entry. '
+            'The counts in the Lean column show how many declarations have each mark.</p>'
+            f'<ul>{statuses}</ul></details>')
+
+
+def filters(count):
+    choices = {"all": "Show all", **{k: CONTEXTS[k] for k in ("a0", "a1", "L1", "L2", "L3")},
+               "gaps": f"With gaps ({count})"}
+    buttons = "".join(f'<button type="button" data-show="{key}" aria-pressed="{"true" if key == "all" else "false"}">'
+                      f'{label}</button>' for key, label in choices.items())
+    return f'<div class="filters" role="group" aria-label="Show columns or rows" hidden="hidden">{buttons}</div>'
+
+
+def gaps(variables):
+    parts = ['<div class="gaps"><h3 id="wm-variable-gaps">Gaps by variable</h3>']
+    for var in variables:
+        if var["gaps"]:
+            name = escape(var["id"])
+            items = "".join(f'<li>{escape(gap)}</li>' for gap in var["gaps"])
+            parts.append(f'<div class="gap" id="gap-{name}"><a href="#{name}">'
+                         f'{escape(var["symbol"])} · {escape(var["name"])}</a><ul>{items}</ul></div>')
+    return "\n".join(parts) + '</div>'
+
+
+def fragment(data, anchors, supplement=""):
+    variables = data["variables"]
+    pins = data["pins"]
+    sources = {s["key"]: s["cite"] for s in data["sources"]}
+    index = "".join(f'<a href="#{escape(v["id"])}" title="{escape(v["name"])}">'
+                    f'{escape(v["id"] if v["id"] in G_TERMS else v["symbol"])}</a>' for v in variables)
+    headers = "".join(f'<th scope="col" data-context="{key}">{label}</th>'
+                      for key, label in CONTEXTS.items())
+    rows = "\n".join(variable_row(v, pins, sources, anchors, supplement) for v in variables)
+    revisions = " · ".join(source_link(pins, repo, path, f"{repo} {pins[repo][:10]}")
+                           for repo, path in (("mathlib4", "DarkTower/AIF"), ("futon2", "generic/src"),
+                                              ("futon2a", "resources/ants-a0-variables.edn")))
+    return "\n".join([
+        CSS, '<section id="wm-variables" aria-labelledby="wm-variables-title">',
+        '<h2 id="wm-variables-title">The variables, A to G</h2>',
+        TABS, '<div id="variables-panel" role="tabpanel" aria-labelledby="variables-tab">',
+        '<p class="intro">Follow a variable from the literature through Lean to the ants and the three War Machine layers. '
+        'A0 shows the updated v2 ant. A1 covers the two-level v3 design and its implemented parts. '
+        'Open a cell for sources, examples and provisional values.</p>',
+        f'<p class="source">{revisions}</p>',
+        f'<nav class="index" aria-label="Variables">{index}<a href="#wm-variable-gaps">Gaps</a></nav>',
+        legend(), filters(sum(bool(v["gaps"]) for v in variables)),
+        '<table aria-labelledby="wm-variables-title"><thead><tr><th scope="col">Variable</th>'
+        + headers + '</tr></thead><tbody>', rows, '</tbody></table>',
+        gaps(variables), '</div>', SCRIPT, '</section>',
+    ])
+
+
+def backlinks(variables):
+    links = {}
+    for var in variables:
+        label = var["id"] if var["id"] in G_TERMS else var["symbol"]
+        link = f'<a href="#{escape(var["id"])}">{escape(label)}</a>'
+        for rid in var["r_numbers"]:
+            links.setdefault(rid, []).append(link)
+    return links
+
+
+def supplement_section(text, anchors, data):
+    """Use the actual pandoc heading ids in both directions."""
+    links = backlinks(data["variables"])
+    for rid, anchor in anchors.items():
+        if not re.fullmatch(r"R\d+", rid):
+            continue
+        labels = ", ".join(links.get(rid, [])) or "none listed"
+        line = f'<p class="wm-var-back"><b>Variables</b> · {labels}</p>'
+        heading = re.compile(r'(<h2[^>]*\bid="' + re.escape(anchor) + r'"[^>]*>.*?</h2>)', re.S)
+        text = heading.sub(lambda m: m[1] + line, text, count=1)
+    marker = '<h2 id="status-by-row">'
+    if marker not in text:
+        raise ValueError("Missing status-by-row heading after summary")
+    return text.replace(marker, fragment(data, anchors) + "\n" + marker, 1)
+
+
+def standalone_anchors():
+    # Pandoc's R headings are plain ASCII. Match the supplement's anchor convention.
+    from wm_paper_outline import anchor
+    return {rid: anchor(rid, title) for rid, title in
+            re.findall(r"^## (R\d+)\. (.+)$", SUPPLEMENT.read_text(), re.M)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=DATA)
+    parser.add_argument("--standalone", action="store_true")
+    parser.add_argument("-o", "--output", type=Path)
+    args = parser.parse_args()
+    data = json.loads(args.data.read_text(encoding="utf-8"))
+    html = fragment(data, standalone_anchors(), "wm-lean-supplement.html")
+    if args.standalone:
+        html = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>'
+                '<meta name="viewport" content="width=device-width, initial-scale=1"/>'
+                '<title>The variables, A to G · War Machine</title>'
+                '<style>body{margin:0 4% 4rem;background:white}</style></head>'
+                f'<body><main>{html}</main></body></html>')
+    if args.output:
+        args.output.write_text(html, encoding="utf-8")
+    else:
+        print(html)
+
+
+if __name__ == "__main__":
+    main()

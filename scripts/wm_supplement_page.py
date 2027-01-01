@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wm_map  # noqa: E402
 import wm_supplement as sup  # noqa: E402
 import wm_paper_outline as outline  # noqa: E402
+import wm_aif_variables_page as variables  # noqa: E402
 
 TOP = "W"
 TOP_LABEL = "The machine is working"
@@ -484,7 +485,10 @@ def strip_earlier(text):
     Found 2026-12-12: the script was being run on the published page, not on pandoc's fresh output.
     Each run put a new plan above the table of contents and under the older ones, so the page held
     74 plans (11 MB) with the oldest at the top, and 74 margin notes beside each section."""
-    for pat in (r'<section id="spec">.*?</section>\n?',
+    for pat in (r'<style id="wm-variables-style">.*?</style>\n?',
+                r'<section id="wm-variables".*?</section>\n?',
+                r'<p class="wm-var-back">.*?</p>',
+                r'<section id="spec">.*?</section>\n?',
                 r'<section id="(?:wm-lifecycle|changes-since-pin|open-items-section|closing-the-loop)">.*?</section>\n?',
                 r'<style id="wm-supplement-layout">.*?</style>',
                 r'<section id="preclick">.*?</section>', r'<section id="graph">.*?</details></section>',
@@ -1160,6 +1164,9 @@ def main():
                  '.f-key.f-blocked{background:#fde8e8}'
                  '@media(max-width:700px){#lean-pattern-cascade{left:calc(-4vw + .5rem);width:calc(100vw - 1rem)}}'
                  '</style>')
+    if variables.DATA.is_file():
+        data = json.loads(variables.DATA.read_text(encoding="utf-8"))
+        text = variables.supplement_section(text, anchors, data)
     text = text.replace("</head>", CSS + GREEN_CSS + frame_css + "</head>", 1)
     open(page, "w").write(text)
     overview = os.path.join(os.path.dirname(os.path.abspath(page)), "wm-aif-specification.html")

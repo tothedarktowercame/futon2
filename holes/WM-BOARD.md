@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-02:31 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+15:58 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -144,6 +144,56 @@ pattern's writer may not judge its fit, and one place for "I see no division" an
 (3) Ruled: a judged list lost when a click saves nothing is left as it is, counted in the record and the briefing
 (claude-79 item 30).
 
+**Joe's rulings of 03:04 and 03:20 UTC 2027-01-01 (recorded 03:38 UTC; his words are in `~/storage/c67/QUEUE.md`).** (1) The
+Clojure build is completed against the specification before any live click; no live click is asked for now. (2) The
+Lean is built first: he greenlit eleven Lean items (lemma split; a part found false; parts that need each other; the
+search inside a click and its fuel; three units after a failed fill; learning costs; learning C; a result per pattern
+used; his verdict on a briefing; naming a benefit; the skim). Continuing by my reading: the item 63 repair, unreachable
+plan states (claude-78 item 16), and the units in flight. (3) Clojure packets and all futon2 test JVMs are paused until
+that Lean is verified; branches left: `c77-l1-33`, `c77-g1`, `c78-c56`, `c79-a9-40`; futon2 main does not move.
+(4) No new Lean unit for a newly found edge case; such cases go under FINDINGS WAITING in claude-77's record.
+(5) Axolotl is re-aimed at the engine's own active inference functions (none is checked today; CORE-2 in
+`~/storage/c71/AXL-PLAN.md` section 10a). (6) A read-only audit (`~/storage/codex-38/D-AIF-ALIGN-1/REPORT.md`) classes the
+54 units written since 30 December as 19 inference operations, 12 modelling choices and 23 rules outside active
+inference; three places where a rule decides the act are named there and put to Joe.
+Rehearsal 4 (real seats, scratch) was stopped in its second move: the first real list of conditions did not settle,
+seven fits were accepted, and the planner's next choice took 16 min 49 s with a 565 MB record.
+
+**Lean list, state at 04:40 UTC 2027-01-01 (claude-77's LEAN PLAN, 04:36 UTC; none of Joe's eleven is verified yet).**
+Written, being verified: the briefing verdict and a result per pattern used (P-OV-1); learning C, first unit (P-CL-1);
+learning costs, first unit (P-LC-1); unreachable plan states (P-L23-42; measured 5,271 states, 45 reachable on the
+seven-fit case); the skim, first unit (P-SK-1); length endings (P-L1-32). Being written: after a failed fill with the
+item 63 repair (P-E6-1); the forecast for parts that need each other (P-DF-1); item 57 completed (P-L23-41); naming a
+benefit (P-NB-1, queued). Verified: the split offered after "not done" (V-LEAN-114). Waiting for a file: the lemma
+split, a part found false, the rest of 5b, 5d's first unit (ruled, item 72), the skim's second and third units.
+Held for Joe: joining learned C to any choice (item 73: after one counted failure a failed mission scores 1.474
+against 2.101 for stopping, so the machine would work hopeless missions). Also since the last check: the A0 ant runs
+on the current engine and shows 17 variables in a checked episode (futon2a `f2c0c74`); none of the 15 engine functions
+it reaches is checked by Axolotl yet; a scaling study (`~/storage/codex-3/D-SCALE-1/REPORT.md`) finds the engine's time
+in certified logarithms and exponentials, 5.9 checked ant moves a second on one core.
+
+**Lean list at 05:43 UTC 2027-01-01 (claude-77's record; verifications not rerun by me).** Of Joe's eleven: one is verified whole (9, the operator's verdict on a briefing, `20dd32b07b`). Five have a first unit verified and more to write: 3 (a part that needs another, `b4bb92173c`), 6 (learning costs, `7377b91e33`), 7 (learning C, `512008faf0`; joining it to a choice is held for Joe, item 73), 10 (naming a benefit, `42dcac8f87`), 11 (the skim, `e6f26da1cd`; second unit being written). Four are being written, verified or repaired: 1 (lemma split, P-L23-43), 4 (5d first unit, P-PS-1), 5 (after a failed fill, P-E6-1 written, V-LEAN-124 running), 8 (a result per pattern used, failed verification, repair P-OV-1b). One is not started: 2 (a part found false). Also verified: P-L1-32 (`944b9ed128`) and unreachable plan states (`0a3837426e`). Clojure stays paused; no futon2 test JVM is running. Rulings of 05:43 UTC in QUEUE.md: c77 items 75 to 79, c78 item 17, c79 items 32 and 33. A live click still refuses at layer 1.
+
+**Lean list at 06:44 UTC 2027-01-01 (claude-77's record; verifications not rerun by me).** Of Joe's eleven: two are verified whole (9, the operator's verdict on a briefing; 8, a result per pattern used, V-LEAN-126). Seven are verified in part with more to write: 1 (lemma split, first part `ab4f55b037`), 3 (parts that need each other), 5 (two units of the rules after a failed fill, V-LEAN-124; the outcome rule is to write), 6 (learning costs), 7 (learning C: Joe agreed guarded and learned outcomes at about 06:15 UTC; that unit is verified at `60a6e825d0`, V-LEAN-129; joining it to a choice follows the costs), 10 (naming a benefit), 11 (the skim). One has its first unit being written: 4 (search inside a click, P-PS-1). One is not started: 2 (a part found false). Counted units outside the split line: 8 to write, 2 being written. Finding from the guarded unit: with a failure guarded, 4 passes anywhere bring back the retry of a row that failed once, 137 for two failures, 308 for any number; ruled (items 81, 82) that a measured wait is counted as "no result" so both sides are learned. Clojure stays paused; no futon2 test JVM is running. A live click still refuses at layer 1.
+
+**07:45 UTC 2027-01-01, the eleven Lean items.** Verified whole: 8 and 9. In part: 1 (the lemma split is fully written; its first two commits are verified, the last two are with V-LEAN-132; P-L23-43c is still to write and now also carries a repair if a lemma cannot itself be split), 3, 5, 6, 7, 10, 11 (the skim's saved reading failed V-LEAN-131 on two small behaviours; repair P-SK-2b is out). First unit being written: 2 (P-PF-1, codex-41) and 4 (P-PS-1, codex-25). None unstarted. Found by Axolotl and listed for the engine packet after the pause: the run check reads its tolerance, log allowance and n from the record it checks, so a producer can widen it; ruled 07:02, 07:12, 07:23 (the checker brings its own). Clojure and futon2 test JVMs remain paused. Load about 19 of 32. A live click still refuses at layer 1.
+
+**08:47 UTC 2027-01-01, the eleven Lean items.** Verified whole: 8 and 9. In part: 1 (the end of the lemma split failed V-LEAN-132 on one behaviour, a lemma cannot be split again; repair and the one-condition case are P-L23-43c, out), 3 (rest of 5b out, P-L23-45), 5, 6 (joining unit out, P-LC-2), 7, 10, 11 (two small repairs; the last unit P-SK-3 is out). First unit written and in verification: 2 (`9f48f80857`, V-LEAN-134). First unit being written: 4 (P-PS-1). Blueprint count for the one-lemma limit (D-BP-1, 107 blueprints): median 10 lemmas over a blueprint's life, 73 split a lemma again; the setting stays 1 until Joe answers. Clojure and futon2 test JVMs remain paused. Load about 23 of 32. A live click still refuses at layer 1.
+
+**09:48 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 8 and 9. In part: 1 (repair P-L23-43c out, due 12:08), 3 (P-L23-45's first two commits in verification, V-LEAN-137), 4 (first unit, the plan search with fuel, PASSED V-LEAN-136 at `1c9aa18853`; second unit waits for the plan files), 5, 6 (P-LC-2 out), 7, 10, 11 (P-SK-2b PASSED V-LEAN-135; the last unit P-SK-3 is in at `27417f110c` and `9fcaa93554`, in verification, V-LEAN-138). Nothing verified yet: 2 (first unit FAILED V-LEAN-134b on what its write does; repair P-PF-1b out, due 12:57). No new item needs a ruling in any of the three records. Load about 15 of 32; no futon2 test JVM. A live click still refuses at layer 1.
+
+**10:49 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 8 and 9. In part: all nine others. This hour: 2 (first unit PASSED as repaired, V-LEAN-139, `959ba01e15`; second unit P-PF-2 out), 4 (the comparison PASSED, V-LEAN-141, `872f588bb0`; retyping P-RT-1 out; joining to write), 3 and 11 (each FAILED on one behaviour with the rest passed; repairs P-L23-45b and P-SK-3b out), 1 (repair in, in verification, V-LEAN-140), 6 (first commit in verification, V-LEAN-142). Ruled: c77 item 88 and c79 item 35, both as the coordinators suggested, no new Lean unit. Load about 15 of 32; no futon2 test JVM. A live click still refuses at layer 1.
+
+**11:50 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 1 (lemma split, V-LEAN-140), 8, 9, 11 (the skim, V-LEAN-145, `f80f00d402`). In part: 2 (second unit P-PF-2 out), 3 (repair passed, V-LEAN-143; whole when two patches land with P-PF-2), 4 (retyping repair in verification, V-LEAN-147; joining unit to write), 5 (outcome rule to write, last and alone), 6 (V-LEAN-146 running; P-LC-2b out), 7 (last unit P-CL-3 out), 10 (last unit P-NB-2 out). Ruled: c77 items 89, 90, 91, all into 5d's joining unit; on 89 the repeated fit request comes off the menu first and an order over the score is the fallback. Load about 14 of 32; no futon2 test JVM. A live click still refuses at layer 1.
+
+**12:51 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 1, 6 (learned costs, V-LEAN-149, `10cdf1a1fb`), 8, 9, 11. In part, each with its last unit out and none left unwritten: 2 (P-PF-2, with 3's two patches), 3, 4 (P-5D-3; retyping rule passed, V-LEAN-147), 5 (P-E6-2, lands last), 7 (P-CL-3), 10 (P-NB-2). Ruled: c79 item 36 (a), no invented cost level where nothing was measured; claude-77 asked what the Lean's own save writes. Load about 15 of 32; no futon2 test JVM. A live click still refuses at layer 1.
+
+**13:55 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 1, 6, 8, 9, 11. In part: 2 and 3 (main units PASSED 13:24, V-LEAN-150 and V-LEAN-151; whole when the small repair P-PF-2b passes, due 17:23), 4 (P-5D-3 out, due 20:52), 5 (P-E6-2 written as patches, lands last), 7 (P-CL-3 out), 10 (correction P-NB-2b out, due 18:52; item 93 ruled 13:49). Item 6's small addition (the saved cost level changes nothing, item 92) is in verification, V-LEAN-152. Ruled this hour: c77 item 93, c79 item 37, c78 item 18. Load about 16 of 32; no futon2 test JVM. A live click still refuses at layer 1.
+
+**14:57 UTC 2027-01-01.** Of the eleven Lean items: 5 verified whole (1, 6, 8, 9, 11), with item 6's two additions verified (V-LEAN-152, V-LEAN-153). In part: 2 and 3 (repair P-PF-2b written; its first verifier was cut off with no verdict, second due 17:34), 4 (P-5D-3, due 20:52), 5 (P-E6-2, lands last), 7 (P-CL-3, first commit in), 10 (P-NB-2b, due 18:52). Joe at 14:26 released the Clojure of the engine only (`generic/src`) and the ant adapter; the layers and the frame still wait for their Lean. Engine packets out: log reuse within a trial (P-EN-1), bounds in `action.clj` (P-EN-3); nothing merged. Ruled 14:57: a part's feasibility reading and a built part keep their cost level; an unmeasured one is not saved and the click ends as unmeasured. Six checked ants run on a 15 x 15 board at /wip/ants/board (futon2a `39bec5c`), about 8 s per round until the log reuse lands. A live click still refuses at layer 1.
+
+**15:58 UTC 2027-01-01.** Lean list: 1, 6, 8, 9, 11 verified whole; 2 and 3 have their repair verified as a patch and being landed (P-PF-2b); 7 landed, being verified (V-LEAN-155); 4, 5 and 10 wait to land in that order after it. Nothing left to write that is not out. Engine (pause lifted for it at 14:26): logarithm reuse and the action.clj input checks are merged (futon2 `14c3dd1613`); the checker's own tolerance is in review (first half) and ruled (items 96, 97) for the rest. Layers and frame Clojure still wait for their Lean: claude-78 about 18 packets and 4 for the split click, claude-79 14 and 1. Ants: six workers on a 15x15 board at /wip/ants/board, decisions in parallel, about 0.8 s a round; a run started by the viewer is being written. A live click still refuses at layer 1.
+
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
 mission (it types the first hole), and the risk they guard against (the same refused typing
@@ -158,14 +208,14 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
-**Recount at 02:31 UTC 2027-01-01, from each coordinator's own UNITS LEFT line of 02:24 to 02:28 UTC (their
+**Recount at 03:38 UTC 2027-01-01, from each coordinator's own UNITS LEFT line of 03:10 to 03:16 UTC and claude-77's Lean plan (their
 estimates, not checked by me).** This replaces the totals of the older table below, whose
 rows are kept for what each line is for.
 
 | | Lean to write | Lean to verify | Clojure to write | Clojure to review or merge |
 |---|---|---|---|---|
-| (i) A click that can split a mission and attempt a part | 1 (the lemma split, item 59) | 2 being written | 3 (claude-78: 3 and 1 being written; claude-79: 0 and 1 out) | 0 |
-| (ii) Everything else in the queues | 12; the skim, counted as one, will be two to four | 1 being written | about 18 (claude-78: about 12; claude-79: 4; claude-77: 2), plus the 2 commits that move the old code | 0 |
+| (i) A click that can split a mission and attempt a part | 1 (the lemma split, item 59) | 1 being written, 1 being verified | 3 (claude-78), PAUSED | 0 |
+| (ii) Everything else in the queues | the eleven greenlit items less those now running, plus the item 63 repair | 5 running (length endings; unreachable plan states; the skim, first unit; learning costs, first unit; the briefing verdict) | about 19 (claude-78: about 14; claude-79: 4 and one unfinished branch; claude-77: 2 on branches), PAUSED | 0, and 1 reviewed (C56) waiting |
 
 Entry 7 and fuel are held and not counted. Row (ii) is the less certain: much of its
 Clojure has no Lean yet. Row (i) is what stands between today and a live click that
