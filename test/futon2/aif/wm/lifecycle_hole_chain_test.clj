@@ -437,7 +437,13 @@
       (is (nil? (get-in result [:verdict :run]))))))
 
 (deftest invalid-counts-and-failed-finish-refuse-before-write
-  (let [result (refused-before-write :counts-invalid #(dissoc % :wholeCounts))]
+  ;; What a run says of its starting counts is a setting: without it the run
+  ;; is not the one asked for, and is refused before its counts are checked.
+  (let [result (refused-before-write :run-invalid #(dissoc % :wholeCounts))]
+    (is (= [:aBefore :cBefore] (mapv :field (get-in result [:verdict :errors])))))
+  (let [result (refused-before-write :counts-invalid
+                                     #(assoc % :wholeCounts {:aBefore nil :cBefore nil}))]
+    (is (= :valid (get-in result [:verdict :run])))
     (is (= :invalid (get-in result [:verdict :counts :QCountsValid]))))
   (let [result (refused-before-write :finish-refused
                                      (constantly {:status :refused :reason :run-incomplete}))]
