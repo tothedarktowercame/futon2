@@ -357,6 +357,13 @@
      :E {:policies (mapv vector indices) :weights habit}
      :beta-prior temperature :delta-beta 0 :record-options {:fuel fuel :n 256}}))
 
+(defn intended-settings
+  "QTrialRecord.QSame for the SelectionCascadeTrial.trial requested by rows
+   and inputs. Use the same normalized model as the run."
+  [rows inputs]
+  {:pre [(vector? rows) (map? inputs)]}
+  (engine/intended-settings (engine/begin (trial-model rows inputs))))
+
 (defn- mass-inputs
   "SelectionCascadeTrial.taskMass. Free energy is zero and temperature
    is shared. These exact inputs witness equality without comparing boxes."
@@ -554,6 +561,12 @@
           (let [priority (priority? (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags))]
             (assoc inputs :habit (mapv (partial weight priority) rows)))))
     inputs))
+
+(defn selection-settings
+  "The SelectionDecision.run trial settings for freshly scored rows."
+  [menu inputs rows]
+  {:pre [(map? menu) (map? inputs) (vector? rows)]}
+  (intended-settings rows (trial-inputs menu inputs rows)))
 
 (defn run
   "SelectionDecision.run. A fault at the least row index prevents trial

@@ -127,7 +127,7 @@
 (defn- explain-run
   "SelectionExpandedExplanation.explain on a disposed input. Keep the
    already reached data for failures outside the domain of Valid."
-  [inputs explicit?]
+  [inputs explicit? certify?]
   (let [menu (full-menu inputs)
         budget (:budget inputs)]
     (if (:refusal menu)
@@ -157,19 +157,23 @@
           (record/without-record :stop (:refusal result)
                                  {:menu menu :result result :stop-refusal (:refusal stop)})
 
-          :else {:explanation? true :record (write menu inputs result (:interval stop))})))))
+          :else
+          (let [explanation {:explanation? true :record (write menu inputs result (:interval stop))}]
+            (if (and certify? (:trial result))
+              (assoc explanation :intended-settings (lump/intended-settings result inputs))
+              explanation)))))))
 
 (defn explain
   "SelectionExpandedExplanation.explain with an explicit stop, for
    Example.wrongStop. The trial uses the live habit."
   [inputs]
-  (explain-run inputs true))
+  (explain-run inputs true false))
 
 (defn live-run
   "SelectionExpandedExplanation.explain under SelectionLiveInputs.Live.
    Ignore any supplied stop or habit. The class run checks unit 18 work."
   [inputs]
-  (explain-run inputs false))
+  (explain-run inputs false false))
 
 (defn live?
   "WholeClickUnnamed.weights and SelectionLiveInputs.Live. Check the stop
@@ -204,17 +208,19 @@
     (record/meets? actual expected tolerance)))
 
 (defn- certified?
-  "SelectionLumped.lumpedMass and classMass. Check the engine's own
-   record, then divide each certified class total by its exact size."
-  [actual expected tolerance]
+  "SelectionLumped.lumpedMass and classMass. Certify the intended trial,
+   then divide each certified class total by its exact size."
+  [actual expected tolerance settings]
   (let [{:keys [trial classes certificate]} (:outside-lean-record actual)
         other (:outside-lean-record expected)]
-    (and (= trial (:trial other)) (= certificate (:certificate other))
+    (and (if trial
+           (and (:trial other) (map? trial) (= :valid (:run (engine/check-record trial settings))))
+           (nil? (:trial other)))
+         (= trial (:trial other)) (= certificate (:certificate other))
          (if trial
            (let [totals (get-in trial [:step 0 :engine-action :masses])
                  masses (get-in actual [:comparison :masses])]
              (and (vector? classes) (vector? masses)
-                  (= :valid (:run (engine/check-record trial)))
                   (= (get-in trial [:step 0 :posterior]) (get-in trial [:step 0 :point-action-masses]))
                   (= (count totals) (count classes))
                   (every? true?
@@ -368,7 +374,7 @@
    ties. The engine certifies G per class and class masses. This check
    vouches for the choice, the member shares and every recorded field."
   [inputs actual]
-  (let [fresh (live-run inputs)
+  (let [fresh (explain-run inputs false true)
         expected (:record fresh)
         tolerance (:tolerance precision)]
     (cond
@@ -386,5 +392,5 @@
             failures (cond-> failures
                        (= :failed (:full full-check)) (conj :full)
                        (not (live? inputs actual)) (conj :live)
-                       (not (certified? actual expected tolerance)) (conj :trial))]
+                       (not (certified? actual expected tolerance (:intended-settings fresh))) (conj :trial))]
         (assoc full-check :valid? (empty? failures) :failures failures)))))

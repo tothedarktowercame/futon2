@@ -357,3 +357,11 @@
                                             (assoc policy :steps [:ready-gate [:gate :target 1]])
                                             policy)))]
       (reject :steps))))
+
+(deftest intended-trial-settings
+  (let [original (:record (expanded/live-run first-input))
+        other (:record (expanded/live-run
+                        (assoc first-input :preference [10/23 8/23 1/23 1/23 3/23])))
+        path [:outside-lean-record :trial]]
+    (f/check-intended-trial #(expanded/check first-input %) original
+                            (assoc-in original path (get-in other path)) path :C :trial)))

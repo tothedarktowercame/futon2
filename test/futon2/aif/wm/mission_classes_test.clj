@@ -5,6 +5,7 @@
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-record-test :as record-tests]
             [futon2.aif.wm.mission-menu-test :as fixture]
             [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.mission-survivors-test :as f]))
@@ -417,3 +418,10 @@
     (is (= [{:lo 1/2 :hi 1/2} {:lo 1/2 :hi 1/2}] (mapv :mass (:rows result))))
     (is (= {:lo 108894982145259/140737488355328 :hi 108894982145339/140737488355328}
            (get-in result [:rows 0 :g])))))
+
+(deftest intended-trial-settings
+  (let [original (lump/run three reported 200)
+        other (lump/run three (assoc reported :temperature 2) 200)]
+    (record-tests/check-intended-trial
+     #(lump/check three reported 200 %) original
+     (assoc original :trial (:trial other)) [:trial] :beta0 :certificate)))
