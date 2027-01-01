@@ -18,7 +18,9 @@
    ["src/futon2/aif/wm/mission_inputs.clj" 3]
    "Reads Giraffe's run and the object database and assembles layer 1's input."
    ["src/futon2/aif/wm/pattern_catalogue.clj" 3] "Reads and parses the pattern library."
-   ["src/futon2/aif/wm/pattern_catalogue.clj" 5] "Reads and parses the pattern library."})
+   ["src/futon2/aif/wm/pattern_catalogue.clj" 5] "Reads and parses the pattern library."
+   ;; Edge file named by claude-78 (C73, merged 2027-01-01): whole_click's file readers.
+   ["src/futon2/aif/wm/click_readings.clj" 3] "Reads mission text and inputs from disk for a click."})
 
 (def edge-functions
   "Functions at the edge inside files that also hold checked functions (claude-79, 2027-01-01).
