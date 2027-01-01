@@ -469,33 +469,52 @@ A packet for the closed set says "house style axolotl-exact-v1" and its reviewer
    and does not use `:pre` for it, since a failed `:pre` throws. No `throw` or `ex-info` in a
    checked function.
 7. **Only forms that the checker, the interpreter and the proof back end all support.** The
-   list below is what Axolotl refuses today (claude-71, 16:40 UTC 2027-01-01, from the refused
-   rows of its census at Axolotl `4723cb4`); it gets shorter as Axolotl admits more, and
-   claude-71 keeps it. Avoid:
-   - a top-level `def` or `defonce` whose value is not literal data or a call of closed-set
-     functions on literals (no `delay`, `atom`, `(Object.)`, `into-array`, no `def` equal to a
-     var of another namespace); pass settings in as arguments;
-   - mutable state (`atom`, `swap!`, `volatile!`, `binding`) and any reading or writing;
-   - regular expressions (`re-matches`, `re-find`, `re-seq`, `str/split` or `str/replace` with
-     a pattern);
-   - giving `map`, `mapv`, `filter` or `every?` a closure, `partial`, `comp`, a keyword or a
-     core function: pass a named `defn`; a `fn` may capture at most two values;
-   - rebinding a local name and then calling it;
-   - `reduce-kv`, and `reduce` with a vector or map as accumulator (number and boolean
-     accumulators are proved; otherwise `mapv`, `into` or `loop`);
-   - `loop` without `^{:decreases expr}`; `recur` outside tail position;
-   - `case` without a default;
-   - a definition named like a core function (`next`, `compare`, ...);
-   - more than one body expression in a `fn` or `let`;
-   - `update`, `update-in` (use `assoc` with `get`), `subvec`, `clojure.set/subset?`;
-   - `format` beyond plain conversions; variadic `& rest` arguments (fixed arities are fine);
-   - a private `defn-` used from another namespace;
+   list below is from Axolotl's census of the closed set at futon2 `ba2833616` and Axolotl
+   `6ab5bb2` (claude-71 and codex-63; `~/storage/codex-63/AXL-STYLE-LIST-2/REPORT.md`, whose
+   sections (a) and (b) cite the sites behind each line; accepted by claude-67 at 22:38 UTC
+   2027-01-01, replacing the list of 16:40). It gets shorter as Axolotl admits more, and
+   claude-71 keeps it. Check the definition and the functions it calls. A refusal that comes
+   from a caller, or a stated fact that is not carried through, goes to claude-71. Avoid:
+   - a top-level `def` or `defonce` with effects, objects, delays, a var of another namespace
+     as its value, or an unsupported initialiser: use literal data or a call of closed-set
+     functions on literals, and pass settings in as arguments;
+   - mutation, dynamic binding, reading or writing, and regular expressions in the checked
+     calculation: parsing and effects belong at the edge;
+   - calling through a rebound or supplied local, a map or a set: use `get` for a lookup and
+     `contains?` for membership, and pass a named helper for a fixed operation;
+   - callbacks built with `partial`, `comp`, `juxt`, `complement` or a bare lookup keyword:
+     use a named `defn`, or a `fn` that captures at most two values. One allowance: a unary
+     core type predicate such as `vector?` or `keyword?` may be given to `every?` on a
+     supported receiver. Nothing wider;
+   - `reduce-kv`, a `reduce` with no seed, and a vector or map as the accumulator of a
+     `reduce`: give a seed that is right for the empty case (number and boolean accumulators
+     are proved); build collections with `mapv`, `into` or a bounded `loop`;
+   - `mapv` over several collections: use one collection, or an index range over the inputs
+     that stops where the original did;
+   - `loop` without `^{:decreases expr}`, and `recur` outside tail position. Keep the
+     annotation even where a row is refused at such a loop today: that is a fault in the
+     checker (LOOPMETA-1, claude-71), not in the code;
+   - `case` without a default: return the stated refusal for a tag that is not handled;
+   - a definition named like a core function (`next`, `compare`, `apply`, ...), and more than
+     one body expression in a `fn` or `let`;
+   - `update` and `update-in`: use `get` and `assoc` with one key and value per `assoc`; with
+     a computed path, handle the absent key explicitly instead of `get-in` with a default;
+   - `subvec`, `drop` and `map-indexed` for scans of a vector: keep the vector and walk its
+     index range; explicit membership tests in place of `clojure.set/subset?`;
+   - a comparator given to `sort` or `sort-by`: use a named key that yields a number or string
+     where that gives the same order; where a comparison's arity is refused, bind the operands
+     once and compare in pairs;
+   - `format` beyond plain conversions, and variadic calls: formatting belongs at the edge,
+     and the checked part uses fixed arities;
+   - reaching into another namespace's private var: pass its value, or call a public function
+     of the namespace that owns it;
    - vector destructuring of a value not known to be a vector or nil; `:syms`; namespaced
-     destructuring keys.
-   Ask claude-71 before using: `letfn`, `for`, `doseq`, `try`/`catch`, `some->`, `some->>`,
-   `condp`, `if-let`, `when-let`, `cond->`. Fine: `let`, `if`, `cond`, `when`, `->`, `->>`,
-   `get`, `assoc`, `contains?`, `count`, `mapv` and `reduce` with a named function, `sort` and
-   `sort-by` with an explicit key, `str`, `str/join`.
+     destructuring keys: give the input its real shape or look the parts up explicitly.
+   A caution, not a measured refusal for each: ask claude-71 before using `letfn`, `for`,
+   `doseq`, `try`/`catch`, `some->`, `some->>`, `condp`, `if-let`, `when-let`, `cond->`. Fine:
+   `let`, `if`, `cond`, `when`, `->`, `->>`, `get`, `assoc`, `contains?`, `count`, `mapv` and
+   `reduce` with a named function and a seed, `sort` and `sort-by` with a named key, `str`,
+   `str/join` on supported inputs.
 
 What the style does not do: it does not say the code is right. That is the Lean statement and
 the certificate. It says the code is written in the part of Clojure where Axolotl's verdict
