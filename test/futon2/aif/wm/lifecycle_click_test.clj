@@ -1502,7 +1502,7 @@
     (is (= (split/mentioned old-entry) (split/mentioned (update old-entry 1 dissoc :text-hash))))))
 
 (deftest reanchor-fields
-  ;; reanchorSame, reanchorTyped, reanchorChanged and reanchorFields.
+  ;; reanchorMoved, reanchorHash, reanchorSame, reanchorTyped, reanchorChanged and reanchorFields.
   (let [row (-> (get-in fresh [:mission :rows 0])
                 (assoc :scope :set-aside :needs ["A1"] :belief 1/10)
                 (assoc-in [:hole :place :span] [3 9])
@@ -1510,11 +1510,16 @@
         new-place {:reading (:text revised-input) :span [0 0]}
         same-hash (assoc revised-input :text {:source {:path "b" :sha256 "hash"}
                                              :content-sha256 "hash" :receipt "other"})]
-    (is (= row (click/reanchor same-hash row)))
+    (is (= (assoc-in row [:hole :place :reading] (:text same-hash))
+           (click/reanchor same-hash row)))
+    (is (= row (click/reanchor (assoc-in same-hash [:text :source :path] "a") row)))
     (is (= (assoc-in row [:hole :place] new-place) (click/reanchor revised-input row)))
+    (let [changed (assoc-in revised-input [:text :source :path] "b")]
+      (is (= (assoc-in row [:hole :place] {:reading (:text changed) :span [0 0]})
+             (click/reanchor changed row))))
     (doseq [kind [:typed :filled]]
       (let [kept (assoc-in row [:hole :typing] {:kind kind :statement "old"})]
-        (is (= kept (click/reanchor revised-input kept)))))
+        (is (= kept (click/reanchor revised-input kept) (click/reanchor same-hash kept)))))
     ;; V-LEAN-104 §3. Matching hashes allow recording, but Cited checks
     ;; the whole reading when the caller uses a different receipt.
     (let [receipt (assoc-in (first fixture/fixtures) [:text :receipt] "new receipt")
@@ -1527,6 +1532,29 @@
       (is (= [] (click/fits-in-hand view fitted (get-in saved [:mission :rows 0]))))
       (is (= :no-fit-in-hand
              (get-in (click/apply view fitted typing (assoc accept 1 other)) [:trail 1 2]))))))
+
+(deftest moved-positive-fit-limit-p-l1-32
+  ;; V-LEAN-110. The hash still answers the question. The old reading
+  ;; fails eligibility, while the new reading fails the saved note match.
+  (let [moved (-> (first fixture/fixtures)
+                  (assoc-in [:text :source :path] "elsewhere")
+                  (assoc-in [:text :receipt] "new"))
+        saved (:saved (click/resume moved nil fitted))
+        row (get-in saved [:mission :rows 0])
+        new-p (assoc p :reading (:text moved))]
+    (is (= (:trail fitted) (:trail saved)))
+    (is (= ["name-v1"] (click/answered "initial" "hash" saved)))
+    (is (= [] (click/refused "initial" "hash" saved)))
+    (is (= [] (click/fits-in-hand view saved row)))
+    (is (= [fitting :stop] (click/actions view saved)))
+    (is (click/held-fit? view saved "initial" p "proposal"))
+    (is (nil? (click/eligible-row view saved p "proposal")))
+    (is (= row (click/eligible-row view saved new-p "proposal")))
+    (is (not (click/held-fit? view saved "initial" new-p "proposal")))
+    (doseq [pattern [p new-p]]
+      (is (not (click/askable? view saved "initial" pattern)))
+      (is (= :no-fit-in-hand
+             (get-in (click/apply view saved typing (assoc accept 1 pattern)) [:trail 1 2]))))))
 
 (deftest refresh-fields
   ;; refreshSame and refreshIdem. Use two different hashes so that

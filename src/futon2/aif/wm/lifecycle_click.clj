@@ -71,17 +71,22 @@
   (fresh-for input #{fact}))
 
 (defn reanchor
-  "LifecycleClick.reanchor. Only an untyped row on a different content
-   hash takes the fresh place. A new receipt alone leaves it intact."
+  "LifecycleClick.reanchor. New bytes reset an untyped row's place.
+   A move alone replaces its reading and keeps the span. Typed and
+   filled rows retain their place, as does a receipt change alone."
   [input row]
-  (if (and (= :untyped (get-in row [:hole :typing :kind]))
-           (not= (get-in row [:hole :place :reading :content-sha256])
-                 (get-in input [:text :content-sha256])))
-    (assoc-in row [:hole :place] (get-in (start/row input) [:hole :place]))
-    row))
+  (let [reading (get-in row [:hole :place :reading])
+        incoming (:text input)]
+    (cond
+      (not= :untyped (get-in row [:hole :typing :kind])) row
+      (not= (:content-sha256 reading) (:content-sha256 incoming))
+      (assoc-in row [:hole :place] (get-in (start/row input) [:hole :place]))
+      (not= (get-in reading [:source :path]) (get-in incoming [:source :path]))
+      (assoc-in row [:hole :place :reading] incoming)
+      :else row)))
 
 (defn refresh
-  "LifecycleClick.refresh at efbc5a7748. Compare each row with the
+  "LifecycleClick.refresh at 76b03d7271. Compare each row with the
    incoming reading. Keep the goals and the whole trail. A re-anchored
    row reads only judgments on its current text."
   [input saved]
