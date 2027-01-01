@@ -178,7 +178,7 @@
 (defn- novelty-from-rollouts [rows state-rollouts]
   {:pre [(vector? state-rollouts) (or (empty? state-rollouts) (vector? rows))]
    :post [(number? %) (exact-rational? %)]}
-  (reduce (fn [total law] (+ total (belief/weighted-sum law rows))) 0 state-rollouts))
+  (reduce (fn [total law] (+' total (belief/weighted-sum law rows))) 0 state-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qnovelty"} qnovelty
   "Exact Q novelty over future Fin(H-step) positions."
@@ -338,18 +338,39 @@
               {:state-rollouts states :outcome-rollouts (policy-outcomes model states)})))
         (range (count (:policy step-input)))))
 
-(defn- policy-requirements [model step-input logs terms beta rollouts novelty-fn]
+(defn- has-belief? [belief]
+  {:pre [(or (nil? belief) (vector? belief))]}
+  (some? belief))
+
+(defn- needs-rollout-rows? [model step-input]
+  {:pre [(map? model) (integer? (:horizon model)) (map? step-input)
+         (integer? (:step step-input)) (vector? (:belief step-input))]}
+  (and (< (:step step-input) (:horizon model))
+       (boolean (some has-belief? (:belief step-input)))))
+
+(defn- requirements-from [step-input logs terms beta rollouts ambiguity-rows slack-rows
+                          novelty-rows p requirements]
+  {:pre [(map? step-input) (map? logs) (vector? terms)
+         (exact-rational? beta) (pos? beta) (vector? rollouts)
+         (or (nil? novelty-rows) (and (vector? novelty-rows)
+                                      (vector? ambiguity-rows) (vector? slack-rows)))
+         (integer? p) (<= 0 p (count rollouts)) (vector? requirements)]
+   :decreases (-' (count rollouts) p)}
+  (if (= p (count rollouts))
+    requirements
+    (let [required (policy-required-deltas step-input logs terms beta p ambiguity-rows
+                                           slack-rows novelty-rows (get rollouts p))]
+      (recur step-input logs terms beta rollouts ambiguity-rows slack-rows
+             novelty-rows (inc' p) (conj requirements required)))))
+
+(defn- policy-requirements [model step-input logs terms beta rollouts novelty-rows]
   {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
-         (exact-rational? beta) (pos? beta) (vector? rollouts) (ifn? novelty-fn)]}
-  (let [indices (range (count (:policy step-input)))
-        needs-rows? (and (some #(some? (get (:belief step-input) %)) indices)
-                         (< (:step step-input) (:horizon model)))
-        ambiguity-rows (when (and needs-rows? (map? logs)) (ambiguity-row-values model logs))
-        slack-rows (when needs-rows? (ambiguity-slack-rows model))
-        novelty-rows (when needs-rows? (novelty-fn model (:W step-input)))]
-    (mapv #(policy-required-deltas step-input logs terms beta % ambiguity-rows slack-rows
-                                    novelty-rows (get rollouts %))
-          indices)))
+         (exact-rational? beta) (pos? beta) (vector? rollouts)
+         (or (nil? novelty-rows) (vector? novelty-rows))]}
+  (requirements-from step-input logs terms beta rollouts
+                     (when novelty-rows (ambiguity-row-values model logs))
+                     (when novelty-rows (ambiguity-slack-rows model))
+                     novelty-rows 0 []))
 
 (defn- required-logs
   "QRolloutValid quantifies over the model and the current beliefs. Enumerate
@@ -445,8 +466,10 @@
                   errors (log-errors logs (required-logs model step-input rollouts))]
               (if (some :reason errors)
                 {:valid false :errors errors}
-                {:requirements (policy-requirements model step-input logs terms beta rollouts
-                                                    belief/compute-novelty-rows)
+                {:requirements (policy-requirements
+                                model step-input logs terms beta rollouts
+                                (when (needs-rollout-rows? model step-input)
+                                  (belief/compute-novelty-rows model (:W step-input))))
                  :errors errors}))))))))
 
 (defn- check-at [{:keys [requirements errors] :as check} delta novelty-delta]
@@ -485,8 +508,10 @@
    :post [(map? %)]}
   (belief/with-rollouts model false
     (fn []
-      (let [requirements (policy-requirements model step-input logs terms beta
-                                              (record-rollouts model step-input) belief/novelty-rows)
+      (let [rollouts (record-rollouts model step-input)
+            rows (when (needs-rollout-rows? model step-input)
+                   (belief/novelty-rows model (:W step-input)))
+            requirements (policy-requirements model step-input logs terms beta rollouts rows)
             delta (reduce (fn [largest requirement]
                             (max largest (:risk requirement)
                                  (:ambiguity requirement) (:novelty requirement)))

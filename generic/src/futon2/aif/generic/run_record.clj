@@ -515,7 +515,7 @@
               (when-not (and (= states (count a) (count d))
                              (= outcomes (count c))
                              (= (count (:policy first-step)) (count e))
-                             (every? #(= outcomes (count %)) a))
+                             (rows? outcomes a))
                 [{:part :counts-shape}])
               (if (every? (fn [row] (every? pos? row)) a) [] [{:part :a_pos}])
               (if (every? pos? c) [] [{:part :c_pos}])
@@ -555,6 +555,10 @@
 (defn- vector-residual [actual expected]
   (reduce max 0 (mapv (fn [left right] (abs (- left right))) actual expected)))
 
+(defn- row-width [row]
+  {:pre [(sequential? row)]}
+  (count row))
+
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QLearn"} check-learn
   "Check every QLearn conjunct at zero. qvecAt and
   qsmoothedAt are evaluated at every Fin (H+1) index and are zero when the
@@ -581,7 +585,7 @@
             omega-values [(:omegaA record) (:omegaC record)
                           (:omegaD record) (:omegaE record)]
             errors (cond-> []
-                     (not= (mapv count (:aAfter whole)) (mapv count (:aAfter expected)))
+                     (not= (mapv row-width (:aAfter whole)) (mapv row-width (:aAfter expected)))
                      (conj {:part :a_after})
                      (not= (count (:cAfter whole)) (count (:cAfter expected)))
                      (conj {:part :c_after})
@@ -713,6 +717,18 @@
             {:part :soft-likelihood-mismatch :t t}))))
     (:step record))))
 
+(defn- estimate-error? [error]
+  {:pre [(map? error)]}
+  (= :estimate (:part error)))
+
+(defn- mass-error? [error]
+  {:pre [(map? error)]}
+  (= :action-masses (:part error)))
+
+(defn- stop-handoff-error? [error]
+  {:pre [(map? error)]}
+  (and (not= :handed_down (:part error)) (not= :handed_down_iff (:part error))))
+
 (defn- step-errors [record]
   (let [delta (:delta record)
         stop (:stop record)]
@@ -762,11 +778,11 @@
                     ;; QAction is not required at the stop, so only its :estimate
                     ;; part is taken.
                     (mapv (fn [_] {:part :atStop/estimate})
-                          (filterv (fn [e] (= :estimate (:part e))) action-errors))
-                    (filterv #(= :action-masses (:part %)) action-errors)
+                          (filterv estimate-error? action-errors))
+                    (filterv mass-error? action-errors)
                     ;; QAtStop omits the downwards handoff. The stored prediction
                     ;; still belongs to the current step, even at an early stop.
-                    (remove #(#{:handed_down :handed_down_iff} (:part %)) handed-errors)
+                    (filterv stop-handoff-error? handed-errors)
                     (when (some? (:action step)) [{:part :atStop/action}])
                     (when (some? (:handedDown step)) [{:part :atStop/handedDown}]))
             (concat common action-errors handed-errors))))
