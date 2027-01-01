@@ -79,6 +79,8 @@ def node_harness(variable_ids):
     return """
 const assert = require('node:assert/strict');
 const registry = {};
+const scrolls = [];
+let cloneCount = 0;
 function mkEl(id) {
   const classSet = new Set();
   const el = {id, hidden: false, innerHTML: '', textContent: '', dataset: {},
@@ -88,15 +90,26 @@ function mkEl(id) {
     matches() { return true; },
     setAttribute(k, v) { this.attrs[k] = v; },
     getAttribute(k) { return this.attrs[k]; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    append(...nodes) { (this.children = this.children || []).push(...nodes); },
+    replaceChildren() { this.children = []; },
     classList: {add: c => classSet.add(c), remove: c => classSet.delete(c),
       toggle: (c, on) => { if (on) classSet.add(c); else classSet.delete(c); },
       contains: c => classSet.has(c)},
     closest() { return null; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
-    scrollIntoView() {}};
+    scrollIntoView() { scrolls.push(this.id); }};
   registry[id] = el;
   return el;
+}
+// A shallow stand-in for a deep DOM clone: copies text and traces its source.
+function mkClone(source) {
+  const clone = mkEl('clone-' + (cloneCount++));
+  clone.textContent = source.textContent;
+  clone.innerHTML = source.innerHTML;
+  clone.cloneSource = source.id;
+  return clone;
 }
 const buttons = ['variables-tab', 'grid-tab', 'ant-tab'].map(id => {
   const b = mkEl(id);
@@ -118,11 +131,32 @@ for (const id of IDS) {
   mkEl('turn-a0-' + id); mkEl('turn-grid-' + id);
   mkEl('row-' + id); mkEl('grow-' + id);
 }
-const a0details = mkEl('a0-details');
-const cardRowG = mkEl('card-row-G');
-cardRowG.querySelector = sel => sel.includes('details') ? a0details : null;
-const cardG = mkEl('G');
-cardG.closest = sel => sel === '.card' ? cardG : cardRowG;
+const headsUp = mkEl('heads-up');
+headsUp.hidden = true;
+// Cards for the two variables the heads-up tests click. Each card sits in a row
+// with an A0 details cell holding a this-turn line, like the real table.
+function mkCard(id, text) {
+  const row = registry['row-' + id] || mkEl('row-' + id);
+  const details = mkEl('a0-details-' + id);
+  const card = mkEl(id);
+  card.textContent = text;
+  card.closest = sel => sel === '.card' ? card : row;
+  row.querySelector = sel => sel.includes('details') ? details : null;
+  card.cloneNode = () => mkClone(card);
+  const turn = mkEl('a0-turn-' + id);
+  details.querySelector = sel => sel === '.turn' ? turn : null;
+  details.cloneNode = () => {
+    const clone = mkClone(details);
+    const turnClone = mkClone(turn);
+    clone.querySelector = sel => sel === '.turn' ? turnClone : null;
+    return clone;
+  };
+  mkEl('turn-hud-' + id);
+  return {card, row, details, turn};
+}
+const {card: cardG, row: cardRowG, details: a0details} =
+  mkCard('G', 'G Cost Compare <two> scores.');
+mkCard('β', 'β Precision Precision weight.');
 const filters = mkEl('filters');
 const antLink = mkEl('ant-link');
 const nodes = {'.tabs': tabs, '.filters': filters, '.ant-link': antLink};
@@ -308,13 +342,14 @@ assert.equal(registry['turn-heading'].textContent, 'Alice, round 8');
         ids = [var["id"] for var in data["variables"]]
         setup = node_harness(ids) + "const TURNS = " + json.dumps(FIXTURE_TURNS, ensure_ascii=False) + ";\n"
         run_node(setup, script, self.turn_checks())
-        # Clicking a variable in the board cancels navigation and opens the card.
+        # Clicking a variable in the board cancels navigation and opens the heads-up.
         run_node(setup, script, """
 let prevented = false;
 mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() { prevented = true; }});
 assert.ok(prevented);
-assert.ok(a0details.open);
+assert.equal(registry['heads-up'].hidden, false);
 assert.equal(registry['variables-panel'].hidden, false);
+assert.ok(!scrolls.some(id => id.startsWith('row-')), scrolls);
 """)
 
     def test_ant_turn_live_feed_row(self):
@@ -339,6 +374,104 @@ const top = [...v['Q(s)']].sort((x, y) => y.value - x.value)[0];
 assert.ok(registry['turn-a0-Q(s)'].innerHTML.startsWith('Q(s): ' + top.name + ' '));
 assert.ok(registry['turn-a0-G'].innerHTML.includes('<b>' + v.u + ' '));
 """)
+
+    def heads_up_checks(self):
+        return """
+let prevented = false;
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() { prevented = true; }});
+assert.ok(prevented);
+const hud = registry['heads-up'];
+assert.equal(hud.hidden, false);
+// The aside holds the nav, the cloned card and the cloned A0 cell.
+assert.equal(hud.children.length, 3);
+const [nav, cardClone, a0Clone] = hud.children;
+assert.ok(cardClone.textContent.includes('Cost'));
+assert.ok(cardClone.textContent.includes('Compare'));
+assert.equal(cardClone.cloneSource, 'G');
+// The cloned A0 cell carries the this-turn line under the heads-up id.
+assert.equal(a0Clone.querySelector('.turn').id, 'turn-hud-G');
+// The table was not hidden, moved or scrolled; the board shows beside the aside.
+assert.equal(registry['variables-panel'].hidden, false);
+assert.equal(registry['row-G'].hidden, false);
+assert.ok(!scrolls.some(id => id.startsWith('row-')), 'scrolled a table row: ' + scrolls);
+assert.ok(!scrolls.includes('G'), 'scrolled the table card: ' + scrolls);
+assert.deepEqual(scrolls, ['heads-up']);
+assert.ok(registry['wm-variables'].classList.contains('split'));
+assert.equal(registry['ant-panel'].hidden, false);
+// A second variable replaces the aside's card.
+scrolls.length = 0;
+mountDiv.fire('ants:variable', {detail: {key: 'β'}, preventDefault() {}});
+assert.equal(hud.children.length, 3);
+assert.ok(hud.children[1].textContent.includes('Precision'));
+assert.equal(hud.children[2].querySelector('.turn').id, 'turn-hud-β');
+assert.deepEqual(scrolls, ['heads-up']);
+// An ant turn updates the aside's this-turn line through the heads-up id.
+mountDiv.fire('ants:turn', {detail: LIVE});
+assert.ok(registry['turn-hud-β'].innerHTML.startsWith('β: β '),
+          registry['turn-hud-β'].innerHTML);
+// "Back to the ant" closes the aside and scrolls back to the board.
+scrolls.length = 0;
+hud.children[0].children[0].fire('click', {});
+assert.equal(hud.hidden, true);
+assert.ok(!registry['wm-variables'].classList.contains('split'));
+assert.deepEqual(scrolls, ['mount']);
+// "Full table" selects the Variables tab and scrolls the real card.
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() {}});
+scrolls.length = 0;
+registry['heads-up'].children[0].children[1].fire('click', {});
+assert.equal(registry['variables-tab'].getAttribute('aria-selected'), 'true');
+assert.equal(registry['variables-panel'].hidden, false);
+assert.ok(scrolls.includes('G'), scrolls);
+assert.equal(registry['heads-up'].hidden, true);
+"""
+
+    def test_heads_up_from_board(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        ids = [var["id"] for var in data["variables"]]
+        setup = (node_harness(ids)
+                 + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n")
+        run_node(setup, script, self.heads_up_checks())
+
+    def test_heads_up_bad_scrolling_fails(self):
+        # A copy whose handler still scrolls the table row must fail the checks.
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        bad = script.replace("headsUp.scrollIntoView()",
+                             "registry['row-G'].scrollIntoView()")
+        self.assertNotEqual(bad, script)
+        ids = [var["id"] for var in data["variables"]]
+        setup = (node_harness(ids)
+                 + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            run_node(setup, bad, self.heads_up_checks())
+
+    def test_grid_key(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        panel = root.find(".//div[@id='grid-panel']")
+        children = list(panel)
+        # The key sits directly above the grid table.
+        self.assertEqual(children[0].tag, "p")
+        self.assertEqual(children[0].get("class"), "grid-key")
+        self.assertEqual(children[1].get("class"), "grid-wrap")
+        key = children[0]
+        text = "".join(key.itertext())
+        self.assertIn("◆", text)
+        self.assertIn("cite a source", text)
+        self.assertIn("○", text)
+        self.assertIn("cite none", text)
+        chips = [s for s in key.findall("span")
+                 if s.get("class", "").startswith("chip")]
+        self.assertEqual(len(chips), len(page.STATUS))
+        # Every ◆/○ mark in the grid explains itself in a title.
+        marks = [s for s in panel.findall(".//table[@class='grid']//span")
+                 if "mark" in s.get("class", "")]
+        self.assertTrue(marks)
+        for mark in marks:
+            self.assertTrue(mark.get("title"), ET.tostring(mark))
 
     def test_ant_turn_bad_routing_fails(self):
         # Route G.risk into the G row in a copy of the script: the checks must fail.

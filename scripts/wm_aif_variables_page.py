@@ -53,6 +53,11 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .tabs button {border-radius:.45rem .45rem 0 0;padding:.65rem 1rem}
 #wm-variables .tabs [aria-selected=true] {color:white;background:#114f61;border-color:#114f61}
 #wm-variables .ants-mount {margin-top:.6rem}
+#wm-variables .heads-up {margin-top:.6rem;padding:.7rem 1rem;border:1px solid var(--line);
+  border-radius:.6rem;background:white}
+#wm-variables .heads-up .heads-up-nav {display:flex;flex-wrap:wrap;gap:.5rem;
+  justify-content:space-between;margin-bottom:.4rem}
+#wm-variables .heads-up .turn {margin-top:.4rem}
 #wm-variables .turn {display:block;font-size:.8rem;color:#0c5a3c;font-weight:600}
 #wm-variables tr.has-turn > th:first-child {box-shadow:inset 4px 0 0 #1d8f5f}
 #wm-variables .grid td.turn {font-size:.72rem;white-space:normal;color:#0c5a3c;text-align:left}
@@ -65,7 +70,11 @@ CSS = """<style id="wm-variables-style">
   #wm-variables.split > .ant-link {grid-area:link}
   #wm-variables.split > #ant-panel {grid-area:ant;position:sticky;top:.5rem;align-self:start;
     max-height:calc(100dvh - 1rem);overflow-y:auto}
-  #wm-variables.split > #variables-panel {grid-area:main}
+  #wm-variables.split > .heads-up {grid-area:main;position:sticky;top:.5rem;align-self:start;
+    max-height:calc(100dvh - 1rem);overflow-y:auto;margin-top:0}
+  /* In heads-up mode the aside is the right column; the full table stays in the
+     DOM untouched but off-stage until "Full table" brings it back. */
+  #wm-variables.split > #variables-panel {display:none}
   /* The board's own breakpoints read the viewport, not this 34rem column: stack it here. */
   #wm-variables.split .ants-board .field,
   #wm-variables.split .ants-board .var-grid {grid-template-columns:minmax(0,1fr)}
@@ -83,6 +92,7 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .legend {padding:.65rem 1rem;border:1px solid var(--line);background:var(--paper)}
 #wm-variables .legend ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
   padding:0;gap:.5rem 1rem;list-style:none}
+#wm-variables .grid-key {margin:.4rem 0 .6rem;font-size:.88rem;color:#33454f}
 #wm-variables .filters {margin:1rem 0}
 #wm-variables button {font:inherit; font-size:.92rem;font-weight:600; color:var(--link);background:white;
   border:1px solid #7595a2; border-radius:.4em;padding:.48em .74em;cursor:pointer}
@@ -164,7 +174,7 @@ CSS = """<style id="wm-variables-style">
   #wm-variables .legend {padding:.6rem}
 }
 @media print {
-  #wm-variables .tabs,#wm-variables #ant-panel {display:none!important}
+  #wm-variables .tabs,#wm-variables #ant-panel,#wm-variables .heads-up {display:none!important}
   #wm-variables .turn,#wm-variables .turn-heading,#wm-variables .ants-mount {display:none!important}
   #wm-variables #variables-panel,#wm-variables #grid-panel {display:block!important}
   #wm-variables {width:100%;max-width:none;color:black;font-size:10pt}
@@ -214,7 +224,8 @@ TABS = """<div class="tabs" role="tablist" aria-label="Variable views" hidden="h
 <p>Open <a href="ants/board">the live six-ant board</a> in a new page, or follow <a href="ants/">Alice, one ant step by step</a>.</p>
 <p>The server runs the engine and checks each move before it is shown.</p>
 <div class="ants-mount"></div>
-</div>"""
+</div>
+<aside class="heads-up" id="heads-up" aria-label="Heads-up variable card" hidden="hidden"></aside>"""
 
 SCRIPT = """<script>
 (() => {
@@ -228,6 +239,64 @@ SCRIPT = """<script>
     button => [button.getAttribute('aria-controls'),
                document.getElementById(button.getAttribute('aria-controls'))]));
   const mountDiv = panels['ant-panel'].querySelector('.ants-mount');
+  const headsUp = document.getElementById('heads-up');
+  function currentTab() {
+    return buttons.find(b => b.getAttribute('aria-selected') === 'true');
+  }
+  // The heads-up aside shows one variable's card next to the board without
+  // disturbing the Variables table. closeHeadsUp restores whatever panel the
+  // selected tab implies.
+  function closeHeadsUp(scrollBack) {
+    if (headsUp.hidden) return;
+    headsUp.hidden = true;
+    headsUp.replaceChildren();
+    section.classList.remove('split');
+    panels['ant-panel'].hidden = currentTab() !== buttons[2];
+    if (scrollBack) mountDiv.scrollIntoView();
+  }
+  // Clones carry no ids, except the this-turn line, which applyTurn keeps live
+  // under a heads-up id.
+  function stripIds(node, keep) {
+    if (node !== keep) if (node.removeAttribute) node.removeAttribute('id');
+    for (const child of node.querySelectorAll('[id]'))
+      if (child !== keep) child.removeAttribute('id');
+  }
+  function showHeadsUp(key) {
+    const card = document.getElementById(key)?.closest('.card');
+    if (!card || !panels['variables-panel'].contains(card)) return;
+    const a0 = card.closest('tr').querySelector('[data-context="a0"] details');
+    headsUp.replaceChildren();
+    const nav = document.createElement('p');
+    nav.className = 'heads-up-nav';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'heads-up-back';
+    back.textContent = '← Back to the ant';
+    back.addEventListener('click', () => closeHeadsUp(true));
+    const full = document.createElement('button');
+    full.type = 'button';
+    full.className = 'heads-up-full';
+    full.textContent = 'Full table';
+    full.addEventListener('click', () => showCard(key));
+    nav.append(back, full);
+    headsUp.append(nav);
+    const cardClone = card.cloneNode(true);
+    stripIds(cardClone, null);
+    headsUp.append(cardClone);
+    if (a0) {
+      const a0Clone = a0.cloneNode(true);
+      a0Clone.open = true;
+      const turn = a0Clone.querySelector('.turn');
+      if (turn) turn.id = 'turn-hud-' + key;
+      stripIds(a0Clone, turn);
+      headsUp.append(a0Clone);
+    }
+    headsUp.hidden = false;
+    section.classList.add('split');
+    panels['ant-panel'].hidden = false;
+    if (location.hash !== '#' + key) history.pushState(null, '', '#' + key);
+    if (!window.matchMedia('(min-width: 74rem)').matches) headsUp.scrollIntoView();
+  }
   function loadBoard() {
     if (mountDiv.dataset.loading) return;
     mountDiv.dataset.loading = '1';
@@ -258,8 +327,7 @@ SCRIPT = """<script>
       button.tabIndex = on ? 0 : -1;
       panels[button.getAttribute('aria-controls')].hidden = !on;
     }
-    if (tab.id !== 'variables-tab') section.classList.remove('split');
-    else if (section.classList.contains('split')) panels['ant-panel'].hidden = false;
+    if (tab.id !== 'variables-tab') closeHeadsUp(false);
     if (tab.id === 'ant-tab') loadBoard();
   }
   tabs.addEventListener('click', event => {
@@ -286,22 +354,19 @@ SCRIPT = """<script>
     const button = event.target.closest('button');
     if (button) filter(button.dataset.show);
   });
-  function showCard(key, fromAnt) {
+  // The full-table route: switch to the Variables tab and scroll the table itself.
+  function showCard(key) {
     const card = document.getElementById(key)?.closest('.card');
     if (!card || !panels['variables-panel'].contains(card)) return;
-    if (fromAnt)
-      if (window.matchMedia('(min-width: 74rem)').matches)
-        section.classList.add('split');
+    closeHeadsUp(false);
     select(variablesTab);
-    if (fromAnt || card.closest('tr').hidden) filter('all');
-    if (fromAnt) {
-      card.closest('tr').querySelector('[data-context="a0"] details').open = true;
-      if (location.hash !== '#' + key) history.pushState(null, '', '#' + key);
-    }
+    if (card.closest('tr').hidden) filter('all');
+    card.closest('tr').querySelector('[data-context="a0"] details').open = true;
+    if (location.hash !== '#' + key) history.pushState(null, '', '#' + key);
     card.scrollIntoView();
   }
   function followHash() {
-    if (location.hash) showCard(decodeURIComponent(location.hash.slice(1)), false);
+    if (location.hash) showCard(decodeURIComponent(location.hash.slice(1)));
   }
   function fmt(n) {
     if (typeof n !== 'number') return String(n);
@@ -383,7 +448,8 @@ SCRIPT = """<script>
             bold ? LT + 'b' + GT + esc(text) + LT + '/b' + GT : esc(text)).join('')
         : '';
       for (const el of [document.getElementById('turn-a0-' + id),
-                        document.getElementById('turn-grid-' + id)]) {
+                        document.getElementById('turn-grid-' + id),
+                        document.getElementById('turn-hud-' + id)]) {
         if (!el) continue;
         el.innerHTML = html;
         el.hidden = !html;
@@ -398,12 +464,12 @@ SCRIPT = """<script>
   mountDiv.addEventListener('ants:variable', event => {
     if (typeof event.detail?.key !== 'string') return;
     event.preventDefault();
-    showCard(event.detail.key, true);
+    showHeadsUp(event.detail.key);
   });
   mountDiv.addEventListener('ants:turn', event => applyTurn(event.detail || {}));
   panels['grid-panel'].addEventListener('click', event => {
     const link = event.target.closest('a[href^="#"]');
-    if (link) showCard(decodeURIComponent(link.getAttribute('href').slice(1)), false);
+    if (link) showCard(decodeURIComponent(link.getAttribute('href').slice(1)));
   });
   window.addEventListener('hashchange', followHash);
   tabs.hidden = false;
@@ -530,11 +596,17 @@ def var_status(var, key):
     return (var[key] if key in ("a0", "a1") else var["layers"][key])["status"]
 
 
+GOLD_TITLE = "Lean declarations for this variable that cite a source"
+PLAIN_TITLE = "Lean declarations for this variable that cite none"
+
+
 def lean_marks(entries):
     cited = sum(bool(entry.get("cites")) for entry in entries)
-    marks = f'<span class="mark gold">◆ {cited}</span> ' if cited else ""
+    marks = (f'<span class="mark gold" title="{cited} {GOLD_TITLE}">◆ {cited}</span> '
+             if cited else "")
     if cited != len(entries):
-        marks += f'<span class="mark plain">○ {len(entries) - cited}</span>'
+        marks += (f'<span class="mark plain" '
+                  f'title="{len(entries) - cited} {PLAIN_TITLE}">○ {len(entries) - cited}</span>')
     return marks
 
 
@@ -559,13 +631,19 @@ def grid_table(variables, base=""):
     totals_gold = sum(bool(e.get("cites")) for v in variables for e in v["lean"])
     totals_plain = sum(not e.get("cites") for v in variables for e in v["lean"])
     footer = ['<td></td>',
-              f'<td><span class="mark gold">◆ {totals_gold}</span> '
-              f'<span class="mark plain">○ {totals_plain}</span></td>']
+              f'<td><span class="mark gold" title="{totals_gold} {GOLD_TITLE}">◆ {totals_gold}</span> '
+              f'<span class="mark plain" title="{totals_plain} {PLAIN_TITLE}">○ {totals_plain}</span></td>']
     for key in GRID_CONTEXTS:
         counts = Counter(var_status(var, key) for var in variables)
         text = " · ".join(f'{status} {counts[status]}' for status in STATUS if counts[status])
         footer.append(f'<td class="counts" data-grid-context="{key}">{escape(text)}</td>')
-    return ('<div class="grid-wrap"><table class="grid" aria-label="Feature grid of status by context">'
+    chips = " ".join(chip(status) for status in STATUS)
+    key = (f'<p class="grid-key"><span class="mark gold" title="{GOLD_TITLE}">◆</span> '
+           '<i>n</i>: <i>n</i> Lean declarations for this variable cite a source. '
+           f'<span class="mark plain" title="{PLAIN_TITLE}">○</span> '
+           '<i>m</i>: <i>m</i> declarations cite none. '
+           f'Status colours: {chips}</p>')
+    return (key + '<div class="grid-wrap"><table class="grid" aria-label="Feature grid of status by context">'
             f'<thead>{header}</thead><tbody>' + "\n".join(rows)
             + '</tbody><tfoot><tr><th scope="row">Count</th>' + "".join(footer)
             + '</tr></tfoot></table></div>')
