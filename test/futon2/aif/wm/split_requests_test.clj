@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click-test :as fixture]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.pattern-catalogue :as library]
@@ -17,9 +18,18 @@
 
 (def ^:private proposal (unreviewed example/plan))
 
+(def ^:private catalogue
+  {:patterns [{:id "blueprints/z" :path "a.flexiarg" :hash "hz"}
+              {:id "other/blueprints/a" :path "blueprints/other.flexiarg" :hash "other"}
+              {:id "blueprints/a" :path "z.flexiarg" :hash "ha"}
+              {:id "blueprints-extra/b" :path "extra.flexiarg" :hash "extra"}
+              {:id "blueprints/m" :path "nested/m.flexiarg" :hash "hm"}]
+   :unread []})
+
 (defn- ask [p seat]
   (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
-                                 (get-in p [:parent :hole :place :reading]) p {:patterns []} seat))
+                                 (get-in p [:parent :hole :place :reading])
+                                 (:saved example/initial) p catalogue seat))
 
 (def ^:private request (ask proposal "judge"))
 (def ^:private report
@@ -158,18 +168,10 @@
                    (assoc-in proposal [:parts 1 :statement] "Other")]]
     (is (= :wrong-request (:refusal (requests/reviewed-proposal request changed (job report) :low))))))
 
-(def ^:private catalogue
-  {:patterns [{:id "blueprints/z" :path "a.flexiarg" :hash "hz"}
-              {:id "other/blueprints/a" :path "blueprints/other.flexiarg" :hash "other"}
-              {:id "blueprints/a" :path "z.flexiarg" :hash "ha"}
-              {:id "blueprints-extra/b" :path "extra.flexiarg" :hash "extra"}
-              {:id "blueprints/m" :path "nested/m.flexiarg" :hash "hm"}]
-   :unread []})
+(def ^:private reading-proposal
+  (assoc proposal :blueprints ["blueprints/a" "blueprints/m" "blueprints/z"]))
 
-(def ^:private with-reading
-  (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
-                                 (get-in proposal [:parent :hole :place :reading])
-                                 proposal catalogue "judge"))
+(def ^:private with-reading (ask reading-proposal "judge"))
 
 (def ^:private failures
   [{:pattern "blueprints/z" :words "  The example misses a step.\n  The step needs its own statement. "}
@@ -200,8 +202,10 @@
 
 (deftest blueprint-comments-leave-the-plan-and-approval-alone
   (let [ordinary (review report)
+        plain (:proposal (requests/reviewed-proposal with-reading reading-proposal (job report) :medium))
         reply (job (assoc report :fails failures))
-        result (requests/reviewed-proposal with-reading proposal reply :medium)]
+        result (requests/reviewed-proposal with-reading reading-proposal reply :medium)
+        reviewed (:proposal result)]
     (is (= {:given [] :fails []} (:blueprints ordinary)))
     (is (= {:given [{:id "blueprints/a" :hash "ha"}
                     {:id "blueprints/m" :hash "hm"}
@@ -209,7 +213,14 @@
             :fails failures}
            (:blueprints result)))
     (is (= (:result reply) (get-in result [:exchange :reply])))
-    (is (= (:proposal ordinary) (:proposal result)))
+    (is (= "" (:failures plain)))
+    (is (= (str "blueprints/z:   The example misses a step.\n  The step needs its own statement. \n"
+                "blueprints/a: \nThe parts overlap.  \n")
+           (:failures reviewed)))
+    (is (= plain (assoc reviewed :failures "")))
+    (is (= reading-proposal (unreviewed (assoc reviewed :failures ""))))
+    (is (= (split/eligibility example/initial plain)
+           (split/eligibility example/initial reviewed)))
     (is (split/accepts? example/initial (:proposal result)))
     (is (= 1/4 (split/after (:proposal result))))))
 
@@ -229,7 +240,7 @@
                              {:refusal :unknown-key :key :extra}]
                             [with-reading (assoc report :fails ["bad"]) {:refusal :invalid-failure}]]]
     (let [reply (job answer)
-          result (requests/reviewed-proposal q proposal reply :medium)]
+          result (requests/reviewed-proposal q (:proposal q) reply :medium)]
       (is (= error (dissoc result :exchange :report)))
       (when (= :fails (:key error))
         (is (= answer (:report result))))
@@ -261,7 +272,7 @@
 (def ^:private first-fit (pinned-fit example/plan))
 (def ^:private draft-request (ask-draft first-ledger "initial" first-fit))
 (def ^:private draft-report
-  {:text-sha256 draft-hash :assembly example/assembly
+  {:text-sha256 draft-hash :name "Two facts" :assembly example/assembly
    :parts [{:id "A" :statement "Show true" :delivers [2] :who :seat :needs []}
            {:id "B" :statement "Show false" :delivers [1] :who :seat :needs []}]})
 
@@ -280,7 +291,8 @@
   (let [result (draft draft-request draft-report)
         p (:proposal result)
         expected (-> proposal
-                     (assoc :parent (get-in first-ledger [:saved :mission :rows 0]) :fit first-fit))
+                     (assoc :parent (get-in first-ledger [:saved :mission :rows 0]) :fit first-fit
+                            :name "Two facts" :blueprints ["blueprints/a" "blueprints/m" "blueprints/z"]))
         checks (split/eligibility first-ledger p)
         reviewed (approved-draft p)]
     (is (= "author" (:to draft-request)))
@@ -366,7 +378,8 @@
                   "Names already taken: initial, another."
                   "Read these patterns about splitting before you draft."
                   "blueprints/a — z.flexiarg" "blueprints/m — nested/m.flexiarg" "blueprints/z — a.flexiarg"
-                  "Divide this hole into parts" ":text-sha256" ":no-split"]]
+                  "Divide this hole into parts" ":text-sha256"
+                  ":name a short name for this division, a nonblank string" ":no-split"]]
     (is (= ["a" false true] (:facts q)))
     (is (every? #(str/includes? prompt %) sections))
     (let [positions (map #(str/index-of prompt %) sections)]
@@ -430,6 +443,9 @@
 (deftest bad-drafts-keep-their-exchange
   (doseq [[bad reason] [[(dissoc draft-report :text-sha256) :missing-key]
                         [(assoc draft-report :text-sha256 "other") :text-hash]
+                        [(dissoc draft-report :name) :missing-key]
+                        [(assoc draft-report :name " ") :blank-name]
+                        [(assoc draft-report :name nil) :blank-name]
                         [(dissoc draft-report :assembly) :missing-key]
                         [(assoc draft-report :assembly " ") :blank-assembly]
                         [(dissoc draft-report :parts) :missing-key]
@@ -452,3 +468,89 @@
       (is (= [:missing-key key] ((juxt :refusal :key) result)))))
   (doseq [bad [[] [0] [3] [1 "2"] [1/2] nil '(1)]]
     (is (= :invalid-delivers (:refusal (draft draft-request (assoc-in draft-report [:parts 0 :delivers] bad)))))))
+
+(defn- cite [saved proposal patterns]
+  (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
+                                 (get-in proposal [:parent :hole :place :reading])
+                                 saved proposal patterns "judge"))
+
+(defn- cited-proposal [parent source span]
+  (-> proposal
+      (assoc :parent parent :text (:text fixture/view) :source {true source})
+      (assoc-in [:fit 0 :cite true] span)))
+
+(defn- listed-review [patterns]
+  ;; Refusal.refusalOnList has the list at 0, the fit at 1 and the typing at 2.
+  (let [saved (#'example/refuse-one example/listed-start)
+        row (get-in saved [:mission :rows 0])
+        parent (split/from-list row example/conditions)
+        p (-> (cited-proposal parent [:words 2] {:start-byte 15 :end-byte 21})
+              (assoc :name "two facts" :blueprints (mapv :id patterns))
+              (assoc-in [:parts 0 :share] 3/4)
+              (assoc-in [:parts 1 :share] 2/3))]
+    (cite saved p {:patterns patterns})))
+
+(deftest the-judges-words-are-not-mission-bytes
+  ;; Refusal.proposal, onWords and onMission. Without a leading list the
+  ;; typing is at 1. The listed version has the same words at 2.
+  (let [saved (#'example/refuse-one (assoc example/listed-start :trail []))
+        parent (get-in saved [:mission :rows 0])
+        p (cited-proposal parent [:words 1] {:start-byte 15 :end-byte 21})
+        direct (cite saved p catalogue)
+        listed (listed-review [])]
+    (doseq [q [direct listed]]
+      (let [prompt (or (:prompt q) "")]
+        (is (str/includes? prompt "true — in the judge's words about an earlier statement:\nsecond\n"))
+        (is (< (or (str/index-of prompt "second") 0) (or (str/index-of prompt "Part A") 0)))
+        (is (not (contains? q :saved)))))
+    (is (= {:refusal :citation :fact true}
+           (cite saved (assoc-in p [:source true] [:mission]) catalogue)))
+    (is (= {:refusal :source-text :fact true}
+           (cite saved (assoc-in p [:source true] [:words 0]) catalogue)))))
+
+(deftest each-passage-is-cut-from-its-own-utf8-bytes
+  (let [saved (#'example/refuse-one example/listed-start)
+        parent (get-in saved [:mission :rows 0])
+        tick {:words "éDone." :place [15 22] :ticked true :fact :done}
+        saved (-> saved
+                  (assoc-in [:trail 2 1 :observation :proposal] "éPart.")
+                  (assoc-in [:trail 2 6] "éWord.")
+                  (assoc-in [:trail 0 1 :conditions 0 :words] "éOpen.")
+                  (update-in [:trail 0 1 :conditions] conj tick)
+                  (update :trail conj [:not-done {:row "initial" :text-hash "hash" :reason "éLate."}]))
+        span {:start-byte 2 :end-byte 6}]
+    (doseq [[source label passage] [[[:statement 2] "in an earlier statement of this hole" "Part"]
+                                    [[:words 2] "in the judge's words about an earlier statement" "Word"]
+                                    [[:condition 0 0] "in the list of conditions" "Open"]
+                                    [[:condition 0 2] "in the list of conditions" "Done"]
+                                    [[:reason 3] "in a worker's reason for not doing it" "Late"]]]
+      (let [p (cited-proposal parent source span)
+            q (cite saved p catalogue)]
+        (is (str/includes? (or (:prompt q) "") (str "true — " label ":\n" passage "\n")))
+        (is (= {:refusal :citation :fact true}
+               (cite saved (assoc-in p [:fit 0 :cite true :start-byte] 1) catalogue)))
+        (is (= {:refusal :citation :fact true}
+               (cite saved (assoc-in p [:fit 0 :cite true :end-byte] 80) catalogue)))))
+    (is (str/includes? (:prompt request) "true — in the mission:\nBoth\n"))))
+
+(deftest review-reading-is-the-drafts-own-list
+  (let [p (assoc proposal :blueprints ["blueprints/z" "blueprints/a"])
+        q (ask p "judge")]
+    (is (= ["blueprints/z" "blueprints/a"] (mapv :id (:blueprints q))))
+    (is (not (str/includes? (:prompt q) "blueprints/m")))
+    (is (< (str/index-of (:prompt q) "blueprints/z") (str/index-of (:prompt q) "blueprints/a")))
+    (is (= {:refusal :missing-blueprint :pattern-id "blueprints/gone"}
+           (ask (update p :blueprints conj "blueprints/gone") "judge")))))
+
+(deftest only-citations-get-sources
+  (let [fit (-> first-fit
+                (assoc-in [0 :square :if] #{"x"})
+                (assoc-in [0 :square :because] #{"x" "y"})
+                (assoc-in [0 :cite "x"] {:start-byte 0 :end-byte 1})
+                (assoc-in [0 :cite "y"] {:start-byte 1 :end-byte 4}))
+        q (ask-draft first-ledger "initial" fit)
+        p (:proposal (draft q draft-report))]
+    (is (= {true [:mission] "x" [:mission] "y" [:mission]} (:source p)))
+    (is (= "Two facts" (:name p)))
+    (is (= "" (:failures p)))
+    (is (= (mapv :id (:blueprints q)) (:blueprints p)))))

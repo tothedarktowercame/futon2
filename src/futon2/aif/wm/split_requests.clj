@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.split-requests
-  "Pure draft and review questions for LifecycleSplit at 1a1bc4ca06.
+  "Pure draft and review questions for LifecycleSplit at dd80d94311.
    Lean does not specify how a question reaches a seat. Nothing is sent
    or applied here. LifecycleSplit.Valid and the rise test belong to the
    split checker, which also decides what to do with a negative answer.
@@ -35,7 +35,32 @@
          (str/join "\n" (map (fn [{:keys [id path]}] (str id " — " path)) reading))
          "\n\n")))
 
-(defn- question [{:keys [proposal to blueprints] :as request}]
+(defn- review-reading [ids catalogue]
+  (let [by-id (into {} (map (juxt :id identity)) (:patterns catalogue))]
+    (if-let [missing (some #(when-not (contains? by-id %) %) ids)]
+      {:refusal :missing-blueprint :pattern-id missing}
+      (mapv #(select-keys (by-id %) [:id :hash :path]) ids))))
+
+(defn- passage-line
+  "LifecycleSplit.sourceText and citedAt at dd80d94311. Each span is
+   relative to the selected source. Keep the saved trail out of the request."
+  [mission-id saved {:keys [parent text source]} [fact span]]
+  (let [place (get source fact)
+        content (split/source-text saved parent text place)]
+    (if-not (string? content)
+      {:refusal :source-text :fact fact}
+      (if-let [passage (seats/passage (.getBytes ^String content StandardCharsets/UTF_8) span)]
+        (str (seats/wanted-fact-text mission-id fact) " — "
+             (case (first place)
+               :mission "in the mission"
+               :statement "in an earlier statement of this hole"
+               :words "in the judge's words about an earlier statement"
+               :condition "in the list of conditions"
+               :reason "in a worker's reason for not doing it")
+             ":\n" passage)
+        {:refusal :citation :fact fact}))))
+
+(defn- question [{:keys [proposal to blueprints] :as request} passages]
   (str (seats/context request)
        "Read only. Change nothing except one new note of your own under /home/joe/storage/"
        to "/ explaining your judgment. A no is as good an answer as a yes.\n\n"
@@ -46,6 +71,8 @@
               ". Whether it fits is a separate question; do not judge it here.\n"))
        "If every part were done as stated, would the hole's present statement be met, "
        "in the way this text says?\n\n"
+       (when (seq passages)
+         (str "Passages this split rests on:\n" (str/join "\n" passages) "\n\n"))
        (str/join "\n" (map part-text (:parts proposal))) "\n"
        (blueprint-text blueprints
                        (str "Read these patterns about splitting before you answer. "
@@ -68,18 +95,24 @@
        ":receipt the path of your note, a nonblank string"))
 
 (defn split-review-request
-  "Ask one independent seat about an unreviewed assembly and its parts."
-  [mission-id benefits titles reading {:keys [parent proposer review parts] :as proposal} catalogue seat-id]
+  "Ask one independent seat about an unreviewed assembly and its parts.
+   The saved state supplies the texts named by Proposal.source at dd80d94311.
+   Only the blueprints given to the drafter are shown to the judge."
+  [mission-id benefits titles reading saved {:keys [parent proposer review parts] :as proposal}
+   catalogue seat-id]
   (cond
     (not (and (seats/written? seat-id) (seats/written? proposer))) {:refusal :unnamed-seat}
     (= proposer seat-id) {:refusal :same-seat}
     (or (some? review) (some #(or (some? (:vote %)) (some? (:feasibility %))) parts))
     {:refusal :already-reviewed}
     :else
-    (let [request (assoc (seats/row-context mission-id benefits titles reading parent)
-                         :kind :split-review :to seat-id :proposal proposal
-                         :blueprints (blueprint-reading catalogue))]
-      (assoc request :prompt (question request)))))
+    (let [blueprints (review-reading (:blueprints proposal) catalogue)
+          passages (mapv (partial passage-line mission-id saved proposal) (:cite (first (:fit proposal))))]
+      (or (when (:refusal blueprints) blueprints)
+          (some #(when (:refusal %) %) passages)
+          (let [request (assoc (seats/row-context mission-id benefits titles reading parent)
+                               :kind :split-review :to seat-id :proposal proposal :blueprints blueprints)]
+            (assoc request :prompt (question request passages)))))))
 
 (defn- part-error [part]
   (if-not (map? part)
@@ -128,7 +161,8 @@
 
 (defn reviewed-proposal
   "Return the proposal and exchange, or a named refusal. The measured
-   cost level is supplied by the caller. A negative judgment is evidence."
+   cost level is supplied by the caller. A negative judgment is evidence.
+   Proposal.failures at dd80d94311 records the comments, outside approval."
   [request proposal reply cost]
   (let [{:keys [proposer parent fit parts]} proposal
         {:keys [report exchange refusal] :as checked}
@@ -157,6 +191,8 @@
            :blueprints {:given (mapv #(select-keys % [:id :hash]) (:blueprints request))
                         :fails (:fails report)}
            :proposal (assoc proposal :review review
+                            :failures (str/join "\n" (for [{:keys [pattern words]} (:fails report)]
+                                                        (str pattern ": " words)))
                             :parts (mapv (partial reviewed-part evidence) parts (:parts report)))})))))
 
 (defn- earlier-statements [mission-id row-id trail]
@@ -208,6 +244,7 @@
          seats/collected
          "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
          ":text-sha256 the hash of the mission bytes you read, a string\n"
+         ":name a short name for this division, a nonblank string\n"
          ":assembly why the parts together meet the hole's statement, in words\n"
          ":parts a vector in order, one map per part with exactly these keys:\n"
          "  :id a new name, a string\n"
@@ -220,7 +257,8 @@
 (defn split-draft-request
   "Ask the fitter to divide a row with a statement. The ledger supplies
    the parent, goals, earlier statements and reserved names. The request
-   keeps only what the draft needs, outside the transport protocol."
+   keeps only what the draft needs, outside the transport protocol.
+   This route uses mission citations only, as in Example.initial."
   [mission-id benefits titles text ledger row-id fit catalogue]
   (let [saved (:saved ledger)
         parent (first (filter #(= row-id (get-in % [:hole :id])) (get-in saved [:mission :rows])))
@@ -274,18 +312,21 @@
   "Read one draft or a reason for declining. Check the reply's form only.
    LifecycleSplit.Valid checks availability, typing, prior, size, reused
    and duplicate names, repeated goals, resolver restrictions, coverage,
-   fit, allocation, built work and the order of dependencies."
+   fit, allocation, built work and the order of dependencies.
+   Proposal at dd80d94311 names the division and its reading. On this
+   route each cited fact comes from the mission, with no review yet."
   [request reply]
   (let [response (seats/read-reply request reply)
         declined? (contains? (:report response) :no-split)
-        required (if declined? #{:text-sha256 :no-split} #{:text-sha256 :assembly :parts})
+        required (if declined? #{:text-sha256 :no-split} #{:text-sha256 :name :assembly :parts})
         {:keys [report refusal exchange] :as checked} (seats/checked-report request response required)
-        {:keys [assembly parts no-split]} report]
+        {:keys [name assembly parts no-split]} report]
     (cond
       refusal checked
       declined? (if (seats/written? no-split)
                   {:no-split no-split :exchange exchange}
                   (assoc checked :refusal :blank-no-split))
+      (not (seats/written? name)) (assoc checked :refusal :blank-name)
       (not (seats/written? assembly)) (assoc checked :refusal :blank-assembly)
       (not (vector? parts)) (assoc checked :refusal :invalid-parts)
       :else
@@ -293,6 +334,8 @@
         (merge checked error)
         (let [shares (split/shares (get-in request [:parent :belief]) (count parts))]
           {:proposal (assoc (select-keys request [:parent :text :fit])
-                            :proposer (:agent-id exchange) :assembly assembly :review nil
+                            :proposer (:agent-id exchange) :name name :assembly assembly :review nil
+                            :source (zipmap (keys (:cite (first (:fit request)))) (repeat [:mission]))
+                            :blueprints (mapv :id (:blueprints request)) :failures ""
                             :parts (mapv (partial drafted-part request) parts shares))
            :exchange exchange})))))
