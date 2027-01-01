@@ -16,8 +16,10 @@
    and the judgment."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
-            [futon2.aif.wm.lifecycle-click :as lifecycle])
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-split :as split])
   (:import [java.io IOException PushbackReader StringReader]
+           [java.util IdentityHashMap]
            [java.nio ByteBuffer]
            [java.nio.channels FileChannel]
            [java.nio.charset CharacterCodingException StandardCharsets]
@@ -66,6 +68,12 @@
       :returned (when-not (and (vector? entry) (= 3 (count entry))
                                (vector? (nth entry 1)) (boolean? (nth entry 2)))
                   :return-held-result)
+      :proposals (let [[_ row hash drafts] entry]
+                   (when-not (and (vector? entry) (= 4 (count entry))
+                                  (string? row) (not (str/blank? row))
+                                  (string? hash) (not (str/blank? hash))
+                                  (vector? drafts) (seq drafts) (every? split/proposal? drafts))
+                     :proposals))
       :conditions (let [judged (second entry)]
                     (when-not (and (zero? index) (vector? entry) (= 2 (count entry))
                                    (nil? (lifecycle/list-issue judged (:text-hash judged))))
@@ -82,7 +90,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :not-done :fit-judgment
-           :typing-omissions :judge-words :return-held-result :conditions])))
+           :typing-omissions :judge-words :return-held-result :conditions :proposals])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
@@ -95,13 +103,7 @@
       (not (or (empty? (:rows mission))
                (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
       (not (vector? (:trail saved))) :trail
-      ;; An older save has no :splits and resumes with none. Each entry of
-      ;; LifecycleClick.SavedOn.splits (1ecc53eb72) holds the whole save
-      ;; before it, so the file would double with every proposal. Until a
-      ;; form by reference is settled a split is refused, never dropped.
-      ;; No move of the click makes one yet.
       (not (vector? (:splits saved []))) :splits
-      (seq (:splits saved)) :splits-form-open
       :else (first-trail-error (:trail saved)))))
 
 (defn- patterns? [patterns]
@@ -121,6 +123,92 @@
           {:refusal :one-form}
           {:value value})))))
 
+(defn- shape
+  "Compare EDN values including collection kinds, even inside keys and sets.
+   Clojure equality alone would equate lists with vectors."
+  [x]
+  (cond
+    (map? x) [:map (into {} (map (fn [[k v]] [(shape k) (shape v)])) x)]
+    (set? x) [:set (into #{} (map shape) x)]
+    (vector? x) [:vector (mapv shape x)]
+    (list? x) [:list (mapv shape x)]
+    :else [(class x) x]))
+
+(defn- same-saved?
+  "Compare the full histories without expanding shared prefixes. A pair
+   of entries already compared can be skipped only for those same objects."
+  [left right]
+  (let [seen (IdentityHashMap.)]
+    (letfn [(same-entry? [x y]
+              (or (identical? x y)
+                  (and (some? y) (identical? y (.get seen x)))
+                  (and (map? x) (map? y)
+                       (= (shape (dissoc x :original)) (shape (dissoc y :original)))
+                       (same-state? (:original x) (:original y))
+                       (do (.put seen x y) true))))
+            (same-state? [a b]
+              (or (identical? a b)
+                  (and (map? a) (map? b)
+                       (= (shape (dissoc a :splits)) (shape (dissoc b :splits)))
+                       (= (contains? a :splits) (contains? b :splits))
+                       (vector? (:splits a [])) (vector? (:splits b []))
+                       (= (count (:splits a)) (count (:splits b)))
+                       (every? true? (map same-entry? (:splits a) (:splits b))))))]
+      (same-state? left right))))
+
+(defn- same-value? [left right]
+  (and (= (shape (dissoc left :saved)) (shape (dissoc right :saved)))
+       (same-saved? (:saved left) (:saved right))))
+
+(defn- split-error [id trail entry]
+  (let [{:keys [original proposal accepted posteriors]} entry
+        {:keys [mission trail-count]} original]
+    (cond
+      (not (and (map? entry) (= #{:original :proposal :accepted :posteriors} (set (keys entry)))
+                (map? original) (= #{:mission :trail-count} (set (keys original))))) :split-form
+      (not (and (integer? trail-count) (<= 0 trail-count (count trail)))) :split-trail-count
+      (not (and (map? mission) (= id (get-in mission [:entry :id])))) :split-mission
+      (not (split/proposal? proposal)) :split-proposal
+      (not (boolean? accepted)) :split-accepted
+      (not (and (vector? posteriors) (= (count posteriors) (count (:parts proposal)))
+                (every? rational? posteriors))) :split-posteriors)))
+
+(defn- restore-original [trail earlier {:keys [mission trail-count]}]
+  {:mission mission :trail (subvec trail 0 trail-count) :splits earlier})
+
+(defn- split-history
+  "LifecycleClick.SavedOn and SplitEntry (6eb3288f90). The file stores
+   each earlier mission once, naming the trail and split prefixes by
+   position. Check both prefixes before discarding any in-memory data."
+  [id saved writing?]
+  (let [trail (:trail saved)]
+    (loop [entries (:splits saved) done []]
+      (if-let [remaining (seq entries)]
+        (let [entry (first remaining)
+              original (:original entry)
+              reference (if writing?
+                          {:mission (:mission original)
+                           :trail-count (when (vector? (:trail original)) (count (:trail original)))}
+                          original)
+              compact (if (and writing? (map? entry) (contains? entry :original))
+                        (assoc entry :original reference)
+                        entry)
+              failure (fn [reason] {:refusal reason :split (count done)})]
+          (if (and writing? (map? entry) (contains? entry :original)
+                 (not (and (map? original)
+                           (= #{:mission :trail :splits} (set (keys original)))
+                           (vector? (:trail original)))))
+            (failure :split-history)
+            (if-let [reason (split-error id trail compact)]
+              (failure reason)
+              (let [earlier (if writing? (subvec (:splits saved) 0 (count done)) done)
+                    restored (restore-original trail earlier reference)]
+                (cond
+                  (not writing?) (recur (next remaining) (conj done (assoc entry :original restored)))
+                  (same-saved? original restored) (recur (next remaining) (conj done compact))
+                  :else (failure :split-history))))))
+        {:saved (if (seq done) (assoc saved :splits done) saved)}))))
+
 (defn decode
   "Return the saved state and patterns or {:file filename :refusal check}."
   [filename text]
@@ -138,19 +226,11 @@
           (not (patterns? patterns)) (failure :patterns)
           :else (if-let [check (saved-error mission-id saved)]
                   (if (map? check) (assoc check :file filename) (failure check))
-                  {:saved saved :patterns patterns})))
+                  (let [result (split-history mission-id saved false)]
+                    (if (:refusal result)
+                      (assoc result :file filename)
+                      (assoc result :patterns patterns))))))
       (catch Exception _ (failure :edn)))))
-
-(defn- shape
-  "Compare EDN values including collection kinds, even inside keys and sets.
-   Clojure equality alone would equate lists with vectors."
-  [x]
-  (cond
-    (map? x) [:map (into {} (map (fn [[k v]] [(shape k) (shape v)])) x)]
-    (set? x) [:set (into #{} (map shape) x)]
-    (vector? x) [:vector (mapv shape x)]
-    (list? x) [:list (mapv shape x)]
-    :else [(class x) x]))
 
 (defn encode
   "Return EDN text or {:mission-id id :refusal check}. Verify the text using
@@ -164,17 +244,20 @@
       (not (patterns? patterns)) (failure :patterns)
       :else
       (try
-        (let [text (binding [*print-length* nil
-                             *print-level* nil
-                             *print-meta* false
-                             *print-namespace-maps* false
-                             *print-dup* false
-                             *print-readably* true]
-                     (pr-str {:form marker :mission-id id :saved saved :patterns patterns}))]
-          (if (and (.canEncode (.newEncoder StandardCharsets/UTF_8) text)
-                   (= (shape {:saved saved :patterns patterns}) (shape (decode (str id ".edn") text))))
-            text
-            (failure :round-trip)))
+        (let [compact (split-history id saved true)]
+          (if (:refusal compact)
+            (assoc compact :mission-id id)
+            (let [text (binding [*print-length* nil
+                                 *print-level* nil
+                                 *print-meta* false
+                                 *print-namespace-maps* false
+                                 *print-dup* false
+                                 *print-readably* true]
+                         (pr-str {:form marker :mission-id id :saved (:saved compact) :patterns patterns}))]
+              (if (and (.canEncode (.newEncoder StandardCharsets/UTF_8) text)
+                       (same-value? {:saved saved :patterns patterns} (decode (str id ".edn") text)))
+                text
+                (failure :round-trip)))))
         (catch Exception _ (failure :round-trip))))))
 
 (defn- read-file [^Path path filename]
@@ -241,7 +324,7 @@
       (vreset! phase :write)
       (write-temp! temp text)
       (vreset! phase :read-back)
-      (if (= (shape value) (shape (read-file temp filename)))
+      (if (same-value? value (read-file temp filename))
         (do
           (vreset! phase :move)
           (Files/move temp target (into-array StandardCopyOption
@@ -265,9 +348,9 @@
               {:saved (get-in previous [:saved id]) :patterns (get-in previous [:patterns id])})]
     (cond
       (and (not absent?) (not (contains? current :saved))) current
-      (not= (shape old) (shape current))
+      (not (same-value? old current))
       {:refusal :stale}
-      (= (shape old) (shape value)) {:status :unchanged :file filename}
+      (same-value? old value) {:status :unchanged :file filename}
       :else (publish! dir target filename text value phase))))
 
 (defn write!
@@ -284,7 +367,7 @@
         (try
           (let [text (encode id after patterns)]
             (if-not (string? text)
-              (merge (refuse (:refusal text)) (select-keys text [:entry]))
+              (merge (refuse (:refusal text)) (select-keys text [:entry :split]))
               (let [directory (Path/of (str dir) (make-array String 0))]
                 (vreset! phase :directory)
                 (Files/createDirectories directory (make-array FileAttribute 0))
@@ -298,6 +381,6 @@
                     (let [outcome (compare-and-write! directory filename previous id
                                                       {:saved after :patterns patterns} text phase)]
                       (if-let [check (:refusal outcome)]
-                        (merge (refuse check) (select-keys outcome [:entry]))
+                        (merge (refuse check) (select-keys outcome [:entry :split]))
                         outcome)))))))
           (catch Exception _ (refuse @phase)))))))
