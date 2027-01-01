@@ -373,6 +373,44 @@ What claude-67 takes from it, as a design statement for him to correct:
    walls", Sajid et al. 2021, cited in `~/storage/claude-2/LIT-LEARNED-C-1/REPORT.md`). The
    paper can state this as a named upgrade to the theory's preference learning.
 
+### 21:39 UTC 2027-01-01, Joe (spoken), on failure losing preference, and self-observation
+
+> I think a way of working that keeps failing Would Lose preference according to my C tau
+> back propagation way of thinking about it because you're not Actually, achieving the desired
+> outcome so you're not perceiving what you thought you were going to perceive, you perceive
+> something else and you find that frustrating, and then hopefully you'll disprefer what you
+> observe yourself doing so you are also observing Not just these outcomes, but you should
+> also be observing And that's the nature of this explainable AI stuff you should also be
+> observing and basically having an explainable theory of what you did and why And why that
+> isn't achieving the outcomes you thought you wanted to achieve so I guess maybe that's
+> what's missing from the theory is this self-observation layer but of course, the machine can
+> observe its own operations the same way it can observe the outcomes of those operations
+> [...] that's why we're creating compilation histories and traces and runtime certificates
+> All of that's available for inspection design pattern cascades Records of holes that are
+> filled, and of course breadcrumbs are by definition there for the machine to observe.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Point 5 of the C τ statement is corrected: a way of working that keeps failing loses
+   preference. Frustration is the signal; the loss of preference is what it does.
+2. The machine's observations include its own operations, alongside their outcomes: what it
+   did, in what order, with which patterns, and the reasons it recorded. The sources exist:
+   compilation histories, traces, runtime certificates, pattern cascades, records of filled
+   holes, breadcrumbs. What does not exist is any of these entering a layer's model as an
+   outcome it can hold preferences about.
+3. "An explainable theory of what you did and why, and why that isn't achieving the outcomes"
+   is a belief about one's own way of working, updated from those self-observations and the
+   outcomes together. In the theory's terms it is a state the machine infers about itself.
+4. Open: whether self-observation is a layer of its own or a kind of observation in each
+   layer. Joe says "self-observation layer" here and, earlier, "on some level it shows up even
+   within the layers".
+5. A guard is needed: if every way of working loses preference, doing nothing must not become
+   the preferred way (his "dark room").
+6. Leads in the literature, NOT yet checked against the texts: work on valence as a change in
+   confidence in one's own action model (Hesp et al., "Deeply felt affect", 2021), and on
+   observing one's own mental actions in hierarchical active inference (Sandved-Smith et al.,
+   2021). A literature check is asked of claude-2 (LIT-SELF-OBS-1).
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -417,3 +455,4 @@ a live click does; a cell count is not progress on its own.
 - 21:30: Joe on habit as a rate over occasions needed, and on progressing missions routinely and independently.
 - 21:32: Joe on layer 2 preferences: qualities of a plan, the goal a parameter.
 - 21:36: Joe on C τ: preferences from signals of value, attached to how the work was done, credited backwards and across layers.
+- 21:39: Joe: a failing way of working loses preference; the machine observes its own operations (self-observation).
