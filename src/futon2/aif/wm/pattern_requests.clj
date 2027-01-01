@@ -3,8 +3,7 @@
    (0fd1e0d027). Delivery to a seat, prose and files are outside Lean. The frame
    renders proposed text only. A supply is not a judgment: its judge is empty
    and all three joint answers are false. A later fit must be judged separately.
-   PROVISIONAL (claude-67, 20:23 UTC 2026-12-31): the refusal :copy-of is not
-   stated in Lean yet. It stays until the Lean unit for it is verified."
+   LifecycleClick.Draft and supplyTrail at 53effdc754 leave copies to the click."
   (:require [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
@@ -29,13 +28,23 @@
             (:tension data)))
         (rseq trail)))
 
-(defn- prompt [{:keys [mission-id wanted tension catalogue answered-hashes] :as request}]
+(defn- refused-copies [trail row-id hash]
+  (distinct (for [[tag action reason [_ citations]] trail
+                  :when (and (= :rejected tag) (= [:write-pattern row-id] action) (= :copy reason))
+                  citation citations
+                  :when (= hash (:text-hash citation))]
+              (first (:pattern citation)))))
+
+(defn- prompt [{:keys [mission-id wanted tension catalogue answered-hashes copies] :as request}]
   (str (seats/context request)
        "Read only. Change nothing.\n\n"
        "The fitter's words about the tension:\n" tension "\n\n"
        (seats/wanted-text mission-id wanted)
        (seats/library-text catalogue answered-hashes)
        "Library sections: " (str/join ", " (sections catalogue)) "\n\n"
+       (when (seq copies)
+         (str "The click refused these patterns for this hole and text: "
+              (str/join ", " copies) ". Their four parts equalled those of a pattern already in the library.\n\n"))
        "A seat that searched the library found no pattern that fits this hole. Write one that does. "
        "Look first at the patterns nearest to this tension, so that you do not repeat one. "
        "Write it so that it can be used again on another mission: IF, HOWEVER, BECAUSE and THEN "
@@ -71,7 +80,7 @@
                            :wanted (vec (sort-by pr-str (get-in saved [:mission :want-of row-id])))
                            :tension (latest-tension trail row-id hash)
                            :answered-hashes (set (click/answered row-id hash saved)))]
-        (assoc request :prompt (prompt request))))))
+        (assoc request :prompt (prompt (assoc request :copies (refused-copies trail row-id hash))))))))
 
 (def ^:private parts [:if :however :then :because])
 
@@ -101,9 +110,7 @@
         text (render-pattern request exchange report date)
         parsed (catalogue/parse path (bytes-of text))
         prose (select-keys parsed parts)
-        original (into {} (map (fn [k] [k (str/trim (get report k))]) parts))
-        copy (some #(when (= prose (select-keys % parts)) (:id %))
-                   (get-in request [:catalogue :patterns]))]
+        original (into {} (map (fn [k] [k (str/trim (get report k))]) parts))]
     (cond
       (or (not= id (:id parsed)) (not= original prose)
           (some #(re-find #"[\r\n]" (str %))
@@ -112,18 +119,19 @@
           (some #(re-find #"(?m)^[ \t]*@" %) (vals original)))
       {:refusal :unreadable-pattern}
 
-      copy {:refusal :copy-of :pattern-id copy}
       :else
       (let [hash (:hash parsed)
             fitted (merge (select-keys request [:reading :row-id])
                           (select-keys report [:square :cite])
                           {:pattern [id hash] :fitter (:agent-id exchange) :judge ""
                            :joint {:tension false :ground false :result false}})]
-        {:answer [:supply [fitted]] :file {:path path :text text :hash hash}}))))
+        {:answer [:supply [{:pattern fitted :parts prose :writer (:agent-id exchange)}]]
+         :file {:path path :text text :hash hash}}))))
 
 (defn written-pattern
-  "Read one job. A decline is LifecycleClick.VerdictOn.noAnswer at 53effdc754. The date comes from the caller. Keep the exchange without
-   the catalogue, including on refusal."
+  "Read one job. A decline is LifecycleClick.VerdictOn.noAnswer at 53effdc754.
+   The date comes from the caller. Keep the exchange without the catalogue,
+   including on refusal."
   [request reply date]
   (let [response (seats/read-reply request reply)
         not-written? (contains? (:report response) :not-written)

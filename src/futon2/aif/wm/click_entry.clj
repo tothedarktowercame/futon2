@@ -97,6 +97,30 @@
         {:refusal :text-hash}))
     (catch IOException _ {:refusal :mission-reading-unavailable})))
 
+(defn- writers [saved]
+  (into {} (for [mission (vals saved)
+                 [tag data] (:trail mission) :when (= tag :written)
+                 pair (:patterns data)]
+             pair)))
+
+(defn- listings [catalogue saved]
+  (let [authors (writers saved)]
+    (mapv (fn [{:keys [id hash] :as pattern}]
+            (let [key [id hash]]
+              {:key key :writer (get authors key)
+               :parts (select-keys pattern [:if :however :because :then])}))
+          (:patterns catalogue))))
+
+(defn- disk-decision
+  "Keep the ordered keys and writers and one digest of the ordered parts.
+   The full view stays in memory for the move and run checks."
+  [decision]
+  (if-let [library (get-in decision [:view :library])]
+    (assoc-in decision [:view :library]
+              {:listings (mapv (juxt :key :writer) library)
+               :parts-sha256 (host/sha256 (.getBytes (pr-str (mapv :parts library)) StandardCharsets/UTF_8))})
+    decision))
+
 (defn- with-view [input phase root]
   ;; WholeClick's default view has its own library delay. Use the same
   ;; catalogue for the view and the questions, including a caller's root.
@@ -110,7 +134,7 @@
                    (:refusal mission) mission
                    (:refusal @library) @library
                    :else {:text (:text mission) :text-hash (:content-sha256 reading)
-                          :library (mapv (juxt :id :hash) (:patterns @library))})))]
+                          :library (listings @library (:saved input))})))]
     (assoc input :text text :view (memoize view) :catalogue library)))
 
 (defn- for-library [request root]
@@ -125,7 +149,7 @@
 (defn- owed [saved id]
   (set/difference (get-in saved [:mission :want-of id]) (lifecycle/finish saved)))
 
-(defn- ask-fits! [input {:keys [row before]} hole-row reading text
+(defn- ask-fits! [input {:keys [row before view]} hole-row reading text
                   {:keys [fitter judge library-root base deadline-ms pause-ms]}]
   (let [answered (set (lifecycle/answered (get-in hole-row [:hole :id])
                                           (:content-sha256 reading) before))
@@ -135,7 +159,7 @@
         question (for-library request library-root)]
     (jobs/fits! question judge (or base @#'jobs/default-base)
                 (or deadline-ms @#'jobs/default-deadline-ms)
-                (or pause-ms @#'jobs/default-pause-ms))))
+                (or pause-ms @#'jobs/default-pause-ms) view before)))
 
 (defn- ask-writer! [input {:keys [row before action]} text
                     {:keys [fitter library-root base deadline-ms pause-ms]}]
@@ -187,7 +211,7 @@
 
 (defn- ask-split!
   "LifecycleClick.askReply at 6eb3288f90 checks the draft after the seats
-   answer. A declined division has no verdict there. Questions, deadlines
+   answer. A declined division is a no-answer verdict. Questions, deadlines
    and token counts are outside Lean."
   [input {:keys [row before action view]} text
    {:keys [fitter judge library-root base deadline-ms pause-ms]}]
@@ -197,7 +221,7 @@
         result (jobs/first-split! (for-library request library-root) before catalogue judge
                                   (or base @#'jobs/default-base)
                                   (or deadline-ms @#'jobs/default-deadline-ms)
-                                  (or pause-ms @#'jobs/default-pause-ms))]
+                                  (or pause-ms @#'jobs/default-pause-ms) view)]
     (cond
       (:proposal result) (assoc result :answer [:proposals [(:proposal result)]])
       :else result)))
@@ -292,7 +316,8 @@
                (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
       (= :missing-cost refusal) {:kind :unknown-cost :outside-lean true :unknown (cost-failure record)}
-      refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal} work)
+      refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal}
+                     (select-keys answer [:writer-judged]) work)
       (:answer answer) {:verdict (:answer answer)}
       (= :not-done kind) (report-outcome before answer)
       observation
@@ -349,7 +374,7 @@
   [input root {:keys [file pattern-file answer]}]
   (let [target (io/file pattern-file)
         path (:path file)
-        id (get-in answer [1 0 :pattern 0])
+        id (get-in answer [1 0 :pattern :pattern 0])
         failure {:kind :refused :pattern-file pattern-file}]
     (try
       (if-not (private-library? (.getParentFile target))
@@ -372,7 +397,9 @@
         entry (peek (get-in stepped [:move :after :trail]))]
     (if-not (:move stepped)
       {:kind :no-verdict :outside-lean true :refusal (:reason stepped)}
-      (let [published (when (and (:file answer) (= :written (first entry)))
+      (let [published (when (and (:file answer) (= :written (first entry))
+                                 (some #{(get-in verdict [1 0 :pattern :pattern])}
+                                       (map first (get-in entry [1 :patterns]))))
                         (vreset! phase :publish-pattern)
                         (publish-pattern! input root answer))]
         (if (:refusal published)
@@ -408,7 +435,7 @@
   (vreset! phase :move-directory)
   (let [path (Files/createDirectories (.resolve dir (str "moves/" n)) (make-array FileAttribute 0))]
     (vreset! phase :move-decision)
-    (write-edn! path "decision.edn" (select-keys decision [:action :decision :before :view :patterns]))
+    (write-edn! path "decision.edn" (disk-decision (select-keys decision [:action :decision :before :view :patterns])))
     (choice-pages! path phase (:decision decision) nil)
     (let [response (ask-seats! phase input decision options)
           root (:library-root options)
@@ -418,6 +445,9 @@
           result (outcome answer limits (:before decision))]
       (vreset! phase :exchanges)
       (write-edn! path "seats.edn" answer)
+      (when-let [conflict (:writer-judged answer)]
+        (replace-text! (.toFile (.resolve path "layer-2.txt"))
+                       (steps/page (plan-page/steps (assoc (:decision decision) :writer-judged conflict)))))
       (assoc (if-let [verdict (:verdict result)]
                (apply-verdict! path phase input decision answer root verdict)
                result)
@@ -629,7 +659,7 @@
               moved (when (= :work (:kind decision))
                       (text-move (get-in previous [:saved id]) (get-in decision [:start :text])))]
           (vreset! phase :decision)
-          (write-edn! dir "decision.edn" decision)
+          (write-edn! dir "decision.edn" (disk-decision decision))
           (vreset! phase :page)
           (write-text! dir "layer-1.txt" (steps/page (steps/steps (:run decision))))
           (vreset! phase :settings)

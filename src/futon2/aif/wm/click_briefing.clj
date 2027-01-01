@@ -353,7 +353,8 @@
             [(ending/tie-text "plan" (:plan-ties record))
              (ending/tie-text "hole" (:hole-ties record))
              (when work (work-text merge-status work))
-             (when-let [cause (when-not (#{:missing-cost} (:refusal seats)) (:refusal seats))]
+             (when-let [cause (when-not (or (:writer-judged seats) (= :missing-cost (:refusal seats)))
+                                   (:refusal seats))]
                (str "Question refused: " (case cause
                                            :no-block "the seat sent no answer block"
                                            :text-hash "the text did not match"
@@ -379,12 +380,14 @@
                  :name-benefit "The mission needs a named benefit."
                  :write-pattern "A pattern cannot yet be written to the live library."
                  "The next step is not built yet.")
-    :no-verdict (case refusal
+    :no-verdict (if-let [conflict (:writer-judged ending)]
+                  (ending/writer-judged-text conflict)
+                  (case refusal
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role
                     "No usable answer came back about the mission's list of conditions."
-                    "No usable answer came back."))
+                    "No usable answer came back.")))
     :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
     "The click stopped without a result."))
 

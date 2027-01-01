@@ -9,6 +9,7 @@
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [futon2.aif.wm.condition-requests :as conditions]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.split-requests :as splits])
@@ -462,6 +463,12 @@
     (assoc result :record {:fit author :judges reviews
                            :step-cost (fit-step-cost (:cost author) (mapv :cost reviews))})))
 
+(defn- writer-conflict [view saved judge-id key]
+  ;; LifecycleClick.mayJudge at 53effdc754 compares hashes. Check once
+  ;; the fitter has named the pattern, before posting any judgment.
+  (when (and view (not (lifecycle/may-judge? view saved (second key) judge-id)))
+    {:refusal :same-seat :writer-judged {:writer judge-id :pattern key}}))
+
 (defn- judge-fits! [fits judge-id base deadline-ms pause-ms]
   (let [record {:fit (update (:exchange fits) :request dissoc :catalogue)}]
     (loop [judgments []]
@@ -487,14 +494,18 @@
   ([fits-request judge-id]
    (fits! fits-request judge-id default-base default-deadline-ms default-pause-ms))
   ([fits-request judge-id base deadline-ms pause-ms]
+   (fits! fits-request judge-id base deadline-ms pause-ms nil nil))
+  ([fits-request judge-id base deadline-ms pause-ms view saved]
    (cond
      (:refusal fits-request) fits-request
      (= judge-id (:to fits-request)) {:refusal :same-seat}
      :else
-     (let [fits (ask! fits-request seats/read-fits base deadline-ms pause-ms)]
+     (let [fits (ask! fits-request seats/read-fits base deadline-ms pause-ms)
+           refusal (or (when (:refusal fits) fits)
+                       (some #(writer-conflict view saved judge-id (:pattern %)) (:fits fits)))]
        (measure-fits
-        (if (:refusal fits)
-          (stopped fits {:fit (update (:exchange fits) :request dissoc :catalogue) :judges []})
+        (if refusal
+          (stopped refusal {:fit (update (:exchange fits) :request dissoc :catalogue) :judges []})
           (judge-fits! fits judge-id base deadline-ms pause-ms))
         base)))))
 
@@ -522,6 +533,8 @@
   ([request saved catalogue judge-id]
    (first-split! request saved catalogue judge-id default-base default-deadline-ms default-pause-ms))
   ([request saved catalogue judge-id base deadline-ms pause-ms]
+   (first-split! request saved catalogue judge-id base deadline-ms pause-ms nil))
+  ([request saved catalogue judge-id base deadline-ms pause-ms view]
    (cond
      (:refusal request) request
      (not (seats/written? judge-id)) {:refusal :unnamed-seat :record {:step-cost {:instrument 0 :tokens 0}}}
@@ -530,7 +543,9 @@
      (let [drafted (ask! request splits/read-first-split base deadline-ms pause-ms)
            record {:draft (update (:exchange drafted) :request dissoc :patterns)}
            result (if (:draft drafted)
-                    (let [question (splits/first-fit-judge-request drafted saved catalogue judge-id)]
+                    (let [key (get-in drafted [:draft :fit :pattern])
+                          question (or (writer-conflict view saved judge-id key)
+                                       (splits/first-fit-judge-request drafted saved catalogue judge-id))]
                       (if (:refusal question)
                         (stopped question record)
                         (splits/judged-draft drafted

@@ -77,6 +77,19 @@
                       causes)))))
         reasons))
 
+(defn- written-entry? [[_ data :as entry]]
+  ;; EntryOn.written is a list of key and writer pairs. The file requires
+  ;; at least one pair, as supplyTrail only writes when additions is nonempty.
+  (and (vector? entry) (= 2 (count entry))
+       (map? data) (= #{:row :text-hash :patterns} (set (keys data)))
+       (string? (:row data)) (string? (:text-hash data))
+       (vector? (:patterns data)) (seq (:patterns data))
+       (every? (fn [[key writer :as pair]]
+                 (and (vector? pair) (= 2 (count pair))
+                      (vector? key) (= 2 (count key))
+                      (every? string? key) (string? writer)))
+               (:patterns data))))
+
 (defn- trail-error [index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -99,6 +112,7 @@
                                        (string? (nth answer 8)))))
                     :judge-words))
       ;; The bit distinguishes a return after work from an immediate return.
+      :written (when-not (written-entry? entry) :pattern-writer)
       :no-answer (when-not (decline-entry? entry) :no-answer)
       :returned (cond
                   (not (and (vector? entry) (= 3 (count entry))
@@ -126,7 +140,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :not-done :fit-judgment
-           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer])))
+           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
