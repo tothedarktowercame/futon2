@@ -19,6 +19,7 @@
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.selection-feasibility :as feasibility]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
 
@@ -288,6 +289,36 @@
     (with-redefs [whole/plan (fn [& _] (throw (ex-info "Unexpected choice" {})))]
       (is (= [{"a" filled} filled local/view]
              (whole/replay "a" (map (juxt :action :verdict) moves) {} fresh local/view))))))
+
+(deftest recorded-verdict-count-and-order
+  ;; Failure sets recorded on 70bb780dd. The third move is the fill.
+  (let [result (whole/click input replies)
+        trace (get-in result [:record :trace])
+        moves (:moves trace)
+        interrupted #{:decisions :moves :last :outside-lean :ending}
+        swapped (-> moves
+                    (assoc-in [0 :verdict] (get-in moves [1 :verdict]))
+                    (assoc-in [1 :verdict] (get-in moves [0 :verdict])))]
+    (is (= 3 (count moves)))
+    (doseq [[changed failures] [[(conj moves (assoc (last moves) :verdict :nothing)) #{:moves}]
+                                [(pop moves) interrupted]
+                                [swapped interrupted]]]
+      (let [bad (assoc trace :moves changed)
+            expected (if (= failures interrupted)
+                       (into failures #{:store :trace :reason :kind :lean-record?})
+                       (conj failures :trace))]
+        (is (= {:valid? false :failures failures}
+               (whole/check-trace 4 fresh local/view bad)))
+        (is (= {:valid? false :failures expected}
+               (whole/check input (assoc-in result [:record :trace] bad))))))))
+
+(deftest recorded-answers-follow-the-prefix
+  (let [reply (#'whole/recorded-replies {:moves [{:verdict fit-reply} {:verdict v1}]})]
+    (is (= v1 (reply [{}] nil nil nil)))
+    (is (= fit-reply (reply [] nil nil nil)))
+    (is (= v1 (reply [{}] nil nil nil)))
+    (is (nil? (reply [{} {}] nil nil nil)))
+    (is (nil? (reply [{} {} {}] nil nil nil)))))
 
 (deftest already-delivered
   ;; WholeClick.Example.fixture_click3, before the next layer 1 feed.
@@ -847,12 +878,23 @@
 (deftest titles-pass-beside-raw
   (let [titles {"x" "The benefit"}
         i (with-redefs [inputs/read-inputs! (constantly {:inputs raw :titles titles})]
-            (whole/read-input! {} {}))
+            (readings/read-input! {} {}))
         supplied (assoc i :text (constantly reading) :view (constantly local/view))]
     (is (= titles (:titles i)))
     (is (= raw (:raw i)))
     (is (= (whole/decide input) (whole/decide supplied)))
     (is (= (whole/click input (constantly v2) 1) (whole/click supplied (constantly v2) 1)))))
+
+(deftest whole-click-keeps-file-readers-at-the-edge
+  (let [header (edn/read-string (slurp "src/futon2/aif/wm/whole_click.clj"))
+        clauses (remove string? (drop 2 header))
+        libraries (map first (rest (first clauses)))]
+    (is (= [:require] (mapv first clauses)))
+    (is (not-any? '#{futon2.aif.wm.click-readings
+                     futon2.aif.wm.host-reads
+                     futon2.aif.wm.mission-inputs
+                     futon2.aif.wm.pattern-catalogue}
+                  libraries))))
 
 (deftest live-reading-boundary
   ;; WholeClick.ClickInput.text and decide. The same pinned input is used
@@ -868,7 +910,7 @@
       (Files/write path bytes (make-array java.nio.file.OpenOption 0))
       (with-redefs [inputs/read-inputs! (constantly {:inputs submitted})
                     catalogue/read-library (constantly {:patterns []})]
-        (let [i (whole/read-input! {} store)]
+        (let [i (readings/read-input! {} store)]
           (is (= {:source source :content-sha256 (:sha256 source) :receipt (get-in raw [:pub :ref])}
                  ((:text i) "a")))
           (is (= :work (:kind (whole/decide i))))
@@ -877,6 +919,10 @@
             (is (= [:stale-reading "a"] (get-in changed [:record :why])))
             (is (= store (:store changed))))
           (Files/delete path)
+          (let [refusal {:refusal [:mission-reading-unavailable "a"]}]
+            (is (= refusal (readings/read-text "a" source (get-in raw [:pub :ref]))))
+            (is (= refusal ((:text i) "a")))
+            (is (= refusal ((:view i) "a"))))
           (let [missing (whole/click i (constantly v2) 1)]
             (is (= {:kind :outside-lean :lean-record? false :reason [:mission-reading-unavailable "a"]}
                    (dissoc (:record missing) :run)))
@@ -892,7 +938,7 @@
       (spit file "text")
       (with-redefs [catalogue/read-library (fn [] (swap! calls inc)
                                              {:patterns [(assoc local/sample-parts :id "p" :hash "h")]})]
-        (let [i (whole/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
+        (let [i (readings/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
           (is (zero? @calls))
           (is (= [(local/listing ["p" "h"])] (:library ((:view i) "a")) (:library ((:view i) "b"))))
           (is (= 1 @calls))))
@@ -900,7 +946,7 @@
 
 (deftest reader-refusal
   (with-redefs [inputs/read-inputs! (constantly {:refusal [:field :links-unread]})]
-    (let [i (whole/read-input! {} {"a" fresh})
+    (let [i (readings/read-input! {} {"a" fresh})
           result (whole/click i (constantly v1) 1)]
       (is (= [:layer-1 :reader [:field :links-unread]] (get-in result [:record :reason])))
       (is (= {"a" fresh} (:store result)))
@@ -944,7 +990,7 @@
 (deftest distinct-starting-facts
   ;; ClickInputOn.fact and resumeOn. The reader supplies the id for each
   ;; mission. Filling a does not establish a fact in b's saved mission.
-  (let [i (assoc (whole/click-input raw {}) :text (constantly reading)
+  (let [i (assoc (readings/click-input raw {}) :text (constantly reading)
                  :view (constantly local/view))
         first-run (whole/click i replies)
         next-input (assoc i :saved (:store first-run))

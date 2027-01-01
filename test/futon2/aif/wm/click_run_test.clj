@@ -10,6 +10,7 @@
             [futon2.aif.wm.click-run :as runs]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.selection-feasibility-test :as history]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as example])
   (:import [java.io IOException]
@@ -17,7 +18,7 @@
            [java.time Instant]))
 
 (defn- choice [raw saved]
-  (with-redefs [whole/read-input! (fn [_ store]
+  (with-redefs [readings/read-input! (fn [_ store]
                                     (assoc example/input :raw raw :saved store))
                 whole/plan (fn [& _] (throw (AssertionError. "The briefing planned a move")))]
     (runs/field-choice {} saved)))
@@ -46,7 +47,7 @@
     (is (not (str/includes? text "None scored better than stopping")))))
 
 (deftest failed-read-is-local-to-the-field
-  (let [field (with-redefs [whole/read-input! (fn [& _] (throw (java.io.IOException. "missing")))]
+  (let [field (with-redefs [readings/read-input! (fn [& _] (throw (java.io.IOException. "missing")))]
                 (runs/field-choice {} {}))
         clicks [{:directory "test" :moves []}]
         page (brief/page {:clicks clicks :field field})]
@@ -83,7 +84,7 @@
   (#'fixtures/with-click
    {:value :not-done :length 5}
    (fn [options]
-     (let [read-input whole/read-input!
+     (let [read-input readings/read-input!
            pair (fn [paths saved]
                   (let [input (read-input paths saved)
                         row (get-in input [:raw :roster 1])
@@ -93,7 +94,7 @@
                         (assoc-in [:raw :roster 2] peer)
                         (assoc-in [:raw :pub :sources 1 1] (:pin row))
                         (assoc-in [:raw :draw] 0))))]
-       (with-redefs [whole/read-input! pair]
+       (with-redefs [readings/read-input! pair]
          (f options))))))
 
 (defn- pair-run [options]
@@ -135,8 +136,8 @@
   (#'fixtures/with-click
    response
    (fn [options]
-     (let [read-input whole/read-input!]
-       (with-redefs [whole/read-input! (fn [paths saved]
+     (let [read-input readings/read-input!]
+       (with-redefs [readings/read-input! (fn [paths saved]
                                          (let [input (read-input paths saved)
                                                pin (get-in input [:raw :roster 1 :pin])]
                                            (assoc input :raw (-> example/only-a
@@ -265,7 +266,7 @@
                                        (.mkdirs path)
                                        (on-start (str path))
                                        {:kind kind}))
-                       whole/read-input! (fn [_ saved] (assoc example/input :saved saved))]
+                       readings/read-input! (fn [_ saved] (assoc example/input :saved saved))]
            (let [run (:run (runs/run! options))]
              (is (= :no-save (:reason run)))
              (is (= [kind] (mapv :kind (:clicks run)))))))))))
@@ -286,9 +287,9 @@
   (#'fixtures/with-click
    {:length 1}
    (fn [options]
-     (let [read-input whole/read-input!
+     (let [read-input readings/read-input!
            calls (atom 0)
-           result (with-redefs [whole/read-input! (fn [paths saved]
+           result (with-redefs [readings/read-input! (fn [paths saved]
                                                    (if (= 1 (swap! calls inc))
                                                      (read-input paths saved)
                                                      (throw (IOException. "field unavailable"))))]

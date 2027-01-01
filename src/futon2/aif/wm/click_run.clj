@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.mission-run-record :as selection]
             [futon2.aif.wm.seat-jobs :as jobs]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]
@@ -19,7 +20,7 @@
    No draw, plan or seat. The result is for the page, never the run file."
   [paths saved]
   (try
-    (let [input (whole/read-input! paths saved)
+    (let [input (readings/read-input! paths saved)
           run (selection/run (assoc (:raw (whole/ready input)) :draw nil))]
       (cond-> {:run run :target (selection/selected run)}
         (:refusal run) (assoc :message (if (vector? (:refusal run))
