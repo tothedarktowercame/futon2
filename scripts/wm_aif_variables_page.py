@@ -48,6 +48,10 @@ CSS = """<style id="wm-variables-style">
 #wm-variables a:hover,.wm-var-back a:hover {color:#7d3b0d}
 #wm-variables :focus-visible {outline:3px solid #135ba4; outline-offset:3px}
 #wm-variables [hidden] {display:none!important}
+#wm-variables .tabs {display:flex;gap:.4rem;border-bottom:1px solid var(--line);margin:1rem 0}
+#wm-variables .tabs button {border-radius:.45rem .45rem 0 0;padding:.65rem 1rem}
+#wm-variables .tabs [aria-selected=true] {color:white;background:#114f61;border-color:#114f61}
+#wm-variables iframe {display:block;width:100%;height:max(50rem,90dvh);border:1px solid var(--line)}
 #wm-variables summary {cursor:pointer; color:var(--ink)}
 #wm-variables summary::marker {color:var(--link)}
 #wm-variables summary:hover {color:var(--link)}
@@ -110,6 +114,7 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .gap ul {margin:0}
 .wm-var-back {font: .92rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
 @media (max-width:74rem) {
+  #wm-variables iframe {height:max(72rem,100dvh)}
   #wm-variables table, #wm-variables tbody, #wm-variables tr,
   #wm-variables th:first-child, #wm-variables td {display:block;width:100%}
   #wm-variables thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -134,6 +139,8 @@ CSS = """<style id="wm-variables-style">
   #wm-variables .legend {padding:.6rem}
 }
 @media print {
+  #wm-variables .tabs,#wm-variables #ant-panel {display:none!important}
+  #wm-variables #variables-panel {display:block!important}
   #wm-variables {width:100%;max-width:none;color:black;font-size:10pt}
   #wm-variables .filters,#wm-variables .index,#wm-variables thead,
   #wm-variables .phone {display:none!important}
@@ -153,10 +160,46 @@ CSS = """<style id="wm-variables-style">
 }
 </style>"""
 
+TABS = """<div class="tabs" role="tablist" aria-label="Variable views" hidden="hidden">
+<button type="button" id="variables-tab" role="tab" aria-selected="true" aria-controls="variables-panel">Variables</button>
+<button type="button" id="ant-tab" role="tab" aria-selected="false" aria-controls="ant-panel" tabindex="-1">Ant, live</button>
+</div>
+<p class="ant-link"><a href="ants/">Open the live ant viewer</a></p>
+<div id="ant-panel" role="tabpanel" aria-labelledby="ant-tab" hidden="hidden">
+<p>The server runs the engine and checks each run before display, and the viewer asks for the site password.</p>
+<template><iframe title="Alice, the live ant viewer" src="ants/"></iframe></template>
+</div>"""
+
 SCRIPT = """<script>
 (() => {
   const section = document.getElementById('wm-variables');
   const bar = section.querySelector('.filters');
+  const tabs = section.querySelector('.tabs');
+  const variables = section.querySelector('#variables-panel');
+  const ant = section.querySelector('#ant-panel');
+  const [variablesTab, antTab] = tabs.querySelectorAll('button');
+  function select(tab) {
+    const live = tab === antTab;
+    for (const button of [variablesTab, antTab]) {
+      button.setAttribute('aria-selected', String(button === tab));
+      button.tabIndex = button === tab ? 0 : -1;
+    }
+    variables.hidden = live;
+    ant.hidden = !live;
+    if (!live || ant.querySelector('iframe')) return;
+    ant.append(ant.querySelector('template').content.cloneNode(true));
+  }
+  tabs.addEventListener('click', event => {
+    if (event.target.matches('button')) select(event.target);
+  });
+  tabs.addEventListener('keydown', event => {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const tab = event.key === 'Home' ? variablesTab : event.key === 'End' ? antTab :
+      event.target === variablesTab ? antTab : variablesTab;
+    select(tab);
+    tab.focus();
+  });
   function filter(key) {
     for (const button of bar.querySelectorAll('button'))
       button.setAttribute('aria-pressed', String(button.dataset.show === key));
@@ -169,14 +212,30 @@ SCRIPT = """<script>
     const button = event.target.closest('button');
     if (button) filter(button.dataset.show);
   });
-  window.addEventListener('hashchange', () => {
-    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (target?.closest('tr')?.hidden) {
-      filter('all');
-      target.scrollIntoView();
+  function showCard(key, fromAnt) {
+    const card = document.getElementById(key)?.closest('.card');
+    if (!card || !variables.contains(card)) return;
+    select(variablesTab);
+    if (fromAnt || card.closest('tr').hidden) filter('all');
+    if (fromAnt) {
+      card.closest('tr').querySelector('[data-context="a0"] details').open = true;
+      if (location.hash !== '#' + key) history.pushState(null, '', '#' + key);
     }
+    card.scrollIntoView();
+  }
+  function followHash() {
+    if (location.hash) showCard(decodeURIComponent(location.hash.slice(1)), false);
+  }
+  window.addEventListener('hashchange', followHash);
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== ant.querySelector('iframe')?.contentWindow) return;
+    if (event.data?.type !== 'ants:variable' || typeof event.data.key !== 'string') return;
+    showCard(event.data.key, true);
   });
+  tabs.hidden = false;
+  section.querySelector('.ant-link').hidden = true;
   bar.hidden = false;
+  followHash();
 })();
 </script>"""
 
@@ -333,6 +392,7 @@ def fragment(data, anchors, supplement=""):
     return "\n".join([
         CSS, '<section id="wm-variables" aria-labelledby="wm-variables-title">',
         '<h2 id="wm-variables-title">The variables, A to G</h2>',
+        TABS, '<div id="variables-panel" role="tabpanel" aria-labelledby="variables-tab">',
         '<p class="intro">Follow a variable from the literature through Lean to the ants and the three War Machine layers. '
         'A0 shows the updated v2 ant. A1 covers the two-level v3 design and its implemented parts. '
         'Open a cell for sources, examples and provisional values.</p>',
@@ -341,7 +401,7 @@ def fragment(data, anchors, supplement=""):
         legend(), filters(sum(bool(v["gaps"]) for v in variables)),
         '<table aria-labelledby="wm-variables-title"><thead><tr><th scope="col">Variable</th>'
         + headers + '</tr></thead><tbody>', rows, '</tbody></table>',
-        gaps(variables), SCRIPT, '</section>',
+        gaps(variables), '</div>', SCRIPT, '</section>',
     ])
 
 

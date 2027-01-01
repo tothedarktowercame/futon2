@@ -5,6 +5,8 @@ from copy import deepcopy
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
+import subprocess
 import sys
 import unittest
 from urllib.parse import urlsplit
@@ -62,6 +64,52 @@ class BuiltPage(HTMLParser):
 
 
 class VariablesPageTest(unittest.TestCase):
+    def test_tab_bar_and_lazy_frame(self):
+        if BUILT:
+            section = re.search(r'<section id="wm-variables".*?</section>', BUILT.read_text(), re.S)
+            self.assertIsNotNone(section)
+            root = ET.fromstring(section[0])
+        else:
+            root = parse_fragment(FIXTURE, ANCHORS)
+        tabs = root.find(".//div[@role='tablist']")
+        self.assertIsNotNone(tabs)
+        self.assertEqual([tab.text for tab in tabs], ["Variables", "Ant, live"])
+        self.assertEqual([tab.get("aria-selected") for tab in tabs], ["true", "false"])
+        self.assertEqual(root.find(".//p[@class='ant-link']/a").get("href"), "ants/")
+        frame = root.find(".//div[@id='ant-panel']/template/iframe")
+        self.assertIsNotNone(frame)
+        self.assertEqual(frame.get("src"), "ants/")
+        # A hidden iframe still loads. Only a template is inert until its content is cloned.
+        self.assertEqual(root.findall(".//iframe"), [frame])
+
+        # Run the emitted script with the DOM operations used by the tab controls.
+        # Count actual insertions before the first click and on returning to the tab.
+        script = root.find(".//script").text
+        setup = """
+        const assert = require('node:assert/strict');
+        const button = () => ({matches: () => true, setAttribute() {}});
+        const [variables, live] = [button(), button()];
+        const tabs = {querySelectorAll: () => [variables, live],
+                      addEventListener(type, fn) { this[type] = fn; }};
+        const template = {content: {cloneNode: () => ({src: 'ants/'})}};
+        const inserted = [];
+        const panel = {querySelector: sel => sel === 'template' ? template : inserted[0],
+                       append: item => inserted.push(item)};
+        const nodes = {'.tabs': tabs, '#ant-panel': panel, '#variables-panel': {},
+                       '.filters': {addEventListener() {}}, '.ant-link': {}};
+        const document = {getElementById: () => ({querySelector: sel => nodes[sel]})};
+        const window = {addEventListener() {}}, location = {hash: ''};
+        """
+        checks = """
+        assert.equal(inserted.length, 0);
+        tabs.click({target: live});
+        assert.equal(inserted[0].src, 'ants/');
+        tabs.click({target: variables});
+        tabs.click({target: live});
+        assert.equal(inserted.length, 1);
+        """
+        subprocess.run(["node", "-e", setup + script + checks], check=True)
+
     def test_fragment(self):
         data = deepcopy(FIXTURE)
         term = deepcopy(data["variables"][0])
@@ -109,7 +157,10 @@ class VariablesPageTest(unittest.TestCase):
             self.assertEqual([li.text for li in root.findall(f".//div[@id='gap-{var['id']}']/ul/li")],
                              var["gaps"])
         for node in root.iter():
-            self.assertNotIn("src", node.attrib)
+            if node.tag == "iframe":
+                self.assertEqual(node.get("src"), "ants/")
+            else:
+                self.assertNotIn("src", node.attrib)
             if href := node.get("href"):
                 url = urlsplit(href)
                 if url.netloc or url.scheme:
