@@ -258,13 +258,19 @@
       judged)))
 
 (defn parent-on?
-  "LifecycleSplit.parentOn. Match the row itself or the exact typed
-   statement supplied by a usable list for this untyped row."
+  "LifecycleSplit.parentOn. A list can type an untyped row under the
+   parent's original reading of the same bytes. Keep the row's span."
   [saved row parent]
+  {:pre [(map? saved) (map? row) (map? parent)]}
   (or (= row parent)
       (and (= :untyped (get-in row [:hole :typing :kind]))
-           (when-let [judged (current-list saved row (get-in row [:hole :place :reading :content-sha256]))]
-             (= parent (from-list row judged))))))
+           (let [hash (get-in row [:hole :place :reading :content-sha256])
+                 old (get-in parent [:hole :place :reading])]
+             (and (= hash (:content-sha256 old))
+                  (let [judged (current-list saved row hash)]
+                    (and (some? judged)
+                         (= parent (from-list (assoc-in row [:hole :place :reading] old)
+                                              judged)))))))))
 
 (defn names-present?
   "LifecycleSplit.namesPresent. Check all needs before rerouting, including

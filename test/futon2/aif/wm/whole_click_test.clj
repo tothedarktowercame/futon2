@@ -1356,6 +1356,88 @@
 
 (def worker-report (assoc-in local/report [1 :statement] q))
 
+(deftest one-receipt
+  ;; SelectionFeasibilityClicks.Answer.oneReceipt, WholeClick.duplicateReport.
+  (let [saved (lifecycle/apply local/view typed local/fill worker-report)
+        decision (whole/plan typed local/view [])
+        m (:move (whole/step saved local/view decision worker-report))
+        after (:after m)]
+    (is (= (:mission saved) (:mission after)))
+    (is (= (:splits saved) (:splits after)))
+    (is (= (conj (:trail saved) [:rejected local/fill :reused-receipt worker-report])
+           (:trail after)))
+    (is (= worker-report (:verdict m)))
+    (is (not (whole/held-result? m)))
+    (is (= 1/10 (lifecycle/prior after local/fill)))
+    (is (= [:recorded-mismatch] (mapv :value (:readings (feasibility/readings after)))))))
+
+(deftest after-reset
+  ;; SelectionFeasibilityClicks.Answer.afterReset, WholeClick.duplicateFill.
+  (let [failure (lifecycle/apply local/view typed local/fill (misses nil nil local/fill))
+        saved (lifecycle/append-return failure reason true)
+        again (lifecycle/answer saved 3 "Ready" "operator receipt" true)
+        decision (whole/plan again local/view [])
+        m (:move (whole/step again local/view decision v2))
+        after (:after m)
+        repaired (assoc-in v2 [2 :artifact-revision] "repaired")
+        done (lifecycle/apply local/view after local/fill repaired)]
+    (is (= local/fill (:action decision)))
+    (is (= (:mission again) (:mission after)))
+    (is (= (:splits again) (:splits after)))
+    (is (= (conj (:trail again) [:rejected local/fill :reused-revision v2]) (:trail after)))
+    (is (= v2 (:verdict m)))
+    (is (not (whole/held-result? m)))
+    (is (= (feasibility/readings again) (feasibility/readings after)))
+    (is (= 1/2 (lifecycle/prior after local/fill)))
+    (is (not (lifecycle/delivered after)))
+    (is (= 9/10 (lifecycle/prior done local/fill)))
+    (is (lifecycle/delivered done))))
+
+(deftest statement-key
+  ;; SelectionFeasibilityClicks.Answer.statementKey. This supplied save shows
+  ;; a known difference between the two readers. No path from fresh work was
+  ;; found. The hole distinguishes statements, layer 1 keeps the first result.
+  (let [failed [:fill "Earlier statement" (assoc evidence :value :recorded-mismatch) 1/2 1/10 []]
+        saved (assoc typed :trail [failed])
+        result (lifecycle/apply local/view saved local/fill v2)]
+    (is (lifecycle/delivered result))
+    (is (= [:fill :fill] (mapv first (:trail result))))
+    (is (= [:recorded-mismatch] (mapv :value (:readings (feasibility/readings result)))))))
+
+(deftest endpoint-once-only-and-four-repeats
+  ;; SelectionFeasibilityClicks.OpenRow.Endpoint.onceOnly and repeated.
+  ;; The initial row has belief 1. The other row already holds a pass.
+  (let [other (-> (get-in typed [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc-in [:hole :typing] {:kind :filled :statement "Show the other fact"})
+                  (assoc :belief 9/10))
+        success [:fill "Show the other fact" (assoc evidence :hole-id "other") 1/2 9/10 []]
+        start (-> typed (assoc :trail [success])
+                  (assoc-in [:mission :rows 0 :belief] 1)
+                  (update-in [:mission :rows] conj other)
+                  (assoc-in [:mission :want-of] {"initial" #{true} "other" #{false}}))
+        reply (assoc worker-report 1 (assoc (second worker-report) :reason "blocked" :receipt "same"))
+        decision (whole/plan start local/view [])
+        first-move (:move (whole/step start local/view decision reply))
+        seed (:after first-move)
+        duplicate [:rejected local/fill :reused-receipt reply]
+        second-move (:move (whole/step seed local/view decision reply))
+        trace (whole/drive (constantly reply) 4 seed local/view)]
+    (is (= local/fill (:action decision)))
+    (is (whole/held-result? first-move))
+    (is (= [success [:not-done (assoc (second reply) :prior 1 :posterior 1 :text-hash "hash")]]
+           (:trail seed)))
+    (is (= (conj (:trail seed) duplicate) (get-in second-move [:after :trail])))
+    (is (not (whole/held-result? second-move)))
+    (is (= 2/3 (:chance (feasibility/from-save seed))))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= (repeat 4 local/fill) (mapv :action (:moves trace))))
+    (is (not-any? whole/held-result? (:moves trace)))
+    (is (= (into (:trail seed) (repeat 4 duplicate)) (get-in trace [:last :trail])))
+    (is (= (:mission seed) (get-in trace [:last :mission])))
+    (is (= (:splits seed) (get-in trace [:last :splits])))
+    (is (= (feasibility/readings seed) (feasibility/readings (:last trace))))))
+
 (deftest worker-report-whole
   ;; WorkerReport.report, nextPlan, whole and resumed.
   (let [answer (fn [s v action]
@@ -1692,6 +1774,32 @@
     (is (:valid? (whole/check input old)))
     (is (:valid? (whole/check i current)))))
 
+(deftest moved-fit
+  ;; WholeClick.Example.Changed.MovedFit.firstMove, worked and next.
+  (let [old (pattern-for "a")
+        moved-pin (assoc pin :path "elsewhere")
+        moved-reading (assoc reading :source moved-pin :receipt "new")
+        current (-> input
+                    (assoc :saved {"a" fitted} :patterns {"a" [old]}
+                           :text {"a" moved-reading "b" reading})
+                    (assoc-in [:raw :pub :sources 0 1] moved-pin)
+                    (assoc-in [:raw :roster 1 :pin] moved-pin))
+        reply (fn [_ _ action] (if (= :type-hole (first action)) v1 v2))
+        {:keys [before action decision]} (whole/decide current)
+        result (whole/click current reply)
+        trace (get-in result [:record :trace])
+        done (:last trace)]
+    (is (= (assoc-in fitted [:mission :rows 0 :hole :place :reading] moved-reading) before))
+    (is (= local/typing action (:action decision)))
+    (is (= [] (:plan-ties decision) (:hole-ties decision)))
+    (is (= [local/typing local/fill] (mapv :action (:moves trace))))
+    (is (= (:trail fitted) (take 1 (:trail done))))
+    (is (= reading (get-in done [:trail 0 1 :reading])))
+    (is (= 9/10 (get-in done [:mission :rows 0 :belief])))
+    (is (= :delivered (:ending trace)))
+    (is (lifecycle/delivered done))
+    (is (:valid? (whole/check current result)))))
+
 (deftest moved-file
   ;; Changed.moved and movedFile. Use the actual refusal from the first
   ;; click, then resume on the same bytes with a new source and receipt.
@@ -1729,7 +1837,9 @@
         again (lifecycle/answer saved 3 words receipt true)
         msg [:operator-answer 3 words receipt true ["initial"]]
         failure (get-in saved [:trail 2])
-        retry (whole/drive misses 4 again local/view)
+        retry (whole/drive (fn [s v action]
+                             (assoc-in (misses s v action) [2 :artifact-revision] "second"))
+                           4 again local/view)
         failed-again (get (whole/close-store {"a" again} "a" retry 4) "a")
         second-answer (lifecycle/answer failed-again 6 words receipt true)
         second-msg [:operator-answer 6 words receipt true ["initial"]]

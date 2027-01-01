@@ -352,7 +352,7 @@
               page (brief/page (brief/read-clicks (mapv :directory [one two])))]
           (is (= :missing-pattern (:kind two)))
           (is (str/includes? page "The full text of pattern press is missing for the hole “initial”."))))))
-  (with-click {:fills [{:value :not-done} {:value :not-done}]}
+  (with-click {:length 2 :fills [{:value :not-done} {:value :not-done}]}
     (fn [options]
       (let [file (io/file (:root options) "saved" "a.edn")
             reading ((:text (whole/read-input! nil {})) "a")
@@ -363,8 +363,9 @@
         (spit file (store/encode "a" saved []))
         (let [result (entry/click! options)
               page (brief/page (brief/read-clicks [(:directory result)]))]
-          (is (= :repeated-receipt (:refusal result)))
-          (is (str/includes? page "This receipt was already recorded."))
+          (is (= :length-reached (:kind result)))
+          (is (str/includes? page "The click refused the answer: this worker's report had already been counted for this hole."))
+          (is (not (str/includes? page ":reused-receipt")))
           (is (str/includes? page "worker reported “not done”. No source.")))))))
 
 (deftest one-broken-file-does-not-hide-the-other-click
@@ -535,3 +536,11 @@
   ;; Use.pattern is an Option in PatternUse.lean.
   (let [lines (pattern-page (assoc history/fresh :trail [(typing nil :adequate)]))]
     (is (str/starts-with? (get lines 2) "No pattern named. 1 accepted use."))))
+
+(deftest an-old-receipt-ending-is-readable
+  (let [old {:kind :no-verdict :refusal :repeated-receipt}
+        page (ending/page old nil [])
+        briefing (brief/page {:clicks [{:directory "old" :ending old :moves []}]})]
+    (is (str/includes? page "No usable answer came back: repeated receipt."))
+    (is (str/includes? briefing "No usable answer came back."))
+    (is (not (str/includes? (str page briefing) ":repeated-receipt")))))
