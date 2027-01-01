@@ -5,6 +5,7 @@
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]
             [futon2.aif.generic.record-values :as record-values]
+            [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.rollout-record-test :as fixture]
             [futon2.aif.generic.trial :as trial]))
@@ -437,13 +438,12 @@
             parts (set (map :part (:errors (run-record/check-run-valid bad))))]
         (is (contains? parts :atStop/estimate))
         (is (not (contains? parts :smoothed_stop)))))
-    (testing "filtered belief stored as an earlier smoothed value: inside Lean's
-              declared trust boundary (RunRecord.lean:150-160), so the run check
-              accepts it, but it is not the smoothed value and brute force says so"
+    (testing "the record checker independently rewinds the earlier belief"
       (let [filtered (get-in record [:step 1 :stateEstimate])
             bad (assoc-in record [:smoothed 1] filtered)]
         (is (not= filtered (get-in record [:smoothed 1])))
-        (is (= :valid (:run (run-record/check-run-valid bad))))
+        (is (some #(= :smoothed_value (:part %))
+                  (:errors (run-record/check-run-valid bad))))
         (is (not= (brute-smoothed bad fixture/switching-model observations 1)
                   (get-in bad [:smoothed 1])))))))
 
@@ -591,7 +591,8 @@
   (let [rates (zipmap (keys counts-rates) (repeat 1))
         record (soft-record (assoc input :counts counts :rates rates)
                             likelihood delta n receipt)
-        step (assoc (first (:step record)) :policy [[]] :C [[1]])
+        step (assoc (first (:step record)) :policy [[]] :C [[1]]
+                    :predictedNext nil :point-action-masses nil)
         logs (-> (first (:logs record))
                  (assoc :logC [[0]] :logPred [[[0]]])
                  (update :certificates
@@ -1110,9 +1111,9 @@
     (is (= expected (into [(:run result)]
                           (map (:counts result) [:QCounts :QLearn :QCountsValid]))))))
 
-(deftest tolerated-terminal-belief
+(deftest terminal-belief-is-exact
   (check-base-verdict (update-in (counted-two-states) [:step 0 :belief 0 0] + 1/1000)
-                      [:valid :valid :valid :valid])
+                      [:invalid :valid :valid :valid])
   (check-base-verdict (update-in (:record @counts-finished) [:step 2 :belief 1] conj 0)
                       [:valid :valid :valid :valid]))
 
@@ -1120,17 +1121,18 @@
   (doseq [field [:handedFirst :handedDown]]
     (testing (name field)
       (check-base-verdict (assoc-in (:record @counts-finished) [:step 0 field] [])
-                          [:valid :valid :valid :valid]))))
+                          [:invalid :valid :valid :valid]))))
 
 (deftest trailing-coordinates-and-empty-counts
   (let [record (:record @counts-finished)]
-    (doseq [path [[:wholeCounts :aAfter 0] [:smoothed 0]]]
-      (testing (pr-str path)
-        (check-base-verdict (update-in record path conj 0) [:valid :valid :valid :valid])))
-    (check-base-verdict (assoc record :dBefore []) [:valid :valid :valid :valid])
-    (check-base-verdict (assoc record :dBefore [1]) [:valid :invalid :valid :invalid])
+    (check-base-verdict (update-in record [:wholeCounts :aAfter 0] conj 0)
+                        [:valid :valid :invalid :invalid])
+    (check-base-verdict (update-in record [:smoothed 0] conj 0)
+                        [:invalid :valid :valid :valid])
+    (check-base-verdict (assoc record :dBefore []) [:valid :invalid :invalid :invalid])
+    (check-base-verdict (assoc record :dBefore [1]) [:valid :invalid :invalid :invalid])
     (check-base-verdict (assoc-in record [:wholeCounts :cBefore] [])
-                        [:valid :valid :valid :valid])))
+                        [:valid :invalid :invalid :invalid])))
 
 (deftest soft-outcomes-belong-to-learning
   (let [record (counted-two-states)
@@ -1324,3 +1326,163 @@
                   {:rows (vec (repeat (count matrix) []))
                    :wide (boolean-array (count matrix))}))
           (is (= expected (trial/check-record record))))))))
+
+(defn- counted-run [input cues]
+  {:pre [(map? input) (vector? cues) (every? int? cues)]}
+  (let [state (reduce (fn [state cue]
+                        (:state (trial/step 8 state (model/received :said cue))))
+                      (trial/begin input) cues)]
+    (:record (trial/finish state))))
+
+(defn- ant-board-record []
+  ;; futon2a b509356, ants/board/model.edn. Alice on board 1 sees home then open.
+  (let [successors [[6 0 6 0 5 5 5 5] [1 1 1 1 5 5 5 5]
+                    [0 0 0 6 5 5 5 5] [0 0 0 0 0 4 4 4]]
+        a (mapv (fn [i diagonal]
+                  (assoc (vec (repeat 8 (if (= i 6) 4 1))) i diagonal))
+                (range 8) [32 8 28 96 32 32 32 32])
+        novelty (apply mapv vector
+                       (mapv (fn [row]
+                               (let [total (reduce + row)]
+                                 (mapv #(/ (- (/ 1 %) (/ 1 total)) 2) row))) a))]
+    (counted-run
+     {:states (vec (range 8)) :observations (vec (range 8)) :actions (vec (range 4))
+      :B (mapv (fn [action] (mapv #(assoc (vec (repeat 8 0)) % 1) action)) successors)
+      :counts {:a a :c [20 49 40 50 120 10 60 10] :d (vec (repeat 8 1)) :e [1 1 1 1]}
+      :novelty novelty :horizon 1 :preference-extension :repeat-last
+      :rates {:eta-a 1 :eta-c 0 :eta-e 0 :omega-a 1 :omega-c 1 :omega-d 1 :omega-e 1}
+      :beta-prior 1 :delta-beta 1/4096 :record-options {:n 16 :fuel 8}}
+     [0 1])))
+
+(deftest board-count-edits-cannot-spend-the-log-budget
+  (let [record (ant-board-record)]
+    (is (< 1 (:delta record)))
+    (is (= :valid (get-in (trial/check-record record) [:counts :QCountsValid])))
+    (doseq [[path part] [[[:wholeCounts :aBefore 0 0] :model_A]
+                         [[:wholeCounts :aAfter 0 0] :a_after]
+                         [[:wholeCounts :cAfter 0] :c_after]
+                         [[:dAfter 0] :d_after] [[:eAfter 0] :e_after]]]
+      (let [counts (:counts (trial/check-record (update-in record path inc)))]
+        (is (= :invalid (:QCountsValid counts)) (pr-str path))
+        (is (some #(= part (:part %)) (:errors counts)) (pr-str path))))))
+
+(deftest exact-parts-refuse-small-edits
+  (let [record (:record @counts-finished)
+        step (first (:step record))
+        other (- 1 (:action step))
+        bump 1/1000000]
+    (is (< bump (:delta record)))
+    (doseq [[path part] [[[:step 1 :priorUnder 0 0] :chain_some]
+                         [[:step 0 :belief 0 0] :bayes]
+                         [[:step 0 :belief 0 0] :belief_dist]
+                         [[:step 0 :posterior 0] :posterior_dist]
+                         [[:step 0 :policyPrior 0] :prior_dist]
+                         [[:step 0 :stateEstimate 0] :estimate]
+                         [[:step 2 :stateEstimate 0] :atStop/estimate]
+                         [[:smoothed 1 0] :smoothed_value]
+                         [[:testValue 0] :test_value]
+                         [[:step 0 :novelty 0 :value] :novelty]
+                         [[:step 0 :G 0] :sum_eq]
+                         [[:step 0 :point-action-masses 0] :action-masses]
+                         [[:step 0 :handedFirst 0] :handed_first]
+                         [[:step 0 :handedDown 0] :handed_down]
+                         [[:step 0 :predictedNext 0] :predicted-next]]]
+      (is (contains? (run-parts (update-in record path + bump)) part) (pr-str path)))
+    (is (contains? (run-parts (assoc-in record [:step 0 :action] other)) :most))
+    (is (contains? (run-parts (assoc-in record [:step 0 :action] other)) :action-choice))
+    (is (contains? (run-parts (update-in record [:step 1 :FBefore 0] + bump)) :chain_F))
+    (is (contains? (run-parts (assoc-in record [:step 2 :predictedNext] [0 1]))
+                   :predicted-next))))
+
+(deftest weighted-early-stop-still-checks-the-prediction
+  (let [message {:xi [1/2 1/2] :K [[1/4 1] [1/4 1]] :l [0] :likelihood [1/2 1/2]}
+        record (:record (finish-soft (first-stop-input 1/2) message 256))]
+    (is (= :valid (:run (trial/check-record record))))
+    (is (= 0 (:stop record)))
+    (is (nil? (get-in record [:step 0 :handedDown])))
+    (is (= [1/2 1/2] (get-in record [:step 0 :predictedNext])))
+    (is (contains? (run-parts (update-in record [:step 0] dissoc :predictedNext))
+                   :predicted-next))
+    (is (contains? (run-parts (update-in record [:step 0 :belief 0 0] + 1/1000000))
+                   :bayes))))
+
+(defn- ant-demo-record []
+  ;; futon2a b509356, v2/model.edn, seed 42, observations 0,2,3.
+  (counted-run
+   {:states [0 1 2 3] :observations [0 1 2 3] :actions [0 1]
+    :B [[[0 1/8 7/8 0] [0 0 1 0] [0 0 1 0] [0 1 0 0]]
+        [[1 0 0 0] [1 0 0 0] [0 0 0 1] [0 0 0 1]]]
+    :counts {:a [[17 1 1 1] [1 17 1 1] [1 1 17 1] [1 1 1 17]]
+             :c [1 1 8 24] :d [29 1 1 1] :e [1 1 1 1]}
+    :horizon 2 :preference-extension :repeat-last :beta-prior 1 :delta-beta 1/4096
+    :rates {:eta-a 1/2 :eta-c 1/2 :eta-e 1/2
+            :omega-a 9/10 :omega-c 9/10 :omega-d 9/10 :omega-e 9/10}
+    :record-options {:n 64 :fuel 8}}
+   [0 2 3]))
+
+(defn- redirect-forage! [step]
+  {:pre [(map? step) (vector? (:B step)) (some? (var-get #'belief/*rollouts*))]}
+  (let [table (:transitions (var-get #'belief/*rollouts*))]
+    (.put table (first (:B step))
+          (#'belief/sparse-rows (vec (repeat 4 [0 0 0 1])) 4))))
+
+(deftest ant-projection-error-cannot-raise-its-own-allowance
+  ;; BELIEF-CACHE-1 prepared B as a projection. The same push now uses
+  ;; :transitions. Redirect the same first action to the same last state.
+  (let [original @#'rollout/attach-action-values
+        record (with-redefs [rollout/attach-action-values
+                             (fn [step]
+                               (when (zero? (:step step)) (redirect-forage! step))
+                               (original step))]
+                 (ant-demo-record))]
+    (is (= 347871823488/466470470395 (:delta record)))
+    (is (= [1562556137129/23136935331592 0 0 21574379194463/23136935331592]
+           (get-in record [:step 0 :predictedNext])))
+    (is (contains? (run-parts record) :predicted-next))
+    (is (contains? (run-parts record) :handed_down))
+    (is (= :valid (get-in (trial/check-record record) [:counts :QCountsValid])))))
+
+(defn- plant-entry! [model step part]
+  {:pre [(map? model) (map? step) (keyword? part) (some? (var-get #'belief/*rollouts*))]}
+  (let [scope (var-get #'belief/*rollouts*)
+        a (:A model)
+        b (first (:B model))
+        wrong (#'belief/sparse-rows [[0 1] [0 1]] 2)]
+    (case part
+      :prefix (vswap! (:prefixes scope) assoc
+                      [belief/predicted-state (first (:belief step)) [0]] [0 1]
+                      [belief/q-predicted-state (first (:belief step)) [0]] [0 1])
+      :projection (.put (:projections scope) a wrong)
+      :transition (.put (:transitions scope) b wrong)
+      :novelty (.put (:novelty scope) a {:w (:novelty model) :dimensions [2 2] :values [5 5]}))))
+
+(deftest checker-is-isolated-from-all-producer-tables
+  (let [input (assoc counts-switching-model :novelty [[1 2] [3 4]])
+        state (run-state input observations)
+        clean (:record (trial/finish state))
+        model (:model state)
+        step (first (:step clean))
+        logs (assoc (first (:logs clean)) :n (:n clean) :delta-l (:delta-l clean))
+        rollout-step (assoc step :rollout logs)
+        expected (trial/check-record clean)
+        attach rollout/attach-rollout]
+    (is (= :valid (:run expected)))
+    (doseq [[kind failure] [[:prefix :LogCert] [:projection :LogCert]
+                            [:transition :predicted-next] [:novelty :novelty]]]
+      (testing (name kind)
+        (let [bad (with-redefs [rollout/attach-rollout
+                                (fn [fuel model step beta options]
+                                  (when (zero? (:step step)) (plant-entry! model step kind))
+                                  (attach fuel model step beta options))]
+                    (:record (trial/finish state)))]
+          (is (not= clean bad))
+          (is (contains? (run-parts bad) failure))
+          (let [damaged (trial/check-record bad)]
+            (belief/with-rollouts model false
+              (fn []
+                (plant-entry! model step kind)
+                (is (:valid (rollout/check-handed-valid step 0)))
+                (is (:valid (rollout/check-rollout-valid model rollout-step
+                                                         (:beta step) (:delta clean))))
+                (is (= expected (trial/check-record clean)))
+                (is (= damaged (trial/check-record bad)))))))))))

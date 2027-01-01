@@ -482,8 +482,7 @@
           0 (range (count expected))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} check-counts
-  "Transcribe QCounts at the record delta. Every stored step is checked;
-  model E is exact, while A/C/D use delta. D is skipped exactly when dHanded
+  "Check QCounts at zero on every stored step. D is skipped exactly when dHanded
   is present, matching Lean. Direct-model records refuse rather than inventing
   concentration counts."
   [record]
@@ -496,7 +495,7 @@
       {:status :ok :QCounts :invalid :errors [{:part :whole_present}]
        :delta (:delta record)}
       :else
-      (let [delta (:delta record)
+      (let [delta 0
             a (:aBefore whole) c (:cBefore whole)
             d (:dBefore record) e (:eBefore record)
             a-model (mapv (fn [row]
@@ -507,9 +506,17 @@
             d-total (reduce + 0 d)
             d-model (mapv (fn [x] (/ x d-total)) d)
             steps (filterv some? (:step record))
+            first-step (first steps)
+            states (count (:D first-step))
+            outcomes (count (first (:A first-step)))
             errors
             (vec
              (concat
+              (when-not (and (= states (count a) (count d))
+                             (= outcomes (count c))
+                             (= (count (:policy first-step)) (count e))
+                             (rows? outcomes a))
+                [{:part :counts-shape}])
               (if (every? (fn [row] (every? pos? row)) a) [] [{:part :a_pos}])
               (if (every? pos? c) [] [{:part :c_pos}])
               (if (every? pos? d) [] [{:part :d_pos}])
@@ -548,8 +555,12 @@
 (defn- vector-residual [actual expected]
   (reduce max 0 (mapv (fn [left right] (abs (- left right))) actual expected)))
 
+(defn- row-width [row]
+  {:pre [(sequential? row)]}
+  (count row))
+
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QLearn"} check-learn
-  "Transcribe every QLearn conjunct at the record delta. qvecAt and
+  "Check every QLearn conjunct at zero. qvecAt and
   qsmoothedAt are evaluated at every Fin (H+1) index and are zero when the
   corresponding stored option is nil; Received.nothing also has the zero
   outcome vector."
@@ -564,7 +575,7 @@
        :delta (:delta record)}
       :else
       (let [expected (learned-counts record)
-            delta (:delta record)
+            delta 0
             residuals
             {:a_after (max-row-residual (:aAfter whole) (:aAfter expected))
              :c_after (vector-residual (:cAfter whole) (:cAfter expected))
@@ -574,6 +585,14 @@
             omega-values [(:omegaA record) (:omegaC record)
                           (:omegaD record) (:omegaE record)]
             errors (cond-> []
+                     (not= (mapv row-width (:aAfter whole)) (mapv row-width (:aAfter expected)))
+                     (conj {:part :a_after})
+                     (not= (count (:cAfter whole)) (count (:cAfter expected)))
+                     (conj {:part :c_after})
+                     (not= (count (:dAfter record)) (count (:dAfter expected)))
+                     (conj {:part :d_after})
+                     (not= (count (:eAfter record)) (count (:eAfter expected)))
+                     (conj {:part :e_after})
                      (not (every? (fn [value] (>= value 0)) eta-values))
                      (conj {:part :eta_nonneg})
                      (not (every? (fn [value] (and (pos? value) (<= value 1)))
@@ -587,7 +606,7 @@
          :errors errors :delta delta :residuals residuals}))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCountsValid"} check-counts-valid
-  "Check 0<=delta, QCounts, and QLearn, exactly as QCountsValid."
+  "Check 0<=delta and the QCounts and QLearn residuals at zero."
   [record]
   {:pre [(map? record)] :post [(map? %)]}
   (let [counts (check-counts record)]
@@ -698,6 +717,18 @@
             {:part :soft-likelihood-mismatch :t t}))))
     (:step record))))
 
+(defn- estimate-error? [error]
+  {:pre [(map? error)]}
+  (= :estimate (:part error)))
+
+(defn- mass-error? [error]
+  {:pre [(map? error)]}
+  (= :action-masses (:part error)))
+
+(defn- stop-handoff-error? [error]
+  {:pre [(map? error)]}
+  (and (not= :handed_down (:part error)) (not= :handed_down_iff (:part error))))
+
 (defn- step-errors [record]
   (let [delta (:delta record)
         stop (:stop record)]
@@ -738,20 +769,23 @@
                                nil []
                                [{:part :received_unsupported :t t
                                  :kind (:kind received)}])
-                             (:errors (rollout/check-gsum step (:beta step) delta)))]
+                             (:errors (rollout/check-gsum step (:beta step) 0)))
+              action-errors (:errors (rollout/check-action-valid step 0))
+              handed-errors (:errors (rollout/check-handed-valid step 0))]
           (if (= t stop)
             (concat common
                     ;; QAtStop's estimate conjunct (RationalCheckTrial.lean:232);
                     ;; QAction is not required at the stop, so only its :estimate
                     ;; part is taken.
                     (mapv (fn [_] {:part :atStop/estimate})
-                          (filterv (fn [e] (= :estimate (:part e)))
-                                   (:errors (rollout/check-action-valid step delta))))
+                          (filterv estimate-error? action-errors))
+                    (filterv mass-error? action-errors)
+                    ;; QAtStop omits the downwards handoff. The stored prediction
+                    ;; still belongs to the current step, even at an early stop.
+                    (filterv stop-handoff-error? handed-errors)
                     (when (some? (:action step)) [{:part :atStop/action}])
                     (when (some? (:handedDown step)) [{:part :atStop/handedDown}]))
-            (concat common
-                    (:errors (rollout/check-action-valid step delta))
-                    (:errors (rollout/check-handed-valid step delta))))))
+            (concat common action-errors handed-errors))))
       (range (inc stop))))))
 
 (defn- check-run-clauses
@@ -778,7 +812,7 @@
         ;; Replay the record's own prefixes before collecting :same errors.
         ;; A failed mix is a refusal, never a numeric crossing.
         expected-values (stopping-values (:testStatistic record) present-steps)
-        smoothed (when-not first-state? (smoothed-run present-steps stop))
+        smoothed (smoothed-run present-steps stop)
         same-errors (if (every? (fn [step] (same-model? (first present-steps) step))
                                 present-steps)
                       [] [{:part :same}])
@@ -790,7 +824,7 @@
                                (into result
                                      (chain-step-errors (get present-steps t)
                                                         (get present-steps (inc t))
-                                                        delta t)))
+                                                        0 t)))
                              [] (range stop))
         smoothed-errors
         (reduce (fn [result t]
@@ -800,9 +834,13 @@
                                         (reduce max 0 (mapv (fn [x y] (abs (- x y)))
                                                             smooth estimate)) 0)]
                     (cond-> result
-                      (not (distribution-valid? smooth delta))
+                      (not (distribution-valid? smooth 0))
                       (conj {:part :smoothed_dist :t t})
-                      (> stop-residual delta)
+                      (and (vector? smoothed)
+                           (or (not= (count smooth) (count (get smoothed t)))
+                               (pos? (vector-residual smooth (get smoothed t)))))
+                      (conj {:part :smoothed_value :t t})
+                      (pos? stop-residual)
                       (conj {:part :smoothed_stop :t t}))))
                 [] (range (inc stop)))
         crossings (:testValue record)
@@ -823,7 +861,7 @@
         handed (:dHanded record)
         ;; QRunState's dHanded conjunct (RationalCheckTrial.lean:470-471).
         handed-errors (cond-> []
-                        (and (some? handed) (not (distribution-valid? handed delta)))
+                        (and (some? handed) (not (distribution-valid? handed 0)))
                         (conj {:part :handed_dist})
                         (and (some? handed)
                              (not-every? (fn [step] (= handed (:D step))) present-steps))
