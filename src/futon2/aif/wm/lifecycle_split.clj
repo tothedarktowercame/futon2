@@ -182,7 +182,7 @@
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
     :not-done (into [(:row entry)] (:assumptions entry))
-    (:returned :conditions) []
+    (:returned :conditions :operator-answer) []
     :proposals [entry]
     (:none-fits :written :fitted) [(:row entry)]
     :rejected

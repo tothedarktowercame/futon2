@@ -1699,3 +1699,142 @@
                (click/typing-belief s "initial")))))
     (is (= 9/10 (click/typing-belief extra "initial")))
     (is (= 1/10 (click/typing-belief refused "initial")))))
+
+
+(deftest answer-to-operator
+  ;; Answer.operatorAnswer. The words belong to the row even though
+  ;; an operator handoff never contributes a restored belief.
+  (let [operator (assoc-in fresh [:mission :rows 0 :hole :resolver] {:kind :operator})
+        returned (click/append-return operator [["initial" [:operator]]] false)
+        no (click/answer returned 0 "Still blocked" "receipt" false)
+        different (click/answer no 0 "Not yet" "receipt" false)
+        another (click/answer different 0 "Still blocked" "other" false)
+        yes (click/answer another 0 "Ready" "receipt" true)
+        msg [:operator-answer 0 "Ready" "receipt" true []]
+        row (get-in yes [:mission :rows 0])]
+    (is (= (update returned :trail conj [:operator-answer 0 "Still blocked" "receipt" false []]) no))
+    (is (= no (click/answer no 0 "Still blocked" "receipt" false)))
+    (is (= (conj (:trail no) [:operator-answer 0 "Not yet" "receipt" false []]) (:trail different)))
+    (is (= (conj (:trail different) [:operator-answer 0 "Still blocked" "other" false []]) (:trail another)))
+    (is (= another (click/answer another 0 "Still blocked" "receipt" false)))
+    (is (= (:mission returned) (:mission another)))
+    (is (= (:mission fresh) (:mission yes)))
+    (is (= (conj (:trail another) msg) (:trail yes)))
+    (is (= [msg] (click/worker-history yes row)))
+    (is (= [] (click/worker-history no (get-in no [:mission :rows 0]))))
+    (is (= yes (click/answer yes 0 "Again" "other" true) (click/answer yes 0 "" "" false)))
+    (is (= yes (click/answer yes 4 "Again" "other" true)))
+    (is (= returned (click/answer returned 1 "" "" true) (click/answer returned -1 "" "" true)))
+    (is (= [:operator-answer 0 "" "" true []] (peek (:trail (click/answer returned 0 "" "" true)))))
+    (is (= yes (edn/read-string (pr-str yes))))))
+
+(deftest failure-spells
+  ;; beforeFailures and closesFailures. A report and a mismatch can
+  ;; both start a spell. Passing and restoration are local to a row.
+  (let [failed (:saved (click/click view typed failing))
+        reported (click/apply view failed fill report)
+        a (peek (:trail failed))
+        b (peek (:trail reported))
+        restored [:operator-answer 0 "Ready" "receipt" true ["initial"]]
+        other (assoc restored 5 ["other"])
+        passed (peek (:trail (click/apply view typed fill passing)))]
+    (is (= 1/2 (click/before-failures "initial" [a b])))
+    (is (= 1/10 (click/before-failures "initial" [b])))
+    (is (= 1/2 (click/before-failures "initial" [a other b])
+           (click/before-failures "initial" [a (assoc restored 5 []) b])
+           (click/before-failures "initial" [a (assoc-in passed [2 :hole-id] "other") b])))
+    (is (= 1/10 (click/before-failures "initial" [a restored b])
+           (click/before-failures "initial" [a passed b])))
+    (is (nil? (click/before-failures "initial" [a restored])))
+    (is (nil? (click/before-failures "initial" [a passed])))
+    (is (nil? (click/before-failures "other" [a b])))
+    (is (= 0 (click/before-failures "initial" [(assoc a 3 0) b])))))
+
+(deftest restore-rows
+  ;; resetRow and restoredIds. The table order differs from the reasons.
+  ;; The names can also occur in several reason pairs.
+  (let [low (fn [id] (assoc (need-row id []) :belief 1/10))
+        rows [(low "B") (low "A") (low "C") (low "D") (low "E") (low "F") (low "G")]
+        rows (-> rows
+                 (assoc-in [2 :hole :typing :kind] :filled)
+                 (assoc-in [3 :belief] 1/2)
+                 (assoc-in [4 :hole :resolver] {:kind :operator})
+                 (assoc-in [6 :hole :resolver] {:kind :operator}))
+        failures (mapv (fn [id] [:fill "proposal" (assoc mismatch :hole-id id) 1/2 1/10 []])
+                       ["A" "B" "C" "D" "E" "G"])
+        reasons [["A" [:not-better]] ["B" [:not-better]] ["C" [:operator]]
+                 ["D" [:not-better]] ["E" [:not-better]] ["F" [:not-better]]
+                 ["G" [:not-better]] ["G" [:operator]]]
+        saved (-> typed (assoc :trail failures) (assoc-in [:mission :rows] rows)
+                  (click/append-return reasons true))
+        result (click/answer saved 6 "Ready" "receipt" true)
+        expected (-> rows (assoc-in [0 :belief] 1/2) (assoc-in [1 :belief] 1/2)
+                     (assoc-in [6 :hole :resolver] {:kind :agent :identity "agent"}))]
+    (is (= expected (get-in result [:mission :rows])))
+    (is (= (conj (:trail saved) [:operator-answer 6 "Ready" "receipt" true ["B" "A"]])
+           (:trail result)))
+    (is (= (:splits saved) (:splits result)))
+    (is (= (dissoc (:mission saved) :rows) (dissoc (:mission result) :rows)))
+    (is (= (click/finish saved) (click/finish result)))
+    (is (= (click/delivered saved) (click/delivered result)))
+    (is (= [[:fill "proposal" (assoc mismatch :hole-id "G") 1/2 1/10 []] (peek (:trail result))]
+           (click/worker-history result (expected 6))))
+    (is (= 1/2 (click/before-failures "G" (:trail result))))
+    (is (nil? (click/before-failures "B" (:trail result))))
+    (let [beats click/beats]
+      (with-redefs [click/beats (fn [state id]
+                                  (is (= saved state))
+                                  (beats state id))]
+        (is (= result (click/answer saved 6 "Ready" "receipt" true)))))
+    (let [refusal {:refusal [:unseparated-attempt "A"]}]
+      (with-redefs [click/beats (constantly refusal)]
+        (is (= refusal (click/answer saved 6 "Ready" "receipt" true)))
+        (is (= refusal (click/answer (click/apply view typed fill failing) 0 "" "" true)))))))
+
+(deftest answer-targets
+  ;; A bare last entry can be answered, but a negative answer makes it
+  ;; older than the last entry. This known limit also applies to a cut.
+  (let [failed (click/apply view typed fill failing)
+        returned (click/append-return failed [["initial" [:not-better]]] true)
+        no (click/answer failed 0 "No" "" false)
+        later (update returned :trail conj [:rejected fill :wrong-action :nothing])]
+    (is (= [["initial" [:not-better]]] (click/answer-target failed 0)))
+    (is (= [:operator-answer 0 "No" "" false []] (peek (:trail no))))
+    (is (= no (click/answer no 0 "Yes" "" true) (click/answer no 1 "Yes" "" true)))
+    (is (= later (click/answer later 1 "Yes" "" true)))
+    (is (= returned (click/answer returned 0 "Yes" "" true)))
+    (is (= fresh (click/answer fresh 0 "" "" true)))
+    (is (= [] (click/answer-target fitted 0)))
+    (is (= [:operator-answer 0 "" "" true []] (peek (:trail (click/answer fitted 0 "" "" true)))))))
+
+(deftest passive-operator-answer
+  ;; passiveJudgments through passiveHeld. A no adds just its entry.
+  (let [listed (:saved (click/resume (first fixture/fixtures) nil nil judged-list))
+        declined (click/apply view fitted typing decline)
+        requested (click/apply view fresh fitting none-answer)
+        failed (click/apply view typed fill failing)]
+    (doseq [s [listed fitted declined requested failed]]
+      (let [before (click/append-return s [["initial" [:not-better]]] true)
+            after (click/answer before (dec (count (:trail before))) "No" "receipt" false)
+            row (get-in s [:mission :rows 0])]
+        (is (= (:trail before) (pop (:trail after))))
+        (is (= [] (split/mentioned (peek (:trail after)))))
+        (is (= (split/used {:saved before}) (split/used {:saved after})))
+        (is (= (dissoc before :trail) (dissoc after :trail)))
+        (is (= (click/finish before) (click/finish after)))
+        (is (= (click/delivered before) (click/delivered after)))
+        (is (= (click/judgments (:trail before)) (click/judgments (:trail after))))
+        (is (= (click/typing-belief before "initial") (click/typing-belief after "initial")))
+        (is (= (click/refused "initial" "hash" before) (click/refused "initial" "hash" after)))
+        (is (= (click/answered "initial" "hash" before) (click/answered "initial" "hash" after)))
+        (is (= (click/narrow view before row) (click/narrow view after row)))
+        (is (= (click/needs-write? "initial" "hash" (:trail before))
+               (click/needs-write? "initial" "hash" (:trail after))))
+        (is (= (click/fits-in-hand view before row) (click/fits-in-hand view after row)))
+        (is (= (click/offer view before row) (click/offer view after row)))
+        (is (= (click/actions view before) (click/actions view after)))
+        (is (= (click/choose view before) (click/choose view after)))
+        (is (= (click/held-fit? view before "initial" p "proposal")
+               (click/held-fit? view after "initial" p "proposal")))
+        (is (= (split/split-offers view before row) (split/split-offers view after row)))
+        (is (= (click/worker-history before row) (click/worker-history after row)))))))

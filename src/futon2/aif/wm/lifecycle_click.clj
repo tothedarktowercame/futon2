@@ -546,21 +546,137 @@
        (not (settled? saved row))
        (boolean (seq (narrow view saved row)))))
 
+(defn- named-cause? [reasons id cause]
+  (boolean (some (fn [[row causes]] (and (= row id) (some #{cause} causes))) reasons)))
+
+(defn answer-for?
+  "LifecycleClick.answerFor. A yes reaches the restored rows and any
+   row handed back by the operator on the referenced return."
+  [saved id [tag index _words _receipt can-now restored]]
+  (and (= :operator-answer tag) can-now
+       (or (some #{id} restored)
+           (let [[kind reasons] (get (:trail saved) index)]
+             (and (= :returned kind) (named-cause? reasons id :operator))))))
+
 (defn worker-history
-  "LifecycleClick.workerHistory. Keep the whole failed attempts on this
-   statement since the last effective adequate typing of this row."
+  "LifecycleClick.workerHistory. Keep the original answers for this row.
+   A typed row also sees failures on this statement since the last
+   effective adequate typing, interleaved with those answers."
   [saved row]
   (let [{:keys [id typing]} (:hole row)
         statement (:statement typing)]
     (if (= :typed (:kind typing))
-      (filterv (fn [[tag data evidence]]
+      (filterv (fn [[tag data evidence :as entry]]
                  (case tag
                    :not-done (and (= id (:row data)) (= statement (:statement data)))
                    :fill (and (= id (:hole-id evidence)) (= statement data)
                               (= :recorded-mismatch (:value evidence)))
-                   false))
+                   (answer-for? saved id entry)))
                (since-adequate saved id))
-      [])))
+      (filterv (partial answer-for? saved id) (:trail saved)))))
+
+(defn puts-back? [reasons id]
+  (and (not (named-cause? reasons id :operator))
+       (named-cause? reasons id :not-better)))
+
+(defn- closes-failures? [id [tag _data evidence _prior can-now restored]]
+  (case tag
+    :operator-answer (and can-now (some #{id} restored))
+    :fill (and (= id (:hole-id evidence)) (= :passing-witness (:value evidence)))
+    false))
+
+(defn- failure-prior [id [tag data evidence prior]]
+  (case tag
+    :fill (when (and (= id (:hole-id evidence)) (= :recorded-mismatch (:value evidence))) prior)
+    :not-done (when (= id (:row data)) (:prior data))
+    nil))
+
+(defn before-failures
+  "LifecycleClick.beforeFailures. Read the oldest failed prior since
+   this row's last pass or a yes that restored this row."
+  [id trail]
+  (->> (rseq trail)
+       (take-while #(not (closes-failures? id %)))
+       reverse
+       (some #(failure-prior id %))))
+
+(defn- reset-row
+  "Read all tests on the original save. Only a restored belief contributes
+   an id, even when the new value equals the old one."
+  [saved reasons row]
+  (let [id (get-in row [:hole :id])]
+    (cond
+      (fit/filled? row) {:row row}
+      (named-cause? reasons id :operator)
+      {:row (assoc-in row [:hole :resolver] {:kind :agent :identity "agent"})}
+      (or (not (puts-back? reasons id)) (= :operator (get-in row [:hole :resolver :kind])))
+      {:row row}
+      :else
+      (let [win (beats saved id)]
+        (cond
+          (:refusal win) win
+          win {:row row}
+          :else (if-some [prior (before-failures id (:trail saved))]
+                  {:row (assoc row :belief prior) :restored id}
+                  {:row row}))))))
+
+(defn- restore [saved reasons]
+  (let [changes (mapv (partial reset-row saved reasons) (get-in saved [:mission :rows]))]
+    (or (first (filter :refusal changes))
+        {:saved (assoc-in saved [:mission :rows] (mapv :row changes))
+         :restored (into [] (keep :restored) changes)})))
+
+(defn- retry-reasons [saved]
+  (try
+    (reduce (fn [reasons row]
+              (let [id (get-in row [:hole :id])]
+                (if (and (= :in-scope (:scope row)) (not (settled? saved row))
+                         (can-fill? saved row id))
+                  (let [win (beats saved id)]
+                    (cond
+                      (:refusal win) (reduced win)
+                      (and (not win) (some? (before-failures id (:trail saved))))
+                      (conj reasons [id [:not-better]])
+                      :else reasons))
+                  reasons)))
+            [] (get-in saved [:mission :rows]))
+    (catch clojure.lang.ExceptionInfo e
+      (if (:refusal (ex-data e)) (ex-data e) (throw e)))))
+
+(defn answer-target
+  "LifecycleClick.answerTarget. A return supplies its reasons. A bare
+   last entry supplies retry reasons, so even a no closes it. The length
+   ending is not built here."
+  [saved index]
+  (let [trail (:trail saved)
+        [tag reasons] (get trail index)]
+    (cond
+      (= :returned tag) reasons
+      (or (nil? tag) (= :operator-answer tag)) nil
+      (= (inc index) (count trail)) (retry-reasons saved))))
+
+(defn- may-answer? [words receipt can-now [tag _index w r yes]]
+  (and (= :operator-answer tag) (false? yes)
+       (or can-now (not (and (= w words) (= r receipt))))))
+
+(defn answer
+  "LifecycleClick.answer. A yes closes the target. A return may receive
+   different negative answers, followed by a yes. Keep all trail positions."
+  [saved index words receipt can-now]
+  (let [trail (:trail saved)]
+    (if (and (integer? index) (<= 0 index) (< index (count trail))
+             (every? (partial may-answer? words receipt can-now) (subvec trail (inc index))))
+      (let [reasons (answer-target saved index)]
+        (cond
+          (:refusal reasons) reasons
+          (nil? reasons) saved
+          :else
+          (let [result (if can-now (restore saved reasons) {:saved saved :restored []})]
+            (if (:refusal result)
+              result
+              (update-in (:saved result) [:trail] conj
+                         [:operator-answer index words receipt can-now (:restored result)])))))
+      saved)))
 
 (defn update
   "LifecycleClick.update and marginal. Exact binary Bayes using the
