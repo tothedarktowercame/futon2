@@ -293,7 +293,8 @@
                     :patterns [(pattern-for "a")]}}
            (update record :trace dissoc :decisions)))
     (is (= (mapv :action moves) (mapv :action (:decisions trace))))
-    (is (every? move/certificates-valid? (:decisions trace)))
+    (is (every? true? (map #(move/certificates-valid? local/view (:before %1) 4 %2)
+                           moves (:decisions trace))))
     (is (= {"a" filled} (:store result) (whole/store' i replies)))
     (doseq [[k expected] (map-indexed vector [{} {"a" fitted} {"a" typed} {"a" filled} {"a" filled}])]
       (is (= expected (whole/store-at {} record k)))

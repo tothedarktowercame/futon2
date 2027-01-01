@@ -179,23 +179,35 @@
      :view (click/next view saved action verdict)}))
 
 (defn certificates-valid?
-  "Check the stored trials without selecting again. The caller must
-   separately compare the entire result with its recomputed choice."
-  [{:keys [kind decision refusal]}]
-  (and (nil? refusal)
-       (case kind
-         (:held-already :missing-pattern) (nil? decision)
-         (:act :returned)
-         (let [{:keys [plan hole]} decision]
-           (and (= :valid (get-in plan [:certificate :run]))
-                (= :valid (:run (engine/check-record (:record plan))))
-                (or (nil? hole)
-                    (and (= :valid (get-in hole [:certificate :run]))
-                         (= :valid (:run (engine/check-record (:trial hole))))))))
-         false)))
+  "Check the stored trials against the caller's pre-decision inputs.
+   The caller separately compares the complete recomputed choice."
+  [view saved horizon {:keys [kind decision refusal]}]
+  {:pre [(map? view) (map? saved)]}
+  (boolean
+   (and (nil? refusal)
+        (case kind
+          (:held-already :missing-pattern) (nil? decision)
+          (:act :returned)
+          (let [{:keys [plan hole]} decision
+                record (:record plan)
+                trial (:trial hole)
+                intended (move/decision-settings view saved horizon (some? hole))
+                plan-settings (:plan intended)
+                hole-settings (:hole intended)]
+            (and (= :valid (get-in plan [:certificate :run]))
+                 (first-step/checkable-record? record)
+                 (map? plan-settings) (nil? (:refusal plan-settings))
+                 (= :valid (:run (engine/check-record record plan-settings)))
+                 (or (nil? hole)
+                     (and (= :valid (get-in hole [:certificate :run]))
+                          (first-step/checkable-record? trial)
+                          (map? hole-settings) (nil? (:refusal hole-settings))
+                          (= :valid (:run (engine/check-record trial hole-settings)))))))
+          false))))
 
 (defn check
   "Recompute the result and independently check any stored decision."
   [view saved patterns horizon result]
-  (and (= (decide-move view saved patterns horizon) result)
-       (certificates-valid? result)))
+  {:pre [(map? view) (map? saved)]}
+  (and (certificates-valid? view saved horizon result)
+       (= (decide-move view saved patterns horizon) result)))

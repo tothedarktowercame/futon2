@@ -160,7 +160,10 @@
   (and (plan/good? saved entries eligibility squares joinings)
        (ready-splits? saved entries squares 0)))
 
-(defn- prepared [view saved proposals horizon]
+(defn prepared
+  "The split trial inputs shared by scoring and replay."
+  [view saved proposals horizon]
+  {:pre [(map? view) (map? saved)]}
   (plan/trial-for
    view saved horizon
    (fn [menu base]

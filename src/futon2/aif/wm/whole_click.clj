@@ -432,18 +432,24 @@
       (close-store (save-moves store id (take k (:moves trace))) id trace k))
     store))
 
-(defn- click-indexed
+(defn- click-indexed-with-view
   [input reply n]
   {:pre []}
   (let [;; Decide and report the issue from the same reading and list.
         input (cond-> input
                 (:conditions input) (update :conditions memoize)
                 (:conditions input) (update :text memoize))
-        record (complete-indexed (decide input) reply n)
+        selected (decide input)
+        record (complete-indexed selected reply n)
         record (if (:trace record)
                  (assoc-in record [:trace :list-issue] (start-issue input (:id record)))
                  record)]
-    {:record record :store (store-at (:saved input) record n)}))
+    {:view (:view selected)
+     :record record :store (store-at (:saved input) record n)}))
+
+(defn- click-indexed [input reply n]
+  {:pre []}
+  (dissoc (click-indexed-with-view input reply n) :view))
 
 (defn click
   "WholeClick.click. Select once and carry the selected mission to its ending."
@@ -473,38 +479,73 @@
                 [(assoc store id (:saved result)) (:saved result) (:view result)])))
           [store saved view] pairs))
 
-(defn- trace-failures [expected trace]
+(defn- decision-certificate? [view move decision]
+  {:pre [(map? view) (map? move)]}
+  (move/certificates-valid? view (:before move) (:value planned-length) decision))
+
+(defn- trace-certificates? [view expected trace]
+  {:pre []}
+  (let [moves (vec (:moves expected))
+        decisions (:decisions trace)
+        ending (:end-decision trace)
+        i 0]
+    (and (= (count moves) (count decisions))
+         (or (empty? moves) (map? view))
+         ^{:decreases (-' (count moves) i)}
+         (loop [i i current view]
+           (if (= i (count moves))
+             (or (nil? ending)
+                 (and (:end-decision expected)
+                      (move/certificates-valid? (:view expected) (:last expected)
+                                                (:value planned-length) ending)))
+             (let [work (get moves i)]
+               (and (decision-certificate? current work (get decisions i))
+                    (recur (inc' i) (lifecycle/next current (:before work)
+                                                    (:action work) (:verdict work))))))))))
+
+(defn- trace-failures [view expected trace]
   (let [fields (into (set (keys expected)) (keys trace))
-        differences (set (remove #(= (find expected %) (find trace %)) fields))
-        decisions (cond-> (:decisions trace) (:end-decision trace) (conj (:end-decision trace)))]
+        differences (set (remove #(= (find expected %) (find trace %)) fields))]
     (cond-> differences
       (not= (count (:moves trace)) (count (:decisions trace))) (conj :moves)
-      (not (every? move/certificates-valid? decisions)) (conj :certificate)
+      ;; Only compare certificates at the matched replay checkpoints.
+      (and (= (:moves expected) (:moves trace))
+           (= (count (:moves expected)) (count (:decisions trace)))
+           (not (trace-certificates? view expected trace))) (conj :certificate)
       (= :outside-lean (get-in expected [:ending :kind])) (conj :outside-lean))))
 
 (defn check-trace
   "Replan once per decision from the original supply, then check the
    stored certificates. The default is an empty supply and no list."
-  ([n saved view trace] (check-trace n saved view [] trace :no-list))
-  ([n saved view trace expected-issue] (check-trace n saved view [] trace expected-issue))
+  ([n saved view trace]
+   {:pre [(map? saved) (map? view)]}
+   (check-trace n saved view [] trace :no-list))
+  ([n saved view trace expected-issue]
+   {:pre [(map? saved) (map? view)]}
+   (check-trace n saved view [] trace expected-issue))
   ([n saved view patterns trace expected-issue]
+   {:pre [(map? saved) (map? view)]}
    (let [expected (assoc (drive-indexed (recorded-replies trace) n saved view patterns nil)
                          :list-issue expected-issue)
-         failures (trace-failures expected trace)]
+         failures (trace-failures view expected trace)]
      {:valid? (empty? failures) :failures failures})))
 
 (defn check
   "Replay the stored verdicts against the original input and expected length.
    Compare the whole trace, store and layer 1 record and verify each trial.
    This cannot establish that the verdicts came from the seats named."
-  ([input result] (check input (:value planned-length) result))
+  ([input result]
+   {:pre [(map? input)]}
+   (check input (:value planned-length) result))
   ([input n {:keys [record store] :as result}]
+   {:pre [(map? input)]}
    (let [trace (:trace record)
-         expected (click-indexed input (recorded-replies trace) n)
+         expected (click-indexed-with-view input (recorded-replies trace) n)
+         view (:view expected)
          actual (:record expected)
          fields (into (set (keys actual)) (keys record))
          failures (set (remove #(= (find actual %) (find record %)) fields))
-         differences (trace-failures (:trace actual) trace)
+         differences (trace-failures view (:trace actual) trace)
          selection (run/check (:raw (ready input)) (:run record))
          failures (cond-> (into failures differences)
                     (not= store (:store expected)) (conj :store)

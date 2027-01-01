@@ -170,22 +170,68 @@
        :trial (:record finished) :certificate (:verdict finished)}
       {:refusal [:trial (or (:reason finished) :invalid-certificate)]})))
 
+(defn settings-for
+  "Normalize the intended model in the same way as the run."
+  [model]
+  {:pre []}
+  (cond
+    (not (map? model)) {:refusal :invalid-model}
+    (:refusal model) model
+    (:error model) {:refusal (:error model)}
+    :else (let [started (engine/begin model)]
+            (if (= :ok (:status started))
+              (engine/intended-settings started)
+              {:refusal (:reason started)}))))
+
+(defn checkable-record?
+  "The engine's supplied-settings entry needs a map. These trials also
+   require a present first step."
+  [record]
+  {:pre []}
+  (and (map? record) (vector? (:step record)) (map? (get (:step record) 0))))
+
+(defn- decide-on [state model]
+  {:pre [(map? state) (map? model)]}
+  (let [result (run-trial model)]
+    (if (:refusal result) result (assoc result :state state))))
+
 (defn decide
   "Run the first-step model and retain the state for replay."
   [state]
-  (let [result (run-trial (first-step state))]
-    (if (:refusal result) result (assoc result :state state))))
+  {:pre [(map? state)]}
+  (decide-on state (first-step state)))
+
+(defn- decision-differences [expected result fields i differences]
+  {:pre [(map? expected) (map? result) (vector? fields) (integer? i)
+         (<= 0 i) (<= i (count fields)) (set? differences)]
+   :decreases (-' (count fields) i)}
+  (if (= i (count fields))
+    differences
+    (let [field (get fields i)]
+      (recur expected result fields (inc' i)
+             (if (= (get result field) (get expected field))
+               differences
+               (conj differences field))))))
+
+(defn decision-failures
+  "Fields differing from the independently replayed lifecycle decision."
+  [expected result]
+  {:pre [(map? expected) (or (map? result) (nil? result))]}
+  (decision-differences expected (or result {}) (into (vec (keys expected)) (keys result)) 0 #{}))
 
 (defn check
-  "Rebuild LifecycleFirstStep.firstStep and Selects from the stored state.
-   Check the stored engine record as well as the displayed decision."
-  [result]
-  (let [expected (decide (:state result))
-        failures (into #{} (filter #(not= (get result %) (get expected %)))
-                       (set (concat (keys result) (keys expected))))
-        valid? (and (empty? failures) (not (:refusal expected))
-                    (= :valid (:run (engine/check-record (:trial result)))))]
-    {:valid? valid? :failures failures}))
+  "Verify the decision for the caller's starting state."
+  [state result]
+  {:pre [(map? state) (map? result)]}
+  (let [model (first-step state)
+        expected (decide-on state model)
+        failures (decision-failures expected result)
+        record (:trial result)
+        settings (settings-for model)
+        valid? (and (checkable-record? record) (nil? (:refusal settings))
+                    (= :valid (:run (engine/check-record record settings)))
+                    (empty? failures) (not (:refusal expected)))]
+    {:valid? (boolean valid?) :failures failures}))
 
 (defn independent?
   "LifecycleTurn.JudgeIndependent on a well-formed observation."
