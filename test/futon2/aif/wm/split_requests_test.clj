@@ -736,10 +736,12 @@
                     "true — in the judge's words about an earlier statement:\nsecond"
                     "1. false\n2. true" "THEN is taken here to give the whole numbered list."
                     "A no is as good an answer as a yes." "Another question will judge the division into parts."
-                    "Do the cited passages say these facts" seats/fit-judgment-fields]]
+                    "Do the cited passages say these facts" "it is kept with your answer as you write it"
+                    ":receipt the path of your note, a string"]]
         (is (str/includes? prompt line) line))
       (doseq [hidden ["Show true" "Show false" "Together the two facts exhaust Bool"
-                      "Its present statement:" "Name required." "in the mission:"]]
+                      "Its present statement:" "Name required." "in the mission:"
+                      "it is saved with the mission"]]
         (is (not (str/includes? prompt hidden)) hidden))
       (is (not (contains? q :patterns)))
       (is (not (contains? q :catalogue))))))

@@ -517,10 +517,12 @@
          "THEN is taken here to give the whole numbered list.\n"
          "Does the pattern fit? Do the cited passages say these facts, and are the "
          "facts what the pattern's IF, HOWEVER and BECAUSE speak of? "
-         "Another question will judge the division into parts. Your words stay in the record of this exchange.\n\n"
+         "Another question will judge the division into parts.\n\n"
          seats/collected
          "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
-         seats/fit-judgment-fields)))
+         ;; Proposal has no place for these words, so they are not saved with the mission.
+         (seats/fit-judgment-fields
+          ":words your reason in one or two sentences, a nonblank string; it is kept with your answer as you write it\n"))))
 
 (defn first-fit-judge-request
   "Ask an independent judge about the fit in a first draft. LifecycleSplit
