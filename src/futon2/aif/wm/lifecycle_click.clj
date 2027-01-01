@@ -163,19 +163,17 @@
    (resume input fact saved nil))
   ([input fact saved judged]
    {:pre [(map? input)]}
-   (let [issue (cond
+   (let [error (when saved (save-error saved))
+         issue (cond
                  (nil? judged) :no-list
                  (begun? saved) :already-saved
                  :else (list-issue judged (get-in input [:text :content-sha256])))
          initial (cond
+                   error {:refusal error}
                    (nil? issue) (assoc (fresh-for input (goals judged))
                                        :trail (conj (get saved :trail []) [:conditions judged]))
 
-                   saved
-                   (let [error (save-error saved)]
-                     (if error
-                       {:refusal error}
-                       (refresh input (assoc saved :splits (or (:splits saved) [])))))
+                   saved (refresh input (assoc saved :splits (or (:splits saved) [])))
 
                    (= :invalid-conditions issue) {:refusal issue}
                    (nil? fact) {:refusal [:missing-fact (:id input)]}
@@ -1180,6 +1178,22 @@
           (if (and (active? entry) (= parent (parent-id (:proposal entry))))
             entry
             (recur i)))))))
+
+(defn redirect-names
+  "LifecycleSplit.Refuted.redirect. Replace the division's names in place,
+   keeping the first occurrence of every name if any was redirected."
+  [parent part-ids row]
+  {:pre [(vector? part-ids) (map? row)]}
+  (let [parts (set part-ids) needs (:needs row) i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i routed [] seen #{} changed? false]
+      (if (= i (count needs))
+        (if changed? (assoc row :needs routed) row)
+        (let [need (get needs i)
+              in-part? (contains? parts need)
+              name (if in-part? parent need)]
+          (recur (inc' i) (if (contains? seen name) routed (conj routed name))
+                 (conj seen name) (or changed? in-part?)))))))
 
 (defn return-needs
   "LifecycleSplit.returnNeeds. Expand absent parents in installation order,
