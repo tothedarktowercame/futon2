@@ -297,6 +297,35 @@ What claude-67 takes from it (to be corrected by him):
    whether it was needed or worked; Joe's habit needs the occasion and the outcome too. The
    paper should use his word in his sense and say where it differs from Friston's.
 
+### 21:32 UTC 2027-01-01, Joe (spoken), on what layer 2 would learn about preferences
+
+> That's almost a trick question, actually, because As we know Layer 2 is about constructing a
+> plan and the mission does give it a goal, but we've spent a lot of time making it so that it
+> doesn't give that goal in the form of a tick box list it gives that goal informally so
+> preferences would be like, well, did you actually create a plan that was Possible to realize
+> relative to this informally stated goal and was that plan something that anyone could read
+> and understand and make sense of when they looked at the design patterns? Separately and did
+> it actually complete the goal so there's loads of things layer two could learn about
+> preferences that don't have anything to do with the goal per se that goal is a variable in
+> this statement [...] layer one selects this mission is worth working on, and then layer two
+> has to learn preferences about how to Develop that working strategy for achieving what needs
+> to be done efficiently and effectively as well.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Layer 2's preferences are about qualities of a plan, with the mission's goal as a
+   parameter: the plan could be carried out against the informally stated goal; a reader
+   could understand it from its patterns; it completed the goal; it did so efficiently and
+   effectively. None of these depends on which goal it was.
+2. For layer 2 to prefer or learn any of these, each has to reach it as an observation.
+   Completion and cost are observed today in some form. "Could be carried out" would come
+   from what the hole level managed. "A reader could understand it" needs a reader: the
+   operator's verdict on a briefing (item 9 of the eleven) is the nearest thing in the Lean.
+3. Two different learnings are in his sentence and should be kept apart in the design: which
+   plan qualities to value (the theory's C, learned with guards as at layers 1 and 3), and
+   which ways of building a plan achieve them (the theory's b, and habit in his sense).
+4. The study's caution applies: an unguarded update of C rewards whatever is seen often.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -339,3 +368,4 @@ a live click does; a cell count is not progress on its own.
 - 21:15: carry-through study in (item 106); its findings recorded for the talk.
 - 21:24: design talk begun (Joe, spoken): the catalogue of what can be learned; habit keyed by patterns.
 - 21:30: Joe on habit as a rate over occasions needed, and on progressing missions routinely and independently.
+- 21:32: Joe on layer 2 preferences: qualities of a plan, the goal a parameter.
