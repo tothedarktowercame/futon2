@@ -1150,14 +1150,18 @@
 
 (defn record-fit
   "LifecycleClick.recordFit. Test each answer against the trail so far.
-   Keep every listed judgment. Eligibility is checked when offering or typing."
-  [view id saved [p q d]]
+   Each recorded judgment carries the click's own missing facts from the
+   preceding save. An empty set means complete, nil means never compared.
+   Offers, eligibility, refusals and scores ignore this historical comparison.
+   Current coverage is computed afresh."
+  [view id saved [p q d :as reply]]
+  {:pre [(map? view) (string? id) (map? saved) (vector? reply)]}
   (let [action [:fit-row id]
         data (note p q d)
         verdict (first (read-fit-reply d))
         answer [:fit data verdict]]
     (cond
-      (some #{(second (:pattern p))} (answered id (:text-hash view) saved))
+      (includes-key? (answered id (:text-hash view) saved) (second (:pattern p)) 0)
       (reject saved action :refused-before (unjudged p))
 
       (not (listed-pattern? view id p))
@@ -1169,7 +1173,7 @@
       (not (may-judge? view saved (second (:pattern p)) (:judge p)))
       (reject saved action :writer-judged answer)
 
-      :else (update-in saved [:trail] conj [:fitted data verdict]))))
+      :else (assoc saved :trail (conj (:trail saved) [:fitted data verdict (missing saved id p)])))))
 
 (defn held-fit?
   "LifecycleClick.heldFit. Match the entire positive note using its own

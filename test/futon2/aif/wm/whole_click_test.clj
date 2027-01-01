@@ -140,7 +140,7 @@
 
 (def v1 [:typing (pattern-for "a") q "adequacy-review" :adequate #{} ""])
 (def fit-reply [:fit [[(pattern-for "a") q lifecycle/fit-yes]]])
-(def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits]]))
+(def fitted (assoc fresh :trail [[:fitted (note-for "a" q) :fits #{}]]))
 (defn fit-first [i]
   (let [result (whole/click i (constantly fit-reply) 1)]
     (assoc i :saved (:store result) :patterns {"a" (get-in result [:record :trace :patterns])})))
@@ -152,7 +152,7 @@
 (def typed
   {:mission (assoc-in (:mission fresh) [:rows 0 :hole] typed-hole)
    :splits []
-   :trail [[:fitted (note-for "a" q) :fits]
+   :trail [[:fitted (note-for "a" q) :fits #{}]
            [:typing {:before before-hole :observation (local/expected-observation q :adequate ["name" "name-v1"])
                      :prior-adequate 1/2 :posterior-adequate 9/10
                      :threshold {:owner "joe" :value 4/5} :after typed-hole} #{} :adequate #{} #{} ""]]})
@@ -449,7 +449,7 @@
         before (-> fresh (assoc-in [:mission :entry :id] "b")
                    (assoc-in [:mission :entry :link] nil)
                    (assoc-in [:mission :want-of "initial"] #{"b"}))
-        saved (assoc before :trail [[:fitted (note-for "b" statement) :fits]])
+        saved (assoc before :trail [[:fitted (note-for "b" statement) :fits #{}]])
         lone [{:row b :status :candidate :remaining []}]
         last-account (into [{:row finished-a :status :delivered :remaining ["x"]}]
                            (conj lone {:row e :status :delivered :remaining []}))]
@@ -1010,7 +1010,7 @@
     (is (= :no-list (whole/start-issue input "a")))
     (is (= {"initial" #{0}} (get-in (whole/decide (dissoc i :conditions)) [:before :mission :want-of])))
     (is (= start (:before (whole/decide i)) (:before (first moves))))
-    (is (= [[:conditions local/judged-list] [:fitted (note-for 0 "Name") :fits]]
+    (is (= [[:conditions local/judged-list] [:fitted (note-for 0 "Name") :fits #{1}]]
            (get-in moves [0 :after :trail])))
     (is (= #{1} (lifecycle/missing (:after (first moves)) "initial" pattern)))
     (is (= #{0} (lifecycle/part-facts (:after (first moves)) "initial" pattern #{1})))
@@ -1890,6 +1890,10 @@
         (is (< (Math/abs (- 2.005974 (double (get-in layer [:stop-g :lo])))) 1e-6))))
     (is (< (Math/abs (- 1.211564 (double (get-in first-run [:record :run :record :alternatives 0 :g :lo])))) 1e-6))
     (is (= parts/listed-start (get-in first-trace [:moves 0 :before])))
+    ;; firstFitRecorded. The saved comparison belongs to the first fit,
+    ;; even after the write and draft have been appended.
+    (is (= [:fitted (lifecycle/note parts/narrow-pattern "One fact") :fits #{false}]
+           (get-in first-trace [:last :trail 1]) (get-in store ["a" :trail 1])))
     (is (= [local/fitting division/ask local/writing division/ask] (mapv :action (:moves first-trace))))
     (is (= [local/fitting local/writing division/review attempt-a] (mapv :action (:moves next-trace))))
     (is (= [attempt-b] (mapv :action (:moves third-trace))))
