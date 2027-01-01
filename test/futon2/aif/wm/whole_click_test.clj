@@ -1686,3 +1686,30 @@
     (is (= local/fitting (:action (first (:moves trace)))))
     (is (:valid? (whole/check input old)))
     (is (:valid? (whole/check i current)))))
+
+(deftest moved-file
+  ;; Changed.moved and movedFile. Use the actual refusal from the first
+  ;; click, then resume on the same bytes with a new source and receipt.
+  (let [reply (fn [_ _ action]
+                (case (first action)
+                  :fit-row fit-reply
+                  :type-hole (assoc v1 4 :inadequate)))
+        first-run (round-trip (whole/click input reply 2))
+        store (:store first-run)
+        old (get store "a")
+        moved-pin (assoc pin :path "elsewhere")
+        moved-reading (assoc reading :source moved-pin :receipt "new")
+        moved-input (-> input
+                        (assoc :saved store :text {"a" moved-reading "b" reading})
+                        (assoc-in [:raw :pub :sources 0 1] moved-pin)
+                        (assoc-in [:raw :roster 1 :pin] moved-pin))
+        {:keys [before action decision]} (whole/decide moved-input)]
+    (is (= [local/fitting local/typing] (mapv :action (get-in first-run [:record :trace :moves]))))
+    (is (= (assoc-in old [:mission :rows 0 :hole :place :reading] moved-reading) before))
+    (is (= before (lifecycle/refresh (assoc x :text moved-reading) before)))
+    (is (= 1/10 (lifecycle/typing-belief before "initial")))
+    (is (= 9/100 (plan/request-chance before "initial")))
+    (is (= ["name-v1"] (lifecycle/refused "initial" "hash" before)))
+    (is (= :act (:kind decision)))
+    (is (= local/fitting action (:action decision)))
+    (is (= [] (:plan-ties decision) (:hole-ties decision)))))
