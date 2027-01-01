@@ -183,7 +183,7 @@
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
     :not-done (into [(:row entry)] (:assumptions entry))
-    (:returned :conditions :operator-answer) []
+    (:returned :conditions :operator-answer :length-reached) []
     :proposals [entry]
     (:none-fits :written :fitted :no-answer) [(:row entry)]
     :rejected
@@ -196,7 +196,8 @@
               :fill (into [(:hole-id observation)] assumed)
               :not-done (into [(:row data)] (:assumptions data))
               :supply (mapv :row data)
-              [])))))
+              [])))
+    []))
 
 (defn- row-id [r] (get-in r [:hole :id]))
 
