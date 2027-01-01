@@ -170,7 +170,7 @@
   ;; sameStep and step. The ordinary click and the plan disagree when
   ;; a write precedes a request. Only the given action changes the view.
   (let [waiting (:saved (click/click ex/view ex/fresh ex/none-answer))
-        answer [:supply [ex/alt]]]
+        answer [:supply [(ex/draft ex/alt)]]]
     ;; Lean's verdicts are typed. A malformed one never becomes a saved state.
     (is (= {:error :invalid-verdict :saved ex/typed}
            (move/step ex/view ex/typed ex/fill [:unknown])
