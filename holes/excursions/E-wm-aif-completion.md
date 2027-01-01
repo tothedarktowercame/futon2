@@ -432,6 +432,60 @@ What claude-67 takes from it (to be corrected by him):
    one for observations of its own way of working. That also gives ζ a job per kind: how far
    to trust its reading of itself.
 
+### 21:46 UTC 2027-01-01, Joe (spoken), on what tells the machine a channel is unreliable
+
+> I guess that depends on what's meant by channel [...] A mission [...] return sometimes
+> things to me if it finds them unclear it says, well, I couldn't figure out what benefit this
+> mission would have can you please clarify? [...] I might say something like, well, here's
+> the clarification or I might say, well, look, it's actually really obvious what was meant
+> [...] if I'm repeatedly asked questions for clarification and I say, oh, wow, those are
+> really good questions, then it turns out the missions aren't very well stated if I'm
+> repeatedly asked questions and I say, but it's very obvious Then it turns out the agents
+> aren't reading the missions very carefully for example And I hope I'm not going to be found
+> to be unreliable, but the machine could even find me unreliable on the same basis, I guess
+> Joe keeps telling me this stuff and saying it's obvious, but I can't make heads or tails of
+> it.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. A channel here is a reading: an agent reading a mission's text. Three things can be at
+   fault when the reading fails: the text, the reader, and the operator's judgment of the
+   question. Each is something the machine can hold a belief about.
+2. The second source is the answer to a returned question, and in particular its kind: "a
+   good question" is evidence the text was unclear; "it was obvious" is evidence the reader
+   was careless.
+3. One source cannot tell the reader's fault from the operator's. They come apart only by
+   agreement across several: if several readers find the same text unclear and the answer is
+   "obvious", the evidence moves against the text or the answerer, not the readers. So the
+   trust in a channel (ζ for that kind of reading) is learned from how well its readings agree
+   with what the other channels, taken together, lead the machine to believe.
+4. The operator is one channel among others on the same footing, and is never a required
+   step: an answer is an observation when it comes.
+5. What the catalogue found missing for this (`~/storage/codex-40/D-AIF-CATALOGUE-1/REPORT.md`,
+   in at 21:44, read through claude-77's summary): the saved records hold uses and results of
+   patterns, but not the occasions when something was needed and not done, nor times, nor any
+   evidence that a step was done without help.
+
+### Found during the talk: earlier Lean that states two of these ideas
+
+claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
+layers, headed a proposal):
+
+- `R20Interoception`: the machine prefers its own readings to stay in range, as an ordinary
+  preference, citing Parr 2022 pp. 215-216. No fourth layer.
+- `InteroceptivePolicyPrecision` with `PrecisionFromObservation`: a lower starting precision
+  after bad readings (the frustration idea). A proved caution: this need not lower the
+  settled precision, but does when the starting temperature is above 3/2 of the spread of the
+  scores.
+
+Whether these count for the present layers is not decided; codex-23 reads them next
+(D-CTAU-1c). The C τ study itself (`~/storage/codex-23/D-CTAU-1/REPORT.md`): learned
+preference today still goes by how often a thing was seen, within the guards; no way of
+working is preferred, no good ending is credited back, layer 2 learns none. On losing
+preference it proposes lowering the count of the method a failure is put down to, towards a
+floor, and notes that doing nothing then gains without being touched, so the guard has to
+test work against stopping before lowering. Neither is in the Lean.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -478,3 +532,4 @@ a live click does; a cell count is not progress on its own.
 - 21:36: Joe on C τ: preferences from signals of value, attached to how the work was done, credited backwards and across layers.
 - 21:39: Joe: a failing way of working loses preference; the machine observes its own operations (self-observation).
 - 21:41: Joe: no fourth layer; self-observation is interoception, a kind of observation at each layer.
+- 21:46: Joe on unreliable channels (returned questions and his answers); the C τ study, the catalogue and two September Lean files noted.
