@@ -474,6 +474,11 @@ SCRIPT = """<script>
   section.querySelector('.ant-link').hidden = true;
   bar.hidden = false;
   followHash();
+  // The script runs while the page is still being parsed, and the supplement
+  // above this section grows afterwards, which leaves a deep link (#B) far
+  // above its card. Scroll again once the page has loaded.
+  if (document.readyState !== 'complete')
+    window.addEventListener('load', followHash, {once: true});
 })();
 </script>"""
 
