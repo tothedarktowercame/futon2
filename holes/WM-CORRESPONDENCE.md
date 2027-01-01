@@ -507,7 +507,7 @@ Code: futon2 main with P-L1-29 (`17f13f9ce`); Lean read at mathlib4 `82cecabe99`
 
 ## Layers 2 and 3 on a mission, and the whole click (claude-78)
 
-Code: futon2 main `69677fe97`, and its line numbers. The Lean commit is in each heading. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
+Code: futon2 main `b0fc177dd`, and its line numbers. The Lean commit is in each heading. State of every row below: **verified** in Lean and **built** in Clojure; **none is wired** to a live entry.
 
 - **How it was made:** a script matched each Lean declaration to the function with the same name or whose docstring cites it, and to the tests whose comments cite it. I corrected the wrong matches by hand. It is a reading, not a proof that the two agree.
 - **Checked by:** "names it" means the test's comment cites the declaration and checks a Lean value, refusal or law. "calls it" means the test only calls the function. An empty cell means neither was found: a private function reached through its caller, or a gap.
@@ -758,7 +758,7 @@ Code: futon2 main `69677fe97`, and its line numbers. The Lean commit is in each 
 - **The fault of the earlier commit is closed** (item 56): an "adequate" answer to a pattern that leaves out something the hole still owes counts as inadequate and the goal stays whole. Tests `preserves-due` and `extra-cases`.
 - **Which hole may be split** (`narrow`, `maySplit`) is built (C46). The plan reads it when it offers the split question (C51). On the live field 0 of 220 open missions may split, as `noSplitAtStart` says.
 - **The judge's words** on a typing are saved as given and read by nothing yet (C45).
-- **A moved file** (mathlib4 `76b03d7271`, V-LEAN-110; `reanchorMoved`:446, `reanchorHash`:452, `movedFile` in `WholeClick.lean`:2629): an untyped row takes the new place when the file moves with the same bytes. Tests `reanchor-fields` lifecycle_click_test:1504 and `moved-file` whole_click_test:1694. **Limit:** a fit judged before the move cannot be typed after it (test `moved-positive-fit-limit-p-l1-32` lifecycle_click_test:1536); the repair is being written in Lean.
+- **A moved file** (mathlib4 `76b03d7271`, V-LEAN-110; `reanchorMoved`:446, `reanchorHash`:452, `movedFile` in `WholeClick.lean`:2629): an untyped row takes the new place when the file moves with the same bytes. Tests `reanchor-fields` lifecycle_click_test:1504 and `moved-file` whole_click_test:1695. **Limit:** a fit judged before the move cannot be typed after it (test `moved-positive-fit-limit-p-l1-32` lifecycle_click_test:1536); the repair is being written in Lean.
 - The trail entry `proposals` for the drafts of a split is in the next section.
 - **Judged lists:** no open mission has one yet, and nothing supplies one.
 - **Not done:** the click does not notice one report handed in twice; it lowers the belief again (test `wrote-not-done`). The caller refuses the repeat (claude-79's section).
@@ -796,23 +796,23 @@ Code: futon2 main `69677fe97`, and its line numbers. The Lean commit is in each 
 | Lean | Clojure | Checked by |
 |---|---|---|
 | `answerFor`:830 | `lifecycle_click/answer-for?` 552 | `answer-to-operator` lifecycle_click_test:1704<br>`restore-rows` lifecycle_click_test:1753, checks it without naming it |
-| `workerHistory`:840 | `lifecycle_click/worker-history` 561 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-on-return` whole_click_test:1722, calls it |
+| `workerHistory`:840 | `lifecycle_click/worker-history` 561 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-on-return` whole_click_test:1723, calls it |
 | `putsBack`:2505 | `lifecycle_click/puts-back?` 578 | `restore-rows` lifecycle_click_test:1753, checks it without naming it |
 | `closesFailures`:2512 | `lifecycle_click/closes-failures?` 582 | `failure-spells` lifecycle_click_test:1731, names it |
 | `failurePrior`:2517 | `lifecycle_click/failure-prior` 588 | `failure-spells` lifecycle_click_test:1731, checks it without naming it |
 | `beforeFailures`:2523 | `lifecycle_click/before-failures` 594 | `failure-spells` lifecycle_click_test:1731, names it |
 | `resetRow`:2526 | `lifecycle_click/reset-row` 603 | `restore-rows` lifecycle_click_test:1753, names it |
 | `restore`:2534 | `lifecycle_click/restore` 623 | `restore-rows` lifecycle_click_test:1753, checks it without naming it |
-| `retryReasons`:2539 | `lifecycle_click/retry-reasons` 629 | `answer-targets` lifecycle_click_test:1794<br>`answer-at-checkpoints` whole_click_test:1757, checks it without naming it |
+| `retryReasons`:2539 | `lifecycle_click/retry-reasons` 629 | `answer-targets` lifecycle_click_test:1794<br>`answer-at-checkpoints` whole_click_test:1758, checks it without naming it |
 | `answerTarget`:2544 | `lifecycle_click/answer-target` 646 | `answer-targets` lifecycle_click_test:1794, calls it |
 | `restoredIds`:2553 | `lifecycle_click/restore` 623 | `restore-rows` lifecycle_click_test:1753, names it |
 | `mayAnswer`:2560 | `lifecycle_click/may-answer?` 658 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-targets` lifecycle_click_test:1794, checks it without naming it |
-| `answer`:2564 | `lifecycle_click/answer` 662 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-on-return` whole_click_test:1722, calls it |
-| `answerTwice`:2572 (theorem) | `lifecycle_click/answer` 662 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-on-return` whole_click_test:1722, checks it without naming it |
+| `answer`:2564 | `lifecycle_click/answer` 662 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-on-return` whole_click_test:1723, calls it |
+| `answerTwice`:2572 (theorem) | `lifecycle_click/answer` 662 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-on-return` whole_click_test:1723, checks it without naming it |
 | `lastAnswer`:2588 (theorem) | `lifecycle_click/answer` 662 | `answer-to-operator` lifecycle_click_test:1704<br>`answer-targets` lifecycle_click_test:1794, checks it without naming it |
-| `answerReset`:2632 (theorem) | `lifecycle_click/answer` 662 | `failure-spells` lifecycle_click_test:1731<br>`answer-on-return` whole_click_test:1722, checks it without naming it |
+| `answerReset`:2632 (theorem) | `lifecycle_click/answer` 662 | `failure-spells` lifecycle_click_test:1731<br>`answer-on-return` whole_click_test:1723, checks it without naming it |
 | `keptRow`:2654 (theorem) | `lifecycle_click/reset-row` 603 | `restore-rows` lifecycle_click_test:1753, checks it without naming it |
-| `answerWords`:2697 (theorem) | `lifecycle_click/answer` 662<br>`lifecycle_click/worker-history` 561 | `answer-on-return` whole_click_test:1722, checks it without naming it |
+| `answerWords`:2697 (theorem) | `lifecycle_click/answer` 662<br>`lifecycle_click/worker-history` 561 | `answer-on-return` whole_click_test:1723, checks it without naming it |
 | `resetAgent`:2733 (theorem) | `lifecycle_click/reset-row` 603 | `answer-to-operator` lifecycle_click_test:1704<br>`restore-rows` lifecycle_click_test:1753, checks it without naming it |
 | `restoreFacts`:2740 (theorem) | `lifecycle_click/restore` 623 | `restore-rows` lifecycle_click_test:1753, checks it without naming it |
 | `staleAnswer`:2774 (theorem) | `lifecycle_click/answer` 662 | `answer-targets` lifecycle_click_test:1794, checks it without naming it |
@@ -856,7 +856,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `LifecycleClick.run_failed_fill`:1048 (theorem) | `lifecycle_click/choose` 469 | `run-failed-fill` lifecycle_click_test:505, names it |
 | `LifecycleSplit.Example.afterMismatch`:779 (theorem) | `lifecycle_click/choose` 469 | `stable-work` lifecycle_split_test:745, names it |
 | `LifecycleNestedSplit.Nested.oldFirst`:315 (theorem) | `lifecycle_split/work` 554 | `nested-readings` lifecycle_split_test:815, names it |
-| `WholeClick.Example.failedRun`:533 (theorem) | `click_entry/click!` 670 | `failed-fill-stops-with-moves-left` click_entry_test:608, names it |
+| `WholeClick.Example.failedRun`:533 (theorem) | `click_entry/click!` 670 | `failed-fill-stops-with-moves-left` click_entry_test:609, names it |
 
 - The three weights (4, 1/2, 1/2) are provisional, with no source for the values.
 
@@ -1353,51 +1353,51 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `Supply`:40 | `whole_click/extend-patterns` 174 | `counterexample` whole_click_test:990, names it |
-| `plannedLength`:43 | `whole_click/planned-length` 105 | `fixture-clicks` whole_click_test:261, calls it |
-| `plan`:45 | `whole_click/plan` 109<br>`plan_move/decide-move` 114 | `return-ordered` whole_click_test:1321, names it |
-| `ClickInputOn`:48 | `whole_click/click-input` 379 | `distinct-starting-facts` whole_click_test:943, names it |
-| `pending`:70 | `whole_click/pending` 27 | `conditions-are-not-typing-evidence` whole_click_test:1117<br>`return-ordered` whole_click_test:1321, calls it |
-| `startIssue`:99 | `whole_click/start-issue` 76 | `resumed-with` whole_click_test:1049, names it |
-| `Failure`:104 | `whole_click/row-to-start` 86 | `errors-preserve-store` whole_click_test:753, names it |
-| `lookup`:118 | `whole_click/lookup` 66 | `fixture-decision` whole_click_test:67, names it |
-| `decide`:121 | `whole_click/decide` 152 | `ordered-failures` whole_click_test:98<br>`live-reading-boundary` whole_click_test:856<br>`only-the-chosen-mission-needs-a-fact` whole_click_test:972, names it |
-| `step`:151 | `whole_click/step` 182 | `fixture-clicks` whole_click_test:261, calls it |
-| `extend`:157 | `whole_click/extend-patterns` 174 | `pattern-supply` whole_click_test:1282, names it |
-| `TraceOn`:173 |  | `ties-by-trial` whole_click_test:1299, names it |
-| `TraceOn.planTies`:181 | `whole_click/tie-counts` 193 | `ties-by-trial` whole_click_test:1299, names it |
-| `TraceOn.holeTies`:182 | `whole_click/tie-counts` 193 | `ties-by-trial` whole_click_test:1299, names it |
-| `MoveOn.heldResult`:186 | `whole_click/held-result?` 256 | `failed-run` whole_click_test:320<br>`rejected-attempts-hold-no-result` whole_click_test:1233<br>`earlier-result-survives-later-moves` whole_click_test:1250, calls it |
-| `TraceOn.saved`:193 | `whole_click/close-store` 264 | `rejected-attempts-hold-no-result` whole_click_test:1233<br>`restored-parent-keeps-the-result` whole_click_test:1262<br>`open-row` whole_click_test:1182, calls it |
-| `drive`:198 | `whole_click/drive` 199 | `choice-order` whole_click_test:394, names it |
+| `Supply`:40 | `whole_click/extend-patterns` 174 | `counterexample` whole_click_test:991, names it |
+| `plannedLength`:43 | `whole_click/planned-length` 105 | `fixture-clicks` whole_click_test:262, calls it |
+| `plan`:45 | `whole_click/plan` 109<br>`plan_move/decide-move` 114 | `return-ordered` whole_click_test:1322, names it |
+| `ClickInputOn`:48 | `whole_click/click-input` 379 | `distinct-starting-facts` whole_click_test:944, names it |
+| `pending`:70 | `whole_click/pending` 27 | `conditions-are-not-typing-evidence` whole_click_test:1118<br>`return-ordered` whole_click_test:1322, calls it |
+| `startIssue`:99 | `whole_click/start-issue` 76 | `resumed-with` whole_click_test:1050, names it |
+| `Failure`:104 | `whole_click/row-to-start` 86 | `errors-preserve-store` whole_click_test:754, names it |
+| `lookup`:118 | `whole_click/lookup` 66 | `fixture-decision` whole_click_test:68, names it |
+| `decide`:121 | `whole_click/decide` 152 | `ordered-failures` whole_click_test:99<br>`live-reading-boundary` whole_click_test:857<br>`only-the-chosen-mission-needs-a-fact` whole_click_test:973, names it |
+| `step`:151 | `whole_click/step` 182 | `fixture-clicks` whole_click_test:262, calls it |
+| `extend`:157 | `whole_click/extend-patterns` 174 | `pattern-supply` whole_click_test:1283, names it |
+| `TraceOn`:173 |  | `ties-by-trial` whole_click_test:1300, names it |
+| `TraceOn.planTies`:181 | `whole_click/tie-counts` 193 | `ties-by-trial` whole_click_test:1300, names it |
+| `TraceOn.holeTies`:182 | `whole_click/tie-counts` 193 | `ties-by-trial` whole_click_test:1300, names it |
+| `MoveOn.heldResult`:186 | `whole_click/held-result?` 256 | `failed-run` whole_click_test:321<br>`rejected-attempts-hold-no-result` whole_click_test:1234<br>`earlier-result-survives-later-moves` whole_click_test:1251, calls it |
+| `TraceOn.saved`:193 | `whole_click/close-store` 264 | `rejected-attempts-hold-no-result` whole_click_test:1234<br>`restored-parent-keeps-the-result` whole_click_test:1263<br>`open-row` whole_click_test:1183, calls it |
+| `drive`:198 | `whole_click/drive` 199 | `choice-order` whole_click_test:395, names it |
 | `saveMoves`:217 | `whole_click/save-moves` 251 |  |
-| `replay`:221 | `whole_click/replay` 307 | `fixture-clicks` whole_click_test:261, calls it |
-| `reusedStep`:230 (theorem) | `whole_click/step` 182 | `reused-drive` whole_click_test:1605, names it |
-| `reusedReplay`:239 (theorem) | `whole_click/check-trace` 327 | `reused-drive` whole_click_test:1605, names it |
-| `reusedDrive`:248 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1605, names it |
-| `driveSplits`:263 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1605<br>`without-splits` whole_click_test:1651, names it |
-| `bounded`:301 (theorem) | `whole_click/drive` 199 | `bounded` whole_click_test:367<br>`choice-after-failure-at-length` whole_click_test:1162, names it |
-| `lengthExact`:369 (theorem) |  | `bounded` whole_click_test:367, names it |
-| `shortStop`:384 (theorem) |  | `failed-run` whole_click_test:320<br>`bounded` whole_click_test:367<br>`choice-after-failure-at-length` whole_click_test:1162, names it |
-| `savedLast`:407 (theorem) |  | `operator-return` whole_click_test:1148, names it |
-| `complete`:428 | `whole_click/complete` 238 | `errors-preserve-store` whole_click_test:753, names it |
-| `click`:437 | `whole_click/click` 281 | `named-field` whole_click_test:165<br>`fixture-clicks` whole_click_test:261<br>`three-passages-through-whole-click` whole_click_test:416, calls it |
-| `closeStore`:440 | `whole_click/close-store` 264 | `operator-return` whole_click_test:1148<br>`refreshed-store-boundary` whole_click_test:1543, names it |
-| `storeAt`:447 | `whole_click/store-at` 273 | `refreshed-store-boundary` whole_click_test:1543, names it |
-| `store'`:452 | `whole_click/store'` 295 | `errors-preserve-store` whole_click_test:753, names it |
-| `exactly_one`:498 (theorem) | `whole_click/check` 338 | `others-and-verdict-independence` whole_click_test:768, names it |
-| `noMission`:505 (theorem) |  | `no-mission` whole_click_test:656, names it |
-| `others_untouched`:514 (theorem) |  | `others-and-verdict-independence` whole_click_test:768<br>`operator-return` whole_click_test:1148, names it |
-| `checkpoint`:526 (theorem) | `whole_click/store-at` 273 | `fixture-clicks` whole_click_test:261<br>`keep-statement` whole_click_test:1528, names it |
-| `chosen_is_layer1`:544 (theorem) | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:98, calls it |
-| `worked`:559 (theorem) | `whole_click/check` 338 | `named-field` whole_click_test:165<br>`mixed-record-check` whole_click_test:196<br>`fixture-clicks` whole_click_test:261, calls it |
-| `ClickInput`:572 | `whole_click/click-input` 379 | `live-reading-boundary` whole_click_test:856, names it |
-| `Decision`:573 | `whole_click/decision-for-target` 121<br>`whole_click/kind` 164 | `ordered-failures` whole_click_test:98<br>`named-field` whole_click_test:165<br>`released-need` whole_click_test:493, calls it |
-| `ClickRecord`:577 | `whole_click/kind` 164 | `named-field` whole_click_test:165<br>`released-need` whole_click_test:493<br>`fresh-peer` whole_click_test:582, calls it |
-| `Decision.work`:578 | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:98, calls it |
-| `ClickRecord.kind`:579 | `whole_click/kind` 164 | `named-field` whole_click_test:165<br>`released-need` whole_click_test:493<br>`fresh-peer` whole_click_test:582, calls it |
-| `oneLiveAttempt`:739 (theorem) |  | `other-work` whole_click_test:1449, names it |
-| `returnOrdered`:870 (theorem) |  | `return-ordered` whole_click_test:1321, names it |
+| `replay`:221 | `whole_click/replay` 307 | `fixture-clicks` whole_click_test:262, calls it |
+| `reusedStep`:230 (theorem) | `whole_click/step` 182 | `reused-drive` whole_click_test:1606, names it |
+| `reusedReplay`:239 (theorem) | `whole_click/check-trace` 327 | `reused-drive` whole_click_test:1606, names it |
+| `reusedDrive`:248 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1606, names it |
+| `driveSplits`:263 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1606<br>`without-splits` whole_click_test:1652, names it |
+| `bounded`:301 (theorem) | `whole_click/drive` 199 | `bounded` whole_click_test:368<br>`choice-after-failure-at-length` whole_click_test:1163, names it |
+| `lengthExact`:369 (theorem) |  | `bounded` whole_click_test:368, names it |
+| `shortStop`:384 (theorem) |  | `failed-run` whole_click_test:321<br>`bounded` whole_click_test:368<br>`choice-after-failure-at-length` whole_click_test:1163, names it |
+| `savedLast`:407 (theorem) |  | `operator-return` whole_click_test:1149, names it |
+| `complete`:428 | `whole_click/complete` 238 | `errors-preserve-store` whole_click_test:754, names it |
+| `click`:437 | `whole_click/click` 281 | `named-field` whole_click_test:166<br>`fixture-clicks` whole_click_test:262<br>`three-passages-through-whole-click` whole_click_test:417, calls it |
+| `closeStore`:440 | `whole_click/close-store` 264 | `operator-return` whole_click_test:1149<br>`refreshed-store-boundary` whole_click_test:1544, names it |
+| `storeAt`:447 | `whole_click/store-at` 273 | `refreshed-store-boundary` whole_click_test:1544, names it |
+| `store'`:452 | `whole_click/store'` 295 | `errors-preserve-store` whole_click_test:754, names it |
+| `exactly_one`:498 (theorem) | `whole_click/check` 338 | `others-and-verdict-independence` whole_click_test:769, names it |
+| `noMission`:505 (theorem) |  | `no-mission` whole_click_test:657, names it |
+| `others_untouched`:514 (theorem) |  | `others-and-verdict-independence` whole_click_test:769<br>`operator-return` whole_click_test:1149, names it |
+| `checkpoint`:526 (theorem) | `whole_click/store-at` 273 | `fixture-clicks` whole_click_test:262<br>`keep-statement` whole_click_test:1529, names it |
+| `chosen_is_layer1`:544 (theorem) | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:99, calls it |
+| `worked`:559 (theorem) | `whole_click/check` 338 | `named-field` whole_click_test:166<br>`mixed-record-check` whole_click_test:197<br>`fixture-clicks` whole_click_test:262, calls it |
+| `ClickInput`:572 | `whole_click/click-input` 379 | `live-reading-boundary` whole_click_test:857, names it |
+| `Decision`:573 | `whole_click/decision-for-target` 121<br>`whole_click/kind` 164 | `ordered-failures` whole_click_test:99<br>`named-field` whole_click_test:166<br>`released-need` whole_click_test:494, calls it |
+| `ClickRecord`:577 | `whole_click/kind` 164 | `named-field` whole_click_test:166<br>`released-need` whole_click_test:494<br>`fresh-peer` whole_click_test:583, calls it |
+| `Decision.work`:578 | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:99, calls it |
+| `ClickRecord.kind`:579 | `whole_click/kind` 164 | `named-field` whole_click_test:166<br>`released-need` whole_click_test:494<br>`fresh-peer` whole_click_test:583, calls it |
+| `oneLiveAttempt`:739 (theorem) |  | `other-work` whole_click_test:1450, names it |
+| `returnOrdered`:870 (theorem) |  | `return-ordered` whole_click_test:1322, names it |
 
 - Example declarations cited by a test: 42 of 124.
 - No row (46; abbreviations, fixtures, proof steps, and theorems no test cites): `MissionId`, `StoreOn`, `markOn`, `feedOn`, `ClickInputOn.fed`, `DecisionOn`, `ReplyOn`, `Ending`, `Ending.advance`, `replay_prefix`, `untouched`, `movesOffered`, `plannedOffered`, `returnedReason`, `emptyLast`, `ClickRecordOn`, `drivePrefix`, `savedPrefix`, `readStored`, `click_total`, `Case`, `DecisionOn.kind`, `ClickRecordOn.kind`, `failed`, `Store`, `Reply`, `Move`, `Trace`, `Decision.error`, `ClickRecordOn.planTies`, `ClickRecordOn.holeTies`, `Move.action`, `Move.verdict`, `noTies`, `singlePlan`, `noAttemptMenu`, `askPlan`, `freshPlan`, `typePlan`, `fillPlan`, `writePlan`, `returnCatalogue`, `returnWinners`, `returnMove`, `returnPlan`, `MoveOn`.
@@ -1406,21 +1406,21 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `mark`:157 | `whole_click/mark` 19 | `saved-delivery-feed` whole_click_test:220<br>`refused-typing-failed-fill-and-partial-fill` whole_click_test:723, calls it |
+| `mark`:157 | `whole_click/mark` 19 | `saved-delivery-feed` whole_click_test:221<br>`refused-typing-failed-fill-and-partial-fill` whole_click_test:724, calls it |
 | `ownChance`:20 (theorem) | `whole_click/feed` 33 | `feed-and-check` selection_feasibility_test:198, names it |
 | `sameReading`:23 (theorem) | `whole_click/feed` 33 | `feed-and-check` selection_feasibility_test:198, names it |
 | `numberedReading`:26 (theorem) | `whole_click/feed` 33 | `feed-and-check` selection_feasibility_test:198, names it |
-| `feed`:158 | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:220<br>`rejects-retired-peer` whole_click_test:616<br>`set-delivery-does-not-supply-members` whole_click_test:645, calls it |
-| `feed_idem`:45 (theorem) | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:220, names it |
-| `feed_keeps`:48 (theorem) | `whole_click/mark` 19 | `saved-delivery-feed` whole_click_test:220, names it |
-| `feed_none`:163 (theorem) | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:220, names it |
-| `feedFields`:56 (theorem) | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:220<br>`feed-and-check` selection_feasibility_test:198, checks it without naming it |
-| `feedEnding`:37 (theorem) | `whole_click/feed` 33<br>`mission_run_record/numbered` 154 | `renumbered` whole_click_test:549, names it |
-| `Example.renumbered`:459 (theorem) | `mission_run_record/numbered` 154 | `renumbered` whole_click_test:549, names it |
-| `ready`:159 | `whole_click/ready` 61 | `delivered-never-chosen` whole_click_test:630<br>`no-mission` whole_click_test:656, names it |
-| `click`:160 | `whole_click/click` 281 | `named-field` whole_click_test:165<br>`fixture-clicks` whole_click_test:261<br>`three-passages-through-whole-click` whole_click_test:416, calls it |
-| `store'`:161 | `whole_click/store'` 295 | `errors-preserve-store` whole_click_test:753, names it |
-| `delivered_never_chosen`:104 (theorem) | `whole_click/click` 281 | `delivered-never-chosen` whole_click_test:630, names it |
+| `feed`:158 | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:221<br>`rejects-retired-peer` whole_click_test:617<br>`set-delivery-does-not-supply-members` whole_click_test:646, calls it |
+| `feed_idem`:45 (theorem) | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:221, names it |
+| `feed_keeps`:48 (theorem) | `whole_click/mark` 19 | `saved-delivery-feed` whole_click_test:221, names it |
+| `feed_none`:163 (theorem) | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:221, names it |
+| `feedFields`:56 (theorem) | `whole_click/feed` 33 | `saved-delivery-feed` whole_click_test:221<br>`feed-and-check` selection_feasibility_test:198, checks it without naming it |
+| `feedEnding`:37 (theorem) | `whole_click/feed` 33<br>`mission_run_record/numbered` 154 | `renumbered` whole_click_test:550, names it |
+| `Example.renumbered`:459 (theorem) | `mission_run_record/numbered` 154 | `renumbered` whole_click_test:550, names it |
+| `ready`:159 | `whole_click/ready` 61 | `delivered-never-chosen` whole_click_test:631<br>`no-mission` whole_click_test:657, names it |
+| `click`:160 | `whole_click/click` 281 | `named-field` whole_click_test:166<br>`fixture-clicks` whole_click_test:262<br>`three-passages-through-whole-click` whole_click_test:417, calls it |
+| `store'`:161 | `whole_click/store'` 295 | `errors-preserve-store` whole_click_test:754, names it |
+| `delivered_never_chosen`:104 (theorem) | `whole_click/click` 281 | `delivered-never-chosen` whole_click_test:631, names it |
 
 - No row (8; abbreviations, fixtures, proof steps, and theorems no test cites): `safePreference`, `feed_noneOn`, `readyOn`, `clickOn`, `storeOn`, `candidate`, `delivered_next`, `available`.
 
@@ -1428,12 +1428,12 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `refusedTyping`:32 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:723, names it |
-| `failedFill`:47 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:723, names it |
-| `partialFill`:117 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:723, names it |
-| `operatorAnswer`:129 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:723, names it |
-| `dated`:135 (theorem) |  | `dated-and-undated` whole_click_test:709, names it |
-| `undated`:140 (theorem) |  | `dated-and-undated` whole_click_test:709, names it |
+| `refusedTyping`:32 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:724, names it |
+| `failedFill`:47 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:724, names it |
+| `partialFill`:117 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:724, names it |
+| `operatorAnswer`:129 (theorem) |  | `refused-typing-failed-fill-and-partial-fill` whole_click_test:724, names it |
+| `dated`:135 (theorem) |  | `dated-and-undated` whole_click_test:710, names it |
+| `undated`:140 (theorem) |  | `dated-and-undated` whole_click_test:710, names it |
 
 - No row (2; abbreviations, fixtures, proof steps, and theorems no test cites): `benefitFeed`, `sameFeed`.
 
@@ -1453,7 +1453,7 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 | `unnamedCandidate`:34 (theorem) |  | `unnamed-dispositions` mission_menu_test:70, names it |
 | `prior`:39 (theorem) | `mission_run_record/beliefs` 191 | `unnamed-prior` mission_classes_test:315, names it |
 | `priority`:55 | `mission_classes/eligible-classes` 183 | `priority-and-ordinary` mission_classes_test:339, names it |
-| `habit`:57 | `mission_classes/weights` 194 | `mixed-record-check` whole_click_test:196, names it |
+| `habit`:57 | `mission_classes/weights` 194 | `mixed-record-check` whole_click_test:197, names it |
 | `ordinary`:60 (theorem) |  | `priority-and-ordinary` mission_classes_test:339<br>`named-field` mission_classes_test:404, names it |
 | `unnamed_scores_lower`:68 (theorem) |  | `priority-and-ordinary` mission_classes_test:339, names it |
 | `namedWins`:87 (theorem) | `mission_classes/choose` 242 | `priority-and-ordinary` mission_classes_test:339, names it |
@@ -1463,19 +1463,37 @@ Its theorems say that a click never ends in an error on consistent input. No tes
 | `weights`:137 | `mission_classes/weights` 194 | `shared-key` mission_classes_test:370, names it |
 | `outcome`:138 | `mission_classes/choose` 242 |  |
 | `noUnnamed`:143 (theorem) | `mission_classes/choose` 242 | `priority-and-ordinary` mission_classes_test:339, names it |
-| `comparison`:164 | `mission_classes/eligible-classes` 183 | `shared-key` mission_classes_test:370<br>`mixed-record-check` whole_click_test:196, names it |
-| `alternative`:175 | `mission_expanded_record/alternative` 32 | `fixture-decision` whole_click_test:67, reached through the run |
-| `explain`:192 | `mission_expanded_record/explain` 161 | `mixed-record-check` whole_click_test:196, names it |
-| `run`:225 | `mission_run_record/run` 256 | `fixture-decision` whole_click_test:67, names it |
-| `lookup`:234 | `whole_click/lookup` 66 | `unnamed-prior` mission_classes_test:315<br>`fixture-decision` whole_click_test:67, names it |
-| `hand`:237 | `whole_click/row-to-start` 86 | `ordered-failures` whole_click_test:98, calls it |
-| `decide`:250 | `whole_click/decide` 152 | `fixture-decision` whole_click_test:67<br>`ordered-failures` whole_click_test:98<br>`fixture-click3` whole_click_test:443, calls it |
-| `click`:261 | `whole_click/click` 281 | `named-field` mission_classes_test:404<br>`fixture-clicks` whole_click_test:261<br>`three-passages-through-whole-click` whole_click_test:416, calls it |
-| `store'`:262 | `whole_click/store'` 295 | `errors-preserve-store` whole_click_test:753, names it |
-| `firstAction`:265 (theorem) |  | `fixture-click3` whole_click_test:443, names it |
-| `named_field`:270 (theorem) |  | `named-field` mission_classes_test:404<br>`named-field` whole_click_test:165, names it |
+| `comparison`:164 | `mission_classes/eligible-classes` 183 | `shared-key` mission_classes_test:370<br>`mixed-record-check` whole_click_test:197, names it |
+| `alternative`:175 | `mission_expanded_record/alternative` 32 | `fixture-decision` whole_click_test:68, reached through the run |
+| `explain`:192 | `mission_expanded_record/explain` 161 | `mixed-record-check` whole_click_test:197, names it |
+| `run`:225 | `mission_run_record/run` 256 | `fixture-decision` whole_click_test:68, names it |
+| `lookup`:234 | `whole_click/lookup` 66 | `unnamed-prior` mission_classes_test:315<br>`fixture-decision` whole_click_test:68, names it |
+| `hand`:237 | `whole_click/row-to-start` 86 | `ordered-failures` whole_click_test:99, calls it |
+| `decide`:250 | `whole_click/decide` 152 | `fixture-decision` whole_click_test:68<br>`ordered-failures` whole_click_test:99<br>`fixture-click3` whole_click_test:444, calls it |
+| `click`:261 | `whole_click/click` 281 | `named-field` mission_classes_test:404<br>`fixture-clicks` whole_click_test:262<br>`three-passages-through-whole-click` whole_click_test:417, calls it |
+| `store'`:262 | `whole_click/store'` 295 | `errors-preserve-store` whole_click_test:754, names it |
+| `firstAction`:265 (theorem) |  | `fixture-click3` whole_click_test:444, names it |
+| `named_field`:270 (theorem) |  | `named-field` mission_classes_test:404<br>`named-field` whole_click_test:166, names it |
 
 - No row (4; abbreviations, fixtures, proof steps, and theorems no test cites): `sameScore`, `namedOnly`, `reach`, `y`.
+
+### `WholeClickSplit.lean` at mathlib4 `6eb3288f90` (V-LEAN-109, V-LEAN-111)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `firstFour`:24 (theorem) | `whole_click/drive` 199 | `split-through-two-clicks` whole_click_test:1824, checks it without naming it |
+| `lastFill`:53 (theorem) | `whole_click/drive` 199 | `split-through-two-clicks` whole_click_test:1824, checks it without naming it |
+| `nextFour`:64 (theorem) | `whole_click/drive` 199 | `split-through-two-clicks` whole_click_test:1824, checks it without naming it |
+| `starts`:83 (theorem) | `whole_click/decide` 152 | `split-through-two-clicks` whole_click_test:1824, checks it without naming it |
+| `firstClick`:102 (theorem) | `whole_click/click` 281 | `split-through-two-clicks` whole_click_test:1824, names it |
+| `savedFirst`:107 (theorem) | `whole_click/store'` 295 | `split-through-two-clicks` whole_click_test:1824, names it |
+| `continues`:129 (theorem) | `whole_click/ready` 61 | `split-through-two-clicks` whole_click_test:1824, names it |
+| `nextClick`:159 (theorem) | `whole_click/click` 281 | `split-through-two-clicks` whole_click_test:1824, names it |
+| `twoClicks`:194 (theorem) | `whole_click/click` 281<br>`whole_click/check` 338 | `split-through-two-clicks` whole_click_test:1824, names it |
+
+- **One run:** two clicks, eight moves, the second from the first one's saved store. The answers are scripted, as in the Lean.
+- **A difference in layer 1's account:** the Lean's fixture (`WholeClickSplitLayer.account`) marks mission b `noBenefitStated`. Main keeps b as a candidate, following the later `WholeClickUnnamed`. Both clicks still choose a, with the Lean's scores.
+- **Will change:** with the length rule of item 66 (P-L1-32, not released) the saved form after click one is different.
 
 ## The frame around a click: saved states on disk, seats, step record, entry (claude-79)
 
