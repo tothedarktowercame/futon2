@@ -160,6 +160,7 @@
                    :certificates certificates})))))))))
 
 (defn- policy-rollouts [model step-input policy-index]
+  {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
   (belief/with-rollouts model false
     (fn []
       (let [t (:step step-input)
@@ -167,11 +168,12 @@
         (if (pos? remaining)
           (let [planning-model (assoc model :D (get (:belief step-input) policy-index))
                 rest-policy (subvec (get (:policy step-input) policy-index) t)]
-            (mapv #(belief/rollout-state planning-model rest-policy %) (range 1 (inc remaining))))
+            (mapv #(belief/q-rollout-state planning-model rest-policy %) (range 1 (inc remaining))))
           [])))))
 
 (defn- policy-outcomes [model state-rollouts]
-  (mapv #(belief/predicted-outcomes model %) state-rollouts))
+  {:pre [(map? model) (vector? state-rollouts)]}
+  (mapv #(belief/q-predicted-outcomes model %) state-rollouts))
 
 (defn- novelty-from-rollouts [model step-input state-rollouts]
   {:post [(number? %) (exact-rational? %)]}
@@ -190,8 +192,10 @@
   ;; These are the record's stored logs, not the producer's entropy intervals.
   (mapv (fn [state]
           (- (reduce (fn [total outcome]
-                       (+ total (* (get-in model [:A state outcome])
-                                   (get-in logs [:logA state outcome]))))
+                       (let [mass (get-in model [:A state outcome])]
+                         (if (zero? mass)
+                           total
+                           (+ total (* mass (get-in logs [:logA state outcome]))))))
                      0 (range (count (:observations model))))))
         (range (count (:states model)))))
 
@@ -241,10 +245,12 @@
      (let [absolute-step (+ t k 1)]
        (+ total
           (reduce (fn [outcome-total outcome]
-                    (+ outcome-total
-                       (* (get outcomes outcome)
-                          (- (get-in logs [:logPred policy-index absolute-step outcome])
-                             (get-in logs [:logC absolute-step outcome])))))
+                    (let [mass (get outcomes outcome)]
+                      (if (zero? mass)
+                        outcome-total
+                        (+ outcome-total
+                           (* mass (- (get-in logs [:logPred policy-index absolute-step outcome])
+                                      (get-in logs [:logC absolute-step outcome])))))))
                   0 (range (count outcomes))))))
    0 outcome-rollouts))
 
@@ -301,61 +307,103 @@
                              :computed)
                    :engine-interval {:lo novelty-value :hi novelty-value}}}))))
 
-(defn- policy-required-deltas [step-input logs terms beta policy-index ambiguity-rows slack-rows]
-  (if (nil? (get (:belief step-input) policy-index))
+(defn- policy-required-deltas [step-input logs terms beta policy-index ambiguity-rows slack-rows rollout]
+  {:pre [(map? step-input) (map? logs) (vector? terms) (exact-rational? beta) (pos? beta)
+         (int? policy-index) (>= policy-index 0) (or (nil? rollout) (map? rollout))]}
+  (if (nil? rollout)
     {:risk 0 :ambiguity 0 :novelty 0}
-    (do
-      (assert (map? logs))
-      (let [model (:model step-input)
-            ;; Recompute from B and the current belief, never from stored predictions.
-            state-rollouts (policy-rollouts model step-input policy-index)
-            outcome-rollouts (policy-outcomes model state-rollouts)
-            delta-l (:delta-l logs)
-            risk-record (get-in terms [policy-index :risk :value])
-            ambiguity-record (get-in terms [policy-index :ambiguity :value])
-            novelty-record (get-in terms [policy-index :novelty :value])
-            risk-computed (risk-from-outcomes (:step step-input) logs policy-index outcome-rollouts)
-            ambiguity-computed (ambiguity-from-rollouts ambiguity-rows state-rollouts)
-            novelty-computed (novelty-from-rollouts model step-input state-rollouts)]
-        {:risk (/ (+ (abs (- risk-record risk-computed))
-                     (* 2 delta-l (risk-slack-from-outcomes outcome-rollouts)))
-                  beta)
-         :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
-                          (* delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
-                       beta)
-         :novelty (/ (abs (- novelty-record novelty-computed)) beta)}))))
+    (let [model (:model step-input)
+          {:keys [state-rollouts outcome-rollouts]} rollout
+          delta-l (:delta-l logs)
+          risk-record (get-in terms [policy-index :risk :value])
+          ambiguity-record (get-in terms [policy-index :ambiguity :value])
+          novelty-record (get-in terms [policy-index :novelty :value])
+          risk-computed (risk-from-outcomes (:step step-input) logs policy-index outcome-rollouts)
+          ambiguity-computed (ambiguity-from-rollouts ambiguity-rows state-rollouts)
+          novelty-computed (novelty-from-rollouts model step-input state-rollouts)]
+      {:risk (/ (+ (abs (- risk-record risk-computed))
+                   (* 2 delta-l (risk-slack-from-outcomes outcome-rollouts)))
+                beta)
+       :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
+                        (* delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
+                     beta)
+       :novelty (/ (abs (- novelty-record novelty-computed)) beta)})))
 
-(defn- policy-requirements [model step-input logs terms beta]
+(defn- record-rollouts [model step-input]
+  {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
+  (mapv (fn [p]
+          (when (some? (get (:belief step-input) p))
+            (let [states (policy-rollouts model step-input p)]
+              {:state-rollouts states :outcome-rollouts (policy-outcomes model states)})))
+        (range (count (:policy step-input)))))
+
+(defn- policy-requirements [model step-input logs terms beta rollouts]
+  {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
+         (exact-rational? beta) (pos? beta) (vector? rollouts)]}
   (let [input (assoc step-input :model model)
         indices (range (count (:policy step-input)))
         needs-rows? (and (some #(some? (get (:belief step-input) %)) indices)
                          (< (:step step-input) (:horizon model)))
         ambiguity-rows (when (and needs-rows? (map? logs)) (ambiguity-row-values model logs))
         slack-rows (when needs-rows? (ambiguity-slack-rows model))]
-    (mapv #(policy-required-deltas input logs terms beta % ambiguity-rows slack-rows) indices)))
+    (mapv #(policy-required-deltas input logs terms beta % ambiguity-rows slack-rows (get rollouts %))
+          indices)))
+
+(defn- required-logs
+  "QRolloutValid quantifies over the model and the current beliefs. Enumerate
+  independently of the producer and reuse the outcomes used for risk."
+  [model step-input rollouts]
+  {:pre [(map? model) (map? step-input) (vector? rollouts)
+         (vector? (:states model)) (vector? (:observations model))
+         (int? (:horizon model)) (>= (:horizon model) 0)
+         (int? (:step step-input)) (>= (:step step-input) 0)]}
+  (let [outcomes (range (count (:observations model)))]
+    (concat
+     (for [s (range (count (:states model))) o outcomes
+           :let [value (get-in model [:A s o])]
+           :when (not (zero? value))]
+       {:path [:logA s o] :value value})
+     (for [tau (range (inc (:horizon model))) o outcomes]
+       {:path [:logC tau o] :value (get-in model [:C tau o])})
+     (for [p (range (count rollouts))
+           :let [predictions (:outcome-rollouts (get rollouts p))]
+           k (range (count predictions)) o outcomes
+           :let [value (get-in predictions [k o])]
+           :when (not (zero? value))]
+       {:path [:logPred p (+ (:step step-input) k 1) o] :value value}))))
 
 (defn- stored-log [logs path]
-  (get-in logs path))
+  {:pre [(map? logs) (vector? path) (seq path)]}
+  (reduce (fn [table i]
+            (when (vector? table) (get table i)))
+          (get logs (first path)) (rest path)))
 
-(defn- log-errors [logs]
+(defn- log-errors [logs entries]
+  {:pre [(map? logs) (sequential? entries) (int? (:n logs)) (>= (:n logs) 0)
+         (exact-rational? (:delta-l logs)) (>= (:delta-l logs) 0)]}
   (let [n (:n logs)
         delta-l (:delta-l logs)]
     (second
-     (reduce (fn [[checked errors] certificate]
-               (let [path (:path certificate)
-                     stored (stored-log logs path)
-                     value (:value certificate)
-                     key (binding [*print-dup* true *print-readably* true *print-meta* true
-                                   *print-level* nil *print-length* nil *print-namespace-maps* false]
-                           (pr-str [n delta-l stored value]))
-                     entry (find checked key)
-                     check (if entry (val entry) (logcert/log-cert? n delta-l stored value))]
-                 ;; Share the verdict inside this invocation, not the error's path.
-                 [(if entry checked (assoc checked key check))
-                  (if (:valid check)
-                    errors
-                    (conj errors {:part :LogCert :path path :conjuncts (:conjuncts check)}))]))
-             [{} []] (:certificates logs)))))
+     (reduce (fn [[checked errors] {:keys [path value]}]
+               (let [stored (stored-log logs path)]
+                 (cond
+                   (not (exact-rational? stored))
+                   [checked (conj errors {:part :LogCert :path path :reason :invalid-log})]
+
+                   (not (and (exact-rational? value) (>= value 0)))
+                   [checked (conj errors {:part :LogCert :path path :reason :invalid-value})]
+
+                   :else
+                   ;; n and delta-l are fixed for this call. Preserve numeric
+                   ;; representations and share the verdict, never its path.
+                   (let [key [(class stored) stored (class value) value]
+                         entry (find checked key)
+                         check (if entry (val entry) (logcert/log-cert? n delta-l stored value))]
+                     [(if entry checked (assoc checked key check))
+                      (if (:valid check)
+                        errors
+                        (conj errors {:part :LogCert :path path :conjuncts (:conjuncts check)}))]))))
+             [{} []] entries))))
 
 (defn- w-observation-by-state? [model step-input]
   (let [observations (:observations model)
@@ -375,6 +423,7 @@
   "Rebuild the checker inputs once for this record, independently of
    the producer. Both delta thresholds use the same exact residuals."
   [model step-input beta]
+  {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)]}
   (belief/with-rollouts model true
     (fn []
       (if (not (w-observation-by-state? model step-input))
@@ -382,13 +431,20 @@
          :errors [{:part :qnovelty/W-index-order
                    :expected [(count (:observations model)) (count (:states model))]}]}
         (let [logs (:rollout step-input)
+              delta-l (:delta-l logs)
               terms (mapv (fn [policy-index]
                             {:risk (get (:risk step-input) policy-index)
                              :ambiguity (get (:ambiguity step-input) policy-index)
                              :novelty (get (:novelty step-input) policy-index)})
                           (range (count (:policy step-input))))]
-          {:requirements (policy-requirements model step-input logs terms beta)
-           :errors (log-errors logs)})))))
+          (if-not (and (exact-rational? delta-l) (>= delta-l 0))
+            {:valid false :errors [{:part :delta_l_nonneg}]}
+            (let [rollouts (record-rollouts model step-input)
+                  errors (log-errors logs (required-logs model step-input rollouts))]
+              (if (some :reason errors)
+                {:valid false :errors errors}
+                {:requirements (policy-requirements model step-input logs terms beta rollouts)
+                 :errors errors}))))))))
 
 (defn- check-at [{:keys [requirements errors] :as check} delta]
   (if-not requirements
@@ -402,8 +458,9 @@
       {:valid (empty? errors) :errors errors :requirements requirements})))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} check-rollout-valid
-  "Check stored log certificates and all three QRolloutValid inequalities at
-  DELTA. The result names LogCert, risk, ambiguity, or novelty failures."
+  "Check the required stored logs against the model and the three
+  QRolloutValid inequalities at DELTA. Producer certificates are optional
+  evidence and have no vote in this check."
   [model step-input beta delta]
   {:pre [(map? model) (map? step-input) (number? beta)
          (exact-rational? beta) (pos? beta) (number? delta)
@@ -421,7 +478,8 @@
    :post [(map? %)]}
   (belief/with-rollouts model false
     (fn []
-      (let [requirements (policy-requirements model step-input logs terms beta)
+      (let [requirements (policy-requirements model step-input logs terms beta
+                                              (record-rollouts model step-input))
             delta (reduce (fn [largest requirement]
                             (max largest (:risk requirement)
                                  (:ambiguity requirement) (:novelty requirement)))
@@ -787,8 +845,7 @@
         (mapv (fn [policy-index]
                 (let [action (get-in step-input [:policy policy-index t])
                       mass (mapv #(qbelief-mass step-input policy-index %) states)]
-                  (belief/predicted-outcomes {:A (get-in step-input [:B action])
-                                             :observations states} mass)))
+                  (belief/q-predicted-state (get-in step-input [:B action]) mass)))
               (range (count (:policy step-input))))]
     (mapv (fn [next-state]
             (reduce-kv (fn [total index law]
@@ -884,8 +941,9 @@
   (let [t (:step step-input)
         horizon (count (first (:policy step-input)))
         active? (< t horizon)
-        expected-down (if active?
-                        (handed-from-state step-input (qpredicted-next step-input)) nil)
+        expected-down (when active?
+                        (belief/with-rollouts step-input true
+                          #(handed-from-state step-input (qpredicted-next step-input))))
         expected-first (if (= t 0) (handed-from-state step-input (:D step-input)) nil)
         errors (cond-> []
                  (not= (some? (:handedDown step-input)) active?)

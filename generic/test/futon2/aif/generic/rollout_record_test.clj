@@ -623,9 +623,9 @@
         ;; favorable original residual cannot absorb this change.
         corrupted (update-in step [:risk 0 :value] + 1 (* 2 beta delta))
         calls (volatile! [])
-        original belief/rollout-state]
+        original belief/q-rollout-state]
     (is (= :valid (:run verdict)))
-    (with-redefs [belief/rollout-state (fn [mdl policy depth]
+    (with-redefs [belief/q-rollout-state (fn [mdl policy depth]
                                         (vswap! calls conj [(:D mdl) policy depth])
                                         (original mdl policy depth))]
       (let [expected (vec (for [[prior policy] (map vector (:belief step) (:policy step))
@@ -676,56 +676,43 @@
               (:errors bad)))
     (is (every? #{:LogCert :ambiguity} (map :part (:errors bad))))))
 
-(defn- old-log-errors [logs]
-  (vec
-   (keep (fn [{:keys [path value]}]
-           (let [check (logcert/log-cert? (:n logs) (:delta-l logs) (get-in logs path) value)]
-             (when-not (:valid check)
-               {:part :LogCert :path path :conjuncts (:conjuncts check)})))
-         (:certificates logs))))
-
 (def ^:private shared-logcert-logs
-  {:n 64 :delta-l 1/8 :logA [[0 0 0]]
-   :certificates (mapv (fn [o] {:path [:logA 0 o] :value 1}) [2 0 1])})
+  {:n 64 :delta-l 1/8 :logA [[0 0 0]]})
+
+(def ^:private shared-entries
+  (mapv (fn [o] {:path [:logA 0 o] :value 1}) [2 0 1]))
 
 (deftest shared-logcert-tuple-only-fails-at-the-planted-path
   (let [path [:logA 0 0]
         corrupt (assoc-in shared-logcert-logs path 2)
-        result (#'rollout/log-errors corrupt)]
-    (is (empty? (#'rollout/log-errors shared-logcert-logs)))
+        result (#'rollout/log-errors corrupt shared-entries)]
+    (is (empty? (#'rollout/log-errors shared-logcert-logs shared-entries)))
     (is (= [path] (mapv :path result)))
-    (is (= (pr-str (old-log-errors corrupt)) (pr-str result)))))
+    (is (= (:conjuncts (logcert/log-cert? 64 1/8 2 1)) (:conjuncts (first result))))))
 
-(deftest failing-shared-logcert-tuple-emits-every-path-in-certificate-order
-  (let [corrupt (update shared-logcert-logs :certificates
-                        #(mapv (fn [entry] (assoc entry :value 0)) %))
-        expected (old-log-errors corrupt)
+(deftest failing-shared-logcert-tuple-emits-every-required-path
+  (let [entries (mapv #(assoc % :value 1/2) shared-entries)
         original logcert/log-cert?
         calls (volatile! 0)]
     (with-redefs [logcert/log-cert? (fn [n delta stored value]
                                      (vswap! calls inc)
                                      (original n delta stored value))]
-      (let [result (#'rollout/log-errors corrupt)]
-        (is (= (mapv :path (:certificates corrupt)) (mapv :path result)))
-        (is (= (pr-str expected) (pr-str result)))
+      (let [result (#'rollout/log-errors shared-logcert-logs entries)]
+        (is (= (mapv :path entries) (mapv :path result)))
+        (is (every? #(= :LogCert (:part %)) result))
         (is (= 1 @calls))))))
 
 (deftest logcert-lookup-distinguishes-exact-representations-and-is-call-local
-  (let [logs (assoc shared-logcert-logs :certificates
-                    [{:path [:logA 0 2] :value 1}
-                     {:path [:logA 0 0] :value 1N}
-                     {:path [:logA 0 1] :value 1}])
-        expected (old-log-errors logs)
+  (let [entries (assoc-in shared-entries [1 :value] 1N)
         original logcert/log-cert?
         calls (volatile! [])]
     (with-redefs [logcert/log-cert? (fn [n delta stored value]
                                      (vswap! calls conj (pr-str [n delta stored value]))
                                      (original n delta stored value))]
-      (is (= expected (#'rollout/log-errors logs)))
-      (is (= ["[64 1/8 0 1]" "[64 1/8 0 1N]"] @calls))
-      (vreset! calls [])
-      (is (= expected (#'rollout/log-errors logs)))
-      (is (= ["[64 1/8 0 1]" "[64 1/8 0 1N]"] @calls)))))
+      (dotimes [_ 2]
+        (vreset! calls [])
+        (is (empty? (#'rollout/log-errors shared-logcert-logs entries)))
+        (is (= ["[64 1/8 0 1]" "[64 1/8 0 1N]"] @calls))))))
 
 (deftest log-value-requires-sequential-certificates
   (doseq [certificates ["abc" {:path :x :l 7} #{{:path :x :l 7}}]]
@@ -740,14 +727,14 @@
   (let [{:keys [model step]} (first-step arithmetic-model (model/received :said 0))
         emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})
         delta (:delta-rollout emitted)
-        push belief/predicted-state
+        push belief/q-predicted-state
         calls (volatile! 0)
         path [:rollout :logPred 0 1 0]]
     (belief/with-rollouts model false
       (fn []
         (doseq [[policy prior] (map vector (:policy step) (:belief step))]
           (belief/rollout-state (assoc model :D prior) policy 2))
-        (with-redefs [belief/predicted-state (fn [matrix p]
+        (with-redefs [belief/q-predicted-state (fn [matrix p]
                                               (vswap! calls inc)
                                               (push matrix p))]
           (is (:valid (rollout/check-rollout-valid model emitted 1 delta)))
@@ -757,3 +744,100 @@
             (is (false? (:valid bad)))
             (is (some #(= [:logPred 0 1 0] (:path %)) (:errors bad)))
             (is (= 6 @calls))))))))
+
+(defn- checked-fixture []
+  (let [{:keys [model step]} (first-step arithmetic-model (model/received :said 0))
+        emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})]
+    [model emitted]))
+
+(defn- check-logs [model step]
+  (rollout/check-rollout-valid model step 1 (:delta-rollout step)))
+
+(defn- log-paths [result]
+  (mapv :path (filter #(= :LogCert (:part %)) (:errors result))))
+
+(deftest required-logs-come-from-the-model
+  (let [[model step] (checked-fixture)
+        logs (:rollout step)
+        certs (:certificates logs)
+        ;; Starting at [27/29 2/29], push each of 00, 01, 10, 11
+        ;; through B and project through A. These are absolute times 1 and 2.
+        predictions [[[1053/1450 397/1450] [2314/3625 1311/3625]]
+                     [[1053/1450 397/1450] [3347/7250 3903/7250]]
+                     [[271/725 454/725] [5679/14500 8821/14500]]
+                     [[271/725 454/725] [10271/14500 4229/14500]]]
+        expected (concat
+                  (for [s [0 1] o [0 1]]
+                    [[:logA s o] (get-in [[9/10 1/10] [1/5 4/5]] [s o])])
+                  (for [t [0 1 2] o [0 1]]
+                    [[:logC t o] (get [9/10 1/10] o)])
+                  (for [p [0 1 2 3] t [1 2] o [0 1]]
+                    [[:logPred p t o] (get-in predictions [p (dec t) o])]))
+        zeroed (-> step
+                   (assoc-in [:rollout :logC] (vec (repeat 3 [0 0])))
+                   (assoc-in [:rollout :logPred] (vec (repeat 4 (vec (repeat 3 [0 0])))))
+                   (assoc :risk (vec (repeat 4 {:value 0}))))
+        required (mapv first (drop 4 expected))]
+    (is (= 26 (count certs)))
+    (is (= expected (map (juxt :path :value) certs)))
+    (is (= expected
+           (map (juxt :path :value)
+                (#'rollout/required-logs model step (#'rollout/record-rollouts model step)))))
+    (is (:valid (check-logs model step)))
+    (is (= (check-logs model step) (check-logs model (update step :rollout dissoc :certificates))))
+    (doseq [listed [[] (filterv #(= :logA (first (:path %))) certs)
+                    (mapv #(assoc % :value 1) certs)]]
+      (let [result (check-logs model (assoc-in zeroed [:rollout :certificates] listed))]
+        (is (false? (:valid result)))
+        (is (= required (log-paths result)))))
+    (testing "Each required log is checked with no certificates"
+      (doseq [[path _] expected]
+        (let [bad (-> step
+                      (assoc-in [:rollout :certificates] [])
+                      (assoc-in (into [:rollout] path) 0))
+              result (check-logs model bad)]
+          (is (false? (:valid result)))
+          (is (= [path] (log-paths result))))))
+    (testing "A certificate for one cannot certify a false zero log"
+      (doseq [path [[:logA 0 0] [:logC 0 0] [:logPred 0 1 0]]]
+        (let [bad (-> step
+                      (assoc-in [:rollout :certificates] [{:path path :value 1 :l 0}])
+                      (assoc-in (into [:rollout] path) 0))]
+          (is (= [path] (log-paths (check-logs model bad)))))))
+    (testing "An extra path or a false listed value cannot veto a correct log"
+      (let [listed [{:path [:logA 0 0] :value 1} {:path [:logPred 0 0 0] :value 0}]]
+        (is (= (check-logs model step)
+               (check-logs model (assoc-in step [:rollout :certificates] listed))))))))
+
+(deftest missing-and-malformed-logs-name-the-required-entry
+  (let [[model step] (checked-fixture)]
+    (doseq [path [[:logA 0 0] [:logC 0 0] [:logPred 1 2 1]]
+            bad [nil :bad 0.1 []]]
+      (let [result (check-logs model (assoc-in step (into [:rollout] path) bad))]
+        (is (false? (:valid result)))
+        (is (= [path] (log-paths result)))))
+    (doseq [key [:logA :logC :logPred] bad [nil :bad {} []]]
+      (let [result (check-logs model (assoc-in step [:rollout key] bad))]
+        (is (false? (:valid result)))
+        (is (every? #(= key (first %)) (log-paths result)))
+        (is (seq (log-paths result)))))
+    (is (= [{:part :delta_l_nonneg}]
+           (:errors (check-logs model (assoc-in step [:rollout :delta-l] -1)))))))
+
+(deftest zero-and-absent-beliefs-need-no-prediction-log
+  (let [input (assoc arithmetic-model :A [[1 0] [0 1]]
+                     :B (vec (repeat 2 [[1 0] [0 1]])))
+        {:keys [model step]} (first-step input (model/received :said 0))
+        emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})
+        sparse (-> emitted
+                   (assoc-in [:belief 1] nil)
+                   (assoc-in [:rollout :logPred 1] nil)
+                   (assoc-in [:rollout :logA 0 1] nil)
+                   (assoc-in [:rollout :logA 1 0] nil)
+                   (assoc-in [:rollout :logPred 0 1 1] nil)
+                   (assoc-in [:rollout :certificates] []))]
+    (is (:valid (check-logs model sparse)))
+    (is (:valid (check-logs model (assoc-in sparse [:rollout :logPred 0 0] nil))))
+    (is (:valid (check-logs model (assoc-in sparse [:rollout :logPred 1] :unused))))
+    (is (= [[:logC 0 1]]
+           (log-paths (check-logs (assoc-in model [:C 0 1] 0) sparse))))))

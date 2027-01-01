@@ -129,6 +129,16 @@
   (let [cache (:transitions *rollouts*)]
     (and cache (.containsKey cache B-u))))
 
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qpredState"} q-predicted-state
+  "One rational matrix product for the record checker. QDist permits
+  residuals, and successive products need not sum to one."
+  [B-u p]
+  {:pre [(vector? B-u) (vector? p) (= (count B-u) (count p))
+         (every? exact? p)
+         (every? #(and (vector? %) (= (count p) (count %)) (every? exact? %)) B-u)]
+   :post [(vector? %) (= (count p) (count %))]}
+  (multiply-law B-u p (count p) true))
+
 (defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.predictedState"} predicted-state
   "Push a Fin n-indexed rational belief through a Fin n by Fin n transition;
   ratios represent ℚ embedded in the Lean ℝ. B-u stores each stochastic
@@ -179,7 +189,10 @@
     (rollout-with-fuel (dec fuel) model policy (inc step)
                        (predicted-state (get (:B model) (policy-action policy step)) p))))
 
-(defn- shared-rollout [model policy n]
+(defn- shared-rollout [model policy n push]
+  {:pre [(map? model) (vector? (:D model)) (vector? (:B model))
+         (vector? policy) (int? n) (>= n 0) (ifn? push)
+         (some? (:prefixes *rollouts*))]}
   (let [prior (:D model)
         cache (:prefixes *rollouts*)]
     (loop [step 0 prefix [] law prior]
@@ -189,10 +202,22 @@
               next-prefix (conj prefix move)
               key [prior next-prefix]
               next-law (or (get @cache key)
-                           (let [next-law (predicted-state (get (:B model) move) law)]
+                           (let [next-law (push (get (:B model) move) law)]
                              (vswap! cache assoc key next-law)
                              next-law))]
           (recur (inc step) next-prefix next-law))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qpredState"} q-rollout-state
+  "Evaluate a prefix of the remaining policy from the recorded belief."
+  [model policy n]
+  {:pre [(map? model) (vector? (:D model)) (vector? (:B model))
+         (vector? policy) (int? n) (<= 0 n (count policy))
+         (every? #(and (int? %) (<= 0 %) (< % (count (:B model)))) (take n policy))]
+   :post [(vector? %) (= (count (:D model)) (count %))]}
+  (if (and *rollouts* (identical? (:B model) (:B *rollouts*)))
+    (shared-rollout model policy n q-predicted-state)
+    (reduce (fn [law move] (q-predicted-state (get (:B model) move) law))
+            (:D model) (take n policy))))
 
 (defn ^{:spec/lean "DarkTower.AIF.PolicyRollout.rolloutState"} rollout-state
   "Roll a Fin T-indexed policy over exact rational B rows; positions map to
@@ -201,7 +226,7 @@
   {:pre [(map? model) (vector? policy) (int? n) (>= n 0)]
    :post [(vector? %) (= 1 (reduce + 0 %))]}
   (if (and *rollouts* (identical? (:B model) (:B *rollouts*)))
-    (shared-rollout model policy n)
+    (shared-rollout model policy n predicted-state)
     (rollout-with-fuel n model policy 0 (:D model))))
 
 (defn ^{:spec/lean "DarkTower.AIF.PolicyRollout.predictedOutcome"} predicted-outcome
@@ -212,6 +237,17 @@
    :post [(number? %) (<= 0 %) (<= % 1)]}
   (reduce + 0 (map-indexed (fn [s mass] (* (get-in model [:A s o]) mass))
                            (rollout-state model policy n))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qpredOutcome"} q-predicted-outcomes
+  "Project a rational rollout through A without bounding the result by one."
+  [model state-mass]
+  {:pre [(map? model) (vector? (:observations model)) (vector? (:A model))
+         (vector? state-mass) (= (count state-mass) (count (:A model)))
+         (every? exact? state-mass)
+         (every? #(and (vector? %) (= (count (:observations model)) (count %))
+                       (every? exact? %)) (:A model))]
+   :post [(vector? %) (= (count (:observations model)) (count %))]}
+  (multiply-law (:A model) state-mass (count (:observations model)) false))
 
 (defn predicted-outcomes
   "Return mapv of DarkTower.AIF.PolicyRollout.predictedOutcome over all outcomes.

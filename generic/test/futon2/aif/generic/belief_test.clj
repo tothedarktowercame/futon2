@@ -153,3 +153,14 @@
     (is (thrown? AssertionError (belief/predicted-state [[1 0] bad] [1 0]))))
   (is (thrown? ClassCastException
                (belief/predicted-outcomes {:A [[1 0] ["bad" 0]] :observations [0 1]} [1 0]))))
+
+(deftest rational-rollout-retains-model-residuals
+  ;; qpredState and qpredOutcome, RationalCheckRollout.lean:80–89.
+  (let [m {:D [1 1/100] :B [[[1 1/100] [0 1]]]
+           :observations [:a :b] :A [[1 1/100] [0 1]]}
+        expected [1 3/100]]
+    (is (= [1 2/100] (belief/q-predicted-state (first (:B m)) (:D m))))
+    (is (= expected (belief/q-rollout-state m [0 0] 2)))
+    (is (= [1 4/100] (belief/q-predicted-outcomes m expected)))
+    (is (= expected (belief/with-rollouts m true #(belief/q-rollout-state m [0 0] 2))))
+    (is (thrown? AssertionError (belief/predicted-state (first (:B m)) (:D m))))))

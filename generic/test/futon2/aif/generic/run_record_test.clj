@@ -1,5 +1,6 @@
 (ns futon2.aif.generic.run-record-test
   (:require [clojure.test :refer [deftest is testing]]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]
@@ -1094,9 +1095,14 @@
   (let [record (:record @counts-finished)
         nothing (:record (finished (first-stop-input 1/2) [(model/received :nothing)]))]
     (doseq [changed [(dissoc record :dBefore) (dissoc record :eBefore)
-                     (update-in nothing [:step 0] dissoc :C)
                      (update-in nothing [:step 0] dissoc :logEvidence)]]
-      (is (= :valid (:run (trial/check-record changed)))))))
+      (is (= :valid (:run (trial/check-record changed)))))
+    ;; QPreference and QRolloutValid require C at every time, even at stop.
+    (let [missing (update-in nothing [:step 0] dissoc :C)
+          result (trial/check-record missing)]
+      (is (= :invalid (:run result)))
+      (is (= [[:logC 0 0] [:logC 1 0]]
+             (mapv :path (filter #(= :LogCert (:part %)) (:errors result))))))))
 
 (defn- check-base-verdict [record expected]
   (let [result (trial/check-record record)]
@@ -1265,3 +1271,56 @@
               (is (= (:run run) (:run trial))))
             (catch Exception e
               (throw (ex-info context {:seed seed :case i} e)))))))))
+
+(deftest model-rows-use-the-run-delta
+  ;; QDist, QModel and QPreference, RationalCheck.lean:228–251.
+  (let [step {:A [[1 0]] :B [[[1]]] :D [1] :W [[0] [0]] :C [[1/2 1/2]]}
+        delta 1/100]
+    (doseq [path [[:A 0 0] [:B 0 0 0] [:D 0] [:C 0 0]]
+            error [1/100 -1/100 99/10000 -99/10000 101/10000 -101/10000]]
+      (let [changed (update-in step path + error)
+            checked (run-record/check-model changed delta)]
+        (is (= delta (:delta checked)))
+        (is (= (<= (abs error) delta) (:valid checked)))
+        (is (false? (:valid (run-record/check-model changed))))))
+    (doseq [[path row part] [[[:A 0] [101/100 -1/100] :QModel/dist]
+                             [[:B 0 0] [-1] :QModel/dist]
+                             [[:D] [-1] :QModel/dist]
+                             [[:W 0] [-1] :QModel/W]
+                             [[:C 0] [1 0] :QPreference]
+                             [[:C 0] [101/100 -1/100] :QPreference]]]
+      (is (= [{:part part}]
+             (:errors (run-record/check-model (assoc-in step path row) delta)))))
+    (is (:valid (run-record/check-model (assoc-in step [:A 0] [1 1/100]) delta)))))
+
+(deftest full-run-check-uses-delta-and-ignores-certificate-lists
+  ;; QCommon and QSteps, RationalCheckTrial.lean:217–234,422–425.
+  (let [record (counted-one-step)
+        at-bound (assoc-in record [:step 0 :C 0 0] 101/100)
+        outside (assoc-in at-bound [:step 0 :C 0 0] 10101/10000)]
+    (is (= :valid (:run (run-record/check-run-valid at-bound))))
+    (is (contains? (run-parts outside) :QPreference))
+    (is (contains? (run-parts (assoc at-bound :delta 99/10000)) :QPreference))
+    (is (contains? (run-parts (assoc-in record [:step 0 :C 0 0] 0)) :QPreference))
+    (doseq [listed [nil [] [{:path [:logC 0 0] :value 0} {:path [:extra] :value -1}]]]
+      (is (= (trial/check-record record)
+             (trial/check-record (assoc-in record [:logs 0 :certificates] listed)))))
+    (doseq [bad [nil :bad 0.1 {}]]
+      (let [changed (assoc-in record [:logs 0 :logC 0 0] bad)
+            result (trial/check-record changed)]
+        (is (= :invalid (:run result)))
+        (is (some #(and (= :LogCert (:part %)) (= [:logC 0 0] (:path %)))
+                  (:errors result)))))))
+
+(deftest run-check-owns-its-transition-tables
+  (let [record (:record @counts-finished)
+        step (first (:step record))
+        expected (trial/check-record record)]
+    (belief/with-rollouts step false
+      (fn []
+        (let [scope (var-get #'belief/*rollouts*)]
+          (doseq [matrix (:B step)]
+            (.put (:transitions scope) matrix
+                  {:rows (vec (repeat (count matrix) []))
+                   :wide (boolean-array (count matrix))}))
+          (is (= expected (trial/check-record record))))))))
