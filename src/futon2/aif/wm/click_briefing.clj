@@ -102,7 +102,8 @@
         drafted (count (filter #(and (:drafted? %) (not (died? %))) clicks))
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
                              (:drafted? %) (died? %)) clicks)
-        judgments (count (filter :judgments? nowhere))]
+        judgments (count (filter :judgments? nowhere))
+        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
@@ -112,7 +113,9 @@
          "\n"
          (ending/counted (count nowhere) "click") " got nowhere. "
          judgments " of those still saved judgments."
-         (when (pos? died) (str " " (ending/counted died "click") " did not end.")))))
+         (when (pos? died) (str " " (ending/counted died "click") " did not end."))
+         (when (pos? lists) (str " " (ending/counted lists "settled list")
+                                 " not saved because the click saved nothing.")))))
 
 (defn- status [merge-status {:keys [repo commit merged]}]
   (get merge-status [repo commit]
@@ -395,6 +398,7 @@
                                         [(if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
                                            (when (or ending (not timing)) (ending-line ending)))
+                                         (when (:list-not-saved ending) ending/list-not-saved-text)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))
                               (map #(str "Could not read " % ".") errors)
                               [(str "See " directory ".")])))))

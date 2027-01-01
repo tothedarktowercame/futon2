@@ -2920,7 +2920,33 @@
           (is (= [:no-verdict :deadline nil] ((juxt :kind :refusal :role) result)))
           (is (= :judged-list (get-in result [:conditions :kind])))
           (is (not (str/includes? page "question about the list of conditions failed")))
+          (is (true? (:list-not-saved result)))
+          (is (str/includes? page "A settled list was not saved because the click saved nothing."))
+          (let [brief (briefing/page (briefing/read-clicks [(:directory result)]))]
+            (is (str/includes? brief "1 settled list not saved because the click saved nothing."))
+            (is (str/includes? brief "A settled list was not saved because the click saved nothing.")))
           (is (not (.exists (saved-dir options)))))))))
+
+(deftest a-lost-list-is-named-after-an-exception-and-only-when-lost
+  (with-list-click (list-jobs [:settled])
+    (fn [{:keys [options]}]
+      (with-redefs [jobs/fits! (fn [& _] (throw (ex-info "stop here" {})))]
+        (is (thrown-with-msg? Exception #"stop here" (entry/click! options))))
+      (let [[dir] (.listFiles (io/file (:root options) "clicks"))]
+        (is (true? (:list-not-saved (edn/read-string (slurp (io/file dir "ending.edn"))))))
+        (is (str/includes? (slurp (io/file dir "ending.txt"))
+                           "A settled list was not saved because the click saved nothing.")))))
+  (with-list-click (list-jobs [:settled])
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)]
+        (is (contains? (saved options) "a"))
+        (is (not (contains? result :list-not-saved)))
+        (is (not (str/includes? (ending-page result) "settled list was not saved"))))))
+  (with-list-click (list-jobs [:omitted :omitted])
+    (fn [{:keys [options]}]
+      (with-redefs [jobs/fits! (constantly {:refusal :deadline})]
+        ;; No list was settled, so none was lost.
+        (is (not (contains? (entry/click! options) :list-not-saved)))))))
 
 ;; WholeClickSplitMoves.choices at 6eb3288f90. Supply the saved narrow
 ;; refusal and its pattern. The plan chooses all the actions itself.

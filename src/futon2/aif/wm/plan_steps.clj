@@ -24,10 +24,13 @@
   (str n " " noun (when (not= 1 n) "s")))
 
 (defn action-text [action]
-  (let [[kind row [id]] (when (vector? action) action)]
+  (let [[kind row detail] (when (vector? action) action)]
     (case kind
       :fit-row (str "ask for a pattern that fits “" row "”")
-      :type-hole (str "judge the statement for “" row "” from pattern “" id "”")
+      :type-hole (str "judge the statement for “" row "” from pattern “" (first detail) "”")
+      :ask-split (str "get a division of the hole “" (or row "not in the record") "” into parts")
+      :split-by (str "judge the division “" (or detail "not in the record") "” of the hole “"
+                     (or row "not in the record") "”")
       :write-pattern (str "write a pattern for “" row "”")
       :attempt-fill (str "do the work for “" row "”")
       (case action
@@ -35,13 +38,18 @@
         :stop "stop"
         "not in the record"))))
 
+(defn- split-entry? [entry]
+  (#{:question :split} (:kind entry)))
+
 (defn- move-text [entries [kind i]]
   (case kind
     :hand-over "hand over"
-    :add-square (let [{:keys [kind row pattern]} (get entries i)]
+    :add-square (let [{:keys [kind row pattern proposal]} (get entries i)]
                   (case kind
                     :request (action-text [:fit-row row])
                     :fit (action-text [:type-hole row pattern])
+                    :question (action-text [:ask-split row])
+                    :split (action-text [:split-by row (:name proposal)])
                     (str "piece " (inc i) " (its name is not in the record)")))
     "not in the record"))
 
@@ -81,13 +89,20 @@
            (str "The mission starts with " (facts start) " and would end with " (facts finish) ". "))
          (partial-text partial entries)
          (when (some? (:last partial))
-           (str " The last statement is " (if adequacy "adequate." "inadequate."))))
+           (if (split-entry? (get entries (:last partial)))
+             (str " The last piece is marked " (case adequacy
+                                                true "adequate."
+                                                false "inadequate."
+                                                "with a value not in the record."))
+             (str " The last statement is " (if adequacy "adequate." "inadequate.")))))
     (str "Situation " (inc i) " has no name in the record.")))
 
-(defn- row-text [{:keys [hole belief]}]
+(defn- row-text [split-rows {:keys [hole belief]}]
   (str "“" (:id hole) "” "
        (case (get-in hole [:typing :kind])
-         :untyped "has no statement."
+         :untyped (if (contains? split-rows (:id hole))
+                    "has no accepted statement. An earlier statement was refused."
+                    "has no statement.")
          :typed "has a statement."
          :filled "has a statement and finished work that still awaits credit."
          "has no recorded statement status.")
@@ -105,13 +120,14 @@
 (defn- start-step [saved {:keys [state-names entries]} {:keys [D]}]
   (let [i (when D (first (keep-indexed #(when (= 1 %2) %1) D)))
         held (:start (get state-names i))
-        rows (when held (open-rows (:mission saved) held))]
+        rows (when held (open-rows (:mission saved) held))
+        split-rows (into #{} (map :row) (filter split-entry? entries))]
     (step :belief "What the planner starts with" "SituatedSmallState.initial"
           {:saved saved :D D :state-names state-names :entries entries}
           (concat [(if (and saved held)
                      (str "The mission has " (counted (count rows) "open hole") ".")
                      "The open holes cannot be identified from this record.")]
-                  (map row-text rows)
+                  (map (partial row-text split-rows) rows)
                   [(if i
                      (str "The planner is certain of one situation. " (situation state-names i entries))
                      "The starting belief is not in the record.")])
@@ -146,7 +162,8 @@
 (defn- group-text [wanted [weight outcomes]]
   (let [one? (= 1 (count outcomes))
         visible (map (comp first :snapshot first) outcomes)
-        counts (distinct (map #(count (filter wanted %)) visible))]
+        ;; A fact may be false, which the set itself would not count.
+        counts (distinct (map (fn [held] (count (filter #(contains? wanted %) held))) visible))]
     (str "Weight " (number weight) " for " (when-not one? "each of ") (counted (count outcomes) "outcome") ". "
          (cond
            (some nil? visible) "The outcome names are not in the record."
@@ -165,7 +182,8 @@
           {:saved saved :C C :observation-names observation-names :price price :retained-mass retained-mass}
           (concat ["This provisional preference is about how the mission ends."
                    "It gives more weight to outcomes that show more of the wanted facts."
-                   (str "On the full scale, which covers every outcome that could be written down, the mission as it stands has weight "
+                   (str "On the full scale, which covers every outcome that could be written down, "
+                        "one outcome showing the facts held now has weight "
                         (if (ratio? price) (str price) (number price)) ".")
                    (str "The plans below can only lead to some of those outcomes. Together these carry " (number retained-mass)
                         " of the full weight. The planner scores on them alone, with their weights scaled to add up to 1.")
@@ -185,17 +203,37 @@
 
 (def shown-plans 5)
 
-(defn- policies-step [{:keys [plans entries horizon left-out]} {:keys [E]}]
+(defn- split-lines [menu entries adequacy]
+  (let [extra (filter #(and (vector? %) (#{:ask-split :split-by} (first %))) menu)]
+    (concat
+     (when (seq extra)
+       [(str "The planner also considered " (if (= 1 (count extra)) "this move: " "these moves: ")
+             (str/join "; " (map action-text extra)) ".")
+        "A piece stands for one move in the plan. The facts listed for it are what the hole wants."])
+     (for [entry entries :when (split-entry? entry)]
+       (str "For “" (or (:row entry) "not in the record") "” the listed facts are " (facts (:yield entry)) "."))
+     (when adequacy
+       [(str "Before review, the chance that a proposed division is adequate is "
+             (number (:value adequacy)) "."
+             (when (:provisional? adequacy) " This is a provisional setting."))]))))
+
+(defn- policies-step [{:keys [plans entries horizon left-out]} {:keys [E]}
+                      {:keys [menu proposal-adequacy]}]
   (let [weights (mapv :value E)]
     (step :policies "Which plans were compared" "SituatedAllowedRecord.checkList"
-          {:plans plans :entries entries :horizon horizon :left-out left-out :E E}
+          (cond-> {:plans plans :entries entries :horizon horizon :left-out left-out :E E}
+            (some split-entry? entries) (assoc :menu menu)
+            proposal-adequacy (assoc :proposal-adequacy proposal-adequacy))
           (concat [(if horizon (str "The planner looked " (counted horizon "move") " ahead.")
                        "The number of moves ahead is not in the record.")
                    (if left-out (str "It left out " (counted left-out "sequence") ".")
                        "The number left out is not in the record.")
                    "A plan may add only distinct usable pieces. It must end by handing over."
+                   (when (some split-entry? entries)
+                     "It cannot add two pieces for the same hole or two that give the same facts.")
                    "After handing over, the plan stays there for the remaining moves."
                    (common-weights "The habit weight before looking at the evidence" plans weights)]
+                  (split-lines menu entries proposal-adequacy)
                   (cond
                     (empty? plans) ["The plans are not in the record."]
                     ;; Several holes give hundreds of plans. The score step
@@ -204,7 +242,12 @@
                     [(str "It compared " (count plans) " plans. The next step describes the "
                           shown-plans " with the lowest G.")]
                     :else (map-indexed #(str "Plan " (inc %1) ". " (plan-text entries %2) ".") plans)))
-          (when (or (empty? E) (some nil? weights)) [:E]))))
+          (concat (when (or (empty? E) (some nil? weights)) [:E])
+                  (when (and proposal-adequacy (nil? (:value proposal-adequacy))) [:proposal-adequacy])
+                  (when (some #(and (= :split (:kind %)) (nil? (get-in % [:proposal :name]))) entries)
+                    [:division-name])
+                  (when (some #(and (split-entry? %) (nil? (:row %))) entries) [:row])
+                  (when (some #(and (split-entry? %) (nil? (:yield %))) entries) [:yield])))))
 
 (defn- score-line [entries {:keys [plans G risk ambiguity novelty]} i]
   (let [{:keys [full-g] :as plan} (get plans i)]
@@ -266,6 +309,9 @@
                      "The move chosen is not in the record.")
                    (when handed?
                      "The next layer compares doing the work with stopping.")
+                   (when (and handed? (seq (get-in plan [:saved :splits]))
+                              (vector? action) (= :attempt-fill (first action)))
+                     (str "The next layer chose to " (action-text action) "."))
                    (when (and handed? (vector? action) (= :write-pattern (first action)))
                      (str "There was no work to take up. The next move is to " (action-text action) "."))])
           (concat [:gamma]
@@ -299,7 +345,7 @@
              (observation-step plan record)
              (belief-step plan record)
              (preference-step saved plan record)
-             (policies-step plan record)
+             (policies-step plan record decision)
              (score-step plan record)
              (choice-step (if (= kind :returned) (:selected decision) action) decision record)
              (step :update "What has been learned" "SituatedSmallState.initial"
