@@ -841,3 +841,30 @@
     (is (:valid (check-logs model (assoc-in sparse [:rollout :logPred 1] :unused))))
     (is (= [[:logC 0 1]]
            (log-paths (check-logs (assoc-in model [:C 0 1] 0) sparse))))))
+
+(deftest direct-handoff-check-owns-its-transition-table
+  (let [step (assembled-at switching-model [(model/received :said 0)] 0)
+        isolated (rollout/check-handed-valid step 0)]
+    (is (= {:valid true :errors []} isolated))
+    (belief/with-rollouts step false
+      (fn []
+        (let [table (:transitions (var-get #'belief/*rollouts*))]
+          (doseq [matrix (:B step)]
+            (.put table matrix {:rows (vec (repeat (count matrix) []))
+                                :wide (boolean-array (count matrix))}))
+          (is (= isolated (rollout/check-handed-valid step 0))))))))
+
+(deftest preference-logs-use-their-own-time
+  ;; QRolloutValid certifies C at every time, including the current time.
+  (let [input (assoc arithmetic-model :C [[1/2 1/2] [9/10 1/10] [1/10 9/10]])
+        messages (mapv #(model/received :said %) [0 1 0])
+        state (reduce (fn [state message] (:state (trial/step 8 state message)))
+                      (trial/begin (assoc input :record-options {:n 64 :fuel 8}))
+                      messages)
+        {:keys [record verdict]} (trial/finish state)]
+    (is (= :valid (:run verdict)))
+    (is (= (:C input) (get-in record [:step 0 :C])))
+    (is (= verdict (trial/check-record record)))
+    (let [bad (assoc-in record [:logs 0 :logC 0] (get-in record [:logs 0 :logC 1]))
+          errors (:errors (trial/check-record bad))]
+      (is (= [[:logC 0 0] [:logC 0 1]] (log-paths {:errors errors}))))))

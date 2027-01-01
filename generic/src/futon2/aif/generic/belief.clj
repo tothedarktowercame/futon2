@@ -19,17 +19,19 @@
        (= 1 (reduce + 0 xs))))
 
 ;; A scope is owned by one scorer or checker. Its matrices are identified
-;; by object identity and its prefixes by the starting law and moves.
+;; by object identity and its prefixes by the push, starting law and moves.
 (def ^:dynamic ^:private *rollouts* nil)
 
 (defn with-rollouts
-  "Share exact prefixes only during thunk. A nested producer can use its
-   caller's scope on the same transition table. A checker starts fresh."
+  "Share prefixes for each push only during thunk. A nested producer can use
+   its caller's scope on the same transition table. A checker starts fresh."
   [model fresh? thunk]
+  {:pre [(or (nil? model) (map? model)) (boolean? fresh?) (ifn? thunk)]}
   (if (and (not fresh?) *rollouts* (identical? (:B model) (:B *rollouts*)))
     (thunk)
     (binding [*rollouts* {:B (:B model) :prefixes (volatile! {})
                           :transitions (java.util.IdentityHashMap.)
+                          :validated-transitions (java.util.IdentityHashMap.)
                           :projections (java.util.IdentityHashMap.)
                           :novelty (java.util.IdentityHashMap.)}]
       (thunk))))
@@ -126,8 +128,8 @@
 (defn- validated-transition? [B-u]
   ;; Validate every row, including those with zero current mass. Only
   ;; reuse validation of the identical immutable table in this scope.
-  (let [cache (:transitions *rollouts*)]
-    (and cache (.containsKey cache B-u))))
+  (let [checked (:validated-transitions *rollouts*)]
+    (and checked (.containsKey checked B-u))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qpredState"} q-predicted-state
   "One rational matrix product for the record checker. QDist permits
@@ -149,6 +151,9 @@
          (= (count B-u) (count p))
          (or (validated-transition? B-u) (every? #(distribution? % (count p)) B-u))]
    :post [(vector? %) (= (count p) (count %)) (= 1 (reduce + 0 %))]}
+  ;; Sparse preparation alone says nothing about the exact row sums.
+  (when-let [checked (:validated-transitions *rollouts*)]
+    (.put checked B-u true))
   (multiply-law B-u p (count p) true))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.ExactBeliefTrajectory.observationProbability"}
@@ -200,7 +205,7 @@
         law
         (let [move (policy-action policy step)
               next-prefix (conj prefix move)
-              key [prior next-prefix]
+              key [push prior next-prefix]
               next-law (or (get @cache key)
                            (let [next-law (push (get (:B model) move) law)]
                              (vswap! cache assoc key next-law)
