@@ -162,6 +162,28 @@
          (vector? left) (every? length-work? left)
          (= previous (lifecycle/previous-bare? prefix)))))
 
+(defn- draft-name [draft]
+  {:pre [(map? draft)]}
+  (:name draft))
+
+(defn- distinct-items? [items]
+  {:pre []}
+  (= (count items) (count (set items))))
+
+(defn- proposal-batch?
+  "Check the names and ids that LifecycleSplit.draftBatch keeps distinct.
+   A rejected batch follows a separate trail check."
+  [entry]
+  {:pre []}
+  (let [row (get entry 1)
+        hash (get entry 2)
+        drafts (get entry 3)]
+    (and (vector? entry) (= 4 (count entry))
+         (length-word? row) (length-word? hash)
+         (vector? drafts) (not (empty? drafts)) (every? split/proposal? drafts)
+         (distinct-items? (mapv draft-name drafts))
+         (distinct-items? (vec (split/draft-ids drafts))))))
+
 (defn- trail-error [trail index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -197,12 +219,7 @@
                   (not (and (vector? entry) (= 3 (count entry))
                             (vector? (nth entry 1)) (boolean? (nth entry 2)))) :return-held-result
                   (malformed-decline? (second entry)) :no-answer)
-      :proposals (let [[_ row hash drafts] entry]
-                   (when-not (and (vector? entry) (= 4 (count entry))
-                                  (string? row) (not (str/blank? row))
-                                  (string? hash) (not (str/blank? hash))
-                                  (vector? drafts) (seq drafts) (every? split/proposal? drafts))
-                     :proposals))
+      :proposals (when-not (proposal-batch? entry) :proposals)
       :conditions (let [judged (second entry)]
                     (when-not (and (zero? index) (vector? entry) (= 2 (count entry))
                                    (nil? (lifecycle/list-issue judged (:text-hash judged))))

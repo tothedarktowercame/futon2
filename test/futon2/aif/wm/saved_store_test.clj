@@ -1205,3 +1205,24 @@ The first reading stands."))
             (is (= {:mission-id "a" :refusal :length-ending :entry position} (encode "a" bad)))
             (is (= {:file "a.edn" :refusal :length-ending :entry position}
                    (store/decode "a.edn" (envelope bad))))))))))
+
+(deftest saved-draft-batches-require-distinct-names-and-part-ids
+  (with-directory
+    (fn [dir]
+      (let [p (split/draft fixture/plan)
+            alias (-> p (assoc :name "other division") (assoc-in [:parts 1 :id] "another"))
+            same-name (-> p (assoc-in [:parts 0 :id] "new A") (assoc-in [:parts 1 :id] "new B"))
+            repeated (assoc-in p [:parts 1 :id] (get-in p [:parts 0 :id]))
+            prefix (update example/fresh :trail conj [:returned [] false])
+            failure {:file "a.edn" :entry 1 :refusal :proposals}]
+        (doseq [[reason drafts] [[:shared-part-ids [repeated]]
+                                 [:shared-part-ids [p alias]]
+                                 [:invalid-drafts [p same-name]]]]
+          (let [bad (update prefix :trail conj [:proposals "initial" "hash" drafts])
+                rejected (update prefix :trail conj [:rejected [:ask-split "initial"] reason [:proposals drafts]])]
+            (is (every? split/proposal? drafts))
+            (is (= {:mission-id "a" :refusal :proposals :entry 1} (encode "a" bad)))
+            (is (= failure (store/decode "a.edn" (envelope bad))))
+            (is (= (refused :proposals bad 1) (store/write! dir (store/read-store dir) (work bad))))
+            (is (= :written (:status (store/write! dir (store/read-store dir) (work rejected)))))
+            (is (= rejected (get-in (store/read-store dir) [:saved "a"])))))))))
