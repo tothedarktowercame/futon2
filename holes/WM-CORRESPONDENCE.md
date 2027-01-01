@@ -906,6 +906,7 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 
 - **Nothing in a click reads this.** It is for the briefing, and no Lean declaration reads the report either. It learns nothing and changes no belief.
 - **Two saves that contradict themselves are read, not refused** (V-LEAN-126, section 3; test `inconsistent-supplied-histories`): the place of a split is the length its original states.
+- **Read by the briefing** (P-A15-5, claude-79's section): `click_briefing/patterns-text` calls `pattern-use/uses` once per mission, on its newest readable save among the supplied clicks, and prints the results per pattern and hash (tests `latest-written-history-once-in-either-order`, `partial-pass-and-shared-revision`, `refused-uses-have-no-results`). `joined` is used across missions only: two saves of one mission would count its work twice. No choice reads it.
 
 ### Ruling 29 B: after a failed fill a click stops, at mathlib4 `c4f17d0648` (V-LEAN-72)
 

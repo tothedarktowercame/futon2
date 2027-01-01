@@ -8,8 +8,13 @@
             [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-click-test :as history]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-test :as division]
+            [futon2.aif.wm.lifecycle-start-test :as start]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.seat-jobs :as jobs]
@@ -397,3 +402,136 @@
     (is (= text (ending/entry-text before after entry)))
     (is (= text (#'brief/entry-line move entry)))
     (is (not (str/includes? text "worker")))))
+
+(defn- pattern-lines [page]
+  (let [lines (drop-while #(not= "What came of the patterns used" %) (str/split-lines page))]
+    (vec (take-while seq lines))))
+
+(defn- pattern-page [saved]
+  ;; The supplied PatternUse examples are saves, not new click runs.
+  (let [decision (whole/decide fixture/input)
+        move {:n 1 :record {:before saved :after saved} :write {:status :written}}]
+    (pattern-lines (brief/page {:clicks [{:directory "example" :decision decision :moves [move]}]}))))
+
+(defn- typing [key verdict]
+  (history/expected-typing
+   (first start/fixtures)
+   (history/expected-observation "Show both facts" verdict key)
+   9/10 {:kind :typed :statement "Show both facts"}))
+
+(defn- parent-with-work [revision]
+  (assoc (:saved division/initial) :trail
+         [(typing ["name" "name-v1"] :adequate)
+          [:fill "Show both facts" (assoc history/mismatch :artifact-revision revision) 1/2 1/10 []]]))
+
+(defn- partial-plan [result]
+  (let [built (assoc result :hole-id "A" :author "worker" :artifact-revision "built")
+        part (assoc division/a :built [(:statement division/a) built])]
+    (assoc division/plan :parts [part division/b])))
+
+(deftest latest-written-history-once-in-either-order
+  (with-click {:value :not-done}
+    (fn [options]
+      (let [one (:directory (entry/click! (assoc options :length 2)))
+            two (:directory (entry/click! (assoc options :length 1)))
+            input (brief/read-clicks [one two])
+            read-uses pattern-use/uses
+            calls (atom [])
+            page (with-redefs [pattern-use/uses (fn [saved]
+                                                  (swap! calls conj saved)
+                                                  (read-uses saved))]
+                   (brief/page input))
+            lines (pattern-lines page)
+            latest (get-in input [:clicks 1 :moves 0 :record :after])]
+        (is (= [latest] @calls))
+        (is (= [:fitted :typing :not-done] (mapv first (:trail latest))))
+        (is (= page (brief/page (brief/read-clicks [two one]))))
+        (is (= lines (pattern-lines (verdict-page [two]))))
+        (is (= "What came of the patterns used" (first lines)))
+        (is (str/includes? (second lines) "whole saved history"))
+        (is (= "press. 1 accepted use. Work on the statements: 0 passed, 0 did not match, 1 “not done”."
+               (get lines 2)))
+        (is (= "No choice reads this yet." (last lines)))
+        (when-let [dir (System/getProperty "brief.report")]
+          (spit (io/file dir "page.txt") page))))))
+
+(deftest partial-pass-and-shared-revision
+  ;; PatternUse.partialPass and sharedRevision, including the latter's supplied split.
+  (let [plan (partial-plan history/pass)
+        partial (:saved (split/split {:saved (parent-with-work "r1")} plan))
+        prior (parent-with-work "built")
+        shared (assoc prior :splits [{:original prior :proposal plan :accepted true :posteriors []}])
+        lines (pattern-page partial)
+        common (pattern-page shared)]
+    (is (= ["name. 1 accepted use. Work on the statements: 0 passed, 1 did not match, 0 “not done”."
+            "split. 1 accepted use. Work on the statements: 1 passed, 0 did not match, 0 “not done”."]
+           (vec (drop 2 (butlast lines)))))
+    (is (= 2 (count (filter #(str/includes? % "built (the same commit, judged for two statements)") common))))
+    (is (not (str/includes? (str/join common) "failed")))
+    (is (not (str/includes? (str/join lines) "worked")))))
+
+(deftest open-use-does-not-claim-open-work
+  (let [lines (pattern-page (assoc history/fresh :trail [(typing ["name" "name-v1"] :adequate)]))]
+    (is (str/includes? (get lines 2) "no result counted under this use"))
+    (is (not (str/includes? (str/join lines) "open")))))
+
+(deftest unrelated-work-has-its-own-line
+  (let [saved (assoc-in (parent-with-work "r1") [:trail 1 1] "A different statement")
+        lines (pattern-page saved)]
+    (is (str/includes? (get lines 2) "no result counted under this use"))
+    (is (not (str/includes? (get lines 2) "did not match")))
+    (is (= "1 case of work on statements that no recorded pattern use supplied." (get lines 3)))))
+
+(deftest refused-uses-have-no-results
+  (let [refused (:saved (split/split division/initial (partial-plan history/mismatch)))
+        saved (assoc refused :trail [(typing ["name" "name-v1"] :inadequate)])
+        lines (pattern-page saved)]
+    (is (= "name. 0 accepted uses. 1 refused use. The judge said 1 “inadequate”." (get lines 2)))
+    (is (= "split. 0 accepted uses. 1 refused use. The judge said 1 “adequate”." (get lines 3)))
+    (is (not (str/includes? (str/join lines) "did not match")))))
+
+(deftest two-texts-of-one-pattern-stay-apart
+  (let [saved (update (parent-with-work "r1") :trail conj (typing ["name" "name-v2"] :adequate))
+        lines (pattern-page saved)]
+    (is (str/includes? (get lines 2) "name (text 1 of this pattern). 1 accepted use."))
+    (is (str/includes? (get lines 2) "1 did not match"))
+    (is (str/includes? (get lines 3) "name (text 2 of this pattern). 1 accepted use."))
+    (is (str/includes? (get lines 3) "no result counted under this use"))))
+
+(deftest unreadable-and-older-histories-are-left-out
+  (with-click {}
+    (fn [options]
+      (let [dir (:directory (entry/click! (assoc options :length 2)))
+            click (first (:clicks (brief/read-clicks [dir])))
+            old (assoc-in (dissoc (:decision click) :patterns) [:row :id] "old-mission")
+            old-dir (review-fixture (:root options) "old" old)
+            file (io/file dir "moves/2/record.edn")]
+        (is (seq (pattern-lines (verdict-page [dir]))))
+        (spit file "{broken")
+        (let [page (verdict-page [dir old-dir])]
+          (is (empty? (pattern-lines page)))
+          (is (str/includes? page "This click was left out of the pattern history for a, which may be incomplete."))
+          (is (str/includes? page "old-mission\nOlder provisional form."))
+          (is (str/includes? page "Could not read moves/2/record.edn.")))))))
+
+(deftest no-pattern-use-keeps-the-page
+  (let [click (run-click {:length 1})
+        input {:clicks [click]}
+        page (brief/page input)]
+    (is (empty? (pattern-lines page)))
+    (is (= page (with-redefs [brief/patterns-text (constantly nil)] (brief/page input))))))
+
+(deftest an-unreadable-latest-save-leaves-the-earlier-one-and-says-so
+  (with-click {:value :not-done}
+    (fn [options]
+      (let [one (:directory (entry/click! (assoc options :length 2)))
+            two (:directory (entry/click! (assoc options :length 1)))]
+        (spit (io/file two "moves/1/record.edn") "{broken")
+        (let [page (verdict-page [one two])]
+          (is (str/includes? (get (pattern-lines page) 2) "no result counted under this use"))
+          (is (str/includes? page "left out of the pattern history for a, which may be incomplete.")))))))
+
+(deftest a-use-without-a-pattern-says-so
+  ;; Use.pattern is an Option in PatternUse.lean.
+  (let [lines (pattern-page (assoc history/fresh :trail [(typing nil :adequate)]))]
+    (is (str/starts-with? (get lines 2) "No pattern named. 1 accepted use."))))
