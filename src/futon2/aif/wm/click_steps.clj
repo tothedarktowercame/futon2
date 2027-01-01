@@ -2,9 +2,7 @@
   "Read layer 1 of a SelectionRunRecord without rerunning the inference.
    Only the prose shortens lists and rounds numbers. A missing reading is
    recorded as absent, never inferred from another part of the run."
-  (:require [clojure.set :as set]
-            [clojure.string :as str]
-            [futon2.aif.wm.mission-choice :as mission-choice])
+  (:require [clojure.string :as str])
   (:import [java.util Locale]))
 
 (defn decimal [x]
@@ -310,10 +308,14 @@
 
 (def ^:private pattern-names
   "SelectionDecision.tag, read backwards."
-  (set/map-invert mission-choice/tags))
+  {0 :only-what-can-start-now
+   1 :prepare-the-ground
+   2 :what-others-wait-on-first
+   3 :find-out-before-building
+   4 :serves-a-way})
 
 (defn pattern-text [patterns]
-  (str/join ", " (map (comp words pattern-names) patterns)))
+  (str/join ", " (mapv (fn [pattern] (words (get pattern-names pattern))) patterns)))
 
 (defn- ending [names {:keys [outcome alternative refusal]}]
   (case outcome

@@ -299,7 +299,7 @@
            (is (not (str/includes? page "does not yet check")))
            (is (= [] (get-in fill [:verdict 3]) (get-in after ["a" :trail 3 5])))
            (is (= 31985 (get-in (move-file ending 3 "seats.edn") [:record :step-cost :tokens])))
-           (is (= entry/provisional (read-edn ending "provisional.edn")))
+           (is (= (entry/provisional) (read-edn ending "provisional.edn")))
            (doseq [n [1 2 3]]
              (is (= {:valid? true :failures #{}} (move-file ending n "check.edn")))
              (is (= {:status :written :file "a.edn"} (move-file ending n "write.edn"))))
