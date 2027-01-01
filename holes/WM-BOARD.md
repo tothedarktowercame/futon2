@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-04:40 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+05:43 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -171,6 +171,8 @@ against 2.101 for stopping, so the machine would work hopeless missions). Also s
 on the current engine and shows 17 variables in a checked episode (futon2a `f2c0c74`); none of the 15 engine functions
 it reaches is checked by Axolotl yet; a scaling study (`~/storage/codex-3/D-SCALE-1/REPORT.md`) finds the engine's time
 in certified logarithms and exponentials, 5.9 checked ant moves a second on one core.
+
+**Lean list at 05:43 UTC 2027-01-01 (claude-77's record; verifications not rerun by me).** Of Joe's eleven: one is verified whole (9, the operator's verdict on a briefing, `20dd32b07b`). Five have a first unit verified and more to write: 3 (a part that needs another, `b4bb92173c`), 6 (learning costs, `7377b91e33`), 7 (learning C, `512008faf0`; joining it to a choice is held for Joe, item 73), 10 (naming a benefit, `42dcac8f87`), 11 (the skim, `e6f26da1cd`; second unit being written). Four are being written, verified or repaired: 1 (lemma split, P-L23-43), 4 (5d first unit, P-PS-1), 5 (after a failed fill, P-E6-1 written, V-LEAN-124 running), 8 (a result per pattern used, failed verification, repair P-OV-1b). One is not started: 2 (a part found false). Also verified: P-L1-32 (`944b9ed128`) and unreachable plan states (`0a3837426e`). Clojure stays paused; no futon2 test JVM is running. Rulings of 05:43 UTC in QUEUE.md: c77 items 75 to 79, c78 item 17, c79 items 32 and 33. A live click still refuses at layer 1.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
