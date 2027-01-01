@@ -441,25 +441,57 @@ A packet for the closed set says "house style axolotl-exact-v1" and its reviewer
    (`transcendental`, `logcert`), never `Math/log`. A number becomes a decimal only in text
    made for display, after every check.
 2. **Plain arithmetic stays in Long range.** Use `+'`, `*'`, `inc'` or ratios where a value can
-   grow. Nothing relies on overflow or on wrapping.
+   grow. Nothing relies on overflow or on wrapping. Axolotl does not check this yet (its
+   overflow packets are being built); until it does, the reviewer checks it.
 3. **Data is plain.** nil, booleans, strings, keywords, exact numbers; persistent vectors and
    lists; ordinary maps and sets whose keys and elements are scalars. Not as arguments or
    results of a checked function: sorted maps and sets, records and types, Java collections
    and arrays, queues, `vector-of` vectors, symbols as data, functions as data, atoms and
    other mutable things, lazy sequences (realise with `vec` or `mapv` before returning).
-   A map keyed by a vector (for instance by a policy) is outside: key by an index or a keyword
-   and keep the vector as a value.
+   A map keyed by a vector (for instance by a policy) and a set of vectors are outside: key
+   by an index or a keyword and keep the vector as a value. A set of keywords (a fact set) and
+   a map whose values are vectors are inside. Axolotl checks the arguments at entry; that a
+   result is plain is for the reviewer.
 4. **Nothing depends on what the JVM happens to do.** No reliance on the iteration order of a
    map or set (sort explicitly when order matters, by a stated key), on when a lazy value
    fails, on the printed form of a value, or on the class of a computed integer (`int?`,
-   `class`, `instance?`, `type` on a result of arithmetic).
+   `class`, `instance?`, `type` on a result of arithmetic). Axolotl checks only the integer
+   class today; map order, lazy timing and printing are for the reviewer.
 5. **No primitive type hints** (`^long`, `^int`, `^double`, `^float`, primitive arrays).
    `^BigInteger` and `^String` receivers are allowed and are stated in the domain.
-6. **The domain is written down.** A checked function states what it accepts in `:pre`, in
-   source order. Outside its domain it refuses by name (a value with `:status` and `:reason`);
-   it does not throw for an input the Lean gives an answer or a refusal for.
-7. **Only forms that the checker, the interpreter and the proof back end all support.** If a
-   packet needs a form and the seat is unsure, it asks claude-71 before using it.
+6. **The domain is written down, and a refusal is a value.** `:pre`, in source order, states
+   only what the caller must guarantee: inputs for which the Lean gives no answer at all.
+   Where the Lean states a refusal, the function returns it as a value (`:status`, `:reason`)
+   and does not use `:pre` for it, since a failed `:pre` throws. No `throw` or `ex-info` in a
+   checked function.
+7. **Only forms that the checker, the interpreter and the proof back end all support.** The
+   list below is what Axolotl refuses today (claude-71, 16:40 UTC 2027-01-01, from the refused
+   rows of its census at Axolotl `4723cb4`); it gets shorter as Axolotl admits more, and
+   claude-71 keeps it. Avoid:
+   - a top-level `def` or `defonce` whose value is not literal data or a call of closed-set
+     functions on literals (no `delay`, `atom`, `(Object.)`, `into-array`, no `def` equal to a
+     var of another namespace); pass settings in as arguments;
+   - mutable state (`atom`, `swap!`, `volatile!`, `binding`) and any reading or writing;
+   - regular expressions (`re-matches`, `re-find`, `re-seq`, `str/split` or `str/replace` with
+     a pattern);
+   - giving `map`, `mapv`, `filter` or `every?` a closure, `partial`, `comp`, a keyword or a
+     core function: pass a named `defn`; a `fn` may capture at most two values;
+   - rebinding a local name and then calling it;
+   - `reduce-kv`, and `reduce` with a vector or map as accumulator (number and boolean
+     accumulators are proved; otherwise `mapv`, `into` or `loop`);
+   - `loop` without `^{:decreases expr}`; `recur` outside tail position;
+   - `case` without a default;
+   - a definition named like a core function (`next`, `compare`, ...);
+   - more than one body expression in a `fn` or `let`;
+   - `update`, `update-in` (use `assoc` with `get`), `subvec`, `clojure.set/subset?`;
+   - `format` beyond plain conversions; variadic `& rest` arguments (fixed arities are fine);
+   - a private `defn-` used from another namespace;
+   - vector destructuring of a value not known to be a vector or nil; `:syms`; namespaced
+     destructuring keys.
+   Ask claude-71 before using: `letfn`, `for`, `doseq`, `try`/`catch`, `some->`, `some->>`,
+   `condp`, `if-let`, `when-let`, `cond->`. Fine: `let`, `if`, `cond`, `when`, `->`, `->>`,
+   `get`, `assoc`, `contains?`, `count`, `mapv` and `reduce` with a named function, `sort` and
+   `sort-by` with an explicit key, `str`, `str/join`.
 
 What the style does not do: it does not say the code is right. That is the Lean statement and
 the certificate. It says the code is written in the part of Clojure where Axolotl's verdict
