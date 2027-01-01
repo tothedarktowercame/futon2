@@ -19,7 +19,8 @@
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.rollout-record :as rollout-record]
-            [futon2.aif.generic.run-record :as run-record]))
+            [futon2.aif.generic.run-record :as run-record]
+            [futon2.aif.generic.transcendental :as real]))
 
 (def missing-pieces
   [{:piece :record-validity
@@ -167,12 +168,7 @@
 (defn- refusal-value? [value]
   (and (map? value) (= :refused (:status value))))
 
-(defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
-  "Run generic perception, F, G, precision and action selection for one turn,
-  then return the typed learning refusal with the updated state. `Received.nothing`
-  adds no observation count; its belief is the unconditioned B prediction
-  (Received.lean:40-50)."
-  [fuel state received]
+(defn- step* [fuel state received]
   {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
    :post [(map? %)]}
   (cond
@@ -300,6 +296,16 @@
                 (assoc assembled :state with-action)
                 (refusal-value? statistic) (assoc statistic :state state)
                 :else {:status :ok :state final-state :received received}))))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
+  "Run generic perception, F, G, precision and action selection for one turn,
+  then return the typed learning refusal with the updated state. `Received.nothing`
+  adds no observation count; its belief is the unconditioned B prediction
+  (Received.lean:40-50)."
+  [fuel state received]
+  {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
+   :post [(map? %)]}
+  (real/with-ln-interval-cache #(step* fuel state received)))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))
@@ -618,7 +624,7 @@
   A thrown count check preserves the run verdict and names the count fault."
   [record]
   (run-record/checked-result
-   #(check-record* record)
+   #(real/with-fresh-ln-interval-cache (fn [] (check-record* record)))
    (fn [e]
      {:status :refused :reason :invalid-record
       :errors (run-record/fault-errors e #(structural-fields record))
@@ -635,7 +641,7 @@
               (= :stopped-by-test (:phase state))
               (= :stopped-at-horizon (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
-    (let [record (run-record/assemble-run state)]
+    (let [record (real/with-ln-interval-cache #(run-record/assemble-run state))]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
         (let [verdict (check-record record)]
