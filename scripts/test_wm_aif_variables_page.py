@@ -65,6 +65,10 @@ class BuiltPage(HTMLParser):
 
 FIXTURE_TURNS = json.loads(
     (Path(__file__).parent / "fixtures/wm-ants-turn.json").read_text())
+# One row of the real board feed (provenance inside), so the page is driven by the
+# shapes the feed sends, not only by a hand-made fixture.
+LIVE_TURN = json.loads(
+    (Path(__file__).parent / "fixtures/wm-ants-turn-live.json").read_text())
 
 
 def node_harness(variable_ids):
@@ -275,9 +279,9 @@ assert.ok(cell('G.novelty').innerHTML.includes('exploit 0.367'));
 assert.ok(cell('Q(π)').innerHTML.includes('explore 0.887'));
 assert.equal(cell('β').innerHTML, 'β: β 0.894 · γ 1.12');
 assert.equal(cell('a').innerHTML, 'a: home/food 3→3.19');
-assert.equal(cell('c').innerHTML, 'c: [3 1 0]→[4 1 0]');
-assert.equal(cell('d').innerHTML, 'd: [29 1 1]→[29 2 1]');
-assert.equal(cell('e').innerHTML, 'e: [1 3 1 1]→[1 3.19 1 1]');
+assert.equal(cell('c').innerHTML, 'c: home 3→4');
+assert.equal(cell('d').innerHTML, 'd: food-tile 1→2');
+assert.equal(cell('e').innerHTML, 'e: explore 3→3.19');
 assert.equal(cell('η').innerHTML, 'η: A 0.500 · C 0.250 · E 0.125');
 assert.equal(cell('ω').innerHTML, 'ω: A 0.400 · C 0.300 · D 0.200 · E 0.100');
 assert.equal(registry['turn-grid-G'].innerHTML, cell('G').innerHTML);
@@ -311,6 +315,29 @@ mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() { prevented
 assert.ok(prevented);
 assert.ok(a0details.open);
 assert.equal(registry['variables-panel'].hidden, false);
+""")
+
+    def test_ant_turn_live_feed_row(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        ids = [var["id"] for var in data["variables"]]
+        setup = node_harness(ids) + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n"
+        run_node(setup, script, """
+mountDiv.fire('ants:turn', {detail: LIVE});
+const keys = ['o', 'u', 'Q(s)', 'A', 'C', 'D', 'E', 'G', 'F', 'G.risk', 'G.ambiguity',
+              'G.novelty', 'Q(π)', 'β', 'a', 'c', 'd', 'e', 'η', 'ω'];
+for (const key of keys) {
+  const html = registry['turn-a0-' + key].innerHTML;
+  assert.ok(html.length > key.length + 2, key + ' is empty');
+  for (const bad of ['[object', 'NaN', 'undefined', 'null'])
+    assert.ok(!html.includes(bad), key + ' shows ' + bad + ': ' + html);
+}
+const v = LIVE.variables;
+assert.equal(registry['turn-a0-o'].innerHTML, 'o: ' + v.o.name);
+const top = [...v['Q(s)']].sort((x, y) => y.value - x.value)[0];
+assert.ok(registry['turn-a0-Q(s)'].innerHTML.startsWith('Q(s): ' + top.name + ' '));
+assert.ok(registry['turn-a0-G'].innerHTML.includes('<b>' + v.u + ' '));
 """)
 
     def test_ant_turn_bad_routing_fails(self):

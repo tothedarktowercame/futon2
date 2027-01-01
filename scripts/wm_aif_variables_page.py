@@ -296,7 +296,9 @@ SCRIPT = """<script>
       .replaceAll(LT, LT + 'lt;').replaceAll(GT, GT + 'gt;');
   }
   function topThree(list) {
-    return list.slice(0, 3).map(e => `${e.name} ${fmt(e.value)}`).join(', ')
+    // The three largest entries, so the reader sees where the mass is.
+    return [...list].sort((x, y) => y.value - x.value)
+      .slice(0, 3).map(e => `${e.name} ${fmt(e.value)}`).join(', ')
       + (list.length > 3 ? ', …' : '');
   }
   function turnValues(vars) {
@@ -331,11 +333,15 @@ SCRIPT = """<script>
         + (changed.length > 3 ? ', …' : '');
       out.set('a', [[text, false]]);
     }
+    // The feed labels counts as [{name, value}]; show only the entries this move changed.
     for (const key of ['c', 'd', 'e']) {
       const counts = vars[key];
       const ok = counts ? Array.isArray(counts.before) ? Array.isArray(counts.after) : false : false;
-      if (ok)
-        out.set(key, [[`[${counts.before.map(fmt).join(' ')}]→[${counts.after.map(fmt).join(' ')}]`, false]]);
+      if (!ok) continue;
+      const changed = counts.before.map((b, i) => [b, counts.after[i]])
+        .filter(([b, a]) => a !== undefined ? b.value !== a.value : false)
+        .map(([b, a]) => `${b.name} ${fmt(b.value)}→${fmt(a.value)}`);
+      out.set(key, [[changed.length ? changed.join(', ') : 'unchanged', false]]);
     }
     for (const [key, fields] of [['η', ['A', 'C', 'E']], ['ω', ['A', 'C', 'D', 'E']]]) {
       const entry = vars[key];
