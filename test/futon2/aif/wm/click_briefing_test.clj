@@ -317,3 +317,14 @@
           (is (str/includes? page "Could not read moves/1/write.edn."))
           (is (str/includes? page "This move is not known to be saved."))
           (is (= (last first-lines) (last (str/split page (re-pattern (java.util.regex.Pattern/quote first-dir)))))))))))
+
+(deftest list-costs-are-part-of-the-click-total
+  (let [click {:directory "one" :ending {:kind :length-reached}
+               :moves [{:seats {:record {:step-cost {:tokens 100}}}}]}
+        page (fn [cost]
+               (brief/page {:clicks [(assoc-in click [:ending :conditions :step-cost] cost)]}))]
+    (is (str/includes? (page {:tokens 330}) "Tokens: 430."))
+    (is (str/includes? (page {:known {[1 :lister] 110} :unknown {[1 :judge] :no-usage}})
+                       "Tokens: at least 210. Part is unknown:"))
+    (is (str/includes? (page {:known {} :unknown {[1 :lister] :no-usage}})
+                       "Tokens: at least 100. Part is unknown:"))))
