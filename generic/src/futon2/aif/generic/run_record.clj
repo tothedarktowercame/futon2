@@ -18,7 +18,9 @@
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.precision-certificate :as certificate]
-            [futon2.aif.generic.enclosures :as enclosures]))
+            [futon2.aif.generic.enclosures :as enclosures]
+            [futon2.aif.generic.run-settings :as settings]
+            [futon2.aif.generic.transcendental :as real]))
 
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
@@ -1394,16 +1396,61 @@
                      :else (run-fields record)))]
     (assoc parameters :run :invalid :errors errors)))
 
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
-  "Check QStored, QSame, QSteps, QChain, QRunState, and QTest by their Lean
-  clause names. First-state replay also requires QFirstStop at every prefix.
-  Soft receipts must pass QBeliefSoft, including QSoftLik at δ/12.
-  New records derive log allowances and reject a different recorded budget.
-  Without refinement-steps the verdict identifies the legacy check. Neither
-  route binds the model or settings to a caller's external configuration."
-  [record]
+(defn- run-at-controls [record controls]
+  {:pre [(map? record) (map? controls) (exact-rational? (:delta controls))
+         (exact-rational? (:delta-l controls)) (int? (:n controls))]}
+  ;; The measured record must pass on its own terms first. QRunValid at
+  ;; another tolerance reads the supplied controls only in its clauses.
+  (let [measured? (contains? record :refinement-steps)
+        original (check-run-valid* (if measured? record (merge record controls)))]
+    (cond
+      (or (not measured?) (not= :valid (:run original))) original
+      (= controls (select-keys record [:delta :delta-l :n])) original
+      (neg? (:delta controls)) {:run :invalid :errors [{:part :delta_nonneg}]}
+      (neg? (:delta-l controls)) {:run :invalid :errors [{:part :delta_l_nonneg}]}
+      :else
+      (let [checked (check-run-clauses (merge record controls) nil)]
+        (assoc checked :precision-check (:precision-check original)
+               :measurements (:measurements original)
+               :allowance-check (:allowance-check original))))))
+
+(defn- check-in-context [record controls]
+  {:pre [(or (nil? controls) (map? controls))]}
+  ;; The existing synchronous cache APIs take zero-argument thunks. Keep
+  ;; them at this boundary, so each run (including each carry entry) owns
+  ;; one fresh scope and the arithmetic never sees an enclosing producer.
   (let [result (checked-result
-                #(belief/with-rollouts (first (:step record)) true (fn [] (check-run-valid* record)))
+                #(belief/with-rollouts
+                  (first (:step record)) true
+                  (fn []
+                    (real/with-fresh-ln-interval-cache
+                     (fn []
+                       (real/with-exp-interval-cache
+                        (fn []
+                          (logcert/with-exp-taylor-cache
+                           (fn []
+                             (if controls
+                               (run-at-controls record controls)
+                               (check-run-valid* record))))))))))
                 #(run-failure record %))]
     (assoc result :settings-source :record
            :allowance-check (get result :allowance-check :legacy-record-tolerances-only))))
+
+(defn ^:no-doc check-run-at
+  "QRunValid for the precision clause, with independent supplied tolerances."
+  [record delta delta-l n]
+  {:pre [(map? record) (exact-rational? delta) (exact-rational? delta-l) (int? n)]}
+  (check-in-context record {:delta delta :delta-l delta-l :n n}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} check-run-valid
+  "Check QStored, QSame, QSteps, QChain, QRunState and QTest. With one
+  argument the settings come from the record. With two, compare all
+  normalized settings (see run-settings/from-state) before arithmetic."
+  ([record]
+   (check-in-context record nil))
+  ([record settings]
+   {:pre [(map? record) (map? settings)]}
+   (let [errors (settings/mismatches record settings)]
+     (if (seq errors)
+       (settings/refusal errors)
+       (assoc (check-run-valid record) :settings-source :supplied)))))
