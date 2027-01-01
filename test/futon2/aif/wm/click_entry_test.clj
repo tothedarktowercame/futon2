@@ -3968,10 +3968,11 @@
                                      (fn [dir previous result]
                                        (if (= :length-reached (get-in result [:record :after :trail
                                                                             (count (get-in previous [:saved "a" :trail])) 0]))
-                                         {:refusal :test :status :refused :file "a.edn"}
+                                         {:refusal :test :status :refused :file "a.edn" :entry 1}
                                          (write dir previous result)))]
                          (entry/click! options)))]
           (is (= [:refused :length-reached] ((juxt :kind :ended) result)))
+          (is (= (when-not bad-check? 1) (:entry result)))
           (is (= (:after (move-file result 1 "record.edn")) (get (saved options) "a")))
           (is (contains? result :length-entry))
           (is (nil? (:length-entry result)))

@@ -522,7 +522,7 @@
       (when returned?
         (write-edn! dir "return.edn" written))
       (if (:refusal written)
-        (cond-> (merge ending {:kind :refused :ended kind} (select-keys written [:refusal :file]))
+        (cond-> (merge ending {:kind :refused :ended kind} (select-keys written [:refusal :file :entry]))
           (not returned?) (assoc :length-entry nil))
         (cond-> (assoc ending :saved (:file written))
           (not returned?) (assoc :length-entry (peek (:trail after))))))))
