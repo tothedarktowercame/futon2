@@ -16,7 +16,9 @@
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
-            [futon2.aif.generic.rollout-record :as rollout]))
+            [futon2.aif.generic.rollout-record :as rollout]
+            [futon2.aif.generic.precision-certificate :as certificate]
+            [futon2.aif.generic.enclosures :as enclosures]))
 
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
@@ -784,18 +786,6 @@
     (:step record))))
 
 ;; These ceilings supplement QRunValid. The Lean makes no such choices.
-(def ^:private provisional
-  {;; Maximum raw risk gap 8.678e-8 on ten runs.
-   :risk 1/5000000
-   ;; Maximum raw ambiguity gap 10.051e-8 on ten runs.
-   :ambiguity 1/5000000
-   ;; Maximum F equation gap 5.282e-8 on ten runs.
-   :free-energy 1/10000000
-   ;; Maximum prior or posterior odds gap 1.139792e-6 on ten runs.
-   :odds 1/500000
-   ;; Maximum precision residual 0.00859423 on ten runs.
-   :precision 9/1000})
-
 (defn- step-model [step]
   {:pre [(map? step) (vector? (:D step)) (vector? (:A step))
          (vector? (:B step)) (sequential? (:policy step))]}
@@ -823,12 +813,12 @@
              (add-request requests t path (:value entry)
                           (rollout/stored-log logs path) :rollout)))))
 
-(defn- policy-requests [step t p requests]
-  {:pre [(map? step) (vector? (:policy step)) (integer? t) (integer? p)
-         (<= 0 p (count (:policy step))) (vector? requests)]
+(defn- policy-requests [step t p requests evidence-row]
+  {:pre [(map? step) (sequential? (:policy step)) (integer? t) (integer? p)
+         (<= 0 p (count (:policy step))) (vector? requests) (vector? evidence-row)]
    :decreases (-' (count (:policy step)) p)}
   (if (= p (count (:policy step)))
-    requests
+    {:requests requests :evidence evidence-row}
     (let [habit (get-in step [:E p :value])
           live? (and (pos? habit) (some? (get-in step [:F p :value])))
           evidence (if (= :nothing (:received-kind step)) 0 (rollout/qev step p))]
@@ -839,7 +829,8 @@
                  (add-request t [:logPrior p] (when live? (get (:policyPrior step) p))
                               (get (:logPrior step) p) :policy)
                  (add-request t [:logPosterior p] (when live? (get (:posterior step) p))
-                              (get (:logPosterior step) p) :policy))))))
+                              (get (:logPosterior step) p) :policy))
+             (conj evidence-row evidence)))))
 
 (defn- kernel-requests [receipt t i requests]
   {:pre [(map? receipt) (vector? (:K receipt)) (vector? (:xi receipt))
@@ -873,8 +864,10 @@
           model (step-model step)
           rollouts (rollout/record-rollouts model step)
           paths (vec (rollout/required-logs model step rollouts))
-          required (policy-requests step t 0 (rollout-requests paths logs t 0 requests))]
-      (recur record (inc' t) (conj steps {:model model :rollouts rollouts})
+          policy (policy-requests step t 0 (rollout-requests paths logs t 0 requests) [])
+          required (:requests policy)]
+      (recur record (inc' t) (conj steps {:model model :rollouts rollouts
+                                           :evidence (:evidence policy)})
              (if (= :soft (:kind receipt))
                (kernel-requests receipt t 0 required)
                required)))))
@@ -920,19 +913,6 @@
   (check-requests (:requests prepared) (:n record) (:refinement-steps record)
                   0 nil nil {:rollout 0 :policy 0 :kernel 0 :errors []}))
 
-(defn- free-energy-gap [step p largest]
-  {:pre [(map? step) (vector? (:policy step)) (integer? p) (<= 0 p (count (:policy step)))
-         (exact-rational? largest) (>= largest 0)]
-   :decreases (-' (count (:policy step)) p)}
-  (if (= p (count (:policy step)))
-    largest
-    (let [f (get-in step [:F p :value])
-          before (get (:FBefore step) p)
-          l (get (:logEvidence step) p)
-          gap (if (and (some? f) (some? before) (some? l))
-                (abs (-' f (-' before l))) 0)]
-      (recur step (inc' p) (max largest gap)))))
-
 (defn- measure-policies [policies p result]
   {:pre [(vector? policies) (integer? p) (<= 0 p (count policies)) (map? result)]
    :decreases (-' (count policies) p)}
@@ -946,35 +926,31 @@
               :novelty (max (:novelty result) (:novelty req))
               :rollout (max (:rollout result) (:risk req) (:ambiguity req) (:novelty req))}))))
 
-(defn- measure-step [step logs prepared]
-  {:pre [(map? step) (map? logs) (map? prepared)]}
+(defn- measure-step [step logs prepared fuel previous]
+  {:pre [(map? step) (map? logs) (map? prepared) (int? fuel) (>= fuel 0)
+         (vector? previous)]}
   (let [policies (rollout/measure-rollout (:model prepared) step logs (:rollouts prepared))
         gaps (measure-policies policies 0 {:risk 0 :ambiguity 0 :novelty 0 :rollout 0})
-        ;; Only the three arithmetic residuals are read. Certificate columns
-        ;; are excluded: their amounts come from measure-logs.
-        posterior (:requirements
-                   (rollout/posterior-least-delta
-                    (dissoc step :logECertificates :logPriorCertificates :logPosteriorCertificates)))
-        odds (max (get posterior :posterior-odds) (get posterior :prior-odds))
-        f (free-energy-gap step 0 0)
-        precision (:precision posterior)]
+        boxes (enclosures/check-step step prepared fuel policies previous)
+        odds (max (:posterior-odds boxes) (:prior-odds boxes))
+        f (:free-energy boxes)
+        ;; QPosterior still includes the residual in delta. The independent
+        ;; certOk check bounds the root bracket at delta-beta instead.
+        precision (rollout/precision-residual step)]
     {:risk (:risk gaps) :ambiguity (:ambiguity gaps) :free-energy f
      :odds odds :precision precision :novelty (:novelty gaps)
+     :prior-odds (:prior-odds boxes) :posterior-odds (:posterior-odds boxes)
+     :fs (:fs boxes) :ratios (:ratios boxes) :errors (:errors boxes)
+     :evidence (:evidence prepared)
      :delta (max (:rollout gaps) f odds precision)}))
 
-(defn- bound-errors [values t names i errors]
-  {:pre [(map? values) (integer? t) (vector? names) (integer? i) (<= 0 i (count names))
-         (vector? errors)]
-   :decreases (-' (count names) i)}
-  (if (= i (count names))
-    errors
-    (let [name (get names i)
-          bound (get provisional name)
-          measured (get values name)]
-      (recur values t names (inc' i)
-             (if (> measured bound)
-               (conj errors {:part name :t t :measured measured :bound bound})
-               errors)))))
+(defn- step-faults [errors t i result]
+  {:pre [(vector? errors) (integer? t) (integer? i) (<= 0 i (count errors))
+         (vector? result)]
+   :decreases (-' (count errors) i)}
+  (if (= i (count errors))
+    result
+    (recur errors t (inc' i) (conj result (assoc (get errors i) :t t)))))
 
 (defn- measure-run [record prepared delta-l t result]
   {:pre [(map? record) (vector? prepared) (exact-rational? delta-l) (>= delta-l 0)
@@ -984,12 +960,13 @@
     result
     (let [step (get (:step record) t)
           logs (assoc (get (:logs record) t) :delta-l delta-l :n (:n record))
-          values (measure-step step logs (get prepared t))
-          errors (bound-errors values t [:risk :ambiguity :free-energy :odds :precision]
-                               0 (:errors result))]
+          values (measure-step step logs (get prepared t) (:refinement-steps record)
+                               (get result :fs []))
+          errors (step-faults (:errors values) t 0 (:errors result))]
       (recur record prepared delta-l (inc' t)
              {:delta (max (:delta result) (:delta values))
-              :steps (conj (:steps result) values)
+              :fs (:fs values)
+              :steps (conj (:steps result) (dissoc values :fs :errors))
               :errors (if (pos? (:novelty values))
                         (conj errors {:part :novelty :t t :measured (:novelty values) :bound 0})
                         errors)}))))
@@ -1000,12 +977,16 @@
     errors
     (conj errors {:part field :recorded recorded :measured measured})))
 
+(defn- invalid-log-input? [error]
+  {:pre [(map? error)]}
+  (= :invalid-value (:reason error)))
+
 (defn- independent-check [record]
   {:pre [(map? record) (integer? (:stop record)) (>= (:stop record) 0)]}
   (let [prepared (prepare-run record 0 [] [])
         logs (measure-logs record prepared)
         delta-l (:rollout logs)]
-    (if (nil? delta-l)
+    (if (or (nil? delta-l) (some invalid-log-input? (:errors logs)))
       {:errors (:errors logs)}
       (let [errors (mismatch (:errors logs) :delta-l (:delta-l record) delta-l)
             initial {:delta (max (:policy logs) (*' 12 (:kernel logs)))
@@ -1038,12 +1019,13 @@
                           (assoc (get-in record [:logs t])
                                  :delta-l (:delta-l record) :n (:n record)))
               received (get-in record [:rcv t])
+              measured-step (get (:steps measured) t)
               model-check (check-model step delta)
               common (concat (:errors model-check)
                              (when (nil? measured)
                                (:errors (rollout/check-rollout-valid
                                          (step-model step) step (:beta step) delta)))
-                             (:errors (rollout/check-posterior-valid step delta))
+                             (:errors (rollout/check-posterior-measured step delta measured-step))
                              ;; QBeliefRcv (RationalCheckTrial.lean:186-190): the
                              ;; branch comes from the retained rcv, and .said o
                              ;; also requires r.obs = o.
@@ -1051,11 +1033,11 @@
                                :said (concat
                                       (when (not= (:obs step) (:value received))
                                         [{:part :received_obs :t t}])
-                                      (:errors (rollout/check-belief-valid step delta)))
+                                      (:errors (rollout/check-belief-measured step delta measured-step)))
                                ;; QBeliefSoft checks both the belief at delta and the
                                ;; receipt at delta/12, independently of first-state replay.
                                :soft (let [error (soft-likelihood-error received delta (:n record))]
-                                       (cond-> (:errors (rollout/check-belief-valid step delta))
+                                       (cond-> (:errors (rollout/check-belief-measured step delta measured-step))
                                          error (conj (assoc error :t t))))
                                :nothing (:errors (rollout/check-belief-nothing step delta))
                                ;; a missing rcv is reported by :rcv_iff
@@ -1213,6 +1195,10 @@
       (conj errors {:part :n :recorded (:n record) :certificate-depth recorded})
       errors)))
 
+(defn- public-measurement [step]
+  {:pre [(map? step)]}
+  (dissoc step :evidence))
+
 (defn- check-measured [record]
   {:pre [(map? record)]}
   (let [fuel (:refinement-steps record)
@@ -1223,16 +1209,18 @@
       (not (and (integer? n) (pos? n)))
       {:run :invalid :errors [{:part :n :recorded n}]}
       :else
-      (let [measured (independent-check record)]
+      (let [precision (certificate/check-certificates (:step record) (:delta-beta record))
+            measured (independent-check record)
+            combined (assoc measured :errors (into (:errors precision) (:errors measured)))]
         (if (nil? (:delta measured))
-          {:run :invalid :errors (:errors measured)}
+          {:run :invalid :precision-check precision :errors (:errors combined)}
           (let [checked (check-run-clauses
                          (assoc record :delta (:delta measured) :delta-l (:delta-l measured))
-                         measured)]
+                         combined)]
             (if (= :invalid (:run checked))
-              (assoc checked :measurements (:steps measured)
+              (assoc checked :precision-check precision :measurements (mapv public-measurement (:steps measured))
                      :errors (depth-diagnostic record (:errors checked)))
-              (assoc checked :measurements (:steps measured)))))))))
+              (assoc checked :precision-check precision :measurements (mapv public-measurement (:steps measured))))))))))
 
 (defn- check-run-valid*
   [record]

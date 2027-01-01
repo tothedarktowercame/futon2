@@ -624,8 +624,7 @@
         corrupted (update-in step [:risk 0 :value] + 1 (* 2 beta delta))
         calls (volatile! [])
         original belief/q-rollout-state]
-    (is (= [:precision] (mapv :part (:errors verdict))))
-    (is (= :valid (:run (trial/check-record (dissoc record :refinement-steps)))))
+    (is (= :valid (:run verdict)))
     (with-redefs [belief/q-rollout-state (fn [mdl policy depth]
                                         (vswap! calls conj [(:D mdl) policy depth])
                                         (original mdl policy depth))]
@@ -666,8 +665,7 @@
         plant (update-in step (into [:rollout] path) + shift)
         clean (rollout/check-rollout-valid mdl step beta delta)
         bad (rollout/check-rollout-valid mdl plant beta delta)]
-    (is (= [:precision] (mapv :part (:errors verdict))))
-    (is (= :valid (:run (trial/check-record (dissoc record :refinement-steps)))))
+    (is (= :valid (:run verdict)))
     (is (pos? coefficient))
     (is (:valid clean))
     (is (false? (:valid bad)))
@@ -864,9 +862,7 @@
                       (trial/begin (assoc input :record-options {:n 64 :fuel 8}))
                       messages)
         {:keys [record verdict]} (trial/finish state)]
-    (is (= :invalid (:run verdict)))
-    (is (every? #(= :precision (:part %)) (:errors verdict)))
-    (is (= :valid (:run (trial/check-record (dissoc record :refinement-steps)))))
+    (is (= :valid (:run verdict)))
     (is (= (:C input) (get-in record [:step 0 :C])))
     (is (= verdict (trial/check-record record)))
     (let [bad (assoc-in record [:logs 0 :logC 0] (get-in record [:logs 0 :logC 1]))

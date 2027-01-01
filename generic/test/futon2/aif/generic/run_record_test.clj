@@ -232,8 +232,7 @@
       (is (= [true true false] (mapv some? (get-in result [:record :step]))))
       (is (nil? (get-in result [:record :step 1 :action])))
       (is (= :trial-stopped (:reason (trial/step 8 second-state (first observations)))))
-      (is (= [:precision] (mapv :part (get-in result [:verdict :errors]))))
-      (is (= :valid (:run (trial/check-record (dissoc (:record result) :refinement-steps)))))
+      (is (= :valid (get-in result [:verdict :run])))
       (let [lower (assoc-in mdl [:stop-test :bound] (- value-1 1/1000000000000000000000000000000))
             after-two (run-state lower [(first observations) (first observations)])]
         (is (= :active (:phase after-two)))))))
@@ -1499,8 +1498,7 @@
         rollout-step (assoc step :rollout logs)
         expected (trial/check-record clean)
         attach rollout/attach-rollout]
-    (is (= [:precision] (mapv :part (:errors expected))))
-    (is (= :valid (:run (trial/check-record (dissoc clean :refinement-steps)))))
+    (is (= :valid (:run expected)))
     (doseq [[kind failure] [[:prefix :LogCert] [:projection :LogCert]
                             [:transition :predicted-next] [:novelty :novelty]]]
       (testing (name kind)
@@ -1584,17 +1582,40 @@
                         (<= (:bound %) (:delta record)))
                   (:errors verdict)))))))
 
-(deftest provisional-ceilings-are-separate
+(deftest derived-bounds-are-separate
   (let [record (:record @counts-finished)]
     (doseq [[part path bump] [[:risk [:step 0 :risk 0 :value] 1/1000000]
                               [:ambiguity [:step 0 :ambiguity 0 :value] 1/1000000]
                               [:free-energy [:step 0 :F 0 :value] 1/1000000]
-                              [:odds [:step 0 :G 0] 1/1000]
-                              [:precision [:step 0 :beta0] 1/10]]]
+                              [:odds [:step 0 :G 0] 1/1000]]]
       (let [verdict (trial/check-record (update-in record path + bump))]
         (is (= :invalid (:run verdict)))
         (is (some #(and (= part (:part %)) (> (:measured %) (:bound %)))
                   (:errors verdict)))))))
+
+(deftest present-steps-need-a-precision-certificate
+  (let [record (:record @counts-finished)
+        walk (get-in record [:step 1])
+        report (get-in (trial/check-record record) [:precision-check :bracket-report 1])
+        [_ hi] (:computed report)
+        stale (assoc-in record [:step 1 :precision :beta-bracket] [1 1])
+        verdict (trial/check-record stale)]
+    (is (= :valid (:run verdict)))
+    (is (= (:computed report)
+           (get-in verdict [:precision-check :bracket-report 1 :computed])))
+    (is (false? (get-in verdict [:precision-check :bracket-report 1 :matches])))
+    (is (contains? (run-parts (assoc-in record [:step 1 :beta] (inc hi)))
+                   :beta_in_bracket))
+    (is (contains? (run-parts (update-in record [:step 1 :zero-excluded-cells] pop))
+                   (if (= 1 (count (:zero-excluded-cells walk))) :cells_nonempty
+                       :width_le_delta_beta)))
+    (is (contains? (run-parts (assoc record :delta-beta 0)) :width_le_delta_beta))
+    (is (contains? (run-parts (update-in record [:step 1] dissoc :up))
+                   :precision_cert_present))
+    (is (contains? (run-parts (update-in record [:step 0] dissoc :exact-table))
+                   :precision_cert_present))
+    (is (contains? (run-parts (update-in record [:step 0 :beta0] + 1/10)) :beta_eq))
+    (is (contains? (run-parts (dissoc record :delta-beta)) :delta_beta_nonneg))))
 
 (deftest malformed-matrices-have-names
   (let [record (:record @counts-finished)]
