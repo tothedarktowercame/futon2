@@ -20,6 +20,18 @@
    ["src/futon2/aif/wm/pattern_catalogue.clj" 3] "Reads and parses the pattern library."
    ["src/futon2/aif/wm/pattern_catalogue.clj" 5] "Reads and parses the pattern library."})
 
+(def edge-functions
+  "Functions at the edge inside files that also hold checked functions (claude-79, 2027-01-01).
+  A violation inside one of these top-level definitions is not reported; reviews still are."
+  (let [wm #(str "src/futon2/aif/wm/" % ".clj")]
+    {(wm "click_entry") '#{new-directory replace-text! write-text! last-choice! move! click!}
+     (wm "saved_store") '#{read-store write-temp! force-directory! publish! compare-and-write! write!}
+     (wm "click_run") '#{begin! click-once! write-briefing!}
+     (wm "click_steps") '#{decimal}
+     (wm "click_briefing") '#{read-click}
+     (wm "seat_requests") '#{passage}
+     (wm "condition_requests") '#{line-before}}))
+
 (def conversions '#{double float bigdec})
 (def observers '#{int? class instance? type pr-str print-str})
 (def higher-order
@@ -146,16 +158,22 @@
       (or (double? value) (decimal? value)) [1 :decimal-literal]
       (queue? value) [3 :persistent-queue])))
 
-(defn- finding [file form [rule reason]]
-  (when (and rule (not (allowances [file rule])))
-    {:file file :line (:row (meta form)) :rule rule :reason reason
-     :kind (if (#{4 6} rule) :review :violation)
-     :form (node/string form)}))
+(defn- finding [file owner form [rule reason]]
+  (let [kind (if (#{4 6} rule) :review :violation)]
+    (when (and rule
+               (not (allowances [file rule]))
+               (not (and (= :violation kind) (contains? (get edge-functions file #{}) owner))))
+      {:file file :line (:row (meta form)) :rule rule :reason reason
+       :kind kind
+       :form (node/string form)})))
 
-(defn- walk [file form]
+(defn- walk [file owner form]
   (let [tag (node/tag form)
         parts (children form)
-        op (core-name (first parts))]
+        op (core-name (first parts))
+        owner (or owner
+                  (when (and (= :list tag) ('#{defn defn- def} op))
+                    (token (unhinted (second parts)))))]
     (when-not (or (#{:quote :syntax-quote :uneval} tag)
                   (and (= :list tag) (#{'quote 'comment} op)))
       (let [rule (case tag
@@ -168,17 +186,17 @@
                       :set parts
                       nil)
             vectors (for [member members :when (= :vector (node/tag (unhinted member)))]
-                      (finding file member [3 (if (= :map tag) :vector-map-key :vector-set-element)]))
+                      (finding file owner member [3 (if (= :map tag) :vector-map-key :vector-set-element)]))
             callbacks (when (and (#{:list :fn} tag) (higher-order op))
                         (for [arg (rest parts) :when (observers (core-name arg))]
-                          (finding file arg [4 :observer-argument])))
+                          (finding file owner arg [4 :observer-argument])))
             descendants (if (= :meta tag) [(last parts)] parts)]
-        (concat (when-let [hit (finding file form rule)] [hit])
-                vectors callbacks (mapcat #(walk file %) descendants))))))
+        (concat (when-let [hit (finding file owner form rule)] [hit])
+                vectors callbacks (mapcat #(walk file owner %) descendants))))))
 
 (defn- scan [file source]
   (->> (parser/parse-string-all source)
-       (walk file)
+       (walk file nil)
        (sort-by :line)
        vec))
 
@@ -249,6 +267,12 @@
         source (str (slurp file) "\n(double 0.125)\n(sorted-set)\n")]
     (is (= [3] (map :rule (scan file source))))
     (is (= [1 1 3] (map :rule (scan "other.clj" source))))))
+
+(deftest edge-function-allowance-is-by-function
+  (let [file "src/futon2/aif/wm/click_steps.clj"
+        source "(defn- decimal [x] (double x))\n(defn other [x] (double x))\n(double 1)\n"]
+    (is (= [[2 6] [2 1] [3 1]] (map (juxt :line :rule) (scan file source))))
+    (is (= [[1 1] [2 6] [2 1] [3 1]] (map (juxt :line :rule) (scan "other.clj" source))))))
 
 (defn- main [args]
   (if (= ["--self-test"] args)

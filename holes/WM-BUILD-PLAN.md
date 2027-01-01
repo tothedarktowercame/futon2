@@ -524,6 +524,11 @@ look at (313 uses of `int?`, `class`, `pr-str` and the like; 1,043 public functi
 Since then four layer 1 files that only read from disk or the store (`mission_files`,
 `entry_field`, `mission_inputs`, `pattern_catalogue`; named by claude-77) are in `allowances`,
 which removes 11 lines: the script now lists 731, of which 160 are in the layers and the frame.
+In the frame, claude-79 named edge functions in seven files that also hold checked functions
+(list: `~/storage/c79/EDGE-FILES.md`); the script allows those by function name, not by file
+(`edge-functions`), which removes 29 more lines: it lists 702 at 16:56 UTC on 2027-01-01, of which
+131 are in the layers and the frame. By claude-79's move list, 70 of those 131 are in 17 files
+that go with the old code.
 
 New code may not add to these. Each existing one is rewritten in the style by the packet that
 next touches its function, or by its own small packet; a double-valued certificate does not
