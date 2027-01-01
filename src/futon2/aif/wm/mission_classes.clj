@@ -48,8 +48,9 @@
   "SelectionLumped.predictMass. Add both contributions if the two
    endings coincide."
   [q ending can-begin? d]
+  {:pre []}
   (if can-begin?
-    (+ (if (= ending d) q 0) (if (= :unrelated d) (- 1 q) 0))
+    (+ (if (= ending d) q 0) (if (= :unrelated d) (-' 1 q) 0))
     (if (= :not-yet-evaluated d) 1 0)))
 
 (defn forecast

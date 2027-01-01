@@ -22,12 +22,13 @@
   "SelectionExpandedExplanation.Structural and structural. Preserve the
    original row order and the order left by the compiled steps."
   [menu i]
+  {:pre []}
   (let [{:keys [patterns steps]} (get-in menu [:policies i])]
     {:index i :patterns patterns :steps steps
      :survivors (mapv :target (survivors/survivors menu i))
      :tied (survivors/best-tied menu i)
      :ordered (boolean (some ordered steps))
-     :rank (boolean (some #{[:order :rank]} steps))}))
+     :rank (boolean (some record/rank-step? steps))}))
 
 (defn alternative
   "SelectionExpandedExplanation.Alternative, alternative and components.
