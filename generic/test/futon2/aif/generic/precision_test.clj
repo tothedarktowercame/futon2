@@ -122,6 +122,9 @@
       (is (= f (settle base-model fs scores)))
       (is (= g (settle base-model scores gs)))
       (is (= f (settle base-model fs gs)))
+      (let [model (assoc-in base-model [:E :weights] [0 1 1 1])]
+        (is (= g (settle model (assoc scores 0 f) gs)))
+        (is (= f (settle model fs (assoc scores 0 g)))))
       (is (= :exists-settled-hypothesis-fails
              (:reason (settle (assoc-in base-model [:E :weights] [0 0 0 0]) fs gs)))))
     (is (= :final-step (:convergence (precision/settle-precision 8 base-model fs gs 2 {} 0))))
