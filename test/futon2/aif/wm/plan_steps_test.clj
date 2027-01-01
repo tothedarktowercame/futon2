@@ -1,9 +1,11 @@
 (ns futon2.aif.wm.plan-steps-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as page]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-split-move-test :as split-example]
             [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.plan-steps :as steps]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]))
@@ -124,6 +126,21 @@
            (:text (last (steps/steps (move/decide-move ex/view (:saved (click/click ex/view ex/typed ex/failing)) [] 2))))))
     (is (= "“initial”: there is nothing to ask."
            (:text (last (steps/steps (assoc result :reasons [["initial" [:nothing-to-ask]]]))))))))
+
+(deftest return-says-that-a-split-needs-a-list
+  ;; SituatedMove.lackingList, on both pages, from a return the planner made.
+  (let [saved (-> split-example/refused-on-list
+                  (update :trail #(subvec % 1))
+                  (assoc-in [:mission :rows 0 :hole :resolver] {:kind :operator}))
+        result (move/decide-move ex/view saved [] 4)
+        words (str "a pattern was refused for leaving something out, and a split needs a "
+                   "current judged list of conditions, which there is not")]
+    (is (= :returned (:kind result)))
+    (is (= [["initial" [:no-judged-list :operator]]] (:reasons result)))
+    (is (= (str "“initial”: " words "; you must act.") (:text (last (steps/steps result)))))
+    (is (= (str "The click returned the mission to you.\nThe hole \"initial\": " words
+                "; it needs you.")
+           (ending/return-text (:reasons result))))))
 
 (deftest absent-values
   (let [result (fresh)
