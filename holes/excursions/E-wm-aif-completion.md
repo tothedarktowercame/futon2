@@ -260,6 +260,43 @@ What claude-67 takes from it (to be corrected by him):
    is closer to two of the theory's tables together: what a pattern does in a situation (b,
    learned) and what the machine reaches for (e). Open: which of these the paper calls habit.
 
+### 21:30 UTC 2027-01-01, Joe (spoken), on habit and on the capability being shown
+
+> I think it needs to occur Over a period of time, the habit can fall out of habit but it's
+> not just doing it twice, it's doing it you know, successively over a period of time [...] as
+> needed or when it's needed so if it's only needed twice, it's hard to call it a habit, but
+> if it's needed, ten times and you do it each time or you do it eight of the ten times it's
+> easy to call it a habit
+
+> that's the real question is can the machine Progress missions Routinely And if it can,
+> that's the developing capability that we're interested in so that's the habit of looking at
+> a mission seeing what's needed Doing something about it [...] all of the different aspects
+> of the Of the mission life cycle that we've talked about are things that the machine is
+> developing capabilities to do? It can do them you know, scaffolded by me, helped by me in
+> interactive sessions the question is, does it have an independent capability to do those
+> things So that's exactly what it means when the menu of missions, plans, and rows changes
+> can it do the things it's being asked to do.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. A habit is a rate over a period: of the occasions when a capability was needed, how often
+   it was exercised, with old occasions fading so a habit can lapse. "Eight of ten" is a
+   habit; "two of two" is not yet. Fading is the job of the retention setting ω, which the
+   study found no use for.
+2. The thing that persists while missions, plans and rows change is the kind of step, not the
+   item: the steps of the mission lifecycle (look at a mission, see what is needed, do
+   something about it; and each named step of the lifecycle). Patterns are one such persistent
+   kind; lifecycle steps are the other. Counts keyed by kind of step survive a changed menu.
+3. The capability the paper is about is progressing missions routinely and independently.
+   "Independently" means without Joe's scaffolding in an interactive session, so the record
+   has to say, for each occasion, whether the step was done by the machine alone.
+4. This is also a measure: per kind of lifecycle step, occasions needed, occasions done
+   alone, over a period. Today the count is zero for a live click, which refuses at layer 1.
+5. Relation to the theory's habit E: E is a prior over policies, which are sequences of kinds
+   of move, so E over kinds of move is the closest table. It counts what was chosen, not
+   whether it was needed or worked; Joe's habit needs the occasion and the outcome too. The
+   paper should use his word in his sense and say where it differs from Friston's.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -301,3 +338,4 @@ a live click does; a cell count is not progress on its own.
 - 21:06: Joe: the two intents are priority design talks; section opened for it.
 - 21:15: carry-through study in (item 106); its findings recorded for the talk.
 - 21:24: design talk begun (Joe, spoken): the catalogue of what can be learned; habit keyed by patterns.
+- 21:30: Joe on habit as a rate over occasions needed, and on progressing missions routinely and independently.
