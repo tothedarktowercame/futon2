@@ -214,7 +214,7 @@
         installed (split/split {:saved (parent-history "r1")} (partial-plan fixture/pass))
         completed (:saved (split/work example/view installed
                                       [:fill "Show false" (assoc fixture/pass :hole-id "B"
-                                                                 :artifact-revision "fill") []]))]
+                                                                 :artifact-revision "fill") [] nil]))]
     (is (= [:fitted :typing :fill] (mapv first (:trail filled))))
     (is (= [:fitted :typing :not-done] (mapv first (:trail reported))))
     (is (= [[:fill "initial" "r1"] [:fill "A" "built"] [:fill "B" "fill"]]
