@@ -4004,3 +4004,157 @@
         (is (= [:length-reached 2 true false [] false] (:length-entry result)))
         (doseq [text (split-pages result)]
           (is (str/includes? text "This ending does not count as a failure of the mission.")))))))
+
+(def ^:private budget-sentence
+  "The mission has used its spare items. This draft needs more, so it was refused.")
+
+(def ^:private ancestor-sentence
+  "A part would deliver exactly what a hole above it was to deliver. That is not allowed.")
+
+(deftest budget-refusal-is-recorded-and-the-planner-asks-again
+  ;; LifecycleLemmaNames.budgetRefusal, asksAgain. Use the planner and the
+  ;; actual move writer with the supplied Lean reply.
+  (#'disk/with-directory
+    (fn [root]
+      (let [saved-dir (io/file (str root) "saved")
+            missed (split-example/lemma-miss (split-example/lemma-start #{0}))
+            proposal (split-example/lemma-inner missed)
+            reply [:proposals [(split/draft proposal)]]
+            view (split-example/lemma-view proposal)
+            decision (whole/plan missed view [])
+            action [:ask-split "L"]
+            choice {:before missed :action action :decision decision :row {:id "a"} :view view :patterns []}
+            stepped (whole/step missed view decision reply)
+            move-path (.resolve root "moves/1")
+            ending {:kind :length-reached :length 1 :mission "a" :action action :directory (str root)}]
+        (is (= action (:action decision)))
+        (is (= :written (:status (store/write! saved-dir {} (#'disk/work missed)))))
+        (.mkdirs (.toFile move-path))
+        (#'entry/save-step! move-path (volatile! nil)
+                           (assoc (store/read-store saved-dir) :saved-dir saved-dir)
+                           choice reply stepped)
+        (#'entry/write-edn! root "ending.edn" ending)
+        (#'entry/write-edn! root "decision.edn" (dissoc choice :view))
+        (let [actual (get-in (store/read-store saved-dir) [:saved "a"])
+              move (move-file ending 1 "record.edn")
+              page (ending/read-page (str root))
+              morning (briefing/page (briefing/read-clicks [(str root)]))]
+          (is (= {:valid? true :failures #{}} (move-file ending 1 "check.edn")))
+          (is (= [:too-many-names] (:limit-words move)))
+          (is (= [:rejected action :too-many-names reply] (peek (:trail actual))))
+          (is (= (:after move) actual))
+          (is (= action (:action (whole/plan actual view []))))
+          (doseq [text [page morning]]
+            (is (= 1 (count (filter #{budget-sentence} (str/split-lines text)))))
+            (is (not (str/includes? text "the division adds more new items"))))
+          (is (str/includes? morning "a had 1 draft refused in batches for adding too many new items."))
+          (when-let [dir (System/getProperty "limits.report")]
+            (spit (io/file dir "refused.txt") page)))))))
+
+(deftest division-refusals-use-all-the-limits-at-the-move
+  (let [start (split-example/lemma-start #{0})
+        missed (split-example/lemma-miss start)
+        draft (split/draft (split-example/lemma-inner missed))
+        action [:ask-split "L"]
+        ancestor (assoc-in draft [:parts 1 :goal] #{0})
+        without-extra (assoc-in ancestor [:parts 0 :goal] #{1})
+        original (:saved start)
+        outer (split-example/lemma-outer start)
+        earlier-draft (-> draft
+                          (assoc :parent (lifecycle/find-row original "initial"))
+                          (assoc-in [:parts 1 :goal] #{0}))
+        earlier-ask [:ask-split "initial"]
+        entry (split/ask-reply (split-example/lemma-view outer) original "initial" [earlier-draft])
+        rejected-save (update original :trail conj entry)
+        later (:saved (split/split {:saved rejected-save} outer))
+        record {:action earlier-ask :before original :after rejected-save
+                :limit-words (split/limit-words original entry)}
+        text (ending/page {:mission "a" :kind :length-reached :length 2 :action action}
+                          original [{:record record :saved? true}
+                                    {:record {:action [:split-by "initial" (:name outer)]
+                                              :before (:after record) :after later}
+                                     :saved? true}])]
+    (doseq [[p want] [[ancestor [budget-sentence ancestor-sentence]]
+                      [without-extra [ancestor-sentence]]]]
+      (let [rejected [:rejected action :invalid-drafts [:proposals [p]]]
+            text (ending/entry-text missed (update missed :trail conj rejected) rejected)]
+        (is (= want (filterv #{budget-sentence ancestor-sentence} (str/split-lines text))))))
+    (let [review [:rejected [:split-by "L" "inner"] :invalid-split
+                  [:review (assoc-in (split-example/lemma-inner missed) [:parts 1 :goal] #{0})]]]
+      (is (= [budget-sentence ancestor-sentence]
+             (filterv #{budget-sentence ancestor-sentence}
+                      (str/split-lines (ending/entry-text missed missed review))))))
+    (is (= [:rejected earlier-ask :invalid-drafts [:proposals [earlier-draft]]] entry))
+    (is (:accepted (peek (:splits later))))
+    (is (= [] (:limit-words record)))
+    (is (= [:too-many-names] (split/limit-words later entry)))
+    (is (not (str/includes? (ending/entry-text original later entry) budget-sentence)))
+    (is (str/includes? text "The click refused the draft because"))
+    (is (not (str/includes? text budget-sentence)))
+    (is (not (str/includes? text ancestor-sentence)))))
+
+(deftest pending-drafts-are-told-once-at-the-ending
+  (let [drafts (split/pending moves/written-view moves/drafted "initial")
+        hash (:text-hash moves/written-view)
+        items (mapv (fn [draft] [:draft "initial" hash (:name draft)]) drafts)
+        waiting (str "The division " (pr-str (:name (first drafts))) " of the hole \"initial\" has not been reviewed.")
+        state {:last moves/drafted :view moves/written-view}
+        endings [{:mission "a" :kind :returned :reasons []}
+                 {:mission "a" :kind :length-reached :action moves/review :length 1
+                  :length-entry [:length-reached 1 false false items false]}
+                 {:mission "a" :kind :length-reached :action moves/review :length 1
+                  :length-entry [:length-reached 1 false false items true]}]]
+    (is (= 1 (count drafts)))
+    (doseq [result endings]
+      (let [result (#'entry/with-waiting-drafts result state)
+            page (ending/page result moves/drafted [])
+            morning (briefing/page {:clicks [{:directory "example" :ending result}]})]
+        (is (= items (:pending-drafts result)))
+        (doseq [text [page morning]]
+          (is (= 1 (count (filter #{waiting} (str/split-lines text))))))))
+    (is (nil? (:pending-drafts (#'entry/with-waiting-drafts (first endings)
+                                                        (assoc state :last moves/accepted)))))
+    (let [move {:record {:before moves/sent :after moves/drafted}
+                :write {:status :written}}
+          click {:decision {:row {:id "a"}} :moves [move]}]
+      (is (:drafted? (briefing/changes (assoc click :ending {:pending-drafts items}))))
+      (is (false? (:drafted? (briefing/changes (assoc click :ending {:pending-drafts []}))))))))
+
+(deftest a-budget-refusal-asks-the-seat-again
+  (let [answer (assoc @#'review/first-answer
+                      :name "inner"
+                      :square {:if #{"L"} :however #{"L"} :because #{"L"}}
+                      :cite {"L" {:text 1 :words "Name"}}
+                      :parts [{:id "L1" :statement "L1" :delivers :new :who :seat :needs []}
+                              {:id "stepL" :statement "L using L1" :delivers [1] :who :seat :needs ["L1"]}])
+        drafter (assoc (reply "author" answer) :job-id "limit-draft")
+        judge (assoc @#'server/first-judge-job :job-id "limit-judge")
+        again (assoc drafter :job-id "limit-draft-again")]
+    (with-split-seats [drafter judge again (assoc judge :job-id "limit-judge-again")] {}
+      (fn [{:keys [before view]} ask calls]
+        (let [start (split-example/lemma-start #{"T"})
+              outer (assoc-in (split-example/lemma-outer start) [:parts 0 :goal] #{"L"})
+              installed (:saved (split/split start outer))
+              old-reading (get-in start [:saved :mission :rows 0 :hole :place :reading])
+              reading (get-in before [:mission :rows 0 :hole :place :reading])
+              pinned (->> installed
+                          (walk/postwalk-replace {old-reading reading})
+                          (walk/postwalk-replace {"hash" (:text-hash view)}))
+              missed (lifecycle/apply view pinned [:attempt-fill "L"]
+                                      [:not-done {:row "L" :worker "worker" :receipt "first"
+                                                  :statement "L" :reason "Need L1" :assumptions []}])
+              request [:ask-split "L"]
+              first-ask (ask missed request)
+              after (:saved first-ask)]
+          (is (= #{"L"} (split/reserved-names missed)))
+          (when (is (map? after) (pr-str (select-keys (:answer first-ask) [:kind :role :refusal :reason])))
+            (is (split/ask-now? view after (lifecycle/find-row after "L")))
+            (let [second-ask (ask after request)
+                  questions (split-posts calls)]
+              (doseq [result [first-ask second-ask]]
+                (let [proposal (get-in result [:answer :proposal])]
+                  (is (split/proposal? proposal))
+                  (is (= [:rejected request :too-many-names [:proposals [proposal]]]
+                         (peek (get-in result [:saved :trail]))))))
+              (is (= ["author" "judge" "author" "judge"] (mapv :agent-id questions)))
+              (is (= (:prompt (first questions)) (:prompt (nth questions 2)))))))))))
