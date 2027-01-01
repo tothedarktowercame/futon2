@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.selection-feasibility-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-expanded-record :as expanded]
             [futon2.aif.wm.mission-menu :as menu]
@@ -150,6 +151,177 @@
 
 (def pair
   (assoc w/raw-peer :relation (constantly [:other 0]) :budget 92 :draw 0))
+
+(deftest operator-answers-filter-only-earlier-failures
+  ;; resetScan, resetReadings, answeredReadings, unchangedReadings, duplicate.
+  ;; Clicks.Answer.answerOnce, failedTwice, twoOnRecord, operatorAnswer,
+  ;; Checkpoint.cutOff and Checkpoint.missingPattern.
+  (let [yes [:operator-answer 0 "Ready" "receipt" true ["initial"]]
+        no [:operator-answer 0 "Still blocked" "receipt" false []]
+        later (assoc-in failed [2 :artifact-revision] "second")
+        other-pass (assoc-in passed [2 :artifact-revision] "pass")]
+    (doseq [[trail values chance]
+            [[[failed] [fail] 2/11]
+             [[failed yes] [] 2/3]
+             [[failed yes later] [fail] 2/11]
+             [[failed later] [fail fail] 2/83]
+             [[failed later (assoc yes 1 1)] [] 2/3]
+             [[other-pass failed (assoc yes 1 1)] [pass] 18/19]
+             [[failed no] [fail] 2/11]
+             [[no-result (assoc yes 5 [])] [] 2/3]
+             [[failed yes failed] [] 2/3]
+             [[failed yes passed] [] 2/3]
+             [[report yes report] [] 2/3]
+             [[failed yes later (assoc yes 1 2)] [] 2/3]
+             [[no-result no (assoc yes 5 [])] [] 2/3]
+             [[failed [:fitted] (assoc yes 1 1)] [] 2/3]
+             [[failed [:rejected :attempt-fill :invalid-fill yes]] [fail] 2/11]
+             [[[:length-reached 4 true true [] false]] [] 2/3]]]
+      (let [saved {:trail trail}]
+        (is (= values (mapv :value (:readings (f/readings saved)))) (pr-str trail))
+        (is (= chance (:chance (f/from-save saved))) (pr-str trail))))
+    (is (= [1 3] (mapv :set-aside-by (:set-aside (f/readings {:trail [failed yes later (assoc yes 1 2)]})))))))
+
+(deftest malformed-operator-answer
+  ;; EntryOn.operatorAnswer. Check the same boundary as the disk codec.
+  (let [entry [:operator-answer 0 "Ready" "receipt" true ["initial"]]]
+    (doseq [bad [(assoc entry 4 false) (assoc entry 1 1) (assoc entry 1 -1)
+                 (assoc entry 1 1/2) (assoc entry 2 nil) (assoc entry 3 " ")
+                 (assoc entry 3 1) (assoc entry 4 nil) (assoc entry 4 :yes)
+                 (assoc entry 5 ["A" "A"]) (assoc entry 5 [" "]) (assoc entry 5 [nil])
+                 (assoc entry 5 '("A")) (pop entry) (conj entry :extra) (apply list entry)]]
+      (let [saved (assoc w/fresh :trail [failed bad])]
+        (is (= {:mission-id "a" :entry 1 :refusal :operator-answer} (disk/encode "a" saved [])))
+        (is (= {:refusal [:malformed-operator-answer "a" 1]} (whole/feed {"a" saved} pair)))))
+    (is (= {:refusal [:malformed-operator-answer "f" 0]}
+           (whole/feed {"f" (assoc w/fresh :trail [entry])} pair)))))
+
+(deftest operator-answer-carrier-agrees-with-the-store
+  ;; LifecycleClick.EntryOn.operatorAnswer. Check the two predicates directly,
+  ;; including legal empty words and a "no" with an empty restoration list.
+  (let [yes [:operator-answer 0 "" "receipt" true ["initial"]]
+        no [:operator-answer 0 "Blocked" "receipt" false []]]
+    (doseq [index [0 1 2]
+            entry [yes no (assoc yes 5 []) (assoc yes 1 1) (assoc yes 1 -1)
+                   (assoc yes 2 nil) (assoc yes 3 "\t") (assoc yes 4 nil)
+                   (assoc yes 5 ["a" "a"]) (assoc yes 5 [" "]) (assoc yes 5 [nil])
+                   (assoc no 5 ["a"]) (pop yes) (conj yes :extra) (apply list yes)]]
+      (is (= (#'disk/operator-answer? index entry)
+             (#'f/operator-answer? index entry))))))
+
+(deftest length-endings
+  ;; SelectionFeasibility.lengthScan, lengthReading, resetReadings,
+  ;; LifecycleClick.oneLengthGrace, Clicks.Endpoint.dropped, OpenRow.outcome,
+  ;; Answer.LastMove.afterLength and Checkpoint.cutOff.
+  (let [bare [:length-reached 4 false false [] false]
+        left [[:written "r" "hash" ["id" "v"]]
+              [:fitted "r" "hash" ["id" "v"]]
+              [:draft "r" "hash" "part"]]
+        first-end (assoc bare 4 left)
+        second-end (assoc first-end 5 true)
+        yes [:operator-answer 0 "Ready" "receipt" true []]]
+    (doseq [[trail values chance]
+            [[[bare] [fail] 2/11]
+             [[(assoc bare 1 0)] [fail] 2/11]
+             [[(assoc bare 2 true)] [] 2/3]
+             [[(assoc bare 3 true)] [] 2/3]
+             [[first-end] [] 2/3]
+             [[first-end second-end] [fail] 2/11]
+             [[bare (assoc bare 5 true)] [fail fail] 2/83]
+             [[bare yes] [] 2/3]
+             [[failed (assoc bare 3 true)] [fail] 2/11]
+             [[passed (assoc bare 3 true)] [pass] 18/19]
+             [[(assoc first-end 4 [(first left) (first left)])] [] 2/3]
+             [[bare yes (assoc bare 1 2)] [fail] 2/11]]]
+      (let [saved {:trail trail}]
+        (is (= values (mapv :value (:readings (f/readings saved)))) (pr-str trail))
+        (is (= chance (:chance (f/from-save saved))) (pr-str trail))))
+    (is (= [{:kind :length-reached :value fail :set-aside-by 1}]
+           (:set-aside (f/readings {:trail [bare yes]}))))
+    (doseq [work left]
+      (is (= 2/3 (:chance (f/from-save {:trail [(assoc bare 4 [work])]})))))))
+
+(deftest skim-readings
+  ;; LifecycleClick.SkimNote.observed, SelectionSkim.observe,
+  ;; SelectionFeasibility.scanSkim, skimReadings, skimReset and
+  ;; Clicks.Answer.recoveredStore and recoveredNext.
+  (let [yes [:skim {:refusal nil :reply {:answer :yes :disagreed nil}}]
+        no (assoc-in yes [1 :reply :answer] :no)
+        unknown (assoc-in yes [1 :reply :answer] :cannot-tell)
+        refused (assoc-in yes [1 :refusal] :already-read)
+        answer [:operator-answer 0 "Ready" "receipt" true []]]
+    (doseq [[trail values chance]
+            [[[yes] [pass] 18/19]
+             [[no] [fail] 2/11]
+             [[unknown] [] 2/3]
+             [[refused] [] 2/3]
+             [[failed yes] [fail pass] 2/3]
+             [[no answer] [] 2/3]
+             [[failed yes (assoc-in failed [2 :artifact-revision] "second")] [fail pass fail] 2/11]
+             [[failed yes failed] [fail pass] 2/3]
+             [[yes yes] [pass pass] 162/163]
+             [[yes no (assoc answer 1 1)] [pass] 18/19]]]
+      (let [saved {:trail trail}]
+        (is (= values (mapv :value (:readings (f/readings saved)))) (pr-str trail))
+        (is (= chance (:chance (f/from-save saved))) (pr-str trail))))
+    (doseq [reason [:wrong-hash :outside-text :not-independent :missing-receipt
+                    :already-read :missing-explanation]
+            entry [yes no unknown]]
+      (is (nil? (f/observation (assoc-in entry [1 :refusal] reason)))))
+    (is (= (f/observation unknown)
+           (f/observation (assoc-in unknown [1 :reply :disagreed]
+                                    {:answer :yes :judge-words "I disagree"}))))
+    (is (= [{:kind :skim :value fail :set-aside-by 1}]
+           (:set-aside (f/readings {:trail [no answer]}))))))
+
+(deftest malformed-endings-and-skims
+  ;; LifecycleClick.EntryOn.lengthReached, LengthWork, SkimNote.observed,
+  ;; SkimRefusal and SkimReply. The frame checks the rest of the skim.
+  (let [end [:length-reached 4 false false [] false]
+        skim [:skim {:refusal nil :reply {:answer :yes}}]]
+    (doseq [[reason entries]
+            [[:malformed-length-reached
+              [[:length-reached 4] (pop end) (conj end :extra)
+               (assoc end 1 -1) (assoc end 1 1/2) (assoc end 2 nil)
+               (assoc end 3 0) (assoc end 4 nil) (assoc end 4 '())
+               (assoc end 4 [[:fitted "r" "hash" ["id"]]])
+               (assoc end 4 [[:written "r" "hash" ["id" 1]]])
+               (assoc end 4 [[:draft "r" "hash" ["name"]]])
+               (assoc end 4 [[:other "r" "hash" "name"]]) (assoc end 5 :no)]]
+             [:malformed-skim
+              [[:skim] (conj skim :extra) [:skim nil] (update skim 1 dissoc :refusal)
+               (assoc-in skim [1 :refusal] :unknown) (assoc-in skim [1 :reply] nil)
+               (assoc-in skim [1 :reply :answer] :maybe) (update-in skim [1 :reply] dissoc :answer)]]]
+            bad entries]
+      (let [saved (assoc w/fresh :trail [passed bad])]
+        (is (= {:refusal [reason 1]} (f/from-save saved)))
+        (is (= {:refusal [reason "a" 1]} (whole/feed {"a" saved} pair)))))))
+
+(deftest answer-and-peer
+  ;; Clicks.Answer.answerOnce and answeredReadings, with feedOn and ownChance.
+  ;; Keep the peer fresh. The accepted typing makes a the stronger pick
+  ;; once its failed attempt is set aside.
+  (let [action [:attempt-fill "initial"]
+        attempted (lifecycle/apply ((:view w/input) "a") w/typed action (w/misses nil nil action))
+        saved (lifecycle/append-return attempted w/reason true)
+        index (dec (count (:trail saved)))
+        yes (lifecycle/answer saved index "Ready" "receipt" true)
+        before (whole/feed {"a" saved} pair)
+        after (whole/feed {"a" yes} pair)
+        first-run (run/run before)
+        second-run (run/run after)
+        path [:outside-lean-record :feasibility]]
+    (is (= [:operator-answer index "Ready" "receipt" true ["initial"]] (peek (:trail yes))))
+    (is (= [2 1] (mapv run/selected [first-run second-run])))
+    (is (= [2/11 2/3] (mapv :chance (get-in first-run path))))
+    (is (= [2/3 2/3] (mapv :chance (get-in second-run path))))
+    (is (= [] (get-in second-run (into path [0 :readings]))))
+    (is (= [(assoc (f/observation failed) :set-aside-by (inc index))]
+           (get-in second-run (into path [0 :set-aside]))))
+    (is (= (second (get-in first-run path)) (second (get-in second-run path))))
+    (is (:valid? (run/check after (w/round-trip second-run))))
+    (is (false? (:valid? (run/check before second-run))))
+    (is (false? (:valid? (run/check after (assoc-in second-run (into path [0 :set-aside 0 :set-aside-by]) 0)))))))
 
 (deftest id-and-classes
   ;; SelectionRunRecord.chanceById, recordedChance, SelectionLumped.classOf.
