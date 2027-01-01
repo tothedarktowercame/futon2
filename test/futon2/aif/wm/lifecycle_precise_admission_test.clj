@@ -182,5 +182,7 @@
         result (admit-record (assoc record :step 7 :valid true) controls)]
     (is (= :refused (:status result)))
     (is (= :checker-threw (:reason result)))
-    (is (= "java.lang.UnsupportedOperationException" (get-in result [:detail :exception])))
+    ;; The checker's own precondition (steps are a vector) now stops first,
+    ;; where `count` of a number used to throw.
+    (is (= "java.lang.AssertionError" (get-in result [:detail :exception])))
     (is (string? (get-in result [:detail :message])))))

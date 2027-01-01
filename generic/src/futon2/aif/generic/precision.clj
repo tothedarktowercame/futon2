@@ -725,6 +725,8 @@
                      :habit-matrix (:habit-matrix independence)
                      :delta-beta delta-beta
                      :lean "DarkTower.AIF.PrecisionExists.IsFirstRoot.eq_prior")
+              ;; Zero width forces every live G to be zero, or both normalized copies
+              ;; to be exact at a nonzero G. The latter requires equal live G and equal live F.
               (and (= 0 (:lo error-prior)) (= 0 (:hi error-prior)))
               (assoc (bracket-result beta-prior beta-prior error-prior error-prior
                                      0 :equal-prior [])

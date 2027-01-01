@@ -47,7 +47,9 @@
         index (reduce-kv (fn [m i row] (assoc m row i)) {} (:A model))]
     (mapv #(by-row (get index (get (:A model) %))) (range (count (:D model))))))
 
-(defn- ambiguity-with-rows [fuel q-state rows]
+(defn ^:no-doc ambiguity-with-rows [fuel q-state rows]
+  {:pre [(int? fuel) (>= fuel 0) (vector? q-state) (vector? rows)
+         (= (count q-state) (count rows))]}
   (let [interval (reduce
                   (fn [total state]
                     (transcendental/add-interval

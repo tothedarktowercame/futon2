@@ -452,19 +452,31 @@
                [(add-interval total term) next-logs]))
            [{:lo 0 :hi 0} {}] probabilities)))
 
-(defn ^{:spec/lean "DarkTower.AIF.Stopping.entropy"} entropy
-  "Bound entropy of a Fin n-indexed exact rational distribution."
+(defn- nonnegative-cell? [value]
+  {:pre [(exact-rational? value)]}
+  (>= value 0))
+
+(defn ^:no-doc q-entropy
+  "The same enclosure on Q rows, before any normalization test."
   [fuel probabilities]
   {:pre [(int? fuel) (>= fuel 0) (vector? probabilities)
-         (every? exact-rational? probabilities) (every? #(>= % 0) probabilities)
-         (= 1 (reduce + 0 probabilities))]
+         (every? exact-rational? probabilities) (every? nonnegative-cell? probabilities)]
    :post [(map? %) (number? (:lo %)) (number? (:hi %)) (<= (:lo %) (:hi %))]}
   (let [result (sum-entropy fuel probabilities)
-        error (/ (- (:hi result) (:lo result)) 2)]
+        error (/ (-' (:hi result) (:lo result)) 2)]
     (round-result
      fuel (merge result {:method :atanh-series :fuel fuel :input probabilities
                          :error-bound error
                          :convergence (if (zero? error) :exact :bounded)}))))
+
+(defn ^{:spec/lean "DarkTower.AIF.Stopping.entropy"} entropy
+  "Bound entropy of a Fin n-indexed exact rational distribution."
+  [fuel probabilities]
+  {:pre [(int? fuel) (>= fuel 0) (vector? probabilities)
+         (every? exact-rational? probabilities) (every? nonnegative-cell? probabilities)
+         (= 1 (reduce +' 0 probabilities))]
+   :post [(map? %) (number? (:lo %)) (number? (:hi %)) (<= (:lo %) (:hi %))]}
+  (q-entropy fuel probabilities))
 
 (defn- kl-term [fuel q c]
   (if (zero? q)
@@ -479,27 +491,42 @@
             (or top? (and (pos? (get q index)) (zero? (get c index)))))
           false (vec (range (count q)))))
 
+(defn- sum-kl [fuel q c i total]
+  {:pre [(int? fuel) (>= fuel 0) (vector? q) (vector? c) (= (count q) (count c))
+         (integer? i) (<= 0 i (count q)) (map? total)]
+   :decreases (-' (count q) i)}
+  (if (= i (count q))
+    total
+    (recur fuel q c (inc' i)
+           (add-interval total (kl-term fuel (get q i) (get c i))))))
+
+(defn ^:no-doc q-kl
+  "The same enclosure on Q rows, before any normalization test."
+  [fuel q c]
+  {:pre [(int? fuel) (>= fuel 0) (vector? q) (vector? c)
+         (= (count q) (count c)) (every? exact-rational? q) (every? exact-rational? c)
+         (every? nonnegative-cell? q) (every? nonnegative-cell? c)]
+   :post [(map? %)]}
+  (if (kl-top? q c)
+    {:top true :method :atanh-series :fuel fuel :input {:q q :c c}
+     :error-bound 0 :convergence :exact}
+    (let [result (sum-kl fuel q c 0 {:lo 0 :hi 0})
+          error (/ (-' (:hi result) (:lo result)) 2)]
+      (round-result
+       fuel (merge result {:top false :method :atanh-series :fuel fuel
+                           :input {:q q :c c} :error-bound error
+                           :convergence (if (zero? error) :exact :bounded)})))))
+
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyHorizon.stepRisk"} kl
   "Bound KL(q||c) on Fin n-indexed rational distributions. Return EReal top
   exactly when q_i>0 and c_i=0 for some i; q_i=0 terms are omitted."
   [fuel q c]
   {:pre [(int? fuel) (>= fuel 0) (vector? q) (vector? c)
          (= (count q) (count c)) (every? exact-rational? q) (every? exact-rational? c)
-         (every? #(>= % 0) q) (every? #(>= % 0) c)
-         (= 1 (reduce + 0 q)) (= 1 (reduce + 0 c))]
+         (every? nonnegative-cell? q) (every? nonnegative-cell? c)
+         (= 1 (reduce +' 0 q)) (= 1 (reduce +' 0 c))]
    :post [(map? %)]}
-  (if (kl-top? q c)
-    {:top true :method :atanh-series :fuel fuel :input {:q q :c c}
-     :error-bound 0 :convergence :exact}
-    (let [indices (vec (range (count q)))
-          result (reduce (fn [total index]
-                           (add-interval total (kl-term fuel (get q index) (get c index))))
-                         {:lo 0 :hi 0} indices)
-          error (/ (- (:hi result) (:lo result)) 2)]
-      (round-result
-       fuel (merge result {:top false :method :atanh-series :fuel fuel
-                           :input {:q q :c c} :error-bound error
-                           :convergence (if (zero? error) :exact :bounded)})))))
+  (q-kl fuel q c))
 
 (defn interval-compare
   "Compare interval enclosures without choosing a midpoint."

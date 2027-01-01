@@ -346,6 +346,30 @@
    :beta-prior 1 :delta-beta 1/8 :novelty [[0 0] [0 0]] :horizon 2
    :preference-extension :repeat-last})
 
+(deftest exact-zero-error-without-a-signature-witness
+  (let [mdl (-> switching-model
+                (assoc :observations [0] :A [[1] [1]] :C [[1] [1] [1]]
+                       :novelty [[0 0]] :record-options {:n 64 :fuel 8})
+                (assoc-in [:E :weights] [1 2 3 4]))
+        state (reduce (fn [s received] (:state (trial/step 8 s received)))
+                      (trial/begin mdl) (repeat 3 (model/received :nothing)))
+        {:keys [record verdict]} (trial/finish state)
+        step (get-in record [:step 1])
+        table (:exact-table step)
+        missing (update-in record [:step 1] dissoc :exact-table)]
+    (is (= :equal-prior (get-in step [:precision :convergence])))
+    (is (nil? (get-in step [:precision :zero-reason])))
+    (is (= [{:lo 0 :hi 0} {:lo 0 :hi 0}]
+           (mapv #(select-keys % [:lo :hi]) (get-in step [:precision :error-at]))))
+    (is (= {:f-class [0 0 0 0] :g-class [0 0 0 0]
+            :f-value [0] :g-value [0] :W [[10]]} table))
+    (is (:valid (record-values/check-exact-table step table)))
+    (is (= :valid (:run verdict)))
+    (is (= 47200342077659/1125899906842624 (:delta record)))
+    (is (= 0 (:delta-l record)))
+    (is (= [{:part :precision_cert_present :step 1}]
+           (:errors (trial/check-record missing))))))
+
 (defn- assembled-at [mdl observations t]
   (let [before (reduce (fn [state received] (:state (trial/step 8 state received)))
                        (trial/begin mdl) (subvec observations 0 t))
