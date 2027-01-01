@@ -291,8 +291,9 @@
       :proposals answer
       :operator-answer answer
       :no-answer answer
-      :rejected (if (= result :reused-revision)
-                  "The click refused the answer: this commit had already been counted for this hole."
+      :rejected (case result
+                  :reused-revision "The click refused the answer: this commit had already been counted for this hole."
+                  :reused-receipt "The click refused the answer: this worker's report had already been counted for this hole."
                   answer)
       nil)))
 
@@ -395,7 +396,6 @@
                   (ending/writer-judged-text conflict)
                   (case refusal
                   :two-writers (ending/two-writers-text ending)
-                  :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role
                     "No usable answer came back about the mission's list of conditions."
