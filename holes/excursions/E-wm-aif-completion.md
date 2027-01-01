@@ -13,7 +13,7 @@ About 20:10 UTC 2027-01-01:
 > then I can only make rather weak claims about it relative to the theory. Whereas we have
 > tried to be guided by the theory in the design and development of the system.
 
-About 20:15 UTC:
+About 20:17 UTC:
 
 > aside from "used" or "not used" I think the point we should be looking at is "useful for
 > what?". The theory exists for a reason. So, yes, it can be viewed as a tickbox or bingo card
@@ -21,7 +21,7 @@ About 20:15 UTC:
 > level, i.e., why *would* we want these variables to be included isn't just completionist,
 > it's understanding what value they (may) add.
 
-About 20:25 UTC:
+About 20:22 UTC:
 
 > I think we should box these as an E-wm-aif-completion.md because pretty clearly these
 > variables *can* all serve a useful purpose (and maybe more than just the ones you've listed
@@ -123,5 +123,5 @@ a live click does; a cell count is not progress on its own.
 ## Log
 
 - 20:13 UTC 2027-01-01: D-AIF-COVER-1 dispatched.
-- 20:18: question 6 (the job) added by note to claude-77.
+- 20:17: question 6 (the job) added by note to claude-77.
 - 20:23: this note opened.
