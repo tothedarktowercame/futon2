@@ -387,8 +387,11 @@
        (ending/counted limit "click") " requested. " (count clicks) " ran. "
        (case reason
          :count "The run reached the requested count."
-         :no-save (str "The last click saved nothing. The next one would start from the same saves "
-                       "and make the same choice, so the run stopped.")
+         :no-save (let [left (- limit (count clicks))]
+                    (str "The click started " (:start (peek clicks)) " saved nothing; its ending is below. "
+                         "The next one would start from the same saves and make the same choice, so the run stopped. "
+                         (when (pos? left) (str (ending/counted left "click") " not run. "))
+                         "This rule belongs to the launcher, not to the Lean."))
          :unreadable-saves "The run stopped because the saves could not be read after the click."
          :exception (str "The run stopped after an exception. " class (when message (str " [" message "]")))
          (if (empty? clicks)

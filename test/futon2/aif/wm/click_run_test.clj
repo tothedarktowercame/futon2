@@ -153,7 +153,9 @@
        (is (= 2 (count (.list (io/file root "clicks")))))
        (is (= :no-save (:reason run)))
        (is (str/includes? text "3 clicks requested. 2 ran."))
-       (is (str/includes? text "The next one would start from the same saves and make the same choice,"))))))
+       (is (str/includes? text (str "The click started " (:start (second (:clicks run))) " saved nothing;")))
+       (is (str/includes? text "The next one would start from the same saves and make the same choice, so the run stopped. 1 click not run."))
+       (is (str/includes? text "This rule belongs to the launcher, not to the Lean."))))))
 
 (deftest argument-errors-precede-every-directory
   (#'disk/with-directory
