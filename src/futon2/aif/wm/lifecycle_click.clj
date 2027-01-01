@@ -629,6 +629,33 @@
                (since-adequate saved id))
       (filterv (partial answer-for? saved id) (:trail saved)))))
 
+(defn- reported? [history hash i]
+  {:pre [(vector? history) (string? hash) (integer? i) (<= 0 i) (<= i (count history))]
+   :decreases (- (count history) i)}
+  (if (< i (count history))
+    (let [entry (nth history i)]
+      (if (and (= :not-done (first entry))
+               (= hash (get-in entry [1 :text-hash])))
+        true
+        (recur history hash (inc' i))))
+    false))
+
+(defn worker-ready?
+  "LifecycleClick.workerReady. A typed parent can be divided on the
+   worker's report for this statement and reading, with two facts still owed."
+  [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (let [id (get-in row [:hole :id])
+        hash (:text-hash view)]
+    (and (can-fill? saved row id)
+         (not (settled? saved row))
+         (string? hash)
+         (= hash (get-in row [:hole :place :reading :content-sha256]))
+         ;; The union adds exactly the facts of the goal that are not held.
+         (let [held (finish saved)]
+           (<= 2 (- (count (into held (goal saved row))) (count held))))
+         (reported? (worker-history saved row) hash 0))))
+
 (defn puts-back? [reasons id]
   (and (not (named-cause? reasons id :operator))
        (named-cause? reasons id :not-better)))

@@ -107,6 +107,9 @@
     (fn [[method path payload]]
       (if (= "POST" method)
         (let [result (cond
+                       ;; After a worker's "not done" the plan asks for a division.
+                       (str/includes? (:prompt payload) "A worker reported \"not done\".")
+                       (reply "writer" {:text-sha256 hash :no-split "No division."})
                        (= "writer" (:agent-id payload))
                        (if (and (:none-on-repeat response) (pos? @id))
                          (reply "writer" {:text-sha256 hash :none-fits "Nothing else fits."})
@@ -639,25 +642,33 @@
           (is (= #{"1" "2" "3"} (filenames (io/file (:directory ending) "moves")))))))))
 
 (deftest not-done-and-negative-fit-repeat
-  (doseq [length [2 3 5]]
+  ;; WholeClickSplitMoves.Worker.reportOpens, 0ddd4f56ba: this hole still
+  ;; owes two facts, so the report opens the split question. The fitter sees
+  ;; no division, and nothing is left that beats stopping.
+  (doseq [length [2 3 4 5]]
     (with-run :not-done
       (fn [{:keys [options calls]}]
         (let [result (entry/click! (assoc options :length length))
               moves (trace result)
               trail (get-in (saved options) ["a" :trail])
-              returned [:returned [["initial" [:not-better]]]]]
+              hash (get-in (saved options) ["a" :mission :rows 0 :hole :place :reading :content-sha256])
+              returned [:returned [["initial" [[:no-answer :split hash "writer" "No division."] :not-better]]]]]
           (is (= (if (= length 5) :returned :length-reached) (:kind result)))
-          (is (= (min 3 length) (count moves)))
-          (is (= (inc (min 3 length)) (count (posts calls))))
+          (is (= (min 4 length) (count moves)))
+          (is (= (inc (min 4 length)) (count (posts calls))))
           (is (= [:attempt-fill "initial"] (get-in moves [1 3])))
           (is (= {:typing 9/10 :fill 1/2} (get-in moves [1 2])))
           (is (= (case length 2 [:fitted :typing] 3 [:fitted :typing :not-done]
-                       5 [:fitted :typing :not-done :returned])
+                       4 [:fitted :typing :not-done :no-answer]
+                       5 [:fitted :typing :not-done :no-answer :returned])
                  (mapv first trail)))
           (when (> length 2)
-            (is (= returned (get-in moves [2 3])))
+            (is (= [:ask-split "initial"] (get-in moves [2 3])))
             (is (= {:typing 9/10 :fill 1/10} (get-in moves [2 2]))))
-          (is (:valid? (read-edn result "run-check.edn"))))))
+          (when (> length 3)
+            (is (= returned (get-in moves [3 3]))))
+          (is (:valid? (read-edn result "run-check.edn")))))))
+  (doseq [length [2 3 5]]
     (with-click {:verdict :does-not :joint {:tension true :ground false :result false}}
       (fn [{:keys [options calls]}]
         (let [moves (length-check options calls length)]
@@ -2041,22 +2052,23 @@
 (deftest not-done-is-a-saved-report-even-without-a-cost
   (with-run :not-done
     (fn [{:keys [options calls]}]
-      (let [result (entry/click! (assoc options :length 4))
+      (let [result (entry/click! (assoc options :length 5))
             move (move-file result 3 "record.edn")
             seats (move-file result 3 "seats.edn")
             state (get (saved options) "a")
             report {:row "initial" :statement (get-in move [:before :mission :rows 0 :hole :typing :statement])
                     :worker "worker" :reason "No source." :receipt "job-worker" :assumptions []}
-            reasons [["initial" [:not-better]]]]
+            hash (get-in move [:before :mission :rows 0 :hole :place :reading :content-sha256])
+            reasons [["initial" [[:no-answer :split hash "writer" "No division."] :not-better]]]]
         (is (= [:not-done report] (:verdict move)))
         (is (= [:not-done (assoc report :prior 1/2 :posterior 1/10
                                               :text-hash (get-in move [:before :mission :rows 0 :hole :place :reading :content-sha256]))] (get-in state [:trail 2])))
         (is (= [:returned reasons true] (peek (:trail state))))
-        (is (= [:returned 3 reasons] ((juxt :kind :moves :reasons) result)))
+        (is (= [:returned 4 reasons] ((juxt :kind :moves :reasons) result)))
         (is (= [:typed (:statement report)]
                ((juxt :kind :statement) (get-in state [:mission :rows 0 :hole :typing]))))
         (is (= :no-usage (get-in seats [:record :work :cost :unknown])))
-        (is (= ["writer" "reader" "reader" "worker"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (= ["writer" "reader" "reader" "worker" "writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
         (is (= (store/read-store (saved-dir options)) (#'disk/read-in-second-jvm (saved-dir options))))
         (is (:valid? (read-edn result "run-check.edn")))
         (says? result "worker reported that the work was not done" "No source." "now 1/10."
@@ -3163,7 +3175,7 @@
      (with-click {:fill [{:value :not-done}
                          {:value :passing-witness :artifact (select-keys repo [:repo :commit])}]}
        (fn [{:keys [options calls]}]
-         (let [first-click (entry/click! (assoc options :length 4))
+         (let [first-click (entry/click! (assoc options :length 5))
                dir (saved-dir options)
                previous (store/read-store dir)
                state (get-in previous [:saved "a"])
@@ -3171,7 +3183,7 @@
                answered (lifecycle/answer state (dec (count (:trail state))) words "operator-note" true)
                message (peek (:trail answered))]
            (is (= :returned (:kind first-click)))
-           (is (= [:operator-answer 3 words "operator-note" true ["initial"]] message))
+           (is (= [:operator-answer 4 words "operator-note" true ["initial"]] message))
            (is (= :written (:status (store/write! dir previous (#'disk/work answered (get-in previous [:patterns "a"]))))))
            (is (= answered (get-in (store/read-store dir) [:saved "a"])))
            (let [retry (resume-local-work options)
@@ -3187,12 +3199,12 @@
              (is (= :delivered (:kind retry)))
              (is (:valid? (read-edn retry "run-check.edn")))
              (is (= [(get-in state [:trail 2]) message] history))
-             (is (= worker (get-in (nth (vec (posts calls)) 4) [2 :prompt])))
+             (is (= worker (get-in (nth (vec (posts calls)) 5) [2 :prompt])))
              (is (str/includes? worker (str "No source.\n" passage)))
              (is (not (str/includes? judge words)))
              (is (not (contains? (get-in sent [:judge :request]) :history)))
              (is (str/includes? page (str "No source.\nThe worker was told the operator's answer.\n" passage)))
-             (is (str/includes? page "Earlier clicks had already saved 3 results"))
+             (is (str/includes? page "Earlier clicks had already saved 4 results"))
              (is (str/includes? brief passage))
              (is (= passage (ending/entry-text state answered message)))
              (is (= page (ending/read-page (:directory retry)))))))))))
@@ -3282,6 +3294,48 @@
                 (doseq [text (conj (split-pages result) layer)]
                   (is (= 1 (count (re-seq #"This answer was about an earlier text" text))))
                   (is (str/includes? text (str decline-words "”. This answer was about an earlier text"))))))))))))
+
+(deftest worker-report-opens-a-planned-split-and-the-draft-survives-the-save
+  ;; WholeClickSplitMoves.Worker. Only the two seats use the loopback fixture.
+  (let [pin {"hash" @#'review/list-hash}
+        original @#'fixture/worker-input
+        input (-> original
+                  (update :raw #(walk/postwalk-replace pin %))
+                  (assoc :text (comp (partial walk/postwalk-replace pin) (:text original))
+                         :conditions (comp (partial walk/postwalk-replace pin) (:conditions original))
+                         :view (constantly (walk/postwalk-replace pin @#'fixture/worker-view))
+                         :catalogue (delay @#'review/draft-library)
+                         :titles {"x" "Both facts"}))
+        row (:row (whole/decide input))
+        answer (#'review/worker-answer 4)
+        draft (#'server/answered (#'server/job "author" answer) @#'server/first-draft-job)]
+    (#'server/with-agency
+     (#'server/first-agency draft @#'server/first-judge-job)
+     (fn [base calls]
+       (let [reply (fn [saved view action]
+                     (if (= moves/ask action)
+                       (:answer (#'entry/ask-split! input {:row row :before saved :action action :view view}
+                                                   (:text view) {:base base :fitter "author" :judge "judge"}))
+                       (walk/postwalk-replace pin (#'fixture/worker-reply saved view action))))
+             result (whole/click input reply 4)
+             trace (get-in result [:record :trace])
+             [fit typing attempt question] (:moves trace)
+             saved (:last trace)
+             proposal (get-in question [:verdict 1 0])]
+         (is (= [:fit-row :type-hole :attempt-fill :ask-split]
+                (mapv (comp first :action) [fit typing attempt question])))
+         (is (= "One part at a time" (get-in attempt [:verdict 1 :reason])))
+         (is (= (get-in attempt [:after :mission :rows 0]) (:parent proposal)))
+         (is (= [:reason 3] (get-in proposal [:source true])))
+         (is (= [:proposals "initial" @#'review/list-hash [proposal]] (peek (:trail saved))))
+         (is (= 2 (count (posts calls))))
+         (#'disk/with-directory
+          (fn [dir]
+            (is (= :written (:status (store/write! dir (store/read-store dir)
+                                                  (#'disk/work saved (:patterns trace))))))
+            (let [restored (get-in (store/read-store dir) [:saved "a"])]
+              (is (= saved restored))
+              (is (= [proposal] (split/pending (:view trace) restored "initial")))))))))))
 
 (defn- written-by [key writer]
   [:written {:row "initial" :text-hash "prior" :patterns [[key writer]]}])

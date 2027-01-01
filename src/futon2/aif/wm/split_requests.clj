@@ -8,6 +8,7 @@
   (:require [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.pattern-catalogue :as library]
@@ -399,31 +400,67 @@
                             (:trail saved)))]
     (filter #(split/reviewed-name? saved row-id %) (distinct names))))
 
-(defn- first-question [{:keys [mission-id facts texts] :as request} reviewed]
-  (str (seats/context request)
-       "Read only. Change nothing.\n\n"
-       "There is no accepted statement for this hole. The whole is the list of conditions "
-       "from the mission file, including those marked done. The numbered items below "
-       "are the ones still to be met.\n"
-       (seats/wanted-text mission-id facts)
-       "You may cite these texts.\n" (source-lines texts) "\n"
-       "Pattern library: " library/default-library-root "\n"
-       "Find one pattern that fits this hole. Show how the passages speak to IF, HOWEVER and BECAUSE. "
-       "Here THEN stands for everything in the numbered list. Take a pattern only if its THEN, "
-       "read for this hole, says that the whole list would be so once the parts are done. "
-       "One other seat will judge whether the pattern fits on these passages.\n\n"
-       (when (seq reviewed)
-         (str "Do not reuse these names of divisions already reviewed for this hole: "
-              (str/join ", " (map pr-str reviewed)) ".\n"))
-       (draft-ending request "the whole list of conditions" first-fit-fields)))
+(defn- request-row [rows row-id i]
+  {:pre [(vector? rows) (integer? i) (<= 0 i)]}
+  (when (< i (count rows))
+    (let [row (nth rows i)]
+      (if (= row-id (get-in row [:hole :id]))
+        row
+        (recur rows row-id (inc' i))))))
+
+(defn- ask-parent [saved row]
+  {:pre [(map? saved) (map? row)]}
+  (if (= :typed (get-in row [:hole :typing :kind]))
+    row
+    (split/from-list row (split/parent-statement saved row))))
+
+(defn- goal-line [n fact mission-id met]
+  (str n ". " (seats/wanted-fact-text mission-id fact)
+       (if (contains? met fact) " (already met)" " (still owed)")))
+
+(defn- numbered-goal [{:keys [mission-id typing met]} facts]
+  (if (= :typed (:kind typing))
+    (let [size (count facts)]
+      (str "What this hole has to deliver:\n"
+           (str/join "\n" (mapv goal-line (range 1 (inc' size)) facts
+                               (repeat size mission-id) (repeat size met)))
+           "\n\n"))
+    (seats/wanted-text mission-id facts)))
+
+(defn- first-question [{:keys [typing facts texts] :as request} reviewed]
+  (let [typed? (= :typed (:kind typing))]
+    (str (seats/context request)
+         "Read only. Change nothing.\n\n"
+         (if typed?
+           (str "The whole is the statement above. A worker reported \"not done\". "
+                "You may cite the worker's reason below. All the numbered facts are needed, "
+                "including those already met. A part may carry a fact already met.\n")
+           (str "There is no accepted statement for this hole. The whole is the list of conditions "
+                "from the mission file, including those marked done. The numbered items below "
+                "are the ones still to be met.\n"))
+         (numbered-goal request facts)
+         "You may cite these texts.\n" (source-lines texts) "\n"
+         "Pattern library: " library/default-library-root "\n"
+         "Find one pattern that fits this hole. Show how the passages speak to IF, HOWEVER and BECAUSE. "
+         "Here THEN stands for everything in the numbered list. Take a pattern only if its THEN, "
+         (if typed?
+           "read for this hole, says that the statement would be true once the parts are done. "
+           "read for this hole, says that the whole list would be so once the parts are done. ")
+         "One other seat will judge whether the pattern fits on these passages.\n\n"
+         (when (seq reviewed)
+           (str "Do not reuse these names of divisions already reviewed for this hole: "
+                (str/join ", " (map pr-str reviewed)) ".\n"))
+         (draft-ending request (if typed? "the whole statement" "the whole list of conditions")
+                       first-fit-fields))))
 
 (defn first-split-request
-  "Ask for a division of an untyped hole. LifecycleSplit.canAsk and fromList
-   at dd80d94311 supply the gate and parent. Offer only texts read by sourceText.
+  "Ask for a division under LifecycleSplit.canAsk and askParent at 0ddd4f56ba.
+   Offer only texts read by sourceText.
    The question and the way a seat quotes a passage are outside Lean."
   [mission-id benefits titles text ledger row-id view catalogue seat-id]
+  {:pre [(map? ledger) (map? view)]}
   (let [saved (:saved ledger)
-        row (first (filter #(= row-id (get-in % [:hole :id])) (get-in saved [:mission :rows])))
+        row (request-row (get-in saved [:mission :rows] []) row-id 0)
         reading (get-in row [:hole :place :reading])
         facts (get-in saved [:mission :want-of row-id])]
     (cond
@@ -432,17 +469,19 @@
       (or (not (string? text))
           (not= (:content-sha256 reading) (:text-hash view)
                 (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8)))) {:refusal :text-hash}
-      (< (count facts) 2) {:refusal :too-few-facts}
       (not (split/can-ask? view saved row)) {:refusal :cannot-ask}
       :else
       (let [request (assoc (seats/row-context mission-id benefits titles reading row)
                            :kind :first-split :to seat-id :text text
-                           :parent (split/from-list row (split/parent-statement saved row))
+                           :parent (ask-parent saved row)
                            :facts (vec (sort-by pr-str facts))
                            :texts (source-list saved row text)
                            :used (vec (distinct (split/used ledger)))
                            :patterns (into {} (map (juxt :id :hash)) (:patterns catalogue))
-                           :blueprints (blueprint-reading catalogue))]
+                           :blueprints (blueprint-reading catalogue))
+            request (if (= :typed (get-in row [:hole :typing :kind]))
+                      (assoc request :met (click/finish saved))
+                      request)]
         (assoc request :prompt (first-question request (reviewed-names saved row-id)))))))
 
 (defn- cited-passage [texts fact citation]
@@ -514,10 +553,10 @@
              :exchange exchange}))))))
 
 (defn- first-fit-subject [{:keys [draft exchange]}]
-  (assoc (select-keys (:request exchange) [:mission-id :benefits :titles :reading :row-id :typing])
+  (assoc (select-keys (:request exchange) [:mission-id :benefits :titles :reading :row-id :typing :met])
          :draft-job-id (:job-id exchange) :draft draft))
 
-(defn- first-fit-question [{:keys [mission-id to draft] :as request} pattern passages]
+(defn- first-fit-question [{:keys [to draft] :as request} pattern passages]
   (let [square (get-in draft [:fit :square])]
     (str (seats/context request)
          "Read only. Change nothing except one new note of your own under "
@@ -529,7 +568,7 @@
          "IF: " (pr-str (:if square)) "\nHOWEVER: " (pr-str (:however square))
          "\nBECAUSE: " (pr-str (:because square)) "\n\n"
          "Cited passages:\n" (str/join "\n" passages) "\n\n"
-         (seats/wanted-text mission-id (sort-by pr-str (:then square)))
+         (numbered-goal request (sort-by pr-str (:then square)))
          "THEN is taken here to give the whole numbered list.\n"
          "Does the pattern fit? Do the cited passages say these facts, and are the "
          "facts what the pattern's IF, HOWEVER and BECAUSE speak of? "
