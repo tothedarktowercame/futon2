@@ -1708,3 +1708,50 @@
     (is (= [#{0}] (split/ancestral-goals installed "T")))
     (is (= #{:ancestor-goal} (get-in (split/eligibility installed repeated 2) [:parts 1 :failed])))
     (is (not (split/accepts? installed repeated 2)))))
+(deftest single-miss
+  ;; singleMiss is a witness. listedAsk still requires the live list,
+  ;; the correct row and text, and permission to work.
+  (let [one (assoc-in conditions [:conditions 1 :ticked] true)
+        start (:saved (click/resume (first start/fixtures) nil nil one))
+        row (get-in start [:mission :rows 0])
+        v fixture/view
+        pattern (assoc narrow-pattern :square {:if #{} :however #{false} :because #{} :then #{false}}
+                       :cite {false {:start-byte 0 :end-byte 14}})
+        fitted (click/apply v start fixture/fitting [:fit [[pattern "One fact" click/fit-yes]]])
+        refused (click/apply v fitted fixture/typing
+                             [:typing pattern "One fact" "receipt" :adequate #{} ""])
+        typing-only (assoc refused :trail [(first (:trail refused)) (peek (:trail refused))])
+        full (click/apply v start fixture/fitting [:fit [[narrow-pattern "Both" click/fit-yes]]])
+        typed (assoc-in fitted [:mission :rows 0 :hole :typing] {:kind :typed :statement "Old"})
+        without (assoc fitted :trail [(peek (:trail fitted))])]
+    (is (= "Name" (get-in (split/from-list row one) [:hole :typing :statement])))
+    (is (= "Name\nrequired." (get-in (split/from-list row conditions) [:hole :typing :statement])))
+    (is (= #{true} (get-in fitted [:trail 1 3])))
+    (is (= #{true} (get-in refused [:trail 2 4])))
+    (is (not (split/can-ask? v start row)))
+    (doseq [s [fitted refused typing-only]]
+      (is (click/single-miss-witness? v s row))
+      (is (split/single-miss? v s row))
+      (is (split/can-ask? v s row))
+      (is (not (click/may-split? v s row)))
+      (is (= [[:ask-split "initial"]] (split/split-offers v s row))))
+    (is (click/single-miss-witness? v without row))
+    (doseq [s [start without typed full
+               (assoc-in fitted [:trail 1 3] nil)
+               (assoc-in fitted [:trail 1 3] #{})
+               (assoc-in fitted [:trail 1 1 :row] "other")
+               (assoc-in fitted [:trail 1 1 :text-hash] "old")
+               (assoc-in fitted [:trail 1 1 :then] #{true})
+               (assoc-in fitted [:trail 1 1 :judgment] fixture/negative-fit)
+               (assoc-in fitted [:trail 1 2] :does-not)
+               (assoc-in fitted [:mission :stated] #{true})
+               (assoc-in fitted [:mission :rows 0 :scope] :set-aside)
+               (assoc-in fitted [:mission :rows 0 :hole :resolver] {:kind :operator})
+               (assoc-in fitted [:mission :rows 0 :hole :place :reading :content-sha256] "old")
+               (assoc-in fitted [:mission :want-of "initial"] #{true false})
+               (assoc-in typing-only [:trail 1 1 :observation :evidence :artifact-revision] "old")]]
+      (let [r (get-in s [:mission :rows 0])]
+        (is (false? (split/single-miss? v s r)))
+        (is (false? (split/can-ask? v s r)))))
+    (is (not (split/single-miss? (assoc v :text-hash "old") fitted row)))
+    (is (not (split/single-miss? v (assoc-in fitted [:mission :rows] []) row)))))

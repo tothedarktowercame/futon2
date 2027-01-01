@@ -43,18 +43,23 @@
        (every? string? [text-hash lister judge receipt])
        (vector? conditions) (every? quoted-condition? conditions)))
 
+(defn- quoted-fact [condition]
+  (:fact condition))
+
 (defn list-issue
   "JudgedList.issue and enough. Only the carrier is checked here beyond
    the Lean's tests. The seats own the quotations and their byte spans."
   [{:keys [lister judge conditions] :as judged} text-hash]
+  {:pre [(string? text-hash)]}
   (cond
     (not (judged-list? judged)) :invalid-conditions
     (not= text-hash (:text-hash judged)) :wrong-text
     (empty? lister) :unnamed-lister
     (empty? judge) :unnamed-judge
     (= lister judge) :same-seat
-    (not= (count conditions) (count (set (map :fact conditions)))) :duplicate-fact
-    (< (count (goals judged)) 2) :fewer-than-two-open))
+    (not= (count conditions) (count (set (mapv quoted-fact conditions)))) :duplicate-fact
+    (empty? (goals judged)) :no-open-condition
+    :else nil))
 
 (defn fresh-for
   "LifecycleClick.freshFor. Start with one row and no held facts."
@@ -734,6 +739,42 @@
   (let [id (get-in row [:hole :id])]
     (narrow-entries (vec (since-adequate saved id)) id (:text-hash view) (finish saved) 0 [])))
 
+(defn- missed-entry? [entry id hash wanted]
+  (let [data (get entry 1)
+        compared (get entry 3)
+        found (get entry 4)]
+    (cond
+      (= :fitted (first entry))
+      (and (= :fits (get entry 2)) (positive? data)
+           (= id (:row data)) (= hash (:text-hash data))
+           (= compared wanted) (seq compared)
+           (= compared (remaining wanted (:then data))))
+      (= :typing (first entry))
+      (and (= id (get-in data [:before :id]))
+           (= hash (get-in data [:observation :evidence :artifact-revision]))
+           (= :inadequate (get-in data [:observation :verdict]))
+           (= found wanted) (seq found))
+      :else false)))
+
+(defn- missed-in-trail? [trail id hash wanted i]
+  {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
+   :decreases (-' (count trail) i)}
+  (if (< i (count trail))
+    (if (missed-entry? (nth trail i) id hash wanted)
+      true
+      (recur trail id hash wanted (inc' i)))
+    false))
+
+(defn single-miss-witness?
+  "LifecycleClick.singleMiss. A positive saved comparison or an inadequate
+   typing found the entire outstanding singleton missing on this reading.
+   The listed route also checks the row and its current judged list."
+  [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (and (= 1 (count (goal saved row)))
+       (missed-in-trail? (vec (:trail saved)) (get-in row [:hole :id])
+                         (:text-hash view) (owed saved row) 0)))
+
 (defn may-split?
   "LifecycleClick.maySplit. An open untyped row on this text needs a
    partial statement from a refusal or a fit in hand."
@@ -804,7 +845,7 @@
 
 (defn worker-ready?
   "LifecycleClick.workerReady. A typed parent can be divided on the
-   worker's report for this statement and reading, with two facts still owed."
+   worker's report for this statement and reading, with a fact still owed."
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
@@ -813,9 +854,7 @@
          (not (settled? saved row))
          (string? hash)
          (= hash (get-in row [:hole :place :reading :content-sha256]))
-         ;; The union adds exactly the facts of the goal that are not held.
-         (let [held (finish saved)]
-           (<= 2 (- (count (into held (goal saved row))) (count held))))
+         (not (empty? (owed saved row)))
          (reported? (worker-history saved row) hash 0))))
 
 (defn puts-back? [reasons id]

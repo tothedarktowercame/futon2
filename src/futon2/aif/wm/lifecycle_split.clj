@@ -243,14 +243,24 @@
   [saved row place]
   (first (filter #(= place (:place %)) (:conditions (parent-statement saved row)))))
 
+(defn- open-quote? [condition]
+  (not (:ticked condition)))
+
+(defn- quote-words [condition]
+  (:words condition))
+
 (defn from-list
-  "LifecycleSplit.fromList. Keep every quotation in order, including ticks.
-   The parent's belief is the row's own fill prior."
+  "LifecycleSplit.fromList. A sole open fact uses only the open words.
+   Otherwise keep every quotation in order, including ticks."
   [row judged]
-  (let [words (str/join "\n" (map :words (:conditions judged)))]
-    (-> row
-        (assoc-in [:hole :typing] {:kind :typed :statement words})
-        (assoc :belief (or (:belief row) (:adequacy step/provisional))))))
+  {:pre [(map? row) (map? judged)]}
+  (let [conditions (:conditions judged)
+        quoted (if (= 1 (count (click/goals judged)))
+                 (filterv open-quote? conditions)
+                 conditions)
+        words (str/join "\n" (mapv quote-words quoted))
+        hole (assoc (:hole row) :typing {:kind :typed :statement words})]
+    (assoc row :hole hole :belief (or (:belief row) (:adequacy step/provisional)))))
 
 (defn- current-list [saved row hash]
   (when-let [judged (parent-statement saved row)]
@@ -281,14 +291,27 @@
         ids (set (map row-id rows))]
     (every? ids (mapcat :needs rows))))
 
-(defn listed-ask?
-  "LifecycleClick.listedAsk. A narrow refusal needs a workable row and
-   a current judged list."
+(defn- listed-row? [view saved row]
+  (and (step/can-work? (get-in saved [:mission :rows]) row)
+       (= (get-in row [:hole :place :reading :content-sha256]) (:text-hash view))
+       (not (click/settled? saved row))
+       (some? (current-list saved row (:text-hash view)))))
+
+(defn single-miss?
+  "A singleton miss that can support a question on this untyped row.
+   The comparison alone cannot supply its parent's statement."
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
-  (and (click/may-split? view saved row)
-       (step/can-work? (get-in saved [:mission :rows]) row)
-       (some? (current-list saved row (:text-hash view)))))
+  (and (listed-row? view saved row) (click/single-miss-witness? view saved row)))
+
+(defn listed-ask?
+  "LifecycleClick.listedAsk. A workable row and current judged list
+   can use a partial statement or a complete miss on the sole open fact."
+  [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (and (listed-row? view saved row)
+       (or (click/may-split? view saved row)
+           (click/single-miss-witness? view saved row))))
 
 (defn can-ask?
   "LifecycleClick.canAsk. A worker's report needs no judged list."
