@@ -1985,15 +1985,22 @@
         (is (= refusal (click/answer (click/apply view typed fill failing) 0 "" "" true)))))))
 
 (deftest answer-targets
-  ;; A bare last entry can be answered, but a negative answer makes it
-  ;; older than the last entry. This known limit also applies to a cut.
+  ;; LifecycleClick.answerTarget and Checkpoint.noThenYes at c32ed1a744.
   (let [failed (click/apply view typed fill failing)
         returned (click/append-return failed [["initial" [:not-better]]] true)
         no (click/answer failed 0 "No" "" false)
         later (update returned :trail conj [:rejected fill :wrong-action :nothing])]
     (is (= [["initial" [:not-better]]] (click/answer-target failed 0)))
     (is (= [:operator-answer 0 "No" "" false []] (peek (:trail no))))
-    (is (= no (click/answer no 0 "Yes" "" true) (click/answer no 1 "Yes" "" true)))
+    (let [another (click/answer no 0 "Not yet" "r" false)
+          yes (click/answer another 0 "Yes" "" true)
+          belief #(get-in % [:mission :rows 0 :belief])]
+      (is (= [1/10 1/10 1/10 1/2] (mapv belief [failed no another yes])))
+      (is (= [:operator-answer 0 "Yes" "" true ["initial"]] (peek (:trail yes))))
+      (is (= no (click/answer no 0 "No" "" false) (click/answer no 1 "Yes" "" true)))
+      (is (= yes (click/answer yes 0 "Yes" "" true) (click/answer yes 0 "No" "r" false)))
+      (is (nil? (click/answer-target yes 0)))
+      (is (= later (click/answer later 0 "Yes" "" true))))
     (is (= later (click/answer later 1 "Yes" "" true)))
     (is (= returned (click/answer returned 0 "Yes" "" true)))
     (is (= fresh (click/answer fresh 0 "" "" true)))
