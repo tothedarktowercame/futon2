@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-20:01 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+21:03 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -240,6 +240,19 @@ twice is refused), P-A15-5 (the briefing says what came of each pattern used). T
 (futon2a, not the War Machine): world, models, lower run, both messages, round, checked carry,
 independent check, state information, feed and the route `/a1/rounds` are in; the page is being
 written; b and zeta wait for the engine. A live click still refuses at layer 1; nothing is wired.
+
+**21:03 UTC 2027-01-01.** Lean: still seven of the eleven verified whole. Naming (item 10) and the
+second half of item 4 passed their checks and wait to land behind item 7's last repair; item 5
+lands last. New today at Joe's word: the excursion `excursions/E-wm-aif-completion.md`. A study
+(`~/storage/codex-33/D-AIF-COVER-1/REPORT.md`) counts 31 of the 117 variable-by-layer cells as
+omitted in the layers' Lean (36 if the live choice itself must use the variable). First wave out
+at 21:00 through claude-77: learning on the allowed entries of a table (S), b at layer 2 (A), d at
+layer 3 (B), a at layer 2 (C, the reviewer who may be wrong), novelty at layer 3 (D), and a design
+study of carrying one comparison through a click; two first-move theorems are written. None of
+these is joined to a choice yet, so no cell is closed. Engine: the checker works out its own
+allowances (futon2 `8e16aa0f2`); P-EN-2b-3 is in review. Layers and frame on main this hour: C73
+(whole_click holds only checked code), C66 with P-A9-47 (a saved fit says what its pattern leaves
+out). House style count: 696 violations. A live click still refuses at layer 1; nothing is wired.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
