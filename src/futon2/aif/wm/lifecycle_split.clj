@@ -187,6 +187,10 @@
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
     :not-done (into [(:row entry)] (:assumptions entry))
+    :part-refuted
+    (let [row (get-in entry [:reading :hole-id]) parent (:parent entry)
+          ids (if (nil? parent) [row] [row parent])]
+      (into (into ids (:removed entry)) (:reopened entry)))
     (:returned :conditions :operator-answer :length-reached :skim) []
     :proposals [entry]
     (:none-fits :written :fitted :no-answer) [(:row entry)]

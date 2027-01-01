@@ -371,12 +371,13 @@
     (if latest (assoc store id (cost/persisted (:after latest))) store)))
 
 (defn held-result?
-  "WholeClick.MoveOn.heldResult at 82cecabe99. An attempt holds a result
-   when it records a fill of either verdict or a worker's report."
-  [{:keys [action after]}]
+  "WholeClick.MoveOn.heldResult. An attempt holds a result when it
+   records a fill, a worker's report or a judgment on a failed part."
+  [{:keys [action after] :as move}]
+  {:pre [(map? move)]}
   (and (vector? action)
        (= :attempt-fill (first action))
-       (contains? #{:fill :not-done} (first (peek (:trail after))))))
+       (contains? #{:fill :not-done :part-refuted} (first (peek (:trail after))))))
 
 (defn typed?
   "WholeClick.MoveOn.typed. An accepted split counts even if its parent

@@ -954,9 +954,11 @@
   (and (not (named-cause? reasons id :operator))
        (named-cause? reasons id :not-better)))
 
-(defn- closes-failures? [id [tag _data evidence _prior can-now restored]]
+(defn- closes-failures? [id [tag data evidence _prior can-now restored]]
+  {:pre []}
   (case tag
-    :operator-answer (and can-now (some #{id} restored))
+    :operator-answer (and can-now (contains? (set restored) id))
+    :part-refuted (or (= id (:parent data)) (contains? (set (:reopened data)) id))
     :fill (and (= id (:hole-id evidence)) (= :passing-witness (:value evidence)))
     false))
 
@@ -1195,16 +1197,45 @@
           (recur (inc' i) (if (contains? seen name) routed (conj routed name))
                  (conj seen name) (or changed? in-part?)))))))
 
+(defn- absent-parts [saved proposal]
+  {:pre [(map? saved) (map? proposal)]}
+  (let [parts (:parts proposal) i 0]
+    ^{:decreases (-' (count parts) i)}
+    (loop [i i ids []]
+      (if (= i (count parts)) ids
+          (let [id (:id (get parts i))]
+            (recur (inc' i) (if (find-row saved id) ids (conj ids id))))))))
+
+(defn- turn-back [saved entry row]
+  {:pre [(map? saved) (map? entry) (map? row)]}
+  (if (and (true? (:accepted entry)) (true? (:ended entry)))
+    (let [proposal (:proposal entry)]
+      ;; A previously retained part can be absent because it was divided
+      ;; again. Its need then points at the returned parent and can count
+      ;; before the newer parts supply that part's goal, as in PartReturn.
+      (redirect-names (parent-id proposal) (absent-parts saved proposal) row))
+    row))
+
+(defn- turn-back-all [saved entries row]
+  {:pre [(map? saved) (vector? entries) (map? row)]}
+  (let [n (count entries)]
+    ^{:decreases n}
+    (loop [n n current row]
+      (if (zero? n) current
+          (let [i (dec n)]
+            (recur i (turn-back saved (get entries i) current)))))))
+
 (defn return-needs
-  "LifecycleSplit.returnNeeds. Expand absent parents in installation order,
-   using the most recent active entry for each parent."
+  "LifecycleSplit.returnNeeds. Turn departed parts back into their parent
+   newest first, then expand absent parents in installation order using
+   their latest active entry. Both scans consult the same saved table."
   [saved row]
   {:pre [(map? saved) (map? row)]}
   (if (present-needs? saved (:needs row))
     row
     (let [entries (vec (:splits saved)) i 0]
       ^{:decreases (-' (count entries) i)}
-      (loop [i i current row]
+      (loop [i i current (turn-back-all saved entries row)]
         (if (= i (count entries))
           current
           (let [entry (get entries i) proposal (:proposal entry) id (parent-id proposal)]
