@@ -30,6 +30,7 @@
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.seat-requests-test :as replies]
             [futon2.aif.wm.split-requests-test :as review]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
   (:import [java.nio.file Files]
@@ -185,9 +186,9 @@
                                            (let [result (decide input)]
                                              (swap! views conj (:view result))
                                              result)))
-                          whole/read-input! (fn [paths saved]
+                          readings/read-input! (fn [paths saved]
                                               (swap! reads conj [paths saved])
-                                              (whole/click-input data saved))
+                                              (readings/click-input data saved))
                           catalogue/read-library (let [read-library catalogue/read-library]
                                                    (fn [& [path]]
                                                      (swap! library conj path)
@@ -195,7 +196,7 @@
                                                        (read-library (or path catalogue/default-library-root))
                                                        (when (= "test-library" path) @#'replies/catalogue))))]
               (test-fn {:options options :calls calls :reads reads :library library :views views
-                        :input (whole/click-input data {}) :source source}))))))))))
+                        :input (readings/click-input data {}) :source source}))))))))))
 
 (defn- with-run [value test-fn]
   (#'server/with-repo
@@ -476,7 +477,7 @@
                 :error [:stale-reading "a"]]
                [{:raw {:refusal [:field :links-unread]} :saved {}} :outside-lean
                 [:layer-1 :reader [:field :links-unread]]]]]
-        (with-redefs [whole/read-input! (constantly input)]
+        (with-redefs [readings/read-input! (constantly input)]
           (let [ending (entry/click! options)]
             (is (= kind (:kind ending)))
             (is (= reason (or (:why ending) (:reason ending))))
@@ -519,8 +520,8 @@
     (fn [{:keys [options input source]}]
       (let [ask jobs/fits!
             data (:raw input)]
-        (with-redefs [whole/read-input! (fn [_ saved]
-                                          (whole/click-input {:inputs data :titles (:titles input)} saved))
+        (with-redefs [readings/read-input! (fn [_ saved]
+                                          (readings/click-input {:inputs data :titles (:titles input)} saved))
                       jobs/fits! (fn [& args]
                                      (let [answer (apply ask args)]
                                        (spit source "edited while the seats worked")
@@ -799,7 +800,7 @@
         phase (volatile! :read-store)
         ties (volatile! {:plan-ties 0 :hole-ties 0})
         previous (store/read-store (saved-dir options))
-        input (-> (whole/read-input! paths (:saved previous))
+        input (-> (readings/read-input! paths (:saved previous))
                   (#'entry/with-view phase library-root)
                   (assoc :patterns (:patterns previous) :saved-dir (saved-dir options)))
         choice (whole/decision-for-target input nil 1)
@@ -1567,7 +1568,7 @@
                     (assoc :roster [(get-in input [:raw :roster 1])])
                     (assoc-in [:pub :sources] [(get-in input [:raw :pub :sources 0])]))
             read-field (fn [_ saved] (assoc input :raw raw :saved saved))
-            result (with-redefs [whole/read-input! read-field] (entry/click! options))
+            result (with-redefs [readings/read-input! read-field] (entry/click! options))
             hash (get-in (read-edn result "decision.edn") [:view :text-hash])
             decline [:no-answer {:request :write :row "initial" :text-hash hash
                                  :who "writer" :words decline-words}]
@@ -1576,7 +1577,7 @@
             state (get (saved options) "a")
             page (ending-page result)
             brief (briefing/page (briefing/read-clicks [(:directory result)]))
-            again (with-redefs [whole/read-input! read-field] (entry/click! options))]
+            again (with-redefs [readings/read-input! read-field] (entry/click! options))]
         (is (= [:returned 2 [:returned reasons]] ((juxt :kind :moves :action) result)))
         (is (= [:no-answer {:who "writer" :words decline-words}] (:verdict record)))
         (is (= decline (peek (get-in record [:after :trail]))))
@@ -2394,7 +2395,7 @@
                   :else typing)]
     (#'server/with-agency handler
       (fn [base calls]
-        (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))]
+        (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))]
           (test-fn (assoc options :base base) calls old hash))))))
 
 (defn- changed-row [reading id kind]
@@ -3094,13 +3095,13 @@
                                                       :roster [fixture/e fixture/a fixture/empty-b]))
             stale (assoc input :text (constantly (assoc ((:text input) "a") :content-sha256 "old")))]
         (doseq [[case-input expected] [[unnamed :not-built] [no-choice :no-mission] [stale :error]]]
-          (with-redefs [whole/read-input! (constantly case-input)]
+          (with-redefs [readings/read-input! (constantly case-input)]
             (let [result (entry/click! options)]
               (is (= expected (:kind result)))
               (is (not (contains? (filenames (:directory result)) "conditions.edn"))))))
         (let [reading ((:text input) "a")]
           (Files/delete (.toPath source))
-          (with-redefs [whole/read-input! (constantly (assoc input :text (constantly reading)))]
+          (with-redefs [readings/read-input! (constantly (assoc input :text (constantly reading)))]
             (is (= :outside-lean (:kind (entry/click! options))))))
         (is (empty? @calls))
         (is (not (.exists (saved-dir options))))))))
@@ -3199,7 +3200,7 @@
            pin {:path (str source) :sha256 hash}
            raw (-> fixture/raw (assoc-in [:pub :sources 0 1] pin) (assoc-in [:roster 1 :pin] pin))
            data {:inputs raw :titles {"x" "Both facts"}}
-           reading ((:text (whole/click-input data {})) "a")
+           reading ((:text (readings/click-input data {})) "a")
            old (get-in moves/refused-on-list [:mission :rows 0 :hole :place :reading])
            pin-state #(walk/postwalk-replace {"hash" hash} (walk/postwalk-replace {old reading} %))
            initial (pin-state moves/refused-on-list)
@@ -3215,7 +3216,7 @@
           (let [options {:root (str dir) :paths {} :base base :length 1 :deadline-ms 2000 :pause-ms 5
                          :library-root "test-library" :fitter "author" :judge "judge"
                          :worker "worker" :work-judge "work-judge"}]
-            (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))
+            (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))
                           catalogue/read-library (constantly library)]
               (is (= :written (:status (store/write! (saved-dir options) {}
                                                     (#'disk/work initial [(pin-state split-example/narrow-pattern)])))))
@@ -3284,7 +3285,7 @@
              (let [options {:root (str dir) :paths {} :base base :length 4 :deadline-ms 2000 :pause-ms 5
                             :library-root (str library) :fitter "author" :judge "judge"
                             :worker "worker" :work-judge "work-judge" :conditions {"a" conditions}}]
-               (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))]
+               (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))]
                  (test-fn options calls)))))))))))
 
 (deftest three-clicks-start-with-a-partial-fit
@@ -3521,7 +3522,7 @@
       ;; LifecycleClick.closed. The planner makes both choices itself.
       (let [dir (saved-dir options)
             disk (store/read-store dir)
-            input (whole/read-input! {} (:saved disk))
+            input (readings/read-input! {} (:saved disk))
             view ((:view input) "a")
             before (get-in disk [:saved "a"])
             none [:none-fits {:text-hash (:text-hash view) :fitter "author" :tension "No other pattern."}]

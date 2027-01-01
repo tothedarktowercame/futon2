@@ -7,6 +7,7 @@
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-run-record :as run-record]
             [futon2.aif.wm.store-graph :as store]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files OpenOption]))
 
@@ -129,7 +130,7 @@
         (fn []
           (let [field (entry/read-field! root)
                 data (inputs/assemble (str root) field (inputs/giraffe-inputs [] []))
-                input (whole/click-input data {})
+                input (readings/click-input data {})
                 roster (get-in data [:inputs :roster])
                 row (first (filter #(= "M-invalid" (:id %)) roster))]
             (is (= :ok (:status field)))
