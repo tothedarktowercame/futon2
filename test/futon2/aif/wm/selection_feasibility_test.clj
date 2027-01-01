@@ -403,12 +403,16 @@
         input (assoc w/input :raw pair)]
     (doseq [[i reply kind q score] [[input w/misses :fill 5/7 3.114063]
                                   [input (fn [s v action]
-                                           (if (= :attempt-fill (first action))
-                                             w/worker-report (w/replies s v action)))
+                                           (case (first action)
+                                             :attempt-fill w/worker-report
+                                             :ask-split [:no-answer {:who "drafter" :words "No division"}]
+                                             (w/replies s v action)))
                                    :not-done 5/7 3.114063]
                                   [(assoc input :saved {"a" operator}) w/replies
                                    :return-without-attempt 3/5 3.123302]]]
-      (let [one (whole/click i reply)
+      ;; The report opens a fourth move. Allow the subsequent return.
+      (let [n (if (= kind :not-done) 5 4)
+            one (whole/click i reply n)
             next-input (assoc input :saved (:store one))
             two (whole/click next-input (constantly :nothing) 1)
             result (get-in two [:record :run])
@@ -425,7 +429,7 @@
         (is (= [] (:readings (second readings))))
         (is (= q (second (:reading initial))))
         (is (< (Math/abs (- (double (get-in initial [:g :lo])) score)) 0.0000005))
-        (is (:valid? (whole/check i one)))
+        (is (:valid? (whole/check i n one)))
         (is (:valid? (whole/check next-input 1 two)))
         (let [omitted (update next-input :saved dissoc "a")]
           (is (false? (:valid? (whole/check omitted 1 two))))
