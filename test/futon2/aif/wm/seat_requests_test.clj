@@ -802,3 +802,15 @@
                             "Say whether the work can be done now. Not done is a good answer.")))
     (is (not (str/includes? (:prompt question) "Earlier attempts")))
     (is (not (str/includes? (:prompt question) "put back")))))
+
+(deftest an-answer-about-another-hole-is-not-told-to-this-worker
+  ;; LifecycleClick.answerFor at 9070fea54d: an answer reaches the rows it
+  ;; restored and the rows its return handed back, and no other.
+  (let [about (fn [id restored]
+                (-> local/typed
+                    (click/append-return [[id [:operator]]] false)
+                    (update :trail conj [:operator-answer 0 "Use the new source." "note" true restored])))
+        plain (:prompt (question-after-answer local/typed))]
+    (is (str/includes? (:prompt (question-after-answer (about "initial" []))) "Use the new source."))
+    (is (str/includes? (:prompt (question-after-answer (about "other" ["initial"]))) "Use the new source."))
+    (is (= plain (:prompt (question-after-answer (about "other" ["other"])))))))
