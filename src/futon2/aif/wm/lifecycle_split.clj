@@ -393,9 +393,17 @@
           (if (= :words kind) words (get-in data [:observation :proposal])))
         :condition (when (zero? i)
                      (:words (at-index (:conditions (parent-statement saved parent)) j)))
-        :reason (when (and (= :not-done tag) (= id (:row data))
-                           (seq (:text-hash data)) (= hash (:text-hash data)))
-                  (:reason data))))))
+        :reason (case tag
+                  :fill (when (and (= id (:hole-id omitted))
+                                   (= {:kind :typed :statement data} (get-in parent [:hole :typing]))
+                                   (= :recorded-mismatch (:value omitted))
+                                   (= hash (:text-hash words))
+                                   (= :statement (get-in words [:review :diagnosis :fault])))
+                          (get-in words [:review :diagnosis :words]))
+                  :not-done (when (and (= id (:row data))
+                                       (seq (:text-hash data)) (= hash (:text-hash data)))
+                              (:reason data))
+                  nil)))))
 
 (defn- fitted-failures
   "LifecycleSplit.Fitted, splitFit and citedAt. Check the common conditions

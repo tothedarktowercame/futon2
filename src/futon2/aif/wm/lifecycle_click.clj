@@ -639,21 +639,53 @@
   [trail]
   (into [] (keep (fn [[kind entry]] (when (= :typing kind) entry))) trail))
 
+(defn- current-reading?
+  [rows id hash statement]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (- (count rows) i)}
+    (loop [i i]
+      (if (= i (count rows))
+        false
+        (let [hole (:hole (get rows i))]
+          (if (and (= id (:id hole))
+                   (= hash (get-in hole [:place :reading :content-sha256]))
+                   (or (nil? statement)
+                       (= {:kind :typed :statement statement} (:typing hole))))
+            true
+            (recur (inc' i))))))))
+
+(defn- typing-reading [rows id entry]
+  {:pre [(vector? rows) (vector? entry)]}
+  (case (first entry)
+    :typing (let [crumb (get entry 1)]
+              (when (and (= id (get-in crumb [:before :id]))
+                         (current-reading? rows id
+                                           (get-in crumb [:observation :evidence :artifact-revision])
+                                           nil))
+                (:posterior-adequate crumb)))
+    :fill (let [audit (get entry 6)]
+            (when (and (some? (:typing-after audit))
+                       (= id (get-in entry [2 :hole-id]))
+                       (current-reading? rows id (:text-hash audit) (get entry 1)))
+              (:typing-after audit)))
+    nil))
+
 (defn typing-belief
-  "LifecycleClick.typingBelief. Use the latest judgment on any current
-   reading of this id. An absent row or an unread text takes the prior."
+  "LifecycleClick.typingBelief. Read the newest matching judgment or
+   statement diagnosis. A review without a typing update supplies no reading."
   [saved id]
-  (let [hashes (into #{} (keep (fn [{:keys [hole]}]
-                                 (when (= id (:id hole))
-                                   (get-in hole [:place :reading :content-sha256]))))
-                     (get-in saved [:mission :rows]))]
-    (or (some (fn [[kind crumb]]
-                (when (and (= :typing kind)
-                           (= id (get-in crumb [:before :id]))
-                           (contains? hashes (get-in crumb [:observation :evidence :artifact-revision])))
-                  (:posterior-adequate crumb)))
-              (rseq (:trail saved)))
-        (:adequacy step/provisional))))
+  {:pre [(map? saved)]}
+  (let [rows (vec (get-in saved [:mission :rows]))
+        trail (:trail saved)
+        remaining (count trail)]
+    ^{:decreases remaining}
+    (loop [remaining remaining]
+      (if (zero? remaining)
+        (:adequacy step/provisional)
+        (let [i (dec remaining)
+              value (typing-reading rows id (get trail i))]
+          (if (nil? value) (recur i) value))))))
 
 (defn- since-adequate [saved id]
   (->> (rseq (:trail saved))
@@ -726,30 +758,46 @@
            (let [[kind reasons] (get (:trail saved) index)]
              (and (= :returned kind) (named-cause? reasons id :operator))))))
 
+(defn- worker-entry? [saved id statement entry]
+  {:pre [(map? saved) (string? id) (vector? entry)]}
+  (let [data (get entry 1)
+        evidence (get entry 2)]
+    (case (first entry)
+      :not-done (and (some? statement) (= id (:row data)) (= statement (:statement data)))
+      :fill (and (some? statement) (= id (:hole-id evidence)) (= statement data)
+                 (or (= :recorded-mismatch (:value evidence)) (some? (get entry 6))))
+      (answer-for? saved id entry))))
+
 (defn worker-history
-  "LifecycleClick.workerHistory. Keep the original answers for this row.
-   A typed row also sees failures on this statement since the last
-   effective adequate typing, interleaved with those answers."
+  "LifecycleClick.workerHistory. A typed row sees its failures and audited
+   fills since the last adequate typing, interleaved with operator answers."
   [saved row]
-  (let [{:keys [id typing]} (:hole row)
-        statement (:statement typing)]
-    (if (= :typed (:kind typing))
-      (filterv (fn [[tag data evidence :as entry]]
-                 (case tag
-                   :not-done (and (= id (:row data)) (= statement (:statement data)))
-                   :fill (and (= id (:hole-id evidence)) (= statement data)
-                              (= :recorded-mismatch (:value evidence)))
-                   (answer-for? saved id entry)))
-               (since-adequate saved id))
-      (filterv (partial answer-for? saved id) (:trail saved)))))
+  {:pre [(map? saved) (map? row)]}
+  (let [id (get-in row [:hole :id])
+        typing (get-in row [:hole :typing])
+        statement (when (= :typed (:kind typing)) (:statement typing))
+        entries (if statement (vec (since-adequate saved id)) (:trail saved))
+        i 0]
+    ^{:decreases (- (count entries) i)}
+    (loop [i i history []]
+      (if (= i (count entries))
+        history
+        (let [entry (get entries i)]
+          (recur (inc' i) (if (worker-entry? saved id statement entry)
+                            (conj history entry)
+                            history)))))))
 
 (defn- reported? [history hash i]
   {:pre [(vector? history) (string? hash) (integer? i) (<= 0 i) (<= i (count history))]
    :decreases (- (count history) i)}
   (if (< i (count history))
     (let [entry (nth history i)]
-      (if (and (= :not-done (first entry))
-               (= hash (get-in entry [1 :text-hash])))
+      (if (or (and (= :not-done (first entry))
+                   (= hash (get-in entry [1 :text-hash])))
+              (and (= :fill (first entry))
+                   (= :recorded-mismatch (get-in entry [2 :value]))
+                   (= hash (get-in entry [6 :text-hash]))
+                   (= :statement (get-in entry [6 :review :diagnosis :fault]))))
         true
         (recur history hash (inc' i))))
     false))
@@ -1039,27 +1087,86 @@
                                       (mapv #(if (= id (get-in % [:hole :id])) row %) rows)))
         (update-in [:trail] conj entry))))
 
-(defn- record-attempt [saved row id [tag data evidence assumptions]]
-  (let [report? (= :not-done tag)
+(defn- diagnosis? [d]
+  {:pre []}
+  (or (nil? d)
+      (and (map? d) (= 4 (count d))
+           (contains? #{:work :statement} (:fault d))
+           (string? (:judge d)) (string? (:receipt d)) (string? (:words d)))))
+
+(defn- review? [review]
+  {:pre []}
+  (or (nil? review)
+      (and (map? review) (= 2 (count review))
+           (contains? review :rebuttal) (contains? review :diagnosis)
+           (diagnosis? (:diagnosis review))
+           (let [argument (:rebuttal review)]
+             (or (nil? argument)
+                 (and (vector? argument) (= 2 (count argument))
+                      (string? (first argument))
+                      (or (nil? (second argument)) (observation? (second argument)))))))))
+
+(defn final-verdict
+  "LifecycleClick.finalVerdict. Words alone do not replace the first observation."
+  [observation review]
+  {:pre [(map? observation) (or (nil? review) (map? review))]}
+  (or (get-in review [:rebuttal 1]) observation))
+
+(defn- valid-review? [observation final review]
+  {:pre [(map? observation) (map? final) (or (nil? review) (map? review))]}
+  (or (nil? review)
+      (and (= :recorded-mismatch (:value observation))
+           (= (:hole-id observation) (:hole-id final))
+           (= (:artifact-revision observation) (:artifact-revision final))
+           (= (:author observation) (:author final))
+           (= (:judge observation) (:judge final))
+           (step/independent? final)
+           (= (:instrument step/provisional) (:instrument final))
+           (let [d (:diagnosis review)]
+             (or (nil? d)
+                 (and (= :recorded-mismatch (:value final))
+                      (= (:judge observation) (:judge d))
+                      (not= (:author observation) (:judge d))
+                      (not= "" (:receipt d))))))))
+
+(defn- audit-of [saved row observation review]
+  {:pre [(map? saved) (map? row) (map? observation) (or (nil? review) (map? review))]}
+  (when (some? review)
+    {:first observation :review review
+     :text-hash (get-in row [:hole :place :reading :content-sha256])
+     :typing-after (when (= :statement (get-in review [:diagnosis :fault]))
+                     (update (typing-belief saved (get-in row [:hole :id])) :recorded-mismatch))}))
+
+(defn- record-attempt [saved row id verdict]
+  {:pre [(map? saved) (map? row) (string? id) (vector? verdict)]}
+  (let [report? (= :not-done (first verdict))
+        data (get verdict 1)
         statement (if report? (:statement data) data)
-        assumptions (if report? (:assumptions data) assumptions)]
+        assumptions (if report? (:assumptions data) (get verdict 3))
+        evidence (get verdict 2)
+        review (get verdict 4)
+        final (when-not report? (final-verdict evidence review))]
     (when (and (can-fill? saved row id)
                (= statement (get-in row [:hole :typing :statement]))
                (if report?
                  (not (settled? saved row))
                  (and (step/independent? evidence)
-                      (= (:instrument step/provisional) (:instrument evidence))))
+                      (= (:instrument step/provisional) (:instrument evidence))
+                      (valid-review? evidence final review)))
                (= assumptions (assumed saved row)))
       (let [b (prior saved [:attempt-fill id])
-            posterior (update b (if report? :recorded-mismatch (:value evidence)))
-            next-row (cond-> (assoc row :belief posterior)
-                       (= :passing-witness (:value evidence)) (assoc-in [:hole :typing :kind] :filled))
+            posterior (update b (if report? :recorded-mismatch (:value final)))
+            passed (= :passing-witness (:value final))
+            next-row (assoc row :belief posterior)
+            next-row (if passed
+                       (assoc-in next-row [:hole :typing :kind] :filled)
+                       next-row)
             entry (if report?
                     [:not-done (assoc data :prior b :posterior posterior
                                       :text-hash (get-in row [:hole :place :reading :content-sha256]))]
-                    [:fill statement evidence b posterior assumptions])]
-        (cond-> (write-fill saved next-row entry)
-          (= :passing-witness (:value evidence)) restore-completed)))))
+                    [:fill statement final b posterior assumptions (audit-of saved row evidence review)])
+            written (write-fill saved next-row entry)]
+        (if passed (restore-completed written) written)))))
 
 (defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
@@ -1108,8 +1215,8 @@
                               (= #{:row :statement :worker :reason :receipt :assumptions} (set (keys report)))
                               (every? string? (vals (dissoc report :assumptions)))
                               (vector? (:assumptions report)) (every? string? (:assumptions report))))
-             :fill (and (= 4 (count v)) (string? (second v)) (observation? (v 2))
-                        (vector? (v 3)) (every? string? (v 3)))
+             :fill (and (= 5 (count v)) (string? (second v)) (observation? (v 2))
+                        (vector? (v 3)) (every? string? (v 3)) (review? (v 4)))
              false))))
 
 (defn describe
