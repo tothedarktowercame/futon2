@@ -290,15 +290,20 @@
       (nil? exchange) "no job was recorded"
       :else "the cause is not in the record")))
 
-(defn- costs [moves]
+(defn- costs [moves list-cost]
   (let [records (keep #(get-in % [:seats :record]) moves)
-        amounts (mapcat (fn [{:keys [step-cost]}]
-                          (if (number? (:tokens step-cost))
-                            [(:tokens step-cost)]
-                            (keep #(get step-cost %) [:author :judge :writer :draft :lister])))
-                        records)
-        reasons (distinct (for [r records role (get-in r [:step-cost :unknown])]
-                            (cost-reason r role)))
+        list-amounts (if (number? (:tokens list-cost)) [(:tokens list-cost)] (vals (:known list-cost)))
+        amounts (concat list-amounts
+                        (mapcat (fn [{:keys [step-cost]}]
+                                  (if (number? (:tokens step-cost))
+                                    [(:tokens step-cost)]
+                                    (keep #(get step-cost %) [:author :judge :writer :draft :lister])))
+                                records))
+        reasons (distinct (concat
+                           (for [[_ cause] (:unknown list-cost)]
+                             (get cost-causes cause (steps/words cause)))
+                           (for [r records role (get-in r [:step-cost :unknown])]
+                             (cost-reason r role))))
         incomplete? (some #(and (nil? (:seats %)) (or (:record %) (:decision %))) moves)
         unknown? (or (seq reasons) incomplete?)]
     (when (or (seq amounts) unknown?)
@@ -374,7 +379,7 @@
                                         [(if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
                                            (when (or ending (not timing)) (ending-line ending)))
-                                         (costs moves)]))
+                                         (costs moves (get-in ending [:conditions :step-cost]))]))
                               (map #(str "Could not read " % ".") errors)
                               [(str "See " directory ".")])))))
 

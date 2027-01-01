@@ -134,6 +134,17 @@
         (contains? @posted path) (#'server/completed (get @posted path))
         :else (fit call)))))
 
+(defn- with-list-jobs [handler jobs]
+  (let [lists (#'server/fit-agency (first jobs) (rest jobs))
+        paths (set (map #(str "/api/alpha/invoke/jobs/" (:job-id %)) jobs))]
+    (fn [[method path payload :as call]]
+      (if (or (contains? paths path)
+              (and (= method "POST")
+                   (or (= "lister" (:agent-id payload))
+                       (str/includes? (:prompt payload) "anything the list leaves out"))))
+        (lists call)
+        (handler call)))))
+
 (defn- with-click [judge-response test-fn]
   (let [fill (:fill judge-response)
         judge-response (if fill (dissoc judge-response :fill) judge-response)]
@@ -156,7 +167,7 @@
            reads (atom [])
            library (atom [])]
        (#'server/with-agency
-        handler
+        (if-let [jobs (:list-jobs judge-response)] (with-list-jobs handler jobs) handler)
         (fn [base calls]
           (let [options {:root (str root) :paths {:field :fixture} :fitter "writer" :judge "reader"
                          :worker "worker" :work-judge "judge" :worker-deadline-ms 400
@@ -2717,3 +2728,165 @@
             {:keys [answer]} (ask several moves/review)]
         (is (= draft (split/draft (:proposal answer))))
         (is (not (str/includes? (:prompt (first (split-posts calls))) "Another reason")))))))
+
+;; The same passages as Conditions.list. The first list may omit the
+;; proof. Both replies travel through the ordinary readers and seat jobs.
+(defn- list-jobs [rounds]
+  (let [hash (host/sha256 (.getBytes ^String conditions-text "UTF-8"))
+        passages [{:words "Name required." :place {:start-byte 0 :end-byte 14}}
+                  {:words "Proof required." :place {:start-byte 15 :end-byte 30}}
+                  {:words "- [x] Date recorded." :place {:start-byte 31 :end-byte 51}}]
+        proof (assoc (second passages) :reason "The proof is required.")]
+    (vec (mapcat (fn [n outcome]
+                   (let [omitted? (= :omitted outcome)
+                         listing {:text-sha256 hash :conditions (if (= :short outcome)
+                                                                 [(first passages)]
+                                                                 (if omitted? [(first passages) (last passages)]
+                                                                     passages))}
+                         judgment {:text-sha256 hash :strikes [] :left-out (if omitted? [proof] [])
+                                   :receipt "list.md"}]
+                     [(assoc (reply "lister" listing) :job-id (str "list-" n))
+                      (assoc (reply "reader" judgment) :job-id (str "judgment-" n))]))
+                 (range 1 (inc (count rounds))) rounds))))
+
+(defn- with-list-click [jobs test-fn]
+  (with-conditions [1] {:list-jobs jobs}
+    (fn [{:keys [options] :as fixture}]
+      (test-fn (assoc fixture :options (assoc (dissoc options :conditions) :lister "lister"))))))
+
+(defn- list-posts [calls]
+  (mapv #(get-in % [2 :agent-id]) (posts calls)))
+
+(deftest a-click-asks-once-for-the-chosen-fresh-mission
+  (doseq [rounds [[:settled] [:omitted :settled]]]
+    (with-list-click (list-jobs rounds)
+      (fn [{:keys [options calls]}]
+        (let [settle jobs/settle-conditions!
+              asked (atom 0)
+              result (with-redefs [jobs/settle-conditions! (fn [& args]
+                                                             (is (= 1 (swap! asked inc)))
+                                                             (apply settle args))]
+                       (entry/click! options))
+              settled (read-edn result "conditions.edn")
+              state (get (saved options) "a")
+              first-move (move-file result 1 "record.edn")
+              expected (vec (concat (mapcat (constantly ["lister" "reader"]) rounds) ["writer" "reader"]))]
+          (is (= :length-reached (:kind result)))
+          (is (= result (read-edn result "ending.edn")))
+          (is (= [:list-issue nil] (find result :list-issue)))
+          (is (= 1 @asked))
+          (is (= :judged-list (get-in result [:conditions :kind]) (:kind settled)))
+          (is (= [[:conditions (:list settled)]] (get-in first-move [:before :trail])))
+          (is (= [:conditions (:list settled)] (first (:trail state))))
+          (is (= open-conditions (get-in state [:mission :want-of "initial"])))
+          (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+          (is (= expected (list-posts calls)))
+          (is (= (mapv #(hash-map :lister (str "list-" %) :judge (str "judgment-" %))
+                       (range 1 (inc (count rounds))))
+                 (get-in result [:conditions :jobs])))
+          (is (= 1 (get-in (read-edn result "provisional.edn") [:returns :value])))
+          (is (= (dec (count rounds)) (get-in settled [:record :returned])))
+          (is (= "a" (get-in settled [:record :rounds 0 :lister :request :mission-id])))
+          (is (= (get-in settled [:list :text-hash])
+                 (get-in settled [:record :rounds 0 :lister :request :reading :content-sha256])))
+          (is (str/includes? (ending-page result) "This mission starts from a list of 3 conditions"))
+          (when (= 2 (count rounds))
+            (is (str/includes? (get-in (nth (vec (posts calls)) 2) [2 :prompt]) "The proof is required.")))
+          (let [second-click (entry/click! options)]
+            (is (= (conj expected "reader") (list-posts calls)))
+            (is (nil? (:conditions second-click)))
+            (is (not (contains? (filenames (:directory second-click)) "conditions.edn")))))))))
+
+(deftest an-unsettled-list-starts-with-one-fact-after-the-limit
+  (doseq [limit [0 1]]
+    (with-list-click (list-jobs [:omitted :omitted])
+      (fn [{:keys [options calls]}]
+        (let [result (entry/click! (assoc options :returns limit))
+              settled (read-edn result "conditions.edn")
+              first-move (move-file result 1 "record.edn")
+              page (ending-page result)]
+          (is (= :length-reached (:kind result)))
+          (is (= :no-list (:list-issue result)))
+          (is (= :still-left-out (:refusal settled) (get-in result [:conditions :kind])))
+          (is (= limit (get-in (read-edn result "provisional.edn") [:returns :value])
+                 (get-in settled [:record :returned])))
+          (is (= (vec (concat (repeat (inc limit) ["lister" "reader"]) [["writer" "reader"]]))
+                 (mapv vec (partition 2 (list-posts calls)))))
+          (is (= #{"a"} (get-in first-move [:before :mission :want-of "initial"])))
+          (is (= [] (get-in first-move [:before :trail])))
+          (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+          (is (str/includes? page "Two seats were asked, but no list was settled."))
+          (is (str/includes? page "“Proof required.”"))
+          (is (not (str/includes? page "No list of this mission's conditions was supplied"))))))))
+
+(deftest a-settled-but-short-list-keeps-the-lean-issue
+  (with-list-click (list-jobs [:short])
+    (fn [{:keys [options calls]}]
+      (let [result (entry/click! options)]
+        (is (= :fewer-than-two-open (:list-issue result)))
+        (is (= :judged-list (get-in result [:conditions :kind])))
+        (is (= #{"a"} (get-in (move-file result 1 "record.edn") [:before :mission :want-of "initial"])))
+        (is (= ["lister" "reader" "writer" "reader"] (list-posts calls)))
+        (is (str/includes? (ending-page result) "fewer than two conditions are still open"))))))
+
+(deftest a-failed-list-question-stops-before-the-first-move
+  (doseq [position [0 1]
+          [reason alter] [[:deadline #(assoc % :state "running")]
+                          [:no-block #(assoc % :result "No answer block")]
+                          [:wrong-seat #(assoc % :agent-id "another")]
+                          [:text-hash #(update % :result str/replace #"[a-f0-9]{64}" "old")]
+                          [:missing-key #(assoc % :result "```edn\n{}\n```")]]]
+    (let [jobs (update (list-jobs [:settled]) position alter)]
+      (with-list-click jobs
+        (fn [{:keys [options calls]}]
+          (let [result (entry/click! (assoc options :deadline-ms 400))
+                record (when (is (contains? (filenames (:directory result)) "conditions.edn"))
+                         (read-edn result "conditions.edn"))
+                role (nth [:lister :judge] position)
+                exchange (get-in record [:record :rounds 0 role])]
+            (is (= [:no-verdict true reason role 1 0]
+                   ((juxt :kind :outside-lean :refusal :role :round :moves) result)))
+            (is (= [reason role 1] ((juxt :refusal :role :round) record)))
+            (is (= (:result (nth jobs position)) (:reply exchange)))
+            (is (= (:job-id exchange) (get-in result [:conditions :jobs 0 role])))
+            (is (= (subvec ["lister" "reader"] 0 (inc position)) (list-posts calls)))
+            (is (not (contains? result :list-issue)))
+            (is (not (.exists (saved-dir options))))
+            (is (not (contains? (filenames (:directory result)) "moves")))
+            (is (str/includes? (ending-page result) "round 1"))
+            (is (str/includes? (ending-page result) (str reason)))))))))
+
+(deftest a-list-needs-a-chosen-readable-mission-with-a-benefit
+  (with-list-click (list-jobs [:settled])
+    (fn [{:keys [options calls input source]}]
+      (let [pin (get-in input [:raw :pub :sources 0 1])
+            unnamed (assoc input :raw (-> fixture/only-b
+                                          (assoc-in [:pub :sources 0 1] pin)
+                                          (assoc-in [:roster 0 :pin] pin))
+                           :text (constantly ((:text input) "a")))
+            no-choice (assoc fixture/input :raw (assoc fixture/raw :stated (constantly true)
+                                                      :roster [fixture/e fixture/a fixture/empty-b]))
+            stale (assoc input :text (constantly (assoc ((:text input) "a") :content-sha256 "old")))]
+        (doseq [[case-input expected] [[unnamed :not-built] [no-choice :no-mission] [stale :error]]]
+          (with-redefs [whole/read-input! (constantly case-input)]
+            (let [result (entry/click! options)]
+              (is (= expected (:kind result)))
+              (is (not (contains? (filenames (:directory result)) "conditions.edn"))))))
+        (let [reading ((:text input) "a")]
+          (Files/delete (.toPath source))
+          (with-redefs [whole/read-input! (constantly (assoc input :text (constantly reading)))]
+            (is (= :outside-lean (:kind (entry/click! options))))))
+        (is (empty? @calls))
+        (is (not (.exists (saved-dir options))))))))
+
+(deftest list-arguments-are-checked-before-io
+  (#'disk/with-directory
+   (fn [root]
+     (let [options {:root (str root) :paths {} :fitter "writer" :judge "reader"
+                    :worker "worker" :work-judge "work-judge" :lister "lister"}]
+       (doseq [[overrides reason] [[{:lister " "} :unnamed-seat]
+                                   [{:lister "reader"} :same-seat]
+                                   [{:conditions (constantly nil)} :conflicting-conditions]
+                                   [{:returns -1} :invalid-returns]]]
+         (is (= {:kind :refused :refusal reason} (entry/click! (merge options overrides))))
+         (is (empty? (filenames (str root)))))))))
