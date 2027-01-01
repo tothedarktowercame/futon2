@@ -367,13 +367,25 @@
   (is (= :unknown-missing-piece
          (:reason (trial/missing-piece-refusal :not-declared)))))
 
+(deftest exact-chain-does-not-use-the-callers-transition-table
+  (let [record (:record @run-fixture/counts-finished)
+        step (first (:step record))
+        clean (trial/check-exact-chain record 0)]
+    (belief/with-rollouts step false
+      (fn []
+        (let [scope @#'belief/*rollouts*]
+          (doseq [matrix (:B step)]
+            (.put (:transitions scope) matrix
+                  {:rows (vec (repeat (count matrix) [])) :width (count matrix)}))
+          (is (= clean (trial/check-exact-chain record 0))))))))
+
 (deftest record-check-is-independent-of-the-producer
   (let [state (reduce (fn [state received] (:state (trial/step 8 state received)))
                       (trial/begin run-fixture/counts-switching-model)
                       run-fixture/observations)
         clean (trial/finish state)
         cache #'real/*ln-interval-cache*
-        check run-record/check-run-valid]
+        check run-record/check-model]
     (real/with-ln-interval-cache
      (fn []
        (let [producer @cache
@@ -384,14 +396,15 @@
          (is (= wrong (real/ln-interval 8 1/2)))
          ;; Observe the scope at the real run check, even if it checks the
          ;; log certificates directly without calling ln-interval.
-         (with-redefs [run-record/check-run-valid
-                       (fn [record]
+         (with-redefs [run-record/check-model
+                       (fn [step delta]
                          (is (not (identical? producer @cache)))
                          (is (= correct (real/ln-interval 8 1/2)))
-                         (check record))]
+                         (check step delta))]
            (let [result (trial/finish state)]
              (is (not= (:record clean) (:record result)))
-             (is (= (:verdict result) (trial/check-record (:record result))))))
+             (is (= (:verdict result)
+                    (assoc (trial/check-record (:record result)) :settings-source :supplied)))))
          (is (= wrong (real/ln-interval 8 1/2))))))))
 
 (deftest finish-refuses-an-incomplete-run
@@ -496,7 +509,8 @@
              'futon2.aif.generic.belief 'futon2.aif.generic.posterior
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
              'futon2.aif.generic.precision 'futon2.aif.generic.rollout-record
-             'futon2.aif.generic.run-record 'futon2.aif.generic.transcendental}
+             'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings
+             'futon2.aif.generic.transcendental}
            (set direct)))))
 
 (deftest record-w-is-observation-by-state-and-policy-reorder-fails-qsame

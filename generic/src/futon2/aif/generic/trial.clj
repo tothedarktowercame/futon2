@@ -20,6 +20,7 @@
             [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.rollout-record :as rollout-record]
             [futon2.aif.generic.run-record :as run-record]
+            [futon2.aif.generic.run-settings :as settings]
             [futon2.aif.generic.transcendental :as real]))
 
 (def missing-pieces
@@ -411,7 +412,8 @@
    :post [(map? %)]}
   (let [stored (stored-errors record)
         same (same-errors record)
-        chain (chain-errors record delta)
+        chain (belief/with-rollouts (first (:step record)) true
+                                   (fn [] (chain-errors record delta)))
         errors (vec (concat stored same chain (run-record/soft-record-errors record)))
         present-steps (filterv some? (:step record))
         rollout-checked? (and (seq present-steps)
@@ -627,18 +629,29 @@
          (some #(and (= :soft (:received-kind %)) (not (vector? (:D %)))) (:step record)))
     (conj :D)))
 
+(defn intended-settings
+  "The flat settings map for a state returned by begin or retained by step."
+  [state]
+  {:pre [(map? state) (map? (:model state)) (vector? (:policies state))]}
+  (settings/from-state state))
+
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord.Valid"} check-record
-  "Check the structural TrialRecord clauses presently available. Returns
-  :invalid-record for a failed structural clause, and otherwise refuses
-  :record-validation-incomplete with the unproved TrialRecord.Valid clauses.
-  A thrown count check preserves the run verdict and names the count fault."
-  [record]
-  (run-record/checked-result
-   #(real/with-fresh-ln-interval-cache (fn [] (check-record* record)))
-   (fn [e]
-     {:status :refused :reason :invalid-record
-      :errors (run-record/fault-errors e #(structural-fields record))
-      :checked #{} :unchecked lean-valid-clauses})))
+  "Check the run and its counts. A record-only call reads its own settings.
+  A second argument is the complete map described by intended-settings.
+  Mismatches precede all run and count checks."
+  ([record]
+   (run-record/checked-result
+    #(check-record* record)
+    (fn [e]
+      {:status :refused :reason :invalid-record
+       :errors (run-record/fault-errors e #(structural-fields record))
+       :checked #{} :unchecked lean-valid-clauses})))
+  ([record settings]
+   {:pre [(map? record) (map? settings)]}
+   (let [errors (settings/mismatches record settings)]
+     (if (seq errors)
+       (settings/refusal errors)
+       (assoc (check-record record) :settings-source :supplied)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
   "Stop a trial and assemble its exact rational record. Count-sourced trials
@@ -654,6 +667,6 @@
     (let [record (real/with-ln-interval-cache #(run-record/assemble-run state))]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
-        (let [verdict (check-record record)]
+        (let [verdict (check-record record (intended-settings state))]
           {:record record :verdict verdict
            :state (assoc state :phase :stopped :record record)})))))

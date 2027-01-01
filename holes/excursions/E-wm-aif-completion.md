@@ -168,6 +168,25 @@ in plain words, the situation, the worked example's numbers, the Lean declaratio
 - D, novelty at layer 3: *pending*
 - First-move theorems (P-FM-1): *pending*
 
+**From the carry-through study** (`~/storage/codex-22/D-CARRY-1/REPORT.md`, in at 21:08 UTC
+2027-01-01; claude-77 recomputed its table and checked three Lean claims; claude-67 has read
+the summary, not the report):
+
+- Carrying one comparison through a click gives β and π0 nothing to do. Once a move is made,
+  every plan still possible has made that move and expected the same of it, so what it brought
+  back favours none of them. They get a job only if two plans that start with the same move
+  expect different results from it. Nothing in the click is like that today.
+- Learning between layers: the row itself already has its update; the use is for other rows
+  and later judgments, which is what B's and C's second units read.
+- Habit: no job found. It would reward repeating a failed attempt or crowd out new work. The
+  situation that would change this: tasks that recur, with an advantage from familiarity.
+- Layer 3: at the starting tables the live choice is one engine trial. Once costs are learned,
+  attempting and stopping each read their own cost column, and the Lean has no single trial
+  holding both. So "one rule, used three times" stands for the first move only.
+
+These are the study's answers for the click as built. Whether the click should be built so
+that these variables have work is the subject of the talk.
+
 **Questions for "learn what can be learned"**
 
 1. What counts as "can be learned": every table with something uncertain in it, leaving out
@@ -196,6 +215,297 @@ in plain words, the situation, the worked example's numbers, the Lean declaratio
    over to a click and which do not.
 5. Joe's words of about 15:11 UTC 2026-12-31 on learning between layers within a click (after
    the harvest; outline item 8.2.1) are to be pulled into this section from the record.
+
+## The design talk, as it happens
+
+### 21:24 UTC 2027-01-01, Joe (spoken; the transcription's wording kept)
+
+On what "can be learned" means:
+
+> Many of the parameters from active inference already include some idea that we could update
+> them so preferences are an example so Does the machine simply have my preferences from the
+> outset, or can it learn its own preferences? [...] if it's something that simply cannot be
+> updated because that doesn't make sense, then yes, it's fixed by construction but if we have
+> something like preferences, which have a known way to update in the active inference
+> literature then it's not really fixed by construction so the first thing is to make a
+> catalog, I think, of the things which could be updated from Experience in principle
+
+On what a habit is a habit of:
+
+> maybe it's worth going back to look all the way at what we were doing with design patterns
+> because the whole reason for talking about design patterns is that design patterns allow us
+> to have a kind of Bayesian learning approach with or without any active inference machine
+> you know, you write down what works in a given situation you apply it, you check if it still
+> works, if it needs some adaptation or maybe needs to be changed or used in some other
+> circumstance instead you make notes about that, and then you come back to the next problem
+> [...] the keyword habit has some meaning in my conception of benefits [...] It's about
+> adding capabilities and a witnessed capability is one thing a capability that can be
+> exercised over and over again is a habit [...] that's not the same as Friston's language for
+> AIF But The question is really what capabilities are we showing here?
+
+What claude-67 takes from it (to be corrected by him):
+
+1. "Fixed by construction" is narrowed to entries that cannot be otherwise (a step that does
+   not exist, one mission's choice moving another). Anything the literature gives an update
+   for is learnable in principle, whether or not the click uses it today. The study's "no job
+   in today's click" is not a reason to call a parameter fixed.
+2. A catalogue comes first: everything that could be updated from experience in principle, per
+   layer, with the literature's update, what the Lean states, and what is keyed by what.
+3. Habit is keyed by design patterns, not by missions, plans or rows. Patterns are the things
+   that persist while the menu changes, which answers the study's objection about changing
+   menus. "A result per pattern used" (item 8 of the eleven, verified; `PatternUse`) already
+   saves the evidence.
+4. His "habit" (a capability that can be exercised over and over) and the theory's habit E
+   (what the agent usually does, counted whether or not it worked) are different things. His
+   is closer to two of the theory's tables together: what a pattern does in a situation (b,
+   learned) and what the machine reaches for (e). Open: which of these the paper calls habit.
+
+### 21:30 UTC 2027-01-01, Joe (spoken), on habit and on the capability being shown
+
+> I think it needs to occur Over a period of time, the habit can fall out of habit but it's
+> not just doing it twice, it's doing it you know, successively over a period of time [...] as
+> needed or when it's needed so if it's only needed twice, it's hard to call it a habit, but
+> if it's needed, ten times and you do it each time or you do it eight of the ten times it's
+> easy to call it a habit
+
+> that's the real question is can the machine Progress missions Routinely And if it can,
+> that's the developing capability that we're interested in so that's the habit of looking at
+> a mission seeing what's needed Doing something about it [...] all of the different aspects
+> of the Of the mission life cycle that we've talked about are things that the machine is
+> developing capabilities to do? It can do them you know, scaffolded by me, helped by me in
+> interactive sessions the question is, does it have an independent capability to do those
+> things So that's exactly what it means when the menu of missions, plans, and rows changes
+> can it do the things it's being asked to do.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. A habit is a rate over a period: of the occasions when a capability was needed, how often
+   it was exercised, with old occasions fading so a habit can lapse. "Eight of ten" is a
+   habit; "two of two" is not yet. Fading is the job of the retention setting ω, which the
+   study found no use for.
+2. The thing that persists while missions, plans and rows change is the kind of step, not the
+   item: the steps of the mission lifecycle (look at a mission, see what is needed, do
+   something about it; and each named step of the lifecycle). Patterns are one such persistent
+   kind; lifecycle steps are the other. Counts keyed by kind of step survive a changed menu.
+3. The capability the paper is about is progressing missions routinely and independently.
+   "Independently" means without Joe's scaffolding in an interactive session, so the record
+   has to say, for each occasion, whether the step was done by the machine alone.
+4. This is also a measure: per kind of lifecycle step, occasions needed, occasions done
+   alone, over a period. Today the count is zero for a live click, which refuses at layer 1.
+5. Relation to the theory's habit E: E is a prior over policies, which are sequences of kinds
+   of move, so E over kinds of move is the closest table. It counts what was chosen, not
+   whether it was needed or worked; Joe's habit needs the occasion and the outcome too. The
+   paper should use his word in his sense and say where it differs from Friston's.
+
+### 21:32 UTC 2027-01-01, Joe (spoken), on what layer 2 would learn about preferences
+
+> That's almost a trick question, actually, because As we know Layer 2 is about constructing a
+> plan and the mission does give it a goal, but we've spent a lot of time making it so that it
+> doesn't give that goal in the form of a tick box list it gives that goal informally so
+> preferences would be like, well, did you actually create a plan that was Possible to realize
+> relative to this informally stated goal and was that plan something that anyone could read
+> and understand and make sense of when they looked at the design patterns? Separately and did
+> it actually complete the goal so there's loads of things layer two could learn about
+> preferences that don't have anything to do with the goal per se that goal is a variable in
+> this statement [...] layer one selects this mission is worth working on, and then layer two
+> has to learn preferences about how to Develop that working strategy for achieving what needs
+> to be done efficiently and effectively as well.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Layer 2's preferences are about qualities of a plan, with the mission's goal as a
+   parameter: the plan could be carried out against the informally stated goal; a reader
+   could understand it from its patterns; it completed the goal; it did so efficiently and
+   effectively. None of these depends on which goal it was.
+2. For layer 2 to prefer or learn any of these, each has to reach it as an observation.
+   Completion and cost are observed today in some form. "Could be carried out" would come
+   from what the hole level managed. "A reader could understand it" needs a reader: the
+   operator's verdict on a briefing (item 9 of the eleven) is the nearest thing in the Lean.
+3. Two different learnings are in his sentence and should be kept apart in the design: which
+   plan qualities to value (the theory's C, learned with guards as at layers 1 and 3), and
+   which ways of building a plan achieve them (the theory's b, and habit in his sense).
+4. The study's caution applies: an unguarded update of C rewards whatever is seen often.
+
+### 21:36 UTC 2027-01-01, Joe (spoken), on preferring what is seen often, and C τ
+
+> I just think that this theory is flawed if the agent prefers whatever it sees often that is
+> incorrect it should be getting signals of value so, and it should have preferences which
+> basically, and I've said this for a whole long time I think we called it C tau at one time,
+> how things go about it so it's kind of like back propagation, so that if you find that you
+> make a bunch of plans that don't work no, you can't prefer that that's dumb there's nothing
+> to propagate that's not something to prefer you just get frustrated you say, I'm so
+> frustrated my plans keep not working how could I learn to get my plans to work? Whereas if
+> you make plans that do work, And you say, hey, my plans work sometimes when I go about it
+> this way or that way, my plans work then you come to prefer that [...] your preferences about
+> observations don't all just kind of come at the end the observations have to be related to
+> how you went about Doing it the machine needs to have that level of self-awareness that's one
+> of the reasons we have these three layers but I think on some level it shows up even within
+> the layers [...] maybe that's what the layers can push back to the previous layers [...] you
+> made this plan was it capable of being affected? If it was capable of being affected, did it
+> meet the goal? If it met the goal, then you might prefer the way in which you went about
+> creating that plan so I think this theory Either needs a slight upgrade or it just needs more
+> attention to this C tau
+
+What claude-67 takes from it, as a design statement for him to correct:
+
+1. **Preferences are learned from a signal of value, never from frequency alone.** A run of
+   plans that did not work adds nothing to what layer 2 prefers.
+2. **Preferences attach to how the work was gone about, at each step, not only to the end.**
+   The theory already indexes C by time within a run (C at each step τ); the observations at
+   those steps would have to include the way of working (kinds of move, patterns used), which
+   they do not today.
+3. **Credit runs backwards.** When a run ends well, the ways of working along it gain
+   preference. The theory's backward pass (smoothed beliefs) is the instrument that says which
+   earlier steps a good end belongs to, which gives smoothing a job.
+4. **The value signal comes from the level above, in a chain:** was the plan capable of being
+   carried out (the hole level's results), did it meet the goal (the mission's verdict); only
+   then is the way the plan was made preferred. This is content for "learning between layers":
+   what a layer pushes back to the one that handed it work.
+5. **Failure produces frustration, not preference.** claude-67's suggestion: in the theory that
+   is a fall in confidence in one's own plans (precision β, carried from run to run), which
+   flattens the choice and raises the value of trying something else (novelty). That would
+   give β and novelty their job across clicks, where the carry-through study found none
+   within a click.
+6. **Relation to what exists.** The Lean's learned C at layers 1 and 3 is already guarded
+   (failure and "no result" are not learned as preferred; item 7 of the eleven). Joe's
+   statement is stronger: success-gated, along the whole run, across layers. The learned-C
+   literature shows the flaw he names (agents "acquiring a preference for observing grey
+   walls", Sajid et al. 2021, cited in `~/storage/claude-2/LIT-LEARNED-C-1/REPORT.md`). The
+   paper can state this as a named upgrade to the theory's preference learning.
+
+### 21:39 UTC 2027-01-01, Joe (spoken), on failure losing preference, and self-observation
+
+> I think a way of working that keeps failing Would Lose preference according to my C tau
+> back propagation way of thinking about it because you're not Actually, achieving the desired
+> outcome so you're not perceiving what you thought you were going to perceive, you perceive
+> something else and you find that frustrating, and then hopefully you'll disprefer what you
+> observe yourself doing so you are also observing Not just these outcomes, but you should
+> also be observing And that's the nature of this explainable AI stuff you should also be
+> observing and basically having an explainable theory of what you did and why And why that
+> isn't achieving the outcomes you thought you wanted to achieve so I guess maybe that's
+> what's missing from the theory is this self-observation layer but of course, the machine can
+> observe its own operations the same way it can observe the outcomes of those operations
+> [...] that's why we're creating compilation histories and traces and runtime certificates
+> All of that's available for inspection design pattern cascades Records of holes that are
+> filled, and of course breadcrumbs are by definition there for the machine to observe.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Point 5 of the C τ statement is corrected: a way of working that keeps failing loses
+   preference. Frustration is the signal; the loss of preference is what it does.
+2. The machine's observations include its own operations, alongside their outcomes: what it
+   did, in what order, with which patterns, and the reasons it recorded. The sources exist:
+   compilation histories, traces, runtime certificates, pattern cascades, records of filled
+   holes, breadcrumbs. What does not exist is any of these entering a layer's model as an
+   outcome it can hold preferences about.
+3. "An explainable theory of what you did and why, and why that isn't achieving the outcomes"
+   is a belief about one's own way of working, updated from those self-observations and the
+   outcomes together. In the theory's terms it is a state the machine infers about itself.
+4. Open: whether self-observation is a layer of its own or a kind of observation in each
+   layer. Joe says "self-observation layer" here and, earlier, "on some level it shows up even
+   within the layers".
+5. A guard is needed: if every way of working loses preference, doing nothing must not become
+   the preferred way (his "dark room").
+6. Literature, checked by claude-2 against the texts (21:47 UTC 2027-01-01;
+   `~/storage/claude-2/LIT-SELF-OBS-1/REPORT.md`, 16 citations; claude-67 has read its
+   summary):
+   - *Preferring what is seen often.* The standard rule counts every observed outcome (Parr,
+     Pezzulo, Friston 2022, eq. B.12). Sajid et al. 2021 (arXiv 2106.04316, p. 2) name the
+     consequence and present it as self-evidencing: "preferences – and habits – that may be at
+     odds with objective goals, e.g., kleptomania". No source found counts a preference only
+     when a value signal says the run was good.
+   - *C τ.* Step-dependent preferences are standard. Closest extension: Shin, Kim and Hwang
+     (arXiv 2101.08937v3, p. 6) learn them from trajectories that reached the goal, but the
+     trajectories are an expert's, the observations are world states, and no credit is passed
+     back. The book's habits (p. 210, observing "what I do") count repetition, not success.
+     Credit passed back to ways of working, gated by the level above: not found.
+   - *Frustration.* Hesp et al. 2021 (Neural Computation 33:398–446, eq. 3.1): repeated
+     failure lowers the agent's confidence in its own action model, read by a higher level as
+     negative valence, after which their simulated agent returns to exploring. It is one
+     confidence over the whole action model; it does not lower preference for the particular
+     way that failed. Page numbers are from the uncorrected proof.
+   - *Self-observation and explanation.* Parr and Pezzulo 2021 (Front. Syst. Neurosci.
+     15:772641): a higher-level model infers which reasons explain the policies pursued.
+     Sandved-Smith et al. 2021 and Hesp et al. each add a level observing one internal state.
+     Albarracin et al. 2023 (arXiv 2306.04025) propose an architecture, no simulation found.
+     No source explains failure, and none takes the agent's own records as outcomes it can
+     hold preferences about. The literature has self-observation both as a level of its own
+     and within one level.
+
+### 21:41 UTC 2027-01-01, Joe (spoken): no fourth layer
+
+> I don't think we have to have a fourth layer for self-observation what I'm trying to say is
+> that I think the act of inference theory Includes Observation it includes Interoception it
+> includes You know, in the Markov blanket, it includes a model of internal states so I don't
+> think in my naive understanding of active inference that we need a fourth layer but we need
+> to use what the tools give us well at each layer
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Self-observation is a kind of observation at each of the three layers, not a layer.
+2. In the theory's terms it is interoception: the machine's saved record of its own
+   operations (traces, certificates, cascades, filled holes, breadcrumbs) is part of what it
+   senses, as a body's state is sensed. Once written, the record is outside the inference and
+   can be read like any other observation.
+3. The Lean already has the tool: outcomes divided into kinds, each kind with its own
+   likelihood table and its own precision ζ (`RationalCheckKinds`; landed for ζ's hand-over
+   today, not yet used by a layer). A layer would have one kind for outcomes in the world and
+   one for observations of its own way of working. That also gives ζ a job per kind: how far
+   to trust its reading of itself.
+
+### 21:46 UTC 2027-01-01, Joe (spoken), on what tells the machine a channel is unreliable
+
+> I guess that depends on what's meant by channel [...] A mission [...] return sometimes
+> things to me if it finds them unclear it says, well, I couldn't figure out what benefit this
+> mission would have can you please clarify? [...] I might say something like, well, here's
+> the clarification or I might say, well, look, it's actually really obvious what was meant
+> [...] if I'm repeatedly asked questions for clarification and I say, oh, wow, those are
+> really good questions, then it turns out the missions aren't very well stated if I'm
+> repeatedly asked questions and I say, but it's very obvious Then it turns out the agents
+> aren't reading the missions very carefully for example And I hope I'm not going to be found
+> to be unreliable, but the machine could even find me unreliable on the same basis, I guess
+> Joe keeps telling me this stuff and saying it's obvious, but I can't make heads or tails of
+> it.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. A channel here is a reading: an agent reading a mission's text. Three things can be at
+   fault when the reading fails: the text, the reader, and the operator's judgment of the
+   question. Each is something the machine can hold a belief about.
+2. The second source is the answer to a returned question, and in particular its kind: "a
+   good question" is evidence the text was unclear; "it was obvious" is evidence the reader
+   was careless.
+3. One source cannot tell the reader's fault from the operator's. They come apart only by
+   agreement across several: if several readers find the same text unclear and the answer is
+   "obvious", the evidence moves against the text or the answerer, not the readers. So the
+   trust in a channel (ζ for that kind of reading) is learned from how well its readings agree
+   with what the other channels, taken together, lead the machine to believe.
+4. The operator is one channel among others on the same footing, and is never a required
+   step: an answer is an observation when it comes.
+5. What the catalogue found missing for this (`~/storage/codex-40/D-AIF-CATALOGUE-1/REPORT.md`,
+   in at 21:44, read through claude-77's summary): the saved records hold uses and results of
+   patterns, but not the occasions when something was needed and not done, nor times, nor any
+   evidence that a step was done without help.
+
+### Found during the talk: earlier Lean that states two of these ideas
+
+claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
+layers, headed a proposal):
+
+- `R20Interoception`: the machine prefers its own readings to stay in range, as an ordinary
+  preference, citing Parr 2022 pp. 215-216. No fourth layer.
+- `InteroceptivePolicyPrecision` with `PrecisionFromObservation`: a lower starting precision
+  after bad readings (the frustration idea). A proved caution: this need not lower the
+  settled precision, but does when the starting temperature is above 3/2 of the spread of the
+  scores.
+
+Whether these count for the present layers is not decided; codex-23 reads them next
+(D-CTAU-1c). The C τ study itself (`~/storage/codex-23/D-CTAU-1/REPORT.md`): learned
+preference today still goes by how often a thing was seen, within the guards; no way of
+working is preferred, no good ending is credited back, layer 2 learns none. On losing
+preference it proposes lowering the count of the method a failure is put down to, towards a
+floor, and notes that doing nothing then gains without being touched, so the guard has to
+test work against stopping before lowering. Neither is in the Lean.
 
 ## Work
 
@@ -236,3 +546,12 @@ a live click does; a cell count is not progress on its own.
 - 20:30: Joe on "impossible" entries and the reviewer who may be wrong; split recorded.
 - 20:52: parcels by outline intent; three intents still ahead of the schedule.
 - 21:06: Joe: the two intents are priority design talks; section opened for it.
+- 21:15: carry-through study in (item 106); its findings recorded for the talk.
+- 21:24: design talk begun (Joe, spoken): the catalogue of what can be learned; habit keyed by patterns.
+- 21:30: Joe on habit as a rate over occasions needed, and on progressing missions routinely and independently.
+- 21:32: Joe on layer 2 preferences: qualities of a plan, the goal a parameter.
+- 21:36: Joe on C τ: preferences from signals of value, attached to how the work was done, credited backwards and across layers.
+- 21:39: Joe: a failing way of working loses preference; the machine observes its own operations (self-observation).
+- 21:41: Joe: no fourth layer; self-observation is interoception, a kind of observation at each layer.
+- 21:46: Joe on unreliable channels (returned questions and his answers); the C τ study, the catalogue and two September Lean files noted.
+- 21:47: literature check in (claude-2); the two leads verified and the block corrected.
