@@ -512,6 +512,44 @@ What claude-67 takes from it (to be corrected by him):
 4. For the model: the answer to a return is an observation with a kind (clarify, disagree,
    explain, or none), read when it comes and never required.
 
+### 21:54 UTC 2027-01-01, Joe (spoken), on what a finished attempt tells the layer above
+
+> That's exactly where this kind of thing has to be thought about You know, this is how you
+> get MVPs in baseball or basketball it's not just a matter of putting in the baskets or the
+> home runs, that's important you also do it with a certain panache you do it reliably you do
+> it crossing over between different roles [...] in this machine, There's going to be a lot
+> more than just tick boxes there's how you went about it there were token counts we were
+> looking at efficiency in that regard [...] all of the different things that we have
+> available to observe not just outcomes this is where that interoception layer is important
+> you know, the agents need to be conscientious about doing that work and showing that
+> bookkeeping and this is what avoids facades by the way where you say oh well look i'm done
+> because i ticked the box therefore we send it back well no you're done because you ticked
+> the box and you did all the work along the way and the work is good work So it's not just a
+> matter of ticking the box as an outcome the work itself has to have its own merits Even a
+> whole attempt that fails could have merits if it was an intelligent failure and we learn
+> something from it
+
+What claude-67 takes from it (to be corrected by him):
+
+1. What goes up from a finished run is several kinds of observation, not one tick: the
+   outcome; what it cost (tokens, time); how it was gone about; whether the bookkeeping along
+   the way is there and sound; how reliably this kind of step gets done; what was learned.
+2. "Done" means the box is ticked and the work along the way was done and is good. A tick
+   with no work behind it is a façade. So the layer above must be able to see the work, not
+   only the tick.
+3. Candidates that already exist for those kinds (to be checked against the Lean, not
+   asserted): the certificate that closes each layer's run is an observation of whether the
+   bookkeeping holds; measured cost is saved at layer 3; the saved `PatternUse` records say
+   which patterns were used and what came of each.
+4. "An intelligent failure" has a measure in the theory: how much the run changed what the
+   machine believes (the information actually gained, the counterpart of the expected
+   information the score already uses). A failed attempt that settled an uncertainty sends
+   that up; a failed attempt that taught nothing sends nothing.
+5. From the C τ study's follow-on (item 110, claude-77's summary): lower confidence after
+   failure can change a choice only where several plans share a first move, so at layer 2,
+   not in layer 3's direct comparison; and no file states that failures make the next click
+   start less confident.
+
 ### Found during the talk: earlier Lean that states two of these ideas
 
 claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
@@ -581,3 +619,4 @@ a live click does; a cell count is not progress on its own.
 - 21:46: Joe on unreliable channels (returned questions and his answers); the C τ study, the catalogue and two September Lean files noted.
 - 21:47: literature check in (claude-2); the two leads verified and the block corrected.
 - 21:50: Joe: the answer marks (clarify, explain, disagree) already exist, by hand or from the turn-tagging agent.
+- 21:54: Joe on what goes up between layers: more than a tick; the work has its own merits; an intelligent failure has merit.
