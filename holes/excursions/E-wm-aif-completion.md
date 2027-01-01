@@ -406,10 +406,31 @@ What claude-67 takes from it (to be corrected by him):
    within the layers".
 5. A guard is needed: if every way of working loses preference, doing nothing must not become
    the preferred way (his "dark room").
-6. Leads in the literature, NOT yet checked against the texts: work on valence as a change in
-   confidence in one's own action model (Hesp et al., "Deeply felt affect", 2021), and on
-   observing one's own mental actions in hierarchical active inference (Sandved-Smith et al.,
-   2021). A literature check is asked of claude-2 (LIT-SELF-OBS-1).
+6. Literature, checked by claude-2 against the texts (21:47 UTC 2027-01-01;
+   `~/storage/claude-2/LIT-SELF-OBS-1/REPORT.md`, 16 citations; claude-67 has read its
+   summary):
+   - *Preferring what is seen often.* The standard rule counts every observed outcome (Parr,
+     Pezzulo, Friston 2022, eq. B.12). Sajid et al. 2021 (arXiv 2106.04316, p. 2) name the
+     consequence and present it as self-evidencing: "preferences – and habits – that may be at
+     odds with objective goals, e.g., kleptomania". No source found counts a preference only
+     when a value signal says the run was good.
+   - *C τ.* Step-dependent preferences are standard. Closest extension: Shin, Kim and Hwang
+     (arXiv 2101.08937v3, p. 6) learn them from trajectories that reached the goal, but the
+     trajectories are an expert's, the observations are world states, and no credit is passed
+     back. The book's habits (p. 210, observing "what I do") count repetition, not success.
+     Credit passed back to ways of working, gated by the level above: not found.
+   - *Frustration.* Hesp et al. 2021 (Neural Computation 33:398–446, eq. 3.1): repeated
+     failure lowers the agent's confidence in its own action model, read by a higher level as
+     negative valence, after which their simulated agent returns to exploring. It is one
+     confidence over the whole action model; it does not lower preference for the particular
+     way that failed. Page numbers are from the uncorrected proof.
+   - *Self-observation and explanation.* Parr and Pezzulo 2021 (Front. Syst. Neurosci.
+     15:772641): a higher-level model infers which reasons explain the policies pursued.
+     Sandved-Smith et al. 2021 and Hesp et al. each add a level observing one internal state.
+     Albarracin et al. 2023 (arXiv 2306.04025) propose an architecture, no simulation found.
+     No source explains failure, and none takes the agent's own records as outcomes it can
+     hold preferences about. The literature has self-observation both as a level of its own
+     and within one level.
 
 ### 21:41 UTC 2027-01-01, Joe (spoken): no fourth layer
 
@@ -533,3 +554,4 @@ a live click does; a cell count is not progress on its own.
 - 21:39: Joe: a failing way of working loses preference; the machine observes its own operations (self-observation).
 - 21:41: Joe: no fourth layer; self-observation is interoception, a kind of observation at each layer.
 - 21:46: Joe on unreliable channels (returned questions and his answers); the C τ study, the catalogue and two September Lean files noted.
+- 21:47: literature check in (claude-2); the two leads verified and the block corrected.
