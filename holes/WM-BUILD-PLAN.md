@@ -423,6 +423,60 @@ Codex seats other than the three the build uses, two at a time.
   (`AIF/RationalCheck*.lean`), an estimated three to five feature packets away.
 - It also reports every `require` from the closed set that reaches outside it.
 
+## 4g. House style for the closed set: `axolotl-exact-v1` (Joe, 2027-01-01, about 16:35 UTC)
+
+Joe: "I've talked with claude-71 about a 'house style' that we should use to make it possible
+to check things with Axolotl. We don't have the checks all ready yet, but maybe it's possible to
+fix the house style right now before we start the build." The style is the subset of Clojure
+that Axolotl verifies (claude-71, `~/storage/c71/AXL-subset-draft.md`, with its amendments).
+It applies to every function in `futon2/generic/src` and `futon2/src/futon2/aif/wm` that a
+Lean statement is checked against. Reading and writing files, calling a seat and the clock
+stay at the edge (the shell and the frame) and hand plain values in.
+
+A packet for the closed set says "house style axolotl-exact-v1" and its reviewer checks these:
+
+1. **Numbers are exact.** Long, BigInt, BigInteger and Ratio only. No double, float or decimal
+   literal, no `Math/` call, no `##Inf` or `##NaN`, no `double`, `float` or `/` that is meant to
+   give a decimal. A logarithm or exponential is an enclosure from the engine
+   (`transcendental`, `logcert`), never `Math/log`. A number becomes a decimal only in text
+   made for display, after every check.
+2. **Plain arithmetic stays in Long range.** Use `+'`, `*'`, `inc'` or ratios where a value can
+   grow. Nothing relies on overflow or on wrapping.
+3. **Data is plain.** nil, booleans, strings, keywords, exact numbers; persistent vectors and
+   lists; ordinary maps and sets whose keys and elements are scalars. Not as arguments or
+   results of a checked function: sorted maps and sets, records and types, Java collections
+   and arrays, queues, `vector-of` vectors, symbols as data, functions as data, atoms and
+   other mutable things, lazy sequences (realise with `vec` or `mapv` before returning).
+   A map keyed by a vector (for instance by a policy) is outside: key by an index or a keyword
+   and keep the vector as a value.
+4. **Nothing depends on what the JVM happens to do.** No reliance on the iteration order of a
+   map or set (sort explicitly when order matters, by a stated key), on when a lazy value
+   fails, on the printed form of a value, or on the class of a computed integer (`int?`,
+   `class`, `instance?`, `type` on a result of arithmetic).
+5. **No primitive type hints** (`^long`, `^int`, `^double`, `^float`, primitive arrays).
+   `^BigInteger` and `^String` receivers are allowed and are stated in the domain.
+6. **The domain is written down.** A checked function states what it accepts in `:pre`, in
+   source order. Outside its domain it refuses by name (a value with `:status` and `:reason`);
+   it does not throw for an input the Lean gives an answer or a refusal for.
+7. **Only forms that the checker, the interpreter and the proof back end all support.** If a
+   packet needs a form and the seat is unsure, it asks claude-71 before using it.
+
+What the style does not do: it does not say the code is right. That is the Lean statement and
+the certificate. It says the code is written in the part of Clojure where Axolotl's verdict
+means something.
+
+**Where the closed set is outside the style today** (futon2 main at this commit; a rough
+search of mine for decimals, `Math/`, `##Inf`, sorted maps and primitive hints, not yet the
+checker's own list): about 38 lines in 18 files under `aif/wm`, none in `generic/src`. The
+known ones: decimals and `Math/log` in `apparatus_certificates.clj`; the exported G in
+`cascade_decision.clj`; sorted or ordered maps in `construction_inputs.clj` and
+`plan_prediction.clj`; vector policies as map keys in `plan_habit_descent.clj`. New code may
+not add to these. Each existing one is rewritten in the style by the packet that next touches
+its function, or by its own small packet; a double-valued certificate does not check the run
+against the Lean and is rewritten on exact values or removed (ruling of 14:53). A script that
+lists every such line, so the count is the same for everyone, is being written
+(`scripts/wm_house_style.clj`); until Axolotl's own classifier lands it is the mechanical check.
+
 ## 4f. To do, from the paper walk-through (Joe, 2026-12-31, about 14:56 UTC)
 
 Joe went through the paper outline part by part (`p4ng/plop-2026-budget.md`, "Revised
