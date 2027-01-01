@@ -1717,3 +1717,71 @@
     (is (= :act (:kind decision)))
     (is (= local/fitting action (:action decision)))
     (is (= [] (:plan-ties decision) (:hole-ties decision)))))
+
+
+(deftest answer-on-return
+  ;; SelectionFeasibilityClicks.Answer.answerOnce, againState and
+  ;; twoOnRecord. These are row-level checks, before layer 1 reads answers.
+  (let [words "The checker can now be run."
+        receipt "operator receipt"
+        saved (get-in (whole/click input misses) [:store "a"])
+        again (lifecycle/answer saved 3 words receipt true)
+        msg [:operator-answer 3 words receipt true ["initial"]]
+        failure (get-in saved [:trail 2])
+        retry (whole/drive misses 4 again local/view)
+        failed-again (get (whole/close-store {"a" again} "a" retry 4) "a")
+        second-answer (lifecycle/answer failed-again 6 words receipt true)
+        second-msg [:operator-answer 6 words receipt true ["initial"]]
+        twice (lifecycle/apply local/view (get-in (whole/click input misses) [:record :trace :last])
+                               local/fill (assoc-in (misses nil nil local/fill) [2 :artifact-revision] "second"))
+        two-failures (lifecycle/append-return twice reason true)
+        restored (lifecycle/answer two-failures 4 words receipt true)]
+    (is (= 1/10 (lifecycle/prior saved local/fill)))
+    (is (= 1/2 (lifecycle/prior again local/fill) (lifecycle/prior second-answer local/fill)))
+    (is (= (conj (:trail saved) msg) (:trail again)))
+    (is (= again (lifecycle/answer again 3 words receipt true)
+           (lifecycle/answer again 3 "Other" "New" false)))
+    (is (= [failure msg] (lifecycle/worker-history again (get-in again [:mission :rows 0]))))
+    (is (= local/fill (:action (whole/plan again local/view []))))
+    (is (= [local/fill] (mapv :action (:moves retry))))
+    (is (= 1/10 (lifecycle/prior failed-again local/fill)))
+    (is (= (conj (:trail failed-again) second-msg) (:trail second-answer)))
+    (is (= [failure msg (get-in failed-again [:trail 5]) second-msg]
+           (lifecycle/worker-history second-answer (get-in second-answer [:mission :rows 0]))))
+    (is (= 1/82 (lifecycle/prior two-failures local/fill)))
+    (is (= 1/2 (lifecycle/prior restored local/fill)))
+    (is (= (conj (:trail two-failures) [:operator-answer 4 words receipt true ["initial"]])
+           (:trail restored)))
+    (is (= local/fill (:action (whole/plan restored local/view []))))))
+
+(deftest answer-at-checkpoints
+  ;; Answer.Checkpoint.cutOff and missingPattern. The second row has
+  ;; requested a write. Its new key is offered but the supplied pattern
+  ;; fails its joint judgment, leaving the first row's failure on record.
+  (let [other (-> (get-in fresh [:mission :rows 0]) (assoc-in [:hole :id] "other"))
+        ticket [:none-fits (assoc (second local/none-answer) :row "other")]
+        start (-> typed (assoc :trail [ticket])
+                  (update-in [:mission :rows] conj other)
+                  (assoc-in [:mission :want-of "other"] #{false}))
+        weak (-> (pattern-for false) (assoc :row-id "other")
+                 (assoc-in [:joint :tension] false))
+        reply (fn [_ _ action]
+                (case (first action)
+                  :attempt-fill (misses nil nil action)
+                  :write-pattern [:supply [weak]]
+                  :fit-row [:fit [[weak q lifecycle/fit-yes]]]))
+        trace (whole/drive reply 4 start local/view)
+        record {:id "a" :trace trace}
+        cut (get (whole/store-at {"a" start} record 1) "a")
+        ended (get (whole/store-at {"a" start} record 4) "a")]
+    (is (= [local/fill [:write-pattern "other"] [:fit-row "other"]] (mapv :action (:moves trace))))
+    (is (= [:missing-pattern "other" (:pattern weak)] (:ending trace)))
+    (is (= [:none-fits :fill] (mapv first (:trail cut))))
+    (is (= [:none-fits :fill :written :fitted] (mapv first (:trail ended))))
+    (doseq [[s i] [[cut 1] [ended 3]]]
+      (let [resumed (lifecycle/answer s i "Ready" "receipt" true)]
+        (is (= 1/10 (lifecycle/prior s local/fill)))
+        (is (= 1/2 (lifecycle/prior resumed local/fill)))
+        (is (= (conj (:trail s) [:operator-answer i "Ready" "receipt" true ["initial"]])
+               (:trail resumed)))
+        (is (= (get-in s [:mission :rows 1]) (get-in resumed [:mission :rows 1])))))))
