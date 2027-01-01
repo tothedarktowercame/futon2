@@ -871,24 +871,60 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 - **The seats' side is built** (P-A9-39, claude-79's section): the readers give these answers, and the click goes on.
 - **Not built from this commit:** the split after "not done" (`workerReady`, `listedAsk`, not verified) and the length ending in the `NoDivision` run, which is saved here without a trail entry.
 
+### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `typing`:48 | `pattern_use/typing` 6 | `retyped-open-and-no-source` pattern_use_test:51, checks it without naming it |
+| `division`:52 | `pattern_use/division` 18 | `partial-pass-and-shared-revision` pattern_use_test:73<br>`ties-absent-patterns-and-unlinked-first` pattern_use_test:152, checks it without naming it |
+| `fill`:73 | `pattern_use/fill` 26 | `retyped-open-and-no-source` pattern_use_test:51, checks it without naming it |
+| `Work.key`:68 | `pattern_use/work-key` 83 | `report-key-and-final-fill` pattern_use_test:177, calls it |
+| `Use.accepted`:76 | `pattern_use/accepted?` 101 | `first-key-and-latest-matching-installation` pattern_use_test:128<br>`divided-and-refused` pattern_use_test:91, checks it without naming it |
+| `Use.matches`:81 | `pattern_use/matches?` 107 | `first-key-and-latest-matching-installation` pattern_use_test:128<br>`partial-pass-and-shared-revision` pattern_use_test:73, checks it without naming it |
+| `owner`:86 | `pattern_use/owner` 115 | `first-key-and-latest-matching-installation` pattern_use_test:128, checks it without naming it |
+| `step`:91 | `pattern_use/step` 31 | `first-key-and-latest-matching-installation` pattern_use_test:128<br>`report-key-and-final-fill` pattern_use_test:177, checks it without naming it |
+| `splitStep`:100 | `pattern_use/split-step` 41 | `partial-pass-and-shared-revision` pattern_use_test:73<br>`divided-and-refused` pattern_use_test:91, checks it without naming it |
+| `weave`:109 | `pattern_use/divisions` 55<br>`pattern_use/events` 68 | `inconsistent-supplied-histories` pattern_use_test:113<br>`ties-absent-patterns-and-unlinked-first` pattern_use_test:152, checks it without naming it |
+| `events`:116 | `pattern_use/events` 68 | `inconsistent-supplied-histories` pattern_use_test:113, checks it without naming it |
+| `scan`:218 | `pattern_use/read-ledger` 125 | `first-unlinked-attempt-stays-unlinked` pattern_use_test:167, checks it without naming it |
+| `read`:228 | `pattern_use/read-ledger` 125 | `fit-alone` pattern_use_test:38, calls it |
+| `Ledger.results`:233 | `pattern_use/results` 145 | `partial-pass-and-shared-revision` pattern_use_test:73, checks it without naming it |
+| `Ledger.status`:242 | `pattern_use/status` 157 | `divided-and-refused` pattern_use_test:91, checks it without naming it |
+| `uses`:255 | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, calls it |
+| `Report.listed`:259 | `pattern_use/listed` 178 | `ties-absent-patterns-and-unlinked-first` pattern_use_test:152, calls it |
+| `forPattern`:621 | `pattern_use/for-pattern` 190 | `retyped-open-and-no-source` pattern_use_test:51, calls it |
+| `exactlyOnce`:565 (theorem) | `pattern_use/uses` 165<br>`pattern_use/listed` 178 | `exactly-once-on-click` pattern_use_test:209, names it |
+| `fitAlone`:616 (theorem) | `pattern_use/events` 68 | `fit-alone` pattern_use_test:38, names it |
+| `retyped`:648 (theorem) | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, names it |
+| `openUse`:653 (theorem) | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, names it |
+| `divided`:658 (theorem) | `pattern_use/uses` 165 | `divided-and-refused` pattern_use_test:91, names it |
+| `partialPass`:695 (theorem) | `pattern_use/uses` 165 | `partial-pass-and-shared-revision` pattern_use_test:73, names it |
+| `sharedRevision`:706 (theorem) | `pattern_use/uses` 165 | `partial-pass-and-shared-revision` pattern_use_test:73, names it |
+| `rejected`:715 (theorem) | `pattern_use/uses` 165 | `divided-and-refused` pattern_use_test:91, names it |
+| `noRetroactiveSource`:729 (theorem) | `pattern_use/uses` 165 | `no-retroactive-source` pattern_use_test:103, names it |
+| `noSource`:736 (theorem) | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, names it |
+
+- **Nothing in a click reads this.** It is for the briefing, and no Lean declaration reads the report either. It learns nothing and changes no belief.
+- **Two saves that contradict themselves are read, not refused** (V-LEAN-126, section 3; test `inconsistent-supplied-histories`): the place of a split is the length its original states.
+
 ### Ruling 29 B: after a failed fill a click stops, at mathlib4 `c4f17d0648` (V-LEAN-72)
 
 Only what that commit itself changes. In these rows the Lean file is named, since the commit touches seven.
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `LifecycleHoleAttemptModel.passWeight`:20 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, checks it without naming it |
-| `LifecycleHoleAttemptModel.failedWeight`:21 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, checks it without naming it |
-| `LifecycleHoleAttemptModel.expensiveFactor`:22 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, checks it without naming it |
-| `LifecycleHoleAttemptModel.provisionalPreference`:24 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleAttemptModel.positive`:33 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleAttemptModel.verdictOrder`:37 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleAttemptModel.costOrder`:42 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleAttemptModel.crossTie`:48 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleChoice.pref`:25 | `lifecycle_provisional_settings/preference` 119 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, checks it without naming it |
-| `LifecycleHoleChoice.totalWeight`:27 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleChoice.prefSum`:38 (theorem) | `lifecycle_provisional_settings/preference` 119 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
-| `LifecycleHoleChoice.prefPos`:43 (theorem) | `lifecycle_provisional_settings/preference` 119 | `verdict-and-cost-orders` lifecycle_provisional_settings_test:74, names it |
+| `LifecycleHoleAttemptModel.passWeight`:20 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, checks it without naming it |
+| `LifecycleHoleAttemptModel.failedWeight`:21 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, checks it without naming it |
+| `LifecycleHoleAttemptModel.expensiveFactor`:22 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, checks it without naming it |
+| `LifecycleHoleAttemptModel.provisionalPreference`:24 | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleAttemptModel.positive`:33 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleAttemptModel.verdictOrder`:37 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleAttemptModel.costOrder`:42 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleAttemptModel.crossTie`:48 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleChoice.pref`:25 | `lifecycle_provisional_settings/preference` 119 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, checks it without naming it |
+| `LifecycleHoleChoice.totalWeight`:27 (theorem) | `lifecycle_provisional_settings/preference-weights` 110 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleChoice.prefSum`:38 (theorem) | `lifecycle_provisional_settings/preference` 119 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
+| `LifecycleHoleChoice.prefPos`:43 (theorem) | `lifecycle_provisional_settings/preference` 119 | `verdict-and-cost-orders` lifecycle_provisional_settings_lean_test:18, names it |
 | `LifecycleHoleChoice.atZero`:154 (theorem) | `lifecycle_hole_choice/risk` 62 | `direct-risk-at-zero` lifecycle_hole_choice_test:159, names it |
 | `LifecycleFirstStep.typeG`:97 | `lifecycle_first_step/decide` 137 | `scores-and-selection` lifecycle_first_step_test:21, checks it without naming it |
 | `LifecycleFirstStep.stopG`:98 | `lifecycle_first_step/decide` 137 | `scores-and-selection` lifecycle_first_step_test:21, checks it without naming it |
@@ -1042,22 +1078,22 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `factBase`:16 | `plan_preference/fact-base` 21 | `each-wanted-fact` plan_preference_test:55, calls it |
-| `factWeight`:21 | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_test:55, names it |
-| `weight_pos`:24 (theorem) | `plan_preference/fact-base` 21 | `plan-weight-refusals` plan_preference_test:100, checks it without naming it |
-| `weight_lt`:27 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_test:55, names it |
-| `complete_max`:31 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_test:55, names it |
-| `irrelevant`:37 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_test:55, names it |
-| `further`:41 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_test:55, names it |
-| `PlanPreference`:50 | `plan_preference/plan-preference` 39 | `wanted-fact-values` plan_preference_test:25<br>`each-wanted-fact` plan_preference_test:55, calls it |
-| `normalizePlan`:57 | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_test:25, checks it without naming it |
-| `canonicalPlan`:83 | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_test:25<br>`finish-visibility` plan_preference_test:41, calls it |
-| `canonicalPlan_sum`:87 (theorem) | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_test:25, checks it without naming it |
-| `WantedFact.total`:102 (theorem) | `plan_preference/plan-preference` 39 | `wanted-fact-values` plan_preference_test:25, names it |
-| `WantedFact.values`:116 (theorem) | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_test:25, names it |
-| `WantedFact.strictly_preferred`:122 (theorem) | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_test:25, names it |
-| `WantedFact.final_finish_invisible`:132 (theorem) | `plan_preference/canonical-plan` 49 | `finish-visibility` plan_preference_test:41, names it |
-| `WantedFact.distinct_finishes`:140 (theorem) | `plan_preference/canonical-plan` 49 | `finish-visibility` plan_preference_test:41, names it |
+| `factBase`:16 | `plan_preference/fact-base` 21 | `each-wanted-fact` plan_preference_lean_test:49, calls it |
+| `factWeight`:21 | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_lean_test:49, names it |
+| `weight_pos`:24 (theorem) | `plan_preference/fact-base` 21 | `each-wanted-fact` plan_preference_lean_test:49, checks it without naming it |
+| `weight_lt`:27 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_lean_test:49, names it |
+| `complete_max`:31 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_lean_test:49, names it |
+| `irrelevant`:37 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_lean_test:49, names it |
+| `further`:41 (theorem) | `plan_preference/fact-weight` 30 | `each-wanted-fact` plan_preference_lean_test:49, names it |
+| `PlanPreference`:50 | `plan_preference/plan-preference` 39 | `wanted-fact-values` plan_preference_lean_test:17<br>`each-wanted-fact` plan_preference_lean_test:49, calls it |
+| `normalizePlan`:57 | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_lean_test:17, checks it without naming it |
+| `canonicalPlan`:83 | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_lean_test:17<br>`finish-visibility` plan_preference_lean_test:33, calls it |
+| `canonicalPlan_sum`:87 (theorem) | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_lean_test:17, checks it without naming it |
+| `WantedFact.total`:102 (theorem) | `plan_preference/plan-preference` 39 | `wanted-fact-values` plan_preference_lean_test:17, names it |
+| `WantedFact.values`:116 (theorem) | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_lean_test:17, names it |
+| `WantedFact.strictly_preferred`:122 (theorem) | `plan_preference/canonical-plan` 49 | `wanted-fact-values` plan_preference_lean_test:17, names it |
+| `WantedFact.final_finish_invisible`:132 (theorem) | `plan_preference/canonical-plan` 49 | `finish-visibility` plan_preference_lean_test:33, names it |
+| `WantedFact.distinct_finishes`:140 (theorem) | `plan_preference/canonical-plan` 49 | `finish-visibility` plan_preference_lean_test:33, names it |
 
 - `planPreferenceWith` (the old rule) has no code: the plan reads only `canonicalPlan`.
 
@@ -1567,6 +1603,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `LifecycleClick.JudgedList`, the judge's half, at b000c54228 (V-LEAN-96, V-LEAN-101) | `condition-requests/conditions-judge-request` asks a second seat about the listed passages; `read-conditions-judgment` builds the `JudgedList` from the passages it kept, in file order, and only when it names nothing left out. Strikes, omissions and their reasons are outside the Lean (claude-67's ruling of 21:24 UTC 2026-12-31). `lifecycle-click/list-issue` decides whether the list is long enough. `seat-jobs/settle-conditions!` sends the lister's question, then the judge's. If something is left out, `condition-requests/conditions-again-request` returns the list to the lister with the judge's words, as often as the caller allows (no default); the later list is returned, not a merge. If it still fails there is no list, with the reason, seat and round. `click-entry/click!` calls it when given `:lister` | `condition-requests-test/the-kept-list-and-the-struck-passages-are-whole`: accepted by `list-issue` and used by `lifecycle-click/resume`; `an-omission-returns-the-strikes-and-no-list`, `the-click-decides-if-the-list-is-long-enough`, `judge-comes-from-the-job`; `seat-jobs-test/a-list-is-judged-in-one-round`: accepted by `list-issue`; `the-second-list-alone-is-judged-with-both-rounds-kept`, `the-return-limit-stops-at-the-last-omission`, `every-failed-question-stops-with-its-role-and-round` |
 | `WholeClick.ClickInputOn.conditions`, `startIssue`; the saved `EntryOn.conditions` of `LifecycleClick.resumeOn`, at b000c54228 (V-LEAN-96, V-LEAN-101) | The rule is `whole-click/start-issue` and `lifecycle-click/list-issue` (claude-78's C36). The frame: `click-entry/click!` takes an optional `:conditions`, asks it once for the chosen mission, takes the issue before the first save and hands it to the replay check; `saved-store/saved-error` accepts a list only as the first entry and only if usable by its own text hash; `click-ending/page` lists what is open or says why the list was not used. Given `:lister`, the click gets the list itself: it asks that seat and the click's judge once, only for the chosen mission, only when it is unsaved, names a benefit and could start without a list. If the judge still names an omission after the last return (`:returns`, 1, provisional), the mission starts on its single fact; if a seat gives no usable answer, the click ends before any move and saves nothing. The exchange is in `conditions.edn`. Outside the Lean: asking, returning and failing; the page's words, and leaving out list markers when it prints a condition | `click-entry-test/a-judged-list-starts-once-and-survives-delivery`, `the-saved-list-wins-over-a-different-list`, `unusable-lists-name-the-reason-and-start-with-one-fact`, `the-original-issue-is-checked-against-the-trace`, `a-click-asks-once-for-the-chosen-fresh-mission`, `an-unsettled-list-starts-with-one-fact-after-the-limit`, `a-failed-list-question-stops-before-the-first-move`, `a-silence-in-the-second-round-does-not-start-on-the-single-fact`; `saved-store-test/only-a-usable-list-in-first-place-can-be-saved` |
 | Outside the Lean (claude-67, item 30): a settled list that is lost because the click saved nothing | `click-entry/click!` writes `:list-not-saved` in `ending.edn`, also after an exception; `click-ending/page` and `click-briefing/page` say so, the briefing with the count | `click-entry-test/a-silent-fitter-after-a-settled-list-is-not-a-failed-list`, `a-lost-list-is-named-after-an-exception-and-only-when-lost` |
+| `SelectionSkim.question`, `Answer`, `LifecycleClick.SkimReply` (27417f110c, V-LEAN-138), `WholeClickSkim.Request` (f80f00d402, V-LEAN-145) | `skim-requests/skim-request` and `skim-judge-request` show one context to both seats; `skim-reply` joins their answers. Wrong hash, outside text, no receipt and a missing explanation pass through to `WholeClick.skimRefusal` and `skimChecked`. Outside the Lean: the quotation compared with its bytes, and a disagreement given as `cannotTell` (claude-67, item 35 (a)). Nothing calls it yet | `skim-requests-test/supported-answers`, `disagreement`, `failures-on-both-requests`, `a-changed-file-is-passed-on`, `the-question-is-the-saved-key's` |
 | `LifecycleClick.FitReply`, its five fields as given; read only by `lifecycle-click/read-fit-reply` (f081619236, V-LEAN-89) | `seat-requests/fit-judge-request` asks for the words, `read-fit-judgment` and `fits-answer` hand the reply on whole. Nonblank words are the frame's own rule | `seat-jobs-test/three-judgments-keep-their-words-and-stated-verdicts`, `seat-requests-test/fit-words-are-required-and-nonblank` |
 | `LifecycleClick.Example.denied`, `deniedThen` (f081619236, V-LEAN-89) | `click-entry/click!`; `click-ending/page` gives the words and says when verdict and answers disagree | `click-entry-test/a-fit-that-denies-its-own-grounds-is-never-typed`: for each question, saved as does-not, untyped, read back in a second JVM, named as answered in the next click; `page-keeps-the-words-and-reports-both-directions-of-disagreement` |
 | `LifecycleClick.invalidFitJudge` (25f9208733, V-LEAN-86) | `click-entry/click!` refuses an unnamed seat, or fitter and judge the same, before any reading or question | `click-entry-test/missing-arguments-and-same-seat-precede-all-io`, `a-denial-by-an-invalid-judge-counts-for-nothing-on-the-page` |
@@ -1600,6 +1637,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `WholeClick.Ending` (four), `WholeClick.bounded`, `WholeClick.closeStore` (70c5987089, V-LEAN-100), with `LifecycleClick.EntryOn.returned` at 82cecabe99 (V-LEAN-107) | `click-entry/click!`: `:delivered`, `:missing-pattern` with row and key, `:returned` with the causes of each open hole, `:length-reached`; every other ending is outside the Lean and says so or names the refusal. A return is saved by `whole-click/close-store` only after the run check holds, also when no move was made. Every return adds an entry, which says whether this click held an attempt's result | `click-entry-test/failed-fill-stops-with-moves-left`, `a-missing-full-pattern-ends-before-any-question` (absent, or with another THEN under the right name), `return-without-a-move-creates-the-first-file`, `a-click-without-a-move-says-so-and-is-saved-each-time`, `each-zero-move-return-is-published-with-the-refreshed-state`, `a-failed-run-check-never-saves-a-return`, `a-refused-return-write-keeps-the-checked-prefix` |
 | `WholeClick.Ending`, in words | `click-ending/page`, written as `ending.txt` beside `ending.edn`: the mission, each move's result from the trail entry it appended, the ending with each open hole's causes, ties in listed order and the location of judged or retained work; it scores and decides nothing. By claude-67's rulings of 21:24 and 21:25 UTC it says when a mission began without a list of conditions, and when a pattern was written and no work attempted | `click-entry-test/a-click-without-a-move-says-so`, `the-ending-page-tells-each-result-apart`, `a-return-page-names-each-open-hole-and-cause`, `a-fresh-mission-without-a-list-says-so-once`, `a-result-that-was-not-saved-is-not-called-saved`, `page-names-unmerged-work-and-its-closed-files`, `page-distinguishes-no-branch-from-unknown` |
 | `LifecycleClick.EntryOn`, `Cause`, `delivered`, `WholeClick.Ending` (82cecabe99, V-LEAN-107), counted over several clicks | `click-briefing/page`: one page for Joe from the click directories a caller names, each click counted by its own saved changes; outside the Lean, and it scores nothing. `click-run` calls it; it has no place for a verdict yet | `click-briefing-test/only-new-fills`: the overlapping fills A9 and A1 over two clicks; `counts-and-judgments`; `missing-write-is-not-a-save`; `decisions-still-standing`; `a-tie-between-missions-is-named` |
+| `BriefingAnswer.write`, `read`, `Review.replace`; `absent`, `unknown`, `replaced`, `unchanged` (20dd32b07b, V-LEAN-117) | `click-review/write!` keeps the operator's verdict and words as `review.edn` beside the click it is about, `read-review` reads it back, and `click-briefing/page` shows it or says there is none. Known clicks are the click directories whose decision chose a mission. **Nothing calls `write!`**: the command is Joe's to choose, and `closed-set-test/no-review-writers` refuses a caller in the closed set. The other places of `EnactmentHabit.Record` are not written (claude-67, item 32). No choice reads it, as the Lean says | `click-review-test/two-clicks`, `same-mission`, `unknown-click`, `absent-answer`, `unchanged` (the Lean's examples and theorems; layer 1's choice equal before and after), `mismatched-or-unreadable`; `click-briefing-test/verdicts-belong-to-clicks` |
 | `SelectionFeasibilityClicks.afterFailure` (82cecabe99, V-LEAN-107), read once more after a run | `click-run/run!`: up to N clicks one after another, each by `click-entry/click!`, and one page for exactly those; `click-run/field-choice` lets layer 1 choose again on the saves as they now are, without a draw, for the page only. Outside the Lean: the run, its list `run.edn`, the rule that it ends when a click leaves the saves unchanged, and the page. Run only by hand on a scratch directory (`scripts/wm_run_clicks.clj`) | `click-run-test/the-last-failure-changes-the-next-choice`, `two-clicks-use-their-own-list-and-the-previous-save`, `unchanging-saves-stop-even-a-different-ending`, `checkpoint-precedes-each-click-and-the-last-reading-writes-nothing`, `a-click-that-died-before-its-decision-is-still-on-the-page` |
 | `WholeClick.Example.failedRun` (mathlib4 c4f17d0648) | `click-entry/click!` | `click-entry-test/failed-fill-stops-with-moves-left`: fit, type, attempt, stop, belief 1/10. `a-click-without-a-move-says-so`: the next two clicks on the same store choose the mission again, make no move and leave its file's bytes unchanged |
 | `LifecycleTurn.HoleObservation`, the cost | `seat-requests/fill-verdict`, from measured tokens and two provisional limits | `click-entry-test/measured-level-boundaries`, `click-entry-test/unknown-cost-preserves-the-commit-without-a-verdict` |

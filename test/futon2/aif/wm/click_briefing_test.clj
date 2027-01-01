@@ -5,6 +5,7 @@
             [futon2.aif.wm.click-briefing :as brief]
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-entry :as entry]
+            [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
@@ -134,6 +135,59 @@
            stopped (run-click {:value :not-done :length 3})
            rejected (run-click {:verdict :does-not :length 1})]
        {:clicks [delivered returned stopped rejected (no-move)]}))))
+
+(defn- review-fixture [root id decision]
+  (let [dir (io/file (str root) id)]
+    (.mkdir dir)
+    (spit (io/file dir "decision.edn") (pr-str decision) :encoding "UTF-8")
+    dir))
+
+(defn- verdict-page [dirs]
+  (brief/page (brief/read-clicks dirs)))
+
+(deftest verdicts-belong-to-clicks
+  (#'disk/with-directory
+   (fn [root]
+     (let [decision (whole/decide fixture/input)
+           one (review-fixture root "one" decision)
+           two (review-fixture root "two" decision)
+           three (review-fixture root "three" decision)
+           none (review-fixture root "none" {:kind :no-mission})
+           old (review-fixture root "old" (dissoc decision :patterns))
+           dirs [one two three none old]
+           missing "You have not given a verdict. None is needed."
+           note "No choice reads your verdict yet."
+           without (verdict-page dirs)
+           first-answer {:verdict :accepted :words "Use this."}
+           second-answer {:verdict :rejected :words "The check is incomplete."}]
+       (is (= 3 (count (filter #{missing} (str/split-lines without)))))
+       (is (not (str/includes? without note)))
+       (is (= :written (:status (review/write! root "one" first-answer))))
+       (is (= :written (:status (review/write! root "two" second-answer))))
+       (let [page (verdict-page dirs)]
+         (is (= 1 (count (filter #{note} (str/split-lines page)))))
+         (is (str/includes? page "Your verdict: accepted.\nUse this."))
+         (is (str/includes? page "Your verdict: rejected.\nThe check is incomplete."))
+         (is (= 1 (count (filter #{missing} (str/split-lines page)))))
+         (is (= without (-> page
+                            (str/replace (str note "\n\n") "")
+                            (str/replace "Your verdict: accepted.\nUse this." missing)
+                            (str/replace "Your verdict: rejected.\nThe check is incomplete." missing)))))
+       (let [file (io/file two "review.edn")
+             valid (review/read-review two)]
+         (doseq [text [(pr-str (assoc valid :click "one"))
+                       (pr-str (assoc valid :candidate "b")) "{broken"]]
+           (spit file text :encoding "UTF-8")
+           (let [page (verdict-page [two])]
+             (is (str/includes? page "Your verdict could not be read."))
+             (is (not (str/includes? page "The check is incomplete.")))
+             (is (not (str/includes? page "Your verdict:")))
+             (is (not (str/includes? page note))))))
+       (let [page (verdict-page dirs)]
+         (is (str/includes? page "Your verdict could not be read."))
+         (is (not (str/includes? page "The check is incomplete.")))
+         (is (str/includes? page "Your verdict: accepted.\nUse this."))
+         (is (str/includes? page missing)))))))
 
 (deftest counts-and-judgments
   (let [{:keys [clicks] :as input} (run-fixtures)
