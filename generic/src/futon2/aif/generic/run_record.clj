@@ -21,27 +21,31 @@
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
 
+(defn- distribution-valid? [xs delta]
+  {:pre [(sequential? xs) (every? number? xs) (exact-rational? delta) (>= delta 0)]}
+  (and (every? #(>= % 0) xs)
+       (<= (abs (- (reduce +' 0 xs) 1)) delta)))
+
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QModel"} check-model
-  "Check QModel and QPreference exactly; validated rational rows have zero
-  distribution residual, while preference entries must also be positive."
-  [step]
-  {:pre [(map? step)] :post [(map? %) (boolean? (:valid %))]}
-  (let [rows (concat (:A step) (mapcat (fn [action] action) (:B step)) [(:D step)])
-        model-errors (cond-> []
-                       (not (every? (fn [row]
-                                      (and (= 1 (reduce + 0 row))
-                                           (every? (fn [x] (>= x 0)) row))) rows))
-                       (conj {:part :QModel/dist})
-                       (not (every? (fn [row] (every? (fn [x] (>= x 0)) row))
-                                    (:W step)))
-                       (conj {:part :QModel/W}))
-        preference-errors (cond-> []
-                            (not (every? (fn [row]
-                                           (and (= 1 (reduce + 0 row))
-                                                (every? pos? row))) (:C step)))
-                            (conj {:part :QPreference}))
-        errors (vec (concat model-errors preference-errors))]
-    {:valid (empty? errors) :errors errors :delta 0}))
+  "QDist bounds the row sum at delta. QModel also requires nonnegative W
+  and QPreference requires strictly positive C. The one-argument check
+  retains the exact (zero tolerance) test."
+  ([step]
+   {:pre [(map? step)]}
+   (check-model step 0))
+  ([step delta]
+   {:pre [(map? step) (exact-rational? delta) (>= delta 0)]
+    :post [(map? %) (boolean? (:valid %))]}
+   (let [rows (concat (:A step) (mapcat identity (:B step)) [(:D step)])
+         errors (cond-> []
+                  (not (every? #(distribution-valid? % delta) rows))
+                  (conj {:part :QModel/dist})
+                  (not (every? #(every? (fn [x] (>= x 0)) %) (:W step)))
+                  (conj {:part :QModel/W})
+                  (not (every? #(and (distribution-valid? % delta) (every? pos? %))
+                               (:C step)))
+                  (conj {:part :QPreference}))]
+     {:valid (empty? errors) :errors errors :delta delta})))
 
 (defn- backward-one [model policy filtered next-prior next-smoothed t]
   (let [action-index (get policy t)
@@ -599,10 +603,6 @@
          :errors errors :delta (:delta record)
          :residuals {:QCounts (:residuals counts) :QLearn (:residuals learn)}}))))
 
-(defn- distribution-valid? [xs delta]
-  (and (every? (fn [x] (>= x 0)) xs)
-       (<= (abs (- (reduce + 0 xs) 1)) delta)))
-
 (defn- same-model? [left right]
   (and (= (:A left) (:A right)) (= (:B left) (:B right))
        (= (:D left) (:D right)) (= (:W left) (:W right))
@@ -624,7 +624,7 @@
          (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
          :else
          (let [action-index (get-in left [:policy p t])
-               pushed (belief/predicted-state (get-in left [:B action-index]) b)
+               pushed (belief/q-predicted-state (get-in left [:B action-index]) b)
                state-errors
                (reduce (fn [errors state]
                          (cond-> errors
@@ -708,7 +708,7 @@
                           (assoc (get-in record [:logs t])
                                  :delta-l (:delta-l record) :n (:n record)))
               received (get-in record [:rcv t])
-              model-check (check-model step)
+              model-check (check-model step delta)
               common (concat (:errors model-check)
                              (:errors (rollout/check-rollout-valid
                                        {:states (vec (range (count (:D step))))
@@ -873,8 +873,7 @@
   (and (numeric-row? row) (every? #(>= % 0) row) (= 1 (reduce +' 0 row))))
 
 (defn- log-fields [step logs]
-  (let [certs (:certificates logs)
-        future? (and (integer? (:step step)) (sequential? (:policy step))
+  (let [future? (and (integer? (:step step)) (sequential? (:policy step))
                      (sequential? (first (:policy step)))
                      (< (:step step) (count (first (:policy step)))))
         log-row? #(and (numeric-row? %) (every? exact-rational? %))]
@@ -888,15 +887,7 @@
       (and (some? (:logPred logs))
            (not (and (vector? (:logPred logs))
                      (every? #(and (vector? %) (every? (fn [row] (or (nil? row) (log-row? row))) %))
-                             (:logPred logs))))) (conj :logPred)
-      ;; The adapter's certificate paths supply LogCert.l and v (RationalCheck.lean:116).
-      (not (or (nil? certs) (sequential? certs))) (conj :certificates)
-      (and (sequential? certs)
-           (some #(not (and (vector? (:path %)) (exact-rational? (get-in logs (:path %))))) certs))
-      (conj :certificates :path)
-      (and (sequential? certs)
-           (some #(not (and (exact-rational? (:value %)) (>= (:value %) 0))) certs))
-      (conj :certificates :value))))
+                             (:logPred logs))))) (conj :logPred))))
 
 (defn- step-fields [step received]
   (let [states (when (vector? (:D step)) (count (:D step)))
@@ -1014,4 +1005,6 @@
   Soft receipts must pass QBeliefSoft, including QSoftLik at δ/12.
   Diagnose malformed fields only after the checker throws."
   [record]
-  (checked-result #(check-run-valid* record) #(run-failure record %)))
+  (checked-result
+   #(belief/with-rollouts (first (:step record)) true (fn [] (check-run-valid* record)))
+   #(run-failure record %)))

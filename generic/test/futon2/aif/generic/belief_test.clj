@@ -153,3 +153,58 @@
     (is (thrown? AssertionError (belief/predicted-state [[1 0] bad] [1 0]))))
   (is (thrown? ClassCastException
                (belief/predicted-outcomes {:A [[1 0] ["bad" 0]] :observations [0 1]} [1 0]))))
+
+(deftest rational-rollout-retains-model-residuals
+  ;; qpredState and qpredOutcome, RationalCheckRollout.lean:80–89.
+  (let [m {:D [1 1/100] :B [[[1 1/100] [0 1]]]
+           :observations [:a :b] :A [[1 1/100] [0 1]]}
+        expected [1 3/100]]
+    (is (= [1 2/100] (belief/q-predicted-state (first (:B m)) (:D m))))
+    (is (= expected (belief/q-rollout-state m [0 0] 2)))
+    (is (= [1 4/100] (belief/q-predicted-outcomes m expected)))
+    (is (= expected (belief/with-rollouts m true #(belief/q-rollout-state m [0 0] 2))))
+    (is (thrown? AssertionError (belief/predicted-state (first (:B m)) (:D m))))))
+
+(def ^:private residual-model
+  {:D [1 0] :B [[[1 0] [0 101/100]]]})
+
+(deftest preparing-a-transition-does-not-validate-it
+  (let [matrix (first (:B residual-model))]
+    (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
+                          (belief/predicted-state matrix [1 0])))
+    (belief/with-rollouts residual-model true
+      (fn []
+        (is (= [0 101/100] (belief/q-predicted-state matrix [0 1])))
+        (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
+                              (belief/predicted-state matrix [1 0])))))))
+
+(deftest rational-prefix-cannot-satisfy-an-exact-rollout
+  ;; Both residuals fit QDist at 1/100 and cancel in the product. The
+  ;; exact push must reject the prior before testing matrix validation.
+  (let [m {:D [1 1/100] :B [[[100/101 0] [0 100/101]]]}
+        push belief/predicted-state
+        calls (atom 0)]
+    (is (thrown-with-msg? AssertionError #"distribution\? p"
+                          (belief/rollout-state m [0] 1)))
+    (with-redefs [belief/predicted-state (fn [matrix prior]
+                                          (swap! calls inc)
+                                          (push matrix prior))]
+      (belief/with-rollouts m true
+        (fn []
+          (is (= [100/101 1/101] (belief/q-rollout-state m [0] 1)))
+          (is (thrown-with-msg? AssertionError #"distribution\? p"
+                                (belief/rollout-state m [0] 1)))
+          (is (= 1 @calls)))))))
+
+(deftest exact-and-rational-rollouts-agree-in-both-orders
+  (doseq [prior [[1 0] [1N 0N] [1/3 2/3]]
+          matrix [[[1 0] [0 1]] [[1/2 1/2] [1 0]]]
+          order [[belief/rollout-state belief/q-rollout-state]
+                 [belief/q-rollout-state belief/rollout-state]]]
+    (let [m {:D prior :B [matrix]}
+          run (fn [roll] (roll m [0 0] 2))
+          separate (mapv #(belief/with-rollouts m true (fn [] (run %))) order)
+          together (belief/with-rollouts m true #(mapv run order))]
+      (is (= separate together))
+      (is (= (pr-str separate) (pr-str together)))
+      (is (= (first together) (second together))))))
