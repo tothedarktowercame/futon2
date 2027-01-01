@@ -120,24 +120,57 @@
                      [:missing-pattern-writer i]))
                  (:trail saved))))
 
+(defn- preamble? [entry]
+  {:pre [(vector? entry)]}
+  (contains? #{:skim :operator-answer} (first entry)))
+
+(defn preamble-size
+  "LifecycleClick.preamble. Count the leading skims and operator answers."
+  [trail]
+  {:pre [(vector? trail)]}
+  (let [i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (if (and (< i (count trail)) (preamble? (get trail i)))
+        (recur (inc' i))
+        i))))
+
+(defn begun?
+  "LifecycleClick.begun. An empty saved trail retains its original meaning."
+  [saved]
+  {:pre [(or (nil? saved) (and (map? saved) (vector? (:trail saved))))]}
+  (and (some? saved)
+       (let [trail (:trail saved)]
+         (or (empty? trail) (< (preamble-size trail) (count trail))))))
+
 (defn resume
-  "LifecycleClick.resumeOn. A save takes precedence over any new list.
-   Only a fresh start without a usable list needs the single fact."
-  ([input fact saved] (resume input fact saved nil))
+  "LifecycleClick.resumeOn. A usable list may start a mission after its
+   preamble. A begun save retains its original goals."
+  ([input fact saved]
+   {:pre [(map? input)]}
+   (resume input fact saved nil))
   ([input fact saved judged]
-   (if saved
-     (if-let [error (writing-error saved)]
-       {:refusal error}
-       {:saved (refresh input (clojure.core/update saved :splits #(or % [])))})
-     (let [issue (if (nil? judged) :no-list (list-issue judged (get-in input [:text :content-sha256])))
-           initial (cond
-                     (= :invalid-conditions issue) {:refusal issue}
-                     (nil? issue) (assoc (fresh-for input (goals judged)) :trail [[:conditions judged]])
-                     (nil? fact) {:refusal [:missing-fact (:id input)]}
-                     :else (fresh input fact))]
-       (if (:refusal initial)
-         initial
-         {:saved initial})))))
+   {:pre [(map? input)]}
+   (let [issue (cond
+                 (nil? judged) :no-list
+                 (begun? saved) :already-saved
+                 :else (list-issue judged (get-in input [:text :content-sha256])))
+         initial (cond
+                   (nil? issue) (assoc (fresh-for input (goals judged))
+                                       :trail (conj (get saved :trail []) [:conditions judged]))
+
+                   saved
+                   (let [error (writing-error saved)]
+                     (if error
+                       {:refusal error}
+                       (refresh input (assoc saved :splits (or (:splits saved) [])))))
+
+                   (= :invalid-conditions issue) {:refusal issue}
+                   (nil? fact) {:refusal [:missing-fact (:id input)]}
+                   :else (fresh input fact))]
+     (if (:refusal initial)
+       initial
+       {:saved initial}))))
 
 (defn finish
   "LifecycleClick.finish. Credit precisely the facts held now, including
@@ -264,8 +297,15 @@
     [said false]
     [:inadequate (= :adequate said)]))
 
+(defn independent-seats?
+  "LifecycleClick.independentSeats. The two named seats must differ."
+  [reader judge]
+  {:pre []}
+  (and (string? reader) (string? judge) (not= "" reader) (not= "" judge)
+       (not= reader judge)))
+
 (defn- independent-fit-judge? [{:keys [fitter judge]}]
-  (and (seq fitter) (seq judge) (not= fitter judge)))
+  (independent-seats? fitter judge))
 
 (defn positive? [data]
   (and (independent-fit-judge? data)
@@ -826,13 +866,20 @@
   (boolean (some (fn [[row causes]] (and (= row id) (some #{cause} causes))) reasons)))
 
 (defn answer-for?
-  "LifecycleClick.answerFor. A yes reaches the restored rows and any
-   row handed back by the operator on the referenced return."
-  [saved id [tag index _words _receipt can-now restored]]
-  (and (= :operator-answer tag) can-now
-       (or (some #{id} restored)
-           (let [[kind reasons] (get (:trail saved) index)]
-             (and (= :returned kind) (named-cause? reasons id :operator))))))
+  "LifecycleClick.answerFor. A raised skim reaches its own row. An
+   operator yes reaches restored rows and those returned to the operator."
+  [saved id entry]
+  {:pre [(map? saved) (vector? entry)]}
+  (case (first entry)
+    :skim (and (some? (get-in entry [1 :raised]))
+               (= id (get-in entry [1 :reply :row])))
+    :operator-answer
+    (and (true? (get entry 4))
+         (or (includes-key? (or (get entry 5) []) id 0)
+             (let [target (get (:trail saved) (get entry 1))]
+               (and (= :returned (first target))
+                    (named-cause? (second target) id :operator)))))
+    false))
 
 (defn- worker-entry? [saved id statement entry]
   {:pre [(map? saved) (string? id) (vector? entry)]}
@@ -846,7 +893,8 @@
 
 (defn worker-history
   "LifecycleClick.workerHistory. A typed row sees its failures and audited
-   fills since the last adequate typing, interleaved with operator answers."
+   fills since the last adequate typing, with operator answers and skims
+   that raised this row."
   [saved row]
   {:pre [(map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
@@ -979,8 +1027,11 @@
 
 (defn- may-answer? [words receipt can-now entry]
   {:pre [(vector? entry)]}
-  (and (= :operator-answer (first entry)) (false? (get entry 4))
-       (or can-now (not (and (= (get entry 2) words) (= (get entry 3) receipt))))))
+  (case (first entry)
+    :skim true
+    :operator-answer (and (false? (get entry 4))
+                          (or can-now (not (and (= (get entry 2) words) (= (get entry 3) receipt)))))
+    false))
 
 (defn- answerable-suffix? [trail index words receipt can-now]
   {:pre [(vector? trail) (integer? index) (<= 0 index) (< index (count trail))]}
@@ -995,7 +1046,7 @@
 (defn answer-target
   "LifecycleClick.answerTarget at c32ed1a744. A return supplies its own
    reasons. A length ending supplies current retry reasons at any index.
-   Other work remains a target through a suffix of negative answers."
+   Other work remains a target through negative answers and skims."
   [saved index]
   {:pre [(map? saved) (vector? (:trail saved)) (integer? index) (<= 0 index)]}
   (let [trail (:trail saved)
@@ -1003,7 +1054,7 @@
     (case (first entry)
       :returned (second entry)
       :length-reached (retry-reasons saved)
-      (:operator-answer nil) nil
+      (:operator-answer :skim nil) nil
       (when (answerable-suffix? trail index "" "" true)
         (retry-reasons saved)))))
 
