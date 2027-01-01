@@ -811,6 +811,8 @@
                                  [:split-form #(dissoc % :accepted)]
                                  [:split-form #(assoc % :extra 1)]
                                  [:split-mission #(assoc-in % [:original :mission :entry :id] "b")]
+                                 [:split-mission #(update-in % [:original :mission] dissoc :rows)]
+                                 [:split-mission #(update-in % [:original :mission :rows] (fn [rows] (conj rows (first rows))))]
                                  [:split-proposal #(update % :proposal dissoc :name)]
                                  [:split-accepted #(assoc % :accepted 1)]
                                  [:split-posteriors #(update % :posteriors pop)]

@@ -167,7 +167,8 @@
       (not (and (map? entry) (= #{:original :proposal :accepted :posteriors} (set (keys entry)))
                 (map? original) (= #{:mission :trail-count} (set (keys original))))) :split-form
       (not (and (integer? trail-count) (<= 0 trail-count (count trail)))) :split-trail-count
-      (not (and (map? mission) (= id (get-in mission [:entry :id])))) :split-mission
+      ;; The same checks as the saved mission itself.
+      (saved-error id {:mission mission :trail []}) :split-mission
       (not (split/proposal? proposal)) :split-proposal
       (not (boolean? accepted)) :split-accepted
       (not (and (vector? posteriors) (= (count posteriors) (count (:parts proposal)))
