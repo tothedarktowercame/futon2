@@ -5,6 +5,7 @@
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as example]
             [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-next-move :as next-move]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]))
 
@@ -241,7 +242,13 @@
     (is (not (split/can-ask? ex/view wrong-goals (get-in wrong-goals [:mission :rows 0]))))
     (is (= [["initial" []]] (move/reasons wrong-goals)))
     (is (= [] (move/reasons settled)))
-    (doseq [saved [typed settled empty-coverage different-text singleton ex/fresh]]
+    ;; The old-text refusal no longer blocks the current fit itself.
+    (let [row (get-in different-text [:mission :rows 0])]
+      (is (empty? (click/narrow ex/view different-text row)))
+      (is (= [#{true}] (mapv second (click/in-hand-parts ex/view different-text row))))
+      (is (click/may-split? ex/view different-text row))
+      (is (= [:no-judged-list] (move/why different-text row))))
+    (doseq [saved [typed settled empty-coverage singleton ex/fresh]]
       (let [r (get-in saved [:mission :rows 0])]
         (is (not (click/may-split? ex/view saved r)))
         (is (not (some #{:no-judged-list} (move/why saved r))))))))
@@ -272,3 +279,33 @@
     (is (= reasons (move/reasons both)))
     (is (= reasons (move/reasons (click/append-return both reasons false))))
     (is (= reasons (:reasons (checked ex/view both [] 4))))))
+
+
+(deftest narrow-and-covering-supply
+  (let [v example/view
+        saved example/on-list
+        row (get-in saved [:mission :rows 0])
+        narrow (get-in saved [:trail 1 1])
+        full (assoc ex/p :square {:if #{} :however #{true} :because #{} :then #{true false}}
+                         :cite {true {:start-byte 0 :end-byte 14}})
+        full-note (click/note full "Both facts")
+        both (update saved :trail conj [:fitted full-note :fits])
+        other (assoc full :pattern (:pattern ex/alt))
+        other-save (update saved :trail conj [:fitted (click/note other "Both facts") :fits])
+        without-list (assoc saved :trail (vec (rest (:trail saved))))
+        changed (assoc-in saved [:trail 0 1 :text-hash] "old")]
+    (is (= [[narrow #{true}]] (click/in-hand-parts v saved row)))
+    (is (= [ex/fitting :stop] (click/actions v saved)))
+    (is (= [] (move/catalogue v saved [])))
+    (is (= example/ask (:action (move/decide-move v saved [] 4))))
+    (is (= [ex/typing :stop] (click/actions v both)))
+    (is (= missing (move/decide-move v both [] 4)))
+    (is (= missing (move/decide-move v both [(click/rebuild narrow row)] 4)))
+    (is (= [[full :fits]] (move/catalogue v both [(click/rebuild narrow row) full])))
+    (is (= #{true false} (get-in (plan/mission-entries v both (click/actions v both))
+                                 [0 :square :then])))
+    (is (= [ex/typing-alt :stop] (click/actions ex/enlarged other-save)))
+    (is (move/lacking-list? without-list row))
+    (is (move/lacking-list? changed row))
+    (is (not (move/lacking-list? saved row)))
+    (is (not (move/lacking-list? (assoc-in without-list [:trail 0 1 :text-hash] "other") row)))))

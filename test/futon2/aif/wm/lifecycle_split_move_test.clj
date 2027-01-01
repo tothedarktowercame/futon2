@@ -57,7 +57,8 @@
 (deftest draft-path
   ;; noEarlyAsk, refusalOnList, noFit, wrote, requestAgain, batch,
   ;; pendingDraft, validAnswer and installed.
-  (is (= [] (offers view fixture/fresh) (offers view ex/listed-start) (offers view on-list)))
+  (is (= [] (offers view fixture/fresh) (offers view ex/listed-start)))
+  (is (= [ask] (offers view on-list)))
   (is (= [ask] (offers view refused-on-list)))
   (is (= :return-to-operator (click/channel ask) (click/channel review)))
   (is (= [fixture/fitting :stop] (click/actions view refused-on-list)))

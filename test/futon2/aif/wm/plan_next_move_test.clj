@@ -62,18 +62,18 @@
         (is (nil? (:hole result)))))))
 
 (deftest greatest-first-mass
-  ;; tied and winners. V-LEAN-85 answer 8, both fits on initial and a
-  ;; request on other. Only the aggregate of first moves picks the request.
+  ;; The alt THEN gives only 2. Initial owes 0, so that key must
+  ;; not contribute to any of the first-move masses.
   (let [saved (assoc fixture/saved :mission fit/two)
-        t (System/nanoTime)
         result (decision fixture/view saved 3)
-        best (apply max-key #(get-in % [:mass :lo]) (get-in result [:plan :plans]))]
-    (println "Three entries, length three, seconds" (/ (- (System/nanoTime) t) 1e9))
-    (is (close-to? [0.330326 0.235700 0.382994 0.050980] result)
+        best (apply max-key #(get-in % [:mass :lo]) (get-in result [:plan :plans]))
+        expected [:type-hole "initial" (:pattern fit/pattern)]]
+    (is (= [expected [:fit-row "other"] :stop] (:menu result)))
+    (is (close-to? [0.502120 0.420386 0.077494] result)
         (str "First-move masses " (masses result)))
     (is (= [:add-square 0] (first (:plan best))))
-    (is (= [:fit-row "other"] (:selected result)))
-    (is (= [[:fit-row "other"]] (get-in result [:plan :tied])))))
+    (is (= expected (:selected result)))
+    (is (= [expected] (get-in result [:plan :tied])))))
 
 (deftest hand-and-return
   ;; sameScore, returns, noAttempt. The attempt stays offered after the failure.
@@ -207,7 +207,8 @@
         (is (= action (:action result) (:selected decision)))
         (is (= [] (:plan-ties result) (:hole-ties result)))
         (is (= [action] (:tied trial)))
-        (is (= [ex/fitting :stop action] (:menu decision)))
+        (is (= (if (= :question kind) [action ex/fitting :stop] [ex/fitting :stop action])
+               (:menu decision)))
         (is (= {:value 1/2 :provisional? true} (:proposal-adequacy decision)))
         (is (= [:request kind] (mapv :kind entries)))
         (is (= ["initial" "initial"] (mapv :row entries)))
@@ -283,20 +284,20 @@
     (is (= [] (move/extra v writing)))
     (is (= ex/writing (:selected (move/choose v writing 4))))
     (is (= [example/offered-draft] (move/extra v example/drafted)))
-    (is (= [] (move/extra example/view example/on-list)
-           (move/extra example/view ex/fresh)
+    (is (= ["initial"] (move/extra example/view example/on-list)))
+    (is (= [] (move/extra example/view ex/fresh)
            (move/extra (assoc v :text-hash "other") example/drafted)))))
 
 (deftest extra-tie-order
   ;; ordered and handOver. Supply an exact winning set to exercise
-  ;; all three places. The ordinary request precedes the question.
+  ;; all three places. The question precedes its own request.
   (let [trial {:entries [{:kind :request :row "initial"} {:kind :question :row "initial"}]
                :selected #{[:hand-over] [:add-square 1] [:add-square 0]}}
         menu [ex/fitting :stop]]
     (with-redefs [split/choose-with-menu (constantly {:menu menu :plan trial})]
       (let [result (planned/decide-move example/view example/refused-on-list [] 4)]
-        (is (= [ex/fitting example/ask :hand-over] (:plan-ties result)))
-        (is (= ex/fitting (:action result)))
+        (is (= [example/ask ex/fitting :hand-over] (:plan-ties result)))
+        (is (= example/ask (:action result)))
         (is (= [] (:hole-ties result)))))
     (with-redefs [split/choose-with-menu (constantly {:menu menu :plan (assoc trial :selected [:hand-over])})]
       (let [result (move/choose example/view example/refused-on-list 4)]
@@ -310,7 +311,7 @@
     (with-redefs [split/choose-with-menu (fn [v s candidates h]
                                           (swap! calls conj candidates)
                                           (build v s candidates h))]
-      (doseq [s [ex/fresh ex/fitted ex/typed example/on-list example/denied]]
+      (doseq [s [ex/fresh ex/fitted ex/typed example/denied]]
         (let [v example/view
               {:keys [plan menu]} (plan/choose-with-menu v s 3)
               result (move/choose v s 3)]
@@ -337,3 +338,18 @@
       (let [other (click/apply v s [:write-pattern "other"] no)]
         (is (= (move/choose v s 3)
                (-> (move/choose v other 3) (assoc :saved s) (assoc-in [:plan :saved] s))))))))
+
+
+(deftest cross-row-order
+  ;; V-LEAN-121 crossRow. Supply tied winners without running a trial.
+  (let [a [:fit-row "a"]
+        b [:fit-row "b"]
+        question [:ask-split "a"]
+        other [:ask-split "c"]
+        review [:split-by "d" "draft"]
+        menu (move/before-fit [a b :stop] [question other review])
+        trial {:entries [{:kind :request :row "a"} {:kind :request :row "b"}
+                         {:kind :question :row "a"}]
+               :selected #{[:add-square 1] [:add-square 2]}}]
+    (is (= [question a b :stop other review] menu))
+    (is (= [question b] (:tied (#'move/winners trial menu))))))

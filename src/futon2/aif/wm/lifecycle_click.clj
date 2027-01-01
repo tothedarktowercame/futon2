@@ -402,13 +402,101 @@
   [view saved row]
   (mapv :pattern (fit-notes view saved row)))
 
-(defn offer
-  "LifecycleClick.offer. A usable positive hand takes precedence over a write."
+(defn- remaining [facts held]
+  (set/difference facts held))
+
+(defn owed
+  "LifecycleClick.owed. Compare this row with the facts credited now."
+  [saved row]
+  {:pre [(map? saved) (map? row)]}
+  (remaining (goal saved row) (finish saved)))
+
+(defn missing
+  "LifecycleClick.missing. What the row still owes that THEN does not give."
+  [saved id pattern]
+  (remaining (remaining (get-in saved [:mission :want-of id] #{}) (finish saved))
+             (get-in pattern [:square :then])))
+
+(defn part-facts
+  "LifecycleClick.partFacts and partGiven. Only a partial statement has
+   coverage here. Its share of the old goal can include held facts."
+  ([saved id pattern omitted]
+   (part-facts saved id pattern omitted (missing saved id pattern)))
+  ([saved id pattern omitted found]
+   (if (and (empty? omitted) (empty? found))
+     #{}
+     (remaining (set/intersection (get-in saved [:mission :want-of id] #{})
+                                  (get-in pattern [:square :then]))
+                omitted))))
+
+(defn- includes-key? [keys key i]
+  {:pre [(vector? keys) (integer? i) (<= 0 i) (<= i (count keys))]
+   :decreases (-' (count keys) i)}
+  (if (< i (count keys))
+    (if (= key (nth keys i)) true (recur keys key (inc' i)))
+    false))
+
+(defn- hand-parts [trail id hash keys wanted i parts]
+  {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
+   :decreases (-' (count trail) i)}
+  (if (< i (count trail))
+    (let [entry (nth trail i)
+          note (get entry 1)
+          eligible (and (= :fitted (first entry)) (= :fits (get entry 2))
+                        (= id (:row note)) (= hash (:text-hash note))
+                        (positive? note) (includes-key? keys (:pattern note) 0))
+          given (when eligible (remaining wanted (remaining wanted (:then note))))]
+      (recur trail id hash keys wanted (inc' i)
+             (if (and (seq given) (not= wanted given))
+               (conj parts [note given])
+               parts)))
+    parts))
+
+(defn in-hand-parts
+  "LifecycleClick.inHandParts. Keep the note and only the outstanding facts
+   it gives, in trail order. The fitting judgment is not a typing judgment."
   [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (let [keys (fits-in-hand view saved row)]
+    (if (seq keys)
+      (hand-parts (vec (:trail saved)) (get-in row [:hole :id]) (:text-hash view)
+                  keys (owed saved row) 0 [])
+      [])))
+
+(defn- covering-note [notes key wanted i]
+  {:pre [(vector? notes) (integer? i) (<= 0 i) (<= i (count notes))]
+   :decreases (-' (count notes) i)}
+  (when (< i (count notes))
+    (let [note (nth notes i)]
+      (if (and (= key (:pattern note)) (= (:then note) (into (:then note) wanted)))
+        note
+        (recur notes key wanted (inc' i))))))
+
+(defn full-note
+  "First eligible note of this key that covers the row's outstanding facts."
+  [view saved row key]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (covering-note (fit-notes view saved row) key (owed saved row) 0))
+
+(defn- typing-actions [notes wanted id i keys actions]
+  {:pre [(vector? notes) (integer? i) (<= 0 i) (<= i (count notes))]
+   :decreases (-' (count notes) i)}
+  (if (< i (count notes))
+    (let [key (:pattern (nth notes i))]
+      (if (or (includes-key? keys key 0) (nil? (covering-note notes key wanted 0)))
+        (recur notes wanted id (inc' i) keys actions)
+        (recur notes wanted id (inc' i) (conj keys key) (conj actions [:type-hole id key]))))
+    actions))
+
+(defn offer
+  "LifecycleClick.offer. Only a covering key suppresses the fit or write request."
+  [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
-        hand (fits-in-hand view saved row)]
+        notes (fit-notes view saved row)
+        typings (when (seq notes) (typing-actions notes (owed saved row) id 0 [] []))]
     (cond
-      (seq hand) (mapv #(vector :type-hole id %) hand)
+      (seq typings) typings
       (closed? saved id (:text-hash view) :write) []
       (needs-write? id (:text-hash view) (:trail saved)) [[:write-pattern id]]
       :else [[:fit-row id]])))
@@ -439,8 +527,18 @@
     (let [credit (fit/credit (:mission saved))]
       (menu saved #(settled? saved % credit) (partial offer view saved)))))
 
-(defn- find-row [saved id]
-  (first (filter #(= id (get-in % [:hole :id])) (get-in saved [:mission :rows]))))
+(defn- row-at [rows id i]
+  {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
+   :decreases (-' (count rows) i)}
+  (when (< i (count rows))
+    (let [row (nth rows i)]
+      (if (= id (get-in row [:hole :id]))
+        row
+        (recur rows id (inc' i))))))
+
+(defn find-row [saved id]
+  {:pre [(map? saved)]}
+  (row-at (vec (get-in saved [:mission :rows])) id 0))
 
 (defn prior
   "LifecycleClick.prior. Only a fill reads the scalar on its own row."
@@ -573,32 +671,48 @@
        (boolean (seq omitted))
        (empty? (set/intersection omitted covered))))
 
+(defn- narrow-entries [trail id hash held i parts]
+  {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
+   :decreases (-' (count trail) i)}
+  (if (< i (count trail))
+    (let [entry (nth trail i)
+          crumb (get entry 1)
+          observation (:observation crumb)
+          evidence (:evidence observation)
+          pattern (:pattern observation)
+          revision (:artifact-revision evidence)
+          covered (get entry 5)
+          given (when (and (= :typing (first entry)) (= id (get-in crumb [:before :id]))
+                           pattern (= hash revision)
+                           (leaves-out? crumb (into (get entry 2) (get entry 4)) covered))
+                  (remaining covered held))]
+      (recur trail id hash held (inc' i)
+             (if (seq given)
+               (conj parts [(:proposal observation)
+                            {:row id :name (first pattern) :hash (second pattern) :text-hash revision}
+                            (:judge evidence) given])
+               parts)))
+    parts))
+
 (defn narrow
-  "LifecycleClick.narrow. Read the recent partial statements in trail order.
-   Each gives its statement, citation, judge and recorded coverage."
+  "LifecycleClick.narrow. Re-read refusals since the last adequate typing.
+   Only facts still outstanding can form a candidate part."
   [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])]
-    (into []
-          (keep (fn [[tag crumb omitted _said found covered]]
-                  (when (and (= :typing tag) (= id (get-in crumb [:before :id])))
-                    (let [{:keys [proposal pattern evidence]} (:observation crumb)
-                          revision (:artifact-revision evidence)]
-                      (when (and pattern (= revision (:text-hash view))
-                                 (seq covered) (leaves-out? crumb (set/union omitted found) covered))
-                        [proposal {:row id :name (first pattern) :hash (second pattern)
-                                   :text-hash revision}
-                         (:judge evidence) covered])))))
-          (since-adequate saved id))))
+    (narrow-entries (vec (since-adequate saved id)) id (:text-hash view) (finish saved) 0 [])))
 
 (defn may-split?
-  "LifecycleClick.maySplit. An open, untyped row on this text must have
-   a recent narrow statement. This predicate adds no action to the menu."
+  "LifecycleClick.maySplit. An open untyped row on this text needs a
+   partial statement from a refusal or a fit in hand."
   [view saved row]
-  (and (boolean (some #{row} (get-in saved [:mission :rows])))
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (and (includes-key? (vec (get-in saved [:mission :rows])) row 0)
        (= (get-in row [:hole :place :reading :content-sha256]) (:text-hash view))
        (= :untyped (get-in row [:hole :typing :kind]))
        (not (settled? saved row))
-       (boolean (seq (narrow view saved row)))))
+       (or (not (empty? (narrow view saved row)))
+           (not (empty? (in-hand-parts view saved row))))))
 
 (defn- named-cause? [reasons id cause]
   (boolean (some (fn [[row causes]] (and (= row id) (some #{cause} causes))) reasons)))
@@ -1069,24 +1183,6 @@
                     (= data (note (assoc p :judge (:judge data)) q (:judgment data)))))
              (:trail saved))
        (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
-
-(defn missing
-  "LifecycleClick.missing. What the row still owes that THEN does not give."
-  [saved id pattern]
-  (set/difference (get-in saved [:mission :want-of id] #{})
-                  (finish saved) (get-in pattern [:square :then])))
-
-(defn part-facts
-  "LifecycleClick.partFacts and partGiven. Only a partial statement has
-   coverage here. Its share of the old goal can include held facts."
-  ([saved id pattern omitted]
-   (part-facts saved id pattern omitted (missing saved id pattern)))
-  ([saved id pattern omitted found]
-   (if (and (empty? omitted) (empty? found))
-     #{}
-     (set/difference (set/intersection (get-in saved [:mission :want-of id] #{})
-                                       (get-in pattern [:square :then]))
-                     omitted))))
 
 (defn- type-hole [view saved [_ id key :as action] [_ p q receipt said omitted words :as v]]
   (cond

@@ -58,15 +58,51 @@
   [bits]
   (/ 1 (reduce *' 1 (repeat (count bits) 2))))
 
+(defn credit
+  "SituatedMissionTrial.credit. An incomplete named typing earns no facts."
+  [saved entry]
+  {:pre [(map? saved) (map? entry)]}
+  (if (empty? (click/missing saved (:row-id entry) entry))
+    (get-in entry [:square :then])
+    #{}))
+
+(defn- distinct-entry? [seen id facts i]
+  {:pre [(vector? seen) (integer? i) (<= 0 i) (<= i (count seen))]
+   :decreases (-' (count seen) i)}
+  (if (< i (count seen))
+    (let [prior (nth seen i)]
+      (if (or (= id (first prior)) (= facts (get prior 1)))
+        false
+        (recur seen id facts (inc' i))))
+    true))
+
+(defn- allowed-entries? [saved catalogue eligibility indices i seen]
+  {:pre [(vector? catalogue) (integer? i) (<= 0 i) (<= i (count catalogue))]
+   :decreases (-' (count catalogue) i)}
+  (if (< i (count catalogue))
+    (if (contains? indices i)
+      (let [entry (get catalogue i)
+            id (:row-id entry)
+            facts (if (and saved (or (nil? (:kind entry)) (= :fit (:kind entry))))
+                    (credit saved entry)
+                    (get-in entry [:square :then]))]
+        (if (and (or (= :request (:kind entry)) (empty? (:failed (get eligibility i))))
+                 (distinct-entry? seen id facts 0))
+          (recur saved catalogue eligibility indices (inc' i) (conj seen [id facts]))
+          false))
+      (recur saved catalogue eligibility indices (inc' i) seen))
+    true))
+
 (defn good?
-  "SituatedFitRow.allowed and LifecycleFirstFit.good. Entries must have distinct rows and
-   distinct THEN sets. Shared facts are allowed."
-  [catalogue eligibility squares joinings]
-  (let [entries (map catalogue squares)]
-    (and (empty? joinings)
-         (every? #(or (= :request (:kind (catalogue %))) (empty? (:failed (eligibility %)))) squares)
-         (= (count squares) (count (set (map :row-id entries)))
-            (count (set (map #(get-in % [:square :then]) entries)))))))
+  "SituatedMissionTrial.allowed. Distinct owners and credited fact sets.
+   Standalone examples without a save use their declared THEN sets."
+  ([catalogue eligibility squares joinings]
+   {:pre [(vector? catalogue)]}
+   (good? nil catalogue eligibility squares joinings))
+  ([saved catalogue eligibility squares joinings]
+   {:pre [(vector? catalogue)]}
+   (and (empty? joinings)
+        (allowed-entries? saved catalogue eligibility squares 0 []))))
 
 (defn- stay
   "SituatedTypingChoice.stay. The finish is the point at the start."
@@ -198,19 +234,30 @@
   [view saved]
   (requests-for (click/actions view saved)))
 
+(defn- typing-order [action]
+  (if (vector? action) (get action 1) ""))
+
+(defn- entries-in-hand [view saved actions i entries]
+  {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
+   :decreases (-' (count actions) i)}
+  (if (< i (count actions))
+    (let [action (nth actions i)]
+      (if (and (vector? action) (= :type-hole (first action)))
+        (let [id (get action 1)
+              key (get action 2)
+              row (click/find-row saved id)
+              note (click/full-note view saved row key)]
+          (recur view saved actions (inc' i)
+                 (conj entries (assoc (click/rebuild note row)
+                                     :statement (:statement note) :verdict :fits))))
+        (recur view saved actions (inc' i) entries)))
+    entries))
+
 (defn- in-hand
-  "SituatedFitRow.InHand. Use the first eligible saved note per offered
-   row and key. Sort rows by id to give a stable indexing."
+  "SituatedFitRow.InHand. Use the first eligible covering note of each
+   offered key, keeping the catalogue indexed by row id."
   [view saved actions]
-  (let [rows (group-by #(get-in % [:hole :id]) (get-in saved [:mission :rows]))
-        typings (filter #(and (vector? %) (= :type-hole (first %))) actions)]
-    (vec
-     (for [[id offered] (sort-by key (group-by second typings))
-           :let [row (first (rows id))
-                 notes (click/fit-notes view saved row)]
-           [_ _ key] offered
-           :let [note (first (filter #(= key (:pattern %)) notes))]]
-       (assoc (click/rebuild note row) :statement (:statement note) :verdict :fits)))))
+  (entries-in-hand view saved (vec (sort-by typing-order actions)) 0 []))
 
 (defn mission-entries
   "SituatedFitRow.Entry. Fit indices precede the requests, whose only
@@ -507,7 +554,7 @@
              :menu menu
              :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
                                   :trail (click/judgments (:trail saved)) :wanted (wanted saved)
-                                  :facts facts :allowed allowed}
+                                  :facts facts :allowed (or allowed (partial good? saved))}
                                  :kept horizon (constantly {:prediction prediction}) small true)}))))))
 
 (defn- mission-trial
