@@ -4,6 +4,7 @@
    drawn from the click's files. The page is outside Lean. It asks LifecycleClick
    which rows are settled and scores or decides nothing."
   (:require [clojure.edn :as edn]
+            [clojure.set :as set]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
@@ -109,7 +110,25 @@
     (str "The hole " (pr-str (row-id row)) ", filled earlier, now counts as done.")))
 
 (defn- facts-text [mission-id facts]
-  (str/join "; " (map #(seats/wanted-fact-text mission-id %) (sort-by pr-str facts))))
+  (str/join "; " (mapv seats/wanted-fact-text (repeat (count facts) mission-id)
+                       (sort-by pr-str facts))))
+
+(defn- comparison-text [after note verdict comparison]
+  ;; The saved comparison describes the fit. Only the sentence about a
+  ;; future judgment depends on what the hole still owes after this move.
+  (cond
+    (nil? comparison) "\nNot compared."
+    (not= :fits verdict) nil
+    (empty? comparison) "\nNothing the hole still owes is left out."
+    :else
+    (let [mission-id (get-in after [:mission :entry :id])
+          row (lifecycle/find-row after (:row note))
+          missing (when row (set/difference (lifecycle/owed after row) (:then note)))]
+      (str "\nIt leaves out: " (facts-text mission-id comparison)
+           ". The click found this by comparing what the hole still owes with what the pattern gives. "
+           "The judge was not asked."
+           (when (and row (seq (set/intersection comparison missing)))
+             " Its statement is not put to a judge while something is left out.")))))
 
 (defn- typing-text [mission-id breadcrumb omitted said found covered]
   (if (= :adequate (get-in breadcrumb [:observation :verdict]))
@@ -235,7 +254,8 @@
                    :does-not " was judged not to fit."
                    :could-not-say " — the judge could not say whether it fits."
                    (str " received " (pr-str verdict) "."))
-                 (judgment-text true (:judgment value)))
+                 (judgment-text true (:judgment value))
+                 (comparison-text after value verdict (get entry 3)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
     :typing (str (typing-text (get-in before [:mission :entry :id]) value verdict answer posterior assumptions)
                  (judge-reason words))

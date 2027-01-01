@@ -306,6 +306,9 @@
         former (brief/page {:clicks [supplied]})]
     (is (str/includes? page "word40” [cut. Full statement in moves/1/record.edn]"))
     (is (not (str/includes? page "word41")))
+    (is (str/includes? page "Nothing the hole still owes is left out."))
+    (is (not (str/includes? page "It leaves out:")))
+    (is (str/includes? former "It leaves out: the whole of this mission, as its file states it."))
     (is (str/includes? page "The judge named as left out:"))
     (is (not (str/includes? page "Left out by comparison")))
     (is (str/includes? former "Left out by comparison, because the pattern does not give it:"))

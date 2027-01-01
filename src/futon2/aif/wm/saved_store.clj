@@ -11,10 +11,12 @@
    filename checks with the .edn suffix.
    A fill must carry its ordered assumptions. A typing must carry the
    judge's omissions and stated verdict, the omissions found by comparison
-   and the covered facts, with the judge's words. A fitted entry needs a readable FitReply.
+   and the covered facts, with the judge's words. A fitted entry needs a
+   readable FitReply and the comparison made when the fit was recorded.
    LifecycleClick.refused handles a difference between the entry verdict
    and the judgment."
   (:require [clojure.edn :as edn]
+            [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-split :as split])
@@ -96,6 +98,18 @@
          (vector? (:patterns data)) (pos? (count (:patterns data)))
          (every? writer-pair? (:patterns data)))))
 
+(defn- fit-comparison?
+  "LifecycleClick.EntryOn.fitted at 8bb263321b. The comparison belongs
+   to the goal at the time of the fit. Only the note's THEN is fixed."
+  [entry]
+  {:pre []}
+  (let [comparison (get entry 3)
+        given (get-in entry [1 :then])]
+    (and (vector? entry) (= 4 (count entry))
+         (or (nil? comparison)
+             (and (set? comparison) (set? given)
+                  (empty? (set/intersection comparison given)))))))
+
 (defn- trail-error [index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -106,7 +120,9 @@
                 (not (lifecycle/observation? (nth entry 2))) :fill-observation))
       :not-done (when-not (not-done? entry) :not-done)
       :operator-answer (when-not (operator-answer? index entry) :operator-answer)
-      :fitted (when-not (lifecycle/read-fit-reply (get-in entry [1 :judgment])) :fit-judgment)
+      :fitted (cond
+                (not (fit-comparison? entry)) :fit-comparison
+                (not (lifecycle/read-fit-reply (get-in entry [1 :judgment]))) :fit-judgment)
       :typing (cond
                 (not (and (vector? entry) (<= 6 (count entry))
                           (set? (nth entry 2)) (#{:adequate :inadequate} (nth entry 3))
@@ -145,7 +161,7 @@
                              trail)
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
-          [:fill-assumptions :fill-observation :not-done :fit-judgment
+          [:fill-assumptions :fill-observation :not-done :fit-comparison :fit-judgment
            :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
