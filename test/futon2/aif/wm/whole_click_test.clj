@@ -1307,7 +1307,7 @@
 (deftest rejected-attempts-hold-no-result
   ;; A rejection leaves the attempt on offer. Close real steps with a
   ;; constructed return to test the store independently of plan termination.
-  (let [s (:saved (split/split parts/initial parts/plan))
+  (let [s (:saved (split/split-row parts/initial parts/plan))
         decision (whole/plan s parts/view [])
         pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") [] nil]]
     (doseq [[answer cause] [[:nothing :wrong-action]
@@ -1324,7 +1324,7 @@
 (deftest earlier-result-survives-later-moves
   ;; As above, the last rejection would allow another attempt. The first
   ;; pass must still count when closing this prefix with a return.
-  (let [s (:saved (split/split parts/initial parts/plan))
+  (let [s (:saved (split/split-row parts/initial parts/plan))
         pass [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "fill") [] nil]
         trace (whole/drive (fn [_ _ action] (if (= "A" (second action)) pass :nothing))
                            2 s parts/view)
@@ -1337,7 +1337,7 @@
   (let [operator (-> (get-in fresh [:mission :rows 0])
                      (assoc-in [:hole :id] "other")
                      (assoc-in [:hole :resolver] {:kind :operator}))
-        s (-> (:saved (split/split parts/initial parts/plan))
+        s (-> (:saved (split/split-row parts/initial parts/plan))
               (update-in [:mission :rows] conj operator)
               (assoc-in [:mission :want-of "other"] #{:other}))
         reply (fn [_ _ [_ id]]
@@ -1788,7 +1788,7 @@
 
 (deftest reused-drive
   ;; reusedStep, reusedDrive, reusedReplay and driveSplits.
-  (let [s (:saved (split/split parts/initial parts/plan))
+  (let [s (:saved (split/split-row parts/initial parts/plan))
         action [:attempt-fill "A"]
         reply [:fill "Show true" (:feasibility parts/a) [] nil]
         expected (update s :trail conj [:rejected action :reused-revision reply])
@@ -1805,8 +1805,8 @@
 
 (deftest split-history-replay
   ;; An accepted split and a refused one, each retaining the prior save.
-  (let [accepted (split/split parts/initial parts/plan)
-        rejected (split/split accepted (assoc parts/plan :review nil))
+  (let [accepted (split/split-row parts/initial parts/plan)
+        rejected (split/split-row accepted (assoc parts/plan :review nil))
         saved (round-trip (:saved rejected))
         i (assoc input :saved {"a" saved})
         answer (fn [_ _ [_ id]]

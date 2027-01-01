@@ -169,8 +169,12 @@
 (defn before "LifecycleSplit.before." [p]
   (reduce *' 1 (map :share (:parts p))))
 
+(defn- part-share [part]
+  {:pre [(map? part)]}
+  (:share part))
+
 (defn- posteriors [{:keys [review parts]}]
-  (mapv (if review posterior :share) parts))
+  (if review (mapv posterior parts) (mapv part-share parts)))
 
 (defn after "LifecycleSplit.after. Without a review, use the original shares." [p]
   (reduce *' 1 (posteriors p)))
@@ -704,11 +708,11 @@
                    #(into [] (mapcat (fn [row] (if (= id (row-id row)) children [(route p row)]))) %))
         (update-in [:mission :want-of] into (map (juxt :id :goal) parts)))))
 
-(defn split
+(defn split-row
   "LifecycleSplit.split and rejected. A malformed Proposal leaves the ledger
    intact. Every well-formed proposal adds one Entry, even on refusal.
    On acceptance restore completed parents newest first, including this split."
-  ([ledger p] (split ledger p (spare-names)))
+  ([ledger p] (split-row ledger p (spare-names)))
   ([{:keys [saved] :as ledger} p n]
    {:pre [(map? ledger) (integer? n) (<= 0 n)]}
   (if-let [error (or (click/writing-error saved) (when-not (proposal? p) :invalid-proposal))]
@@ -755,7 +759,7 @@
 (defn check
   "Replay a split against the complete resulting ledger."
   [ledger proposal result]
-  (and (proposal? proposal) (= (split ledger proposal) result)))
+  (and (proposal? proposal) (= (split-row ledger proposal) result)))
 
 
 (defn listed-split? [view {:keys [parent text fit]}]
@@ -931,7 +935,7 @@
       (not (listed-split? view proposal)) (refuse saved :outside-library)
       :else
       (let [ledger {:saved saved}
-            result (:saved (split ledger proposal))]
+            result (:saved (split-row ledger proposal))]
         (if (:accepted (peek (:splits result)))
           result
           (let [checks (eligibility ledger proposal)]

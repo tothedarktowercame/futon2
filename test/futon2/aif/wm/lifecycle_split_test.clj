@@ -151,7 +151,7 @@
                         :name "Both" :blueprints ["first" "second"] :failures "A comment.")
         proposal (assoc-in proposal [:fit 0 :cite true] {:start-byte 15 :end-byte 21})
         ledger {:saved saved}
-        installed (split/split ledger proposal)
+        installed (split/split-row ledger proposal)
         entry (get-in installed [:saved :splits 0])
         first-fill (split/work view installed (pass a))
         done (:saved (split/work view first-fill (pass b)))]
@@ -283,8 +283,8 @@
 
 (deftest proposal-metadata
   (let [p (assoc plan :name "Draft" :blueprints ["One" "Two"] :failures "A concern.")
-        original (split/split initial plan)
-        changed (split/split initial p)]
+        original (split/split-row initial plan)
+        changed (split/split-row initial p)]
     (is (= (split/eligibility initial plan) (split/eligibility initial p)))
     (is (= (get-in original [:saved :splits 0 :posteriors])
            (get-in changed [:saved :splits 0 :posteriors])))
@@ -318,7 +318,7 @@
 
 (deftest accepted-plan
   ;; acceptedPlan, controls, listed, unchanged and keepsGoals.
-  (let [result (split/split initial plan)
+  (let [result (split/split-row initial plan)
         saved (:saved result)]
     (is (= #{} (:failed (split/eligibility initial plan))))
     (is (= [:passing-witness :passing-witness] (mapv #(get-in % [:feasibility :value]) (:parts plan))))
@@ -343,7 +343,7 @@
   ;; citedSplit and Verify.judgesMayDiffer. The fit is independent of
   ;; the assembly's review, which must name that exact pattern.
   (let [p (assoc-in plan [:fit 0 :judge] "fit judge")
-        result (split/split initial p)]
+        result (split/split-row initial p)]
     (is (= ["split" "split-v1"] (get-in p [:review :pattern]) (get-in p [:fit 0 :pattern])))
     (is (= #{} (:fitted (split/eligibility initial p))))
     (is (split/accepts? initial p))
@@ -364,7 +364,7 @@
                       [(assoc-in plan [:fit 0 :square :then] #{true false :extra}) :then-covered]
                       [(assoc-in plan [:fit 0 :square :then] #{true}) :outstanding-covered]
                       [(assoc-in plan [:fit 1] :does-not) :fits]]]
-    (let [result (split/split initial p)]
+    (let [result (split/split-row initial p)]
       (is (= #{reason} (:fitted (split/eligibility initial p))))
       (is (= (dissoc (:saved initial) :splits) (dissoc (:saved result) :splits)))
       (is (= [false] (mapv :accepted (get-in result [:saved :splits]))))))
@@ -387,7 +387,7 @@
 
 (deftest rows-and-scores
   ;; rows, scores, secondScores, deliveredBoth, filled_iff and heldFacts.
-  (let [ledger (split/split initial plan)
+  (let [ledger (split/split-row initial plan)
         saved (:saved ledger)
         rows [{:hole {:id "A" :place (:place example/hole)
                       :resolver {:kind :agent :identity "agent"}
@@ -445,7 +445,7 @@
              [(assoc plan :review (assoc (:review plan) :proposal "Other assembly")) 1/4 [1/2 1/2] #{:review}]
              [only 1/100 [1/10 1/10] #{:feasibility}]
              [mixed 1/164 [1/2 1/82] #{:feasibility}]]]
-      (let [result (split/split initial p)]
+      (let [result (split/split-row initial p)]
         (is (= 1/100 (split/before p)))
         (is (= after (split/after p)))
         (is (= failed (:failed (split/eligibility initial p))))
@@ -472,7 +472,7 @@
                                [[:pattern] ["name" "name-v1"] :pattern]]
           [location base] [[:votes [:parts 0 :vote]] [:review [:review]]]]
     (let [p (assoc-in plan (into base path) value)
-          result (split/split initial p)
+          result (split/split-row initial p)
           checks (split/eligibility initial p)
           expected (if (= location :review) #{reason} {0 {:id "A" :failed #{reason}}})]
       (is (= expected (get checks location)))
@@ -489,7 +489,7 @@
   (let [p (-> plan (assoc-in [:parts 1 :vote :evidence :judge] "second judge")
               (assoc-in [:parts 1 :feasibility :judge] "second judge"))]
     (is (split/accepts? initial p))
-    (is (true? (get-in (split/split initial p) [:saved :splits 0 :accepted])))))
+    (is (true? (get-in (split/split-row initial p) [:saved :splits 0 :accepted])))))
 
 (deftest refused-readings
   ;; Example.refusedReadings and observedBy. A self-judgment also breaks
@@ -503,7 +503,7 @@
                                 [[:instrument :revision] "other" #{:instrument}]
                                 [[:judge] "other" #{:same-judge}]]]
     (let [p (assoc-in plan (into [:parts 0 :feasibility] path) value)
-          result (split/split initial p)
+          result (split/split-row initial p)
           checks (split/eligibility initial p)]
       (is (= #{:feasibility} (:failed checks)))
       (is (= {0 {:id "A" :failed reasons}} (:feasibility checks)))
@@ -519,7 +519,7 @@
     (is (= 1/2 (split/posterior (assoc b :vote bad))))
     (is (= 1/4 (split/after p)))
     (is (= {1 {:id "B" :failed #{:verdict :value}}} (:votes (split/eligibility initial p))))
-    (is (= [1/2 1/2] (get-in (split/split initial p) [:saved :splits 0 :posteriors]))))
+    (is (= [1/2 1/2] (get-in (split/split-row initial p) [:saved :splits 0 :posteriors]))))
   (is (= 1/10 (split/posterior (assoc b :feasibility nil))))
   (is (= 1/2 (split/posterior (assoc b :vote nil))))
   (is (= {1 {:id "B" :failed #{:missing}}}
@@ -535,7 +535,7 @@
             [[yes yes 243/266 true] [yes no 27/154 false] [no yes 9/38 false] [no no 1/22 false]]]
       (let [proposal (-> half (assoc-in [:parts 0 :feasibility :value] av)
                          (assoc-in [:parts 1 :feasibility :value] bv))
-            result (split/split ledger proposal)]
+            result (split/split-row ledger proposal)]
         (is (= 1/2 (split/before proposal)))
         (is (= expected (split/after proposal)))
         (is (= (if accepted #{} #{:feasibility}) (:failed (split/eligibility ledger proposal))))
@@ -553,15 +553,15 @@
       (let [wrong (assoc p :parts [(assoc a :share x) (assoc b :share y)])]
         (is (= #{:allocation} (:failed (split/eligibility ledger wrong))))
         (is (false? (split/accepts? ledger wrong)))
-        (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved (split/split ledger wrong)) :splits)))
-        (is (= [false] (mapv :accepted (get-in (split/split ledger wrong) [:saved :splits])))))))
+        (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved (split/split-row ledger wrong)) :splits)))
+        (is (= [false] (mapv :accepted (get-in (split/split-row ledger wrong) [:saved :splits])))))))
   (doseq [endpoint [0 1]]
     (let [[ledger p] (with-parent (assoc whole :belief endpoint))
           proposal (assoc p :parts [(assoc a :share endpoint) (assoc b :share endpoint)])]
       (is (= #{} (:failed (split/eligibility ledger proposal))))
       (is (= endpoint (split/before proposal) (split/after proposal)))
       (is (false? (split/accepts? ledger proposal)))
-      (is (= false (get-in (split/split ledger proposal) [:saved :splits 0 :accepted]))))))
+      (is (= false (get-in (split/split-row ledger proposal) [:saved :splits 0 :accepted]))))))
 
 (deftest one-negative-reading
   ;; mismatch. Two passes give 1/2 each, and one mismatch gives 1/82.
@@ -573,7 +573,7 @@
     (is (= 1/328 (split/after proposal)))
     (is (false? (split/approved? proposal)))
     (is (= {2 {:id "C" :failed #{:value}}} (:feasibility (split/eligibility ledger proposal))))
-    (is (false? (get-in (split/split ledger proposal) [:saved :splits 0 :accepted])))))
+    (is (false? (get-in (split/split-row ledger proposal) [:saved :splits 0 :accepted])))))
 
 (deftest retry
   ;; Example.retry. The parent stays available, the rejected ids do not.
@@ -582,8 +582,8 @@
                                     (assoc b :share 2/51)])
         restated (assoc p :parts [(part "C" "Prove true directly" #{true} 51/100)
                                   (part "D" "Show false" #{false} 2/51)])
-        rejected (split/split ledger first-plan)
-        result (split/split rejected restated)]
+        rejected (split/split-row ledger first-plan)
+        result (split/split-row rejected restated)]
     (is (= 1/50 (split/before first-plan)))
     (is (= 153/5494 (split/after first-plan)))
     (is (< (split/before first-plan) (split/after first-plan)))
@@ -629,7 +629,7 @@
                (#{:available :proposer :size :covers} reason) (conj :fitted)
                (= :distinct reason) (conj :names))
              (:failed (split/eligibility ledger p))))
-      (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved (split/split ledger p)) :splits)))))
+      (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved (split/split-row ledger p)) :splits)))))
   (let [proposal (assoc-in plan [:parts 0 :goal] #{true false :new})]
     (is (split/accepts? initial proposal))))
 
@@ -650,7 +650,7 @@
       (is (split/accepts? ledger reserved))
       (is (= [{:kind :operator} {:kind :operator}]
              (mapv #(get-in % [:hole :resolver])
-                   (get-in (split/split ledger reserved) [:saved :mission :rows])))))))
+                   (get-in (split/split-row ledger reserved) [:saved :mission :rows])))))))
 
 (deftest malformed
   ;; Proposal versus Valid. A malformed carrier adds no Entry.
@@ -682,7 +682,7 @@
                (assoc-in plan [:parent :hole :place :reading] {})
                (assoc-in plan [:review :evidence :evidence] :other)]]
     (is (= {:error :invalid-proposal} (split/eligibility initial bad)))
-    (is (= (assoc initial :error :invalid-proposal) (split/split initial bad))))
+    (is (= (assoc initial :error :invalid-proposal) (split/split-row initial bad))))
   (is (= (assoc initial :error :invalid-verdict) (split/work view initial [:fill])))
   (with-redefs [click/choose (constantly {:build-error :uncertified :saved (:saved initial)})]
     (is (= (assoc initial :build-error :uncertified) (split/work view initial :nothing)))))
@@ -690,7 +690,7 @@
 (deftest history
   ;; mentioned, used, rejected and ancestor. A refusal reserves A and B
   ;; even though no child is installed.
-  (let [rejected (split/split initial (assoc plan :review nil))
+  (let [rejected (split/split-row initial (assoc plan :review nil))
         trail [[:typing example/accepted #{} :adequate #{} #{} ""]
                [:fill "old" (assoc fixture/pass :hole-id "spent") 1/2 9/10 [] nil]
                [:rejected [:attempt-fill "asked"] :wrong-row (pass a)]
@@ -737,7 +737,7 @@
                    (assoc-in [:saved :mission :rows] [left whole right])
                    (assoc-in [:saved :mission :want-of "left"] #{:left})
                    (assoc-in [:saved :mission :want-of "right"] #{:right}))
-        mission (get-in (split/split ledger plan) [:saved :mission])]
+        mission (get-in (split/split-row ledger plan) [:saved :mission])]
     (is (= ["left" "A" "B" "right"] (mapv #(get-in % [:hole :id]) (:rows mission))))
     (is (= [left right] [(first (:rows mission)) (last (:rows mission))]))
     (is (= #{:left} (get-in mission [:want-of "left"])))
@@ -746,7 +746,7 @@
 
 (deftest new-part-statement-fault
   ;; typingOnFault starts at 1/2 when the installed part has no typing entry.
-  (let [installed (:saved (split/split initial plan))
+  (let [installed (:saved (split/split-row initial plan))
         row (get-in installed [:mission :rows 0])
         failure (assoc fixture/mismatch :hole-id "A" :artifact-revision "fill")
         review {:rebuttal nil :diagnosis {:fault :statement :judge "judge" :receipt "fault" :words ""}}
@@ -760,7 +760,7 @@
   ;; install_unique, claim, Stable, preserves, work_step, work_list and
   ;; part_statements. A rejected verdict leaves A first. A mismatch on A
   ;; lowers its belief to 1/10, so the passing fill goes to B.
-  (let [installed (split/split initial plan)
+  (let [installed (split/split-row initial plan)
         rejected (split/work view installed (pass b))
         failed (split/work view rejected [:fill "Show true" (assoc fixture/mismatch :hole-id "A" :artifact-revision "fill") [] nil])
         passed (split/work view failed (pass b))
@@ -784,7 +784,7 @@
     (let [x (part "X" "Show the lemma" #{:extra} 11/20)
           y (assoc (part "Y" "Show true" #{true} 2/11) :needs ["X"])
           inner (plan-for (first (rows passed)) assembly #{true} [x y])
-          nested (split/split passed inner)
+          nested (split/split-row passed inner)
           ids (mapv #(get-in % [:hole :id]) (rows nested))]
       (is (= [true true] (mapv :accepted (get-in nested [:saved :splits]))))
       (is (= ["X" "Y" "B"] ids))
@@ -828,8 +828,8 @@
 (deftest nested-readings
   ;; Nested.first, oneRows, second, rows, choices, scores, order, stages
   ;; and parentsFilled. Every decision is from the active click trial.
-  (let [one (split/split nested-start outer-plan)
-        two (split/split one inner-plan)
+  (let [one (split/split-row nested-start outer-plan)
+        two (split/split-row one inner-plan)
         saved (:saved two)
         d1 (click/choose view saved)
         first-click (split/work view two (pass nested-x))
@@ -912,11 +912,11 @@
 (deftest rejected-between-splits
   ;; roll on a refusal is identity. V-LEAN-67 answer 7 gives no theorem
   ;; for this history as a whole. The refusal reserves fresh U and V.
-  (let [one (split/split nested-start outer-plan)
+  (let [one (split/split-row nested-start outer-plan)
         proposal (assoc inner-plan :review nil
                         :parts [(part "U" "U" #{0} 3/4) (part "V" "V" #{1} 2/3)])
-        refused (split/split one proposal)
-        two (split/split refused inner-plan)]
+        refused (split/split-row one proposal)
+        two (split/split-row refused inner-plan)]
     (is (= [true false true] (mapv :accepted (get-in two [:saved :splits]))))
     (is (= (dissoc (split/read-all one) :splits) (dissoc (split/read-all refused) :splits)))
     (is (= (:saved one) (get-in refused [:saved :splits 1 :original])))
@@ -931,11 +931,11 @@
 (deftest open-parent-settled-by-coverage
   ;; V-LEAN-67 answer 6. The click chooses X first. Prepare X and B
   ;; filled with apply. This exercises the reader on a supplied state.
-  (let [one (split/split (assoc-in nested-start [:saved :mission :stated] #{3}) outer-plan)
+  (let [one (split/split-row (assoc-in nested-start [:saved :mission :stated] #{3}) outer-plan)
         x (assoc nested-x :goal #{0 1 3})
         y (assoc nested-y :goal #{4})
         inner (assoc inner-plan :parts [x y])
-        two (split/split one inner)
+        two (split/split-row one inner)
         saved (:saved two)
         prepared (click/apply view (click/apply view saved [:attempt-fill "X"] (pass x))
                               [:attempt-fill "B"] (pass nested-b))
@@ -958,17 +958,17 @@
   ;; The final fill restores A and then its parent in the same move.
   (let [ledger (assoc-in initial [:saved :mission :want-of "initial"] #{0 1 2})
         outer (plan-for whole assembly #{0 1 2} [(assoc a :goal #{0 1}) (assoc b :goal #{2})])
-        first-split (split/split ledger outer)
+        first-split (split/split-row ledger outer)
         x (part "X" "Show true" #{0} 3/4)
         y (part "Y" "Show false" #{1} 2/3)
         inner (plan-for (get-in first-split [:saved :mission :rows 0]) assembly #{0 1} [x y])
-        nested (split/split first-split inner)
+        nested (split/split-row first-split inner)
         state (:saved nested)
         deeper (plan-for (first (get-in state [:mission :rows])) assembly #{0} [(part "K" "Show true" #{0 1 2} 55/56)
                               (part "L" "Show false" #{3} 54/55)])
         ;; An arbitrary ledger can retain a refused proposal naming A.
         ;; Keep the same active rows to isolate the ancestry condition.
-        refused (split/split ledger (assoc outer :review nil))
+        refused (split/split-row ledger (assoc outer :review nil))
         rejected-edge (assoc-in nested [:saved :splits 0] (first (get-in refused [:saved :splits])))]
     (is (= [true true] (mapv :accepted (get-in nested [:saved :splits]))))
     (is (= [27/28 18/19 1/2] (mapv :belief (get-in state [:mission :rows]))))
@@ -999,7 +999,7 @@
                    (assoc-in [:saved :mission :rows] [parent other-row])
                    (assoc-in [:saved :mission :want-of] {"initial" #{0} "aside" #{1 2}}))
         proposal (plan-for parent assembly #{0} [(assoc a :goal #{0 1} :share 1001/2000) (assoc b :goal #{1} :share 2/1001)])
-        installed (split/split ledger proposal)
+        installed (split/split-row ledger proposal)
         done (:saved (split/work view installed (pass a)))
         other (get-in done [:mission :rows 2])
         aside (assoc-in done [:mission :rows 2 :scope] :set-aside)]
@@ -1030,7 +1030,7 @@
   ;; startingGoals, starts, partialDelivery and Verify.sameAsClick.
   (let [ready (built-part a)
         partial (assoc plan :parts [ready b])
-        installed (split/split initial partial)
+        installed (split/split-row initial partial)
         saved (:saved installed)
         after (:saved (split/work view installed (pass b)))
         row-a {:hole {:id "A" :place (:place example/hole) :resolver {:kind :agent :identity "agent"}
@@ -1074,7 +1074,7 @@
                                  [[:built 1 :instrument :revision] "other" :instrument]
                                  [[:built 1 :value] :recorded-mismatch :value]]]
       (let [p (assoc-in partial (into [:parts 0] path) value)
-            result (split/split initial p)]
+            result (split/split-row initial p)]
         (is (= #{:built} (:failed (split/eligibility initial p))))
         (is (= {0 {:id "A" :failed #{reason}}} (:built (split/eligibility initial p))))
         (is (= (dissoc (:saved initial) :splits) (dissoc (:saved result) :splits)))
@@ -1084,7 +1084,7 @@
 (deftest reserved-stop
   ;; acceptedCases, starts and reservedStop.
   (let [reserved (assoc-in plan [:parts 1 :resolver] {:kind :operator})
-        installed (split/split initial reserved)
+        installed (split/split-row initial reserved)
         saved (:saved installed)
         after (:saved (split/work view installed (pass a)))]
     (is (split/accepts? initial reserved))
@@ -1102,7 +1102,7 @@
   (let [reused (assoc a :built [(:statement a) (assoc (:feasibility a) :author "worker")])
         repeated (assoc-in plan [:parts 0] reused)
         different (assoc-in repeated [:parts 0 :built 1 :artifact-revision] "built")
-        result (split/split initial repeated)
+        result (split/split-row initial repeated)
         checks (split/eligibility initial repeated)]
     (is (= #{:built} (:failed checks)))
     (is (= {0 {:id "A" :failed #{:different-revision}}} (:built checks)))
@@ -1110,14 +1110,14 @@
     (is (= (dissoc (:saved initial) :splits) (dissoc (:saved result) :splits)))
     (is (= [false] (mapv :accepted (get-in result [:saved :splits]))))
     (is (split/accepts? initial different))
-    (is (= :filled (get-in (split/split initial different) [:saved :mission :rows 0 :hole :typing :kind])))))
+    (is (= :filled (get-in (split/split-row initial different) [:saved :mission :rows 0 :hole :typing :kind])))))
 
 (def both-built (assoc plan :parts [(built-part a) (built-part b)]))
 
 (deftest built-back
   ;; Example.bothBuilt, builtAccepted and builtBack. The feasibility
   ;; posteriors stay in the entry. The parent uses the built beliefs.
-  (let [result (split/split initial both-built)
+  (let [result (split/split-row initial both-built)
         saved (:saved result)
         parent (-> whole (assoc :belief 81/100) (assoc-in [:hole :typing :kind] :filled))
         parts (mapv #(split/child both-built %) (:parts both-built))
@@ -1150,14 +1150,14 @@
                                     [reserved true [1/2 1/2]]
                                     [both-built true [1/2 1/2]]
                                     [refused false [1/10 1/10]]]]
-      (let [saved (:saved (split/split initial p))]
+      (let [saved (:saved (split/split-row initial p))]
         (is (= [{:original before :proposal p :accepted accepted :posteriors posteriors}]
                (:splits saved)))
         (is (= (:trail before) (:trail saved)))
         (when-not accepted
           (is (= (dissoc saved :splits) (dissoc before :splits))))))
     (doseq [p [plan partial reserved]]
-      (let [saved (:saved (split/split initial p))]
+      (let [saved (:saved (split/split-row initial p))]
         (is (click/absent? saved p))
         (is (not (click/complete? saved p)))
         (is (= (mapv #(split/child p %) (:parts p)) (get-in saved [:mission :rows])))
@@ -1167,10 +1167,10 @@
 (deftest refused-split-does-not-restore
   ;; An earlier installation is complete on the supplied facts, with
   ;; the parent still absent. A refusal must not run even this entry.
-  (let [open (split/split initial plan)
+  (let [open (split/split-row initial plan)
         ready (assoc-in open [:saved :mission :stated] #{true false})
         refused (assoc both-built :review nil)
-        result (split/split ready refused)]
+        result (split/split-row ready refused)]
     (is (click/complete? (:saved ready) plan))
     (is (click/absent? (:saved ready) plan))
     (is (= (dissoc (:saved ready) :splits) (dissoc (:saved result) :splits)))
@@ -1182,9 +1182,9 @@
   ;; B is built at 9/10. Restoring A first gives (243/244)(162/163),
   ;; then restoring initial multiplies that product by B's belief.
   (let [outer (assoc-in outer-plan [:parts 1] (built-part nested-b))
-        one (split/split nested-start outer)
+        one (split/split-row nested-start outer)
         inner (update inner-plan :parts #(mapv built-part %))
-        two (split/split one inner)
+        two (split/split-row one inner)
         saved (:saved two)
         rows (get-in saved [:mission :rows])]
     (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in one [:saved :mission :rows]))))
@@ -1208,11 +1208,11 @@
         parent (assoc whole :needs ["Z"])
         waiting (assoc both-built :parent parent)
         blocked (-> start (assoc-in [:saved :mission :rows 0] parent)
-                    (split/split waiting) :saved)
+                    (split/split-row waiting) :saved)
         parts (take 2 (get-in blocked [:mission :rows]))
         dependent (assoc outside :needs ["initial" "initial"])
         other (assoc-in start [:saved :mission :rows 1] dependent)
-        restored (:saved (split/split other both-built))]
+        restored (:saved (split/split-row other both-built))]
     (is (true? (get-in blocked [:splits 0 :accepted])))
     (is (= [["Z"] ["Z"]] (mapv :needs parts)))
     (is (every? fit/filled? parts))
@@ -1231,7 +1231,7 @@
   ;; low-belief B open. Repeated stops do not improve its belief.
   (let [[ledger p] (with-parent (assoc whole :belief 1/1000))
         proposal (assoc p :parts [(built-part (assoc a :share 1001/2000)) (assoc b :share 2/1001)])
-        result (split/split ledger proposal)
+        result (split/split-row ledger proposal)
         saved (:saved result)]
     (is (split/accepts? ledger proposal))
     (is (= 1001/62828 (split/after proposal)))
@@ -1244,9 +1244,9 @@
 
 (deftest nested-built
   ;; V-LEAN-73 answer 9, Verify.Inner.immediate, nestedProduct.
-  (let [one (split/split nested-start outer-plan)
+  (let [one (split/split-row nested-start outer-plan)
         inner (assoc-in inner-plan [:parts 0] (built-part nested-x))
-        two (split/split one inner)
+        two (split/split-row one inner)
         saved (:saved two)]
     (is (= [true true] (mapv :accepted (get-in two [:saved :splits]))))
     (is (= 2187/2318 (parent-prior (split/at-entry two 0) "A")))
@@ -1268,14 +1268,14 @@
 (deftest no-later
   ;; Valid.earlier, parentNotSelf, noLater. The outside name exists,
   ;; but a part cannot take it as a need of its own.
-  (let [one (split/split nested-start outer-plan)
+  (let [one (split/split-row nested-start outer-plan)
         [self-ledger self-plan] (with-parent (assoc whole :needs ["initial"]))]
     (doseq [[ledger p reason] [[one (assoc-in inner-plan [:parts 0 :needs] ["X"]) :earlier]
                               [one (assoc-in inner-plan [:parts 0 :needs] ["Y"]) :earlier]
                               [one (assoc-in inner-plan [:parts 1 :needs] ["missing"]) :earlier]
                               [one (assoc-in inner-plan [:parts 1 :needs] ["B"]) :earlier]
                               [self-ledger self-plan :parent-not-self]]]
-      (let [result (split/split ledger p)]
+      (let [result (split/split-row ledger p)]
         (is (= #{reason} (:failed (split/eligibility ledger p))))
         (is (false? (split/accepts? ledger p)))
         (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved result) :splits)))
@@ -1285,7 +1285,7 @@
                (get-in result [:saved :splits])))))
     ;; dangling. All existing needs must be named before the split.
     (let [[ledger p] (with-parent (assoc whole :needs ["missing"]))
-          result (split/split ledger p)]
+          result (split/split-row ledger p)]
       (is (= #{:names-present} (:failed (split/eligibility ledger p))))
       (is (false? (get-in result [:saved :splits 0 :accepted])))
       (is (= (get-in ledger [:saved :mission]) (get-in result [:saved :mission]))))))
@@ -1318,10 +1318,10 @@
 (deftest stages-with-needs
   ;; Nested.dependentOK, installedRows, stagesWithNeeds and reverseNames.
   ;; beforeX is a menu probe. Passing fills use a fresh revision.
-  (let [one (split/split nested-start outer-plan)
+  (let [one (split/split-row nested-start outer-plan)
         prior (assoc-in one [:saved :mission :rows 1 :needs] ["A"])
         p (assoc-in inner-plan [:parts 1 :needs] ["X"])
-        installed (split/split prior p)
+        installed (split/split-row prior p)
         s (:saved installed)
         before-x (assoc-in s [:mission :rows 0 :hole :typing] {:kind :untyped})
         x [:attempt-fill "X"]
@@ -1363,7 +1363,7 @@
   ;; builtFacts and builtIdle. A built dependent is filled immediately,
   ;; but its goal only enters finish when the open sibling settles.
   (let [p (assoc-in plan [:parts 1] (assoc (built-part b) :needs ["A"]))
-        result (split/split initial p)
+        result (split/split-row initial p)
         s (:saved result)
         done (:saved (split/work view result (pass a)))]
     (is (split/accepts? initial p))
@@ -1385,11 +1385,11 @@
                   (assoc-in [:saved :mission :rows] [z root])
                   (assoc-in [:saved :mission :want-of "Z"] #{:z}))
         outer (assoc outer-plan :parent root)
-        one (split/split start outer)
+        one (split/split-row start outer)
         inner (-> inner-plan
                   (assoc :parent (get-in one [:saved :mission :rows 1]))
                   (assoc-in [:parts 1 :needs] ["X" "X"]))
-        two (split/split one inner)
+        two (split/split-row one inner)
         saved (:saved two)]
     (is (= [true true] (mapv :accepted (get-in two [:saved :splits]))))
     (is (= [[] ["Z" "Z"] ["Z" "Z" "X" "X"] ["Z" "Z"]]
@@ -1418,13 +1418,13 @@
 (deftest revision-precedence
   ;; refuseRevision, uncheckedClick and refusedRevision. The initial
   ;; observation for A is also used by B in this fixture.
-  (let [ledger (split/split initial plan)
+  (let [ledger (split/split-row initial plan)
         s (:saved ledger)
         action [:attempt-fill "A"]
         reused [:fill "Show true" (:feasibility a) [] nil]
         expected (update s :trail conj [:rejected action :reused-revision reused])
         missing (update-in s [:mission :rows] subvec 1)
-        built (split/split initial (assoc-in plan [:parts 0] (built-part a)))
+        built (split/split-row initial (assoc-in plan [:parts 0] (built-part a)))
         built-reply [:fill "Show true" (second (:built (built-part a))) [] nil]]
     (is (= expected (:saved (click/click view s reused))))
     (is (= {:saved expected} (split/work view ledger reused)))
@@ -1438,8 +1438,8 @@
              (click/apply view saved action reply))))
     (let [sibling (-> plan (assoc-in [:parts 0 :feasibility :artifact-revision] "A-only")
                       (assoc-in [:parts 0 :vote :evidence :artifact-revision] "A-only"))
-          state (:saved (split/split initial sibling))
-          refused (split/split initial (assoc plan :review nil))
+          state (:saved (split/split-row initial sibling))
+          refused (split/split-row initial (assoc plan :review nil))
           other (assoc-in (:saved refused) [:mission :rows 0] (get-in s [:mission :rows 0]))]
       (is (= [true] (mapv :accepted (:splits state))))
       (is (= :fill (first (peek (:trail (click/apply view state action reused))))))
@@ -1448,7 +1448,7 @@
 (deftest rejoin-only-complete-dependencies
   ;; restored, absent, joined, joinedPart and canRejoin. Independently
   ;; supplied tables can have a goal outside the parts' union.
-  (let [s (:saved (split/split initial plan))
+  (let [s (:saved (split/split-row initial plan))
         row (fn [id needs] (assoc (assoc-in whole [:hole :id] id) :needs needs))
         all (row "all" ["B" "A" "B" "outside" "outside"])
         some (row "some" ["A" "A"])
@@ -1481,7 +1481,7 @@
 (deftest nested-both-at-once
   ;; Nested.stages, parentsFilled and V-LEAN-105 §5. B, X, Y are
   ;; valid direct writes. Only X, Y, B is the standalone choice order.
-  (let [two (split/split (split/split nested-start outer-plan) inner-plan)
+  (let [two (split/split-row (split/split-row nested-start outer-plan) inner-plan)
         s (:saved two)
         run (fn [parts] (reductions (fn [state part]
                                      (click/apply view state [:attempt-fill (:id part)] (pass part)))
@@ -1512,7 +1512,7 @@
         start (-> initial (update-in [:saved :mission :rows] conj outside)
                   (assoc-in [:saved :mission :want-of] {"initial" #{0 1} "C" #{2 3}}))
         p (plan-for whole "Combine the facts" #{0 1 2 3} [(assoc a :goal #{0 1 2}) (assoc b :goal #{3})])
-        installed (:saved (split/split start p))
+        installed (:saved (split/split-row start p))
         run (fn [parts] (reduce (fn [state part]
                                  (click/apply view state [:attempt-fill (:id part)] (pass part)))
                                installed parts))
@@ -1531,7 +1531,7 @@
   ;; Independently supplied facts settle an open installation. Test the
   ;; fill trigger on an unrelated row with the parent still absent.
   (let [p plan
-        complete (assoc-in (:saved (split/split initial p)) [:mission :stated] #{true false})
+        complete (assoc-in (:saved (split/split-row initial p)) [:mission :stated] #{true false})
         other (assoc-in (get-in fixture/typed [:mission :rows 0]) [:hole :id] "other")
         s (-> complete (update-in [:mission :rows] conj other)
               (assoc-in [:mission :want-of "other"] #{:other}))
@@ -1559,7 +1559,7 @@
   ;; determines whether the old judgment counts.
   (let [old (click/apply fixture/view fixture/fitted fixture/typing fixture/decline)
         start (assoc-in initial [:saved :trail] (:trail old))
-        installed (split/split start plan)
+        installed (split/split-row start plan)
         s (:saved installed)
         done (:saved (split/work view (split/work view installed (pass a)) (pass b)))]
     (is (= 1/10 (click/typing-belief (:saved start) "initial")))
@@ -1608,7 +1608,7 @@
                (assoc (part "T" "T using L" target 1/10) :needs ["L"])])))
 
 (defn lemma-miss [ledger]
-  (let [installed (:saved (split/split ledger (lemma-outer ledger)))]
+  (let [installed (:saved (split/split-row ledger (lemma-outer ledger)))]
     (click/apply view installed [:attempt-fill "L"]
                  [:not-done {:row "L" :statement "L" :worker "worker" :reason "Need L1"
                              :receipt "first" :assumptions []}])))
@@ -1633,7 +1633,7 @@
         inner (lemma-inner missed)
         v (lemma-view inner)
         old {:saved missed}
-        two (:saved (split/split old inner 2))
+        two (:saved (split/split-row old inner 2))
         finish-part (fn [s part]
                       (click/apply v s [:attempt-fill (:id part)] (pass part)))
         one (finish-part two (first (:parts inner)))
@@ -1679,7 +1679,7 @@
     (is (= #{} (split/new-names missed inner)))
     (is (split/names-ok? missed inner))
     (is (split/accepts? {:saved missed} inner))
-    (is (= [true true] (mapv :accepted (:splits (:saved (split/split {:saved missed} inner))))))))
+    (is (= [true true] (mapv :accepted (:splits (:saved (split/split-row {:saved missed} inner))))))))
 
 (deftest inference-exception
   (let [start (lemma-start #{0})
@@ -1694,7 +1694,7 @@
         inherited (-> other (assoc-in [:saved :mission :want-of "other"] #{2})
                       (assoc-in [:saved :mission :rows 0 :needs] ["other"]))
         inherited-draft (assoc no-need :parent (get-in inherited [:saved :mission :rows 0]))
-        installed (split/split start outer)
+        installed (split/split-row start outer)
         saved (:saved installed)
         repeated (plan-for (click/find-row saved "T") "Again" #{0}
                            [(part "X" "X" #{2} 3/4)

@@ -4066,7 +4066,7 @@
         earlier-ask [:ask-split "initial"]
         entry (split/ask-reply (split-example/lemma-view outer) original "initial" [earlier-draft])
         rejected-save (update original :trail conj entry)
-        later (:saved (split/split {:saved rejected-save} outer))
+        later (:saved (split/split-row {:saved rejected-save} outer))
         record {:action earlier-ask :before original :after rejected-save
                 :limit-words (split/limit-words original entry)}
         text (ending/page {:mission "a" :kind :length-reached :length 2 :action action}
@@ -4134,7 +4134,7 @@
       (fn [{:keys [before view]} ask calls]
         (let [start (split-example/lemma-start #{"T"})
               outer (assoc-in (split-example/lemma-outer start) [:parts 0 :goal] #{"L"})
-              installed (:saved (split/split start outer))
+              installed (:saved (split/split-row start outer))
               old-reading (get-in start [:saved :mission :rows 0 :hole :place :reading])
               reading (get-in before [:mission :rows 0 :hole :place :reading])
               pinned (->> installed

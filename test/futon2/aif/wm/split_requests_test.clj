@@ -321,7 +321,7 @@
   (let [start (pinned-ledger example/nested-start)
         outer (assoc example/outer-plan :parent (get-in start [:saved :mission :rows 0])
                      :fit (pinned-fit example/outer-plan))
-        one (split/split start outer)
+        one (split/split-row start outer)
         q (ask-draft one "A" (pinned-fit example/inner-plan))
         answer (assoc draft-report :assembly "Combine the facts"
                       :parts [{:id "X" :statement "X" :delivers [1] :who :seat :needs []}
@@ -1120,7 +1120,7 @@
   (let [saved (singleton false)
         proposal (read-lemma saved (ask-first {:saved saved}) lemma-answer)
         reviewed (review-lemma saved proposal)
-        installed (:saved (split/split {:saved saved} reviewed))
+        installed (:saved (split/split-row {:saved saved} reviewed))
         missing (fn [id statement]
                   (click/apply list-view installed [:attempt-fill id]
                                [:not-done {:row id :statement statement :worker "worker"

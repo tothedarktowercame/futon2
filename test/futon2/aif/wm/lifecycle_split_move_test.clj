@@ -123,7 +123,7 @@
   (is (= offered-draft (split/draft (assoc answer :failures "reviewed"))))
   (is (split/accepts? {:saved drafted} answer))
   (is (= {:saved accepted :view written-view} (step written-view drafted review [:review answer])))
-  (is (= (:saved (split/split {:saved drafted} answer)) accepted))
+  (is (= (:saved (split/split-row {:saved drafted} answer)) accepted))
   (is (= (:trail drafted) (:trail accepted)))
   (is (= [{:original drafted :proposal answer :accepted true :posteriors [27/28 18/19]}]
          (:splits accepted)))
@@ -202,7 +202,7 @@
                               [waiting full :no-rise]]]
       (let [reply [:review p]
             result (:saved (step written-view before review reply))
-            expected (:saved (split/split {:saved before} p))]
+            expected (:saved (split/split-row {:saved before} p))]
         (is (= (update expected :trail conj [:rejected review reason reply]) result))
         (is (= (:mission before) (:mission result)))
         (is (= [false] (mapv :accepted (:splits result))))
@@ -369,7 +369,7 @@
 (deftest refused-split-spends-no-name
   (let [start (ex/lemma-start #{0})
         p (ex/lemma-outer start)
-        rejected (split/split start (assoc p :review nil))
+        rejected (split/split-row start (assoc p :review nil))
         saved (:saved rejected)
         another (-> p
                     (assoc-in [:parts 0 :goal] #{2})
@@ -384,4 +384,4 @@
     (is (= #{} (split/reserved-names saved)))
     (is (= #{2} (split/new-names saved another)))
     (is (split/accepts? rejected another))
-    (is (= #{2} (split/reserved-names (:saved (split/split rejected another)))))))
+    (is (= #{2} (split/reserved-names (:saved (split/split-row rejected another)))))))

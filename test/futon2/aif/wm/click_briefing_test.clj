@@ -476,7 +476,7 @@
 (deftest partial-pass-and-shared-revision
   ;; PatternUse.partialPass and sharedRevision, including the latter's supplied split.
   (let [plan (partial-plan history/pass)
-        partial (:saved (split/split {:saved (parent-with-work "r1")} plan))
+        partial (:saved (split/split-row {:saved (parent-with-work "r1")} plan))
         prior (parent-with-work "built")
         shared (assoc prior :splits [{:original prior :proposal plan :accepted true :posteriors []}])
         lines (pattern-page partial)
@@ -501,7 +501,7 @@
     (is (= "1 case of work on statements that no recorded pattern use supplied." (get lines 3)))))
 
 (deftest refused-uses-have-no-results
-  (let [refused (:saved (split/split division/initial (partial-plan history/mismatch)))
+  (let [refused (:saved (split/split-row division/initial (partial-plan history/mismatch)))
         saved (assoc refused :trail [(typing ["name" "name-v1"] :inadequate)])
         lines (pattern-page saved)]
     (is (= "name. 0 accepted uses. 1 refused use. The judge said 1 “inadequate”." (get lines 2)))

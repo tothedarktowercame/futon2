@@ -178,7 +178,7 @@
         plain (proposal/forecast draft/view draft/start-save p)
         learned (proposal/forecast draft/view (assoc draft/start-save :current current) p)
         ledger (assoc-in parts/initial [:saved :current] current)
-        saved (:saved (split/split ledger parts/plan))]
+        saved (:saved (split/split-row ledger parts/plan))]
     (is (= 1/10 (proposal/post part)))
     (is (= 0 (proposal/fill-chance part nil)))
     (is (= 9/50 (proposal/fill-chance part current)))

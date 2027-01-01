@@ -744,25 +744,25 @@
 
 (defn- nested-save []
   (let [start (assoc-in fixture/nested-start [:saved :trail] [[:returned [] false]])
-        first-split (split/split start fixture/outer-plan)]
+        first-split (split/split-row start fixture/outer-plan)]
     (-> first-split
         (update-in [:saved :trail] conj [:returned [] true])
-        (split/split fixture/inner-plan)
+        (split/split-row fixture/inner-plan)
         :saved
         (update :trail conj [:returned [] false]))))
 
 (deftest split-histories-survive-and-can-be-extended
   (with-directory
     (fn [dir]
-      (doseq [[saved verdicts] [[(:saved (split/split fixture/initial fixture/plan)) [true]]
-                                [(:saved (split/split fixture/initial (declined-plan))) [false]]
+      (doseq [[saved verdicts] [[(:saved (split/split-row fixture/initial fixture/plan)) [true]]
+                                [(:saved (split/split-row fixture/initial (declined-plan))) [false]]
                                 [(nested-save) [true true]]]]
         (is (= verdicts (mapv :accepted (:splits saved))))
         (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
         (let [read-back (get-in (store/read-store dir) [:saved "a"])]
           (is (= saved read-back))
-          (is (= (split/split {:saved saved} fixture/plan)
-                 (split/split {:saved read-back} fixture/plan)))))
+          (is (= (split/split-row {:saved saved} fixture/plan)
+                 (split/split-row {:saved read-back} fixture/plan)))))
       (let [entries (get-in (edn/read-string (slurp (.toFile (.resolve dir "a.edn"))))
                             [:saved :splits])]
         (is (= [1 2] (mapv #(get-in % [:original :trail-count]) entries)))
@@ -773,7 +773,7 @@
   (with-directory
     (fn [dir]
       (let [plan (declined-plan)
-            states (take 7 (iterate #(split/split % plan) fixture/initial))
+            states (take 7 (iterate #(split/split-row % plan) fixture/initial))
             sizes (mapv (fn [{:keys [saved]}]
                           (is (every? false? (map :accepted (:splits saved))))
                           (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
