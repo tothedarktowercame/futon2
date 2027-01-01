@@ -487,6 +487,31 @@ What claude-67 takes from it (to be corrected by him):
    patterns, but not the occasions when something was needed and not done, nor times, nor any
    evidence that a step was done without help.
 
+### 21:50 UTC 2027-01-01, Joe (spoken): the marks already exist
+
+> those marks I think are already largely part of every Reply, I include, or they could be
+> because the marks that we use procedurally all the time include a clarify and include an
+> explain and in terms of obvious I think it includes a disagree, so I could say I disagree
+> that there's even a question there [...] if I'm too lazy to supply them by hand, we have an
+> agent that reads every single turn I submit and marks them up if the question is put to be
+> in a way where it elicits Feedback on those dimensions, I'm very willing to give those kinds
+> of marks or to produce a signal that has them [...] if someone comes to me and says, I don't
+> think this is very clear, and I say I disagree, it's clear here's why that kind of combines
+> a disagree and explain intent
+
+What claude-67 takes from it (to be corrected by him):
+
+1. No new marks are needed. The operator's answer to a returned question already carries, or
+   can carry, the standing intents: clarify (the text was unclear), disagree (there was no
+   real question), explain (here is why). A disagree with an explain is the "it was obvious"
+   case.
+2. The marks come from him by hand or from the agent that tags every operator turn. That
+   agent is itself a reader, so its marks are a channel with its own trust, not a fact.
+3. How the question is put matters: a returned question should be worded so that the answer
+   naturally carries one of these intents.
+4. For the model: the answer to a return is an observation with a kind (clarify, disagree,
+   explain, or none), read when it comes and never required.
+
 ### Found during the talk: earlier Lean that states two of these ideas
 
 claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
@@ -555,3 +580,4 @@ a live click does; a cell count is not progress on its own.
 - 21:41: Joe: no fourth layer; self-observation is interoception, a kind of observation at each layer.
 - 21:46: Joe on unreliable channels (returned questions and his answers); the C τ study, the catalogue and two September Lean files noted.
 - 21:47: literature check in (claude-2); the two leads verified and the block corrected.
+- 21:50: Joe: the answer marks (clarify, explain, disagree) already exist, by hand or from the turn-tagging agent.
