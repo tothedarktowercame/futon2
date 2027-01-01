@@ -1746,3 +1746,19 @@
           expected (into [[(:A step) (count (first (:A step)))]]
                          (map (fn [matrix] [matrix (count matrix)]) (:B step)))]
       (is (= (frequencies (concat expected expected)) (frequencies @calls))))))
+
+(deftest full-run-refuses-invalid-remaining-policy-moves
+  (let [model (-> counts-switching-model
+                  (dissoc :counts :rates)
+                  (assoc-in [:E :weights] [1 0 0 0]))
+        record (:record (finished model observations))]
+    (is (= :valid (:run (trial/check-record record))))
+    (doseq [[move field] [[4294967297 :policy] [4294967296 :policy]
+                          [0N :unidentified] [1N :unidentified] [-1 :policy]]]
+      (testing (pr-str move)
+        (let [damaged (update record :step
+                              (fn [steps] (mapv #(assoc-in % [:policy 1 1] move) steps)))
+              verdict (trial/check-record damaged)]
+          (is (= :invalid (:run verdict)))
+          (is (some #(and (= :malformed-record (:part %)) (= field (:field %)))
+                    (:errors verdict))))))))

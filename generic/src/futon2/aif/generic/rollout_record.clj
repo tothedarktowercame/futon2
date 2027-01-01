@@ -229,8 +229,10 @@
    observation matrix. These values belong to this checked step alone."
   [model step-input handoff?]
   {:pre [(map? model) (map? step-input) (boolean? handoff?)]}
-  (let [used (used-moves model step-input handoff? 0 #{})]
-    {:B (mapv prepare-transition (repeat used) (range (count (:B model))) (:B model))
+  (let [used (used-moves model step-input handoff? 0 #{})
+        transitions (:B model)]
+    {:B (mapv (fn [action] (prepare-transition used action (get transitions action)))
+              (range (count transitions)))
      :A (when (and (vector? (:A model))
                    (or (seq used) (and handoff? (= 0 (:step step-input)))))
           (belief/prepare (:A model) (count (:observations model))))}))
@@ -247,7 +249,7 @@
     (belief/q-predicted-outcomes model law prepared)
     (belief/q-predicted-outcomes model law)))
 
-(defn- prefix-laws [model step-input matrices policy-index previous depth laws]
+(defn- prefix-laws-from [model step-input matrices policy-index previous depth laws]
   {:pre [(map? model) (map? step-input) (integer? policy-index) (>= policy-index 0)
          (map? matrices) (vector? previous) (integer? depth) (pos? depth) (vector? laws)
          (= (count laws) (dec' depth))]
@@ -262,9 +264,20 @@
                     (prepared-push (get (:B model) action) prior (get (:B matrices) action)))]
         (recur model step-input matrices policy-index previous (inc' depth) (conj laws law))))))
 
+(defn- prefix-laws [model step-input matrices policy-index previous]
+  {:pre [(map? model) (map? step-input) (map? matrices) (vector? previous)
+         (integer? policy-index) (>= policy-index 0)
+         ;; A vector lookup can narrow an out-of-range move before indexing B.
+         ;; Validate this policy even when earlier policies supply its prefixes.
+         (or (>= (:step step-input) (:horizon model))
+             (and (vector? (:B model))
+                  (belief/valid-prefix? (get (:policy step-input) policy-index)
+                                        (count (:B model)) (:horizon model) (:step step-input))))]}
+  (prefix-laws-from model step-input matrices policy-index previous 1 []))
+
 (defn- policy-rollouts [model step-input policy-index]
   {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
-  (prefix-laws model step-input {} policy-index [] 1 []))
+  (prefix-laws model step-input {} policy-index []))
 
 (defn- outcomes-from [model prepared state-rollouts i outcomes]
   {:pre [(map? model) (or (nil? prepared) (map? prepared)) (vector? state-rollouts) (integer? i) (<= 0 i (count state-rollouts))
@@ -445,7 +458,7 @@
   (if (= p (count (:policy step-input)))
     result
     (let [row (when (some? (get (:belief step-input) p))
-                (let [states (prefix-laws model step-input matrices p result 1 [])]
+                (let [states (prefix-laws model step-input matrices p result)]
                   {:state-rollouts states
                    :outcome-rollouts (outcomes-from model (:A matrices) states 0 [])}))]
       (recur model step-input matrices (inc' p) (conj result row)))))
@@ -643,7 +656,7 @@
                :expected [(count (:observations model)) (count (:states model))]}]}
     (let [logs (:rollout step-input)
           delta-l (:delta-l logs)
-          terms (mapv recorded-terms (repeat step-input)
+          terms (mapv (fn [i] (recorded-terms step-input i))
                       (range (count (:policy step-input))))]
       (if-not (and (exact-rational? delta-l) (>= delta-l 0))
         {:valid false :errors [{:part :delta_l_nonneg}]}
