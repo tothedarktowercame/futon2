@@ -239,7 +239,7 @@
         a [:attempt-fill "A"]
         b [:attempt-fill "B"]
         after (split-move/apply v example/accepted a
-                                [:fill "Show true" (assoc ex/pass :hole-id "A" :artifact-revision "fill") []])]
+                                [:fill "Show true" (assoc ex/pass :hole-id "A" :artifact-revision "fill") [] nil])]
     (doseq [[s action menu] [[example/accepted a [a b :stop]] [after b [b :stop]]]]
       (let [result (planned/decide-move v s [example/q] 4)
             decision (:decision result)]

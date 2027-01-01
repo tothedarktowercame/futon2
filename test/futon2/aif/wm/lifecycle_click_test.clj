@@ -7,7 +7,8 @@
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-start :as start]
-            [futon2.aif.wm.lifecycle-start-test :as fixture]))
+            [futon2.aif.wm.lifecycle-start-test :as fixture]
+            [futon2.aif.wm.selection-feasibility :as feasibility]))
 
 (def fill [:attempt-fill "initial"])
 
@@ -146,8 +147,8 @@
 
 (def positive (expected-observation "proposal" :adequate ["name" "name-v1"]))
 (def negative (expected-observation "proposal" :inadequate ["name" "name-v1"]))
-(def passing [:fill "proposal" pass []])
-(def failing [:fill "proposal" mismatch []])
+(def passing [:fill "proposal" pass [] nil])
+(def failing [:fill "proposal" mismatch [] nil])
 
 (defn expected-typing
   "LifecycleClick.judge and typeClick, with literal posterior and typing."
@@ -185,7 +186,7 @@
       (is (= (expected-state input link {:kind :untyped} 1/2 [[:fitted saved-note :fits]]) (:saved one)))
       (is (= (expected-state input link {:kind :typed :statement "proposal"} 1/2 trail) (:saved two)))
       (is (= (expected-state input link {:kind :filled :statement "proposal"} 9/10
-                             (conj trail [:fill "proposal" pass 1/2 9/10 []])) (:saved three)))
+                             (conj trail [:fill "proposal" pass 1/2 9/10 [] nil])) (:saved three)))
       (is (= 9/10 (click/typing-belief (:saved two) "initial")))
       (is (= 1/2 (click/prior (:saved two) fill)))
       (is (= [false false true] (mapv #(click/delivered (:saved %)) [one two three])))
@@ -507,13 +508,94 @@
     (is (= {:error :invalid-verdict :saved fitted} (click/click view fitted answer)))
     (is (= {:error :invalid-verdict :saved fitted} (click/apply view fitted typing answer)))))
 
+(deftest fill-review-carrier
+  ;; LifecycleClick.FillReview. Validation of the answer comes after its shape.
+  (let [d {:fault :statement :judge "judge" :receipt "second receipt" :words ""}
+        review {:diagnosis d :rebuttal ["" nil]}]
+    (is (click/verdict? failing))
+    (is (click/verdict? (assoc failing 4 review)))
+    (is (click/verdict? (assoc failing 4 {:diagnosis nil :rebuttal nil})))
+    (is (= {:error :invalid-verdict :saved typed}
+           (click/apply view typed fill (pop failing))))
+    (doseq [bad [(pop failing) (conj failing nil)
+                 (assoc failing 4 {}) (assoc failing 4 (dissoc review :diagnosis))
+                 (assoc failing 4 (assoc review :extra true))
+                 (assoc failing 4 (assoc review :rebuttal ["words"]))
+                 (assoc failing 4 (assoc review :rebuttal [nil pass]))
+                 (assoc failing 4 (assoc review :rebuttal ["words" {}]))
+                 (assoc failing 4 (assoc-in review [:diagnosis :fault] :other))
+                 (assoc failing 4 (assoc-in review [:diagnosis :words] nil))
+                 (assoc failing 4 (assoc review :diagnosis (dissoc d :receipt)))
+                 (assoc failing 4 (assoc-in review [:diagnosis :extra] "x"))]]
+      (is (not (click/verdict? bad))))))
+
+(deftest invalid-fill-reviews
+  ;; LifecycleClick.validReview and V-LEAN-124 §7. Even a sound first
+  ;; failure with an empty diagnosis receipt must leave the row untouched.
+  (let [d {:fault :statement :judge "judge" :receipt "second receipt" :words "wrong claim"}
+        reviewed (assoc failing 4 {:diagnosis d :rebuttal nil})
+        reversed (assoc failing 4 {:diagnosis nil :rebuttal ["Please check the replay." pass]})
+        start (click/apply view fitted typing accept)
+        bad-replies [(assoc passing 4 {:diagnosis nil :rebuttal nil})
+                     (assoc reviewed 2 pass)
+                     (assoc-in reversed [4 :rebuttal 1 :hole-id] "other")
+                     (assoc-in reversed [4 :rebuttal 1 :artifact-revision] "other")
+                     (assoc-in reversed [4 :rebuttal 1 :author] "other")
+                     (assoc-in reversed [4 :rebuttal 1 :judge] "other")
+                     (assoc-in reversed [4 :rebuttal 1 :evidence] :author-assertion)
+                     (assoc-in reversed [4 :rebuttal 1 :instrument :revision] "other")
+                     (assoc-in reversed [4 :diagnosis] d)
+                     (assoc-in reviewed [4 :diagnosis :judge] "other")
+                     (assoc-in reviewed [4 :diagnosis :judge] "author")
+                     (assoc-in reviewed [4 :diagnosis :receipt] "")
+                     (assoc-in reversed [2 :evidence] :author-assertion)
+                     (assoc-in reversed [2 :instrument :revision] "other")
+                     (assoc-in reviewed [2 :judge] "author")]]
+    (doseq [reply bad-replies]
+      (let [after (click/apply view start fill reply)]
+        (is (click/verdict? reply))
+        (is (= (update start :trail conj [:rejected fill :invalid-fill reply]) after))
+        (is (= 1/2 (click/prior after fill)))
+        (is (= 9/10 (click/typing-belief after "initial")))
+        (is (= (feasibility/readings start) (feasibility/readings after)))
+        (is (= [fill :stop] (click/actions view after)))
+        (is (= [] (click/worker-history after (get-in after [:mission :rows 0]))))))))
+
+(deftest review-without-second-verdict
+  ;; argumentOnly and ordinaryAudit. A present review is recorded even if empty.
+  (let [start (click/apply view fitted typing accept)
+        ordinary (click/apply view start fill failing)]
+    (doseq [review [{:rebuttal ["The replay used the wrong input." nil] :diagnosis nil}
+                    {:rebuttal nil :diagnosis nil}]]
+      (let [reply (assoc failing 4 review)
+            after (click/apply view start fill reply)
+            audit {:first mismatch :review review :text-hash "hash" :typing-after nil}]
+        (is (= (assoc-in ordinary [:trail 2 6] audit) after))
+        (is (= 9/10 (click/typing-belief after "initial")))
+        (is (= 1/10 (click/prior after fill)))))
+    (let [review {:rebuttal ["" pass] :diagnosis nil}
+          reply (assoc failing 4 review)
+          after (click/apply view start fill reply)]
+      (is (click/delivered after))
+      (is (= 9/10 (click/prior after fill)))
+      (is (= review (get-in after [:trail 2 6 :review]))))))
+
+(deftest repeat-with-review
+  ;; repeatWithReview precedes the review check and keeps the original response.
+  (let [saved (click/apply view typed fill failing)
+        reply (assoc failing 4 {:rebuttal ["Try again" pass] :diagnosis nil})
+        invalid (assoc-in reply [4 :rebuttal 1 :artifact-revision] "wrong")]
+    (doseq [attempt [reply invalid]]
+      (is (= (update saved :trail conj [:rejected fill :reused-revision attempt])
+             (click/apply view saved fill attempt))))))
+
 (deftest run-failed-fill
   ;; run_failed_fill, retryScore and retryOrder. At 1/10 the attempt's
   ;; G is .18 log(297/400) + .82 log(1353/50) - .9 log(.9) - .1 log(.1).
   (let [one (:saved (click/click view fitted accept))
         failed (:saved (click/click view one failing))
         repaired (assoc-in passing [2 :artifact-revision] "repaired")]
-    (is (= (conj (:trail one) [:fill "proposal" mismatch 1/2 1/10 []]) (:trail failed)))
+    (is (= (conj (:trail one) [:fill "proposal" mismatch 1/2 1/10 [] nil]) (:trail failed)))
     (is (= 1/10 (click/prior failed fill)))
     (assert-decision (click/choose view failed) :stop fill 2.975897570545463
                      0.4569723907031656 0.5430276092968345)
@@ -534,8 +616,8 @@
            (click/click view (edn/read-string (pr-str result)) passing)))
     (doseq [bad [(assoc pass :judge "author") (assoc pass :evidence :author-assertion)
                  (assoc-in pass [:instrument :revision] "another")]]
-      (is (= [:rejected fill :invalid-fill [:fill "proposal" bad []]]
-             (peek (:trail (click/apply view typed fill [:fill "proposal" bad []]))))))))
+      (is (= [:rejected fill :invalid-fill [:fill "proposal" bad [] nil]]
+             (peek (:trail (click/apply view typed fill [:fill "proposal" bad [] nil]))))))))
 
 (deftest blocked-second
   ;; anotherGoal, collision, blockedSecond and sharedGoal.
@@ -582,7 +664,7 @@
                               (assoc-in [:rows 0 :hole :typing] {:kind :typed :statement "checked"}))
                 :trail [] :splits []}
         a (click/apply v before [:fit-row "other"] reply)
-        b (click/apply v a fill [:fill "checked" pass []])
+        b (click/apply v a fill [:fill "checked" pass [] nil])
         typed (click/apply v b action judgment)]
     (is (= #{} (click/finish a)))
     (is (= #{0} (click/finish b)))
@@ -615,7 +697,7 @@
         proposal [:typing pattern "Check both facts" "review" :adequate #{} ""]
         one (click/click v initial reply)
         two (click/click v (:saved one) proposal)
-        three (click/click v (:saved two) [:fill "Check both facts" pass []])
+        three (click/click v (:saved two) [:fill "Check both facts" pass [] nil])
         done (:saved three)
         other [:fit-row "other"]]
     (doseq [[result first-action] [[one fitting] [three fill]]]
@@ -647,7 +729,7 @@
         reply [:fit [[pattern example/statement click/fit-yes]]]
         one (:saved (click/click v before reply))
         two (:saved (click/click v one [:typing pattern example/statement example/receipt :adequate #{} ""]))
-        three (:saved (click/click v two [:fill example/statement (assoc pass :hole-id "other") []]))]
+        three (:saved (click/click v two [:fill example/statement (assoc pass :hole-id "other") [] nil]))]
     (doseq [[state action] [[before [:fit-row "other"]] [two [:attempt-fill "other"]]]]
       (assert-decision (click/choose v state) action action 2.088722583458065
                        0.6714251324423679 0.3285748675576321))
@@ -903,7 +985,7 @@
   (is (= [fill :stop] (click/actions view typed))))
 
 (defn- reply-for [id observation assumptions]
-  [:fill "proposal" (assoc observation :hole-id id) assumptions])
+  [:fill "proposal" (assoc observation :hole-id id) assumptions nil])
 
 (deftest needs-example
   ;; NeedsExample.rowsAfter, savedReading, overlapOpen and overlapDone.
@@ -933,7 +1015,7 @@
            (click/actions view (assoc-in failed [:mission :rows 2 :hole :typing] {:kind :untyped}))))
     (is (= ["A1"] (click/assumed s (get-in s [:mission :rows 2]))))
     (is (= 1/2 (click/prior pending a1)))
-    (is (= [:fill "proposal" (assoc pass :hole-id "A9") 1/2 9/10 ["A1"]]
+    (is (= [:fill "proposal" (assoc pass :hole-id "A9") 1/2 9/10 ["A1"] nil]
            (peek (:trail pending))))
     (is (= :filled (get-in pending [:mission :rows 2 :hole :typing :kind])))
     (is (= 9/10 (click/prior pending a9)))
@@ -974,7 +1056,7 @@
         expected ["A5" "A1" "A5"]
         answer (reply-for "A9" mismatch expected)]
     (is (= expected (click/assumed s (get-in s [:mission :rows 2]))))
-    (is (= [:fill "proposal" (assoc mismatch :hole-id "A9") 1/2 1/10 expected]
+    (is (= [:fill "proposal" (assoc mismatch :hole-id "A9") 1/2 1/10 expected nil]
            (peek (:trail (click/apply view s action answer)))))
     (doseq [ids [[] ["A5" "A1"] ["A5" "A1" "A5" "A7"] ["A1" "A5" "A5"]
                  ["A5" "A1" "A5" "A5"]]]
@@ -1516,7 +1598,7 @@
         trail [entry failed cutoff entry refused
                (assoc-in entry [1 :row] "other") (assoc-in entry [1 :statement] "other")
                (assoc-in failed [2 :hole-id] "other") (assoc failed 1 "other")
-               [:rejected fill :invalid-fill report] [:fill "proposal" pass 1/2 9/10 []]
+               [:rejected fill :invalid-fill report] [:fill "proposal" pass 1/2 9/10 [] nil]
                (assoc-in cutoff [1 :before :id] "other") omitted failed [:returned [] false]]
         saved (assoc typed :trail trail)]
     (is (= :inadequate (get-in omitted [1 :observation :verdict])))
@@ -1851,7 +1933,7 @@
                  (assoc-in [3 :belief] 1/2)
                  (assoc-in [4 :hole :resolver] {:kind :operator})
                  (assoc-in [6 :hole :resolver] {:kind :operator}))
-        failures (mapv (fn [id] [:fill "proposal" (assoc mismatch :hole-id id) 1/2 1/10 []])
+        failures (mapv (fn [id] [:fill "proposal" (assoc mismatch :hole-id id) 1/2 1/10 [] nil])
                        ["A" "B" "C" "D" "E" "G"])
         reasons [["A" [:not-better]] ["B" [:not-better]] ["C" [:operator]]
                  ["D" [:not-better]] ["E" [:not-better]] ["F" [:not-better]]
@@ -1868,7 +1950,7 @@
     (is (= (dissoc (:mission saved) :rows) (dissoc (:mission result) :rows)))
     (is (= (click/finish saved) (click/finish result)))
     (is (= (click/delivered saved) (click/delivered result)))
-    (is (= [[:fill "proposal" (assoc mismatch :hole-id "G") 1/2 1/10 []] (peek (:trail result))]
+    (is (= [[:fill "proposal" (assoc mismatch :hole-id "G") 1/2 1/10 [] nil] (peek (:trail result))]
            (click/worker-history result (expected 6))))
     (is (= 1/2 (click/before-failures "G" (:trail result))))
     (is (nil? (click/before-failures "B" (:trail result))))
