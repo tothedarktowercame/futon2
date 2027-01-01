@@ -487,6 +487,164 @@ What claude-67 takes from it (to be corrected by him):
    patterns, but not the occasions when something was needed and not done, nor times, nor any
    evidence that a step was done without help.
 
+### 21:50 UTC 2027-01-01, Joe (spoken): the marks already exist
+
+> those marks I think are already largely part of every Reply, I include, or they could be
+> because the marks that we use procedurally all the time include a clarify and include an
+> explain and in terms of obvious I think it includes a disagree, so I could say I disagree
+> that there's even a question there [...] if I'm too lazy to supply them by hand, we have an
+> agent that reads every single turn I submit and marks them up if the question is put to be
+> in a way where it elicits Feedback on those dimensions, I'm very willing to give those kinds
+> of marks or to produce a signal that has them [...] if someone comes to me and says, I don't
+> think this is very clear, and I say I disagree, it's clear here's why that kind of combines
+> a disagree and explain intent
+
+What claude-67 takes from it (to be corrected by him):
+
+1. No new marks are needed. The operator's answer to a returned question already carries, or
+   can carry, the standing intents: clarify (the text was unclear), disagree (there was no
+   real question), explain (here is why). A disagree with an explain is the "it was obvious"
+   case.
+2. The marks come from him by hand or from the agent that tags every operator turn. That
+   agent is itself a reader, so its marks are a channel with its own trust, not a fact.
+3. How the question is put matters: a returned question should be worded so that the answer
+   naturally carries one of these intents.
+4. For the model: the answer to a return is an observation with a kind (clarify, disagree,
+   explain, or none), read when it comes and never required.
+
+### 21:54 UTC 2027-01-01, Joe (spoken), on what a finished attempt tells the layer above
+
+> That's exactly where this kind of thing has to be thought about You know, this is how you
+> get MVPs in baseball or basketball it's not just a matter of putting in the baskets or the
+> home runs, that's important you also do it with a certain panache you do it reliably you do
+> it crossing over between different roles [...] in this machine, There's going to be a lot
+> more than just tick boxes there's how you went about it there were token counts we were
+> looking at efficiency in that regard [...] all of the different things that we have
+> available to observe not just outcomes this is where that interoception layer is important
+> you know, the agents need to be conscientious about doing that work and showing that
+> bookkeeping and this is what avoids facades by the way where you say oh well look i'm done
+> because i ticked the box therefore we send it back well no you're done because you ticked
+> the box and you did all the work along the way and the work is good work So it's not just a
+> matter of ticking the box as an outcome the work itself has to have its own merits Even a
+> whole attempt that fails could have merits if it was an intelligent failure and we learn
+> something from it
+
+What claude-67 takes from it (to be corrected by him):
+
+1. What goes up from a finished run is several kinds of observation, not one tick: the
+   outcome; what it cost (tokens, time); how it was gone about; whether the bookkeeping along
+   the way is there and sound; how reliably this kind of step gets done; what was learned.
+2. "Done" means the box is ticked and the work along the way was done and is good. A tick
+   with no work behind it is a façade. So the layer above must be able to see the work, not
+   only the tick.
+3. Candidates that already exist for those kinds (to be checked against the Lean, not
+   asserted): the certificate that closes each layer's run is an observation of whether the
+   bookkeeping holds; measured cost is saved at layer 3; the saved `PatternUse` records say
+   which patterns were used and what came of each.
+4. "An intelligent failure" has a measure in the theory: how much the run changed what the
+   machine believes (the information actually gained, the counterpart of the expected
+   information the score already uses). A failed attempt that settled an uncertainty sends
+   that up; a failed attempt that taught nothing sends nothing.
+5. From the C τ study's follow-on (item 110, claude-77's summary): lower confidence after
+   failure can change a choice only where several plans share a first move, so at layer 2,
+   not in layer 3's direct comparison; and no file states that failures make the next click
+   start less confident.
+
+### 21:56 UTC 2027-01-01, Joe (spoken): learning from failure is a separate signal
+
+> I think they don't offset they're kept as separate signals you know, I enjoy learning that
+> something that I do doesn't work Not because I enjoy repeating the same mistake, but because
+> it saves me suffering in the future you know, so you can learn From Dispreferred outcomes As
+> long as you're paying attention to how you got there you know, in Go, there's an adage that
+> says you should be learning optimally, when you are losing Approximately 50% of your games
+> now, of course, that doesn't apply to the utmost extreme top players, but it applies to
+> normal players.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Outcome and learning are two signals and are never netted against each other. A way of
+   working can be "failed, and taught us something".
+2. Learning from a dispreferred outcome needs attention to how one got there, which is the
+   self-observation again.
+3. The Go adage has a counterpart in the theory: the information a move is expected to yield
+   is greatest where its outcome is most uncertain, near an even chance. A machine that values
+   what it learns will be drawn to work it has about an even chance of completing, and away
+   from both the sure thing and the hopeless one.
+
+### The design statement so far (21:56 UTC 2027-01-01; claude-67's summary of the talk, for Joe to confirm or correct; nothing here is built)
+
+1. **What can be learned.** Anything the literature gives an update for is learnable. "Fixed
+   by construction" means only what cannot be otherwise.
+2. **Value, not frequency.** Preferences change on a signal of value. Seeing something often
+   is not a reason to prefer it.
+3. **C τ.** Preferences attach to how the work was gone about at each step of a run. A good
+   end credits the ways along the run; a bad end debits them. The backward pass says which
+   steps an end belongs to.
+4. **The signal comes from the level above, in a chain.** Could the plan be carried out; did
+   it meet the goal; then the way the plan was made is credited.
+5. **Self-observation is a kind of observation in each layer,** not a fourth layer: the
+   machine reads its own saved record (traces, certificates, cascades, filled holes,
+   breadcrumbs) as it reads outcomes, with its own trust setting.
+6. **Frustration.** Failure lowers confidence in one's own plans, which acts where plans share
+   a first move (layer 2), and a failing way of working loses preference. Doing nothing must
+   not gain by this.
+7. **Habit, in Joe's sense.** A capability exercised when needed, most times, over a period;
+   it can lapse. Counted per kind of lifecycle step and per pattern, which persist while
+   missions, plans and rows change. It differs from the theory's habit, which counts what was
+   chosen.
+8. **Layer 2's preferences are qualities of a plan,** with the goal a parameter: it could be
+   carried out, a reader could understand it, it met the goal, efficiently and effectively.
+9. **Trust in a channel** is learned from agreement across channels. The operator's answers
+   (clarify, explain, disagree) are one channel among others and never a required step.
+10. **What goes up from a finished run** is several kinds of observation: outcome, cost, how
+    it was gone about, whether the bookkeeping holds, what was learned. Done means the box is
+    ticked and the work behind it was done and is good.
+11. **Learning from failure is its own signal,** not an offset to the outcome.
+12. **The capability on show** is progressing missions routinely and without the operator's
+    help; the measure is, per kind of lifecycle step, occasions needed and occasions done
+    alone, over a period.
+
+What the record lacks for these today (from the catalogue and the C τ study): occasions when a
+step was needed and not done; times; evidence that a step was done without help; any layer
+reading a second kind of observation; any statement that failure changes the next click's
+starting confidence; any credit or debit to a way of working.
+
+### 22:01 UTC 2027-01-01, Joe (spoken): the statement so far is right; a prior handed down, applied to saved state
+
+> Yeah, it's a good summary of what we've covered so far [...] I think it has to be a prior
+> handed down and applied to the saved state so this is akin to our Um double squares [...]
+> what we definitely have is an informal statement in the Mission of what needs to be done So
+> that's Saved state You know, supposing we are completed with map and it's time to move on to
+> derive that's a saved state but the prior Is coming in either numerically or through the
+> design patterns and saying something like, okay looks like you've completed map Well, the
+> prior is something like Maybe we can use some of that material in our Derivation, or maybe
+> there's some things we've learned from mapping the problem which we should avoid [...] So the
+> plan's forecast is is kind of the combination of the prior And the data there was something
+> in our cheat sheet of variables talking about if you run a policy over and over again, you
+> see what the expected futures of that policy are that's interesting but what we talk about
+> with policies in this enriched setting are rather enriched policies where you say, well,
+> this design pattern tells you what to expect in general and we fit it to this data because
+> it seems to apply so that's telling us what to expect in this particular setting so you
+> don't need to run it over and over again you just apply it concretely.
+
+What claude-67 takes from it (to be corrected by him):
+
+13. **Both, in the theory's order.** The level above hands down a prior; the saved state of
+    the mission (its informal statement, which phase is complete, what was recorded) is the
+    data the prior is applied to. The forecast for a row is the two combined. This is the
+    theory's D handed down followed by the first observation, and it is the double square: a
+    general pattern on one side, this situation on the other, and the fit between them.
+14. **A design pattern is the model of what to expect.** In general form it says what doing a
+    thing in a kind of situation leads to; fitted to this data it says what to expect here. In
+    the theory's terms a pattern supplies part of the transition model (and of what readings
+    to expect), and fitting it is instantiating that model for this state. The expected
+    future under a policy is then computed by applying the model once per step, not by
+    repeated runs. (The engine also computes expected futures exactly, without sampling; if
+    the variables sheet says "run a policy over and over", its wording should be corrected.)
+15. **Where the prior's numbers come from:** the pattern's text for a pattern never used, and
+    its saved record of uses and results once it has one, which is the learning of what a
+    pattern does (point 7 and the catalogue's key by pattern).
+
 ### Found during the talk: earlier Lean that states two of these ideas
 
 claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
@@ -555,3 +713,7 @@ a live click does; a cell count is not progress on its own.
 - 21:41: Joe: no fourth layer; self-observation is interoception, a kind of observation at each layer.
 - 21:46: Joe on unreliable channels (returned questions and his answers); the C τ study, the catalogue and two September Lean files noted.
 - 21:47: literature check in (claude-2); the two leads verified and the block corrected.
+- 21:50: Joe: the answer marks (clarify, explain, disagree) already exist, by hand or from the turn-tagging agent.
+- 21:54: Joe on what goes up between layers: more than a tick; the work has its own merits; an intelligent failure has merit.
+- 21:56: Joe: outcome and learning are separate signals; the Go adage. Design statement so far written (12 points).
+- 22:01: Joe confirms the 12-point summary; adds: a prior handed down and applied to saved state; a pattern is the model of what to expect (points 13 to 15).
