@@ -550,6 +550,65 @@ What claude-67 takes from it (to be corrected by him):
    not in layer 3's direct comparison; and no file states that failures make the next click
    start less confident.
 
+### 21:56 UTC 2027-01-01, Joe (spoken): learning from failure is a separate signal
+
+> I think they don't offset they're kept as separate signals you know, I enjoy learning that
+> something that I do doesn't work Not because I enjoy repeating the same mistake, but because
+> it saves me suffering in the future you know, so you can learn From Dispreferred outcomes As
+> long as you're paying attention to how you got there you know, in Go, there's an adage that
+> says you should be learning optimally, when you are losing Approximately 50% of your games
+> now, of course, that doesn't apply to the utmost extreme top players, but it applies to
+> normal players.
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Outcome and learning are two signals and are never netted against each other. A way of
+   working can be "failed, and taught us something".
+2. Learning from a dispreferred outcome needs attention to how one got there, which is the
+   self-observation again.
+3. The Go adage has a counterpart in the theory: the information a move is expected to yield
+   is greatest where its outcome is most uncertain, near an even chance. A machine that values
+   what it learns will be drawn to work it has about an even chance of completing, and away
+   from both the sure thing and the hopeless one.
+
+### The design statement so far (21:56 UTC 2027-01-01; claude-67's summary of the talk, for Joe to confirm or correct; nothing here is built)
+
+1. **What can be learned.** Anything the literature gives an update for is learnable. "Fixed
+   by construction" means only what cannot be otherwise.
+2. **Value, not frequency.** Preferences change on a signal of value. Seeing something often
+   is not a reason to prefer it.
+3. **C τ.** Preferences attach to how the work was gone about at each step of a run. A good
+   end credits the ways along the run; a bad end debits them. The backward pass says which
+   steps an end belongs to.
+4. **The signal comes from the level above, in a chain.** Could the plan be carried out; did
+   it meet the goal; then the way the plan was made is credited.
+5. **Self-observation is a kind of observation in each layer,** not a fourth layer: the
+   machine reads its own saved record (traces, certificates, cascades, filled holes,
+   breadcrumbs) as it reads outcomes, with its own trust setting.
+6. **Frustration.** Failure lowers confidence in one's own plans, which acts where plans share
+   a first move (layer 2), and a failing way of working loses preference. Doing nothing must
+   not gain by this.
+7. **Habit, in Joe's sense.** A capability exercised when needed, most times, over a period;
+   it can lapse. Counted per kind of lifecycle step and per pattern, which persist while
+   missions, plans and rows change. It differs from the theory's habit, which counts what was
+   chosen.
+8. **Layer 2's preferences are qualities of a plan,** with the goal a parameter: it could be
+   carried out, a reader could understand it, it met the goal, efficiently and effectively.
+9. **Trust in a channel** is learned from agreement across channels. The operator's answers
+   (clarify, explain, disagree) are one channel among others and never a required step.
+10. **What goes up from a finished run** is several kinds of observation: outcome, cost, how
+    it was gone about, whether the bookkeeping holds, what was learned. Done means the box is
+    ticked and the work behind it was done and is good.
+11. **Learning from failure is its own signal,** not an offset to the outcome.
+12. **The capability on show** is progressing missions routinely and without the operator's
+    help; the measure is, per kind of lifecycle step, occasions needed and occasions done
+    alone, over a period.
+
+What the record lacks for these today (from the catalogue and the C τ study): occasions when a
+step was needed and not done; times; evidence that a step was done without help; any layer
+reading a second kind of observation; any statement that failure changes the next click's
+starting confidence; any credit or debit to a way of working.
+
 ### Found during the talk: earlier Lean that states two of these ideas
 
 claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
@@ -620,3 +679,4 @@ a live click does; a cell count is not progress on its own.
 - 21:47: literature check in (claude-2); the two leads verified and the block corrected.
 - 21:50: Joe: the answer marks (clarify, explain, disagree) already exist, by hand or from the turn-tagging agent.
 - 21:54: Joe on what goes up between layers: more than a tick; the work has its own merits; an intelligent failure has merit.
+- 21:56: Joe: outcome and learning are separate signals; the Go adage. Design statement so far written (12 points).
