@@ -230,7 +230,7 @@
         small (split/trial view s [named] 4)]
     (#'control/compare-models full small)
     (control/compare-support
-     (#'plan/build-model input :kept 4 (constantly {:prediction q}) #'plan/small)
+     (#'plan/build-model input :kept 4 (constantly {:prediction q}) #'control/old-small)
      small)
     (is (= (:selected (#'plan/decide full)) (:selected (split/choose view s [named] 4))))))
 
