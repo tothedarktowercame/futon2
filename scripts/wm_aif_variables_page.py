@@ -384,8 +384,9 @@ def lean_marks(entries):
     return marks
 
 
-def grid_table(variables):
-    """One compact row per variable: symbol, Lean citation counts, status chips."""
+def grid_table(variables, base=""):
+    """One compact row per variable: symbol, Lean citation counts, status chips.
+    The standalone page links each symbol to its card in the supplement (base)."""
     header = ('<tr><th scope="col">Variable</th><th scope="col">Lean</th>'
               + "".join(f'<th scope="col">{CONTEXTS[key]}</th>' for key in GRID_CONTEXTS)
               + '</tr>')
@@ -396,7 +397,7 @@ def grid_table(variables):
         cells = "".join(
             f'<td data-grid-context="{key}">{chip(var_status(var, key))}</td>'
             for key in GRID_CONTEXTS)
-        rows.append(f'<tr{sub}><th scope="row"><a href="#{ident}" title="{escape(var["name"])}">'
+        rows.append(f'<tr{sub}><th scope="row"><a href="{base}#{ident}" title="{escape(var["name"])}">'
                     f'{escape(var["symbol"])}</a></th><td>{lean_marks(var["lean"])}</td>{cells}</tr>')
     totals_gold = sum(bool(e.get("cites")) for v in variables for e in v["lean"])
     totals_plain = sum(not e.get("cites") for v in variables for e in v["lean"])
@@ -520,7 +521,7 @@ def main():
                 '<body><main>' + CSS +
                 '<section id="wm-variables" aria-labelledby="wm-variables-title">'
                 '<h2 id="wm-variables-title">Feature grid · the variables, A to G</h2>'
-                + grid_table(data["variables"]) + '</section></main></body></html>')
+                + grid_table(data["variables"], "wm-lean-supplement.html") + '</section></main></body></html>')
     else:
         html = fragment(data, standalone_anchors(), "wm-lean-supplement.html")
         if args.standalone:
