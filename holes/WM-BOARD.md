@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-21:03 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+22:05 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -253,6 +253,22 @@ these is joined to a choice yet, so no cell is closed. Engine: the checker works
 allowances (futon2 `8e16aa0f2`); P-EN-2b-3 is in review. Layers and frame on main this hour: C73
 (whole_click holds only checked code), C66 with P-A9-47 (a saved fit says what its pattern leaves
 out). House style count: 696 violations. A live click still refuses at layer 1; nothing is wired.
+
+**22:05 UTC 2027-01-01.** Lean: seven of the eleven verified whole, unchanged. Item 7's last repair
+(P-CL-3d) has landed and 3b, 3c, 3d are checked together (V-LEAN-167, due 02:02); naming (item 10)
+and item 4's second half passed their checks and are being landed; item 5 lands last. Omitted
+variables (`excursions/E-wm-aif-completion.md`): learning on the allowed entries is VERIFIED
+(V-LEAN-162), with the rule for weight on a forbidden move settled (dropped; raw count kept). In,
+not joined to any choice: learned replies to a pattern request (A), how often a reviewer is wrong
+(C), a fresh row's learned start (B), the value of a cost reading (D, passed its check). Three of
+them showed traps that are held for a ruling after their checks: C goes wrong when only approved
+statements are tested; B stops trying after 29 failed first attempts without a floor; D does
+next to nothing in a real click. No cell is closed. A design talk with Joe (21:24 to 22:05) gave a
+15-point statement in the excursion note: preferences from signals of value, credited back along
+a run and across layers; self-observation as a second kind of observation in each layer; habit as
+a rate over occasions needed. A study for candidate answers and a unit plan from it
+(D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
+that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
