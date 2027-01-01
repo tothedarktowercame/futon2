@@ -5,6 +5,10 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-move :as split-move]
+            [futon2.aif.wm.lifecycle-split-move-test :as moves]
+            [futon2.aif.wm.lifecycle-split-test :as fixture]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as example])
@@ -680,21 +684,19 @@
             (is (= (refused :not-done s 2) (store/write! dir {} (work s))))))))))
 
 (deftest a-save-without-splits-is-readable-and-a-split-is-never-dropped
-  ;; LifecycleClick.SavedOn.splits, 1ecc53eb72. The form on disk is open.
   (with-directory
     (fn [dir]
       (let [older (dissoc example/typed :splits)
-            newer (assoc example/typed :splits [])
-            split (assoc example/typed :splits [{:original example/typed :proposal {}
-                                                 :accepted false :posteriors []}])]
+            newer (assoc example/typed :splits [])]
+        (doseq [saved [older newer]]
+          (is (= (envelope saved) (encode "a" saved))))
         (is (= :written (:status (store/write! dir {} (work older)))))
         (is (= older (get-in (store/read-store dir) [:saved "a"])))
         (is (= :written (:status (store/write! dir (store/read-store dir) (work newer)))))
         (is (= newer (get-in (store/read-store dir) [:saved "a"])))
         (let [path (.resolve dir "a.edn")
               before (bytes-of path)]
-          (doseq [[check saved] [[:splits-form-open split]
-                                 [:splits (assoc newer :splits nil)]
+          (doseq [[check saved] [[:splits (assoc newer :splits nil)]
                                  [:splits (assoc newer :splits '())]]]
             (is (= (refused check saved) (store/write! dir (store/read-store dir) (work saved))))
             (is (= before (bytes-of path)))
@@ -728,3 +730,142 @@
             (write-text dir "a.edn" (envelope bad))
             (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
             (is (= (refused reason example/fresh 2) (store/write! dir {} (work example/fresh))))))))))
+
+;; LifecycleClick.split, 6eb3288f90, using the existing Example and nested plans.
+(defn- declined-plan []
+  (assoc-in fixture/plan [:review :verdict] :inadequate))
+
+(defn- nested-save []
+  (let [start (assoc-in fixture/nested-start [:saved :trail] [[:returned [] false]])
+        first-split (split/split start fixture/outer-plan)]
+    (-> first-split
+        (update-in [:saved :trail] conj [:returned [] true])
+        (split/split fixture/inner-plan)
+        :saved
+        (update :trail conj [:returned [] false]))))
+
+(deftest split-histories-survive-and-can-be-extended
+  (with-directory
+    (fn [dir]
+      (doseq [[saved verdicts] [[(:saved (split/split fixture/initial fixture/plan)) [true]]
+                                [(:saved (split/split fixture/initial (declined-plan))) [false]]
+                                [(nested-save) [true true]]]]
+        (is (= verdicts (mapv :accepted (:splits saved))))
+        (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
+        (let [read-back (get-in (store/read-store dir) [:saved "a"])]
+          (is (= saved read-back))
+          (is (= (split/split {:saved saved} fixture/plan)
+                 (split/split {:saved read-back} fixture/plan)))))
+      (let [entries (get-in (edn/read-string (slurp (.toFile (.resolve dir "a.edn"))))
+                            [:saved :splits])]
+        (is (= [1 2] (mapv #(get-in % [:original :trail-count]) entries)))
+        (is (= (mapv #(select-keys (:original %) [:mission]) (:splits (nested-save)))
+               (mapv #(dissoc (:original %) :trail-count) entries)))))))
+
+(deftest rejected-splits-grow-by-one-entry-at-a-time
+  (with-directory
+    (fn [dir]
+      (let [plan (declined-plan)
+            states (take 7 (iterate #(split/split % plan) fixture/initial))
+            sizes (mapv (fn [{:keys [saved]}]
+                          (is (every? false? (map :accepted (:splits saved))))
+                          (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
+                          (is (= saved (get-in (store/read-store dir) [:saved "a"])))
+                          (Files/size (.resolve dir "a.edn")))
+                        states)
+            growth (mapv - (rest sizes) sizes)]
+        (is (apply < sizes))
+        (is (<= (last growth) (* 2 (first growth))))))))
+
+(defn- check-bad-write [dir saved reason position]
+  (let [path (.resolve dir "a.edn")
+        before (bytes-of path)
+        expected {:refusal reason :split position}]
+    (is (= (assoc expected :mission-id "a") (encode "a" saved)))
+    (is (= (assoc (refused reason saved) :split position)
+           (store/write! dir (store/read-store dir) (work saved))))
+    (is (= before (bytes-of path)))))
+
+(deftest split-prefixes-must-be-exact
+  (with-directory
+    (fn [dir]
+      (let [saved (nested-save)
+            original [:splits 1 :original]]
+        (store/write! dir {} (work saved))
+        (doseq [bad [(assoc-in saved (conj original :trail 0 2) true)
+                     (assoc-in saved (conj original :splits 0 :accepted) false)
+                     (assoc-in saved (conj original :splits) [])
+                     (update-in saved original dissoc :splits)
+                     (update-in saved original dissoc :mission)
+                     (update-in saved original dissoc :trail)
+                     (assoc-in saved (conj original :extra) true)
+                     (update-in saved (conj original :trail) #(apply list %))]]
+          (check-bad-write dir bad :split-history 1))))))
+
+(deftest split-forms-are-checked-in-both-directions
+  (with-directory
+    (fn [dir]
+      (let [saved (nested-save)
+            path (.resolve dir "a.edn")
+            _ (store/write! dir {} (work saved))
+            disk (:saved (edn/read-string (slurp (.toFile path))))]
+        (doseq [[reason change] [[:split-form #(dissoc % :original)]
+                                 [:split-form #(dissoc % :accepted)]
+                                 [:split-form #(assoc % :extra 1)]
+                                 [:split-mission #(assoc-in % [:original :mission :entry :id] "b")]
+                                 [:split-mission #(update-in % [:original :mission] dissoc :rows)]
+                                 [:split-mission #(update-in % [:original :mission :rows] (fn [rows] (conj rows (first rows))))]
+                                 [:split-proposal #(update % :proposal dissoc :name)]
+                                 [:split-accepted #(assoc % :accepted 1)]
+                                 [:split-posteriors #(update % :posteriors pop)]
+                                 [:split-posteriors #(assoc % :posteriors [1/2 0.5])]
+                                 [:split-posteriors #(assoc % :posteriors '(1/2 1/2))]]]
+          (check-bad-write dir (update-in saved [:splits 1] change) reason 1)
+          (is (= {:file "a.edn" :refusal reason :split 1}
+                 (store/decode "a.edn" (envelope (update-in disk [:splits 1] change))))))
+        (doseq [[reason ref] [[:split-form {:mission {}}]
+                              [:split-form {:mission {} :trail-count 0 :extra 1}]
+                              [:split-trail-count {:mission {} :trail-count -1}]
+                              [:split-trail-count {:mission {} :trail-count 4}]
+                              [:split-trail-count {:mission {} :trail-count 1/2}]]]
+          (is (= {:file "a.edn" :refusal reason :split 0}
+                 (store/decode "a.edn" (envelope (assoc-in disk [:splits 0 :original] ref))))))
+        (check-bad-write dir (update-in saved [:splits 1 :original :trail] conj [:returned [] true]
+                                        [:returned [] false]) :split-trail-count 1)
+        (let [damaged (envelope (assoc-in disk [:splits 1 :original :trail-count] -1))]
+          (write-text dir "a.edn" damaged)
+          (is (= [{:file "a.edn" :refusal :split-trail-count :split 1}]
+                 (:failures (store/read-store dir))))
+          (is (= (assoc (refused :split-trail-count saved) :split 1)
+                 (store/write! dir {} (work saved))))
+          (is (= damaged (slurp (.toFile path)))))))))
+
+(deftest proposals-require-a-row-a-hash-and-drafts
+  (let [valid [:proposals "initial" "hash" [fixture/plan]]
+        saved (assoc example/typed :trail [[:returned [] false] valid])]
+    (is (= {:saved saved :patterns []} (store/decode "a.edn" (encode "a" saved))))
+    (doseq [bad [(pop valid) (conj valid 0) (apply list valid)
+                 (assoc valid 1 " ") (assoc valid 1 nil) (assoc valid 2 "")
+                 (assoc valid 2 1) (assoc valid 3 []) (assoc valid 3 (list fixture/plan))
+                 (assoc valid 3 [(dissoc fixture/plan :parts)])]]
+      (let [state (assoc-in saved [:trail 1] bad)]
+        (is (= {:mission-id "a" :refusal :proposals :entry 1} (encode "a" state)))
+        (is (= {:file "a.edn" :refusal :proposals :entry 1}
+               (store/decode "a.edn" (envelope state))))))))
+
+(deftest each-move-of-a-split-is-saved-and-goes-on-from-disk
+  ;; LifecycleSplit.Example.Refusal, 6eb3288f90: batch, pendingDraft,
+  ;; validAnswer and installed, each step taken from the state on disk.
+  (with-directory
+    (fn [dir]
+      (let [disk #(get-in (store/read-store dir) [:saved "a"])
+            save! (fn [saved]
+                    (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
+                    (is (= saved (disk))))]
+        (save! moves/sent)
+        (save! (split-move/apply moves/written-view (disk) moves/ask moves/proposals))
+        (is (= moves/drafted (disk)))
+        (is (= [moves/offered-draft] (split/pending moves/written-view (disk) "initial")))
+        (save! (split-move/apply moves/written-view (disk) moves/review [:review moves/answer]))
+        (is (= moves/accepted (disk)))
+        (is (split/reviewed-name? (disk) "initial" "two facts"))))))
