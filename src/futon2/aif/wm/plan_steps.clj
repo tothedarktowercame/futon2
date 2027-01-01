@@ -346,9 +346,11 @@
               (str "“" row "”: " (str/join "; " (map (partial reason-text hash) causes)) "."))
             ["The reasons are not in the record."]) nil)))
 
-(defn- trial-steps [{:keys [action decision kind reasons view]}]
+(defn- trial-steps [{:keys [action decision kind reasons view writer-judged]}]
   (let [{:keys [saved plan]} decision
-        record (get-in plan [:record :step 0])]
+        record (get-in plan [:record :step 0])
+        last-entry (peek (:trail saved))
+        rejected? (and (= :rejected (first last-entry)) (#{:copy :writer-judged} (nth last-entry 2 nil)))]
     (cond-> [(start-step saved plan record)
              (observation-step plan record)
              (belief-step plan record)
@@ -357,10 +359,14 @@
              (score-step plan record)
              (choice-step (if (= kind :returned) (:selected decision) action) decision record)
              (step :update "What has been learned" "SituatedSmallState.initial"
-                   {:step (:step record)}
-                   [(if (= kind :returned)
-                      "Nothing has been learned from this choice. No seat is asked."
-                      "Nothing has been learned from this choice yet. Only a seat’s answer can change what the mission has saved.")] nil)]
+                   (cond-> {:step (:step record)}
+                     rejected? (assoc :previous-entry last-entry)
+                     writer-judged (assoc :writer-judged writer-judged))
+                   [(when rejected? (ending/entry-text saved saved last-entry))
+                    (cond
+                      writer-judged (ending/writer-judged-text writer-judged)
+                      (= kind :returned) "Nothing has been learned from this choice. No seat is asked."
+                      :else "Nothing has been learned from this choice yet. Only a seat’s answer can change what the mission has saved.")] nil)]
       (= kind :returned) (conj (return-step reasons view saved)))))
 
 (defn- ending-step [{:keys [kind row key refusal]}]

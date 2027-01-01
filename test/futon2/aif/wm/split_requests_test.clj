@@ -561,7 +561,9 @@
 (def ^:private list-hash (host/sha256 (.getBytes ^String list-text "UTF-8")))
 (def ^:private list-view (-> fixture/view
                              (assoc :text-hash list-hash)
-                             (update :library conj ["split" "split-v1"])))
+                             (update :library conj {:key ["split" "split-v1"] :writer nil
+                                                    :parts (select-keys (first (:patterns draft-library))
+                                                                        [:if :however :because :then])})))
 
 (defn- list-ledger []
   (let [saved (#'example/refuse-one example/listed-start)]

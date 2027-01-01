@@ -98,6 +98,9 @@
                    :let [item (artifact move)] :when item]
                item))}))
 
+(defn- two-writers? [click]
+  (= :two-writers (get-in click [:ending :refusal])))
+
 (defn- totals [clicks]
   (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
         died (count (filter died? clicks))
@@ -108,7 +111,8 @@
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
                              (:drafted? %) (:declined? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))
-        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))]
+        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
+        conflicts (count (filter two-writers? clicks))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
@@ -121,7 +125,9 @@
          judgments " of those still saved judgments."
          (when (pos? died) (str " " (ending/counted died "click") " did not end."))
          (when (pos? lists) (str " " (ending/counted lists "settled list")
-                                 " not saved because the click saved nothing.")))))
+                                 " not saved because the click saved nothing."))
+         (when (pos? conflicts) (str " " (ending/counted conflicts "click")
+                                     " refused because saved missions name two writers for one pattern.")))))
 
 (defn- status [merge-status {:keys [repo commit merged]}]
   (get merge-status [repo commit]
@@ -356,7 +362,8 @@
             [(ending/tie-text "plan" (:plan-ties record))
              (ending/tie-text "hole" (:hole-ties record))
              (when work (work-text merge-status work))
-             (when-let [cause (when-not (#{:missing-cost} (:refusal seats)) (:refusal seats))]
+             (when-let [cause (when-not (or (:writer-judged seats) (= :missing-cost (:refusal seats)))
+                                   (:refusal seats))]
                (str "Question refused: " (case cause
                                            :no-block "the seat sent no answer block"
                                            :text-hash "the text did not match"
@@ -382,12 +389,15 @@
                  :name-benefit "The mission needs a named benefit."
                  :write-pattern "A pattern cannot yet be written to the live library."
                  "The next step is not built yet.")
-    :no-verdict (case refusal
+    :no-verdict (if-let [conflict (:writer-judged ending)]
+                  (ending/writer-judged-text conflict)
+                  (case refusal
+                  :two-writers (ending/two-writers-text ending)
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role
                     "No usable answer came back about the mission's list of conditions."
-                    "No usable answer came back."))
+                    "No usable answer came back.")))
     :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
     "The click stopped without a result."))
 
