@@ -440,9 +440,13 @@ A packet for the closed set says "house style axolotl-exact-v1" and its reviewer
    give a decimal. A logarithm or exponential is an enclosure from the engine
    (`transcendental`, `logcert`), never `Math/log`. A number becomes a decimal only in text
    made for display, after every check.
-2. **Plain arithmetic stays in Long range.** Use `+'`, `*'`, `inc'` or ratios where a value can
-   grow. Nothing relies on overflow or on wrapping. Axolotl does not check this yet (its
-   overflow packets are being built); until it does, the reviewer checks it.
+2. **Closed-set code never overflows Long (Joe, 17:37 UTC 2027-01-01: "narrow").** Each
+   fixed-Long step is either proved in range or uses a promoting operator (`+'`, `*'`, `-'`,
+   `inc'`) or ratios. Where neither holds, the function states a narrower input domain with a
+   check on entry, and its callers carry the obligation. claude-71's projection on today's
+   pins: no checked row lost, 38 narrowed (17 in C9 generic, 18 in the engine, 3 in the
+   layers). This point becomes checkable as Axolotl's overflow packets land; the style script
+   does not check it.
 3. **Data is plain.** nil, booleans, strings, keywords, exact numbers; persistent vectors and
    lists; ordinary maps and sets whose keys and elements are scalars. Not as arguments or
    results of a checked function: sorted maps and sets, records and types, Java collections
