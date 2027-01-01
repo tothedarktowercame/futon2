@@ -553,7 +553,7 @@
       "id": "B",
       "symbol": "B",
       "name": "Transition law",
-      "says": "B says what could happen to the state after an action. Applying it repeatedly gives the possible futures of a policy.",
+      "says": "B says what could happen to the state after an action. Applying it once for each step of a policy gives the future that policy is expected to lead to; nothing is run over and over.",
       "literature": [
         {
           "source": "PPF",
