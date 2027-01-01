@@ -316,11 +316,20 @@
 (defn- read-draft [request reply fields]
   (let [response (seats/read-reply request reply)
         declined? (contains? (:report response) :no-split)
-        required (if declined? #{:text-sha256 :no-split} (into #{:text-sha256 :name :assembly :parts} fields))
+        none? (and (seq (:in-hand request)) (contains? (:report response) :none-fits))
+        required (cond
+                   declined? #{:text-sha256 :no-split}
+                   none? #{:text-sha256 :none-fits}
+                   :else (into #{:text-sha256 :name :assembly :parts} fields))
         {:keys [report refusal exchange] :as checked} (seats/checked-report request response required)
         {:keys [name assembly parts no-split]} report]
     (cond
       refusal checked
+      none? (if (seats/written? (:none-fits report))
+              {:answer [:none-fits {:tension (:none-fits report) :fitter (:agent-id exchange)
+                                    :text-hash (:text-sha256 report)}]
+               :exchange exchange}
+              (assoc checked :refusal :blank-tension))
       declined? (if (seats/written? no-split)
                   {:no-split no-split :exchange exchange}
                   (assoc checked :refusal :blank-no-split))
@@ -427,9 +436,32 @@
            "\n\n"))
     (seats/wanted-text mission-id facts)))
 
+(defn- fact-words [mission-id facts]
+  (str/join "; " (mapv seats/wanted-fact-text (repeat (count facts) mission-id)
+                       (sort-by pr-str facts))))
+
+(defn- fit-in-hand-text [mission-id owed pair]
+  (let [note (get pair 0)
+        given (get pair 1)]
+    (str "Pattern " (get-in note [:pattern 0]) "\n"
+         "Proposed statement: " (:statement note) "\n"
+         "It would give: " (fact-words mission-id given) ".\n"
+         "Still owed and left out: " (fact-words mission-id (set/difference owed given)) ".\n")))
+
+(defn- in-hand-text [{:keys [mission-id in-hand owed]}]
+  (when (seq in-hand)
+    (let [n (count in-hand)]
+      (str "Another seat judged that each of these patterns fits this hole. "
+           "Nobody has judged the statement. A fit like this can serve as one part. "
+           "You need not use it. These notes are not texts you may cite.\n\n"
+           (str/join "\n" (mapv fit-in-hand-text (repeat n mission-id) (repeat n owed) in-hand))
+           "\n"))))
+
 (defn- first-question [{:keys [typing facts texts] :as request} reviewed]
   (let [typed? (= :typed (:kind typing))]
-    (str (seats/context request)
+    (str (if (seq (:in-hand request))
+           (str (seats/mission-context request) "The hole is " (:row-id request) ".\n")
+           (seats/context request))
          "Read only. Change nothing.\n\n"
          (if typed?
            (str "The whole is the statement above. A worker reported \"not done\". "
@@ -439,6 +471,7 @@
                 "from the mission file, including those marked done. The numbered items below "
                 "are the ones still to be met.\n"))
          (numbered-goal request facts)
+         (in-hand-text request)
          "You may cite these texts.\n" (source-lines texts) "\n"
          "Pattern library: " library/default-library-root "\n"
          "Find one pattern that fits this hole. Show how the passages speak to IF, HOWEVER and BECAUSE. "
@@ -451,7 +484,10 @@
            (str "Do not reuse these names of divisions already reviewed for this hole: "
                 (str/join ", " (map pr-str reviewed)) ".\n"))
          (draft-ending request (if typed? "the whole statement" "the whole list of conditions")
-                       first-fit-fields))))
+                       first-fit-fields)
+         (when (seq (:in-hand request))
+           (str "\nIf no pattern fits the whole hole, give only :text-sha256 and :none-fits, "
+                "a nonblank string stating the tension in the mission in words.")))))
 
 (defn first-split-request
   "Ask for a division under LifecycleSplit.canAsk and askParent at 0ddd4f56ba.
@@ -476,6 +512,8 @@
                            :parent (ask-parent saved row)
                            :facts (vec (sort-by pr-str facts))
                            :texts (source-list saved row text)
+                           :in-hand (click/in-hand-parts view saved row)
+                           :owed (click/owed saved row)
                            :used (vec (distinct (split/used ledger)))
                            :patterns (into {} (map (juxt :id :hash)) (:patterns catalogue))
                            :blueprints (blueprint-reading catalogue))

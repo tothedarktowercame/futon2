@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [clojure.walk :as walk]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as example]
@@ -916,3 +917,46 @@
            (host/sha256 (.getBytes ^String (:prompt q) "UTF-8"))))
     (is (= "cc0a78b8bc76b48d9c2ecf0cd73767fd4bc6544c8d9fe4f6a11ce8c40354573f"
            (host/sha256 (.getBytes ^String (:prompt judge) "UTF-8"))))))
+
+(defn- partial-list []
+  (let [saved (:saved (list-ledger))
+        row (get-in saved [:mission :rows 0])
+        pattern (assoc example/narrow-pattern :reading (get-in row [:hole :place :reading]))
+        before (assoc saved :trail [(first (:trail saved))])]
+    (click/apply list-view before fixture/fitting [:fit [[pattern "One fact" click/fit-yes]]])))
+
+(deftest a-held-fact-is-not-listed-as-left-out
+  (let [saved (-> (partial-list)
+                  (assoc-in [:mission :want-of "initial"] #{true false :held})
+                  (assoc-in [:mission :stated] #{:held})
+                  (update-in [:trail 0 1 :conditions] conj
+                             {:fact :held :words "Name required." :place [0 14] :ticked false}))
+        q (ask-first {:saved saved})]
+    (is (= #{true false} (:owed q)))
+    (is (str/includes? (:prompt q) "Still owed and left out: false."))
+    (is (not (str/includes? (:prompt q) "Still owed and left out: :held")))))
+
+(deftest the-fit-in-hand-shows-only-what-is-still-owed
+  (let [saved (partial-list)
+        q (ask-first {:saved saved})
+        note (get-in saved [:trail 1 1])
+        prompt (:prompt q)
+        held (assoc-in saved [:mission :stated] #{false})
+        row (get-in held [:mission :rows 0])]
+    (is (= [[note #{true}]] (:in-hand q)))
+    (is (= #{false true} (:owed q)))
+    (is (= [[:mission] [:condition 0 0] [:condition 0 1]] (mapv :source (:texts q))))
+    (is (str/includes? prompt "Pattern name\nProposed statement: One fact"))
+    (is (str/includes? prompt "It would give: true.\nStill owed and left out: false."))
+    (is (str/includes? prompt "Nobody has judged the statement."))
+    (is (not (str/includes? prompt "Nothing has yet been written down")))
+    (is (str/includes? prompt "These notes are not texts you may cite."))
+    (is (empty? (click/in-hand-parts list-view held row)))
+    (is (= note (click/full-note list-view held row (:pattern note))))
+    (is (= {:refusal :cannot-ask} (ask-first {:saved held})))
+    (let [reply {:text-sha256 list-hash :none-fits "Nothing fits the whole."}]
+      (is (= [:none-fits {:text-hash list-hash :tension "Nothing fits the whole." :fitter "author"}]
+             (:answer (read-first q reply))))
+      (is (= :blank-tension (:refusal (read-first q (assoc reply :none-fits " ")))))
+      (is (= :unknown-key (:refusal (read-first (ask-first (list-ledger)) reply))))
+      (is (= :no-answer (first (:answer (read-first q {:text-sha256 list-hash :no-split "No division."}))))))))
