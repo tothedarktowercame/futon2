@@ -896,3 +896,21 @@
     (let [bad (assoc-in record [:logs 0 :logC 0] (get-in record [:logs 0 :logC 1]))
           errors (:errors (trial/check-record bad))]
       (is (= [[:logC 0 0] [:logC 0 1]] (log-paths {:errors errors}))))))
+
+(deftest shared-prefix-preserves-printed-number-classes
+  (let [identity [[1 0] [0 1]]
+        flip [[0 1] [1 0]]
+        model {:horizon 2 :D [1 0] :B [identity flip]
+               :A identity :observations [:zero :one]}
+        policies [[0 1] [0 0]]
+        priors [[1 0] [1N 0N]]]
+    (doseq [indices [[0 1] [1 0]]]
+      (let [inputs {:step 0 :policy (mapv policies indices) :belief (mapv priors indices)}
+            fresh (mapv (fn [i]
+                          (let [p (policies i)
+                                m (assoc model :D (priors i))]
+                            (mapv #(belief/q-rollout-state m p %) [1 2])))
+                        indices)]
+        (binding [*print-dup* true]
+          (is (= (pr-str fresh)
+                 (pr-str (mapv :state-rollouts (rollout/record-rollouts model inputs))))))))))

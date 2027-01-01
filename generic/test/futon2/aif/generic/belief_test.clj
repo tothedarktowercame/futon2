@@ -273,3 +273,6 @@
           (is (= 2 (.size (:projections scope))))
           (is (= 2 (.size (:novelty scope)))))
         (reuse/with-rollouts copy false #(check copy))))))
+
+(deftest weighted-sum-accepts-primitive-array
+  (is (= 6 (belief/weighted-sum (long-array [2]) [3]))))

@@ -50,7 +50,7 @@
   "Exact dot product. Keep the original arithmetic for unsupported
    number types or malformed inputs, including bad zero-mass entries."
   [law values]
-  {:pre [(or (nil? law) (sequential? law))]}
+  {:pre [(seqable? law)]}
   (if (and (vector? law) (vector? values) (= (count law) (count values))
            (every? exact? law) (every? exact? values))
     (let [sum (dot-exact law values 0 0)]

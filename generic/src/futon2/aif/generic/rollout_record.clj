@@ -170,6 +170,16 @@
       (and (= (get left start) (get right start))
            (recur left right (inc' start) end))))
 
+(defn- same-printed-law? [left right i]
+  {:pre [(vector? left) (vector? right) (= (count left) (count right))
+         (integer? i) (<= 0 i (count left))]
+   :decreases (-' (count left) i)}
+  (or (= i (count left))
+      (let [x (get left i)
+            y (get right i)]
+        (and (= x y) (= (class x) (class y))
+             (recur left right (inc' i))))))
+
 (defn- earlier-prefix [step-input previous policy-index depth i]
   {:pre [(map? step-input) (vector? previous) (integer? policy-index)
          (>= policy-index 0) (integer? depth) (pos? depth)
@@ -179,6 +189,8 @@
     (let [t (:step step-input)]
       (if (and (some? (get previous i))
                (= (get (:belief step-input) i) (get (:belief step-input) policy-index))
+               (same-printed-law? (get (:belief step-input) i)
+                                  (get (:belief step-input) policy-index) 0)
                (same-prefix? (get (:policy step-input) i)
                              (get (:policy step-input) policy-index) t (+' t depth)))
         (get-in previous [i :state-rollouts (dec' depth)])
@@ -554,6 +566,12 @@
         false)
       false)))
 
+(defn- recorded-terms [step-input policy-index]
+  {:pre [(map? step-input) (integer? policy-index) (>= policy-index 0)]}
+  {:risk (get (:risk step-input) policy-index)
+   :ambiguity (get (:ambiguity step-input) policy-index)
+   :novelty (get (:novelty step-input) policy-index)})
+
 (defn- recompute-check
   "Rebuild the checker inputs once for this record, independently of
    the producer. Both delta thresholds use the same exact residuals."
@@ -565,10 +583,7 @@
                :expected [(count (:observations model)) (count (:states model))]}]}
     (let [logs (:rollout step-input)
           delta-l (:delta-l logs)
-          terms (mapv (fn [policy-index]
-                        {:risk (get (:risk step-input) policy-index)
-                         :ambiguity (get (:ambiguity step-input) policy-index)
-                         :novelty (get (:novelty step-input) policy-index)})
+          terms (mapv recorded-terms (repeat step-input)
                       (range (count (:policy step-input))))]
       (if-not (and (exact-rational? delta-l) (>= delta-l 0))
         {:valid false :errors [{:part :delta_l_nonneg}]}
