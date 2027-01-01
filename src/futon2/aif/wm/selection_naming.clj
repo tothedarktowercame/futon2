@@ -41,10 +41,24 @@
         (= :none (:kind (get roster index))) false
         :else (recur (inc' index))))))
 
+(defn- mixed-handoff
+  "WholeClickUnnamed.hand uses a single fact rather than a judged list.
+   Preserve caller facts and read one only when the chosen start needs it."
+  [input]
+  (let [supplied (:fact input)
+        fact (if (ifn? supplied)
+               (fn [id]
+                 (let [value (supplied id)]
+                   (if (nil? value) id value)))
+               identity)]
+    (assoc (dissoc input :conditions) :fact fact)))
+
 (defn naming-choice
   "WholeClickNaming.decide and naming. Input is the final skim handoff.
    Today whole/decide already uses the wide field, including its lookup.
-   WholeClickUnnamed.hand does not install a judged list on a mixed field."
+   WholeClickUnnamed.hand does not install a judged list on a mixed field.
+   When :naming? is false, WholeClickSkim.dispatch decides the ordinary click
+   again from the unread input independently of this decision."
   [input]
   {:pre [(map? input)]}
   (let [read-input (ready input)]
@@ -52,7 +66,7 @@
       read-input
       (let [handoff (if (all-named? (get-in read-input [:raw :roster]))
                       read-input
-                      (dissoc read-input :conditions))
+                      (mixed-handoff read-input))
             decision (whole/decide handoff)
             row (:row decision)
             naming? (and (= :work (:kind decision)) (= :none (:kind row)))]

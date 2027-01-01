@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.selection-naming-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
@@ -107,3 +108,43 @@
 (deftest no-saved-link
   (let [input (assoc-in before [:saved "b"] (assoc saved/fresh-b :trail [saved/rejected]))]
     (is (= input (naming/ready input)))))
+
+(deftest mixed-unnamed-with-a-judged-list-and-no-fact
+  (let [input (assoc before :conditions {"b" local/judged-list} :fact nil)
+        {:keys [decision naming? row]} (naming/naming-choice input)]
+    (is (= {:kind :work :row fixture/b}
+           (select-keys decision [:kind :row :reason])))
+    (is (true? naming?))
+    (is (= fixture/b row))
+    (is (= {"initial" #{"b"}} (get-in decision [:before :mission :want-of])))))
+
+(deftest mixed-named-with-a-judged-list-and-no-fact-for-the-id
+  (let [input (assoc fixture/input :conditions {"a" local/judged-list} :fact (constantly nil))
+        {:keys [decision naming? row]} (naming/naming-choice input)]
+    (is (= {:kind :work :row fixture/a}
+           (select-keys decision [:kind :row :reason])))
+    (is (false? naming?))
+    (is (nil? row))
+    (is (= {"initial" #{"a"}} (get-in decision [:before :mission :want-of])))))
+
+(deftest mixed-handoff-keeps-the-callers-fact
+  (let [called (atom [])
+        input (assoc before :conditions {"b" local/judged-list}
+                     :fact (fn [id] (swap! called conj id) "a caller-supplied fact"))
+        {:keys [decision naming?]} (naming/naming-choice input)]
+    (is (= ["b"] @called))
+    (is (true? naming?))
+    (is (= {"initial" #{"a caller-supplied fact"}}
+           (get-in decision [:before :mission :want-of])))))
+
+(deftest all-named-retains-the-missing-fact-refusal
+  (let [input (-> before
+                  (assoc :fact nil)
+                  (assoc-in [:raw :roster 0 :kind] [:single "delivered"])
+                  (assoc-in [:raw :roster 0 :link] "delivered")
+                  (assoc-in [:raw :roster 2] saved/named-b))
+        {:keys [decision naming? row]} (naming/naming-choice input)]
+    (is (= {:kind :outside-lean :reason [:missing-fact "b"]}
+           (select-keys decision [:kind :reason])))
+    (is (false? naming?))
+    (is (nil? row))))

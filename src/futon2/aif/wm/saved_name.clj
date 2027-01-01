@@ -137,7 +137,7 @@
   (and (= :naming (get entry 0)) (= :none-stated (get-in entry [1 :kind]))))
 
 (defn- purpose-reading [trail index]
-  (when (and (< 0 index (count trail)) (= [:returned purpose false] (get trail index)))
+  (when (and (< 0 index) (< index (count trail)) (= [:returned purpose false] (get trail index)))
     (let [previous (get trail (-' index 1))]
       (when (finding? previous) (get-in previous [1 :reading])))))
 
