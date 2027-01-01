@@ -81,7 +81,7 @@
   ;; Both missions use the same test bytes. Only the fixture supplies a draw
   ;; for the initial tie. The final field reading always clears it.
   (#'fixtures/with-click
-   {:value :not-done}
+   {:value :not-done :length 5}
    (fn [options]
      (let [read-input whole/read-input!
            pair (fn [paths saved]
@@ -146,7 +146,7 @@
 
 (deftest the-second-click-with-no-save-ends-the-run
   (with-one
-   {:value :not-done}
+   {:value :not-done :length 5}
    (fn [{:keys [root] :as options}]
      (let [{:keys [run text]} (runs/run! (assoc options :count 3))]
        (is (= [:returned :no-mission] (mapv :kind (:clicks run))))
