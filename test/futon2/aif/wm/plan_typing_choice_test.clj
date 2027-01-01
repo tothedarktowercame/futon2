@@ -11,6 +11,7 @@
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.plan-observation :as observation]
             [futon2.aif.wm.plan-preference :as preference]
+            [futon2.aif.wm.plan-situated-model :as situated]
             [futon2.aif.wm.plan-typing-choice :as choice]))
 
 ;; SituatedTypingChoice.Example.trial, wanted and LifecycleFirstFit.Example.two.
@@ -337,8 +338,20 @@
                              (if (zero? mass) m (update m row (fnil + 0) mass)))
                            {} (map vector (:A model) law))]])))))
 
+(defn- positive-rows [model row]
+  (into {} (filter (comp pos? val)) (zipmap (:observations model) row)))
+
+(defn- named-readings [model]
+  (into {} (for [[key [forecast likelihoods]] (rollout-readings model)]
+             [key [(positive-rows model forecast)
+                   (into {} (map (fn [[row mass]] [(positive-rows model row) mass])) likelihoods)]])))
+
+(defn- overlaps? [a b]
+  (<= (max (:lo a) (:lo b)) (min (:hi a) (:hi b))))
+
 (defn compare-support [full short]
-  ;; SituatedAllowedRecord.bothMass and bothTiesEq. Only columns change.
+  ;; SituatedAllowedRecord.bothMass and bothTiesEq. Compare by observation
+  ;; name: the state and outcome dimensions can both change.
   (let [old (#'choice/decide full)
         new (#'choice/decide short)
         old-steps (get-in old [:record :step 0])
@@ -347,24 +360,28 @@
     (is (= :valid (get-in old [:certificate :run]) (get-in new [:certificate :run])))
     (is (= (:selected old) (:selected new)))
     (is (= (set (supported full)) (set (:plans short))))
-    (is (= (rollout-readings full) (rollout-readings short)))
+    (is (= (named-readings full) (named-readings short)))
     (is (every? #(= {:lo 0 :hi 0} (:mass %)) (remove :allowable? (:plans old))))
     (doseq [[i plan] (map-indexed vector (:plans short))]
       (let [j (old-index plan)
             a (get-in old [:plans j])
             b (get-in new [:plans i])]
-        (is (= (dissoc a :mass) (dissoc b :mass)))
+        (is (= (select-keys a [:plan :allowable?]) (select-keys b [:plan :allowable?])))
+        (is (overlaps? (:full-g a) (:full-g b)))
         ;; Retaining the supported columns in their original order
         ;; preserves even the posterior's exponential reference point.
-        (is (= (:mass a) (:mass b)))
+        (is (overlaps? (:mass a) (:mass b)))
         (is (= (get-in old-steps [:F j]) (get-in new-steps [:F i])))))))
 
 (defn- compare-models [full small]
-  (doseq [k [:observations :actions :C :price :retained-mass :horizon :beta-prior]]
+  (doseq [k [:actions :price :horizon :beta-prior]]
     (is (= (k full) (k small)) (str k)))
+  (let [prices (fn [model] (zipmap (:observations model)
+                                  (map #(* (:retained-mass model) %) (first (:C model)))))]
+    (is (= (prices small) (select-keys (prices full) (:observations small))))
+    (is (= (:retained-mass small) (reduce + (vals (prices small))))))
   (is (= (set (supported full)) (set (:plans small))))
-  (is (= (set (:A full)) (set (:A small))))
-  (is (= (rollout-readings full) (rollout-readings small)))
+  (is (= (named-readings full) (named-readings small)))
   (is (= 1 (reduce + (:D small))))
   (is (every? #(= 1 (reduce + %)) (concat (:A small) (mapcat identity (:B small)) (:C small))))
   (is (every? #(= #{:start :finish :partial :adequacy} (set (keys %))) (:states small)))
@@ -777,6 +794,30 @@
     (is (false? (choice/check fit-view (assoc-in one [:mission :rows 0 :belief] 1/10) 3 result)))
     (is (false? (choice/check fit-view one 3 (assoc-in result [:entries 0 :yield] #{0}))))))
 
+(defn- lift
+  "SituatedSmallState.lift. Supply the original likelihood with constant
+   bit functions. Only the last square's adequacy is read."
+  [state]
+  (assoc state :hidden (constantly false) :adequacy (constantly (:adequacy state))))
+
+(defn- with-draw
+  "SituatedSmallState.withDraw. Expand each visible destination using its
+   new partial build. Keep the two likelihood rows separate for ambiguity."
+  [closure moves draw-law]
+  (let [visible (situated/visible-states closure)
+        expand (fn [[target mass]]
+                 (for [[bit probability] (draw-law (:partial target))]
+                   [(assoc target :adequacy bit) (* mass probability)]))]
+    (if (= :refused (:status visible))
+      visible
+      (let [states (vec (mapcat #(map first (expand [% 1])) visible))]
+        {:states states :rows (mapv #(#'choice/emissions choice/reader (lift %)) states)
+         :D (mapv #(if (= observation/partial-start (:partial %)) 1 0) states)
+         :B (situated/transitions states moves (:end-prediction closure) (:facts closure) expand)}))))
+
+(defn- old-small [closure moves _]
+  (with-draw closure moves #'choice/draw))
+
 (defn- control-model [v s horizon builder & [allowed-only?]]
   ;; Build the comparison with the same catalogue, forecast and constructor.
   (let [entries (#'choice/mission-entries v s (click/actions v s))
@@ -804,7 +845,7 @@
           old (#'choice/decide full)
           result (choice/choose-mission v s 3)]
       (compare-models full small)
-      (compare-support (control-model v s 3 #'choice/small) small)
+      (compare-support (control-model v s 3 old-small) small)
       (is (= expected (:selected old) (:selected result)))
       (is (= :valid (get-in old [:certificate :run]) (get-in result [:certificate :run])))
       (is (choice/check v s 3 result)))))
@@ -814,17 +855,17 @@
   ;; counts are taken from the states closed by each actual constructor.
   (let [full (control-model view equal-then 3 #'choice/full-state)
         small (choice/mission-model view equal-then 3)]
-    (is (= [304 23 3] (mapv count [(:states full) (:states small) (:plans small)])))
+    (is (= [304 15 3] (mapv count [(:states full) (:states small) (:plans small)])))
     (is (= #{2} (choice/wanted equal-then)))
     (is (= [#{2} #{2}] (mapv :yield (:entries (choice/choose-mission view equal-then 3)))))
-    (is (= 19 (count (set (map #(dissoc % :adequacy) (:states small))))))
-    (is (= 4 (count (filter :adequacy (:states small)))))))
+    (is (= 13 (count (set (map #(dissoc % :adequacy) (:states small))))))
+    (is (= 2 (count (filter :adequacy (:states small)))))))
 
 (deftest differs
   ;; wrong, firstReading and differs. Only the test supplies another draw.
   (let [law (fn [partial] (if (:last partial) [[false 1/10] [true 9/10]] [[false 1]]))
         wrong (control-model view equal-then 3
-                             (fn [closure moves _] (#'choice/with-draw closure moves law)))
+                             (fn [closure moves _] (with-draw closure moves law)))
         full (control-model view equal-then 3 #'choice/full-state)
         small (choice/mission-model view equal-then 3)
         adequate (fn [m]
@@ -939,7 +980,8 @@
         ;; Match each plan and both G intervals exactly, and check that
         ;; its two mass intervals intersect.
         (doseq [[a b] (map vector (:plans old) (:plans result))]
-          (is (= (dissoc a :mass) (dissoc b :mass)))
+          (is (= (select-keys a [:plan :allowable?]) (select-keys b [:plan :allowable?])))
+        (is (overlaps? (:full-g a) (:full-g b)))
           (is (<= (max (get-in a [:mass :lo]) (get-in b [:mass :lo]))
                   (min (get-in a [:mass :hi]) (get-in b [:mass :hi])))))))))
 
@@ -1010,7 +1052,7 @@
   ;; reader always says fits when a fit or review is due.
   (let [readers {:fit (constantly {:fits 1}) :review (constantly {:fits 1})}]
     (* (observation/situated-open-a readers state outcome)
-       (get (choice/adequacy (#'choice/lift state)) verdict 0))))
+       (get (choice/adequacy (lift state)) verdict 0))))
 
 (deftest indexed-names
   (let [two (-> mixed-menu (assoc :trail []) (update-in [:mission :rows] (comp vec reverse)))]
@@ -1033,9 +1075,13 @@
         (is (= (:A model) (:A step)
                (mapv (fn [state] (mapv (partial named-likelihood state) observation-names)) state-names)))
         (is (= (first (:C model)) prices))
-        (doseq [[price [outcome _]] (map vector prices observation-names)
-                :when (= price (apply max prices))]
-          (is (every? (first (:snapshot outcome)) (choice/wanted s))))
+        ;; At T = 3 a two-square hand-over can reach a finish without
+        ;; showing that finish yet. Maximize among the kept snapshots.
+        (let [visible (fn [[outcome _]]
+                        (count (filter (first (:snapshot outcome)) (choice/wanted s))))
+              best (apply max (map visible observation-names))]
+          (doseq [[price o] (map vector prices observation-names)]
+            (is (= (= price (apply max prices)) (= best (visible o))))))
         (is (every? #(contains? (:entries result) %)
                     (mapcat #(get-in % [:partial :squares]) state-names)))
         (is (= result (edn/read-string (pr-str result))))
@@ -1083,3 +1129,183 @@
     (is (= #{:unit} (choice/credit (assoc-in saved [:mission :stated] #{:extra}) ex/p)))
     (is (not (choice/good? two [ex/p other] [{} {}] #{0 1} #{})))
     (is (choice/good? two [full other] [{} {}] #{0 1} #{}))))
+
+(defn- many-fits [n yields]
+  (let [patterns (mapv (fn [i]
+                         (-> fixture/pattern
+                             (assoc :pattern [(str "press-" i) "v1"])
+                             (assoc-in [:square :then] (yields i))))
+                       (range n))
+        v (assoc view :library (mapv (comp ex/listing :pattern) patterns))
+        s {:mission fixture/mission :trail (mapv fitted-note patterns)}]
+    [v s]))
+
+(defn- trial-with-credits [credits]
+  ;; The old oneCover menu is unreachable after C62. Use the same
+  ;; singleton orders and the independent forecast at the trial boundary.
+  (let [entries (mapv (fn [goal] {:kind :request :row-id "initial" :square {:then goal}})
+                      credits)
+        predict (fn [partial start]
+                  (if (and (= :just-handed (:phase partial)) (seq (:squares partial)))
+                    (choice/mix (choice/added) start (get credits (first (:squares partial))))
+                    {start 1}))]
+    (:model (choice/trial-for view fresh-request 4
+                              (fn [_ _] {:entries entries :prediction predict
+                                         :allowed (fn [_ _ indices _] (<= (count indices) 1))})))))
+
+(deftest prefix-counts
+  ;; SituatedReachableStates.exactCount, sevenKept, eight and oneCover.
+  ;; The 38 and 8 counts are V-LEAN-127's calculation from the rows.
+  (doseq [n (range 1 8) yields [(constantly #{2}) (fn [i] #{2 (+ 3 i)})]]
+    (let [[v s] (many-fits n yields)
+          model (choice/mission-model v s 4)]
+      (is (= n (count (choice/mission-entries v s (click/actions v s)))))
+      (is (= (inc n) (count (:plans model))))
+      (is (= (+ 3 (* 6 n)) (count (:states model))))
+      (is (= (+ 3 (* 5 n)) (count (:observations model))))))
+  (let [disjoint (trial-with-credits (mapv hash-set (range 7)))
+        cover (trial-with-credits (into [#{2}] (repeat 6 #{})))]
+    (is (= [45 38 8] (mapv count ((juxt :states :observations :plans) disjoint))))
+    (is (= [33 8] (mapv count ((juxt :states :plans) cover))))
+    ;; The reference 3,212 is V-LEAN-127's old closure count.
+    (is (= 3212 (+ 1 (* 7 128) 128 2187))))
+  (let [[v s] (many-fits 1 (constantly #{2}))
+        model (choice/mission-model v s 4)
+        two (choice/mission-model v s 2)]
+    (is (= [9 8] (mapv count ((juxt :states :observations) model))))
+    ;; The singleton first hands over at T=2, with two distinct finishes.
+    (is (= 7 (count (:states two))))
+    (is (= [#{} #{2}] (mapv :finish (filter #(and (= :just-handed (get-in % [:partial :phase]))
+                                                  (= #{0} (get-in % [:partial :squares])))
+                                            (:states two)))))))
+
+(defn- separate-rows [n typed?]
+  {:mission (assoc fixture/mission
+                   :rows (mapv #(assoc-in (if typed? fixture/typed-row fixture/row)
+                                          [:hole :id] (str "row-" %)) (range n))
+                   :want-of (into {} (map (fn [i] [(str "row-" i) #{i}]) (range n))))
+   :trail []})
+
+(deftest separate-and-attempts
+  ;; V-LEAN-120 §9, calculated counts at T = 4. Three additions
+  ;; leave time to hand over but no further step to reach :done.
+  (doseq [[n expected] [[4 155] [6 499]]]
+    (let [model (choice/mission-model view (separate-rows n false) 4)]
+      (is (= expected (count (:states model))))
+      (is (not-any? #(and (= :done (get-in % [:partial :phase]))
+                          (= 3 (count (get-in % [:partial :squares]))))
+                    (:states model)))
+      (is (= (+ 1 n (* n (dec n)) (* n (dec n) (- n 2))) (count (:plans model))))))
+  (doseq [[n expected] [[2 9] [5 65] [10 2049]]]
+    (let [s (separate-rows n true)
+          model (choice/mission-model view s 4)]
+      (is (= n (count (choice/attempts view s))))
+      (is (= 1 (count (:plans model))))
+      (is (= expected (count (:states model)))))))
+
+(deftest used-pairs
+  ;; SituatedReachableStates.Rows. Here an add on the just-handed state
+  ;; is unused even though that state is reached by the all-hand plan.
+  (let [model (choice/mission-model view equal-then 4)
+        states (:states model)
+        id (first (keep-indexed (fn [i s]
+                                  (when (and (= :just-handed (get-in s [:partial :phase]))
+                                             (empty? (get-in s [:partial :squares]))) i)) states))
+        stay (assoc (vec (repeat (count states) 0)) id 1)
+        other (assoc (vec (repeat (count states) 0)) 0 1)
+        alternate (assoc-in model [:B 0 id] other)
+        a (#'choice/decide model)
+        b (#'choice/decide alternate)]
+    (is (= stay (get-in model [:B 0 id])))
+    (is (not= stay (get-in model [:B 2 id])))
+    (is (= (:plans a) (:plans b)))
+    (is (= (:selected a) (:selected b)))
+    (is (= (named-readings model) (named-readings alternate)))))
+
+(deftest original-premises
+  ;; SituatedReachableOutcomes.silent, prices and constant apply before
+  ;; the reduction. One bad entry outside the first row is sufficient.
+  (let [trial (fn [options]
+                (choice/trial-for view saved 3
+                                  (fn [_ entries] (merge {:entries entries :prediction unchanged}
+                                                         options))))]
+    (is (= {:refusal :nonzero-novelty} (trial {:novelty [[0 0] [0 1/100]]})))
+    (is (= {:refusal :varying-preference} (trial {:C [[1/2 1/2] [1/2 1/2] [1/3 2/3]]})))
+    (is (= {:refusal :nonpositive-preference} (trial {:C [[0 1] [0 1]]})))
+    (is (= {:refusal :invalid-horizon} (choice/reduction-refusal {:horizon 1})))
+    (is (nil? (choice/reduction-refusal {:horizon 2 :novelty [[0 0]] :C [[1/2 1/2] [1/2 1/2]]})))))
+
+(deftest signed-shift
+  ;; V-LEAN-127 §2: a certain reading with preference 1/2 at both
+  ;; steps. Full risk is twice log 2, the cut has no risk or ambiguity.
+  (let [base {:horizon 2 :states [:s] :actions [[:hand-over]] :B [[[1]]] :D [1]
+              :plans [hand] :E {:weights [1] :policies [[0 0]] :left-out 0}
+              :preference-extension :repeat-last :beta-prior 1 :delta-beta 1
+              :record-options {:fuel 12 :n 256}}
+        full (assoc base :observations [:x :y] :A [[1 0]] :retained-mass 1
+                    :C (vec (repeat 3 [1/2 1/2])))
+        cut (assoc base :observations [:x] :A [[1]] :retained-mass 1/2
+                   :C (vec (repeat 3 [1])))
+        before (#'choice/decide full)
+        after (#'choice/decide cut)
+        a (first (:plans before))
+        b (first (:plans after))]
+    (is (= :valid (get-in before [:certificate :run]) (get-in after [:certificate :run])))
+    (is (= {:lo 0 :hi 0} (:kept-g b)))
+    (is (= (real/scale-interval 2 (real/ln-interval 12 2)) (:full-g b)))
+    (is (encloses? (:full-g a) (* 2 (Math/log 2))))
+    (is (overlaps? (:full-g a) (:full-g b)))
+    (is (= (:mass a) (:mass b) {:lo 1 :hi 1}))))
+
+(defn- without-state [model]
+  (let [row (fn [xs] (assoc (pop xs) 0 (+ (first xs) (peek xs))))]
+    (-> model
+        (update :states pop)
+        (update :D pop)
+        (update :A pop)
+        (update :B (fn [matrices] (mapv #(mapv row (pop %)) matrices))))))
+
+(defn- without-outcome [model]
+  (let [renormalize (fn [xs]
+                      (let [row (vec (concat (take 1 xs) (drop 2 xs)))]
+                        (mapv #(/ % (reduce + row)) row)))]
+    (-> model
+        (update :retained-mass * (- 1 (get-in model [:C 0 1])))
+        (update :observations #(vec (concat (take 1 %) (drop 2 %))))
+        (update :A #(mapv renormalize %))
+        (update :C #(mapv renormalize %)))))
+
+(deftest coverage-rebuilt
+  ;; SituatedReachableStates.lost and SituatedReachableOutcomes.fromRows.
+  ;; Even a separately certified record of a smaller model cannot bind
+  ;; the omitted state or outcome to this mission.
+  (let [trial (#'choice/mission-trial fit-view fresh-request 4 :forecast)
+        model (:model trial)]
+    (doseq [cut [without-state without-outcome]]
+      (let [forged (choice/choose-trial fresh-request (assoc trial :model (cut model)))]
+        (is (= :valid (get-in forged [:certificate :run])))
+        (is (= :valid (:run (engine/check-record (:record forged)))))
+        (is (choice/check-list model forged))
+        (is (choice/bound-to model forged))
+        (is (false? (choice/check fit-view fresh-request 4 forged)))))))
+
+(deftest actual-shift
+  ;; Compare with the pre-cut one-bit model on the same supported columns.
+  (let [old (control-model view equal-then 4 old-small true)
+        model (choice/mission-model view equal-then 4)
+        result (choice/choose-mission view equal-then 4)
+        before (#'choice/decide old)
+        Z (:retained-mass model)
+        price (zipmap (:observations old)
+                      (map #(* (:retained-mass old) %) (first (:C old))))
+        shift (real/scale-interval 4 (real/ln-interval 12 (/ 1 Z)))]
+    (is (< Z (:retained-mass old)))
+    (is (= Z (reduce + (map price (:observations model)))))
+    (is (= (:selected before) (:selected result)))
+    (is (= (named-readings old) (named-readings model)))
+    (is (= (get-in before [:record :step 0 :F]) (get-in result [:record :step 0 :F])))
+    (doseq [[a b] (map vector (:plans before) (:plans result))]
+      (is (= (:plan a) (:plan b)))
+      (is (= (real/add-interval (:kept-g b) shift) (:full-g b)))
+      (is (overlaps? (:full-g a) (:full-g b)))
+      (is (overlaps? (:mass a) (:mass b))))))

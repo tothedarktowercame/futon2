@@ -74,8 +74,8 @@
                                      ". G " (page/decimal (G i)) " on the kept scale, "
                                      (page/number-text (:full-g (plans i))) " on the full scale."))))))
   (let [lines (str/split-lines (text (tied) :g))]
-    (is (some #(str/starts-with? % "Plan 2. ask for a pattern that fits “initial”, then hand over. Risk 9.3826") lines))
-    (is (some #(str/starts-with? % "Plan 4. ask for a pattern that fits “other”, then hand over. Risk 9.3826") lines))))
+    (is (some #(str/starts-with? % "Plan 2. ask for a pattern that fits “initial”, then hand over. Risk 7.7430") lines))
+    (is (some #(str/starts-with? % "Plan 4. ask for a pattern that fits “other”, then hand over. Risk 7.7430") lines))))
 
 (deftest grouped-preferences
   (let [result (tied)
@@ -83,13 +83,12 @@
         groups (group-by first (map vector (first C) observation-names))
         lines (filter #(str/starts-with? % "Weight ") (str/split-lines (text result :preference)))]
     (is (= (count observation-names) (count (first C)) (reduce + (map count (vals groups)))))
-    (is (= [9/38 3/38 1/38] (sort > (keys groups))))
-    (doseq [[w n] [[9/38 2] [3/38 1] [1/38 0]]
+    (is (= [3/22 1/22] (sort > (keys groups))))
+    (doseq [[w n] [[3/22 1] [1/22 0]]
             [_ [observed _]] (groups w)]
       (is (= n (count (first (:snapshot observed))))))
-    (is (= ["Weight 0.2368 for 1 outcome. It shows 2 wanted facts."
-            "Weight 0.0789 for each of 4 outcomes. Each shows 1 wanted fact."
-            "Weight 0.0263 for each of 17 outcomes. None shows a wanted fact."] lines))))
+    (is (= ["Weight 0.1364 for each of 2 outcomes. Each shows 1 wanted fact."
+            "Weight 0.0455 for each of 16 outcomes. None shows a wanted fact."] lines))))
 
 (deftest tie-in-menu-order
   (let [result (tied)]
@@ -235,18 +234,18 @@
       (is (not (str/includes? (text result :preference) "different numbers of wanted facts"))))))
 
 (deftest a-question-and-an-ordinary-request-can-tie
-  ;; A second fresh hole wants the same facts. The planner can add only
-  ;; one of these pieces. No change to a decision or its scores is needed.
+  ;; C62 puts the question before its row's request, ahead of the other
+  ;; row. The tie is settled in that menu order before and after the cut.
   (let [saved split-example/refused-on-list
         other (assoc-in (get-in saved [:mission :rows 0]) [:hole :id] "other")
         two (-> saved (update-in [:mission :rows] conj other)
                 (assoc-in [:mission :want-of "other"] #{true false}))
         result (split-decision two)]
-    (is (= [[:fit-row "other"] split-example/ask] (:plan-ties result)))
-    (is (= [:fit-row "other"] (:action result)))
+    (is (= [split-example/ask [:fit-row "other"]] (:plan-ties result)))
+    (is (= split-example/ask (:action result)))
     (is (str/includes? (text result :choice)
-                       "Tied: ask for a pattern that fits “other”; get a division of the hole “initial” into parts. The first in listed order wins."))
-    (is (str/ends-with? (text result :choice) "The planner chose to ask for a pattern that fits “other”."))))
+                       "Tied: get a division of the hole “initial” into parts; ask for a pattern that fits “other”. The first in listed order wins."))
+    (is (str/ends-with? (text result :choice) "The planner chose to get a division of the hole “initial” into parts."))))
 
 (deftest a-review-leaves-the-two-parts-open
   (let [result (split-decision split-example/accepted)
@@ -281,11 +280,11 @@
     (is (str/includes? (text missing :policies) "judge the division “not in the record”"))
     (is (str/includes? (text missing :policies) "adequate is not in the record."))))
 
-(deftest ordinary-pages-match-main-byte-for-byte
-  ;; UTF-8 bytes from main d3ff00c88, before adding the split display, but
-  ;; for one sentence: it now says what the price is the weight of.
+(deftest ordinary-page-bytes
+  ;; The single request keeps its original bytes. The two-request case
+  ;; uses C61's 18 readings, with the same full G and first-move masses.
   (doseq [[result digest] [[(fresh) "ab4ec0101e09da2d228a4fd619c2224d41644de87aca2cdeb6aa130838b0dde2"]
-                           [(tied) "9152bdfc918022bfcf7bce0760de45c757df01b3a3e8f6e248b30baedddd84fb"]]]
+                           [(tied) "4015df7377e86fc325a68e53d6bfe55d639ebc72cd25541c4e1092639dfd93c2"]]]
     (let [text (page/page (steps/steps result))]
       (is (not (str/includes? text "proposed division")))
       (is (= digest (host/sha256 (.getBytes ^String text "UTF-8")))))))
