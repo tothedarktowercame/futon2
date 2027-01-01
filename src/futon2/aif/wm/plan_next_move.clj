@@ -96,7 +96,8 @@
 
 (defn- hand-over [result menu]
   (let [offered (filterv #(or (= :stop %) (= :attempt-fill (first %))) menu)
-        trial (step/run-trial (click/trial-on (:saved result) offered))]
+        model (click/trial-on (:saved result) offered)
+        trial (if (:refusal model) model (step/run-trial model))]
     (if (:refusal trial)
       (assoc result :refusal [:hole (:refusal trial)] :hole trial)
       (let [hole (ordered trial offered (leaders trial))

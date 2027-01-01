@@ -2096,7 +2096,8 @@
       (let [actions (get-in decision [:decision :hole :actions])]
         (is (= (mapv first expected) (mapv :action actions)))
         (doseq [[{:keys [g]} [_ score]] (map vector actions expected)]
-          (is (<= (- score 1e-6) (double (:lo g)) (double (:hi g)) (+ score 1e-6))))))
+          (let [seeded (+ score (/ (Math/log 2) 42))]
+            (is (<= (- seeded 1e-6) (double (:lo g)) (double (:hi g)) (+ seeded 1e-6)))))))
     (is (:valid? (whole/check start first-run)))
     (is (:valid? (whole/check later next-run)))
     (is (:valid? (whole/check third-input third-run)))

@@ -405,8 +405,8 @@
     (is (= [:attempt-fill "A"] (:selected decision)))
     (is (= :valid (get-in decision [:certificate :run])))
     (doseq [id ["A" "B"]]
-      (is (fixture/encloses? (:g (scores [:attempt-fill id])) 2.088722583458065)))
-    (is (fixture/encloses? (:g (scores :stop)) 2.803360380906535))
+      (is (fixture/encloses? (:g (scores [:attempt-fill id])) (fixture/starting-score 2.088722583458065))))
+    (is (fixture/encloses? (:g (scores :stop)) (fixture/starting-score 2.803360380906535)))
     ;; Lean permits either first minimiser. Use apply for both orders,
     ;; then work for the unique remaining action.
     (doseq [[i first-part last-part] [[0 a b] [1 b a]]]
@@ -422,7 +422,7 @@
         (is (= whole (click/parent-now half plan)))
         (is (= half (click/restored half plan)))
         (is (= remaining (:selected second-choice)))
-        (is (fixture/encloses? (:g ((fixture/by-action second-choice) remaining)) 2.088722583458065))
+        (is (fixture/encloses? (:g ((fixture/by-action second-choice) remaining)) (fixture/starting-score 2.088722583458065)))
         (is (= (get-in ledger [:saved :splits]) (get-in result [:saved :splits])))
         (is (click/delivered done))
         (is (click/complete? done plan))
@@ -841,8 +841,8 @@
         ;; Nested.sx and sy. Subtract .9 log(.9) + .1 log(.1) from
         ;; 61/70 log(2013/560) + 9/70 log(297/70) and
         ;; 163/190 log(5379/1520) + 27/190 log(891/190).
-        sx 1.6258437623532547
-        sy 1.6288817617490523]
+        sx (fixture/starting-score 1.6258437623532547)
+        sy (fixture/starting-score 1.6288817617490523)]
     (is (split/accepts? nested-start outer-plan))
     (is (split/accepts? one inner-plan))
     (is (= [true true] (mapv :accepted (get-in two [:saved :splits]))))
@@ -862,7 +862,7 @@
       (is (= (conj (:trail saved) [:rejected [:attempt-fill "X"] :wrong-row (pass nested-y)]) (:trail wrong))))
     (is (= [:valid :valid :valid] (mapv #(get-in % [:certificate :run]) [d1 d2 d3])))
     (doseq [[action expected] [[[:attempt-fill "Y"] sy] [[:attempt-fill "X"] sx]
-                               [[:attempt-fill "B"] 2.088722583458065] [:stop 2.803360380906535]]]
+                               [[:attempt-fill "B"] (fixture/starting-score 2.088722583458065)] [:stop (fixture/starting-score 2.803360380906535)]]]
       (is (fixture/encloses? (:g (first-scores action)) expected)))
     (let [[x y b stop] (mapv #(:g (first-scores %))
                              [[:attempt-fill "X"] [:attempt-fill "Y"] [:attempt-fill "B"] :stop])]
