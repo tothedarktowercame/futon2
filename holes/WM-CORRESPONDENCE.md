@@ -1458,13 +1458,30 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 - **In the engine:** `generic/model.clj` accepts a shortened habit only with `:left-out`. It checks the count, not which plans the mission allows.
 - **Limits:** the first decision only; the learned counts are not checked; no learning may read this record. The record alone does not say which mission it is from, so `check` rebuilds the trial from the mission and compares.
 
+### `SituatedReachableStates.lean` at mathlib4 `0a3837426e` (V-LEAN-120) and `SituatedReachableOutcomes.lean` at `3aae2e0aba` (V-LEAN-127; C61)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `prefixSet`, `reached`, `used` | `plan_typing_choice/small` 522 | `prefix-counts` plan_typing_choice_test:1156, `separate-and-attempts` plan_typing_choice_test:1189 |
+| `stay`, `Rows` | `plan_typing_choice/complete-steps` 512 | `used-pairs` plan_typing_choice_test:1206 |
+| `lost` | `plan_typing_choice/check-trial` 1023 | `coverage-rebuilt` plan_typing_choice_test:1278 |
+| `given`, `fromRows` | `plan_typing_choice/outcome-row` 580, `plan_typing_choice/outcome-names` 609 | `prefix-counts` plan_typing_choice_test:1156, `coverage-rebuilt` plan_typing_choice_test:1278 |
+| `initial` | `plan_typing_choice/initial-law?` 639 | no test gives it a failing start |
+| `Z`, `price`, `hard`, `score` | `plan_typing_choice/build-model` 730, `plan_typing_choice/score-plans` 905 | `signed-shift` plan_typing_choice_test:1238, `actual-shift` plan_typing_choice_test:1292 |
+| `silent`, `prices`, `constant` | `plan_typing_choice/reduction-refusal` 672 | `original-premises` plan_typing_choice_test:1225 |
+| `tiedEq`, `winnerSet`, `choice` | `plan_typing_choice/choose-mission` | helpers `compare-support` and `compare-models` in plan_typing_choice_test |
+
+- **Counts** of 45, 33 and 6n + 3 states are the Lean's. 155 and 499 states, 9, 65 and 2,049 states, and 38 and 8 readings are the verifiers' calculations, not theorems.
+- **Limits:** the first decision only; the shift of G is stated only for plans with habit weight. Typed rows ready to attempt still double the states; there is no cap.
+- `lift` and `with-draw`, named in the table of `SituatedSmallState.lean` below, are now in plan_typing_choice_test, as the comparison with the earlier model.
+
 ### `SituatedSmallState.lean` at mathlib4 `724fd93a99` (V-LEAN-92)
 
 | Lean | Clojure | Checked by |
 |---|---|---|
 | `draw`:35 | `plan_typing_choice/draw` 339 | `saved-trial-agrees` plan_typing_choice_test:375<br>`run-three` plan_typing_choice_test:808, calls it |
-| `lift`:43 | `plan_typing_choice/lift` 349 | `saved-trial-agrees` plan_typing_choice_test:375, calls it |
-| `withDraw`:46 | `plan_typing_choice/with-draw` 355<br>`plan_situated_model/transitions` 152 | `differs` plan_typing_choice_test:819, calls it |
+| `lift`:43 | test helper `lift` plan_typing_choice_test:797 | `saved-trial-agrees` plan_typing_choice_test:375, calls it |
+| `withDraw`:46 | test helper `with-draw` plan_typing_choice_test:803<br>`plan_situated_model/transitions` 152 | `differs` plan_typing_choice_test:819, calls it |
 | `small`:63 | `plan_typing_choice/small` 370 | `saved-trial-agrees` plan_typing_choice_test:375<br>`no-requests` plan_typing_choice_test:789, calls it |
 | `visible`:95 | `plan_situated_model/visible-states` 101 | `run-three` plan_typing_choice_test:808, calls it |
 | `rows`:139 (theorem) |  | `no-requests` plan_typing_choice_test:789, every plan and depth on five missions |
