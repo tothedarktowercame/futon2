@@ -508,28 +508,38 @@
                   (= :act (:kind decision)) (assoc :prior (lifecycle/prior after action))))
     {:decision decision :action action}))
 
-(defn- save-return! [dir phase input id trace ending]
-  (vreset! phase :save-return)
-  (let [closed (whole/close-store (:saved input) id trace (count (:moves trace)))
-        record {:kind :work :id id :after (get closed id) :patterns (:patterns trace)}
-        written (store/write! (:saved-dir input) input {:record record})]
-    (write-edn! dir "return.edn" written)
-    (if (:refusal written)
-      (merge ending {:kind :refused :ended :returned} (select-keys written [:refusal :file :entry]))
-      (assoc ending :saved (:file written)))))
+(defn- save-ending!
+  "Close the checked trace with WholeClick.closeStore. Return write receipts
+   stay in return.edn. A length ending goes in the enclosing ending.edn."
+  [dir phase input id trace ending]
+  (let [kind (:kind ending)
+        returned? (= :returned kind)]
+    (vreset! phase (if returned? :save-return :save-length-ending))
+    (let [closed (whole/close-store (:saved input) id trace (count (:moves trace)))
+          after (get closed id)
+          record {:kind :work :id id :after after :patterns (:patterns trace)}
+          written (store/write! (:saved-dir input) input {:record record})]
+      (when returned?
+        (write-edn! dir "return.edn" written))
+      (if (:refusal written)
+        (cond-> (merge ending {:kind :refused :ended kind} (select-keys written [:refusal :file]))
+          (not returned?) (assoc :length-entry nil))
+        (cond-> (assoc ending :saved (:file written))
+          (not returned?) (assoc :length-entry (peek (:trail after))))))))
 
 (defn- check-run!
-  "Replay the recorded verdicts from the original supply, before closing a
-   return. The move files already hold the completed prefix."
+  "Replay the recorded verdicts from the original supply before closing
+   the trace. The move files already hold the completed prefix."
   [dir phase input length {:keys [before view patterns row]} trace ending]
   (vreset! phase :run-check)
   (let [checked (whole/check-trace length before view patterns trace (:list-issue ending))]
     (write-edn! dir "run-check.edn" checked)
     (cond
       (not (:valid? checked))
-      (assoc ending :kind :refused :refusal :invalid-run-check :ended (:kind ending))
-      (= :returned (:kind ending))
-      (save-return! dir phase input (:id row) trace ending)
+      (cond-> (assoc ending :kind :refused :refusal :invalid-run-check :ended (:kind ending))
+        (= :length-reached (:kind ending)) (assoc :length-entry nil))
+      (#{:returned :length-reached} (:kind ending))
+      (save-ending! dir phase input (:id row) trace ending)
       :else ending)))
 
 (defn- count-ties [counts move]

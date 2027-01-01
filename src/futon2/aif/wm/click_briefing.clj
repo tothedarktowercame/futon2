@@ -398,7 +398,8 @@
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
     :returned "The mission came back to you. The reasons are above."
     :delivered "The mission was delivered."
-    :length-reached (str "The click reached its planned length of " (ending/counted length "move") ".")
+    :length-reached (str "The click reached its planned length of " (ending/counted length "move") "."
+                         (ending/length-ending-text ending))
     :missing-pattern (str "The full text of pattern " (first key) " is missing for the hole “" row "”.")
     :no-mission "No mission was chosen."
     :unknown-cost (or (ending/split-ending ending) "The cost was unknown, so the work was not saved as a fill.")
@@ -414,7 +415,8 @@
                   (if role
                     "No usable answer came back about the mission's list of conditions."
                     "No usable answer came back.")))
-    :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
+    :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."
+                  (ending/length-ending-text ending))
     "The click stopped without a result."))
 
 (defn- verdict-text [{:keys [decision mission old? review]}]
