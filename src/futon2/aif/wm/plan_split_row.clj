@@ -19,9 +19,10 @@
 
 (defn fill-chance
   "SituatedSplitRow.fillChance. A missing comparison names the part."
-  [part]
+  [part current]
+  {:pre [(map? part)]}
   (let [b (post part)
-        win (click/wins b)]
+        win (click/wins current b)]
     (cond
       (= :unseparated-attempt (:refusal win)) {:refusal [:unseparated-attempt (:id part)]}
       (:refusal win) {:refusal [:part (:id part) (:refusal win)]}
@@ -42,16 +43,19 @@
   [saved proposal]
   (split/shares-match? saved proposal))
 
-(defn- accepted [proposal]
-  (let [units (reduce (fn [units part]
-                        (let [rate (fill-chance part)]
-                          (if (:refusal rate)
-                            (reduced rate)
-                            (assoc units (count units) {:goal (:goal part) :rate rate}))))
-                      {} (:parts proposal))]
-    (if (:refusal units)
-      units
-      (plan/mass units #{}))))
+(defn- accepted [proposal current]
+  {:pre [(map? proposal)]}
+  (let [parts (vec (:parts proposal))
+        i 0]
+    ^{:decreases (-' (count parts) i)}
+    (loop [i i units {}]
+      (if (= i (count parts))
+        (plan/mass units #{})
+        (let [part (get parts i)
+              rate (fill-chance part current)]
+          (if (:refusal rate)
+            rate
+            (recur (inc' i) (assoc units i {:goal (:goal part) :rate rate}))))))))
 
 (defn- refused [saved attempts proposal]
   (let [id (parent proposal)
@@ -59,7 +63,7 @@
     (plan/mass (plan/units [] saved {:squares #{}} fallback) #{})))
 
 (defn- law [saved attempts proposal]
-  (let [yes (accepted proposal)]
+  (let [yes (accepted proposal (:current saved))]
     (if (:refusal yes)
       yes
       (let [p (approval proposal)
