@@ -2310,6 +2310,40 @@
               (says? result "The hole \"other\" is read again" "The hole \"initial\" keeps its accepted statement.")
               (is (not (str/includes? (ending-page result) (:content-sha256 old)))))))))))
 
+(deftest a-moved-file-is-reported-when-its-text-is-the-same
+  ;; LifecycleClick.reanchorMoved (76b03d7271). An untyped row takes the
+  ;; new place, a typed row keeps its own. New bytes are a changed text
+  ;; and not a move, whatever the path.
+  (doseq [changed? [false true]]
+    (with-click {}
+      (fn [{:keys [options calls input]}]
+        (let [now ((:text input) "a")
+              old (cond-> (assoc-in now [:source :path] "/earlier/a.txt")
+                    changed? (assoc :content-sha256 "old"))
+              typed (assoc-in (get-in fixture/typed [:mission :rows 0]) [:hole :place :reading] old)
+              untyped (-> (get-in fixture/fresh [:mission :rows 0])
+                          (assoc-in [:hole :id] "other") (assoc-in [:hole :place :reading] old))
+              state (-> fixture/typed (assoc-in [:mission :rows] [untyped typed])
+                        (assoc-in [:mission :want-of "other"] #{"other"}))
+              _ (seed! options "a" state)
+              result (entry/click! (assoc options :length 0))
+              path (get-in now [:source :path])
+              rows (get-in (read-edn result "decision.edn") [:before :mission :rows])]
+          (is (= (when-not changed?
+                   {:now path :rows [{:row "other" :kind :untyped :path "/earlier/a.txt"}
+                                     {:row "initial" :kind :typed :path "/earlier/a.txt"}]})
+                 (:text-moved result) (:text-moved (read-edn result "ending.edn"))))
+          (is (= changed? (contains? result :text-changed)))
+          (is (= path (get-in rows [0 :hole :place :reading :source :path])))
+          (is (= typed (second rows)))
+          (is (empty? @calls))
+          (is (:valid? (read-edn result "run-check.edn")))
+          (if changed?
+            (is (not (str/includes? (ending-page result) "The mission's file is now at")))
+            (says? result (str "The mission's file is now at " path ". Its text is the same.")
+                   "The hole \"other\", last read at /earlier/a.txt, is now read at the new place."
+                   "The hole \"initial\", last read at /earlier/a.txt, keeps its accepted statement.")))))))
+
 (deftest each-zero-move-return-is-published-with-the-refreshed-state
   (with-click {}
     (fn [{:keys [options input] :as fixture}]
