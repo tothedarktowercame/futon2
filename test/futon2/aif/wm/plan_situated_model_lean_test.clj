@@ -126,3 +126,23 @@
       (with-redefs [situated/closed-states (constantly bad)]
         (is (= [:refused :not-closed clause]
                ((juxt :status :reason :clause) (situated/model args))))))))
+
+(deftest end-prediction-is-a-distribution
+  ;; 6c69a2b116 CascadeBuildSituatedState.EndPrediction.nonneg and rowsum.
+  ;; The first row sums to one with a negative mass, the second is non-negative
+  ;; and sums to one half, so each condition is checked by itself.
+  (let [args {:facts #{:unit} :squares certain :sigma0 #{} :capacity 96
+              :readers (get-in settings/settings [:plan :readers])}]
+    (doseq [row [{#{} 2 #{:unit} -1} {#{} 1/2}]]
+      (is (= [:refused :invalid-q]
+             ((juxt :status :reason) (situated/model (assoc args :q (constantly row)))))))))
+
+(deftest reader-rows-are-distributions
+  ;; 6c69a2b116 CascadeBuild.Readers.reader_nonneg and reader_sum, each by itself.
+  (let [args {:facts #{:unit} :squares certain :sigma0 #{} :capacity 96 :q (constantly {#{} 1})
+              :readers (get-in settings/settings [:plan :readers])}]
+    (doseq [kind [:fit :review]
+            row [{:fits -1/3 :does-not 1 :could-not-say 1/3}
+                 {:fits 1/2 :does-not 1/3 :could-not-say 1/3}]]
+      (is (= [:refused :invalid-readers]
+             ((juxt :status :reason) (situated/model (assoc-in args [:readers kind] row))))))))
