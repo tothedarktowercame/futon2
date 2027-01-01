@@ -140,7 +140,9 @@ function mkCard(id) {
   card.closest = sel => sel === '.card' ? card : row;
   row.querySelector = sel =>
     sel === 'details.where' ? where :
-    sel === '[data-context="a0"]' ? a0 : null;
+    // Only the detail block answers this selector; the row's status line also
+    // holds a span with data-context="a0" (the chip), which the heads-up must not copy.
+    sel === '.ctx[data-context="a0"]' ? a0 : null;
   card.cloneNode = () => mkClone(card);
   a0.cloneNode = () => mkClone(a0);
   return {card, row, where, a0};
@@ -277,6 +279,8 @@ assert.equal(document.head.appended.length, 2);
                              ["lean", "a0", "a1", "L1", "L2", "L3"])
             for chip_span, key in zip(chips[1:], ("a0", "a1", "L1", "L2", "L3")):
                 self.assertEqual(chip_span.find("span").text, page.var_status(var, key))
+                # Each chip names its context, so the line can be read without a header.
+                self.assertEqual(chip_span.find("b").text, key.upper())
             # Every context's block is inside the row's details, with all content.
             blocks = row.findall("./td/details[@class='where']/div[@data-context]")
             self.assertEqual([b.get("data-context") for b in blocks], list(page.CONTEXTS))
