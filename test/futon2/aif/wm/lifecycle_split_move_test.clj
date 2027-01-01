@@ -47,10 +47,10 @@
       (assoc-in [:parts 1 :share] 2/3)))
 (def q (get-in answer [:fit 0]))
 (def offered-draft (split/draft answer))
-(def written-view (update view :library #(into [(:pattern q)] %)))
+(def written-view (update view :library #(into [(click/listing (fixture/draft q))] %)))
 (def proposals [:proposals [offered-draft]])
 (def denied (move/apply view refused-on-list ask fixture/none-answer))
-(def sent (move/apply view denied fixture/writing [:supply [q]]))
+(def sent (move/apply view denied fixture/writing [:supply [(fixture/draft q)]]))
 (def drafted (move/apply written-view sent ask proposals))
 (def accepted (move/apply written-view drafted review [:review answer]))
 
@@ -67,8 +67,8 @@
          denied))
   (is (= [fixture/writing] (click/offer view denied (row denied))))
   (is (= [] (offers view denied)))
-  (is (= {:saved sent :view written-view} (step view denied fixture/writing [:supply [q]])))
-  (is (= (update denied :trail conj [:written {:row id :text-hash "hash" :patterns [(:pattern q)]}])
+  (is (= {:saved sent :view written-view} (step view denied fixture/writing [:supply [(fixture/draft q)]])))
+  (is (= (update denied :trail conj [:written {:row id :text-hash "hash" :patterns [[(:pattern q) "writer"]]}])
          sent))
   (is (= [ask] (offers written-view sent)))
   (is (= #{:review :votes :feasibility} (:failed (split/eligibility {:saved sent} offered-draft))))
@@ -254,3 +254,27 @@
     (is (= (click/worker-history declined (row declined)) []))
     (is (= (click/worker-history fixture/typed (row fixture/typed))
            (click/worker-history (update fixture/typed :trail conj entry) (row fixture/typed))))))
+
+(deftest split-judge
+  ;; splitJudge. A known writer is excluded even for another row and text.
+  (let [judge (:judge q)
+        key (:pattern q)
+        listed (assoc-in written-view [:library 0 :writer] judge)
+        record [:written {:row "other" :text-hash "old" :patterns [[["renamed" (second key)] judge]]}]
+        authored (update sent :trail conj record)
+        pending (update drafted :trail conj record)]
+    (is (click/may-judge? written-view drafted (second key) judge))
+    (is (not= (:fitter q) judge))
+    (is (split/listed-split? written-view answer))
+    (is (:accepted (peek (:splits accepted))))
+    (is (not (split/listed-split? listed answer)))
+    (is (= #{:writer-judged} (:fitted (split/eligibility {:saved authored} answer))))
+    (rejected listed sent ask proposals :invalid-drafts)
+    (rejected written-view authored ask proposals :invalid-drafts)
+    (rejected listed drafted review [:review answer] :outside-library)
+    (let [bad (move/apply written-view pending review [:review answer])]
+      (is (= [:rejected review :invalid-split [:review answer]] (peek (:trail bad))))
+      (is (false? (:accepted (peek (:splits bad))))))
+    (let [bad (move/apply listed pending review [:review answer])]
+      (is (= :outside-library (get-in bad [:trail (count (:trail pending)) 2])))
+      (is (= (:splits pending) (:splits bad))))))

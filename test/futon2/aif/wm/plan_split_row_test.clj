@@ -19,7 +19,7 @@
 
 (def named (proposal 3/4 2/3))
 (def other (assoc (get-in named [:fit 0]) :pattern ["whole" "whole-v1"]))
-(def view {:text "Both" :text-hash "hash" :library [(:pattern other)]})
+(def view {:text "Both" :text-hash "hash" :library [(ex/listing (:pattern other))]})
 (def start-save
   {:mission (assoc (get-in example/initial [:saved :mission]) :rows [row])
    :trail [[:fitted (click/note other "Both") :fits]]})

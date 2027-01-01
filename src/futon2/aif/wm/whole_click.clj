@@ -385,7 +385,11 @@
   (let [raw (or (:inputs data) data)
         {:keys [sources ref]} (:pub raw)
         pins (into {} (reverse sources))
-        library (delay (mapv (juxt :id :hash) (:patterns (catalogue/read-library))))]
+        library (delay (mapv (fn [pattern]
+                               {:key [(:id pattern) (:hash pattern)]
+                                :parts (select-keys pattern [:if :however :because :then])
+                                :writer nil})
+                             (:patterns (catalogue/read-library))))]
     {:raw raw :saved saved :titles (:titles data) :fact identity
      :text (fn [id] (when-let [pin (pins id)] (read-text id pin ref)))
      :view (fn [id] (when-let [pin (pins id)] (read-view id pin library)))}))
