@@ -289,8 +289,8 @@
     (is (= [:judged-list :judged-list] (mapv :kind [result one])))
     (is (= [] (get-in result [:list :conditions])))
     (is (= #{(passages 6)} (click/goals (:list one))))
-    (doseq [answer [result one]]
-      (is (= :fewer-than-two-open (click/list-issue (:list answer) (:text-hash listing)))))))
+    (is (= :no-open-condition (click/list-issue (:list result) (:text-hash listing))))
+    (is (nil? (click/list-issue (:list one) (:text-hash listing))))))
 
 (deftest invalid-strikes-keep-the-exchange
   (doseq [[reason strikes] [[:invalid-strikes '()] [:invalid-strike [nil]]

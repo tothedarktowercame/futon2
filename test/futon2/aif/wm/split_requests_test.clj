@@ -2,6 +2,10 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [clojure.walk :as walk]
+            [clojure.java.io :as io]
+            [futon2.aif.wm.click-ending :as ending]
+            [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
@@ -417,12 +421,18 @@
                           [(assoc-in args [6 0 :pattern 0] "other") :unknown-pattern]
                           [(assoc-in args [6 0 :pattern 1] "old") :unknown-pattern]
                           [(assoc-in args [6 0 :fitter] " ") :unnamed-fitter]
-                          [(-> args (assoc-in [4 :saved :mission :want-of "initial"] #{true})
-                               (assoc-in [6 0 :square :then] #{true})) :too-few-facts]
                           [(assoc-in args [4 :saved :mission :rows 0 :belief] nil) :missing-belief]]]
       (let [result (apply requests/split-draft-request bad)]
         (is (= reason (:refusal result)))
         (is (nil? (:prompt result)))))))
+
+(deftest a-single-fact-does-not-block-the-draft-question
+  (let [ledger (assoc-in first-ledger [:saved :mission :want-of "initial"] #{true})
+        fit (assoc-in first-fit [0 :square :then] #{true})
+        question (ask-draft ledger "initial" fit)]
+    (is (= [true] (:facts question)))
+    (is (str/includes? (:prompt question) "Only the last part may deliver exactly what the whole hole delivers"))
+    (is (str/includes? (:prompt question) "only if it needs an earlier part of this division"))))
 
 (deftest draft-job-identity-and-no-split
   (let [answer {:text-sha256 draft-hash :no-split "  The checks must run together.\n"}
@@ -470,7 +480,7 @@
   (doseq [key [:id :statement :who :delivers :needs]]
     (let [result (draft draft-request (update-in draft-report [:parts 1] dissoc key))]
       (is (= [:missing-key key] ((juxt :refusal :key) result)))))
-  (doseq [bad [[] [0] [3] [1 "2"] [1/2] nil '(1)]]
+  (doseq [bad [[] [0] [3] [1 "2"] [:new] [1 :new] [:new 1] [1/2] nil '(1)]]
     (is (= :invalid-delivers (:refusal (draft draft-request (assoc-in draft-report [:parts 0 :delivers] bad)))))))
 
 (defn- cite [saved proposal patterns]
@@ -871,10 +881,17 @@
           (is (str/includes? prompt "Its present statement: Both facts"))
           (is (not (str/includes? prompt "There is no accepted statement"))))))))
 
-(deftest worker-report-must-match-and-two-facts-must-be-owed
+(deftest worker-report-must-match-and-one-fact-must-be-owed
+  ;; LifecycleClick.workerReady at 717bc2ca81.
   (let [{:keys [last view]} (worker-trace)]
     (doseq [saved [(assoc-in last [:mission :want-of "initial"] #{true})
-                   (assoc-in last [:mission :stated] #{true})
+                   (assoc-in last [:mission :stated] #{true})]]
+      (let [q (worker-question saved view)]
+        (is (= :first-split (:kind q)))
+        (is (= (click/owed saved (click/find-row saved "initial")) (:owed q)))
+        (is (= 1 (count (:owed q))))
+        (is (str/includes? (:prompt q) "A worker reported \"not done\"."))))
+    (doseq [saved [(assoc-in last [:mission :stated] #{true false})
                    (assoc-in last [:trail 3 1 :text-hash] "old")
                    (assoc-in last [:trail 3 1 :statement] "Another statement")]]
       (is (= {:refusal :cannot-ask} (worker-question saved view))))))
@@ -913,8 +930,15 @@
   (let [ledger (list-ledger)
         q (ask-first ledger)
         judge (judge-first (read-first q first-answer) (:saved ledger))]
-    (is (= "3ba2c5b0ff5091821836895735fabda02a62d5e6bdab9989b556049ad3d10bfb"
-           (host/sha256 (.getBytes ^String (:prompt q) "UTF-8"))))
+    ;; Remove only the new instructions before checking the earlier bytes.
+    (let [original (-> (:prompt q)
+                       (str/replace "and none may deliver exactly what another open hole delivers. "
+                                    "and none may deliver exactly what the whole hole or another open hole delivers. ")
+                       (str/replace "Only the last part may deliver exactly what the whole hole delivers, and only if it needs an earlier part of this division. " "")
+                       (str/replace "This mission may still add 1 new item. For an intermediate result on no list, use :new alone as :delivers. The part's own statement is the new item. " "")
+                       (str/replace ", or :new alone if allowed" ""))]
+      (is (= "3ba2c5b0ff5091821836895735fabda02a62d5e6bdab9989b556049ad3d10bfb"
+             (host/sha256 (.getBytes ^String original "UTF-8")))))
     (is (= "cc0a78b8bc76b48d9c2ecf0cd73767fd4bc6544c8d9fe4f6a11ce8c40354573f"
            (host/sha256 (.getBytes ^String (:prompt judge) "UTF-8"))))))
 
@@ -989,3 +1013,182 @@
       (let [state (click/apply view before fixture/fill (assoc reply 4 review))]
         (is (= :cannot-ask (:refusal (worker-question state view))))
         (is (empty? (#'requests/trail-sources 3 (peek (:trail state)))))))))
+
+;; LifecycleClick.singleMiss and WholeClickQuotedLemma at 717bc2ca81.
+;; A new fact in a seat reply is the statement itself, here "Show false".
+(defn- singleton [typing?]
+  (let [base (:saved (list-ledger))
+        row (click/find-row base "initial")
+        start (-> base
+                  (assoc-in [:mission :want-of "initial"] #{true})
+                  (assoc :trail [(assoc-in (first (:trail base)) [1 :conditions 1 :ticked] true)]))
+        pattern (assoc example/narrow-pattern
+                       :reading (get-in row [:hole :place :reading])
+                       :square {:if #{} :however #{false} :because #{} :then #{false}}
+                       :cite {false {:start-byte 0 :end-byte 14}})
+        fitted (click/apply list-view start fixture/fitting [:fit [[pattern "One fact" click/fit-yes]]])]
+    (if typing?
+      (let [refused (click/apply list-view fitted fixture/typing
+                                 [:typing pattern "One fact" "receipt" :adequate #{} ""])]
+        (assoc refused :trail [(first (:trail refused)) (peek (:trail refused))]))
+      fitted)))
+
+(def ^:private lemma-answer
+  (assoc first-answer :name "lemma" :assembly "Use the lemma to show true"
+         :cite {true {:text 2 :words "Name"}}
+         :parts [{:id "B" :statement "Show false" :delivers :new :who :seat :needs []}
+                 {:id "A" :statement "Show true" :delivers [1] :who :seat :needs ["B"]}]))
+
+(defn- read-lemma [saved question answer]
+  (let [drafted (read-first question answer)
+        judge (judge-first drafted saved)
+        result (requests/judged-draft drafted (first-vote judge first-judgment))]
+    (:proposal result)))
+
+(defn- review-lemma [saved proposal]
+  (let [q (requests/split-review-request "a" [:single "x"] {"x" "Both facts"}
+                                         (get-in proposal [:parent :hole :place :reading])
+                                         saved proposal draft-library "reviewer")
+        answer (assoc report :text-sha256 list-hash :parts (vec (reverse (:parts report))))
+        result (requests/reviewed-proposal q proposal (assoc (job answer) :agent-id "reviewer") :low)]
+    (:proposal result)))
+
+(defn- saved-entry [saved entry]
+  (let [state (update saved :trail conj entry)]
+    (#'disk/with-directory
+     (fn [dir]
+       (is (= :written (:status (store/write! dir {} (#'disk/work state)))))
+       (is (= {"a" state} (:saved (store/read-store dir))))))
+    state))
+
+(deftest one-open-condition-and-a-new-item
+  (let [saved (singleton false)
+        q (ask-first {:saved saved})
+        drafted (read-first q lemma-answer)
+        judge (judge-first drafted saved)
+        proposal (read-lemma saved q lemma-answer)
+        review (requests/split-review-request "a" [:single "x"] {} (:reading q)
+                                              saved proposal draft-library "reviewer")
+        entry (split/ask-reply list-view saved "initial" [proposal])
+        state (saved-entry saved entry)]
+    (is (= [:proposals "initial" list-hash [proposal]] entry))
+    (is (= [proposal] (split/pending list-view state "initial")))
+    (is (= [#{"Show false"} #{true}] (mapv :goal (:parts proposal))))
+    (is (= [3/4 2/3] (mapv :share (:parts proposal))))
+    (is (= "Name" (get-in proposal [:parent :hole :typing :statement])))
+    (doseq [prompt [(:prompt judge) (:prompt review)]]
+      (is (str/includes? prompt "New items, not in the mission file:\nShow false")))
+    (doseq [state [saved (singleton true)]]
+      (let [prompt (:prompt (ask-first {:saved state}))]
+        (is (str/includes? prompt "The mission file states one condition that is still open. It is the statement of this hole."))
+        (is (str/includes? prompt "What was tried gives nothing of what this hole has to deliver."))
+        (is (str/includes? prompt "Text 2: item 1 of the list of conditions\nName"))
+        (is (not (str/includes? prompt "required.")))
+        (is (not (str/includes? prompt "whole list")))
+        (is (not (str/includes? prompt "too narrow")))
+        (is (not (str/includes? prompt "Nothing has yet been written down")))))
+    (when-let [dir (System/getProperty "lemma.report")]
+      (spit (io/file dir "question.txt") (:prompt q)))))
+
+(deftest the-checker-refuses-two-new-items
+  (let [saved (singleton false)
+        q (ask-first {:saved saved})
+        answer (assoc-in lemma-answer [:parts 1 :delivers] :new)
+        proposal (read-lemma saved q answer)]
+    (when (is (= [#{"Show false"} #{"Show true"}] (mapv :goal (:parts proposal))))
+      (let [entry (split/ask-reply list-view saved "initial" [proposal])
+            state (saved-entry saved entry)]
+        (is (= [:rejected [:ask-split "initial"] :too-many-names [:proposals [proposal]]] entry))
+        (is (str/includes? (ending/entry-text saved state entry)
+                           "the division adds more new items than this mission may still add"))))
+    (doseq [bad [[:new] [:new 1] [1 :new]]]
+      (is (= :invalid-delivers (:refusal (read-first q (assoc-in answer [:parts 0 :delivers] bad))))))))
+
+(deftest only-a-dependent-last-step-may-repeat-the-goal
+  (let [saved (singleton false)
+        q (ask-first {:saved saved})]
+    (doseq [answer [(assoc-in lemma-answer [:parts 1 :needs] [])
+                    (assoc lemma-answer :parts [(assoc (get-in lemma-answer [:parts 1]) :needs [])
+                                                (get-in lemma-answer [:parts 0])])]]
+      (let [p (read-lemma saved q answer)]
+        (is (= [:rejected [:ask-split "initial"] :invalid-drafts [:proposals [p]]]
+               (split/ask-reply list-view saved "initial" [p])))))
+    (with-redefs [split/spare-names (constantly 3)]
+      (is (str/includes? (:prompt (ask-first {:saved saved})) "This mission may still add 3 new items.")))))
+
+(deftest a-lemma-and-its-last-step
+  (let [saved (singleton false)
+        proposal (read-lemma saved (ask-first {:saved saved}) lemma-answer)
+        reviewed (review-lemma saved proposal)
+        installed (:saved (split/split {:saved saved} reviewed))
+        missing (fn [id statement]
+                  (click/apply list-view installed [:attempt-fill id]
+                               [:not-done {:row id :statement statement :worker "worker"
+                                           :reason "Needs work" :receipt id
+                                           :assumptions (click/assumed installed (click/find-row installed id))}]))
+        ask-part (fn [state id]
+                   (requests/first-split-request "a" [:single "x"] {} list-text
+                                                 {:saved state} id list-view draft-library "author"))
+        b (missing "B" "Show false")
+        a (missing "A" "Show true")
+        b-question (ask-part b "B")
+        a-question (ask-part a "A")
+        answer (assoc lemma-answer :name "again" :cite {true {:text 1 :words "Name"}}
+                      :parts [{:id "X" :statement "Show false" :delivers :new :who :seat :needs []}
+                              {:id "Y" :statement "Show true" :delivers [1] :who :seat :needs ["X"]}])
+        draft (read-lemma a a-question answer)]
+    (is (= #{"Show false"} (split/reserved-names installed)))
+    (is (str/includes? (:prompt b-question) "Its present statement: Show false"))
+    (is (str/includes? (:prompt b-question) "This mission has already added its one new item. Do not use :new. If the hole cannot be divided without one, say so."))
+    (is (str/includes? (:prompt a-question) "No item may deliver exactly what the whole hole delivers, because a hole above this one was to deliver the same."))
+    (is (= :used-name (get (split/ask-reply list-view a "A" [draft]) 2)))
+    (is (contains? (get-in (split/eligibility {:saved a} draft) [:parts 1 :failed]) :ancestor-goal))
+    (is (contains? (:failed (split/eligibility {:saved a} draft)) :parts))))
+
+(defn- lemma-input []
+  (let [i (@#'worker/lemma-input)
+        reading (get-in (singleton false) [:mission :rows 0 :hole :place :reading])]
+    (-> i
+        (assoc :text (constantly reading) :view (constantly list-view))
+        (assoc-in [:raw :pub :sources 0 1] (:source reading))
+        (assoc-in [:raw :roster 1 :pin] (:source reading)))))
+
+(defn- lemma-replies [saved view action]
+  (let [pattern (assoc example/narrow-pattern :reading (get-in (click/find-row saved "initial")
+                                                              [:hole :place :reading]))]
+    (case action
+      [:fit-row "initial"] [:fit [[pattern "Show true" click/fit-yes]]]
+      [:type-hole "initial" ["name" "name-v1"]] [:typing pattern "Show true" "type" :adequate #{} ""]
+      [:ask-split "initial"]
+      (let [question (worker-question saved view)
+            answer (assoc lemma-answer :cite {true {:text 2 :words "Need"}})]
+        [:proposals [(read-lemma saved question answer)]])
+      [:split-by "initial" "lemma"]
+      [:review (review-lemma saved (first (split/pending view saved "initial")))]
+      (@#'worker/lemma-reply saved view action))))
+
+(deftest whole-click-lemma-through-the-readers
+  ;; As in whole-click-test/whole-click-lemma, resume with the operator's
+  ;; answer to the bare entry. The length entry itself waits for C60.
+  (let [input (lemma-input)
+        first-run (whole/click input lemma-replies)
+        asked (get-in first-run [:store "a"])
+        draft (get-in asked [:trail 3 3 0])
+        restored (click/answer asked 3 "The missing input is ready." "answer" true)
+        later (assoc input :saved {"a" restored}
+                     :patterns {"a" (get-in first-run [:record :trace :patterns])})
+        next-run (whole/click later lemma-replies)
+        trace (get-in next-run [:record :trace])
+        finished (get-in next-run [:store "a"])]
+    (is (= [fixture/fitting fixture/typing fixture/fill [:ask-split "initial"]]
+           (mapv :action (get-in first-run [:record :trace :moves]))))
+    (is (= [11/20 2/11] (mapv :share (:parts draft))))
+    (is (= {true [:reason 2]} (:source draft)))
+    (is (= [fixture/fill [:split-by "initial" "lemma"] [:attempt-fill "B"] [:attempt-fill "A"]]
+           (mapv :action (:moves trace))))
+    (is (= :delivered (:ending trace)))
+    (is (= 891/950 (:belief (click/find-row finished "initial"))))
+    (is (= #{true "Show false"} (click/finish finished)))
+    (is (click/delivered finished))
+    (is (:valid? (whole/check input first-run)))
+    (is (:valid? (whole/check later next-run)))))

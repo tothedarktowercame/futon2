@@ -581,8 +581,11 @@
         (is (= {:saved state :patterns []} (store/decode "a.edn" (encode "a" state))))
         (is (= {:status :written :file "a.edn"} (store/write! dir {} (work state))))
         (is (= {"a" state} (:saved (read-in-second-jvm dir))))
+        (let [one (assoc state :trail [[:conditions (assoc-in judged [:conditions 1 :ticked] true)]])]
+          (is (= {:saved one :patterns []} (store/decode "a.edn" (encode "a" one)))))
         (doseq [trail [[[:other] entry] [entry entry] [(conj entry :extra)] [(list :conditions judged)]
-                       [[:conditions (assoc-in judged [:conditions 1 :ticked] true)]]
+                       [[:conditions (-> judged (assoc-in [:conditions 0 :ticked] true)
+                                        (assoc-in [:conditions 1 :ticked] true))]]
                        [[:conditions (assoc judged :judge (:lister judged))]]
                        [[:conditions (dissoc judged :receipt)]]]]
           (let [bad (assoc state :trail trail)
@@ -1118,7 +1121,7 @@
               (is (str/includes? text "In the worker's words:\nPlease check the replay."))))
           (when (= :statement fault)
             (doseq [text [page briefing]]
-              (is (str/includes? text "Belief in the statement afterwards: 1/2. This lets a split be asked for, if at least two facts are still owed."))))
+              (is (str/includes? text "Belief in the statement afterwards: 1/2. This lets a split be asked for, if anything is still owed."))))
           (when-let [folder (System/getProperty "review.report")]
             (spit (io/file folder (str label ".txt")) page)))))))
 

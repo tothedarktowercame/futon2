@@ -1876,7 +1876,8 @@
            [:unnamed-judge #(assoc % :judge "") "the judge was not named"]
            [:same-seat #(assoc % :judge "lister") "the same seat listed and judged the conditions"]
            [:duplicate-fact #(assoc-in % [:conditions 2 :fact] "Name required.") "two conditions name the same fact"]
-           [:fewer-than-two-open #(assoc-in % [:conditions 1 :ticked] true) "fewer than two conditions are still open"]]]
+           [:no-open-condition #(-> % (assoc-in [:conditions 0 :ticked] true)
+                                    (assoc-in [:conditions 1 :ticked] true)) "no condition is still open"]]]
     (with-conditions [1] {}
       (fn [{:keys [options judged]}]
         (let [result (entry/click! (assoc options :conditions {"a" (change judged)}))
@@ -3050,11 +3051,12 @@
   (with-list-click (list-jobs [:short])
     (fn [{:keys [options calls]}]
       (let [result (entry/click! options)]
-        (is (= :fewer-than-two-open (:list-issue result)))
+        (is (nil? (:list-issue result)))
         (is (= :judged-list (get-in result [:conditions :kind])))
-        (is (= #{"a"} (get-in (move-file result 1 "record.edn") [:before :mission :want-of "initial"])))
+        (is (= #{"Name required."} (get-in (move-file result 1 "record.edn") [:before :mission :want-of "initial"])))
         (is (= ["lister" "reader" "writer" "reader"] (list-posts calls)))
-        (is (str/includes? (ending-page result) "fewer than two conditions are still open"))))))
+        (is (str/includes? (ending-page result) "Name required."))
+        (is (not (str/includes? (ending-page result) "was not used")))))))
 
 (deftest a-failed-list-question-stops-before-the-first-move
   (doseq [position [0 1]
