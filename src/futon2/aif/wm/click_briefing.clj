@@ -4,12 +4,14 @@
    mission file, and never asks a seat, Git, the field or the clock."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io PushbackReader]
            [java.time Instant]))
@@ -412,6 +414,20 @@
 (defn- verdict-shown? [{:keys [decision mission old? review]}]
   (and mission (not old?) (= :work (:kind decision)) (:verdict review)))
 
+(defn- missing-history-file? [path]
+  (or (= path "decision.edn") (str/ends-with? path "/record.edn")
+      (str/ends-with? path "/write.edn")))
+
+(defn- written-history [{:keys [mission moves old? errors]}]
+  (let [after (get-in (last (filter saved? moves)) [:record :after])]
+    (when (and mission (not old?) (not (some missing-history-file? errors))
+               (map? after) (vector? (:trail after)) (vector? (get after :splits [])))
+      {:mission mission :after after})))
+
+(defn- missing-history-text [{:keys [mission ending errors old?]}]
+  (when (and (not old?) (some missing-history-file? errors))
+    (str "The pattern history for " (or mission (:mission ending) "this click") " was left out.")))
+
 (defn- click-text [{:keys [directory decision ending moves errors old? mission timing] :as click} merge-status]
   (let [start (or (:start timing) (.getName (io/file directory)))]
     (str/join "\n"
@@ -434,7 +450,151 @@
                                          (when (:list-not-saved ending) ending/list-not-saved-text)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))
                               (map #(str "Could not read " % ".") errors)
+                              [(missing-history-text click)]
                               [(str "See " directory ".")])))))
+
+;; PatternUse.uses and joined at 874f74f81d. The page joins histories
+;; only across missions. The same mission's next save already includes its past.
+(defn- latest-saves [newest-first]
+  {:pre [(vector? newest-first)]}
+  (let [i 0]
+    ^{:decreases (- (count newest-first) i)}
+    (loop [i i seen #{} saves []]
+      (if (= i (count newest-first))
+        saves
+        (let [candidate (get newest-first i)
+              id (:mission candidate)]
+          (if (contains? seen id)
+            (recur (inc' i) seen saves)
+            (recur (inc' i) (conj seen id) (conj saves (:after candidate)))))))))
+
+(defn- pattern-key [entry]
+  (get-in entry [:use :pattern]))
+
+(defn- pattern-id [group]
+  (get (pattern-key (first group)) 0))
+
+(defn- group-vector [group]
+  (vec group))
+
+(defn- use-groups [entries]
+  {:pre [(vector? entries)]}
+  ;; Sort by id and then content hash. A key is a value, never a map key.
+  (let [ordered (sort-by pattern-key entries)]
+    (mapv group-vector (partition-by pattern-key ordered))))
+
+(defn- accepted-use? [entry]
+  (not= :refused (:status entry)))
+
+(defn- no-result? [entry]
+  (= :accepted-without-result (:status entry)))
+
+(defn- refusal-word [entry]
+  (let [purpose (get-in entry [:use :purpose])]
+    (if (= :typing (:kind purpose)) (:said purpose) (:review purpose))))
+
+(defn- result-kind [work]
+  (let [result (:result work)]
+    (if (= :not-done (:kind result)) :not-done (:value result))))
+
+(defn- shared-revisions [work]
+  {:pre [(vector? work)]}
+  ;; A revision can be judged for a whole and for a part. Compare the
+  ;; recorded claims, keeping the first claim for each revision.
+  (let [i 0]
+    ^{:decreases (- (count work) i)}
+    (loop [i i claims {} shared #{}]
+      (if (= i (count work))
+        shared
+        (let [item (get work i)
+              revision (get-in item [:result :revision])
+              claim [(:row item) (:statement item)]
+              prior (get claims revision)]
+          (cond
+            (nil? revision) (recur (inc' i) claims shared)
+            (nil? prior) (recur (inc' i) (assoc claims revision claim) shared)
+            (= prior claim) (recur (inc' i) claims shared)
+            :else (recur (inc' i) claims (conj shared revision))))))))
+
+(defn- revision [work]
+  (get-in work [:result :revision]))
+
+(defn- results-of [entry]
+  (:results entry))
+
+(defn- group-counts [group]
+  {:pre [(vector? group)]}
+  (let [accepted (filter accepted-use? group)
+        work (vec (mapcat results-of accepted))]
+    {:id (pattern-id group)
+     :accepted (count accepted)
+     :without (count (filter no-result? accepted))
+     :refused (frequencies (map refusal-word (remove accepted-use? group)))
+     :results (frequencies (map result-kind work))
+     :revisions (set (keep revision work))}))
+
+(defn- refusal-text [refused]
+  (let [words (sort (keys refused))]
+    (when (seq words)
+      (str " " (ending/counted (reduce +' (vals refused)) "refused use")
+           ". The judge said "
+           (str/join ", " (for [word words]
+                            (str (get refused word) " “" (if word (name word) "missing") "”")))
+           "."))))
+
+(defn- pattern-line [group text-number shared]
+  (let [{:keys [id accepted without refused results revisions]} (group-counts group)
+        common (sort (set/intersection shared revisions))]
+    (str id (when text-number (str " (text " text-number " of this pattern)"))
+         ". " (ending/counted accepted "accepted use") "."
+         (when (seq results)
+           (str " Work on the statements: " (get results :passing-witness 0) " passed, "
+                (get results :recorded-mismatch 0) " did not match, "
+                (get results :not-done 0) " “not done”."))
+         (when (pos? without)
+           (if (= without 1)
+             " For one accepted use, no result counted under this use."
+             (str " For each of " without " uses, no result counted under this use.")))
+         (when (seq common)
+           (str " " (str/join ", " common) " (the same commit, judged for two statements)."))
+         (refusal-text refused))))
+
+(defn- pattern-lines [groups shared]
+  (let [sizes (frequencies (map pattern-id groups))
+        remaining groups]
+    ^{:decreases (count remaining)}
+    (loop [remaining remaining number 1 lines []]
+      (if (empty? remaining)
+        lines
+        (let [group (first remaining)
+              id (pattern-id group)
+              more (rest remaining)
+              text-number (when (> (get sizes id) 1) number)]
+          (recur more (if (= id (pattern-id (first more))) (inc' number) 1)
+                 (conj lines (pattern-line group text-number shared))))))))
+
+(defn- uses-of [report]
+  (:uses report))
+
+(defn- unlinked-of [report]
+  (:unlinked report))
+
+(defn- pattern-section [reports]
+  (let [entries (vec (mapcat uses-of reports))
+        unlinked (count (mapcat unlinked-of reports))
+        shared (shared-revisions (vec (mapcat results-of entries)))]
+    (when (or (seq entries) (pos? unlinked))
+      (str/join "\n"
+                (concat ["What came of the patterns used"
+                         "This covers the whole saved history of each mission, including earlier clicks."]
+                        (pattern-lines (use-groups entries) shared)
+                        (when (pos? unlinked)
+                          [(str (ending/counted unlinked "case") " of work on statements that no recorded pattern use supplied.")])
+                        ["No choice reads this yet."])))))
+
+(defn- patterns-text [summaries]
+  (let [histories (vec (keep written-history summaries))]
+    (pattern-section (mapv pattern-use/uses (latest-saves histories)))))
 
 (defn- start-time [{:keys [directory]}]
   (try (Instant/parse (.getName (io/file directory)))
@@ -476,7 +636,8 @@
                                   "\nOlder forms are excluded from these counts."))
                            (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted.")))
                          (when (seq current) (decisions current merge-status))
-                         (when (some verdict-shown? current) "No choice reads your verdict yet.")]
+                         (when (some verdict-shown? current) "No choice reads your verdict yet.")
+                         (patterns-text summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run
