@@ -426,7 +426,8 @@
 
 (defn- missing-history-text [{:keys [mission ending errors old?]}]
   (when (and (not old?) (some missing-history-file? errors))
-    (str "The pattern history for " (or mission (:mission ending) "this click") " was left out.")))
+    (str "This click was left out of the pattern history for "
+         (or mission (:mission ending) "its mission") ", which may be incomplete.")))
 
 (defn- click-text [{:keys [directory decision ending moves errors old? mission timing] :as click} merge-status]
   (let [start (or (:start timing) (.getName (io/file directory)))]
@@ -545,7 +546,7 @@
 (defn- pattern-line [group text-number shared]
   (let [{:keys [id accepted without refused results revisions]} (group-counts group)
         common (sort (set/intersection shared revisions))]
-    (str id (when text-number (str " (text " text-number " of this pattern)"))
+    (str (or id "No pattern named") (when text-number (str " (text " text-number " of this pattern)"))
          ". " (ending/counted accepted "accepted use") "."
          (when (seq results)
            (str " Work on the statements: " (get results :passing-witness 0) " passed, "

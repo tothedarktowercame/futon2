@@ -510,7 +510,7 @@
         (spit file "{broken")
         (let [page (verdict-page [dir old-dir])]
           (is (empty? (pattern-lines page)))
-          (is (str/includes? page "The pattern history for a was left out."))
+          (is (str/includes? page "This click was left out of the pattern history for a, which may be incomplete."))
           (is (str/includes? page "old-mission\nOlder provisional form."))
           (is (str/includes? page "Could not read moves/2/record.edn.")))))))
 
@@ -520,3 +520,18 @@
         page (brief/page input)]
     (is (empty? (pattern-lines page)))
     (is (= page (with-redefs [brief/patterns-text (constantly nil)] (brief/page input))))))
+
+(deftest an-unreadable-latest-save-leaves-the-earlier-one-and-says-so
+  (with-click {:value :not-done}
+    (fn [options]
+      (let [one (:directory (entry/click! (assoc options :length 2)))
+            two (:directory (entry/click! (assoc options :length 1)))]
+        (spit (io/file two "moves/1/record.edn") "{broken")
+        (let [page (verdict-page [one two])]
+          (is (str/includes? (get (pattern-lines page) 2) "no result counted under this use"))
+          (is (str/includes? page "left out of the pattern history for a, which may be incomplete.")))))))
+
+(deftest a-use-without-a-pattern-says-so
+  ;; Use.pattern is an Option in PatternUse.lean.
+  (let [lines (pattern-page (assoc history/fresh :trail [(typing nil :adequate)]))]
+    (is (str/starts-with? (get lines 2) "No pattern named. 1 accepted use."))))
