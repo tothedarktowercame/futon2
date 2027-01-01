@@ -4,6 +4,7 @@
    could assume, because its work earns credit only when they are met."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-split-move :as split-move]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as first-step]
             [futon2.aif.wm.plan-next-move :as move]))
@@ -117,9 +118,9 @@
   "SituatedMove.step. Apply the given action and use it for the next view.
    A malformed answer is an error, as in lifecycle-click/click."
   [view saved action verdict]
-  (if-not (click/verdict? verdict)
+  (if-not (split-move/verdict? verdict)
     {:error :invalid-verdict :saved saved}
-    {:saved (click/apply view saved action verdict)
+    {:saved (split-move/apply view saved action verdict)
      :view (click/next view saved action verdict)}))
 
 (defn certificates-valid?

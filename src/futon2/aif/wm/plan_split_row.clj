@@ -37,14 +37,9 @@
   (get-in proposal [:parent :hole :id]))
 
 (defn shares-match?
-  "SituatedSplitRow.sharesMatch. Compare the product with the saved
-   belief itself, so one outside [0,1] matches no proposal."
+  "The forecast and the waiting draft use the same starting shares."
   [saved proposal]
-  (let [parts (:parts proposal)]
-    (and (seq parts)
-         (every? #(<= 0 (:share %) 1) parts)
-         (= (split/before proposal)
-            (click/prior saved [:attempt-fill (parent proposal)])))))
+  (split/shares-match? saved proposal))
 
 (defn- accepted [proposal]
   (let [units (reduce (fn [units part]
