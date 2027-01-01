@@ -199,18 +199,38 @@
          (str/join "\n" (map (fn [{:keys [id statement]}] (str id ": " statement)) assumed))
          "\n")))
 
+(defn operator-answer-text
+  "The recorded answer, in the operator's own words. LifecycleClick.answer
+   at 9070fea54d supplies the restored ids. A handoff can restore none."
+  [[_ _ words _receipt can-now restored]]
+  (str "The operator said the work " (if can-now "can" "cannot") " be done now."
+       (when (seq restored)
+         (str "\nThe chance of success was put back for "
+              (str/join ", " (map pr-str restored)) "."))
+       (if (empty? words)
+         "\nThe operator gave no words."
+         (str "\nIn the operator's words:\n" words))))
+
 (defn- history-text [history]
   (when (seq history)
-    (str "Earlier attempts on this statement, oldest first:\n"
-         (apply str
-                (for [[tag data evidence] history]
-                  (case tag
-                    :not-done (str "Another worker did not do it. In that worker's words:\n"
-                                   (:reason data) "\n")
-                    :fill (str "The work did not match the statement. Commit "
-                               (:artifact-revision evidence) ". Judge's note: "
-                               (second (:evidence evidence)) "\n"))))
-         "Say whether anything has changed that makes it possible now. Not done is still a good answer.\n")))
+    (let [answers? (some #(= :operator-answer (first %)) history)
+          attempts? (some #(#{:not-done :fill} (first %)) history)]
+      (str (cond
+             (not answers?) "Earlier attempts on this statement, oldest first:\n"
+             attempts? "Earlier attempts and the operator's answers, oldest first:\n"
+             :else "The operator's answers, oldest first:\n")
+           (apply str
+                  (for [[tag data evidence :as entry] history]
+                    (case tag
+                      :not-done (str "Another worker did not do it. In that worker's words:\n"
+                                     (:reason data) "\n")
+                      :fill (str "The work did not match the statement. Commit "
+                                 (:artifact-revision evidence) ". Judge's note: "
+                                 (second (:evidence evidence)) "\n")
+                      :operator-answer (str (operator-answer-text entry) "\n"))))
+           (if attempts?
+             "Say whether anything has changed that makes it possible now. Not done is still a good answer.\n"
+             "Say whether the work can be done now. Not done is a good answer.\n")))))
 
 (defn work-request
   "Ask about the saved row's statement when LifecycleClick.canFill holds.

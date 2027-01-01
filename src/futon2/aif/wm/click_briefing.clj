@@ -274,6 +274,7 @@
       :none-fits (str (:fitter data) " searched. " answer)
       :written (ending/pattern-text entry seats)
       :proposals answer
+      :operator-answer answer
       :rejected (if (= result :reused-revision)
                   "The click refused the answer: this commit had already been counted for this hole."
                   answer)
@@ -336,6 +337,9 @@
         entries (added before after)
         work (artifact move)]
     (concat [(str "Move " n ". " (when action (str "Asked to " (ending/action-text action) ".")))]
+            (for [entry (get-in seats [:record :work :request :history])
+                  :when (= :operator-answer (first entry))]
+              (entry-line move entry))
             (keep #(entry-line move %) entries)
             (when record (ending/split-results record))
             (when (and (nil? record) (= :not-done (:kind seats)))

@@ -4,6 +4,7 @@
             [futon2.aif.wm.entry-field-test :as field]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.seat-requests :as seats])
@@ -758,3 +759,46 @@
         (is (= (:result bad) (get-in result [:exchange :reply])))))
     (is (= [:missing-key :words]
            ((juxt :refusal :key) (seats/read-adequacy request (job "reader" (dissoc adequacy-report :words))))))))
+
+(defn- question-after-answer [state]
+  (let [reading (get-in state [:mission :rows 0 :hole :place :reading])]
+    (seats/work-request "a" [:single "x"] {"x" "Working press"} (:text local/view)
+                        reading state "initial" "worker")))
+
+(deftest the-worker-reads-the-failure-then-the-operators-words
+  (let [words "  The \"checker\" is ready.\r\nÉpreuve.  "
+        failed (click/apply local/view local/typed local/fill local/failing)
+        returned (click/append-return failed [["initial" [:not-better]]] true)
+        state (click/answer returned 1 words "operator-note" true)
+        question (question-after-answer state)
+        expected (str "Earlier attempts and the operator's answers, oldest first:\n"
+                      "The work did not match the statement. Commit commit. Judge's note: proof\n"
+                      "The operator said the work can be done now.\n"
+                      "The chance of success was put back for \"initial\".\n"
+                      "In the operator's words:\n" words "\n"
+                      "Say whether anything has changed that makes it possible now. Not done is still a good answer.\n")
+        before (:prompt (question-after-answer local/typed))
+        [head tail] (str/split before #"(?=Do the work this statement calls for)" 2)]
+    (is (= [(first (:trail failed)) (peek (:trail state))] (:history question)))
+    (is (= (str head expected tail) (:prompt question)))
+    (let [report (click/apply local/view local/typed local/fill local/report)
+          returned (click/append-return report [["initial" [:not-better]]] true)
+          retry (question-after-answer (click/answer returned 1 words "note" true))]
+      (is (str/includes? (:prompt retry)
+                         (str "In that worker's words:\nThe checker could not start.\n"
+                              "The operator said the work can be done now.")))
+      (is (str/includes? (:prompt retry) (str "In the operator's words:\n" words "\n"))))))
+
+(deftest an-operator-handoff-does-not-invent-an-earlier-attempt
+  (let [operator (assoc-in local/typed [:mission :rows 0 :hole :resolver] {:kind :operator})
+        returned (click/append-return operator [["initial" [:operator]]] false)
+        state (click/answer returned 0 "Use the new source." "note" true)
+        question (question-after-answer state)]
+    (is (= [(peek (:trail state))] (:history question)))
+    (is (str/includes? (:prompt question)
+                       (str "The operator's answers, oldest first:\n"
+                            "The operator said the work can be done now.\n"
+                            "In the operator's words:\nUse the new source.\n"
+                            "Say whether the work can be done now. Not done is a good answer.")))
+    (is (not (str/includes? (:prompt question) "Earlier attempts")))
+    (is (not (str/includes? (:prompt question) "put back")))))

@@ -10,6 +10,7 @@
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-split-test :as fixture]
             [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as example])
   (:import [java.io IOException]
@@ -869,3 +870,61 @@
         (save! (split-move/apply moves/written-view (disk) moves/review [:review moves/answer]))
         (is (= moves/accepted (disk)))
         (is (split/reviewed-name? (disk) "initial" "two facts"))))))
+
+;; LifecycleClick.answer, answerTwice and answerFor at 9070fea54d.
+(defn- operator-return [state]
+  (-> state
+      (assoc-in [:mission :rows 0 :hole :resolver] {:kind :operator})
+      (lifecycle/append-return [["initial" [:operator]]] false)))
+
+(defn- next-worker [state]
+  (let [reading (get-in state [:mission :rows 0 :hole :place :reading])]
+    (seats/work-request "a" [:single "x"] {} (:text local/view) reading state "initial" "worker")))
+
+(deftest operator-answers-round-trip-with-their-original-words
+  (with-directory
+    (fn [dir]
+      (let [failed (lifecycle/apply local/view local/typed local/fill local/failing)
+            returned (lifecycle/append-return failed [["initial" [:not-better]]] true)
+            no (lifecycle/answer returned 1 "Still blocked" "note" false)
+            other-no (lifecycle/answer no 1 "Not yet" "note" false)
+            yes (lifecycle/answer other-no 1 "  Ready.\r\nÉpreuve.  " "receipt" true)
+            handoff (lifecycle/answer (operator-return local/typed) 0 "Now ready" "note" true)
+            untyped (lifecycle/answer (operator-return local/fresh) 0 "" "note" true)]
+        (is (= no (lifecycle/answer no 1 "Still blocked" "note" false)))
+        (is (not= no other-no))
+        (is (= yes (lifecycle/answer yes 1 "Another answer" "other" true)))
+        (is (= [:operator-answer 1 "  Ready.\r\nÉpreuve.  " "receipt" true ["initial"]] (peek (:trail yes))))
+        (is (= [:operator-answer 0 "Now ready" "note" true []] (peek (:trail handoff))))
+        (is (= [:operator-answer 0 "" "note" true []] (peek (:trail untyped))))
+        (doseq [[state history] [[no [(first (:trail failed))]]
+                                 [yes [(first (:trail failed)) (peek (:trail yes))]]
+                                 [handoff [(peek (:trail handoff))]]
+                                 [untyped [(peek (:trail untyped))]]]]
+          (is (= :written (:status (store/write! dir (store/read-store dir) (work state)))))
+          (let [read-back (get-in (store/read-store dir) [:saved "a"])]
+            (is (= state read-back))
+            (is (= history (lifecycle/worker-history read-back (get-in read-back [:mission :rows 0]))))
+            (if (= state untyped)
+              (is (= :not-typed (:refusal (next-worker read-back))))
+              (is (= history (:history (next-worker read-back)))))))))))
+
+(deftest malformed-operator-answers-name-their-place
+  (with-directory
+    (fn [dir]
+      (let [returned (operator-return local/typed)
+            valid (lifecycle/answer returned 0 "Ready" "receipt" true)
+            entry (peek (:trail valid))
+            failure {:file "a.edn" :entry 1 :refusal :operator-answer}]
+        (doseq [bad [(assoc entry 4 false 5 ["initial"])
+                     (assoc entry 1 1) (assoc entry 1 2) (assoc entry 1 -1) (assoc entry 1 1/2)
+                     (assoc entry 2 nil) (assoc entry 3 " \n") (assoc entry 3 1)
+                     (assoc entry 4 nil) (assoc entry 4 :yes)
+                     (assoc entry 5 ["A" "A"]) (assoc entry 5 [" "]) (assoc entry 5 [nil])
+                     (assoc entry 5 '("A")) (pop entry) (conj entry :extra) (apply list entry)]]
+          (let [state (assoc-in valid [:trail 1] bad)]
+            (is (= {:mission-id "a" :entry 1 :refusal :operator-answer} (encode "a" state)))
+            (is (= (refused :operator-answer state 1) (store/write! dir {} (work state))))
+            (is (= failure (store/decode "a.edn" (envelope state))))
+            (write-text dir "a.edn" (envelope state))
+            (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))))))))

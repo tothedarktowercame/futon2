@@ -6,6 +6,7 @@
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.saved-store :as store]
@@ -328,3 +329,15 @@
                        "Tokens: at least 210. Part is unknown:"))
     (is (str/includes? (page {:known {} :unknown {[1 :lister] :no-usage}})
                        "Tokens: at least 100. Part is unknown:"))))
+
+(deftest an-operators-no-is-an-answer-in-its-own-words
+  (let [operator (assoc-in fixture/fresh [:mission :rows 0 :hole :resolver] {:kind :operator})
+        before (lifecycle/append-return operator [["initial" [:operator]]] false)
+        words "  Still blocked.\r\nNo source.  "
+        after (lifecycle/answer before 0 words "note" false)
+        entry (peek (:trail after))
+        move {:record {:before before :after after}}
+        text (str "The operator said the work cannot be done now.\nIn the operator's words:\n" words)]
+    (is (= text (ending/entry-text before after entry)))
+    (is (= text (#'brief/entry-line move entry)))
+    (is (not (str/includes? text "worker")))))

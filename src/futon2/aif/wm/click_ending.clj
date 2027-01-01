@@ -132,8 +132,10 @@
 
 (defn- history-text [history]
   (apply str
-         (for [[tag data evidence] history]
+         (for [[tag data evidence :as entry] history]
            (case tag
+             :operator-answer (str "\nThe worker was told the operator's answer.\n"
+                                   (seats/operator-answer-text entry))
              :not-done (str "\nThis attempt follows a \"not done\". The worker was told the earlier reason:\n"
                             (:reason data))
              :fill (str "\nThis attempt follows a failed attempt. The worker was told that the work "
@@ -201,7 +203,7 @@
          :review (str "\n" (review-text (second answer)))
          "")))
 
-(defn entry-text [before after [tag value verdict answer posterior assumptions words]]
+(defn entry-text [before after [tag value verdict answer posterior assumptions words :as entry]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
                  (case verdict
@@ -214,6 +216,7 @@
     :typing (str (typing-text (get-in before [:mission :entry :id]) value verdict answer posterior assumptions)
                  (judge-reason words))
     :not-done (report-text value (:posterior value))
+    :operator-answer (seats/operator-answer-text entry)
     :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
@@ -337,7 +340,7 @@
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
-  (remove #(#{:conditions :returned} (first %)) (:trail before)))
+  (remove #(#{:conditions :returned :operator-answer} (first %)) (:trail before)))
 
 ;; Display only. The saved list keeps the file's words with their markers.
 (defn- one-line [words]
