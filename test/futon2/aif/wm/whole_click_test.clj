@@ -9,6 +9,7 @@
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as parts]
+            [futon2.aif.wm.lifecycle-split-move-test :as division]
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-inputs :as inputs]
             [futon2.aif.wm.mission-menu :as menu]
@@ -1785,3 +1786,122 @@
         (is (= (conj (:trail s) [:operator-answer i "Ready" "receipt" true ["initial"]])
                (:trail resumed)))
         (is (= (get-in s [:mission :rows 1]) (get-in resumed [:mission :rows 1])))))))
+
+;; WholeClick.SplitExample.startInput and WholeClickSplitLayer.freshRaw.
+;; The C50 fixture supplies the same list, reading and scripted judgments.
+(defn- split-input []
+  (let [reading (:reading parts/narrow-pattern)]
+    (-> input
+        (assoc :text (constantly reading) :fact (constantly true)
+               :view (constantly division/view) :conditions (constantly parts/conditions)
+               :patterns (constantly []))
+        (assoc-in [:raw :pub :sources 0 1] (:source reading))
+        (assoc-in [:raw :roster 1 :pin] (:source reading)))))
+
+(defn- split-reply [saved _ action]
+  ;; WholeClickSplitMoves.reply. The first question gets the C50
+  ;; tension. The second gets the draft after the pattern is written.
+  (case (first action)
+    :fit-row [:fit [[parts/narrow-pattern "One fact" lifecycle/fit-yes]]]
+    :type-hole [:typing parts/narrow-pattern "One fact" "receipt" :inadequate #{false}
+                "This omits the second fact."]
+    :ask-split (if (= 3 (count (:trail saved))) local/none-answer division/proposals)
+    :write-pattern [:supply [division/q]]
+    :split-by [:review division/answer]
+    :attempt-fill (let [part (if (= "A" (second action)) parts/a parts/b)]
+                    [:fill (:statement part) (assoc local/pass :hole-id (:id part) :artifact-revision "fill") []])
+    :nothing))
+
+(defn- split-scores [decisions expected]
+  ;; Independent six-decimal calculations. Compare each score against
+  ;; its own interval, in the recorded column order.
+  (doseq [[decision scores] (map vector decisions expected)]
+    (let [actual (mapv :full-g (get-in decision [:decision :plan :plans]))]
+      (is (= (count scores) (count actual)))
+      (doseq [[{:keys [lo hi]} rounded] (map vector actual scores)]
+        (is (<= (- rounded 1e-6) (double lo) (double hi) (+ rounded 1e-6)))))))
+
+(deftest split-through-two-clicks
+  ;; firstClick, savedFirst, continues, nextClick and twoClicks.
+  ;; Revisit the saved form and second selection when the length
+  ;; ending gets its own entry.
+  (let [start (split-input)
+        first-run (round-trip (whole/click start split-reply))
+        first-trace (get-in first-run [:record :trace])
+        store (:store first-run)
+        later (assoc start :saved store :view (constantly (:view first-trace))
+                     :patterns (constantly (:patterns first-trace)))
+        next-run (round-trip (whole/click later split-reply))
+        next-trace (get-in next-run [:record :trace])
+        final (:last next-trace)
+        [draft review fill-a fill-b] (:moves next-trace)
+        rows #(get-in % [:mission :rows])
+        attempt-a [:attempt-fill "A"]
+        attempt-b [:attempt-fill "B"]]
+    (is (= (fed-values (:raw (whole/ready start))) (fed-values (:raw (whole/ready later)))))
+    (is (= (get-in first-run [:record :run]) (get-in next-run [:record :run])))
+    (doseq [result [first-run next-run]]
+      (let [record (:record result)
+            layer (get-in record [:run :record])]
+        (is (= "a" (:id record)))
+        (is (= 1 (run/selected (:run record))))
+        (is (= ["a" "b" "e"] (mapv #(get-in % [:row :id]) (:account layer))))
+        ;; The pinned account uses noBenefitStated for b. WholeClickUnnamed
+        ;; keeps an unnamed row's field disposition, so check a and e here.
+        (is (= [:candidate :delivered] ((juxt first last) (mapv :status (:account layer)))))
+        (is (< (Math/abs (- 1.211564 (double (get-in layer [:alternatives 0 :g :lo])))) 1e-6))
+        (is (< (Math/abs (- 2.005974 (double (get-in layer [:stop-g :lo])))) 1e-6))))
+    (is (= parts/listed-start (get-in first-trace [:moves 0 :before])))
+    (is (= [local/fitting local/typing division/ask local/writing] (mapv :action (:moves first-trace))))
+    (is (= [:length-reached 4] (:ending first-trace)))
+    (is (nil? (:list-issue first-trace)))
+    (is (= division/sent (:last first-trace) (get store "a") (:before draft)))
+    (is (= division/written-view (:view first-trace) (:view next-trace)))
+    (is (= [parts/narrow-pattern division/q] (:patterns first-trace) (:patterns next-trace)))
+    (is (= store (whole/store' start split-reply)))
+    (is (= :already-saved (:list-issue next-trace)))
+    (is (= [division/ask division/review attempt-a attempt-b] (mapv :action (:moves next-trace))))
+    (is (= :delivered (:ending next-trace)))
+    (is (= division/drafted (:after draft) (:before review)))
+    ;; The draft arrives during click two. Resume at that real checkpoint
+    ;; to exercise a save boundary with a pending proposal.
+    (let [checkpoint (whole/store-at store (:record next-run) 1)
+          resumed (whole/decide (assoc later :saved (round-trip checkpoint)))]
+      (is (= division/drafted (get checkpoint "a") (:before resumed)))
+      (is (= division/review (:action resumed))))
+    (is (= division/accepted (:after review) (:before fill-a)))
+    (is (= [27/28 18/19] (mapv :belief (rows (:after review)))))
+    (is (= [243/244 18/19] (mapv :belief (rows (:after fill-a)))))
+    (is (= (:after fill-a) (:before fill-b)))
+    (is (= (:after fill-b) final (get-in next-run [:store "a"])))
+    (is (= ["initial" "A" "B"] (mapv #(get-in % [:hole :id]) (rows final))))
+    (is (= [39366/39772 243/244 162/163] (mapv :belief (rows final))))
+    (is (= [:filled :filled :filled] (mapv #(get-in % [:hole :typing :kind]) (rows final))))
+    (is (= #{true false} (lifecycle/finish final)))
+    (is (lifecycle/delivered final))
+    (is (= (:splits division/accepted) (:splits final)))
+    (is (= (:store next-run) (whole/store' later split-reply)))
+    (split-scores (:decisions first-trace)
+                  [[33.923439 36.514786] [34.472745 36.514786]
+                   [39.540594 38.317888 40.909235] [30.969608]])
+    (split-scores (take 2 (:decisions next-trace))
+                  [[39.540594 38.317888 40.909235] [39.540594 38.340287 40.909235]])
+    (doseq [[decision expected] (map vector (drop 2 (:decisions next-trace))
+                                     [[[attempt-a 1.625844] [attempt-b 1.628882] [:stop 2.803360]]
+                                      [[attempt-b 1.628882] [:stop 2.803360]]])]
+      (let [actions (get-in decision [:decision :hole :actions])]
+        (is (= (mapv first expected) (mapv :action actions)))
+        (doseq [[{:keys [g]} [_ score]] (map vector actions expected)]
+          (is (<= (- score 1e-6) (double (:lo g)) (double (:hi g)) (+ score 1e-6))))))
+    (is (:valid? (whole/check start first-run)))
+    (is (:valid? (whole/check later next-run)))
+    (doseq [bad [(update-in next-run [:record :trace :moves] pop)
+                 (assoc-in next-run [:record :trace :moves 1 :verdict]
+                           [:review (assoc division/answer :assembly "Changed")])
+                 (assoc-in next-run [:store "a" :mission :rows 0 :belief] 1/2)]]
+      (is (false? (:valid? (whole/check later bad)))))
+    (let [without (assoc later :saved {})
+          fresh-run (whole/click without split-reply)]
+      (is (false? (:valid? (whole/check without next-run))))
+      (is (= parts/listed-start (get-in fresh-run [:record :trace :moves 0 :before])))
+      (is (= local/fitting (get-in fresh-run [:record :action]))))))
