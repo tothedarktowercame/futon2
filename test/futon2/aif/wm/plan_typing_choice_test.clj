@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.plan-typing-choice-test
   (:require [clojure.edn :as edn]
+            [clojure.set :as set]
             [clojure.test :refer [deftest is]]
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
@@ -1309,3 +1310,126 @@
       (is (= (real/add-interval (:kept-g b) shift) (:full-g b)))
       (is (overlaps? (:full-g a) (:full-g b)))
       (is (overlaps? (:mass a) (:mass b))))))
+
+;; SituatedHandOver.result and massBy. The exact masses here are
+;; calculations, not Lean theorems about this fixture. V-LEAN-137 §3
+;; gives the overlap; the other cases enumerate one half or quarter draw.
+(defn- need-row [id needs kind]
+  (-> fixture/typed-row
+      (assoc-in [:hole :id] id)
+      (assoc-in [:hole :typing :kind] kind)
+      (assoc :needs needs)))
+
+(def overlap
+  {:mission (assoc fixture/mission
+                   :rows [(need-row "A" [] :typed)
+                          (need-row "B" ["A"] :typed)
+                          (need-row "C" [] :typed)]
+                   :want-of {"A" #{0} "B" #{1} "C" #{0 2}})
+   :trail [] :splits []})
+
+(defn- check-law [expected law start]
+  ;; massByTotal and massByPreserves are general theorems.
+  (is (= expected law))
+  (is (= 1 (reduce + (vals law))))
+  (is (every? #(and (set/subset? start %) (not (neg? (law %)))) (keys law))))
+
+(deftest overlapping-needs
+  (let [start #{}
+        ids (choice/attempts view overlap)]
+    (is (= #{"A" "B" "C"} ids))
+    (is (not (choice/free? overlap)))
+    (is (= #{0 2} (choice/result overlap #{"C"} {} start)))
+    ;; C supplies all of A's goal even when A misses.
+    (is (= #{0 1 2} (choice/result overlap #{"B" "C"} {} start)))
+    (is (= #{} (choice/result overlap #{"B"} {} start)))
+    (check-law {#{} 1/4 #{0} 1/8 #{0 1} 1/8 #{0 2} 1/4 #{0 1 2} 1/4}
+               (choice/predict view overlap handed start) start)
+    (check-law {#{9} 1/4 #{0 9} 1/8 #{0 1 9} 1/8 #{0 2 9} 1/4 #{0 1 2 9} 1/4}
+               (choice/predict view overlap handed #{9}) #{9})))
+
+(defn- waiting-on [first-row goal]
+  {:mission (assoc fixture/mission
+                   :rows [first-row (need-row "B" ["initial"] :filled)]
+                   :want-of {"initial" goal "B" #{1}})
+   :trail [] :splits []})
+
+(deftest release-and-free
+  (let [waiting (waiting-on fixture/typed-row #{0})
+        filled (assoc-in waiting [:mission :rows 0 :hole :typing :kind] :filled)
+        chained (assoc-in filled [:mission :rows 0 :needs] ["absent"])
+        nested (-> chained
+                   (update-in [:mission :rows] #(into [(need-row "P" [] :filled)] %))
+                   (assoc-in [:mission :rows 1 :needs] ["P"])
+                   (assoc-in [:mission :want-of "P"] #{2}))
+        missing (assoc-in waiting [:mission :rows 1 :needs] ["absent"])
+        stated (assoc-in waiting [:mission :stated] #{7})]
+    (is (not (choice/free? waiting)))
+    (is (choice/free? filled))
+    (is (not (choice/free? chained)))
+    ;; P really is filled and self-contained. Its dependent is filled
+    ;; too, but cannot itself witness free for the last row.
+    (is (= #{0 1 2} (click/finish nested)))
+    (is (not (choice/free? nested)))
+    (is (not (choice/free? missing)))
+    (is (not (choice/free? (assoc-in filled [:mission :rows 0 :scope] :set-aside))))
+    (is (choice/free? (assoc-in filled [:mission :rows 0 :needs] nil)))
+    (check-law {#{} 1/2 #{0 1} 1/2} (choice/predict view waiting handed #{}) #{})
+    (check-law {#{} 1/2 #{0} 1/2} (choice/predict view missing handed #{}) #{})
+    (check-law {#{} 1} (choice/predict view chained handed #{}) #{})
+    ;; The supplied start can differ from the save's finish.
+    (check-law {#{8} 1/2 #{0 1 8} 1/2} (choice/predict view stated handed #{8}) #{8})
+    (is (= #{8} (choice/result stated #{} {} #{8})))
+    (is (= #{0 1 8} (choice/result stated #{"initial"} {} #{8})))
+    (is (= #{7} (click/finish stated)))))
+
+(deftest future-typing-releases-work
+  (let [waiting (waiting-on fixture/row #{0})
+        grant {"initial" #{0 2}}
+        marked (choice/written waiting #{} grant)
+        entry {:row-id "initial" :square {:then #{0 2}}}
+        selected (assoc handed :squares #{0})
+        q (choice/forecast view waiting [entry])
+        blocked (assoc-in waiting [:mission :rows 0 :needs] ["absent"])]
+    (is (= grant (select-keys (get-in marked [:mission :want-of]) ["initial"])))
+    (is (= :filled (get-in marked [:mission :rows 0 :hole :typing :kind])))
+    (is (= (dissoc waiting :mission) (dissoc marked :mission)))
+    (is (= (mapv :belief (get-in waiting [:mission :rows]))
+           (mapv :belief (get-in marked [:mission :rows]))))
+    (is (= #{0 1 2} (click/finish marked)))
+    (is (= #{0} (get-in waiting [:mission :want-of "initial"])))
+    (check-law {#{} 3/4 #{0 1 2} 1/4} (q selected #{}) #{})
+    (check-law {#{8} 1} ((choice/forecast view blocked [entry]) selected #{8}) #{8})
+    (check-law {#{8} 1} (q (assoc selected :phase :done) #{8}) #{8})))
+
+(deftest released-outcome-and-replay
+  ;; The request yields only 0. A positive hand-over edge releases 1,
+  ;; and the following step puts that finish into the visible start.
+  (let [waiting (waiting-on fixture/row #{0})
+        without (assoc-in waiting [:mission :rows 1 :needs] [])
+        trial (choice/choose-mission view waiting 4)
+        control (choice/choose-mission view without 4)]
+    (is (= [#{0}] (mapv :yield (:entries trial))))
+    (is (some #(= #{0 1} (:finish %)) (:state-names trial)))
+    (is (some #(= #{0 1} (get-in % [0 :snapshot 0])) (:observation-names trial)))
+    (is (choice/check view waiting 4 trial))
+    (is (choice/check view without 4 control))
+    (is (not (choice/check view waiting 4 (assoc control :saved waiting))))))
+
+(deftest free-forecast-controls
+  ;; The unconditional union is the old path. Compare the whole trial
+  ;; against that forecast on the mixed, fresh and separate-row fixtures.
+  (doseq [[v s] [[view (mixed 9/10)] [view fresh-request] [view (separate-rows 3 true)]]]
+    (let [menu (click/actions v s)
+          entries (choice/mission-entries v s menu)
+          ids (choice/attempts v s)
+          old (fn [partial start]
+                (if (= :just-handed (:phase partial))
+                  (choice/mass (choice/units entries s partial ids) start)
+                  {start 1}))
+          base (choice/trial-for v s 4 (fn [_ entries] {:entries entries :prediction old}))
+          current (choice/choose-mission v s 4)]
+      (is (choice/free? s))
+      (is (= (old handed #{}) (choice/predict v s handed #{})))
+      (is (= (choice/choose-trial s base) current))
+      (is (choice/check v s 4 current)))))

@@ -79,6 +79,8 @@ def node_harness(variable_ids):
     return """
 const assert = require('node:assert/strict');
 const registry = {};
+const scrolls = [];
+let cloneCount = 0;
 function mkEl(id) {
   const classSet = new Set();
   const el = {id, hidden: false, innerHTML: '', textContent: '', dataset: {},
@@ -88,15 +90,26 @@ function mkEl(id) {
     matches() { return true; },
     setAttribute(k, v) { this.attrs[k] = v; },
     getAttribute(k) { return this.attrs[k]; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    append(...nodes) { (this.children = this.children || []).push(...nodes); },
+    replaceChildren() { this.children = []; },
     classList: {add: c => classSet.add(c), remove: c => classSet.delete(c),
       toggle: (c, on) => { if (on) classSet.add(c); else classSet.delete(c); },
       contains: c => classSet.has(c)},
     closest() { return null; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
-    scrollIntoView() {}};
+    scrollIntoView() { scrolls.push(this.id); }};
   registry[id] = el;
   return el;
+}
+// A shallow stand-in for a deep DOM clone: copies text and traces its source.
+function mkClone(source) {
+  const clone = mkEl('clone-' + (cloneCount++));
+  clone.textContent = source.textContent;
+  clone.innerHTML = source.innerHTML;
+  clone.cloneSource = source.id;
+  return clone;
 }
 const buttons = ['variables-tab', 'grid-tab', 'ant-tab'].map(id => {
   const b = mkEl(id);
@@ -111,25 +124,45 @@ antPanel.querySelector = sel => sel === '.ants-mount' ? mountDiv : null;
 const variablesPanel = mkEl('variables-panel');
 variablesPanel.contains = () => true;
 const gridPanel = mkEl('grid-panel');
-const heading = mkEl('turn-heading');
-heading.hidden = true;
 const IDS = """ + json.dumps(variable_ids, ensure_ascii=False) + """;
-for (const id of IDS) {
-  mkEl('turn-a0-' + id); mkEl('turn-grid-' + id);
-  mkEl('row-' + id); mkEl('grow-' + id);
+for (const id of IDS) mkEl('row-' + id);
+const headsUp = mkEl('heads-up');
+headsUp.hidden = true;
+// One card per variable, each in a row with a 'where' details and an A0 block,
+// like the real lexicon table. No turn-hud elements are pre-created: the
+// heads-up builds its own this-turn line.
+function mkCard(id) {
+  const row = registry['row-' + id] || mkEl('row-' + id);
+  const where = mkEl('where-' + id);
+  const a0 = mkEl('a0-block-' + id);
+  const card = mkEl(id);
+  card.textContent = id + ' symbol name says.';
+  card.closest = sel => sel === '.card' ? card : row;
+  row.querySelector = sel =>
+    sel === 'details.where' ? where :
+    sel === '[data-context="a0"]' ? a0 : null;
+  card.cloneNode = () => mkClone(card);
+  a0.cloneNode = () => mkClone(a0);
+  return {card, row, where, a0};
 }
-const a0details = mkEl('a0-details');
-const cardRowG = mkEl('card-row-G');
-cardRowG.querySelector = sel => sel.includes('details') ? a0details : null;
-const cardG = mkEl('G');
-cardG.closest = sel => sel === '.card' ? cardG : cardRowG;
+const CARDS = {};
+for (const id of IDS) CARDS[id] = mkCard(id);
 const filters = mkEl('filters');
 const antLink = mkEl('ant-link');
 const nodes = {'.tabs': tabs, '.filters': filters, '.ant-link': antLink};
 const section = mkEl('wm-variables');
 section.querySelector = sel => nodes[sel];
+// getElementById also finds elements the heads-up built inside the aside.
+function findIn(el, id) {
+  if (el.id === id) return el;
+  for (const child of el.children || []) {
+    const found = findIn(child, id);
+    if (found) return found;
+  }
+  return null;
+}
 const document = {
-  getElementById: id => registry[id],
+  getElementById: id => registry[id] || findIn(headsUp, id),
   createElement: tag => mkEl('created-' + tag + '-' + document.head.appended.length),
   head: {appended: [], append(el) { this.appended.push(el); }},
 };
@@ -197,7 +230,15 @@ assert.equal(document.head.appended.length, 2);
         self.assertEqual(root.find(".//div[@id='gap-G']/ul/li").text, "A gap.")
         self.assertIsNone(root.find(".//div[@id='gap-G.risk']"))
         self.assertIn("Compare <two> scores.", "".join(root.itertext()))
-        items = root.findall(".//tr[@id='row-G']/td[@data-context='lean']//li")
+        row_g = root.find(".//tr[@id='row-G']")
+        # The compact status line: one span per context, chips coloured by status.
+        chips = row_g.findall("./td/p[@class='chips']/span[@data-context]")
+        self.assertEqual([c.get("data-context") for c in chips],
+                         ["lean", "a0", "a1", "L1", "L2", "L3"])
+        # One details per row holding every context's block in order.
+        blocks = row_g.findall("./td/details[@class='where']/div[@data-context]")
+        self.assertEqual([b.get("data-context") for b in blocks], list(page.CONTEXTS))
+        items = row_g.findall("./td/details[@class='where']//div[@data-context='lean']//li")
         self.assertEqual([x.find("span").get("class") for x in items], ["mark gold", "mark plain"])
         self.assertIn("PPF", items[0].find("span").text)
         self.assertNotIn("PPF", items[1].find("span").text)
@@ -212,23 +253,7 @@ assert.equal(document.head.appended.length, 2);
             card = root.find(f".//div[@id='{target}']")
             self.assertIsNotNone(card, key)
             self.assertIn(key, {node.get("id") for node in card.iter()})
-        for var in data["variables"]:
-            row = root.find(f".//tr[@id='row-{var['id']}']")
-            self.assertIsNotNone(row)
-            self.assertEqual(ids[var["id"]], 1)
-            for key, entries in [("lean", var["lean"]), ("a1", var["a1"]["lean"]),
-                                 *((k, v["lean"]) for k, v in var["layers"].items())]:
-                items = row.findall(f"./td[@data-context='{key}']//li")
-                self.assertEqual(len(items), len(entries))
-                for item, entry in zip(items, entries):
-                    link = item.find("a")
-                    self.assertEqual(link.find("code").text, entry["decl"])
-                    self.assertEqual(link.get("href"), page.BLOB + "/mathlib4/blob/"
-                                     + data["pins"]["mathlib4"] + "/" + entry["file"])
-                    self.assertEqual(item.find("span").get("class"),
-                                     "mark gold" if entry.get("cites") else "mark plain")
-            self.assertEqual([li.text for li in root.findall(f".//div[@id='gap-{var['id']}']/ul/li")],
-                             var["gaps"])
+        self.assert_rows_match_data(root, data)
         for node in root.iter():
             if node.tag == "iframe":
                 self.assertEqual(node.get("src"), "ants/board")
@@ -240,6 +265,55 @@ assert.equal(document.head.appended.length, 2);
                     self.assertEqual(url.scheme, "https")
                     self.assertEqual(url.netloc, "github.com")
                     self.assertRegex(url.path, r"^/tothedarktowercame/(mathlib4|futon2a?)/blob/[a-f0-9]{40}/")
+
+    def assert_rows_match_data(self, root, data):
+        """Every row's chips and detail contents match the JSON, nothing dropped."""
+        for var in data["variables"]:
+            row = root.find(f".//tr[@id='row-{var['id']}']")
+            self.assertIsNotNone(row)
+            # The status line mirrors the JSON statuses.
+            chips = row.findall("./td/p[@class='chips']/span[@data-context]")
+            self.assertEqual([c.get("data-context") for c in chips],
+                             ["lean", "a0", "a1", "L1", "L2", "L3"])
+            for chip_span, key in zip(chips[1:], ("a0", "a1", "L1", "L2", "L3")):
+                self.assertEqual(chip_span.find("span").text, page.var_status(var, key))
+            # Every context's block is inside the row's details, with all content.
+            blocks = row.findall("./td/details[@class='where']/div[@data-context]")
+            self.assertEqual([b.get("data-context") for b in blocks], list(page.CONTEXTS))
+            for key, entries in [("lean", var["lean"]), ("a1", var["a1"]["lean"]),
+                                 *((k, v["lean"]) for k, v in var["layers"].items())]:
+                block = row.find(f"./td/details//div[@data-context='{key}']")
+                items = block.findall(".//ul[@class='refs']/li")
+                self.assertEqual(len(items), len(entries), (var["id"], key))
+                for item, entry in zip(items, entries):
+                    link = item.find("a")
+                    self.assertEqual(link.find("code").text, entry["decl"])
+                    self.assertEqual(link.get("href"), page.BLOB + "/mathlib4/blob/"
+                                     + data["pins"]["mathlib4"] + "/" + entry["file"])
+                    self.assertEqual(item.find("span").get("class"),
+                                     "mark gold" if entry.get("cites") else "mark plain")
+            # Every Clojure call in the A0 block.
+            a0 = row.find("./td/details//div[@data-context='a0']")
+            fns = [a.find("code").text
+                   for a in a0.findall(".//ul[@class='refs']/li/a")]
+            self.assertEqual(fns, [ref["fn"] for ref in var["a0"]["clojure"]])
+            # The literature sources are listed in the variable cell.
+            card = row.find(f"./th/div[@id='{var['id']}']")
+            lit = card.find("p[@class='literature']").text
+            for source in dict.fromkeys(r["source"] for r in var["literature"]):
+                self.assertIn(source, lit)
+            self.assertEqual([li.text for li in root.findall(f".//div[@id='gap-{var['id']}']/ul/li")],
+                             var["gaps"])
+
+    def test_missing_context_block_detected(self):
+        # Dropping one context's detail block from a row must fail the comparison.
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        row = root.find(".//tr[@id='row-B']")
+        details = row.find("./td/details[@class='where']")
+        details.remove(details.find("./div[@data-context='a1']"))
+        with self.assertRaises(AssertionError):
+            self.assert_rows_match_data(root, data)
 
     def test_ant_live_board(self):
         root = parse_fragment(FIXTURE, ANCHORS)
@@ -255,50 +329,54 @@ assert.equal(document.head.appended.length, 2);
         self.assertIn("ants/", links)
 
     def turn_checks(self):
-        """JS assertions shared by the good turn test and the bad-routing case."""
+        """JS assertions shared by the good turn test and the bad-routing case.
+
+        The per-turn values live only in the open heads-up card's this-turn
+        line, so each key is checked by opening its card and firing the turn.
+        """
         return """
 const turn1 = TURNS.turn1, turn2 = TURNS.turn2;
+const hud = registry['heads-up'];
+function line(key, turn) {
+  mountDiv.fire('ants:variable', {detail: {key: key}, preventDefault() {}});
+  mountDiv.fire('ants:turn', {detail: turn});
+  const el = hud.children[hud.children.length - 1];
+  assert.equal(el.id, 'turn-hud-' + key);
+  return el;
+}
+assert.equal(line('o', turn1).innerHTML, 'o: cargo-cue');
+assert.equal(line('u', turn1).innerHTML, 'u: return');
+assert.ok(line('Q(s)', turn1).innerHTML.includes('home 0.986'));
+assert.ok(line('Q(s)', turn1).innerHTML.includes('…'));
+assert.ok(line('A', turn1).innerHTML.includes('blank 0.0833'));
+assert.ok(!line('A', turn1).innerHTML.includes('danger'));
+assert.ok(line('C', turn1).innerHTML.includes('home 0.235'));
+assert.ok(line('D', turn1).innerHTML.includes('home 0.906'));
+assert.ok(line('E', turn1).innerHTML.includes('explore 3'));
+assert.ok(line('G', turn1).innerHTML.includes('<b>return 1.72</b>'));
+assert.ok(line('G', turn1).innerHTML.includes('exploit 1.95'));
+assert.ok(line('F', turn1).innerHTML.includes('<b>return 0.480</b>'));
+assert.ok(line('G.risk', turn1).innerHTML.includes('<b>return 1.10</b>'));
+assert.ok(line('G.risk', turn1).innerHTML.includes('exploit 1.22'));
+assert.ok(line('G.ambiguity', turn1).innerHTML.includes('follow 1.31'));
+assert.ok(line('G.novelty', turn1).innerHTML.includes('exploit 0.367'));
+assert.ok(line('Q(π)', turn1).innerHTML.includes('explore 0.887'));
+assert.equal(line('β', turn1).innerHTML, 'β: β 0.894 · γ 1.12');
+assert.equal(line('a', turn1).innerHTML, 'a: home/food 3→3.19');
+assert.equal(line('c', turn1).innerHTML, 'c: home 3→4');
+assert.equal(line('d', turn1).innerHTML, 'd: food-tile 1→2');
+assert.equal(line('e', turn1).innerHTML, 'e: explore 3→3.19');
+assert.equal(line('η', turn1).innerHTML, 'η: A 0.500 · C 0.250 · E 0.125');
+assert.equal(line('ω', turn1).innerHTML, 'ω: A 0.400 · C 0.300 · D 0.200 · E 0.100');
+// A later turn without the key clears the open line.
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() {}});
 mountDiv.fire('ants:turn', {detail: turn1});
-const cell = id => registry['turn-a0-' + id];
-assert.equal(cell('o').innerHTML, 'o: cargo-cue');
-assert.equal(cell('u').innerHTML, 'u: return');
-assert.ok(cell('Q(s)').innerHTML.includes('home 0.986'));
-assert.ok(cell('Q(s)').innerHTML.includes('…'));
-assert.ok(cell('A').innerHTML.includes('blank 0.0833'));
-assert.ok(!cell('A').innerHTML.includes('danger'));
-assert.ok(cell('C').innerHTML.includes('home 0.235'));
-assert.ok(cell('D').innerHTML.includes('home 0.906'));
-assert.ok(cell('E').innerHTML.includes('explore 3'));
-assert.ok(cell('G').innerHTML.includes('<b>return 1.72</b>'));
-assert.ok(cell('G').innerHTML.includes('exploit 1.95'));
-assert.ok(cell('F').innerHTML.includes('<b>return 0.480</b>'));
-assert.ok(cell('G.risk').innerHTML.includes('<b>return 1.10</b>'));
-assert.ok(cell('G.risk').innerHTML.includes('exploit 1.22'));
-assert.ok(cell('G.ambiguity').innerHTML.includes('follow 1.31'));
-assert.ok(cell('G.novelty').innerHTML.includes('exploit 0.367'));
-assert.ok(cell('Q(π)').innerHTML.includes('explore 0.887'));
-assert.equal(cell('β').innerHTML, 'β: β 0.894 · γ 1.12');
-assert.equal(cell('a').innerHTML, 'a: home/food 3→3.19');
-assert.equal(cell('c').innerHTML, 'c: home 3→4');
-assert.equal(cell('d').innerHTML, 'd: food-tile 1→2');
-assert.equal(cell('e').innerHTML, 'e: explore 3→3.19');
-assert.equal(cell('η').innerHTML, 'η: A 0.500 · C 0.250 · E 0.125');
-assert.equal(cell('ω').innerHTML, 'ω: A 0.400 · C 0.300 · D 0.200 · E 0.100');
-assert.equal(registry['turn-grid-G'].innerHTML, cell('G').innerHTML);
-assert.equal(registry['turn-heading'].textContent, 'Alice, round 7');
-assert.equal(registry['turn-heading'].hidden, false);
-assert.ok(registry['row-G'].classList.contains('has-turn'));
-assert.ok(registry['grow-G'].classList.contains('has-turn'));
-assert.ok(!registry['row-π'].classList.contains('has-turn'));
-// A later turn without a key clears its value and its row mark.
+const g = hud.children[hud.children.length - 1];
+assert.ok(g.innerHTML.includes('<b>return 1.72</b>'));
 mountDiv.fire('ants:turn', {detail: turn2});
-assert.equal(cell('G').innerHTML, '');
-assert.equal(cell('G').hidden, true);
-assert.ok(!registry['row-G'].classList.contains('has-turn'));
-assert.equal(registry['turn-grid-β'].innerHTML, '');
-assert.equal(cell('o').innerHTML, 'o: blank-cue');
-assert.ok(registry['row-o'].classList.contains('has-turn'));
-assert.equal(registry['turn-heading'].textContent, 'Alice, round 8');
+assert.equal(g.innerHTML, '');
+assert.equal(g.hidden, true);
+assert.equal(line('o', turn2).innerHTML, 'o: blank-cue');
 """
 
     def test_ant_turn_fills_rows(self):
@@ -308,13 +386,14 @@ assert.equal(registry['turn-heading'].textContent, 'Alice, round 8');
         ids = [var["id"] for var in data["variables"]]
         setup = node_harness(ids) + "const TURNS = " + json.dumps(FIXTURE_TURNS, ensure_ascii=False) + ";\n"
         run_node(setup, script, self.turn_checks())
-        # Clicking a variable in the board cancels navigation and opens the card.
+        # Clicking a variable in the board cancels navigation and opens the heads-up.
         run_node(setup, script, """
 let prevented = false;
 mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() { prevented = true; }});
 assert.ok(prevented);
-assert.ok(a0details.open);
+assert.equal(registry['heads-up'].hidden, false);
 assert.equal(registry['variables-panel'].hidden, false);
+assert.ok(!scrolls.some(id => id.startsWith('row-')), scrolls);
 """)
 
     def test_ant_turn_live_feed_row(self):
@@ -324,21 +403,186 @@ assert.equal(registry['variables-panel'].hidden, false);
         ids = [var["id"] for var in data["variables"]]
         setup = node_harness(ids) + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n"
         run_node(setup, script, """
-mountDiv.fire('ants:turn', {detail: LIVE});
+const hud = registry['heads-up'];
+function line(key) {
+  mountDiv.fire('ants:variable', {detail: {key: key}, preventDefault() {}});
+  mountDiv.fire('ants:turn', {detail: LIVE});
+  return hud.children[hud.children.length - 1].innerHTML;
+}
 const keys = ['o', 'u', 'Q(s)', 'A', 'C', 'D', 'E', 'G', 'F', 'G.risk', 'G.ambiguity',
               'G.novelty', 'Q(π)', 'β', 'a', 'c', 'd', 'e', 'η', 'ω'];
 for (const key of keys) {
-  const html = registry['turn-a0-' + key].innerHTML;
+  const html = line(key);
   assert.ok(html.length > key.length + 2, key + ' is empty');
   for (const bad of ['[object', 'NaN', 'undefined', 'null'])
     assert.ok(!html.includes(bad), key + ' shows ' + bad + ': ' + html);
 }
 const v = LIVE.variables;
-assert.equal(registry['turn-a0-o'].innerHTML, 'o: ' + v.o.name);
+assert.equal(line('o'), 'o: ' + v.o.name);
 const top = [...v['Q(s)']].sort((x, y) => y.value - x.value)[0];
-assert.ok(registry['turn-a0-Q(s)'].innerHTML.startsWith('Q(s): ' + top.name + ' '));
-assert.ok(registry['turn-a0-G'].innerHTML.includes('<b>' + v.u + ' '));
+assert.ok(line('Q(s)').startsWith('Q(s): ' + top.name + ' '));
+assert.ok(line('G').includes('<b>' + v.u + ' '));
 """)
+
+    def heads_up_checks(self):
+        return """
+let prevented = false;
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() { prevented = true; }});
+assert.ok(prevented);
+const hud = registry['heads-up'];
+assert.equal(hud.hidden, false);
+// The aside holds the nav, the cloned card, the cloned A0 block and the
+// this-turn line built by the heads-up itself.
+assert.equal(hud.children.length, 4);
+const [nav, cardClone, a0Clone, turnG] = hud.children;
+assert.equal(cardClone.cloneSource, 'G');
+assert.ok(cardClone.textContent.includes('symbol'));
+assert.equal(a0Clone.cloneSource, 'a0-block-G');
+assert.equal(turnG.id, 'turn-hud-G');
+assert.equal(turnG.hidden, true);
+// The table was not hidden, moved or scrolled; the board shows beside the aside.
+assert.equal(registry['variables-panel'].hidden, false);
+assert.equal(registry['row-G'].hidden, false);
+assert.ok(!scrolls.some(id => id.startsWith('row-')), 'scrolled a table row: ' + scrolls);
+assert.ok(!scrolls.includes('G'), 'scrolled the table card: ' + scrolls);
+assert.deepEqual(scrolls, ['heads-up']);
+assert.ok(registry['wm-variables'].classList.contains('split'));
+assert.equal(registry['ant-panel'].hidden, false);
+// A second variable replaces the aside's card.
+scrolls.length = 0;
+mountDiv.fire('ants:variable', {detail: {key: 'β'}, preventDefault() {}});
+assert.equal(hud.children.length, 4);
+assert.equal(hud.children[1].cloneSource, 'β');
+const turnB = hud.children[3];
+assert.equal(turnB.id, 'turn-hud-β');
+assert.deepEqual(scrolls, ['heads-up']);
+// An ant turn updates the aside's this-turn line through the heads-up id.
+mountDiv.fire('ants:turn', {detail: LIVE});
+assert.ok(turnB.innerHTML.startsWith('β: β '), turnB.innerHTML);
+assert.equal(turnB.hidden, false);
+// Opening another variable after a turn shows that turn's value at once.
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() {}});
+const reopenG = hud.children[hud.children.length - 1];
+assert.equal(reopenG.id, 'turn-hud-G');
+assert.ok(reopenG.innerHTML.startsWith('G: '), reopenG.innerHTML);
+assert.equal(reopenG.hidden, false);
+// "Back to the ant" closes the aside and scrolls back to the board.
+scrolls.length = 0;
+hud.children[0].children[0].fire('click', {});
+assert.equal(hud.hidden, true);
+assert.ok(!registry['wm-variables'].classList.contains('split'));
+assert.deepEqual(scrolls, ['mount']);
+// "Full table" selects the Variables tab, opens the row's details and scrolls the card.
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() {}});
+scrolls.length = 0;
+registry['heads-up'].children[0].children[1].fire('click', {});
+assert.equal(registry['variables-tab'].getAttribute('aria-selected'), 'true');
+assert.equal(registry['variables-panel'].hidden, false);
+assert.ok(scrolls.includes('G'), scrolls);
+assert.equal(registry['heads-up'].hidden, true);
+assert.equal(CARDS['G'].where.open, true);
+"""
+
+    def test_heads_up_from_board(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        ids = [var["id"] for var in data["variables"]]
+        setup = (node_harness(ids)
+                 + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n")
+        run_node(setup, script, self.heads_up_checks())
+
+    def test_heads_up_bad_scrolling_fails(self):
+        # A copy whose handler still scrolls the table row must fail the checks.
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        bad = script.replace("headsUp.scrollIntoView()",
+                             "registry['row-G'].scrollIntoView()")
+        self.assertNotEqual(bad, script)
+        ids = [var["id"] for var in data["variables"]]
+        setup = (node_harness(ids)
+                 + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            run_node(setup, bad, self.heads_up_checks())
+
+    def test_apply_turn_bad_hud_fails(self):
+        # A copy whose applyTurn no longer writes the heads-up line must fail.
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        bad = script.replace("document.getElementById('turn-hud-' + id)", "null")
+        self.assertNotEqual(bad, script)
+        ids = [var["id"] for var in data["variables"]]
+        setup = (node_harness(ids)
+                 + "const LIVE = " + json.dumps(LIVE_TURN, ensure_ascii=False) + ";\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            run_node(setup, bad, self.heads_up_checks())
+
+    def test_follow_hash_opens_row(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        ids = [var["id"] for var in data["variables"]]
+        setup = node_harness(ids) + "location.hash = '#B';\n"
+        run_node(setup, script, """
+assert.equal(registry['variables-tab'].getAttribute('aria-selected'), 'true');
+assert.equal(registry['variables-panel'].hidden, false);
+assert.equal(CARDS['B'].where.open, true);
+assert.ok(scrolls.includes('B'), scrolls);
+assert.equal(registry['heads-up'].hidden, true);
+""")
+
+    def test_more_field_renders(self):
+        data = json.loads(page.DATA.read_text())
+        more = deepcopy(data)
+        victim = more["variables"][0]
+        victim["more"] = "First paragraph.\n\nSecond paragraph."
+        root = parse_fragment(more, page.standalone_anchors())
+        card = root.find(f".//div[@id='{victim['id']}']")
+        blocks = [p.text for p in card.findall("p[@class='more']")]
+        self.assertEqual(blocks, ["First paragraph.", "Second paragraph."])
+        # The says text comes first; no other row gained paragraphs.
+        texts = ["".join(p.itertext()) for p in card.findall("p")]
+        self.assertLess(texts.index(victim["says"]), texts.index("First paragraph."))
+        for var in data["variables"][1:]:
+            other = root.find(f".//div[@id='{var['id']}']")
+            self.assertEqual(other.findall("p[@class='more']"), [])
+
+    def test_no_turn_elements_in_table_or_grid(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        for node in root.iter():
+            ident = node.get("id") or ""
+            self.assertFalse(ident.startswith(("turn-a0-", "turn-grid-")), ident)
+        headers = [th.text for th in root.findall(
+            ".//div[@id='grid-panel']//table[@class='grid']/thead/tr/th")]
+        self.assertNotIn("This turn", headers)
+
+    def test_grid_key(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        panel = root.find(".//div[@id='grid-panel']")
+        children = list(panel)
+        # The key sits directly above the grid table.
+        self.assertEqual(children[0].tag, "p")
+        self.assertEqual(children[0].get("class"), "grid-key")
+        self.assertEqual(children[1].get("class"), "grid-wrap")
+        key = children[0]
+        text = "".join(key.itertext())
+        self.assertIn("◆", text)
+        self.assertIn("cite a source", text)
+        self.assertIn("○", text)
+        self.assertIn("cite none", text)
+        chips = [s for s in key.findall("span")
+                 if s.get("class", "").startswith("chip")]
+        self.assertEqual(len(chips), len(page.STATUS))
+        # Every ◆/○ mark in the grid explains itself in a title.
+        marks = [s for s in panel.findall(".//table[@class='grid']//span")
+                 if "mark" in s.get("class", "")]
+        self.assertTrue(marks)
+        for mark in marks:
+            self.assertTrue(mark.get("title"), ET.tostring(mark))
 
     def test_ant_turn_bad_routing_fails(self):
         # Route G.risk into the G row in a copy of the script: the checks must fail.

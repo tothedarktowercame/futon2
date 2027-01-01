@@ -38,8 +38,8 @@
   ;; Example.shares, noParent, twoPasses, typing and masses.
   (is (= 133/600 (split/approval named)))
   (is (= [27/28 18/19] (mapv split/post (:parts named))))
-  (is (= [61/70 163/190] (mapv split/fill-chance (:parts named))))
-  (is (every? click/wins (map split/post (:parts named))))
+  (is (= [61/70 163/190] (mapv #(split/fill-chance % nil) (:parts named))))
+  (is (every? #(click/wins nil %) (map split/post (:parts named))))
   (doseq [[s q] [[start-save 1/4] [after-refusal 9/100]]]
     (is (split/shares-match? s named))
     (is (= #{} (plan/attempts view s)))
@@ -78,7 +78,7 @@
            (predict (build 0) #{true})))
     ;; below and V-LEAN-84 answer 5. The same zero parts without
     ;; sharesMatch leave a winning parent only on the refusal branch.
-    (is (= [0 0] (mapv split/fill-chance (:parts zero))))
+    (is (= [0 0] (mapv #(split/fill-chance % nil) (:parts zero))))
     (is (split/shares-match? low zero))
     (is (= {#{} 1} (split/forecast view low zero)))
     (is (= {#{} 201/400 #{true false} 199/400} (split/forecast view typed zero)))
@@ -88,7 +88,7 @@
 (deftest comparison-refusal
   (let [error {:refusal [:unseparated-attempt "A"]}]
     (with-redefs [click/wins (constantly {:refusal :unseparated-attempt})]
-      (is (= error (split/fill-chance (first (:parts named)))))
+      (is (= error (split/fill-chance (first (:parts named)) nil)))
       (is (= error (split/forecast view start-save named)))
       (is (= error (split/choose view start-save [named] 4))))))
 

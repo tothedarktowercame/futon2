@@ -710,7 +710,7 @@
   (if-let [error (or (click/writing-error saved) (when-not (proposal? p) :invalid-proposal))]
     (assoc ledger :error error)
     (let [accepted (accepts? ledger p n)
-          entry {:original saved :proposal p :accepted accepted :posteriors (posteriors p)}
+          entry {:original (dissoc saved :current) :proposal p :accepted accepted :posteriors (posteriors p)}
           recorded (update (if accepted (install saved p) saved) :splits (fnil conj []) entry)]
       {:saved (if accepted (click/restore-completed recorded) recorded)}))))
 

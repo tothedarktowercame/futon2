@@ -18,6 +18,7 @@
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
@@ -579,28 +580,54 @@
   [saved action]
   (forecast-at (prior saved action) (if (= :attempt (channel action)) 0 1)))
 
-(defn- trial-with [offered predict]
-  (let [transitions (mapv (fn [action]
-                            (vec (repeat (count step/states) (predict action))))
-                          offered)]
-    (step/trial-model offered transitions (:adequacy step/provisional))))
+(defn- trial-with [offered forecasts current]
+  {:pre [(vector? offered) (vector? forecasts)]}
+  (let [belief (:adequacy step/provisional)]
+    (if (nil? current)
+      (step/trial-model offered forecasts belief)
+      (let [work (cost/cost-forecast current :attempt-fill)
+            back (cost/cost-forecast current :stop)]
+        (cond
+          (:reason work) {:refusal (:reason work)}
+          (:reason back) {:refusal (:reason back)}
+          :else (step/trial-model offered forecasts belief {:probed work :not-probed back}))))))
+
+(defn- transition-for [prediction]
+  {:pre [(vector? prediction)]}
+  (vec (repeat (count step/states) prediction)))
+
+(defn- forecasts [saved offered]
+  {:pre [(map? saved) (vector? offered)]}
+  (let [i 0]
+    ^{:decreases (-' (count offered) i)}
+    (loop [i i rows []]
+      (if (= i (count offered))
+        rows
+        (recur (inc' i) (conj rows (transition-for (forecast saved (get offered i)))))))))
 
 (defn trial-on
-  "LifecycleClick.trialOn. Each listed action installs its own forecast
-   from every source state. The shared initial belief is the base prior."
+  "LifecycleClick.holeScore. Every listed action installs its own forecast
+   from every source state. An unmarked save uses the starting cost law."
   [saved offered]
-  (trial-with offered (partial forecast saved)))
+  {:pre [(map? saved) (vector? offered)]}
+  (let [current (:current saved)]
+    (trial-with offered (forecasts saved offered)
+                (if (nil? current) (:counts (cost/initial-costs)) current))))
 
 (defn wins
-  "LifecycleClick.wins. Compare the bounded attempt with stop at the
-   provisional prior. Only a certified equality can settle overlapping G."
-  [b]
+  "LifecycleClick.liveWins. With no counts, use the fixed comparison.
+   Otherwise use both learned columns. Only a certified equality can
+   settle overlapping G."
+  [current b]
+  {:pre [(or (integer? b) (ratio? b))]}
   (let [model (trial-with [:attempt :stop]
-                          #(if (= :attempt %)
-                             (forecast-at b 0)
-                             (forecast-at (:adequacy step/provisional) 1)))
-        decision (step/run-trial model)
-        [attempt stop] (map :g (:actions decision))]
+                          [(transition-for (forecast-at b 0))
+                           (transition-for (forecast-at (:adequacy step/provisional) 1))]
+                          current)
+        decision (if (:refusal model) model (step/run-trial model))
+        actions (:actions decision)
+        attempt (:g (get actions 0))
+        stop (:g (get actions 1))]
     (cond
       (= [:trial :action-masses-overlap] (:refusal decision)) {:refusal :unseparated-attempt}
       (:refusal decision) {:refusal [:attempt-trial (:refusal decision)]}
@@ -611,13 +638,15 @@
         :overlap (if (or (= (:lo attempt) (:hi attempt) (:lo stop) (:hi stop))
                          (= #{:attempt :stop} (:selected decision)))
                    false
-                   {:refusal :unseparated-attempt})))))
+                   {:refusal :unseparated-attempt})
+        {:refusal :unseparated-attempt}))))
 
 (defn beats
   "LifecycleClick.beats and SituatedHandOver.comparison. The needed row's
    own belief is scored even when its own needs block an attempt."
   [saved id]
-  (let [result (wins (prior saved [:attempt-fill id]))]
+  {:pre [(map? saved) (string? id)]}
+  (let [result (wins (:current saved) (prior saved [:attempt-fill id]))]
     (if (= :unseparated-attempt (:refusal result))
       {:refusal [:unseparated-attempt id]}
       result)))
