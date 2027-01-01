@@ -384,8 +384,8 @@
        (ending/counted limit "click") " requested. " (count clicks) " ran. "
        (case reason
          :count "The run reached the requested count."
-         :no-save (str "The saves did not change. The next click would read the same saves "
-                       "and choose the same mission again, so the run stopped.")
+         :no-save (str "The last click saved nothing. The next one would start from the same saves "
+                       "and make the same choice, so the run stopped.")
          :unreadable-saves "The run stopped because the saves could not be read after the click."
          :exception (str "The run stopped after an exception. " class (when message (str " [" message "]")))
          (if (empty? clicks)

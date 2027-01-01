@@ -153,7 +153,7 @@
        (is (= 2 (count (.list (io/file root "clicks")))))
        (is (= :no-save (:reason run)))
        (is (str/includes? text "3 clicks requested. 2 ran."))
-       (is (str/includes? text "The next click would read the same saves and choose the same mission again,"))))))
+       (is (str/includes? text "The next one would start from the same saves and make the same choice,"))))))
 
 (deftest argument-errors-precede-every-directory
   (#'disk/with-directory
@@ -373,3 +373,20 @@
        (is (= :length-reached (get-in after-click [:clicks 0 :kind])))
        (is (= (:clicks (:run result)) (:clicks after-click)))
        (is (nil? (:end after-click)))))))
+
+(deftest a-click-that-died-before-its-decision-is-still-on-the-page
+  ;; The process stopped between the checkpoint and the first file.
+  (#'fixtures/with-click
+   {:length 1}
+   (fn [{:keys [root] :as options}]
+     (let [start "2026-12-31T02:00:00Z"
+           file (io/file root "runs" start "run.edn")
+           dir (io/file root "clicks" "2026-12-31T02:00:01Z")]
+       (.mkdirs (.getParentFile file))
+       (.mkdirs dir)
+       (spit file (pr-str {:start start :count 2 :clicks [{:directory (str dir) :start (.getName dir)}]}))
+       (let [text (:text (runs/briefing! root start options))]
+         (is (str/includes? text "2 clicks requested. 1 ran. The run did not end by itself."))
+         (is (str/includes? text "Click started 2026-12-31T02:00:01Z\nThis click did not end."))
+         (is (str/includes? text "No decision is recorded."))
+         (is (not (str/includes? text "1 click got nowhere"))))))))
