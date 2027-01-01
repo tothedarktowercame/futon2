@@ -184,7 +184,7 @@
     :not-done (into [(:row entry)] (:assumptions entry))
     (:returned :conditions :operator-answer) []
     :proposals [entry]
-    (:none-fits :written :fitted) [(:row entry)]
+    (:none-fits :written :fitted :no-answer) [(:row entry)]
     :rejected
     (let [action (when (vector? entry) [(second entry)])
           [tag data observation assumed] (when (vector? answer) answer)]
@@ -605,6 +605,7 @@
   (let [id (row-id row)]
     (and (can-ask? view saved row)
          (empty? (pending view saved id))
+         (not (click/closed? saved id (:text-hash view) :split))
          (not (click/needs-write? id (:text-hash view) (:trail saved))))))
 
 (defn unreviewed? [{:keys [review failures parts]}]

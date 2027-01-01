@@ -1838,3 +1838,37 @@
                (click/held-fit? view after "initial" p "proposal")))
         (is (= (split/split-offers view before row) (split/split-offers view after row)))
         (is (= (click/worker-history before row) (click/worker-history after row)))))))
+
+(deftest negative-answers
+  ;; noWriting, noDivision, stillClosed. A later request can affect
+  ;; needsWrite without reopening a request that was already declined.
+  (let [id "initial"
+        no [:no-answer {:who "" :words ""}]
+        pending (click/apply view fresh fitting none-answer)
+        written (click/apply view pending writing no)
+        divided (click/apply view pending [:ask-split id] no)]
+    (is (click/verdict? no))
+    (is (= no (click/describe no)))
+    (doseq [[request result] [[:write written] [:split divided]]]
+      (let [entry [:no-answer {:request request :row id :text-hash "hash" :who "" :words ""}]]
+        (is (= (update pending :trail conj entry) result))
+        (is (= [id] (split/mentioned entry)))
+        (is (click/closed? result id "hash" request))
+        (is (not (click/closed? result "other" "hash" request)))
+        (is (not (click/closed? result id "new" request)))))
+    (is (false? (click/needs-write? id "hash" (:trail written))))
+    (is (click/needs-write? id "hash" (:trail divided)))
+    (is (= [writing :stop] (click/actions view divided)))
+    (is (= [:stop] (click/actions view written)))
+    (is (= [fitting :stop] (click/actions (assoc view :text-hash "new") written)))
+    (is (= [fitting :stop] (click/actions view (click/apply view fresh [:write-pattern "other"] no))))
+    (is (= [:stop] (click/actions view (click/apply view written fitting none-answer))))
+    (is (= [typing :stop] (click/actions view (click/apply view fitted writing no))))
+    (doseq [action [fitting typing fill [:split-by id "draft"] :stop]]
+      (is (= (update fresh :trail conj [:rejected action :wrong-action no])
+             (click/apply view fresh action no))))
+    (is (= fresh (click/apply view fresh :done no)))
+    (doseq [bad [[:no-answer] [:no-answer {}] [:no-answer {:who "a" :words 1}]
+                 [:no-answer {:who nil :words "no"}] [:no-answer {:who "a" :words "no" :row id}]
+                 (conj no "extra")]]
+      (is (= {:error :invalid-verdict :saved fresh} (click/apply view fresh writing bad))))))

@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.plan-move
-  "SituatedMove at 6eb3288f90. Scan the supplied patterns before planning
+  "SituatedMove at 53effdc754. Scan the supplied patterns before planning
    one move. A filled row reports every unmet need, including those it
    could assume, because its work earns credit only when they are met."
   (:require [futon2.aif.generic.trial :as engine]
@@ -55,6 +55,16 @@
        (click/may-split? {:text-hash (get-in row [:hole :place :reading :content-sha256])}
                          saved row)))
 
+(defn given
+  "SituatedMove.given. Keep every negative answer for this row in trail
+   order, including the text hash of an earlier reading."
+  [saved row]
+  (let [id (get-in row [:hole :id])]
+    (into [] (keep (fn [[tag data]]
+                     (when (and (= :no-answer tag) (= id (:row data)))
+                       [:no-answer (:request data) (:text-hash data) (:who data) (:words data)])))
+          (:trail saved))))
+
 (defn why
   "SituatedMove.why and trueWhy. A losing attempt must actually be
    available. An operator can also be waiting."
@@ -70,7 +80,7 @@
         win (when fill? (click/beats saved id))]
     (if (:refusal win)
       win
-      (cond-> []
+      (cond-> (given saved row)
         (lacking-list? saved row) (conj :no-judged-list)
         operator? (conj :operator)
         (seq unmet) (into (map #(vector :waiting %) unmet))

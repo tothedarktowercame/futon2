@@ -265,12 +265,25 @@
    :cite (into {} (for [[fact start end] (mapcat identity (vals spans))]
                     [fact {:start-byte start :end-byte end}]))})
 
+(defn closed?
+  "LifecycleClick.closed. A negative answer closes only this request on
+   this row and text, even when later entries have been added."
+  [saved id hash request]
+  (boolean
+   (some (fn [[tag data]]
+           (and (= :no-answer tag) (= request (:request data))
+                (= id (:row data)) (= hash (:text-hash data))))
+         (:trail saved))))
+
 (defn needs-write?
-  "LifecycleClick.needsWrite. The latest relevant request or write wins."
+  "LifecycleClick.needsWrite. A declined write consumes the request.
+   A declined division has no bearing on writing."
   [id hash trail]
   (= :none-fits
      (some (fn [[tag data]]
-             (when (and (#{:none-fits :written} tag) (= id (:row data)) (= hash (:text-hash data)))
+             (when (and (= id (:row data)) (= hash (:text-hash data))
+                        (or (#{:none-fits :written} tag)
+                            (and (= :no-answer tag) (= :write (:request data)))))
                tag))
            (rseq trail))))
 
@@ -358,6 +371,7 @@
         hand (fits-in-hand view saved row)]
     (cond
       (seq hand) (mapv #(vector :type-hole id %) hand)
+      (closed? saved id (:text-hash view) :write) []
       (needs-write? id (:text-hash view) (:trail saved)) [[:write-pattern id]]
       :else [[:fit-row id]])))
 
@@ -851,6 +865,10 @@
                                       (fitted? (first answer)) (string? (second answer))
                                       (fit-reply? (answer 2))))
                                (second v)))
+             :no-answer (let [data (second v)]
+                          (and (= 2 (count v)) (map? data) (not (record? data))
+                               (= #{:who :words} (set (keys data)))
+                               (every? string? (vals data))))
              :none-fits (let [data (second v)]
                           (and (= 2 (count v)) (map? data)
                                (= #{:tension :fitter :text-hash} (set (keys data)))
@@ -1008,6 +1026,11 @@
                  (seq (:tension data)) (seq (:fitter data)))
           (update-in saved [:trail] conj [:none-fits (assoc data :row id)])
           (reject saved action :invalid-reading (describe verdict)))
+
+        ([:write-pattern :no-answer] [:ask-split :no-answer])
+        (let [request (if (= :write-pattern kind) :write :split)]
+          (update-in saved [:trail] conj
+                     [:no-answer (assoc data :request request :row id :text-hash (:text-hash view))]))
 
         [:write-pattern :supply]
         (let [patterns (additions view saved id data)]

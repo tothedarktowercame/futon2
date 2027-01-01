@@ -227,3 +227,30 @@
           history (click/worker-history work (row work))]
       (is (= 1 (count history)))
       (is (= history (click/worker-history (update work :trail into entries) (row work)))))))
+
+(deftest declined-division
+  (let [no [:no-answer {:who "drafter" :words "no division follows"}]
+        declined (:saved (step view refused-on-list ask no))
+        entry (peek (:trail declined))]
+    (is (= [:no-answer {:row id :request :split :text-hash "hash"
+                        :who "drafter" :words "no division follows"}] entry))
+    (is (= (update refused-on-list :trail conj entry) declined))
+    (is (= [] (offers view declined)))
+    (is (false? (split/ask-now? view declined (row declined))))
+    (is (= [fixture/fitting :stop] (click/actions view declined)))
+    (is (= [review] (offers written-view (move/apply written-view drafted ask no))))
+    (is (= (click/judgments (:trail refused-on-list)) (click/judgments (:trail declined))))
+    (is (= 1/10 (click/typing-belief refused-on-list id) (click/typing-belief declined id)))
+    (is (= (click/refused id "hash" refused-on-list) (click/refused id "hash" declined)))
+    (is (= (click/answered id "hash" refused-on-list) (click/answered id "hash" declined)))
+    (is (= (click/narrow view refused-on-list (row refused-on-list))
+           (click/narrow view declined (row declined))))
+    (is (= (click/fits-in-hand view refused-on-list (row refused-on-list))
+           (click/fits-in-hand view declined (row declined))))
+    (is (= (click/finish refused-on-list) (click/finish declined)))
+    (is (= (click/delivered refused-on-list) (click/delivered declined)))
+    (is (= (selection/readings refused-on-list) (selection/readings declined) {:readings []}))
+    (is (= (whole/pending refused-on-list) (whole/pending declined)))
+    (is (= (click/worker-history declined (row declined)) []))
+    (is (= (click/worker-history fixture/typed (row fixture/typed))
+           (click/worker-history (update fixture/typed :trail conj entry) (row fixture/typed))))))

@@ -259,3 +259,16 @@
     (is (click/may-split? view saved r))
     (is (not (click/may-split? ex/view saved r)))
     (is (= [:no-judged-list] (move/why saved r)))))
+
+(deftest negative-reasons
+  (let [s (update example/refused-on-list :trail subvec 1)
+        old (assoc ex/view :text-hash "old")
+        declined (click/apply old s [:ask-split "initial"] [:no-answer {:who "d" :words "first"}])
+        other (click/apply ex/view declined [:write-pattern "other"] [:no-answer {:who "w" :words "other"}])
+        both (click/apply ex/view other ex/writing [:no-answer {:who "w" :words "second"}])
+        reasons [["initial" [[:no-answer :split "old" "d" "first"]
+                             [:no-answer :write "hash" "w" "second"]
+                             :no-judged-list]]]]
+    (is (= reasons (move/reasons both)))
+    (is (= reasons (move/reasons (click/append-return both reasons false))))
+    (is (= reasons (:reasons (checked ex/view both [] 4))))))
