@@ -377,20 +377,22 @@
   ;; independent full hidden law. The mission uses the one-bit reduction.
   (let [model (choice/mission-model view saved prediction 3)
         example (choice/model (assoc forecast-input :prior choice/uniform))
+        control (choice/model (assoc forecast-input :prior choice/uniform
+                                    :catalogue [(first (:catalogue forecast-input))]))
         starting (filter #(pos? (second %)) (map vector (:states model) (:D model)))]
     (is (= #{0 1} (choice/wanted saved)))
     (is (= [272 19 27] (mapv count [(:states example) (:observations example) (:plans example)])))
-    (is (= [21 19 3] (mapv count [(:states model) (:observations model) (:plans model)])))
-    (compare-models example model)
+    (is (= [9 8 2] (mapv count [(:states model) (:observations model) (:plans model)])))
+    (compare-models control model)
     (is (= 1 (:beta-prior model)))
-    (is (= {1 3} (frequencies (get-in model [:E :weights]))))
-    (is (= #{hand3 (add3 0) (add3 1)} (set (supported model))))
+    (is (= {1 2} (frequencies (get-in model [:E :weights]))))
+    (is (= #{hand3 (add3 0)} (set (supported model))))
     (is (= [[{:start #{} :finish #{} :partial observation/partial-start :adequacy false} 1]]
            starting))))
 
 (deftest partial-start
   ;; Example.partialStart, startsAt, firstReading and turnZero.
-  (let [partial (-> saved (assoc-in [:mission :stated] #{1}) (assoc :trail [(fitted-note fixture/alt)]))
+  (let [partial (-> saved (assoc-in [:mission :stated] #{1}) (assoc :trail [(fitted-note (assoc-in fixture/alt [:square :then] #{0 2}))]))
         one view
         model (choice/mission-model one partial unchanged 3)
         result (choice/choose-mission one partial 3)]
@@ -435,7 +437,8 @@
   ;; supported, square and handAllowed. The typed row has no typing entry.
   (let [typed (assoc-in fixture/typed-row [:hole :id] "typed")
         state {:mission (-> fixture/two (update :rows conj typed)
-                            (assoc-in [:want-of "typed"] #{3}))
+                            (assoc-in [:want-of "typed"] #{3})
+                            (assoc-in [:want-of "initial"] #{2}))
                :trail (mapv fitted-note [fixture/pattern (assoc-in fixture/second-pattern [:square :then] #{0 1})
                                          (assoc fixture/alt :row-id "typed")])}
         model (choice/mission-model view state unchanged 3)
@@ -579,8 +582,8 @@
   ;; total, nonnegative, unchanged, single, pairMass and pair.
   (let [both (assoc handed :squares #{0 1})
         one (assoc handed :squares #{0})
-        q (choice/forecast view saved)
-        units (choice/units view saved both)]
+        q (choice/forecast view saved (:catalogue forecast-input))
+        units (choice/units (:catalogue forecast-input) saved both #{})]
     (is (= 1/4 (choice/added)))
     (is (= #{0 1} (choice/yields (:catalogue forecast-input) 0)))
     (is (= #{[:square 0] [:square 1]} (set (keys units))))
@@ -635,13 +638,14 @@
   ;; Example.agrees and SameG at turn zero, on the positive-weight plans.
   (let [q (choice/forecast view saved)
         result (choice/choose-mission view saved 3)
-        example (choice/choose (assoc forecast-input :prior choice/uniform))]
-    (doseq [phase [:building :just-handed :done] build [#{} #{0} #{1}]
+        example (choice/choose (assoc forecast-input :prior choice/uniform
+                                     :catalogue [(first (:catalogue forecast-input))]))]
+    (doseq [phase [:building :just-handed :done] build [#{} #{0}]
             start [#{} #{0} #{1} #{2} #{0 1} #{0 2} #{1 2} #{0 1 2}]]
       (let [p (assoc handed :phase phase :squares build)]
         (is (= (prediction p start) (q p start)))))
     (is (= [:add-square 0] (:selected example) (:selected result)))
-    (doseq [plan [hand3 (add3 0) (add3 1)]]
+    (doseq [plan [hand3 (add3 0)]]
       (let [expected (:full-g ((by-plan example) plan))
             actual (:full-g ((by-plan result) plan))]
         (is (<= (:lo actual) (:hi expected)))
@@ -783,7 +787,7 @@
     (#'choice/build-model args :kept horizon (constantly {:prediction q}) builder allowed-only?)))
 
 (def equal-then
-  {:mission (assoc fixture/mission :want-of {"initial" #{0}})
+  {:mission (assoc fixture/mission :want-of {"initial" #{2}})
    :trail (mapv fitted-note [fixture/pattern fixture/alt])})
 
 (deftest no-requests
@@ -811,7 +815,7 @@
   (let [full (control-model view equal-then 3 #'choice/full-state)
         small (choice/mission-model view equal-then 3)]
     (is (= [304 23 3] (mapv count [(:states full) (:states small) (:plans small)])))
-    (is (= #{0} (choice/wanted equal-then)))
+    (is (= #{2} (choice/wanted equal-then)))
     (is (= [#{2} #{2}] (mapv :yield (:entries (choice/choose-mission view equal-then 3)))))
     (is (= 19 (count (set (map #(dissoc % :adequacy) (:states small))))))
     (is (= 4 (count (filter :adequacy (:states small)))))))
@@ -839,8 +843,8 @@
 (def request-fit [:fit [[request-pattern "proposal" click/fit-yes]]])
 (def request-fitted (:saved (click/click ex/view request-start request-fit)))
 (defn- declined [omitted]
-  (:saved (click/click ex/view request-fitted
-                       [:typing request-pattern "proposal" "receipt" :inadequate omitted ""])))
+  (click/apply ex/view request-fitted ex/typing
+               [:typing request-pattern "proposal" "receipt" :inadequate omitted ""]))
 
 (deftest request-chances
   ;; freshRequestChance, freshPrediction and requestBounds. The other
@@ -872,13 +876,13 @@
 (deftest fit-after-refusal
   ;; SituatedHandOver.single. The second fit reads the first refusal
   ;; even when the menu has no requests.
-  (let [alt (assoc request-pattern :pattern (:pattern ex/alt))
+  (let [alt (assoc-in (assoc request-pattern :pattern (:pattern ex/alt)) [:square :then] #{true false})
         s (:saved (click/click ex/enlarged (declined #{false}) [:fit [[alt "proposal" click/fit-yes]]]))]
     (is (= 9/100 (choice/request-chance s "initial")))
     (is (= #{} (choice/requests ex/enlarged s)))
     (is (= 9/100 (choice/chance-of s alt)))
     (doseq [start [#{} #{false}]]
-      (is (= {start 91/100 (conj start true) 9/100}
+      (is (= {start 91/100 #{true false} 9/100}
              (choice/predict ex/enlarged s (assoc handed :squares #{0}) start))))))
 
 (deftest indexed-chances
@@ -887,6 +891,7 @@
   (let [other (assoc-in (get-in request-start [:mission :rows 0]) [:hole :id] "other")
         initial (-> request-start
                     (update-in [:mission :rows] conj other)
+                    (assoc-in [:mission :want-of "initial"] #{true})
                     (assoc-in [:mission :want-of "other"] #{false}))
         first-fit (assoc request-pattern :pattern (:pattern ex/alt))
         second-fit (-> request-pattern
@@ -895,7 +900,7 @@
                               :cite {false {:start-byte 0 :end-byte 14}}))
         v (update ex/enlarged :library conj (ex/listing (:pattern second-fit)))
         fitted (click/apply v initial ex/fitting request-fit)
-        refused (click/apply v fitted ex/typing [:typing request-pattern "proposal" "receipt" :inadequate #{false} ""])
+        refused (click/apply v fitted ex/typing [:typing request-pattern "proposal" "receipt" :inadequate #{} ""])
         mixed (click/apply v refused ex/fitting [:fit [[first-fit "proposal" click/fit-yes]]])
         both (click/apply v mixed [:fit-row "other"] [:fit [[second-fit "other" click/fit-yes]]])
         reversed (update-in both [:mission :rows] #(vec (reverse %)))
@@ -1066,3 +1071,15 @@
     (is (= 9/100 (choice/chance-of old request-pattern)))
     (is (= 1/4 (choice/chance-of resumed request-pattern)))
     (is (= (click/prior old ex/fill) (click/prior resumed ex/fill)))))
+
+
+(deftest credit-for-complete-typing
+  (let [saved (assoc-in ex/fresh [:mission :want-of "initial"] #{:unit :extra})
+        full (assoc-in ex/p [:square :then] #{:unit :extra})
+        other (assoc ex/p :row-id "other")
+        two (assoc-in saved [:mission :want-of "other"] #{:unit :other})]
+    (is (= #{} (choice/credit saved ex/p)))
+    (is (= #{:unit :extra} (choice/credit saved full)))
+    (is (= #{:unit} (choice/credit (assoc-in saved [:mission :stated] #{:extra}) ex/p)))
+    (is (not (choice/good? two [ex/p other] [{} {}] #{0 1} #{})))
+    (is (choice/good? two [full other] [{} {}] #{0 1} #{}))))

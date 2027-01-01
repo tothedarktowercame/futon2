@@ -1551,3 +1551,28 @@
     (is (= 1/2 (click/typing-belief s "A") (click/typing-belief s "B")))
     (is (= 1/10 (click/typing-belief done "initial")))
     (is (= 81/100 (click/prior done fixture/fill)))))
+
+
+(deftest owed-and-parts
+  (let [v fixture/view
+        row (get-in listed-start [:mission :rows 0])
+        fitted (click/apply v listed-start fixture/fitting
+                            [:fit [[narrow-pattern "One fact" click/fit-yes]]])
+        refused (refuse-one listed-start)
+        held (assoc-in fitted [:mission :stated] #{false})
+        lost (assoc-in held [:mission :stated] #{})
+        covers-held (assoc-in fitted [:mission :stated] #{true})
+        outside (assoc-in fitted [:mission :want-of "initial"] #{:x :y})
+        single (assoc-in fitted [:mission :want-of "initial"] #{true})
+        partial (assoc-in refused [:trail 2 5] #{true :extra})]
+    (is (= #{true} (click/owed held row)))
+    (is (= [fixture/typing :stop] (click/actions v held)))
+    (is (= [fixture/fitting :stop] (click/actions v lost)))
+    (is (= [] (click/in-hand-parts v held row) (click/in-hand-parts v covers-held row)
+           (click/in-hand-parts v outside row) (click/in-hand-parts v single row)))
+    (is (not (click/may-split? v outside row)))
+    (is (not (click/may-split? v single row)))
+    (is (click/may-split? v lost row))
+    (is (= [] (click/narrow v (assoc-in refused [:mission :stated] #{true}) row)))
+    (is (= #{true} (last (first (click/narrow v (assoc-in partial [:mission :stated] #{:extra}) row)))))
+    (is (= [fixture/writing] (click/offer v (click/apply v fitted fixture/fitting fixture/none-answer) row)))))

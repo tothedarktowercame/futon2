@@ -601,7 +601,7 @@
       (is (= [:fitted] (mapv first (:trail saved))))
       (is (= [] (click/fits-in-hand v saved example/other)))
       (is (= [key] (click/fits-in-hand v changed example/other)))
-      (is (= [fill action :stop] (click/actions v changed)))
+      (is (= [fill [:fit-row "other"] :stop] (click/actions v changed)))
       (is (= {"initial" #{0 2} "other" #{1}} (get-in changed [:mission :want-of])))
       (is (not (click/askable? v changed "other" second-fit))))))
 
@@ -1000,15 +1000,16 @@
         saved-note (assoc note :then #{true} :spans {:if #{} :however #{[true 0 14]} :because #{}})
         words "  The second fact is missing.\nÉchec.  "
         crumb (second (expected-typing input negative 1/10 {:kind :untyped}))
-        plain (:saved (click/click view first-click (assoc decline 1 pattern)))
+        plain (click/apply view first-click typing (assoc decline 1 pattern))
         row (get-in s [:mission :rows 0])]
+    (is (= [fitting :stop] (click/actions view first-click)))
     (is (= [:adequate false] (click/typing-read :adequate #{})))
     (is (= [:inadequate false] (click/typing-read :inadequate #{})))
     (is (= [:typing crumb #{} :inadequate #{false} #{true} ""] (peek (:trail plain))))
     (doseq [[said omitted disagreement] [[:inadequate #{false} false] [:adequate #{} true]
                                          [:adequate #{false} true]]]
       (let [v [:typing pattern "proposal" "adequacy-review" said omitted words]
-            result (:saved (click/click view first-click v))]
+            result (click/apply view first-click typing v)]
         (is (= [:inadequate disagreement] (click/typing-read said #{false})))
         (is (= [[:fitted saved-note :fits] [:typing crumb omitted said #{false} #{true} words]] (:trail result)))
         (is (= (:mission s) (:mission result) (:mission plain)))
@@ -1065,7 +1066,8 @@
   (let [s (click/fresh (first fixture/fixtures) false)
         pattern (pattern-on true)
         before (:saved (click/click view s [:fit [[pattern "Name" click/fit-yes]]]))
-        result (:saved (click/click view before [:typing pattern "Name" "review" :adequate #{} ""]))]
+        result (click/apply view before typing [:typing pattern "Name" "review" :adequate #{} ""])]
+    (is (= [fitting :stop] (click/actions view before)))
     (is (= (:mission s) (:mission result)))
     (is (= [#{} :adequate #{false} #{} ""] (subvec (peek (:trail result)) 2)))
     (is (= :inadequate (get-in result [:trail 1 1 :observation :verdict])))

@@ -27,6 +27,45 @@
     [:ask-split candidate]
     [:split-by (split-plan/row-id candidate) (:name candidate)]))
 
+(defn- contains-action? [actions action i]
+  {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
+   :decreases (-' (count actions) i)}
+  (if (< i (count actions))
+    (if (= (nth actions i) action) true (recur actions action (inc' i)))
+    false))
+
+(defn- insert-questions [menu extras i ordered]
+  {:pre [(vector? menu) (integer? i) (<= 0 i) (<= i (count menu))]
+   :decreases (-' (count menu) i)}
+  (if (< i (count menu))
+    (let [action (nth menu i)
+          question (when (and (vector? action) (= :fit-row (first action)))
+                     [:ask-split (get action 1)])]
+      (recur menu extras (inc' i)
+             (if (and question (contains-action? extras question 0))
+               (conj ordered question action)
+               (conj ordered action))))
+    ordered))
+
+(defn- append-unpaired [menu extras i ordered]
+  {:pre [(vector? extras) (integer? i) (<= 0 i) (<= i (count extras))]
+   :decreases (-' (count extras) i)}
+  (if (< i (count extras))
+    (let [action (nth extras i)]
+      (recur menu extras (inc' i)
+             (if (and (= :ask-split (first action))
+                      (contains-action? menu [:fit-row (get action 1)] 0))
+               ordered
+               (conj ordered action))))
+    ordered))
+
+(defn before-fit
+  "SituatedNextMove.beforeFit. Put a question immediately before its own
+   fit request. Keep the remaining split moves in their existing order."
+  [menu extras]
+  {:pre [(vector? menu) (vector? extras)]}
+  (append-unpaired menu extras 0 (insert-questions menu extras 0 [])))
+
 (defn- translate [entries [move index]]
   (if (= :hand-over move)
     :hand-over
@@ -82,7 +121,7 @@
                                  (plan/choose-with-menu view saved horizon))]
         (if (or (:refusal plan) (:error plan))
           (assoc result :plan plan :refusal [:plan (or (:refusal plan) (:error plan))])
-          (let [offered (into menu (map split-action) candidates)
+          (let [offered (before-fit menu (mapv split-action candidates))
                 choice (winners plan offered)
                 result (cond-> (assoc result :plan choice :menu offered)
                          (seq candidates) (assoc :proposal-adequacy
