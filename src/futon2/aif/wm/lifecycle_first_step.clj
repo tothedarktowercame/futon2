@@ -63,12 +63,21 @@
     (if (= (= truth :holds) (= value :passing-witness)) p (- 1 p))))
 
 (defn likelihood
-  "LifecycleTurnModel.likelihood and LifecycleTurn.adapterLikelihood."
-  [[truth probe] [value cost]]
-  (let [weight (get-in provisional [:cost cost])]
-    (case probe
-      :probed (if value (* weight (instrument-likelihood (:instrument provisional) truth value)) 0)
-      :not-probed (if value 0 weight))))
+  "LifecycleTurnModel.likelihood and LifecycleTurn.adapterLikelihood.
+   The probe selects the attempt column. No probe uses the stop column."
+  ([state observation]
+   {:pre [(vector? state) (vector? observation)]}
+   (likelihood state observation {:probed (:cost provisional) :not-probed (:cost provisional)}))
+  ([state observation columns]
+   {:pre [(vector? state) (vector? observation) (map? columns)]}
+   (let [truth (first state)
+         probe (second state)
+         value (first observation)
+         weight (get (get columns probe) (second observation))]
+     (case probe
+       :probed (if value (*' weight (instrument-likelihood (:instrument provisional) truth value)) 0)
+       :not-probed (if value 0 weight)
+       0))))
 
 (defn transition
   "LifecycleTurnModel.transition. Probe status changes, truth stays fixed."
@@ -90,17 +99,44 @@
   [action]
   (mapv (fn [s] (mapv #(transition action s %) states)) states))
 
+(defn- likelihood-row [state columns]
+  {:pre [(vector? state) (map? columns)]}
+  (let [i 0]
+    ^{:decreases (-' (count observations) i)}
+    (loop [i i row []]
+      (if (= i (count observations))
+        row
+        (recur (inc' i) (conj row (likelihood state (get observations i) columns)))))))
+
+(defn- likelihood-matrix [columns]
+  {:pre [(map? columns)]}
+  (let [i 0]
+    ^{:decreases (-' (count states) i)}
+    (loop [i i matrix []]
+      (if (= i (count states))
+        matrix
+        (recur (inc' i) (conj matrix (likelihood-row (get states i) columns)))))))
+
+(defn- policy [i]
+  {:pre [(integer? i)]}
+  [i])
+
 (defn trial-model
-  "LifecycleTurnModel.trial. The two lifecycle trials share the likelihood,
-   preference, uniform habit, horizon, temperature and zero novelty."
-  [offered transitions belief]
-  (let [pref (settings/preference observations)]
-    {:states states :observations observations :actions offered
-     :A (mapv (fn [s] (mapv #(likelihood s %) observations)) states)
-     :B transitions :D (mapv #(initial belief %) states)
-     :C [pref pref] :preference-extension :repeat-last
-     :E {:policies (mapv vector (range (count offered))) :weights (vec (repeat (count offered) 1))}
-     :horizon 1 :beta-prior 1 :delta-beta 0 :record-options {:fuel fuel :n 256}}))
+  "LifecycleTurnModel.trial. The three-argument typing trial keeps
+   lowPoint. A hole trial supplies both cost columns for the same menu."
+  ([offered transitions belief]
+   {:pre [(vector? offered) (vector? transitions)]}
+   (trial-model offered transitions belief {:probed (:cost provisional) :not-probed (:cost provisional)}))
+  ([offered transitions belief columns]
+   {:pre [(vector? offered) (vector? transitions) (map? columns)]}
+   (let [pref (settings/preference observations)]
+     {:states states :observations observations :actions offered
+      :A (likelihood-matrix columns)
+      :B transitions :D [(initial belief (get states 0)) (initial belief (get states 1))
+                          (initial belief (get states 2)) (initial belief (get states 3))]
+      :C [pref pref] :preference-extension :repeat-last
+      :E {:policies (mapv policy (range (count offered))) :weights (vec (repeat (count offered) 1))}
+      :horizon 1 :beta-prior 1 :delta-beta 0 :record-options {:fuel fuel :n 256}})))
 
 (defn first-step
   "LifecycleFirstStep.base, firstStep and projection."

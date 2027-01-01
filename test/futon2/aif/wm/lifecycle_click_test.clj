@@ -26,6 +26,11 @@
 (def typed (expected-state (first fixture/fixtures) [:single "x"]
                            {:kind :typed :statement "proposal"} 1/2 []))
 
+(defn starting-score
+  "SituatedNextMove.startingScore. The seed adds log(2)/42 to fixed G."
+  [fixed]
+  (+ fixed (/ (Math/log 2) 42)))
+
 (defn encloses? [{:keys [lo hi]} expected]
   (and (<= (double lo) expected (double hi)) (< (double (- hi lo)) 1e-10)))
 
@@ -116,9 +121,9 @@
     (is (= (vec (repeat 4 [1/10 0 9/10 0])) (get-in (click/trial view mixed) [:B 0])))
     (is (= :valid (get-in result [:certificate :run])))
     (is (= [:fit-row "other"] (:selected result)))
-    (is (encloses? (:g (scores fill)) 2.975897570545463))
-    (is (encloses? (:g (scores [:fit-row "other"])) 2.088722583458065))
-    (is (encloses? (:g (scores :stop)) 2.803360380906535))
+    (is (encloses? (:g (scores fill)) (starting-score 2.975897570545463)))
+    (is (encloses? (:g (scores [:fit-row "other"])) (starting-score 2.088722583458065)))
+    (is (encloses? (:g (scores :stop)) (starting-score 2.803360380906535)))
     ;; minimum permits either equal leader. The build takes the earlier row.
     (let [tie (click/choose view (assoc-in mixed [:mission :rows 0 :belief] 1/2))]
       (is (= fill (:selected tie)))
@@ -164,11 +169,12 @@
     (is (= #{action :stop} (set (keys scores))))
     (is (= selected (:selected decision)))
     (is (= :valid (get-in decision [:certificate :run])))
-    (is (encloses? (:g (scores action)) work-g))
-    (is (encloses? (:g (scores :stop)) 2.803360380906535))
+    (is (encloses? (:g (scores action)) (starting-score work-g)))
+    (is (encloses? (:g (scores :stop)) (starting-score 2.803360380906535)))
     (is (encloses? (:mass (scores action)) work-mass))
     (is (encloses? (:mass (scores :stop)) stop-mass))
-    (is (= 0 (:f (scores action)) (:f (scores :stop))))))
+    (is (= (:f (scores action)) (:f (scores :stop))))
+    (is (< (Math/abs (- (double (:f (scores action))) (Math/log (/ 84.0 81)))) 1e-10))))
 
 (deftest run-two
   ;; freshFitting, fittedOne, typedChoice, run_two, unnamed_run and resume_run.
@@ -706,7 +712,7 @@
         (is (= #{first-action other} (:tied decision)))
         (is (= first-action (:selected decision)))
         (is (= (:g (scores first-action)) (:g (scores other))))
-        (is (encloses? (:g (scores first-action)) 2.088722583458065))))
+        (is (encloses? (:g (scores first-action)) (starting-score 2.088722583458065)))))
     (is (= [false false true] (mapv #(click/delivered (:saved %)) [one two three])))
     (is (= [:stop] (click/actions v done)))
     (is (= :done (:selected (click/choose v done))))
@@ -772,8 +778,8 @@
         scores (by-action decision)]
     (is (= [fill :stop] (click/actions view saved)))
     (is (= :stop (:selected decision)))
-    (is (encloses? (:g (scores fill)) 3.2885634072984966))
-    (is (encloses? (:g (scores :stop)) 2.803360380906535))))
+    (is (encloses? (:g (scores fill)) (starting-score 3.2885634072984966)))
+    (is (encloses? (:g (scores :stop)) (starting-score 2.803360380906535)))))
 
 (deftest held-sources
   ;; sources, agrees and noWork. Fact 0 is stated, 1 has two filled
@@ -1289,7 +1295,7 @@
   ;; certified comparison fixtures, since no rational tie is known.
   (doseq [[b win] [[-1 false] [0 false] [1/10 false] [1627594/10000000 false]
                    [1627595/10000000 true] [1/2 true] [9/10 true] [1 true] [2 true]]]
-    (is (= win (click/wins b)))
+    (is (= win (click/wins nil b)))
     (is (= win (click/beats (assoc-in typed [:mission :rows 0 :belief] b) "initial"))))
   (is (click/beats (update-in typed [:mission :rows 0] dissoc :belief) "initial"))
   (let [s (needs-start)
@@ -1302,9 +1308,9 @@
     (let [close (assoc-in s [:mission :rows 0 :belief] 1627594399255109/10000000000000000)]
       (is (= {:build-error refused :saved close} (click/choose view close))))
     (with-redefs [step/run-trial (constantly exact)]
-      (is (false? (click/wins 1/2))))
+      (is (false? (click/wins nil 1/2))))
     (with-redefs [step/run-trial (constantly (assoc decision :selected #{:attempt :stop}))]
-      (is (false? (click/wins 1/2))))
+      (is (false? (click/wins nil 1/2))))
     (with-redefs [step/run-trial (constantly decision)]
       (is (= {:refusal refused} (click/beats s "A1")))
       (is (= {:refusal refused} (click/actions view s)))
