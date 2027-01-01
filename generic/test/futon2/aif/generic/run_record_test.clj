@@ -1582,6 +1582,25 @@
                         (<= (:bound %) (:delta record)))
                   (:errors verdict)))))))
 
+(deftest policy-logs-have-exactly-one-slot-per-policy
+  (let [record (:record @counts-finished)]
+    (doseq [column [:logEvidence :logE :logPrior :logPosterior]
+            [edit size legacy] [[#(conj % 1) 5 :valid] [pop 3 :invalid]]]
+      (let [bad (update-in record [:step 1 column] edit)
+            verdict (trial/check-record bad)]
+        (is (= :invalid (:run verdict)))
+        (is (= [{:part :malformed-record :field column :t 1 :expected 4 :recorded size}]
+               (:errors verdict)))
+        (is (= legacy (:run (trial/check-record (dissoc bad :refinement-steps)))))))))
+
+(deftest zero-habit-does-not-read-the-log-value
+  (let [mdl (assoc-in fixture/switching-model [:E :weights] [0 1 1 1])
+        record (:record (finished mdl observations))
+        changed (assoc-in record [:step 0 :logE 0] 17)]
+    (is (= 0 (get-in record [:step 0 :E 0 :value])))
+    (is (= :valid (:run (trial/check-record record))))
+    (is (= :valid (:run (trial/check-record changed))))))
+
 (deftest derived-bounds-are-separate
   (let [record (:record @counts-finished)]
     (doseq [[part path bump] [[:risk [:step 0 :risk 0 :value] 1/1000000]

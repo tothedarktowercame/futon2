@@ -785,7 +785,6 @@
             {:part :soft-likelihood-mismatch :t t}))))
     (:step record))))
 
-;; These ceilings supplement QRunValid. The Lean makes no such choices.
 (defn- step-model [step]
   {:pre [(map? step) (vector? (:D step)) (vector? (:A step))
          (vector? (:B step)) (sequential? (:policy step))]}
@@ -1169,22 +1168,44 @@
   {:pre []}
   (and (vector? row) (every? exact-rational? row)))
 
-(defn- matrix-errors [steps t errors]
-  {:pre [(vector? steps) (integer? t) (<= 0 t (count steps)) (vector? errors)]
+(defn- policy-log-errors [step t policies fields i errors]
+  ;; RationalCheck.lean:169,175,182,184. Each column has domain Fin nP.
+  {:pre [(map? step) (integer? t) (integer? policies) (>= policies 0)
+         (vector? fields) (integer? i) (<= 0 i (count fields)) (vector? errors)]
+   :decreases (-' (count fields) i)}
+  (if (= i (count fields))
+    errors
+    (let [field (get fields i)
+          row (get step field)
+          ;; A nothing receipt has no evidence to read, even if the column is omitted.
+          omitted (and (= :logEvidence field) (= :nothing (:received-kind step))
+                       (not (contains? step field)))]
+      (recur step t policies fields (inc' i)
+             (if (or omitted (and (vector? row) (= policies (count row))))
+               errors
+               (conj errors {:part :malformed-record :field field :t t
+                             :expected policies :recorded (when (vector? row) (count row))}))))))
+
+(defn- matrix-errors [steps measured? t errors]
+  {:pre [(vector? steps) (boolean? measured?) (integer? t)
+         (<= 0 t (count steps)) (vector? errors)]
    :decreases (-' (count steps) t)}
   (if (= t (count steps))
     errors
     (let [step (get steps t)
           a (:A step)
           w (:W step)]
-      (recur steps (inc' t)
-             (if (nil? step)
-               errors
-               (if (not (and (vector? a) (every? exact-row? a)))
-                 (conj errors {:part :malformed-record :field :A :t t})
-                 (if (not (and (vector? w) (every? exact-row? w)))
-                   (conj errors {:part :malformed-record :field :W :t t})
-                   errors)))))))
+      (recur steps measured? (inc' t)
+             (cond
+               (nil? step) errors
+               (not (and (vector? a) (every? exact-row? a)))
+               (conj errors {:part :malformed-record :field :A :t t})
+               (not (and (vector? w) (every? exact-row? w)))
+               (conj errors {:part :malformed-record :field :W :t t})
+               (and measured? (sequential? (:policy step)))
+               (policy-log-errors step t (count (:policy step))
+                                  [:logE :logEvidence :logPrior :logPosterior] 0 errors)
+               :else errors)))))
 
 (defn- depth-diagnostic [record errors]
   ;; A certificate's depth can explain an already failed check. It cannot
@@ -1228,7 +1249,9 @@
   ;; QRunValid's 0 <= delta (RationalCheckTrial.lean:488) and QRolloutValid's
   ;; 0 <= delta-l (RationalCheckRollout.lean:232). Either failing makes the
   ;; conjunction false, so the other clauses are not evaluated.
-  (let [entry-errors (cond-> (into (matrix-errors (:step record) 0 []) (soft-record-errors record))
+  (let [measured? (contains? record :refinement-steps)
+        entry-errors (cond-> (into (matrix-errors (:step record) measured? 0 [])
+                                   (soft-record-errors record))
                        (and (= :first-state-uncertainty (:testStatistic record))
                             (some nil? (take (inc (:stop record)) (:step record))))
                        (conj {:part :step_iff})
@@ -1237,7 +1260,7 @@
     (if (seq entry-errors)
       {:run :invalid :errors entry-errors :delta (:delta record)
        :delta-l (:delta-l record) :n (:n record)}
-      (if (contains? record :refinement-steps)
+      (if measured?
         (assoc (check-measured record) :allowance-check :checker-derived)
         (check-run-clauses record nil)))))
 
