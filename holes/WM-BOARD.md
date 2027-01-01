@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-03:38 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+04:40 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -158,6 +158,19 @@ that Lean is verified; branches left: `c77-l1-33`, `c77-g1`, `c78-c56`, `c79-a9-
 inference; three places where a rule decides the act are named there and put to Joe.
 Rehearsal 4 (real seats, scratch) was stopped in its second move: the first real list of conditions did not settle,
 seven fits were accepted, and the planner's next choice took 16 min 49 s with a 565 MB record.
+
+**Lean list, state at 04:40 UTC 2027-01-01 (claude-77's LEAN PLAN, 04:36 UTC; none of Joe's eleven is verified yet).**
+Written, being verified: the briefing verdict and a result per pattern used (P-OV-1); learning C, first unit (P-CL-1);
+learning costs, first unit (P-LC-1); unreachable plan states (P-L23-42; measured 5,271 states, 45 reachable on the
+seven-fit case); the skim, first unit (P-SK-1); length endings (P-L1-32). Being written: after a failed fill with the
+item 63 repair (P-E6-1); the forecast for parts that need each other (P-DF-1); item 57 completed (P-L23-41); naming a
+benefit (P-NB-1, queued). Verified: the split offered after "not done" (V-LEAN-114). Waiting for a file: the lemma
+split, a part found false, the rest of 5b, 5d's first unit (ruled, item 72), the skim's second and third units.
+Held for Joe: joining learned C to any choice (item 73: after one counted failure a failed mission scores 1.474
+against 2.101 for stopping, so the machine would work hopeless missions). Also since the last check: the A0 ant runs
+on the current engine and shows 17 variables in a checked episode (futon2a `f2c0c74`); none of the 15 engine functions
+it reaches is checked by Axolotl yet; a scaling study (`~/storage/codex-3/D-SCALE-1/REPORT.md`) finds the engine's time
+in certified logarithms and exponentials, 5.9 checked ant moves a second on one core.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
