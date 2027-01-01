@@ -514,13 +514,15 @@
 
 (defn split
   "LifecycleSplit.split and rejected. A malformed Proposal leaves the ledger
-   intact. Every well-formed proposal adds one Entry, even on refusal."
+   intact. Every well-formed proposal adds one Entry, even on refusal.
+   On acceptance restore completed parents newest first, including this split."
   [{:keys [saved] :as ledger} p]
   (if-not (proposal? p)
     (assoc ledger :error :invalid-proposal)
     (let [accepted (accepts? ledger p)
-          entry {:original saved :proposal p :accepted accepted :posteriors (posteriors p)}]
-      {:saved (update (if accepted (install saved p) saved) :splits (fnil conj []) entry)})))
+          entry {:original saved :proposal p :accepted accepted :posteriors (posteriors p)}
+          recorded (update (if accepted (install saved p) saved) :splits (fnil conj []) entry)]
+      {:saved (if accepted (click/restore-completed recorded) recorded)})))
 
 (defn roll
   "LifecycleNestedSplit.roll, read_filled_iff and product. Rejected entries
