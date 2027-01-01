@@ -365,3 +365,23 @@
         path [:outside-lean-record :trial]]
     (f/check-intended-trial #(expanded/check first-input %) original
                             (assoc-in original path (get-in other path)) path :C :trial)))
+
+
+(deftest malformed-saved-account
+  ;; SelectionBoundedChoice.Full checks the account before building the intake.
+  (let [empty-input (assoc first-input :roster [m/empty-d (assoc m/c :facts [:not-ready 0 0])
+                                               m/e (assoc m/a :facts [:not-ready 0 0]) m/empty-b])
+        saved (checked first-input)
+        empty-menu (checked empty-input)
+        entry (get-in saved [:account 0])
+        key-values (apply list (mapcat identity entry))]
+    (is (= [:empty-menu] (get-in empty-menu [:outcome :refusal])))
+    (doseq [[label inputs damaged]
+            [[:key-value-list first-input (assoc-in saved [:account 0] key-values)]
+             [:number first-input (assoc-in saved [:account 0] 17)]
+             [:missing first-input (dissoc saved :account)]
+             [:empty-menu empty-input (assoc-in empty-menu [:account 0] 17)]]]
+      (is (= {:valid? false :failures #{:account :full}
+              :full :failed :full-failures #{:account}}
+             (expanded/check inputs damaged))
+          (name label)))))

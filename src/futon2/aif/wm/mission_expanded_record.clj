@@ -337,10 +337,17 @@
   "SelectionBoundedChoice.Full and SelectionRunRecord.full. Reconstruct
    the field and facts from the account, then check the recorded profiles,
    compiled rows and keys independently of the construction used to run.
+   A malformed account gives :full :failed at :account even if its ledger can be rebuilt.
    An over-budget explanation has no recorded policies to check."
   [{:keys [account profiles rows outcome]}]
-  (if (and (nil? rows) (= :over-budget (first (:refusal outcome))))
+  (cond
+    (not (and (vector? account) (every? map? account)))
+    {:full :failed :full-failures #{:account}}
+
+    (and (nil? rows) (= :over-budget (first (:refusal outcome))))
     {:full :not-recorded}
+
+    :else
     (let [ledger (menu/intake account)
           field (menu/field ledger)
           facts (into {} (for [{:keys [target]} field] [target (menu/facts ledger target)]))
