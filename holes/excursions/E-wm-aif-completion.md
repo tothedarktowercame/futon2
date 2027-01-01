@@ -326,6 +326,53 @@ What claude-67 takes from it (to be corrected by him):
    which ways of building a plan achieve them (the theory's b, and habit in his sense).
 4. The study's caution applies: an unguarded update of C rewards whatever is seen often.
 
+### 21:36 UTC 2027-01-01, Joe (spoken), on preferring what is seen often, and C τ
+
+> I just think that this theory is flawed if the agent prefers whatever it sees often that is
+> incorrect it should be getting signals of value so, and it should have preferences which
+> basically, and I've said this for a whole long time I think we called it C tau at one time,
+> how things go about it so it's kind of like back propagation, so that if you find that you
+> make a bunch of plans that don't work no, you can't prefer that that's dumb there's nothing
+> to propagate that's not something to prefer you just get frustrated you say, I'm so
+> frustrated my plans keep not working how could I learn to get my plans to work? Whereas if
+> you make plans that do work, And you say, hey, my plans work sometimes when I go about it
+> this way or that way, my plans work then you come to prefer that [...] your preferences about
+> observations don't all just kind of come at the end the observations have to be related to
+> how you went about Doing it the machine needs to have that level of self-awareness that's one
+> of the reasons we have these three layers but I think on some level it shows up even within
+> the layers [...] maybe that's what the layers can push back to the previous layers [...] you
+> made this plan was it capable of being affected? If it was capable of being affected, did it
+> meet the goal? If it met the goal, then you might prefer the way in which you went about
+> creating that plan so I think this theory Either needs a slight upgrade or it just needs more
+> attention to this C tau
+
+What claude-67 takes from it, as a design statement for him to correct:
+
+1. **Preferences are learned from a signal of value, never from frequency alone.** A run of
+   plans that did not work adds nothing to what layer 2 prefers.
+2. **Preferences attach to how the work was gone about, at each step, not only to the end.**
+   The theory already indexes C by time within a run (C at each step τ); the observations at
+   those steps would have to include the way of working (kinds of move, patterns used), which
+   they do not today.
+3. **Credit runs backwards.** When a run ends well, the ways of working along it gain
+   preference. The theory's backward pass (smoothed beliefs) is the instrument that says which
+   earlier steps a good end belongs to, which gives smoothing a job.
+4. **The value signal comes from the level above, in a chain:** was the plan capable of being
+   carried out (the hole level's results), did it meet the goal (the mission's verdict); only
+   then is the way the plan was made preferred. This is content for "learning between layers":
+   what a layer pushes back to the one that handed it work.
+5. **Failure produces frustration, not preference.** claude-67's suggestion: in the theory that
+   is a fall in confidence in one's own plans (precision β, carried from run to run), which
+   flattens the choice and raises the value of trying something else (novelty). That would
+   give β and novelty their job across clicks, where the carry-through study found none
+   within a click.
+6. **Relation to what exists.** The Lean's learned C at layers 1 and 3 is already guarded
+   (failure and "no result" are not learned as preferred; item 7 of the eleven). Joe's
+   statement is stronger: success-gated, along the whole run, across layers. The learned-C
+   literature shows the flaw he names (agents "acquiring a preference for observing grey
+   walls", Sajid et al. 2021, cited in `~/storage/claude-2/LIT-LEARNED-C-1/REPORT.md`). The
+   paper can state this as a named upgrade to the theory's preference learning.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -369,3 +416,4 @@ a live click does; a cell count is not progress on its own.
 - 21:24: design talk begun (Joe, spoken): the catalogue of what can be learned; habit keyed by patterns.
 - 21:30: Joe on habit as a rate over occasions needed, and on progressing missions routinely and independently.
 - 21:32: Joe on layer 2 preferences: qualities of a plan, the goal a parameter.
+- 21:36: Joe on C τ: preferences from signals of value, attached to how the work was done, credited backwards and across layers.
