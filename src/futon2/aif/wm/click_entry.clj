@@ -5,7 +5,6 @@
    The files, the seats and the page are outside Lean."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
@@ -209,15 +208,12 @@
             (Matcher/quoteReplacement (str "Pattern library: " root)))
     request))
 
-(defn- owed [saved id]
-  (set/difference (get-in saved [:mission :want-of id]) (lifecycle/finish saved)))
-
 (defn- ask-fits! [input {:keys [row before view]} hole-row reading text
                   {:keys [fitter judge library-root base deadline-ms pause-ms]}]
   (let [answered (set (lifecycle/answered (get-in hole-row [:hole :id])
                                           (:content-sha256 reading) before))
         request (seats/fits-request (:id row) (:kind row) (:titles input) text reading
-                                    hole-row (owed before (get-in hole-row [:hole :id]))
+                                    hole-row (lifecycle/owed before hole-row)
                                     @(:catalogue input) answered fitter)
         question (for-library request library-root)]
     (jobs/fits! question judge (or base @#'jobs/default-base)
@@ -234,15 +230,6 @@
                          (or deadline-ms @#'jobs/default-deadline-ms)
                          (or pause-ms @#'jobs/default-pause-ms))))
 
-(defn- held-note
-  "The saved fit behind an offered typing, by the rule that offered it."
-  [view before row fitted]
-  (some (fn [note]
-          (when (and (= (:pattern fitted) (:pattern note))
-                     (lifecycle/held-fit? view before (:row-id fitted) fitted (:statement note)))
-            note))
-        (lifecycle/fit-notes view before row)))
-
 (defn- ask-adequacy! [input {:keys [view before row action patterns]} hole-row text
                       {:keys [judge base deadline-ms pause-ms]}]
   ;; LifecycleClick.heldFit at c409f86ef3 retains the original fit judge.
@@ -250,14 +237,14 @@
   (let [[_ id key] action
         fitted (some (fn [[p _]] (when (= [id key] [(:row-id p) (:pattern p)]) p))
                      (plan/catalogue view before patterns))
-        note (when fitted (held-note view before hole-row fitted))]
+        note (when fitted (lifecycle/full-note view before hole-row key))]
     (if-not note
       {:refusal :no-fit-in-hand}
       (let [statement (:statement note)
             wanted (get-in before [:mission :want-of (second action)])
             request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
                                             wanted @(:catalogue input) fitted statement judge
-                                            (owed before (second action)))
+                                            (lifecycle/owed before hole-row))
             result (jobs/adequacy! request (or base @#'jobs/default-base)
                                    (or deadline-ms @#'jobs/default-deadline-ms)
                                    (or pause-ms @#'jobs/default-pause-ms))]

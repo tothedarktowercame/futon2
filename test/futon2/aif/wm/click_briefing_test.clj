@@ -291,12 +291,28 @@
 
 (deftest page-keeps-words
   (let [statement (str/join " " (map #(str "word" %) (range 1 50)))
-        click (run-click {:statement statement :gives [] :omitted [1]})
-        page (brief/page {:clicks [click]})]
+        click (run-click {:statement statement :gives [1] :omitted [1]})
+        page (brief/page {:clicks [click]})
+        ;; Supply the older narrow judgment to the page separately.
+        old (run-click {:statement statement :gives [] :length 1})
+        before (get-in old [:moves 0 :record :after])
+        [pattern proposed] (get-in old [:moves 0 :record :verdict 1 0])
+        action [:type-hole "initial" (:pattern pattern)]
+        verdict [:typing pattern proposed example/receipt :adequate #{"a"} "The work can be checked."]
+        view (assoc (get-in old [:decision :view]) :library [{:key (:pattern pattern)}])
+        after (lifecycle/apply view before action verdict)
+        record {:before before :after after :verdict verdict :action action}
+        supplied (update old :moves conj {:n 2 :record record :write {:status :written}})
+        former (brief/page {:clicks [supplied]})]
     (is (str/includes? page "word40” [cut. Full statement in moves/1/record.edn]"))
     (is (not (str/includes? page "word41")))
+    (is (str/includes? page "Nothing the hole still owes is left out."))
+    (is (not (str/includes? page "It leaves out:")))
+    (is (str/includes? former "It leaves out: the whole of this mission, as its file states it."))
     (is (str/includes? page "The judge named as left out:"))
-    (is (str/includes? page "Left out by comparison, because the pattern does not give it:"))
+    (is (not (str/includes? page "Left out by comparison")))
+    (is (str/includes? former "Left out by comparison, because the pattern does not give it:"))
+    (is (str/includes? former "The judge named as left out:"))
     (is (str/includes? page "0 holes got an accepted statement."))))
 
 (deftest missing-write-is-not-a-save

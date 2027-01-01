@@ -224,6 +224,12 @@
 (defn- click-files [ending]
   (filenames (io/file (:directory ending) "moves" "1")))
 
+(defn- fit-verdict [entry]
+  (get entry 2))
+
+(defn- fit-comparison [entry]
+  (get entry 3))
+
 (deftest accepted-and-resumed-from-disk
   ;; WholeClick.fixture_click1, with a second, negative fit on the first move.
   (#'server/with-repo
@@ -262,7 +268,8 @@
            (is (= [[:fit-row "initial"] [:type-hole "initial" ["press" "press-v1"]] [:attempt-fill "initial"]]
                   (mapv :action moves)))
            (is (= [:fitted :fitted :typing :fill] (mapv first (get-in after ["a" :trail]))))
-           (is (= [:fits :does-not] (mapv last (get-in fit [:after :trail]))))
+           (is (= [:fits :does-not] (mapv fit-verdict (get-in fit [:after :trail]))))
+           (is (= [#{} #{}] (mapv fit-comparison (get-in fit [:after :trail]))))
            (is (= (:after fit) (:before typing)))
            (is (= (:after typing) (:before fill)))
            (is (= (:saved replay) after))
@@ -306,7 +313,7 @@
         (is (= :length-reached (:kind ending)))
         (is (= (:after record) state))
         (let [[pattern statement reply] (get-in record [:verdict 1 0])]
-          (is (= [[:fitted (lifecycle/note pattern statement reply) :does-not]] (:trail state))))
+          (is (= [[:fitted (lifecycle/note pattern statement reply) :does-not #{}]] (:trail state))))
         (is (= :untyped (get-in state [:mission :rows 0 :hole :typing :kind])))
         (entry/click! options)
         (is (= 4 (count (posts calls))))
@@ -1007,7 +1014,7 @@
             (is (:valid? (read-edn ending "run-check.edn")))
             (is (= [{:fit "job-writer" :judges ["job-reader-0"]}] (:jobs ending)))
             (is (= [[:fitted (lifecycle/note (get-in move [:verdict 1 0 0]) example/statement reply)
-                     :does-not]] (:trail state)))
+                     :does-not #{}]] (:trail state)))
             (is (= reply (:judgment note)))
             (is (= :untyped (get-in row [:hole :typing :kind])))
             (is (= {"a" state} (saved options)
@@ -1031,10 +1038,10 @@
   (let [words "  \"象\" is the reason.\nA second line.  "
         note {:pattern ["press" "v1"]}
         judgment (assoc lifecycle/fit-yes :words words)
-        entries [[:fitted (assoc note :judgment (assoc judgment :said :does-not)) :does-not]
-                 [:fitted (assoc note :judgment (assoc judgment :said :could-not-say)) :could-not-say]
+        entries [[:fitted (assoc note :judgment (assoc judgment :said :does-not)) :does-not nil]
+                 [:fitted (assoc note :judgment (assoc judgment :said :could-not-say)) :could-not-say nil]
                  [:fitted (assoc note :judgment (assoc lifecycle/fit-yes :tension false :ground false :result false))
-                  :does-not]
+                  :does-not nil]
                  [:rejected [:fit-row "initial"] :invalid-fit-judge [:fit (assoc note :judgment judgment) :fits]]]
         record {:action [:fit-row "initial"] :before {:trail []} :after {:trail entries}}
         page (ending/page {:kind :length-reached :length 1 :action [:fit-row "initial"]}
@@ -1087,7 +1094,7 @@
   (let [reasons [:wrong-action :outside-library :no-usable-pattern :wrong-row
                  :invalid-fill :refused-before :invalid-reading :no-fit-in-hand :empty-fit
                  :invalid-fit-judge :invalid-omission]
-        trail (into [[:fitted {:pattern ["press" "v1"] :judgment (assoc lifecycle/fit-yes :said :could-not-say)} :could-not-say]]
+        trail (into [[:fitted {:pattern ["press" "v1"] :judgment (assoc lifecycle/fit-yes :said :could-not-say)} :could-not-say nil]]
                     (map #(vector :rejected [:fit-row "initial"] % :nothing))
                     (conj reasons :future-reason))
         record {:action [:fit-row "initial"] :before {:trail []} :after {:trail trail}}
@@ -1315,7 +1322,8 @@
                         :cite {true {:start-byte 0 :end-byte 14}}
                         :gives (or (:gives response) [2])
                         :statement "Show true.")
-        alternative (assoc proposal :pattern-id "other" :statement "Demonstrate true.")]
+        alternative (assoc proposal :pattern-id "other" :statement "Demonstrate true."
+                           :gives (or (:alternative-gives response) (:gives proposal)))]
     (with-click (merge {:votes [:fits :fits] :proposals [proposal alternative]} response)
       (fn [{:keys [options input] :as fixture}]
         (let [start (lifecycle/fresh {:id "a" :text ((:text input) "a") :benefits [:single "x"]} true)]
@@ -1327,19 +1335,30 @@
   (doseq [[said numbers omitted] [[:adequate [] #{}]
                                   [:inadequate [1] #{false}]
                                   [:adequate [1] #{false}]]]
-    (with-two-facts {:adequacy said :leaves-out numbers}
-      (fn [{:keys [options calls]}]
-        (let [result (entry/click! (assoc options :length 2))
-              move (move-file result 2 "record.edn")
-              state (:after move)
+    (with-two-facts {:alternative-gives [1 2] :adequacy said :leaves-out numbers}
+      (fn [{:keys [options calls views]}]
+        (let [result (entry/click! options)
+              prior (store/read-store (saved-dir options))
+              before (get-in prior [:saved "a"])
+              pattern (get-in prior [:patterns "a" 0])
+              action [:type-hole "initial" (:pattern pattern)]
+              verdict [:typing pattern "Show true." example/receipt said omitted judge-words]
+              ;; Supply the older typing directly. C62 no longer offers it.
+              state (lifecycle/apply (first @views) before action verdict)
+              move {:before before :after state :action action :verdict verdict}
+              _ (is (= :written (:status (store/write! (saved-dir options) prior
+                                                        (#'disk/work state (get-in prior [:patterns "a"]))))))
               [tag crumb :as entry] (peek (:trail state))
-              page (ending-page result)
+              page (ending/page {:kind :length-reached :length 1 :mission "a" :action action}
+                                before [{:record move :saved? true}])
               named "The judge named as left out: false."
               found "Left out by comparison, because the pattern does not give it: false."
               disagreement "The judge said adequate, but named what is left out. It counts as inadequate."
               comparison "The judge said adequate. It counts as inadequate, because the hole still owes what was found by comparison."
               disk (#'disk/read-in-second-jvm (saved-dir options))]
           (is (= :length-reached (:kind result)))
+          (is (= [:type-hole "initial" ["other" "other-v1"]] (:action result)))
+          (is (= 3 (count (posts calls))))
           (is (:valid? (read-edn result "run-check.edn")))
           (is (= [said omitted judge-words] (subvec (:verdict move) 4)))
           (is (= :typing tag))
@@ -1362,6 +1381,32 @@
             (is (= [:type-hole "initial" ["other" "other-v1"]] (:action (move-file next 1 "record.edn"))))
             (is (str/includes? question "What this hole has to deliver:\n1. false\n2. true\n"))))))))
 
+(deftest the-complete-note-supplies-the-statement-for-a-shared-key
+  (with-two-facts {:gives [1 2] :votes [:fits]}
+    (fn [{:keys [options calls views]}]
+      (let [fit (entry/click! options)
+            prior (store/read-store (saved-dir options))
+            state (get-in prior [:saved "a"])
+            full (get-in prior [:patterns "a" 0])
+            narrow (assoc-in full [:square :then] #{true})
+            note (lifecycle/note narrow "Only one fact." (get-in state [:trail 0 1 :judgment]))
+            supplied (update state :trail #(into [[:fitted note :fits #{false}]] %))
+            row (get-in state [:mission :rows 0])]
+        (is (= [[note #{true}]] (lifecycle/in-hand-parts (first @views) supplied row)))
+        (is (= (get-in state [:trail 0 1]) (lifecycle/full-note (first @views) supplied row (:pattern full))))
+        (is (= :written (:status (store/write! (saved-dir options) prior
+                                              (#'disk/work supplied [narrow full])))))
+        (let [result (entry/click! options)
+              move (move-file result 1 "record.edn")
+              question (get-in (last (posts calls)) [2 :prompt])]
+          (is (= [:type-hole "initial" (:pattern full)] (:action move)))
+          (is (= "Show true." (get-in move [:verdict 2])))
+          (is (str/includes? question "Show true."))
+          (is (not (str/includes? question "Only one fact.")))
+          (is (= :typed (get-in move [:after :mission :rows 0 :hole :typing :kind])))
+          (is (:valid? (read-edn fit "run-check.edn")))
+          (is (:valid? (read-edn result "run-check.edn"))))))))
+
 (deftest delivery-requires-both-facts
   (#'server/with-repo
    (fn [repo]
@@ -1382,9 +1427,9 @@
            (is (not (str/includes? page "It leaves out:")))))))))
 
 (deftest an-earlier-click-cannot-narrow-the-goal
-  (with-two-facts {}
+  (with-two-facts {:none-on-repeat true}
     (fn [{:keys [options]}]
-      (let [first-click (entry/click! (assoc options :length 2))
+      (let [first-click (entry/click! (assoc options :length 1))
             first-page (ending-page first-click)
             result (entry/click! (assoc options :length 1))
             move (move-file result 1 "record.edn")
@@ -1392,10 +1437,15 @@
         (is (= [:length-reached :length-reached] (mapv :kind [first-click result])))
         (is (= #{true false} (get-in move [:before :mission :want-of "initial"])
                (get-in move [:after :mission :want-of "initial"])))
-        (is (= [#{} :adequate #{false} #{true} judge-words] (subvec (peek (get-in move [:after :trail])) 2)))
+        (is (= [:fit-row "initial"] (:action move)))
+        (is (= [#{false} #{false}] (mapv fit-comparison (take 2 (get-in move [:after :trail])))))
+        (is (= [:fitted :fitted :none-fits] (mapv first (get-in move [:after :trail]))))
+        (is (= 1/2 (lifecycle/typing-belief (:after move) "initial")))
+        (is (:valid? (read-edn first-click "run-check.edn")))
+        (is (:valid? (read-edn result "run-check.edn")))
         (is (false? (lifecycle/delivered (:after move))))
         (doseq [text [first-page page]]
-          (is (str/includes? text "Left out by comparison, because the pattern does not give it: false."))
+          (is (not (str/includes? text "The statement was judged")))
           (is (not (str/includes? text "No longer asked for")))
           (is (not (str/includes? text "does not yet check")))
           (is (not (str/includes? text "A statement was accepted in an earlier click"))))))))
@@ -1403,7 +1453,7 @@
 (deftest invalid-omission-retains-the-rendered-answer
   ;; The reader would refuse an out-of-range number. Give the click the
   ;; outside fact directly, as in LifecycleClick.invalidOmission.
-  (with-two-facts {}
+  (with-two-facts {:gives [1 2]}
     (fn [{:keys [options views]}]
       (let [result (entry/click! (assoc options :length 2))
             {:keys [before action verdict] :as record} (move-file result 2 "record.edn")
@@ -1666,16 +1716,33 @@
           (is (str/includes? (get-in post [2 :prompt]) claim)))))))
 
 (deftest an-empty-claim-leaves-the-mission-owed
-  (with-click {:proposals [@#'replies/first-proposal]}
-    (fn [{:keys [options]}]
+  (with-click {:proposals [@#'replies/first-proposal] :none-on-repeat true}
+    (fn [{:keys [options views]}]
       (let [ending (entry/click! (assoc options :length 2))
-            {:keys [before after verdict]} (move-file ending 2 "record.edn")
-            then (get-in verdict [1 :square :then])]
+            fit (move-file ending 1 "record.edn")
+            retry (move-file ending 2 "record.edn")
+            before (:after fit)
+            [pattern statement] (get-in fit [:verdict 1 0])
+            then (get-in pattern [:square :then])
+            action [:type-hole "initial" (:pattern pattern)]
+            verdict [:typing pattern statement example/receipt :adequate #{} judge-words]
+            ;; The comparison and its page still describe a supplied old typing.
+            after (lifecycle/apply (first @views) before action verdict)
+            page (ending/page {:kind :length-reached :length 1 :mission "a" :action action}
+                              before [{:record {:action action :before before :after after :verdict verdict}
+                                       :saved? true}])]
+        (is (= [:fit-row "initial"] (:action fit) (:action retry)))
+        (is (= :none-fits (first (:verdict retry))))
+        (is (= 1/2 (lifecycle/typing-belief (:after retry) "initial")))
+        (is (:valid? (read-edn ending "run-check.edn")))
         (is (= #{2} then))
+        (is (= #{"a"} (get-in before [:trail 0 3])))
+        (is (str/includes? (ending/entry-text (:before fit) after (first (:trail before)))
+                           "It leaves out: the whole of this mission, as its file states it."))
         (is (= [#{} :adequate #{"a"} #{} judge-words] (subvec (peek (:trail after)) 2)))
         (is (= :inadequate (get-in after [:trail 1 1 :observation :verdict])))
         (is (= (:mission before) (:mission after)))
-        (says? ending "Left out by comparison, because the pattern does not give it: the whole of this mission, as its file states it.")
+        (is (str/includes? page "Left out by comparison, because the pattern does not give it: the whole of this mission, as its file states it."))
         (is (= #{"a"} (set/difference (get-in before [:mission :want-of "initial"])
                                       (lifecycle/finish before) then)))))))
 
@@ -1777,24 +1844,26 @@
 (deftest the-saved-list-wins-over-a-different-list
   (with-conditions [1] {:votes [:fits :fits]}
     (fn [{:keys [options calls judged]}]
-      (let [first-click (entry/click! (assoc options :length 2))
+      (let [first-click (entry/click! (assoc options :length 1))
             state (get (saved options) "a")
             different (assoc-in judged [:conditions 1 :fact] "New fact")
             second-click (entry/click! (assoc options :conditions {"a" different}))
             page (ending-page second-click)
             question (get-in (last (posts calls)) [2 :prompt])]
-        (is (= [#{} :adequate #{"Proof required."} #{"Name required."} judge-words]
-               (subvec (peek (:trail state)) 2)))
+        (is (= [:conditions :fitted :fitted] (mapv first (:trail state))))
+        (is (= [#{"Name required."} #{"Name required."}] (mapv #(get-in % [1 :then]) (rest (:trail state)))))
+        (is (= 1/2 (lifecycle/typing-belief state "initial")))
+        (is (:valid? (read-edn first-click "run-check.edn")))
         (is (false? (lifecycle/delivered state)))
-        (says? first-click "Left out by comparison, because the pattern does not give it: \"Proof required.\"")
+        (is (str/includes? question "Still owed and left out: \"Proof required.\"."))
         (is (= :already-saved (:list-issue second-click)))
-        ;; A statement refused for leaving out conditions opens the split
+        ;; A partial fit opens the split
         ;; question. This agency has no answer to it, so nothing is saved.
         (is (= [:no-verdict [:ask-split "initial"]] ((juxt :kind :action) second-click)))
         (is (= state (:before (read-edn second-click "decision.edn")) (get (saved options) "a")))
         (is (str/includes? question "1. \"Name required.\"\n2. \"Proof required.\""))
         (is (not (str/includes? question "New fact")))
-        (is (str/includes? page "Earlier clicks had already saved 3 results for this mission."))
+        (is (str/includes? page "Earlier clicks had already saved 2 results for this mission."))
         (is (not (str/includes? page "list of conditions")))
         (is (not (str/includes? page "starts from a list")))))))
 
@@ -2903,17 +2972,19 @@
                       (assoc (reply "reader" judgment) :job-id (str "judgment-" n))]))
                  (range 1 (inc (count rounds))) rounds))))
 
-(defn- with-list-click [jobs test-fn]
-  (with-conditions [1] {:list-jobs jobs}
-    (fn [{:keys [options] :as fixture}]
-      (test-fn (assoc fixture :options (assoc (dissoc options :conditions) :lister "lister"))))))
+(defn- with-list-click
+  ([jobs test-fn] (with-list-click [1] jobs test-fn))
+  ([numbers jobs test-fn]
+   (with-conditions numbers {:list-jobs jobs}
+     (fn [{:keys [options] :as fixture}]
+       (test-fn (assoc fixture :options (assoc (dissoc options :conditions) :lister "lister")))))))
 
 (defn- list-posts [calls]
   (mapv #(get-in % [2 :agent-id]) (posts calls)))
 
 (deftest a-click-asks-once-for-the-chosen-fresh-mission
   (doseq [rounds [[:settled] [:omitted :settled]]]
-    (with-list-click (list-jobs rounds)
+    (with-list-click [1 2] (list-jobs rounds)
       (fn [{:keys [options calls]}]
         (let [settle jobs/settle-conditions!
               asked (atom 0)
@@ -3158,6 +3229,113 @@
 
 (defn- split-answers [report]
   [@#'server/first-draft-job @#'server/first-judge-job (review-job report)])
+
+(defn- three-click-jobs [hash repo]
+  ;; WholeClickSplitMoves.reply. A lack of a fitting pattern and a
+  ;; refusal to divide are different answers to the split question.
+  (let [fit {:text-sha256 hash :fits [{:pattern-id "press/old" :statement "One fact"
+                                       :square (:square split-example/narrow-pattern)
+                                       :cite (:cite split-example/narrow-pattern) :gives [2]}]}
+        none {:text-sha256 hash :none-fits "no fit"}
+        written {:text-sha256 hash :pattern-id "press/split" :title "Two facts"
+                 :if "Two facts." :however "Both are needed."
+                 :because "Each needs its own check." :then "Show both facts."
+                 :square (get-in split-example/plan [:fit 0 :square])
+                 :cite (get-in split-example/plan [:fit 0 :cite])}
+        proposal (assoc @#'review/first-answer :pattern-id "press/split"
+                        :cite {true {:text 2 :words "Name"}})
+        draft (#'server/answered (reply "author" proposal) @#'server/codex20)
+        judge @#'server/first-judge-job
+        review (review-job @#'review/report)
+        jobs [(reply "author" fit) (reply "judge" @#'review/first-judgment)
+              (reply "author" none) (reply "author" written) draft judge
+              (reply "author" none) (reply "author" {:text-sha256 hash :not-written "no other pattern"})
+              review]
+        jobs (mapv (fn [n job] (assoc job :job-id (str "split-job-" n))) (range) jobs)]
+    (into jobs (split-work-jobs repo))))
+
+(defn- with-three-clicks [test-fn]
+  (#'server/with-repo
+   (fn [repo]
+     (#'disk/with-directory
+      (fn [dir]
+        (let [source (io/file (str dir) "a.txt")
+              _ (spit source (:text moves/view))
+              hash (host/sha256 (Files/readAllBytes (.toPath source)))
+              pin {:path (str source) :sha256 hash}
+              raw (-> fixture/raw (assoc-in [:pub :sources 0 1] pin) (assoc-in [:roster 1 :pin] pin))
+              data {:inputs raw :titles {"x" "Both facts"}}
+              conditions (assoc split-example/conditions :text-hash hash)
+              library (io/file (str dir) "library")
+              old (io/file library "press/old.flexiarg")
+              _ (io/make-parents old)
+              _ (spit old (pattern-file "press/old"))
+              replies (three-click-jobs hash repo)
+              ;; The metered window begins at the draft and fit judge.
+              ;; The preceding unmetered questions are outside it.
+              window (into [@#'server/author-previous @#'server/split-previous]
+                           (filter :usage replies))
+              handler (#'server/with-window (#'server/fit-agency (first replies) (rest replies))
+                                            (#'server/list-response window))]
+          (#'server/with-agency
+           handler
+           (fn [base calls]
+             (let [options {:root (str dir) :paths {} :base base :length 4 :deadline-ms 2000 :pause-ms 5
+                            :library-root (str library) :fitter "author" :judge "judge"
+                            :worker "worker" :work-judge "work-judge" :conditions {"a" conditions}}]
+               (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))]
+                 (test-fn options calls)))))))))))
+
+(deftest three-clicks-start-with-a-partial-fit
+  ;; WholeClick.SplitExample.firstFour, secondFour and third. Only the
+  ;; actions and saved results are used, not the old length ending.
+  (with-three-clicks
+    (fn [options calls]
+      (let [expected [[[:fit-row "initial"] moves/ask [:write-pattern "initial"] moves/ask]
+                      [[:fit-row "initial"] [:write-pattern "initial"] moves/review [:attempt-fill "A"]]
+                      [[:attempt-fill "B"]]]
+            results (mapv (fn [actions]
+                            (let [prior (get (saved options) "a")
+                                  result (entry/click! options)
+                                  records (mapv #(move-file result % "record.edn")
+                                                (range 1 (inc (count actions))))]
+                              (is (= actions (mapv :action records)))
+                              (is (:valid? (read-edn result "run-check.edn")))
+                              (when prior (is (= prior (:before (first records)))))
+                              (is (= (get (saved options) "a") (:after (last records))))
+                              (doseq [record records]
+                                (is (= 1/2 (lifecycle/typing-belief (:after record) "initial")))
+                                (is (empty? (lifecycle/judgments (get-in record [:after :trail])))))
+                              result))
+                          expected)
+            [one two three] results
+            request (get-in (move-file one 2 "seats.edn") [:record :draft :request])
+            question (:prompt request)
+            note (get-in (move-file one 1 "record.edn") [:after :trail 1 1])
+            final (get (saved options) "a")]
+        (is (= [:length-reached :length-reached :delivered] (mapv :kind results)))
+        (is (= [nil :already-saved :already-saved] (mapv :list-issue results)))
+        (is (= #{false} (get-in final [:trail 1 3])))
+        (doseq [page (split-pages one)]
+          (is (str/includes? page "It leaves out: false."))
+          (is (str/includes? page "Its statement is not put to a judge while something is left out.")))
+        (is (= [[note #{true}]] (:in-hand request)))
+        (is (= [[:mission] [:condition 0 0] [:condition 0 1]] (mapv :source (:texts request))))
+        (is (= question (get-in (nth (vec (posts calls)) 2) [2 :prompt])))
+        (is (str/includes? question "Pattern press/old\nProposed statement: One fact"))
+        (is (str/includes? question "It would give: true.\nStill owed and left out: false."))
+        (is (str/includes? question "Nobody has judged the statement."))
+        (is (= [:conditions :fitted :none-fits :written :proposals :none-fits :no-answer :fill :fill]
+               (mapv first (:trail final))))
+        (is (= [39366/39772 243/244 162/163] (mapv :belief (get-in final [:mission :rows]))))
+        (is (= #{true false} (lifecycle/finish final)))
+        (is (lifecycle/delivered final))
+        (doseq [[result words] [[one "author drafted the division"] [two "was accepted."]
+                                [three "The hole \"initial\" is done through its parts."]]
+                page (split-pages result)]
+          (is (str/includes? page words)))
+        (when-let [dir (System/getProperty "split.report")]
+          (spit (io/file dir "question.txt") question))))))
 
 (deftest the-planner-asks-reviews-and-works-on-both-parts
   (#'server/with-repo
@@ -3582,3 +3760,83 @@
         (is (not (contains? (:decision next) :view)))
         (is (not (str/includes? (pr-str next) "A press is needed.")))
         (is (:valid? (read-edn result "run-check.edn")))))))
+
+
+(deftest comparisons-are-historical-and-do-not-choose-a-move
+  (with-two-facts {}
+    (fn [{:keys [options input views]}]
+      (let [result (entry/click! options)
+            record (move-file result 1 "record.edn")
+            state (:after record)
+            fit (first (:trail state))
+            note (get fit 1)
+            row (lifecycle/find-row state "initial")
+            disk (store/read-store (saved-dir options))
+            view (first @views)
+            supply (get-in disk [:patterns "a"])
+            choices (for [comparison [#{false} #{} nil]
+                          :let [saved (assoc-in state [:trail 0 3] comparison)]]
+                      (do
+                        (is (= [[note #{true}] [(get-in state [:trail 1 1]) #{true}]]
+                               (lifecycle/in-hand-parts view saved row)))
+                        (let [choice (whole/decide (assoc input :saved {"a" saved}
+                                                         :view (constantly view)
+                                                         :patterns (constantly supply)))
+                              decision (get-in choice [:decision :decision])]
+                          ;; The planner keeps two copies of its inputs for replay.
+                          (is (= saved (:before choice) (:saved decision) (get-in decision [:plan :saved])))
+                          (-> choice
+                              (dissoc :before)
+                              (assoc-in [:decision :decision :saved] state)
+                              (assoc-in [:decision :decision :plan :saved] state)))))
+            later (assoc-in state [:mission :stated] #{false})
+            text (ending/entry-text (:before record) later fit)]
+        (is (= state (get-in disk [:saved "a"])))
+        (is (= [#{false} #{false}] (mapv fit-comparison (:trail state))))
+        (is (= [:fit-row "initial"] (:action (first choices))))
+        (is (apply = choices))
+        (is (= #{true} (lifecycle/owed later row)))
+        (is (str/includes? text "It leaves out: false."))
+        (is (not (str/includes? text "Its statement is not put to a judge")))
+        (doseq [page (split-pages result)]
+          (is (= 2 (count (re-seq #"It leaves out: false\." page)))))))))
+
+(deftest fit-comparison-lines
+  (with-two-facts {:votes [:fits :fits] :alternative-gives [1 2]}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)
+            {:keys [before after]} (move-file result 1 "record.edn")
+            fit (first (:trail after))
+            unseen (assoc fit 3 nil)
+            unknown-record (assoc-in (move-file result 1 "record.edn") [:after :trail 0] unseen)
+            unknown (ending/page result before [{:record unknown-record :saved? true}])
+            left "It leaves out: false. The click found this by comparing what the hole still owes with what the pattern gives. The judge was not asked. Its statement is not put to a judge while something is left out."
+            full "Nothing the hole still owes is left out."]
+        (is (= [#{false} #{}] (mapv fit-comparison (:trail after))))
+        (is (str/includes? unknown "Not compared."))
+        (is (= 1 (count (filter #{full} (str/split-lines unknown)))))
+        (is (not (str/includes? unknown "It leaves out:")))
+        (doseq [page (split-pages result)]
+          (is (str/includes? page left))
+          (is (str/includes? page full))
+          (is (not (str/includes? page "The judge named as left out:"))))
+        (when-let [dir (System/getProperty "fit.report")]
+          (spit (io/file dir "lines.txt")
+                (str/join "\n" [(last (str/split-lines (ending/entry-text before after fit)))
+                                (last (str/split-lines (ending/entry-text before after (second (:trail after)))))
+                                (last (str/split-lines (ending/entry-text before after unseen)))])))))))
+
+(deftest negative-fits-do-not-announce-omissions
+  (with-two-facts {:votes [:does-not :could-not-say]}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)
+            state (get (saved options) "a")]
+        (is (= [#{false} #{false}] (mapv fit-comparison (:trail state))))
+        (is (= [:does-not :could-not-say] (mapv fit-verdict (:trail state))))
+        (doseq [page (split-pages result)]
+          (is (str/includes? page "was judged not to fit."))
+          (is (str/includes? page "the judge could not say whether it fits."))
+          (is (not (str/includes? page "It leaves out:")))
+          (is (not (str/includes? page "Nothing the hole still owes is left out."))))
+        (when-let [dir (System/getProperty "fit.report")]
+          (spit (io/file dir "negative.txt") (ending/entry-text nil state (first (:trail state)))))))))

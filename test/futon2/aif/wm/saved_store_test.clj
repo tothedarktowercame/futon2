@@ -983,3 +983,41 @@
               (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
               (is (= damaged (bytes-of path))))
             (Files/write path (byte-array before) (make-array java.nio.file.OpenOption 0))))))))
+
+
+(deftest fit-comparisons-round-trip-in-a-second-jvm
+  (with-directory
+    (fn [dir]
+      (let [fit (first (:trail example/fitted))
+            saved (assoc example/fitted :trail [(assoc fit 3 nil) fit (assoc fit 3 #{:a})])]
+        (is (= :written (:status (store/write! dir {} (work saved)))))
+        (let [disk (store/read-store dir)]
+          (is (= {"a" saved} (:saved disk)))
+          (is (= [nil #{} #{:a}] (mapv last (get-in disk [:saved "a" :trail]))))
+          (is (= disk (read-in-second-jvm dir))))))))
+
+(deftest malformed-fit-comparisons-name-the-entry
+  (with-directory
+    (fn [dir]
+      (let [fit (first (:trail example/fitted))
+            failure {:file "a.edn" :refusal :fit-comparison :entry 1}
+            path (.resolve dir "a.edn")]
+        (is (= :written (:status (store/write! dir {} (work example/fitted)))))
+        (let [bytes (bytes-of path)]
+          (doseq [bad [(pop fit) (conj fit :extra) (apply list fit)
+                       (assoc fit 3 [:a]) (assoc fit 3 (get-in fit [1 :then]))]]
+            (let [state (update example/fitted :trail conj bad)]
+              (is (= (refused :fit-comparison state 1)
+                     (store/write! dir (store/read-store dir) (work state))))
+              (is (= bytes (bytes-of path)))
+              (is (= failure (store/decode "a.edn" (envelope state)))))))))))
+
+(deftest comparison-precedes-the-narrowed-goal
+  (with-directory
+    (fn [dir]
+      (let [state (-> example/typed
+                      (assoc-in [:mission :want-of "initial"] #{:b})
+                      (assoc-in [:trail 0 1 :then] #{:b})
+                      (assoc-in [:trail 0 3] #{:a}))]
+        (is (= :written (:status (store/write! dir {} (work state)))))
+        (is (= {"a" state} (:saved (store/read-store dir))))))))
