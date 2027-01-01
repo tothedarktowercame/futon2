@@ -871,6 +871,57 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 - **The seats' side is built** (P-A9-39, claude-79's section): the readers give these answers, and the click goes on.
 - **Not built from this commit:** the split after "not done" (`workerReady`, `listedAsk`, not verified) and the length ending in the `NoDivision` run, which is saved here without a trail entry.
 
+### Copies and a pattern's writer, at mathlib4 `53effdc754` (V-LEAN-113; C56)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleClick.copied`:2112 | `lifecycle_click/copied?` 1114 | `copy-and-new` lifecycle_click_test:1901, checks it without naming it |
+| `LifecycleClick.usable`:2114 | `lifecycle_click/usable?` 1119 | `copy-and-new` lifecycle_click_test:1901, checks it without naming it |
+| `LifecycleClick.additions`:2120 | `lifecycle_click/additions` 1132 | `copy-and-new` lifecycle_click_test:1901, checks it without naming it |
+| `LifecycleClick.supplyTrail`:2183 | `lifecycle_click/supply-trail` 1137 | `copy-and-new` lifecycle_click_test:1901, checks it without naming it |
+| `LifecycleClick.writtenBy`:1065 | `lifecycle_click/written-by?` 338 | `writer-later` lifecycle_click_test:1942, checks it without naming it |
+| `LifecycleClick.mayJudge`:1073 | `lifecycle_click/may-judge?` 353 | `writer-later` lifecycle_click_test:1942, checks it without naming it |
+
+### A split asked for after "not done", at mathlib4 `53effdc754` (V-LEAN-113, V-LEAN-114; C58)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleClick.workerReady`:868 | `lifecycle_click/worker-ready?` 757 | `worker-readiness` whole_click_test:2153<br>`worker-first-work` whole_click_test:2077, checks it without naming it |
+| `LifecycleClick.listedAsk`:1767 | `lifecycle_split/listed-ask?` 283 | `worker-readiness` whole_click_test:2153, checks it without naming it |
+| `LifecycleClick.canAsk`:1772 | `lifecycle_split/can-ask?` 292 | `worker-first-work` whole_click_test:2077<br>`no-worker-report-keeps-plan` whole_click_test:2188, checks it without naming it |
+
+### A fit and a draft after the mission file moved, at mathlib4 `dc6ad3e244` (V-LEAN-115; C59)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleFirstFit.Cited`:30 | `lifecycle_first_fit/cited-conditions` 158 | `moved-positive-fit` lifecycle_click_test:1541<br>`old-fit-excluded` lifecycle_click_test:1568<br>`moved-fit` whole_click_test:1698, checks it without naming it |
+| `LifecycleClick.parentOn`:1760 | `lifecycle_split/parent-on?` 260 | `moved-draft` lifecycle_split_move_test:57<br>`moved-draft-parent-conditions` lifecycle_split_move_test:77, checks it without naming it |
+
+### A fit that leaves out something owed is a candidate part, at mathlib4 `ba95877c7f` (V-LEAN-121, its moves and choices; C62)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleClick.owed`:1164 | `lifecycle_click/owed` 408 | `owed-and-parts` lifecycle_split_test:1556, calls it |
+| `LifecycleClick.inHandParts`:1169 | `lifecycle_click/in-hand-parts` 455 | `owed-and-parts` lifecycle_split_test:1556<br>`narrow-and-covering-supply` plan_move_test:284, calls it |
+| `LifecycleClick.coversKey`:1184 | `lifecycle_click/full-note` 475<br>`lifecycle_click/covering-note` 466 | `narrow-and-covering-supply` plan_move_test:284, checks it without naming it |
+| `LifecycleClick.typingKeys`:1188 | `lifecycle_click/typing-actions` 481 | `narrow-and-covering-supply` plan_move_test:284, checks it without naming it |
+| `LifecycleClick.narrow`:999 | `lifecycle_click/narrow` 697 | `owed-and-parts` lifecycle_split_test:1556, calls it |
+| `LifecycleClick.maySplit`:1220 | `lifecycle_click/may-split?` 705 | `owed-and-parts` lifecycle_split_test:1556, calls it |
+| `LifecycleClick.offer`:1244 | `lifecycle_click/offer` 491 | `owed-and-parts` lifecycle_split_test:1556<br>`narrow-and-covering-supply` plan_move_test:284, calls it |
+| `LifecycleClick.noSingleFit`:1230 (theorem) | `lifecycle_click/in-hand-parts` 455 | `owed-and-parts` lifecycle_split_test:1556, checks it without naming it |
+| `SituatedMove.matchesFit`:69 | `plan_move/matches-fit?` 39<br>`plan_move/matches-note?` 25 | `narrow-and-covering-supply` plan_move_test:284, checks it without naming it |
+| `SituatedMove.lackingList`:178 | `plan_move/lacking-list?` 81 | `narrow-and-covering-supply` plan_move_test:284, calls it |
+| `SituatedNextMove.beforeFit`:386 | `plan_next_move/before-fit` 62 | `cross-row-order` plan_next_move_test:363, calls it |
+| `SituatedNextMove.ordered`:445 | `plan_next_move/before-fit` 62 | `cross-row-order` plan_next_move_test:363, checks it without naming it |
+| `SituatedMissionTrial.credit`:51 | `plan_typing_choice/credit` 61 | `credit-for-complete-typing` plan_typing_choice_test:1076, calls it |
+| `SituatedMissionTrial.allowed`:63 | `plan_typing_choice/good?` 96 | `credit-for-complete-typing` plan_typing_choice_test:1076, calls it |
+| `SituatedFitRow.InHand`:46 | `plan_typing_choice/in-hand` 256 | `narrow-and-covering-supply` plan_move_test:284, checks it without naming it |
+
+- These rows take the place of the earlier rows of `narrow`, `maySplit`, `fitsInHand` in the menu, `ordered`, `lackingList`, `matchesFit` and `InHand` on this page.
+- The three clicks of the two-fact mission (`firstFour`, `secondFour`, `third`) are `split-through-three-clicks` in whole_click_test.
+- **Two places where the code is narrower than the Lean.** `coversKey` takes any covering note of a key that is in hand; the code takes a covering note that is itself usable, because `heldFit` asks for one before the typing is done. `typingKeys` can list a key twice; the menu lists it once, as `names` does.
+- **Scores after the draft.** The code's G is 4 log 3 above the decimals in V-LEAN-121 section 8 (38.317888 against 33.923439) for every plan alike. Its trial counts outcomes over two entries, the request and the draft; the decimals are what one entry gives. The decimals are not a theorem; the comparison is, and it agrees.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |

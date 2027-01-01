@@ -2,7 +2,8 @@
   "SituatedMove at 53effdc754. Scan the supplied patterns before planning
    one move. A filled row reports every unmet need, including those it
    could assume, because its work earns credit only when they are met."
-  (:require [futon2.aif.generic.trial :as engine]
+  (:require [clojure.string :as str]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move :as split-move]
@@ -21,16 +22,26 @@
                      (distinct))
             menu))))
 
-(defn- matches-fit? [view saved [id key] pattern]
-  (and (= [id key] [(:row-id pattern) (:pattern pattern)])
-       (click/fitted? pattern)
-       (some (fn [[kind note verdict]]
-               (when (and (= :fitted kind) (= :fits verdict)
-                          (= id (:row note)) (= key (:pattern note)))
-                 (let [statement (:statement note)]
-                   (and (click/held-fit? view saved id pattern statement)
-                        (click/eligible-row view saved pattern statement)))))
-             (:trail saved))))
+(defn- matches-note? [view saved id pattern trail i]
+  {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
+   :decreases (-' (count trail) i)}
+  (if (< i (count trail))
+    (let [entry (nth trail i)
+          note (get entry 1)]
+      (if (and (= :fitted (first entry)) (= :fits (get entry 2))
+               (= id (:row note)) (= (:pattern pattern) (:pattern note))
+               (click/held-fit? view saved id pattern (:statement note))
+               (click/eligible-row view saved pattern (:statement note)))
+        true
+        (recur view saved id pattern trail (inc' i))))
+    false))
+
+(defn- matches-fit? [view saved name pattern]
+  (let [id (first name)]
+    (and (= name [(:row-id pattern) (:pattern pattern)])
+         (click/fitted? pattern)
+         (empty? (click/missing saved id pattern))
+         (matches-note? view saved id pattern (vec (:trail saved)) 0))))
 
 (defn catalogue
   "SituatedMove.scan and catalogue. Return the ordered [pattern :fits]
@@ -45,15 +56,37 @@
                   (reduced {:missing-pattern name})))
               [] needed))))
 
+(defn- span-bound [spans bound]
+  {:pre [(or (nil? spans) (set? spans) (seq? spans))]
+   :decreases (count spans)}
+  (if (empty? spans)
+    bound
+    (let [end (get (first spans) 2)]
+      (recur (rest spans) (if (and (integer? end) (> end bound)) end bound)))))
+
+(defn- saved-library [trail id hash i library bound]
+  {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
+   :decreases (-' (count trail) i)}
+  (if (< i (count trail))
+    (let [entry (nth trail i)
+          note (get entry 1)]
+      (if (and (= :fitted (first entry)) (= id (:row note)) (= hash (:text-hash note)))
+        (let [spans (:spans note)
+              size (span-bound (:because spans) (span-bound (:however spans)
+                                                          (span-bound (:if spans) bound)))]
+          (recur trail id hash (inc' i) (conj library {:key (:pattern note) :writer nil}) size))
+        (recur trail id hash (inc' i) library bound)))
+    {:text-hash hash :library library :text (str/join (repeat bound " "))}))
+
 (defn lacking-list?
-  "SituatedMove.lackingList. The row's own hash witnesses the required
-   view because maySplit requires that hash and narrow reads only it.
-   This can report a refusal on an older text. A present but unusable
-   list still suppresses the cause."
+  "SituatedMove.lackingList. Ask whether any view permits the division.
+   The row's own keys and a text spanning its citations witness that view."
   [saved row]
+  {:pre [(map? saved) (map? row)]}
   (and (nil? (split/parent-statement saved row))
-       (click/may-split? {:text-hash (get-in row [:hole :place :reading :content-sha256])}
-                         saved row)))
+       (let [hash (get-in row [:hole :place :reading :content-sha256])
+             view (saved-library (vec (:trail saved)) (get-in row [:hole :id]) hash 0 [] 0)]
+         (click/may-split? view saved row))))
 
 (defn given
   "SituatedMove.given. Keep every negative answer for this row in trail
