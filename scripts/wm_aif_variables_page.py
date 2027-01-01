@@ -60,7 +60,8 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .heads-up .turn {margin-top:.4rem}
 #wm-variables .turn {display:block;font-size:.8rem;color:#0c5a3c;font-weight:600}
 #wm-variables .chips {margin:.1rem 0 .55rem}
-#wm-variables .chips > span {display:inline-block;margin:.08em .35em .08em 0}
+#wm-variables .chips > span {display:inline-block;margin:.08em .6em .08em 0}
+#wm-variables .chips .ctx-label {font-size:.78rem;color:#465c67;margin-right:.3em}
 #wm-variables .where > summary {font-weight:650}
 #wm-variables .where .ctx {border-top:1px solid var(--line);padding:.45rem 0 .55rem}
 #wm-variables .where .ctx h4 {display:inline;margin:0 .55em 0 0;font-size:1rem}
@@ -117,7 +118,7 @@ CSS = """<style id="wm-variables-style">
   margin:0;font: .91rem/1.45 system-ui,sans-serif}
 #wm-variables th,#wm-variables td {border:0; border-right:1px solid var(--line);
   border-bottom:1px solid var(--line);vertical-align:top; text-align:left; padding:.65rem .6rem}
-#wm-variables th:first-child {border-left:1px solid var(--line);width:26%}
+#wm-variables th:first-child {border-left:1px solid var(--line);width:46%}
 #wm-variables thead th {position:sticky;top:0;z-index:1;background:#173c4d;color:white;
   font-size:.88rem;letter-spacing:.01em}
 #wm-variables tbody th {font-weight:400;background:var(--paper)}
@@ -569,9 +570,12 @@ def detail_block(var, key, pins, sources):
 
 def chip_line(var):
     """The compact status line: Lean citation marks, then one chip per context."""
-    parts = [f'<span data-context="lean">{lean_marks(var["lean"])}</span>']
+    # Each chip carries its context's short label, so the line reads on its own.
+    parts = [f'<span data-context="lean" title="{CONTEXTS["lean"]}">'
+             f'<b class="ctx-label">Lean</b>{lean_marks(var["lean"])}</span>']
     for key in ("a0", "a1", "L1", "L2", "L3"):
-        parts.append(f'<span data-context="{key}">{chip(var_status(var, key))}</span>')
+        parts.append(f'<span data-context="{key}" title="{CONTEXTS[key]}">'
+                     f'<b class="ctx-label">{key.upper()}</b>{chip(var_status(var, key))}</span>')
     return '<p class="chips">' + " ".join(parts) + "</p>"
 
 
