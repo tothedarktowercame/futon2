@@ -54,6 +54,7 @@
 
 (def ^:private allowed-writers #{'futon2.aif.wm.click-entry})
 (def ^:private writer 'futon2.aif.wm.saved-store/write!)
+(def ^:private review-writer 'futon2.aif.wm.click-review/write!)
 
 (defn- root [lib]
   (cond
@@ -112,10 +113,12 @@
                                 :when (sequential? (:refer opts))
                                 v (:refer opts) :when (symbol? v)]
                             [(get (:rename opts) v v) (symbol (str lib) (name v))]))
-        writer-opts (get (into {} specs) 'futon2.aif.wm.saved-store)
-        refer-writer? (or (= :all (:refer writer-opts))
-                          (some #(= :use (first %)) clauses))
-        writer-name (get (:rename writer-opts) 'write! 'write!)
+        writer-refs (into {} (for [[lib opts] specs
+                                   :when (or (= :all (:refer opts))
+                                             (some #(= :use (first %)) clauses))
+                                   target [writer review-writer]
+                                   :when (= (str lib) (namespace target))]
+                               [(get (:rename opts) 'write! 'write!) target]))
         writers (atom #{})
         deps (atom #{})
         edges (atom #{})
@@ -130,6 +133,7 @@
                 :else (fail! :outside-namespace lib)))
             (var! [sym]
               (when (= writer sym) (swap! writers conj from))
+              (when (= review-writer sym) (fail! :operator-only sym))
               (let [lib (symbol (namespace sym))
                     edge [from lib (symbol (name sym))]]
                 (if (allowed edge)
@@ -139,8 +143,7 @@
               (if-let [prefix (namespace sym)]
                 (let [lib (symbol prefix)]
                   (symbol (str (get aliases lib lib)) (name sym)))
-                (or (get referred sym)
-                    (when (and writer-opts refer-writer? (= writer-name sym)) writer))))
+                (or (get referred sym) (get writer-refs sym))))
             (lookup! [op args]
               (let [target (literal (first args))]
                 (cond
@@ -240,6 +243,30 @@
 (deftest no-unlisted-file-names-the-store
   (is (< 100 (count (source-files))))
   (is (= #{"click_entry.clj"} (store-mentions (source-files)))))
+
+(deftest no-review-writers
+  ;; Check even files outside the entry closure. The review namespace defines
+  ;; the function, and the briefing may refer to its reader.
+  (doseq [file (source-files)
+          :let [text (slurp file)]
+          :when (str/includes? text "click-review")]
+    (let [lib (second (first (forms 'futon2.aif.wm.click-review text)))]
+      (is (not-any? #(= :operator-only (second %)) (:errors (scan lib text))) (str file)))))
+
+(deftest detects-review-writer
+  (let [lib 'futon2.aif.wm.planted]
+    (doseq [source ["(ns futon2.aif.wm.planted) (futon2.aif.wm.click-review/write! root id answer)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.click-review :as r]))
+                     (r/write! root id answer)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.click-review :refer [write!]
+                                                         :rename {write! save!}]))
+                     (save! root id answer)"
+                    "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.click-review :refer :all]))
+                     (write! root id answer)"
+                    "(ns futon2.aif.wm.planted (:use [futon2.aif.wm.click-review :only [write!]]))
+                     (write! root id answer)"
+                    "(ns futon2.aif.wm.planted) (requiring-resolve 'futon2.aif.wm.click-review/write!)"]]
+      (is (some #{[lib :operator-only review-writer]} (:errors (audit [lib source]))) source))))
 
 ;; A12 moves these authored clauses. Both mention the jobs route in prose.
 (def ^:private a12-agency-mentions

@@ -217,6 +217,15 @@
          (nil? current-hash) ". The current text hash is missing"
          (not= hash current-hash) ". This answer was about an earlier text")))
 
+(defn two-writers-text [{:keys [pattern writers]}]
+  (str "The saved missions name both " (first writers) " and " (second writers)
+       " as the writer of pattern " (first pattern) " at the same revision. "
+       "The click refused the library view before asking any seat."))
+
+(defn writer-judged-text [{:keys [writer pattern]}]
+  (str writer " wrote pattern " (first pattern) ". The writer cannot judge its fit. "
+       "No fit judgment was requested. Another seat may be asked."))
+
 (defn entry-text [before after [tag value verdict answer posterior assumptions words :as entry]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
@@ -243,6 +252,15 @@
                  "The drafts are missing.")
     :rejected (let [pattern (when (vector? answer) (get-in answer [1 :pattern 0]))]
                 (cond
+                  (= :copy verdict)
+                  (str "The click refused the answer because the four parts of "
+                       (str/join ", " (map (comp first :pattern) (second answer)))
+                       " equalled those of a pattern already in the library. It was not put in.")
+                  (= :writer-judged verdict)
+                  (str "The judge of the fit, " (get-in answer [1 :judge]) ", wrote pattern " pattern
+                       ", so its judgment does not count. "
+                       "Another seat may be asked."
+                       (judge-reason (get-in answer [1 :judgment :words])))
                   (#{:ask-split :split-by} (first value))
                   (split-refusal (get-in before [:mission :entry :id]) value verdict answer)
                   (and (= :attempt-fill (first value)) (= :nothing answer))
@@ -334,15 +352,17 @@
   [taken {:keys [pattern-file record answer]}]
   (when (and pattern-file (= :written (first taken)))
     (str (get-in record [:writer :agent-id]) " wrote pattern "
-         (get-in answer [1 0 :pattern 0]) " in " pattern-file
+         (get-in answer [1 0 :pattern :pattern 0]) " in " pattern-file
          ". Nobody has judged it yet.")))
 
 (defn- move-text [n {:keys [record artifact history saved? pattern]}]
   (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
-         (str/join "\n" (concat (if pattern [pattern]
-                                    (map (partial entry-text (:before record) (:after record)) entries))
+         (str/join "\n" (concat (for [entry entries]
+                                    (if (and pattern (= :written (first entry)))
+                                      pattern
+                                      (entry-text (:before record) (:after record) entry)))
                                  (split-results record)
                                  (newly-settled-text (:before record) (:after record))))
          (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
@@ -472,6 +492,10 @@
                          "), so no result was recorded. The work is kept: commit " commit
                          ". " (location-text ending) outside))
       :no-verdict (str (cond
+                         (= :two-writers refusal)
+                         (two-writers-text ending)
+                         (:writer-judged ending)
+                         (writer-judged-text (:writer-judged ending))
                          (= :repeated-receipt refusal)
                          "The click refused the worker's report because that job had already been recorded."
                          (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))

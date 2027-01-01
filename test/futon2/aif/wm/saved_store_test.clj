@@ -952,3 +952,34 @@
             (is (= (refused :no-answer damaged 1) (store/write! dir (store/read-store dir) (work damaged))))
             (is (= state (get-in (store/read-store dir) [:saved "a"])))
             (is (= failure (store/decode "a.edn" (envelope damaged))))))))))
+
+(deftest written-entries-need-the-writer-at-each-key
+  (with-directory
+    (fn [dir]
+      (let [path (.resolve dir "a.edn")
+            key ["p" "h"]
+            entry [:written {:row "initial" :text-hash "hash" :patterns [[key "writer"]]}]
+            good (update example/typed :trail conj entry)
+            bad-entries [(assoc-in entry [1 :patterns] [key])
+                         (assoc-in entry [1 :patterns] [])
+                         (assoc-in entry [1 :patterns] [12])
+                         (assoc-in entry [1 :patterns] [[key nil]])
+                         (assoc-in entry [1 :patterns] [[(list "p" "h") "writer"]])
+                         (assoc-in entry [1 :patterns] [[["p" 1] "writer"]])
+                         (assoc-in entry [1 :patterns] [(list key "writer")])
+                         (assoc-in entry [1 :row] nil)
+                         (assoc-in entry [1 :extra] true)
+                         (conj entry :extra)]]
+        (is (= :written (:status (store/write! dir {} (work good)))))
+        (is (= good (get-in (store/read-store dir) [:saved "a"])))
+        (doseq [bad-entry bad-entries]
+          (let [bad (update example/typed :trail conj bad-entry)
+                before (bytes-of path)
+                failure {:file "a.edn" :entry 2 :refusal :pattern-writer}]
+            (is (= (refused :pattern-writer bad 2) (store/write! dir (store/read-store dir) (work bad))))
+            (is (= before (bytes-of path)))
+            (write-text dir "a.edn" (envelope bad))
+            (let [damaged (bytes-of path)]
+              (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))
+              (is (= damaged (bytes-of path))))
+            (Files/write path (byte-array before) (make-array java.nio.file.OpenOption 0))))))))

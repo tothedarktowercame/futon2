@@ -167,7 +167,8 @@
                      fill (work-handler typing hash fill)
                      :else typing)
            reads (atom [])
-           library (atom [])]
+           library (atom [])
+           views (atom [])]
        (#'server/with-agency
         (if-let [jobs (:list-jobs judge-response)] (with-list-jobs handler jobs) handler)
         (fn [base calls]
@@ -176,7 +177,12 @@
                          :base base :deadline-ms 2000 :pause-ms 5 :library-root "test-library"
                          :length 1}
                 data {:inputs raw :titles {"x" "Working press"}}]
-            (with-redefs [whole/read-input! (fn [paths saved]
+            (with-redefs [whole/decide (let [decide whole/decide]
+                                         (fn [input]
+                                           (let [result (decide input)]
+                                             (swap! views conj (:view result))
+                                             result)))
+                          whole/read-input! (fn [paths saved]
                                               (swap! reads conj [paths saved])
                                               (whole/click-input data saved))
                           catalogue/read-library (let [read-library catalogue/read-library]
@@ -185,7 +191,7 @@
                                                      (if (:writer-reply judge-response)
                                                        (read-library (or path catalogue/default-library-root))
                                                        (when (= "test-library" path) @#'replies/catalogue))))]
-              (test-fn {:options options :calls calls :reads reads :library library
+              (test-fn {:options options :calls calls :reads reads :library library :views views
                         :input (whole/click-input data {}) :source source}))))))))))
 
 (defn- with-run [value test-fn]
@@ -221,7 +227,7 @@
    (fn [repo]
      (with-click {:votes [:fits :does-not]
                   :fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}}
-       (fn [{:keys [options calls reads library input]}]
+       (fn [{:keys [options calls reads library input views]}]
          (let [other (assoc-in fixture/fresh [:mission :entry :id] "e")
                _ (seed! options "e" other)
                file (io/file (saved-dir options) "e.edn")
@@ -235,7 +241,7 @@
                after (saved options)
                replay (reduce (fn [memory move]
                                 (let [result (whole/click (merge input memory
-                                                                 {:view (constantly (:view (read-edn ending "decision.edn")))})
+                                                                 {:view (constantly (first @views))})
                                                           (constantly (:verdict move)) 1)]
                                   {:saved (:store result) :patterns {"a" (get-in result [:record :trace :patterns])}}))
                               {:saved {"e" other} :patterns {"e" []}} moves)
@@ -917,10 +923,10 @@
 
 (deftest inadequate-statement-leaves-the-next-choice-to-the-click
   (with-click {:adequacy :inadequate}
-    (fn [{:keys [options]}]
+    (fn [{:keys [options views]}]
       (let [ending (entry/click! (assoc options :length 2))
             move (move-file ending 2 "record.edn")
-            view (:view (move-file ending 2 "decision.edn"))
+            view (first @views)
             decision (whole/plan (:after move) view (:patterns move))]
         (is (= :inadequate (get-in move [:verdict 4])))
         (is (= #{} (get-in move [:verdict 5])))
@@ -978,12 +984,12 @@
           words "The evidence stops here.\nThe last step is not established."
           reply (assoc joint :said :fits :words words)]
       (with-click {:joint joint :words words :none-on-repeat true}
-        (fn [{:keys [options calls]}]
+        (fn [{:keys [options calls views]}]
           (let [ending (entry/click! options)
                 move (move-file ending 1 "record.edn")
                 state (:after move)
                 note (get-in state [:trail 0 1])
-                view (:view (read-edn ending "decision.edn"))
+                view (first @views)
                 row (get-in state [:mission :rows 0])
                 actions (lifecycle/actions view state)]
             (is (= :length-reached (:kind ending)))
@@ -1063,7 +1069,7 @@
           (let [ending (entry/click! (assoc options :length 2))
                 next-view (:view (move-file ending 2 "decision.edn"))]
             (is (= 1 (:marker next-view)))
-            (is (= next-view (nth @called 2)))
+            (is (= next-view (:view (#'entry/disk-decision {:view (nth @called 2)}))))
             (is (:valid? (read-edn ending "run-check.edn")))))))))
 
 (deftest every-refusal-and-unsure-fit-is-readable
@@ -1099,7 +1105,7 @@
                   move (when (= :length-reached (:kind ending)) (move-file ending 1 "record.edn"))]
               (is (= :length-reached (:kind ending)))
               (is (= [(str root)] @reads))
-              (is (= [key] (get-in (read-edn ending "decision.edn") [:view :library])))
+              (is (= [[key nil]] (get-in (read-edn ending "decision.edn") [:view :library :listings])))
               (is (= [:fitted key :fits] [(ffirst (get-in move [:after :trail]))
                                          (get-in move [:after :trail 0 1 :pattern])
                                          (get-in move [:after :trail 0 2])]))
@@ -1387,10 +1393,10 @@
   ;; The reader would refuse an out-of-range number. Give the click the
   ;; outside fact directly, as in LifecycleClick.invalidOmission.
   (with-two-facts {}
-    (fn [{:keys [options]}]
+    (fn [{:keys [options views]}]
       (let [result (entry/click! (assoc options :length 2))
             {:keys [before action verdict] :as record} (move-file result 2 "record.edn")
-            view (:view (move-file result 2 "decision.edn"))
+            view (first @views)
             answer (assoc verdict 5 #{:outside})
             after (lifecycle/apply view before action answer)
             page (ending/page {:mission "a" :kind :length-reached :length 1 :action action} before
@@ -1465,12 +1471,12 @@
             (is (= [:none-fits :written :fitted :typing] (mapv first trail)))
             (says? ending (str "A pattern was written for the hole \"initial\" in this click. The hole has an accepted "
                                "statement, but its work is still pending: no attempt was made."))
-            (is (= [key] (get-in trail [1 1 :patterns])))
+            (is (= [[key "writer"]] (get-in trail [1 1 :patterns])))
             (is (= key (get-in trail [2 1 :pattern])))
             (is (= "reader" (get-in trail [2 1 :judge])))
             (is (= [:fit-row "initial"] (:action (move-file ending 3 "decision.edn"))))
             (is (= [:type-hole "initial" key] (:action (move-file ending 4 "decision.edn"))))
-            (is (= [key] (take 1 (:library view))))
+            (is (= [[key "writer"]] (take 1 (get-in view [:library :listings]))))
             (is (= ["press/old" "press/new"] (mapv :id (get-in question [:catalogue :patterns]))))
             (is (= #{} (:answered-hashes question)))
             (is (= 2 (count @library)))
@@ -1880,7 +1886,7 @@
             two (entry/click! (assoc options :length 1))
             move (move-file two 1 "record.edn")]
         (is (= [:length-reached 3] ((juxt :kind :moves) one)))
-        (is (= [(get-in (move-file one 2 "record.edn") [:verdict 1 0])
+        (is (= [(get-in (move-file one 2 "record.edn") [:verdict 1 0 :pattern])
                 (get-in (move-file one 3 "record.edn") [:verdict 1 0 0])] patterns))
         (is (= [:type-hole "initial" (:pattern (first patterns))] (:action move)))
         (is (= :typed (get-in move [:after :mission :rows 0 :hole :typing :kind])))
@@ -1975,7 +1981,8 @@
           (let [result (entry/click! options)
                 move (move-file result 1 "record.edn")
                 choice (read-edn result "decision.edn")]
-            (is (= [[] (:before move) (:view choice) (:action move) (:verdict move)] (first @seen)))
+            (is (= [[] (:before move) (:view choice) (:action move) (:verdict move)]
+                   (update (first @seen) 2 #(->> {:view %} (#'entry/disk-decision) :view))))
             (is (= (:patterns move) (get-in (store/read-store (saved-dir options)) [:patterns "a"])))
             (is (:valid? (read-edn result "run-check.edn")))))))))
 
@@ -2519,10 +2526,10 @@
   ;; These answers cannot come from an offered move. Use a real stand-in
   ;; reply, then apply it outside the menu, as in LifecycleClick.invalidOmission.
   (with-click {:adequacy :inadequate}
-    (fn [{:keys [options]}]
+    (fn [{:keys [options views]}]
       (let [result (entry/click! (assoc options :length 2))
             {:keys [before after verdict action]} (move-file result 2 "record.edn")
-            view (:view (move-file result 2 "decision.edn"))
+            view (first @views)
             dir (saved-dir options)
             supply (get-in (store/read-store dir) [:patterns "a"])]
         (doseq [[reason start answer] [[:invalid-omission before (assoc verdict 5 #{:outside})]
@@ -3317,3 +3324,147 @@
             (let [restored (get-in (store/read-store dir) [:saved "a"])]
               (is (= saved restored))
               (is (= [proposal] (split/pending (:view trace) restored "initial")))))))))))
+
+(defn- written-by [key writer]
+  [:written {:row "initial" :text-hash "prior" :patterns [[key writer]]}])
+
+(defn- save-writer! [options id key writer]
+  (seed! options id (-> fixture/fresh
+                        (assoc-in [:mission :entry :id] id)
+                        (update :trail conj (written-by key writer)))))
+
+(deftest a-copy-is-refused-and-named-on-the-next-question
+  (let [n (atom 0)
+        copy (fn [hash]
+               (if (= 1 (swap! n inc))
+                 (reply "writer" (merge (select-keys example/pattern [:square :cite])
+                                        {:text-sha256 hash :pattern-id "press/copy" :title "A copy"
+                                         :if "work" :however "delay" :because "clashes" :then "plan"}))
+                 (writer-reply hash)))]
+    (with-writing copy
+      (fn [{:keys [options target calls]}]
+        (let [result (entry/click! options)
+              trail (get-in (saved options) ["a" :trail])
+              first-answer (:answer (move-file result 2 "seats.edn"))
+              question (get-in (nth (vec (posts calls)) 2) [2 :prompt])
+              page (ending-page result)
+              brief (briefing/page (briefing/read-clicks [(:directory result)]))
+              layer (slurp (io/file (:directory result) "moves/3/layer-2.txt"))
+              copy-file (io/file (:library-root options) "press/copy.flexiarg")]
+          (is (= [:length-reached 4] ((juxt :kind :moves) result)))
+          (is (= [:none-fits :rejected :written :fitted] (mapv first trail)))
+          (is (= [:rejected [:write-pattern "initial"] :copy (lifecycle/describe first-answer)]
+                 (get trail 1)))
+          (is (not (.exists copy-file)))
+          (is (.isFile target))
+          (is (= ["press/new" "press/old"] (mapv :id (:patterns (catalogue/read-library (:library-root options))))))
+          (is (= [[:fit-row "initial"] [:write-pattern "initial"] [:write-pattern "initial"] [:fit-row "initial"]]
+                 (mapv #(:action (move-file result % "record.edn")) [1 2 3 4])))
+          (is (= "press/new" (get-in trail [3 1 :pattern 0])))
+          (is (str/includes? question "press/copy. Their four parts equalled those of a pattern already in the library."))
+          (is (not (str/includes? (get-in (second (posts calls)) [2 :prompt]) "press/copy")))
+          (doseq [text [page brief layer]]
+            (is (str/includes? text "the four parts of press/copy equalled those of a pattern already in the library"))
+            (is (not (str/includes? text "wrote pattern press/copy"))))
+          (is (:valid? (read-edn result "run-check.edn")))
+          (when-let [dir (System/getProperty "copy.pages")]
+            (spit (io/file dir "copy.txt") page)
+            (spit (io/file dir "question.txt") question)))))))
+
+(deftest the-view-uses-the-entire-key-and-every-saved-mission
+  (with-click {}
+    (fn [{:keys [options views]}]
+      (save-writer! options "e" ["press" "older"] "reader")
+      (save-writer! options "b" ["other" "other-v1"] "other-writer")
+      (let [result (entry/click! options)
+            library (:library (first @views))]
+        (is (= :length-reached (:kind result)))
+        (is (= [{:key ["press" "press-v1"] :writer nil
+                 :parts {:if "A press is needed." :however "Jobs clash."
+                         :because "Only one job can run at a time." :then "Arrange separate slots."}}
+                {:key ["other" "other-v1"] :writer "other-writer" :parts {:if "Not in the prompt."}}]
+               library))
+        (is (= [[["press" "press-v1"] nil] [["other" "other-v1"] "other-writer"]]
+               (get-in (read-edn result "decision.edn") [:view :library :listings])))))))
+
+(deftest a-patterns-writer-cannot-judge-its-fit
+  (doseq [id ["a" "e"]]
+    (with-click {}
+      (fn [{:keys [options calls]}]
+        (let [key ["press" "press-v1"]
+              _ (save-writer! options id key "reader")
+              before (saved options)
+              result (entry/click! options)
+              conflict {:writer "reader" :pattern key}]
+          (is (= [:no-verdict :same-seat conflict] ((juxt :kind :refusal :writer-judged) result)))
+          (is (= ["writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+          (is (= before (saved options)))
+          (is (= conflict (:writer-judged (move-file result 1 "seats.edn"))))
+          (doseq [text [(ending-page result) (briefing/page (briefing/read-clicks [(:directory result)]))
+                        (slurp (io/file (:directory result) "moves/1/layer-2.txt"))]]
+            (is (str/includes? text "reader wrote pattern press. The writer cannot judge its fit."))))))))
+
+(deftest the-writer-cannot-judge-a-first-splits-fit
+  (with-planned-split
+    (fn [hash] [(reply "author" (assoc @#'review/first-answer :text-sha256 hash))])
+    (fn [options calls]
+      (save-writer! options "e" ["split" "split-v1"] "judge")
+      (let [result (entry/click! options)]
+        (is (= [:no-verdict :same-seat {:writer "judge" :pattern ["split" "split-v1"]}]
+               ((juxt :kind :refusal :writer-judged) result)))
+        (is (= ["author"] (list-posts calls)))
+        (says? result "judge wrote pattern split. The writer cannot judge its fit.")))))
+
+(deftest conflicting-writers-stop-before-any-seat
+  (doseq [second-writer ["alice" "bob"]]
+    (with-click {}
+      (fn [{:keys [options calls]}]
+        (let [key ["press" "press-v1"]
+              _ (save-writer! options "e" key second-writer)
+              _ (save-writer! options "b" key "alice")
+              before (saved options)
+              result (entry/click! (cond-> options (= second-writer "bob") (assoc :lister "lister")))
+              brief (briefing/page (briefing/read-clicks [(:directory result)]))
+              counted "1 click refused because saved missions name two writers for one pattern."]
+          (is (= (= second-writer "bob") (str/includes? brief counted)))
+          (if (= second-writer "alice")
+            (do (is (= :length-reached (:kind result)))
+                (is (= [key "alice"] (get-in (read-edn result "decision.edn") [:view :library :listings 0]))))
+            (do (is (= [:no-verdict :two-writers key ["alice" "bob"]]
+                       ((juxt :kind :refusal :pattern :writers) result)))
+                (is (empty? (posts calls)))
+                (is (= before (saved options)))
+                (says? result "alice" "bob" "pattern press" "before asking any seat"))))))))
+
+(deftest a-saved-fit-by-the-writer-is-no-longer-in-hand
+  (with-click {}
+    (fn [{:keys [options views calls]}]
+      (let [first-click (entry/click! options)
+            fit (move-file first-click 1 "record.edn")
+            [pattern statement] (get-in fit [:verdict 1 0])
+            _ (save-writer! options "e" (:pattern pattern) "reader")
+            again (entry/click! options)
+            view (second @views)]
+        (is (lifecycle/held-fit? (first @views) (:after fit) "initial" pattern statement))
+        (is (not (lifecycle/held-fit? view (:after fit) "initial" pattern statement)))
+        (is (= [] (lifecycle/fits-in-hand view (:after fit) (get-in fit [:after :mission :rows 0]))))
+        (is (= [:fit-row "initial"] (:action (read-edn again "decision.edn"))))
+        (is (= ["writer" "reader" "writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))))))
+
+(deftest only-the-digest-of-ordered-parts-reaches-the-decision
+  (with-click {}
+    (fn [{:keys [options views]}]
+      (let [result (entry/click! options)
+            view (first @views)
+            parts [["A press is needed." "Jobs clash." "Only one job can run at a time." "Arrange separate slots."]
+                   ["Not in the prompt." nil nil nil]]
+            expected {:listings [[["press" "press-v1"] nil] [["other" "other-v1"] nil]]
+                      :parts-sha256 (host/sha256 (.getBytes (pr-str parts) "UTF-8"))}
+            next (move-file result 1 "next.edn")]
+        (is (= expected (get-in (read-edn result "decision.edn") [:view :library])
+               (get-in (move-file result 1 "decision.edn") [:view :library])))
+        (is (= (dissoc view :library) (dissoc (:view (read-edn result "decision.edn")) :library)))
+        (is (not (contains? next :view)))
+        (is (not (contains? (:decision next) :view)))
+        (is (not (str/includes? (pr-str next) "A press is needed.")))
+        (is (:valid? (read-edn result "run-check.edn")))))))

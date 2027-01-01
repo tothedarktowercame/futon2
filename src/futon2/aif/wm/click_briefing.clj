@@ -6,6 +6,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending]
+            [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
@@ -39,7 +40,7 @@
         ending (read-file dir "ending.edn" errors)
         ;; WholeClick's work decision now always carries the pattern supply.
         ;; Older decisions have different trail and answer shapes.
-        old? (and (= :work (:kind decision)) (not (contains? decision :patterns)))
+        old? (review/old-work? decision)
         numbers (when-not old?
                   (->> (.listFiles (io/file dir "moves"))
                        (map #(.getName %))
@@ -48,6 +49,8 @@
                        sort))
         moves (mapv #(read-move dir % errors) numbers)]
     {:directory (str dir) :decision decision :ending ending :moves moves
+     :review (when (and (not old?) (= :work (:kind decision)) (get-in decision [:row :id]))
+               (review/read-review dir decision))
      :old? old? :errors @errors}))
 
 (defn read-clicks
@@ -95,6 +98,9 @@
                    :let [item (artifact move)] :when item]
                item))}))
 
+(defn- two-writers? [click]
+  (= :two-writers (get-in click [:ending :refusal])))
+
 (defn- totals [clicks]
   (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
         died (count (filter died? clicks))
@@ -105,7 +111,8 @@
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
                              (:drafted? %) (:declined? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))
-        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))]
+        lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
+        conflicts (count (filter two-writers? clicks))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
@@ -118,7 +125,9 @@
          judgments " of those still saved judgments."
          (when (pos? died) (str " " (ending/counted died "click") " did not end."))
          (when (pos? lists) (str " " (ending/counted lists "settled list")
-                                 " not saved because the click saved nothing.")))))
+                                 " not saved because the click saved nothing."))
+         (when (pos? conflicts) (str " " (ending/counted conflicts "click")
+                                     " refused because saved missions name two writers for one pattern.")))))
 
 (defn- status [merge-status {:keys [repo commit merged]}]
   (get merge-status [repo commit]
@@ -353,7 +362,8 @@
             [(ending/tie-text "plan" (:plan-ties record))
              (ending/tie-text "hole" (:hole-ties record))
              (when work (work-text merge-status work))
-             (when-let [cause (when-not (#{:missing-cost} (:refusal seats)) (:refusal seats))]
+             (when-let [cause (when-not (or (:writer-judged seats) (= :missing-cost (:refusal seats)))
+                                   (:refusal seats))]
                (str "Question refused: " (case cause
                                            :no-block "the seat sent no answer block"
                                            :text-hash "the text did not match"
@@ -379,16 +389,30 @@
                  :name-benefit "The mission needs a named benefit."
                  :write-pattern "A pattern cannot yet be written to the live library."
                  "The next step is not built yet.")
-    :no-verdict (case refusal
+    :no-verdict (if-let [conflict (:writer-judged ending)]
+                  (ending/writer-judged-text conflict)
+                  (case refusal
+                  :two-writers (ending/two-writers-text ending)
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role
                     "No usable answer came back about the mission's list of conditions."
-                    "No usable answer came back."))
+                    "No usable answer came back.")))
     :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
     "The click stopped without a result."))
 
-(defn- click-text [{:keys [directory decision ending moves errors old? mission timing]} merge-status]
+(defn- verdict-text [{:keys [decision mission old? review]}]
+  (when (and mission (not old?) (= :work (:kind decision)))
+    (cond
+      (:refusal review) "Your verdict could not be read."
+      (nil? review) "You have not given a verdict. None is needed."
+      :else (str "Your verdict: " (name (:verdict review)) "."
+                 (when (not= "" (:words review)) (str "\n" (:words review)))))))
+
+(defn- verdict-shown? [{:keys [decision mission old? review]}]
+  (and mission (not old?) (= :work (:kind decision)) (:verdict review)))
+
+(defn- click-text [{:keys [directory decision ending moves errors old? mission timing] :as click} merge-status]
   (let [start (or (:start timing) (.getName (io/file directory)))]
     (str/join "\n"
               (remove nil?
@@ -401,6 +425,7 @@
                               (when-not old?
                                 (concat [(when-not decision "No decision is recorded.")
                                          (when mission (benefit decision moves))
+                                         (verdict-text click)
                                          (choice-text decision)]
                                         (mapcat #(move-lines % merge-status) moves)
                                         [(if (some #{"ending.edn"} errors)
@@ -450,7 +475,8 @@
                                 (when (not= (count current) (count clicks))
                                   "\nOlder forms are excluded from these counts."))
                            (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted.")))
-                         (when (seq current) (decisions current merge-status))]
+                         (when (seq current) (decisions current merge-status))
+                         (when (some verdict-shown? current) "No choice reads your verdict yet.")]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run
