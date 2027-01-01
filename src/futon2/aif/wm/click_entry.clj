@@ -22,6 +22,7 @@
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.split-requests :as splits]
+            [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io IOException]
            [java.nio ByteBuffer]
@@ -678,7 +679,7 @@
       (do
         (vreset! phase :read-field)
         (let [limits (settings options)
-              initial (-> (whole/read-input! paths (:saved previous))
+              initial (-> (readings/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
                                (assoc :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                       :published published))
