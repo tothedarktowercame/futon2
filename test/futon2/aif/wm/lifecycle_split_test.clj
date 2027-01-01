@@ -1096,25 +1096,119 @@
     (is (split/accepts? initial different))
     (is (= :filled (get-in (split/split initial different) [:saved :mission :rows 0 :hole :typing :kind])))))
 
-(deftest all-built-still-away
-  ;; V-LEAN-105 §4. Installation alone does not run restoreCompleted.
-  ;; The parent is absent despite completion and delivery.
-  (let [p (assoc plan :parts [(built-part a) (built-part b)])
-        result (split/split initial p)
-        saved (:saved result)]
-    (is (split/accepts? initial p))
-    (is (= [1/2 1/2] (get-in result [:saved :splits 0 :posteriors])))
-    (is (= [9/10 9/10] (mapv :belief (get-in saved [:mission :rows]))))
-    (is (= 1/4 (split/after p)))
-    (is (= 81/100 (click/belief saved p)))
-    (is (= 81/100 (get-in (split/read-all result) [:mission :rows 0 :belief])))
-    (is (click/absent? saved p))
-    (is (click/complete? saved p))
+(def both-built (assoc plan :parts [(built-part a) (built-part b)]))
+
+(deftest built-back
+  ;; Example.bothBuilt, builtAccepted and builtBack. The feasibility
+  ;; posteriors stay in the entry. The parent uses the built beliefs.
+  (let [result (split/split initial both-built)
+        saved (:saved result)
+        parent (-> whole (assoc :belief 81/100) (assoc-in [:hole :typing :kind] :filled))
+        parts (mapv #(split/child both-built %) (:parts both-built))
+        rows (get-in saved [:mission :rows])]
+    (is (split/accepts? initial both-built))
+    (is (= [1/2 1/2] (get-in saved [:splits 0 :posteriors])))
+    (is (= (into [parent] parts) rows))
+    (is (= [81/100 9/10 9/10] (mapv :belief rows)))
+    (is (every? fit/filled? rows))
+    (is (= 1/4 (split/after both-built)))
+    (is (= 81/100 (click/belief saved both-built)))
+    (is (= saved (split/read-all result)))
+    (is (click/complete? saved both-built))
     (is (= saved (:saved (click/resume fixture/revised-input nil saved))))
     (is (click/delivered saved))
     (is (= :done (:selected (click/choose view saved))))
     (is (= (:trail (:saved initial)) (:trail saved)))
-    (is (= saved (:saved (click/click view saved :nothing))))))
+    (is (= saved (:saved (click/click view saved :nothing))))
+    (is (split/check initial both-built result))
+    (is (false? (split/check initial both-built (assoc-in result [:saved :mission :rows] parts))))))
+
+(deftest split-entries
+  ;; splitEntries, splitOpen, planOpen, partialOpen and reservedOpen.
+  (let [before (:saved initial)
+        partial (assoc-in plan [:parts 0] (built-part a))
+        reserved (assoc-in plan [:parts 1 :resolver] {:kind :operator})
+        refused (assoc both-built :review nil)]
+    (doseq [[p accepted posteriors] [[plan true [1/2 1/2]]
+                                    [partial true [1/2 1/2]]
+                                    [reserved true [1/2 1/2]]
+                                    [both-built true [1/2 1/2]]
+                                    [refused false [1/10 1/10]]]]
+      (let [saved (:saved (split/split initial p))]
+        (is (= [{:original before :proposal p :accepted accepted :posteriors posteriors}]
+               (:splits saved)))
+        (is (= (:trail before) (:trail saved)))
+        (when-not accepted
+          (is (= (dissoc saved :splits) (dissoc before :splits))))))
+    (doseq [p [plan partial reserved]]
+      (let [saved (:saved (split/split initial p))]
+        (is (click/absent? saved p))
+        (is (not (click/complete? saved p)))
+        (is (= (mapv #(split/child p %) (:parts p)) (get-in saved [:mission :rows])))
+        (is (= {"initial" #{true false} "A" #{true} "B" #{false}}
+               (get-in saved [:mission :want-of])))))))
+
+(deftest refused-split-does-not-restore
+  ;; An earlier installation is complete on the supplied facts, with
+  ;; the parent still absent. A refusal must not run even this entry.
+  (let [open (split/split initial plan)
+        ready (assoc-in open [:saved :mission :stated] #{true false})
+        refused (assoc both-built :review nil)
+        result (split/split ready refused)]
+    (is (click/complete? (:saved ready) plan))
+    (is (click/absent? (:saved ready) plan))
+    (is (= (dissoc (:saved ready) :splits) (dissoc (:saved result) :splits)))
+    (is (= [true false] (mapv :accepted (get-in result [:saved :splits]))))
+    (is (= (:saved ready) (get-in result [:saved :splits 1 :original])))))
+
+(deftest nested-built-back
+  ;; Derived from restoreCompleted, not a separate Lean example.
+  ;; B is built at 9/10. Restoring A first gives (243/244)(162/163),
+  ;; then restoring initial multiplies that product by B's belief.
+  (let [outer (assoc-in outer-plan [:parts 1] (built-part nested-b))
+        one (split/split nested-start outer)
+        inner (update inner-plan :parts #(mapv built-part %))
+        two (split/split one inner)
+        saved (:saved two)
+        rows (get-in saved [:mission :rows])]
+    (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in one [:saved :mission :rows]))))
+    (is (= [true true] (mapv :accepted (:splits saved))))
+    (is (= (:saved one) (get-in saved [:splits 1 :original])))
+    (is (= [27/28 18/19] (get-in saved [:splits 1 :posteriors])))
+    (is (= ["initial" "A" "X" "Y" "B"] (mapv #(get-in % [:hole :id]) rows)))
+    (is (= [177147/198860 19683/19886 243/244 162/163 9/10] (mapv :belief rows)))
+    (is (every? fit/filled? rows))
+    (is (= #{0 1 2} (click/finish saved)))
+    (is (click/delivered saved))
+    (is (split/check one inner two))))
+
+(deftest built-parts-and-outside-needs
+  ;; V-LEAN-109 §1. A built part can still lack credit. In the
+  ;; converse direction, restoration rejoins an outside dependency.
+  (let [outside (assoc-in whole [:hole :id] "Z")
+        start (-> initial
+                  (update-in [:saved :mission :rows] conj outside)
+                  (assoc-in [:saved :mission :want-of "Z"] #{:z}))
+        parent (assoc whole :needs ["Z"])
+        waiting (assoc both-built :parent parent)
+        blocked (-> start (assoc-in [:saved :mission :rows 0] parent)
+                    (split/split waiting) :saved)
+        parts (take 2 (get-in blocked [:mission :rows]))
+        dependent (assoc outside :needs ["initial" "initial"])
+        other (assoc-in start [:saved :mission :rows 1] dependent)
+        restored (:saved (split/split other both-built))]
+    (is (true? (get-in blocked [:splits 0 :accepted])))
+    (is (= [["Z"] ["Z"]] (mapv :needs parts)))
+    (is (every? fit/filled? parts))
+    (is (not-any? #(click/settled? blocked %) parts))
+    (is (= #{} (click/finish blocked)))
+    (is (click/absent? blocked waiting))
+    (is (not (click/complete? blocked waiting)))
+    (is (true? (get-in restored [:splits 0 :accepted])))
+    (is (= ["A" "B" "A" "B"] (:needs (split/route both-built dependent))))
+    (is (= (assoc dependent :needs ["initial"]) (get-in restored [:mission :rows 3])))
+    (is (= #{true false} (click/finish restored)))
+    (is (every? split/names-present? [blocked restored]))))
 
 (deftest stalled-sibling
   ;; V-LEAN-73 answer 7, Verify.stalled. The accepted split leaves a
@@ -1418,10 +1512,10 @@
     (is (= done (click/restored done p)))))
 
 (deftest passing-fill-only
-  ;; A completed split can be present without its parent until a passing
-  ;; fill. Use a separate open row to distinguish the trigger from delivery.
-  (let [p (assoc plan :parts [(built-part a) (built-part b)])
-        complete (:saved (split/split initial p))
+  ;; Independently supplied facts settle an open installation. Test the
+  ;; fill trigger on an unrelated row with the parent still absent.
+  (let [p plan
+        complete (assoc-in (:saved (split/split initial p)) [:mission :stated] #{true false})
         other (assoc-in (get-in fixture/typed [:mission :rows 0]) [:hole :id] "other")
         s (-> complete (update-in [:mission :rows] conj other)
               (assoc-in [:mission :want-of "other"] #{:other}))
@@ -1430,6 +1524,8 @@
         failed (assoc-in fixture/failing [2 :hole-id] "other")
         passed (assoc-in fixture/passing [2 :hole-id] "other")
         typed (assoc fixture/fitted :splits (:splits complete))]
+    (is (click/complete? s p))
+    (is (click/absent? s p))
     (doseq [after [(click/apply view s action failed)
                    (click/apply view s action report)
                    (click/apply view s action :nothing)
