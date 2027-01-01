@@ -200,7 +200,6 @@
                                   (or pause-ms @#'jobs/default-pause-ms))]
     (cond
       (:proposal result) (assoc result :answer [:proposals [(:proposal result)]])
-      (:no-split result) (assoc result :refusal :no-split :words (:no-split result))
       :else result)))
 
 (defn- ask-split-review!
@@ -292,7 +291,6 @@
         work (when-let [artifact (:artifact exchange)]
                (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
-      (= :no-split refusal) {:kind :no-verdict :outside-lean true :refusal refusal :words (:words answer)}
       (= :missing-cost refusal) {:kind :unknown-cost :outside-lean true :unknown (cost-failure record)}
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal} work)
       (:answer answer) {:verdict (:answer answer)}
@@ -400,9 +398,9 @@
 (defn- last-choice!
   "The choice the click ends on leads to no move, so it has no move directory.
    When it is a move, the page says first that the click did not make it."
-  [^Path dir phase decision]
+  [^Path dir phase decision view]
   (choice-pages! (Files/createDirectories (.resolve dir "last-choice") (make-array FileAttribute 0))
-                 phase decision
+                 phase (assoc decision :view view)
                  (when (= :act (:kind decision))
                    "The click ended here. It did not make the move chosen below.\n\n")))
 
@@ -488,7 +486,7 @@
                     (assoc :tie-note "Tied, taken in listed order."))
             unwritable? (and (vector? action) (= :write-pattern (first action)) (not (private-library? (:library-root options))))
             _ (when (or (lifecycle/delivered before) (>= n length) (not= :act (:kind decision)) unwritable?)
-                (last-choice! dir phase decision))
+                (last-choice! dir phase decision (:view choice)))
             finish (fn [result fields]
                      (check-run! dir phase input length first-choice
                                  (cond-> (assoc trace :ending result)
@@ -645,7 +643,7 @@
             {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
             (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
             (= :none (get-in decision [:row :kind]))
-            (do (last-choice! dir phase (:decision decision))
+            (do (last-choice! dir phase (:decision decision) (:view decision))
                 {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
                  :action (:action decision) :list-issue issue})
             :else

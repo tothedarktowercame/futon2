@@ -928,3 +928,27 @@
             (is (= failure (store/decode "a.edn" (envelope state))))
             (write-text dir "a.edn" (envelope state))
             (is (= {:refusal :saved-store :failures [failure] :ignored []} (store/read-store dir)))))))))
+
+(deftest malformed-declines-name-their-place
+  ;; LifecycleClick.EntryOn.noAnswer and Cause.noAnswer at 53effdc754.
+  (with-directory
+    (fn [dir]
+      (let [data {:request :write :row "" :text-hash "" :who "" :words ""}
+            entry [:no-answer data]
+            cause [:no-answer :split "" "" ""]
+            returned (fn [c] [:returned [["initial" [:operator c [:waiting "A"]]]] false])
+            state (assoc local/fresh :trail [entry (returned cause)])
+            failure {:file "a.edn" :entry 1 :refusal :no-answer}]
+        (is (= :written (:status (store/write! dir {} (work state)))))
+        (is (= state (get-in (store/read-store dir) [:saved "a"])))
+        (doseq [bad (concat [[:no-answer] (conj entry nil) (apply list entry)
+                             [:no-answer (assoc data :extra true)] [:no-answer (assoc data :request :fit)]]
+                            (for [k (keys data)] [:no-answer (dissoc data k)])
+                            (for [k (keys data)] [:no-answer (assoc data k 1)])
+                            (map returned [(pop cause) (conj cause "") (apply list cause)
+                                           (assoc cause 1 :fit) (assoc cause 2 nil)
+                                           (assoc cause 3 :seat) (assoc cause 4 1)]))]
+          (let [damaged (assoc-in state [:trail 1] bad)]
+            (is (= (refused :no-answer damaged 1) (store/write! dir (store/read-store dir) (work damaged))))
+            (is (= state (get-in (store/read-store dir) [:saved "a"])))
+            (is (= failure (store/decode "a.edn" (envelope damaged))))))))))

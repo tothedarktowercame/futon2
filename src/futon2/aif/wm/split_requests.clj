@@ -488,12 +488,16 @@
 (defn read-first-split
   "Read a draft on the list parent in LifecycleSplit.offeredDraft at dd80d94311.
    The fit has no judge, joint answers or verdict. It is not yet a Proposal
-   for the checker. A refusal retains the exchange and gives no draft."
+   for the checker. A decline is LifecycleClick.VerdictOn.noAnswer at
+   53effdc754. A refusal retains the exchange and gives no draft."
   [request reply]
   (let [{:keys [report draft exchange] :as result} (read-draft request reply #{:pattern-id :square :cite})
         {:keys [pattern-id square cite]} report]
-    (if-not draft
-      result
+    (cond
+      (:no-split result) {:answer [:no-answer {:who (:agent-id exchange) :words (:no-split result)}]
+                          :exchange exchange}
+      (nil? draft) result
+      :else
       (if-let [error (first-fit-error request report)]
         (assoc error :exchange exchange)
         (let [passages (into {} (map (fn [[fact citation]]

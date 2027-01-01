@@ -1490,17 +1490,43 @@
             (says? ending "writer wrote pattern press/new" (str target) "Nobody has judged it yet.")
             (is (not (str/includes? (ending-page ending) "press/other")))))))))
 
-(deftest no-pattern-is-an-empty-supply
-  (with-writing (fn [hash] (reply "writer" {:text-sha256 hash :not-written "No general rule."}))
-    (fn [{:keys [options target]}]
-      (let [ending (entry/click! (assoc options :length 2))]
-        (is (= [:length-reached 2 [:write-pattern "initial"]]
-               ((juxt :kind :moves :action) ending)))
-        (is (= [:rejected [:write-pattern "initial"] :no-usable-pattern [:supply []]]
-               (peek (get-in (saved options) ["a" :trail]))))
+(def ^:private decline-words "  The \"test\" is too narrow.\r\nÉpreuve.  ")
+
+(deftest a-declined-write-is-saved-and-the-planner-returns
+  (with-writing (fn [hash] (reply "writer" {:text-sha256 hash :not-written decline-words}))
+    (fn [{:keys [options target calls input]}]
+      (let [raw (-> fixture/only-a
+                    (assoc :roster [(get-in input [:raw :roster 1])])
+                    (assoc-in [:pub :sources] [(get-in input [:raw :pub :sources 0])]))
+            read-field (fn [_ saved] (assoc input :raw raw :saved saved))
+            result (with-redefs [whole/read-input! read-field] (entry/click! options))
+            hash (get-in (read-edn result "decision.edn") [:view :text-hash])
+            decline [:no-answer {:request :write :row "initial" :text-hash hash
+                                 :who "writer" :words decline-words}]
+            reasons [["initial" [[:no-answer :write hash "writer" decline-words]]]]
+            record (move-file result 2 "record.edn")
+            state (get (saved options) "a")
+            page (ending-page result)
+            brief (briefing/page (briefing/read-clicks [(:directory result)]))
+            again (with-redefs [whole/read-input! read-field] (entry/click! options))]
+        (is (= [:returned 2 [:returned reasons]] ((juxt :kind :moves :action) result)))
+        (is (= [:no-answer {:who "writer" :words decline-words}] (:verdict record)))
+        (is (= decline (peek (get-in record [:after :trail]))))
+        (is (= (lifecycle/append-return (:after record) reasons false) state))
+        (is (= [:returned reasons false] (peek (:trail state))))
+        (is (= :no-mission (:kind again)) (:reason again))
+        (is (= state (get (saved options) "a")))
+        (is (= 2 (count (posts calls))))
+        (is (= #{:writer} (get-in (move-file result 2 "seats.edn") [:record :step-cost :unknown])))
         (is (not (.exists target)))
-        (is (:valid? (read-edn ending "run-check.edn")))
-        (says? ending "No pattern was written. The writer's reason: No general rule.")))))
+        (is (:valid? (read-edn result "run-check.edn")))
+        (is (= page (ending/read-page (:directory result))))
+        (doseq [text [page brief (slurp (io/file (:directory result) "last-choice/layer-2.txt"))]]
+          (is (str/includes? text (str "writer declined to write a pattern. In the seat's words: “" decline-words "”")))
+          (is (not (str/includes? text "earlier text"))))
+        (is (str/includes? brief "0 clicks got nowhere."))
+        (when-let [dir (System/getProperty "decline.pages")]
+          (spit (io/file dir "writer.txt") page))))))
 
 (deftest live-library-is-never-a-writing-target
   (with-writing writer-reply
@@ -2175,9 +2201,10 @@
                 (assoc-in [:roster 1 :pin] pin))
         data {:inputs raw :titles (:titles input)}
         typing (fit-handler hash response)
-        handler (if-let [fill (:fill response)]
-                  (work-handler typing (or (:echo response) hash) fill)
-                  typing)]
+        handler (cond
+                  (:writer-reply response) (writing-handler hash (:writer-reply response))
+                  (:fill response) (work-handler typing (or (:echo response) hash) (:fill response))
+                  :else typing)]
     (#'server/with-agency handler
       (fn [base calls]
         (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))]
@@ -2642,15 +2669,16 @@
           (is (= #{:draft :judge} (get-in answer [:record :step-cost :unknown])))
           (is (= ["author" "judge"] (mapv :agent-id (split-posts calls)))))))))
 
-(deftest a-declined-division-has-no-verdict
+(deftest a-declined-division-is-a-verdict
   (let [words "  Both facts need the same check.\nThere is no division.  "
         job (reply "author" {:text-sha256 @#'review/list-hash :no-split words})]
     (with-split-seats [job] {}
       (fn [{:keys [before]} ask calls]
-        (let [{:keys [answer result]} (ask before moves/ask)]
-          (is (= {:kind :no-verdict :outside-lean true :refusal :no-split :words words
-                  :jobs {:draft "job-author"}} result))
-          (is (nil? (:answer answer)))
+        (let [{:keys [answer result saved]} (ask before moves/ask)]
+          (is (= {:draft "job-author"} (:jobs result)))
+          (is (= [:no-answer {:who "author" :words words}] (:answer answer)))
+          (is (= [:no-answer {:request :split :row "initial" :text-hash @#'review/list-hash
+                              :who "author" :words words}] (peek (:trail saved))))
           (is (= (:result job) (get-in answer [:record :draft :reply])))
           (is (= ["author"] (mapv :agent-id (split-posts calls)))))))))
 
@@ -2719,7 +2747,8 @@
                            [:rejected moves/review :wrong-draft [:review draft]]
                            [:rejected [:split-by id "never reviewed"] :no-draft nil]
                            [:rejected [:split-by "elsewhere" "another row's"] :wrong-draft [:review draft]])]
-        (is (= :no-split (:refusal (:answer (ask closed moves/ask)))))
+        (is (= [:no-answer {:who "author" :words "No division."}]
+               (get-in (ask closed moves/ask) [:answer :answer])))
         (is (str/includes? (:prompt (first (split-posts calls)))
                            "already reviewed for this hole: \"two facts\".\n"))))))
 
@@ -2981,6 +3010,7 @@
            old (get-in moves/refused-on-list [:mission :rows 0 :hole :place :reading])
            pin-state #(walk/postwalk-replace {"hash" hash} (walk/postwalk-replace {old reading} %))
            initial (pin-state moves/refused-on-list)
+           jobs (if (fn? jobs) (jobs hash) jobs)
            library (update @#'review/draft-library :patterns conj
                            {:id "name" :hash "name-v1" :path "name.flexiarg"})
            window (into [@#'server/author-previous @#'server/split-previous] jobs)
@@ -3058,15 +3088,32 @@
         (test-fn result (saved options) (split-pages result))))))
 
 (deftest a-declined-division-is-told-in-the-drafters-words
-  (split-run [(reply "author" {:text-sha256 @#'review/list-hash :no-split "Both facts need\none check."})] 1
-    (fn [result store pages]
-      (is (= :no-split (:refusal result)))
-      (is (= [] (:splits (get store "a"))))
-      (is (not-any? #(= :proposals (first %)) (:trail (get store "a"))))
-      (doseq [page pages]
-        (is (= 1 (count (re-seq #"Both facts need\none check\." page))))
-        (is (str/includes? page "These words are not saved with the mission."))
-        (is (not (str/includes? page "Question refused")))))))
+  (with-planned-split
+    (fn [hash] [(reply "author" {:text-sha256 hash :no-split decline-words})
+                (reply "author" {:text-sha256 hash :none-fits "Nothing else fits."})])
+    (fn [options calls]
+      (let [result (entry/click! (assoc options :length 2))
+            state (get (saved options) "a")
+            first-move (move-file result 1 "record.edn")
+            second-move (move-file result 2 "record.edn")
+            hash (get-in (read-edn result "decision.edn") [:view :text-hash])
+            pages (split-pages result)]
+        (is (= [:length-reached 2 [:write-pattern "initial"]] ((juxt :kind :moves :action) result)))
+        (is (= [moves/ask [:fit-row "initial"]] (mapv :action [first-move second-move])))
+        (is (= [:no-answer {:request :split :row "initial" :text-hash hash
+                            :who "author" :words decline-words}] (peek (get-in first-move [:after :trail]))))
+        (is (= state (:after second-move)))
+        (is (= [] (:splits state)))
+        (is (not-any? #(= :proposals (first %)) (:trail state)))
+        (is (false? (split/ask-now? (:view (read-edn result "decision.edn")) state (get-in state [:mission :rows 0]))))
+        (is (= ["author" "author"] (list-posts calls)))
+        (is (:valid? (read-edn result "run-check.edn")))
+        (doseq [text pages]
+          (is (str/includes? text (str "author saw no division of the hole into parts. In the seat's words: “" decline-words "”")))
+          (is (not (str/includes? text "Question refused"))))
+        (is (str/includes? (second pages) "0 clicks got nowhere."))
+        (when-let [dir (System/getProperty "decline.pages")]
+          (spit (io/file dir "drafter.txt") (first pages)))))))
 
 (deftest an-unmeasured-review-is-not-called-work
   (split-run [@#'server/first-draft-job @#'server/first-judge-job
@@ -3142,3 +3189,89 @@
              (is (str/includes? brief passage))
              (is (= passage (ending/entry-text state answered message)))
              (is (= page (ending/read-page (:directory retry)))))))))))
+
+(deftest a-closed-write-still-leaves-the-earned-split
+  (with-planned-split
+    (fn [hash] [(reply "author" {:text-sha256 hash :no-split "No division."})
+                (reply "author" {:text-sha256 hash :none-fits "Nothing else fits."})
+                (reply "author" {:text-sha256 hash :not-written "No pattern."})])
+    (fn [options calls]
+      ;; A separate click starts with the narrow typing and a pending write.
+      (let [first-click (entry/click! (assoc options :length 2))
+            second-click (entry/click! (assoc options :length 2))
+            state (get (saved options) "a")
+            hash (get-in (read-edn first-click "decision.edn") [:view :text-hash])]
+        (is (= :length-reached (:kind first-click)))
+        (is (= [:write-pattern "initial"] (:action first-click)))
+        (is (= :returned (:kind second-click)))
+        (is (= [:write-pattern "initial"] (:action (move-file second-click 1 "record.edn"))))
+        (is (= [["initial" [[:no-answer :split hash "author" "No division."]
+                            [:no-answer :write hash "author" "No pattern."]]]]
+               (:reasons second-click)))
+        (is (= [:returned (:reasons second-click) false] (peek (:trail state))))
+        (is (= 3 (count (posts calls))))
+        (is (every? #(:valid? (read-edn % "run-check.edn")) [first-click second-click]))))))
+
+(deftest a-write-decline-leaves-the-split-to-be-asked-next
+  (with-planned-split
+    (fn [hash] [(reply "author" {:text-sha256 hash :not-written decline-words})
+                (reply "author" {:text-sha256 hash :no-split "No division."})])
+    (fn [options calls]
+      ;; Start at the saved narrow typing followed by none-fits, as in
+      ;; LifecycleClick.closed. The planner makes both choices itself.
+      (let [dir (saved-dir options)
+            disk (store/read-store dir)
+            input (whole/read-input! {} (:saved disk))
+            view ((:view input) "a")
+            before (get-in disk [:saved "a"])
+            none [:none-fits {:text-hash (:text-hash view) :fitter "author" :tension "No other pattern."}]
+            pending (lifecycle/apply view before [:fit-row "initial"] none)]
+        (is (= :written (:status (store/write! dir disk (#'disk/work pending (get-in disk [:patterns "a"]))))))
+        (let [result (entry/click! (assoc options :length 4))
+              records (mapv #(move-file result % "record.edn") [1 2])
+              state (get (saved options) "a")]
+          (is (= [[:write-pattern "initial"] moves/ask] (mapv :action records)))
+          (is (= [:write :split] (mapv #(-> % :after :trail peek second :request) records)))
+          (is (= :returned (:kind result)))
+          (is (= [:returned (:reasons result) false] (peek (:trail state))))
+          (is (= 2 (count (posts calls))))
+          (is (:valid? (read-edn result "run-check.edn"))))))))
+
+(deftest blank-declines-stop-before-a-save
+  (with-writing (fn [hash] (reply "writer" {:text-sha256 hash :not-written " "}))
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)]
+        (is (= [:no-verdict :blank-not-written] ((juxt :kind :refusal) result)))
+        (is (= [:none-fits] (mapv first (get-in (saved options) ["a" :trail])))))))
+  (with-planned-split
+    (fn [hash] [(reply "author" {:text-sha256 hash :no-split "\n "})])
+    (fn [options calls]
+      (let [before (saved options)
+            result (entry/click! options)]
+        (is (= [:no-verdict :blank-no-split] ((juxt :kind :refusal) result)))
+        (is (= before (saved options)))
+        (is (= 1 (count (posts calls))))))))
+
+(deftest a-new-reading-reopens-writing-and-keeps-the-older-reason
+  (let [decline (fn [hash] (reply "writer" {:text-sha256 hash :not-written decline-words}))]
+    (with-writing decline
+      (fn [{:keys [options] :as fixture}]
+        ;; Stop at the second move so the return itself has not yet
+        ;; lowered the mission's chance of being chosen by layer 1.
+        (let [first-click (entry/click! (assoc options :length 2))]
+          (is (= :length-reached (:kind first-click)))
+          (is (:valid? (read-edn first-click "run-check.edn")))
+          (with-new-text fixture {:writer-reply decline}
+            (fn [opts calls old hash]
+              (let [result (entry/click! opts)
+                    state (get (saved opts) "a")
+                    reasons [["initial" [[:no-answer :write (:content-sha256 old) "writer" decline-words]
+                                         [:no-answer :write hash "writer" decline-words]]]]
+                    layer (slurp (io/file (:directory result) "last-choice/layer-2.txt"))]
+                (is (= [:returned 2 reasons] ((juxt :kind :moves :reasons) result)))
+                (is (= [:returned reasons false] (peek (:trail state))))
+                (is (= 2 (count (posts calls))))
+                (is (:valid? (read-edn result "run-check.edn")))
+                (doseq [text (conj (split-pages result) layer)]
+                  (is (= 1 (count (re-seq #"This answer was about an earlier text" text))))
+                  (is (str/includes? text (str decline-words "”. This answer was about an earlier text"))))))))))))

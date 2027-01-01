@@ -84,6 +84,7 @@
     {:mission (get-in decision [:row :id])
      :typed typed :filled filled :delivered? delivered?
      :divided (when decision (count (filter :accepted (drop (count (:splits before)) (:splits after)))))
+     :declined? (boolean (some #(= :no-answer (first %)) entries))
      :drafted? (boolean (and (some #(= :proposals (first %)) entries)
                              (= (count (:splits before)) (count (:splits after)))))
      :judgments? (boolean (or (some #(#{:typing :fitted :fill} (first %)) entries)
@@ -100,8 +101,9 @@
         divided (reduce + (keep :divided clicks))
         ;; A draft still to be reviewed is something new for the next click.
         drafted (count (filter #(and (:drafted? %) (not (died? %))) clicks))
+        declines (count (filter #(and (:declined? %) (not (died? %))) clicks))
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
-                             (:drafted? %) (died? %)) clicks)
+                             (:drafted? %) (:declined? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))
         lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))]
     (str (ending/counted (count clicks) "click") " run. "
@@ -110,6 +112,7 @@
          (ending/counted (count (filter :delivered? clicks)) "mission") " delivered."
          (when (pos? divided) (str " " (ending/counted divided "hole") " divided into parts."))
          (when (pos? drafted) (str " " (ending/counted drafted "click") " left a division waiting for review."))
+         (when (pos? declines) (str " " (ending/counted declines "click") " saved a seat's decision to decline."))
          "\n"
          (ending/counted (count nowhere) "click") " got nowhere. "
          judgments " of those still saved judgments."
@@ -162,8 +165,9 @@
                                    (when (pos? unknown)
                                      (str " For " unknown " of them it is not known whether it is merged.")))
                               (map #(work-text merge-status %) work)))
-                      (for [{:keys [mission ending directory]} returns]
-                        (str mission ". " (ending/return-text (:reasons ending)) "\nSee " directory "/ending.edn."))
+                      (for [{:keys [mission ending directory decision]} returns]
+                        (str mission ". " (ending/return-text (:reasons ending) (get-in decision [:view :text-hash]))
+                             "\nSee " directory "/ending.edn."))
                       [(when (and (empty? work) (empty? returns))
                          "Nothing needs your decision.")
                        "The machine can go on without waiting for you."]))))
@@ -275,6 +279,7 @@
       :written (ending/pattern-text entry seats)
       :proposals answer
       :operator-answer answer
+      :no-answer answer
       :rejected (if (= result :reused-revision)
                   "The click refused the answer: this commit had already been counted for this hole."
                   answer)
@@ -348,7 +353,7 @@
             [(ending/tie-text "plan" (:plan-ties record))
              (ending/tie-text "hole" (:hole-ties record))
              (when work (work-text merge-status work))
-             (when-let [cause (when-not (#{:no-split :missing-cost} (:refusal seats)) (:refusal seats))]
+             (when-let [cause (when-not (#{:missing-cost} (:refusal seats)) (:refusal seats))]
                (str "Question refused: " (case cause
                                            :no-block "the seat sent no answer block"
                                            :text-hash "the text did not match"
@@ -375,7 +380,6 @@
                  :write-pattern "A pattern cannot yet be written to the live library."
                  "The next step is not built yet.")
     :no-verdict (case refusal
-                  :no-split (ending/split-ending ending)
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role

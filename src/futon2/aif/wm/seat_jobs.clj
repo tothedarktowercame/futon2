@@ -305,7 +305,7 @@
                  base deadline-ms pause-ms)))
 
 (defn write-pattern!
-  "Ask once for LifecycleClick.supply. Transport, tokens and file text are
+  "Ask once for LifecycleClick.supply or noAnswer. Transport, tokens and file text are
    outside Lean. An unknown cost does not withhold the writer's answer."
   ([request date]
    (write-pattern! request date default-base default-deadline-ms default-pause-ms))
@@ -516,7 +516,7 @@
 (defn first-split!
   "Ask for a first split once, then ask a different seat once about its fit.
    LifecycleSplit.offeredDraft, draftFits and Fitted at dd80d94311 describe
-   the proposal. The checker decides what counts. Transport, deadlines and
+   the proposal. A decline is noAnswer at 53effdc754. Transport, deadlines and
    tokens are outside Lean. Read one cost window after the final question.
    A missing cost withholds nothing."
   ([request saved catalogue judge-id]

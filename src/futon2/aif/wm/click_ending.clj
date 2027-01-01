@@ -203,6 +203,20 @@
          :review (str "\n" (review-text (second answer)))
          "")))
 
+(defn decline-text [request who words]
+  (str (if (str/blank? who) "An unnamed seat" who)
+       (case request
+         :write " declined to write a pattern"
+         :split " saw no division of the hole into parts")
+       (if (empty? words) ". No reason was given"
+           (str ". In the seat's words: “" words "”"))))
+
+(defn decline-cause [current-hash [_ request hash who words]]
+  (str (decline-text request who words)
+       (cond
+         (nil? current-hash) ". The current text hash is missing"
+         (not= hash current-hash) ". This answer was about an earlier text")))
+
 (defn entry-text [before after [tag value verdict answer posterior assumptions words :as entry]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
@@ -217,6 +231,7 @@
                  (judge-reason words))
     :not-done (report-text value (:posterior value))
     :operator-answer (seats/operator-answer-text entry)
+    :no-answer (str (decline-text (:request value) (:who value) (:words value)) ".")
     :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
@@ -316,10 +331,8 @@
 (defn pattern-text
   "What the writer did, when the click took its answer. A pattern the click
    rejected was not put into the library: that move is told by its own entry."
-  [taken {:keys [pattern-file not-written record answer]}]
-  (cond
-    not-written (str "No pattern was written. The writer's reason: " not-written)
-    (and pattern-file (= :written (first taken)))
+  [taken {:keys [pattern-file record answer]}]
+  (when (and pattern-file (= :written (first taken)))
     (str (get-in record [:writer :agent-id]) " wrote pattern "
          (get-in answer [1 0 :pattern 0]) " in " pattern-file
          ". Nobody has judged it yet.")))
@@ -395,18 +408,22 @@
             (str "No list of this mission's conditions was supplied, "
                  "so it runs as one thing to deliver, the whole of the mission.")))))))
 
-(defn return-text [reasons]
-  (let [cause (fn [reason]
+(defn return-text
+  ([reasons] (return-text reasons nil))
+  ([reasons current-hash]
+   (let [cause (fn [reason]
                 (case reason
                   :no-judged-list (str "a pattern was refused for leaving something out, and a split "
                                        "needs a current judged list of conditions, which there is not")
                   :operator "it needs you"
                   :not-better "another attempt is judged not better than stopping"
                   :nothing-to-ask "there is nothing to ask about it"
-                  (str "it waits for the hole " (pr-str (second reason)))))]
+                  (if (= :no-answer (first reason))
+                    (decline-cause current-hash reason)
+                    (str "it waits for the hole " (pr-str (second reason))))))]
     (str "The click returned the mission to you."
          (apply str (for [[id causes] reasons]
-                      (str "\nThe hole " (pr-str id) ": " (str/join "; " (map cause causes)) "."))))))
+                      (str "\nThe hole " (pr-str id) ": " (str/join "; " (map cause causes)) ".")))))))
 
 (defn- unattempted-text
   "claude-67, 21:25 UTC 2026-12-31. A click that spends its moves on a new
@@ -431,12 +448,8 @@
                     "The hole has an accepted statement, but its work is still pending: no attempt was made."
                     "The hole has no accepted statement yet, and no attempt at its work was made."))))))
 
-(defn split-ending [{:keys [kind action refusal words]}]
-  (cond
-    (and (= :no-verdict kind) (= :no-split refusal))
-    (str "The drafter saw no division. In the drafter's words:\n" (shown words)
-         "\nThese words are not saved with the mission.")
-    (and (= :unknown-cost kind) (vector? action) (= :split-by (first action)))
+(defn split-ending [{:keys [kind action]}]
+  (when (and (= :unknown-cost kind) (vector? action) (= :split-by (first action)))
     (str "The judge reviewed the division " (pr-str (nth action 2 nil))
          ", but its tokens could not be counted. The review was not saved with the mission.")))
 
@@ -449,7 +462,7 @@
       :missing-pattern (str "The mission has an accepted fit whose full pattern was not kept, "
                             "so the click stopped before asking about " (first (:key ending))
                             " for the hole " (pr-str (:row ending)) ".")
-      :returned (return-text (:reasons ending))
+      :returned (return-text (:reasons ending) (:current-hash ending))
       :length-reached (str "The click reached its planned length of " (counted length "move")
                            ". Its next choice would have been: " (action-text action) "."
                            (unattempted-text (:recorded-moves ending)))
@@ -459,7 +472,6 @@
                          "), so no result was recorded. The work is kept: commit " commit
                          ". " (location-text ending) outside))
       :no-verdict (str (cond
-                         (= :no-split refusal) (split-ending ending)
                          (= :repeated-receipt refusal)
                          "The click refused the worker's report because that job had already been recorded."
                          (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
@@ -468,7 +480,7 @@
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside
                     (when (and (= :returned (:ended ending)) (:reasons ending))
-                      (str "\n" (return-text (:reasons ending))
+                      (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
       :not-built (if (= :write-pattern reason)
                    (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
@@ -556,7 +568,8 @@
               [found (when (seq history)
                        {:action (:action (read-edn (io/file path "decision.edn"))) :history history})])))
         decision (read-edn (io/file dir "decision.edn"))]
-    (page (merge (when-let [id (get-in decision [:row :id])] {:mission id})
+    (page (merge {:current-hash (get-in decision [:view :text-hash])}
+                 (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
                  (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))

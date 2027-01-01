@@ -90,13 +90,13 @@
         (finally
           (doseq [f (reverse (file-seq dir))] (Files/delete (.toPath f))))))))
 
-(deftest empty-supply-keeps-the-reason
-  (let [words "No general rule yet.\n  Still looking."
+(deftest the-writer-declines-in-their-own-words
+  (let [words "  No general rule yet.\r\n  Still looking.  "
         result (read-answer (job {:text-sha256 digest :not-written words}))]
-    (is (= [:supply []] (:answer result)))
-    (is (= words (:not-written result)))
+    (is (= [:no-answer {:who "writer" :words words}] (:answer result)))
+    (is (= "writer" (get-in result [:exchange :agent-id])))
     (is (nil? (:file result)))
-    (is (= [:rejected ex/writing :no-usable-pattern [:supply []]]
+    (is (= [:no-answer {:request :write :row "initial" :text-hash digest :who "writer" :words words}]
            (peek (get-in (click/click view saved (:answer result)) [:saved :trail]))))))
 
 (deftest latest-tension-for-this-row-and-text
@@ -184,3 +184,14 @@
   (doseq [body ["A line\n+ IF:\nAnother" "A line\n@title False" "@title" "A line\n  + THEN:"]]
     (check-refusal :unreadable-pattern (job (assoc report :if body))))
   (check-refusal :unreadable-pattern (job (assoc report :title "Title\n@status accepted"))))
+
+(deftest the-decline-uses-the-job-identity
+  ;; read-reply rejects a mismatch. Isolate the next boundary with an
+  ;; already checked exchange to distinguish the two possible sources.
+  (let [reply (job {:text-sha256 digest :not-written "Not enough context."})
+        checked (seats/read-reply request reply)
+        addressed (assoc request :to "other")]
+    (is (= :wrong-seat (:refusal (requests/written-pattern addressed reply "2026-12-31"))))
+    (with-redefs [seats/read-reply (constantly checked)]
+      (is (= [:no-answer {:who "writer" :words "Not enough context."}]
+             (:answer (requests/written-pattern addressed reply "2026-12-31")))))))

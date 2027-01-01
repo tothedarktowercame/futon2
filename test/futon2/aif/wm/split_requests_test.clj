@@ -720,7 +720,10 @@
         (is (nil? (:draft result)))
         (is (= (:result (draft-job answer)) (get-in result [:exchange :reply])))))
     (let [declined {:text-sha256 list-hash :no-split "The work must be checked together."}]
-      (is (= (:no-split declined) (:no-split (read-first q declined)))))
+      (is (= [:no-answer {:who "author" :words (:no-split declined)}]
+             (:answer (read-first q declined))))
+      (is (= :blank-no-split (:refusal (read-first q (assoc declined :no-split " ")))))
+      (is (= :wrong-seat (:refusal (requests/read-first-split q (job declined))))))
     (is (= :wrong-seat (:refusal (requests/read-first-split q (job first-answer)))))))
 
 (deftest the-fit-judge-sees-the-passages-and-the-list
