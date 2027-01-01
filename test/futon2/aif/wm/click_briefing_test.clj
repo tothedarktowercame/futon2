@@ -582,11 +582,11 @@
         second-click (budget-click "2027-01-01T11:00:00Z" one two)
         page-one (brief/page {:clicks [first-click]})
         page-both (brief/page {:clicks [first-click second-click]})
-        line "a had at least 3 drafts refused in batches for adding too many new items. A whole batch is refused together."]
+        line "a had 3 drafts refused for adding too many new items, counting every draft of a batch in which one did."]
     (is (= [:rejected action :too-many-names [:proposals [d second-draft]]] (peek (pop (:trail two)))))
     (is (= [] (split/limit-words one [:rejected action :invalid-drafts [:proposals [second-draft]]])))
-    (is (str/includes? page-one "a had 1 draft refused in batches for adding too many new items."))
-    (is (not (str/includes? page-one "a had at least")))
+    (is (str/includes? page-one "a had 1 draft refused for adding too many new items."))
+    (is (not (str/includes? page-one "counting every draft")))
     (is (= [line] (filterv #(str/starts-with? % "a had ") (str/split-lines page-both))))
     (is (= page-both (brief/page {:clicks [second-click first-click]})))
     (is (= [line] (filterv #(str/starts-with? % "a had ")

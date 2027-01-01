@@ -82,12 +82,11 @@
   (:reversals click))
 
 (defn- drafted-and-waiting? [ending entries]
-  (let [pending (set (:pending-drafts ending))]
-    (boolean (and (seq pending)
-                  (some pending (for [entry entries
-                                      :when (= :proposals (get entry 0))
-                                      draft (get entry 3)]
-                                  [:draft (get entry 1) (get entry 2) (:name draft)]))))))
+  (boolean (some (fn [item] (ending/listed? (:pending-drafts ending) item))
+                 (for [entry entries
+                       :when (= :proposals (get entry 0))
+                       draft (get entry 3)]
+                   [:draft (get entry 1) (get entry 2) (:name draft)]))))
 
 (defn changes [{:keys [moves decision ending]}]
   (let [kept (take-while saved? moves)
@@ -628,10 +627,11 @@
 (defn- draft-limit-line [saved]
   (let [n (split/over-limit-count saved)]
     (when (pos? n)
-      (str (get-in saved [:mission :entry :id]) " had "
-           (when (some counted-batch? (:trail saved)) "at least ")
-           (ending/counted n "draft")
-           " refused in batches for adding too many new items. A whole batch is refused together."))))
+      (str (get-in saved [:mission :entry :id]) " had " (ending/counted n "draft")
+           " refused for adding too many new items"
+           (when (some counted-batch? (:trail saved))
+             ", counting every draft of a batch in which one did")
+           "."))))
 
 (defn- draft-limit-text [saves]
   (when-let [lines (seq (keep draft-limit-line saves))]

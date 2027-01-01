@@ -586,14 +586,18 @@
 (defn- draft-left? [item]
   (= :draft (first item)))
 
+(defn listed? [items item]
+  (boolean (some (fn [other] (= item other)) items)))
+
 (defn- free-length? [entry]
   (and (seq (get entry 4)) (false? (get entry 2)) (false? (get entry 3))
        (false? (get entry 5))))
 
 (defn waiting-drafts-text [{:keys [pending-drafts length-entry]}]
-  (let [listed (when (free-length? length-entry)
-                 (set (filter draft-left? (get length-entry 4))))
-        waiting (remove (or listed #{}) pending-drafts)]
+  (let [told (if (free-length? length-entry)
+               (filterv draft-left? (get length-entry 4))
+               [])
+        waiting (filterv (fn [item] (not (listed? told item))) pending-drafts)]
     (when (seq waiting)
       (str/join "\n" (mapv left-item-text waiting)))))
 

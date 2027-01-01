@@ -4047,7 +4047,7 @@
           (doseq [text [page morning]]
             (is (= 1 (count (filter #{budget-sentence} (str/split-lines text)))))
             (is (not (str/includes? text "the division adds more new items"))))
-          (is (str/includes? morning "a had 1 draft refused in batches for adding too many new items."))
+          (is (str/includes? morning "a had 1 draft refused for adding too many new items."))
           (when-let [dir (System/getProperty "limits.report")]
             (spit (io/file dir "refused.txt") page)))))))
 
