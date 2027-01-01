@@ -216,6 +216,50 @@ that these variables have work is the subject of the talk.
 5. Joe's words of about 15:11 UTC 2026-12-31 on learning between layers within a click (after
    the harvest; outline item 8.2.1) are to be pulled into this section from the record.
 
+## The design talk, as it happens
+
+### 21:24 UTC 2027-01-01, Joe (spoken; the transcription's wording kept)
+
+On what "can be learned" means:
+
+> Many of the parameters from active inference already include some idea that we could update
+> them so preferences are an example so Does the machine simply have my preferences from the
+> outset, or can it learn its own preferences? [...] if it's something that simply cannot be
+> updated because that doesn't make sense, then yes, it's fixed by construction but if we have
+> something like preferences, which have a known way to update in the active inference
+> literature then it's not really fixed by construction so the first thing is to make a
+> catalog, I think, of the things which could be updated from Experience in principle
+
+On what a habit is a habit of:
+
+> maybe it's worth going back to look all the way at what we were doing with design patterns
+> because the whole reason for talking about design patterns is that design patterns allow us
+> to have a kind of Bayesian learning approach with or without any active inference machine
+> you know, you write down what works in a given situation you apply it, you check if it still
+> works, if it needs some adaptation or maybe needs to be changed or used in some other
+> circumstance instead you make notes about that, and then you come back to the next problem
+> [...] the keyword habit has some meaning in my conception of benefits [...] It's about
+> adding capabilities and a witnessed capability is one thing a capability that can be
+> exercised over and over again is a habit [...] that's not the same as Friston's language for
+> AIF But The question is really what capabilities are we showing here?
+
+What claude-67 takes from it (to be corrected by him):
+
+1. "Fixed by construction" is narrowed to entries that cannot be otherwise (a step that does
+   not exist, one mission's choice moving another). Anything the literature gives an update
+   for is learnable in principle, whether or not the click uses it today. The study's "no job
+   in today's click" is not a reason to call a parameter fixed.
+2. A catalogue comes first: everything that could be updated from experience in principle, per
+   layer, with the literature's update, what the Lean states, and what is keyed by what.
+3. Habit is keyed by design patterns, not by missions, plans or rows. Patterns are the things
+   that persist while the menu changes, which answers the study's objection about changing
+   menus. "A result per pattern used" (item 8 of the eleven, verified; `PatternUse`) already
+   saves the evidence.
+4. His "habit" (a capability that can be exercised over and over) and the theory's habit E
+   (what the agent usually does, counted whether or not it worked) are different things. His
+   is closer to two of the theory's tables together: what a pattern does in a situation (b,
+   learned) and what the machine reaches for (e). Open: which of these the paper calls habit.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -256,3 +300,4 @@ a live click does; a cell count is not progress on its own.
 - 20:52: parcels by outline intent; three intents still ahead of the schedule.
 - 21:06: Joe: the two intents are priority design talks; section opened for it.
 - 21:15: carry-through study in (item 106); its findings recorded for the talk.
+- 21:24: design talk begun (Joe, spoken): the catalogue of what can be learned; habit keyed by patterns.
