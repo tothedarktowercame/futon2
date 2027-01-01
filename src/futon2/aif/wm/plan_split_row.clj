@@ -137,15 +137,24 @@
       menu
       (prediction-for saved (catalogue saved (plan/mission-entries view saved menu) proposals) menu))))
 
+(defn- ready-splits? [saved entries squares i]
+  {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
+   :decreases (-' (count entries) i)}
+  (if (< i (count entries))
+    (let [entry (nth entries i)]
+      (if (and (contains? squares i) (= :split (:kind entry))
+               (not (ready-entry? saved (:proposal entry))))
+        false
+        (recur saved entries squares (inc' i))))
+    true))
+
 (defn allowed
   "SituatedSplitRow.allowed. The ordinary predicate checks named fits
    and distinct owners and yields. Only selected proposals need matching shares."
   [saved entries eligibility squares joinings]
-  (and (plan/good? entries eligibility squares joinings)
-       (every? (fn [i]
-                 (let [entry (entries i)]
-                   (or (not= :split (:kind entry)) (ready-entry? saved (:proposal entry)))))
-               squares)))
+  {:pre [(map? saved) (vector? entries)]}
+  (and (plan/good? saved entries eligibility squares joinings)
+       (ready-splits? saved entries squares 0)))
 
 (defn- prepared [view saved proposals horizon]
   (plan/trial-for

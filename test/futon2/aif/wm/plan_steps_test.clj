@@ -242,11 +242,13 @@
         two (-> saved (update-in [:mission :rows] conj other)
                 (assoc-in [:mission :want-of "other"] #{true false}))
         result (split-decision two)]
-    (is (= [[:fit-row "other"] split-example/ask] (:plan-ties result)))
-    (is (= [:fit-row "other"] (:action result)))
+    ;; C62 offers another fit for the incomplete first row. Its question
+    ;; precedes that fit, and therefore also precedes the second row.
+    (is (= [split-example/ask [:fit-row "other"]] (:plan-ties result)))
+    (is (= split-example/ask (:action result)))
     (is (str/includes? (text result :choice)
-                       "Tied: ask for a pattern that fits “other”; get a division of the hole “initial” into parts. The first in listed order wins."))
-    (is (str/ends-with? (text result :choice) "The planner chose to ask for a pattern that fits “other”."))))
+                       "Tied: get a division of the hole “initial” into parts; ask for a pattern that fits “other”. The first in listed order wins."))
+    (is (str/ends-with? (text result :choice) "The planner chose to get a division of the hole “initial” into parts."))))
 
 (deftest a-review-leaves-the-two-parts-open
   (let [result (split-decision split-example/accepted)
