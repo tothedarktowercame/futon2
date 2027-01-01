@@ -3275,3 +3275,45 @@
                 (doseq [text (conj (split-pages result) layer)]
                   (is (= 1 (count (re-seq #"This answer was about an earlier text" text))))
                   (is (str/includes? text (str decline-words "”. This answer was about an earlier text"))))))))))))
+
+(deftest worker-report-opens-a-planned-split-and-the-draft-survives-the-save
+  ;; WholeClickSplitMoves.Worker. Only the two seats use the loopback fixture.
+  (let [pin {"hash" @#'review/list-hash}
+        original @#'fixture/worker-input
+        input (-> original
+                  (update :raw #(walk/postwalk-replace pin %))
+                  (assoc :text (comp (partial walk/postwalk-replace pin) (:text original))
+                         :conditions (comp (partial walk/postwalk-replace pin) (:conditions original))
+                         :view (constantly (walk/postwalk-replace pin @#'fixture/worker-view))
+                         :catalogue (delay @#'review/draft-library)
+                         :titles {"x" "Both facts"}))
+        row (:row (whole/decide input))
+        answer (#'review/worker-answer 4)
+        draft (#'server/answered (#'server/job "author" answer) @#'server/first-draft-job)]
+    (#'server/with-agency
+     (#'server/first-agency draft @#'server/first-judge-job)
+     (fn [base calls]
+       (let [reply (fn [saved view action]
+                     (if (= moves/ask action)
+                       (:answer (#'entry/ask-split! input {:row row :before saved :action action :view view}
+                                                   (:text view) {:base base :fitter "author" :judge "judge"}))
+                       (walk/postwalk-replace pin (#'fixture/worker-reply saved view action))))
+             result (whole/click input reply 4)
+             trace (get-in result [:record :trace])
+             [fit typing attempt question] (:moves trace)
+             saved (:last trace)
+             proposal (get-in question [:verdict 1 0])]
+         (is (= [:fit-row :type-hole :attempt-fill :ask-split]
+                (mapv (comp first :action) [fit typing attempt question])))
+         (is (= "One part at a time" (get-in attempt [:verdict 1 :reason])))
+         (is (= (get-in attempt [:after :mission :rows 0]) (:parent proposal)))
+         (is (= [:reason 3] (get-in proposal [:source true])))
+         (is (= [:proposals "initial" @#'review/list-hash [proposal]] (peek (:trail saved))))
+         (is (= 2 (count (posts calls))))
+         (#'disk/with-directory
+          (fn [dir]
+            (is (= :written (:status (store/write! dir (store/read-store dir)
+                                                  (#'disk/work saved (:patterns trace))))))
+            (let [restored (get-in (store/read-store dir) [:saved "a"])]
+              (is (= saved restored))
+              (is (= [proposal] (split/pending (:view trace) restored "initial")))))))))))

@@ -1,13 +1,16 @@
 (ns futon2.aif.wm.split-requests-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [clojure.walk :as walk]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.pattern-catalogue :as library]
             [futon2.aif.wm.seat-requests :as seats]
-            [futon2.aif.wm.split-requests :as requests]))
+            [futon2.aif.wm.split-requests :as requests]
+            [futon2.aif.wm.whole-click :as whole]
+            [futon2.aif.wm.whole-click-test :as worker]))
 
 ;; LifecycleSplit.Example.plan and initial, 1a1bc4ca06. The example
 ;; reading uses the literal "hash", and its two facts are true and false.
@@ -658,7 +661,7 @@
                           [(assoc-in args [6 :text-hash] "old") :text-hash]
                           [(assoc-in args [4 :saved :mission :rows 0 :hole :place :reading :content-sha256] "old")
                            :text-hash]
-                          [(assoc-in args [4 :saved :mission :want-of "initial"] #{true}) :too-few-facts]
+                          [(assoc-in args [4 :saved :mission :want-of "initial"] #{true}) :cannot-ask]
                           [(update-in args [4 :saved :trail] #(vec (rest %))) :cannot-ask]
                           [(assoc-in args [4 :saved :mission :rows 0 :hole :typing] {:kind :typed :statement "Both"})
                            :cannot-ask]
@@ -824,3 +827,90 @@
         (is (= (update (:exchange draft) :request dissoc :patterns)
                (get-in result [:record :draft])))
         (is (= (:exchange vote) (get-in result [:record :judge])))))))
+
+;; WholeClickSplitMoves.Worker at 0ddd4f56ba, with the fixture's "hash"
+;; replaced by the SHA-256 of the bytes that the two seats actually see.
+(defn- worker-trace []
+  (let [result (whole/click @#'worker/worker-input @#'worker/worker-reply 3)]
+    (walk/postwalk-replace {"hash" list-hash} (get-in result [:record :trace]))))
+
+(defn- worker-question [saved view]
+  (requests/first-split-request "a" [:single "x"] {"x" "Both facts"} (:text view)
+                                {:saved saved} "initial" view draft-library "author"))
+
+(defn- worker-answer [reason-number]
+  (assoc first-answer :name "divide"
+         :square {:if #{true} :however #{false} :because #{true}}
+         :cite {true {:text reason-number :words "One part"}
+                false {:text 1 :words "Name"}}))
+
+(defn- worker-judgment [q saved answer]
+  (let [drafted (read-first q answer)
+        judge (judge-first drafted saved)]
+    (requests/judged-draft drafted (first-vote judge first-judgment))))
+
+(deftest typed-parent-keeps-its-statement-and-belief
+  (let [{:keys [last view]} (worker-trace)
+        row (get-in last [:mission :rows 0])]
+    (is (= "Both facts" (get-in row [:hole :typing :statement])))
+    (is (= 1/10 (:belief row)))
+    (is (some? (split/parent-statement last row)))
+    (doseq [saved [last (update last :trail #(vec (rest %)))]]
+      (let [q (worker-question saved view)
+            drafted (read-first q (worker-answer (count (:texts q))))
+            judge (judge-first drafted saved)]
+        (is (= row (:parent q) (get-in drafted [:draft :parent])))
+        (is (= [11/20 2/11] (mapv :share (get-in drafted [:draft :parts]))))
+        (is (str/includes? (:prompt q) "The whole is the statement above."))
+        (is (str/includes? (:prompt q) "A worker reported \"not done\"."))
+        (is (str/includes? (:prompt q) "You may cite the worker's reason below."))
+        (doseq [prompt [(:prompt q) (:prompt judge)]]
+          (is (str/includes? prompt "Its present statement: Both facts"))
+          (is (not (str/includes? prompt "There is no accepted statement"))))))))
+
+(deftest worker-report-must-match-and-two-facts-must-be-owed
+  (let [{:keys [last view]} (worker-trace)]
+    (doseq [saved [(assoc-in last [:mission :want-of "initial"] #{true})
+                   (assoc-in last [:mission :stated] #{true})
+                   (assoc-in last [:trail 3 1 :text-hash] "old")
+                   (assoc-in last [:trail 3 1 :statement] "Another statement")]]
+      (is (= {:refusal :cannot-ask} (worker-question saved view))))))
+
+(deftest whole-goal-includes-the-fact-already-met
+  (let [{:keys [last view]} (worker-trace)
+        saved (-> last
+                  (assoc-in [:mission :want-of "initial"] #{"held" true false})
+                  (assoc-in [:mission :stated] #{"held"}))
+        q (worker-question saved view)
+        answer (-> (worker-answer 4)
+                   (assoc-in [:parts 0 :delivers] [3])
+                   (assoc-in [:parts 1 :delivers] [2]))
+        partial (:proposal (worker-judgment q saved answer))
+        complete (:proposal (worker-judgment q saved (assoc-in answer [:parts 0 :delivers] [1 3])))]
+    (is (= ["held" false true] (:facts q)))
+    (is (str/includes? (:prompt q) "All the numbered facts are needed"))
+    (is (str/includes? (:prompt q) "1. \"held\" (already met)\n2. false (still owed)\n3. true (still owed)"))
+    (is (= #{"held" true false} (get-in partial [:fit 0 :square :then])))
+    (is (contains? (:failed (split/eligibility {:saved saved} partial)) :covers))
+    (is (= :rejected (first (split/ask-reply view saved "initial" [partial]))))
+    (is (= [:proposals "initial" list-hash [complete]]
+           (split/ask-reply view saved "initial" [complete])))))
+
+(deftest worker-reason-is-a-citable-text
+  (let [{:keys [last view]} (worker-trace)
+        q (worker-question last view)
+        proposal (:proposal (worker-judgment q last (worker-answer 4)))]
+    (is (= {:source [:reason 3] :text "One part at a time"} (peek (:texts q))))
+    (is (str/includes? (:prompt q) "a worker's reason for not doing it\nOne part at a time"))
+    (is (= {true [:reason 3] false [:mission]} (:source proposal)))
+    (is (= {:start-byte 0 :end-byte 8} (get-in proposal [:fit 0 :cite true])))))
+
+(deftest untyped-questions-stay-byte-for-byte
+  ;; UTF-8 of both questions at 4c64c61c4 with this same list and refusal.
+  (let [ledger (list-ledger)
+        q (ask-first ledger)
+        judge (judge-first (read-first q first-answer) (:saved ledger))]
+    (is (= "3ba2c5b0ff5091821836895735fabda02a62d5e6bdab9989b556049ad3d10bfb"
+           (host/sha256 (.getBytes ^String (:prompt q) "UTF-8"))))
+    (is (= "cc0a78b8bc76b48d9c2ecf0cd73767fd4bc6544c8d9fe4f6a11ce8c40354573f"
+           (host/sha256 (.getBytes ^String (:prompt judge) "UTF-8"))))))

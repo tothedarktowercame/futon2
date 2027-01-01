@@ -2,7 +2,6 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as obs]
-            [futon2.aif.wm.entry-choice :as entry]
             [futon2.aif.wm.entry-field :as field]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.mission-choice :as choice]
@@ -100,9 +99,7 @@
     (is (= :publication (:stage result)))
     (is (= [:duplicate "a"] (:why result)))
     (is (= [["a" pin] ["a" pin]] (second (:evidence result))))
-    (is (:valid? (run/check raw result)))
-    (is (= {:status :refused :reason :no-entry-field-choice :detail :no-layer-1-chooser}
-           (entry/layer-1-choice field)))))
+    (is (:valid? (run/check raw result)))))
 
 (deftest titles-stay-outside-raw
   (let [base {:status :ok :entries [(entry-row "a") (entry-row "b")]

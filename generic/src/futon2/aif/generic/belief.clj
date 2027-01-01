@@ -69,12 +69,14 @@
                                   (if (zero? value) entries (conj entries [j value])))
                                 [] row))
                    matrix)]
-    {:rows rows :wide wide}))
+    {:rows rows :wide wide :width width}))
 
 (defn- prepared [matrix width transition?]
-  (let [cache (if transition? (:transitions *rollouts*) (:projections *rollouts*))]
-    (if (and cache (.containsKey cache matrix))
-      (.get cache matrix)
+  {:pre [(vector? matrix) (integer? width) (>= width 0) (boolean? transition?)]}
+  (let [cache (if transition? (:transitions *rollouts*) (:projections *rollouts*))
+        entry (when cache (.get cache matrix))]
+    (if (and entry (= width (:width entry)))
+      entry
       (let [result (when (and (vector? matrix)
                               (every? #(and (vector? %) (= width (count %)) (every? exact? %))
                                       matrix))
@@ -82,21 +84,60 @@
         (when cache (.put cache matrix result))
         result))))
 
+(defn- exact-rows? [matrix width i]
+  {:pre [(vector? matrix) (integer? width) (>= width 0)
+         (integer? i) (<= 0 i (count matrix))]
+   :decreases (-' (count matrix) i)}
+  (if (= i (count matrix))
+    true
+    (let [row (get matrix i)]
+      (and (vector? row) (= width (count row)) (every? exact? row)
+           (recur matrix width (inc' i))))))
+
+(defn- novelty-row [a-row w s o total]
+  {:pre [(vector? a-row) (vector? w) (= (count a-row) (count w))
+         (integer? s) (>= s 0) (integer? o) (<= 0 o (count w))
+         (exact? total)]
+   :decreases (-' (count w) o)}
+  (if (= o (count w))
+    total
+    (recur a-row w s (inc' o)
+           (+' total (*' (get a-row o) (get-in w [o s]))))))
+
+(defn- novelty-rows-from [a w s rows]
+  {:pre [(vector? a) (vector? w) (integer? s) (<= 0 s (count a))
+         (vector? rows) (= s (count rows))]
+   :decreases (-' (count a) s)}
+  (if (= s (count a))
+    rows
+    (recur a w (inc' s) (conj rows (novelty-row (get a s) w s 0 0)))))
+
+(defn ^:no-doc compute-novelty-rows
+  "The uncached inner sum used by both the scorer and the record checker."
+  [model w]
+  {:pre [(map? model) (vector? (:states model)) (vector? (:observations model))
+         (vector? (:A model)) (vector? w)
+         (= (count (:A model)) (count (:states model)))
+         (= (count w) (count (:observations model)))
+         (exact-rows? (:A model) (count w) 0)
+         (exact-rows? w (count (:A model)) 0)]
+   :post [(vector? %) (= (count %) (count (:states model)))]}
+  (novelty-rows-from (:A model) w 0 []))
+
 (defn novelty-rows
   "The inner A[s,o] W[o,s] sum is constant across policies. Share it
-   only for the same A and W tables in the current call."
+   only for the same A, W and dimensions in the current call."
   [model w]
+  {:pre [(map? model) (vector? (:states model)) (vector? (:observations model))
+         (vector? (:A model)) (vector? w)]}
   (let [cache (:novelty *rollouts*)
         a (:A model)
+        dimensions [(count (:states model)) (count (:observations model))]
         rows (when cache (.get cache a))]
-    (if (and rows (identical? w (:w rows)))
+    (if (and rows (identical? w (:w rows)) (= dimensions (:dimensions rows)))
       (:values rows)
-      (let [values (mapv (fn [s]
-                           (reduce (fn [total o]
-                                     (+ total (* (get-in a [s o]) (get-in w [o s]))))
-                                   0 (range (count (:observations model)))))
-                         (range (count (:states model))))]
-        (when cache (.put cache a {:w w :values values}))
+      (let [values (compute-novelty-rows model w)]
+        (when cache (.put cache a {:w w :dimensions dimensions :values values}))
         values))))
 
 (defn- dense-product [matrix p width]
