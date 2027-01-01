@@ -281,9 +281,10 @@
     (is (str/includes? (text missing :policies) "adequate is not in the record."))))
 
 (deftest ordinary-pages-match-main-byte-for-byte
-  ;; UTF-8 bytes from main d3ff00c88, before adding the split display.
-  (doseq [[result digest] [[(fresh) "65cfdc78573c1862ebe1ee9198beda620316a0d6b0f1116445d9785e81f46cd8"]
-                           [(tied) "d33d4434b555a0416720a3607c2123e2398efa2a6939eb4fe7a32d55e64fd008"]]]
+  ;; UTF-8 bytes from main d3ff00c88, before adding the split display, but
+  ;; for one sentence: it now says what the price is the weight of.
+  (doseq [[result digest] [[(fresh) "ab4ec0101e09da2d228a4fd619c2224d41644de87aca2cdeb6aa130838b0dde2"]
+                           [(tied) "9152bdfc918022bfcf7bce0760de45c757df01b3a3e8f6e248b30baedddd84fb"]]]
     (let [text (page/page (steps/steps result))]
       (is (not (str/includes? text "proposed division")))
       (is (= digest (host/sha256 (.getBytes ^String text "UTF-8")))))))

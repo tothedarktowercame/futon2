@@ -159,13 +159,11 @@
                                   (str "Plan " (inc i) ", chance " (number chance) ". "
                                        (situation state-names j entries)))))] nil))
 
-(defn- group-text [wanted split? [weight outcomes]]
+(defn- group-text [wanted [weight outcomes]]
   (let [one? (= 1 (count outcomes))
         visible (map (comp first :snapshot first) outcomes)
-        ;; The split example uses false as a fact. Membership in the set
-        ;; must count it even though false cannot serve as a predicate result.
-        visible? (if split? #(contains? wanted %) wanted)
-        counts (distinct (map #(count (filter visible? %)) visible))]
+        ;; A fact may be false, which the set itself would not count.
+        counts (distinct (map (fn [held] (count (filter #(contains? wanted %) held))) visible))]
     (str "Weight " (number weight) " for " (when-not one? "each of ") (counted (count outcomes) "outcome") ". "
          (cond
            (some nil? visible) "The outcome names are not in the record."
@@ -174,9 +172,8 @@
            (= 1 (count counts)) (str (if one? "It shows " "Each shows ") (counted (first counts) "wanted fact") ".")
            :else "They show different numbers of wanted facts."))))
 
-(defn- preference-step [saved {:keys [observation-names price retained-mass entries]} {:keys [C]}]
+(defn- preference-step [saved {:keys [observation-names price retained-mass]} {:keys [C]}]
   (let [mission (:mission saved)
-        split? (or (seq (:splits saved)) (some split-entry? entries))
         wanted (into #{} (mapcat #(get-in mission [:want-of (get-in % [:hole :id])]))
                      (filter #(= :in-scope (:scope %)) (:rows mission)))
         weights (first C)
@@ -186,14 +183,13 @@
           (concat ["This provisional preference is about how the mission ends."
                    "It gives more weight to outcomes that show more of the wanted facts."
                    (str "On the full scale, which covers every outcome that could be written down, "
-                        (if split? "one outcome showing the facts held now has weight "
-                            "the mission as it stands has weight ")
+                        "one outcome showing the facts held now has weight "
                         (if (ratio? price) (str price) (number price)) ".")
                    (str "The plans below can only lead to some of those outcomes. Together these carry " (number retained-mass)
                         " of the full weight. The planner scores on them alone, with their weights scaled to add up to 1.")
                    "On that kept scale the weights are:"]
                   (if (seq groups)
-                    (map (fn [[w pairs]] (group-text wanted split? [w (map second pairs)]))
+                    (map (fn [[w pairs]] (group-text wanted [w (map second pairs)]))
                          (sort-by first > groups))
                     ["The weights are not in the record."]))
           (when (empty? weights) [:C]))))
