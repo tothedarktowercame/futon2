@@ -520,6 +520,18 @@ What the style does not do: it does not say the code is right. That is the Lean 
 the certificate. It says the code is written in the part of Clojure where Axolotl's verdict
 means something.
 
+**Point 7 is read from Axolotl's own verdicts (22:47 UTC 2027-01-01, `73a530caf`).**
+`bb scripts/wm_house_style.clj --axolotl` joins each definition in the closed set, by namespace
+and name, to the verdict claude-71 publishes under `~/storage/axolotl-census/futon2-<sha>/`
+for the nearest pinned ancestor of HEAD. It prints the pin and how far HEAD is ahead, marks
+every verdict in a file changed since the pin as stale, and lists edge files and edge functions
+as edge. At the pin `ba2833616`, with main 44 commits ahead: 257 definitions checked, 2,072
+refused, 117 reached only as dependencies, 82 not classified at the pin, 467 stale, 102 edge.
+So about one definition in ten is in the part of Clojure where Axolotl's verdict means
+something; the rest is the distance the build has to cover under point 7, file by file. The
+script loads no source and starts no JVM. A packet's report gives the refused count for the
+files it touched, before and after.
+
 **Where the closed set is outside the style today.** The count comes from one command, run in
 `futon2`, which reads the source as forms and loads nothing: `bb scripts/wm_house_style.clj`
 (`--edn` for data, `--self-test` for its own tests). It checks points 1, 3, 4 and 5 and whether a
