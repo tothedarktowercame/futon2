@@ -397,6 +397,7 @@
                            (remove #(field-match? % actual expected tolerance) fields))
             failures (cond-> failures
                        (= :failed (:full full-check)) (conj :full)
+                       (contains? (:full-failures full-check) :account) (conj :account)
                        (not (live? inputs actual)) (conj :live)
                        (not (certified? actual expected tolerance (:intended-settings fresh))) (conj :trial))]
         (assoc full-check :valid? (empty? failures) :failures failures)))))

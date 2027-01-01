@@ -375,12 +375,15 @@
         empty-menu (checked empty-input)
         entry (get-in saved [:account 0])
         key-values (apply list (mapcat identity entry))]
+    (is (= :chosen (get-in saved [:outcome :outcome])))
     (is (= [:empty-menu] (get-in empty-menu [:outcome :refusal])))
     (doseq [[label inputs damaged]
             [[:key-value-list first-input (assoc-in saved [:account 0] key-values)]
              [:number first-input (assoc-in saved [:account 0] 17)]
              [:missing first-input (dissoc saved :account)]
-             [:empty-menu empty-input (assoc-in empty-menu [:account 0] 17)]]]
+             [:empty-menu empty-input (assoc-in empty-menu [:account 0] 17)]
+             [:account-list first-input (update saved :account #(apply list %))]
+             [:empty-menu-account-list empty-input (update empty-menu :account #(apply list %))]]]
       (is (= {:valid? false :failures #{:account :full}
               :full :failed :full-failures #{:account}}
              (expanded/check inputs damaged))
