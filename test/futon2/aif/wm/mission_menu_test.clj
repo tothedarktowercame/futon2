@@ -26,6 +26,14 @@
 (def s (constantly false))
 (def ledger [[a :candidate] [b :candidate] [c :candidate] [d [:waiting "x"]] [e :delivered]])
 
+(deftest target-and-unit-id-promote
+  ;; SelectionMissionField.target, atTarget and CascadeSpec.unitsAtAux.
+  (is (= 9223372036854775808N (menu/target Long/MAX_VALUE)))
+  (is (nil? (menu/at-target ledger Long/MIN_VALUE)))
+  (is (= 9223372040037250500N (#'menu/pair 3037000500 0)))
+  (is (= 9223372037000249998N (#'menu/pair 3037000499 3037000498)))
+  (is (= 9223372033963249499N (#'menu/pair 3037000498 3037000499))))
+
 (deftest published-field
   ;; SelectionMissionField.Example.disposed and reversed.
   (is (= {:ledger ledger} (menu/dispose-field pub rs s)))
