@@ -57,6 +57,26 @@
        (= (count restored) (count (set restored)))
        (or can-now (empty? restored))))
 
+(defn- decline-entry? [[_ data :as entry]]
+  (and (vector? entry) (= 2 (count entry))
+       (map? data) (= #{:request :row :text-hash :who :words} (set (keys data)))
+       (#{:write :split} (:request data))
+       (every? string? ((juxt :row :text-hash :who :words) data))))
+
+(defn- malformed-decline? [reasons]
+  ;; SituatedMove.given at 53effdc754. Only this cause has a file check.
+  (some (fn [row]
+          (when (sequential? row)
+            (let [causes (second row)]
+              (when (sequential? causes)
+                (some (fn [cause]
+                        (and (sequential? cause) (= :no-answer (first cause))
+                             (not (and (vector? cause) (= 5 (count cause))
+                                       (#{:write :split} (second cause))
+                                       (every? string? (drop 2 cause))))))
+                      causes)))))
+        reasons))
+
 (defn- trail-error [index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -79,9 +99,11 @@
                                        (string? (nth answer 8)))))
                     :judge-words))
       ;; The bit distinguishes a return after work from an immediate return.
-      :returned (when-not (and (vector? entry) (= 3 (count entry))
-                               (vector? (nth entry 1)) (boolean? (nth entry 2)))
-                  :return-held-result)
+      :no-answer (when-not (decline-entry? entry) :no-answer)
+      :returned (cond
+                  (not (and (vector? entry) (= 3 (count entry))
+                            (vector? (nth entry 1)) (boolean? (nth entry 2)))) :return-held-result
+                  (malformed-decline? (second entry)) :no-answer)
       :proposals (let [[_ row hash drafts] entry]
                    (when-not (and (vector? entry) (= 4 (count entry))
                                   (string? row) (not (str/blank? row))
@@ -104,7 +126,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :not-done :fit-judgment
-           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer])))
+           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]

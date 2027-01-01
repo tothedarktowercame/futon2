@@ -1489,9 +1489,9 @@
                                  [failed :job-not-done {:instrument 0 :unknown #{:draft}}]]]
       (with-agency (first-agency draft first-judge-job)
         (fn [base calls]
-          (let [{:keys [refusal no-split proposal record]} (first-split base)]
+          (let [{:keys [refusal answer proposal record]} (first-split base)]
             (is (= reason refusal))
-            (is (= (when-not reason words) no-split))
+            (is (= (when-not reason [:no-answer {:who "author" :words words}]) answer))
             (is (nil? proposal))
             (is (= #{:draft :step-cost} (set (keys record))))
             (is (= cost (:step-cost record)))
