@@ -421,7 +421,7 @@
   "Ask one judge about a split. LifecycleSplit.approved at 1a1bc4ca06
    uses the assembly review, part votes and feasibility observations.
    Transport and token accounting are outside Lean. Only the reviewing
-   job supplies the cost level. No click calls this function yet."
+   job supplies the cost level."
   ([request low medium]
    (split-review! request low medium default-base default-deadline-ms default-pause-ms))
   ([request low medium base deadline-ms pause-ms]
@@ -518,7 +518,7 @@
    LifecycleSplit.offeredDraft, draftFits and Fitted at dd80d94311 describe
    the proposal. The checker decides what counts. Transport, deadlines and
    tokens are outside Lean. Read one cost window after the final question.
-   A missing cost withholds nothing. No click calls this function."
+   A missing cost withholds nothing."
   ([request saved catalogue judge-id]
    (first-split! request saved catalogue judge-id default-base default-deadline-ms default-pause-ms))
   ([request saved catalogue judge-id base deadline-ms pause-ms]

@@ -391,7 +391,15 @@
        "{:text n :words \"the passage exactly as it stands\"}. "
        "Use the text number and quote enough that the passage stands only once in that text.\n"))
 
-(defn- first-question [{:keys [mission-id facts texts] :as request}]
+(defn- reviewed-names [saved row-id]
+  (let [names (concat (map #(get-in % [:proposal :name]) (:splits saved))
+                      (keep (fn [[tag action]]
+                              (when (and (= :rejected tag) (vector? action) (= :split-by (first action)))
+                                (nth action 2 nil)))
+                            (:trail saved)))]
+    (filter #(split/reviewed-name? saved row-id %) (distinct names))))
+
+(defn- first-question [{:keys [mission-id facts texts] :as request} reviewed]
   (str (seats/context request)
        "Read only. Change nothing.\n\n"
        "There is no accepted statement for this hole. The whole is the list of conditions "
@@ -404,6 +412,9 @@
        "Here THEN stands for everything in the numbered list. Take a pattern only if its THEN, "
        "read for this hole, says that the whole list would be so once the parts are done. "
        "One other seat will judge whether the pattern fits on these passages.\n\n"
+       (when (seq reviewed)
+         (str "Do not reuse these names of divisions already reviewed for this hole: "
+              (str/join ", " (map pr-str reviewed)) ".\n"))
        (draft-ending request "the whole list of conditions" first-fit-fields)))
 
 (defn first-split-request
@@ -432,7 +443,7 @@
                            :used (vec (distinct (split/used ledger)))
                            :patterns (into {} (map (juxt :id :hash)) (:patterns catalogue))
                            :blueprints (blueprint-reading catalogue))]
-        (assoc request :prompt (first-question request))))))
+        (assoc request :prompt (first-question request (reviewed-names saved row-id)))))))
 
 (defn- cited-passage [texts fact citation]
   (let [{n :text words :words} citation

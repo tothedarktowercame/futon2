@@ -12,6 +12,7 @@
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as patterns]
@@ -20,6 +21,7 @@
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io IOException]
            [java.nio ByteBuffer]
@@ -111,7 +113,8 @@
 
 (defn- for-library [request root]
   (if (and root (:prompt request))
-    (update request :prompt str/replace-first
+    ;; The first split names the library for both the pattern and the blueprints.
+    (update request :prompt (if (= :first-split (:kind request)) str/replace str/replace-first)
             (re-pattern (str "(?m)^Pattern library: "
                              (java.util.regex.Pattern/quote (str catalogue/default-library-root)) "$"))
             (Matcher/quoteReplacement (str "Pattern library: " root)))
@@ -180,6 +183,44 @@
               (or deadline-ms @#'jobs/default-deadline-ms)
               (or pause-ms @#'jobs/default-pause-ms)))
 
+(defn- ask-split!
+  "LifecycleClick.askReply at 6eb3288f90 checks the draft after the seats
+   answer. A declined division has no verdict there. Questions, deadlines
+   and token counts are outside Lean."
+  [input {:keys [row before action view]} text
+   {:keys [fitter judge library-root base deadline-ms pause-ms]}]
+  (let [catalogue @(:catalogue input)
+        request (splits/first-split-request (:id row) (:kind row) (:titles input)
+                                            text {:saved before} (second action) view catalogue fitter)
+        result (jobs/first-split! (for-library request library-root) before catalogue judge
+                                  (or base @#'jobs/default-base)
+                                  (or deadline-ms @#'jobs/default-deadline-ms)
+                                  (or pause-ms @#'jobs/default-pause-ms))]
+    (cond
+      (:proposal result) (assoc result :answer [:proposals [(:proposal result)]])
+      (:no-split result) (assoc result :refusal :no-split :words (:no-split result))
+      :else result)))
+
+(defn- ask-split-review!
+  "LifecycleClick.pending and reviewReply at 6eb3288f90. Send only the
+   waiting draft. The seat and the cost limits are outside Lean."
+  [input {:keys [row before action view]} reading
+   {:keys [judge library-root base deadline-ms pause-ms] :as options}]
+  (let [[_ id name] action
+        draft (some #(when (= name (:name %)) %) (split/pending view before id))]
+    (if-not draft
+      {:refusal :no-draft}
+      (let [request (splits/split-review-request (:id row) (:kind row) (:titles input)
+                                                 reading before draft @(:catalogue input) judge)
+            {:keys [low medium]} (settings options)
+            result (jobs/split-review! (for-library request library-root) (:value low) (:value medium)
+                                       (or base @#'jobs/default-base)
+                                       (or deadline-ms @#'jobs/default-deadline-ms)
+                                       (or pause-ms @#'jobs/default-pause-ms))]
+        (if (:proposal result)
+          (assoc result :answer [:review (:proposal result)])
+          result)))))
+
 (defn- ask-seats! [phase input {:keys [row before action] :as decision} options]
   (let [[kind row-id] action
         rows (get-in before [:mission :rows])
@@ -194,6 +235,10 @@
       (if refusal
         {:refusal refusal}
         (case kind
+          :ask-split (do (vreset! phase :ask-split)
+                         (ask-split! input decision text options))
+          :split-by (do (vreset! phase :split-by)
+                        (ask-split-review! input decision reading options))
           :fit-row (do (vreset! phase :fit)
                        (ask-fits! input decision hole-row reading text options))
           :write-pattern (do (vreset! phase :write-pattern)
@@ -205,9 +250,10 @@
                           (vreset! phase :fill)
                           (ask-fill! options request)))))))
 
-(defn- job-ids [{:keys [fit judges judge work writer]}]
+(defn- job-ids [{:keys [fit judges judge work writer draft]}]
   (cond-> {}
     (:job-id fit) (assoc :fit (:job-id fit))
+    (:job-id draft) (assoc :draft (:job-id draft))
     (:job-id work) (assoc :work (:job-id work))
     (:job-id writer) (assoc :writer (:job-id writer))
     (:job-id judge) (assoc :judge (:job-id judge))
@@ -244,6 +290,8 @@
         work (when-let [artifact (:artifact exchange)]
                (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
+      (= :no-split refusal) {:kind :no-verdict :outside-lean true :refusal refusal :words (:words answer)}
+      (= :missing-cost refusal) {:kind :unknown-cost :outside-lean true :unknown (cost-failure record)}
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal} work)
       (:answer answer) {:verdict (:answer answer)}
       (= :not-done kind) (report-outcome before answer)
