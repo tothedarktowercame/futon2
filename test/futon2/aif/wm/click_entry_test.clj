@@ -108,7 +108,7 @@
       (if (= "POST" method)
         (let [result (cond
                        ;; After a worker's "not done" the plan asks for a division.
-                       (str/includes? (:prompt payload) "Divide this hole into parts")
+                       (str/includes? (:prompt payload) "A worker reported \"not done\".")
                        (reply "writer" {:text-sha256 hash :no-split "No division."})
                        (= "writer" (:agent-id payload))
                        (if (and (:none-on-repeat response) (pos? @id))
