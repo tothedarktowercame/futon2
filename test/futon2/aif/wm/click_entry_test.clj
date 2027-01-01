@@ -18,6 +18,7 @@
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
+            [futon2.aif.wm.lifecycle-split-test :as split-example]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as plan]
@@ -2920,3 +2921,155 @@
           (is (= :judged-list (get-in result [:conditions :kind])))
           (is (not (str/includes? page "question about the list of conditions failed")))
           (is (not (.exists (saved-dir options)))))))))
+
+;; WholeClickSplitMoves.choices at 6eb3288f90. Supply the saved narrow
+;; refusal and its pattern. The plan chooses all the actions itself.
+(defn- split-work-jobs [{:keys [repo commit detached]}]
+  (mapcat
+   (fn [n revision]
+     (let [hash @#'review/list-hash
+           worker (reply "worker" {:text-sha256 hash :artifact {:repo repo :commit revision}
+                                   :what "Work recorded."})
+           judge (reply "work-judge" {:text-sha256 hash :value :passing-witness
+                                     :evidence :external-judgment :receipt "note.md" :assumed []})
+           measured (fn [job meter]
+                      (-> (#'server/answered job meter)
+                          (update :job-id str "-" n)
+                          (assoc :started-at (str "2026-12-31T14:2" n ":00Z")
+                                 :finished-at (str "2026-12-31T14:2" n ":30Z"))
+                          (update-in [:usage :input_tokens] + (* 24000 n))))]
+       [(measured worker @#'server/codex20) (measured judge @#'server/codex60)]))
+   [2 3] [commit detached]))
+
+(defn- with-planned-split [jobs test-fn]
+  (#'disk/with-directory
+   (fn [dir]
+     (let [source (io/file (str dir) "a.txt")
+           _ (spit source (:text moves/view) :encoding "UTF-8")
+           hash (host/sha256 (Files/readAllBytes (.toPath source)))
+           pin {:path (str source) :sha256 hash}
+           raw (-> fixture/raw (assoc-in [:pub :sources 0 1] pin) (assoc-in [:roster 1 :pin] pin))
+           data {:inputs raw :titles {"x" "Both facts"}}
+           reading ((:text (whole/click-input data {})) "a")
+           old (get-in moves/refused-on-list [:mission :rows 0 :hole :place :reading])
+           pin-state #(walk/postwalk-replace {"hash" hash} (walk/postwalk-replace {old reading} %))
+           initial (pin-state moves/refused-on-list)
+           library (update @#'review/draft-library :patterns conj
+                           {:id "name" :hash "name-v1" :path "name.flexiarg"})
+           window (into [@#'server/author-previous @#'server/split-previous] jobs)
+           handler (#'server/with-window (#'server/fit-agency (first jobs) (rest jobs))
+                                         (#'server/list-response window))]
+       (#'server/with-agency
+        handler
+        (fn [base calls]
+          (let [options {:root (str dir) :paths {} :base base :length 1 :deadline-ms 2000 :pause-ms 5
+                         :library-root "test-library" :fitter "author" :judge "judge"
+                         :worker "worker" :work-judge "work-judge"}]
+            (with-redefs [whole/read-input! (fn [_ saved] (whole/click-input data saved))
+                          catalogue/read-library (constantly library)]
+              (is (= :written (:status (store/write! (saved-dir options) {}
+                                                    (#'disk/work initial [(pin-state split-example/narrow-pattern)])))))
+              (test-fn options calls)))))))))
+
+(defn- split-pages [result]
+  (let [directory (:directory result)
+        page (ending-page result)
+        brief (briefing/page (briefing/read-clicks [directory]))]
+    (is (= page (ending/read-page directory)))
+    [page brief]))
+
+(defn- split-answers [report]
+  [@#'server/first-draft-job @#'server/first-judge-job (review-job report)])
+
+(deftest the-planner-asks-reviews-and-works-on-both-parts
+  (#'server/with-repo
+   (fn [repo]
+     (let [report (assoc @#'review/report :fails [{:pattern "blueprints/a" :words "  Check the edge.\nAgain.  "}])
+           jobs (into (split-answers report) (split-work-jobs repo))]
+       (with-planned-split jobs
+         (fn [options calls]
+           (let [results (mapv (fn [action]
+                                 (let [before (get (saved options) "a")
+                                       result (entry/click! options)
+                                       record (move-file result 1 "record.edn")]
+                                   (is (= action (:action record)))
+                                   (is (= before (:before record)))
+                                   (is (= (get (saved options) "a") (:after record)))
+                                   (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+                                   result))
+                               [moves/ask moves/review [:attempt-fill "A"] [:attempt-fill "B"]])
+                 [drafted accepted _ done] results]
+             (is (= [:length-reached :length-reached :length-reached :delivered] (mapv :kind results)))
+             (is (= ["author" "judge" "judge" "worker" "work-judge" "worker" "work-judge"]
+                    (list-posts calls)))
+             (doseq [page (split-pages drafted)]
+               (is (str/includes? page "get a division of the hole \"initial\" into parts"))
+               (is (str/includes? page "author drafted the division \"two facts\" using pattern split."))
+               (is (str/includes? page "Nobody has approved it yet."))
+               (is (str/includes? page "Part \"A\": Show true\nIt is to deliver: true."))
+               (is (str/includes? page "Part \"B\": Show false\nIt is to deliver: false.")))
+             (doseq [page (split-pages accepted)]
+               (is (str/includes? page "judge the division \"two facts\" of the hole \"initial\""))
+               (is (str/includes? page "The division \"two facts\" was accepted."))
+               (is (str/includes? page "The judge was judge."))
+               (is (str/includes? page "blueprints/a:   Check the edge.\nAgain.  "))
+               (is (str/includes? page "Part \"A\": Show true Chance of success: 27/28."))
+               (is (str/includes? page "Part \"B\": Show false Chance of success: 18/19."))
+               (is (not (str/includes? page "No result is recorded"))))
+             (doseq [page (split-pages done)]
+               (is (str/includes? page "The hole \"initial\" is done through its parts.")))
+             (is (str/includes? (second (split-pages drafted))
+                                "0 missions delivered. 1 click left a division waiting for review.\n0 clicks got nowhere."))
+             (is (str/includes? (second (split-pages accepted))
+                                "0 missions delivered. 1 hole divided into parts.\n0 clicks got nowhere."))
+             (is (lifecycle/delivered (get (saved options) "a"))))))))))
+
+(defn- split-run [answers length test-fn]
+  (with-planned-split answers
+    (fn [options _]
+      (let [result (entry/click! (assoc options :length length))]
+        (test-fn result (saved options) (split-pages result))))))
+
+(deftest a-declined-division-is-told-in-the-drafters-words
+  (split-run [(reply "author" {:text-sha256 @#'review/list-hash :no-split "Both facts need\none check."})] 1
+    (fn [result store pages]
+      (is (= :no-split (:refusal result)))
+      (is (= [] (:splits (get store "a"))))
+      (is (not-any? #(= :proposals (first %)) (:trail (get store "a"))))
+      (doseq [page pages]
+        (is (= 1 (count (re-seq #"Both facts need\none check\." page))))
+        (is (str/includes? page "These words are not saved with the mission."))
+        (is (not (str/includes? page "Question refused")))))))
+
+(deftest an-unmeasured-review-is-not-called-work
+  (split-run [@#'server/first-draft-job @#'server/first-judge-job
+              (dissoc (review-job @#'review/report) :usage)] 2
+    (fn [result _ [page brief]]
+      (is (= :unknown-cost (:kind result)))
+      (doseq [text [page brief]]
+        (is (str/includes? text "but its tokens could not be counted. The review was not saved with the mission."))
+        (is (not (str/includes? text "The work")))
+        (is (not (str/includes? text "ommit")))
+        (is (not (str/includes? text "was accepted"))))
+      (is (str/includes? brief "1 click left a division waiting for review.\n0 clicks got nowhere.")))))
+
+(deftest a-refused-division-gives-its-reasons-once
+  (split-run [@#'server/first-draft-job @#'server/first-judge-job
+              (review-job (-> @#'review/report
+                              (assoc-in [:parts 0 :adequacy] :inadequate)
+                              (assoc-in [:parts 1 :can-be-done] false)))] 2
+    (fn [_ store pages]
+      (is (false? (:accepted (peek (:splits (get store "a"))))))
+      (doseq [page pages
+              words ["the review did not approve the whole division or all its parts"
+                     "The judge found the statement for part \"A\" inadequate."
+                     "The judge said part \"B\" cannot be done now."]]
+        (is (= 1 (count (re-seq (re-pattern (java.util.regex.Pattern/quote words)) page))) words))
+      (is (not (str/includes? (second pages) "divided into parts."))))))
+
+(deftest no-rise-is-the-clicks-reason-not-the-judges
+  (let [text (ending/entry-text moves/refused-on-list moves/refused-on-list
+                                [:rejected moves/review :no-rise [:review moves/answer]])]
+    (is (str/includes? text "The click refused the division because the division did not improve the chance of success."))
+    (is (not (str/includes? text "The judge found")))
+    (is (not (str/includes? text "The judge said")))))

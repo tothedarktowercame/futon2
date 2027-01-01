@@ -18,6 +18,8 @@
       :fit-row (str "find patterns that fit the hole \"" id "\"")
       :type-hole (str "judge the statement for the hole \"" id "\" from pattern " (first (nth action 2)))
       :write-pattern (str "write a pattern for the hole \"" id "\"")
+      :ask-split (str "get a division of the hole " (pr-str id) " into parts")
+      :split-by (str "judge the division " (pr-str (nth action 2 nil)) " of the hole " (pr-str id))
       :attempt-fill (str "do the work for the hole \"" id "\"")
       :returned "return the mission to you"
       :missing-pattern (str "stop because the full pattern for the hole \"" id "\" is missing")
@@ -31,6 +33,14 @@
   {:wrong-action "the answer was for a different action"
    :outside-library "the pattern and its hash were not in the library"
    :no-usable-pattern "no usable pattern was supplied"
+   :invalid-drafts "the drafts did not meet the requirements for this hole"
+   :shared-part-ids "a part name was used more than once in the drafts"
+   :no-draft "no draft of that name was waiting for this hole"
+   :wrong-draft "the review changed the draft it was meant to judge"
+   :invalid-split "the division did not meet the requirements for splitting this hole"
+   :split-review "the review did not approve the whole division or all its parts"
+   :no-rise "the division did not improve the chance of success"
+   :reused-revision "this commit had already been counted for this hole"
    :wrong-row "the answer concerned a different hole"
    :invalid-fill "the work observation was invalid"
    :invalid-omission "the judge named something this hole does not have to deliver"
@@ -130,6 +140,67 @@
                         "did not match the statement, with commit " (:artifact-revision evidence)
                         " and the judge's note " (second (:evidence evidence)) ".")))))
 
+(defn- shown [value]
+  (if (nil? value) "missing" value))
+
+(defn- draft-text [mission-id {:keys [proposer name fit assembly parts]}]
+  (str (shown proposer) " drafted the division " (pr-str (shown name))
+       " using pattern " (shown (get-in fit [0 :pattern 0])) ". Nobody has approved it yet."
+       "\nHow the parts go together: " (shown assembly)
+       (if (seq parts)
+         (apply str
+                (for [{:keys [id statement goal needs]} parts]
+                  (str "\nPart " (pr-str (shown id)) ": " (shown statement)
+                       "\nIt is to deliver: " (if (seq goal) (facts-text mission-id goal) "missing") "."
+                       (cond
+                         (nil? needs) "\nIts needs are missing."
+                         (seq needs) (str "\nIt needs " (names-text needs) ".")))))
+         "\nThe parts are missing.")))
+
+(defn- review-text [{:keys [review parts failures]}]
+  (let [evidence (:evidence review)
+        note (second (:evidence evidence))]
+    (str "The judge was " (shown (:judge evidence)) ". The judge's note: " (shown note) "."
+         (case (:verdict review)
+           :inadequate "\nThe judge found the division as a whole inadequate."
+           :adequate ""
+           "\nThe judgment of the whole is missing.")
+         (apply str
+                (for [{:keys [id vote feasibility]} parts]
+                  (str (case (:verdict vote)
+                         :inadequate (str "\nThe judge found the statement for part " (pr-str id) " inadequate.")
+                         :adequate ""
+                         (str "\nThe judgment of part " (pr-str id) " is missing."))
+                       (case (:value feasibility)
+                         :recorded-mismatch (str "\nThe judge said part " (pr-str id) " cannot be done now.")
+                         :passing-witness ""
+                         (str "\nThe answer about doing part " (pr-str id) " now is missing.")))))
+         (cond
+           (nil? failures) "\nThe judge's words about the blueprints are missing."
+           (seq failures) (str "\nThe judge's words about the blueprints:\n" failures)))))
+
+(defn- accepted-split-text [{:keys [proposal posteriors]}]
+  (str "The division " (pr-str (shown (:name proposal))) " was accepted. "
+       "These parts are now open in place of the hole "
+       (pr-str (shown (row-id (:parent proposal)))) ".\n"
+       (review-text proposal)
+       (apply str
+              (map-indexed (fn [n part]
+                             (str "\nPart " (pr-str (shown (:id part))) ": "
+                                  (shown (:statement part)) " Chance of success: "
+                                  (shown (nth posteriors n nil)) "."))
+                           (:parts proposal)))))
+
+(defn- split-refusal [mission-id action reason answer]
+  (str "The click refused the " (if (= :ask-split (first action)) "draft" "division")
+       " because " (if (= :outside-library reason)
+                     "the pattern was outside the library for this hole and text"
+                     (get reasons reason "the reason is missing")) "."
+       (case (when (vector? answer) (first answer))
+         :proposals (apply str (map #(str "\n" (draft-text mission-id %)) (second answer)))
+         :review (str "\n" (review-text (second answer)))
+         "")))
+
 (defn entry-text [before after [tag value verdict answer posterior assumptions words]]
   (case tag
     :fitted (str "Pattern " (first (:pattern value))
@@ -149,8 +220,13 @@
                " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior "."
                (when (= :passing-witness (:value verdict))
                  (pending-text after (:hole-id verdict) assumptions)))
+    :proposals (if (seq answer)
+                 (str/join "\n" (map (partial draft-text (get-in before [:mission :entry :id])) answer))
+                 "The drafts are missing.")
     :rejected (let [pattern (when (vector? answer) (get-in answer [1 :pattern 0]))]
                 (cond
+                  (#{:ask-split :split-by} (first value))
+                  (split-refusal (get-in before [:mission :entry :id]) value verdict answer)
                   (and (= :attempt-fill (first value)) (= :nothing answer))
                   "No answer was given for this attempt."
                   (and (vector? answer) (= :not-done (first answer)))
@@ -168,6 +244,28 @@
                        (when (and (vector? answer) (= :typing (first answer)))
                          (judge-reason (get answer 8))))))
     "No result is recorded."))
+
+(defn split-results
+  "LifecycleClick.reviewReply and restoreCompleted at 6eb3288f90.
+   An accepted review appends a split alone. A refusal is told by its
+   trail entry. A returning parent is visible in the two row tables."
+  [{:keys [action before after]}]
+  (case (when (vector? action) (first action))
+    :split-by (let [added (drop (count (:splits before)) (:splits after))]
+                (cond
+                  (some :accepted added) (map accepted-split-text (filter :accepted added))
+                  (= (count (:trail before)) (count (:trail after))) ["The result of the review is missing."]))
+    :attempt-fill
+    (for [{:keys [accepted proposal]} (:splits before)
+          :let [id (row-id (:parent proposal))
+                parent (row-for after id)]
+          :when (and accepted (nil? (row-for before id)) parent)]
+      (str "The hole " (pr-str id)
+           (case (get-in parent [:hole :typing :kind])
+             :filled " is done through its parts."
+             (:typed :untyped) " itself is open again."
+             " is back, but its state is missing.")))
+    nil))
 
 (defn tie-text [layer tied]
   (when (seq tied)
@@ -229,6 +327,7 @@
          (history-text history) "\n"
          (str/join "\n" (concat (if pattern [pattern]
                                     (map (partial entry-text (:before record) (:after record)) entries))
+                                 (split-results record)
                                  (newly-settled-text (:before record) (:after record))))
          (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
          (when-let [tie (tie-text "hole" (:hole-ties record))] (str "\n" tie))
@@ -329,6 +428,15 @@
                     "The hole has an accepted statement, but its work is still pending: no attempt was made."
                     "The hole has no accepted statement yet, and no attempt at its work was made."))))))
 
+(defn split-ending [{:keys [kind action refusal words]}]
+  (cond
+    (and (= :no-verdict kind) (= :no-split refusal))
+    (str "The drafter saw no division. In the drafter's words:\n" (shown words)
+         "\nThese words are not saved with the mission.")
+    (and (= :unknown-cost kind) (vector? action) (= :split-by (first action)))
+    (str "The judge reviewed the division " (pr-str (nth action 2 nil))
+         ", but its tokens could not be counted. The review was not saved with the mission.")))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -343,10 +451,12 @@
                            ". Its next choice would have been: " (action-text action) "."
                            (unattempted-text (:recorded-moves ending)))
       :no-mission "Layer 1 chose no mission. No move was made."
-      :unknown-cost (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
+      :unknown-cost (or (split-ending ending)
+                        (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
                          "), so no result was recorded. The work is kept: commit " commit
-                         ". " (location-text ending) outside)
+                         ". " (location-text ending) outside))
       :no-verdict (str (cond
+                         (= :no-split refusal) (split-ending ending)
                          (= :repeated-receipt refusal)
                          "The click refused the worker's report because that job had already been recorded."
                          (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
