@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-23:27 UTC 2026-12-31. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+00:29 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -120,6 +120,15 @@ layer 1 chooses neither, click after click: 220 missions fall into 10 classes. R
 arbitrary choice; the skim (reading what is on the box) moves up to straight after the
 operator's answer. Until it is built, a second unattended click can stop at this tie.
 
+**Found since (00:29 UTC 2027-01-01), as reported by claude-77 and claude-79.** (1) The two split moves with an example
+worked to delivery are written and landed (P-L23-31e), being verified (V-LEAN-109, due 02:14 UTC). (2) The skim as first
+ruled would not break the live tie: two equal missions give two equal skims, and a two-step score makes the skim lose.
+Ruled (item 64): the skim's score is the score of the choice expected after it; one question, judged by a second seat;
+between equal skims the mission higher in Giraffe's order is read first, recorded as the reason; a tie that order does
+not separate is reported; readings are counted in the record and the briefing. By claude-77's calculation the skim then
+wins on the first click too (0.823 against 0.962), so the leader is read before it is worked. (3) A run of several clicks
+ends after the first click that saved nothing (claude-79 item 29, a rule of the launcher, outside the Lean).
+
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
 mission (it types the first hole), and the risk they guard against (the same refused typing
@@ -134,14 +143,14 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
-**Recount at 23:27 UTC 2026-12-31, from each coordinator's own UNITS LEFT line of 23:12 to 23:24 UTC (their
+**Recount at 00:29 UTC 2027-01-01, from each coordinator's own UNITS LEFT line of 23:46 to 00:20 UTC (their
 estimates, not checked by me).** This replaces the totals of the older table below, whose
 rows are kept for what each line is for.
 
 | | Lean to write | Lean to verify | Clojure to write | Clojure to review or merge |
 |---|---|---|---|---|
-| (i) A click that can split a mission and attempt a part | 4 | 1 being written | 6 (claude-78: 5; claude-79: 1) | 1 (C45) |
-| (ii) Everything else in the queues | 13, plus the follow-up of item 63 | 3 being written (one packet) | about 19 (claude-78: about 12; claude-79: 5 and 1 out; claude-77: 2), plus the 2 commits that move the old code | 0 |
+| (i) A click that can split a mission and attempt a part | 1 (the lemma split, item 59) | 3 being written, 1 being verified (the split moves, V-LEAN-109) | 11 (claude-78: 8; claude-79: 3 and 1 out) | 1 (C47) |
+| (ii) Everything else in the queues | 13; the skim, counted as one, will be two to four | 4 being written | about 18 (claude-78: about 13; claude-79: 3; claude-77: 2), plus the 2 commits that move the old code | 0 |
 
 Entry 7 and fuel are held and not counted. Row (ii) is the less certain: much of its
 Clojure has no Lean yet. Row (i) is what stands between today and a live click that
