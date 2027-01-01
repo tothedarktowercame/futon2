@@ -411,6 +411,27 @@ What claude-67 takes from it (to be corrected by him):
    observing one's own mental actions in hierarchical active inference (Sandved-Smith et al.,
    2021). A literature check is asked of claude-2 (LIT-SELF-OBS-1).
 
+### 21:41 UTC 2027-01-01, Joe (spoken): no fourth layer
+
+> I don't think we have to have a fourth layer for self-observation what I'm trying to say is
+> that I think the act of inference theory Includes Observation it includes Interoception it
+> includes You know, in the Markov blanket, it includes a model of internal states so I don't
+> think in my naive understanding of active inference that we need a fourth layer but we need
+> to use what the tools give us well at each layer
+
+What claude-67 takes from it (to be corrected by him):
+
+1. Self-observation is a kind of observation at each of the three layers, not a layer.
+2. In the theory's terms it is interoception: the machine's saved record of its own
+   operations (traces, certificates, cascades, filled holes, breadcrumbs) is part of what it
+   senses, as a body's state is sensed. Once written, the record is outside the inference and
+   can be read like any other observation.
+3. The Lean already has the tool: outcomes divided into kinds, each kind with its own
+   likelihood table and its own precision ζ (`RationalCheckKinds`; landed for ζ's hand-over
+   today, not yet used by a layer). A layer would have one kind for outcomes in the world and
+   one for observations of its own way of working. That also gives ζ a job per kind: how far
+   to trust its reading of itself.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -456,3 +477,4 @@ a live click does; a cell count is not progress on its own.
 - 21:32: Joe on layer 2 preferences: qualities of a plan, the goal a parameter.
 - 21:36: Joe on C τ: preferences from signals of value, attached to how the work was done, credited backwards and across layers.
 - 21:39: Joe: a failing way of working loses preference; the machine observes its own operations (self-observation).
+- 21:41: Joe: no fourth layer; self-observation is interoception, a kind of observation at each layer.
