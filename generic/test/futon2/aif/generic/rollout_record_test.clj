@@ -888,7 +888,8 @@
         {:keys [record verdict]} (trial/finish state)]
     (is (= :valid (:run verdict)))
     (is (= (:C input) (get-in record [:step 0 :C])))
-    (is (= verdict (trial/check-record record)))
+    (is (= verdict (trial/check-record record (trial/intended-settings state))))
+    (is (= (assoc verdict :settings-source :record) (trial/check-record record)))
     (let [bad (assoc-in record [:logs 0 :logC 0] (get-in record [:logs 0 :logC 1]))
           errors (:errors (trial/check-record bad))]
       (is (= [[:logC 0 0] [:logC 0 1]] (log-paths {:errors errors}))))))

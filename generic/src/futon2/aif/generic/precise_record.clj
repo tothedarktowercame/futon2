@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.precise-record
   "Exact Clojure transcription of QTrialRecord.checkRunPrecise."
   (:require [futon2.aif.generic.precision-certificate :as certificate]
+            [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.run-record :as run-record]))
 
 (defn- exact-rational? [value]
@@ -24,7 +25,7 @@
   positive ordered endpoints and expTaylorOk on all four Live exponent ends."
   [step walk]
   {:pre [(map? step) (map? walk)] :post [(map? %) (boolean? (:valid %))]}
-  (certificate/check-walk step walk))
+  (logcert/with-exp-taylor-cache (fn [] (certificate/check-walk step walk))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.walkWithin"} check-walk-within
   "Add walkWithin's bracket-width conjunct to check-walk."
@@ -32,7 +33,7 @@
   {:pre [(map? step) (map? walk) (number? delta-beta)
          (exact-rational? delta-beta)]
    :post [(map? %) (boolean? (:valid %))]}
-  (certificate/check-walk-within step walk delta-beta))
+  (logcert/with-exp-taylor-cache (fn [] (certificate/check-walk-within step walk delta-beta))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.checkRunPrecise"} check-run-precise
   "Transcribe QRunValidPrecise: QRunValid at the supplied δ,δl,n; nonnegative
@@ -42,11 +43,12 @@
          (number? delta-beta) (exact-rational? delta)
          (exact-rational? delta-l) (exact-rational? delta-beta)]
    :post [(map? %) (boolean? (:valid %))]}
-  (let [run-check (run-record/check-run-valid
-                   (assoc record :delta delta :delta-l delta-l :n n))
+  (let [run-check (run-record/check-run-at record delta delta-l n)
         checks (if (= delta-beta (:delta-beta record))
                  (:precision-check run-check) nil)
-        result (if checks checks (certificate/check-certificates (:step record) delta-beta))]
+        result (if checks checks
+                   (logcert/with-exp-taylor-cache
+                    (fn [] (certificate/check-certificates (:step record) delta-beta))))]
     (if (= :valid (:run run-check))
       (assoc result :run-check run-check)
       (assoc result :valid false :run-check run-check

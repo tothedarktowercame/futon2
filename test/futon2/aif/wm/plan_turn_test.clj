@@ -302,7 +302,8 @@
     (is (= "RunValid at 3δ with FirstStop, soft receipts checked at δ/12" (:reads-as verdict)))
     (is (= "DarkTower.AIF.QTrialRecord.checkFirstRun_sound" (:soundness verdict)))
     (is (= (select-keys verdict [:reads-as :soundness]) certificate))
-    (is (and (map? record) (= verdict (engine/check-record record))))))
+    (is (and (map? record)
+             (= verdict (engine/check-record record (engine/intended-settings trial)))))))
 
 (deftest return-only-stop-is-certified
   (let [text (fixture/mission #{})]
@@ -383,7 +384,8 @@
         (is (= [(:sigma0 catalogue)] prefix (:finishes trial)))
         (is (empty? (select-keys result [:trial :certificate :finish :belief-after :up])))
         (is (= :valid (get-in lower [:verdict :run])))
-        (is (= (:verdict lower) (engine/check-record (:finish lower))))
+        (is (= (:verdict lower)
+               (assoc (engine/check-record (:finish lower)) :settings-source :supplied)))
         (is (= "DarkTower.AIF.QTrialRecord.checkRun_sound" (get-in lower [:certificate :soundness])))
         (is (= {:kind :verdict :hole-id "A4" :value :passing-witness} (:up lower)))
         (is (= {:status :ok :prior 3/4 :posterior 27/28 :hole-id "A4"} (:claim lower)))
