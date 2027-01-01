@@ -162,7 +162,8 @@
   (let [length (alength (.getBytes ^String text StandardCharsets/UTF_8))]
     (cond-> (if row (cited-row-conditions (:want-of mission) held row) #{})
       (and row (not= row-id (get-in row [:hole :id]))) (conj :row-id)
-      (and row (not= reading (get-in row [:hole :place :reading]))) (conj :reading)
+      (and row (not= (:content-sha256 reading)
+                     (get-in row [:hole :place :reading :content-sha256]))) (conj :reading)
       (not-every? (fn [{:keys [start-byte end-byte]}]
                     (and (< start-byte end-byte) (<= end-byte length))) (vals cite)) (conj :citation)
       (= "" fitter) (conj :fitter)

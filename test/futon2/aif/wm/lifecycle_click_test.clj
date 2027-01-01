@@ -375,14 +375,14 @@
 
 (deftest same-eligibility
   ;; sameEligibility assumes the same JointFit result. A changed receipt
-  ;; leaves the content hash fixed but changes the full reading.
+  ;; leaves the content hash fixed and the fit eligible.
   (let [row (get-in fresh [:mission :rows 0])
         held (assoc-in fresh [:mission :stated] #{:unit})
         other (assoc-in fresh [:mission :rows 0 :hole :id] "other")
         new-reading (assoc-in fresh [:mission :rows 0 :hole :place :reading :receipt] "new receipt")
         bad-span (assoc-in p [:cite :unit :end-byte] 15)]
     (doseq [[saved pattern failures] [[fresh p #{}] [other p #{:listed}]
-                                      [new-reading p #{:reading}] [fresh bad-span #{:citation}]
+                                      [new-reading p #{}] [fresh bad-span #{:citation}]
                                       [held p #{:outstanding :goal-outstanding}]]]
       (let [current (get-in saved [:mission :rows 0])
             rebuilt (click/rebuild (click/note pattern "proposal") current)
@@ -394,8 +394,8 @@
     (let [changed (assoc new-reading :trail (:trail fitted))]
       (is (= (click/rebuild note row) (click/rebuild note (get-in changed [:mission :rows 0]))))
       (is (= [[:fitted note :fits]] (:trail changed)))
-      (is (= [] (click/fits-in-hand view changed (get-in changed [:mission :rows 0]))))
-      (is (= [fitting :stop] (click/actions view changed))))))
+      (is (= [(:pattern p)] (click/fits-in-hand view changed (get-in changed [:mission :rows 0]))))
+      (is (= [typing :stop] (click/actions view changed))))))
 
 (deftest separate-judges
   ;; separateJudges. The fit survives an EDN round trip before the second
@@ -1525,8 +1525,7 @@
     (doseq [kind [:typed :filled]]
       (let [kept (assoc-in row [:hole :typing] {:kind kind :statement "old"})]
         (is (= kept (click/reanchor revised-input kept) (click/reanchor same-hash kept)))))
-    ;; V-LEAN-104 §3. Matching hashes allow recording, but Cited checks
-    ;; the whole reading when the caller uses a different receipt.
+    ;; Cited at dc6ad3e244 compares hashes even when the receipt differs.
     (let [receipt (assoc-in (first fixture/fixtures) [:text :receipt] "new receipt")
           saved (click/refresh receipt fresh)
           other (assoc p :reading (:text receipt))
@@ -1534,32 +1533,51 @@
       (is (= fresh saved))
       (is (= [:fitted (click/note other "proposal" click/fit-yes) :fits] (peek (:trail fitted))))
       (is (= ["name-v1"] (click/answered "initial" "hash" fitted)))
-      (is (= [] (click/fits-in-hand view fitted (get-in saved [:mission :rows 0]))))
-      (is (= :no-fit-in-hand
-             (get-in (click/apply view fitted typing (assoc accept 1 other)) [:trail 1 2]))))))
+      (is (= [(:pattern other)] (click/fits-in-hand view fitted (get-in saved [:mission :rows 0]))))
+      (is (= :typing (get-in (click/apply view fitted typing (assoc accept 1 other)) [:trail 1 0]))))))
 
-(deftest moved-positive-fit-limit-p-l1-32
-  ;; V-LEAN-110. The hash still answers the question. The old reading
-  ;; fails eligibility, while the new reading fails the saved note match.
+(deftest moved-positive-fit
+  ;; WholeClick.Example.Changed.MovedFit.resumed, canType and worked.
   (let [moved (-> (first fixture/fixtures)
                   (assoc-in [:text :source :path] "elsewhere")
                   (assoc-in [:text :receipt] "new"))
         saved (:saved (click/resume moved nil fitted))
         row (get-in saved [:mission :rows 0])
-        new-p (assoc p :reading (:text moved))]
+        new-p (assoc p :reading (:text moved))
+        typed-now (click/apply view saved typing accept)
+        done (click/apply view typed-now fill passing)]
     (is (= (:trail fitted) (:trail saved)))
+    (is (= (:reading p) (get-in saved [:trail 0 1 :reading])))
+    (is (= (:text moved) (get-in row [:hole :place :reading])))
     (is (= ["name-v1"] (click/answered "initial" "hash" saved)))
     (is (= [] (click/refused "initial" "hash" saved)))
-    (is (= [] (click/fits-in-hand view saved row)))
-    (is (= [fitting :stop] (click/actions view saved)))
+    (is (= [(:pattern p)] (click/fits-in-hand view saved row)))
+    (is (= [typing :stop] (click/actions view saved)))
     (is (click/held-fit? view saved "initial" p "proposal"))
-    (is (nil? (click/eligible-row view saved p "proposal")))
-    (is (= row (click/eligible-row view saved new-p "proposal")))
+    (is (= row (click/eligible-row view saved p "proposal")
+           (click/eligible-row view saved new-p "proposal")))
     (is (not (click/held-fit? view saved "initial" new-p "proposal")))
-    (doseq [pattern [p new-p]]
-      (is (not (click/askable? view saved "initial" pattern)))
-      (is (= :no-fit-in-hand
-             (get-in (click/apply view saved typing (assoc accept 1 pattern)) [:trail 1 2]))))))
+    (is (= :no-fit-in-hand
+           (get-in (click/apply view saved typing (assoc accept 1 new-p)) [:trail 1 2])))
+    (is (= [:fitted :typing :fill] (mapv first (:trail done))))
+    (is (= 9/10 (get-in done [:mission :rows 0 :belief])))
+    (is (click/delivered done))))
+
+(deftest old-fit-excluded
+  ;; LifecycleClick.oldFitExcluded and LifecycleFirstFit.Cited.
+  (let [changed (-> (first fixture/fixtures)
+                    (assoc-in [:text :source :sha256] "hash-2")
+                    (assoc-in [:text :content-sha256] "hash-2"))
+        saved (:saved (click/resume changed nil fitted))
+        revised (assoc view :text "Name required!" :text-hash "hash-2")
+        row (get-in saved [:mission :rows 0])
+        held (fit/facts (:mission saved))
+        cited (assoc p :verdict :fits)]
+    (is (= #{:reading} (fit/cited-conditions (:mission saved) held (:text revised) row cited)))
+    (is (empty? (click/fits-in-hand revised saved row)))
+    (is (nil? (click/eligible-row revised saved p "proposal")))
+    (is (= #{:row-id} (fit/cited-conditions (:mission saved) held (:text revised) row
+                                           (assoc cited :reading (:text changed) :row-id "other"))))))
 
 (deftest refresh-fields
   ;; refreshSame and refreshIdem. Use two different hashes so that

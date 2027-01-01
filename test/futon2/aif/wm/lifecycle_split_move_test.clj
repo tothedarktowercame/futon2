@@ -54,6 +54,46 @@
 (def drafted (move/apply written-view sent ask proposals))
 (def accepted (move/apply written-view drafted review [:review answer]))
 
+(deftest moved-draft
+  ;; WholeClick.SplitExample.MovedDraft.rows, same, onOffer, valid and reviewed.
+  (let [old (row drafted)
+        reading (get-in old [:hole :place :reading])
+        moved (-> reading (assoc-in [:source :path] "elsewhere") (assoc :receipt "new"))
+        resumed (:saved (click/resume {:text moved} nil drafted ex/conditions))
+        current (row resumed)
+        result (move/apply written-view resumed review [:review answer])]
+    (is (= (assoc-in old [:hole :place :reading] moved) current))
+    (is (= (select-keys drafted [:trail :splits]) (select-keys resumed [:trail :splits])))
+    (is (= (get-in drafted [:mission :want-of]) (get-in resumed [:mission :want-of])))
+    (is (= [offered-draft] (split/pending written-view resumed id)))
+    (is (= reading (get-in offered-draft [:parent :hole :place :reading])
+           (get-in offered-draft [:fit 0 :reading])))
+    (is (split/can-ask? written-view resumed current))
+    (is (split/accepts? {:saved resumed} answer))
+    (is (= (:trail resumed) (:trail result)))
+    (is (= [{:original resumed :proposal answer :accepted true :posteriors [27/28 18/19]}]
+           (:splits result)))))
+
+(deftest moved-draft-parent-conditions
+  ;; LifecycleSplit.parentOn. Only the reading of an untyped row can move.
+  (let [parent (:parent answer)
+        moved (assoc-in (row drafted) [:hole :place :reading :source :path] "elsewhere")
+        resumed (assoc-in drafted [:mission :rows 0] moved)]
+    (is (split/parent-on? resumed moved parent))
+    (doseq [[path value] [[[:hole :place :reading :content-sha256] "different"]
+                          [[:hole :place :span] [1 2]]
+                          [[:belief] 1/10]
+                          [[:needs] ["other"]]
+                          [[:hole :typing :statement] "other"]
+                          [[:hole :resolver :identity] "other"]
+                          [[:scope] :set-aside]]]
+      (let [changed (assoc-in parent path value)]
+        (is (not (split/parent-on? resumed moved changed)) (str path))
+        (is (not (split/accepts? {:saved resumed} (assoc answer :parent changed))) (str path))))
+    (is (split/parent-on? resumed parent parent))
+    (is (not (split/parent-on? resumed parent
+                               (assoc-in parent [:hole :place :reading :source :path] "elsewhere"))))))
+
 (deftest draft-path
   ;; noEarlyAsk, refusalOnList, noFit, wrote, requestAgain, batch,
   ;; pendingDraft, validAnswer and installed.
