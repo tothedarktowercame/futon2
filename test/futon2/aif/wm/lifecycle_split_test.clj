@@ -625,7 +625,9 @@
              [initial (assoc-in plan [:parts 1 :goal] #{:other}) :covers]
              [(-> initial (update-in [:saved :mission :rows] conj other)
                   (assoc-in [:saved :mission :want-of "other"] #{true})) plan :parts]]]
-      (is (= (cond-> #{reason} (#{:available :proposer :size :covers} reason) (conj :fitted))
+      (is (= (cond-> #{reason}
+               (#{:available :proposer :size :covers} reason) (conj :fitted)
+               (= :distinct reason) (conj :names))
              (:failed (split/eligibility ledger p))))
       (is (= (dissoc (:saved ledger) :splits) (dissoc (:saved (split/split ledger p)) :splits)))))
   (let [proposal (assoc-in plan [:parts 0 :goal] #{true false :new})]
@@ -778,10 +780,9 @@
         (is (apply distinct? ids))
         (is (= ["Show true" "Show false"] (mapv #(get-in % [:hole :typing :statement]) (rows ledger))))
         (is (= (get-in installed [:saved :splits]) (get-in ledger [:saved :splits])))))
-    ;; A second valid installation after work on B. The two shares
-    ;; multiply to A's current belief, and X's goal covers true.
-    (let [x (part "X" "Show true" #{true :extra} 11/20)
-          y (part "Y" "Show false" #{:extra} 2/11)
+    ;; The new name belongs to X. The last part needs X to give A's goal.
+    (let [x (part "X" "Show the lemma" #{:extra} 11/20)
+          y (assoc (part "Y" "Show true" #{true} 2/11) :needs ["X"])
           inner (plan-for (first (rows passed)) assembly #{true} [x y])
           nested (split/split passed inner)
           ids (mapv #(get-in % [:hole :id]) (rows nested))]
@@ -930,7 +931,7 @@
 (deftest open-parent-settled-by-coverage
   ;; V-LEAN-67 answer 6. The click chooses X first. Prepare X and B
   ;; filled with apply. This exercises the reader on a supplied state.
-  (let [one (split/split nested-start outer-plan)
+  (let [one (split/split (assoc-in nested-start [:saved :mission :stated] #{3}) outer-plan)
         x (assoc nested-x :goal #{0 1 3})
         y (assoc nested-y :goal #{4})
         inner (assoc inner-plan :parts [x y])
@@ -991,9 +992,12 @@
   ;; A moves from 1001/2000 to 1001/1112, then to 3003/3040.
   ;; B stays at 2/113, giving the restored product 3003/171760.
   (let [parent (assoc whole :belief 1/1000)
+        ;; A set-aside row already names 1 without holding it. A and B
+        ;; can therefore share it without introducing a duplicate new name.
+        other-row (-> whole (assoc :scope :set-aside) (assoc-in [:hole :id] "aside"))
         ledger (-> initial
-                   (assoc-in [:saved :mission :rows 0] parent)
-                   (assoc-in [:saved :mission :want-of "initial"] #{0}))
+                   (assoc-in [:saved :mission :rows] [parent other-row])
+                   (assoc-in [:saved :mission :want-of] {"initial" #{0} "aside" #{1 2}}))
         proposal (plan-for parent assembly #{0} [(assoc a :goal #{0 1} :share 1001/2000) (assoc b :goal #{1} :share 2/1001)])
         installed (split/split ledger proposal)
         done (:saved (split/work view installed (pass a)))
@@ -1002,7 +1006,7 @@
     (is (= 1/1000 (split/before proposal)))
     (is (= 1001/62828 (split/after proposal)))
     (is (= [1001/1112 2/113] (get-in installed [:saved :splits 0 :posteriors])))
-    (is (= [3003/171760 3003/3040 2/113] (mapv :belief (get-in done [:mission :rows]))))
+    (is (= [3003/171760 3003/3040 2/113 1/100] (mapv :belief (get-in done [:mission :rows]))))
     (is (= :typed (get-in other [:hole :typing :kind])))
     (is (click/settled? done other))
     (is (= {1 ["A"]} (click/sources done other)))
@@ -1588,3 +1592,166 @@
     (is (= [] (click/narrow v (assoc-in refused [:mission :stated] #{true}) row)))
     (is (= #{true} (last (first (click/narrow v (assoc-in partial [:mission :stated] #{:extra}) row)))))
     (is (= [fixture/writing] (click/offer v (click/apply v fitted fixture/fitting fixture/none-answer) row)))))
+
+;; LifecycleLemmaNames. Direct ledger checks use two names only where stated.
+(defn lemma-start [goal]
+  {:saved {:mission (assoc example/mission :rows [(assoc-in whole [:hole :typing :statement] "T")]
+                          :want-of {"initial" goal})
+           :trail [] :splits []}})
+
+(defn lemma-outer [ledger]
+  (let [saved (:saved ledger)
+        parent (click/find-row saved "initial")
+        target (get-in saved [:mission :want-of "initial"])]
+    (plan-for parent "T using L" target
+              [(part "L" "L" #{1} 1/10)
+               (assoc (part "T" "T using L" target 1/10) :needs ["L"])])))
+
+(defn lemma-miss [ledger]
+  (let [installed (:saved (split/split ledger (lemma-outer ledger)))]
+    (click/apply view installed [:attempt-fill "L"]
+                 [:not-done {:row "L" :statement "L" :worker "worker" :reason "Need L1"
+                             :receipt "first" :assumptions []}])))
+
+(defn lemma-inner [saved]
+  (let [parent (click/find-row saved "L")
+        proposal (plan-for parent "L using L1" #{1}
+                           [(part "L1" "L1" #{2} 11/20)
+                            (assoc (part "stepL" "L using L1" #{1} 2/11) :needs ["L1"])])]
+    (-> proposal
+        (assoc :name "inner" :source {1 [:mission]})
+        (assoc-in [:fit 0 :square] {:if #{1} :however #{1} :because #{1} :then #{1}})
+        (assoc-in [:fit 0 :cite] {1 {:start-byte 0 :end-byte 4}}))))
+
+(defn lemma-view [proposal]
+  {:text "Both" :text-hash "hash" :library [(fixture/listing (get-in proposal [:fit 0 :pattern]))]})
+
+(deftest lemma-names
+  (let [start (lemma-start #{0})
+        outer (lemma-outer start)
+        missed (lemma-miss start)
+        inner (lemma-inner missed)
+        v (lemma-view inner)
+        old {:saved missed}
+        two (:saved (split/split old inner 2))
+        finish-part (fn [s part]
+                      (click/apply v s [:attempt-fill (:id part)] (pass part)))
+        one (finish-part two (first (:parts inner)))
+        middle (finish-part one (last (:parts inner)))
+        finished (finish-part middle (last (:parts outer)))]
+    (is (= 1 (split/spare-names)))
+    (is (split/accepts? start outer))
+    (is (= #{0} (split/row-facts (:saved start))))
+    (is (= #{0 1} (split/part-facts-of outer) (split/row-facts missed)))
+    (is (= #{1} (split/reserved-names missed)))
+    (is (= #{2} (split/new-names missed inner)))
+    (is (= [#{0}] (split/ancestral-goals old "L")))
+    (is (split/inherited-names? missed inner))
+    (is (= 1/10 (click/prior missed [:attempt-fill "L"])))
+    (is (= [11/20 2/11] (split/shares 1/10 2) (mapv :share (:parts inner))))
+    (is (= #{:names} (:failed (split/eligibility old inner))))
+    (is (not (split/accepts? old inner)))
+    (is (split/accepts? old inner 2))
+    (is (= [true true] (mapv :accepted (:splits two))))
+    (is (= ["L1" "stepL" "T"] (mapv #(get-in % [:hole :id]) (get-in two [:mission :rows]))))
+    (is (= ["L1" "stepL"] (:needs (click/find-row two "T"))))
+    (is (= [11/12 2/3] (mapv :belief (take 2 (get-in two [:mission :rows])))))
+    (is (= 99/100 (:belief (click/find-row one "L1"))))
+    (is (= 18/19 (:belief (click/find-row middle "stepL"))))
+    (is (= 891/950 (:belief (click/find-row middle "L"))))
+    (is (= ["L"] (:needs (click/find-row middle "T"))))
+    (is (= 9/10 (:belief (click/find-row finished "T"))))
+    (is (= 8019/9500 (:belief (click/find-row finished "initial"))))
+    (is (= ["initial" "L" "L1" "stepL" "T"]
+           (mapv #(get-in % [:hole :id]) (get-in finished [:mission :rows]))))
+    (is (= #{1 2} (split/reserved-names middle) (split/reserved-names finished)))
+    (is (= #{0 1 2} (click/finish finished)))
+    (is (click/delivered finished))
+    (is (not (fit/distinct-goals? (:mission finished))))))
+
+(deftest inherited-name-at-live-limit
+  ;; V-LEAN-140 §4. The original goal already names 2.
+  (let [start (lemma-start #{0 2})
+        missed (lemma-miss start)
+        inner (lemma-inner missed)]
+    (is (split/accepts? start (lemma-outer start)))
+    (is (= #{1} (split/reserved-names missed)))
+    (is (= #{} (split/new-names missed inner)))
+    (is (split/names-ok? missed inner))
+    (is (split/accepts? {:saved missed} inner))
+    (is (= [true true] (mapv :accepted (:splits (:saved (split/split {:saved missed} inner))))))))
+
+(deftest inference-exception
+  (let [start (lemma-start #{0})
+        outer (lemma-outer start)
+        first-part (first (:parts outer))
+        last-part (last (:parts outer))
+        no-need (assoc-in outer [:parts 1 :needs] [])
+        early (assoc outer :parts [(assoc last-part :needs ["L"]) first-part])
+        another (assoc-in (get-in start [:saved :mission :rows 0]) [:hole :id] "other")
+        other (-> start (update-in [:saved :mission :rows] conj another)
+                  (assoc-in [:saved :mission :want-of "other"] #{0}))
+        inherited (-> other (assoc-in [:saved :mission :want-of "other"] #{2})
+                      (assoc-in [:saved :mission :rows 0 :needs] ["other"]))
+        inherited-draft (assoc no-need :parent (get-in inherited [:saved :mission :rows 0]))
+        installed (split/split start outer)
+        saved (:saved installed)
+        repeated (plan-for (click/find-row saved "T") "Again" #{0}
+                           [(part "X" "X" #{2} 3/4)
+                            (assoc (part "Y" "Y" #{0} 2/3) :needs ["X"])])]
+    (is (split/accepts? start outer))
+    (is (= ["other"] (:needs (split/child inherited-draft (last (:parts inherited-draft))))))
+    (doseq [[ledger p index] [[start no-need 1] [start early 0] [other outer 1]
+                               [inherited inherited-draft 1]]]
+      (is (not (split/accepts? ledger p)))
+      (is (= #{:current-goal} (get-in (split/eligibility ledger p) [:parts index :failed]))))
+    (is (= [#{0}] (split/ancestral-goals installed "T")))
+    (is (= #{:ancestor-goal} (get-in (split/eligibility installed repeated 2) [:parts 1 :failed])))
+    (is (not (split/accepts? installed repeated 2)))))
+(deftest single-miss
+  ;; singleMiss is a witness. listedAsk still requires the live list,
+  ;; the correct row and text, and permission to work.
+  (let [one (assoc-in conditions [:conditions 1 :ticked] true)
+        start (:saved (click/resume (first start/fixtures) nil nil one))
+        row (get-in start [:mission :rows 0])
+        v fixture/view
+        pattern (assoc narrow-pattern :square {:if #{} :however #{false} :because #{} :then #{false}}
+                       :cite {false {:start-byte 0 :end-byte 14}})
+        fitted (click/apply v start fixture/fitting [:fit [[pattern "One fact" click/fit-yes]]])
+        refused (click/apply v fitted fixture/typing
+                             [:typing pattern "One fact" "receipt" :adequate #{} ""])
+        typing-only (assoc refused :trail [(first (:trail refused)) (peek (:trail refused))])
+        full (click/apply v start fixture/fitting [:fit [[narrow-pattern "Both" click/fit-yes]]])
+        typed (assoc-in fitted [:mission :rows 0 :hole :typing] {:kind :typed :statement "Old"})
+        without (assoc fitted :trail [(peek (:trail fitted))])]
+    (is (= "Name" (get-in (split/from-list row one) [:hole :typing :statement])))
+    (is (= "Name\nrequired." (get-in (split/from-list row conditions) [:hole :typing :statement])))
+    (is (= #{true} (get-in fitted [:trail 1 3])))
+    (is (= #{true} (get-in refused [:trail 2 4])))
+    (is (not (split/can-ask? v start row)))
+    (doseq [s [fitted refused typing-only]]
+      (is (click/single-miss-witness? v s row))
+      (is (split/single-miss? v s row))
+      (is (split/can-ask? v s row))
+      (is (not (click/may-split? v s row)))
+      (is (= [[:ask-split "initial"]] (split/split-offers v s row))))
+    (is (click/single-miss-witness? v without row))
+    (doseq [s [start without typed full
+               (assoc-in fitted [:trail 1 3] nil)
+               (assoc-in fitted [:trail 1 3] #{})
+               (assoc-in fitted [:trail 1 1 :row] "other")
+               (assoc-in fitted [:trail 1 1 :text-hash] "old")
+               (assoc-in fitted [:trail 1 1 :then] #{true})
+               (assoc-in fitted [:trail 1 1 :judgment] fixture/negative-fit)
+               (assoc-in fitted [:trail 1 2] :does-not)
+               (assoc-in fitted [:mission :stated] #{true})
+               (assoc-in fitted [:mission :rows 0 :scope] :set-aside)
+               (assoc-in fitted [:mission :rows 0 :hole :resolver] {:kind :operator})
+               (assoc-in fitted [:mission :rows 0 :hole :place :reading :content-sha256] "old")
+               (assoc-in fitted [:mission :want-of "initial"] #{true false})
+               (assoc-in typing-only [:trail 1 1 :observation :evidence :artifact-revision] "old")]]
+      (let [r (get-in s [:mission :rows 0])]
+        (is (false? (split/single-miss? v s r)))
+        (is (false? (split/can-ask? v s r)))))
+    (is (not (split/single-miss? (assoc v :text-hash "old") fitted row)))
+    (is (not (split/single-miss? v (assoc-in fitted [:mission :rows] []) row)))))

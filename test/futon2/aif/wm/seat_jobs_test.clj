@@ -1361,7 +1361,7 @@
     (is (= [] (get-in result [:list :conditions])))
     (is (= "No criteria after all." (get-in result [:record :rounds 1 :lister :listing :none])))
     (is (str/includes? (get-in posts [3 2 :prompt]) "No criteria after all."))
-    (is (= :fewer-than-two-open (lifecycle/list-issue (:list result) (:text-sha256 initial-list))))))
+    (is (= :no-open-condition (lifecycle/list-issue (:list result) (:text-sha256 initial-list))))))
 
 (deftest every-failed-question-stops-with-its-role-and-round
   (doseq [i (range 4) reason [:send-unknown :deadline :no-block :wrong-seat]]

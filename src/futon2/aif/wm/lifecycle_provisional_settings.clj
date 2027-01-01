@@ -47,6 +47,7 @@
      :start-floor 1/8
      :spoiled-by #{}
      :in-effect 1
+     :spare-names 1
      :plan-preference {:base 3}
      :E1 1
      :typing-forecast {:horizon 3 :source "SituatedTypingChoice.Forecast.trial3"}

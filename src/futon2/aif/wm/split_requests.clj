@@ -15,6 +15,12 @@
             [futon2.aif.wm.seat-requests :as seats])
   (:import [java.nio.charset StandardCharsets]))
 
+(defn- new-item-text [saved proposal]
+  (let [items (split/new-names saved proposal)]
+    (when (seq items)
+      (str "New items, not in the mission file:\n"
+           (str/join "\n" (sort-by str items)) "\n"))))
+
 (defn- part-text [{:keys [id statement goal resolver needs]}]
   (str "Part " id "\n"
        "Statement: " statement "\n"
@@ -67,7 +73,7 @@
              ":\n" passage)
         {:refusal :citation :fact fact}))))
 
-(defn- question [{:keys [proposal to blueprints] :as request} passages]
+(defn- question [{:keys [proposal to blueprints] :as request} passages saved]
   (str (seats/context request)
        "Read only. Change nothing except one new note of your own under /home/joe/storage/"
        to "/ explaining your judgment. A no is as good an answer as a yes.\n\n"
@@ -80,6 +86,7 @@
        "in the way this text says?\n\n"
        (when (seq passages)
          (str "Passages this split rests on:\n" (str/join "\n" passages) "\n\n"))
+       (new-item-text saved proposal)
        (str/join "\n" (map part-text (:parts proposal))) "\n"
        (blueprint-text blueprints
                        (str "Read these patterns about splitting before you answer. "
@@ -119,7 +126,7 @@
           (some #(when (:refusal %) %) passages)
           (let [request (assoc (seats/row-context mission-id benefits titles reading parent)
                                :kind :split-review :to seat-id :proposal proposal :blueprints blueprints)]
-            (assoc request :prompt (question request passages)))))))
+            (assoc request :prompt (question request passages saved)))))))
 
 (defn- part-error [part]
   (if-not (map? part)
@@ -215,13 +222,33 @@
            (when (seq covered) (str " It would give: " (facts-text covered) "."))
            "\n"))))
 
-(defn- draft-task [whole]
+(defn- allowance-text [saved]
+  (let [limit (split/spare-names)
+        left (-' limit (count (split/reserved-names saved)))]
+    (if (pos? left)
+      (str "This mission may still add " left (if (= left 1) " new item. " " new items. ")
+           "For an intermediate result on no list, use :new alone as :delivers. "
+           "The part's own statement is the new item. ")
+      (str "This mission has already added its "
+           (if (= limit 1) "one new item" (str limit " new items"))
+           ". Do not use :new. If the hole cannot be divided without one, say so. "))))
+
+(defn- whole-goal-text [saved row-id]
+  (let [goal (get-in saved [:mission :want-of row-id])
+        ancestors (split/ancestral-goals {:saved saved} row-id)]
+    (if (contains? (set ancestors) goal)
+      "No item may deliver exactly what the whole hole delivers, because a hole above this one was to deliver the same. "
+      "Only the last part may deliver exactly what the whole hole delivers, and only if it needs an earlier part of this division. ")))
+
+(defn- draft-task [whole saved row-id]
   (str "Divide this hole into parts that can be done and checked one at a time. "
        "Together the parts must deliver every listed item. "
        "Do not divide for its own sake: each part must be easier to do or to check than the whole. "
        "For each part write what is true when it is done, so that a seat other than the worker can check it. "
        "Say which earlier parts it needs, if any. No two parts may deliver exactly the same items, "
-       "and none may deliver exactly what the whole hole or another open hole delivers. "
+       "and none may deliver exactly what another open hole delivers. "
+       (whole-goal-text saved row-id)
+       (allowance-text saved)
        "A different seat will judge whether the parts together meet " whole ", "
        "whether each is adequate, and whether each can be done now with what exists. "
        "If you see no such division, say so."))
@@ -229,10 +256,10 @@
 (defn- operator? [parent]
   (= :operator (get-in parent [:hole :resolver :kind])))
 
-(defn- draft-ending [{:keys [parent used blueprints]} whole fit-fields]
+(defn- draft-ending [{:keys [parent used blueprints row-id]} whole fit-fields saved]
   (str "Names already taken: " (str/join ", " used) ". Give the parts new names.\n\n"
        (blueprint-text blueprints "Read these patterns about splitting before you draft.")
-       (draft-task whole) "\n\n"
+       (draft-task whole saved row-id) "\n\n"
        (when (operator? parent) "Every part is the operator's.\n")
        seats/collected
        "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
@@ -243,14 +270,14 @@
        ":parts a vector in order, one map per part with exactly these keys:\n"
        "  :id a new name, a string\n"
        "  :statement what is true when this part is done, a string\n"
-       "  :delivers a vector of numbers from the list, at least one\n"
+       "  :delivers a vector of numbers from the list, at least one, or :new alone if allowed\n"
        (when-not (operator? parent) "  :who :seat or :operator\n")
        "  :needs a vector of earlier part ids, [] if none\n"
        "If there is no such division, give only :text-sha256 and :no-split, your reason in words."))
 
 (defn- draft-question [{:keys [mission-id row-id text fit facts] :as request}
-                       pattern trail]
-  (let [earlier (earlier-statements mission-id row-id trail)]
+                       pattern saved]
+  (let [earlier (earlier-statements mission-id row-id (:trail saved))]
     (str (seats/context request)
          "Read only. Change nothing.\n\n"
          "You fitted this pattern to this hole, and a judge agreed that it fits. "
@@ -263,7 +290,7 @@
          (seats/wanted-text mission-id facts)
          (when (seq earlier)
            (str (apply str earlier) "You may use an earlier statement for a part.\n\n"))
-         (draft-ending request "the hole's statement" nil))))
+         (draft-ending request "the hole's statement" nil saved))))
 
 (defn split-draft-request
   "Ask the fitter to divide a row with a statement. The ledger supplies
@@ -287,7 +314,6 @@
                 (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8)))) {:refusal :text-hash}
       (nil? pattern) {:refusal :unknown-pattern}
       (not (seats/written? (:fitter fitted))) {:refusal :unnamed-fitter}
-      (< (count facts) 2) {:refusal :too-few-facts}
       (nil? (:belief parent)) {:refusal :missing-belief}
       :else
       (let [request (assoc (seats/row-context mission-id benefits titles reading parent)
@@ -295,7 +321,7 @@
                            :fit fit :facts (vec (sort-by pr-str facts))
                            :used (vec (distinct (split/used ledger)))
                            :blueprints (blueprint-reading catalogue))]
-        (assoc request :prompt (draft-question request pattern (:trail saved)))))))
+        (assoc request :prompt (draft-question request pattern saved))))))
 
 (defn- draft-part-error [{:keys [parent facts]} part]
   (let [operator (operator? parent)
@@ -307,8 +333,9 @@
           (cond
             (not (seats/written? id)) {:refusal :blank-id}
             (not (seats/written? statement)) {:refusal :blank-statement}
-            (not (and (vector? delivers) (seq delivers)
-                      (every? #(and (integer? %) (<= 1 % (count facts))) delivers)))
+            (not (or (= :new delivers)
+                     (and (vector? delivers) (seq delivers)
+                          (every? #(and (integer? %) (<= 1 % (count facts))) delivers))))
             {:refusal :invalid-delivers}
             (and (not operator) (not (#{:seat :operator} who))) {:refusal :invalid-who}
             (not (and (vector? needs) (every? string? needs))) {:refusal :invalid-needs})))))
@@ -316,7 +343,8 @@
 (defn- drafted-part [{:keys [parent facts]} {:keys [id statement delivers who needs]} share]
   {:id id :statement statement :needs needs :share share
    :resolver (if (= :seat who) (get-in parent [:hole :resolver]) {:kind :operator})
-   :goal (into #{} (map #(nth facts (dec %))) delivers)
+   :goal (if (= :new delivers) #{statement}
+             (into #{} (map #(nth facts (dec' %))) delivers))
    :vote nil :feasibility nil :built nil})
 
 (defn- read-draft [request reply fields]
@@ -377,31 +405,37 @@
             [[:reason index]] [])
     []))
 
-(defn- source-list [saved row text]
+(defn- ticked-source? [saved source]
+  (and (= :condition (first source))
+       (true? (get-in saved [:trail (get source 1) 1 :conditions (get source 2) :ticked]))))
+
+(defn- source-list [saved row text singleton?]
   (let [sources (into [] cat (map-indexed trail-sources (:trail saved)))]
     (into [{:source [:mission] :text text}]
           (keep (fn [source]
                   (let [content (split/source-text saved row text source)]
-                    (when (or (seats/written? content)
-                              (and (string? content) (statement-reason? saved source)))
+                    (when (and (not (and singleton? (ticked-source? saved source)))
+                               (or (seats/written? content)
+                                   (and (string? content) (statement-reason? saved source))))
                       {:source source :text content}))))
           sources)))
 
-(defn- source-label [saved [kind _ index :as source]]
+(defn- source-label [saved [kind _ index :as source] singleton?]
   (case kind
-    :statement "an earlier statement of this hole, judged too narrow"
+    :statement (if singleton? "an earlier statement of this hole, judged inadequate"
+                   "an earlier statement of this hole, judged too narrow")
     :words "the judge's words about it"
     :condition (str "item " (inc index) " of the list of conditions")
     :reason (if (statement-reason? saved source)
               "a judge's reason for finding the statement at fault"
               "a worker's reason for not doing it")))
 
-(defn- source-lines [saved texts]
+(defn- source-lines [saved texts singleton?]
   (str "Text 1: the mission file named above. Read it there.\n"
        (apply str
               (for [[i {:keys [source text]}] (map-indexed vector (rest texts))]
                 (let [n (+ i 2)]
-                  (str "Text " n ": " (source-label saved source) "\n"
+                  (str "Text " n ": " (source-label saved source singleton?) "\n"
                        text "\nEnd of text " n ".\n"))))))
 
 (def ^:private first-fit-fields
@@ -475,37 +509,41 @@
        (or (statement-reason? saved (get-in texts [i :source]))
            (recur saved texts (inc' i)))))
 
-(defn- first-question [{:keys [typing facts texts] :as request} reviewed saved]
-  (let [typed? (= :typed (:kind typing))]
-    (str (if (seq (:in-hand request))
+(defn- first-question [{:keys [typing facts texts] :as request} reviewed saved single-miss?]
+  (let [typed? (= :typed (:kind typing))
+        singleton? (and (not typed?) (= 1 (count facts)))]
+    (str (if (or singleton? (seq (:in-hand request)))
            (str (seats/mission-context request) "The hole is " (:row-id request) ".\n")
            (seats/context request))
          "Read only. Change nothing.\n\n"
-         (if typed?
-           (str "The whole is the statement above. "
+         (cond
+           typed? (str "The whole is the statement above. "
                 (if (statement-reason-present? saved texts 0)
                   "A judge found the statement at fault. "
                   "A worker reported \"not done\". You may cite the worker's reason below. ")
                 "All the numbered facts are needed, "
                 "including those already met. A part may carry a fact already met.\n")
-           (str "There is no accepted statement for this hole. The whole is the list of conditions "
+           singleton? "The mission file states one condition that is still open. It is the statement of this hole.\n"
+           :else (str "There is no accepted statement for this hole. The whole is the list of conditions "
                 "from the mission file, including those marked done. The numbered items below "
                 "are the ones still to be met.\n"))
+         (when single-miss?
+           "What was tried gives nothing of what this hole has to deliver.\n")
          (numbered-goal request facts)
          (in-hand-text request)
-         "You may cite these texts.\n" (source-lines saved texts) "\n"
+         "You may cite these texts.\n" (source-lines saved texts singleton?) "\n"
          "Pattern library: " library/default-library-root "\n"
          "Find one pattern that fits this hole. Show how the passages speak to IF, HOWEVER and BECAUSE. "
          "Here THEN stands for everything in the numbered list. Take a pattern only if its THEN, "
-         (if typed?
+         (if (or typed? singleton?)
            "read for this hole, says that the statement would be true once the parts are done. "
            "read for this hole, says that the whole list would be so once the parts are done. ")
          "One other seat will judge whether the pattern fits on these passages.\n\n"
          (when (seq reviewed)
            (str "Do not reuse these names of divisions already reviewed for this hole: "
                 (str/join ", " (map pr-str reviewed)) ".\n"))
-         (draft-ending request (if typed? "the whole statement" "the whole list of conditions")
-                       first-fit-fields)
+         (draft-ending request (if (or typed? singleton?) "the whole statement" "the whole list of conditions")
+                       first-fit-fields saved)
          (when (seq (:in-hand request))
            (str "\nIf no pattern fits the whole hole, give only :text-sha256 and :none-fits, "
                 "a nonblank string stating the tension in the mission in words.")))))
@@ -528,11 +566,12 @@
                 (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8)))) {:refusal :text-hash}
       (not (split/can-ask? view saved row)) {:refusal :cannot-ask}
       :else
-      (let [request (assoc (seats/row-context mission-id benefits titles reading row)
+      (let [singleton? (and (= :untyped (get-in row [:hole :typing :kind])) (= 1 (count facts)))
+            request (assoc (seats/row-context mission-id benefits titles reading row)
                            :kind :first-split :to seat-id :text text
                            :parent (ask-parent saved row)
                            :facts (vec (sort-by pr-str facts))
-                           :texts (source-list saved row text)
+                           :texts (source-list saved row text singleton?)
                            :in-hand (click/in-hand-parts view saved row)
                            :owed (click/owed saved row)
                            :used (vec (distinct (split/used ledger)))
@@ -541,7 +580,8 @@
             request (if (= :typed (get-in row [:hole :typing :kind]))
                       (assoc request :met (click/finish saved))
                       request)]
-        (assoc request :prompt (first-question request (reviewed-names saved row-id) saved))))))
+        (assoc request :prompt (first-question request (reviewed-names saved row-id) saved
+                                               (and singleton? (split/single-miss? view saved row))))))))
 
 (defn- cited-passage [texts fact citation]
   (let [{n :text words :words} citation
@@ -615,7 +655,7 @@
   (assoc (select-keys (:request exchange) [:mission-id :benefits :titles :reading :row-id :typing :met])
          :draft-job-id (:job-id exchange) :draft draft))
 
-(defn- first-fit-question [{:keys [to draft] :as request} pattern passages]
+(defn- first-fit-question [{:keys [to draft] :as request} pattern passages saved]
   (let [square (get-in draft [:fit :square])]
     (str (seats/context request)
          "Read only. Change nothing except one new note of your own under "
@@ -629,6 +669,7 @@
          "Cited passages:\n" (str/join "\n" passages) "\n\n"
          (numbered-goal request (sort-by pr-str (:then square)))
          "THEN is taken here to give the whole numbered list.\n"
+         (new-item-text saved draft)
          "Does the pattern fit? Do the cited passages say these facts, and are the "
          "facts what the pattern's IF, HOWEVER and BECAUSE speak of? "
          "Another question will judge the division into parts.\n\n"
@@ -641,7 +682,7 @@
 (defn first-fit-judge-request
   "Ask an independent judge about the fit in a first draft. LifecycleSplit
    at dd80d94311 checks each passage on its named source. The draft and job
-   identify the subject but the question shows no parts. No seat is called."
+   identify the subject. Only new items are shown from the parts. No seat is called."
   [{:keys [draft] :as drafted} saved catalogue seat-id]
   (let [key (get-in draft [:fit :pattern])
         pattern (some #(when (= key [(:id %) (:hash %)]) %) (:patterns catalogue))]
@@ -656,7 +697,7 @@
                            (get-in draft [:fit :cite]))]
         (or (some #(when (:refusal %) %) passages)
             (assoc subject :kind :first-fit-judge :to seat-id
-                   :prompt (first-fit-question (assoc subject :to seat-id) pattern passages)))))))
+                   :prompt (first-fit-question (assoc subject :to seat-id) pattern passages saved)))))))
 
 (defn judged-draft
   "Join read-first-split and read-fit-judgment for LifecycleSplit.Proposal

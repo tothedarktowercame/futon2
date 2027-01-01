@@ -35,6 +35,8 @@
    :outside-library "the pattern and its hash were not in the library"
    :no-usable-pattern "no usable pattern was supplied"
    :invalid-drafts "the drafts did not meet the requirements for this hole"
+   :too-many-names "the division adds more new items than this mission may still add"
+   :used-name "the division uses again an item that an earlier division added"
    :shared-part-ids "a part name was used more than once in the drafts"
    :no-draft "no draft of that name was waiting for this hole"
    :wrong-draft "the review changed the draft it was meant to judge"
@@ -191,7 +193,7 @@
     (str (fill-review-text (:first audit) (:review audit) true)
          (when (= :statement (get-in audit [:review :diagnosis :fault]))
            (str "\nBelief in the statement afterwards: " (:typing-after audit)
-                ". This lets a split be asked for, if at least two facts are still owed.")))))
+                ". This lets a split be asked for, if anything is still owed.")))))
 
 (defn- shown [value]
   (if (nil? value) "missing" value))
@@ -462,7 +464,7 @@
    :unnamed-judge "the judge was not named"
    :same-seat "the same seat listed and judged the conditions"
    :duplicate-fact "two conditions name the same fact"
-   :fewer-than-two-open "fewer than two conditions are still open"})
+   :no-open-condition "no condition is still open"})
 
 (defn- list-opening [ending before]
   (let [{:keys [kind left-out]} (:conditions ending)
