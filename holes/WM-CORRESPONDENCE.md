@@ -871,6 +871,42 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 - **The seats' side is built** (P-A9-39, claude-79's section): the readers give these answers, and the click goes on.
 - **Not built from this commit:** the split after "not done" (`workerReady`, `listedAsk`, not verified) and the length ending in the `NoDivision` run, which is saved here without a trail entry.
 
+### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `typing`:48 | `pattern_use/typing` 6 | `retyped-open-and-no-source` pattern_use_test:51, checks it without naming it |
+| `division`:52 | `pattern_use/division` 18 | `partial-pass-and-shared-revision` pattern_use_test:73<br>`ties-absent-patterns-and-unlinked-first` pattern_use_test:152, checks it without naming it |
+| `fill`:73 | `pattern_use/fill` 26 | `retyped-open-and-no-source` pattern_use_test:51, checks it without naming it |
+| `Work.key`:68 | `pattern_use/work-key` 83 | `report-key-and-final-fill` pattern_use_test:177, calls it |
+| `Use.accepted`:76 | `pattern_use/accepted?` 101 | `first-key-and-latest-matching-installation` pattern_use_test:128<br>`divided-and-refused` pattern_use_test:91, checks it without naming it |
+| `Use.matches`:81 | `pattern_use/matches?` 107 | `first-key-and-latest-matching-installation` pattern_use_test:128<br>`partial-pass-and-shared-revision` pattern_use_test:73, checks it without naming it |
+| `owner`:86 | `pattern_use/owner` 115 | `first-key-and-latest-matching-installation` pattern_use_test:128, checks it without naming it |
+| `step`:91 | `pattern_use/step` 31 | `first-key-and-latest-matching-installation` pattern_use_test:128<br>`report-key-and-final-fill` pattern_use_test:177, checks it without naming it |
+| `splitStep`:100 | `pattern_use/split-step` 41 | `partial-pass-and-shared-revision` pattern_use_test:73<br>`divided-and-refused` pattern_use_test:91, checks it without naming it |
+| `weave`:109 | `pattern_use/divisions` 55<br>`pattern_use/events` 68 | `inconsistent-supplied-histories` pattern_use_test:113<br>`ties-absent-patterns-and-unlinked-first` pattern_use_test:152, checks it without naming it |
+| `events`:116 | `pattern_use/events` 68 | `inconsistent-supplied-histories` pattern_use_test:113, checks it without naming it |
+| `scan`:218 | `pattern_use/read-ledger` 125 | `first-unlinked-attempt-stays-unlinked` pattern_use_test:167, checks it without naming it |
+| `read`:228 | `pattern_use/read-ledger` 125 | `fit-alone` pattern_use_test:38, calls it |
+| `Ledger.results`:233 | `pattern_use/results` 145 | `partial-pass-and-shared-revision` pattern_use_test:73, checks it without naming it |
+| `Ledger.status`:242 | `pattern_use/status` 157 | `divided-and-refused` pattern_use_test:91, checks it without naming it |
+| `uses`:255 | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, calls it |
+| `Report.listed`:259 | `pattern_use/listed` 178 | `ties-absent-patterns-and-unlinked-first` pattern_use_test:152, calls it |
+| `forPattern`:621 | `pattern_use/for-pattern` 190 | `retyped-open-and-no-source` pattern_use_test:51, calls it |
+| `exactlyOnce`:565 (theorem) | `pattern_use/uses` 165<br>`pattern_use/listed` 178 | `exactly-once-on-click` pattern_use_test:209, names it |
+| `fitAlone`:616 (theorem) | `pattern_use/events` 68 | `fit-alone` pattern_use_test:38, names it |
+| `retyped`:648 (theorem) | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, names it |
+| `openUse`:653 (theorem) | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, names it |
+| `divided`:658 (theorem) | `pattern_use/uses` 165 | `divided-and-refused` pattern_use_test:91, names it |
+| `partialPass`:695 (theorem) | `pattern_use/uses` 165 | `partial-pass-and-shared-revision` pattern_use_test:73, names it |
+| `sharedRevision`:706 (theorem) | `pattern_use/uses` 165 | `partial-pass-and-shared-revision` pattern_use_test:73, names it |
+| `rejected`:715 (theorem) | `pattern_use/uses` 165 | `divided-and-refused` pattern_use_test:91, names it |
+| `noRetroactiveSource`:729 (theorem) | `pattern_use/uses` 165 | `no-retroactive-source` pattern_use_test:103, names it |
+| `noSource`:736 (theorem) | `pattern_use/uses` 165 | `retyped-open-and-no-source` pattern_use_test:51, names it |
+
+- **Nothing in a click reads this.** It is for the briefing, and no Lean declaration reads the report either. It learns nothing and changes no belief.
+- **Two saves that contradict themselves are read, not refused** (V-LEAN-126, section 3; test `inconsistent-supplied-histories`): the place of a split is the length its original states.
+
 ### Ruling 29 B: after a failed fill a click stops, at mathlib4 `c4f17d0648` (V-LEAN-72)
 
 Only what that commit itself changes. In these rows the Lean file is named, since the commit touches seven.
