@@ -450,20 +450,15 @@
       (update total :unknown #(into (disj % :judge) missing))
       total)))
 
+(defn- measure-exchange [jobs {:keys [meter] :as exchange}]
+  (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
+    (assoc (dissoc exchange :meter) :cost (token-cost job jobs))))
+
 (defn- measure-fits [result base]
   (let [{:keys [fit judges]} (:record result)
-        exchanges (into [fit] judges)
-        jobs (when (some (fn [{:keys [meter]}]
-                           (and (= "codex" (get-in meter [:usage :source]))
-                                (string? (:session-id meter))
-                                (not (str/blank? (:session-id meter)))))
-                         exchanges)
-               (recent-jobs base usage-window))
-        measure (fn [{:keys [meter] :as exchange}]
-                  (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
-                    (assoc (dissoc exchange :meter) :cost (token-cost job jobs))))
-        author (measure fit)
-        reviews (mapv measure judges)]
+        jobs (meter-window base (map :meter (cons fit judges)))
+        author (measure-exchange jobs fit)
+        reviews (mapv (partial measure-exchange jobs) judges)]
     (assoc result :record {:fit author :judges reviews
                            :step-cost (fit-step-cost (:cost author) (mapv :cost reviews))})))
 
@@ -502,6 +497,46 @@
           (stopped fits {:fit (update (:exchange fits) :request dissoc :catalogue) :judges []})
           (judge-fits! fits judge-id base deadline-ms pause-ms))
         base)))))
+
+(defn- measure-first-split [result base]
+  (let [record (:record result)
+        window (meter-window base (map :meter (vals record)))
+        exchanges (update-vals record (partial measure-exchange window))
+        known (into {:instrument 0}
+                    (keep (fn [[role exchange]]
+                            (when-let [tokens (get-in exchange [:cost :tokens])]
+                              [role tokens])))
+                    exchanges)
+        unknown (set (remove #(contains? known %) (keys exchanges)))
+        cost (if (seq unknown)
+               (assoc known :unknown unknown)
+               (assoc known :tokens (reduce + (vals known))))]
+    (assoc result :record (assoc exchanges :step-cost cost))))
+
+(defn first-split!
+  "Ask for a first split once, then ask a different seat once about its fit.
+   LifecycleSplit.offeredDraft, draftFits and Fitted at dd80d94311 describe
+   the proposal. The checker decides what counts. Transport, deadlines and
+   tokens are outside Lean. Read one cost window after the final question.
+   A missing cost withholds nothing. No click calls this function."
+  ([request saved catalogue judge-id]
+   (first-split! request saved catalogue judge-id default-base default-deadline-ms default-pause-ms))
+  ([request saved catalogue judge-id base deadline-ms pause-ms]
+   (cond
+     (:refusal request) request
+     (not (seats/written? judge-id)) {:refusal :unnamed-seat :record {:step-cost {:instrument 0 :tokens 0}}}
+     (= judge-id (:to request)) {:refusal :same-seat :record {:step-cost {:instrument 0 :tokens 0}}}
+     :else
+     (let [drafted (ask! request splits/read-first-split base deadline-ms pause-ms)
+           record {:draft (update (:exchange drafted) :request dissoc :patterns)}
+           result (if (:draft drafted)
+                    (let [question (splits/first-fit-judge-request drafted saved catalogue judge-id)]
+                      (if (:refusal question)
+                        (stopped question record)
+                        (splits/judged-draft drafted
+                                             (ask! question seats/read-fit-judgment base deadline-ms pause-ms))))
+                    (stopped drafted record))]
+       (measure-first-split result base)))))
 
 (def ^:private git-timeout-ms 10000)
 

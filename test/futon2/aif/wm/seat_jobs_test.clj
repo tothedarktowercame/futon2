@@ -1419,3 +1419,159 @@
     (is (= 1 (count (re-seq #"A different seat judged your list" prompt))))
     (is (str/includes? prompt "Second reason."))
     (is (not (str/includes? prompt (:reason omission))))))
+
+;; LifecycleSplit.Refusal.offeredDraft at dd80d94311. Use the same
+;; refused statement and quoted words as the pure request tests.
+(def ^:private first-ledger (#'review/list-ledger))
+(def ^:private first-question (#'review/ask-first first-ledger))
+(def ^:private first-draft-job (answered (job "author" @#'review/first-answer) codex20))
+(def ^:private first-judge-job (answered (job "judge" @#'review/first-judgment) codex60))
+(def ^:private first-window [author-previous split-previous first-draft-job first-judge-job])
+(def ^:private first-window-call ["GET" "/api/alpha/invoke/jobs" nil])
+
+(defn- first-split [base]
+  (jobs/first-split! first-question (:saved first-ledger) @#'review/draft-library "judge" base 2000 5))
+
+(defn- first-agency [draft judge]
+  (with-window (fit-agency draft [judge]) (list-response first-window)))
+
+(defn- first-calls [draft]
+  (let [drafted (splits/read-first-split first-question draft)
+        q (splits/first-fit-judge-request drafted (:saved first-ledger) @#'review/draft-library "judge")]
+    [(post first-question) (read-call "author") (post q) (read-call "judge") first-window-call]))
+
+(deftest a-first-split-has-two-questions-before-the-separate-review
+  (let [reviewer (answered (job "reviewer" (assoc @#'review/report :text-sha256 @#'review/list-hash))
+                           (assoc codex60 :session-id "review"))
+        previous (assoc previous60 :session-id "review" :agent-id "reviewer" :job-id "earlier-review")
+        window (conj first-window previous reviewer)
+        handler (with-window (fit-agency first-draft-job [first-judge-job reviewer]) (list-response window))]
+    (with-agency handler
+      (fn [base calls]
+        (let [{:keys [proposal record]} (first-split base)
+              questions (first-calls first-draft-job)
+              q (splits/split-review-request "a" [:single "x"] {"x" "Both facts"}
+                                             (:reading first-question) (:saved first-ledger)
+                                             proposal @#'review/draft-library "reviewer")
+              reviewed (jobs/split-review! q 60000 130000 base 2000 5)]
+          (is (= (conj questions (post q) (read-call "reviewer") first-window-call) @calls))
+          (is (= ["job-author" "job-judge" "job-reviewer"]
+                 (mapv :job-id [(:draft record) (:judge record) (:exchange reviewed)])))
+          (is (= {:draft 7993 :judge 23992 :instrument 0 :tokens 31985} (:step-cost record)))
+          (is (= [7993 23992] (mapv #(get-in record [% :cost :tokens]) [:draft :judge])))
+          (is (= [(:result first-draft-job) (:result first-judge-job)]
+                 (mapv #(get-in record [% :reply]) [:draft :judge])))
+          (is (= (dissoc first-question :patterns) (get-in record [:draft :request])))
+          (is (not-any? :meter [(:draft record) (:judge record)]))
+          (is (split/proposal? proposal))
+          (is (= #{:review :votes :feasibility} (:failed (split/eligibility first-ledger proposal))))
+          (is (= #{} (:failed (split/eligibility first-ledger (:proposal reviewed)))))
+          (is (split/accepts? first-ledger (:proposal reviewed))))))))
+
+(deftest a-negative-fit-is-an-answer
+  (let [no (answered (job "judge" (assoc @#'review/first-judgment :verdict :does-not)) codex60)]
+    (with-agency (first-agency first-draft-job no)
+      (fn [base calls]
+        (let [{:keys [proposal refusal record]} (first-split base)]
+          (is (nil? refusal))
+          (is (= :does-not (second (:fit proposal))))
+          (is (= #{:fits} (:fitted (split/eligibility first-ledger proposal))))
+          (is (= (:result no) (get-in record [:judge :reply])))
+          (is (= (first-calls first-draft-job) @calls)))))))
+
+(deftest no-draft-means-no-judge
+  (let [words "  These checks need to run together.\n"
+        declined (answered (job "author" {:text-sha256 @#'review/list-hash :no-split words}) codex20)
+        malformed (answered (job "author" (assoc @#'review/first-answer :name " ")) codex20)
+        failed (assoc (dissoc first-draft-job :usage) :state "failed")]
+    (doseq [[draft reason cost] [[declined nil {:draft 7993 :instrument 0 :tokens 7993}]
+                                 [malformed :blank-name {:draft 7993 :instrument 0 :tokens 7993}]
+                                 [failed :job-not-done {:instrument 0 :unknown #{:draft}}]]]
+      (with-agency (first-agency draft first-judge-job)
+        (fn [base calls]
+          (let [{:keys [refusal no-split proposal record]} (first-split base)]
+            (is (= reason refusal))
+            (is (= (when-not reason words) no-split))
+            (is (nil? proposal))
+            (is (= #{:draft :step-cost} (set (keys record))))
+            (is (= cost (:step-cost record)))
+            (is (= "job-author" (get-in record [:draft :job-id])))
+            (is (= (:result draft) (get-in record [:draft :reply])))
+            (is (= (dissoc first-question :patterns) (get-in record [:draft :request])))
+            (is (= (if (:usage draft) 7993 :no-usage)
+                   (or (get-in record [:draft :cost :tokens]) (get-in record [:draft :cost :unknown]))))
+            (is (= (cond-> [(post first-question) (read-call "author")]
+                     (:usage draft) (conj first-window-call)) @calls))))))))
+
+(deftest the-fit-judge-must-be-named-and-independent-before-posting
+  (with-agency (first-agency first-draft-job first-judge-job)
+    (fn [base calls]
+      (doseq [[seat reason] [["author" :same-seat] [nil :unnamed-seat] [" " :unnamed-seat]]]
+        (is (= {:refusal reason :record {:step-cost {:instrument 0 :tokens 0}}}
+               (jobs/first-split! first-question (:saved first-ledger) @#'review/draft-library seat base 500 5))))
+      (let [refused {:refusal :cannot-ask}]
+        (is (= refused (jobs/first-split! refused nil nil "author" base 500 5))))
+      (is (empty? @calls)))))
+
+(deftest a-failed-judge-keeps-the-draft-and-the-last-reply
+  (doseq [[judge reason] [[(assoc first-judge-job :result "No block.") :no-block]
+                          [(assoc first-judge-job :agent-id "other") :wrong-seat]
+                          [(assoc first-judge-job :state "running") :deadline]]]
+    (with-agency (first-agency first-draft-job judge)
+      (fn [base calls]
+        (let [{:keys [refusal record proposal]}
+              (jobs/first-split! first-question (:saved first-ledger) @#'review/draft-library "judge" base 350 10)
+              timeout? (= :deadline reason)]
+          (is (= reason refusal))
+          (is (nil? proposal))
+          (is (= ["job-author" "job-judge"] (mapv #(get-in record [% :job-id]) [:draft :judge])))
+          (is (= [(:result first-draft-job) (:result judge)] (mapv #(get-in record [% :reply]) [:draft :judge])))
+          (is (= (if timeout?
+                   {:draft 7993 :instrument 0 :unknown #{:judge}}
+                   {:draft 7993 :judge 23992 :instrument 0 :tokens 31985})
+                 (:step-cost record)))
+          (is (= (if timeout? :no-usage 23992)
+                 (or (get-in record [:judge :cost :tokens]) (get-in record [:judge :cost :unknown]))))
+          (is (= ["author" "judge"] (mapv #(get-in % [2 :agent-id]) (filter #(= "POST" (first %)) @calls))))
+          (is (= [first-window-call] (filterv #(= first-window-call %) @calls))))))))
+
+(deftest a-lost-or-refused-post-is-never-repeated
+  (doseq [[response reason id] [[nil :send-unknown nil]
+                               [[400 {}] :bad-request nil]
+                               [[503 {:job-id "assigned"}] :send-unknown "assigned"]]]
+    (with-agency (constantly response)
+      (fn [base calls]
+        (let [{:keys [refusal record]} (first-split base)]
+          (is (= reason refusal))
+          (is (= [(:draft record) (:step-cost record)]
+                 [(cond-> {:request (dissoc first-question :patterns) :cost {:job-id id :unknown :no-usage}}
+                    id (assoc :job-id id))
+                  {:instrument 0 :unknown #{:draft}}]))
+          (is (nil? (:judge record)))
+          (is (= [(post first-question)] @calls)))))))
+
+(deftest unknown-cost-does-not-withhold-a-first-split
+  (doseq [[draft judge cost] [[(dissoc first-draft-job :usage) first-judge-job
+                               {:judge 23992 :instrument 0 :unknown #{:draft}}]
+                              [first-draft-job (dissoc first-judge-job :usage)
+                               {:draft 7993 :instrument 0 :unknown #{:judge}}]
+                              [(dissoc first-draft-job :usage) (dissoc first-judge-job :usage)
+                               {:instrument 0 :unknown #{:draft :judge}}]]]
+    (with-agency (first-agency draft judge)
+      (fn [base calls]
+        (let [{:keys [proposal record]} (first-split base)]
+          (is (split/proposal? proposal))
+          (is (= cost (:step-cost record)))
+          (is (not (contains? (:step-cost record) :tokens)))
+          (doseq [role (:unknown cost)]
+            (is (= :no-usage (get-in record [role :cost :unknown]))))
+          (is (= (cond-> (first-calls draft) (= 2 (count (:unknown cost))) pop) @calls)))))))
+
+(deftest a-missing-pattern-stops-before-the-judge
+  (with-agency (first-agency first-draft-job first-judge-job)
+    (fn [base calls]
+      (let [result (jobs/first-split! first-question (:saved first-ledger) {:patterns []}
+                                      "judge" base 2000 5)]
+        (is (= :unknown-pattern (:refusal result)))
+        (is (= {:draft 7993 :instrument 0 :tokens 7993} (get-in result [:record :step-cost])))
+        (is (= [(post first-question) (read-call "author") first-window-call] @calls))))))
