@@ -609,6 +609,42 @@ step was needed and not done; times; evidence that a step was done without help;
 reading a second kind of observation; any statement that failure changes the next click's
 starting confidence; any credit or debit to a way of working.
 
+### 22:01 UTC 2027-01-01, Joe (spoken): the statement so far is right; a prior handed down, applied to saved state
+
+> Yeah, it's a good summary of what we've covered so far [...] I think it has to be a prior
+> handed down and applied to the saved state so this is akin to our Um double squares [...]
+> what we definitely have is an informal statement in the Mission of what needs to be done So
+> that's Saved state You know, supposing we are completed with map and it's time to move on to
+> derive that's a saved state but the prior Is coming in either numerically or through the
+> design patterns and saying something like, okay looks like you've completed map Well, the
+> prior is something like Maybe we can use some of that material in our Derivation, or maybe
+> there's some things we've learned from mapping the problem which we should avoid [...] So the
+> plan's forecast is is kind of the combination of the prior And the data there was something
+> in our cheat sheet of variables talking about if you run a policy over and over again, you
+> see what the expected futures of that policy are that's interesting but what we talk about
+> with policies in this enriched setting are rather enriched policies where you say, well,
+> this design pattern tells you what to expect in general and we fit it to this data because
+> it seems to apply so that's telling us what to expect in this particular setting so you
+> don't need to run it over and over again you just apply it concretely.
+
+What claude-67 takes from it (to be corrected by him):
+
+13. **Both, in the theory's order.** The level above hands down a prior; the saved state of
+    the mission (its informal statement, which phase is complete, what was recorded) is the
+    data the prior is applied to. The forecast for a row is the two combined. This is the
+    theory's D handed down followed by the first observation, and it is the double square: a
+    general pattern on one side, this situation on the other, and the fit between them.
+14. **A design pattern is the model of what to expect.** In general form it says what doing a
+    thing in a kind of situation leads to; fitted to this data it says what to expect here. In
+    the theory's terms a pattern supplies part of the transition model (and of what readings
+    to expect), and fitting it is instantiating that model for this state. The expected
+    future under a policy is then computed by applying the model once per step, not by
+    repeated runs. (The engine also computes expected futures exactly, without sampling; if
+    the variables sheet says "run a policy over and over", its wording should be corrected.)
+15. **Where the prior's numbers come from:** the pattern's text for a pattern never used, and
+    its saved record of uses and results once it has one, which is the learning of what a
+    pattern does (point 7 and the catalogue's key by pattern).
+
 ### Found during the talk: earlier Lean that states two of these ideas
 
 claude-77, 21:43 UTC (statements read by it, not rebuilt; from September, before the present
@@ -680,3 +716,4 @@ a live click does; a cell count is not progress on its own.
 - 21:50: Joe: the answer marks (clarify, explain, disagree) already exist, by hand or from the turn-tagging agent.
 - 21:54: Joe on what goes up between layers: more than a tick; the work has its own merits; an intelligent failure has merit.
 - 21:56: Joe: outcome and learning are separate signals; the Go adage. Design statement so far written (12 points).
+- 22:01: Joe confirms the 12-point summary; adds: a prior handed down and applied to saved state; a pattern is the model of what to expect (points 13 to 15).
