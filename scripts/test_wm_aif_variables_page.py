@@ -63,8 +63,84 @@ class BuiltPage(HTMLParser):
             self.ids[ident] += 1
 
 
+FIXTURE_TURNS = json.loads(
+    (Path(__file__).parent / "fixtures/wm-ants-turn.json").read_text())
+
+
+def node_harness(variable_ids):
+    """Stub DOM for driving the page script under node.
+
+    Elements live in a registry keyed by id; the mount div and tabs record
+    listeners so tests can fire synthetic clicks and CustomEvents."""
+    return """
+const assert = require('node:assert/strict');
+const registry = {};
+function mkEl(id) {
+  const classSet = new Set();
+  const el = {id, hidden: false, innerHTML: '', textContent: '', dataset: {},
+    listeners: {}, tabIndex: 0, attrs: {},
+    addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
+    fire(type, event) { for (const fn of this.listeners[type] || []) fn(event); },
+    matches() { return true; },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k]; },
+    classList: {add: c => classSet.add(c), remove: c => classSet.delete(c),
+      toggle: (c, on) => { if (on) classSet.add(c); else classSet.delete(c); },
+      contains: c => classSet.has(c)},
+    closest() { return null; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    scrollIntoView() {}};
+  registry[id] = el;
+  return el;
+}
+const buttons = ['variables-tab', 'grid-tab', 'ant-tab'].map(id => {
+  const b = mkEl(id);
+  b.attrs = {'aria-controls': id.replace('-tab', '-panel')};
+  return b;
+});
+const tabs = mkEl('tabs-bar');
+tabs.querySelectorAll = () => buttons;
+const mountDiv = mkEl('mount');
+const antPanel = mkEl('ant-panel');
+antPanel.querySelector = sel => sel === '.ants-mount' ? mountDiv : null;
+const variablesPanel = mkEl('variables-panel');
+variablesPanel.contains = () => true;
+const gridPanel = mkEl('grid-panel');
+const heading = mkEl('turn-heading');
+heading.hidden = true;
+const IDS = """ + json.dumps(variable_ids, ensure_ascii=False) + """;
+for (const id of IDS) {
+  mkEl('turn-a0-' + id); mkEl('turn-grid-' + id);
+  mkEl('row-' + id); mkEl('grow-' + id);
+}
+const a0details = mkEl('a0-details');
+const cardRowG = mkEl('card-row-G');
+cardRowG.querySelector = sel => sel.includes('details') ? a0details : null;
+const cardG = mkEl('G');
+cardG.closest = sel => sel === '.card' ? cardG : cardRowG;
+const filters = mkEl('filters');
+const antLink = mkEl('ant-link');
+const nodes = {'.tabs': tabs, '.filters': filters, '.ant-link': antLink};
+const section = mkEl('wm-variables');
+section.querySelector = sel => nodes[sel];
+const document = {
+  getElementById: id => registry[id],
+  createElement: tag => mkEl('created-' + tag + '-' + document.head.appended.length),
+  head: {appended: [], append(el) { this.appended.push(el); }},
+};
+const window = {addEventListener() {}, matchMedia: () => ({matches: false})};
+const location = {hash: ''};
+const history = {pushState() {}};
+"""
+
+
+def run_node(setup, script, checks):
+    subprocess.run(["node", "-e", setup + script + checks], check=True)
+
+
 class VariablesPageTest(unittest.TestCase):
-    def test_tab_bar_and_lazy_frame(self):
+    def test_tab_bar_and_board_mount(self):
         if BUILT:
             section = re.search(r'<section id="wm-variables".*?</section>', BUILT.read_text(), re.S)
             self.assertIsNotNone(section)
@@ -76,44 +152,32 @@ class VariablesPageTest(unittest.TestCase):
         self.assertEqual([tab.text for tab in tabs], ["Variables", "Feature grid", "Ant, live"])
         self.assertEqual([tab.get("aria-selected") for tab in tabs], ["true", "false", "false"])
         self.assertEqual(root.find(".//p[@class='ant-link']/a").get("href"), "ants/board")
-        frame = root.find(".//div[@id='ant-panel']/template/iframe")
-        self.assertIsNotNone(frame)
-        self.assertEqual(frame.get("src"), "ants/board")
-        # A hidden iframe still loads. Only a template is inert until its content is cloned.
-        self.assertEqual(root.findall(".//iframe"), [frame])
+        # The board mounts in the page: an empty mount div, no iframe anywhere.
+        self.assertIsNotNone(root.find(".//div[@id='ant-panel']/div[@class='ants-mount']"))
+        self.assertEqual(root.findall(".//iframe"), [])
+        self.assertEqual(root.findall(".//template"), [])
 
-        # Run the emitted script with the DOM operations used by the tab controls.
-        # Count actual insertions before the first click and on returning to the tab.
+        # Drive the emitted script: the first selection loads the assets once,
+        # mounts the board, and repeated selections do not load again.
         script = root.find(".//script").text
-        setup = """
-        const assert = require('node:assert/strict');
-        const mkbutton = id => ({id, attrs: {'aria-controls': id.replace('-tab', '-panel')},
-          matches: () => true,
-          setAttribute(k, v) { this.attrs[k] = v; },
-          getAttribute(k) { return this.attrs[k]; }});
-        const buttons = ['variables-tab', 'grid-tab', 'ant-tab'].map(mkbutton);
-        const tabs = {querySelectorAll: () => buttons,
-                      addEventListener(type, fn) { this[type] = fn; }};
-        const template = {content: {cloneNode: () => ({src: 'ants/board'})}};
-        const inserted = [];
-        const antPanel = {querySelector: sel => sel === 'template' ? template : inserted[0],
-                          append: item => inserted.push(item)};
-        const panels = {'variables-panel': {}, 'grid-panel': {addEventListener() {}},
-                        'ant-panel': antPanel};
-        const nodes = {'.tabs': tabs, '.filters': {addEventListener() {}}, '.ant-link': {}};
-        const section = {querySelector: sel => nodes[sel]};
-        const document = {getElementById: id => id === 'wm-variables' ? section : panels[id]};
-        const window = {addEventListener() {}}, location = {hash: ''};
-        """
+        setup = node_harness(["G"])
         checks = """
-        assert.equal(inserted.length, 0);
-        tabs.click({target: buttons[2]});
-        assert.equal(inserted[0].src, 'ants/board');
-        tabs.click({target: buttons[0]});
-        tabs.click({target: buttons[2]});
-        assert.equal(inserted.length, 1);
-        """
-        subprocess.run(["node", "-e", setup + script + checks], check=True)
+assert.equal(document.head.appended.length, 0);
+tabs.fire('click', {target: buttons[2]});
+assert.equal(document.head.appended.length, 2);
+const [css, js] = document.head.appended;
+assert.equal(css.rel, 'stylesheet');
+assert.equal(css.href, 'ants/board.css');
+assert.equal(js.src, 'ants/board.js');
+let mounted = null;
+globalThis.ants = {worker: {board_live: {mount: (root, base) => { mounted = [root.id, base]; }}}};
+js.fire('load');
+assert.deepEqual(mounted, ['mount', 'ants/']);
+tabs.fire('click', {target: buttons[0]});
+tabs.fire('click', {target: buttons[2]});
+assert.equal(document.head.appended.length, 2);
+"""
+        run_node(setup, script, checks)
 
     def test_fragment(self):
         data = deepcopy(FIXTURE)
@@ -177,15 +241,89 @@ class VariablesPageTest(unittest.TestCase):
         root = parse_fragment(FIXTURE, ANCHORS)
         panel = root.find(".//div[@id='ant-panel']")
         self.assertIsNotNone(panel)
-        frame = panel.find("./template/iframe")
-        self.assertIsNotNone(frame)
-        self.assertEqual(frame.get("src"), "ants/board")
+        self.assertIsNotNone(panel.find("./div[@class='ants-mount']"))
+        self.assertIsNone(panel.find(".//iframe"))
         text = "".join(panel.itertext())
         self.assertNotIn("password", text)
         self.assertIn("checks each move", text)
         links = [a.get("href") for a in panel.findall("./p/a")]
         self.assertIn("ants/board", links)
         self.assertIn("ants/", links)
+
+    def turn_checks(self):
+        """JS assertions shared by the good turn test and the bad-routing case."""
+        return """
+const turn1 = TURNS.turn1, turn2 = TURNS.turn2;
+mountDiv.fire('ants:turn', {detail: turn1});
+const cell = id => registry['turn-a0-' + id];
+assert.equal(cell('o').innerHTML, 'o: cargo-cue');
+assert.equal(cell('u').innerHTML, 'u: return');
+assert.ok(cell('Q(s)').innerHTML.includes('home 0.986'));
+assert.ok(cell('Q(s)').innerHTML.includes('…'));
+assert.ok(cell('A').innerHTML.includes('blank 0.0833'));
+assert.ok(!cell('A').innerHTML.includes('danger'));
+assert.ok(cell('C').innerHTML.includes('home 0.235'));
+assert.ok(cell('D').innerHTML.includes('home 0.906'));
+assert.ok(cell('E').innerHTML.includes('explore 3'));
+assert.ok(cell('G').innerHTML.includes('<b>return 1.72</b>'));
+assert.ok(cell('G').innerHTML.includes('exploit 1.95'));
+assert.ok(cell('F').innerHTML.includes('<b>return 0.480</b>'));
+assert.ok(cell('G.risk').innerHTML.includes('<b>return 1.10</b>'));
+assert.ok(cell('G.risk').innerHTML.includes('exploit 1.22'));
+assert.ok(cell('G.ambiguity').innerHTML.includes('follow 1.31'));
+assert.ok(cell('G.novelty').innerHTML.includes('exploit 0.367'));
+assert.ok(cell('Q(π)').innerHTML.includes('explore 0.887'));
+assert.equal(cell('β').innerHTML, 'β: β 0.894 · γ 1.12');
+assert.equal(cell('a').innerHTML, 'a: home/food 3→3.19');
+assert.equal(cell('c').innerHTML, 'c: [3 1 0]→[4 1 0]');
+assert.equal(cell('d').innerHTML, 'd: [29 1 1]→[29 2 1]');
+assert.equal(cell('e').innerHTML, 'e: [1 3 1 1]→[1 3.19 1 1]');
+assert.equal(cell('η').innerHTML, 'η: A 0.500 · C 0.250 · E 0.125');
+assert.equal(cell('ω').innerHTML, 'ω: A 0.400 · C 0.300 · D 0.200 · E 0.100');
+assert.equal(registry['turn-grid-G'].innerHTML, cell('G').innerHTML);
+assert.equal(registry['turn-heading'].textContent, 'Alice, round 7');
+assert.equal(registry['turn-heading'].hidden, false);
+assert.ok(registry['row-G'].classList.contains('has-turn'));
+assert.ok(registry['grow-G'].classList.contains('has-turn'));
+assert.ok(!registry['row-π'].classList.contains('has-turn'));
+// A later turn without a key clears its value and its row mark.
+mountDiv.fire('ants:turn', {detail: turn2});
+assert.equal(cell('G').innerHTML, '');
+assert.equal(cell('G').hidden, true);
+assert.ok(!registry['row-G'].classList.contains('has-turn'));
+assert.equal(registry['turn-grid-β'].innerHTML, '');
+assert.equal(cell('o').innerHTML, 'o: blank-cue');
+assert.ok(registry['row-o'].classList.contains('has-turn'));
+assert.equal(registry['turn-heading'].textContent, 'Alice, round 8');
+"""
+
+    def test_ant_turn_fills_rows(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        ids = [var["id"] for var in data["variables"]]
+        setup = node_harness(ids) + "const TURNS = " + json.dumps(FIXTURE_TURNS, ensure_ascii=False) + ";\n"
+        run_node(setup, script, self.turn_checks())
+        # Clicking a variable in the board cancels navigation and opens the card.
+        run_node(setup, script, """
+let prevented = false;
+mountDiv.fire('ants:variable', {detail: {key: 'G'}, preventDefault() { prevented = true; }});
+assert.ok(prevented);
+assert.ok(a0details.open);
+assert.equal(registry['variables-panel'].hidden, false);
+""")
+
+    def test_ant_turn_bad_routing_fails(self):
+        # Route G.risk into the G row in a copy of the script: the checks must fail.
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        script = root.find(".//script").text
+        bad = script.replace("'G.risk', 'G.ambiguity'", "'G', 'G.ambiguity'")
+        self.assertNotEqual(bad, script)
+        ids = [var["id"] for var in data["variables"]]
+        setup = node_harness(ids) + "const TURNS = " + json.dumps(FIXTURE_TURNS, ensure_ascii=False) + ";\n"
+        with self.assertRaises(subprocess.CalledProcessError):
+            run_node(setup, bad, self.turn_checks())
 
     def grid_statuses(self, root):
         """Statuses shown in the rendered grid, keyed by variable id and context."""
