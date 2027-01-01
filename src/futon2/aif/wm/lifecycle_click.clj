@@ -23,11 +23,17 @@
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
 
+(defn append-passive
+  "LifecycleClick.appendPassive. Keep all earlier indices and the mission."
+  [saved entry]
+  {:pre [(map? saved) (vector? (:trail saved)) (vector? entry)]}
+  (assoc saved :trail (conj (:trail saved) entry)))
+
 (defn append-return
   "LifecycleClick.appendReturn at 82cecabe99. Each return records whether
    this click held an attempt result, even if the reasons repeat."
   [saved reasons held-result]
-  (update-in saved [:trail] conj [:returned reasons held-result]))
+  (append-passive saved [:returned reasons held-result]))
 
 (defn goals
   "JudgedList.goals. A tick records what the file says, not a held fact."
@@ -261,7 +267,7 @@
 (defn- independent-fit-judge? [{:keys [fitter judge]}]
   (and (seq fitter) (seq judge) (not= fitter judge)))
 
-(defn- positive? [data]
+(defn positive? [data]
   (and (independent-fit-judge? data)
        (= :fits (first (read-fit-reply (:judgment data))))))
 
@@ -435,7 +441,7 @@
                                   (get-in pattern [:square :then]))
                 omitted))))
 
-(defn- includes-key? [keys key i]
+(defn includes-key? [keys key i]
   {:pre [(vector? keys) (integer? i) (<= 0 i) (<= i (count keys))]
    :decreases (-' (count keys) i)}
   (if (< i (count keys))
@@ -954,21 +960,52 @@
     (catch clojure.lang.ExceptionInfo e
       (if (:refusal (ex-data e)) (ex-data e) (throw e)))))
 
-(defn answer-target
-  "LifecycleClick.answerTarget. A return supplies its reasons. A bare
-   last entry supplies retry reasons, so even a no closes it. The length
-   ending is not built here."
-  [saved index]
-  (let [trail (:trail saved)
-        [tag reasons] (get trail index)]
-    (cond
-      (= :returned tag) reasons
-      (or (nil? tag) (= :operator-answer tag)) nil
-      (= (inc index) (count trail)) (retry-reasons saved))))
+(defn previous-bare?
+  "WholeClick.previousBare. Walk the trail before a new ending. A return
+   or a yes starts again. Noes and intervening work leave the flag alone."
+  [trail]
+  {:pre [(vector? trail)]}
+  (let [n (count trail)]
+    ^{:decreases n}
+    (loop [n n]
+      (if (zero? n)
+        false
+        (let [entry (get trail (dec n))]
+          (case (first entry)
+            :length-reached (and (false? (get entry 2)) (false? (get entry 3)))
+            :returned false
+            :operator-answer (if (true? (get entry 4)) false (recur (dec n)))
+            (recur (dec n))))))))
 
-(defn- may-answer? [words receipt can-now [tag _index w r yes]]
-  (and (= :operator-answer tag) (false? yes)
-       (or can-now (not (and (= w words) (= r receipt))))))
+(defn- may-answer? [words receipt can-now entry]
+  {:pre [(vector? entry)]}
+  (and (= :operator-answer (first entry)) (false? (get entry 4))
+       (or can-now (not (and (= (get entry 2) words) (= (get entry 3) receipt))))))
+
+(defn- answerable-suffix? [trail index words receipt can-now]
+  {:pre [(vector? trail) (integer? index) (<= 0 index) (< index (count trail))]}
+  (let [i (inc' index)]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (cond
+        (= i (count trail)) true
+        (may-answer? words receipt can-now (get trail i)) (recur (inc' i))
+        :else false))))
+
+(defn answer-target
+  "LifecycleClick.answerTarget at c32ed1a744. A return supplies its own
+   reasons. A length ending supplies current retry reasons at any index.
+   Other work remains a target through a suffix of negative answers."
+  [saved index]
+  {:pre [(map? saved) (vector? (:trail saved)) (integer? index) (<= 0 index)]}
+  (let [trail (:trail saved)
+        entry (get trail index)]
+    (case (first entry)
+      :returned (second entry)
+      :length-reached (retry-reasons saved)
+      (:operator-answer nil) nil
+      (when (answerable-suffix? trail index "" "" true)
+        (retry-reasons saved)))))
 
 (defn answer
   "LifecycleClick.answer. A yes closes the target. A return may receive
@@ -976,7 +1013,7 @@
   [saved index words receipt can-now]
   (let [trail (:trail saved)]
     (if (and (integer? index) (<= 0 index) (< index (count trail))
-             (every? (partial may-answer? words receipt can-now) (subvec trail (inc index))))
+             (answerable-suffix? trail index words receipt can-now))
       (let [reasons (answer-target saved index)]
         (cond
           (:refusal reasons) reasons
@@ -985,8 +1022,8 @@
           (let [result (if can-now (restore saved reasons) {:saved saved :restored []})]
             (if (:refusal result)
               result
-              (update-in (:saved result) [:trail] conj
-                         [:operator-answer index words receipt can-now (:restored result)])))))
+              (append-passive (:saved result)
+                              [:operator-answer index words receipt can-now (:restored result)])))))
       saved)))
 
 (defn update
