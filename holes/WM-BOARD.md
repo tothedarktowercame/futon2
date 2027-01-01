@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-08:47 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+09:48 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -179,6 +179,8 @@ in certified logarithms and exponentials, 5.9 checked ant moves a second on one 
 **07:45 UTC 2027-01-01, the eleven Lean items.** Verified whole: 8 and 9. In part: 1 (the lemma split is fully written; its first two commits are verified, the last two are with V-LEAN-132; P-L23-43c is still to write and now also carries a repair if a lemma cannot itself be split), 3, 5, 6, 7, 10, 11 (the skim's saved reading failed V-LEAN-131 on two small behaviours; repair P-SK-2b is out). First unit being written: 2 (P-PF-1, codex-41) and 4 (P-PS-1, codex-25). None unstarted. Found by Axolotl and listed for the engine packet after the pause: the run check reads its tolerance, log allowance and n from the record it checks, so a producer can widen it; ruled 07:02, 07:12, 07:23 (the checker brings its own). Clojure and futon2 test JVMs remain paused. Load about 19 of 32. A live click still refuses at layer 1.
 
 **08:47 UTC 2027-01-01, the eleven Lean items.** Verified whole: 8 and 9. In part: 1 (the end of the lemma split failed V-LEAN-132 on one behaviour, a lemma cannot be split again; repair and the one-condition case are P-L23-43c, out), 3 (rest of 5b out, P-L23-45), 5, 6 (joining unit out, P-LC-2), 7, 10, 11 (two small repairs; the last unit P-SK-3 is out). First unit written and in verification: 2 (`9f48f80857`, V-LEAN-134). First unit being written: 4 (P-PS-1). Blueprint count for the one-lemma limit (D-BP-1, 107 blueprints): median 10 lemmas over a blueprint's life, 73 split a lemma again; the setting stays 1 until Joe answers. Clojure and futon2 test JVMs remain paused. Load about 23 of 32. A live click still refuses at layer 1.
+
+**09:48 UTC 2027-01-01, the eleven Lean items (claude-77's record, read, not rerun).** Verified whole: 8 and 9. In part: 1 (repair P-L23-43c out, due 12:08), 3 (P-L23-45's first two commits in verification, V-LEAN-137), 4 (first unit, the plan search with fuel, PASSED V-LEAN-136 at `1c9aa18853`; second unit waits for the plan files), 5, 6 (P-LC-2 out), 7, 10, 11 (P-SK-2b PASSED V-LEAN-135; the last unit P-SK-3 is in at `27417f110c` and `9fcaa93554`, in verification, V-LEAN-138). Nothing verified yet: 2 (first unit FAILED V-LEAN-134b on what its write does; repair P-PF-1b out, due 12:57). No new item needs a ruling in any of the three records. Load about 15 of 32; no futon2 test JVM. A live click still refuses at layer 1.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
