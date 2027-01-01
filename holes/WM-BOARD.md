@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-16:59 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+17:59 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -204,6 +204,18 @@ the engine, 131 in layers and frame (70 of those in files that go with the old c
 P-L1-34, P-L1-35, C58, C65, P-A9-40b, P-A9-48. Left to write: claude-78 about 19 and 4 for the
 split click; claude-79 16 and 1 for splitting, 2 move commits. Nothing is merged from the layers
 yet. A live click still refuses at layer 1.
+
+**17:59 UTC 2027-01-01.** Joe 17:05: b (learned transitions) and ζ (likelihood precision) are to
+be built into the engine, and the two-level ant (A1: foraging above ground, nest below) pressed on
+with. Lean verified whole is unchanged: 1, 2, 3, 6, 8, 9, 11; left 4, 5, 7, 10. Item 7's repairs
+(P-CL-3b, 3c, 3d with the guard on "no result", item 98) are due 23:12. b and ζ: both discoveries
+in; two Lean units allowed 17:47 (the check for b in a new file; ζ's hand-over between trials), new
+files only, behind items 4, 5, 7, 10; engine builds after P-EN-2b-3. Neither can be switched on in
+the three layers today, because their tables have impossible entries. First layer merges are on
+main: P-L1-35 (first commit), P-L1-36, P-A9-48. The move stands at 132 files (carry.clj stays).
+A1 ant (futon2a): world `77fc8eb` and models `367d176` in; the stopped lower run is with codex-3.
+House style point 2 follows Joe's 17:37 ruling (Long range, "narrow"). A live click still refuses
+at layer 1.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
