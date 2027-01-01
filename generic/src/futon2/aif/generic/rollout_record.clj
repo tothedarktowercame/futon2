@@ -313,7 +313,7 @@
          (or (empty? (:state-rollouts rollout))
              (and (vector? ambiguity-rows) (vector? slack-rows) (vector? novelty-rows)))]}
   (if (nil? rollout)
-    {:risk 0 :ambiguity 0 :novelty 0}
+    {:requirements {:risk 0 :ambiguity 0 :novelty 0} :risk-gap 0 :ambiguity-gap 0}
     (let [{:keys [state-rollouts outcome-rollouts]} rollout
           delta-l (:delta-l logs)
           risk-record (get-in terms [policy-index :risk :value])
@@ -321,16 +321,19 @@
           novelty-record (get-in terms [policy-index :novelty :value])
           risk-computed (risk-from-outcomes (:step step-input) logs policy-index outcome-rollouts)
           ambiguity-computed (ambiguity-from-rollouts ambiguity-rows state-rollouts)
-          novelty-computed (novelty-from-rollouts novelty-rows state-rollouts)]
-      {:risk (/ (+ (abs (- risk-record risk-computed))
-                   (* 2 delta-l (risk-slack-from-outcomes outcome-rollouts)))
-                beta)
-       :ambiguity (/ (+ (abs (- ambiguity-record ambiguity-computed))
-                        (* delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
-                     beta)
-       :novelty (/ (abs (- novelty-record novelty-computed)) beta)})))
+          novelty-computed (novelty-from-rollouts novelty-rows state-rollouts)
+          risk-gap (abs (-' risk-record risk-computed))
+          ambiguity-gap (abs (-' ambiguity-record ambiguity-computed))]
+      {:risk-gap risk-gap :ambiguity-gap ambiguity-gap
+       :risk-point risk-computed :ambiguity-point ambiguity-computed :novelty-point novelty-computed
+       :requirements
+       {:risk (/ (+' risk-gap (*' 2 delta-l (risk-slack-from-outcomes outcome-rollouts))) beta)
+        :ambiguity (/ (+' ambiguity-gap
+                          (*' delta-l (ambiguity-slack-from-rollouts slack-rows state-rollouts)))
+                      beta)
+        :novelty (/ (abs (-' novelty-record novelty-computed)) beta)}})))
 
-(defn- record-rollouts [model step-input]
+(defn ^:no-doc record-rollouts [model step-input]
   {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
   (mapv (fn [p]
           (when (some? (get (:belief step-input) p))
@@ -363,7 +366,7 @@
       (recur step-input logs terms beta rollouts ambiguity-rows slack-rows
              novelty-rows (inc' p) (conj requirements required)))))
 
-(defn- policy-requirements [model step-input logs terms beta rollouts novelty-rows]
+(defn- policy-measurements [model step-input logs terms beta rollouts novelty-rows]
   {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
          (exact-rational? beta) (pos? beta) (vector? rollouts)
          (or (nil? novelty-rows) (vector? novelty-rows))]}
@@ -372,7 +375,37 @@
                      (when novelty-rows (ambiguity-slack-rows model))
                      novelty-rows 0 []))
 
-(defn- required-logs
+(defn- requirements-only [measurement]
+  {:pre [(map? measurement)]}
+  (:requirements measurement))
+
+(defn- policy-requirements [model step-input logs terms beta rollouts novelty-rows]
+  {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
+         (exact-rational? beta) (pos? beta) (vector? rollouts)
+         (or (nil? novelty-rows) (vector? novelty-rows))]}
+  (mapv requirements-only
+        (policy-measurements model step-input logs terms beta rollouts novelty-rows)))
+
+(defn- policy-terms [step p terms]
+  {:pre [(map? step) (vector? (:policy step)) (integer? p) (<= 0 p (count (:policy step)))
+         (vector? terms)] :decreases (-' (count (:policy step)) p)}
+  (if (= p (count (:policy step)))
+    terms
+    (recur step (inc' p)
+           (conj terms {:risk (get (:risk step) p)
+                        :ambiguity (get (:ambiguity step) p)
+                        :novelty (get (:novelty step) p)}))))
+
+(defn ^:no-doc measure-rollout
+  "Unscaled gaps and QRolloutValid requirements from the same projections."
+  [model step logs rollouts]
+  {:pre [(map? model) (map? step) (map? logs) (vector? rollouts)
+         (exact-rational? (:beta step)) (pos? (:beta step))]}
+  (policy-measurements model step logs (policy-terms step 0 []) (:beta step) rollouts
+                       (when (needs-rollout-rows? model step)
+                         (belief/compute-novelty-rows model (:W step)))))
+
+(defn ^:no-doc required-logs
   "QRolloutValid quantifies over the model and the current beliefs. Enumerate
   independently of the producer and reuse the outcomes used for risk."
   [model step-input rollouts]
@@ -395,7 +428,7 @@
            :when (not (zero? value))]
        {:path [:logPred p (+ (:step step-input) k 1) o] :value value}))))
 
-(defn- stored-log [logs path]
+(defn ^:no-doc stored-log [logs path]
   {:pre [(map? logs) (vector? path) (seq path)]}
   (reduce (fn [table i]
             (when (vector? table) (get table i)))
@@ -692,7 +725,10 @@
         largest eligible))
      0 eligible)))
 
-(defn- precision-residual [step-input]
+(defn ^:no-doc precision-residual [step-input]
+  {:pre [(map? step-input) (sequential? (:policy step-input)) (vector? (:posterior step-input))
+         (vector? (:policyPrior step-input)) (vector? (:G step-input))
+         (exact-rational? (:beta0 step-input)) (exact-rational? (:beta step-input))]}
   (abs
    (+ (- (:beta0 step-input) (:beta step-input))
       (reduce (fn [total policy-index]
@@ -705,14 +741,18 @@
 (defn- distribution-residual [values]
   (abs (- (reduce + 0 values) 1)))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} check-posterior-valid
-  "Check QPosterior distributions at zero, and LogCert, pairwise scores
-  and the stored-point precision equation at DELTA."
-  [step-input delta]
-  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
-   :post [(map? %) (boolean? (:valid %))]}
+(defn- point-or-zero [recorded]
+  {:pre [(map? recorded)]}
+  (or (:value recorded) 0))
+
+(defn ^:no-doc check-posterior-measured
+  "Reuse the independently checked logs and residuals on the measured route."
+  [step-input delta measured]
+  {:pre [(map? step-input) (exact-rational? delta) (>= delta 0)
+         (or (nil? measured) (map? measured))]}
   (let [n (get-in step-input [:rollout :n])
         policy-count (count (:policy step-input))
+        precision (if measured (:precision measured) (precision-residual step-input))
         basic-errors
         (cond-> []
           (not (pos? (:beta0 step-input))) (conj {:part :beta0_pos})
@@ -725,8 +765,8 @@
           (or (not (every? (fn [mass] (>= mass 0)) (:policyPrior step-input)))
               (pos? (distribution-residual (:policyPrior step-input))))
           (conj {:part :prior_dist})
-          (> (precision-residual step-input) delta)
-          (conj {:part :precision :residual (precision-residual step-input)}))
+          (> precision delta)
+          (conj {:part :precision :residual precision}))
         policy-errors
         (mapcat
          (fn [policy-index]
@@ -738,7 +778,7 @@
                  p (get (:posterior step-input) policy-index)
                  p0 (get (:policyPrior step-input) policy-index)]
              (cond-> []
-               (and (pos? e)
+               (and (nil? measured) (pos? e)
                     (not (:valid (logcert/log-cert? n delta
                                                     (get (:logE step-input) policy-index) e))))
                (conj {:part :logE :policy policy-index})
@@ -751,20 +791,20 @@
                (and (nil? l0) (not= p0 0))
                (conj {:part :prior_none :policy policy-index})
                (and (some? lp)
-                    (not (:valid (logcert/log-cert? n delta lp p))))
+                    (if measured (not (pos? p))
+                        (not (:valid (logcert/log-cert? n delta lp p)))))
                (conj {:part :posterior_exp :policy policy-index})
                (and (some? l0)
-                    (not (:valid (logcert/log-cert? n delta l0 p0))))
+                    (if measured (not (pos? p0))
+                        (not (:valid (logcert/log-cert? n delta l0 p0)))))
                (conj {:part :prior_exp :policy policy-index}))))
          (range policy-count))
-        live-f (mapv (fn [recorded]
-                       (if (some? (:value recorded)) (:value recorded) 0))
-                     (:F step-input))
-        posterior-odds (pairwise-score-residual step-input
-                                                (:logPosterior step-input) live-f true)
-        prior-odds (pairwise-score-residual step-input
-                                            (:logPrior step-input)
-                                            (vec (repeat policy-count 0)) false)
+        posterior-odds (if measured (:posterior-odds measured)
+                           (pairwise-score-residual step-input (:logPosterior step-input)
+                                                    (mapv point-or-zero (:F step-input)) true))
+        prior-odds (if measured (:prior-odds measured)
+                       (pairwise-score-residual step-input (:logPrior step-input)
+                                                (vec (repeat policy-count 0)) false))
         odds-errors (cond-> []
                       (> posterior-odds delta)
                       (conj {:part :posterior_odds :residual posterior-odds})
@@ -772,6 +812,14 @@
                       (conj {:part :prior_odds :residual prior-odds}))
         errors (vec (concat basic-errors policy-errors odds-errors))]
     {:valid (empty? errors) :errors errors}))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} check-posterior-valid
+  "Check QPosterior distributions at zero, and LogCert, pairwise scores
+  and the stored-point precision equation at DELTA."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (check-posterior-measured step-input delta nil))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QPosterior"} posterior-least-delta
   "Derive the maximum exact residual among QPosterior's certificates,
@@ -1062,8 +1110,7 @@
                                (contains? precision-result :up)
                                (assoc :up (:up precision-result))
 
-                               (or (= :free-energy-independent-of-expected-free-energy
-                                      (:zero-reason precision-result))
+                               (or (= :equal-prior (:convergence precision-result))
                                    (= :final-step (:convergence precision-result)))
                                (assoc :exact-table
                                       (record-values/exact-table
@@ -1135,12 +1182,15 @@
                                                            (:valid handed-below))
                                    :missing-fields missing)))))))))))))))
 
-(defn- likelihood-at [step-input state]
+(defn ^:no-doc likelihood-at [step-input state]
+  {:pre [(map? step-input) (integer? state) (<= 0 state) (< state (count (:A step-input)))]}
   (if (= :soft (:received-kind step-input))
     (get-in step-input [:likelihood state])
     (get-in step-input [:A state (:obs step-input)])))
 
-(defn- qev [step-input policy-index]
+(defn ^:no-doc qev [step-input policy-index]
+  {:pre [(map? step-input) (vector? (:priorUnder step-input))
+         (integer? policy-index) (<= 0 policy-index) (< policy-index (count (:priorUnder step-input)))]}
   (let [prior (get (:priorUnder step-input) policy-index)]
     (if (nil? prior)
       0
@@ -1175,12 +1225,11 @@
   (when (= :soft (:received-kind step))
     (model/soft-likelihood-error (:likelihood step) (count (:D step)))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} check-belief-valid
-  "Check the QBelief distributions and Bayes coordinates at zero. The log
-  certificate and F equation still use DELTA. Soft receipts use QBeliefLik."
-  [step-input delta]
-  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
-   :post [(map? %) (boolean? (:valid %))]}
+(defn ^:no-doc check-belief-measured
+  "QBelief. On the measured route logEvidence and the F gap were checked once."
+  [step-input delta measured]
+  {:pre [(map? step-input) (exact-rational? delta) (>= delta 0)
+         (or (nil? measured) (map? measured))]}
   (if-let [error (soft-step-error step-input)]
     {:valid false :errors [{:part (:reason error) :detail (:detail error)}]}
     (let [n-policies (count (:policy step-input))
@@ -1195,7 +1244,8 @@
                    f-before (get (:FBefore step-input) policy-index)
                    f-value (get-in step-input [:F policy-index :value])
                    log-evidence (get (:logEvidence step-input) policy-index)
-                   evidence (qev step-input policy-index)
+                   evidence (if measured (get (:evidence measured) policy-index)
+                                (qev step-input policy-index))
                    expected-belief? (and (some? prior) (pos? evidence))]
                (concat
                 (cond-> []
@@ -1224,7 +1274,7 @@
                          (conj {:part :zero_iff :policy policy-index :state state}))))
                    (range (count prior)))
                   [])
-                (if (and (some? prior) (some? log-evidence))
+                (if (and (nil? measured) (some? prior) (some? log-evidence))
                   (let [check (logcert/log-cert? (get-in step-input [:rollout :n])
                                                  delta log-evidence evidence)]
                     (if (:valid check)
@@ -1232,13 +1282,21 @@
                       [{:part :logEvidence_eq :policy policy-index
                         :conjuncts (:conjuncts check)}]))
                   [])
-                (if (and (some? f-value) (some? f-before) (some? log-evidence)
+                (if (and (nil? measured) (some? f-value) (some? f-before) (some? log-evidence)
                          (> (abs (- f-value (- f-before log-evidence))) delta))
                   [{:part :F_eq :policy policy-index
                     :residual (abs (- f-value (- f-before log-evidence)))}]
                   []))))
            (range n-policies))))]
       {:valid (empty? errors) :errors errors})))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} check-belief-valid
+  "Check the QBelief distributions and Bayes coordinates at zero. The log
+  certificate and F equation still use DELTA. Soft receipts use QBeliefLik."
+  [step-input delta]
+  {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]
+   :post [(map? %) (boolean? (:valid %))]}
+  (check-belief-measured step-input delta nil))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBeliefNothing"} check-belief-nothing
   "Transcribe QBeliefNothing: exact belief=prior, absent logEvidence, and

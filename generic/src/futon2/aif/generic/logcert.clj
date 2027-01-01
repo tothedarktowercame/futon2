@@ -279,7 +279,8 @@
           result)))
     (bisect)))
 
-(defn- certify-log-uncached [v options]
+(defn ^:no-doc certify-log-uncached [v options]
+  {:pre [(exact-rational? v) (>= v 0) (map? options)]}
   (let [n (:n options)
         delta-max (:delta-max options)
         fuel (:fuel options)
