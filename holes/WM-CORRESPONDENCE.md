@@ -984,6 +984,30 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 - **Nothing gives the table a reading yet.** The receipts of a click, and the saved counts, are C70's second half. Until then every choice is the one made without a table.
 - At the starting counts every hole score is log 2 / 42 higher than the fixed one, for every action alike. This replaces the G values of the hole trial given in the older rows of this page.
 
+### A click that ends at its planned length saves that ending, `WholeClick.lean` at mathlib4 `944b9ed128` (V-LEAN-115; C60)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `MoveOn.typed`, `MoveOn.created`, `remaining`, `TraceOn.left` | `whole_click/typed?`, `created?`, `left` | `saved-length-and-grace`, `review-and-batch-at-length` whole_click_test |
+| `TraceOn.lengthEntry`, `TraceOn.saved`, `closeStore` at the length | `whole_click/length-entry`, `whole_click/close-store`, `lifecycle_click/append-passive` | `saved-length-and-grace` whole_click_test |
+| `previousBare` | `lifecycle_click/previous-bare?` | `saved-length-and-grace` whole_click_test |
+| `LifecycleClick.oneLengthGrace`, as layer 1 reads it | claude-77's `selection_feasibility` (P-L1-34) | `saved-length-and-grace` whole_click_test: 2/11 after a bare ending, 2/3 when a usable fit is left |
+
+### The certificates of layers 2 and 3 are checked against the intended model (claude-67's item 97 (c); C75)
+
+This is a rule of the engine's checker (`trial/intended-settings`, `trial/check-record` with settings), not a statement of the layer's own Lean. The model, its preference, habit, horizon and stop test are built again from the save, the view and the planned length that the checker is given. They are never read from the record.
+
+| What is checked | Clojure | Checked by |
+|---|---|---|
+| The settings of a model, normalised as the run does | `lifecycle_first_step/settings-for`, `plan_typing_choice/settings-for`, `plan_next_move/decision-settings` | the seven tests below |
+| The hole's trial in a decision of its own | `lifecycle_click/check` | `click-certificate-uses-intended-prior` plan_move_test |
+| The first step | `lifecycle_first_step/check`, which now takes the state from its caller | `first-step-certificate-uses-intended-preference-and-start` plan_move_test |
+| The plan and the hole trial of one move | `plan_move/certificates-valid?`, `plan_next_move/check` | `move-plan-certificate-uses-intended-habit`, `move-hole-certificate-reads-the-working-costs`, `next-move-checks-the-expanded-preference` plan_move_test |
+| A mission's plan, with the allowed plans only | `plan_typing_choice/check-trial`, `check` | `prepared-plan-checks-the-intended-horizon`, `example-plan-checks-the-intended-stop-test` plan_move_test |
+| Every decision of a click, each on the save before it | `whole_click/trace-certificates?` | whole_click_test, the altered-record cases |
+
+- In each of the seven tests the altered record is a valid run of another model: checked by itself it passes, checked against the intended model it fails with the differing field named.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
