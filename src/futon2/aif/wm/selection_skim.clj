@@ -156,16 +156,14 @@
 (defn- admitted?
   "WholeClickSkim.admitted and account. A missing draw is the one
    decision refusal a question can resolve. A failed score is never zero."
-  [decision draw]
-  {:pre [(map? decision)]}
-  (let [result (:run decision)
-        explanation (:record result)
+  [result draw]
+  {:pre [(map? result)]}
+  (let [explanation (:record result)
         outcome (:outcome explanation)]
     (and (= :finished (:stage result))
          (or (some? (:outcome outcome))
              (and (nil? draw) (= [:draw] (:refusal outcome))))
-         (not= :error (:kind decision))
-         (not= :outside-lean (:kind decision))
+         (:lean-record? result)
          (score? (:stop-g explanation))
          (vector? (:alternatives explanation))
          (not (some (fn [alt] (or (nil? (:key alt)) (not (score? (:g alt)))))
@@ -270,78 +268,18 @@
     (let [rank (:rank (first (sort-by rank-of leaders)))]
       (vec (keep (fn [item] (when (= rank (:rank item)) item)) leaders)))))
 
-(defn- observed
-  "LifecycleClick.SkimNote.observed and SelectionSkim.observe. The base
-   reader predates skims. Apply only answers it has not already read.
-   A refused or inconclusive answer supplies no evidence."
-  [entry]
-  {:pre [(vector? entry)]}
-  (when (and (= :skim (first entry))
-             (nil? (get-in entry [1 :refusal]))
-             (nil? (feasibility/observation entry)))
-    (case (get-in entry [1 :reply :answer])
-      :yes :yes
-      :no :no
-      nil)))
-
-(defn- read-answer
-  "SelectionSkim.readChance. The exact likelihood ratios commute with
-   the work readings already counted by SelectionFeasibility.fromSave."
-  [p entry]
-  {:pre [(exact? p) (vector? entry)]}
-  (move p (or (observed entry) :cannot-tell)))
-
-(defn- chances
-  "WholeClickSkim.afterSkim. Only replace chances whose unrefused skim
-   answers are still silent in the input's ordinary reader."
-  [saved ids n result]
-  {:pre [(map? saved) (vector? ids) (integer? n) (<= 0 n (count ids)) (map? result)]
-   :decreases (-' (count ids) n)}
-  (if (= n (count ids))
-    result
-    (let [id (get ids n)
-          state (get saved id)
-          trail (:trail state)]
-      (if (some observed trail)
-        (let [prior (:chance (feasibility/from-save state))]
-          (if (nil? prior)
-            {:status :refused :reason :unreadable-skim-trail :id id}
-            (recur saved ids (inc' n) (assoc result id (reduce read-answer prior trail)))))
-        (recur saved ids (inc' n) result)))))
-
-(defn- ordinary
-  "WholeClickSkim.account. On a base that reads the skims, decide directly.
-   While the base is silent, use its own run and decision-for-target with
-   the saved answers incorporated into the fed chances."
-  [input]
-  {:pre [(map? input)]}
-  (let [saved (:saved input)
-        changed (chances saved (vec (sort (keys saved))) 0 {})]
-    (cond
-      (:status changed) {:kind :outside-lean :reason (:reason changed)}
-      (empty? changed) (whole/decide input)
-      :else
-      (let [fed (:raw (whole/ready input))
-            chance (:feasible fed)
-            result (run/run (assoc fed :feasible (fn [id] (get changed id (chance id)))))
-            target (run/selected result)]
-        (cond
-          (not (:lean-record? result)) {:kind :outside-lean :run result}
-          target (whole/decision-for-target input result target)
-          :else {:kind :no-mission :run result})))))
-
 (defn- matching?
   "WholeClickSkim.matching. Check both readings against the pin."
   [row text view]
   {:pre [(map? row)]}
   (let [pin (:pin row)]
-    (and (string? (:text view)) (string? (:sha256 pin))
+    (and (nil? (:refusal view)) (string? (:text view)) (string? (:sha256 pin))
          (= pin (:source text))
          (= (:sha256 pin) (:content-sha256 text) (:text-hash view)))))
 
 (defn- read-missions
   "WholeClickSkim.matching at the edge. Capture each candidate's text
-   and view once, for both the ordinary decision and the question."
+   and view once, for the selected start and the question."
   [input entries n texts views]
   {:pre [(map? input) (vector? entries) (integer? n) (<= 0 n (count entries))
          (map? texts) (map? views)]
@@ -406,15 +344,35 @@
   {:pre [(map? candidate)]}
   (:matches candidate))
 
+(defn- selected-start?
+  "WholeClick.decide up to its five failures. The selected row must start
+   or resume, but its view and plan are not tests of the whole pool."
+  [input result]
+  {:pre [(map? input) (map? result)]}
+  (let [target (run/selected result)]
+    (if (nil? target)
+      true
+      (let [row (whole/lookup input target)]
+        (when row
+          (let [id (:id row)
+                text (get (:text input) id)
+                fresh? (nil? (get (:saved input) id))
+                judged (when (and fresh? (:conditions input)) ((:conditions input) id))
+                fact (when (and fresh? (ifn? (:fact input))
+                                (or (nil? judged) (click/list-issue judged (:content-sha256 text))))
+                       ((:fact input) id))]
+            (= :work (:kind (whole/row-to-start row text (:saved input) fact judged)))))))))
+
 (defn- account
-  "WholeClickSkim.account. Require the admitted run, every score and a
-   non-error decision. No account means no question."
+  "WholeClickSkim.account. WholeClick.feed reads saved answers once, in
+   trail order. Check the selected start before matching individual views."
   [input]
   {:pre [(map? input)]}
   (let [data (snapshot input)
-        decision (when data (ordinary data))]
-    (when (and decision (admitted? decision (get-in data [:raw :draw])))
-      (let [explanation (get-in decision [:run :record])
+        result (when data (run/run (:raw (whole/ready data))))]
+    (when (and result (admitted? result (get-in data [:raw :draw]))
+               (selected-start? data result))
+      (let [explanation (:record result)
             ledger (menu/intake (:account explanation))
             table (score-table explanation feasibility/preference)
             eligible (available data ledger (:alternatives explanation) 1 [])]

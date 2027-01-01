@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-skim :as saved]
             [futon2.aif.wm.mission-record :as record]
+            [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.selection-feasibility-test :as ex]
             [futon2.aif.wm.selection-skim :as skim]
@@ -187,7 +188,7 @@
                                           (= id "b") (assoc :text-hash "new"))))
         old-text (assoc pair :text (fn [id] (cond-> ((:text w/input) id)
                                              (= id "b") (assoc :content-sha256 "new"))))
-        real-decision (whole/decide pair)]
+        result (run/run (:raw (whole/ready pair)))]
     (is (= {} (skim/skim-next one #{"a"})))
     (is (= {} (skim/skim-next better #{"b"})))
     (is (= #{} (skim/skim-pool absent)))
@@ -203,9 +204,52 @@
     (is (= #{} (skim/skim-pool (assoc-in pair [:raw :draw] 2))))
     (is (= #{} (skim/skim-pool (assoc-in pair [:raw :refusal] [:reader]))))
     (is (= #{} (skim/skim-pool (assoc-in pair [:view] (constantly {:text "other" :text-hash "new"})))))
-    (with-redefs [whole/decide (constantly (assoc-in real-decision [:run :record :alternatives 0 :g] nil))]
+    (with-redefs [run/run (constantly (assoc-in result [:record :alternatives 0 :g] nil))]
       (is (= #{} (skim/skim-pool pair)))
       (is (= {} (skim/skim-next pair #{"a"}))))))
+
+(deftest selected-start-and-individual-matching
+  ;; WholeClickSkim.account and matching, WholeClick.decide.
+  (let [field (assoc-in pair [:raw :draw] 1/3)
+        ask (:ask (skim/skim-next field #{"a"}))
+        saved (answer field ask :yes nil)
+        stale (assoc ((:view field) "a") :text-hash "new")
+        unreadable {:refusal [:mission-reading-unavailable "a"]}]
+    (doseq [base [field saved]]
+      (is (= "a" (get-in (whole/decide base) [:row :id])))
+      (doseq [view [stale unreadable]]
+        (let [input (assoc base :view (assoc {"a" view} "b" ((:view base) "b")))]
+          (is (not= :work (:kind (whole/decide input))))
+          (is (= #{"b"} (skim/skim-pool input)))
+          (is (= [[:stale-reading "a"]] (skim/skim-skipped input)))))
+      (let [text (assoc ((:text base) "a") :content-sha256 "new")
+            input (assoc base :text {"a" text "b" ((:text base) "b")})]
+        (is (= [:stale-reading "a"] (:why (whole/decide input))))
+        (is (= #{} (skim/skim-pool input)))))
+    (let [wrong (assoc-in field [:saved "a"] (assoc-in w/fresh [:mission :entry :id] "b"))]
+      (is (= [:wrong-saved-id "a"] (:why (whole/decide wrong))))
+      (is (= #{} (skim/skim-pool wrong))))
+    (with-redefs [whole/plan (constantly {:refusal :uncertified})]
+      (is (= [:plan-refusal :uncertified] (:reason (whole/decide field))))
+      (is (= #{"a" "b"} (skim/skim-pool field))))))
+
+(deftest saved-answers-in-trail-order
+  ;; SelectionFeasibility.skimReadings, skimReset and resetReadings.
+  (let [ask (:ask (skim/skim-next pair #{"a"}))
+        yes (answer pair ask :yes nil)
+        no (answer pair ask :no nil)
+        reading (peek (get-in no [:saved "a" :trail]))
+        reset [:operator-answer 0 "Ready" "receipt" true []]]
+    (doseq [[input expected] [[yes 18/19] [no 2/11]]]
+      (is (= expected ((get-in (whole/ready input) [:raw :feasible]) "a")))
+      ;; The same question is spent. Inspect the ordinary score it left behind.
+      (let [alternatives (get-in (#'skim/account input) [:table :alternatives])]
+        (is (= expected (:chance (first (filter #(= 1 (second (:pair %))) alternatives)))))))
+    (doseq [[trail expected] [[[ex/no-result reading reset] 2/3]
+                              [[ex/no-result reset reading] 2/11]]]
+      (let [input (assoc-in no [:saved "a" :trail] trail)]
+        (is (= expected (:before (skim/skim-fields input "a"))))
+        (is (= expected ((get-in (whole/ready input) [:raw :feasible]) "a")))))))
 
 (deftest one-reading-per-edge
   ;; WholeClickSkim.request, matching and WholeClick.readBase.
