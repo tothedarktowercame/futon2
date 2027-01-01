@@ -61,7 +61,7 @@
   (is (= [ask] (offers view refused-on-list)))
   (is (= :return-to-operator (click/channel ask) (click/channel review)))
   (is (= [fixture/fitting :stop] (click/actions view refused-on-list)))
-  (is (= fixture/fitting (:action (plan/decide-move view refused-on-list [] 4))))
+  (is (= ask (:action (plan/decide-move view refused-on-list [] 4))))
   (is (= {:saved denied :view view} (step view refused-on-list ask fixture/none-answer)))
   (is (= (update refused-on-list :trail conj [:none-fits (assoc (second fixture/none-answer) :row id)])
          denied))

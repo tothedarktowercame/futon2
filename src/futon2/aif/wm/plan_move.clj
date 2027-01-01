@@ -1,9 +1,10 @@
 (ns futon2.aif.wm.plan-move
-  "SituatedMove at b1d68c0953. Scan the supplied patterns before planning
+  "SituatedMove at 6eb3288f90. Scan the supplied patterns before planning
    one move. A filled row reports every unmet need, including those it
    could assume, because its work earns credit only when they are met."
   (:require [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move :as split-move]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as first-step]
@@ -44,6 +45,16 @@
                   (reduced {:missing-pattern name})))
               [] needed))))
 
+(defn lacking-list?
+  "SituatedMove.lackingList. The row's own hash witnesses the required
+   view because maySplit requires that hash and narrow reads only it.
+   This can report a refusal on an older text. A present but unusable
+   list still suppresses the cause."
+  [saved row]
+  (and (nil? (split/parent-statement saved row))
+       (click/may-split? {:text-hash (get-in row [:hole :place :reading :content-sha256])}
+                         saved row)))
+
 (defn why
   "SituatedMove.why and trueWhy. A losing attempt must actually be
    available. An operator can also be waiting."
@@ -60,6 +71,7 @@
     (if (:refusal win)
       win
       (cond-> []
+        (lacking-list? saved row) (conj :no-judged-list)
         operator? (conj :operator)
         (seq unmet) (into (map #(vector :waiting %) unmet))
         (and fill? (false? win)) (conj :not-better)

@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.plan-split-row
-  "SituatedSplitRow at dd80d94311. A named proposal is one plan entry.
+  "SituatedSplitRow at 6eb3288f90. A row id asks for a split. A proposal
+   names a draft for review. Each is one plan entry.
    The forecast reads only shares and goals and assumes unreviewed,
    unbuilt, independent parts. A reviewed proposal or built part would
    be priced wrongly. The caller keeps to that domain. No proposal is
@@ -73,11 +74,25 @@
   (let [ids (plan/attempts view saved)]
     (if (:refusal ids) ids (law saved ids proposal))))
 
-(defn- split-entry [saved proposal]
-  (let [id (parent proposal)]
-    {:kind :split :row-id id :pattern (get-in proposal [:fit 0 :pattern])
-     :square {:then (get-in saved [:mission :want-of id] #{})}
-     :proposal proposal}))
+(defn row-id [candidate]
+  (if (string? candidate) candidate (parent candidate)))
+
+(defn ready-entry? [saved candidate]
+  (or (string? candidate) (shares-match? saved candidate)))
+
+(defn- chance-for [saved attempts candidate]
+  (if (string? candidate)
+    (plan/mass {candidate {:goal (get-in saved [:mission :want-of candidate] #{})
+                           :rate (plan/added)}} #{})
+    (law saved attempts candidate)))
+
+(defn- split-entry [saved candidate]
+  (let [id (row-id candidate)
+        entry {:row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}]
+    (if (string? candidate)
+      (assoc entry :kind :question)
+      (assoc entry :kind :split :pattern (get-in candidate [:fit 0 :pattern])
+             :proposal candidate))))
 
 (defn- combine [starts gains]
   (reduce-kv (fn [result start p]
@@ -104,18 +119,18 @@
     (if (:refusal ids)
       ids
       (let [laws (reduce-kv (fn [laws i entry]
-                              (if (= :split (:kind entry))
-                                (let [dist (law saved ids (:proposal entry))]
+                              (if (#{:question :split} (:kind entry))
+                                (let [dist (chance-for saved ids (or (:proposal entry) (:row-id entry)))]
                                   (if (:refusal dist) (reduced dist) (assoc laws i dist)))
                                 laws))
                             {} entries)]
         (if (:refusal laws) laws (partial predict saved entries ids laws))))))
 
-(defn- catalogue [saved base proposals]
-  (into base (map #(split-entry saved %) (distinct proposals))))
+(defn- catalogue [saved base candidates]
+  (into base (map #(split-entry saved %) (distinct candidates))))
 
 (defn prediction
-  "SituatedSplitRow.prediction. Prepare one law per proposal for the build."
+  "SituatedSplitRow.prediction. Prepare one law per question or proposal."
   [view saved proposals]
   (let [menu (click/actions view saved)]
     (if (:refusal menu)
@@ -129,7 +144,7 @@
   (and (plan/good? entries eligibility squares joinings)
        (every? (fn [i]
                  (let [entry (entries i)]
-                   (or (not= :split (:kind entry)) (shares-match? saved (:proposal entry)))))
+                   (or (not= :split (:kind entry)) (ready-entry? saved (:proposal entry)))))
                squares)))
 
 (defn- prepared [view saved proposals horizon]
@@ -148,8 +163,12 @@
   (let [result (prepared view saved proposals horizon)]
     (or (:model result) result)))
 
-(defn choose [view saved proposals horizon]
-  (plan/choose-trial saved (prepared view saved proposals horizon)))
+(defn choose-with-menu [view saved candidates horizon]
+  (let [trial (prepared view saved candidates horizon)]
+    {:menu (:menu trial) :plan (plan/choose-trial saved trial)}))
+
+(defn choose [view saved candidates horizon]
+  (:plan (choose-with-menu view saved candidates horizon)))
 
 (defn check [view saved proposals horizon result]
   (plan/check-trial saved (prepared view saved proposals horizon) result))

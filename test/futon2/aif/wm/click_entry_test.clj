@@ -1743,13 +1743,15 @@
         (is (false? (lifecycle/delivered state)))
         (says? first-click "Left out by comparison, because the pattern does not give it: \"Proof required.\"")
         (is (= :already-saved (:list-issue second-click)))
-        (is (= state (:before (move-file second-click 1 "record.edn"))))
+        ;; A statement refused for leaving out conditions opens the split
+        ;; question. This agency has no answer to it, so nothing is saved.
+        (is (= [:no-verdict [:ask-split "initial"]] ((juxt :kind :action) second-click)))
+        (is (= state (:before (read-edn second-click "decision.edn")) (get (saved options) "a")))
         (is (str/includes? question "1. \"Name required.\"\n2. \"Proof required.\""))
         (is (not (str/includes? question "New fact")))
         (is (str/includes? page "Earlier clicks had already saved 3 results for this mission."))
         (is (not (str/includes? page "list of conditions")))
-        (is (not (str/includes? page "starts from a list")))
-        (is (:valid? (read-edn second-click "run-check.edn")))))))
+        (is (not (str/includes? page "starts from a list")))))))
 
 (deftest unusable-lists-name-the-reason-and-start-with-one-fact
   (doseq [[issue change words]

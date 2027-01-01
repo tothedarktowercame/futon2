@@ -296,6 +296,8 @@
 (defn return-text [reasons]
   (let [cause (fn [reason]
                 (case reason
+                  :no-judged-list (str "a pattern was refused for leaving something out, and a split "
+                                       "needs a current judged list of conditions, which there is not")
                   :operator "it needs you"
                   :not-better "another attempt is judged not better than stopping"
                   :nothing-to-ask "there is nothing to ask about it"

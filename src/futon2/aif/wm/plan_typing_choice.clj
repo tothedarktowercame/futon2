@@ -416,7 +416,7 @@
    alphabet horizon prediction-for state-builder & [allowed-only?]]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
-        eligibility (mapv #(when-not (#{:request :split} (:kind %))
+        eligibility (mapv #(when-not (#{:request :question :split} (:kind %))
                              (fit/eligibility mission text trail %)) entries)
         base (preference/fact-base)
         error (or (first (filter :error eligibility))
