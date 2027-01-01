@@ -1364,7 +1364,7 @@
    [:unnamed-judge (assoc judged-list :judge "")]
    [:same-seat (assoc judged-list :judge "lister")]
    [:duplicate-fact (assoc-in judged-list [:conditions 2 :fact] 0)]
-   [:fewer-than-two-open (assoc-in judged-list [:conditions 1 :ticked] true)]])
+   [:no-open-condition (update judged-list :conditions #(mapv (fn [q] (assoc q :ticked true)) %))]])
 
 (deftest usable-and-read-list
   ;; JudgedList.enough, readList and resumeOpen.
@@ -1387,6 +1387,18 @@
                                    (assoc-in [:conditions 0 :place] [999 1])
                                    (assoc-in [:conditions 1 :place] [999 1])) "hash")))))
 
+(deftest single-list-and-empty-list
+  (let [input (first fixture/fixtures)
+        one (assoc-in judged-list [:conditions 1 :ticked] true)
+        none (assoc-in one [:conditions 0 :ticked] true)
+        saved (:saved (click/resume input nil nil one))]
+    (is (nil? (click/list-issue one "hash")))
+    (is (= #{"initial"} (set (keys (get-in saved [:mission :want-of])))))
+    (is (= #{0} (get-in saved [:mission :want-of "initial"])))
+    (is (= [[:conditions one]] (:trail saved)))
+    (is (= :no-open-condition (click/list-issue none "hash")))
+    (is (= fresh (:saved (click/resume input :unit nil none))))))
+
 (deftest issue-order
   ;; Each issue alone and the pairs in JudgedList.issue. A duplicate
   ;; between an open condition and a tick is still a duplicate.
@@ -1400,8 +1412,7 @@
                              [:same-seat (assoc judged-list :judge "lister" :conditions [])]
                              [:duplicate-fact (-> judged-list (assoc-in [:conditions 2 :fact] 0)
                                                   (assoc-in [:conditions 1 :ticked] true))]
-                             [:fewer-than-two-open (update judged-list :conditions
-                                                          #(vector (first %) (last %)))]]]
+                             [:no-open-condition (assoc judged-list :conditions [])]]]
       (is (= reason (click/list-issue judged "hash"))))
     (doseq [bad [false {} (dissoc judged-list :receipt) (assoc judged-list :extra true)
                  (assoc judged-list :conditions nil)
