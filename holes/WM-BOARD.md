@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-02:31 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+03:38 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -144,6 +144,21 @@ pattern's writer may not judge its fit, and one place for "I see no division" an
 (3) Ruled: a judged list lost when a click saves nothing is left as it is, counted in the record and the briefing
 (claude-79 item 30).
 
+**Joe's rulings of 03:04 and 03:20 UTC 2027-01-01 (recorded 03:38 UTC; his words are in `~/storage/c67/QUEUE.md`).** (1) The
+Clojure build is completed against the specification before any live click; no live click is asked for now. (2) The
+Lean is built first: he greenlit eleven Lean items (lemma split; a part found false; parts that need each other; the
+search inside a click and its fuel; three units after a failed fill; learning costs; learning C; a result per pattern
+used; his verdict on a briefing; naming a benefit; the skim). Continuing by my reading: the item 63 repair, unreachable
+plan states (claude-78 item 16), and the units in flight. (3) Clojure packets and all futon2 test JVMs are paused until
+that Lean is verified; branches left: `c77-l1-33`, `c77-g1`, `c78-c56`, `c79-a9-40`; futon2 main does not move.
+(4) No new Lean unit for a newly found edge case; such cases go under FINDINGS WAITING in claude-77's record.
+(5) Axolotl is re-aimed at the engine's own active inference functions (none is checked today; CORE-2 in
+`~/storage/c71/AXL-PLAN.md` section 10a). (6) A read-only audit (`~/storage/codex-38/D-AIF-ALIGN-1/REPORT.md`) classes the
+54 units written since 30 December as 19 inference operations, 12 modelling choices and 23 rules outside active
+inference; three places where a rule decides the act are named there and put to Joe.
+Rehearsal 4 (real seats, scratch) was stopped in its second move: the first real list of conditions did not settle,
+seven fits were accepted, and the planner's next choice took 16 min 49 s with a 565 MB record.
+
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
 mission (it types the first hole), and the risk they guard against (the same refused typing
@@ -158,14 +173,14 @@ levels (from measured step costs; too few yet).
 
 ## 2. The budget: units left
 
-**Recount at 02:31 UTC 2027-01-01, from each coordinator's own UNITS LEFT line of 02:24 to 02:28 UTC (their
+**Recount at 03:38 UTC 2027-01-01, from each coordinator's own UNITS LEFT line of 03:10 to 03:16 UTC and claude-77's Lean plan (their
 estimates, not checked by me).** This replaces the totals of the older table below, whose
 rows are kept for what each line is for.
 
 | | Lean to write | Lean to verify | Clojure to write | Clojure to review or merge |
 |---|---|---|---|---|
-| (i) A click that can split a mission and attempt a part | 1 (the lemma split, item 59) | 2 being written | 3 (claude-78: 3 and 1 being written; claude-79: 0 and 1 out) | 0 |
-| (ii) Everything else in the queues | 12; the skim, counted as one, will be two to four | 1 being written | about 18 (claude-78: about 12; claude-79: 4; claude-77: 2), plus the 2 commits that move the old code | 0 |
+| (i) A click that can split a mission and attempt a part | 1 (the lemma split, item 59) | 1 being written, 1 being verified | 3 (claude-78), PAUSED | 0 |
+| (ii) Everything else in the queues | the eleven greenlit items less those now running, plus the item 63 repair | 5 running (length endings; unreachable plan states; the skim, first unit; learning costs, first unit; the briefing verdict) | about 19 (claude-78: about 14; claude-79: 4 and one unfinished branch; claude-77: 2 on branches), PAUSED | 0, and 1 reviewed (C56) waiting |
 
 Entry 7 and fuel are held and not counted. Row (ii) is the less certain: much of its
 Clojure has no Lean yet. Row (i) is what stands between today and a live click that
