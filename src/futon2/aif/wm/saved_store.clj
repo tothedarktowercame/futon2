@@ -131,7 +131,38 @@
                     (ratio? belief)
                     (nil? belief)))))))
 
-(defn- trail-error [index entry]
+(defn- length-word? [value]
+  {:pre []}
+  (and (string? value) (not (str/blank? value))))
+
+(defn- length-work? [item]
+  {:pre []}
+  (let [tag (get item 0)
+        name (get item 3)]
+    (and (vector? item) (= 4 (count item))
+         (length-word? (get item 1)) (length-word? (get item 2))
+         (case tag
+           :draft (length-word? name)
+           (:written :fitted) (and (vector? name) (= 2 (count name))
+                                  (every? length-word? name))
+           false))))
+
+(defn- length-ending?
+  "WholeClick.previousBare at 944b9ed128 checks the preceding trail.
+   Only the trace can establish typed, held-result and the items left.
+   Check their form here. Repeated items are permitted."
+  [entry prefix]
+  {:pre [(vector? prefix)]}
+  (let [n (get entry 1)
+        left (get entry 4)
+        previous (get entry 5)]
+    (and (vector? entry) (= 6 (count entry))
+         (integer? n) (<= 0 n)
+         (boolean? (get entry 2)) (boolean? (get entry 3)) (boolean? previous)
+         (vector? left) (every? length-work? left)
+         (= previous (lifecycle/previous-bare? prefix)))))
+
+(defn- trail-error [trail index entry]
   (when (sequential? entry)
     (case (first entry)
       :fill (let [ids (nth entry 5 nil)
@@ -141,6 +172,7 @@
                 (not (and (vector? entry) (= 7 (count entry)))) :fill-review
                 (not (lifecycle/observation? final)) :fill-observation
                 (not (fill-audit? final (get entry 6))) :fill-review))
+      :length-reached (when-not (length-ending? entry (vec (take index trail))) :length-ending)
       :not-done (when-not (not-done? entry) :not-done)
       :operator-answer (when-not (operator-answer? index entry) :operator-answer)
       :fitted (cond
@@ -181,13 +213,13 @@
   ;; Keep the existing precedence across checks, then the earliest entry
   ;; failing that check. Report the same zero-based position on both paths.
   (let [errors (keep-indexed (fn [index entry]
-                               (when-let [reason (trail-error index entry)]
+                               (when-let [reason (trail-error trail index entry)]
                                  {:refusal reason :entry index}))
                              trail)
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer :pattern-writer])))
+           :typing-omissions :judge-words :return-held-result :length-ending :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
