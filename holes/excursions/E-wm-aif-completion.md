@@ -88,6 +88,28 @@ A statement in the library that no choice reads does not close a cell.
 
 Joe: "maybe more than just the ones you've listed but those are a start."
 
+## "Impossible" entries (Joe, about 20:30 UTC 2027-01-01)
+
+Joe: "If the "impossible" entries are blockers, yes, we can restate them as "very unlikely",
+however it would be good to have examples of these so I know what I am agreeing to". After
+examples of the two kinds below: "Got it. A related but not identical example that I came up
+with was that a reviewer may be incorrect (this is maybe related to ζ in case the reviewer
+becomes totally untrustworthy/compromised?), even if they are usually correct."
+
+claude-67's reading of that as agreement, open to his objection:
+
+- **Assumed certainties** (a mission's ending is read exactly; a probe never gets it wrong; a
+  fit's or a review's verdict taken as given) may be restated as very unlikely, with the
+  starting value provisional and in one place. These are what a and ζ learn.
+- **Impossible by construction** (choosing mission A changes mission B; a step from "nothing
+  typed" to "reviewed"; a review verdict read where nothing was typed) stay zero. The Lean is
+  to state learning on the allowed entries only; today its rule needs every count positive.
+  This unit comes first.
+- **The reviewer who may be wrong** is the leading case: a learns how a given reviewer errs
+  (say, too lenient); ζ is trust in that reviewer's channel as a whole and can fall fast if the
+  reviewer becomes unreliable. Either needs a second source to learn from: what happened to
+  the work later, another reviewer, or the operator's verdict. Relates to `E-wm-roles.md`.
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -102,8 +124,7 @@ Joe: "maybe more than just the ones you've listed but those are a start."
 - **Engine:** b and ζ are already in hand (Lean `0c8720c5e2`, `6e27e7a27b`, `b4884109e0`,
   unverified; builds after P-EN-2b-3). A known obstacle: b's learning needs every transition
   count positive and ζ's check needs every likelihood entry positive, and the layers' tables
-  have impossible entries. Open with Joe: may a layer say "very unlikely" in place of
-  "impossible".
+  have impossible entries. Answered: see the section on "impossible" entries above.
 - **Ants as the place to see a variable work.** The two-level ant (futon2a `src/ants/a1/`,
   live at /wip/ants/a1) shows X, D.down, ξ, stop and G.information with values; its plots and
   the settings study (D-ANT-A1-SET-1) are meant to show what a variable does when it moves.
@@ -125,3 +146,4 @@ a live click does; a cell count is not progress on its own.
 - 20:13 UTC 2027-01-01: D-AIF-COVER-1 dispatched.
 - 20:17: question 6 (the job) added by note to claude-77.
 - 20:23: this note opened.
+- 20:30: Joe on "impossible" entries and the reviewer who may be wrong; split recorded.
