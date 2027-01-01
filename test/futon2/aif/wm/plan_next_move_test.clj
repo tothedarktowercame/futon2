@@ -319,3 +319,21 @@
           (is (= plan (dissoc (:plan result) :tied :tie-order)))
           (is (not (contains? result :proposal-adequacy)))))
       (is (empty? @calls)))))
+
+(deftest separate-requests
+  (let [v example/view
+        no [:no-answer {:who "writer" :words "I did not write one"}]
+        declined (click/apply v example/denied ex/writing no)
+        pending (click/apply example/written-view example/drafted example/ask no)]
+    (is (= ex/writing (:selected (move/choose v example/denied 4))))
+    (is (= [:stop] (click/actions v declined)))
+    (is (= ["initial"] (move/extra v declined)))
+    (is (= example/ask (:selected (move/choose v declined 4))))
+    (is (= [example/offered-draft] (move/extra example/written-view pending)))
+    (is (= example/review (:selected (move/choose example/written-view pending 4))))
+    ;; oldEntries and oldChoice. The ordinary trial is identical, including
+    ;; the scores and masses, when neither request has been declined.
+    (doseq [s [ex/fresh ex/fitted ex/typed example/denied]]
+      (let [other (click/apply v s [:write-pattern "other"] no)]
+        (is (= (move/choose v s 3)
+               (-> (move/choose v other 3) (assoc :saved s) (assoc-in [:plan :saved] s))))))))

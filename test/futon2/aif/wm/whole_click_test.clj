@@ -1905,3 +1905,63 @@
       (is (false? (:valid? (whole/check without next-run))))
       (is (= parts/listed-start (get-in fresh-run [:record :trace :moves 0 :before])))
       (is (= local/fitting (get-in fresh-run [:record :action]))))))
+
+(deftest writer-answer
+  ;; SelectionFeasibilityClicks.WithoutResult. The answer itself is silent
+  ;; for layer 1. The immediate return supplies the mismatch.
+  (let [v {:text "" :text-hash "hash" :library []}
+        i (assoc input :raw only-a :view (constantly v))
+        no [:no-answer {:who "writer" :words "the library already says it"}]
+        reply (fn [_ _ action] (if (= local/fitting action) local/none-answer no))
+        first-run (round-trip (whole/click i reply))
+        trace (get-in first-run [:record :trace])
+        saved (get-in first-run [:store "a"])
+        reasons [["initial" [[:no-answer :write "hash" "writer" "the library already says it"]]]]
+        later (assoc i :saved (:store first-run))
+        again (whole/click later reply)
+        changed (assoc later :text (constantly (assoc reading :content-sha256 "new"))
+                       :view (constantly (assoc v :text-hash "new")))
+        new-run (whole/click changed reply)
+        refreshed (:saved (lifecycle/resume {:text ((:text changed) "a")} "a" saved))]
+    (is (= [local/fitting local/writing] (mapv :action (:moves trace))))
+    (is (= [:returned reasons] (:ending trace)))
+    (is (= [:returned reasons false] (peek (:trail saved))))
+    (is (= (lifecycle/append-return (:last trace) reasons false) saved))
+    (is (= v (:view trace)))
+    (is (= :no-mission (get-in again [:record :kind]) (get-in new-run [:record :kind])))
+    (is (= (:store first-run) (:store again) (:store new-run)))
+    (is (= 2/11 (get-in again [:record :run :record :alternatives 0 :chance])
+           (get-in new-run [:record :run :record :alternatives 0 :chance])))
+    (is (= [local/fitting :stop] (lifecycle/actions ((:view changed) "a") refreshed)))
+    (is (= reasons (move/reasons refreshed)))
+    (is (:valid? (whole/check i first-run)))
+    (is (:valid? (whole/check later again)))
+    (is (:valid? (whole/check changed new-run)))
+    (is (false? (:valid? (whole/check i (assoc-in first-run [:store "a" :trail 1 1 :words] "changed")))))))
+
+(deftest no-division
+  ;; WholeClick.SplitExample.NoDivision.four. The length ending has no
+  ;; trail entry at this pin of the Clojure implementation.
+  (let [i (split-input)
+        no [:no-answer {:who "drafter" :words "no division follows"}]
+        reply (fn [s v action]
+                (cond
+                  (= action division/ask) no
+                  (and (= action local/fitting) (not= 1 (count (:trail s))))
+                  [:none-fits {:text-hash (:text-hash v) :fitter "author" :tension "no other pattern"}]
+                  :else (split-reply s v action)))
+        result (round-trip (whole/click i reply))
+        trace (get-in result [:record :trace])
+        declined (get-in trace [:moves 2 :after])
+        saved (get-in result [:store "a"])]
+    (is (= [local/fitting local/typing division/ask local/fitting] (mapv :action (:moves trace))))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= division/refused-on-list (get-in trace [:moves 2 :before])))
+    (is (= (:mission division/refused-on-list) (:mission declined) (:mission saved)))
+    (is (= [] (:splits declined) (:splits saved)))
+    (is (= 1/10 (lifecycle/typing-belief declined "initial") (lifecycle/typing-belief saved "initial")))
+    (is (= [local/writing :stop] (lifecycle/actions division/view saved)))
+    (is (= local/writing (:action (whole/plan saved division/view (:patterns trace)))))
+    (is (= (:last trace) saved))
+    (is (:valid? (whole/check i result)))
+    (is (false? (:valid? (whole/check i (assoc-in result [:store "a" :trail 3 1 :words] "changed")))))))
