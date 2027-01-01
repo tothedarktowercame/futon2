@@ -996,7 +996,8 @@
                  (case (first action)
                    :fit-row [:fit [[pattern "Name" lifecycle/fit-yes]]]
                    :type-hole [:typing pattern "Name" "review" :adequate #{} ""]
-                   :attempt-fill [:fill "Name" evidence []]))
+                   ;; Conditions.answer supplies pass to every other action.
+                   [:fill "Name" evidence []]))
         view (assoc local/view :text "Name required. Proof required. [x] Date recorded.")
         i (assoc input :conditions {"a" local/judged-list} :fact {"a" 0} :view (constantly view))
         result (whole/click i answer)
@@ -1018,7 +1019,10 @@
     (is (= 1/10 (lifecycle/typing-belief typed "initial")))
     (is (not (lifecycle/delivered typed)))
     (is (= [:length-reached 4] (:ending trace)))
-    (is (= [local/fitting local/typing local/fitting local/fitting] (mapv :action moves)))
+    (let [ask [:ask-split "initial"]]
+      (is (= [local/fitting local/typing ask ask] (mapv :action moves)))
+      (is (= (repeat 2 [:rejected ask :wrong-action [:fill "Name" evidence []]])
+             (drop (count (:trail typed)) (:trail (:last trace))))))
     (is (= #{} (lifecycle/finish (:last trace))))
     (is (not (lifecycle/delivered (:last trace))))
     (is (nil? (:list-issue trace)))
