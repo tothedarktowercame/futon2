@@ -73,12 +73,12 @@ class VariablesPageTest(unittest.TestCase):
             root = parse_fragment(FIXTURE, ANCHORS)
         tabs = root.find(".//div[@role='tablist']")
         self.assertIsNotNone(tabs)
-        self.assertEqual([tab.text for tab in tabs], ["Variables", "Ant, live"])
-        self.assertEqual([tab.get("aria-selected") for tab in tabs], ["true", "false"])
-        self.assertEqual(root.find(".//p[@class='ant-link']/a").get("href"), "ants/")
+        self.assertEqual([tab.text for tab in tabs], ["Variables", "Feature grid", "Ant, live"])
+        self.assertEqual([tab.get("aria-selected") for tab in tabs], ["true", "false", "false"])
+        self.assertEqual(root.find(".//p[@class='ant-link']/a").get("href"), "ants/board")
         frame = root.find(".//div[@id='ant-panel']/template/iframe")
         self.assertIsNotNone(frame)
-        self.assertEqual(frame.get("src"), "ants/")
+        self.assertEqual(frame.get("src"), "ants/board")
         # A hidden iframe still loads. Only a template is inert until its content is cloned.
         self.assertEqual(root.findall(".//iframe"), [frame])
 
@@ -87,25 +87,30 @@ class VariablesPageTest(unittest.TestCase):
         script = root.find(".//script").text
         setup = """
         const assert = require('node:assert/strict');
-        const button = () => ({matches: () => true, setAttribute() {}});
-        const [variables, live] = [button(), button()];
-        const tabs = {querySelectorAll: () => [variables, live],
+        const mkbutton = id => ({id, attrs: {'aria-controls': id.replace('-tab', '-panel')},
+          matches: () => true,
+          setAttribute(k, v) { this.attrs[k] = v; },
+          getAttribute(k) { return this.attrs[k]; }});
+        const buttons = ['variables-tab', 'grid-tab', 'ant-tab'].map(mkbutton);
+        const tabs = {querySelectorAll: () => buttons,
                       addEventListener(type, fn) { this[type] = fn; }};
-        const template = {content: {cloneNode: () => ({src: 'ants/'})}};
+        const template = {content: {cloneNode: () => ({src: 'ants/board'})}};
         const inserted = [];
-        const panel = {querySelector: sel => sel === 'template' ? template : inserted[0],
-                       append: item => inserted.push(item)};
-        const nodes = {'.tabs': tabs, '#ant-panel': panel, '#variables-panel': {},
-                       '.filters': {addEventListener() {}}, '.ant-link': {}};
-        const document = {getElementById: () => ({querySelector: sel => nodes[sel]})};
+        const antPanel = {querySelector: sel => sel === 'template' ? template : inserted[0],
+                          append: item => inserted.push(item)};
+        const panels = {'variables-panel': {}, 'grid-panel': {addEventListener() {}},
+                        'ant-panel': antPanel};
+        const nodes = {'.tabs': tabs, '.filters': {addEventListener() {}}, '.ant-link': {}};
+        const section = {querySelector: sel => nodes[sel]};
+        const document = {getElementById: id => id === 'wm-variables' ? section : panels[id]};
         const window = {addEventListener() {}}, location = {hash: ''};
         """
         checks = """
         assert.equal(inserted.length, 0);
-        tabs.click({target: live});
-        assert.equal(inserted[0].src, 'ants/');
-        tabs.click({target: variables});
-        tabs.click({target: live});
+        tabs.click({target: buttons[2]});
+        assert.equal(inserted[0].src, 'ants/board');
+        tabs.click({target: buttons[0]});
+        tabs.click({target: buttons[2]});
         assert.equal(inserted.length, 1);
         """
         subprocess.run(["node", "-e", setup + script + checks], check=True)
@@ -158,7 +163,7 @@ class VariablesPageTest(unittest.TestCase):
                              var["gaps"])
         for node in root.iter():
             if node.tag == "iframe":
-                self.assertEqual(node.get("src"), "ants/")
+                self.assertEqual(node.get("src"), "ants/board")
             else:
                 self.assertNotIn("src", node.attrib)
             if href := node.get("href"):
@@ -167,6 +172,67 @@ class VariablesPageTest(unittest.TestCase):
                     self.assertEqual(url.scheme, "https")
                     self.assertEqual(url.netloc, "github.com")
                     self.assertRegex(url.path, r"^/tothedarktowercame/(mathlib4|futon2a?)/blob/[a-f0-9]{40}/")
+
+    def test_ant_live_board(self):
+        root = parse_fragment(FIXTURE, ANCHORS)
+        panel = root.find(".//div[@id='ant-panel']")
+        self.assertIsNotNone(panel)
+        frame = panel.find("./template/iframe")
+        self.assertIsNotNone(frame)
+        self.assertEqual(frame.get("src"), "ants/board")
+        text = "".join(panel.itertext())
+        self.assertNotIn("password", text)
+        self.assertIn("checks each move", text)
+        links = [a.get("href") for a in panel.findall("./p/a")]
+        self.assertIn("ants/board", links)
+        self.assertIn("ants/", links)
+
+    def grid_statuses(self, root):
+        """Statuses shown in the rendered grid, keyed by variable id and context."""
+        grid = root.find(".//div[@id='grid-panel']//table[@class='grid']")
+        self.assertIsNotNone(grid)
+        shown = {}
+        for row in grid.findall("./tbody/tr"):
+            ident = row.find("./th/a").get("href").removeprefix("#")
+            for cell in row.findall("./td[@data-grid-context]"):
+                chip = cell.find("span")
+                self.assertEqual(chip.get("class").split()[0], "chip")
+                shown[(ident, cell.get("data-grid-context"))] = chip.text
+        footer = {}
+        for cell in grid.findall("./tfoot/tr/td[@data-grid-context]"):
+            footer[cell.get("data-grid-context")] = "".join(cell.itertext())
+        return shown, footer
+
+    def expected_footer(self, variables, key):
+        counts = Counter(page.var_status(var, key) for var in variables)
+        return " · ".join(f"{status} {counts[status]}" for status in page.STATUS
+                          if counts[status])
+
+    def test_grid_matches_data(self):
+        data = json.loads(page.DATA.read_text())
+        root = parse_fragment(data, page.standalone_anchors())
+        shown, footer = self.grid_statuses(root)
+        rows = root.findall(".//div[@id='grid-panel']//table/tbody/tr")
+        self.assertEqual(len(rows), len(data["variables"]))
+        for row, var in zip(rows, data["variables"]):
+            for key in page.GRID_CONTEXTS:
+                self.assertEqual(shown[(var["id"], key)], page.var_status(var, key))
+            if var["id"] in page.G_TERMS:
+                self.assertEqual(row.get("class"), "sub")
+        for key in page.GRID_CONTEXTS:
+            self.assertEqual(footer[key], self.expected_footer(data["variables"], key))
+
+    def test_grid_detects_bad_data(self):
+        # A mutated copy of the data must disagree with the grid rendered from the original.
+        data = json.loads(page.DATA.read_text())
+        bad = deepcopy(data)
+        victim = next(var for var in bad["variables"]
+                      if page.var_status(var, "a0") == "implemented")
+        victim["a0"]["status"] = "absent"
+        root = parse_fragment(data, page.standalone_anchors())
+        shown, footer = self.grid_statuses(root)
+        self.assertNotEqual(shown[(victim["id"], "a0")], page.var_status(victim, "a0"))
+        self.assertNotEqual(footer["a0"], self.expected_footer(bad["variables"], "a0"))
 
     def test_supplement_links(self):
         original = '<h2 id="summary">Summary</h2><h2 id="status-by-row">Status</h2>'
