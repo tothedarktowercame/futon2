@@ -191,6 +191,51 @@
     (cond-> {:plan-ties plan-ties :hole-ties hole-ties :tie-order :listed-order}
       (pos? (+ plan-ties hole-ties)) (assoc :tie-note "Tied, taken in listed order."))))
 
+(defn- seat-replies [reply]
+  {:pre []}
+  (if (fn? reply)
+    (fn [_ saved view action] (reply saved view action))
+    reply))
+
+(defn- drive-indexed
+  "Both sources answer at the same point in the drive. The completed
+   moves give the replay index, including on an interrupted prefix."
+  [reply n saved view patterns first-decision]
+  {:pre []}
+  (when-not (and (nat-int? n) (fn? reply))
+    (throw (ex-info "Expected a natural length and a reply function" {:length n})))
+  (let [trace {:moves [] :decisions [] :last saved :view view
+               :patterns patterns :list-issue :no-list}]
+    ^{:decreases (-' n (count (:moves trace)))}
+    (loop [trace trace
+           initial first-decision]
+      (let [{:keys [last view moves patterns]} trace
+            trace (merge trace (tie-counts moves))]
+        (cond
+          (lifecycle/delivered last) (assoc trace :ending :delivered)
+          (= n (count moves)) (assoc trace :ending [:length-reached n])
+          :else
+          (let [decision (or initial (plan last view patterns))]
+            (cond
+              (:refusal decision)
+              (assoc trace :ending (outside [:plan-refusal (:refusal decision)]))
+
+              (not= :act (:kind decision))
+              (assoc trace :ending (action-of decision) :end-decision decision)
+
+              :else
+              (let [action (:action decision)
+                    verdict (reply moves last view action)
+                    result (step last view decision verdict)]
+                (if (:move result)
+                  (recur (-> trace
+                             (update :moves conj (:move result))
+                             (update :decisions conj decision)
+                             (assoc :last (get-in result [:move :after]) :view (:view result)
+                                    :patterns (extend-patterns patterns last view action verdict)))
+                         nil)
+                  (assoc trace :ending result))))))))))
+
 (defn drive
   "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
    A direct drive has :list-issue :no-list. Ties are taken in listed order.
@@ -198,50 +243,25 @@
   ([reply n saved view] (drive reply n saved view []))
   ([reply n saved view patterns] (drive reply n saved view patterns nil))
   ([reply n saved view patterns first-decision]
-   (when-not (and (nat-int? n) (fn? reply))
-     (throw (ex-info "Expected a natural length and a reply function" {:length n})))
-   (loop [trace {:moves [] :decisions [] :last saved :view view
-                 :patterns patterns :list-issue :no-list}
-          initial first-decision]
-     (let [{:keys [last view moves patterns]} trace
-           trace (merge trace (tie-counts moves))]
-       (cond
-         (lifecycle/delivered last) (assoc trace :ending :delivered)
-         (= n (count moves)) (assoc trace :ending [:length-reached n])
-         :else
-         (let [decision (or initial (plan last view patterns))]
-           (cond
-             (:refusal decision)
-             (assoc trace :ending (outside [:plan-refusal (:refusal decision)]))
+   (drive-indexed (seat-replies reply) n saved view patterns first-decision)))
 
-             (not= :act (:kind decision))
-             (assoc trace :ending (action-of decision) :end-decision decision)
-
-             :else
-             (let [action (:action decision)
-                   verdict (reply last view action)
-                   result (step last view decision verdict)]
-               (if (:move result)
-                 (recur (-> trace
-                            (update :moves conj (:move result))
-                            (update :decisions conj decision)
-                            (assoc :last (get-in result [:move :after]) :view (:view result)
-                                   :patterns (extend-patterns patterns last view action verdict)))
-                        nil)
-                 (assoc trace :ending result))))))))))
+(defn- complete-indexed
+  [{:keys [kind run row before action view decision patterns] :as selected} reply n]
+  {:pre []}
+  (if (= :work kind)
+    (let [trace (drive-indexed reply n before view patterns decision)
+          record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
+                        (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note]))]
+      (if (= :outside-lean (get-in trace [:ending :kind]))
+        (merge record (:ending trace))
+        record))
+    selected))
 
 (defn complete
   "WholeClick.complete. Reuse the initial result and keep the prefix on error."
   ([decision reply] (complete decision reply (:value planned-length)))
-  ([{:keys [kind run row before action view decision patterns] :as selected} reply n]
-   (if (= :work kind)
-     (let [trace (drive reply n before view patterns decision)
-           record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
-                         (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note]))]
-       (if (= :outside-lean (get-in trace [:ending :kind]))
-         (merge record (:ending trace))
-         record))
-     selected)))
+  ([decision reply n]
+   (complete-indexed decision (seat-replies reply) n)))
 
 (defn save-moves
   "WholeClick.saveMoves. Only completed moves write the selected entry."
@@ -273,31 +293,35 @@
       (close-store (save-moves store id (take k (:moves trace))) id trace k))
     store))
 
+(defn- click-indexed
+  [input reply n]
+  {:pre []}
+  (let [;; Decide and report the issue from the same reading and list.
+        input (cond-> input
+                (:conditions input) (update :conditions memoize)
+                (:conditions input) (update :text memoize))
+        record (complete-indexed (decide input) reply n)
+        record (if (:trace record)
+                 (assoc-in record [:trace :list-issue] (start-issue input (:id record)))
+                 record)]
+    {:record record :store (store-at (:saved input) record n)}))
+
 (defn click
   "WholeClick.click. Select once and carry the selected mission to its ending."
   ([input reply] (click input reply (:value planned-length)))
   ([input reply n]
-   (let [;; Decide and report the issue from the same reading and list.
-         input (cond-> input
-                 (:conditions input) (update :conditions memoize)
-                 (:conditions input) (update :text memoize))
-         record (complete (decide input) reply n)
-         record (if (:trace record)
-                  (assoc-in record [:trace :list-issue] (start-issue input (:id record)))
-                  record)]
-     {:record record :store (store-at (:saved input) record n)})))
+   (click-indexed input (seat-replies reply) n)))
 
 (defn store'
   "WholeClick.store', projected from the same run."
   ([input reply] (store' input reply (:value planned-length)))
   ([input reply n] (:store (click input reply n))))
 
-(defn- recorded-replies [verdicts]
-  (let [remaining (volatile! (seq verdicts))]
-    (fn [_ _ _]
-      (let [answer (first @remaining)]
-        (vswap! remaining next)
-        answer))))
+(defn- recorded-replies [trace]
+  {:pre []}
+  (let [recorded (vec (:moves trace))]
+    (fn [moves _ _ _]
+      (get-in recorded [(count moves) :verdict]))))
 
 (defn replay
   "WholeClick.replay. Apply recorded [action verdict] pairs without choosing.
@@ -325,7 +349,7 @@
   ([n saved view trace] (check-trace n saved view [] trace :no-list))
   ([n saved view trace expected-issue] (check-trace n saved view [] trace expected-issue))
   ([n saved view patterns trace expected-issue]
-   (let [expected (assoc (drive (recorded-replies (map :verdict (:moves trace))) n saved view patterns)
+   (let [expected (assoc (drive-indexed (recorded-replies trace) n saved view patterns nil)
                          :list-issue expected-issue)
          failures (trace-failures expected trace)]
      {:valid? (empty? failures) :failures failures})))
@@ -337,7 +361,7 @@
   ([input result] (check input (:value planned-length) result))
   ([input n {:keys [record store] :as result}]
    (let [trace (:trace record)
-         expected (click input (recorded-replies (map :verdict (:moves trace))) n)
+         expected (click-indexed input (recorded-replies trace) n)
          actual (:record expected)
          fields (into (set (keys actual)) (keys record))
          failures (set (remove #(= (find actual %) (find record %)) fields))

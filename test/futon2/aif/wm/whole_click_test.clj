@@ -290,6 +290,36 @@
       (is (= [{"a" filled} filled local/view]
              (whole/replay "a" (map (juxt :action :verdict) moves) {} fresh local/view))))))
 
+(deftest recorded-verdict-count-and-order
+  ;; Failure sets recorded on 70bb780dd. The third move is the fill.
+  (let [result (whole/click input replies)
+        trace (get-in result [:record :trace])
+        moves (:moves trace)
+        interrupted #{:decisions :moves :last :outside-lean :ending}
+        swapped (-> moves
+                    (assoc-in [0 :verdict] (get-in moves [1 :verdict]))
+                    (assoc-in [1 :verdict] (get-in moves [0 :verdict])))]
+    (is (= 3 (count moves)))
+    (doseq [[changed failures] [[(conj moves (assoc (last moves) :verdict :nothing)) #{:moves}]
+                                [(pop moves) interrupted]
+                                [swapped interrupted]]]
+      (let [bad (assoc trace :moves changed)
+            expected (if (= failures interrupted)
+                       (into failures #{:store :trace :reason :kind :lean-record?})
+                       (conj failures :trace))]
+        (is (= {:valid? false :failures failures}
+               (whole/check-trace 4 fresh local/view bad)))
+        (is (= {:valid? false :failures expected}
+               (whole/check input (assoc-in result [:record :trace] bad))))))))
+
+(deftest recorded-answers-follow-the-prefix
+  (let [reply (#'whole/recorded-replies {:moves [{:verdict fit-reply} {:verdict v1}]})]
+    (is (= v1 (reply [{}] nil nil nil)))
+    (is (= fit-reply (reply [] nil nil nil)))
+    (is (= v1 (reply [{}] nil nil nil)))
+    (is (nil? (reply [{} {}] nil nil nil)))
+    (is (nil? (reply [{} {} {}] nil nil nil)))))
+
 (deftest already-delivered
   ;; WholeClick.Example.fixture_click3, before the next layer 1 feed.
   (let [d (assoc (whole/decide input) :before filled :action :done :decision {:kind :held-already})
@@ -857,7 +887,7 @@
 
 (deftest whole-click-keeps-file-readers-at-the-edge
   (let [header (edn/read-string (slurp "src/futon2/aif/wm/whole_click.clj"))
-        clauses (drop 2 header)
+        clauses (remove string? (drop 2 header))
         libraries (map first (rest (first clauses)))]
     (is (= [:require] (mapv first clauses)))
     (is (not-any? '#{futon2.aif.wm.click-readings
