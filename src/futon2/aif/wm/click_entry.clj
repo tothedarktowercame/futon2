@@ -22,8 +22,10 @@
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io IOException]
+           [java.nio ByteBuffer]
+           [java.nio.channels FileChannel]
            [java.nio.charset StandardCharsets]
-           [java.nio.file FileAlreadyExistsException Files Path StandardOpenOption]
+           [java.nio.file FileAlreadyExistsException Files Path StandardCopyOption StandardOpenOption]
            [java.nio.file.attribute FileAttribute]
            [java.time Instant]
            [java.util.regex Matcher]))
@@ -48,6 +50,24 @@
                  (catch FileAlreadyExistsException _ nil))
           path
           (recur))))))
+
+(defn replace-text!
+  "Publish a whole UTF-8 file by atomic replacement in its own directory.
+   The original file is untouched if writing or forcing the temporary fails."
+  [file ^String text]
+  (let [target (.toAbsolutePath (.toPath (io/file file)))
+        dir (.getParent target)
+        temp (Files/createTempFile dir ".click-" ".tmp" (make-array FileAttribute 0))]
+    (try
+      (with-open [channel (FileChannel/open temp (into-array StandardOpenOption [StandardOpenOption/WRITE]))]
+        (let [bytes (ByteBuffer/wrap (.getBytes text StandardCharsets/UTF_8))]
+          (while (.hasRemaining bytes)
+            (.write channel bytes))
+          (.force channel true)))
+      (Files/move temp target (into-array StandardCopyOption [StandardCopyOption/ATOMIC_MOVE
+                                                              StandardCopyOption/REPLACE_EXISTING]))
+      (finally
+        (Files/deleteIfExists temp)))))
 
 (defn- write-text! [^Path dir filename text]
   (let [path (.resolve dir filename)]
@@ -475,9 +495,12 @@
                     {:row (:id hole) :hash old :kind (get-in hole [:typing :kind])}))]
     (when (seq rows) {:now now :rows rows})))
 
+(defn read-saves [root]
+  (store/read-store (io/file root "saved")))
+
 (defn- run-click! [dir phase {:keys [paths root] :as options} ties published]
   (let [saved-dir (io/file root "saved")
-        previous (store/read-store saved-dir)]
+        previous (read-saves root)]
     (if (:refusal previous)
       (assoc previous :kind :refused)
       (do
@@ -517,14 +540,9 @@
                    :mission id))
             changed (assoc :text-changed changed)))))))
 
-(defn click!
-  "Run one click and return the ending also written to ending.edn.
-   Optional :conditions supplies a judged list by mission id. The decision,
-   start issue and replay share one reading before any save.
-   Missing arguments, a seat with no name and a repeated seat are refused
-   before any I/O. LifecycleClick's invalidFitJudge (25f9208733) rejects an
-   unnamed fit judge, and the same bad answer could use up every move."
-  [{:keys [root fitter judge worker work-judge] :as options}]
+(defn argument-refusal
+  "Check the click arguments before any I/O. Return nil when usable."
+  [{:keys [fitter judge worker work-judge] :as options}]
   (if-let [missing (some #(when (nil? (get options %)) %) [:root :paths :fitter :judge :worker :work-judge])]
     {:kind :refused :refusal :missing-argument :key missing}
     (if-let [reason (cond
@@ -532,26 +550,39 @@
                                   [fitter judge worker work-judge]) :unnamed-seat
                       (or (= fitter judge) (= worker work-judge)) :same-seat)]
       {:kind :refused :refusal reason}
-      (let [dir (new-directory root)
-            phase (volatile! :read-store)
-            ties (volatile! {:plan-ties 0 :hole-ties 0})
-            published (volatile! nil)]
-        (try
-          (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
-                              (run-click! dir phase options ties published)
-                              (when @published {:pattern-file @published})
-                              @ties)]
-            (vreset! phase :ending)
-            (write-edn! dir "ending.edn" ending)
-            (vreset! phase :ending-page)
+      nil)))
+
+(defn click!
+  "Run one click and return the ending also written to ending.edn.
+   Optional :on-start receives the new directory as a string before any read.
+   Optional :conditions supplies a judged list by mission id. The decision,
+   start issue and replay share one reading before any save.
+   Missing arguments, a seat with no name and a repeated seat are refused
+   before any I/O. LifecycleClick's invalidFitJudge (25f9208733) rejects an
+   unnamed fit judge, and the same bad answer could use up every move."
+  [{:keys [root on-start] :as options}]
+  (or (argument-refusal options)
+    (let [dir (new-directory root)
+          phase (volatile! :read-store)
+          ties (volatile! {:plan-ties 0 :hole-ties 0})
+          published (volatile! nil)]
+      (try
+        (when on-start (on-start (str dir)))
+        (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
+                            (run-click! dir phase options ties published)
+                            (when @published {:pattern-file @published})
+                            @ties)]
+          (vreset! phase :ending)
+          (write-edn! dir "ending.edn" ending)
+          (vreset! phase :ending-page)
+          (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
+          ending)
+        (catch Throwable e
+          (try
+            (write-edn! dir "ending.edn"
+                        (cond-> (assoc @ties :kind :exception :step @phase :directory (str dir)
+                                      :class (.getName (class e)) :message (ex-message e))
+                          @published (assoc :pattern-file @published)))
             (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
-            ending)
-          (catch Throwable e
-            (try
-              (write-edn! dir "ending.edn"
-                          (cond-> (assoc @ties :kind :exception :step @phase :directory (str dir)
-                                        :class (.getName (class e)) :message (ex-message e))
-                            @published (assoc :pattern-file @published)))
-              (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
-              (catch Throwable secondary (.addSuppressed e secondary)))
-            (throw e)))))))
+            (catch Throwable secondary (.addSuppressed e secondary)))
+          (throw e))))))

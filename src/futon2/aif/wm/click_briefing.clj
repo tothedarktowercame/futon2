@@ -67,7 +67,7 @@
     (when revision
       (merge revision (select-keys work [:branches :merged])))))
 
-(defn- changes [{:keys [moves decision ending]}]
+(defn changes [{:keys [moves decision ending]}]
   (let [kept (take-while saved? moves)
         before (get-in (first moves) [:record :before])
         after (get-in (last kept) [:record :after])
@@ -91,18 +91,21 @@
                item))}))
 
 (defn- totals [clicks]
-  (let [nowhere (filter #(and (empty? (:typed %)) (empty? (:filled %))) clicks)
+  (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
+        died (count (filter died? clicks))
+        nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
          (ending/counted (count (filter :delivered? clicks)) "mission") " delivered.\n"
          (ending/counted (count nowhere) "click") " got nowhere. "
-         judgments " of those still saved judgments.")))
+         judgments " of those still saved judgments."
+         (when (pos? died) (str " " (ending/counted died "click") " did not end.")))))
 
 (defn- status [merge-status {:keys [repo commit merged]}]
-  (or (get merge-status [repo commit])
-      (case merged true :merged false :not-merged nil)))
+  (get merge-status [repo commit]
+       (case merged true :merged false :not-merged nil)))
 
 (defn- work-text [merge-status {:keys [repo commit branches] :as work}]
   (let [current (get merge-status [repo commit])]
@@ -110,6 +113,7 @@
          (case current
            :merged "Now merged."
            :not-merged "Still unmerged."
+           :unknown "Whether it is merged now is not known."
            (str (case (:merged work)
                   true "Merged when judged."
                   false "Unmerged when judged."
@@ -133,12 +137,14 @@
                   (remove #(= :merged (status merge-status %)))
                   (reduce (fn [items item] (assoc items (select-keys item [:repo :commit]) item)) {})
                   vals (sort-by (juxt :repo :commit)))
-        unknown (count (remove #(status merge-status %) work))
+        unknown (count (remove #(= :not-merged (status merge-status %)) work))
+        checked? (some #(= :unknown (status merge-status %)) work)
         returns (open-returns clicks)]
     (str/join "\n"
               (concat ["Yours to decide"]
                       (when (seq work)
-                        (cons (str (ending/counted (count work) "delivered commit") " awaiting merge."
+                        (cons (str (ending/counted (count work) "delivered commit")
+                                   (if checked? " to review." " awaiting merge.")
                                    (when (pos? unknown)
                                      (str " For " unknown " of them it is not known whether it is merged.")))
                               (map #(work-text merge-status %) work)))
@@ -188,6 +194,48 @@
            "Stopping scored " (or (steps/number-text stop-g) "unknown") ". Lower is better."
            (when (< 1 (count missions))
              (str " Tied for first: " (str/join ", " missions) "."))))))
+
+(defn- failed-missions [run]
+  (let [{:keys [account alternatives comparison]} (:record run)
+        names (steps/mission-names account)
+        scores (group-by #(steps/mission names (second (:pair (second %))))
+                         (map-indexed vector alternatives))
+        failed (filter #(some (fn [r] (= :recorded-mismatch (:value r))) (:readings %))
+                       (get-in run [:outside-lean-record :feasibility]))]
+    (group-by (fn [id]
+                (let [rows (get scores id)]
+                  (cond
+                    (empty? rows) :unscored
+                    (and (:eligible comparison)
+                         (not-any? (comp (:eligible comparison) first) rows)) :stopped)))
+              (map :id failed))))
+
+(defn field-text
+  "The last layer 1 reading, outside Lean. Use the recorded strict comparison
+   with stopping. A candidate absent from the alternatives had no score."
+  [{:keys [run target] :as field}]
+  (let [{:keys [account outcome]} (:record run)
+        {:keys [stopped unscored]} (failed-missions run)
+        n (count stopped)]
+    (str/join
+     "\n"
+     (remove nil?
+             ["On today's field"
+              (when (pos? n)
+                (str "As things stand, no click will choose these missions again by itself. None scored better than stopping: "
+                     (str/join ", " (take 10 stopped))
+                     (when (> n 10) (str ", " (- n 10) " more")) "."))
+              (when (seq unscored)
+                (str "These missions had a failed result but were not in first place for any pattern: "
+                     (str/join ", " unscored) "."))
+              (cond
+                (not= :finished (:stage run))
+                (str "The field could not be read for the next choice."
+                     (when-let [message (:message field)] (str " [" message "]")))
+                (= :draw (first (:refusal outcome))) (choice-text field)
+                target (str "The next click would choose " (steps/mission (steps/mission-names account) target) ".")
+                (= :stop-epoch (:outcome outcome)) "No mission beat stopping."
+                :else "No mission was chosen.")]))))
 
 (defn- quotation [statement n]
   (when (string? statement)
@@ -308,11 +356,15 @@
     :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
     "The click stopped without a result."))
 
-(defn- click-text [{:keys [directory decision ending moves errors old? mission]} merge-status]
-  (let [start (.getName (io/file directory))]
+(defn- click-text [{:keys [directory decision ending moves errors old? mission timing]} merge-status]
+  (let [start (or (:start timing) (.getName (io/file directory)))]
     (str/join "\n"
               (remove nil?
-                      (concat [(str start (when mission (str " · " mission)))
+                      (concat [(str (when timing "Click started ") start (when mission (str " · " mission)))
+                               (when timing
+                                 (if-let [end (:end timing)]
+                                   (str "Click ended " end ".")
+                                   "This click did not end."))
                                (when old? "Older provisional form. Its results cannot be counted here.")]
                               (when-not old?
                                 (concat [(when-not decision "No decision is recorded.")
@@ -321,7 +373,7 @@
                                         (mapcat #(move-lines % merge-status) moves)
                                         [(if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
-                                           (ending-line ending))
+                                           (when (or ending (not timing)) (ending-line ending)))
                                          (costs moves)]))
                               (map #(str "Could not read " % ".") errors)
                               [(str "See " directory ".")])))))
@@ -330,21 +382,41 @@
   (try (Instant/parse (.getName (io/file directory)))
        (catch java.time.format.DateTimeParseException _ Instant/MIN)))
 
+(defn- run-text [{:keys [start end clicks reason class message] limit :count}]
+  (str "Run started " start (when end (str " and ended " end)) ".\n"
+       (ending/counted limit "click") " requested. " (count clicks) " ran. "
+       (case reason
+         :count "The run reached the requested count."
+         :no-save (str "The last click saved nothing. The next one would start from the same saves "
+                       "and make the same choice, so the run stopped.")
+         :unreadable-saves "The run stopped because the saves could not be read after the click."
+         :exception (str "The run stopped after an exception. " class (when message (str " [" message "]")))
+         (if (empty? clicks)
+           "The run ended before its first click. It did not end by itself."
+           "The run did not end by itself."))))
+
 (defn page
-  "Render only the supplied clicks, newest first. Optional :merge-status
-   maps [repository commit] to :merged or :not-merged at briefing time."
-  [{:keys [clicks merge-status]}]
-  (if (empty? clicks)
+  "Render only the supplied clicks, newest first. Outside Lean. Optional :run
+   supplies the checkpoint and :field the final reading. Optional :merge-status
+   maps [repository commit] to :merged, :not-merged or :unknown at briefing time."
+  [{:keys [clicks merge-status field run]}]
+  (if (and (empty? clicks) (nil? run))
     "No clicks were supplied for this briefing."
     (let [ordered (sort-by (juxt start-time :directory) #(compare %2 %1) clicks)
-          summaries (mapv #(merge % (changes %)) ordered)
+          times (into {} (map (juxt :directory identity)) (:clicks run))
+          summaries (mapv #(merge % (changes %) {:timing (get times (:directory %))}) ordered)
           current (remove :old? summaries)]
       (str/join "\n\n"
-                (remove nil? (concat [(if (seq current)
+                (remove nil? (concat [(when run (run-text run))
+                                      (when (seq clicks)
+                                        (if (seq current)
                            (str (totals current)
                                 (when (not= (count current) (count clicks))
                                   "\nOlder forms are excluded from these counts."))
-                           (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted."))
+                           (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted.")))
                          (when (seq current) (decisions current merge-status))]
                         (map #(click-text % merge-status) summaries)
-                        ["The records do not say when each click ended or how old the mission field and ranking were."]))))))
+                        [(when field (field-text field))
+                         (if run
+                           "The records do not say how old the mission field and ranking were."
+                           "The records do not say when each click ended or how old the mission field and ranking were.")]))))))

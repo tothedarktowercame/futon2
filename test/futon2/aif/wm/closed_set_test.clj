@@ -11,6 +11,7 @@
   '[futon2.aif.wm.benefit-observations
     futon2.aif.wm.click-entry
     futon2.aif.wm.click-briefing
+    futon2.aif.wm.click-run
     futon2.aif.wm.click-steps
     futon2.aif.wm.entry-choice
     futon2.aif.wm.entry-field
