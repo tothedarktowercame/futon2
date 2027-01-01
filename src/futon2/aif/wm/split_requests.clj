@@ -460,7 +460,8 @@
           (nil? start) {:refusal :words-not-found :fact fact}
           (str/index-of text words (inc start)) {:refusal :words-repeated :fact fact}
           :else
-          (let [offset (alength (.getBytes ^String (subs text 0 start) StandardCharsets/UTF_8))]
+          ;; A long, as the saved file reads back. alength gives an Integer.
+          (let [offset (long (alength (.getBytes ^String (subs text 0 start) StandardCharsets/UTF_8)))]
             {:source source
              :span {:start-byte offset
                     :end-byte (+ offset (alength (.getBytes ^String words StandardCharsets/UTF_8)))}}))))))
