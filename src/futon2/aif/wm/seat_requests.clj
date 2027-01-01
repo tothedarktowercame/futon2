@@ -518,6 +518,16 @@
 (def ^:private judge-words
   ":words your reason in one or two sentences, a nonblank string; it is saved with the mission as you write it\n")
 
+(def fit-judgment-fields
+  (str ":text-sha256 the hash of the bytes you read, a string\n"
+       ":verdict :fits, :does-not or :could-not-say\n"
+       ":joint a map of three booleans, whatever your verdict. "
+       ":tension, is there a tension here between the facts under IF and HOWEVER? "
+       ":ground, do the facts under BECAUSE explain that tension? "
+       ":result, does THEN follow here from those three parts?\n"
+       judge-words
+       ":receipt the path of your note, a string"))
+
 (defn fit-judge-request
   "Ask a different seat about one proposal from read-fits, by zero-based position."
   [fits position seat-id]
@@ -550,14 +560,7 @@
                   ".\n\n"
                   collected
                   "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
-                  ":text-sha256 the hash of the bytes you read, a string\n"
-                  ":verdict :fits, :does-not or :could-not-say\n"
-                  ":joint a map of three booleans, whatever your verdict. "
-                  ":tension, is there a tension here between the facts under IF and HOWEVER? "
-                  ":ground, do the facts under BECAUSE explain that tension? "
-                  ":result, does THEN follow here from those three parts?\n"
-                  judge-words
-                  ":receipt the path of your note, a string")))))
+                  fit-judgment-fields)))))
 
 (defn adequacy-request
   "Ask only about the statement of an accepted fit. The fit judge may answer,
