@@ -343,7 +343,8 @@
         (vec (range (inc t)))))
 
 (defn- novelty-input-value [model state]
-  {:pre [(map? model) (vector? state)] :post [(number? %)]}
+  {:pre [(map? model) (vector? state) (vector? (:observations model))]
+   :post [(number? %)]}
   (reduce
    (fn [total state-index]
      (+ total
@@ -677,6 +678,19 @@
       result)))
 
 (defn- settle-precision* [fuel model fs gs t context delta-beta]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
+         (= (count fs) (count gs)) (int? t) (>= t 0) (map? context)
+         (number? delta-beta) (exact-rational? delta-beta) (>= delta-beta 0)
+         (vector? (get-in model [:E :weights]))
+         (= (count fs) (count (get-in model [:E :weights])))
+         (every? number? (get-in model [:E :weights]))
+         (number? (:horizon model)) (exact-rational? (:beta-prior model)) (pos? (:beta-prior model))
+         (every? map? fs) (every? map? gs)
+         (every? (fn [v] (or (= :refused (:status v)) (= true (:top v))
+                             (and (number? (:lo v)) (number? (:hi v))))) fs)
+         (every? (fn [v] (or (= :refused (:status v)) (= true (:top v))
+                             (and (number? (:lo v)) (number? (:hi v))))) gs)]
+   :post [(map? %)]}
   (let [beta-prior (:beta-prior model)]
     (cond
       (>= t (:horizon model))
@@ -684,10 +698,16 @@
                              0 :final-step [])
              :delta-beta delta-beta)
       :else
-      (let [support (eligible-indices model fs gs)]
-        (if (empty? support)
+      (let [support (eligible-indices model fs gs)
+            ;; Match posterior's F-before-G order before lean-bracket reads G endpoints.
+            refusal (or (some (fn [i] (when (refusal? (get fs i)) (get fs i))) support)
+                        (some (fn [i] (when (refusal? (get gs i)) (get gs i))) support))]
+        (cond
+          (empty? support)
           {:status :indeterminate :reason :exists-settled-hypothesis-fails
            :lean "DarkTower.AIF.Trial.exists_settledFrom"}
+          (some? refusal) refusal
+          :else
           (let [[lower upper] (lean-bracket model fs gs)
                 independence (independent-f-g-evidence model fs gs t context)
                 error-prior (precision-error fuel model beta-prior fs gs)]
@@ -788,7 +808,16 @@
   [fuel model fs gs t context delta-beta]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? fs) (vector? gs)
          (= (count fs) (count gs)) (int? t) (>= t 0) (map? context)
-         (number? delta-beta) (exact-rational? delta-beta) (>= delta-beta 0)]
+         (number? delta-beta) (exact-rational? delta-beta) (>= delta-beta 0)
+         (vector? (get-in model [:E :weights]))
+         (= (count fs) (count (get-in model [:E :weights])))
+         (every? number? (get-in model [:E :weights]))
+         (number? (:horizon model)) (exact-rational? (:beta-prior model)) (pos? (:beta-prior model))
+         (every? map? fs) (every? map? gs)
+         (every? (fn [v] (or (= :refused (:status v)) (= true (:top v))
+                             (and (number? (:lo v)) (number? (:hi v))))) fs)
+         (every? (fn [v] (or (= :refused (:status v)) (= true (:top v))
+                             (and (number? (:lo v)) (number? (:hi v))))) gs)]
    :post [(map? %)]}
   (transcendental/with-exp-interval-cache
    #(settle-precision* fuel model fs gs t context delta-beta)))

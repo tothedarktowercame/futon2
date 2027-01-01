@@ -53,6 +53,81 @@
   {:actions [:u0 :u1] :horizon 2 :beta-prior 1
    :E {:weights [1 1 1 1]}})
 
+(deftest novelty-input-requires-observation-vector
+  (doseq [m [{} {:observations nil} {:observations '(:o)}]]
+    (is (thrown-with-msg? AssertionError #"vector\? \(:observations model\)"
+                          (#'precision/novelty-input-value m [1]))))
+  (is (= 1/2 (#'precision/novelty-input-value
+              {:observations [:o] :A [[1]] :novelty [[1/2]]} [1]))))
+
+(defn- public-precision-pre [& args]
+  ;; The same checks in the worker must not mask a missing public check.
+  (with-redefs [transcendental/with-exp-interval-cache
+                (fn [_] (throw (ex-info "Reached the public body" {})))]
+    (apply precision/settle-precision args)))
+
+(deftest settlement-checks-model-fields-on-both-entry-points
+  (let [scores (vec (repeat 4 (exact 0)))]
+    (doseq [settle [public-precision-pre #'precision/settle-precision*]
+            [bad clause] [[(dissoc base-model :E) #"vector\? .*:weights"]
+                          [(assoc-in base-model [:E :weights] '(1 1 1 1)) #"vector\? .*:weights"]
+                          [(assoc-in base-model [:E :weights] [1]) #"count fs.*:weights"]
+                          [(assoc-in base-model [:E :weights] [1 1 nil 1]) #"number\? .*:weights"]
+                          [(dissoc base-model :horizon) #"number\? \(:horizon model\)"]
+                          [(assoc base-model :horizon nil) #"number\? \(:horizon model\)"]
+                          [(dissoc base-model :beta-prior) #"exact-rational\? \(:beta-prior model\)"]
+                          [(assoc base-model :beta-prior 0.5) #"exact-rational\? \(:beta-prior model\)"]
+                          [(assoc base-model :beta-prior 0) #"pos\? \(:beta-prior model\)"]]]
+      (is (thrown-with-msg? AssertionError clause
+                            (settle 8 bad scores scores 2 {} 0))))))
+
+(deftest settlement-checks-score-rows-on-both-entry-points
+  (let [scores (vec (repeat 4 (exact 0)))]
+    (is (= :exists-settled-hypothesis-fails
+           (:reason (precision/settle-precision 8 base-model scores (vec (repeat 4 {:top true})) 1 {} 0))))
+    (doseq [settle [public-precision-pre #'precision/settle-precision*]]
+      (is (thrown-with-msg? AssertionError #"map\? fs"
+                            (settle 8 base-model (assoc scores 0 nil) scores 2 {} 0)))
+      (is (thrown-with-msg? AssertionError #"map\? gs"
+                            (settle 8 base-model scores (assoc scores 0 nil) 2 {} 0)))
+      (doseq [row [{:hi 1} {:lo nil :hi 1} {:lo "0" :hi 1}
+                   {:lo 0} {:lo 0 :hi nil} {:lo 0 :hi "1"}]]
+        (is (thrown-with-msg? AssertionError #"number\? .* fs\)"
+                              (settle 8 base-model (assoc scores 0 row) scores 2 {} 0)))
+        (is (thrown-with-msg? AssertionError #"number\? .* gs\)"
+                              (settle 8 base-model scores (assoc scores 0 row) 2 {} 0)))))))
+
+(deftest settlement-worker-checks-call-arguments
+  (let [args [8 base-model [(exact 0)] [(exact 0)] 2 {} 0]
+        ;; Empty support avoids downstream checks on t, so only the worker can reject it.
+        args (assoc-in args [1 :E :weights] [0])]
+    (doseq [[i bad clause] [[0 1.0 #"int\? fuel"] [0 -1 #">= fuel"]
+                            [1 (java.util.HashMap. (args 1)) #"map\? model"]
+                            [2 (list (exact 0)) #"vector\? fs"] [3 (list (exact 0)) #"vector\? gs"]
+                            [3 [] #"count fs.*count gs"]
+                            [4 1.0 #"int\? t"] [4 -1 #">= t"] [5 nil #"map\? context"]
+                            [6 nil #"number\? delta-beta"] [6 0.5 #"exact-rational\? delta-beta"]
+                            [6 -1 #">= delta-beta"]]]
+      (is (thrown-with-msg? AssertionError clause
+                            (apply #'precision/settle-precision* (assoc args i bad)))))))
+
+(deftest supported-refusals-precede-bracketing
+  (let [scores (vec (repeat 4 (exact 0)))
+        f {:status :refused :reason :could-not-say-unmodeled}
+        g {:status :refused :reason :missing-forecast}
+        fs (assoc scores 2 f)
+        gs (assoc scores 1 g)
+        settle #(precision/settle-precision 8 %1 %2 %3 1 {} 1/16)]
+    (with-redefs [precision/lean-bracket (fn [& _] (throw (ex-info "unexpected bracket" {})))]
+      (is (= f (settle base-model fs scores)))
+      (is (= g (settle base-model scores gs)))
+      (is (= f (settle base-model fs gs)))
+      (is (= :exists-settled-hypothesis-fails
+             (:reason (settle (assoc-in base-model [:E :weights] [0 0 0 0]) fs gs)))))
+    (is (= :final-step (:convergence (precision/settle-precision 8 base-model fs gs 2 {} 0))))
+    (is (= [:equal-prior [1 1]]
+           ((juxt :convergence :beta-bracket) (settle base-model scores scores))))))
+
 (deftest final-step-settles-exactly-at-prior
   (let [result (precision/settle-precision
                 20 base-model (vec (repeat 4 (exact 0)))

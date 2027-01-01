@@ -23,6 +23,23 @@
     (is (= :invalid-interval
            (ex-reason #(bounded-result 4 {:lo 0 :hi "2"}))))))
 
+(deftest joint-support-requires-exact-entries
+  (doseq [bad [[nil] [0.0] [:missing]]]
+    (is (thrown-with-msg? AssertionError #"exact-rational\? lik"
+                          (#'free-energy/zero-joint-on-support? bad [1] [0])))
+    (is (thrown-with-msg? AssertionError #"exact-rational\? prior"
+                          (#'free-energy/zero-joint-on-support? [1] bad [0])))
+    (is (thrown-with-msg? AssertionError #"exact-rational\? q"
+                          (#'free-energy/zero-joint-on-support? [1] [1] bad))))
+  (is (true? (#'free-energy/zero-joint-on-support? [0] [1] [1/2]))))
+
+(deftest only-hard-likelihood-reads-a
+  (doseq [m [{} {:A nil} {:A '([1])}]]
+    (is (thrown-with-msg? AssertionError #"vector\? \(:A model\)"
+                          (#'free-energy/likelihood m {:kind :said :value 0})))
+    (is (= [1/2] (#'free-energy/likelihood m {:kind :soft :likelihood [1/2]}))))
+  (is (= [1/2] (#'free-energy/likelihood {:A [[1/2 1/2]]} {:kind :said :value 0}))))
+
 (deftest policy-action-requires-integer-action-indices
   (let [policy-action (var-get
                        (ns-resolve 'futon2.aif.generic.free-energy 'policy-action))]
