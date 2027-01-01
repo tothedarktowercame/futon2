@@ -64,7 +64,7 @@
 (deftest malformed-trail
   ;; EntryOn.fill and notDone require carriers. The disk refuses this
   ;; observation, and the reader refuses it on its own as well.
-  (let [bad [:fill "s" {} 1/2 1/10 []]
+  (let [bad [:fill "s" {} 1/2 1/10 [] nil]
         saved (assoc w/fresh :trail [passed bad])
         refusal (disk/encode "a" saved [])]
     (is (= {:mission-id "a" :refusal :fill-observation :entry 1} refusal))
@@ -191,7 +191,8 @@
                  (assoc entry 5 ["A" "A"]) (assoc entry 5 [" "]) (assoc entry 5 [nil])
                  (assoc entry 5 '("A")) (pop entry) (conj entry :extra) (apply list entry)]]
       (let [saved (assoc w/fresh :trail [failed bad])]
-        (is (= {:mission-id "a" :entry 1 :refusal :operator-answer} (disk/encode "a" saved [])))
+        (is (= {:mission-id "a" :entry 1 :refusal :operator-answer}
+               (disk/encode "a" saved [])))
         (is (= {:refusal [:malformed-operator-answer "a" 1]} (whole/feed {"a" saved} pair)))))
     (is (= {:refusal [:malformed-operator-answer "f" 0]}
            (whole/feed {"f" (assoc w/fresh :trail [entry])} pair)))))

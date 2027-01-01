@@ -543,7 +543,7 @@
   (doseq [[tokens level] [[60000 :low] [60001 :medium] [130000 :medium] [130001 :high]]]
     (let [answer {:statement "Statement" :observation {:value :passing-witness} :assumed []
                   :record {:step-cost {:tokens tokens}}}]
-      (is (= [:fill "Statement" {:value :passing-witness :cost level} []]
+      (is (= [:fill "Statement" {:value :passing-witness :cost level} [] nil]
              (seats/fill-verdict answer 60000 130000)))))
   (is (nil? (seats/fill-verdict {:record {:step-cost {:unknown #{:author}}}} 60000 130000))))
 
@@ -1182,7 +1182,7 @@
   (let [page (fn [merged]
                (ending/page {:kind :delivered} nil
                             [{:record {:action [:attempt-fill "initial"] :before {:trail []}
-                                       :after {:trail []} :verdict [:fill "initial" {:value :passing-witness} []]}
+                                       :after {:trail []} :verdict [:fill "initial" {:value :passing-witness} [] nil]}
                               :artifact {:repo "r" :commit "abc" :branches ["work"] :changed ["f"]
                                          :merged merged}
                               :saved? true}]))
@@ -1225,7 +1225,7 @@
         (is (= [:length-reached 1] ((juxt :kind :moves) first-click)))
         (is (:valid? (read-edn first-click "run-check.edn")))
         (is (= [:attempt-fill "A9"] action))
-        (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"]] (peek (:trail after))))
+        (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"] nil] (peek (:trail after))))
         (is (= :filled (get-in after [:mission :rows 2 :hole :typing :kind])))
         (is (= after disk (:before released)))
         (is (= #{} (lifecycle/finish disk)))
@@ -1238,7 +1238,8 @@
         (is (= [:delivered 1] ((juxt :kind :moves) second-click)))
         (is (:valid? (read-edn second-click "run-check.edn")))
         (is (= [:attempt-fill "A1"] (:action released)))
-        (is (= [] (last (peek (:trail (:after released))))))
+        (is (= [] (get (peek (:trail (:after released))) 5)))
+        (is (nil? (get (peek (:trail (:after released))) 6)))
         (is (= #{0 1} (lifecycle/finish (get (saved options) "a"))))
         (is (str/includes? last-page "The hole \"A9\", filled earlier, now counts as done."))
         (is (not (str/includes? last-page "not counted yet")))))))
@@ -1282,7 +1283,7 @@
         before (assoc fixture/fresh :mission (assoc (:mission fixture/fresh)
                                                    :rows [a1 a5 a9] :want-of {"A1" #{0} "A5" #{1} "A9" #{2}}))
         action [:attempt-fill "A9"]
-        verdict [:fill fixture/q (assoc fixture/evidence :hole-id "A9") ["A5" "A1" "A5"]]
+        verdict [:fill fixture/q (assoc fixture/evidence :hole-id "A9") ["A5" "A1" "A5"] nil]
         after (lifecycle/apply {} before action verdict)
         page (fn [state]
                (ending/page {:kind :returned :mission "a"} before
@@ -1301,7 +1302,7 @@
                                                    :want-of {"A1" #{0} "A5" #{2} "A9" #{2}}))
         fill (fn [saved id assumptions]
                (lifecycle/apply {} saved [:attempt-fill id]
-                                [:fill fixture/q (assoc fixture/evidence :hole-id id) assumptions]))
+                                [:fill fixture/q (assoc fixture/evidence :hole-id id) assumptions nil]))
         pending (fill before "A9" ["A1"])
         after (fill pending "A5" [])
         page (ending/page {:kind :returned :mission "a"} before

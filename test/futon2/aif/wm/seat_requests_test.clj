@@ -171,10 +171,10 @@
               :missing #{:cost}}
              result))
       (is (nil? (seats/fill-verdict result 60000 130000)))
-      (is (= [:fill statement complete []] verdict))
+      (is (= [:fill statement complete [] nil] verdict))
       (is (= (if passed? :filled :typed) (get-in row [:hole :typing :kind])))
       (is (= (if passed? 9/10 1/10) (:belief row)))
-      (is (= [[:fill statement complete 1/2 (:belief row) []]] (:trail after))))))
+      (is (= [[:fill statement complete 1/2 (:belief row) [] nil]] (:trail after))))))
 
 ;; LifecycleHoleRows.Apparatus at 1a1bc4ca06, lines 42–60.
 (def ^:private apparatus-hash "b995a10f9dcbf06a32f78ced897834408b437ac823b9912ca74611d7a230afc7")
@@ -258,7 +258,7 @@
         (is (= :work-judgment (:kind answer)))
         (is (= ids (:assumed result)))
         (is (not (contains? observation :assumed)))
-        (is (= [:fill a9-statement (assoc observation :cost :low) ids]
+        (is (= [:fill a9-statement (assoc observation :cost :low) ids nil]
                (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 100) 60000 130000)))
         (is (= {:refusal :wrong-request}
                (seats/fill-observation work (assoc-in answer [:exchange :request :assumed] []))))))
@@ -692,7 +692,7 @@
                            :text-hash (get-in exercise-row [:hole :place :reading :content-sha256])}]
         failed [:fill exercise-statement {:value :recorded-mismatch :hole-id "initial"
                                           :artifact-revision (:commit artifact)
-                                          :evidence [:external-judgment "old-note.md"]} 1/2 1/10 []]
+                                          :evidence [:external-judgment "old-note.md"]} 1/2 1/10 [] nil]
         history [report failed]
         state (assoc (saved [exercise-row]) :trail history)
         question (seats/work-request exercise-id [:single "R-K9"] {} "Today's mission text"
