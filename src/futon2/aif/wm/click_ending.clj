@@ -360,6 +360,16 @@
                        :typed "keeps its accepted statement."
                        :filled "keeps its finished work."))))))
 
+(defn- moved-text [{:keys [now rows]}]
+  (str "The mission's file is now at " now ". Its text is the same."
+       (apply str
+              (for [{:keys [row path kind]} rows]
+                (str "\nThe hole " (pr-str row) ", last read at " path ", "
+                     (case kind
+                       :untyped "is now read at the new place."
+                       :typed "keeps its accepted statement."
+                       :filled "keeps its finished work."))))))
+
 (defn page
   "ENDING is ending.edn. BEFORE is the chosen mission's saved pair at the start,
    or nil. MOVES holds each recorded move's record, any commit judged and
@@ -372,6 +382,7 @@
      (concat
       [(if mission (str "Mission chosen: " mission) "No mission is recorded for this click.")]
       (when-let [change (:text-changed ending)] [(changed-text change)])
+      (when-let [move (:text-moved ending)] [(moved-text move)])
       (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])

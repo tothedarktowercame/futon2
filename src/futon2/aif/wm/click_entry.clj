@@ -495,6 +495,19 @@
                     {:row (:id hole) :hash old :kind (get-in hole [:typing :kind])}))]
     (when (seq rows) {:now now :rows rows})))
 
+(defn- text-move
+  "The disk rows whose text is unchanged and whose file is now at another
+   path (LifecycleClick.reanchorMoved). Changed bytes are text-change's.
+   The report is outside Lean."
+  [saved reading]
+  (let [now (get-in reading [:source :path])
+        rows (vec (for [{:keys [hole]} (get-in saved [:mission :rows])
+                        :let [old (get-in hole [:place :reading])
+                              path (get-in old [:source :path])]
+                        :when (and (= (:content-sha256 old) (:content-sha256 reading)) (not= path now))]
+                    {:row (:id hole) :path path :kind (get-in hole [:typing :kind])}))]
+    (when (seq rows) {:now now :rows rows})))
+
 (defn read-saves [root]
   (store/read-store (io/file root "saved")))
 
@@ -516,6 +529,8 @@
               issue (when (= :work (:kind decision)) (whole/start-issue input id))
               changed (when (= :work (:kind decision))
                         (text-change (get-in previous [:saved id]) (get-in decision [:start :text])))
+              moved (when (= :work (:kind decision))
+                      (text-move (get-in previous [:saved id]) (get-in decision [:start :text])))
               limits (settings options)]
           (vreset! phase :decision)
           (write-edn! dir "decision.edn" decision)
@@ -538,7 +553,8 @@
                      (work! dir phase input decision options limits ties issue)
                      {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
                    :mission id))
-            changed (assoc :text-changed changed)))))))
+            changed (assoc :text-changed changed)
+            moved (assoc :text-moved moved)))))))
 
 (defn argument-refusal
   "Check the click arguments before any I/O. Return nil when usable."
