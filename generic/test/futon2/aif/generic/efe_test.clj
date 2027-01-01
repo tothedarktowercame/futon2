@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.efe-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.transcendental :as transcendental]))
@@ -190,12 +191,12 @@
   ;; starting law must not reuse the first one's results.
   (let [policies [[0 0] [0 1] [1 0]]
         observations [(model/received :nothing)]
-        push belief/predicted-state
+        push reuse/predicted-state
         calls (volatile! 0)]
     (doseq [m [arithmetic-model (assoc arithmetic-model :D [1 0])]]
       (let [expected (mapv #(efe/expected-free-energy 8 m % observations 0) policies)]
         (vreset! calls 0)
-        (with-redefs [belief/predicted-state (fn [matrix p]
+        (with-redefs [reuse/predicted-state (fn [matrix p]
                                               (vswap! calls inc)
                                               (push matrix p))]
           (is (= (pr-str expected) (pr-str (efe/expected-free-energies 8 m policies observations 0))))

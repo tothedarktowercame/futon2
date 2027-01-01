@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.run-record-test :as run-fixture]
             [futon2.aif.generic.test-source :as source]
@@ -371,9 +372,9 @@
   (let [record (:record @run-fixture/counts-finished)
         step (first (:step record))
         clean (trial/check-exact-chain record 0)]
-    (belief/with-rollouts step false
+    (reuse/with-rollouts step false
       (fn []
-        (let [scope @#'belief/*rollouts*]
+        (let [scope @#'reuse/*rollouts*]
           (doseq [matrix (:B step)]
             (.put (:transitions scope) matrix
                   {:rows (vec (repeat (count matrix) [])) :width (count matrix)}))
@@ -506,7 +507,8 @@
   (let [direct (map ns-name (vals (ns-aliases 'futon2.aif.generic.trial)))]
     (is (not-any? forbidden-dependency? direct))
     (is (= #{'futon2.aif.generic.model 'futon2.aif.generic.action
-             'futon2.aif.generic.belief 'futon2.aif.generic.posterior
+             'futon2.aif.generic.belief 'futon2.aif.generic.belief-reuse
+             'futon2.aif.generic.posterior
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
              'futon2.aif.generic.precision 'futon2.aif.generic.rollout-record
              'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings

@@ -7,6 +7,7 @@
   outcomes, novelty and all checker residuals remain exact rationals."
   (:require [futon2.aif.generic.action :as action]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
@@ -47,11 +48,13 @@
   (:valid (logcert/log-cert? n delta (:l request) (:value request))))
 
 (defn- future-outcomes [model step-input policy-index absolute-step]
+  {:pre [(map? model) (map? step-input) (integer? policy-index) (>= policy-index 0)
+         (integer? absolute-step) (>= absolute-step (:step step-input))]}
   (let [t (:step step-input)
         current-belief (get (:belief step-input) policy-index)
         rest-policy (subvec (get (:policy step-input) policy-index) t)
         planning-model (assoc model :D current-belief)]
-    (belief/predicted-outcomes planning-model rest-policy (- absolute-step t))))
+    (reuse/predicted-outcomes planning-model rest-policy (-' absolute-step t))))
 
 (defn- log-requests [model step-input]
   (let [n-states (count (:states model))
@@ -112,7 +115,7 @@
   [model step-input options]
   {:pre [(map? model) (map? step-input) (map? options)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (let [n (get options :n 256)
             fuel (:fuel options)
@@ -159,21 +162,59 @@
                                   (range n-policies))
                    :certificates certificates})))))))))
 
+(defn- same-prefix? [left right start end]
+  {:pre [(vector? left) (vector? right) (integer? start) (integer? end)
+         (<= 0 start end (count left)) (<= end (count right))]
+   :decreases (-' end start)}
+  (or (= start end)
+      (and (= (get left start) (get right start))
+           (recur left right (inc' start) end))))
+
+(defn- earlier-prefix [step-input previous policy-index depth i]
+  {:pre [(map? step-input) (vector? previous) (integer? policy-index)
+         (>= policy-index 0) (integer? depth) (pos? depth)
+         (integer? i) (<= 0 i (count previous))]
+   :decreases (-' (count previous) i)}
+  (when (< i (count previous))
+    (let [t (:step step-input)]
+      (if (and (some? (get previous i))
+               (= (get (:belief step-input) i) (get (:belief step-input) policy-index))
+               (same-prefix? (get (:policy step-input) i)
+                             (get (:policy step-input) policy-index) t (+' t depth)))
+        (get-in previous [i :state-rollouts (dec' depth)])
+        (recur step-input previous policy-index depth (inc' i))))))
+
+(defn- prefix-laws [model step-input policy-index previous depth laws]
+  {:pre [(map? model) (map? step-input) (integer? policy-index) (>= policy-index 0)
+         (vector? previous) (integer? depth) (pos? depth) (vector? laws)
+         (= (count laws) (dec' depth))]
+   :decreases (-' (inc' (:horizon model)) (:step step-input) depth)}
+  (let [t (:step step-input)
+        position (+' t (dec' depth))]
+    (if (>= position (:horizon model))
+      laws
+      (let [prior (if (= depth 1) (get (:belief step-input) policy-index) (peek laws))
+            policy (get (:policy step-input) policy-index)
+            law (or (earlier-prefix step-input previous policy-index depth 0)
+                    (belief/prefix-step (get (:B model) (get policy position)) prior true))]
+        (recur model step-input policy-index previous (inc' depth) (conj laws law))))))
+
 (defn- policy-rollouts [model step-input policy-index]
   {:pre [(map? model) (map? step-input) (int? policy-index) (>= policy-index 0)]}
-  (belief/with-rollouts model false
-    (fn []
-      (let [t (:step step-input)
-            remaining (- (:horizon model) t)]
-        (if (pos? remaining)
-          (let [planning-model (assoc model :D (get (:belief step-input) policy-index))
-                rest-policy (subvec (get (:policy step-input) policy-index) t)]
-            (mapv #(belief/q-rollout-state planning-model rest-policy %) (range 1 (inc remaining))))
-          [])))))
+  (prefix-laws model step-input policy-index [] 1 []))
+
+(defn- outcomes-from [model state-rollouts i outcomes]
+  {:pre [(map? model) (vector? state-rollouts) (integer? i) (<= 0 i (count state-rollouts))
+         (vector? outcomes)]
+   :decreases (-' (count state-rollouts) i)}
+  (if (= i (count state-rollouts))
+    outcomes
+    (recur model state-rollouts (inc' i)
+           (conj outcomes (belief/q-predicted-outcomes model (get state-rollouts i))))))
 
 (defn- policy-outcomes [model state-rollouts]
   {:pre [(map? model) (vector? state-rollouts)]}
-  (mapv #(belief/q-predicted-outcomes model %) state-rollouts))
+  (outcomes-from model state-rollouts 0 []))
 
 (defn- novelty-from-rollouts [rows state-rollouts]
   {:pre [(vector? state-rollouts) (or (empty? state-rollouts) (vector? rows))]
@@ -333,13 +374,51 @@
                       beta)
         :novelty (/ (abs (-' novelty-record novelty-computed)) beta)}})))
 
+(defn- record-rollouts-from [model step-input p result]
+  {:pre [(map? model) (map? step-input) (vector? (:belief step-input))
+         (sequential? (:policy step-input)) (integer? p) (<= 0 p (count (:policy step-input)))
+         (vector? result) (= p (count result))]
+   :decreases (-' (count (:policy step-input)) p)}
+  (if (= p (count (:policy step-input)))
+    result
+    (let [row (when (some? (get (:belief step-input) p))
+                (let [states (prefix-laws model step-input p result 1 [])]
+                  {:state-rollouts states :outcome-rollouts (policy-outcomes model states)}))]
+      (recur model step-input (inc' p) (conj result row)))))
+
 (defn ^:no-doc record-rollouts [model step-input]
   {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
-  (mapv (fn [p]
-          (when (some? (get (:belief step-input) p))
-            (let [states (policy-rollouts model step-input p)]
-              {:state-rollouts states :outcome-rollouts (policy-outcomes model states)})))
-        (range (count (:policy step-input)))))
+  ;; Earlier policies are plain output values. A shared prefix is valid
+  ;; only with the same starting law and the same sequence of moves.
+  (record-rollouts-from model step-input 0 []))
+
+(defn- producer-prefixes [model policy remaining n states outcomes]
+  {:pre [(map? model) (vector? policy) (integer? remaining) (integer? n) (pos? n)
+         (vector? states) (vector? outcomes)]
+   :decreases (max 0 (-' (inc' remaining) n))}
+  (if (> n remaining)
+    {:state-rollouts states :outcome-rollouts outcomes}
+    (let [state (reuse/q-rollout-state model policy n)]
+      (recur model policy remaining (inc' n) (conj states state)
+             (conj outcomes (reuse/q-predicted-outcomes model state))))))
+
+(defn- producer-rollouts-from [model step-input p result]
+  {:pre [(map? model) (map? step-input) (vector? (:belief step-input))
+         (vector? (:policy step-input)) (integer? p) (<= 0 p (count (:policy step-input)))
+         (vector? result)]
+   :decreases (-' (count (:policy step-input)) p)}
+  (if (= p (count (:policy step-input)))
+    result
+    (let [prior (get (:belief step-input) p)
+          t (:step step-input)
+          row (when prior
+                (producer-prefixes (assoc model :D prior) (vec (drop t (get (:policy step-input) p)))
+                                   (-' (:horizon model) t) 1 [] []))]
+      (recur model step-input (inc' p) (conj result row)))))
+
+(defn- producer-rollouts [model step-input]
+  {:pre [(map? model) (map? step-input) (vector? (:belief step-input))]}
+  (producer-rollouts-from model step-input 0 []))
 
 (defn- has-belief? [belief]
   {:pre [(or (nil? belief) (vector? belief))]}
@@ -480,30 +559,28 @@
    the producer. Both delta thresholds use the same exact residuals."
   [model step-input beta]
   {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)]}
-  (belief/with-rollouts model true
-    (fn []
-      (if (not (w-observation-by-state? model step-input))
-        {:valid false
-         :errors [{:part :qnovelty/W-index-order
-                   :expected [(count (:observations model)) (count (:states model))]}]}
-        (let [logs (:rollout step-input)
-              delta-l (:delta-l logs)
-              terms (mapv (fn [policy-index]
-                            {:risk (get (:risk step-input) policy-index)
-                             :ambiguity (get (:ambiguity step-input) policy-index)
-                             :novelty (get (:novelty step-input) policy-index)})
-                          (range (count (:policy step-input))))]
-          (if-not (and (exact-rational? delta-l) (>= delta-l 0))
-            {:valid false :errors [{:part :delta_l_nonneg}]}
-            (let [rollouts (record-rollouts model step-input)
-                  errors (log-errors logs (required-logs model step-input rollouts))]
-              (if (some :reason errors)
-                {:valid false :errors errors}
-                {:requirements (policy-requirements
-                                model step-input logs terms beta rollouts
-                                (when (needs-rollout-rows? model step-input)
-                                  (belief/compute-novelty-rows model (:W step-input))))
-                 :errors errors}))))))))
+  (if (not (w-observation-by-state? model step-input))
+    {:valid false
+     :errors [{:part :qnovelty/W-index-order
+               :expected [(count (:observations model)) (count (:states model))]}]}
+    (let [logs (:rollout step-input)
+          delta-l (:delta-l logs)
+          terms (mapv (fn [policy-index]
+                        {:risk (get (:risk step-input) policy-index)
+                         :ambiguity (get (:ambiguity step-input) policy-index)
+                         :novelty (get (:novelty step-input) policy-index)})
+                      (range (count (:policy step-input))))]
+      (if-not (and (exact-rational? delta-l) (>= delta-l 0))
+        {:valid false :errors [{:part :delta_l_nonneg}]}
+        (let [rollouts (record-rollouts model step-input)
+              errors (log-errors logs (required-logs model step-input rollouts))]
+          (if (some :reason errors)
+            {:valid false :errors errors}
+            {:requirements (policy-requirements
+                            model step-input logs terms beta rollouts
+                            (when (needs-rollout-rows? model step-input)
+                              (belief/compute-novelty-rows model (:W step-input))))
+             :errors errors}))))))
 
 (defn- check-at [{:keys [requirements errors] :as check} delta novelty-delta]
   {:pre [(map? check) (exact-rational? delta) (>= delta 0)
@@ -539,11 +616,11 @@
   {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
          (number? beta) (exact-rational? beta) (pos? beta)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
-      (let [rollouts (record-rollouts model step-input)
+      (let [rollouts (producer-rollouts model step-input)
             rows (when (needs-rollout-rows? model step-input)
-                   (belief/novelty-rows model (:W step-input)))
+                   (reuse/novelty-rows model (:W step-input)))
             requirements (policy-requirements model step-input logs terms beta rollouts rows)
             delta (reduce (fn [largest requirement]
                             (max largest (:risk requirement)
@@ -569,7 +646,7 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
          (number? beta) (exact-rational? beta) (pos? beta) (map? options)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (let [logs (rollout-logs model step-input options)]
         (if (= :refused (:status logs))
@@ -894,6 +971,8 @@
                  :logPriorCertificates prior-certificates))))))
 
 (defn- qbelief-mass [step-input policy-index state-index]
+  {:pre [(map? step-input) (integer? policy-index) (>= policy-index 0)
+         (integer? state-index) (>= state-index 0)]}
   (let [belief-value (get (:belief step-input) policy-index)]
     (if (nil? belief-value) 0 (get belief-value state-index))))
 
@@ -918,25 +997,61 @@
              0 (range (count (:policy step-input)))))
    (range (count (:D step-input)))))
 
-(defn- qpredicted-next [step-input]
-  (let [t (:step step-input)
-        states (range (count (:D step-input)))
-        predictions
-        (mapv (fn [policy-index]
-                (let [action (get-in step-input [:policy policy-index t])
-                      mass (mapv #(qbelief-mass step-input policy-index %) states)]
-                  (belief/q-predicted-state (get-in step-input [:B action]) mass)))
-              (range (count (:policy step-input))))]
-    (mapv (fn [next-state]
-            (reduce-kv (fn [total index law]
-                         (+ total (* (get (:posterior step-input) index) (get law next-state))))
-                       0 predictions))
-          states)))
+(defn- belief-vector-from [step-input p j result]
+  {:pre [(map? step-input) (integer? p) (>= p 0) (vector? (:D step-input))
+         (integer? j) (<= 0 j (count (:D step-input))) (vector? result)]
+   :decreases (-' (count (:D step-input)) j)}
+  (if (= j (count (:D step-input)))
+    result
+    (recur step-input p (inc' j) (conj result (qbelief-mass step-input p j)))))
+
+(defn- predictions-from [step-input producer? p results]
+  {:pre [(map? step-input) (boolean? producer?)
+         (integer? p) (<= 0 p (count (:policy step-input))) (vector? results)]
+   :decreases (-' (count (:policy step-input)) p)}
+  (if (= p (count (:policy step-input)))
+    results
+    (let [action (get-in step-input [:policy p (:step step-input)])
+          matrix (get (:B step-input) action)
+          prior (belief-vector-from step-input p 0 [])
+          value (if producer? (reuse/q-predicted-state matrix prior)
+                    (belief/q-predicted-state matrix prior))]
+      (recur step-input producer? (inc' p) (conj results value)))))
+
+(defn- predicted-coordinate [posterior predictions j p total]
+  {:pre [(vector? posterior) (vector? predictions) (integer? j) (>= j 0)
+         (integer? p) (<= 0 p (count predictions)) (number? total)]
+   :decreases (-' (count predictions) p)}
+  (if (= p (count predictions))
+    total
+    (recur posterior predictions j (inc' p)
+           (+' total (*' (get posterior p) (get-in predictions [p j]))))))
+
+(defn- predicted-next-from [posterior predictions width j result]
+  {:pre [(vector? posterior) (vector? predictions) (integer? width) (>= width 0)
+         (integer? j) (<= 0 j width) (vector? result)]
+   :decreases (-' width j)}
+  (if (= j width)
+    result
+    (recur posterior predictions width (inc' j)
+           (conj result (predicted-coordinate posterior predictions j 0 0)))))
+
+(defn- qpredicted-next
+  ([step-input]
+   {:pre [(map? step-input)]}
+   (qpredicted-next step-input false))
+  ([step-input producer?]
+   {:pre [(map? step-input) (boolean? producer?)]}
+   (predicted-next-from (:posterior step-input) (predictions-from step-input producer? 0 [])
+                        (count (:D step-input)) 0 [])))
+
+(defn- handed-model [step-input]
+  {:pre [(map? step-input) (vector? (:A step-input))]}
+  {:A (:A step-input) :observations (vec (range (count (first (:A step-input)))))})
 
 (defn- handed-from-state [step-input state-mass]
   {:pre [(map? step-input) (vector? (:A step-input)) (vector? state-mass)]}
-  (belief/q-predicted-outcomes
-   {:A (:A step-input) :observations (vec (range (count (first (:A step-input)))))} state-mass))
+  (belief/q-predicted-outcomes (handed-model step-input) state-mass))
 
 (defn- selected-index [engine-action]
   (cond
@@ -952,7 +1067,7 @@
     (if (= :indeterminate (:status engine-action))
       engine-action
       (let [active? (< t horizon)
-            predicted (if active? (qpredicted-next step-input) nil)
+            predicted (if active? (qpredicted-next step-input true) nil)
             masses (if active? (point-action-masses step-input) nil)
             point-selection
             (if active?
@@ -972,9 +1087,9 @@
           (assoc step-input
                  :action chosen
                  :stateEstimate (point-state-estimate step-input)
-                 :handedDown (if active? (handed-from-state step-input predicted) nil)
+                 :handedDown (if active? (reuse/q-predicted-outcomes (handed-model step-input) predicted) nil)
                  :handedFirst (if (= t 0)
-                                (handed-from-state step-input (:D step-input)) nil)
+                                (reuse/q-predicted-outcomes (handed-model step-input) (:D step-input)) nil)
                  :point-action-masses masses
                  :point-action-selection point-selection
                  :predictedNext predicted))))))
@@ -1023,11 +1138,9 @@
         horizon (count (first (:policy step-input)))
         active? (< t horizon)
         [predicted expected-down expected-first]
-        (belief/with-rollouts step-input true
-          (fn []
-            (let [next (when active? (qpredicted-next step-input))]
-              [next (when active? (handed-from-state step-input next))
-               (when (= t 0) (handed-from-state step-input (:D step-input)))])))
+        (let [next (when active? (qpredicted-next step-input))]
+          [next (when active? (handed-from-state step-input next))
+           (when (= t 0) (handed-from-state step-input (:D step-input)))])
         errors (cond-> []
                  (not= predicted (:predictedNext step-input))
                  (conj {:part :predicted-next})
@@ -1084,7 +1197,7 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
          (vector? observations) (map? options)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (let [beta-choice (beta-representative (:precision step-input))]
         (if (not= :ok (:status beta-choice))

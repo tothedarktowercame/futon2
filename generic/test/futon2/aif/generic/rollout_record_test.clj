@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.rollout-record-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]
@@ -647,17 +648,19 @@
         ;; favorable original residual cannot absorb this change.
         corrupted (update-in step [:risk 0 :value] + 1 (* 2 beta delta))
         calls (volatile! [])
-        original belief/q-rollout-state]
+        original belief/q-predicted-state]
     (is (= :valid (:run verdict)))
-    (with-redefs [belief/q-rollout-state (fn [mdl policy depth]
-                                        (vswap! calls conj [(:D mdl) policy depth])
-                                        (original mdl policy depth))]
-      (let [expected (vec (for [[prior policy] (map vector (:belief step) (:policy step))
-                                depth [1 2]]
-                            [prior policy depth]))
+    (with-redefs [belief/q-predicted-state (fn [matrix prior]
+                                            (vswap! calls conj [matrix prior])
+                                            (original matrix prior))]
+      (let [expected (vec (for [move [0 1]
+                                [action prior] [[move (first (:belief step))]
+                                                [0 (original (get (:B model) move) (first (:belief step)))]
+                                                [1 (original (get (:B model) move) (first (:belief step)))]]]
+                            [(get (:B model) action) prior]))
             clean (rollout/check-rollout-valid model step beta delta)]
         (is (:valid clean))
-        (is (= 8 (count expected)))
+        (is (= 6 (count expected)))
         (is (= expected @calls))
         (vreset! calls [])
         (let [bad (rollout/check-rollout-valid model corrupted beta delta)]
@@ -754,7 +757,7 @@
         push belief/q-predicted-state
         calls (volatile! 0)
         path [:rollout :logPred 0 1 0]]
-    (belief/with-rollouts model false
+    (reuse/with-rollouts model false
       (fn []
         (doseq [[policy prior] (map vector (:policy step) (:belief step))]
           (belief/rollout-state (assoc model :D prior) policy 2))
@@ -870,9 +873,9 @@
   (let [step (assembled-at switching-model [(model/received :said 0)] 0)
         isolated (rollout/check-handed-valid step 0)]
     (is (= {:valid true :errors []} isolated))
-    (belief/with-rollouts step false
+    (reuse/with-rollouts step false
       (fn []
-        (let [table (:transitions (var-get #'belief/*rollouts*))]
+        (let [table (:transitions (var-get #'reuse/*rollouts*))]
           (doseq [matrix (:B step)]
             (.put table matrix {:rows (vec (repeat (count matrix) []))
                                 :wide (boolean-array (count matrix))}))

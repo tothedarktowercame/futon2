@@ -325,18 +325,16 @@
 (defn- rollout-readings [model]
   ;; SituatedSmallState.rows. Include the initial law and every depth
   ;; for each retained policy. Absent rows have mass 0.
-  (belief/with-rollouts model true
-    (fn []
-      (into {} (for [[policy weight] (map vector (get-in model [:E :policies])
-                                           (get-in model [:E :weights]))
-                     :when (pos? weight)
-                     n (range (inc (:horizon model)))
-                     :let [law (belief/rollout-state model policy n)]]
-                 [[policy n]
-                  [(belief/predicted-outcomes model law)
-                   (reduce (fn [m [row mass]]
-                             (if (zero? mass) m (update m row (fnil + 0) mass)))
-                           {} (map vector (:A model) law))]])))))
+  (into {} (for [[policy weight] (map vector (get-in model [:E :policies])
+                                       (get-in model [:E :weights]))
+                 :when (pos? weight)
+                 n (range (inc (:horizon model)))
+                 :let [law (belief/rollout-state model policy n)]]
+             [[policy n]
+              [(belief/predicted-outcomes model law)
+               (reduce (fn [m [row mass]]
+                         (if (zero? mass) m (update m row (fnil + 0) mass)))
+                       {} (map vector (:A model) law))]])))
 
 (defn- positive-rows [model row]
   (into {} (filter (comp pos? val)) (zipmap (:observations model) row)))

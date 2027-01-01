@@ -1416,22 +1416,18 @@
 
 (defn- check-in-context [record controls]
   {:pre [(or (nil? controls) (map? controls))]}
-  ;; The existing synchronous cache APIs take zero-argument thunks. Keep
-  ;; them at this boundary, so each run (including each carry entry) owns
-  ;; one fresh scope and the arithmetic never sees an enclosing producer.
+  ;; Only the transcendental certificates need fresh scopes. Beliefs and
+  ;; rollouts are recomputed by the plain kernel, even inside a producer.
   (let [result (checked-result
-                #(belief/with-rollouts
-                  (first (:step record)) true
+                #(real/with-fresh-ln-interval-cache
                   (fn []
-                    (real/with-fresh-ln-interval-cache
+                    (real/with-exp-interval-cache
                      (fn []
-                       (real/with-exp-interval-cache
+                       (logcert/with-exp-taylor-cache
                         (fn []
-                          (logcert/with-exp-taylor-cache
-                           (fn []
-                             (if controls
-                               (run-at-controls record controls)
-                               (check-run-valid* record))))))))))
+                          (if controls
+                            (run-at-controls record controls)
+                            (check-run-valid* record))))))))
                 #(run-failure record %))]
     (assoc result :settings-source :record
            :allowance-check (get result :allowance-check :legacy-record-tolerances-only))))
