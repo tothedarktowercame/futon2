@@ -41,6 +41,7 @@
     futon2.aif.wm.whole-click
     futon2.aif.wm.lifecycle-click
     futon2.aif.wm.lifecycle-split
+    futon2.aif.wm.lifecycle-split-move
     futon2.aif.wm.lifecycle-entry
     futon2.aif.wm.lifecycle-start
     futon2.aif.wm.lifecycle-first-step
