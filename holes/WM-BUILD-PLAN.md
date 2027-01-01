@@ -521,6 +521,10 @@ look at (313 uses of `int?`, `class`, `pr-str` and the like; 1,043 public functi
   `allowances`, which today holds one entry (`shell/convert.clj`, point 1, and no line of that
   file needs it at present).
 
+Since then four layer 1 files that only read from disk or the store (`mission_files`,
+`entry_field`, `mission_inputs`, `pattern_catalogue`; named by claude-77) are in `allowances`,
+which removes 11 lines: the script now lists 731, of which 160 are in the layers and the frame.
+
 New code may not add to these. Each existing one is rewritten in the style by the packet that
 next touches its function, or by its own small packet; a double-valued certificate does not
 check the run against the Lean and is rewritten on exact values or removed (ruling of 14:53).

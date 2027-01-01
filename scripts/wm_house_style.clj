@@ -11,7 +11,14 @@
 
 (def allowances
   {["generic/src/futon2/aif/generic/shell/convert.clj" 1]
-   "The shell converts an incoming double to a ratio and records the conversion receipt."})
+   "The shell converts an incoming double to a ratio and records the conversion receipt."
+   ;; Edge files named by claude-77, 2027-01-01: no function here is checked against the Lean.
+   ["src/futon2/aif/wm/mission_files.clj" 3] "Reads mission files from the checkouts on disk."
+   ["src/futon2/aif/wm/entry_field.clj" 3] "Reads the store over HTTP and hashes source files."
+   ["src/futon2/aif/wm/mission_inputs.clj" 3]
+   "Reads Giraffe's run and the object database and assembles layer 1's input."
+   ["src/futon2/aif/wm/pattern_catalogue.clj" 3] "Reads and parses the pattern library."
+   ["src/futon2/aif/wm/pattern_catalogue.clj" 5] "Reads and parses the pattern library."})
 
 (def conversions '#{double float bigdec})
 (def observers '#{int? class instance? type pr-str print-str})
