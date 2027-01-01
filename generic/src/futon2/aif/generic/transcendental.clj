@@ -184,7 +184,12 @@
 (defn- digit-count [n]
   (count (str (if (neg? n) (- n) n))))
 
-(defn ^{:spec/lean "Real.log"} ln-interval
+(defn- interval-key [fuel x]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x)]}
+  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
+    (pr-str [fuel x])))
+
+(defn- ln-interval-uncached
   "For exact rational x>0: write x = 2^k * m with 1/2 <= m < 2 (exact), so
   ln x = k ln 2 + ln m. Both ln 2 (z=1/3) and ln m (|z| <= 1/3) use the
   atanh series of series-interval, whose tail bound is stated there, so each
@@ -220,6 +225,39 @@
           (round-result
            fuel {:lo lo :hi hi :method :atanh-series-range-reduced :fuel fuel
                  :input x :error-bound (/ (- hi lo) 2) :convergence :bounded}))))))
+
+(def ^:dynamic ^:private *ln-interval-cache* nil)
+
+(defn ^:no-doc with-fresh-ln-interval-cache
+  "Run an independent check without consulting the producer's table."
+  [run]
+  {:pre [(ifn? run)]}
+  (binding [*ln-interval-cache* (volatile! {})]
+    (run)))
+
+(defn ^:no-doc with-ln-interval-cache
+  "Share exact log results within a synchronous trial. Nested calls reuse
+  the outer table. Work realised after the outer call returns runs outside it."
+  [run]
+  {:pre [(ifn? run)]}
+  (if *ln-interval-cache*
+    (run)
+    (with-fresh-ln-interval-cache run)))
+
+(defn ^{:spec/lean "Real.log"} ln-interval
+  "Enclose ln x as in ln-interval-uncached, reusing the complete result,
+  including refusals, only for the same fuel and exact input representation."
+  [fuel x]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x)]
+   :post [(map? %)]}
+  (if-let [cache *ln-interval-cache*]
+    (let [key (interval-key fuel x)]
+      (if-some [result (get @cache key)]
+        result
+        (let [result (ln-interval-uncached fuel x)]
+          (vswap! cache assoc key result)
+          result)))
+    (ln-interval-uncached fuel x)))
 
 (defn add-interval
   "Add two rational intervals."
@@ -330,10 +368,6 @@
   (binding [*exp-interval-cache* (volatile! {})]
     (settle)))
 
-(defn- exp-interval-key [fuel x]
-  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
-    (pr-str [fuel x])))
-
 (defn ^{:spec/lean "Real.exp"} exp-interval
   "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
   With n=FUEL, S_n=sum_{j<n} y^j/j! and Taylor's remainder obeys
@@ -347,7 +381,7 @@
   {:pre [(int? fuel) (>= fuel 0) (number? x) (exact-rational? x)]
    :post [(map? %)]}
   (if-let [cache *exp-interval-cache*]
-    (let [key (exp-interval-key fuel x)]
+    (let [key (interval-key fuel x)]
       (if-some [result (get @cache key)]
         result
         (let [result (exp-interval-uncached fuel x)]

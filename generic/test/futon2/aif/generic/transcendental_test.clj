@@ -110,6 +110,40 @@
   (is (= [0 0] ((juxt :lo :hi) (t/ln-interval 0 1))))
   (is (= :log-domain (:reason (t/ln-interval 5 0)))))
 
+(deftest log-cache-preserves-fuel-and-representation
+  (let [inputs [[0 3/2] [8 3/2] [8 1] [8 1N] [8 (int 1)] [8 (biginteger 1)]
+                [8 0] [8 0N]]
+        compute (fn [] (mapv #(apply t/ln-interval %) inputs))
+        expected (compute)]
+    (t/with-ln-interval-cache
+     (fn []
+       (let [actual (compute)]
+         (is (= expected actual))
+         (is (= (mapv (comp class :input) expected) (mapv (comp class :input) actual)))
+         (is (= (mapv :fuel expected) (mapv :fuel actual)))
+         (is (every? true? (map identical? actual (compute)))))))))
+
+(deftest log-cache-lasts-one-outer-call
+  (let [plain #'t/ln-interval-uncached
+        original @plain
+        calls (atom 0)
+        read-log #(t/ln-interval 8 3/2)]
+    (with-redefs-fn
+      {plain (fn [fuel x]
+               (swap! calls inc)
+               (original fuel x))}
+      (fn []
+        (dotimes [_ 2]
+          (t/with-ln-interval-cache
+           (fn []
+             (read-log)
+             (t/with-ln-interval-cache read-log)
+             (read-log))))
+        (is (= 2 @calls))
+        (read-log)
+        (read-log)
+        (is (= 4 @calls))))))
+
 (deftest exponential-intervals-contain-oracle
   (doseq [x [0 1/3 -1/3 1 -5 10 -20 7/2]]
     (let [interval (t/exp-interval 20 x)]
