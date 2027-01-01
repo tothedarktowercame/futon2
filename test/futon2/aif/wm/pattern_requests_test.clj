@@ -20,7 +20,8 @@
                (assoc-in [:mission :rows 0 :hole :place :reading :source :sha256] digest)))
 (def row (get-in fresh [:mission :rows 0]))
 (def reading (get-in row [:hole :place :reading]))
-(def view (assoc ex/view :text-hash digest :library [["names/old" "name-v1"]]))
+(def view (assoc ex/view :text-hash digest :library [{:key ["names/old" "name-v1"] :writer nil
+                                               :parts {:if "Old" :however "But" :then "Try" :because "Why"}}]))
 (def none-answer (assoc-in ex/none-answer [1 :text-hash] digest))
 (def saved (:saved (click/click view fresh none-answer)))
 (def library
@@ -47,13 +48,16 @@
 
 (deftest supply-is-proposed-and-never-a-fit
   (let [{:keys [answer file exchange]} (read-answer (job report))
-        fitted (get-in answer [1 0])
+        draft (get-in answer [1 0])
+        fitted (:pattern draft)
         key ["names/clear-2" (host/sha256 (.getBytes ^String (:text file) "UTF-8"))]
         {:keys [decision saved] :as result} (click/click view saved answer)
         next-view (click/next view (:saved (click/click view fresh none-answer)) answer)]
-    (is (= [:supply [(merge (select-keys report [:square :cite])
+    (is (= [:supply [{:pattern (merge (select-keys report [:square :cite])
                             {:pattern key :reading reading :row-id "initial" :fitter "writer"
-                             :judge "" :joint {:tension false :ground false :result false}})]]
+                             :judge "" :joint {:tension false :ground false :result false}})
+                    :writer "writer" :parts {:if "A name is needed." :however (:however report)
+                                             :then (:then report) :because (:because report)}}]]
            answer))
     (is (click/fitted? fitted))
     (is (= {:path "names/clear-2.flexiarg" :hash (second key)
@@ -67,9 +71,10 @@
            file))
     (is (= (dissoc request :catalogue) (:request exchange)))
     (is (= ex/writing (:selected decision)))
-    (is (= [:written {:row "initial" :text-hash digest :patterns [key]}]
+    (is (= [:written {:row "initial" :text-hash digest :patterns [[key "writer"]]}]
            (peek (get-in result [:saved :trail]))))
-    (is (= [key ["names/old" "name-v1"]] (:library next-view)))
+    (is (= [{:key key :writer "writer" :parts (:parts draft)}
+            (first (:library view))] (:library next-view)))
     (is (= [ex/fitting :stop] (click/actions next-view saved)))
     (is (= ex/fitting (:selected (click/choose next-view saved))))
     (is (= [] (click/answered "initial" digest saved)))
@@ -128,7 +133,7 @@
 (deftest refused-before-asking
   (is (= :no-tension (:refusal (ask fresh))))
   (is (= :no-tension (:refusal (ask (update saved :trail conj
-                                            [:written {:row "initial" :text-hash digest}])))))
+                                            [:written {:row "initial" :text-hash digest :patterns [[["names/old" "name-v1"] "writer"]]}])))))
   (doseq [[reason t id seat] [[:unknown-row text "absent" "writer"]
                              [:text-hash "edited" "initial" "writer"]
                              [:unnamed-seat text "initial" "  "]]]
@@ -176,8 +181,12 @@
                             :unread [[:duplicate-id "names/clear-2" ["names/two.flexiarg"]]]})]
     (is (= :id-in-use (:refusal (requests/written-pattern claimed (job report) "2026-12-31")))))
   (let [copy (merge report (select-keys (first (:patterns library)) [:if :however :because :then]))]
-    (check-refusal :copy-of (job copy))
-    (is (= "names/old" (:pattern-id (read-answer (job copy)))))
+    (let [answer (:answer (read-answer (job copy)))
+          result (click/apply view saved ex/writing answer)]
+      (is (= :supply (first answer)))
+      (is (= [:rejected ex/writing :copy (click/describe answer)] (peek (:trail result))))
+      (is (= view (click/next view saved answer)))
+      (is (str/includes? (:prompt (ask result)) "names/clear-2")))
     (is (:answer (read-answer (job (assoc copy :then "Different")))))))
 
 (deftest headings-cannot-break-the-file
@@ -195,3 +204,24 @@
     (with-redefs [seats/read-reply (constantly checked)]
       (is (= [:no-answer {:who "writer" :words "Not enough context."}]
              (:answer (requests/written-pattern addressed reply "2026-12-31")))))))
+
+(deftest the-written-parts-retain-their-line-breaks
+  (let [parts {:if "One\r\n\r\nTwo" :however "A\r\nB" :because "象\r\n\r\nC" :then "Use it."}
+        result (read-answer (job (merge report parts)))
+        file (:file result)
+        parsed (catalogue/parse (:path file) (.getBytes ^String (:text file) "UTF-8"))]
+    (is (= parts (get-in result [:answer 1 0 :parts])
+           (select-keys parsed [:if :however :because :then])))
+    (is (= "writer" (get-in result [:answer 1 0 :writer])))
+    (is (= (:hash parsed) (get-in result [:answer 1 0 :pattern :pattern 1])))))
+
+(deftest copy-names-are-for-this-row-and-text-in-trail-order
+  (let [citation {:pattern ["names/a" "a"] :text-hash digest}
+        entry [:rejected ex/writing :copy [:supply [citation
+                                                   (assoc citation :pattern ["names/b" "b"])
+                                                   (assoc citation :text-hash "old")]]]
+        trail (conj (:trail saved) entry (assoc entry 1 [:write-pattern "other"]) entry)
+        names (#'requests/refused-copies trail "initial" digest)]
+    (is (vector? names))
+    (is (= ["names/a" "names/b"] names))
+    (is (= [] (#'requests/refused-copies trail "initial" "new")))))

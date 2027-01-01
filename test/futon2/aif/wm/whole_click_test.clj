@@ -255,7 +255,7 @@
 (defn written-run [saved _ action]
   (case (first action)
     :fit-row (if (empty? (:trail saved)) local/none-answer [:fit [[alternative q lifecycle/fit-yes]]])
-    :write-pattern [:supply [alternative]]
+    :write-pattern [:supply [(local/draft alternative)]]
     :type-hole [:typing alternative q "adequacy-review" :adequate #{} ""]
     :attempt-fill v2))
 
@@ -370,7 +370,7 @@
   (let [empty-view {:text "" :text-hash "hash" :library []}
         requested (assoc fresh :trail [[:none-fits (assoc (second local/none-answer) :row "initial")]])
         keys [["0" "0"] ["1" "1"] ["2" "2"] ["3" "3"]]
-        four (assoc local/view :library keys)
+        four (assoc local/view :library (mapv local/listing keys))
         declines (fn [s _ _] [:fit [[(assoc (pattern-for "a") :pattern (keys (count (:trail s)))) q local/negative-fit]]])]
     (doseq [n (range 5)]
       (let [empty (whole/drive (constantly [:supply []]) n requested empty-view)
@@ -891,10 +891,10 @@
     (try
       (spit file "text")
       (with-redefs [catalogue/read-library (fn [] (swap! calls inc)
-                                             {:patterns [{:id "p" :hash "h"}]})]
+                                             {:patterns [(assoc local/sample-parts :id "p" :hash "h")]})]
         (let [i (whole/click-input (assoc-in raw [:pub :sources] [["a" source] ["b" source]]) {})]
           (is (zero? @calls))
-          (is (= [["p" "h"]] (:library ((:view i) "a")) (:library ((:view i) "b"))))
+          (is (= [(local/listing ["p" "h"])] (:library ((:view i) "a")) (:library ((:view i) "b"))))
           (is (= 1 @calls))))
       (finally (.delete file)))))
 
@@ -1288,8 +1288,8 @@
         requested (lifecycle/apply local/view fresh local/fitting local/none-answer)]
     (is (= [p alternative p] (whole/extend-patterns [p] fresh local/view local/fill batch)))
     (is (= [p alternative] (whole/extend-patterns [p] requested local/view local/writing
-                                                 [:supply [alternative (assoc p :row-id "other")]])))
-    (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting [:supply [alternative]])))
+                                                 [:supply [(local/draft alternative) (local/draft (assoc p :row-id "other"))]])))
+    (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting [:supply [(local/draft alternative)]])))
     (is (= [p] (whole/extend-patterns [p] fresh local/view local/fitting :nothing)))
     (let [seen (atom [])
           i (assoc input :patterns (fn [id] (swap! seen conj id) [alternative]))
@@ -1769,7 +1769,7 @@
         reply (fn [_ _ action]
                 (case (first action)
                   :attempt-fill (misses nil nil action)
-                  :write-pattern [:supply [weak]]
+                  :write-pattern [:supply [(local/draft weak)]]
                   :fit-row [:fit [[weak q lifecycle/fit-yes]]]))
         trace (whole/drive reply 4 start local/view)
         record {:id "a" :trace trace}
@@ -1806,7 +1806,7 @@
     :type-hole [:typing parts/narrow-pattern "One fact" "receipt" :inadequate #{false}
                 "This omits the second fact."]
     :ask-split (if (= 3 (count (:trail saved))) local/none-answer division/proposals)
-    :write-pattern [:supply [division/q]]
+    :write-pattern [:supply [(local/draft division/q)]]
     :split-by [:review division/answer]
     :attempt-fill (let [part (if (= "A" (second action)) parts/a parts/b)]
                     [:fill (:statement part) (assoc local/pass :hole-id (:id part) :artifact-revision "fill") []])
@@ -1965,3 +1965,20 @@
     (is (= (:last trace) saved))
     (is (:valid? (whole/check i result)))
     (is (false? (:valid? (whole/check i (assoc-in result [:store "a" :trail 3 1 :words] "changed")))))))
+
+(deftest mixed-writing-replay
+  (let [copy (assoc (local/draft (assoc alternative :pattern ["renamed" "other"])) :parts local/sample-parts)
+        reply (fn [s v action]
+                (if (= local/writing action)
+                  [:supply [copy (local/draft alternative)]]
+                  (written-run s v action)))
+        result (round-trip (whole/click input reply))
+        trace (get-in result [:record :trace])
+        saved (get-in result [:store "a"])]
+    (is (= [:none-fits :rejected :written :fitted :typing] (mapv first (:trail saved))))
+    (is (= [:rejected local/writing :copy [:supply [(lifecycle/citation (:pattern copy))]]]
+           (get-in saved [:trail 1])))
+    (is (= local/enlarged (:view trace)))
+    (is (= [alternative alternative] (:patterns trace)))
+    (is (:valid? (whole/check input result)))
+    (is (false? (:valid? (whole/check input (assoc-in result [:store "a" :trail 2 1 :patterns 0 1] "other")))))))

@@ -408,6 +408,7 @@
           common (check text {})]
       {:citations citations
        :fitted (cond-> (reduce set/union common (vals citations))
+                 (click/written-by? saved (second (:pattern pattern)) (:judge pattern)) (conj :writer-judged)
                  (not= proposer (:fitter pattern)) (conj :proposer)
                  (not (set/subset? then covered)) (conj :then-covered)
                  (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered))})))
@@ -440,8 +441,8 @@
    errors name the zero-based position, id and clauses. The assembly review
    has its own clauses. Strict growth is a separate requirement of accepts."
   [{:keys [saved] :as ledger} {:keys [parent proposer assembly parts] :as p}]
-  (if-not (proposal? p)
-    {:error :invalid-proposal}
+  (if-let [error (or (click/writing-error saved) (when-not (proposal? p) :invalid-proposal))]
+    {:error error}
     (let [rows (get-in saved [:mission :rows])
           id (row-id parent)
           reserved (set (used ledger))
@@ -519,8 +520,8 @@
    intact. Every well-formed proposal adds one Entry, even on refusal.
    On acceptance restore completed parents newest first, including this split."
   [{:keys [saved] :as ledger} p]
-  (if-not (proposal? p)
-    (assoc ledger :error :invalid-proposal)
+  (if-let [error (or (click/writing-error saved) (when-not (proposal? p) :invalid-proposal))]
+    (assoc ledger :error error)
     (let [accepted (accepts? ledger p)
           entry {:original saved :proposal p :accepted accepted :posteriors (posteriors p)}
           recorded (update (if accepted (install saved p) saved) :splits (fnil conj []) entry)]
@@ -568,7 +569,8 @@
 
 (defn listed-split? [view {:keys [parent text fit]}]
   (and (= text (:text view)) (some? fit)
-       (click/listed-pattern? view (row-id parent) (first fit))))
+       (click/listed-pattern? view (row-id parent) (first fit))
+       (not (click/listed-writer? view (second (:pattern (first fit))) (:judge (first fit))))))
 
 (defn reviewed-name?
   "LifecycleSplit.reviewedName. An unjudged rejection of a review

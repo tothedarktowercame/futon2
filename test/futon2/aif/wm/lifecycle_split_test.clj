@@ -715,7 +715,7 @@
     (is (= ["asked" "initial"] (split/mentioned (peek (:trail rejected)))))
     (is (= ["initial" "asked" "initial"] (split/used (assoc initial :saved rejected))))
     (doseq [[entry expected] [[[:fitted note :fits] ["initial"]]
-                              [[:written {:row "write"}] ["write"]]
+                              [[:written {:row "write" :text-hash "hash" :patterns [[["p" "h"] "writer"]]}] ["write"]]
                               [[:none-fits {:row "none"}] ["none"]]
                               [[:rejected [:type-hole "t" ["a" "hash"]] :refused-before
                                 [:typing cited "s" "writer" "judge" "c" :adequate #{} "words"]] ["t" "initial"]]

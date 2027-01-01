@@ -279,7 +279,7 @@
 
 ;; SituatedMissionTrial.Example.view and saved. Q is supplied explicitly.
 (def view {:text fixture/text :text-hash (:content-sha256 fixture/reading)
-           :library [["press" "press-v1"] ["press-alt" "press-v1"] ["other-press" "press-v1"]]})
+           :library (mapv ex/listing [["press" "press-v1"] ["press-alt" "press-v1"] ["other-press" "press-v1"]])})
 
 (defn fitted-note [pattern]
   [:fitted (click/note (dissoc pattern :statement :verdict) (:statement pattern)) :fits])
@@ -556,7 +556,7 @@
   ;; Example.twoRetries and V-LEAN-80 calculations. Four retries extend
   ;; the example. With Z = 4^(n+1) * 3 * 2 * 2 * 16 * 3, hand G = T log Z.
   ;; The gain is log 2 - H(1/10) + (T-2)(H(1/4) + log(3)/4).
-  (let [v (assoc one-fit :library [["press-alt" "press-v1"]])]
+  (let [v (assoc one-fit :library [(ex/listing ["press-alt" "press-v1"])])]
     (is (= [[:type-hole "initial" ["press-alt" "press-v1"]] [:attempt-fill "other"]
             [:attempt-fill "another"] :stop] (click/actions v (retries 2))))
     (doseq [[n h hand-g add-g hand-mass add-mass]
@@ -675,7 +675,7 @@
 (def mixed-menu
   {:mission (assoc fixture/two :want-of {"initial" #{2} "other" #{1}})
    :trail [(fitted-note (assoc fixture/alt :statement "Separate jobs"))]})
-(def fit-view (assoc view :library [["press-alt" "press-v1"]]))
+(def fit-view (assoc view :library [(ex/listing ["press-alt" "press-v1"])]))
 
 (defn- plan-at [h & indices]
   (into (mapv #(vector :add-square %) indices) (repeat (- h (count indices)) [:hand-over])))
@@ -893,7 +893,7 @@
                        (assoc :row-id "other" :pattern ["other" "other-v1"])
                        (assoc :square {:if #{} :however #{false} :because #{} :then #{false}}
                               :cite {false {:start-byte 0 :end-byte 14}}))
-        v (update ex/enlarged :library conj (:pattern second-fit))
+        v (update ex/enlarged :library conj (ex/listing (:pattern second-fit)))
         fitted (click/apply v initial ex/fitting request-fit)
         refused (click/apply v fitted ex/typing [:typing request-pattern "proposal" "receipt" :inadequate #{false} ""])
         mixed (click/apply v refused ex/fitting [:fit [[first-fit "proposal" click/fit-yes]]])
