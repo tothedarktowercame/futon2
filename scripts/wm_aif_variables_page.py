@@ -63,8 +63,13 @@ CSS = """<style id="wm-variables-style">
   #wm-variables.split > h2 {grid-area:title}
   #wm-variables.split > .tabs {grid-area:tabs}
   #wm-variables.split > .ant-link {grid-area:link}
-  #wm-variables.split > #ant-panel {grid-area:ant;position:sticky;top:.5rem;align-self:start}
+  #wm-variables.split > #ant-panel {grid-area:ant;position:sticky;top:.5rem;align-self:start;
+    max-height:calc(100dvh - 1rem);overflow-y:auto}
   #wm-variables.split > #variables-panel {grid-area:main}
+  /* The board's own breakpoints read the viewport, not this 34rem column: stack it here. */
+  #wm-variables.split .ants-board .field,
+  #wm-variables.split .ants-board .var-grid {grid-template-columns:minmax(0,1fr)}
+  #wm-variables.split .ants-board .rules {display:none}
 }
 #wm-variables summary {cursor:pointer; color:var(--ink)}
 #wm-variables summary::marker {color:var(--link)}
