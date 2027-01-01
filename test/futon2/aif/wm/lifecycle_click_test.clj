@@ -511,15 +511,16 @@
   ;; run_failed_fill, retryScore and retryOrder. At 1/10 the attempt's
   ;; G is .18 log(297/400) + .82 log(1353/50) - .9 log(.9) - .1 log(.1).
   (let [one (:saved (click/click view fitted accept))
-        failed (:saved (click/click view one failing))]
+        failed (:saved (click/click view one failing))
+        repaired (assoc-in passing [2 :artifact-revision] "repaired")]
     (is (= (conj (:trail one) [:fill "proposal" mismatch 1/2 1/10 []]) (:trail failed)))
     (is (= 1/10 (click/prior failed fill)))
     (assert-decision (click/choose view failed) :stop fill 2.975897570545463
                      0.4569723907031656 0.5430276092968345)
     (is (= failed (:saved (click/click view failed :nothing))))
     (is (= 1/2 (click/update 1/10 :passing-witness)))
-    (is (= 1/2 (click/prior (click/apply view failed fill passing) fill)))
-    (is (click/delivered (click/apply view failed fill passing)))
+    (is (= 1/2 (click/prior (click/apply view failed fill repaired) fill)))
+    (is (click/delivered (click/apply view failed fill repaired)))
     (is (= (click/click view failed :nothing)
            (click/click view (edn/read-string (pr-str failed)) :nothing)))))
 
@@ -912,7 +913,7 @@
         a1 [:attempt-fill "A1"]
         a9 [:attempt-fill "A9"]
         failed (click/apply view s a1 (reply-for "A1" mismatch []))
-        retry (click/apply view failed a1 (reply-for "A1" pass []))
+        retry (click/apply view failed a1 (reply-for "A1" (assoc pass :artifact-revision "repaired") []))
         blocked-answer (reply-for "A9" pass ["A1"])
         pending (click/apply view s a9 blocked-answer)
         restored (edn/read-string (pr-str pending))
@@ -1396,16 +1397,16 @@
     (is (= {:error :invalid-verdict :saved typed} (click/apply view typed fill bad)))))
 
 (deftest wrote-not-done
-  ;; wroteNotDone, sameFailure, unanswered. Repeated receipts count again
-  ;; on direct application (V-LEAN-103 §2), even though the next plan returns.
+  ;; wroteNotDone, sameFailure, unanswered. Two distinct reports count twice.
   (let [after (click/apply view typed fill report)
         entry [:not-done (assoc (second report) :prior 1/2 :posterior 1/10 :text-hash "hash")]
-        twice (click/apply view after fill report)]
+        second-report (assoc-in report [1 :receipt] "second receipt")
+        twice (click/apply view after fill second-report)]
     (is (= (assoc-in typed [:mission :rows 0 :belief] 1/10) (assoc after :trail [])))
     (is (= [entry] (:trail after)))
     (is (= (:mission (click/apply view typed fill failing)) (:mission after)))
     (is (= 1/82 (click/prior twice fill)))
-    (is (= [entry [:not-done (assoc (second report) :prior 1/10 :posterior 1/82 :text-hash "hash")]]
+    (is (= [entry [:not-done (assoc (second second-report) :prior 1/10 :posterior 1/82 :text-hash "hash")]]
            (click/worker-history twice (get-in twice [:mission :rows 0]))))
     (is (= [:rejected fill :wrong-action :nothing]
            (peek (:trail (click/apply view typed fill :nothing)))))
@@ -1413,6 +1414,54 @@
     (is (= after (click/apply view (update-in typed [:mission :rows 0] dissoc :belief) fill report)))
     (is (= "" (get-in (click/apply view typed fill (assoc-in report [1 :reason] ""))
                       [:trail 0 1 :reason])))))
+
+(deftest rejected-attempt-does-not-reserve-a-key
+  ;; seenFill and seenReport ignore rejected entries, including bad assumptions.
+  (doseq [[reply path reason] [[passing [3] :reused-revision]
+                               [report [1 :assumptions] :reused-receipt]]]
+    (let [wrong (assoc-in reply path ["missing"])
+          rejected (click/apply view typed fill wrong)
+          corrected (click/apply view rejected fill reply)
+          repeated (click/apply view corrected fill reply)]
+      (is (= [[:rejected fill :invalid-fill wrong]] (:trail rejected)))
+      (is (= [:rejected (first reply)] (mapv first (:trail corrected))))
+      (is (= (conj (:trail corrected) [:rejected fill reason reply]) (:trail repeated)))
+      (is (= (:mission corrected) (:mission repeated)))
+      (is (= (:splits corrected) (:splits repeated))))))
+
+(deftest repeat-precedence
+  ;; apply checks the named row, then the whole trail, before validity.
+  (let [failed (click/apply view typed fill failing)
+        reported (click/apply view typed fill report)
+        changed (-> report (assoc-in [1 :statement] "other") (assoc-in [1 :reason] "different"))
+        invalid (assoc passing 3 ["missing"])]
+    (doseq [[saved reply reason] [[failed invalid :reused-revision]
+                                  [reported changed :reused-receipt]
+                                  [reported (assoc-in report [1 :assumptions] ["missing"]) :reused-receipt]]]
+      (is (= (update saved :trail conj [:rejected fill reason reply])
+             (click/apply view saved fill reply)))
+      (let [wrong [:attempt-fill "other"]]
+        (is (= (update saved :trail conj [:rejected wrong :wrong-row reply])
+               (click/apply view saved wrong reply)))))))
+
+(deftest distinct-attempt-keys
+  ;; seenFill and seenReport distinguish rows. A report also distinguishes workers.
+  (let [other (assoc-in (get-in typed [:mission :rows 0]) [:hole :id] "other")
+        two (-> typed (update-in [:mission :rows] conj other)
+                (assoc-in [:mission :want-of "other"] #{:other}))
+        action [:attempt-fill "other"]]
+    (doseq [[first-reply other-reply] [[failing (assoc-in failing [2 :hole-id] "other")]
+                                       [report (assoc-in report [1 :row] "other")]]]
+      (let [first-result (click/apply view two fill first-reply)
+            second-result (click/apply view first-result action other-reply)]
+        (is (= [(first first-reply) (first other-reply)] (mapv first (:trail second-result))))
+        (is (= 1/10 (click/prior second-result action)))))
+    (let [first-result (click/apply view typed fill report)]
+      (doseq [distinct-report [(assoc-in report [1 :worker] "other")
+                               (assoc-in report [1 :receipt] "other")]]
+        (let [second-result (click/apply view first-result fill distinct-report)]
+          (is (= [:not-done :not-done] (mapv first (:trail second-result))))
+          (is (= 1/82 (click/prior second-result fill))))))))
 
 (deftest rejected-not-done
   ;; rejectedNotDone. A direct fill still accepts a typed, already settled row.
@@ -1494,6 +1543,22 @@
   (assoc (first fixture/fixtures) :text {:source {:path "a" :sha256 "hash-2"}
                                          :content-sha256 "hash-2" :receipt "receipt-2"}))
 
+(deftest seen-on-resume-and-after-answer
+  ;; seenOnResume and seenAfterAnswer preserve both keys across a changed text.
+  (let [failed (click/apply view typed fill failing)
+        reported (click/apply view failed fill report)
+        after (click/append-return reported [["initial" [:not-better]]] true)
+        reset (click/answer after 2 "Ready" "operator" true)
+        resumed (:saved (click/resume revised-input nil reset))]
+    (is (= 1/2 (click/prior reset fill)))
+    (doseq [saved [after reset resumed]]
+      (is (click/seen-fill? saved "initial" "proposal" "commit"))
+      (is (click/seen-report? saved "initial" "worker" "worker receipt"))
+      (is (= [:rejected fill :reused-revision passing]
+             (peek (:trail (click/apply view saved fill passing)))))
+      (is (= [:rejected fill :reused-receipt report]
+             (peek (:trail (click/apply view saved fill report))))))))
+
 (deftest report-reading
   ;; wroteNotDone. A typed row retains its own reading on resumption.
   (let [new-view (assoc view :text-hash "hash-2")
@@ -1503,7 +1568,10 @@
         old-entry (peek (:trail saved))]
     (is (= "hash" (get-in old-entry [1 :text-hash])))
     (is (= old-entry (peek (:trail (click/refresh revised-input changed)))))
-    (is (= "hash-2" (get-in (click/apply new-view changed fill report) [:trail 1 1 :text-hash])))
+    (is (= [:rejected fill :reused-receipt report]
+           (peek (:trail (click/apply new-view changed fill report)))))
+    (let [new-report (assoc-in report [1 :receipt] "new receipt")]
+      (is (= "hash-2" (get-in (click/apply new-view changed fill new-report) [:trail 1 1 :text-hash]))))
     (is (= (split/mentioned old-entry) (split/mentioned (update old-entry 1 dissoc :text-hash))))))
 
 (deftest reanchor-fields
