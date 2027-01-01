@@ -42,8 +42,13 @@
 
 (def p (pattern (:text (first fixture/fixtures))))
 (def alt (assoc p :pattern ["name-alt" "name-v2"]))
-(def view {:text "Name required." :text-hash "hash" :library [(:pattern p)]})
-(def enlarged (update view :library #(into [(:pattern alt)] %)))
+(def sample-parts {:if "work is open" :however "the name is missing"
+                   :because "a name is needed" :then "name it"})
+(defn listing [key] {:key key :parts sample-parts :writer nil})
+(defn draft [pattern]
+  {:pattern pattern :parts (assoc sample-parts :then "give the name in the record") :writer "writer"})
+(def view {:text "Name required." :text-hash "hash" :library [(listing (:pattern p))]})
+(def enlarged (update view :library #(into [(click/listing (draft alt))] %)))
 (def fitting [:fit-row "initial"])
 (def writing [:write-pattern "initial"])
 (def typing [:type-hole "initial" ["name" "name-v1"]])
@@ -258,7 +263,7 @@
 (deftest written-fit
   ;; writtenFit, writes, nextFit and noRestoredFit.
   (let [requested (:saved (click/click view fresh none-answer))
-        supply [:supply [alt]]
+        supply [:supply [(draft alt)]]
         written (:saved (click/click view requested supply))
         next-view (click/next view requested supply)
         reply [:fit [[alt "proposal" click/fit-yes]]]
@@ -266,7 +271,7 @@
         typed (:saved (click/click next-view named retry))]
     (is (= enlarged next-view))
     (is (= view (click/next view fresh supply)))
-    (is (= [:written {:row "initial" :text-hash "hash" :patterns [["name-alt" "name-v2"]]}]
+    (is (= [:written {:row "initial" :text-hash "hash" :patterns [[["name-alt" "name-v2"] "writer"]]}]
            (peek (:trail written))))
     (is (= [fitting writing fitting typing-alt fill]
            (mapv (fn [[v s]] (:selected (click/choose v s)))
@@ -276,8 +281,8 @@
     (is (click/needs-write? "initial" "hash" (conj (:trail written) (peek (:trail requested)))))
     (is (click/delivered (:saved (click/click next-view typed passing))))
     (let [refused (click/apply view requested fitting [:fit [[p "proposal" negative-fit]]])]
-      (is (= [] (click/additions view refused "initial" [p])))
-      (is (= view (click/next view refused [:supply [p]]))))))
+      (is (= [] (click/additions view refused "initial" [(draft p)])))
+      (is (= view (click/next view refused [:supply [(draft p)]]))))))
 
 (deftest two-fits
   ;; twoFits, tiedTyping, afterInadequate, noRetyping and refusedTyping.
@@ -304,7 +309,7 @@
 (deftest answered-and-renamed
   ;; batchAnswered, refusedFitAgain, refusedName and answeredAfter.
   (let [renamed (assoc p :pattern ["renamed" "name-v1"])
-        v (update view :library conj (:pattern renamed))
+        v (update view :library conj (listing (:pattern renamed)))
         reply [:fit [[p "proposal" negative-fit] [renamed "proposal" click/fit-yes]]]
         state (:saved (click/click v fresh reply))
         expected [:rejected fitting :refused-before [:unjudged (assoc cited :pattern ["renamed" "name-v1"]) "author"]]]
@@ -313,7 +318,7 @@
     (is (= expected (peek (:trail (click/apply v state fitting [:fit [[renamed "proposal" click/fit-yes]]])))))
     (is (= [] (click/answered "other" "hash" state) (click/answered "initial" "new" state)))
     (doseq [action [fitting writing typing fill :stop :done]
-            answer [fit-reply none-answer accept [:supply [alt]] passing :nothing]]
+            answer [fit-reply none-answer accept [:supply [(draft alt)]] passing :nothing]]
       (is (some #{"name-v1"} (click/answered "initial" "hash" (click/apply v state action answer)))))
     (is (= [[:fitted note :fits] expected]
            (:trail (click/apply v fresh fitting [:fit [[p "proposal" click/fit-yes] [renamed "proposal" click/fit-yes]]]))))))
@@ -331,7 +336,7 @@
              [view fresh :stop fit-reply :wrong-action [:batch [[note :fits]]]]
              [view fresh fitting :nothing :wrong-action :nothing]
              [unlisted fresh fitting fit-reply :outside-library [:fit note :fits]]
-             [view fitted writing [:supply [p]] :no-usable-pattern [:supply [cited]]]
+             [view fitted writing [:supply [(draft p)]] :no-usable-pattern [:supply [cited]]]
              [view fresh fitting [:fit [[wrong "proposal" click/fit-yes]]] :wrong-row
               [:fit (assoc note :row "other") :fits]]
              [view typed fill other-fill :wrong-row other-fill]
@@ -498,7 +503,7 @@
                   [:fit [[(assoc p :statement "extra") "q" click/fit-yes]]]
                   [:fit [[(assoc-in p [:square :then] #{identity}) "q" click/fit-yes]]]
                   [:fit [[p "q" :unknown]]] [:none-fits {:tension "t"}]
-                  [:supply [(dissoc p :joint)]] [:fill "q" {}]]]
+                  [:supply [(draft (dissoc p :joint))]] [:fill "q" {}]]]
     (is (= {:error :invalid-verdict :saved fitted} (click/click view fitted answer)))
     (is (= {:error :invalid-verdict :saved fitted} (click/apply view fitted typing answer)))))
 
@@ -571,7 +576,7 @@
         reply [:fit [[second-fit example/statement click/fit-yes]]]
         judgment [:typing second-fit example/statement example/receipt :adequate #{} ""]
         v {:text example/text :text-hash "hash"
-           :library [["name" "name-v1"] ["press" "press-v1"] ["alt" "alt-v1"] key]}
+           :library (mapv listing [["name" "name-v1"] ["press" "press-v1"] ["alt" "alt-v1"] key])}
         before {:mission (-> example/two (assoc-in [:want-of "other"] #{2})
                               (assoc-in [:rows 0 :hole :typing] {:kind :typed :statement "checked"}))
                 :trail [] :splits []}
@@ -604,7 +609,7 @@
   ;; Covered.ties and stuck. First row wins the ties in this build's order.
   (let [initial {:mission example/two :trail [] :splits []}
         pattern (-> example/pattern (dissoc :statement :verdict) (assoc-in [:square :then] #{0 1}))
-        v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
+        v {:text example/text :text-hash "hash" :library [(listing (:pattern pattern))]}
         reply [:fit [[pattern "Check both facts" click/fit-yes]]]
         proposal [:typing pattern "Check both facts" "review" :adequate #{} ""]
         one (click/click v initial reply)
@@ -637,7 +642,7 @@
                               (assoc-in [:rows 0 :hole :typing] {:kind :filled :statement "checked"}))
                 :trail [] :splits []}
         pattern (dissoc example/second-pattern :statement :verdict)
-        v {:text example/text :text-hash "hash" :library [(:pattern pattern)]}
+        v {:text example/text :text-hash "hash" :library [(listing (:pattern pattern))]}
         reply [:fit [[pattern example/statement click/fit-yes]]]
         one (:saved (click/click v before reply))
         two (:saved (click/click v one [:typing pattern example/statement example/receipt :adequate #{} ""]))
@@ -1148,7 +1153,7 @@
   (let [short (pattern-on 0)
         long (-> short (assoc :pattern ["larger" "larger-v1"])
                  (assoc-in [:square :then] #{0 1 2}))
-        v (assoc view :library [(:pattern short) (:pattern long)])
+        v (assoc view :library (mapv listing [(:pattern short) (:pattern long)]))
         s (assoc-in (click/fresh (first fixture/fixtures) 0) [:mission :want-of "initial"] #{0 1})
         moves [[fitting [:fit [[short "short" click/fit-yes]]]]
                [typing [:typing short "short" "first" :inadequate #{1} ""]]
@@ -1245,7 +1250,7 @@
         states [fresh fitted typed wide short held accepted done two]
         actions [fitting typing writing fill :stop :done]
         answers [fit-reply none-answer accept decline (assoc accept 5 #{:unit})
-                 [:supply [alt]] passing failing :nothing]]
+                 [:supply [(draft alt)]] passing failing :nothing]]
     (doseq [s states action actions answer answers]
       (let [after (click/apply view s action answer)
             [tag crumb] (peek (:trail after))]
@@ -1872,3 +1877,96 @@
                  [:no-answer {:who nil :words "no"}] [:no-answer {:who "a" :words "no" :row id}]
                  (conj no "extra")]]
       (is (= {:error :invalid-verdict :saved fresh} (click/apply view fresh writing bad))))))
+
+(deftest copy-and-new
+  ;; Example.copyAndNew, copyOnly, noCopy and different.
+  (let [renamed (assoc p :pattern ["renamed" "other"])
+        copy (assoc (draft renamed) :parts sample-parts)
+        new (draft alt)
+        mixed [:supply [copy new]]
+        refusal [:rejected writing :copy [:supply [(click/citation renamed)]]]
+        written [:written {:row "initial" :text-hash "hash" :patterns [[(:pattern alt) "writer"]]}]
+        twice (update view :library conj (listing ["other" "old"]))
+        duplicate (assoc new :pattern (assoc alt :pattern ["second" "v3"]))]
+    (is (click/copied? view copy))
+    (is (= [new] (click/additions view fresh "initial" [copy new])))
+    (is (= [alt] (click/proposed view fresh writing mixed)))
+    (is (= enlarged (click/next view fresh writing mixed)))
+    (is (= [refusal written] (:trail (click/apply view fresh writing mixed))))
+    (is (= [refusal] (:trail (click/apply twice fresh writing [:supply [copy]]))))
+    (is (= view (click/next view fresh writing [:supply [copy]])))
+    (is (= [:supply [(click/citation renamed) (click/citation alt)]] (click/describe mixed)))
+    (is (= [new duplicate] (click/additions view fresh "initial" [new duplicate])))
+    (is (= [(click/listing new) (click/listing duplicate) (first (:library view))]
+           (:library (click/next view fresh writing [:supply [new duplicate]]))))
+    (doseq [part (keys sample-parts)]
+      (let [different (update-in copy [:parts part] str "!")]
+        (is (not (click/copied? view different)))
+        (is (click/usable? view fresh "initial" different))))
+    (doseq [key (map :key (:library twice))]
+      (let [named (assoc p :pattern key)]
+        (is (click/askable? twice fresh "initial" named))
+        (is (= [key] (click/fits-in-hand twice
+                                        (click/apply twice fresh fitting [:fit [[named "proposal" click/fit-yes]]])
+                                        (get-in fresh [:mission :rows 0]))))))
+    (let [blank (assoc new :writer "")]
+      (is (click/verdict? [:supply [blank]]))
+      (is (not (click/usable? view fresh "initial" blank)))
+      (is (= [[:rejected writing :no-usable-pattern [:supply [(click/citation alt)]]]]
+             (:trail (click/apply view fresh writing [:supply [blank]])))))
+    (doseq [bad [alt (dissoc new :writer) (assoc new :writer nil) (assoc new :extra 1)
+                 (update new :parts dissoc :if) (assoc-in new [:parts :then] nil)
+                 (assoc-in new [:parts :other] "")]]
+      (is (= {:error :invalid-verdict :saved fresh} (click/apply view fresh writing [:supply [bad]]))))))
+
+(deftest writer-later
+  ;; writerRecorded, writerLater, refusedWriter and authorExcluded.
+  (let [requested (click/apply view fresh fitting none-answer)
+        saved (click/apply view requested writing [:supply [(draft alt)]])
+        key (:pattern alt)
+        hash (second key)
+        judge (assoc alt :judge "writer")
+        answer [:fit [[judge "proposal" click/fit-yes]]]
+        denied [:rejected fitting :writer-judged [:fit (click/note judge "proposal" click/fit-yes) :fits]]
+        bare (assoc-in enlarged [:library 0 :writer] nil)
+        alias (assoc-in enlarged [:library 0 :key] ["another" hash])
+        other (assoc-in enlarged [:library 0 :key] [(first key) "another"])
+        resumed (:saved (click/resume (first fixture/fixtures) :unit saved))
+        rejected (click/apply enlarged resumed fitting answer)
+        good (click/apply enlarged rejected fitting [:fit [[alt "proposal" click/fit-yes]]])]
+    (is (click/written-by? saved hash "writer"))
+    (is (not (click/may-judge? view saved hash "writer")))
+    (is (not (click/may-judge? alias fresh hash "writer")))
+    (is (click/may-judge? other fresh hash "writer"))
+    (is (click/may-judge? bare fresh hash "writer"))
+    (is (= denied (peek (:trail rejected))
+           (peek (:trail (click/apply bare saved fitting answer)))
+           (peek (:trail (click/apply enlarged fresh fitting answer)))))
+    (is (click/askable? enlarged rejected "initial" judge))
+    (is (empty? (click/answered "initial" "hash" rejected)))
+    (is (= :fitted (first (peek (:trail good)))))
+    (is (= [typing-alt :stop] (click/actions enlarged good)))
+    (is (click/held-fit? enlarged good "initial" alt "proposal"))
+    (let [cross (-> saved (assoc-in [:trail 1 1 :row] "other")
+                    (assoc-in [:trail 1 1 :text-hash] "old"))]
+      (is (not (click/may-judge? bare cross hash "writer"))))
+    (let [previous (click/apply bare fresh fitting answer)
+          allowed (click/apply enlarged fresh fitting [:fit [[alt "proposal" click/fit-yes]]])]
+      (is (= [typing-alt :stop] (click/actions bare previous)))
+      (is (= [fitting :stop] (click/actions enlarged previous)))
+      (is (= :no-fit-in-hand (get-in (click/apply enlarged previous typing-alt retry) [:trail 1 2])))
+      (is (not (click/held-fit? enlarged previous "initial" alt "proposal")))
+      (is (click/held-fit? enlarged allowed "initial" judge "proposal"))
+      (is (= :refused-before (get-in (click/apply enlarged previous fitting answer) [:trail 1 2]))))
+    (let [conflict (assoc judge :fitter "writer")]
+      (is (= :invalid-fit-judge
+             (get-in (click/apply enlarged fresh fitting [:fit [[conflict "proposal" click/fit-yes]]])
+                     [:trail 0 2]))))))
+
+(deftest missing-pattern-writer
+  (let [old (update fresh :trail conj [:written {:row "initial" :text-hash "hash" :patterns [(:pattern alt)]}])
+        reason [:missing-pattern-writer 0]]
+    (is (= {:refusal reason} (click/resume (first fixture/fixtures) :unit old)))
+    (is (= {:refusal reason} (click/actions view old)))
+    (is (= {:build-error reason :saved old} (click/click view old fit-reply)))
+    (is (= {:build-error reason :saved old} (click/apply view old fitting fit-reply)))))

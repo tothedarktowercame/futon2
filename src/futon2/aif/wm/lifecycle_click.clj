@@ -92,13 +92,31 @@
   [input saved]
   (update-in saved [:mission :rows] #(mapv (partial reanchor input) %)))
 
+(defn writing-error
+  "A bare key in an old :written entry cannot establish who wrote it.
+   Refuse the save by trail position before making a decision."
+  [saved]
+  (first
+   (keep-indexed (fn [i [tag data]]
+                   (when (and (= :written tag)
+                              (not (and (vector? (:patterns data))
+                                        (every? (fn [pair]
+                                                  (and (vector? pair) (= 2 (count pair))
+                                                       (vector? (first pair)) (= 2 (count (first pair)))
+                                                       (every? string? (first pair)) (string? (second pair))))
+                                                (:patterns data)))))
+                     [:missing-pattern-writer i]))
+                 (:trail saved))))
+
 (defn resume
   "LifecycleClick.resumeOn. A save takes precedence over any new list.
    Only a fresh start without a usable list needs the single fact."
   ([input fact saved] (resume input fact saved nil))
   ([input fact saved judged]
    (if saved
-     {:saved (refresh input (clojure.core/update saved :splits #(or % [])))}
+     (if-let [error (writing-error saved)]
+       {:refusal error}
+       {:saved (refresh input (clojure.core/update saved :splits #(or % [])))})
      (let [issue (if (nil? judged) :no-list (list-issue judged (get-in input [:text :content-sha256])))
            initial (cond
                      (= :invalid-conditions issue) {:refusal issue}
@@ -317,12 +335,31 @@
                   (cited-hash id hash data))))
         (:trail saved)))
 
+(defn written-by?
+  "LifecycleClick.writtenBy. A writer follows the hash across rows and texts."
+  [saved hash judge]
+  (when-let [error (writing-error saved)]
+    (throw (ex-info "Cannot identify a pattern's writer" {:refusal error})))
+  (boolean
+   (some (fn [[tag data]]
+           (and (= :written tag)
+                (some (fn [[[_ revision] writer]] (and (= hash revision) (= judge writer)))
+                      (:patterns data))))
+         (:trail saved))))
+
+(defn listed-writer? [view hash judge]
+  (boolean (some #(and (= hash (second (:key %))) (= judge (:writer %))) (:library view))))
+
+(defn may-judge? [view saved hash judge]
+  (and (not (listed-writer? view hash judge))
+       (not (written-by? saved hash judge))))
+
 (defn listed-pattern?
   "LifecycleClick.listedPattern. Match the row, current text and whole key."
   [view id fitted]
   (and (= id (:row-id fitted))
        (= (:text-hash view) (get-in fitted [:reading :content-sha256]))
-       (some #{(:pattern fitted)} (:library view))))
+       (some #(= (:pattern fitted) (:key %)) (:library view))))
 
 (defn askable?
   "LifecycleClick.askable. A new name does not reopen a judged hash."
@@ -351,7 +388,8 @@
                   (when (and (= :fitted tag) (= :fits verdict)
                              (positive? data)
                              (= id (:row data)) (= (:text-hash view) (:text-hash data))
-                             (not (blocked (second (:pattern data)))))
+                             (not (blocked (second (:pattern data))))
+                             (may-judge? view saved (second (:pattern data)) (:judge data)))
                     (let [fitted (rebuild data row)]
                       (when (and (listed-pattern? view id fitted)
                                  (= data (note fitted (:statement data) (:judgment data)))
@@ -396,8 +434,10 @@
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
   [view saved]
-  (let [credit (fit/credit (:mission saved))]
-    (menu saved #(settled? saved % credit) (partial offer view saved))))
+  (if-let [error (writing-error saved)]
+    {:refusal error}
+    (let [credit (fit/credit (:mission saved))]
+      (menu saved #(settled? saved % credit) (partial offer view saved)))))
 
 (defn- find-row [saved id]
   (first (filter #(= id (get-in % [:hole :id])) (get-in saved [:mission :rows]))))
@@ -485,7 +525,7 @@
    uniform habit and unit temperature equate least G with largest mass.
    Ties use this build's row order, not a Lean preference."
   [view saved]
-  (if (delivered saved)
+  (if (and (delivered saved) (nil? (writing-error saved)))
     {:selected :done :actions []}
     (let [model (trial view saved)
           decision (if (:refusal model) model (step/run-trial model))
@@ -850,6 +890,16 @@
        (empty? (fit/verdict-errors
                 [:typing {:text "" :fit (entry p "") :receipt "" :verdict :adequate}]))))
 
+(defn draft?
+  "LifecycleClick.Draft. An empty writer is well formed but cannot publish."
+  [{:keys [pattern parts writer] :as draft}]
+  (and (map? draft) (not (record? draft))
+       (= #{:pattern :parts :writer} (set (keys draft)))
+       (fitted? pattern) (string? writer)
+       (map? parts) (not (record? parts))
+       (= #{:if :however :because :then} (set (keys parts)))
+       (every? string? (vals parts))))
+
 (defn verdict?
   "LifecycleClick.VerdictOn. Separate malformed answers from judged refusals."
   [v]
@@ -873,7 +923,7 @@
                           (and (= 2 (count v)) (map? data)
                                (= #{:tension :fitter :text-hash} (set (keys data)))
                                (every? string? (vals data))))
-             :supply (and (= 2 (count v)) (vector? (second v)) (every? fitted? (second v)))
+             :supply (and (= 2 (count v)) (vector? (second v)) (every? draft? (second v)))
              :not-done (let [report (second v)]
                          (and (= 2 (count v)) (map? report) (not (record? report))
                               (= #{:row :statement :worker :reason :receipt :assumptions} (set (keys report)))
@@ -891,7 +941,7 @@
     :typing (let [[_ p statement receipt said omitted words] v]
               [:typing (citation p) statement (:fitter p) (:judge p) receipt said omitted words])
     :fit [:batch (mapv (fn [[p q d]] [(note p q d) (first (read-fit-reply d))]) (second v))]
-    :supply [:supply (mapv citation (second v))]
+    :supply [:supply (mapv (comp citation :pattern) (second v))]
     v))
 
 (defn- reject [saved action reason answer]
@@ -917,21 +967,45 @@
 (defn- unjudged [p]
   [:unjudged (citation p) (:fitter p)])
 
+(defn listing [{:keys [pattern parts writer]}]
+  {:key (:pattern pattern) :parts parts :writer writer})
+
+(defn copied?
+  "LifecycleClick.copied. Compare all four texts with the pre-answer library."
+  [view draft]
+  (boolean (some #(= (:parts draft) (:parts %)) (:library view))))
+
 (defn usable?
-  "LifecycleClick.usable. New keys need the current reading and an
-   unanswered hash. A supply is not itself a fit judgment."
-  [view saved id p]
-  (and (= (:text-hash view) (get-in p [:reading :content-sha256]))
-       (= id (:row-id p))
+  "LifecycleClick.usable. A new pattern needs a writer, distinct texts,
+   the current reading and an unanswered hash."
+  [view saved id {:keys [pattern writer] :as draft}]
+  (and (= (:text-hash view) (get-in pattern [:reading :content-sha256]))
+       (= id (:row-id pattern))
        (some #(and (= id (get-in % [:hole :id]))
-                   (= (:reading p) (get-in % [:hole :place :reading])))
+                   (= (:reading pattern) (get-in % [:hole :place :reading])))
              (get-in saved [:mission :rows]))
-       (not (some #{(second (:pattern p))} (answered id (:text-hash view) saved)))))
+       (not (some #{(second (:pattern pattern))} (answered id (:text-hash view) saved)))
+       (not (copied? view draft))
+       (not (empty? writer))))
 
 (defn additions
-  "LifecycleClick.additions. Preserve the order of usable supplied patterns."
-  [view saved id patterns]
-  (filterv #(usable? view saved id %) patterns))
+  "LifecycleClick.additions. Preserve the order of usable drafts."
+  [view saved id drafts]
+  (filterv #(usable? view saved id %) drafts))
+
+(defn- supply-trail
+  "LifecycleClick.supplyTrail. One rejection names only the copies, then
+   one write records the usable keys and their authors."
+  [view saved id drafts]
+  (let [action [:write-pattern id]
+        copies (filterv #(copied? view %) drafts)
+        good (additions view saved id drafts)]
+    (cond-> []
+      (seq copies) (conj [:rejected action :copy (describe [:supply copies])])
+      (seq good) (conj [:written {:row id :text-hash (:text-hash view)
+                                 :patterns (mapv #(vector (get-in % [:pattern :pattern]) (:writer %)) good)}])
+      (and (empty? copies) (empty? good))
+      (conj [:rejected action :no-usable-pattern (describe [:supply drafts])]))))
 
 (defn record-fit
   "LifecycleClick.recordFit. Test each answer against the trail so far.
@@ -951,6 +1025,9 @@
       (not (independent-fit-judge? data))
       (reject saved action :invalid-fit-judge answer)
 
+      (not (may-judge? view saved (second (:pattern p)) (:judge p)))
+      (reject saved action :writer-judged answer)
+
       :else (update-in saved [:trail] conj [:fitted data verdict]))))
 
 (defn held-fit?
@@ -961,6 +1038,7 @@
        (some (fn [[tag data verdict]]
                (and (= :fitted tag) (= :fits verdict)
                     (positive? data)
+                    (may-judge? view saved (second (:pattern data)) (:judge data))
                     (= data (note (assoc p :judge (:judge data)) q (:judgment data)))))
              (:trail saved))
        (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
@@ -1009,6 +1087,7 @@
   [view saved action verdict]
   (cond
     (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
+    (writing-error saved) {:build-error (writing-error saved) :saved saved}
     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
     :else
     (let [[kind id] (when (vector? action) action)
@@ -1033,34 +1112,34 @@
                      [:no-answer (assoc data :request request :row id :text-hash (:text-hash view))]))
 
         [:write-pattern :supply]
-        (let [patterns (additions view saved id data)]
-          (if (seq patterns)
-            (update-in saved [:trail] conj
-                       [:written {:row id :text-hash (:text-hash view) :patterns (mapv :pattern patterns)}])
-            (reject saved action :no-usable-pattern (describe verdict))))
+        (update-in saved [:trail] into (supply-trail view saved id data))
 
         ([:attempt-fill :fill] [:attempt-fill :not-done])
         (apply-attempt saved action id verdict)
 
         (reject saved action :wrong-action (describe verdict))))))
 
-(defn proposed
-  "LifecycleClick.proposed. A write supplies only its usable additions."
+(defn- drafts
   [view saved action verdict]
   (if (and (vector? action) (= :write-pattern (first action))
            (verdict? verdict) (vector? verdict) (= :supply (first verdict)))
     (additions view saved (second action) (second verdict))
     []))
 
+(defn proposed
+  "LifecycleClick.proposed. Give the planner only the fitted maps."
+  [view saved action verdict]
+  (mapv :pattern (drafts view saved action verdict)))
+
 (defn next
-  "LifecycleClick.next and proposed. Prepend the usable keys of a chosen
+  "LifecycleClick.publish. Prepend the usable listings of a chosen
    write to the view, without saving that view or assuming a positive fit."
   ([view saved verdict]
    (next view saved (:selected (choose view saved)) verdict))
   ([view saved action verdict]
-   (let [patterns (proposed view saved action verdict)]
-     (if (seq patterns)
-       (update-in view [:library] #(into (mapv :pattern patterns) %))
+   (let [published (drafts view saved action verdict)]
+     (if (seq published)
+       (update-in view [:library] #(into (mapv listing published) %))
        view))))
 
 (defn click

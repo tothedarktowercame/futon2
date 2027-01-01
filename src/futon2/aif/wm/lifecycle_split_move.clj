@@ -24,8 +24,10 @@
   "The two split replies are already plain answers. Keep them whole in
    rejections. An ordinary reply still uses the click's own rendering."
   [view saved action verdict]
-  (if-not (verdict? verdict)
-    {:error :invalid-verdict :saved saved}
+  (cond
+    (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
+    (click/writing-error saved) {:error (click/writing-error saved) :saved saved}
+    :else
     (let [[kind id name] (when (vector? action) action)
           [tag data] (when (vector? verdict) verdict)]
       (case [kind tag]

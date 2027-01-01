@@ -69,11 +69,16 @@
     (distinct (concat scored (filter refused? beliefs)))))
 
 (defn- result-text [{:keys [kind value]}]
+  ;; SelectionFeasibility.observation. An unknown kind must surface here.
   (case kind
     :fill (case value
             :passing-witness "work that passed"
             :recorded-mismatch "work that did not match")
     :not-done "a worker’s “not done”"
+    :length-reached "a click that reached its length without getting the mission further"
+    :skim (case value
+            :passing-witness "a skim that found the mission can be worked"
+            :recorded-mismatch "a skim that found the mission cannot be worked now")
     :return-without-attempt "a click that came back without attempting any work"))
 
 (defn- results-text [readings]
@@ -107,7 +112,7 @@
     (let [fresh (some #(when (and (= [] (:readings %)) (number? (:chance %))) (:chance %))
                       feasibility)]
       (str "\nThe chance tells how likely a click is to get at least a useful part of the mission done."
-           (when fresh (str " Without any history it is " (decimal fresh) "."))
+           (when fresh (str " Without any result that counts it is " (decimal fresh) "."))
            (if (every? (comp some? :readings) feasibility)
              (str " Candidates with results that count — "
                   (count (filter (comp seq :readings) feasibility)) " of " (count feasibility) ".")

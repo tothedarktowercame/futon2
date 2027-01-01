@@ -77,6 +77,25 @@
                       causes)))))
         reasons))
 
+(defn- writer-pair? [pair]
+  {:pre []}
+  (and (vector? pair) (= 2 (count pair))
+       (vector? (get pair 0)) (= 2 (count (get pair 0)))
+       (string? (get-in pair [0 0])) (string? (get-in pair [0 1]))
+       (string? (get pair 1))))
+
+(defn- written-entry?
+  "EntryOn.written. The file requires at least one pair, as supplyTrail
+   only writes when additions is nonempty. Empty strings are allowed."
+  [entry]
+  {:pre []}
+  (let [data (get entry 1)]
+    (and (vector? entry) (= 2 (count entry))
+         (map? data) (= #{:row :text-hash :patterns} (set (keys data)))
+         (string? (:row data)) (string? (:text-hash data))
+         (vector? (:patterns data)) (pos? (count (:patterns data)))
+         (every? writer-pair? (:patterns data)))))
+
 (defn- trail-error [index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -98,8 +117,9 @@
                              (not (and (vector? answer) (= 9 (count answer))
                                        (string? (nth answer 8)))))
                     :judge-words))
-      ;; The bit distinguishes a return after work from an immediate return.
+      :written (when-not (written-entry? entry) :pattern-writer)
       :no-answer (when-not (decline-entry? entry) :no-answer)
+      ;; The bit distinguishes a return after work from an immediate return.
       :returned (cond
                   (not (and (vector? entry) (= 3 (count entry))
                             (vector? (nth entry 1)) (boolean? (nth entry 2)))) :return-held-result
@@ -126,7 +146,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :not-done :fit-judgment
-           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer])))
+           :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
