@@ -593,10 +593,17 @@
                                               (or (:deadline-ms options) @#'jobs/default-deadline-ms)
                                               (or (:pause-ms options) @#'jobs/default-pause-ms))]
           (write-edn! dir "conditions.edn" answer)
-          (vreset! result answer)
+          (vreset! result (assoc answer :mission id))
           (:list answer))))))
 
-(defn- run-click! [dir phase {:keys [paths root] :as options} ties published]
+(defn- list-not-saved
+  "claude-67, item 30. A settled list is saved with the mission's first
+   move. Without one, the next click pays for the list again."
+  [root {:keys [mission] judged :list}]
+  (when (and judged (not (.isFile (io/file root "saved" (str mission ".edn")))))
+    {:list-not-saved true}))
+
+(defn- run-click! [dir phase {:keys [paths root] :as options} ties published listing]
   (let [saved-dir (io/file root "saved")
         previous (read-saves root)]
     (if (:refusal previous)
@@ -604,7 +611,6 @@
       (do
         (vreset! phase :read-field)
         (let [limits (settings options)
-              listing (volatile! nil)
               initial (-> (whole/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
                                (assoc :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
@@ -682,12 +688,14 @@
     (let [dir (new-directory root)
           phase (volatile! :read-store)
           ties (volatile! {:plan-ties 0 :hole-ties 0})
-          published (volatile! nil)]
+          published (volatile! nil)
+          listing (volatile! nil)]
       (try
         (when on-start (on-start (str dir)))
         (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
-                            (run-click! dir phase options ties published)
+                            (run-click! dir phase options ties published listing)
                             (when @published {:pattern-file @published})
+                            (list-not-saved root @listing)
                             @ties)]
           (vreset! phase :ending)
           (write-edn! dir "ending.edn" ending)
@@ -699,7 +707,8 @@
             (write-edn! dir "ending.edn"
                         (cond-> (assoc @ties :kind :exception :step @phase :directory (str dir)
                                       :class (.getName (class e)) :message (ex-message e))
-                          @published (assoc :pattern-file @published)))
+                          @published (assoc :pattern-file @published)
+                          true (merge (list-not-saved root @listing))))
             (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
             (catch Throwable secondary (.addSuppressed e secondary)))
           (throw e))))))

@@ -494,6 +494,8 @@
                        :typed "keeps its accepted statement."
                        :filled "keeps its finished work."))))))
 
+(def list-not-saved-text "A settled list was not saved because the click saved nothing.")
+
 (defn page
   "ENDING is ending.edn. BEFORE is the chosen mission's saved pair at the start,
    or nil. MOVES holds each recorded move's record, any commit judged and
@@ -514,6 +516,7 @@
       (when-let [{:keys [action history]} (:unrecorded ending)]
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves)))]
+      (when (:list-not-saved ending) [list-not-saved-text])
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])
       (cond
