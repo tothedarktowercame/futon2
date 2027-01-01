@@ -922,6 +922,17 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 - **Two places where the code is narrower than the Lean.** `coversKey` takes any covering note of a key that is in hand; the code takes a covering note that is itself usable, because `heldFit` asks for one before the typing is done. `typingKeys` can list a key twice; the menu lists it once, as `names` does.
 - **Scores after the draft.** The code's G is 4 log 3 above the decimals in V-LEAN-121 section 8 (38.317888 against 33.923439) for every plan alike. Its trial counts outcomes over two entries, the request and the draft; the decimals are what one entry gives. The decimals are not a theorem; the comparison is, and it agrees.
 
+### What a fit leaves out, saved with it, at mathlib4 `8bb263321b` (V-LEAN-128; C66)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `EntryOn.fitted`, its comparison; `recordFit` | `lifecycle_click/record-fit` 1193 | `saved-fit-comparison` lifecycle_click_test:2063<br>`rejected-fit-has-no-comparison` lifecycle_click_test:2093 |
+| `missing`:641 | `lifecycle_click/missing` 414 | `saved-fit-comparison` lifecycle_click_test:2063 |
+| `comparisonIndependent`:3589 (theorem) | no reader of the comparison in `lifecycle_click` or `plan_move` | `comparison-independent` plan_move_test:313, which also compares menus, scores and the choice; the theorem covers the parts only |
+| `WholeClickSplit.firstFitRecorded`:156 (theorem) | `whole_click/click` | the three clicks with a partial fit, whole_click_test:2023 |
+
+- An empty set means compared and nothing left out. `nil` in the Lean means not compared; the code never writes it.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
@@ -1489,7 +1500,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `Supply`:40 | `whole_click/extend-patterns` 174 | `counterexample` whole_click_test:991, names it |
 | `plannedLength`:43 | `whole_click/planned-length` 105 | `fixture-clicks` whole_click_test:262, calls it |
 | `plan`:45 | `whole_click/plan` 109<br>`plan_move/decide-move` 124 | `return-ordered` whole_click_test:1322, names it |
-| `ClickInputOn`:48 | `whole_click/click-input` 379 | `distinct-starting-facts` whole_click_test:944, names it |
+| `ClickInputOn`:48 | `click_readings/click-input` 31 | `distinct-starting-facts` whole_click_test:944, names it |
 | `pending`:70 | `whole_click/pending` 27 | `conditions-are-not-typing-evidence` whole_click_test:1118<br>`return-ordered` whole_click_test:1322, calls it |
 | `startIssue`:99 | `whole_click/start-issue` 76 | `resumed-with` whole_click_test:1050, names it |
 | `Failure`:104 | `whole_click/row-to-start` 86 | `errors-preserve-store` whole_click_test:754, names it |
@@ -1506,7 +1517,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `saveMoves`:217 | `whole_click/save-moves` 251 |  |
 | `replay`:221 | `whole_click/replay` 307 | `fixture-clicks` whole_click_test:262, calls it |
 | `reusedStep`:230 (theorem) | `whole_click/step` 182 | `reused-drive` whole_click_test:1606, names it |
-| `reusedReplay`:239 (theorem) | `whole_click/check-trace` 327 | `reused-drive` whole_click_test:1606, names it |
+| `reusedReplay`:239 (theorem) | `whole_click/check-trace` 346<br>`whole_click/recorded-replies` 320 | `reused-drive` whole_click_test:1606, names it<br>`recorded-verdict-count-and-order` whole_click_test:293<br>`recorded-answers-follow-the-prefix` whole_click_test:315 |
 | `reusedDrive`:248 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1606, names it |
 | `driveSplits`:263 (theorem) | `whole_click/drive` 199 | `reused-drive` whole_click_test:1606<br>`without-splits` whole_click_test:1652, names it |
 | `bounded`:301 (theorem) | `whole_click/drive` 199 | `bounded` whole_click_test:368<br>`choice-after-failure-at-length` whole_click_test:1163, names it |
@@ -1524,7 +1535,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `checkpoint`:526 (theorem) | `whole_click/store-at` 273 | `fixture-clicks` whole_click_test:262<br>`keep-statement` whole_click_test:1529, names it |
 | `chosen_is_layer1`:544 (theorem) | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:99, calls it |
 | `worked`:559 (theorem) | `whole_click/check` 338 | `named-field` whole_click_test:166<br>`mixed-record-check` whole_click_test:197<br>`fixture-clicks` whole_click_test:262, calls it |
-| `ClickInput`:572 | `whole_click/click-input` 379 | `live-reading-boundary` whole_click_test:857, names it |
+| `ClickInput`:572 | `click_readings/click-input` 31 | `live-reading-boundary` whole_click_test:857, names it |
 | `Decision`:573 | `whole_click/decision-for-target` 121<br>`whole_click/kind` 164 | `ordered-failures` whole_click_test:99<br>`named-field` whole_click_test:166<br>`released-need` whole_click_test:494, calls it |
 | `ClickRecord`:577 | `whole_click/kind` 164 | `named-field` whole_click_test:166<br>`released-need` whole_click_test:494<br>`fresh-peer` whole_click_test:583, calls it |
 | `Decision.work`:578 | `whole_click/decision-for-target` 121 | `ordered-failures` whole_click_test:99, calls it |
@@ -1669,6 +1680,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `LifecycleClick.EntryOn.typing`, its `found` and `covered`, at b000c54228 (V-LEAN-101) | `lifecycle-click` writes them (claude-78's C35); `saved-store/saved-error` requires both sets and recomputes nothing; `click-ending/page` tells the judge's omissions from the compared ones; `split-requests/split-draft-request` lists their union and what the statement would give | `click-entry-test/narrow-typing-and-contradiction-survive-the-click`, `delivery-requires-both-facts`, `an-earlier-click-cannot-narrow-the-goal`, `the-page-reads-the-recorded-sets-even-if-the-goal-differs`; `saved-store-test/typing-requires-omissions-and-the-stated-verdict`; `split-requests-test/draft-question-shows-the-union-and-only-narrow-statements` |
 | `LifecycleClick.VerdictOn.typing` and `EntryOn.typing`, their `words`; `EntryOn.notDone`, its `textHash` (dd80d94311, V-LEAN-108) | `seat-requests/adequacy-request` asks the judge for a reason and `read-adequacy` hands it on byte for byte; `lifecycle-click` saves it, also in a refused typing (claude-78's C45); `saved-store` refuses a typing or a refused typing without it as `:judge-words`, and a "not done" without the hash as `:not-done`, each with the entry's place; `selection-feasibility/observation` requires the hash too; `click-ending/page` and the briefing give "The judge's reason". That the words may not be blank is the frame's own rule: the Lean takes any text | `click-entry-test/the-judges-words-survive-the-click-and-both-pages`, `rejected-typing-keeps-the-judges-words-on-disk`, `no-words-give-no-typing`; `saved-store-test/old-answers-and-unreadable-fill-name-the-entry`; `selection-feasibility-test/malformed-trail` |
 | `LifecycleClick.FitNote`, `heldFit`, `sameEligibility` and its `judgment`, at f081619236 (V-LEAN-89) | `saved-store/write!` and `read-store` carry the full reading and separate span sets. `lifecycle-click/rebuild` restores the fit. Its judge stays in the note. A fitted entry whose judgment is missing or unreadable refuses the file as `:fit-judgment` | `saved-store-test/saved-corners-and-reading-survive-a-second-jvm`, `a-bad-fit-judge-does-not-block-the-store-or-allow-typing`, `unreadable-fit-judgments-refuse-the-file-on-read-and-write`, `a-readable-disagreement-and-rejected-notes-survive` |
+| `LifecycleClick.EntryOn.fitted` with its comparison, `recordFit`, `missing` (8bb263321b, V-LEAN-128) | `lifecycle-click` writes the fourth place (claude-78's C66). `saved-store` takes an entry of four places only, its comparison nil or a set that shares nothing with the note's THEN, and refuses others as `:fit-comparison`; it does not ask whether the row still wants those facts, because a later typing may narrow the goal. `click-ending/entry-text`, which the briefing also uses, tells the recorded omissions beside a "fits" only, apart from what a judge named. Not in the Lean: the wording, and the sentence that the statement is not put to a judge, which is worked out from what the hole owes after the move | `click-entry-test/fit-comparison-lines`, `negative-fits-do-not-announce-omissions`, `comparisons-are-historical-and-do-not-choose-a-move` (`comparisonIndependent` for the parts, and the next choice by running it), `three-clicks-start-with-a-partial-fit` (`firstFitRecorded`); `saved-store-test/fit-comparisons-round-trip-in-a-second-jvm`, `malformed-fit-comparisons-name-the-entry`, `comparison-precedes-the-narrowed-goal` |
 | `LifecycleClick.answered` (by hash; the set comes from the caller) | `seat-requests/fits-request` names those patterns in the question | `seat-requests-test/answered-hashes-include-accepted-patterns` |
 | `LifecycleFirstFit.judge_differs` | `seat-requests/fit-judge-request`, `seat-requests/adequacy-request` | `seat-requests-test/fitter-cannot-judge-even-with-a-claimed-name`: refused before a question exists |
 | `LifecycleClick.canFill`, `LifecycleClick.assumed` at 1a1bc4ca06 (V-LEAN-91) | `seat-requests/work-request` takes the saved state and asks `lifecycle-click` both; the worker's and the judge's questions list the holes taken for granted | `seat-requests-test/work-only-on-an-eligible-typed-row`, `assumed-statements-follow-the-given-order` |

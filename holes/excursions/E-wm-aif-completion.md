@@ -13,7 +13,7 @@ About 20:10 UTC 2027-01-01:
 > then I can only make rather weak claims about it relative to the theory. Whereas we have
 > tried to be guided by the theory in the design and development of the system.
 
-About 20:15 UTC:
+About 20:17 UTC:
 
 > aside from "used" or "not used" I think the point we should be looking at is "useful for
 > what?". The theory exists for a reason. So, yes, it can be viewed as a tickbox or bingo card
@@ -21,7 +21,7 @@ About 20:15 UTC:
 > level, i.e., why *would* we want these variables to be included isn't just completionist,
 > it's understanding what value they (may) add.
 
-About 20:25 UTC:
+About 20:22 UTC:
 
 > I think we should box these as an E-wm-aif-completion.md because pretty clearly these
 > variables *can* all serve a useful purpose (and maybe more than just the ones you've listed
@@ -88,6 +88,63 @@ A statement in the library that no choice reads does not close a cell.
 
 Joe: "maybe more than just the ones you've listed but those are a start."
 
+## "Impossible" entries (Joe, about 20:30 UTC 2027-01-01)
+
+Joe: "If the "impossible" entries are blockers, yes, we can restate them as "very unlikely",
+however it would be good to have examples of these so I know what I am agreeing to". After
+examples of the two kinds below: "Got it. A related but not identical example that I came up
+with was that a reviewer may be incorrect (this is maybe related to ζ in case the reviewer
+becomes totally untrustworthy/compromised?), even if they are usually correct."
+
+claude-67's reading of that as agreement, open to his objection:
+
+- **Assumed certainties** (a mission's ending is read exactly; a probe never gets it wrong; a
+  fit's or a review's verdict taken as given) may be restated as very unlikely, with the
+  starting value provisional and in one place. These are what a and ζ learn.
+- **Impossible by construction** (choosing mission A changes mission B; a step from "nothing
+  typed" to "reviewed"; a review verdict read where nothing was typed) stay zero. The Lean is
+  to state learning on the allowed entries only; today its rule needs every count positive.
+  This unit comes first.
+- **The reviewer who may be wrong** is the leading case: a learns how a given reviewer errs
+  (say, too lenient); ζ is trust in that reviewer's channel as a whole and can fall fast if the
+  reviewer becomes unreliable. Either needs a second source to learn from: what happened to
+  the work later, another reviewer, or the operator's verdict. Relates to `E-wm-roles.md`.
+
+## Parcels: the outline's intents, and how far the scheduled work carries each (20:52 UTC 2027-01-01)
+
+Joe: "presumably the six overclaims, understood as intents, could become a nice way to parcel
+up the circa 31 changes that we are scheduling; if they are still overclaims relative to the
+work we have planned, that's more serious".
+
+claude-67's mapping of the 31 omitted cells onto the outline items the paper audit marked
+(`~/storage/claude-2/PAPER-AIF-AUDIT-1/REPORT.md`), with the coverage study's judgment
+(`~/storage/codex-33/D-AIF-COVER-1/REPORT.md`, section 6) and what is scheduled at 20:52:
+
+| Parcel (outline item, as intent) | Cells | Scheduled | Not scheduled | Still an overclaim after the schedule? |
+|---|---:|---|---|---|
+| **Learning** (8.2: every parameter that can be learned is learned) | 17: a L1, L2; b x3; c L2; d x3; e x3; η, ω L2; ζ x3 | 5: A (b, η, ω at L2), B (d at L3), C (a at L2) | 12: a L1, b L1, d L2, ζ x3 ("cannot tell"); b L3, d L1, c L2, e x3 ("no job today") | Yes as worded. Less so if "can be learned" means "where something is uncertain": b at L3 and d at L1 are fixed by construction. Habit e, c at L2 and ζ remain. |
+| **One rule, three times** (2.4: infer, score by G, act on the posterior) | 6: β x3, π0 x3 (and, by the stricter count, Q(π) and Q(u) at L3) | 0 units; one design study (carry a comparison through a click) | all 6 | Yes. Layer 3 takes a direct minimum. Either a unit states layer 3's choice as the engine's rule, or theorems show the direct minimum and the fixed β are that rule's first-move case. |
+| **Acting to find out** (1.5.1) | 4: W and G.novelty at L2, L3 | 2: D (L3); L2 is planned after C | 0 | No, once D and its layer-2 follow-up land. |
+| **Learning between layers** (8.2.1, 7.3) | 2: Q(s).smoothed at L1, L3 (and, by the stricter count, X and smoothing at L2, X at L3) | 0 units; the same design study | 2 | Yes. The two-level ant shows it on the engine; the War Machine's click does not do it. |
+| **Graded readings** (no outline item of its own) | 2: ξ at L2, L3 | 0 | 2 ("no such job found in the current inputs") | Not claimed in the outline. Joe's reviewer or operator answering "probably" would be its job. |
+| **Complete** | wording | engine: b and ζ in hand | War Machine: the above | True of the engine when b and ζ land; not of the War Machine. |
+
+So three intents are still ahead of the schedule: learning as worded (habit, layer-2
+preferences, ζ, and the six "cannot tell" cells), one rule three times, and learning between
+layers. What would close them is not yet planned in units:
+
+1. **The carry-through design study** (allowed 20:3x, item 105 point 6) is the route for the
+   second and fourth parcels and for habit; it should be asked to answer per parcel.
+2. **First-move theorems** (that the fixed β is the settled one at the first move; that layer
+   3's direct minimum is the engine's choice in that case): ruled out at 20:3x as closing no
+   cell. Reconsidered here: they are what makes "one rule, used three times" a true sentence in
+   its special case, so they are allowed as units for that parcel. They still close no cell.
+3. **ζ after C:** C learns how a judge errs from later verdicts; the same evidence is what ζ
+   needs at layer 2. A unit for ζ at layer 2 follows C.
+4. **Habit e, c at layer 2, and the "cannot tell" cells:** each needs its situation named
+   before a unit; the study found none in the click as built. Joe: these variables "*can* all
+   serve a useful purpose".
+
 ## Work
 
 - **D-AIF-COVER-1** (read-only study; packet `~/storage/c67/packets/D-AIF-COVER-1.md`):
@@ -102,8 +159,7 @@ Joe: "maybe more than just the ones you've listed but those are a start."
 - **Engine:** b and ζ are already in hand (Lean `0c8720c5e2`, `6e27e7a27b`, `b4884109e0`,
   unverified; builds after P-EN-2b-3). A known obstacle: b's learning needs every transition
   count positive and ζ's check needs every likelihood entry positive, and the layers' tables
-  have impossible entries. Open with Joe: may a layer say "very unlikely" in place of
-  "impossible".
+  have impossible entries. Answered: see the section on "impossible" entries above.
 - **Ants as the place to see a variable work.** The two-level ant (futon2a `src/ants/a1/`,
   live at /wip/ants/a1) shows X, D.down, ξ, stop and G.information with values; its plots and
   the settings study (D-ANT-A1-SET-1) are meant to show what a variable does when it moves.
@@ -123,5 +179,7 @@ a live click does; a cell count is not progress on its own.
 ## Log
 
 - 20:13 UTC 2027-01-01: D-AIF-COVER-1 dispatched.
-- 20:18: question 6 (the job) added by note to claude-77.
+- 20:17: question 6 (the job) added by note to claude-77.
 - 20:23: this note opened.
+- 20:30: Joe on "impossible" entries and the reviewer who may be wrong; split recorded.
+- 20:52: parcels by outline intent; three intents still ahead of the schedule.

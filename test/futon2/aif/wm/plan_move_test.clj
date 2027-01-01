@@ -309,3 +309,25 @@
     (is (move/lacking-list? changed row))
     (is (not (move/lacking-list? saved row)))
     (is (not (move/lacking-list? (assoc-in without-list [:trail 0 1 :text-hash] "other") row)))))
+
+(deftest comparison-independent
+  ;; comparisonIndependent proves equality of inHandParts. The verifier
+  ;; read the other consumers. There is no theorem for the plan's choice.
+  (let [v example/view
+        saved example/on-list
+        row (get-in saved [:mission :rows 0])
+        entry (peek (:trail saved))
+        variants (mapv #(assoc-in saved [:trail 1] (assoc entry 3 %)) [#{false} #{} nil])
+        results (mapv #(move/decide-move v % [] 4) variants)]
+    (doseq [[state result] (map vector variants results)]
+      (is (move/check v state [] 4 result))
+      (is (some #{(:action result)} (get-in result [:decision :menu]))))
+    (is (= [#{false} #{} nil] (mapv #(get-in % [:trail 1 3]) variants)))
+    (is (= [#{true}] (mapv second (click/in-hand-parts v saved row))))
+    (is (apply = (map #(click/in-hand-parts v % row) variants)))
+    (is (apply = (map #(click/actions v %) variants)))
+    (is (apply = (map #(get-in % [:decision :menu]) results)))
+    (is (apply = (map #(mapv :full-g (get-in % [:decision :plan :plans])) results)))
+    (is (= [example/ask ex/fitting] (:plan-ties (first results))))
+    (is (apply = (map #(select-keys % [:action :plan-ties :hole-ties]) results)))
+    (is (= example/ask (:action (first results))))))

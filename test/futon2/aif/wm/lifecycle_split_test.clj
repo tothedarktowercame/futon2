@@ -81,7 +81,7 @@
                               [:evidence :evidence] [:external-judgment "receipt"])
         crumb (second (fixture/expected-typing (first start/fixtures) observation 1/10 {:kind :untyped}))]
     (is (= [[:conditions conditions]
-            [:fitted (click/note narrow-pattern "One fact") :fits]
+            [:fitted (click/note narrow-pattern "One fact") :fits #{false}]
             [:typing crumb #{false} :inadequate #{false} #{true} "This omits the second fact."]]
            (:trail refused)))
     (is (= (:mission listed-start) (:mission refused)))
@@ -189,7 +189,7 @@
         statement (assoc-in p [:source true] [:statement 1])
         inside (assoc-in statement [:fit 0 :cite true] {:start-byte 0 :end-byte 8})
         other (-> p (assoc-in [:parent :hole :id] "other") (assoc-in [:fit 0 :row-id] "other"))]
-    (is (= [[:fitted (click/note narrow-pattern "One fact") :fits]
+    (is (= [[:fitted (click/note narrow-pattern "One fact") :fits #{false}]
             [:typing (get-in saved [:trail 1 1]) #{false} :inadequate #{false} #{true} words]]
            (:trail saved)))
     (is (= text (read [:mission])))
