@@ -208,3 +208,30 @@
       (is (= separate together))
       (is (= (pr-str separate) (pr-str together)))
       (is (= (first together) (second together))))))
+
+(deftest memoized-rows-require-the-same-dimensions
+  (let [a [[1 0] [0 1]]
+        model {:states [0 1] :observations [0 1] :A a :B [a] :D [1 0]}
+        wider (assoc model :observations [0 1 2])]
+    (belief/with-rollouts model true
+      (fn []
+        (is (= [1 0] (belief/q-predicted-outcomes model [1 0])))
+        (is (= [1 1] (belief/novelty-rows model a)))
+        (is (thrown? NullPointerException (belief/predicted-outcomes wider [1 0])))
+        (is (thrown? AssertionError (belief/novelty-rows wider a)))
+        (is (thrown? AssertionError (belief/predicted-state a [1])))))))
+
+(deftest novelty-rows-require-exact-rectangles-and-promote
+  (let [model {:states [:s] :observations [:o] :A [[1]]}
+        large (assoc model :A [[2]])]
+    (is (thrown? AssertionError (belief/compute-novelty-rows model [[1.0]])))
+    (is (= [18446744073709551614N]
+           (belief/compute-novelty-rows large [[9223372036854775807]])))
+    (is (thrown? AssertionError (belief/compute-novelty-rows (assoc model :A [[1.0]]) [[1]])))
+    (is (thrown? AssertionError (belief/compute-novelty-rows (assoc model :A [[]]) [[1]])))
+    (is (thrown? AssertionError (belief/compute-novelty-rows model [[1 2]])))
+    (is (thrown? AssertionError (belief/compute-novelty-rows model [])))
+    (is (= [18446744073709551614N]
+           (belief/compute-novelty-rows
+            (assoc model :observations [:o :p] :A [[1 1]])
+            [[9223372036854775807] [9223372036854775807]])))))

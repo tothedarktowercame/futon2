@@ -6,6 +6,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.click-ending :as ending]
+            [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
@@ -39,7 +40,7 @@
         ending (read-file dir "ending.edn" errors)
         ;; WholeClick's work decision now always carries the pattern supply.
         ;; Older decisions have different trail and answer shapes.
-        old? (and (= :work (:kind decision)) (not (contains? decision :patterns)))
+        old? (review/old-work? decision)
         numbers (when-not old?
                   (->> (.listFiles (io/file dir "moves"))
                        (map #(.getName %))
@@ -48,6 +49,8 @@
                        sort))
         moves (mapv #(read-move dir % errors) numbers)]
     {:directory (str dir) :decision decision :ending ending :moves moves
+     :review (when (and (not old?) (= :work (:kind decision)) (get-in decision [:row :id]))
+               (review/read-review dir decision))
      :old? old? :errors @errors}))
 
 (defn read-clicks
@@ -392,7 +395,18 @@
     :refused (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") ".")
     "The click stopped without a result."))
 
-(defn- click-text [{:keys [directory decision ending moves errors old? mission timing]} merge-status]
+(defn- verdict-text [{:keys [decision mission old? review]}]
+  (when (and mission (not old?) (= :work (:kind decision)))
+    (cond
+      (:refusal review) "Your verdict could not be read."
+      (nil? review) "You have not given a verdict. None is needed."
+      :else (str "Your verdict: " (name (:verdict review)) "."
+                 (when (not= "" (:words review)) (str "\n" (:words review)))))))
+
+(defn- verdict-shown? [{:keys [decision mission old? review]}]
+  (and mission (not old?) (= :work (:kind decision)) (:verdict review)))
+
+(defn- click-text [{:keys [directory decision ending moves errors old? mission timing] :as click} merge-status]
   (let [start (or (:start timing) (.getName (io/file directory)))]
     (str/join "\n"
               (remove nil?
@@ -405,6 +419,7 @@
                               (when-not old?
                                 (concat [(when-not decision "No decision is recorded.")
                                          (when mission (benefit decision moves))
+                                         (verdict-text click)
                                          (choice-text decision)]
                                         (mapcat #(move-lines % merge-status) moves)
                                         [(if (some #{"ending.edn"} errors)
@@ -454,7 +469,8 @@
                                 (when (not= (count current) (count clicks))
                                   "\nOlder forms are excluded from these counts."))
                            (str (ending/counted (count clicks) "click") " in older forms. Results cannot be counted.")))
-                         (when (seq current) (decisions current merge-status))]
+                         (when (seq current) (decisions current merge-status))
+                         (when (some verdict-shown? current) "No choice reads your verdict yet.")]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run

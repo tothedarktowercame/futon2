@@ -2,6 +2,7 @@
 """Render the pinned AIF variable catalogue as a supplement fragment or a page."""
 
 import argparse
+from collections import Counter
 from html import escape
 import json
 from pathlib import Path
@@ -21,7 +22,7 @@ ANT_KEYS = {
     "Q(s)": "belief", "Q(π)": "policy-posterior", "u": "action",
     "β": "precision", "a": "learning-counts",
 }
-G_TERMS = {"G.risk", "G.ambiguity", "G.novelty"}
+G_TERMS = {"G.risk", "G.ambiguity", "G.novelty", "G.information"}
 STATUS = {
     "implemented": "Code exists for this use.",
     "partial": "Only part of the operation is shown.",
@@ -51,7 +52,25 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .tabs {display:flex;gap:.4rem;border-bottom:1px solid var(--line);margin:1rem 0}
 #wm-variables .tabs button {border-radius:.45rem .45rem 0 0;padding:.65rem 1rem}
 #wm-variables .tabs [aria-selected=true] {color:white;background:#114f61;border-color:#114f61}
-#wm-variables iframe {display:block;width:100%;height:max(50rem,90dvh);border:1px solid var(--line)}
+#wm-variables .ants-mount {margin-top:.6rem}
+#wm-variables .turn {display:block;font-size:.8rem;color:#0c5a3c;font-weight:600}
+#wm-variables tr.has-turn > th:first-child {box-shadow:inset 4px 0 0 #1d8f5f}
+#wm-variables .grid td.turn {font-size:.72rem;white-space:normal;color:#0c5a3c;text-align:left}
+#wm-variables .turn-heading {font-weight:650;margin:.6rem 0 0}
+@media (min-width:74rem) {
+  #wm-variables.split {display:grid;grid-template-columns:34rem minmax(0,1fr);gap:0 1.5rem;
+    grid-template-areas:"title title" "tabs tabs" "link link" "ant main"}
+  #wm-variables.split > h2 {grid-area:title}
+  #wm-variables.split > .tabs {grid-area:tabs}
+  #wm-variables.split > .ant-link {grid-area:link}
+  #wm-variables.split > #ant-panel {grid-area:ant;position:sticky;top:.5rem;align-self:start;
+    max-height:calc(100dvh - 1rem);overflow-y:auto}
+  #wm-variables.split > #variables-panel {grid-area:main}
+  /* The board's own breakpoints read the viewport, not this 34rem column: stack it here. */
+  #wm-variables.split .ants-board .field,
+  #wm-variables.split .ants-board .var-grid {grid-template-columns:minmax(0,1fr)}
+  #wm-variables.split .ants-board .rules {display:none}
+}
 #wm-variables summary {cursor:pointer; color:var(--ink)}
 #wm-variables summary::marker {color:var(--link)}
 #wm-variables summary:hover {color:var(--link)}
@@ -99,6 +118,13 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .sub th {border-left:4px solid #3a8192;padding-left:1rem}
 #wm-variables .sub .term {font-size:1.12rem}
 #wm-variables .sub .term::before {content:"G · ";font-size:.88em;color:#3a6574}
+#wm-variables .grid-wrap {overflow-x:auto}
+#wm-variables .grid {table-layout:auto;font-size:.8rem}
+#wm-variables .grid th,#wm-variables .grid td {padding:.22rem .45rem;vertical-align:middle;text-align:center}
+#wm-variables .grid th:first-child {width:auto;text-align:left;white-space:nowrap}
+#wm-variables .grid .chip {font-size:.7rem;margin:0;padding:.05em .45em}
+#wm-variables .grid tfoot td {background:var(--paper);font-size:.72rem;font-weight:600;color:#43505b;text-align:center}
+#wm-variables .grid .sub th a::before {content:"G · ";font-size:.88em;color:#3a6574}
 #wm-variables .related {font-size:.87rem; margin-top:.6em}
 #wm-variables .label, #wm-variables .phone {display:none}
 #wm-variables .lead {display:block;margin:.26em 0}
@@ -114,25 +140,24 @@ CSS = """<style id="wm-variables-style">
 #wm-variables .gap ul {margin:0}
 .wm-var-back {font: .92rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
 @media (max-width:74rem) {
-  #wm-variables iframe {height:max(72rem,100dvh)}
-  #wm-variables table, #wm-variables tbody, #wm-variables tr,
-  #wm-variables th:first-child, #wm-variables td {display:block;width:100%}
-  #wm-variables thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  #wm-variables tr {border:1px solid var(--line);border-radius:.6rem;margin:0 0 1rem;
+  #wm-variables .vars, #wm-variables .vars tbody, #wm-variables .vars tr,
+  #wm-variables .vars th:first-child, #wm-variables .vars td {display:block;width:100%}
+  #wm-variables .vars thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #wm-variables .vars tr {border:1px solid var(--line);border-radius:.6rem;margin:0 0 1rem;
     background:white;overflow:hidden}
-  #wm-variables th:first-child,#wm-variables td {border:0;padding:0 1rem}
-  #wm-variables th:first-child {padding:1rem}
-  #wm-variables .sub {border-left:4px solid #3a8192}
-  #wm-variables .sub th:first-child {padding-left:1.3rem}
-  #wm-variables tbody tr:nth-child(even) td {background:white}
-  #wm-variables td {border-top:1px solid var(--line)}
+  #wm-variables .vars th:first-child,#wm-variables .vars td {border:0;padding:0 1rem}
+  #wm-variables .vars th:first-child {padding:1rem}
+  #wm-variables .vars .sub {border-left:4px solid #3a8192}
+  #wm-variables .vars .sub th:first-child {padding-left:1.3rem}
+  #wm-variables .vars tbody tr:nth-child(even) td {background:white}
+  #wm-variables .vars td {border-top:1px solid var(--line)}
   #wm-variables .label {display:inline;font-weight:600}
   #wm-variables .lead, #wm-variables .wide {display:none}
   #wm-variables .label + .mark {margin-left:.5rem}
   #wm-variables .phone {display:block}
-  #wm-variables td summary {padding:.65rem 0; min-height:2.8rem}
-  #wm-variables td .chip {float:right;margin:0}
-  #wm-variables .detail {margin:0;padding:0 0 .75rem;border:0}
+  #wm-variables .vars td summary {padding:.65rem 0; min-height:2.8rem}
+  #wm-variables .vars td .chip {float:right;margin:0}
+  #wm-variables .vars .detail {margin:0;padding:0 0 .75rem;border:0}
   #wm-variables .term,#wm-variables .name {display:inline}
   #wm-variables .term {margin-right:.45em}
   #wm-variables .card,#wm-variables .alias,#wm-variables .gap {scroll-margin-top:1rem}
@@ -140,54 +165,89 @@ CSS = """<style id="wm-variables-style">
 }
 @media print {
   #wm-variables .tabs,#wm-variables #ant-panel {display:none!important}
-  #wm-variables #variables-panel {display:block!important}
+  #wm-variables .turn,#wm-variables .turn-heading,#wm-variables .ants-mount {display:none!important}
+  #wm-variables #variables-panel,#wm-variables #grid-panel {display:block!important}
   #wm-variables {width:100%;max-width:none;color:black;font-size:10pt}
-  #wm-variables .filters,#wm-variables .index,#wm-variables thead,
+  #wm-variables .filters,#wm-variables .index,#wm-variables .vars thead,
   #wm-variables .phone {display:none!important}
-  #wm-variables table,#wm-variables tbody,#wm-variables tr,#wm-variables th:first-child,
-  #wm-variables td,#wm-variables .lead,#wm-variables tr[hidden],#wm-variables td[hidden] {
+  #wm-variables .vars,#wm-variables .vars tbody,#wm-variables .vars tr,
+  #wm-variables .vars th:first-child,
+  #wm-variables .vars td,#wm-variables .lead,#wm-variables .vars tr[hidden],
+  #wm-variables .vars td[hidden] {
     display:block!important;width:100%;font-size:10pt}
   #wm-variables .label {display:inline;font-weight:700}
-  #wm-variables .detail {break-inside:avoid}
+  #wm-variables .vars .detail {break-inside:avoid}
   #wm-variables .wide {display:block}
   #wm-variables details::details-content {content-visibility:visible!important;display:block!important}
   #wm-variables details:not([open]) > :not(summary) {display:block!important}
   #wm-variables summary {list-style:none}
   #wm-variables .chip {background:white;color:black;border:1px solid black;float:none}
   #wm-variables .gold,#wm-variables .plain,#wm-variables a {color:black}
-  #wm-variables tr {break-before:page}
-  #wm-variables td,#wm-variables .gap {break-inside:avoid}
+  #wm-variables .vars tr {break-before:page}
+  #wm-variables .vars td,#wm-variables .gap {break-inside:avoid}
+  #wm-variables .grid {font-size:8pt}
+  #wm-variables .grid-wrap {overflow:visible}
 }
 </style>"""
 
+GRID_CONTEXTS = ("a0", "a1", "L1", "L2", "L3")
 TABS = """<div class="tabs" role="tablist" aria-label="Variable views" hidden="hidden">
 <button type="button" id="variables-tab" role="tab" aria-selected="true" aria-controls="variables-panel">Variables</button>
+<button type="button" id="grid-tab" role="tab" aria-selected="false" aria-controls="grid-panel" tabindex="-1">Feature grid</button>
 <button type="button" id="ant-tab" role="tab" aria-selected="false" aria-controls="ant-panel" tabindex="-1">Ant, live</button>
 </div>
-<p class="ant-link"><a href="ants/">Open the live ant viewer</a></p>
+<p class="ant-link"><a href="ants/board">Open the live ant board</a></p>
 <div id="ant-panel" role="tabpanel" aria-labelledby="ant-tab" hidden="hidden">
-<p>The server runs the engine and checks each run before display, and the viewer asks for the site password.</p>
-<template><iframe title="Alice, the live ant viewer" src="ants/"></iframe></template>
+<p>Open <a href="ants/board">the live six-ant board</a> in a new page, or follow <a href="ants/">Alice, one ant step by step</a>.</p>
+<p>The server runs the engine and checks each move before it is shown.</p>
+<div class="ants-mount"></div>
 </div>"""
 
 SCRIPT = """<script>
 (() => {
+  const VARIABLE_IDS = __VARIABLE_IDS__;
   const section = document.getElementById('wm-variables');
   const bar = section.querySelector('.filters');
   const tabs = section.querySelector('.tabs');
-  const variables = section.querySelector('#variables-panel');
-  const ant = section.querySelector('#ant-panel');
-  const [variablesTab, antTab] = tabs.querySelectorAll('button');
+  const buttons = [...tabs.querySelectorAll('button')];
+  const variablesTab = buttons[0];
+  const panels = Object.fromEntries(buttons.map(
+    button => [button.getAttribute('aria-controls'),
+               document.getElementById(button.getAttribute('aria-controls'))]));
+  const mountDiv = panels['ant-panel'].querySelector('.ants-mount');
+  function loadBoard() {
+    if (mountDiv.dataset.loading) return;
+    mountDiv.dataset.loading = '1';
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'ants/board.css';
+    document.head.append(css);
+    const js = document.createElement('script');
+    js.src = 'ants/board.js';
+    js.addEventListener('load', () => {
+      const mount = globalThis.ants?.worker?.board_live?.mount ??
+        (typeof globalThis.mount === 'function' ? globalThis.mount : null);
+      if (mount) {
+        mount(mountDiv, 'ants/');
+        return;
+      }
+      mountDiv.textContent = 'The board script loaded but defined no mount function.';
+    });
+    js.addEventListener('error', () => {
+      mountDiv.textContent = 'Could not load ants/board.js.';
+    });
+    document.head.append(js);
+  }
   function select(tab) {
-    const live = tab === antTab;
-    for (const button of [variablesTab, antTab]) {
-      button.setAttribute('aria-selected', String(button === tab));
-      button.tabIndex = button === tab ? 0 : -1;
+    for (const button of buttons) {
+      const on = button === tab;
+      button.setAttribute('aria-selected', String(on));
+      button.tabIndex = on ? 0 : -1;
+      panels[button.getAttribute('aria-controls')].hidden = !on;
     }
-    variables.hidden = live;
-    ant.hidden = !live;
-    if (!live || ant.querySelector('iframe')) return;
-    ant.append(ant.querySelector('template').content.cloneNode(true));
+    if (tab.id !== 'variables-tab') section.classList.remove('split');
+    else if (section.classList.contains('split')) panels['ant-panel'].hidden = false;
+    if (tab.id === 'ant-tab') loadBoard();
   }
   tabs.addEventListener('click', event => {
     if (event.target.matches('button')) select(event.target);
@@ -195,15 +255,16 @@ SCRIPT = """<script>
   tabs.addEventListener('keydown', event => {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
     event.preventDefault();
-    const tab = event.key === 'Home' ? variablesTab : event.key === 'End' ? antTab :
-      event.target === variablesTab ? antTab : variablesTab;
+    const i = buttons.indexOf(event.target);
+    const tab = event.key === 'Home' ? buttons[0] : event.key === 'End' ? buttons[buttons.length - 1] :
+      buttons[(i + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
     select(tab);
     tab.focus();
   });
   function filter(key) {
     for (const button of bar.querySelectorAll('button'))
       button.setAttribute('aria-pressed', String(button.dataset.show === key));
-    for (const row of section.querySelectorAll('tbody tr'))
+    for (const row of section.querySelectorAll('.vars tbody tr'))
       row.hidden = key === 'gaps' ? !row.dataset.gap : false;
     for (const cell of section.querySelectorAll('[data-context]'))
       cell.hidden = ['all','gaps'].includes(key) ? false : cell.dataset.context !== key;
@@ -214,7 +275,10 @@ SCRIPT = """<script>
   });
   function showCard(key, fromAnt) {
     const card = document.getElementById(key)?.closest('.card');
-    if (!card || !variables.contains(card)) return;
+    if (!card || !panels['variables-panel'].contains(card)) return;
+    if (fromAnt)
+      if (window.matchMedia('(min-width: 74rem)').matches)
+        section.classList.add('split');
     select(variablesTab);
     if (fromAnt || card.closest('tr').hidden) filter('all');
     if (fromAnt) {
@@ -226,12 +290,109 @@ SCRIPT = """<script>
   function followHash() {
     if (location.hash) showCard(decodeURIComponent(location.hash.slice(1)), false);
   }
-  window.addEventListener('hashchange', followHash);
-  window.addEventListener('message', event => {
-    if (event.origin !== location.origin || event.source !== ant.querySelector('iframe')?.contentWindow) return;
-    if (event.data?.type !== 'ants:variable' || typeof event.data.key !== 'string') return;
-    showCard(event.data.key, true);
+  function fmt(n) {
+    if (typeof n !== 'number') return String(n);
+    if (Number.isInteger(n) ? 1000 > Math.abs(n) : false) return String(n);
+    return n.toPrecision(3);
+  }
+  const AMP = String.fromCharCode(38), LT = String.fromCharCode(60), GT = String.fromCharCode(62);
+  function esc(text) {
+    return String(text).replaceAll(AMP, AMP + 'amp;')
+      .replaceAll(LT, LT + 'lt;').replaceAll(GT, GT + 'gt;');
+  }
+  function topThree(list) {
+    // The three largest entries, so the reader sees where the mass is.
+    return [...list].sort((x, y) => y.value - x.value)
+      .slice(0, 3).map(e => `${e.name} ${fmt(e.value)}`).join(', ')
+      + (list.length > 3 ? ', …' : '');
+  }
+  function turnValues(vars) {
+    const out = new Map();
+    if (vars['o']) out.set('o', [[String(vars['o'].name), false]]);
+    if (vars['u']) out.set('u', [[String(vars['u']), false]]);
+    for (const key of ['Q(s)', 'A', 'C', 'D', 'E'])
+      if (Array.isArray(vars[key])) out.set(key, [[topThree(vars[key]), false]]);
+    if (Array.isArray(vars['policies'])) {
+      for (const pk of ['G', 'F', 'G.risk', 'G.ambiguity', 'G.novelty', 'Q(π)']) {
+        const parts = [];
+        for (const p of vars['policies']) {
+          if (typeof p[pk] !== 'number') continue;
+          if (parts.length) parts.push([' · ', false]);
+          parts.push([`${p.action} ${fmt(p[pk])}`, p.action === vars['u']]);
+        }
+        if (parts.length) out.set(pk, parts);
+      }
+    }
+    const betaGamma = [];
+    if (typeof vars['β'] === 'number') betaGamma.push([`β ${fmt(vars['β'])}`, false]);
+    if (typeof vars['γ'] === 'number') {
+      if (betaGamma.length) betaGamma.push([' · ', false]);
+      betaGamma.push([`γ ${fmt(vars['γ'])}`, false]);
+    }
+    if (betaGamma.length) out.set('β', betaGamma);
+    const learning = vars['a'];
+    if (learning ? Array.isArray(learning.changed) : false) {
+      const changed = learning.changed;
+      const text = changed.slice(0, 3).map(
+        c => `${c.state}/${c.cue} ${fmt(c.before)}→${fmt(c.after)}`).join(', ')
+        + (changed.length > 3 ? ', …' : '');
+      out.set('a', [[text, false]]);
+    }
+    // The feed labels counts as [{name, value}]; show only the entries this move changed.
+    for (const key of ['c', 'd', 'e']) {
+      const counts = vars[key];
+      const ok = counts ? Array.isArray(counts.before) ? Array.isArray(counts.after) : false : false;
+      if (!ok) continue;
+      const changed = counts.before.map((b, i) => [b, counts.after[i]])
+        .filter(([b, a]) => a !== undefined ? b.value !== a.value : false)
+        .map(([b, a]) => `${b.name} ${fmt(b.value)}→${fmt(a.value)}`);
+      out.set(key, [[changed.length ? changed.join(', ') : 'unchanged', false]]);
+    }
+    for (const [key, fields] of [['η', ['A', 'C', 'E']], ['ω', ['A', 'C', 'D', 'E']]]) {
+      const entry = vars[key];
+      if (!entry) continue;
+      const parts = [];
+      for (const field of fields) {
+        if (typeof entry[field] !== 'number') continue;
+        if (parts.length) parts.push([' · ', false]);
+        parts.push([`${field} ${fmt(entry[field])}`, false]);
+      }
+      if (parts.length) out.set(key, parts);
+    }
+    return out;
+  }
+  function applyTurn(detail) {
+    const values = turnValues(detail.variables || {});
+    for (const id of VARIABLE_IDS) {
+      const segments = values.get(id);
+      const html = segments
+        ? `${esc(id)}: ` + segments.map(([text, bold]) =>
+            bold ? LT + 'b' + GT + esc(text) + LT + '/b' + GT : esc(text)).join('')
+        : '';
+      for (const el of [document.getElementById('turn-a0-' + id),
+                        document.getElementById('turn-grid-' + id)]) {
+        if (!el) continue;
+        el.innerHTML = html;
+        el.hidden = !html;
+      }
+      for (const rowId of ['row-' + id, 'grow-' + id])
+        document.getElementById(rowId)?.classList.toggle('has-turn', Boolean(html));
+    }
+    const heading = document.getElementById('turn-heading');
+    heading.textContent = `${detail.name}, round ${detail.round}`;
+    heading.hidden = false;
+  }
+  mountDiv.addEventListener('ants:variable', event => {
+    if (typeof event.detail?.key !== 'string') return;
+    event.preventDefault();
+    showCard(event.detail.key, true);
   });
+  mountDiv.addEventListener('ants:turn', event => applyTurn(event.detail || {}));
+  panels['grid-panel'].addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link) showCard(decodeURIComponent(link.getAttribute('href').slice(1)), false);
+  });
+  window.addEventListener('hashchange', followHash);
   tabs.hidden = false;
   section.querySelector('.ant-link').hidden = true;
   bar.hidden = false;
@@ -325,7 +486,10 @@ def context_cell(var, key, pins, sources):
             brief = first + "."
             body = f'<p class="wide">{escape(rest)}</p>' + body
     lead = f'<span class="lead">{escape(brief)}</span>'
-    return (f'<td data-context="{key}"><details><summary>{label}{status}{lead}</summary>'
+    turn = ""
+    if key == "a0":
+        turn = f'<span class="turn" id="turn-a0-{escape(var["id"])}" hidden="hidden"></span>'
+    return (f'<td data-context="{key}"><details><summary>{label}{status}{lead}{turn}</summary>'
             f'<div class="detail">{phone}{body}</div></details></td>')
 
 
@@ -347,6 +511,51 @@ def variable_row(var, pins, sources, anchors, supplement):
             f'<span class="name">{escape(var["name"])}</span>'
             f'<p>{escape(var["says"])}</p><div class="related">{links}</div>'
             f'</div></th>{cells}</tr>')
+
+
+def var_status(var, key):
+    return (var[key] if key in ("a0", "a1") else var["layers"][key])["status"]
+
+
+def lean_marks(entries):
+    cited = sum(bool(entry.get("cites")) for entry in entries)
+    marks = f'<span class="mark gold">◆ {cited}</span> ' if cited else ""
+    if cited != len(entries):
+        marks += f'<span class="mark plain">○ {len(entries) - cited}</span>'
+    return marks
+
+
+def grid_table(variables, base=""):
+    """One compact row per variable: symbol, Lean citation counts, status chips.
+    The standalone page links each symbol to its card in the supplement (base)."""
+    header = ('<tr><th scope="col">Variable</th><th scope="col" class="turn">This turn</th>'
+              '<th scope="col">Lean</th>'
+              + "".join(f'<th scope="col">{CONTEXTS[key]}</th>' for key in GRID_CONTEXTS)
+              + '</tr>')
+    rows = []
+    for var in variables:
+        ident = escape(var["id"])
+        sub = ' class="sub"' if var["id"] in G_TERMS else ""
+        cells = "".join(
+            f'<td data-grid-context="{key}">{chip(var_status(var, key))}</td>'
+            for key in GRID_CONTEXTS)
+        rows.append(f'<tr id="grow-{ident}"{sub}><th scope="row"><a href="{base}#{ident}" title="{escape(var["name"])}">'
+                    f'{escape(var["symbol"])}</a></th>'
+                    f'<td class="turn" id="turn-grid-{ident}" hidden="hidden"></td>'
+                    f'<td>{lean_marks(var["lean"])}</td>{cells}</tr>')
+    totals_gold = sum(bool(e.get("cites")) for v in variables for e in v["lean"])
+    totals_plain = sum(not e.get("cites") for v in variables for e in v["lean"])
+    footer = ['<td></td>',
+              f'<td><span class="mark gold">◆ {totals_gold}</span> '
+              f'<span class="mark plain">○ {totals_plain}</span></td>']
+    for key in GRID_CONTEXTS:
+        counts = Counter(var_status(var, key) for var in variables)
+        text = " · ".join(f'{status} {counts[status]}' for status in STATUS if counts[status])
+        footer.append(f'<td class="counts" data-grid-context="{key}">{escape(text)}</td>')
+    return ('<div class="grid-wrap"><table class="grid" aria-label="Feature grid of status by context">'
+            f'<thead>{header}</thead><tbody>' + "\n".join(rows)
+            + '</tbody><tfoot><tr><th scope="row">Count</th>' + "".join(footer)
+            + '</tr></tfoot></table></div>')
 
 
 def legend():
@@ -399,9 +608,15 @@ def fragment(data, anchors, supplement=""):
         f'<p class="source">{revisions}</p>',
         f'<nav class="index" aria-label="Variables">{index}<a href="#wm-variable-gaps">Gaps</a></nav>',
         legend(), filters(sum(bool(v["gaps"]) for v in variables)),
-        '<table aria-labelledby="wm-variables-title"><thead><tr><th scope="col">Variable</th>'
+        '<p class="turn-heading" id="turn-heading" hidden="hidden"></p>',
+        '<table class="vars" aria-labelledby="wm-variables-title"><thead><tr><th scope="col">Variable</th>'
         + headers + '</tr></thead><tbody>', rows, '</tbody></table>',
-        gaps(variables), '</div>', SCRIPT, '</section>',
+        gaps(variables), '</div>',
+        '<div id="grid-panel" role="tabpanel" aria-labelledby="grid-tab" hidden="hidden">',
+        grid_table(variables), '</div>',
+        SCRIPT.replace("__VARIABLE_IDS__",
+                       json.dumps([v["id"] for v in variables], ensure_ascii=False)),
+        '</section>',
     ])
 
 
@@ -442,16 +657,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--standalone", action="store_true")
+    parser.add_argument("--grid", action="store_true",
+                        help="Write just the feature grid as a standalone page.")
     parser.add_argument("-o", "--output", type=Path)
     args = parser.parse_args()
     data = json.loads(args.data.read_text(encoding="utf-8"))
-    html = fragment(data, standalone_anchors(), "wm-lean-supplement.html")
-    if args.standalone:
+    if args.grid:
         html = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>'
                 '<meta name="viewport" content="width=device-width, initial-scale=1"/>'
-                '<title>The variables, A to G · War Machine</title>'
+                '<title>Feature grid · The variables, A to G · War Machine</title>'
                 '<style>body{margin:0 4% 4rem;background:white}</style></head>'
-                f'<body><main>{html}</main></body></html>')
+                '<body><main>' + CSS +
+                '<section id="wm-variables" aria-labelledby="wm-variables-title">'
+                '<h2 id="wm-variables-title">Feature grid · the variables, A to G</h2>'
+                + grid_table(data["variables"], "wm-lean-supplement.html") + '</section></main></body></html>')
+    else:
+        html = fragment(data, standalone_anchors(), "wm-lean-supplement.html")
+        if args.standalone:
+            html = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>'
+                    '<meta name="viewport" content="width=device-width, initial-scale=1"/>'
+                    '<title>The variables, A to G · War Machine</title>'
+                    '<style>body{margin:0 4% 4rem;background:white}</style></head>'
+                    f'<body><main>{html}</main></body></html>')
     if args.output:
         args.output.write_text(html, encoding="utf-8")
     else:
