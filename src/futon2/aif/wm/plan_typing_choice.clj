@@ -322,23 +322,146 @@
                (*' product (if (contains? successes id) rate (- 1 rate))))
              1 units))
 
+(defn- self-contained? [rows id i]
+  {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
+   :decreases (-' (count rows) i)}
+  (if (= i (count rows))
+    false
+    (let [row (get rows i)]
+      (if (and (= id (get-in row [:hole :id])) (fit/filled? row) (empty? (:needs row)))
+        true
+        (recur rows id (inc' i))))))
+
+(defn- free-needs? [rows needs i]
+  {:pre [(vector? rows) (vector? needs) (integer? i) (<= 0 i) (<= i (count needs))]
+   :decreases (-' (count needs) i)}
+  (or (= i (count needs))
+      (and (self-contained? rows (get needs i) 0)
+           (recur rows needs (inc' i)))))
+
+(defn free?
+  "SituatedHandOver.free. Every named need has a filled, in-scope
+   source that needs nothing itself. Check all rows, even those not offered."
+  [saved]
+  {:pre [(map? saved)]}
+  (let [rows (vec (get-in saved [:mission :rows]))
+        i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i]
+      (or (= i (count rows))
+          (and (free-needs? rows (vec (:needs (get rows i))) 0)
+               (recur (inc' i)))))))
+
+(defn- mark
+  "SituatedHandOver.mark. A future typing fills its owner even if the
+   current hole is untyped. An existing hit fills only a typed hole."
+  [row hit extra]
+  {:pre [(map? row) (set? hit) (map? extra)]}
+  (let [hole (:hole row)
+        id (:id hole)
+        typing (:typing hole)]
+    (cond
+      (contains? extra id)
+      (assoc row :hole (assoc hole :typing {:kind :filled :statement (get typing :statement "")}))
+      (and (contains? hit id) (= :typed (:kind typing)))
+      (assoc row :hole (assoc hole :typing (assoc typing :kind :filled)))
+      :else row)))
+
+(defn written
+  "SituatedHandOver.written. Only hypothetical passes change the table.
+   The extra goals are keyed by the owners of successful future typings."
+  [saved hit extra]
+  {:pre [(map? saved) (set? hit) (map? extra)]}
+  (let [mission (:mission saved)
+        rows (vec (:rows mission))
+        i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i marked []]
+      (if (= i (count rows))
+        (assoc saved :mission (assoc mission :rows marked :want-of (into (:want-of mission) extra)))
+        (recur (inc' i) (conj marked (mark (get rows i) hit extra)))))))
+
+(defn result
+  "SituatedHandOver.result. Keep the start and add only newly credited
+   facts. A pass can release a fill that had been waiting for it."
+  [saved hit extra start]
+  {:pre [(map? saved) (set? hit) (map? extra) (set? start)]}
+  (let [after (click/finish (written saved hit extra))]
+    (into start (set/difference after (click/finish saved)))))
+
+(defn- endpoint
+  "SituatedHandOver.endpoint. A hit fills its existing row. A successful
+   square installs its yield on its owner. Allowed plans use each owner once."
+  [saved draws start successes]
+  {:pre [(map? saved) (map? draws) (set? start) (set? successes)]}
+  (let [indices (vec (sort successes))
+        i 0]
+    ^{:decreases (-' (count indices) i)}
+    (loop [i i hit #{} extra {}]
+      (if (= i (count indices))
+        (result saved hit extra start)
+        (let [unit (get draws (get indices i))
+              id (:id unit)]
+          (if (= :row (:kind unit))
+            (recur (inc' i) (conj hit id) extra)
+            (recur (inc' i) hit (assoc extra id (:goal unit)))))))))
+
 (defn mass
-  "SituatedHandOver.mass, total and nonnegative. Sum the weights of all
-   subsets yielding each destination, including coincident unions."
-  [units start]
-  (let [subsets (reduce (fn [sets id] (into sets (map #(conj % id) sets)))
-                        [#{}] (keys units))]
-    (reduce (fn [law successes]
-              (let [finish (reduce set/union start (map #(get-in units [% :goal]) successes))]
-                (update law finish (fnil +' 0) (weight units successes))))
-            {} subsets)))
+  "SituatedHandOver.mass and massBy. Keep the existing subset weights
+   and fact-set law. Only the endpoint changes for a dependent table."
+  ([units start]
+   {:pre [(map? units) (set? start)]}
+   (mass units start nil))
+  ([units start saved]
+   {:pre [(map? units) (set? start) (or (nil? saved) (map? saved))]}
+   (let [context {:start start :saved saved}
+         subsets (reduce (fn [sets id] (into sets (map #(conj % id) sets)))
+                         [#{}] (keys units))]
+     (reduce (fn [law successes]
+               (let [finish (if (:saved context)
+                              (endpoint (:saved context) units (:start context) successes)
+                              (reduce set/union (:start context) (map #(get-in units [% :goal]) successes)))]
+                 (update law finish (fnil +' 0) (weight units successes))))
+             {} subsets))))
+
+(defn- unit-order [entry]
+  {:pre [(vector? entry)]}
+  (first entry))
+
+(defn- draws-for [entries units]
+  ;; Decode the existing tagged units once. Row names and square indices
+  ;; have separate tags, and the same owner cannot be selected twice.
+  {:pre [(vector? entries) (vector? units)]}
+  (let [i 0]
+    ^{:decreases (-' (count units) i)}
+    (loop [i i draws {}]
+      (if (= i (count units))
+        draws
+        (let [entry (get units i)
+              key (first entry)
+              unit (second entry)
+              kind (first key)
+              index (second key)
+              id (if (= :row kind) index (owner (get entries index)))]
+          (recur (inc' i) (assoc draws i (assoc unit :kind kind :id id))))))))
+
+(defn- mass-by
+  "SituatedHandOver.massBy. Index the same units by scalar keys for the
+   dependent table, in tag and row or square order."
+  [saved entries tagged start]
+  {:pre [(map? saved) (vector? entries) (vector? tagged) (set? start)]}
+  (mass (draws-for entries tagged) start saved))
 
 (defn hand-over
   "SituatedHandOver.predict. The caller supplies the chance of each
    ordinary entry. Only the just-handed phase can change the finish."
   [saved entries ids entry-chance partial start]
+  {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
   (if (= :just-handed (:phase partial))
-    (mass (units entries saved partial ids entry-chance) start)
+    (let [tagged (units entries saved partial ids entry-chance)]
+      (if (free? saved)
+        (mass tagged start)
+        (mass-by saved entries (vec (sort-by unit-order tagged)) start)))
     (stay partial start)))
 
 (defn- forecast-for [saved entries menu]
