@@ -15,7 +15,10 @@
 
 (defn- sum-endpoint [posterior policies t action endpoint]
   {:pre [(vector? posterior) (vector? policies) (= (count posterior) (count policies))
-         (int? t) (>= t 0) (int? action) (>= action 0) (keyword? endpoint)]
+         (int? t) (>= t 0) (int? action) (>= action 0) (keyword? endpoint)
+         (every? map? posterior)
+         (every? (fn [row] (exact-rational? (get row endpoint))) posterior)
+         (every? vector? policies)]
    :post [(number? %) (exact-rational? %)]}
   (reduce (fn [total index]
             (if (= action (get (get policies index) t))
@@ -40,7 +43,12 @@
          (int? n-actions) (pos? n-actions)
          (or (refusal? posterior-result)
              (and (vector? (:posterior posterior-result))
-                  (= (count (:posterior posterior-result)) (count policies))))
+                  (= (count (:posterior posterior-result)) (count policies))
+                  (every? map? (:posterior posterior-result))
+                  (every? (fn [row]
+                            (and (exact-rational? (:lo row)) (exact-rational? (:hi row))
+                                 (<= (:lo row) (:hi row))))
+                          (:posterior posterior-result))))
          (every? (fn [policy]
                    (and (vector? policy) (< t (count policy))
                         (int? (get policy t)) (<= 0 (get policy t))
@@ -79,7 +87,12 @@
        actions))))
 
 (defn- dominates-all? [masses action]
-  {:pre [(vector? masses) (int? action) (>= action 0) (< action (count masses))]
+  {:pre [(vector? masses) (int? action) (>= action 0) (< action (count masses))
+         (every? map? masses)
+         (every? (fn [mass]
+                   (and (exact-rational? (:lo mass)) (exact-rational? (:hi mass))
+                        (<= (:lo mass) (:hi mass))))
+                 masses)]
    :post [(boolean? %)]}
   (reduce (fn [dominates candidate]
             (and dominates
@@ -88,7 +101,12 @@
           true (vec (range (count masses)))))
 
 (defn- dominated? [masses action]
-  {:pre [(vector? masses) (int? action) (>= action 0) (< action (count masses))]
+  {:pre [(vector? masses) (int? action) (>= action 0) (< action (count masses))
+         (every? map? masses)
+         (every? (fn [mass]
+                   (and (exact-rational? (:lo mass)) (exact-rational? (:hi mass))
+                        (<= (:lo mass) (:hi mass))))
+                 masses)]
    :post [(boolean? %)]}
   (reduce (fn [dominated candidate]
             (or dominated
@@ -97,7 +115,15 @@
           false (vec (range (count masses)))))
 
 (defn- degenerate-equal? [masses actions]
-  {:pre [(vector? masses) (vector? actions)] :post [(boolean? %)]}
+  {:pre [(vector? masses) (vector? actions)
+         (every? (fn [a] (and (int? a) (>= a 0) (< a (count masses)))) actions)
+         (every? (fn [a]
+                   (let [mass (get masses a)]
+                     (and (map? mass)
+                          (exact-rational? (:lo mass)) (exact-rational? (:hi mass))
+                          (<= (:lo mass) (:hi mass)))))
+                 actions)]
+   :post [(boolean? %)]}
   (if (empty? actions)
     false
     (let [first-mass (get masses (first actions))]

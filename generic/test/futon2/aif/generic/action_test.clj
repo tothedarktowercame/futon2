@@ -13,6 +13,65 @@
 (defn- exact-interval [value]
   {:lo value :hi value :error-bound 0 :convergence :exact})
 
+(deftest lookup-capable-rows-must-be-clojure-maps
+  (let [row (java.util.HashMap. {:lo 1 :hi 1})]
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? map\? posterior\)"
+                          (#'action/sum-endpoint [row] [[0]] 0 0 :lo)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or .*\(every\? map\? \(:posterior posterior-result\)\)"
+                          (action/action-mass {:posterior [row]} [[0]] 0 1)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? map\? masses\)"
+                          (#'action/dominates-all? [row] 0)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? map\? masses\)"
+                          (#'action/dominated? [row] 0)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? .*\(map\? mass\)"
+                          (#'action/degenerate-equal? [row] [0])))))
+
+(deftest degenerate-equal-checks-indices-before-rows
+  (let [masses [(exact-interval 1)]]
+    (doseq [index [0.0 -1 (count masses)]]
+      (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? \(fn \[a\] \(and \(int\? a\)"
+                            (#'action/degenerate-equal? masses [index]))
+          (str "index " index)))))
+
+(deftest sum-endpoint-checks-unmatched-rows
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? .*exact-rational\?"
+                        (#'action/sum-endpoint [{:lo 1} {:lo nil}] [[0] [1]] 0 0 :lo))))
+
+(deftest sum-endpoint-checks-the-requested-end
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{}] [[0]] 0 0 :lo)))
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{:lo nil}] [[0]] 0 0 :lo)))
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{}] [[0]] 0 0 :hi)))
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{:hi nil}] [[0]] 0 0 :hi)))
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/sum-endpoint [{:lo 0}] ['(0)] 0 0 :lo)))
+  (is (= 1/2 (#'action/sum-endpoint [{:lo 1/2}] [[0]] 0 0 :lo))))
+
+(deftest action-mass-checks-the-posterior-before-summing
+  (let [mass #(action/action-mass {:posterior [%]} [[0]] 0 1)]
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:hi 1})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:lo 0})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:lo nil :hi 1})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:lo 0 :hi nil})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:lo 1 :hi 0})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:lo 0.0 :hi 1})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(or" (mass {:top true}))))
+  (let [refusal {:status :refused :reason :fuel}]
+    (is (= refusal (action/action-mass refusal [[0]] 0 1)))))
+
+(deftest comparison-helpers-check-mass-rows
+  (doseq [row [{:hi 1}
+               {:lo 0}
+               {:lo nil :hi 1}
+               {:lo 0 :hi nil}
+               {:lo 1 :hi 0}
+               {:lo 0 :hi 1.0}
+               {}]]
+    (let [masses [(exact-interval 1) row]]
+      (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/dominates-all? masses 0)))
+      (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/dominated? masses 0)))
+      (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/degenerate-equal? masses [1])))))
+  (is (thrown-with-msg? AssertionError #"Assert failed: \(every\?" (#'action/degenerate-equal? [{}] [0])))
+  (is (#'action/degenerate-equal? [(exact-interval 1) {}] [0])))
+
 (deftest exact-action-masses-select-the-dominant-action
   (let [posterior {:posterior (mapv exact-interval [1/2 1/4 1/8 1/8])}
         at-zero (action/action-mass posterior policies 0 2)
