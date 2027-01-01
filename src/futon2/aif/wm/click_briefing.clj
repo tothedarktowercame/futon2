@@ -383,6 +383,7 @@
     :no-verdict (if-let [conflict (:writer-judged ending)]
                   (ending/writer-judged-text conflict)
                   (case refusal
+                  :two-writers (ending/two-writers-text ending)
                   :repeated-receipt "The worker's report was refused. This receipt was already recorded."
                   :same-seat "The same seat could not propose and judge. No question was sent."
                   (if role

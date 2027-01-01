@@ -28,12 +28,38 @@
             (:tension data)))
         (rseq trail)))
 
-(defn- refused-copies [trail row-id hash]
-  (distinct (for [[tag action reason [_ citations]] trail
-                  :when (and (= :rejected tag) (= [:write-pattern row-id] action) (= :copy reason))
-                  citation citations
-                  :when (= hash (:text-hash citation))]
-              (first (:pattern citation)))))
+(defn- copy-names
+  ([names citations hash]
+   {:pre [(vector? names) (vector? citations) (string? hash)]}
+   (copy-names names citations hash 0 names))
+  ([names citations hash i result]
+   {:pre [(vector? names) (vector? citations) (string? hash) (<= 0 i (count citations))]
+    :decreases (- (count citations) i)}
+    (if (= i (count citations))
+      result
+      (let [citation (get citations i)
+            id (get-in citation [:pattern 0])]
+        (recur names citations hash (inc' i)
+               (if (and (= hash (:text-hash citation)) (not (contains? (set result) id)))
+                 (conj result id)
+                 result))))))
+
+(defn- refused-copies
+  "Read LifecycleClick.Rejection.copy in trail order, once per id."
+  ([trail row-id hash]
+   {:pre [(vector? trail) (string? row-id) (string? hash)]}
+   (refused-copies trail row-id hash 0 []))
+  ([trail row-id hash i names]
+   {:pre [(vector? trail) (string? row-id) (string? hash) (<= 0 i (count trail))]
+    :decreases (- (count trail) i)}
+    (if (= i (count trail))
+      names
+      (let [entry (get trail i)]
+        (recur trail row-id hash (inc' i)
+               (if (and (= :rejected (get entry 0)) (= [:write-pattern row-id] (get entry 1))
+                        (= :copy (get entry 2)) (= :supply (get-in entry [3 0])))
+                 (copy-names names (get-in entry [3 1]) hash)
+                 names))))))
 
 (defn- prompt [{:keys [mission-id wanted tension catalogue answered-hashes copies] :as request}]
   (str (seats/context request)

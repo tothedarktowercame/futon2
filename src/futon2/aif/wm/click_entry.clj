@@ -80,11 +80,13 @@
                                                        StandardOpenOption/WRITE]))
     path))
 
+(defn- edn-text [value]
+  (binding [*print-length* nil *print-level* nil *print-meta* false
+            *print-namespace-maps* false *print-dup* false *print-readably* true]
+    (pr-str value)))
+
 (defn- write-edn! [dir filename value]
-  (let [text (binding [*print-length* nil *print-level* nil *print-meta* false
-                       *print-namespace-maps* false *print-dup* false *print-readably* true]
-               (pr-str value))
-        path (write-text! dir filename text)]
+  (let [path (write-text! dir filename (edn-text value))]
     (when-not (= value (edn/read-string (Files/readString path StandardCharsets/UTF_8)))
       (throw (ex-info "Click file did not round-trip" {:file filename})))))
 
@@ -97,19 +99,74 @@
         {:refusal :text-hash}))
     (catch IOException _ {:refusal :mission-reading-unavailable})))
 
-(defn- writers [saved]
-  (into {} (for [mission (vals saved)
-                 [tag data] (:trail mission) :when (= tag :written)
-                 pair (:patterns data)]
-             pair)))
+(defn- writer-for
+  ([authors id hash]
+   {:pre [(vector? authors) (string? id) (string? hash)]}
+   (writer-for authors id hash 0))
+  ([authors id hash i]
+   {:pre [(vector? authors) (string? id) (string? hash) (<= 0 i (count authors))]
+    :decreases (- (count authors) i)}
+    (if (= i (count authors))
+      nil
+      (let [author (get authors i)]
+        (if (and (= id (:id author)) (= hash (:hash author)))
+          (:writer author)
+          (recur authors id hash (inc' i)))))))
 
-(defn- listings [catalogue saved]
-  (let [authors (writers saved)]
-    (mapv (fn [{:keys [id hash] :as pattern}]
-            (let [key [id hash]]
-              {:key key :writer (get authors key)
-               :parts (select-keys pattern [:if :however :because :then])}))
-          (:patterns catalogue))))
+(defn- writers
+  "Read checked writer pairs in mission id, trail and pair order. A conflict
+   is a refusal even if the corresponding file has since disappeared."
+  ([pairs]
+   {:pre [(vector? pairs)]}
+   (writers pairs 0 []))
+  ([pairs i authors]
+   {:pre [(vector? pairs) (<= 0 i (count pairs))]
+    :decreases (- (count pairs) i)}
+    (if (= i (count pairs))
+      authors
+      (let [pair (get pairs i)
+            key (get pair 0)
+            id (get key 0)
+            hash (get key 1)
+            writer (get pair 1)
+            prior (writer-for authors id hash)]
+        (cond
+          (nil? prior) (recur pairs (inc' i) (conj authors {:id id :hash hash :writer writer}))
+          (= prior writer) (recur pairs (inc' i) authors)
+          :else {:refusal :two-writers :pattern key :writers [prior writer]})))))
+
+(defn- entry-writings [entry]
+  (when (= :written (get entry 0))
+    (:patterns (get entry 1))))
+
+(defn- mission-writings [mission]
+  (mapcat entry-writings (:trail mission)))
+
+(defn- written-pairs [saved]
+  ;; The store has already validated each pair. The map is a file index.
+  (let [missions (mapv saved (sort (keys saved)))]
+    (vec (mapcat mission-writings missions))))
+
+(defn- listings
+  "LifecycleClick.Listing at 53effdc754. Keep the catalogue's order and
+   the four texts as read. Only an exact key can supply a writer."
+  ([patterns authors]
+   {:pre [(vector? patterns) (vector? authors)]}
+   (listings patterns authors 0 []))
+  ([patterns authors i result]
+   {:pre [(vector? patterns) (vector? authors) (<= 0 i (count patterns))]
+    :decreases (- (count patterns) i)}
+    (if (= i (count patterns))
+      result
+      (let [pattern (get patterns i)
+            id (:id pattern)
+            hash (:hash pattern)]
+        (recur patterns authors (inc' i)
+               (conj result {:key [id hash] :writer (writer-for authors id hash)
+                             :parts (select-keys pattern [:if :however :because :then])}))))))
+
+(defn- ordered-parts [{:keys [parts]}]
+  [(:if parts) (:however parts) (:because parts) (:then parts)])
 
 (defn- disk-decision
   "Keep the ordered keys and writers and one digest of the ordered parts.
@@ -118,7 +175,7 @@
   (if-let [library (get-in decision [:view :library])]
     (assoc-in decision [:view :library]
               {:listings (mapv (juxt :key :writer) library)
-               :parts-sha256 (host/sha256 (.getBytes (pr-str (mapv :parts library)) StandardCharsets/UTF_8))})
+               :parts-sha256 (host/sha256 (.getBytes (edn-text (mapv ordered-parts library)) StandardCharsets/UTF_8))})
     decision))
 
 (defn- with-view [input phase root]
@@ -127,15 +184,18 @@
   (let [text (memoize (:text input))
         library (delay (do (vreset! phase :catalogue)
                            (if root (catalogue/read-library root) (catalogue/read-library))))
+        authors (writers (written-pairs (:saved input)))
         view (fn [id]
                (let [reading (text id)
                      mission (read-mission reading)]
                  (cond
+                   (:refusal authors) authors
                    (:refusal mission) mission
                    (:refusal @library) @library
                    :else {:text (:text mission) :text-hash (:content-sha256 reading)
-                          :library (listings @library (:saved input))})))]
-    (assoc input :text text :view (memoize view) :catalogue library)))
+                          :library (listings (vec (:patterns @library)) authors)})))]
+    (assoc input :text text :view (memoize view) :catalogue library
+           :writer-conflict (when (:refusal authors) authors))))
 
 (defn- for-library [request root]
   (if (and root (:prompt request))
@@ -668,6 +728,8 @@
            (cond
             list-refusal
             (merge {:kind :no-verdict :outside-lean true :mission id} list-refusal)
+            (and (= :outside-lean (:kind decision)) (= :two-writers (:reason decision)))
+            (assoc (:writer-conflict input) :kind :no-verdict :outside-lean true)
             (and (= :outside-lean (:kind decision)) (realized? (:catalogue input))
                  (:refusal @(:catalogue input)))
             {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}

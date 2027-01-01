@@ -217,6 +217,11 @@
          (nil? current-hash) ". The current text hash is missing"
          (not= hash current-hash) ". This answer was about an earlier text")))
 
+(defn two-writers-text [{:keys [pattern writers]}]
+  (str "The saved missions name both " (first writers) " and " (second writers)
+       " as the writer of pattern " (first pattern) " at the same revision. "
+       "The click refused the library view before asking any seat."))
+
 (defn writer-judged-text [{:keys [writer pattern]}]
   (str writer " wrote pattern " (first pattern) ". The writer cannot judge its fit. "
        "No fit judgment was requested. Another seat may be asked."))
@@ -487,6 +492,8 @@
                          "), so no result was recorded. The work is kept: commit " commit
                          ". " (location-text ending) outside))
       :no-verdict (str (cond
+                         (= :two-writers refusal)
+                         (two-writers-text ending)
                          (:writer-judged ending)
                          (writer-judged-text (:writer-judged ending))
                          (= :repeated-receipt refusal)

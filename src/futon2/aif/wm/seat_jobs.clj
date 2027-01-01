@@ -463,11 +463,26 @@
     (assoc result :record {:fit author :judges reviews
                            :step-cost (fit-step-cost (:cost author) (mapv :cost reviews))})))
 
-(defn- writer-conflict [view saved judge-id key]
-  ;; LifecycleClick.mayJudge at 53effdc754 compares hashes. Check once
-  ;; the fitter has named the pattern, before posting any judgment.
-  (when (and view (not (lifecycle/may-judge? view saved (second key) judge-id)))
+(defn- writer-conflict
+  "LifecycleClick.mayJudge at 53effdc754 compares hashes. Check once
+   the fitter has named the pattern, before posting any judgment."
+  [view saved judge-id key]
+  {:pre [(or (nil? view) (map? view)) (or (nil? saved) (map? saved))
+         (vector? key)]}
+  (when (and view (not (lifecycle/may-judge? view saved (get key 1) judge-id)))
     {:refusal :same-seat :writer-judged {:writer judge-id :pattern key}}))
+
+(defn- first-conflict
+  ([view saved judge-id fits]
+   {:pre [(vector? fits)]}
+   (first-conflict view saved judge-id fits 0))
+  ([view saved judge-id fits i]
+   {:pre [(vector? fits) (<= 0 i (count fits))]
+    :decreases (- (count fits) i)}
+    (if (= i (count fits))
+      nil
+      (let [conflict (writer-conflict view saved judge-id (:pattern (get fits i)))]
+        (if conflict conflict (recur view saved judge-id fits (inc' i)))))))
 
 (defn- judge-fits! [fits judge-id base deadline-ms pause-ms]
   (let [record {:fit (update (:exchange fits) :request dissoc :catalogue)}]
@@ -502,7 +517,7 @@
      :else
      (let [fits (ask! fits-request seats/read-fits base deadline-ms pause-ms)
            refusal (or (when (:refusal fits) fits)
-                       (some #(writer-conflict view saved judge-id (:pattern %)) (:fits fits)))]
+                       (first-conflict view saved judge-id (or (:fits fits) [])))]
        (measure-fits
         (if refusal
           (stopped refusal {:fit (update (:exchange fits) :request dissoc :catalogue) :judges []})

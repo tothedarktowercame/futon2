@@ -77,18 +77,24 @@
                       causes)))))
         reasons))
 
-(defn- written-entry? [[_ data :as entry]]
-  ;; EntryOn.written is a list of key and writer pairs. The file requires
-  ;; at least one pair, as supplyTrail only writes when additions is nonempty.
-  (and (vector? entry) (= 2 (count entry))
-       (map? data) (= #{:row :text-hash :patterns} (set (keys data)))
-       (string? (:row data)) (string? (:text-hash data))
-       (vector? (:patterns data)) (seq (:patterns data))
-       (every? (fn [[key writer :as pair]]
-                 (and (vector? pair) (= 2 (count pair))
-                      (vector? key) (= 2 (count key))
-                      (every? string? key) (string? writer)))
-               (:patterns data))))
+(defn- writer-pair? [pair]
+  {:pre []}
+  (and (vector? pair) (= 2 (count pair))
+       (vector? (get pair 0)) (= 2 (count (get pair 0)))
+       (string? (get-in pair [0 0])) (string? (get-in pair [0 1]))
+       (string? (get pair 1))))
+
+(defn- written-entry?
+  "EntryOn.written. The file requires at least one pair, as supplyTrail
+   only writes when additions is nonempty. Empty strings are allowed."
+  [entry]
+  {:pre []}
+  (let [data (get entry 1)]
+    (and (vector? entry) (= 2 (count entry))
+         (map? data) (= #{:row :text-hash :patterns} (set (keys data)))
+         (string? (:row data)) (string? (:text-hash data))
+         (vector? (:patterns data)) (pos? (count (:patterns data)))
+         (every? writer-pair? (:patterns data)))))
 
 (defn- trail-error [index entry]
   (when (sequential? entry)
