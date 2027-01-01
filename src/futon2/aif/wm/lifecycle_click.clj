@@ -22,11 +22,17 @@
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]))
 
+(defn append-passive
+  "LifecycleClick.appendPassive. Keep all earlier indices and the mission."
+  [saved entry]
+  {:pre [(map? saved) (vector? (:trail saved)) (vector? entry)]}
+  (assoc saved :trail (conj (:trail saved) entry)))
+
 (defn append-return
   "LifecycleClick.appendReturn at 82cecabe99. Each return records whether
    this click held an attempt result, even if the reasons repeat."
   [saved reasons held-result]
-  (update-in saved [:trail] conj [:returned reasons held-result]))
+  (append-passive saved [:returned reasons held-result]))
 
 (defn goals
   "JudgedList.goals. A tick records what the file says, not a held fact."
@@ -43,18 +49,23 @@
        (every? string? [text-hash lister judge receipt])
        (vector? conditions) (every? quoted-condition? conditions)))
 
+(defn- quoted-fact [condition]
+  (:fact condition))
+
 (defn list-issue
   "JudgedList.issue and enough. Only the carrier is checked here beyond
    the Lean's tests. The seats own the quotations and their byte spans."
   [{:keys [lister judge conditions] :as judged} text-hash]
+  {:pre [(string? text-hash)]}
   (cond
     (not (judged-list? judged)) :invalid-conditions
     (not= text-hash (:text-hash judged)) :wrong-text
     (empty? lister) :unnamed-lister
     (empty? judge) :unnamed-judge
     (= lister judge) :same-seat
-    (not= (count conditions) (count (set (map :fact conditions)))) :duplicate-fact
-    (< (count (goals judged)) 2) :fewer-than-two-open))
+    (not= (count conditions) (count (set (mapv quoted-fact conditions)))) :duplicate-fact
+    (empty? (goals judged)) :no-open-condition
+    :else nil))
 
 (defn fresh-for
   "LifecycleClick.freshFor. Start with one row and no held facts."
@@ -255,7 +266,7 @@
 (defn- independent-fit-judge? [{:keys [fitter judge]}]
   (and (seq fitter) (seq judge) (not= fitter judge)))
 
-(defn- positive? [data]
+(defn positive? [data]
   (and (independent-fit-judge? data)
        (= :fits (first (read-fit-reply (:judgment data))))))
 
@@ -429,7 +440,7 @@
                                   (get-in pattern [:square :then]))
                 omitted))))
 
-(defn- includes-key? [keys key i]
+(defn includes-key? [keys key i]
   {:pre [(vector? keys) (integer? i) (<= 0 i) (<= i (count keys))]
    :decreases (-' (count keys) i)}
   (if (< i (count keys))
@@ -734,6 +745,42 @@
   (let [id (get-in row [:hole :id])]
     (narrow-entries (vec (since-adequate saved id)) id (:text-hash view) (finish saved) 0 [])))
 
+(defn- missed-entry? [entry id hash wanted]
+  (let [data (get entry 1)
+        compared (get entry 3)
+        found (get entry 4)]
+    (cond
+      (= :fitted (first entry))
+      (and (= :fits (get entry 2)) (positive? data)
+           (= id (:row data)) (= hash (:text-hash data))
+           (= compared wanted) (seq compared)
+           (= compared (remaining wanted (:then data))))
+      (= :typing (first entry))
+      (and (= id (get-in data [:before :id]))
+           (= hash (get-in data [:observation :evidence :artifact-revision]))
+           (= :inadequate (get-in data [:observation :verdict]))
+           (= found wanted) (seq found))
+      :else false)))
+
+(defn- missed-in-trail? [trail id hash wanted i]
+  {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
+   :decreases (-' (count trail) i)}
+  (if (< i (count trail))
+    (if (missed-entry? (nth trail i) id hash wanted)
+      true
+      (recur trail id hash wanted (inc' i)))
+    false))
+
+(defn single-miss-witness?
+  "LifecycleClick.singleMiss. A positive saved comparison or an inadequate
+   typing found the entire outstanding singleton missing on this reading.
+   The listed route also checks the row and its current judged list."
+  [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (and (= 1 (count (goal saved row)))
+       (missed-in-trail? (vec (:trail saved)) (get-in row [:hole :id])
+                         (:text-hash view) (owed saved row) 0)))
+
 (defn may-split?
   "LifecycleClick.maySplit. An open untyped row on this text needs a
    partial statement from a refusal or a fit in hand."
@@ -804,7 +851,7 @@
 
 (defn worker-ready?
   "LifecycleClick.workerReady. A typed parent can be divided on the
-   worker's report for this statement and reading, with two facts still owed."
+   worker's report for this statement and reading, with a fact still owed."
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
@@ -813,9 +860,7 @@
          (not (settled? saved row))
          (string? hash)
          (= hash (get-in row [:hole :place :reading :content-sha256]))
-         ;; The union adds exactly the facts of the goal that are not held.
-         (let [held (finish saved)]
-           (<= 2 (- (count (into held (goal saved row))) (count held))))
+         (not (empty? (owed saved row)))
          (reported? (worker-history saved row) hash 0))))
 
 (defn puts-back? [reasons id]
@@ -886,21 +931,52 @@
     (catch clojure.lang.ExceptionInfo e
       (if (:refusal (ex-data e)) (ex-data e) (throw e)))))
 
-(defn answer-target
-  "LifecycleClick.answerTarget. A return supplies its reasons. A bare
-   last entry supplies retry reasons, so even a no closes it. The length
-   ending is not built here."
-  [saved index]
-  (let [trail (:trail saved)
-        [tag reasons] (get trail index)]
-    (cond
-      (= :returned tag) reasons
-      (or (nil? tag) (= :operator-answer tag)) nil
-      (= (inc index) (count trail)) (retry-reasons saved))))
+(defn previous-bare?
+  "WholeClick.previousBare. Walk the trail before a new ending. A return
+   or a yes starts again. Noes and intervening work leave the flag alone."
+  [trail]
+  {:pre [(vector? trail)]}
+  (let [n (count trail)]
+    ^{:decreases n}
+    (loop [n n]
+      (if (zero? n)
+        false
+        (let [entry (get trail (dec n))]
+          (case (first entry)
+            :length-reached (and (false? (get entry 2)) (false? (get entry 3)))
+            :returned false
+            :operator-answer (if (true? (get entry 4)) false (recur (dec n)))
+            (recur (dec n))))))))
 
-(defn- may-answer? [words receipt can-now [tag _index w r yes]]
-  (and (= :operator-answer tag) (false? yes)
-       (or can-now (not (and (= w words) (= r receipt))))))
+(defn- may-answer? [words receipt can-now entry]
+  {:pre [(vector? entry)]}
+  (and (= :operator-answer (first entry)) (false? (get entry 4))
+       (or can-now (not (and (= (get entry 2) words) (= (get entry 3) receipt))))))
+
+(defn- answerable-suffix? [trail index words receipt can-now]
+  {:pre [(vector? trail) (integer? index) (<= 0 index) (< index (count trail))]}
+  (let [i (inc' index)]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (cond
+        (= i (count trail)) true
+        (may-answer? words receipt can-now (get trail i)) (recur (inc' i))
+        :else false))))
+
+(defn answer-target
+  "LifecycleClick.answerTarget at c32ed1a744. A return supplies its own
+   reasons. A length ending supplies current retry reasons at any index.
+   Other work remains a target through a suffix of negative answers."
+  [saved index]
+  {:pre [(map? saved) (vector? (:trail saved)) (integer? index) (<= 0 index)]}
+  (let [trail (:trail saved)
+        entry (get trail index)]
+    (case (first entry)
+      :returned (second entry)
+      :length-reached (retry-reasons saved)
+      (:operator-answer nil) nil
+      (when (answerable-suffix? trail index "" "" true)
+        (retry-reasons saved)))))
 
 (defn answer
   "LifecycleClick.answer. A yes closes the target. A return may receive
@@ -908,7 +984,7 @@
   [saved index words receipt can-now]
   (let [trail (:trail saved)]
     (if (and (integer? index) (<= 0 index) (< index (count trail))
-             (every? (partial may-answer? words receipt can-now) (subvec trail (inc index))))
+             (answerable-suffix? trail index words receipt can-now))
       (let [reasons (answer-target saved index)]
         (cond
           (:refusal reasons) reasons
@@ -917,8 +993,8 @@
           (let [result (if can-now (restore saved reasons) {:saved saved :restored []})]
             (if (:refusal result)
               result
-              (update-in (:saved result) [:trail] conj
-                         [:operator-answer index words receipt can-now (:restored result)])))))
+              (append-passive (:saved result)
+                              [:operator-answer index words receipt can-now (:restored result)])))))
       saved)))
 
 (defn update

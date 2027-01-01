@@ -6,6 +6,7 @@
    recording a benefit name, it stays unnamed even after an accepted typing."
   (:require [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
@@ -276,14 +277,152 @@
        (= :attempt-fill (first action))
        (contains? #{:fill :not-done} (first (peek (:trail after))))))
 
+(defn typed?
+  "WholeClick.MoveOn.typed. An accepted split counts even if its parent
+   is restored immediately. A refused review can also extend the ledger."
+  [move]
+  {:pre [(map? move)]}
+  (let [after (:after move)
+        entry (peek (:trail after))]
+    (case (first (:action move))
+      :type-hole (and (= :typing (first entry))
+                      (= :adequate (get-in entry [1 :observation :verdict])))
+      :split-by (and (< (count (get-in move [:before :splits])) (count (:splits after)))
+                     (true? (:accepted (peek (:splits after)))))
+      false)))
+
+(defn- listing-key [listing]
+  {:pre [(map? listing)]}
+  (:key listing))
+
+(defn- draft-name [draft]
+  {:pre [(map? draft)]}
+  (:name draft))
+
+(defn- written-left [saved view data]
+  {:pre [(map? saved) (map? view) (map? data)]}
+  (let [id (:row data)
+        hash (:text-hash data)
+        row (lifecycle/find-row saved id)]
+    (if (and (= hash (:text-hash view))
+             (not (lifecycle/needs-write? id hash (:trail saved)))
+             (some? row)
+             (= hash (get-in row [:hole :place :reading :content-sha256]))
+             (not (lifecycle/settled? saved row))
+             (or (= :untyped (get-in row [:hole :typing :kind]))
+                 (split/can-ask? view saved row)))
+      (let [keys (mapv listing-key (:library view))
+            answered (lifecycle/answered id hash saved)
+            pairs (:patterns data) i 0]
+        ^{:decreases (-' (count pairs) i)}
+        (loop [i i left []]
+          (if (= i (count pairs))
+            left
+            (let [key (get-in pairs [i 0])]
+              (recur (inc' i)
+                     (if (and (lifecycle/includes-key? keys key 0)
+                              (not (lifecycle/includes-key? answered (second key) 0)))
+                       (conj left [:written id hash key])
+                       left))))))
+      [])))
+
+(defn- fitted-left [saved view data]
+  {:pre [(map? saved) (map? view) (map? data)]}
+  (let [id (:row data)
+        hash (:text-hash data)
+        key (:pattern data)
+        revision (second key)]
+    (if (and (not (lifecycle/includes-key? (lifecycle/refused id (:text-hash view) saved)
+                                          revision 0))
+             (lifecycle/positive? data)
+             (= hash (:text-hash view))
+             (lifecycle/may-judge? view saved revision (:judge data))
+             (lifecycle/includes-key? (lifecycle/actions view saved) [:type-hole id key] 0))
+      [[:fitted id hash key]]
+      [])))
+
+(defn- drafts-left [saved view id hash drafts]
+  {:pre [(map? saved) (map? view) (vector? drafts)]}
+  (if (= hash (:text-hash view))
+    (let [names (mapv draft-name (split/pending view saved id)) i 0]
+      ^{:decreases (-' (count drafts) i)}
+      (loop [i i left []]
+        (if (= i (count drafts))
+          left
+          (let [name (:name (get drafts i))]
+            (recur (inc' i)
+                   (if (lifecycle/includes-key? names name 0)
+                     (conj left [:draft id hash name])
+                     left))))))
+    []))
+
+(defn remaining
+  "WholeClick.remaining. Check a single contribution against the final save
+   and view. A narrow fit stays in the trail but gives no typing."
+  [saved view entry]
+  {:pre [(map? saved) (map? view) (vector? entry)]}
+  (case (first entry)
+    :written (written-left saved view (second entry))
+    :fitted (if (= :fits (get entry 2)) (fitted-left saved view (second entry)) [])
+    :proposals (drafts-left saved view (second entry) (get entry 2) (get entry 3))
+    []))
+
+(defn- created? [move]
+  {:pre [(map? move)]}
+  (let [reply (get-in move [:verdict 0])]
+    (case (first (:action move))
+      :fit-row (= :fit reply)
+      :write-pattern (= :supply reply)
+      :ask-split (= :proposals reply)
+      false)))
+
+(defn- new-work [saved view move left]
+  {:pre [(map? saved) (map? view) (map? move) (vector? left)]}
+  (if (created? move)
+    (let [trail (get-in move [:after :trail])
+          i (count (get-in move [:before :trail]))]
+      ^{:decreases (-' (count trail) i)}
+      (loop [i i work left]
+        (if (>= i (count trail))
+          work
+          (recur (inc' i) (into work (remaining saved view (get trail i)))))))
+    left))
+
+(defn left
+  "WholeClick.TraceOn.left. Visit each new entry in move and trail order."
+  [trace]
+  {:pre [(map? trace) (vector? (:moves trace))]}
+  (let [moves (:moves trace) i 0]
+    ^{:decreases (-' (count moves) i)}
+    (loop [i i work []]
+      (if (= i (count moves))
+        work
+        (recur (inc' i) (new-work (:last trace) (:view trace) (get moves i) work))))))
+
+(defn length-entry
+  "WholeClick.TraceOn.lengthEntry. Only the moves of this click count."
+  [trace n]
+  {:pre [(map? trace) (vector? (:moves trace)) (integer? n) (<= 0 n)]}
+  (let [moves (:moves trace)]
+    [:length-reached n (boolean (some typed? moves)) (boolean (some held-result? moves))
+     (left trace) (lifecycle/previous-bare? (get-in trace [:last :trail]))]))
+
 (defn close-store
-  "WholeClick.closeStore and TraceOn.saved. At the final checkpoint append
-   every return. Only this trace's moves count, so a return without moves
-   records false. The trace itself keeps the pre-return state."
-  [store id {:keys [moves last ending]} k]
-  (if (and (<= (count moves) k) (vector? ending) (= :returned (first ending)))
-    (assoc store id (lifecycle/append-return last (second ending) (boolean (some held-result? moves))))
-    store))
+  "WholeClick.closeStore and TraceOn.saved. Only the final checkpoint
+   records an ending. The trace itself keeps the pre-ending state."
+  [store id trace k]
+  {:pre [(map? store) (map? trace) (integer? k)]}
+  (let [moves (:moves trace)
+        saved (:last trace)
+        ending (:ending trace)]
+    (if (and (<= (count moves) k) (vector? ending))
+      (case (first ending)
+        :returned (assoc store id (lifecycle/append-return saved (second ending)
+                                                           (boolean (some held-result? moves))))
+        :length-reached (assoc store id (lifecycle/append-passive saved
+                                                                 (length-entry trace (second ending))))
+        store)
+      store)))
 
 (defn store-at
   "WholeClick.storeAt and checkpoint. A short run saturates at its last move."

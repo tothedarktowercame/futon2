@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.lifecycle-split-move-test
   (:require [clojure.edn :as edn]
+            [clojure.set :as set]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
@@ -319,3 +320,68 @@
     (let [bad (move/apply listed pending review [:review answer])]
       (is (= :outside-library (get-in bad [:trail (count (:trail pending)) 2])))
       (is (= (:splits pending) (:splits bad))))))
+
+(deftest name-limit-reasons
+  (let [start (ex/lemma-start #{0})
+        missed (ex/lemma-miss start)
+        inner (ex/lemma-inner missed)
+        v (ex/lemma-view inner)
+        draft (split/draft inner)
+        request [:ask-split "L"]
+        reply [:proposals [draft]]
+        refused (move/apply v missed request reply)
+        entry (peek (:trail refused))
+        sibling (-> draft
+                    (assoc :parent (click/find-row missed "T") :name "outside")
+                    (assoc-in [:parts 0 :goal] #{1})
+                    (assoc-in [:parts 1 :goal] #{0}))
+        excess (-> draft
+                   (assoc-in [:parts 0 :id] "U")
+                   (assoc-in [:parts 1 :id] "V"))
+        ancestor (assoc-in draft [:parts 1 :goal] #{0})
+        shared (assoc-in offered-draft [:parts 0 :goal] #{true :new})
+        repeated (assoc-in shared [:parts 1 :goal] #{false :new})
+        invalid (split/ask-reply written-view sent id [repeated])]
+    (is (= [:rejected request :too-many-names reply] entry))
+    (is (= (update missed :trail conj entry) refused))
+    (is (= #{1} (split/reserved-names refused)))
+    (is (= 1 (split/over-limit-count refused)))
+    (is (= [:too-many-names] (split/limit-words missed entry)))
+    (is (= [:too-many-names :ancestor-goal]
+           (split/limit-words missed [:rejected request :invalid-drafts [:proposals [ancestor]]])
+           (split/limit-words missed [:rejected [:split-by "L" "inner"] :invalid-split
+                                      [:review ancestor]])))
+    (is (= [:ancestor-goal]
+           (split/limit-words missed [:rejected request :too-many-names [:proposals [sibling]]])))
+    (is (= [] (split/limit-words missed [:rejected request :too-many-names [:proposals []]])))
+    (is (= :used-name (get (split/ask-reply v missed "T" [sibling]) 2)))
+    (is (= :shared-part-ids (get (split/ask-reply v missed "L" [sibling draft]) 2)))
+    (is (= :too-many-names (get (split/ask-reply v missed "L" [sibling excess]) 2)))
+    (is (= 3 (split/over-limit-count
+              (update refused :trail conj [:rejected request :too-many-names [:proposals [sibling excess]]]
+                      [:rejected [:split-by "L" "inner"] :too-many-names [:review inner]]))))
+    (is (= [:rejected ask :invalid-drafts [:proposals [repeated]]] invalid))
+    (let [checks (split/eligibility {:saved sent} repeated)]
+      (is (= #{:names} (set/difference (:failed checks) (:approval checks)))))
+    (is (= #{} (split/reserved-names (update sent :trail conj invalid))))
+    (is (split/draft-ok? written-view (update sent :trail conj invalid) (row sent) shared))))
+
+(deftest refused-split-spends-no-name
+  (let [start (ex/lemma-start #{0})
+        p (ex/lemma-outer start)
+        rejected (split/split start (assoc p :review nil))
+        saved (:saved rejected)
+        another (-> p
+                    (assoc-in [:parts 0 :goal] #{2})
+                    (assoc-in [:parts 0 :id] "New")
+                    (assoc-in [:parts 0 :vote :evidence :hole-id] "New")
+                    (assoc-in [:parts 0 :feasibility :hole-id] "New")
+                    (assoc-in [:parts 1 :needs] ["New"])
+                    (assoc-in [:parts 1 :id] "Proof")
+                    (assoc-in [:parts 1 :vote :evidence :hole-id] "Proof")
+                    (assoc-in [:parts 1 :feasibility :hole-id] "Proof"))]
+    (is (false? (:accepted (peek (:splits saved)))))
+    (is (= #{} (split/reserved-names saved)))
+    (is (= #{2} (split/new-names saved another)))
+    (is (split/accepts? rejected another))
+    (is (= #{2} (split/reserved-names (:saved (split/split rejected another)))))))

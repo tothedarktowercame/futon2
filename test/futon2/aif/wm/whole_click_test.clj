@@ -16,6 +16,7 @@
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-split-row :as split-plan]
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.selection-feasibility :as feasibility]
@@ -164,6 +165,19 @@
    :splits []
    :trail (conj (:trail typed) [:fill q evidence 1/2 9/10 [] nil])})
 
+(defn- saved-fit [state]
+  (update state :trail conj [:length-reached 1 false false
+                             [[:fitted "initial" "hash" ["name" "name-v1"]]] false]))
+
+(defn- saved-typing [state previous]
+  (update state :trail conj [:length-reached 1 true false [] previous]))
+
+(defn- typed-in-two-clicks []
+  (saved-typing (assoc typed :trail (conj (:trail (saved-fit fitted)) (peek (:trail typed)))) true))
+
+(defn- filled-in-three-clicks []
+  (assoc filled :trail (conj (:trail (typed-in-two-clicks)) (peek (:trail filled)))))
+
 (deftest named-field
   ;; WholeClickUnnamed.named_field. Main's named-only record and store.
   (let [source (assoc raw :roster [a] :budget 39
@@ -191,7 +205,7 @@
                       :indices #{0} :tied #{[1 [0]]} :used nil}
             :ranking [1 2 false false 1 [[0 g]]]}
            (dissoc record :outside-lean-record)))
-    (is (= {"a" fitted} (:store result)))
+    (is (= {"a" (saved-fit fitted)} (:store result)))
     (is (= [:work "a" [:fit-row "initial"]] (whole/kind (:record result))))
     (is (:valid? (whole/check i 1 result)))))
 
@@ -394,7 +408,9 @@
     (is (:valid? (whole/check-trace 4 (:last trace) (:view trace) (:patterns trace) again :no-list)))
     (is (= [[:fit-row "initial"] :stop] (lifecycle/actions local/view before-type)))
     (is (= [[:attempt-fill "initial"] :stop] (lifecycle/actions local/view (:last trace))))
-    (is (:valid? (whole/check input (whole/click input written-run))))))
+    (let [result (whole/click input written-run)]
+      (is (= [:length-reached 4 true false [] false] (peek (get-in result [:store "a" :trail]))))
+      (is (:valid? (whole/check input result))))))
 
 (deftest bounded
   ;; emptySupply, refusedRun, bounded, lengthExact and shortStop.
@@ -507,7 +523,7 @@
                         :plan-ties 0 :hole-ties 0 :tie-order :listed-order :patterns [(ffirst (second v))]
                         :last saved :view local/view :ending [:length-reached 1] :list-issue :no-list}}
                (update (:record result) :trace dissoc :decisions)))
-        (is (= (assoc (:saved i) "b" saved) (:store result) (whole/store' i (constantly v) 1)))
+        (is (= (assoc (:saved i) "b" (saved-fit saved)) (:store result) (whole/store' i (constantly v) 1)))
         (is (= {:valid? true :failures #{}} (whole/check i 1 result)))))))
 
 (deftest original-budget
@@ -538,8 +554,8 @@
       (is (= "a" (get-in result [:record :id])))
       (is (= {:row d :status [:waiting "x"] :remaining ["w"]}
              (get-in result [:record :run :record :account 2]))))
-    (is (= {"a" typed} (:store one)))
-    (is (= {"a" filled} (:store two)))
+    (is (= {"a" (typed-in-two-clicks)} (:store one)))
+    (is (= {"a" (filled-in-three-clicks)} (:store two)))
     (is (= [d e finished-a empty-b] (:roster fed)))
     (is (false? ((:stated fed) "x")))
     (is (menu/held? (:stated fed) (:roster fed) "x"))
@@ -553,10 +569,14 @@
     (is (= [:work "d" [:fit-row "initial"]] (whole/kind (:record three))))
     (is (= [] (get-in three [:record :trace :moves 0 :before :trail])))
     (is (= 1/2 (get-in three [:record :trace :moves 0 :before :mission :rows 0 :belief])))
-    (is (= {"a" filled "d" (get-in three [:record :trace :last])} (:store three)))
+    ;; The reply cites a's fact, so d has no usable new fit.
+    (is (= {"a" (filled-in-three-clicks)
+            "d" (update (get-in three [:record :trace :last]) :trail conj
+                        [:length-reached 1 false false [] false])}
+           (:store three)))
     (is (= {:valid? true :failures #{}} (whole/check next-input 1 three)))
     (is (= raw4 (:raw next-input)))
-    (is (= {"a" filled} (:saved next-input)))))
+    (is (= {"a" (filled-in-three-clicks)} (:saved next-input)))))
 
 (def f (assoc a :id "f" :rank 3))
 (def raw-peer (-> raw
@@ -590,7 +610,7 @@
         result (run/run fed)
         stale (with-redefs [run/numbered (fn [_ _] old)] (run/run fed))
         score #(get-in % [:record :alternatives 0 :g])]
-    (is (= {"a" filled} (:store two)))
+    (is (= {"a" (filled-in-three-clicks)} (:store two)))
     (is (= [{:row a :status :candidate :remaining ["x"]}
             {:row f :status :candidate :remaining ["x"]}
             {:row third :status :candidate :remaining ["z"]}] before))
@@ -628,7 +648,7 @@
         next-input (assoc i :saved (:store two))
         fed (:raw (whole/ready next-input))]
     (is (= before (:account (run/dispose raw-peer))))
-    (is (= {"a" filled} (:store two)))
+    (is (= {"a" (filled-in-three-clicks)} (:store two)))
     (is (= [f e finished-a empty-b] (:roster fed)))
     (is (= after (:account (run/dispose fed))))
     (doseq [v [v1 v2 :nothing]]
@@ -642,7 +662,7 @@
         (is (= 1 (run/selected selection)))
         (is (= [:work "f" [:fit-row "initial"]] (whole/kind (:record result))))
         (is (= [] (get-in result [:record :trace :moves 0 :before :trail])))
-        (is (= filled (get-in result [:store "a"])))
+        (is (= (filled-in-three-clicks) (get-in result [:store "a"])))
         (is (:valid? (whole/check next-input 1 result)))))))
 
 (deftest rejects-retired-peer
@@ -812,7 +832,7 @@
           (is (= others (dissoc (:store result) "a"))))))
     (is (= [i i i] @seen))
     (is (= [:work "a" [:fit-row "initial"]] (whole/kind (whole/decide i))))
-    (is (= (assoc others "a" fitted) (:store (whole/click i (constantly fit-reply) 1))))))
+    (is (= (assoc others "a" (saved-fit fitted)) (:store (whole/click i (constantly fit-reply) 1))))))
 
 (deftest outside-lean
   (let [store {"a" typed}]
@@ -1186,7 +1206,7 @@
         (is (:valid? (whole/check with-supply result)))))
     (let [with-supply (assoc i :patterns {"a" [p]})
           result (whole/click with-supply replies 1)]
-      (is (= {"a" typed} (:store result)))
+      (is (= {"a" (saved-typing typed false)} (:store result)))
       (is (= [:type-hole "initial" (:pattern p)] (get-in result [:record :action])))
       (is (:valid? (whole/check with-supply 1 result))))
     (let [s fixture/mixed-menu v fixture/fit-view
@@ -1216,7 +1236,8 @@
         next-input (assoc input :saved (:store result))
         again (whole/decide next-input)]
     (is (= [:length-reached 3] (:ending trace)))
-    (is (= (:last trace) (get-in result [:store "a"])))
+    (is (= (update (:last trace) :trail conj [:length-reached 3 true true [] false])
+           (get-in result [:store "a"])))
     (is (= [:returned reason false]
            (peek (:trail (local-return (:last trace))))))
     ;; SelectionFeasibilityClicks.second. The failure counts even without
@@ -1270,14 +1291,14 @@
     (is (= (repeat 4 action) (map :action (:moves trace))))
     (is (= (repeat 3 rejection) (get-in before ["a" :trail])))
     (is (= [:length-reached 4] (:ending trace)))
-    (is (= finish (:last trace)))
-    (is (= :fill (first (peek (:trail finish)))))
+    (is (= finish (update (:last trace) :trail conj [:length-reached 4 false true [] false])))
+    (is (= :fill (first (peek (get-in trace [:last :trail])))))
     (is (= [] (get-in immediate [:record :trace :moves])))
     (is (= [action] (mapv :action (get-in worked [:record :trace :moves]))))
     (doseq [[result held] [[immediate false] [worked true]]]
       (is (= [:returned reasons] (get-in result [:record :trace :ending])))
-      (is (= finish (get-in result [:record :trace :last])))
-      (is (= (conj (:trail finish) [:returned reasons held])
+      (is (= (if held (:last trace) finish) (get-in result [:record :trace :last])))
+      (is (= (conj (:trail (if held (:last trace) finish)) [:returned reasons held])
              (get-in result [:store "a" :trail]))))))
 
 (deftest rejected-attempts-hold-no-result
@@ -1485,28 +1506,45 @@
     (is (= (into (:trail seed) (repeat 4 duplicate)) (get-in trace [:last :trail])))
     (is (= (:mission seed) (get-in trace [:last :mission])))
     (is (= (:splits seed) (get-in trace [:last :splits])))
-    (is (= (feasibility/readings seed) (feasibility/readings (:last trace))))))
+    (is (= (feasibility/readings seed) (feasibility/readings (:last trace))))
+    ;; SelectionFeasibilityClicks.OpenRow.Endpoint.dropped at 164c727567.
+    (let [store (whole/close-store {"a" seed} "a" trace 4)
+          next-input (assoc input :raw only-a :saved store)]
+      (is (= [:length-reached 4 false false [] false] (peek (get-in store ["a" :trail]))))
+      (is (= 2/11 ((:feasible (whole/feed store only-a)) "a")))
+      (is (= :no-mission (:kind (whole/decide next-input)))))))
+
+(defn- decline-division [saved view action]
+  (case (first action)
+    :attempt-fill worker-report
+    :ask-split [:no-answer {:who "drafter" :words "No division"}]
+    (replies saved view action)))
 
 (deftest worker-report-whole
-  ;; WorkerReport.report, nextPlan, whole and resumed.
-  (let [answer (fn [s v action]
-                 (if (= local/fill action) worker-report (replies s v action)))
-        result (whole/click input answer)
+  ;; A singleton report now opens the split question. With no division
+  ;; it is closed, and the next local plan returns without another move.
+  (let [result (whole/click input decline-division)
         trace (get-in result [:record :trace])
         entry [:not-done (assoc (second worker-report) :prior 1/2 :posterior 1/10 :text-hash "hash")]
-        reasons [["initial" [:not-better]]]
+        decline [:no-answer {:row "initial" :request :split :text-hash "hash"
+                             :who "drafter" :words "No division"}]
+        reasons [["initial" [[:no-answer :split "hash" "drafter" "No division"] :not-better]]]
         saved (get-in result [:store "a"])
-        again (local-return (round-trip saved))]
-    (is (= [local/fitting local/typing local/fill] (mapv :action (:moves trace))))
-    (is (= [:returned reasons] (:ending trace)))
-    (is (= (conj (:trail typed) entry) (get-in trace [:last :trail])))
+        resumed (whole/drive decline-division 4 (round-trip saved) local/view)
+        again (get (whole/close-store {"a" saved} "a" resumed 4) "a")]
+    (is (= [local/fitting local/typing local/fill division/ask] (mapv :action (:moves trace))))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= (conj (:trail typed) entry decline) (get-in trace [:last :trail])))
+    (is (= (conj (get-in trace [:last :trail]) [:length-reached 4 true true [] false]) (:trail saved)))
     (is (= 1/10 (lifecycle/prior saved local/fill)))
-    (is (= (conj (:trail typed) entry [:returned reasons true]) (:trail saved)))
     (is (= {"a" typed} (whole/store-at {} (:record result) 2)))
-    (is (= (:store result) (whole/store-at {} (:record result) 3)))
+    (is (= (conj (:trail typed) entry) (get-in (whole/store-at {} (:record result) 3) ["a" :trail])))
+    (is (= (:store result) (whole/store-at {} (:record result) 4)))
     (is (= [entry] (lifecycle/worker-history saved (get-in saved [:mission :rows 0]))))
+    (is (= [:returned reasons] (:ending resumed)))
+    (is (= [] (:moves resumed)))
+    (is (:valid? (whole/check-trace 4 saved local/view resumed)))
     (is (= (conj (:trail saved) [:returned reasons false]) (:trail again)))
-    (old-return-refused saved)
     (is (= [entry] (lifecycle/worker-history again (get-in saved [:mission :rows 0]))))
     (is (:valid? (whole/check input (round-trip result))))
     (doseq [bad [[:returned reasons false] [:returned reasons]]]
@@ -1518,15 +1556,15 @@
   ;; SelectionFeasibility.Example.failedAgain and reportAgain. A genuine
   ;; second click on the only mission reads the saved result and stops.
   (doseq [[reply kind] [[misses :fill]
-                        [(fn [s v action]
-                           (if (= local/fill action) worker-report (replies s v action)))
-                         :not-done]]]
+                        [decline-division :not-done]]]
     (let [i (assoc input :raw only-a)
           first-click (whole/click i reply)
           next-input (assoc i :saved (:store first-click))
           second-click (whole/click next-input reply)
           run (get-in second-click [:record :run])]
-      (is (= [:returned reason true] (peek (get-in first-click [:store "a" :trail]))))
+      (if (= :fill kind)
+        (is (= [:returned reason true] (peek (get-in first-click [:store "a" :trail]))))
+        (is (= :no-answer (first (peek (get-in first-click [:record :trace :last :trail]))))))
       (is (= :no-mission (get-in second-click [:record :kind])))
       (is (= :stop-epoch (get-in run [:record :outcome :outcome])))
       (is (= (:store first-click) (:store second-click)))
@@ -1542,8 +1580,7 @@
         answer (fn [s v action]
                  (case (first action)
                    :type-hole (assoc v1 6 words)
-                   :attempt-fill worker-report
-                   (replies s v action)))
+                   (decline-division s v action)))
         result (whole/click input answer)
         saved (get-in result [:store "a"])
         other (-> saved (assoc-in [:trail 1 6] "different")
@@ -1598,11 +1635,17 @@
     (is (= (lifecycle/delivered free) (lifecycle/delivered after) false))
     (is (= (lifecycle/offer local/view free (get-in free [:mission :rows 0]))
            (lifecycle/offer local/view after (get-in after [:mission :rows 0]))))
-    (is (= local/fill (:action (whole/plan after local/view []))))
+    (is (= [:ask-split "other"] (:action (whole/plan after local/view []))
+           (:action (whole/plan waiting local/view []))))
     (is (= ["other"] (lifecycle/waiting-needs waiting (get-in waiting [:mission :rows 0]))))
     (is (= [action :stop] (lifecycle/actions local/view waiting)))
-    (is (= [["initial" [[:waiting "other"]]] ["other" [:not-better]]]
-           (:reasons (whole/plan waiting local/view []))))))
+    (is (= [local/fill action :stop] (lifecycle/actions local/view after)))
+    (let [close (fn [s] (lifecycle/apply local/view s [:ask-split "other"]
+                                        [:no-answer {:who "drafter" :words "No division"}]))]
+      (is (= local/fill (:action (whole/plan (close after) local/view []))))
+      (is (= [["initial" [[:waiting "other"]]]
+              ["other" [[:no-answer :split "hash" "drafter" "No division"] :not-better]]]
+             (:reasons (whole/plan (close waiting) local/view [])))))))
 
 (defn- revised-click-input [store]
   ;; Changed.input₂. The passage is the same, with a new pin and receipt.
@@ -1622,7 +1665,9 @@
                                          [:fit [[(pattern-for "a") q local/negative-fit]]]
                                          :nothing)))
         first-trace (get-in first-run [:record :trace])
-        store (round-trip (:store first-run))
+        closed (round-trip (:store first-run))
+        ;; The bare ending lowers a's chance. The operator then clears it.
+        store (update closed "a" lifecycle/answer 4 "New text" "ready" true)
         old (get store "a")
         i (revised-click-input store)
         reading2 ((:text i) "a")
@@ -1639,6 +1684,8 @@
         moves (:moves trace)
         states (into [revised] (map :after moves))
         stale (assoc-in trace [:moves 0 :before] old)]
+    (is (= 2/11 ((:feasible (whole/feed closed raw)) "a")))
+    (is (= "b" (get-in (whole/decide (revised-click-input closed)) [:row :id])))
     (is (= (repeat 4 local/fitting) (map :action (:moves first-trace))))
     (is (= [:length-reached 4] (:ending first-trace)))
     (is (= [1/2 1/2 1/2 1/2 1/2] (mapv #(lifecycle/typing-belief % "initial")
@@ -1664,13 +1711,15 @@
         i (revised-click-input store)
         result (whole/click i replies)
         trace (get-in result [:record :trace])]
-    (is (= typed (get store "a") (:before (first (:moves trace)))))
+    (is (= (update typed :trail conj [:length-reached 2 true false [] false])
+           (get store "a") (:before (first (:moves trace)))))
     (is (= [local/fill] (mapv :action (:moves trace))))
     (is (= :delivered (:ending trace)))
-    (is (= filled (get-in result [:store "a"])))
+    (is (= (assoc filled :trail (conj (:trail (get store "a")) (peek (:trail filled))))
+           (get-in result [:store "a"])))
     (is (= 9/10 (lifecycle/typing-belief (:last trace) "initial")))
     (is (:valid? (whole/check i result)))
-    (is (:valid? (whole/check-trace 4 typed ((:view i) "a") trace)))))
+    (is (:valid? (whole/check-trace 4 (get store "a") ((:view i) "a") trace)))))
 
 (deftest refreshed-store-boundary
   ;; noSaveOnMissing, closeStore, storeAt and delivered_next. An already
@@ -1804,15 +1853,16 @@
                       :type-hole (assoc v1 4 :inadequate)
                       :nothing))
         old (round-trip (whole/click input old-reply))
-        saved (get-in old [:store "a"])
-        i (revised-click-input (:store old))
+        closed (get-in old [:store "a"])
+        saved (lifecycle/answer closed 4 "New text" "ready" true)
+        i (revised-click-input {"a" saved})
         current (round-trip (whole/click i replies))
         trace (get-in current [:record :trace])
         resumed (:before (first (:moves trace)))]
     (is (= [local/fitting local/typing local/fitting local/fitting]
            (mapv :action (get-in old [:record :trace :moves]))))
     (is (= [:length-reached 4] (get-in old [:record :trace :ending])))
-    (is (= [:fitted :typing :rejected :rejected] (mapv first (:trail saved))))
+    (is (= [:fitted :typing :rejected :rejected :length-reached] (mapv first (:trail closed))))
     (is (= 1/10 (lifecycle/typing-belief saved "initial")))
     (is (= 9/100 (plan/request-chance saved "initial")))
     (is (= 1/2 (lifecycle/typing-belief resumed "initial")))
@@ -1857,7 +1907,7 @@
                   :fit-row fit-reply
                   :type-hole (assoc v1 4 :inadequate)))
         first-run (round-trip (whole/click input reply 2))
-        store (:store first-run)
+        store (update (:store first-run) "a" lifecycle/answer 2 "File moved" "ready" true)
         old (get store "a")
         moved-pin (assoc pin :path "elsewhere")
         moved-reading (assoc reading :source moved-pin :receipt "new")
@@ -2037,7 +2087,12 @@
     (is (= [division/ask local/fitting] (get-in first-trace [:moves 1 :plan-ties])
            (get-in first-trace [:moves 3 :plan-ties])))
     (is (= 2 (:plan-ties first-trace)))
-    (is (= (:last first-trace) (get store "a") (:before request)))
+    ;; WholeClickSplit.firstWorkLeft, savedFirst and savedSecond.
+    (is (= (update (:last first-trace) :trail conj
+                   [:length-reached 4 false false
+                    [[:written "initial" "hash" (:pattern split-pattern)]
+                     [:draft "initial" "hash" (:name split-draft)]] false])
+           (get store "a") (:before request)))
     (is (= (:view first-trace) (:view next-trace) (:view third-trace)))
     (is (= [parts/narrow-pattern split-pattern] (:patterns first-trace) (:patterns next-trace)
            (:patterns third-trace)))
@@ -2046,7 +2101,8 @@
     (is (= (:after review) (:before fill-a)))
     (is (= [27/28 18/19] (mapv :belief (rows (:after review)))))
     (is (= [243/244 18/19] (mapv :belief (rows (:after fill-a)))))
-    (is (= (:after fill-a) (get-in next-run [:store "a"]) (:before fill-b)))
+    (is (= (update (:after fill-a) :trail conj [:length-reached 4 true true [] true])
+           (get-in next-run [:store "a"]) (:before fill-b)))
     (is (= (:after fill-b) final (get-in third-run [:store "a"])))
     (doseq [state (map :after (concat (:moves first-trace) (:moves next-trace) (:moves third-trace)))]
       (is (empty? (lifecycle/judgments (:trail state))))
@@ -2151,7 +2207,9 @@
     (is (= [local/fitting :stop] (lifecycle/actions (:view trace) saved)))
     (is (= local/fitting (:action (whole/plan saved (:view trace) (:patterns trace)))))
     (is (not (split/ask-now? (:view trace) saved (get-in saved [:mission :rows 0]))))
-    (is (= (:last trace) saved))
+    (is (= (update (:last trace) :trail conj
+                   [:length-reached 4 false false [[:written "initial" "hash" (:pattern split-pattern)]] false])
+           saved))
     (is (:valid? (whole/check i result)))
     (is (false? (:valid? (whole/check i (assoc-in result [:store "a" :trail 2 1 :words] "changed")))))))
 
@@ -2164,7 +2222,7 @@
         result (round-trip (whole/click input reply))
         trace (get-in result [:record :trace])
         saved (get-in result [:store "a"])]
-    (is (= [:none-fits :rejected :written :fitted :typing] (mapv first (:trail saved))))
+    (is (= [:none-fits :rejected :written :fitted :typing :length-reached] (mapv first (:trail saved))))
     (is (= [:rejected local/writing :copy [:supply [(lifecycle/citation (:pattern copy))]]]
            (get-in saved [:trail 1])))
     (is (= local/enlarged (:view trace)))
@@ -2331,7 +2389,9 @@
            (mapv :action (:moves trace))))
     (is (= parts/listed-start (:before fit)))
     (is (= [:length-reached 4] (:ending trace)))
-    (is (= saved (:after question) (get-in result [:store "a"])))
+    (is (= saved (:after question)))
+    (is (= (update saved :trail conj [:length-reached 4 true true [[:draft "initial" "hash" "divide"]] false])
+           (get-in result [:store "a"])))
     (is (not (lifecycle/delivered saved)))
     (is (= 1/2 (lifecycle/prior before local/fill)))
     (is (= 1/10 (lifecycle/prior reported local/fill)))
@@ -2399,10 +2459,12 @@
     (is (= [division/ask] (split/split-offers worker-view without-list (worker-row without-list))))
     (is (= [local/fill :stop] (lifecycle/actions worker-view saved)))
     (is (= :fill (first (peek (:trail mismatch)))))
+    (doseq [state [(assoc-in saved [:mission :want-of "initial"] #{true})
+                   (assoc-in saved [:mission :stated] #{true})]]
+      (is (lifecycle/worker-ready? worker-view state (worker-row state)))
+      (is (= [division/ask] (split/split-offers worker-view state (worker-row state)))))
     (doseq [[reason state]
             [[:fresh parts/listed-start]
-             [:one (assoc-in saved [:mission :want-of "initial"] #{true})]
-             [:held (assoc-in saved [:mission :stated] #{true})]
              [:settled (assoc-in saved [:mission :stated] #{true false})]
              [:failed-fill mismatch]
              [:operator-answer (lifecycle/answer mismatch 3 "Ready" "receipt" true)]
@@ -2427,3 +2489,330 @@
       (is (= (get-in old [:decision :menu]) (get-in current [:decision :menu])))
       (is (= (get-in old [:decision :plan :plans]) (get-in current [:decision :plan :plans])))
       (is (= old current)))))
+
+;; WholeClickLemma and WholeClickQuotedLemma at 717bc2ca81.
+(defn- lemma-proposal [parent source shares]
+  (let [statement "Use the lemma to show true"]
+    (-> parts/plan
+        (assoc :parent parent :name "lemma" :text (:text worker-view)
+               :assembly statement :source {true source}
+               :parts [(assoc parts/b :share (first shares))
+                       (assoc parts/a :share (second shares) :needs ["B"])])
+        (assoc-in [:review :proposal] statement)
+        (assoc-in [:fit 0 :square :then] #{true})
+        (assoc-in [:fit 0 :cite true :end-byte] 4))))
+
+(defn- lemma-report [ticket]
+  [:not-done {:row "initial" :statement "Show true" :worker "worker"
+              :reason "Need the lemma" :receipt ticket :assumptions []}])
+
+(defn- lemma-input []
+  (let [reading (:reading parts/narrow-pattern)]
+    (-> worker-input
+        (assoc :conditions (constantly nil) :fact (constantly true)
+               :view (constantly (assoc worker-view :library [(local/listing (:pattern parts/narrow-pattern))
+                                                              (local/listing (:pattern division/q))])))
+        (assoc-in [:raw :pub :sources 0 1] (:source reading))
+        (assoc-in [:raw :roster 1 :pin] (:source reading)))))
+
+(defn- lemma-reply [saved _ action]
+  (case action
+    [:fit-row "initial"] [:fit [[parts/narrow-pattern "Show true" lifecycle/fit-yes]]]
+    [:type-hole "initial" ["name" "name-v1"]] [:typing parts/narrow-pattern "Show true" "type" :adequate #{} ""]
+    [:attempt-fill "initial"] (lemma-report (if (= 2 (count (:trail saved))) "first" "second"))
+    [:ask-split "initial"] [:proposals [(split/draft (lemma-proposal (worker-row saved) [:reason 2] [11/20 2/11]))]]
+    [:split-by "initial" "lemma"] [:review (lemma-proposal (worker-row saved) [:reason 2] [11/20 2/11])]
+    [:attempt-fill "B"] [:fill "Show false" (assoc local/pass :hole-id "B" :artifact-revision "fill") [] nil]
+    [:attempt-fill "A"] [:fill "Show true" (assoc local/pass :hole-id "A" :artifact-revision "finish") [] nil]
+    :nothing))
+
+(deftest whole-click-lemma
+  (let [i (lemma-input)
+        first-run (whole/click i lemma-reply)
+        trace (get-in first-run [:record :trace])
+        asked (get-in first-run [:store "a"])
+        restored (lifecycle/answer asked 4 "The missing input is ready." "answer" true)
+        later (assoc i :saved {"a" restored} :patterns {"a" [parts/narrow-pattern]})
+        next-run (whole/click later lemma-reply)
+        next-trace (get-in next-run [:record :trace])
+        moves (:moves next-trace)
+        reviewed (get-in moves [1 :after])
+        after-b (get-in moves [2 :after])
+        finished (get-in next-run [:store "a"])
+        proposal (get-in reviewed [:splits 0 :proposal])]
+    (is (= [local/fitting local/typing local/fill division/ask] (mapv :action (:moves trace))))
+    (is (= [:length-reached 4] (:ending trace)))
+    ;; WholeClickLemma.savedFirstWork, nextReady and nextClick at 717bc2ca81.
+    (is (= [:fitted :typing :not-done :proposals] (mapv first (get-in trace [:last :trail]))))
+    (is (= (conj (get-in trace [:last :trail])
+                 [:length-reached 4 true true [[:draft "initial" "hash" "lemma"]] false])
+           (:trail asked)))
+    (is (= 2/11 (:chance (feasibility/from-save asked))))
+    (is (= 2/3 (:chance (feasibility/from-save restored))))
+    (is (= (conj (:trail asked)
+                 [:operator-answer 4 "The missing input is ready." "answer" true ["initial"]])
+           (:trail restored)))
+    (is (= 1/2 (:belief (lifecycle/find-row restored "initial"))))
+    (is (= [local/fill [:split-by "initial" "lemma"] [:attempt-fill "B"] [:attempt-fill "A"]]
+           (mapv :action moves)))
+    (is (= [11/20 2/11] (mapv :share (:parts proposal))))
+    (is (= 1/10 (split/before proposal)))
+    (is (= 11/18 (split/after proposal)))
+    (is (= [11/12 2/3] (mapv :belief (get-in reviewed [:mission :rows]))))
+    (is (= 99/100 (:belief (lifecycle/find-row after-b "B"))))
+    (is (= 891/950 (:belief (lifecycle/find-row finished "initial"))))
+    (is (= ["initial" "B" "A"] (mapv #(get-in % [:hole :id]) (get-in finished [:mission :rows]))))
+    (is (= :delivered (:ending next-trace)))
+    (is (= #{true false} (lifecycle/finish finished)))
+    (is (lifecycle/delivered finished))
+    (is (:valid? (whole/check i first-run)))
+    (is (:valid? (whole/check later next-run)))))
+
+(defn- quoted-reply [saved _ action]
+  (case (first action)
+    :fit-row [:fit [[(pattern-for false) "One fact" lifecycle/fit-yes]]]
+    :ask-split [:proposals [(split/draft
+                             (lemma-proposal (split/from-list (worker-row saved) (get-in saved [:trail 0 1]))
+                                             [:condition 0 0] [3/4 2/3]))]]
+    :nothing))
+
+(defn- score-difference [decision left right]
+  (let [plans (get-in decision [:decision :plan :plans])
+        a (:full-g (nth plans left))
+        b (:full-g (nth plans right))]
+    [(- (double (:lo a)) (double (:hi b))) (- (double (:hi a)) (double (:lo b)))]))
+
+(defn- quoted-cost [law]
+  ;; V-LEAN-140 §6. Subtract the sole fit's cost from the review.
+  ;; The common alphabet and adequacy terms cancel.
+  (let [cost (fn [dist]
+               (reduce + (for [[facts mass] dist :when (pos? mass)]
+                           (* mass (Math/log (double (/ mass (if (contains? facts true) 3 1))))))))]
+    (* 2 (- (cost law) (cost {#{} 3/4 #{true} 1/4})))))
+
+(deftest whole-click-quoted-lemma
+  (let [judged (assoc parts/conditions :conditions [(first (:conditions parts/conditions))])
+        v (assoc worker-view :library [(local/listing (:pattern (pattern-for false)))
+                                       (local/listing (:pattern division/q))])
+        i (assoc input :conditions {"a" judged} :fact {"a" true} :view (constantly v))
+        result (whole/click i quoted-reply)
+        trace (get-in result [:record :trace])
+        [first-fit ask review] (:decisions trace)
+        saved (get-in result [:store "a"])
+        draft (get-in saved [:trail 2 3 0])
+        parent (:parent draft)
+        proposal (lemma-proposal parent [:condition 0 0] [3/4 2/3])]
+    ;; Quoted.firstFour requires the dependent-parts forecast (P-L23-45).
+    ;; At this pin the independent forecast instead selects review twice.
+    ;; Keep the Lean path and check the replies to its two fit requests
+    ;; directly, as distinct from the actual planned moves below.
+    (let [asked (get-in trace [:moves 1 :after])
+          retry (move/step v asked local/fitting (quoted-reply asked v local/fitting))
+          again (move/step v (:saved retry) local/fitting (quoted-reply (:saved retry) v local/fitting))]
+      (is (= [:refused-before :refused-before]
+             (mapv #(get % 2) (drop 3 (get-in again [:saved :trail])))))
+      (is (= [draft] (split/pending v (:saved again) "initial"))))
+    (is (= [local/fitting division/ask [:split-by "initial" "lemma"] [:split-by "initial" "lemma"]]
+           (mapv :action (:moves trace))))
+    (is (= [division/ask local/fitting] (:plan-ties ask)))
+    (is (= 1 (:plan-ties trace)))
+    (is (= #{true} (get-in saved [:trail 1 3])))
+    (is (= "Name" (get-in parent [:hole :typing :statement])))
+    (is (= [3/4 2/3] (mapv :share (:parts draft))))
+    (is (= [27/28 18/19] (mapv split/posterior (:parts proposal))))
+    (is (= [draft] (split/pending v saved "initial")))
+    (is (= [:wrong-action :wrong-action] (mapv #(get % 2) (drop 3 (get-in trace [:last :trail])))))
+    (is (= 1/2 (lifecycle/typing-belief saved "initial")))
+    (is (not (lifecycle/delivered saved)))
+    (is (= [:length-reached 4] (:ending trace)))
+    (is (= [1/2304 1/6912 1/13824]
+           (mapv #(get-in % [:decision :plan :price]) [first-fit ask review])))
+    (doseq [[lo hi] [(score-difference first-fit 1 0) (score-difference ask 2 0)]]
+      (is (<= (- 2.042041 1e-6) lo hi (+ 2.042041 1e-6))))
+    (let [lean {#{} 48410/60000 #{false} 549/20000 #{true false} 9943/60000}
+          current (split-plan/forecast v saved draft)
+          [lo hi] (score-difference review 1 0)]
+      (is (< (Math/abs (- 0.170375 (quoted-cost lean))) 1e-6))
+      (is (= {#{} 46943/60000 #{false} 549/20000 #{true} 489/20000 #{true false} 9943/60000}
+             current))
+      (is (<= (- (quoted-cost current) 1e-6) lo hi (+ (quoted-cost current) 1e-6)))
+      (is (< hi 0 0.170375)))
+    (is (:valid? (whole/check i result)))))
+
+(deftest live-name-limit
+  ;; LifecycleLemmaNames.budgetRefusal, asksAgain. The prepared
+  ;; ledger's next request is the same after the rejected batch.
+  (let [start (parts/lemma-start #{0})
+        missed (parts/lemma-miss start)
+        p (parts/lemma-inner missed)
+        v (parts/lemma-view p)
+        request [:ask-split "L"]
+        draft (split/draft p)
+        refused (get-in (move/step v missed request [:proposals [draft]]) [:saved])
+        entry (peek (:trail refused))
+        next (whole/plan refused v [])
+        review [:split-by "L" "inner"]
+        staged (update missed :trail conj [:proposals "L" "hash" [draft]])
+        rejected (:saved (move/step v staged review [:review p]))]
+    (is (split/ask-now? v missed (lifecycle/find-row missed "L")))
+    (is (= [:rejected request :too-many-names [:proposals [draft]]] entry))
+    (is (= (update missed :trail conj entry) refused))
+    (is (= 1 (split/over-limit-count refused)))
+    (is (= [:too-many-names] (split/limit-words missed entry)))
+    (is (= request (:action next)))
+    (is (move/check v refused [] 4 next))
+    (is (= [:rejected review :too-many-names [:review p]] (peek (:trail rejected))))
+    (is (= 0 (split/over-limit-count rejected)))
+    (is (= #{1} (split/reserved-names rejected)))
+    (is (= [true false] (mapv :accepted (:splits rejected))))))
+
+(deftest two-open-list-controls
+  ;; Quoted.several. Compare with the previous listed route for a fresh
+  ;; list, an in-hand part and a refused statement.
+  (let [v division/view
+        before (fn [view s row]
+                 (and (lifecycle/may-split? view s row)
+                      (step/can-work? (get-in s [:mission :rows]) row)
+                      (some? (split/parent-statement s row))))]
+    (doseq [s [parts/listed-start division/on-list division/refused-on-list]]
+      (let [r (worker-row s)
+            parent (split/from-list r parts/conditions)
+            old (with-redefs [split/listed-ask? before] (whole/plan s v []))
+            current (whole/plan s v [])]
+        (is (= "Name\nrequired." (get-in parent [:hole :typing :statement])))
+        (is (= (:action old) (:action current)))
+        (is (= (:plan-ties old) (:plan-ties current)))
+        (is (= (get-in old [:decision :menu]) (get-in current [:decision :menu])))
+        (is (= (get-in old [:decision :plan :plans]) (get-in current [:decision :plan :plans])))))))
+
+(deftest saved-length-and-grace
+  ;; WholeClick.WithoutResult.emptyWrites, Reject, nextBare and oneInARow.
+  (let [empty-replies (fn [_ _ action]
+                        (if (= :fit-row (first action)) local/none-answer [:supply []]))
+        writes (whole/click input empty-replies)
+        rejected (whole/click (assoc input :saved {"a" typed}) (constantly :nothing))
+        one (whole/click input (constantly fit-reply) 1)
+        two (whole/click (fit-first input) (constantly v1) 1)
+        save #(get-in % [:store "a"])
+        ending #(peek (:trail (save %)))
+        chance #((:feasible (whole/feed (:store %) raw)) "a")
+        bare [:length-reached 4 false false [] false]
+        useful [:length-reached 1 false false [[:fitted "initial" "hash" ["name" "name-v1"]]] false]]
+    (is (= [local/fitting local/writing local/writing local/writing]
+           (mapv :action (get-in writes [:record :trace :moves]))))
+    (is (= (repeat 4 local/fill) (map :action (get-in rejected [:record :trace :moves]))))
+    (is (= bare (ending writes) (ending rejected)))
+    (is (= useful (ending one)))
+    (is (= [:length-reached 1 true false [] true] (ending two)))
+    (is (= [2/11 2/11 2/3 2/3] (mapv chance [writes rejected one two])))
+    (is (= #{:store} (:failures (whole/check input 1 (assoc-in one [:store "a" :trail 1 5] true)))))
+    (is (= (get-in one [:record :trace :last]) fitted))
+    (is (= [:length-reached 0 false false [] false]
+           (peek (get-in (whole/click input replies 0) [:store "a" :trail]))))
+    (let [delivered (whole/click input replies 3)]
+      (is (= :delivered (get-in delivered [:record :trace :ending])))
+      (is (= filled (save delivered))))
+    (is (= (:last (get-in one [:record :trace])) (get-in one [:record :trace :moves 0 :after])))
+    (is (= {} (whole/store-at {} (:record one) 0)))
+    (is (= (:store one) (whole/store-at {} (:record one) 2)))
+    (let [ended (whole/click input misses 3)
+          saved (save ended)
+          no (lifecycle/answer saved 3 "No" "r" false)
+          yes (lifecycle/answer no 3 "Yes" "r" true)]
+      (is (= [["initial" [:not-better]]] (lifecycle/answer-target no 3)))
+      (is (= 1/2 (lifecycle/prior yes local/fill)))
+      (is (= yes (lifecycle/answer yes 3 "Again" "r2" true)))
+      (is (some? (lifecycle/answer-target yes 3)))
+      (is (= (lifecycle/answer-target (update yes :trail conj [:rejected local/fill :wrong-action :nothing]) 3)
+             (lifecycle/answer-target yes 3))))
+    (let [old (assoc input :saved {"a" (save one)} :patterns {"a" [(pattern-for "a")]})
+          quiet (whole/click old (constantly :nothing) 1)]
+      (is (= [:length-reached 1 false false [] true] (ending quiet)))
+      (is (= 2/11 (chance quiet))))
+    (let [first-trace (whole/drive written-run 2 fresh local/view)
+          first-store (whole/close-store {} "a" first-trace 2)
+          second-trace (whole/drive written-run 1 (get first-store "a") (:view first-trace)
+                                    (:patterns first-trace))
+          second-store (whole/close-store first-store "a" second-trace 1)]
+      (is (= [:length-reached 2 false false [[:written "initial" "hash" (:pattern alternative)]] false]
+             (peek (get-in first-store ["a" :trail]))))
+      (is (= [:length-reached 1 false false [[:fitted "initial" "hash" (:pattern alternative)]] true]
+             (peek (get-in second-store ["a" :trail]))))
+      (is (= [2/3 2/11] (mapv #((:feasible (whole/feed % raw)) "a") [first-store second-store]))))
+    ;; WholeClick.lengthPlan. Keep the complete decision, including ties.
+    (doseq [result [writes rejected one two]]
+      (let [{:keys [last view patterns]} (get-in result [:record :trace])]
+        (let [before (whole/plan last view patterns)
+              after (whole/plan (save result) view patterns)]
+          ;; The Clojure record also carries the input twice for replay.
+          (is (= (save result) (get-in after [:decision :saved]) (get-in after [:decision :plan :saved])))
+          (is (= before (-> after
+                            (assoc-in [:decision :saved] last)
+                            (assoc-in [:decision :plan :saved] last)))))
+        (is (= (split/used {:saved last}) (split/used {:saved (save result)})))))))
+
+(deftest previous-ending
+  ;; WholeClick.previousBare. A no is quiet, as are other non-endings.
+  (let [bare [:length-reached 4 false false [] false]
+        no [:operator-answer 0 "No" "r" false []]
+        yes (assoc no 4 true)
+        quiet [:rejected local/fill :wrong-action :nothing]
+        prior #(lifecycle/previous-bare? (into [bare] %))]
+    (is (false? (lifecycle/previous-bare? [])))
+    (is (prior [quiet no quiet]))
+    (is (prior [bare]))
+    (doseq [reset [[:returned [] false] yes (assoc bare 2 true) (assoc bare 3 true)]]
+      (is (false? (prior [reset quiet no]))))))
+
+(deftest review-and-batch-at-length
+  ;; WholeClickSplit.acceptedCounts and DeniedBatch. A different assembly
+  ;; misses the draft. A matching draft can also fail at review.
+  (let [first-run (whole/click (split-input) split-reply)
+        trace (get-in first-run [:record :trace])
+        view (:view trace)
+        saved (:last trace)
+        review (fn [answer]
+                 (let [step (whole/step saved view {:action division/review} [:review answer])
+                       after (get-in step [:move :after])]
+                   [(mapv :accepted (:splits after))
+                    (whole/length-entry {:last after :view (:view step) :moves [(:move step)]} 1)]))
+        denied (whole/drive (fn [s v action]
+                              (if (and (= division/ask action) (= 4 (count (:trail s))))
+                                [:proposals [split-draft (assoc split-draft :name "second")]]
+                                (split-reply s v action)))
+                            4 parts/listed-start division/view)]
+    (is (= [[true] [:length-reached 1 true false [] false]] (review split-answer)))
+    (is (= [[] [:length-reached 1 false false [] false]] (review (assoc split-answer :assembly "different"))))
+    (is (= [[false] [:length-reached 1 false false [] false]] (review (assoc split-answer :review nil))))
+    (is (= :shared-part-ids (get-in denied [:last :trail 4 2])))
+    (is (= [[:written "initial" "hash" (:pattern split-pattern)]] (whole/left denied)))
+    (is (= [] (whole/remaining saved view (assoc (peek (:trail saved)) 2 "other"))))
+    (is (= [[:draft "initial" "hash" (:name split-draft)]]
+           (whole/remaining saved view (peek (:trail saved)))))))
+
+(deftest new-work-only
+  ;; A new supply leaves two keys in reply order. An earlier untested
+  ;; write is still available but belongs to another click.
+  (let [old (whole/drive written-run 2 fresh local/view)
+        saved (get (whole/close-store {} "a" old 2) "a")
+        pattern (fn [id]
+                  (-> (local/draft (assoc alternative :pattern [id id]))
+                      (assoc-in [:parts :then] id)))
+        reply (fn [_ _ action]
+                (if (= local/fitting action)
+                  local/none-answer
+                  [:supply [(pattern "z") (pattern "y")]]))
+        trace (whole/drive reply 2 saved (:view old) (:patterns old))
+        final (:last trace)
+        view (:view trace)
+        old-write (get-in old [:last :trail 1])]
+    (is (= [local/fitting local/writing] (mapv :action (:moves trace))))
+    (is (= [[:written "initial" "hash" (:pattern alternative)]]
+           (whole/remaining final view old-write)))
+    (is (= [[:written "initial" "hash" ["z" "z"]] [:written "initial" "hash" ["y" "y"]]]
+           (whole/left trace))))
+  (let [reply (fn [_ _ action]
+                (if (= local/fitting action) fit-reply (assoc v1 4 :inadequate)))
+        trace (whole/drive reply 2 fresh local/view)]
+    (is (= [local/fitting local/typing] (mapv :action (:moves trace))))
+    (is (= [:length-reached 2 false false [] false] (whole/length-entry trace 2)))))
