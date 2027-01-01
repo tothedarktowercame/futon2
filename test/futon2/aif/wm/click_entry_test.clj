@@ -5,6 +5,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
+            [clojure.walk :as walk]
             [futon2.aif.wm.click-briefing :as briefing]
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.click-ending :as ending]
@@ -15,6 +16,8 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as plan]
@@ -25,6 +28,7 @@
             [futon2.aif.wm.seat-jobs-test :as server]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.seat-requests-test :as replies]
+            [futon2.aif.wm.split-requests-test :as review]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
   (:import [java.nio.file Files]
@@ -2510,3 +2514,206 @@
           (is (string? (get-in seats [:record :judge :reply])))
           (is (= initial (store/read-store (saved-dir options))))
           (is (not (.exists (io/file (:directory result) "moves" "1" "write.edn")))))))))
+
+;; The planner does not yet offer these actions. Use the actual entry up to
+;; seats.edn, then apply its verdict with SituatedMove.step, without pretending
+;; the planner made a choice that would pass the full decision check.
+(defn- split-fixture [dir]
+  (let [source (io/file (str dir) "a.txt")
+        text (:text moves/view)
+        _ (spit source text :encoding "UTF-8")
+        hash (host/sha256 (Files/readAllBytes (.toPath source)))
+        pin (fn [value] (walk/postwalk-replace {"hash" hash} value))
+        saved (-> (pin moves/sent)
+                  (assoc-in [:mission :rows 0 :hole :place :reading :source :path] (str source)))]
+    {:before saved :view (pin moves/written-view)
+     :drafted (-> (pin moves/drafted)
+                  (assoc-in [:mission :rows 0 :hole :place :reading :source :path] (str source)))
+     :row {:id "a" :kind [:single "x"]}
+     :input {:titles {"x" "Both facts"} :catalogue (delay @#'review/draft-library)}}))
+
+(defn- review-job [answer]
+  ;; A second job in the same session, after the fit judge. Its running
+  ;; total adds 23,992 tokens, between the caller's two limits.
+  (-> (#'server/answered (reply "judge" (assoc answer :text-sha256 @#'review/list-hash)) @#'server/codex60)
+      (assoc :job-id "job-review" :started-at "2026-12-31T14:12:00Z" :finished-at "2026-12-31T14:13:00Z")
+      (update-in [:usage :input_tokens] + 23992)))
+
+(defn- with-split-seats [jobs options test-fn]
+  (#'disk/with-directory
+   (fn [dir]
+     (let [fixture (split-fixture dir)
+           window (into [@#'server/author-previous @#'server/split-previous] jobs)
+           handler (#'server/with-window (#'server/fit-agency (first jobs) (rest jobs))
+                                         (#'server/list-response window))]
+       (#'server/with-agency
+        handler
+        (fn [base calls]
+          (let [settings (merge {:base base :deadline-ms 2000 :pause-ms 5 :fitter "author" :judge "judge"
+                                 :library-root "test-library" :low 8000 :medium 24000} options)
+                n (atom 0)
+                ask (fn [saved action]
+                      (let [choice (assoc (select-keys fixture [:row :view]) :before saved :action action)
+                            index (swap! n inc)
+                            result (with-redefs-fn
+                                     {#'entry/apply-verdict!
+                                      (fn [_ _ _ _ _ _ verdict]
+                                        (plan/step (:view choice) saved action verdict))}
+                                     #(#'entry/move! dir (volatile! nil) (:input fixture) choice settings
+                                                    (#'entry/settings settings) index))
+                            answer (move-file {:directory (str dir)} index "seats.edn")]
+                        (is (= (#'entry/job-ids (:record answer)) (:jobs result)))
+                        {:answer answer :result result :saved (:saved result)}))]
+            (test-fn fixture ask calls))))))))
+
+(defn- split-posts [calls]
+  (mapv #(nth % 2) (posts calls)))
+
+(deftest a-split-question-and-review-reach-the-move
+  (doseq [[report accepted] [[@#'review/report true]
+                             [(assoc-in @#'review/report [:parts 0 :adequacy] :inadequate) false]]]
+    (with-split-seats
+      [@#'server/first-draft-job @#'server/first-judge-job (review-job report)] {}
+      (fn [{:keys [before view]} ask calls]
+        (let [{drafted :saved draft-result :result draft-answer :answer} (ask before moves/ask)
+              proposal (:proposal draft-answer)
+              waiting (split/pending view drafted moves/id)
+              {reviewed :saved review-result :result review-answer :answer} (ask drafted moves/review)
+              reviewed-proposal (:proposal review-answer)
+              entry (peek (:splits reviewed))
+              questions (split-posts calls)]
+          (is (= [:proposals [proposal]] (:answer draft-answer)))
+          (is (= [:proposals moves/id (:text-hash view) [proposal]] (peek (:trail drafted))))
+          (is (= [proposal] waiting))
+          (is (= [:review reviewed-proposal] (:answer review-answer)))
+          (is (= proposal (split/draft reviewed-proposal)))
+          (is (= {:draft "job-author" :judge "job-judge"} (:jobs draft-result)))
+          (is (= {:judge "job-review"} (:jobs review-result)))
+          (is (= ["author" "judge" "judge"] (mapv :agent-id questions)))
+          (is (= (mapv :prompt questions)
+                 (mapv #(get-in % [:request :prompt])
+                       [(get-in draft-answer [:record :draft]) (get-in draft-answer [:record :judge])
+                        (get-in review-answer [:record :judge])])))
+          (is (= 2 (count (re-seq #"Pattern library: test-library" (:prompt (first questions))))))
+          (is (str/includes? (:prompt (last questions)) "Pattern library: test-library"))
+          (is (not (str/includes? (:prompt (first questions)) "already reviewed")))
+          (is (= 23992 (get-in review-answer [:record :judge :cost :tokens])))
+          (is (= :medium (get-in reviewed-proposal [:review :evidence :cost])))
+          (is (= accepted (:accepted entry)))
+          (is (= reviewed-proposal (:proposal entry)))
+          (is (= 1 (count (:splits reviewed))))
+          (is (empty? (split/pending view reviewed moves/id)))
+          (is (split/reviewed-name? reviewed moves/id "two facts"))
+          (if accepted
+            (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in reviewed [:mission :rows]))))
+            (do
+              (is (= [:rejected moves/review :split-review [:review reviewed-proposal]]
+                     (peek (:trail reviewed))))
+              (ask reviewed moves/ask)
+              (is (= ["author" "judge" "judge" "author"] (mapv :agent-id (split-posts calls))))
+              (is (str/includes? (:prompt (nth (split-posts calls) 3))
+                                 "Do not reuse these names of divisions already reviewed for this hole: \"two facts\".")))))))))
+
+(deftest a-negative-fit-is-still-a-draft
+  (let [negative (reply "judge" (assoc @#'review/first-judgment :verdict :does-not))]
+    (with-split-seats [(dissoc @#'server/first-draft-job :usage) negative] {}
+      (fn [{:keys [before view]} ask calls]
+        (let [{:keys [answer saved]} (ask before moves/ask)
+              p (:proposal answer)]
+          (is (= :does-not (second (:fit p))))
+          (is (= [:proposals [p]] (:answer answer)))
+          (is (= [:rejected moves/ask :invalid-drafts [:proposals [p]]] (peek (:trail saved))))
+          (is (split/ask-now? view saved (get-in saved [:mission :rows 0])))
+          (is (= #{:draft :judge} (get-in answer [:record :step-cost :unknown])))
+          (is (= ["author" "judge"] (mapv :agent-id (split-posts calls)))))))))
+
+(deftest a-declined-division-has-no-verdict
+  (let [words "  Both facts need the same check.\nThere is no division.  "
+        job (reply "author" {:text-sha256 @#'review/list-hash :no-split words})]
+    (with-split-seats [job] {}
+      (fn [{:keys [before]} ask calls]
+        (let [{:keys [answer result]} (ask before moves/ask)]
+          (is (= {:kind :no-verdict :outside-lean true :refusal :no-split :words words
+                  :jobs {:draft "job-author"}} result))
+          (is (nil? (:answer answer)))
+          (is (= (:result job) (get-in answer [:record :draft :reply])))
+          (is (= ["author"] (mapv :agent-id (split-posts calls)))))))))
+
+(deftest no-split-question-is-sent-on-a-refusal-before-posting
+  (doseq [[action options reason] [[moves/review {} :no-draft]
+                                   [moves/review {:judge "author"} :same-seat]
+                                   [moves/review {:judge " "} :unnamed-seat]
+                                   [moves/ask {:judge "author"} :same-seat]
+                                   [moves/ask {:judge ""} :unnamed-seat]
+                                   [moves/ask {:fitter " "} :unnamed-seat]
+                                   [moves/ask {} :text-hash]]]
+    (with-split-seats [] options
+      (fn [{:keys [before drafted]} ask calls]
+        (let [state (cond
+                      (= :text-hash reason)
+                      (assoc-in before [:mission :rows 0 :hole :place :reading :content-sha256] "old")
+                      (and (= action moves/review) (not= :no-draft reason)) drafted
+                      :else before)
+              {:keys [answer result]} (ask state action)]
+          (is (= reason (:refusal answer) (:refusal result)))
+          (is (= {} (:jobs result)))
+          (is (nil? (:answer answer)))
+          (is (empty? @calls)))))))
+
+(deftest split-refusals-keep-each-exchange-once
+  (let [draft @#'server/first-draft-job
+        judge @#'server/first-judge-job
+        review (review-job @#'review/report)]
+    (doseq [[action role jobs reason] [[moves/ask :draft [(assoc draft :result "no answer")] :no-block]
+                                       [moves/ask :judge [draft (assoc judge :agent-id "other")] :wrong-seat]
+                                       [moves/ask :judge [draft (assoc judge :state "running")] :deadline]
+                                       [moves/review :judge [(assoc review :result "no answer")] :no-block]
+                                       [moves/review :judge [(assoc review :state "running")] :deadline]
+                                       [moves/review :judge [(reply "judge" @#'review/report)] :text-hash]]]
+      (with-split-seats jobs {:deadline-ms 450}
+        (fn [{:keys [before drafted]} ask calls]
+          (let [state (if (= action moves/ask) before drafted)
+                {:keys [answer result]} (ask state action)
+                exchange (get-in answer [:record role])]
+            (is (= reason (:refusal answer) (:refusal result)))
+            (is (= (mapv :job-id jobs) (mapv (:jobs result) (if (= 2 (count jobs)) [:draft :judge] [role]))))
+            (is (= (:result (last jobs)) (:reply exchange)))
+            (is (= (count jobs) (count (posts calls))))
+            (is (nil? (:answer answer)))))))))
+
+(deftest a-review-with-unknown-cost-saves-the-reply-without-a-verdict
+  (let [job (dissoc (review-job @#'review/report) :usage)]
+    (with-split-seats [@#'server/first-draft-job @#'server/first-judge-job job] {}
+      (fn [{:keys [before]} ask calls]
+        (let [drafted (:saved (ask before moves/ask))
+              {:keys [answer result]} (ask drafted moves/review)]
+          (is (= :missing-cost (:refusal answer)))
+          (is (= {:kind :unknown-cost :outside-lean true :unknown {:judge :no-usage}
+                  :jobs {:judge "job-review"}} result))
+          (is (= (:result job) (get-in answer [:record :judge :reply])))
+          (is (nil? (:answer answer)))
+          (is (= ["author" "judge" "judge"] (mapv :agent-id (split-posts calls)))))))))
+
+(deftest a-question-names-only-the-divisions-closed-for-its-own-row
+  ;; reviewedName also closes a name by an unjudged review in the trail.
+  (with-split-seats [(reply "author" {:text-sha256 @#'review/list-hash :no-split "No division."})] {}
+    (fn [{:keys [drafted]} ask calls]
+      (let [draft (-> drafted :trail peek peek first)
+            [_ id _] moves/review
+            closed (update drafted :trail conj
+                           [:rejected moves/review :wrong-draft [:review draft]]
+                           [:rejected [:split-by id "never reviewed"] :no-draft nil]
+                           [:rejected [:split-by "elsewhere" "another row's"] :wrong-draft [:review draft]])]
+        (is (= :no-split (:refusal (:answer (ask closed moves/ask)))))
+        (is (str/includes? (:prompt (first (split-posts calls)))
+                           "already reviewed for this hole: \"two facts\".\n"))))))
+
+(deftest the-review-is-of-the-named-draft-among-several
+  (with-split-seats [(review-job @#'review/report)] {}
+    (fn [{:keys [drafted]} ask calls]
+      (let [draft (-> drafted :trail peek peek first)
+            other (assoc draft :name "first in line" :assembly "Another reason")
+            several (update drafted :trail #(conj (pop %) (assoc (peek %) 3 [other draft])))
+            {:keys [answer]} (ask several moves/review)]
+        (is (= draft (split/draft (:proposal answer))))
+        (is (not (str/includes? (:prompt (first (split-posts calls))) "Another reason")))))))
