@@ -42,6 +42,10 @@
       {:refusal :missing-blueprint :pattern-id missing}
       (mapv #(select-keys (by-id %) [:id :hash :path]) ids))))
 
+(defn- statement-reason? [saved source]
+  (and (= :reason (first source))
+       (= :fill (get-in saved [:trail (get source 1) 0]))))
+
 (defn- passage-line
   "LifecycleSplit.sourceText and citedAt at dd80d94311. Each span is
    relative to the selected source. Keep the saved trail out of the request."
@@ -57,7 +61,9 @@
                :statement "in an earlier statement of this hole"
                :words "in the judge's words about an earlier statement"
                :condition "in the list of conditions"
-               :reason "in a worker's reason for not doing it")
+               :reason (if (statement-reason? saved place)
+                         "in a judge's reason for finding the statement at fault"
+                         "in a worker's reason for not doing it"))
              ":\n" passage)
         {:refusal :citation :fact fact}))))
 
@@ -362,11 +368,13 @@
        :exchange exchange}
       result)))
 
-(defn- trail-sources [index [tag data]]
-  (case tag
-    :conditions (map #(vector :condition index %) (range (count (:conditions data))))
+(defn- trail-sources [index entry]
+  (case (first entry)
+    :conditions (map #(vector :condition index %) (range (count (:conditions (get entry 1)))))
     :typing [[:statement index] [:words index]]
     :not-done [[:reason index]]
+    :fill (if (= :statement (get-in entry [6 :review :diagnosis :fault]))
+            [[:reason index]] [])
     []))
 
 (defn- source-list [saved row text]
@@ -374,23 +382,26 @@
     (into [{:source [:mission] :text text}]
           (keep (fn [source]
                   (let [content (split/source-text saved row text source)]
-                    (when (seats/written? content)
+                    (when (or (seats/written? content)
+                              (and (string? content) (statement-reason? saved source)))
                       {:source source :text content}))))
           sources)))
 
-(defn- source-label [[kind _ index]]
+(defn- source-label [saved [kind _ index :as source]]
   (case kind
     :statement "an earlier statement of this hole, judged too narrow"
     :words "the judge's words about it"
     :condition (str "item " (inc index) " of the list of conditions")
-    :reason "a worker's reason for not doing it"))
+    :reason (if (statement-reason? saved source)
+              "a judge's reason for finding the statement at fault"
+              "a worker's reason for not doing it")))
 
-(defn- source-lines [texts]
+(defn- source-lines [saved texts]
   (str "Text 1: the mission file named above. Read it there.\n"
        (apply str
               (for [[i {:keys [source text]}] (map-indexed vector (rest texts))]
                 (let [n (+ i 2)]
-                  (str "Text " n ": " (source-label source) "\n"
+                  (str "Text " n ": " (source-label saved source) "\n"
                        text "\nEnd of text " n ".\n"))))))
 
 (def ^:private first-fit-fields
@@ -457,22 +468,32 @@
            (str/join "\n" (mapv fit-in-hand-text (repeat n mission-id) (repeat n owed) in-hand))
            "\n"))))
 
-(defn- first-question [{:keys [typing facts texts] :as request} reviewed]
+(defn- statement-reason-present? [saved texts i]
+  {:pre [(vector? texts) (integer? i) (<= 0 i) (<= i (count texts))]
+   :decreases (-' (count texts) i)}
+  (and (< i (count texts))
+       (or (statement-reason? saved (get-in texts [i :source]))
+           (recur saved texts (inc' i)))))
+
+(defn- first-question [{:keys [typing facts texts] :as request} reviewed saved]
   (let [typed? (= :typed (:kind typing))]
     (str (if (seq (:in-hand request))
            (str (seats/mission-context request) "The hole is " (:row-id request) ".\n")
            (seats/context request))
          "Read only. Change nothing.\n\n"
          (if typed?
-           (str "The whole is the statement above. A worker reported \"not done\". "
-                "You may cite the worker's reason below. All the numbered facts are needed, "
+           (str "The whole is the statement above. "
+                (if (statement-reason-present? saved texts 0)
+                  "A judge found the statement at fault. "
+                  "A worker reported \"not done\". You may cite the worker's reason below. ")
+                "All the numbered facts are needed, "
                 "including those already met. A part may carry a fact already met.\n")
            (str "There is no accepted statement for this hole. The whole is the list of conditions "
                 "from the mission file, including those marked done. The numbered items below "
                 "are the ones still to be met.\n"))
          (numbered-goal request facts)
          (in-hand-text request)
-         "You may cite these texts.\n" (source-lines texts) "\n"
+         "You may cite these texts.\n" (source-lines saved texts) "\n"
          "Pattern library: " library/default-library-root "\n"
          "Find one pattern that fits this hole. Show how the passages speak to IF, HOWEVER and BECAUSE. "
          "Here THEN stands for everything in the numbered list. Take a pattern only if its THEN, "
@@ -520,7 +541,7 @@
             request (if (= :typed (get-in row [:hole :typing :kind]))
                       (assoc request :met (click/finish saved))
                       request)]
-        (assoc request :prompt (first-question request (reviewed-names saved row-id)))))))
+        (assoc request :prompt (first-question request (reviewed-names saved row-id) saved))))))
 
 (defn- cited-passage [texts fact citation]
   (let [{n :text words :words} citation

@@ -158,9 +158,40 @@
                                    (seats/operator-answer-text entry))
              :not-done (str "\nThis attempt follows a \"not done\". The worker was told the earlier reason:\n"
                             (:reason data))
-             :fill (str "\nThis attempt follows a failed attempt. The worker was told that the work "
-                        "did not match the statement, with commit " (:artifact-revision evidence)
-                        " and the judge's note " (second (:evidence evidence)) ".")))))
+             :fill (if (get entry 6)
+                     (str "\nThe worker was told about the earlier attempt. "
+                          (seats/fill-history-text entry))
+                     (str "\nThis attempt follows a failed attempt. The worker was told that the work "
+                          "did not match the statement, with commit " (:artifact-revision evidence)
+                          " and the judge's note " (second (:evidence evidence)) "."))))))
+
+(defn- reading-text [observation]
+  (str (case (:value observation)
+         :passing-witness "the work matched the statement"
+         :recorded-mismatch "the work did not match the statement"
+         "the result is missing")
+       (if (= :author-assertion (:evidence observation))
+         ". The author said so. There is no judge's note."
+         (str ". Judge's note: " (get-in observation [:evidence 1]) "."))))
+
+(defn- fill-review-text [initial review counted?]
+  (when review
+    (let [second-reading (get-in review [:rebuttal 1])]
+      (str "\nFirst reading: " (reading-text initial)
+           (seats/argument-text review)
+           (cond
+             second-reading (str "\nSecond reading: " (reading-text second-reading)
+                                 (when counted? "\nThe second reading replaces the first. It counts once."))
+             (:rebuttal review) "\nThe first reading stands.")
+           (seats/diagnosis-text review)
+           (when-not counted? "\nThis review was not counted.")))))
+
+(defn- audit-text [audit]
+  (when audit
+    (str (fill-review-text (:first audit) (:review audit) true)
+         (when (= :statement (get-in audit [:review :diagnosis :fault]))
+           (str "\nBelief in the statement afterwards: " (:typing-after audit)
+                ". This lets a split be asked for, if at least two facts are still owed.")))))
 
 (defn- shown [value]
   (if (nil? value) "missing" value))
@@ -262,7 +293,7 @@
     :not-done (report-text value (:posterior value))
     :operator-answer (seats/operator-answer-text entry)
     :no-answer (str (decline-text (:request value) (:who value) (:words value)) ".")
-    :fill (str "The work was judged " (if (= :passing-witness (:value verdict))
+    :fill (str (audit-text words) (when words "\n") "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
                " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior "."
@@ -298,6 +329,8 @@
                          (str (get reasons verdict (pr-str verdict)) "."))
                        (when (and (= :invalid-fit-judge verdict) (vector? answer) (= :fit (first answer)))
                          (judgment-text false (get-in answer [1 :judgment])))
+                       (when (and (vector? answer) (= :fill (first answer)))
+                         (fill-review-text (get answer 2) (get answer 4) false))
                        (when (and (vector? answer) (= :typing (first answer)))
                          (judge-reason (get answer 8))))))
     "No result is recorded."))
@@ -354,9 +387,17 @@
        (when (map? closed-set)
          "\nWhether this work changes the War Machine's own code could not be determined.")))
 
+(defn- passing-work? [record]
+  ;; The reply holds the first reading. A reviewed result is counted
+  ;; from the saved fill, never from that first reading.
+  (if (get-in record [:verdict 4])
+    (let [entry (get-in record [:after :trail (count (get-in record [:before :trail]))])]
+      (and (= :fill (first entry)) (= :passing-witness (get-in entry [2 :value]))))
+    (= :passing-witness (get-in record [:verdict 2 :value]))))
+
 (defn- delivery-text [moves]
   (let [artifacts (for [{:keys [artifact record saved?]} moves
-                        :when (and saved? (= :passing-witness (get-in record [:verdict 2 :value])))]
+                        :when (and saved? (passing-work? record))]
                     artifact)
         unmerged (map :branches (filter (comp false? :merged) artifacts))]
     (str (if (seq unmerged)

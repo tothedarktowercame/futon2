@@ -168,6 +168,25 @@ in plain words, the situation, the worked example's numbers, the Lean declaratio
 - D, novelty at layer 3: *pending*
 - First-move theorems (P-FM-1): *pending*
 
+**From the carry-through study** (`~/storage/codex-22/D-CARRY-1/REPORT.md`, in at 21:08 UTC
+2027-01-01; claude-77 recomputed its table and checked three Lean claims; claude-67 has read
+the summary, not the report):
+
+- Carrying one comparison through a click gives β and π0 nothing to do. Once a move is made,
+  every plan still possible has made that move and expected the same of it, so what it brought
+  back favours none of them. They get a job only if two plans that start with the same move
+  expect different results from it. Nothing in the click is like that today.
+- Learning between layers: the row itself already has its update; the use is for other rows
+  and later judgments, which is what B's and C's second units read.
+- Habit: no job found. It would reward repeating a failed attempt or crowd out new work. The
+  situation that would change this: tasks that recur, with an advantage from familiarity.
+- Layer 3: at the starting tables the live choice is one engine trial. Once costs are learned,
+  attempting and stopping each read their own cost column, and the Lean has no single trial
+  holding both. So "one rule, used three times" stands for the first move only.
+
+These are the study's answers for the click as built. Whether the click should be built so
+that these variables have work is the subject of the talk.
+
 **Questions for "learn what can be learned"**
 
 1. What counts as "can be learned": every table with something uncertain in it, leaving out
@@ -236,3 +255,4 @@ a live click does; a cell count is not progress on its own.
 - 20:30: Joe on "impossible" entries and the reviewer who may be wrong; split recorded.
 - 20:52: parcels by outline intent; three intents still ahead of the schedule.
 - 21:06: Joe: the two intents are priority design talks; section opened for it.
+- 21:15: carry-through study in (item 106); its findings recorded for the talk.

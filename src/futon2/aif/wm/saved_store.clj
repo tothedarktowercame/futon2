@@ -110,14 +110,37 @@
              (and (set? comparison) (set? given)
                   (empty? (set/intersection comparison given)))))))
 
+(defn- fill-audit?
+  "LifecycleClick.auditOf and validReview at 164c727567. Check the form,
+   the final reading and when a typing belief is required. The run checker
+   checks the value of that belief. The file reader does not recompute it."
+  [final audit]
+  {:pre []}
+  (or (nil? audit)
+      (and (map? audit) (= 4 (count audit))
+           (string? (:text-hash audit))
+           (contains? audit :typing-after)
+           (let [initial (:first audit)
+                 review (:review audit)
+                 belief (:typing-after audit)]
+             (and (lifecycle/observation? initial)
+                  (map? review) (lifecycle/review? review)
+                  (= final (lifecycle/final-verdict initial review))
+                  (lifecycle/valid-review? initial final review)
+                  (if (= :statement (get-in review [:diagnosis :fault]))
+                    (ratio? belief)
+                    (nil? belief)))))))
+
 (defn- trail-error [index entry]
   (when (sequential? entry)
     (case (first entry)
-      :fill (let [ids (nth entry 5 nil)]
+      :fill (let [ids (nth entry 5 nil)
+                  final (get entry 2)]
               (cond
-                (not (and (vector? entry) (= 6 (count entry))
-                          (vector? ids) (every? string? ids))) :fill-assumptions
-                (not (lifecycle/observation? (nth entry 2))) :fill-observation))
+                (not (and (vector? ids) (every? string? ids))) :fill-assumptions
+                (not (and (vector? entry) (= 7 (count entry)))) :fill-review
+                (not (lifecycle/observation? final)) :fill-observation
+                (not (fill-audit? final (get entry 6))) :fill-review))
       :not-done (when-not (not-done? entry) :not-done)
       :operator-answer (when-not (operator-answer? index entry) :operator-answer)
       :fitted (cond
@@ -129,10 +152,12 @@
                           (set? (nth entry 4)) (set? (nth entry 5)))) :typing-omissions
                 (not (and (= 7 (count entry)) (string? (nth entry 6)))) :judge-words)
       :rejected (let [answer (nth entry 3 nil)]
-                  (when (and (sequential? answer) (= :typing (first answer))
-                             (not (and (vector? answer) (= 9 (count answer))
-                                       (string? (nth answer 8)))))
-                    :judge-words))
+                  (cond
+                    (and (sequential? answer) (= :typing (first answer))
+                         (not (and (vector? answer) (= 9 (count answer))
+                                   (string? (nth answer 8))))) :judge-words
+                    (and (sequential? answer) (= :fill (first answer))
+                         (not (lifecycle/verdict? answer))) :fill-review))
       :written (when-not (written-entry? entry) :pattern-writer)
       :no-answer (when-not (decline-entry? entry) :no-answer)
       ;; The bit distinguishes a return after work from an immediate return.
@@ -161,7 +186,7 @@
                              trail)
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
-          [:fill-assumptions :fill-observation :not-done :fit-comparison :fit-judgment
+          [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
            :typing-omissions :judge-words :return-held-result :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]

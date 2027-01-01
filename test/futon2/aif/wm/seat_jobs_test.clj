@@ -501,7 +501,7 @@
                       {:hole-id "A9" :instrument (:instrument step/provisional)
                        :value :passing-witness :artifact-revision commit
                        :author "worker" :judge "judge" :evidence [:external-judgment "note.md"]
-                       :cost :low} ["A1"]] verdict)))))))))
+                       :cost :low} ["A1"] nil] verdict)))))))))
 
 (deftest fill-measures-without-making-a-verdict
   (with-repo

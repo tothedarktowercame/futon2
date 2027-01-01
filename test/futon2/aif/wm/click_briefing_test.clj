@@ -440,7 +440,7 @@
 (defn- parent-with-work [revision]
   (assoc (:saved division/initial) :trail
          [(typing ["name" "name-v1"] :adequate)
-          [:fill "Show both facts" (assoc history/mismatch :artifact-revision revision) 1/2 1/10 []]]))
+          [:fill "Show both facts" (assoc history/mismatch :artifact-revision revision) 1/2 1/10 [] nil]]))
 
 (defn- partial-plan [result]
   (let [built (assoc result :hole-id "A" :author "worker" :artifact-revision "built")
