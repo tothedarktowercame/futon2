@@ -1692,6 +1692,32 @@
     (is (:valid? (whole/check input old)))
     (is (:valid? (whole/check i current)))))
 
+(deftest moved-fit
+  ;; WholeClick.Example.Changed.MovedFit.firstMove, worked and next.
+  (let [old (pattern-for "a")
+        moved-pin (assoc pin :path "elsewhere")
+        moved-reading (assoc reading :source moved-pin :receipt "new")
+        current (-> input
+                    (assoc :saved {"a" fitted} :patterns {"a" [old]}
+                           :text {"a" moved-reading "b" reading})
+                    (assoc-in [:raw :pub :sources 0 1] moved-pin)
+                    (assoc-in [:raw :roster 1 :pin] moved-pin))
+        reply (fn [_ _ action] (if (= :type-hole (first action)) v1 v2))
+        {:keys [before action decision]} (whole/decide current)
+        result (whole/click current reply)
+        trace (get-in result [:record :trace])
+        done (:last trace)]
+    (is (= (assoc-in fitted [:mission :rows 0 :hole :place :reading] moved-reading) before))
+    (is (= local/typing action (:action decision)))
+    (is (= [] (:plan-ties decision) (:hole-ties decision)))
+    (is (= [local/typing local/fill] (mapv :action (:moves trace))))
+    (is (= (:trail fitted) (take 1 (:trail done))))
+    (is (= reading (get-in done [:trail 0 1 :reading])))
+    (is (= 9/10 (get-in done [:mission :rows 0 :belief])))
+    (is (= :delivered (:ending trace)))
+    (is (lifecycle/delivered done))
+    (is (:valid? (whole/check current result)))))
+
 (deftest moved-file
   ;; Changed.moved and movedFile. Use the actual refusal from the first
   ;; click, then resume on the same bytes with a new source and receipt.
