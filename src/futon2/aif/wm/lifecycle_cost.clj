@@ -163,3 +163,9 @@
           (if (or (= i (count items)) (= :refused (:status current)))
             current
             (recur (inc' i) (update-costs current (get items i)))))))))
+
+(defn persisted
+  "WholeClick.persisted. Machine counts belong to the cost table, not a save."
+  [saved]
+  {:pre [(map? saved)]}
+  (dissoc saved :current))

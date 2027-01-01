@@ -5,6 +5,8 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
+            [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.lifecycle-cost-test :as cost-ex]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -2817,3 +2819,146 @@
         trace (whole/drive reply 2 fresh local/view)]
     (is (= [local/fitting local/typing] (mapv :action (:moves trace))))
     (is (= [:length-reached 2 false false [] false] (whole/length-entry trace 2)))))
+
+(defn measured-frame [attempt wait]
+  (fn [_ _ action]
+    (case (if (vector? action) (first action) action)
+      :fit-row ["fit" [:whole :medium]]
+      :type-hole ["type" [:whole :high]]
+      :attempt-fill ["attempt" attempt]
+      :stop ["wait" wait])))
+
+(deftest measured-click-and-checkpoints
+  ;; WholeClick.Example.measuredRun and failedTrace at 10cdf1a1fb.
+  (let [seed (cost/initial-costs)
+        first-receipts [{:id "fit" :kind :fit-row :mark [:whole :medium]}
+                        {:id "type" :kind :type-hole :mark [:whole :high]}]
+        before-attempt (cost/carry-costs seed first-receipts)]
+    (doseq [[mark wait] [[[:whole :high] [:whole :low]]
+                        [[:whole :low] [:unknown []]]
+                        [[:incomplete :medium ["judge"]] nil]
+                        [[:unknown []] nil]]]
+      (let [i (assoc input :costs seed :frame (measured-frame mark wait))
+            {:keys [record store] :as result} (whole/click i misses)
+            trace (:trace record)
+            wait-receipt (when wait {:id "wait" :kind :stop :mark wait})
+            marks (conj first-receipts {:id "attempt" :kind :attempt-fill :mark mark})
+            marks (if wait (conj marks wait-receipt) marks)]
+        (is (= [local/fitting local/typing local/fill] (mapv :action (:moves trace))))
+        (is (= (:counts before-attempt)
+               (get-in trace [:moves 2 :before :current])
+               (get-in trace [:moves 2 :after :current])))
+        (is (= wait-receipt (:wait trace)))
+        (is (= (if wait :returned :unmeasured) (first (:ending trace))))
+        (is (= (if wait (when (= :unknown (first wait)) wait) mark) (whole/cost-issue trace)))
+        (is (= marks (whole/receipts trace) (whole/receipts-at trace 3)))
+        (is (= first-receipts (whole/receipts-at trace 2)))
+        (is (= (cost/carry-costs seed marks) (whole/costs-at seed record 4)))
+        (is (= store (:store (whole/machine-at i record 4))))
+        (is (every? #(not (contains? (get (whole/store-at {} record %) "a") :current)) (range 5)))
+        (is (= {:valid? true :failures #{}} (whole/check i result)))
+        (is (= #{:missing-cost-table} (:failures (whole/check (dissoc i :costs) result))))
+        (is (= {:valid? true :failures #{}}
+               (whole/check-trace 4 fresh local/view [] trace :no-list seed)))
+        (is (= #{:missing-cost-table}
+               (:failures (whole/check-trace 4 fresh local/view trace))))
+        (is (not (:valid? (whole/check i
+                           (assoc-in result [:record :trace :moves 2 :after :current] nil)))))
+        (is (not (:valid? (whole/check i
+                           (assoc-in result [:record :trace :moves 2 :receipt :kind] :fit-row)))))
+        (when wait
+          (is (not (:valid? (whole/check i
+                             (update-in result [:record :trace] dissoc :wait))))))))))
+
+(deftest unmeasured-delivery-still-saves
+  ;; WholeClick.Example.unknownDelivery.
+  (let [seed (cost/initial-costs)
+        mark [:unknown ["judge"]]
+        i (assoc input :costs seed :frame (measured-frame mark nil))
+        result (whole/click i replies)
+        trace (get-in result [:record :trace])]
+    (is (= [:unmeasured mark] (:ending trace)))
+    (is (= filled (get-in result [:store "a"])))
+    (is (lifecycle/delivered (:last trace)))
+    (is (= 3 (count (:moves trace))))
+    (is (:valid? (whole/check i result)))))
+
+(deftest learns-before-planning-again
+  ;; nextMoveCosts; V-LEAN-146 §7's four high stops put retry just ahead.
+  (let [previous (cost-ex/high :stop 4)
+        i (assoc input :saved {"a" typed} :costs previous
+                       :frame (measured-frame [:whole :high] [:whole :low]))
+        r (whole/click i misses)
+        trace (get-in r [:record :trace])
+        after (get-in trace [:moves 0 :after])
+        learned (cost/update-costs previous (first (whole/receipts trace)))
+        partial (assoc i :frame (measured-frame [:incomplete :low ["judge"]] nil))
+        other (get-in (whole/click partial misses) [:record :trace])]
+    (is (= local/fill (:action (whole/plan after local/view []))))
+    (is (= :returned (:kind (whole/plan (whole/working learned after) local/view []))))
+    (is (= [local/fill] (mapv :action (:moves trace))))
+    (is (= (:counts learned) (get-in trace [:last :current])))
+    (is (= :returned (first (:ending trace))))
+    (is (= (:counts previous) (get-in other [:last :current])))
+    (is (= [:unmeasured [:incomplete :low ["judge"]]] (:ending other)))
+    (is (:valid? (whole/check i r)))))
+
+(deftest next-mission-and-operator-answer-read-the-table
+  ;; WholeClick.carryTo and resetReads. A0 choices use the table on the next save.
+  (let [seed (cost/initial-costs)
+        i (assoc input :raw raw4 :costs seed :frame (measured-frame [:whole :high] nil))
+        after (whole/carry-to i replies nil)
+        second (whole/decide after)
+        history (:store (whole/click input misses))
+        current (cost-ex/high :stop 4)
+        end (dec (count (get-in history ["a" :trail])))
+        restored (whole/answer-machine (assoc input :saved history) "a" end "yes" "answer" true)
+        learned (whole/answer-machine (assoc input :saved history :costs current)
+                                      "a" end "yes" "answer" true)]
+    (is (= "d" (get-in second [:row :id])))
+    (is (= (:counts (:costs after)) (get-in second [:before :current])))
+    (is (= (+' 1 (get-in seed [:counts :attempt-fill :high]))
+           (get-in after [:costs :counts :attempt-fill :high])))
+    (is (not-any? #(contains? % :current) (vals (:saved after))))
+    (is (= 1/2 (lifecycle/prior (get-in restored [:saved "a"]) local/fill)))
+    (is (= 1/10 (lifecycle/prior (get-in learned [:saved "a"]) local/fill)))
+    (is (not (contains? (get-in learned [:saved "a"]) :current)))))
+
+(deftest unmeasured-split-review-is-outside-this-packet
+  ;; C72 leaves this exception open. These split replies are prepared fixtures.
+  (let [seed (cost/initial-costs)
+        mark [:unknown ["assembly"]]
+        frame (constantly ["review" mark])
+        reply [:review division/answer]
+        choice {:action division/review :kind :act}
+        step (whole/step division/drafted division/written-view choice reply)
+        result (whole/after-receipt seed step (whole/receipt-for division/review (frame)))
+        trace (whole/drive (constantly reply) 1 division/drafted division/written-view [] frame seed)
+        saved {"a" division/drafted}]
+    (is (some? (:move step)))
+    (is (= {:kind :unknown-cost :reason :missing-cost} result (:ending trace)))
+    (is (= [] (:moves trace) (whole/receipts trace)))
+    (is (= division/drafted (:last trace)))
+    (is (= saved (whole/store-at saved {:id "a" :trace trace} 1)))
+    (doseq [review [(update-in division/answer [:parts 0 :feasibility] dissoc :cost)
+                    (assoc-in division/answer [:parts 0 :feasibility :cost] nil)]]
+      (is (nil? (:move (whole/step division/drafted division/written-view choice [:review review])))))))
+
+(deftest frame-measures-only-completed-actions
+  (let [seen (atom [])
+        frame (fn [_ _ action] (swap! seen conj action) ["one" [:whole :low]])
+        i (assoc input :costs (cost/initial-costs) :frame frame)]
+    (whole/click i (constantly nil) 0)
+    (whole/click i (constantly nil) 1)
+    (is (empty? @seen))
+    (let [result (whole/click i
+                             (fn [s v action]
+                               (swap! seen conj :reply)
+                               (replies s v action)) 1)
+          trace (get-in result [:record :trace])]
+      (is (= [:reply local/fitting] @seen))
+      (is (= [:length-reached 1] (:ending trace)))
+      (is (= [[:fit-row :whole]]
+             (mapv (juxt :kind (comp first :mark)) (whole/receipts trace))))
+      (is (not (contains? (get-in result [:store "a"]) :current)))
+      (is (:valid? (whole/check i 1 result))))))
