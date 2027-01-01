@@ -57,7 +57,8 @@
 
 (defn- zero-joint-on-support? [lik prior q]
   {:pre [(vector? lik) (vector? prior) (vector? q)
-         (= (count lik) (count prior) (count q))]
+         (= (count lik) (count prior) (count q))
+         (every? exact-rational? lik) (every? exact-rational? prior) (every? exact-rational? q)]
    :post [(boolean? %)]}
   (reduce (fn [found index]
             (or found
@@ -103,7 +104,8 @@
       (bounded-result fuel interval))))
 
 (defn- likelihood [model received]
-  {:pre [(map? model) (map? received)]
+  {:pre [(map? model) (map? received)
+         (or (= :soft (:kind received)) (vector? (:A model)))]
    :post [(vector? %)]}
   (if (= :soft (:kind received))
     (:likelihood received)

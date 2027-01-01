@@ -266,24 +266,7 @@
          (every? exact-rational? [(:lo a) (:hi a) (:lo b) (:hi b)])
          (<= (:lo a) (:hi a)) (<= (:lo b) (:hi b))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  (let [a-lo (:lo a) a-hi (:hi a) b-lo (:lo b) b-hi (:hi b)]
-    (if (number? a-lo)
-      (if (number? a-hi)
-        (if (number? b-lo)
-          (if (number? b-hi)
-            (if (and (exact-rational? a-lo) (exact-rational? a-hi)
-                     (exact-rational? b-lo) (exact-rational? b-hi))
-              {:lo (+ a-lo b-lo) :hi (+ a-hi b-hi)}
-              (throw (ex-info "Interval endpoints must be exact rationals"
-                              {:reason :invalid-interval :left a :right b})))
-            (throw (ex-info "Interval endpoints must be exact rationals"
-                            {:reason :invalid-interval :left a :right b})))
-          (throw (ex-info "Interval endpoints must be exact rationals"
-                          {:reason :invalid-interval :left a :right b})))
-        (throw (ex-info "Interval endpoints must be exact rationals"
-                        {:reason :invalid-interval :left a :right b})))
-      (throw (ex-info "Interval endpoints must be exact rationals"
-                      {:reason :invalid-interval :left a :right b})))))
+  {:lo (+ (:lo a) (:lo b)) :hi (+ (:hi a) (:hi b))})
 
 (defn signed-product
   "Enclose the product of two signed rational intervals by all four corners."
@@ -417,36 +400,20 @@
 (defn scale-interval
   "Scale a rational interval by nonnegative rational K."
   [k interval]
-  {:pre [(exact-rational? k) (>= k 0) (map? interval)]
+  {:pre [(exact-rational? k) (>= k 0) (map? interval)
+         (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
+         (<= (:lo interval) (:hi interval))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  (let [lo (:lo interval) hi (:hi interval)]
-    (if (number? lo)
-      (if (number? hi)
-        (if (and (exact-rational? lo) (exact-rational? hi))
-          {:lo (* k lo) :hi (* k hi)}
-          (throw (ex-info "Interval endpoints must be exact rationals"
-                          {:reason :invalid-interval :value interval})))
-        (throw (ex-info "Interval endpoints must be exact rationals"
-                        {:reason :invalid-interval :value interval})))
-      (throw (ex-info "Interval endpoints must be exact rationals"
-                      {:reason :invalid-interval :value interval})))))
+  {:lo (* k (:lo interval)) :hi (* k (:hi interval))})
 
 (defn negate-interval
   "Negate a rational interval, reversing endpoints."
   [interval]
-  {:pre [(map? interval)]
+  {:pre [(map? interval)
+         (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
+         (<= (:lo interval) (:hi interval))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  (let [lo (:lo interval) hi (:hi interval)]
-    (if (number? lo)
-      (if (number? hi)
-        (if (and (exact-rational? lo) (exact-rational? hi))
-          {:lo (- hi) :hi (- lo)}
-          (throw (ex-info "Interval endpoints must be exact rationals"
-                          {:reason :invalid-interval :value interval})))
-        (throw (ex-info "Interval endpoints must be exact rationals"
-                        {:reason :invalid-interval :value interval})))
-      (throw (ex-info "Interval endpoints must be exact rationals"
-                      {:reason :invalid-interval :value interval})))))
+  {:lo (- (:hi interval)) :hi (- (:lo interval))})
 
 (defn ^:no-doc ln-interval-once
   "Return [interval logs], threading an exact-input table owned by one sum."
@@ -518,6 +485,7 @@
   [fuel q c]
   {:pre [(int? fuel) (>= fuel 0) (vector? q) (vector? c)
          (= (count q) (count c)) (every? exact-rational? q) (every? exact-rational? c)
+         (every? #(>= % 0) q) (every? #(>= % 0) c)
          (= 1 (reduce + 0 q)) (= 1 (reduce + 0 c))]
    :post [(map? %)]}
   (if (kl-top? q c)

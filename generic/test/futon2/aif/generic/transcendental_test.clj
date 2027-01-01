@@ -44,13 +44,29 @@
 
 (deftest scale-interval-guards-nonnumeric-endpoints
   (is (= {:lo 2 :hi 4} (scale-interval* 2 {:lo 1 :hi 2})))
-  (is (= :invalid-interval
-         (ex-reason #(scale-interval* 2 {:lo 1 :hi "2"})))))
+  (is (thrown-with-msg? AssertionError #"exact-rational\? \(:hi interval\)"
+                        (scale-interval* 2 {:lo 1 :hi "2"}))))
 
 (deftest negate-interval-guards-nonnumeric-endpoints
   (is (= {:lo -2 :hi -1} (negate-interval* {:lo 1 :hi 2})))
-  (is (= :invalid-interval
-         (ex-reason #(negate-interval* {:lo 1 :hi "2"})))))
+  (is (thrown-with-msg? AssertionError #"exact-rational\? \(:hi interval\)"
+                        (negate-interval* {:lo 1 :hi "2"}))))
+
+(deftest interval-helpers-check-each-end-before-arithmetic
+  (doseq [row [{:hi 1} {:lo nil :hi 1} {:lo 0.0 :hi 1}
+               {:lo 0} {:lo 0 :hi nil} {:lo 0 :hi 1.0} {:lo 1 :hi 0}]]
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? exact-rational\?|Assert failed: \(<="
+                          (t/add-interval row {:lo 0 :hi 0})))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(every\? exact-rational\?|Assert failed: \(<="
+                          (t/add-interval {:lo 0 :hi 0} row)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(exact-rational\?|Assert failed: \(<= \(:lo interval\)"
+                          (t/scale-interval 0 row)))
+    (is (thrown-with-msg? AssertionError #"Assert failed: \(exact-rational\?|Assert failed: \(<= \(:lo interval\)"
+                          (t/negate-interval row)))))
+
+(deftest kl-checks-both-distributions-before-testing-support
+  (is (thrown-with-msg? AssertionError #"every\?.* q\)" (t/kl 8 [-1 2] [1 0])))
+  (is (thrown-with-msg? AssertionError #"every\?.* c\)" (t/kl 8 [0 1] [-1 2]))))
 
 (deftest interval-compare-guards-nonnumeric-endpoints
   (is (= :lt (interval-compare* {:lo 0 :hi 1} {:lo 2 :hi 3})))
