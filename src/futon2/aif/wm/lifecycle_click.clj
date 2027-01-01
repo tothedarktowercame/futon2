@@ -1537,11 +1537,15 @@
   "Rebuild the decision and the next Saved from the original pair and
    verdict. Verify the engine's stored certificate for a scored decision."
   [view saved verdict result]
+  {:pre [(map? view) (map? saved) (or (map? result) (nil? result))]}
   (let [expected (click view saved verdict)
-        failures (into #{} (filter #(not= (get result %) (get expected %)))
-                       (set (concat (keys result) (keys expected))))
-        trial-record (get-in result [:decision :trial])]
-    {:valid? (and (empty? failures) (contains? expected :decision)
-                  (or (= :done (get-in expected [:decision :selected]))
-                      (= :valid (:run (engine/check-record trial-record)))))
+        failures (step/decision-failures expected result)
+        trial-record (get-in result [:decision :trial])
+        done? (= :done (get-in expected [:decision :selected]))
+        settings (when (and (not done?) (step/checkable-record? trial-record))
+                   (step/settings-for (trial view saved)))
+        certified? (or done?
+                       (and (map? settings) (nil? (:refusal settings))
+                            (= :valid (:run (engine/check-record trial-record settings)))))]
+    {:valid? (and (empty? failures) (contains? expected :decision) certified?)
      :failures failures}))

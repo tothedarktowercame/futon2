@@ -1,7 +1,10 @@
 (ns futon2.aif.wm.plan-move-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-cost-test :as cost-test]
+            [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as example]
             [futon2.aif.wm.plan-move :as move]
@@ -331,3 +334,98 @@
     (is (= [example/ask ex/fitting] (:plan-ties (first results))))
     (is (apply = (map #(select-keys % [:action :plan-ties :hole-ties]) results)))
     (is (= example/ask (:action (first results))))))
+
+(defn- changed-preference [row]
+  (assoc row 0 (get row 4) 4 (get row 0)))
+
+(defn- finish-plan-record [model stop-bound]
+  (let [started (engine/begin (assoc model :stop-test {:statistic :estimate-uncertainty :bound stop-bound}))
+        turn (engine/step 12 started {:kind :said :value 0})
+        state (if (= :action-masses-overlap (:reason turn))
+                (#'plan/finish-initial-tie (:state turn))
+                (:state turn))]
+    (:record (engine/finish state))))
+
+(defn- refuses-other-model [record field check]
+  (let [engine-check engine/check-record
+        seen (atom [])]
+    (is (= {:run :valid :settings-source :record}
+           (select-keys (engine-check record) [:run :settings-source])))
+    (with-redefs [engine/check-record
+                  (fn ([record] (engine-check record))
+                      ([submitted settings]
+                       (let [verdict (engine-check submitted settings)]
+                         (when (= record submitted) (swap! seen conj verdict))
+                         verdict)))]
+      (is (not (check record))))
+    (is (some (fn [verdict]
+                (and (= :invalid (:run verdict))
+                     (= :supplied (:settings-source verdict))
+                     (some #(and (= :settings-mismatch (:part %))
+                                 (= field (:field %))) (:errors verdict))))
+              @seen)
+        (str "Expected a mismatch for " field))))
+
+(deftest click-certificate-uses-intended-prior
+  (let [result (click/click ex/view ex/fresh :nothing)
+        model (click/trial ex/view ex/fresh)
+        other (:trial (step/run-trial (assoc model :D [0 2/3 0 1/3])))]
+    (is (:valid? (click/check ex/view ex/fresh :nothing result)))
+    (refuses-other-model other :D
+                         #(->> (assoc-in result [:decision :trial] %)
+                               (click/check ex/view ex/fresh :nothing)
+                               :valid?))
+    (doseq [record [[] nil (assoc-in (get-in result [:decision :trial]) [:step 0] nil)]]
+      (is (false? (:valid? (click/check ex/view ex/fresh :nothing (assoc-in result [:decision :trial] record))))))))
+
+(deftest first-step-certificate-uses-intended-preference-and-start
+  (let [state (:mission ex/fresh)
+        result (step/decide state)
+        other (:trial (step/run-trial (update (step/first-step state) :C #(mapv changed-preference %))))]
+    (is (:valid? (step/check state result)))
+    (is (false? (:valid? (step/check (:mission ex/typed) result))))
+    (refuses-other-model other :C #(->> (assoc result :trial %) (step/check state) :valid?))))
+
+(deftest move-plan-certificate-uses-intended-habit
+  (let [result (move/decide-move ex/view ex/fresh [] 4)
+        model (plan/mission-model ex/view ex/fresh 4)
+        other (finish-plan-record (assoc-in model [:E :weights 0] 2) 1)]
+    (is (move/certificates-valid? ex/view ex/fresh 4 result))
+    (refuses-other-model other :E
+                         #(move/certificates-valid? ex/view ex/fresh 4 (assoc-in result [:decision :plan :record] %)))))
+
+(deftest move-hole-certificate-reads-the-working-costs
+  (let [saved (assoc ex/typed :current (:counts (cost-test/high :stop 4)))
+        result (move/decide-move ex/view saved [] 4)
+        other (:trial (step/run-trial (click/trial-on ex/typed [ex/fill :stop])))]
+    (is (move/certificates-valid? ex/view saved 4 result))
+    (refuses-other-model other :A
+                         #(move/certificates-valid? ex/view saved 4 (assoc-in result [:decision :hole :trial] %)))))
+
+(deftest next-move-checks-the-expanded-preference
+  ;; The engine has a single extension, repeat-last. Change a later
+  ;; preference row, which changes the expanded C in the record.
+  (let [result (next-move/choose ex/view ex/fresh 4)
+        model (plan/mission-model ex/view ex/fresh 4)
+        row (get-in model [:C 0])
+        last-row (vec (repeat (count row) (/ 1 (count row))))
+        other (finish-plan-record (assoc-in model [:C 4] last-row) 1)]
+    (is (next-move/check ex/view ex/fresh 4 result))
+    (is (= :invalid-c (:refusal (plan/settings-for (assoc model :preference-extension :other)))))
+    (refuses-other-model other :C
+                         #(next-move/check ex/view ex/fresh 4 (assoc-in result [:plan :record] %)))))
+
+(deftest prepared-plan-checks-the-intended-horizon
+  (let [result (plan/choose-mission ex/view ex/typed 4)
+        other (:record (plan/choose-mission ex/view ex/typed 3))]
+    (is (plan/check ex/view ex/typed 4 result))
+    (refuses-other-model other :horizon #(plan/check ex/view ex/typed 4 (assoc result :record %)))))
+
+(deftest example-plan-checks-the-intended-stop-test
+  (let [input fixture/single
+        result (plan/choose input)
+        other (finish-plan-record (#'plan/example-model input 3) 9/10)]
+    (is (plan/check input 3 result))
+    (is (plan/check input 2 (plan/choose-two input)))
+    (is (false? (plan/check input 2 result)))
+    (refuses-other-model other :testBound #(plan/check input 3 (assoc result :record %)))))
