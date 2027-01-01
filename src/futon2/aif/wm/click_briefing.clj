@@ -91,14 +91,17 @@
                item))}))
 
 (defn- totals [clicks]
-  (let [nowhere (filter #(and (empty? (:typed %)) (empty? (:filled %))) clicks)
+  (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
+        died (count (filter died? clicks))
+        nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
          (ending/counted (count (filter :delivered? clicks)) "mission") " delivered.\n"
          (ending/counted (count nowhere) "click") " got nowhere. "
-         judgments " of those still saved judgments.")))
+         judgments " of those still saved judgments."
+         (when (pos? died) (str " " (ending/counted died "click") " did not end.")))))
 
 (defn- status [merge-status {:keys [repo commit merged]}]
   (get merge-status [repo commit]

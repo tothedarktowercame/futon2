@@ -389,4 +389,4 @@
          (is (str/includes? text "2 clicks requested. 1 ran. The run did not end by itself."))
          (is (str/includes? text "Click started 2026-12-31T02:00:01Z\nThis click did not end."))
          (is (str/includes? text "No decision is recorded."))
-         (is (not (str/includes? text "1 click got nowhere"))))))))
+         (is (str/includes? text "0 clicks got nowhere. 0 of those still saved judgments. 1 click did not end.")))))))
