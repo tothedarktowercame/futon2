@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.mission-expanded-record-test :as expanded]
             [futon2.aif.wm.mission-menu-test :as m]
             [futon2.aif.wm.mission-record-test :as f]
@@ -313,8 +314,44 @@
       (is (str/includes? (:text step) (str "a — x — chance " (steps/decimal chance)
                                            " (" description ")")))
       (is (str/includes? (:text step) "f — x — chance 0.6667 (no result yet)"))
-      (is (str/includes? (:text step) "Without any history it is 0.6667."))
+      (is (str/includes? (:text step) "Without any result that counts it is 0.6667."))
       (is (not (str/includes? (:text step) "Other missions with a failed result"))))))
+
+(defn- checked-page [saved chance]
+  (let [raw (click/feed {"a" saved} history/pair)
+        result (run/run raw)]
+    (is (= :finished (:stage result)))
+    (is (:valid? (run/check raw result)))
+    (is (= chance (get-in result [:outside-lean-record :feasibility 0 :chance])))
+    (steps/page (steps/steps result))))
+
+(deftest page-names-a-length-ending
+  ;; SelectionFeasibility.lengthReading.
+  (let [page (checked-page (with-results [:length-reached 4 false false [] false]) 2/11)]
+    (is (str/includes? page "1 result counts — a click that reached its length without getting the mission further"))))
+
+(deftest page-names-a-negative-skim
+  ;; SelectionFeasibility.skimReadings and LifecycleClick.SkimNote.observed.
+  (let [page (checked-page (with-results [:skim {:refusal nil :reply {:answer :no}}]) 2/11)]
+    (is (str/includes? page "1 result counts — a skim that found the mission cannot be worked now"))))
+
+(deftest page-names-a-positive-skim
+  ;; SelectionFeasibility.skimReadings and LifecycleClick.SkimNote.observed.
+  (let [page (checked-page (with-results [:skim {:refusal nil :reply {:answer :yes}}]) 18/19)]
+    (is (str/includes? page "1 result counts — a skim that found the mission can be worked"))))
+
+(deftest page-distinguishes-set-aside-history-from-no-history
+  ;; SelectionFeasibility.answeredReadings.
+  (let [returned (lifecycle/append-return (with-results history/failed) whole/reason true)
+        index (dec (count (:trail returned)))
+        answered (lifecycle/answer returned index "Ready" "receipt" true)
+        page (checked-page answered 2/3)]
+    (is (= :operator-answer (first (peek (:trail answered)))))
+    (is (str/includes? page "a — x — chance 0.6667 (no result yet)"))
+    (is (str/includes? page "Without any result that counts it is 0.6667."))
+    (is (not (str/includes? page "Without any history")))
+    (is (not (str/includes? page "work that did not match")))
+    (is (not (str/includes? page "Other missions with a failed result")))))
 
 (deftest history-is-in-saved-order-and-shortened-only-in-prose
   (let [saved (with-results history/report history/failed history/no-result
@@ -325,7 +362,7 @@
     (is (str/includes? text (str "4 results count — a worker’s “not done”; work that did not match; "
                                   "a click that came back without attempting any work; 1 more")))
     (is (str/includes? text "Candidates with results that count — 2 of 2."))
-    (is (not (str/includes? text "Without any history")))))
+    (is (not (str/includes? text "Without any result that counts")))))
 
 (deftest no-chance-is-inferred-from-the-prior-or-the-score
   (let [d (decision history/pair {})
