@@ -72,9 +72,11 @@
     {:rows rows :wide wide}))
 
 (defn- prepared [matrix width transition?]
-  (let [cache (if transition? (:transitions *rollouts*) (:projections *rollouts*))]
-    (if (and cache (.containsKey cache matrix))
-      (.get cache matrix)
+  {:pre [(vector? matrix) (int? width) (>= width 0) (boolean? transition?)]}
+  (let [cache (if transition? (:transitions *rollouts*) (:projections *rollouts*))
+        entry (when cache (.get cache matrix))]
+    (if (and entry (= width (alength ^booleans (:wide entry))))
+      entry
       (let [result (when (and (vector? matrix)
                               (every? #(and (vector? %) (= width (count %)) (every? exact? %))
                                       matrix))
@@ -82,21 +84,32 @@
         (when cache (.put cache matrix result))
         result))))
 
+(defn ^:no-doc compute-novelty-rows
+  "The uncached inner sum used by both the scorer and the record checker."
+  [model w]
+  {:pre [(map? model) (vector? (:states model)) (vector? (:observations model))
+         (vector? (:A model)) (vector? w)]
+   :post [(vector? %) (= (count %) (count (:states model)))]}
+  (mapv (fn [s]
+          (reduce (fn [total o]
+                    (+ total (* (get-in model [:A s o]) (get-in w [o s]))))
+                  0 (range (count (:observations model)))))
+        (range (count (:states model)))))
+
 (defn novelty-rows
   "The inner A[s,o] W[o,s] sum is constant across policies. Share it
-   only for the same A and W tables in the current call."
+   only for the same A, W and dimensions in the current call."
   [model w]
+  {:pre [(map? model) (vector? (:states model)) (vector? (:observations model))
+         (vector? (:A model)) (vector? w)]}
   (let [cache (:novelty *rollouts*)
         a (:A model)
+        dimensions [(count (:states model)) (count (:observations model))]
         rows (when cache (.get cache a))]
-    (if (and rows (identical? w (:w rows)))
+    (if (and rows (identical? w (:w rows)) (= dimensions (:dimensions rows)))
       (:values rows)
-      (let [values (mapv (fn [s]
-                           (reduce (fn [total o]
-                                     (+ total (* (get-in a [s o]) (get-in w [o s]))))
-                                   0 (range (count (:observations model)))))
-                         (range (count (:states model))))]
-        (when cache (.put cache a {:w w :values values}))
+      (let [values (compute-novelty-rows model w)]
+        (when cache (.put cache a {:w w :dimensions dimensions :values values}))
         values))))
 
 (defn- dense-product [matrix p width]

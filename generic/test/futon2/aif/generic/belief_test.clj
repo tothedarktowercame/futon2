@@ -208,3 +208,15 @@
       (is (= separate together))
       (is (= (pr-str separate) (pr-str together)))
       (is (= (first together) (second together))))))
+
+(deftest memoized-rows-require-the-same-dimensions
+  (let [a [[1 0] [0 1]]
+        model {:states [0 1] :observations [0 1] :A a :B [a] :D [1 0]}
+        wider (assoc model :observations [0 1 2])]
+    (belief/with-rollouts model true
+      (fn []
+        (is (= [1 0] (belief/q-predicted-outcomes model [1 0])))
+        (is (= [1 1] (belief/novelty-rows model a)))
+        (is (thrown? NullPointerException (belief/predicted-outcomes wider [1 0])))
+        (is (thrown? NullPointerException (belief/novelty-rows wider a)))
+        (is (thrown? AssertionError (belief/predicted-state a [1])))))))
