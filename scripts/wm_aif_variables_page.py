@@ -188,6 +188,19 @@ CSS = """<style id="wm-variables-style">
   #wm-variables .grid {font-size:8pt}
   #wm-variables .grid-wrap {overflow:visible}
 }
+/* The mounted ant board brings its own tables: the variables table's rules above must not reach them. */
+#wm-variables .ants-board.ants-board {overflow-wrap:normal}
+#wm-variables .ants-board.ants-board table {display:table;table-layout:auto;border-collapse:collapse;width:100%;font:inherit}
+#wm-variables .ants-board.ants-board thead {display:table-header-group;position:static;width:auto;height:auto;clip-path:none}
+#wm-variables .ants-board.ants-board tbody {display:table-row-group;width:auto}
+#wm-variables .ants-board.ants-board tr {display:table-row;width:auto;border:0;border-radius:0;margin:0;background:transparent}
+#wm-variables .ants-board.ants-board tr[aria-current] {background:var(--green)}
+#wm-variables .ants-board.ants-board tr > th, #wm-variables .ants-board.ants-board tr > td,
+#wm-variables .ants-board.ants-board tr > th:first-child {display:table-cell;width:auto;position:static;
+  border:0;border-bottom:1px solid #c8caba;padding:.5rem .3rem;text-align:right;vertical-align:baseline;
+  background:transparent;color:inherit;font-size:inherit;letter-spacing:normal;white-space:normal;box-shadow:none}
+#wm-variables .ants-board.ants-board tr > th:first-child {text-align:left}
+#wm-variables .ants-board.ants-board tbody th {font-weight:500}
 </style>"""
 
 GRID_CONTEXTS = ("a0", "a1", "L1", "L2", "L3")

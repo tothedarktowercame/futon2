@@ -2079,7 +2079,11 @@
   ;; fixture's typed row, starting with 9/10 instead of the default half.
   (#'server/with-repo
    (fn [repo]
-     (with-click {:fill (mapv #(assoc % :artifact (select-keys repo [:repo :commit])) answers)}
+     (with-click {:fill (mapv (fn [answer]
+                                (assoc answer :artifact
+                                       {:repo (:repo repo)
+                                        :commit (if (:new-commit? answer) (:detached repo) (:commit repo))}))
+                              answers)}
        (fn [{:keys [options input] :as click}]
          (let [state (-> fixture/typed
                          (assoc-in [:mission :rows 0 :belief] 9/10)
@@ -2110,51 +2114,145 @@
           (says? two "This attempt follows a \"not done\". The worker was told the earlier reason:\nNo source."))))))
 
 (deftest a-failed-fill-is-told-as-a-commit-and-note
-  (with-retry [{:value :recorded-mismatch} {:value :passing-witness}]
+  (with-retry [{:value :recorded-mismatch} {:value :passing-witness :new-commit? true}]
     (fn [{:keys [options calls]}]
       (let [result (entry/click! (assoc options :length 2))
             commit (get-in (move-file result 1 "record.edn") [:verdict 2 :artifact-revision])
             retry (get-in (nth (posts calls) 2) [2 :prompt])]
         (is (= :delivered (:kind result)))
+        (is (not= commit (get-in (move-file result 2 "record.edn") [:verdict 2 :artifact-revision])))
         (is (str/includes? retry (str "Commit " commit ". Judge's note: note.md")))
         (is (:valid? (read-edn result "run-check.edn")))
         (says? result "This attempt follows a failed attempt." (str "with commit " commit)
                "the judge's note note.md.")))))
 
+(defn- check-repeated-attempt [options first-move result n reason words]
+  (let [{:keys [before after action verdict] :as move} (move-file result n "record.edn")
+        page (ending-page result)
+        brief (briefing/page (briefing/read-clicks [(:directory result)]))]
+    (is (= [:attempt-fill "initial"] action))
+    (is (= (:after first-move) before))
+    (is (= (:mission before) (:mission after)))
+    (is (= 1/2 (get-in after [:mission :rows 0 :belief])))
+    (is (= (conj (:trail before) [:rejected action reason verdict]) (:trail after)))
+    (is (= after (get (saved options) "a")))
+    (is (= :written (:status (move-file result n "write.edn"))))
+    (is (:valid? (read-edn result "run-check.edn")))
+    (is (= action (:action (move-file result n "next.edn"))))
+    (doseq [text [page brief]]
+      (is (str/includes? text words))
+      (is (not (str/includes? text (str reason)))))
+    move))
+
 (deftest a-repeated-job-cannot-lower-belief-twice
-  (doseq [rejected? [false true]]
+  (doseq [separate? [false true]]
     (with-retry [{:value :not-done} {:value :not-done}]
       (fn [{:keys [options calls]}]
-        (let [reader seats/not-done-verdict
-              first-result (with-redefs [seats/not-done-verdict
-                                         (fn [work]
-                                           (cond-> (reader work)
-                                             rejected? (assoc-in [1 :assumptions] ["unexpected"])))]
-                             (entry/click! options))
-              file (io/file (saved-dir options) "a.edn")
-              bytes (vec (Files/readAllBytes (.toPath file)))
-              state (get (saved options) "a")
-              result (if rejected? (entry/click! options) (resume-local-work options))]
-          (is (= :length-reached (:kind first-result)))
-          (is (= (if rejected? :rejected :not-done) (first (peek (:trail state)))))
-          (is (= (if rejected? 9/10 1/2) (get-in state [:mission :rows 0 :belief])))
-          (is (= [:no-verdict :repeated-receipt true] ((juxt :kind :refusal :outside-lean) result)))
-          (is (= [{:work "job-worker"}] (:jobs result)))
+        (let [one (entry/click! (assoc options :length (if separate? 1 2)))
+              two (if separate? (resume-local-work options) one)
+              first-move (move-file one 1 "record.edn")
+              report (peek (get-in first-move [:after :trail]))
+              move (when (is (= :length-reached (:kind two)))
+                     (check-repeated-attempt options first-move two (if separate? 1 2)
+                                             :reused-receipt
+                                             "this worker's report had already been counted for this hole"))
+              trail (get-in move [:after :trail])]
+          (is (= [:not-done 9/10 1/2] [(first report) (get-in report [1 :prior]) (get-in report [1 :posterior])]))
+          (is (= (:verdict first-move) (:verdict move)))
+          (is (= "job-worker" (get-in move [:verdict 1 :receipt])))
+          (is (= 1 (count (filter #(= :not-done (first %)) trail))))
           (is (= 2 (count (posts calls))))
-          (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
-          (is (= state (get (saved options) "a")))
-          (is (not (.exists (io/file (:directory result) "moves/1/record.edn"))))
-          (when-not rejected?
-            (says? result "This attempt follows a \"not done\". The worker was told the earlier reason:\nNo source."))
-          (says? result "The click refused the worker's report because that job had already been recorded."))))))
+          (when (is (= :length-reached (:kind one)))
+            (is (:valid? (read-edn one "run-check.edn"))))
+          (says? two "This attempt follows a \"not done\". The worker was told the earlier reason:\nNo source.")
+          (when separate?
+            (let [page (briefing/page (briefing/read-clicks [(:directory one) (:directory two)]))]
+              (is (str/includes? page "this worker's report had already been counted for this hole"))
+              (when-let [dir (System/getProperty "receipt.report")]
+                (spit (io/file dir "page.txt") page)))))))))
 
-(deftest a-job-repeated-within-one-click-stops-it-and-an-interrupted-page-names-the-attempt
+(deftest a-refused-report-does-not-spend-the-receipt
+  (with-retry [{:value :not-done} {:value :not-done}]
+    (fn [{:keys [options]}]
+      (let [reader seats/not-done-verdict
+            first-result (with-redefs [seats/not-done-verdict
+                                       (fn [work] (assoc-in (reader work) [1 :assumptions] ["unexpected"]))]
+                           (entry/click! options))
+            first-move (move-file first-result 1 "record.edn")
+            second-result (entry/click! options)
+            second-move (when (is (= :length-reached (:kind second-result)))
+                          (move-file second-result 1 "record.edn"))
+            report (peek (get-in second-move [:after :trail]))]
+        (is (= [:rejected [:attempt-fill "initial"] :invalid-fill (:verdict first-move)]
+               (peek (get-in first-move [:after :trail]))))
+        (is (= (get-in first-move [:verdict 1 :receipt]) (get-in second-move [:verdict 1 :receipt])))
+        (is (= [:not-done 9/10 1/2] [(first report) (get-in report [1 :prior]) (get-in report [1 :posterior])]))
+        (is (= (get-in first-move [:after]) (:before second-move)))
+        (is (= (:after second-move) (get (saved options) "a")))
+        (is (:valid? (read-edn first-result "run-check.edn")))
+        (when second-move
+          (is (:valid? (read-edn second-result "run-check.edn"))))))))
+
+(deftest a-receipt-belongs-to-the-worker
+  (with-retry [{:value :not-done} {:value :not-done}]
+    (fn [{:keys [options]}]
+      ;; Supply the first report from another worker with the same receipt.
+      (let [reader seats/not-done-verdict
+            one (with-redefs [seats/not-done-verdict (fn [work] (assoc-in (reader work) [1 :worker] "other"))]
+                  (entry/click! options))
+            two (resume-local-work options)
+            reports (take-last 2 (:trail (get (saved options) "a")))]
+        (is (= [:not-done :not-done] (mapv first reports)))
+        (is (= ["other" "worker"] (mapv #(get-in % [1 :worker]) reports)))
+        (is (= ["job-worker" "job-worker"] (mapv #(get-in % [1 :receipt]) reports)))
+        (is (= [1/2 1/10] (mapv #(get-in % [1 :posterior]) reports)))
+        (is (:valid? (read-edn one "run-check.edn")))
+        (is (:valid? (read-edn two "run-check.edn")))))))
+
+(deftest a-commit-repeated-on-one-statement-is-refused
+  (with-retry [{:value :recorded-mismatch} {:value :passing-witness}]
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 2))
+            first-move (move-file result 1 "record.edn")
+            move (when (is (= :length-reached (:kind result)))
+                   (check-repeated-attempt options first-move result 2 :reused-revision
+                                           "this commit had already been counted for this hole"))]
+        (is (= (get-in first-move [:verdict 1]) (get-in move [:verdict 1])))
+        (is (= (get-in first-move [:verdict 2 :artifact-revision])
+               (get-in move [:verdict 2 :artifact-revision])))
+        (is (= :passing-witness (get-in move [:verdict 2 :value])))))))
+
+(deftest a-commit-is-still-counted-after-the-operators-yes
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [one (entry/click! (assoc options :length 4))
+            dir (saved-dir options)
+            prior (store/read-store dir)
+            state (get-in prior [:saved "a"])
+            answered (lifecycle/answer state (dec (count (:trail state))) "Ready" "operator-note" true)]
+        (is (= :returned (:kind one)))
+        (is (= 1/10 (get-in state [:mission :rows 0 :belief])))
+        (is (= 1/2 (get-in answered [:mission :rows 0 :belief])))
+        (is (= :written (:status (store/write! dir prior (#'disk/work answered (get-in prior [:patterns "a"]))))))
+        (let [two (resume-local-work options)
+              move (move-file two 1 "record.edn")]
+          (is (= :length-reached (:kind two)))
+          (is (= answered (:before move)))
+          (is (= [:rejected [:attempt-fill "initial"] :reused-revision (:verdict move)]
+                 (peek (get-in move [:after :trail]))))
+          (is (= (:mission answered) (get-in move [:after :mission])))
+          (is (= (:after move) (get (saved options) "a")))
+          (is (:valid? (read-edn one "run-check.edn")))
+          (is (:valid? (read-edn two "run-check.edn"))))))))
+
+(deftest a-job-repeated-within-one-click-and-an-interrupted-page-names-the-attempt
   (with-retry [{:value :not-done} {:value :not-done}]
     (fn [{:keys [options]}]
       (let [result (entry/click! (assoc options :length 2))
             state (get (saved options) "a")
             passed-on "Move 2: do the work for the hole \"initial\".\nThis attempt follows a \"not done\"."]
-        (is (= [:no-verdict :repeated-receipt] ((juxt :kind :refusal) result)))
+        (is (= [:length-reached 2] ((juxt :kind :moves) result)))
+        (is (= :reused-receipt (get (peek (:trail state)) 2)))
         (is (= 1/2 (get-in state [:mission :rows 0 :belief])))
         (is (= 1 (count (filter #(= :not-done (first %)) (:trail state)))))
         (says? result passed-on)
@@ -2340,10 +2438,14 @@
               ;; refused. Inspect the question that actually reached it.
               (let [second-click (resume-local-work opts)
                     retry (get-in (move-file second-click 1 "seats.edn") [:record :work :request])]
-                (is (= :repeated-receipt (:refusal second-click)))
+                (is (= :length-reached (:kind second-click)))
+                (is (:valid? (read-edn second-click "run-check.edn")))
                 (is (= (:reading question) (:reading retry)))
                 (is (= (:prompt retry) (get-in (last (posts calls)) [2 :prompt])))
-                (is (= state-after (get (saved opts) "a")))
+                (is (= (update state-after :trail conj
+                               [:rejected [:attempt-fill "initial"] :reused-receipt
+                                (:verdict (move-file second-click 1 "record.edn"))])
+                       (get (saved opts) "a")))
                 (is (= hash (get-in retry [:reading :content-sha256])))
                 (is (= [report] (:history retry)))
                 (is (str/includes? (:prompt retry) "The file has changed since."))

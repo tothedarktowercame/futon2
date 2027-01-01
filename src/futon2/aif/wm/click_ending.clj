@@ -41,6 +41,7 @@
    :split-review "the review did not approve the whole division or all its parts"
    :no-rise "the division did not improve the chance of success"
    :reused-revision "this commit had already been counted for this hole"
+   :reused-receipt "this worker's report had already been counted for this hole"
    :wrong-row "the answer concerned a different hole"
    :invalid-fill "the work observation was invalid"
    :invalid-omission "the judge named something this hole does not have to deliver"
@@ -496,11 +497,12 @@
                          (two-writers-text ending)
                          (:writer-judged ending)
                          (writer-judged-text (:writer-judged ending))
-                         (= :repeated-receipt refusal)
-                         "The click refused the worker's report because that job had already been recorded."
                          (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
                          "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
-                         :else (str "No usable answer came back: " (pr-str refusal) "."))
+                         :else (str "No usable answer came back: "
+                                    (if (and (keyword? refusal) (not (:role ending)))
+                                      (str/replace (name refusal) "-" " ")
+                                      (pr-str refusal)) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str "The click refused to go on: " (pr-str refusal) "." outside
                     (when (and (= :returned (:ended ending)) (:reasons ending))

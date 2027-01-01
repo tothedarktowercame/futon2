@@ -983,6 +983,44 @@
                         (:parts proposal))))
            (:splits saved)))))
 
+(defn seen-fill?
+  "LifecycleClick.seenFill. Only a recorded fill reserves this statement and revision."
+  [saved id statement revision]
+  {:pre [(map? saved) (vector? (:trail saved)) (string? id)
+         (string? statement) (string? revision)]}
+  (let [trail (:trail saved)
+        i 0]
+    ^{:decreases (- (count trail) i)}
+    (loop [i i]
+      (if (= i (count trail))
+        false
+        (let [entry (get trail i)]
+          (if (and (= :fill (first entry))
+                   (= id (get-in entry [2 :hole-id]))
+                   (= statement (get entry 1))
+                   (= revision (get-in entry [2 :artifact-revision])))
+            true
+            (recur (inc' i))))))))
+
+(defn seen-report?
+  "LifecycleClick.seenReport. A worker's receipt belongs to a row across statements."
+  [saved id worker receipt]
+  {:pre [(map? saved) (vector? (:trail saved)) (string? id)
+         (string? worker) (string? receipt)]}
+  (let [trail (:trail saved)
+        i 0]
+    ^{:decreases (- (count trail) i)}
+    (loop [i i]
+      (if (= i (count trail))
+        false
+        (let [entry (get trail i)]
+          (if (and (= :not-done (first entry))
+                   (= id (get-in entry [1 :row]))
+                   (= worker (get-in entry [1 :worker]))
+                   (= receipt (get-in entry [1 :receipt])))
+            true
+            (recur (inc' i))))))))
+
 (defn restore-completed
   "LifecycleSplit.restoreCompleted. The newest split is read first so
    an inner parent can complete its own parent in the same fill."
@@ -1092,8 +1130,12 @@
   (let [named (if (= :not-done tag) (:row data) (:hole-id evidence))]
     (cond
       (not= id named) (reject saved action :wrong-row verdict)
-      (and (= :fill tag) (repeated-revision? saved id evidence))
+      (and (= :fill tag)
+           (or (repeated-revision? saved id evidence)
+               (seen-fill? saved id data (:artifact-revision evidence))))
       (reject saved action :reused-revision verdict)
+      (and (= :not-done tag) (seen-report? saved id (:worker data) (:receipt data)))
+      (reject saved action :reused-receipt verdict)
       :else
       (if-let [row (find-row saved id)]
         (try
