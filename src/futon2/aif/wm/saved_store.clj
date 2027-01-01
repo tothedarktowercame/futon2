@@ -111,9 +111,9 @@
                              (not (and (vector? answer) (= 9 (count answer))
                                        (string? (nth answer 8)))))
                     :judge-words))
-      ;; The bit distinguishes a return after work from an immediate return.
       :written (when-not (written-entry? entry) :pattern-writer)
       :no-answer (when-not (decline-entry? entry) :no-answer)
+      ;; The bit distinguishes a return after work from an immediate return.
       :returned (cond
                   (not (and (vector? entry) (= 3 (count entry))
                             (vector? (nth entry 1)) (boolean? (nth entry 2)))) :return-held-result
