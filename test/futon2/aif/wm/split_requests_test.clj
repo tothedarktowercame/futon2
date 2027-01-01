@@ -1100,7 +1100,7 @@
             state (saved-entry saved entry)]
         (is (= [:rejected [:ask-split "initial"] :too-many-names [:proposals [proposal]]] entry))
         (is (str/includes? (ending/entry-text saved state entry)
-                           "the division adds more new items than this mission may still add"))))
+                           "The mission has used its spare items. This draft needs more, so it was refused."))))
     (doseq [bad [[:new] [:new 1] [1 :new]]]
       (is (= :invalid-delivers (:refusal (read-first q (assoc-in answer [:parts 0 :delivers] bad))))))))
 
@@ -1191,4 +1191,9 @@
     (is (= #{true "Show false"} (click/finish finished)))
     (is (click/delivered finished))
     (is (:valid? (whole/check input first-run)))
-    (is (:valid? (whole/check later next-run)))))
+    (is (:valid? (whole/check later next-run)))
+    (let [moves (mapv (fn [record] {:record record :saved? true}) (:moves trace))
+          page (ending/page {:mission "a" :kind :delivered} restored moves)]
+      (is (str/includes? page "New item: \"Show false\". It was not in the mission file."))
+      (when-let [dir (System/getProperty "limits.report")]
+        (spit (io/file dir "accepted.txt") page)))))
