@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.lifecycle-skim :as lifecycle-skim]
             [futon2.aif.wm.skim-requests :as skim]))
 
 (def text "éOpen")
@@ -91,6 +92,28 @@
   (is (= "wrong" (:text-hash (join-replies first-request (assoc report :text-hash "wrong") judgment))))
   (is (= "wrong" (:text-hash (join-replies first-request report (assoc judgment :text-hash "wrong")))))
   (is (= "" (:receipt (join-replies first-request report (assoc judgment :receipt ""))))))
+
+;; The mission file changed before the reader opened it, so hash and quote are
+;; both of the other text. WholeClick.skimRefusal saves this as wrongHash.
+(deftest a-changed-file-is-passed-on
+  (let [other (host/sha256 (.getBytes "xOpened later" "UTF-8"))
+        reply (join-replies first-request (assoc report :text-hash other :quote "pene") judgment)]
+    (is (= other (:text-hash reply)))
+    (is (= place (:passage reply)))))
+
+;; WholeClick.workFailure counts these two endings as well.
+(deftest endings-are-told-with-their-reason
+  (doseq [[entry part] [[[:returned [["initial" [:not-better]]] false]
+                         "another attempt is judged not better than stopping"]
+                        [[:length-reached 4 false false [] false] "planned length of 4 moves without a result"]]]
+    (let [request (skim/skim-request "M-sample" text reading "reader" [3 entry] [] ["initial"])
+          judge (skim/skim-judge-request request (read-answer request report) "judge")]
+      (doseq [prompt [(:prompt request) (:prompt judge)]]
+        (is (str/includes? prompt "Latest work failure:\nEntry 3. "))
+        (is (str/includes? prompt part))))))
+
+(deftest the-question-is-the-saved-key's
+  (is (= skim/question (get-in (lifecycle-skim/question-key "M-sample" digest) [1 1]))))
 
 (deftest job-seats-and-shapes
   (let [answer (read-answer first-request report)

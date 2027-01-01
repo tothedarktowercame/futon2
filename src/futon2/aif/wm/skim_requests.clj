@@ -3,6 +3,7 @@
    LifecycleClick.SkimReply (27417f110c). WholeClick.skimRefusal and
    skimChecked decide what to save, including refused readings."
   (:require [clojure.string :as str]
+            [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.seat-requests :as seats])
   (:import [java.nio.charset StandardCharsets]))
@@ -13,6 +14,8 @@
 (defn- bytes-of [^String text]
   (.getBytes text StandardCharsets/UTF_8))
 
+;; WholeClick.workFailure also counts a return and a length ending, so the
+;; mission's latest failure can be one of those. Name what the save holds.
 (defn- failure-text [[index [tag data evidence]]]
   (str "Entry " index ". "
        (case tag
@@ -21,7 +24,11 @@
          :fill (str "The work did not match the statement. Commit "
                     (:artifact-revision evidence) ". Judge's note: "
                     (second (:evidence evidence)))
-         "")
+         :returned (str "A click ended without an attempt. The operator was told:\n"
+                        (ending/return-text data))
+         :length-reached (str "A click reached its planned length of "
+                              (ending/counted data "move") " without a result.")
+         (str "The save holds no reason for this failure (" (pr-str tag) ")."))
        "\n"))
 
 (defn- row-failure-text [[id citation]]
@@ -78,13 +85,16 @@
           {:refusal :invalid-place}))
     {:refusal :invalid-place}))
 
-(defn- quote-error [text place quoted]
-  (let [bytes (bytes-of text)]
-    ;; An empty or outside span belongs to WholeClick.skimRefusal. Only a
-    ;; span inside the text can be compared with the reader's quotation.
-    (when (and (< (:start-byte place) (:end-byte place))
+(defn- quote-error [request report]
+  (let [bytes (bytes-of (:text request))
+        place (:place report)]
+    ;; A reader with another hash read other bytes, so the quotation cannot be
+    ;; compared with these: WholeClick.skimRefusal saves it as wrongHash. An
+    ;; empty or outside span is skimRefusal's too.
+    (when (and (= (:text-hash report) (:content-sha256 (:reading request)))
+               (< (:start-byte place) (:end-byte place))
                (<= (:end-byte place) (alength bytes))
-               (not= quoted (seats/passage bytes place)))
+               (not= (:quote report) (seats/passage bytes place)))
       {:refusal :quote-not-at-place})))
 
 (defn- row-known? [ids id]
@@ -98,7 +108,7 @@
           (not (and (string? (:text-hash report)) (string? (:words report))
                     (string? (:quote report)))) {:refusal :invalid-reply}
           (not (row-known? (:row-ids request) (:row report))) {:refusal :unknown-row}
-          :else (or (place-error place) (quote-error (:text request) place (:quote report)))))))
+          :else (or (place-error place) (quote-error request report))))))
 
 (defn read-skim [request job]
   {:pre [(map? request) (map? job)]}
