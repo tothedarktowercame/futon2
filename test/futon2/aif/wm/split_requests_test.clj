@@ -960,3 +960,32 @@
       (is (= :blank-tension (:refusal (read-first q (assoc reply :none-fits " ")))))
       (is (= :unknown-key (:refusal (read-first (ask-first (list-ledger)) reply))))
       (is (= :no-answer (first (:answer (read-first q {:text-sha256 list-hash :no-split "No division."}))))))))
+
+
+(deftest a-statement-fault-supplies-the-judges-words
+  (let [{:keys [view moves]} (worker-trace)
+        before (:after (second moves))
+        diagnosis {:fault :statement :judge "judge" :receipt "receipt 2"
+                   :words "The claim joins two independent facts."}
+        reply [:fill "Both facts" fixture/mismatch [] {:diagnosis diagnosis :rebuttal nil}]
+        after (click/apply view before fixture/fill reply)
+        question (worker-question after view)
+        answer (assoc-in (worker-answer 4) [:cite true :words] "two independent facts")
+        judge (judge-first (read-first question answer) after)
+        proposal (:proposal (worker-judgment question after answer))]
+    (is (= {:source [:reason 3] :text (:words diagnosis)} (peek (:texts question))))
+    (is (str/includes? (:prompt question) "A judge found the statement at fault."))
+    (is (str/includes? (:prompt question) "a judge's reason for finding the statement at fault"))
+    (is (not (str/includes? (:prompt question) "A worker reported")))
+    (is (str/includes? (:prompt judge) "in a judge's reason for finding the statement at fault"))
+    (is (not (str/includes? (:prompt judge) "in a worker's reason")))
+    (is (= {true [:reason 3] false [:mission]} (:source proposal)))
+    (let [silent (click/apply view before fixture/fill (assoc-in reply [4 :diagnosis :words] ""))
+          prompt (:prompt (worker-question silent view))]
+      (is (str/includes? prompt "A judge found the statement at fault."))
+      (is (not (str/includes? prompt "A worker reported"))))
+    (doseq [review [{:diagnosis (assoc diagnosis :fault :work) :rebuttal nil}
+                    {:diagnosis nil :rebuttal ["Check again." fixture/pass]}]]
+      (let [state (click/apply view before fixture/fill (assoc reply 4 review))]
+        (is (= :cannot-ask (:refusal (worker-question state view))))
+        (is (empty? (#'requests/trail-sources 3 (peek (:trail state)))))))))

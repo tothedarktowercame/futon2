@@ -211,6 +211,28 @@
          "\nThe operator gave no words."
          (str "\nIn the operator's words:\n" words))))
 
+(defn argument-text [review]
+  {:pre []}
+  (when (:rebuttal review)
+    (str "\nIn the worker's words:\n" (get-in review [:rebuttal 0]))))
+
+(defn diagnosis-text [review]
+  {:pre []}
+  (let [diagnosis (:diagnosis review)]
+    (when diagnosis
+      (str "\nThe judge found the " (if (= :statement (:fault diagnosis)) "statement" "work")
+           " at fault. In the judge's words:\n" (:words diagnosis)))))
+
+(defn fill-history-text [entry]
+  {:pre []}
+  (let [final (get entry 2)
+        review (get-in entry [6 :review])]
+    (str (if (= :passing-witness (:value final))
+           "The work was judged to match after the worker argued. Commit "
+           "The work did not match the statement. Commit ")
+         (:artifact-revision final) ". Judge's note: " (second (:evidence final))
+         (diagnosis-text review) (argument-text review))))
+
 (defn- history-text [history]
   (when (seq history)
     (let [answers? (some #(= :operator-answer (first %)) history)
@@ -220,13 +242,11 @@
              attempts? "Earlier attempts and the operator's answers, oldest first:\n"
              :else "The operator's answers, oldest first:\n")
            (apply str
-                  (for [[tag data evidence :as entry] history]
+                  (for [[tag data :as entry] history]
                     (case tag
                       :not-done (str "Another worker did not do it. In that worker's words:\n"
                                      (:reason data) "\n")
-                      :fill (str "The work did not match the statement. Commit "
-                                 (:artifact-revision evidence) ". Judge's note: "
-                                 (second (:evidence evidence)) "\n")
+                      :fill (str (fill-history-text entry) "\n")
                       :operator-answer (str (operator-answer-text entry) "\n"))))
            (if attempts?
              "Say whether anything has changed that makes it possible now. Not done is still a good answer.\n"
@@ -422,7 +442,7 @@
    measured total can supply a level. The limits belong to the caller."
   [{:keys [statement observation assumed record]} low medium]
   (when-let [level (cost-level (get-in record [:step-cost :tokens]) low medium)]
-    [:fill statement (assoc observation :cost level) assumed]))
+    [:fill statement (assoc observation :cost level) assumed nil]))
 
 (defn library-text [catalogue answered-hashes]
   (let [ids (sort (for [{:keys [id hash]} (:patterns catalogue)

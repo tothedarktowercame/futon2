@@ -1094,7 +1094,7 @@
            (contains? #{:work :statement} (:fault d))
            (string? (:judge d)) (string? (:receipt d)) (string? (:words d)))))
 
-(defn- review? [review]
+(defn review? [review]
   {:pre []}
   (or (nil? review)
       (and (map? review) (= 2 (count review))
@@ -1112,7 +1112,7 @@
   {:pre [(map? observation) (or (nil? review) (map? review))]}
   (or (get-in review [:rebuttal 1]) observation))
 
-(defn- valid-review? [observation final review]
+(defn valid-review? [observation final review]
   {:pre [(map? observation) (map? final) (or (nil? review) (map? review))]}
   (or (nil? review)
       (and (= :recorded-mismatch (:value observation))

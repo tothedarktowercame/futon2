@@ -72,6 +72,14 @@
     (when revision
       (merge revision (select-keys work [:branches :merged])))))
 
+(defn- reversed-reading? [entry]
+  (and (= :fill (first entry))
+       (some? (get-in entry [6 :review :rebuttal 1]))
+       (not= (get-in entry [6 :first :value]) (get-in entry [2 :value]))))
+
+(defn- reversal-count [click]
+  (:reversals click))
+
 (defn changes [{:keys [moves decision ending]}]
   (let [kept (take-while saved? moves)
         before (get-in (first moves) [:record :before])
@@ -88,6 +96,7 @@
         delivered? (and (= :delivered (:kind ending)) after (lifecycle/delivered after))]
     {:mission (get-in decision [:row :id])
      :typed typed :filled filled :delivered? delivered?
+     :reversals (count (filter reversed-reading? entries))
      :divided (when decision (count (filter :accepted (drop (count (:splits before)) (:splits after)))))
      :declined? (boolean (some #(= :no-answer (first %)) entries))
      :drafted? (boolean (and (some #(= :proposals (first %)) entries)
@@ -113,12 +122,16 @@
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
                              (:drafted? %) (:declined? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))
+        reversals (reduce +' 0 (map reversal-count clicks))
         lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
         conflicts (count (filter two-writers? clicks))]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
          (ending/counted (count (filter :delivered? clicks)) "mission") " delivered."
+         (when (pos? reversals)
+           (str " " (ending/counted reversals "first reading")
+                (if (= 1 reversals) " was" " were") " reversed."))
          (when (pos? divided) (str " " (ending/counted divided "hole") " divided into parts."))
          (when (pos? drafted) (str " " (ending/counted drafted "click") " left a division waiting for review."))
          (when (pos? declines) (str " " (ending/counted declines "click") " saved a seat's decision to decline."))
@@ -292,7 +305,8 @@
       :operator-answer answer
       :no-answer answer
       :rejected (case result
-                  :reused-revision "The click refused the answer: this commit had already been counted for this hole."
+                  :reused-revision (if (get-in entry [3 4]) answer
+                                     "The click refused the answer: this commit had already been counted for this hole.")
                   :reused-receipt "The click refused the answer: this worker's report had already been counted for this hole."
                   answer)
       nil)))
