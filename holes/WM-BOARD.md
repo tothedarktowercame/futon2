@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-19:00 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+20:01 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -227,6 +227,19 @@ since 18:03, none verified. Layer and frame Clojure merged to main since 18:00: 
 every check at `1237dc9`, but in 163.7 s because counts were carried unrounded; the rounded,
 checked carry (ANT-A1-7) is queued on codex-3. Joe 18:20: no float path now; the verified exact
 version first. A live click still refuses at layer 1.
+
+**20:01 UTC 2027-01-01.** Lean: still seven of the eleven verified whole (1, 2, 3, 6, 8, 9, 11);
+nothing new verified this hour. Item 7's repairs (P-CL-3c, 3d) are with codex-43; item 10's last
+repair is in and its check V-LEAN-157 is out; item 4's joining unit is in verification (V-LEAN-160);
+item 5 lands last. Engine: the checker's own allowances (P-EN-2b-2b) failed review on one point
+(a step whose precision error is exactly zero records no certificate); repair P-EN-2b-2c is out,
+and the merge is allowed at +14% for a plan step and 2.7 times for a carried ant move (item 104,
+ruled 19:44 on Joe's word that speed comes after the verified version). Layers and frame on main
+this hour: C63 and C59 (click receipt and revision checks), P-A9-56 (a report or commit handed in
+twice is refused), P-A15-5 (the briefing says what came of each pattern used). Two-level ant
+(futon2a, not the War Machine): world, models, lower run, both messages, round, checked carry,
+independent check, state information, feed and the route `/a1/rounds` are in; the page is being
+written; b and zeta wait for the engine. A live click still refuses at layer 1; nothing is wired.
 
 **Hold lifted (15:02 UTC).** A11 was waiting for "the click writes a new pattern" (6c) and "the
 click chooses by the plan" (entry 13). Neither changes what the first click does on a fresh
