@@ -13,6 +13,7 @@
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
+            [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io PushbackReader]
            [java.time Instant]))
@@ -447,6 +448,31 @@
                (map? after) (vector? (:trail after)) (vector? (get after :splits [])))
       {:mission mission :after after})))
 
+(defn- move-record [move]
+  (:record move))
+
+(defn- answer-history [{:keys [mission moves old? errors decision ending]}]
+  ;; Move records precede the terminal save. The ending receipt confirms
+  ;; that the closing entry was saved. For returns use WholeClick.closeStore
+  ;; to recover that entry, including its held-result bit.
+  (let [records (mapv move-record (filter saved? moves))
+        closed? (and (string? (:saved ending)) (= (:moves ending) (count records)))
+        after (if (seq records)
+                (:after (peek records))
+                (when closed? (:before decision)))]
+    (when (and mission (not old?) (not (some missing-history-file? errors))
+               (map? after) (vector? (:trail after)))
+      {:mission mission
+       :after (cond
+                (and closed? (= :returned (:kind ending)))
+                (get (whole/close-store {} mission {:moves records :last after
+                                                   :ending [:returned (:reasons ending)]}
+                                        (count records))
+                     mission)
+                (and closed? (= :length-reached (:kind ending)) (vector? (:length-entry ending)))
+                (lifecycle/append-passive after (:length-entry ending))
+                :else after)})))
+
 (defn- missing-history-text [{:keys [mission ending errors old?]}]
   (when (and (not old?) (some missing-history-file? errors))
     (str "This click was left out of the pattern history for "
@@ -637,6 +663,47 @@
   (when-let [lines (seq (keep draft-limit-line saves))]
     (str/join "\n" lines)))
 
+(defn- newest-answer [saved]
+  (let [n (count (:trail saved))]
+    ^{:decreases n}
+    (loop [n n]
+      (when (pos? n)
+        (let [index (dec' n)
+              after (lifecycle/answer saved index "A preview of yes" "briefing preview" true)]
+          (if (and (not (:refusal after)) (not= saved after))
+            {:index index :after after}
+            (recur index)))))))
+
+(defn- changed-answer-row [after row]
+  (let [id (get-in row [:hole :id])
+        new-row (lifecycle/find-row after id)
+        before-belief (:belief row)
+        after-belief (:belief new-row)]
+    (when (not= row new-row)
+      (str (pr-str id)
+           (if (not= before-belief after-belief)
+             (str " from " before-belief " to " after-belief)
+             " back to work")))))
+
+(defn- answer-paragraph [saved]
+  (when-let [{:keys [index after]} (newest-answer saved)]
+    (let [old-chance (:chance (feasibility/from-save saved))
+          new-chance (:chance (feasibility/from-save after))
+          rows (get-in saved [:mission :rows])
+          changes (keep (fn [row] (changed-answer-row after row)) rows)]
+      (when (or (seq changes) (not= old-chance new-chance))
+        (str (get-in saved [:mission :entry :id]) ", saved entry " index ". "
+             (when (seq changes)
+               (str "A yes would restore " (str/join ", " changes) ". "))
+             "The mission's chance of useful work is " (or old-chance "unknown")
+             " now and would be " (or new-chance "unknown") " after a yes.")))))
+
+(defn- answers-text [summaries]
+  (let [saves (latest-saves (vec (keep answer-history summaries)))
+        paragraphs (keep answer-paragraph saves)]
+    (when (seq paragraphs)
+      (str/join "\n\n" (cons "The machine goes on without an answer." paragraphs)))))
+
 (defn- start-time [{:keys [directory]}]
   (try (Instant/parse (.getName (io/file directory)))
        (catch java.time.format.DateTimeParseException _ Instant/MIN)))
@@ -680,7 +747,8 @@
                          (when (seq current) (decisions current merge-status))
                          (when (some verdict-shown? current) "No choice reads your verdict yet.")
                          (patterns-text saves)
-                         (draft-limit-text saves)]
+                         (draft-limit-text saves)
+                         (answers-text summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run

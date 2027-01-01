@@ -374,13 +374,17 @@
   ([before after entry] (entry-text-with-limits before after entry nil))
   ([before after entry limits] (entry-text-with-limits before after entry limits)))
 
+(defn- appended-items [before after]
+  (let [items (if (vector? after) after (vec after))]
+    (mapv (fn [index] (get items index)) (range (count before) (count items)))))
+
 (defn split-results
   "LifecycleClick.reviewReply and restoreCompleted at 6eb3288f90.
    An accepted review appends a split alone. A refusal is told by its
    trail entry. A returning parent is visible in the two row tables."
   [{:keys [action before after]}]
   (case (when (vector? action) (first action))
-    :split-by (let [added (drop (count (:splits before)) (:splits after))]
+    :split-by (let [added (appended-items (:splits before) (:splits after))]
                 (cond
                   (some :accepted added) (map (partial accepted-split-text before) (filter :accepted added))
                   (= (count (:trail before)) (count (:trail after))) ["The result of the review is missing."]))
@@ -457,7 +461,7 @@
          ". Nobody has judged it yet.")))
 
 (defn- move-text [n {:keys [record artifact history saved? pattern]}]
-  (let [entries (drop (count (get-in record [:before :trail])) (get-in record [:after :trail]))]
+  (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
          (str/join "\n" (concat (for [entry entries]
@@ -554,8 +558,8 @@
         attempted (set (keep (fn [[kind id]] (when (= :attempt-fill kind) id)) actions))
         after (get-in (last moves) [:record :after])
         written (distinct (mapcat (fn [{:keys [record]}]
-                                    (for [entry (drop (count (get-in record [:before :trail]))
-                                                      (get-in record [:after :trail]))
+                                    (for [entry (appended-items (get-in record [:before :trail])
+                                                   (get-in record [:after :trail]))
                                           :when (= :written (first entry))]
                                       (second (:action record))))
                                   moves))]

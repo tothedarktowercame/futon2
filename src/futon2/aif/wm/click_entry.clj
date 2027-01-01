@@ -33,16 +33,17 @@
            [java.time Instant]
            [java.util.regex Matcher]))
 
-(def provisional
+(defn provisional []
   {:length whole/planned-length
    :returns {:value 1 :reason "claude-67, 2026-12-31 21:24 UTC, item 25. Return a named omission to the lister once."}
    :low {:value 60000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded first tercile (57,099) of 83 measured single-seat Codex jobs, none a fill. A fill's cost adds its worker and its judge. Replace with measured fills."}
    :medium {:value 130000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded second tercile (131,475) of the same 83 jobs. Replace with measured fills."}})
 
 (defn- settings [options]
-  (reduce-kv (fn [table key value]
-               (assoc table key (assoc (get table key) :value value :source :caller)))
-             provisional (select-keys options (keys provisional))))
+  (let [defaults (provisional)]
+    (reduce-kv (fn [table key value]
+                 (assoc table key (assoc (get table key) :value value :source :caller)))
+               defaults (select-keys options (keys defaults)))))
 
 (defn- new-directory [root]
   (let [parent (.toPath (io/file root "clicks"))
@@ -217,9 +218,9 @@
                                     hole-row (lifecycle/owed before hole-row)
                                     @(:catalogue input) answered fitter)
         question (for-library request library-root)]
-    (jobs/fits! question judge (or base @#'jobs/default-base)
-                (or deadline-ms @#'jobs/default-deadline-ms)
-                (or pause-ms @#'jobs/default-pause-ms) view before)))
+    (jobs/fits! question judge (or base jobs/default-base)
+                (or deadline-ms jobs/default-deadline-ms)
+                (or pause-ms jobs/default-pause-ms) view before)))
 
 (defn- ask-writer! [input {:keys [row before action]} text
                     {:keys [fitter library-root base deadline-ms pause-ms]}]
@@ -227,9 +228,9 @@
                                                 text before (second action)
                                                 @(:catalogue input) fitter)]
     (jobs/write-pattern! (for-library request library-root) (:date input)
-                         (or base @#'jobs/default-base)
-                         (or deadline-ms @#'jobs/default-deadline-ms)
-                         (or pause-ms @#'jobs/default-pause-ms))))
+                         (or base jobs/default-base)
+                         (or deadline-ms jobs/default-deadline-ms)
+                         (or pause-ms jobs/default-pause-ms))))
 
 (defn- ask-adequacy! [input {:keys [view before row action patterns]} hole-row text
                       {:keys [judge base deadline-ms pause-ms]}]
@@ -246,19 +247,19 @@
             request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
                                             wanted @(:catalogue input) fitted statement judge
                                             (lifecycle/owed before hole-row))
-            result (jobs/adequacy! request (or base @#'jobs/default-base)
-                                   (or deadline-ms @#'jobs/default-deadline-ms)
-                                   (or pause-ms @#'jobs/default-pause-ms))]
+            result (jobs/adequacy! request (or base jobs/default-base)
+                                   (or deadline-ms jobs/default-deadline-ms)
+                                   (or pause-ms jobs/default-pause-ms))]
         (if (:refusal result)
           result
           (assoc result :answer [:typing (assoc fitted :judge (:judge result))
                                  statement (:receipt result) (:adequacy result) (:omitted result) (:words result)]))))))
 
 (defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request]
-  (jobs/fill! request work-judge (or base @#'jobs/default-base)
-              (or worker-deadline-ms @#'jobs/default-deadline-ms)
-              (or deadline-ms @#'jobs/default-deadline-ms)
-              (or pause-ms @#'jobs/default-pause-ms)))
+  (jobs/fill! request work-judge (or base jobs/default-base)
+              (or worker-deadline-ms jobs/default-deadline-ms)
+              (or deadline-ms jobs/default-deadline-ms)
+              (or pause-ms jobs/default-pause-ms)))
 
 (defn- ask-split!
   "LifecycleClick.askReply at 6eb3288f90 checks the draft after the seats
@@ -270,9 +271,9 @@
         request (splits/first-split-request (:id row) (:kind row) (:titles input)
                                             text {:saved before} (second action) view catalogue fitter)
         result (jobs/first-split! (for-library request library-root) before catalogue judge
-                                  (or base @#'jobs/default-base)
-                                  (or deadline-ms @#'jobs/default-deadline-ms)
-                                  (or pause-ms @#'jobs/default-pause-ms) view)]
+                                  (or base jobs/default-base)
+                                  (or deadline-ms jobs/default-deadline-ms)
+                                  (or pause-ms jobs/default-pause-ms) view)]
     (cond
       (:proposal result) (assoc result :answer [:proposals [(:proposal result)]])
       :else result)))
@@ -290,9 +291,9 @@
                                                  reading before draft @(:catalogue input) judge)
             {:keys [low medium]} (settings options)
             result (jobs/split-review! (for-library request library-root) (:value low) (:value medium)
-                                       (or base @#'jobs/default-base)
-                                       (or deadline-ms @#'jobs/default-deadline-ms)
-                                       (or pause-ms @#'jobs/default-pause-ms))]
+                                       (or base jobs/default-base)
+                                       (or deadline-ms jobs/default-deadline-ms)
+                                       (or pause-ms jobs/default-pause-ms))]
         (if (:proposal result)
           (assoc result :answer [:review (:proposal result)])
           result)))))
@@ -687,9 +688,9 @@
         (let [request (conditions/conditions-request id (:kind row) titles (:text (view id))
                                                      reading (:lister options))
               answer (jobs/settle-conditions! request (:judge options) (get-in limits [:returns :value])
-                                              (or (:base options) @#'jobs/default-base)
-                                              (or (:deadline-ms options) @#'jobs/default-deadline-ms)
-                                              (or (:pause-ms options) @#'jobs/default-pause-ms))]
+                                              (or (:base options) jobs/default-base)
+                                              (or (:deadline-ms options) jobs/default-deadline-ms)
+                                              (or (:pause-ms options) jobs/default-pause-ms))]
           (write-edn! dir "conditions.edn" answer)
           (vreset! result (assoc answer :mission id))
           (:list answer))))))
