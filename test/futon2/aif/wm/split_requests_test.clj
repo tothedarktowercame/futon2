@@ -554,3 +554,147 @@
     (is (= "Two facts" (:name p)))
     (is (= "" (:failures p)))
     (is (= (mapv :id (:blueprints q)) (:blueprints p)))))
+
+;; Refusal.refusalOnList, with its placeholder "hash" replaced by the hash
+;; of the example's actual bytes. Keep the original refusal and its words.
+(def ^:private list-text (:text fixture/view))
+(def ^:private list-hash (host/sha256 (.getBytes ^String list-text "UTF-8")))
+(def ^:private list-view (-> fixture/view
+                             (assoc :text-hash list-hash)
+                             (update :library conj ["split" "split-v1"])))
+
+(defn- list-ledger []
+  (let [saved (#'example/refuse-one example/listed-start)]
+    {:saved (-> saved
+                (assoc-in [:mission :rows 0 :hole :place :reading :content-sha256] list-hash)
+                (assoc-in [:mission :rows 0 :hole :place :reading :source :sha256] list-hash)
+                (assoc-in [:trail 0 1 :text-hash] list-hash)
+                (assoc-in [:trail 2 1 :observation :evidence :artifact-revision] list-hash))}))
+
+(defn- ask-first [ledger]
+  (requests/first-split-request "a" [:single "x"] {"x" "Both facts"} list-text
+                                 ledger "initial" list-view draft-library "author"))
+
+(def ^:private first-answer
+  (assoc draft-report :text-sha256 list-hash :name "two facts" :pattern-id "split"
+         :square {:if #{true} :however #{true} :because #{true}}
+         :cite {true {:text 5 :words "second"}}))
+
+(defn- read-first [q answer]
+  (requests/read-first-split q (draft-job answer)))
+
+(deftest the-list-and-the-refusal-supply-the-first-draft
+  (let [ledger (list-ledger)
+        saved (:saved ledger)
+        row (get-in saved [:mission :rows 0])
+        q (ask-first ledger)
+        {:keys [draft exchange]} (read-first q first-answer)
+        fit (:fit draft)
+        judged (assoc draft :fit [(assoc fit :judge "judge" :joint (:joint (first first-fit))) :fits])
+        checks (split/eligibility ledger judged)]
+    (is (split/can-ask? list-view saved row))
+    (is (= [false true] (:facts q)))
+    (is (= [{:source [:mission] :text list-text}
+            {:source [:condition 0 0] :text "Name"}
+            {:source [:condition 0 1] :text "required."}
+            {:source [:statement 2] :text "One fact"}
+            {:source [:words 2] :text "This omits the second fact."}]
+           (:texts q)))
+    (is (= (split/from-list row (split/parent-statement saved row)) (:parent draft)))
+    (is (= {:pattern ["split" "split-v1"] :reading (:reading q) :row-id "initial"
+            :fitter "author" :square (assoc (:square first-answer) :then #{true false})
+            :cite {true {:start-byte 15 :end-byte 21}}} fit))
+    (is (= {true [:words 2]} (:source draft)))
+    (is (= "author" (:agent-id exchange) (:proposer draft) (:fitter fit)))
+    (is (= ["blueprints/a" "blueprints/m" "blueprints/z"] (:blueprints draft)))
+    (is (= [3/4 2/3] (mapv :share (:parts draft))))
+    (is (= "two facts" (:name draft)))
+    (is (= "" (:failures draft)))
+    (is (nil? (:review draft)))
+    (is (false? (split/proposal? draft)))
+    (is (= #{} (:fitted checks)))
+    (is (= #{:review :votes :feasibility} (:failed checks)))
+    (is (not (str/includes? (:prompt q) "Text 1: the mission file named above. Read it there.\nName required.")))
+    (doseq [line ["Text 2: item 1 of the list of conditions\nName\nEnd of text 2."
+                  "Text 3: item 2 of the list of conditions\nrequired.\nEnd of text 3."
+                  "Text 4: an earlier statement of this hole, judged too narrow\nOne fact\nEnd of text 4."
+                  "Text 5: the judge's words about it\nThis omits the second fact.\nEnd of text 5."
+                  "Here THEN stands for everything in the numbered list."
+                  ":assembly why the parts together meet the whole list of conditions, in words"
+                  "One other seat will judge whether the pattern fits on these passages."
+                  "A different seat will judge whether the parts together meet the whole list of conditions"]]
+      (is (str/includes? (:prompt q) line) line))))
+
+(deftest only-an-askable-row-can-be-divided
+  (let [ledger (list-ledger)
+        args ["a" [:single "x"] {} list-text ledger "initial" list-view draft-library "author"]]
+    (doseq [[bad refusal] [[(assoc args 5 "gone") :unknown-row]
+                          [(assoc args 8 " ") :unnamed-seat]
+                          [(assoc args 3 "Old text.") :text-hash]
+                          [(assoc-in args [6 :text-hash] "old") :text-hash]
+                          [(assoc-in args [4 :saved :mission :rows 0 :hole :place :reading :content-sha256] "old")
+                           :text-hash]
+                          [(assoc-in args [4 :saved :mission :want-of "initial"] #{true}) :too-few-facts]
+                          [(update-in args [4 :saved :trail] #(vec (rest %))) :cannot-ask]
+                          [(assoc-in args [4 :saved :mission :rows 0 :hole :typing] {:kind :typed :statement "Both"})
+                           :cannot-ask]
+                          [(assoc-in args [4 :saved :mission :want-of "initial"] #{true "other"}) :cannot-ask]
+                          [(assoc-in args [4 :saved :trail 0 1 :text-hash] "old") :cannot-ask]]]
+      (let [result (apply requests/first-split-request bad)]
+        (is (= refusal (:refusal result)))
+        (is (nil? (:prompt result)))))))
+
+(deftest passages-are-unique-and-measured-in-utf8
+  (let [ledger (-> (list-ledger)
+                   (assoc-in [:saved :trail 2 6] "é雪 second")
+                   (update-in [:saved :trail] conj
+                              [:not-done {:row "initial" :text-hash list-hash :reason "ééé"}]
+                              [:not-done {:row "initial" :text-hash "old" :reason "Old reason."}]))
+        q (ask-first ledger)
+        result (read-first q first-answer)]
+    (is (= {:start-byte 6 :end-byte 12} (get-in result [:draft :fit :cite true])))
+    (is (= {true [:words 2]} (get-in result [:draft :source])))
+    (is (= {:source [:reason 3] :text "ééé"} (peek (:texts q))))
+    (is (str/includes? (:prompt q) "Text 6: a worker's reason for not doing it\nééé\nEnd of text 6."))
+    (is (not (str/includes? (:prompt q) "Old reason.")))
+    (doseq [[passage why] [[{:text 5 :words "Name"} :words-not-found]
+                           [{:text 6 :words "éé"} :words-repeated]
+                           [{:text 0 :words "Name"} :invalid-text]
+                           [{:text 5 :words " "} :blank-words]]]
+      (let [answer (assoc-in first-answer [:cite true] passage)
+            result (read-first q answer)]
+        (is (= [why true] ((juxt :refusal :fact) result)))
+        (is (nil? (:draft result)))
+        (is (= (:result (draft-job answer)) (get-in result [:exchange :reply])))))))
+
+(deftest the-reader-keeps-the-list-even-when-the-parts-miss-a-fact
+  (let [q (ask-first (list-ledger))
+        answer (-> first-answer
+                   (assoc-in [:parts 1 :delivers] [2])
+                   (assoc-in [:square :if] #{"A name"})
+                   (assoc-in [:cite "A name"] {:text 1 :words "Name"}))
+        draft (:draft (read-first q answer))]
+    (is (= #{true false} (get-in draft [:fit :square :then])))
+    (is (= {true [:words 2] "A name" [:mission]} (:source draft)))
+    (is (= [#{true} #{true}] (mapv :goal (:parts draft))))
+    (is (not (contains? (:fit draft) :judge)))
+    (is (not (contains? (:fit draft) :joint)))
+    (is (not (contains? (:fit draft) :verdict)))))
+
+(deftest first-draft-refusals-retain-the-reply
+  (let [q (ask-first (list-ledger))]
+    (doseq [[answer reason] [[(assoc first-answer :name " ") :blank-name]
+                             [(assoc first-answer :pattern-id "gone") :unknown-pattern]
+                             [(assoc-in first-answer [:square :however] #{}) :empty-however]
+                             [(assoc-in first-answer [:square :then] #{true}) :unknown-key]
+                             [(assoc-in first-answer [:cite false] {:text 2 :words "Name"}) :extra-citation]
+                             [(assoc first-answer :cite {}) :missing-citation]
+                             [(assoc-in first-answer [:parts 0 :delivers] [3]) :invalid-delivers]
+                             [(assoc first-answer :text-sha256 "old") :text-hash]]]
+      (let [result (read-first q answer)]
+        (is (= reason (:refusal result)))
+        (is (nil? (:draft result)))
+        (is (= (:result (draft-job answer)) (get-in result [:exchange :reply])))))
+    (let [declined {:text-sha256 list-hash :no-split "The work must be checked together."}]
+      (is (= (:no-split declined) (:no-split (read-first q declined)))))
+    (is (= :wrong-seat (:refusal (requests/read-first-split q (job first-answer)))))))
