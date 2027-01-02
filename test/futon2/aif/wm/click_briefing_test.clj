@@ -443,7 +443,8 @@
           [:fill "Show both facts" (assoc history/mismatch :artifact-revision revision) 1/2 1/10 [] nil]]))
 
 (defn- partial-plan [result]
-  (let [built (assoc result :hole-id "A" :author "worker" :artifact-revision "built")
+  (let [built (assoc result :hole-id "A" :author "worker" :artifact-revision "built"
+                     :cost (get-in division/a [:feasibility :cost]))
         part (assoc division/a :built [(:statement division/a) built])]
     (assoc division/plan :parts [part division/b])))
 
@@ -476,9 +477,9 @@
 (deftest partial-pass-and-shared-revision
   ;; PatternUse.partialPass and sharedRevision, including the latter's supplied split.
   (let [plan (partial-plan history/pass)
-        partial (:saved (split/split {:saved (parent-with-work "r1")} plan))
+        partial (:saved (split/split-row {:saved (parent-with-work "r1")} plan))
         prior (parent-with-work "built")
-        shared (assoc prior :splits [{:original prior :proposal plan :accepted true :posteriors []}])
+        shared (assoc prior :splits [{:original prior :proposal plan :accepted true :posteriors [] :ended false}])
         lines (pattern-page partial)
         common (pattern-page shared)]
     (is (= ["name. 1 accepted use. Work on the statements: 0 passed, 1 did not match, 0 “not done”."
@@ -501,7 +502,7 @@
     (is (= "1 case of work on statements that no recorded pattern use supplied." (get lines 3)))))
 
 (deftest refused-uses-have-no-results
-  (let [refused (:saved (split/split division/initial (partial-plan history/mismatch)))
+  (let [refused (:saved (split/split-row division/initial (partial-plan history/mismatch)))
         saved (assoc refused :trail [(typing ["name" "name-v1"] :inadequate)])
         lines (pattern-page saved)]
     (is (= "name. 0 accepted uses. 1 refused use. The judge said 1 “inadequate”." (get lines 2)))

@@ -8,6 +8,7 @@
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
+            [futon2.aif.wm.lifecycle-part-refuted-test :as impossible]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move :as split-move]
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
@@ -744,25 +745,25 @@
 
 (defn- nested-save []
   (let [start (assoc-in fixture/nested-start [:saved :trail] [[:returned [] false]])
-        first-split (split/split start fixture/outer-plan)]
+        first-split (split/split-row start fixture/outer-plan)]
     (-> first-split
         (update-in [:saved :trail] conj [:returned [] true])
-        (split/split fixture/inner-plan)
+        (split/split-row fixture/inner-plan)
         :saved
         (update :trail conj [:returned [] false]))))
 
 (deftest split-histories-survive-and-can-be-extended
   (with-directory
     (fn [dir]
-      (doseq [[saved verdicts] [[(:saved (split/split fixture/initial fixture/plan)) [true]]
-                                [(:saved (split/split fixture/initial (declined-plan))) [false]]
+      (doseq [[saved verdicts] [[(:saved (split/split-row fixture/initial fixture/plan)) [true]]
+                                [(:saved (split/split-row fixture/initial (declined-plan))) [false]]
                                 [(nested-save) [true true]]]]
         (is (= verdicts (mapv :accepted (:splits saved))))
         (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
         (let [read-back (get-in (store/read-store dir) [:saved "a"])]
           (is (= saved read-back))
-          (is (= (split/split {:saved saved} fixture/plan)
-                 (split/split {:saved read-back} fixture/plan)))))
+          (is (= (split/split-row {:saved saved} fixture/plan)
+                 (split/split-row {:saved read-back} fixture/plan)))))
       (let [entries (get-in (edn/read-string (slurp (.toFile (.resolve dir "a.edn"))))
                             [:saved :splits])]
         (is (= [1 2] (mapv #(get-in % [:original :trail-count]) entries)))
@@ -773,7 +774,7 @@
   (with-directory
     (fn [dir]
       (let [plan (declined-plan)
-            states (take 7 (iterate #(split/split % plan) fixture/initial))
+            states (take 7 (iterate #(split/split-row % plan) fixture/initial))
             sizes (mapv (fn [{:keys [saved]}]
                           (is (every? false? (map :accepted (:splits saved))))
                           (is (= :written (:status (store/write! dir (store/read-store dir) (work saved)))))
@@ -1226,3 +1227,257 @@ The first reading stands."))
             (is (= (refused :proposals bad 1) (store/write! dir (store/read-store dir) (work bad))))
             (is (= :written (:status (store/write! dir (store/read-store dir) (work rejected)))))
             (is (= rejected (get-in (store/read-store dir) [:saved "a"])))))))))
+
+(deftest saved-observations-refuse-cost-labels-including-nil
+  ;; LifecycleFillCostLabel.fill and typingEntry, eafe84f68a.
+  (let [reviewed (:after (review-case :work nil))
+        typing (get-in example/typed [:trail 1 1 :observation])
+        rendered [:typing {:observation typing} "Statement" "fitter" "judge" "receipt" :inadequate #{} "why"]
+        rejected (update example/typed :trail conj [:rejected [:type-hole "initial" ["p" "h"]] :invalid-omission rendered])]
+    (doseq [[saved path reason index]
+            [[example/filled [:trail 2 2] :fill-observation 2]
+             [reviewed [:trail 2 6 :first] :fill-observation 2]
+             [example/typed [:trail 1 1 :observation :evidence] :typing-observation 1]
+             [rejected [:trail 2 3 1 :observation :evidence] :typing-observation 2]]]
+      (is (= {:saved saved :patterns []} (store/decode "a.edn" (encode "a" saved))))
+      (doseq [label [:low nil]]
+        (let [bad (assoc-in saved (conj path :cost) label)]
+          (is (= {:mission-id "a" :refusal reason :entry index} (encode "a" bad)))
+          (is (= {:file "a.edn" :refusal reason :entry index} (store/decode "a.edn" (envelope bad)))))))))
+
+(defn- not-done-reply [saved row]
+  (let [current (lifecycle/find-row saved row)]
+    [:not-done {:row row :statement (get-in current [:hole :typing :statement])
+                :worker "worker" :reason "Could not finish." :receipt (str "attempt on " row)
+                :assumptions (vec (lifecycle/assumed saved current))}]))
+
+(defn- attempted-reading [saved row index reading]
+  (split-move/apply fixture/view saved [:attempt-fill row]
+                    [:with-reading (not-done-reply saved row) index reading]))
+
+(defn- recorded-refutation [saved row index]
+  (attempted-reading saved row index (impossible/impossible row)))
+
+(defn- simple-division []
+  (:saved (split/split-row fixture/nested-start fixture/outer-plan)))
+
+(defn- refuted-and-divided-again []
+  ;; Cases.Again.secondTable. Use an actual trail note for the retire in the
+  ;; example, so the file can reconstruct both marks from the trail. A click
+  ;; saves the failed attempt on A before the note, which lowers the parent's
+  ;; chance, so the shares are computed from it, not the 29/40 and 18/29 of Lean.
+  (let [installed (simple-division)
+        b (lifecycle/find-row installed "B")
+        passed (lifecycle/apply fixture/view installed [:attempt-fill "B"]
+                               [:fill (get-in b [:hole :typing :statement])
+                                (assoc local/pass :hole-id "B" :artifact-revision "actual pass")
+                                (vec (lifecycle/assumed installed b)) nil])
+        returned (recorded-refutation passed "A" 0)
+        parent (assoc-in (lifecycle/find-row returned "initial") [:hole :typing]
+                         {:kind :typed :statement "Combination"})
+        before (assoc-in returned [:mission :rows 0] parent)
+        [for-x for-y] (split/shares (:belief parent) 2)
+        x (assoc fixture/nested-x :share for-x)
+        y (assoc fixture/nested-y :share for-y :goal #{1 2})
+        proposal (assoc (#'fixture/plan-for parent "Combination" #{0 1 2} [x y]) :name "second")]
+    (:saved (split/split-row {:saved before} proposal))))
+
+(defn- compact-round-trip [saved]
+  (let [text (encode "a" saved)]
+    (is (string? text))
+    (when (string? text)
+      (:saved (store/decode "a.edn" text)))))
+
+(deftest historical-originals-use-only-the-marks-before-their-trail-length
+  (let [again (refuted-and-divided-again)
+        before (nested-save)
+        outer-ended-later (recorded-refutation before "B" 0)
+        inner-ended (recorded-refutation before "Y" 1)]
+    (is (= [true true] (mapv :accepted (:splits again))))
+    (is (= ["X" "Y" "B"] (mapv #(get-in % [:hole :id]) (get-in again [:mission :rows]))))
+    (is (= [true false] (mapv :ended (:splits again))))
+    (let [back (compact-round-trip again)]
+      (is (= [true] (mapv :ended (get-in back [:splits 1 :original :splits]))))
+      (is (= [] (get-in back [:splits 0 :original :splits])))
+      (is (= again back)))
+    ;; Cases.nested. The inner division ends and the outer stays.
+    (is (= [1] (get-in (peek (:trail inner-ended)) [1 :ended])))
+    (is (= [false true] (mapv :ended (:splits inner-ended))))
+    (is (= inner-ended (compact-round-trip inner-ended)))
+    (is (= [true true] (mapv :ended (:splits outer-ended-later))))
+    (let [back (compact-round-trip outer-ended-later)]
+      (is (= [false] (mapv :ended (get-in back [:splits 1 :original :splits]))))
+      (is (= outer-ended-later back))
+      ;; n equals the note's position: the note is still outside this prefix.
+      (let [position (dec (count (:trail outer-ended-later)))
+            encoded (encode "a" outer-ended-later)]
+        (when (string? encoded)
+          (let [disk (:saved (edn/read-string encoded))
+                prefix (store/decode "a.edn" (envelope (assoc-in disk [:splits 1 :original :trail-count] position)))]
+            (is (not (:refusal prefix)))
+            (is (= [false] (mapv :ended (get-in prefix [:saved :splits 1 :original :splits]))))))))))
+
+(deftest split-marks-must-match-the-accepted-notes
+  (let [standing (simple-division)
+        accepted (recorded-refutation standing "B" 0)
+        refused (attempted-reading standing "B" 0
+                                   (assoc (impossible/impossible "B") :value :passing-witness))
+        disk-before (:saved (edn/read-string (encode "a" standing)))
+        disk-after (:saved (edn/read-string (encode "a" accepted)))
+        disk-refused (assoc disk-before :trail (:trail refused))]
+    (is (= :not-mismatch (get-in (peek (:trail refused)) [1 :reason])))
+    (is (= refused (compact-round-trip refused)))
+    (doseq [[saved disk] [[standing disk-before] [accepted disk-after] [refused disk-refused]]
+            label [nil :invalid :missing]]
+      (let [change (fn [x] (if (= label :missing) (dissoc x :ended) (assoc x :ended label)))]
+        (is (= {:mission-id "a" :refusal :split-ended :split 0}
+               (encode "a" (update-in saved [:splits 0] change))))
+        (is (= {:file "a.edn" :refusal :split-ended :split 0}
+               (store/decode "a.edn" (envelope (update-in disk [:splits 0] change)))))))
+    (doseq [[saved disk mark] [[standing disk-before true] [accepted disk-after false] [refused disk-refused true]]]
+      (is (= {:mission-id "a" :refusal :split-ended :split 0}
+             (encode "a" (assoc-in saved [:splits 0 :ended] mark))))
+      (is (= {:file "a.edn" :refusal :split-ended :split 0}
+             (store/decode "a.edn" (envelope (assoc-in disk [:splits 0 :ended] mark))))))))
+
+(deftest part-refutation-checks-the-carrying-note-and-preceding-attempt
+  (let [start (simple-division)
+        accepted (recorded-refutation start "B" 0)
+        refused (recorded-refutation start "B" 9)]
+    (is (= [:not-done :part-refuted] (mapv first (take-last 2 (:trail accepted)))))
+    (let [position (dec (count (:trail accepted)))
+          disk (:saved (edn/read-string (encode "a" accepted)))]
+      (is (= {:mission-id "a" :refusal :part-refuted :entry position}
+             (encode "a" (assoc-in accepted [:splits 0 :accepted] false))))
+      (is (= {:file "a.edn" :refusal :part-refuted :entry position}
+             (store/decode "a.edn" (envelope (assoc-in disk [:splits 0 :accepted] false))))))
+    (let [row (lifecycle/find-row start "B")
+          with-fill (split-move/apply fixture/view start [:attempt-fill "B"]
+                      [:with-reading [:fill (get-in row [:hole :typing :statement])
+                                      (assoc local/mismatch :hole-id "B" :artifact-revision "attempt")
+                                      (vec (lifecycle/assumed start row)) nil]
+                       0 (impossible/impossible "B")])]
+      (is (= [:fill :part-refuted] (mapv first (take-last 2 (:trail with-fill)))))
+      (is (= with-fill (compact-round-trip with-fill))))
+    (doseq [[original changed]
+            [[accepted #(update % 1 dissoc :credited)]
+             [accepted #(assoc-in % [1 :extra] [])]
+             [accepted #(assoc-in % [1 :index] -1)]
+             [accepted #(assoc-in % [1 :index] 1)]
+             [accepted #(assoc-in % [1 :ended] [])]
+             [accepted #(assoc-in % [1 :ended] [0 9])]
+             [accepted #(assoc-in % [1 :ended] [0 -1])]
+             [accepted #(assoc-in % [1 :parent] nil)]
+             [accepted #(assoc-in % [1 :reason] :unknown)]
+             [accepted #(assoc-in % [1 :stayed] ["B" 9])]
+             [accepted #(assoc-in % [1 :removed] '("B"))]
+             [accepted #(assoc-in % [1 :withdrawn] [[{"not" :row} []]])]
+             [accepted #(assoc-in % [1 :withdrawn] [[(first (get-in accepted [:mission :rows])) [["A" ["bad facts"]]]]])]
+             [accepted #(assoc-in % [1 :discharged] [[{} "A" #{true}]])]
+             [accepted #(assoc-in % [1 :redirected] [["A" nil 0]])]
+             [accepted #(assoc-in % [1 :reopened] nil)]
+             [accepted #(assoc-in % [1 :credited] ["B" nil])]
+             [accepted #(assoc-in % [1 :reading :cost] :low)]
+             [accepted #(assoc-in % [1 :reading :cost] nil)]
+             [accepted #(assoc-in % [1 :reading :hole-id] "A")]
+             [refused #(assoc-in % [1 :ended] [0])]
+             [refused #(assoc-in % [1 :parent] "initial")]
+             [refused #(assoc-in % [1 :stayed] ["A"])]]]
+      (let [position (dec (count (:trail original)))
+            bad (update-in original [:trail position] changed)
+            compact (assoc-in (:saved (edn/read-string (encode "a" original))) [:trail position]
+                              (get-in bad [:trail position]))]
+        (is (= {:mission-id "a" :refusal :part-refuted :entry position} (encode "a" bad)))
+        (is (= {:file "a.edn" :refusal :part-refuted :entry position}
+               (store/decode "a.edn" (envelope compact))))))
+    (let [position (dec (count (:trail accepted)))
+          previous (dec position)
+          attempted (get-in accepted [:trail previous])
+          disk (:saved (edn/read-string (encode "a" accepted)))]
+      (doseq [wrong [(assoc-in attempted [1 :row] "A") [:returned [] false]
+                     [:fill "B" (assoc local/pass :hole-id "B") 1/2 9/10 [] nil]]]
+        (is (= {:mission-id "a" :refusal :part-refuted :entry position}
+               (encode "a" (assoc-in accepted [:trail previous] wrong))))
+        (is (= {:file "a.edn" :refusal :part-refuted :entry position}
+               (store/decode "a.edn" (envelope (assoc-in disk [:trail previous] wrong)))))))))
+
+;; PartRefutedClick.refusedReading, 6c69a2b116: an attached reading about
+;; another row changes nothing and is saved as :not-open.
+(deftest a-reading-about-another-row-is-saved-as-not-open
+  (let [start (simple-division)
+        saved (attempted-reading start "B" 0 (impossible/impossible "A"))
+        position (dec (count (:trail saved)))
+        disk (:saved (edn/read-string (encode "a" saved)))]
+    (is (= "B" (get-in saved [:trail (dec position) 1 :row])))
+    (is (= [:not-open "A"] [(get-in saved [:trail position 1 :reason])
+                            (get-in saved [:trail position 1 :reading :hole-id])]))
+    ;; Only the attempt itself changed anything.
+    (is (= (lifecycle/apply fixture/view start [:attempt-fill "B"] (not-done-reply start "B"))
+           (update saved :trail pop)))
+    (is (= saved (compact-round-trip saved)))
+    (doseq [reason [:no-standing-split :not-independent :not-mismatch :used-revision]]
+      (is (= {:mission-id "a" :refusal :part-refuted :entry position}
+             (encode "a" (assoc-in saved [:trail position 1 :reason] reason))))
+      (is (= {:file "a.edn" :refusal :part-refuted :entry position}
+             (store/decode "a.edn" (envelope (assoc-in disk [:trail position 1 :reason] reason))))))))
+
+(deftest a-note-cannot-end-a-division-made-after-it
+  (let [again (refuted-and-divided-again)
+        disk (:saved (edn/read-string (encode "a" again)))
+        position (first (keep-indexed (fn [i entry] (when (= :part-refuted (first entry)) i)) (:trail again)))
+        bad (fn [saved] (-> saved (assoc-in [:trail position 1 :ended] [0 1])
+                            (assoc-in [:splits 1 :ended] true)))]
+    (is (< position (get-in disk [:splits 1 :original :trail-count])))
+    (is (= {:mission-id "a" :refusal :split-ended :split 1} (encode "a" (bad again))))
+    (is (= {:file "a.edn" :refusal :split-ended :split 1} (store/decode "a.edn" (envelope (bad disk)))))))
+
+(deftest split-votes-and-feasibility-keep-their-costs
+  (let [saved (simple-division)
+        disk (:saved (edn/read-string (encode "a" saved)))]
+    (is (= saved (compact-round-trip saved)))
+    (doseq [path [[:parts 0 :vote :evidence] [:parts 0 :feasibility] [:review :evidence]]
+            :let [path (into [:splits 0 :proposal] path)]]
+      (is (contains? (get-in saved path) :cost))
+      (is (= {:mission-id "a" :refusal :split-proposal :split 0}
+             (encode "a" (update-in saved path dissoc :cost))))
+      (is (= {:file "a.edn" :refusal :split-proposal :split 0}
+             (store/decode "a.edn" (envelope (update-in disk path dissoc :cost))))))))
+
+(deftest two-identical-compact-splits-get-their-own-marks
+  ;; Equal on disk: the original mission and trail length agree. In memory
+  ;; the second original also has the first split in its own prefix.
+  (let [standing (simple-division)
+        original (get-in standing [:splits 0 :original])
+        first-entry (get-in standing [:splits 0])
+        repeated (assoc first-entry :original (assoc original :splits [first-entry]))
+        before (assoc standing :splits [first-entry repeated])
+        result (recorded-refutation before "B" 0)
+        marked (-> result (assoc-in [:trail (dec (count (:trail result))) 1 :ended] [0 1])
+                   (assoc-in [:splits 1 :ended] true))
+        compact (:saved (edn/read-string (encode "a" marked)))]
+    (is (= (get-in compact [:splits 0]) (get-in compact [:splits 1])))
+    (is (= [true true] (mapv :ended (:splits marked))))
+    (is (= marked (compact-round-trip marked)))))
+
+(deftest fourteen-splits-keep-each-original-shared
+  (with-directory
+    (fn [dir]
+      (let [first (recorded-refutation (simple-division) "B" 0)
+            planned (declined-plan)
+            saved (:saved (nth (iterate #(split/split-row % planned) {:saved first}) 13))
+            entry-comparisons (atom 0)
+            old-shape @#'store/shape
+            counted-shape (fn [x]
+                            (when (and (map? x) (= #{:accepted :ended :posteriors :proposal} (set (keys x))))
+                              (swap! entry-comparisons inc))
+                            (old-shape x))]
+        (is (= 14 (count (:splits saved))))
+        (with-redefs-fn {#'store/shape counted-shape}
+          #(is (= :written (:status (store/write! dir {} (work saved))))))
+        (is (< @entry-comparisons 300))
+        (let [back (get-in (store/read-store dir) [:saved "a"])]
+          (is (identical? (get-in back [:splits 0]) (get-in back [:splits 13 :original :splits 0])))
+          (is (identical? (get-in back [:splits 8]) (get-in back [:splits 13 :original :splits 8])))
+          ;; Clojure = expands the whole tree; the production comparison checks full shape and shares prefixes.
+          (is (#'store/same-saved? saved back))
+          (println "SPLIT-COMPARISONS" @entry-comparisons (Files/size (.resolve dir "a.edn"))))))))

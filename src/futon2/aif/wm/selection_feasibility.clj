@@ -153,7 +153,7 @@
     {:refusal :malformed-trail-entry}
     (let [[tag data result] entry]
       (case tag
-        :fill (if (and (map? result) (lifecycle/observation? result))
+        :fill (if (and (map? result) (lifecycle/fill-observation? result))
                 {:kind :fill :key [:fill (:hole-id result) (:artifact-revision result)]
                  :value (:value result)}
                 {:refusal :malformed-fill})

@@ -228,7 +228,7 @@
   {:proposal statement :verdict verdict :pattern pattern
    :evidence {:hole-id row-id :instrument (:instrument step/provisional)
               :value (if (= :adequate verdict) :passing-witness :recorded-mismatch)
-              :cost :low :artifact-revision (:content-sha256 reading)
+              :artifact-revision (:content-sha256 reading)
               :author fitter :judge judge :evidence [:external-judgment receipt]}})
 
 (defn- replace-row [row breadcrumb other]

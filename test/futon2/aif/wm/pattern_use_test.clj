@@ -23,7 +23,7 @@
 
 (defn- partial-plan [observation]
   (let [part (assoc example/a :built [(:statement example/a)
-                                      (assoc observation :hole-id "A" :author "worker"
+                                      (assoc observation :cost :low :hole-id "A" :author "worker"
                                              :artifact-revision "built")])]
     (assoc example/plan :parts [part example/b])))
 
@@ -37,7 +37,7 @@
 
 (deftest fit-alone
   ;; Every original length is inside the current trail, as in fitAlone.
-  (let [saved (:saved (split/split {:saved (parent-history "r1")}
+  (let [saved (:saved (split/split-row {:saved (parent-history "r1")}
                                    (partial-plan fixture/pass)))
         fitted [:fitted (click/note fixture/p "first" click/fit-yes) :fits]]
     (is (true? (get-in saved [:splits 0 :accepted])))
@@ -72,7 +72,7 @@
 
 (deftest partial-pass-and-shared-revision
   (let [proposal (partial-plan fixture/pass)
-        saved (:saved (split/split {:saved (parent-history "r1")} proposal))
+        saved (:saved (split/split-row {:saved (parent-history "r1")} proposal))
         report (reader/uses saved)
         prior (parent-history "built")
         shared (assoc prior :splits [{:original prior :proposal proposal
@@ -89,9 +89,9 @@
     (is (= [[:fill "initial" "built"] [:fill "A" "built"]] (keys-listed shared)))))
 
 (deftest divided-and-refused
-  (let [open (:saved (split/split example/initial example/plan))
+  (let [open (:saved (split/split-row example/initial example/plan))
         proposal (partial-plan fixture/mismatch)
-        rejected (:saved (split/split example/initial proposal))]
+        rejected (:saved (split/split-row example/initial proposal))]
     (is (= [[["split" "split-v1"] []]] (summary open)))
     (is (= :accepted-without-result (get-in (reader/uses open) [:uses 0 :status])))
     (is (= [false proposal] [(get-in rejected [:splits 0 :accepted])
@@ -211,7 +211,7 @@
         typed (:saved (click/click fixture/view fitted fixture/accept))
         filled (:saved (click/click fixture/view typed fixture/passing))
         reported (:saved (click/click fixture/view typed fixture/report))
-        installed (split/split {:saved (parent-history "r1")} (partial-plan fixture/pass))
+        installed (split/split-row {:saved (parent-history "r1")} (partial-plan fixture/pass))
         completed (:saved (split/work example/view installed
                                       [:fill "Show false" (assoc fixture/pass :hole-id "B"
                                                                  :artifact-revision "fill") [] nil]))]

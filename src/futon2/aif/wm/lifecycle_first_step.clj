@@ -247,6 +247,7 @@
         provenance (:evidence evidence)
         [_ receipt] (when (vector? provenance) provenance)]
     (cond
+      (and (map? evidence) (contains? evidence :cost)) :observation-cost-label
       (not (string? proposal)) :invalid-proposal
       (not (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
       :invalid-pattern
@@ -254,7 +255,9 @@
       (not (independent? evidence))
       :independent-judge-required
       (not (and (= 2 (count provenance)) (string? author) (string? judge) (string? receipt)
-                (string? (:artifact-revision evidence)) (contains? (:cost provisional) (:cost evidence))))
+                (string? (:artifact-revision evidence))
+                (= #{:hole-id :instrument :value :artifact-revision :author :judge :evidence}
+                   (set (keys evidence)))))
       :invalid-evidence
       (not= (:id before) hole-id) :wrong-hole
       (not= value (if (= :adequate verdict) :passing-witness :recorded-mismatch)) :verdict-mismatch

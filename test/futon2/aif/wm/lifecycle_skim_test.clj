@@ -278,3 +278,9 @@
       (is (nil? (refusal (dec n) n)))
       (is (= :outside-text (refusal 0 (inc n))))
       (is (= :outside-text (refusal n n))))))
+
+(deftest cost-counts-stay-outside-the-skim-save
+  (let [with-counts (assoc w/fresh :current {:attempt-fill {:low 1}})
+        reply (skim-reply "hash")]
+    (is (= (skim/save-reading w/fresh local/view reply layer-one)
+           (skim/save-reading with-counts local/view reply layer-one)))))
