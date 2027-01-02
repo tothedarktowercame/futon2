@@ -1,6 +1,6 @@
 (ns futon2.aif.wm.pattern-use
   "Read one SavedOn as in PatternUse.lean at 874f74f81d.
-   No Lean declaration reads this report yet. The click does not consult it.
+   PatternOffers uses the same installation owner. The click does not consult it.
    A result records work, without choosing a learning signal or changing a belief.")
 
 (defn- typing [mission place entry]
@@ -113,7 +113,10 @@
                 (= (:statement purpose) (:statement work)))
            (includes-value? (:parts purpose) [(:row work) (:statement work)])))))
 
-(defn- owner [prior work]
+(defn owner
+  "The latest accepted installation matching the work's row and statement."
+  [prior work]
+  {:pre [(vector? prior) (map? work)]}
   (let [remaining (count prior)]
     ^{:decreases remaining}
     (loop [remaining remaining]
