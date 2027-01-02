@@ -9,7 +9,9 @@
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [futon2.aif.wm.condition-requests :as conditions]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-part-refuted :as refuted]
             [futon2.aif.wm.naming-requests :as naming]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
@@ -17,6 +19,7 @@
             [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.step-cost :as cost])
   (:import [java.io File IOException]
+           [java.nio.file Files]
            [java.lang ProcessBuilder$Redirect]
            [java.net InetAddress ProxySelector URI URLEncoder]
            [java.net.http HttpClient HttpClient$Redirect HttpClient$Version
@@ -138,9 +141,11 @@
            {:refusal :interrupted :job-id job-id})))
      {:refusal :non-loopback :job-id job-id})))
 
-;; About eight hours of jobs, shared by both seats. On 2026-12-31 this
-;; measured 141 of 144 finished Codex jobs, 400 measured 125 and 3000 no more.
-(def ^:private usage-window 1000)
+;; The newest jobs of one seat. On 2 January 2027 (P-A9-63's report) the
+;; previous job of every measured Codex job was at most 6 places back in
+;; its seat's own list when it finished; a list of 5 lost 5 of 448. 20
+;; leaves room for more notes and cancelled jobs without reading a seat's past.
+(def ^:private seat-window 20)
 (def ^:private usage-timeout-ms 3000)
 
 (defn- read-window [url]
@@ -151,20 +156,37 @@
       (.get pending usage-timeout-ms TimeUnit/MILLISECONDS)
       (finally (.cancel pending true)))))
 
+(defn- seat-job? [seat job]
+  (= seat (get job :agent-id)))
+
+(defn- one-seat? [seat jobs]
+  {:pre [(vector? jobs)]}
+  (every? (fn [job] (seat-job? seat job)) jobs))
+
 (defn recent-jobs
-  "One bounded read of the shared job window. No agent filter or retry."
-  [base limit]
-  (when-let [origin (loopback base)]
-    (try
-      (let [url (str origin "/api/alpha/invoke/jobs?limit=" limit)
-            response (read-window url)]
-        (when (= 200 (.statusCode response))
-          (let [{:keys [ok jobs]} (body response)]
-            (when (and (true? ok) (vector? jobs) (every? map? jobs)) jobs))))
-      (catch InterruptedException _
-        (.interrupt (Thread/currentThread))
-        nil)
-      (catch Exception _ nil))))
+  "One bounded read of one seat's jobs, newest first, with no retry. Agency
+   filters by `agent` (futon3c handle-invoke-jobs) and ignores `agent-id`.
+   A list holding a job of another seat is unread, so no cost is read from it."
+  [base seat limit]
+  (if-let [origin (loopback base)]
+    (if (and (string? seat) (not (str/blank? seat)))
+      (try
+        (let [url (str origin "/api/alpha/invoke/jobs?agent="
+                       (URLEncoder/encode ^String seat StandardCharsets/UTF_8) "&limit=" limit)
+              response (read-window url)]
+          (if (= 200 (.statusCode response))
+            (let [{:keys [ok jobs]} (body response)]
+              (cond
+                (not (and (true? ok) (vector? jobs) (every? map? jobs))) {:unread :malformed-list}
+                (one-seat? seat jobs) jobs
+                :else {:unread :another-seat}))
+            {:unread :http-status :http-status (.statusCode response)}))
+        (catch InterruptedException _
+          (.interrupt (Thread/currentThread))
+          {:unread :interrupted})
+        (catch Exception _ {:unread :read-failed}))
+      {:unread :no-seat})
+    {:unread :non-loopback}))
 
 (defn- instant [s]
   (when (string? s)
@@ -177,10 +199,55 @@
   (assoc job :start (instant (:started-at job)) :finish (instant (:finished-at job))
          :created (instant (:created-at job))))
 
+(defn- listed-job? [jobs id]
+  {:pre [(vector? jobs)]}
+  (some? (some (fn [job] (= id (get job :job-id))) jobs)))
+
+(defn- inside-turn? [jobs job]
+  {:pre [(vector? jobs) (map? job)]}
+  ;; futon3c attach-notes! and delivered-note: a held note is marked done
+  ;; only when its text is put into the prompt of the turn it names, so its
+  ;; tokens are in that turn's total. Agency never runs it as a turn of its own.
+  (and (true? (get job :note?))
+       (= "done" (get job :state))
+       (nil? (get job :started-at))
+       (string? (get-in job [:note-delivery :turn-job-id]))
+       (not= (get job :job-id) (get-in job [:note-delivery :turn-job-id]))
+       (listed-job? jobs (get-in job [:note-delivery :turn-job-id]))))
+
+(defn- running-or-delivered? [event]
+  (contains? #{"running" "delivered"} (get event :type)))
+
+(defn- never-ran? [job]
+  {:pre [(map? job)]}
+  ;; futon3c mark-invoke-job-running! alone sets started-at and appends the
+  ;; "running" event, and only from queued or activating; an inbox delivery
+  ;; appends "delivered". A job with neither, in one of these states, never
+  ;; began a turn. A compacted job has lost its events and is kept.
+  (and (nil? (get job :started-at))
+       (contains? #{"queued" "held" "activating" "cancelled" "failed" "deduped" "timeout"}
+                  (get job :state))
+       (nil? (get job :events-trimmed))
+       (vector? (get job :events))
+       (not (empty? (get job :events)))
+       (not (some running-or-delivered? (get job :events)))))
+
+(defn- turn-jobs [jobs]
+  {:pre [(vector? jobs) (every? map? jobs)]}
+  (filterv (fn [job] (not (or (inside-turn? jobs job) (never-ran? job)))) jobs))
+
 (defn token-cost
-  "Decode Agency times at the edge before comparing exact session totals."
+  "Decode Agency times at the edge before comparing exact session totals.
+   The list is one seat's jobs, nil, or an unread list with its reason.
+   A note that arrived inside a listed turn, and a job that never began a
+   turn, are not jobs between turns."
   [job jobs]
-  (cost/token-cost (timed job) (when jobs (mapv timed jobs))))
+  (if (sequential? jobs)
+    (cost/token-cost (timed job) (mapv timed (turn-jobs (vec jobs))))
+    (let [cost (cost/token-cost (timed job) nil)]
+      (if (and (map? jobs) (= :list-unread (:unknown cost)))
+        (assoc cost :unread (:unread jobs))
+        cost))))
 
 (defn- ask-job! [request base deadline-ms pause-ms]
   (let [id (send! request base deadline-ms)]
@@ -203,17 +270,28 @@
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
 
-(defn- meter-window [base meters]
-  (when (some #(and (= "codex" (get-in % [:usage :source]))
-                    (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
-    (recent-jobs base usage-window)))
+(defn- metered? [meter]
+  (and (= "codex" (get-in meter [:usage :source]))
+       (string? (:session-id meter)) (not (str/blank? (:session-id meter)))))
+
+(defn- meter-window
+  "One read of each metered seat's own list, in the order the seats were asked.
+   A seat's cost is read only from its list; an unmetered job reads none."
+  [base meters]
+  (reduce (fn [lists meter]
+            (let [seat (:agent-id meter)]
+              (if (contains? lists seat) lists (assoc lists seat (recent-jobs base seat seat-window)))))
+          {} (filter metered? meters)))
+
+(defn- seat-cost [lists job]
+  (token-cost job (get lists (:agent-id job))))
 
 (defn- single-seat! [role request read-answer base deadline-ms pause-ms]
   (if (:refusal request)
     request
     (let [{:keys [job exchange] :as outcome} (ask-job! request base deadline-ms pause-ms)
-          cost (token-cost (or job (select-keys exchange [:job-id :agent-id]))
-                           (meter-window base [job]))
+          cost (seat-cost (meter-window base [job])
+                          (or job (select-keys exchange [:job-id :agent-id])))
           result (if job (read-answer request job cost) outcome)
           measured (assoc (:exchange result) :cost cost)
           step (cost/single-cost role cost)]
@@ -349,7 +427,7 @@
 
 (defn- measure-exchange [jobs {:keys [meter] :as exchange}]
   (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
-    (assoc (dissoc exchange :meter) :cost (token-cost job jobs))))
+    (assoc (dissoc exchange :meter) :cost (seat-cost jobs job))))
 
 (defn- measure-fits [result base]
   (let [{:keys [fit judges]} (:record result)
@@ -405,8 +483,8 @@
   "Ask for every fit once, then ask one independent judge about each fit in
    order. Stop at the first refusal, retaining every exchange so far. The
    answer is LifecycleClick.VerdictOn.fit or noneFits at f081619236. Lean
-   does not specify transport, deadlines or lost replies. Costs use one
-   shared job window and count only questions sent."
+   does not specify transport, deadlines or lost replies. Costs use
+   each seat's own job list and count only questions sent."
   ([fits-request judge-id]
    (fits! fits-request judge-id default-base default-deadline-ms default-pause-ms))
   ([fits-request judge-id base deadline-ms pause-ms]
@@ -427,7 +505,7 @@
 
 (defn- measure-first-split [result base]
   (let [record (:record result)
-        window (meter-window base (map :meter (vals record)))
+        window (meter-window base [(:meter (:draft record)) (:meter (:judge record))])
         exchanges (update-vals record (partial measure-exchange window))
         cost (cost/first-split-cost exchanges)]
     (assoc result :record (assoc exchanges :step-cost cost))))
@@ -436,7 +514,7 @@
   "Ask for a first split once, then ask a different seat once about its fit.
    LifecycleSplit.offeredDraft, draftFits and Fitted at dd80d94311 describe
    the proposal. A decline is noAnswer at 53effdc754. Transport, deadlines and
-   tokens are outside Lean. Read one cost window after the final question.
+   tokens are outside Lean. Read each seat's list after the final question.
    A missing cost withholds nothing."
   ([request saved catalogue judge-id]
    (first-split! request saved catalogue judge-id default-base default-deadline-ms default-pause-ms))
@@ -676,15 +754,15 @@
 
 (defn- measure-role [window record role]
   (if-let [meter (get-in record [role :meter])]
-    (assoc record role (assoc (dissoc (get record role) :meter) :cost (token-cost meter window)))
+    (assoc record role (assoc (dissoc (get record role) :meter) :cost (seat-cost window meter)))
     record))
 
 (defn- measured-fill
-  "One job window for the work, its judge and any second reading. The
+  "Each seat's own list for the work, its judge and any second reading. The
    worker's argument was measured when it came back."
   [result base]
   (let [record (:record result)
-        roles [:work :judge :second-judge]
+        roles [:work :judge :second-judge :part-judge]
         window (meter-window base (keep (fn [role] (get-in record [role :meter])) roles))
         exchanges (reduce (partial measure-role window) record roles)]
     (assoc result :record (assoc exchanges :step-cost (cost/fill-cost exchanges)))))
@@ -692,7 +770,7 @@
 (defn- exchange-of
   "The exchange of one added question, with the reason a reply was refused."
   [result]
-  (merge (:exchange result) (select-keys result [:kind :refusal :reason :keys])))
+  (merge (:exchange result) (select-keys result [:kind :refusal :reason :keys :as-stated])))
 
 (defn- repeat-answer?
   "LifecycleClick.seenFill and LifecycleSplit.repeatedRevision: the click
@@ -727,7 +805,7 @@
 (defn- measured-now [base exchange]
   (let [meter (:meter exchange)
         job (or meter (select-keys exchange [:job-id :agent-id]))]
-    (assoc (dissoc exchange :meter) :cost (token-cost job (meter-window base [meter])))))
+    (assoc (dissoc exchange :meter) :cost (seat-cost (meter-window base [meter]) job))))
 
 (defn- added-questions!
   "The worker may argue once, then the same judge reads once more. The
@@ -752,28 +830,101 @@
         review (get (seats/fill-review grounded judgment argument usable) 1)]
     (if review (assoc measured :review review) (dissoc measured :review))))
 
-(defn- first-reading! [work-request grounded judge-id base deadline-ms pause-ms]
-  (let [request (seats/work-judge-request work-request grounded judge-id)]
+(defn- note-sha256
+  "The SHA-256 of the judge's note, read at its receipt. Only an absolute
+   path to a regular file is read; otherwise nil, and the answer is unusable."
+  [judgment]
+  (let [receipt (get-in judgment [:report :receipt])
+        file (when (string? receipt) (File. ^String receipt))]
+    (when (and file (.isAbsolute file) (.isFile file))
+      (try (host/sha256 (Files/readAllBytes (.toPath file)))
+           (catch IOException _ nil)))))
+
+(defn- part-answer
+  "seats/judge-answer of the judgment that was asked whether the part can be
+   done as stated. A job that was sent but not measured gives no answer."
+  [judgment exchange]
+  (if (and (some? exchange) (nil? (get-in exchange [:cost :tokens])))
+    {:refusal :unmeasured}
+    (seats/judge-answer judgment (when (contains? (get judgment :as-stated) :answer)
+                                   (note-sha256 judgment)))))
+
+(defn- with-part-answer
+  "Keep the split index and the answer beside the reading that stands, for
+   the click's VerdictOn.withReading. Nothing is added without an index."
+  [result split-index judgment role]
+  (if (nil? split-index)
+    result
+    (assoc (assoc result :split-index split-index)
+           :part-answer (part-answer judgment (get-in result [:record role])))))
+
+(defn- part-index
+  "LifecycleSplit.Refuted: the standing split in which the asked row is an
+   open part, in the save before the step; nil when there is none."
+  [saved work-request]
+  (when (and (map? saved) (string? (:row-id work-request)))
+    (refuted/standing-split saved (:row-id work-request))))
+
+(defn- repeat-report?
+  "LifecycleClick.seenReport: the click would refuse this report as a repeat."
+  [saved work]
+  (let [id (get-in work [:exchange :request :row-id])
+        worker (get-in work [:exchange :agent-id])
+        receipt (get-in work [:exchange :job-id])]
+    (boolean (and (map? saved) (vector? (:trail saved))
+                  (string? id) (string? worker) (string? receipt)
+                  (lifecycle/seen-report? saved id worker receipt)))))
+
+(defn- not-done-fill!
+  "After a worker's not done on an open part of a standing split, one
+   question to the click's work judge, never the worker; none for a report
+   the click would refuse as a repeat. This timing is the frame's choice
+   (claude-67, item 37), not a Lean statement."
+  [work-request work judge-id saved split-index base deadline-ms pause-ms]
+  (let [stopped-work (stopped work {:work (:exchange work)})]
+    (if (or (nil? split-index) (repeat-report? saved work))
+      (measured-fill stopped-work base)
+      (let [request (seats/not-done-judge-request work-request work split-index judge-id)
+            judgment (if (:refusal request)
+                       request
+                       (ask! request seats/read-not-done-judgment base deadline-ms pause-ms))
+            record (cond-> (:record stopped-work)
+                     (:exchange judgment) (assoc :part-judge (exchange-of judgment)))]
+        (with-part-answer (measured-fill (assoc stopped-work :record record) base)
+                          split-index judgment :part-judge)))))
+
+(defn- first-reading! [work-request grounded judge-id split-index base deadline-ms pause-ms]
+  (let [request (seats/as-stated-judge-request
+                 (seats/work-judge-request work-request grounded judge-id) split-index)]
     (if (:refusal request)
       request
       (ask! request seats/read-work-judgment base deadline-ms pause-ms))))
 
+(defn- standing-part-answer
+  "The answer beside the reading that stands: the second judgment when
+   fill-review used it, else the first."
+  [result split-index judgment second-answer]
+  (if (some? (get-in result [:review :rebuttal 1]))
+    (with-part-answer result split-index second-answer :second-judge)
+    (with-part-answer result split-index judgment :judge)))
+
 (defn- judged-fill!
   "The first reading, and after a mismatch the added questions. Which
    questions are sent, and when, is the frame's choice, not a Lean statement."
-  [work-request grounded judge-id saved base worker-deadline-ms judge-deadline-ms pause-ms]
-  (let [judgment (first-reading! work-request grounded judge-id base judge-deadline-ms pause-ms)
+  [work-request grounded judge-id saved split-index base worker-deadline-ms judge-deadline-ms pause-ms]
+  (let [judgment (first-reading! work-request grounded judge-id split-index base judge-deadline-ms pause-ms)
         record (cond-> {:work (:exchange grounded)}
                  (:exchange judgment) (assoc :judge (:exchange judgment)))
         first-fill (if (:refusal judgment) judgment (seats/fill-observation grounded judgment))]
     (cond
       (:refusal first-fill) (measured-fill (stopped first-fill record) base)
-      (not (argue? saved first-fill)) (measured-fill first-fill base)
+      (not (argue? saved first-fill)) (with-part-answer (measured-fill first-fill base) split-index judgment :judge)
       :else
       (let [{argument :argument second-answer :second :as added}
             (added-questions! grounded judgment base worker-deadline-ms judge-deadline-ms pause-ms)
             combined (assoc first-fill :record (merge (:record first-fill) (:record added)))]
-        (reviewed (measured-fill combined base) grounded judgment argument second-answer)))))
+        (standing-part-answer (reviewed (measured-fill combined base) grounded judgment argument second-answer)
+                              split-index judgment second-answer)))))
 
 (defn fill!
   "Send the work question once, ground its commit, then ask a different
@@ -784,7 +935,10 @@
    there is none. Deadlines are separate elapsed milliseconds: the worker's
    for the work and the argument, the judge's for both readings. Keep the
    commit and its location with the work exchange. The observation has no
-   cost label. The frame measures the step separately, every job counted."
+   cost label. The frame measures the step separately, every job counted.
+   When the row is an open part of a standing split, the judge is also
+   asked whether the part can be done as stated, and after a worker's not
+   done one judge is asked that alone (the frame's choice, item 37)."
   ([work-request judge-id worker-deadline-ms judge-deadline-ms]
    (fill! work-request judge-id default-base worker-deadline-ms judge-deadline-ms default-pause-ms))
   ([work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms]
@@ -796,12 +950,15 @@
      :else
      (let [work (ask! work-request seats/read-work base worker-deadline-ms pause-ms)
            record {:work (:exchange work)}
-           checked (when (= :work (:kind work)) (read-commit (get-in work [:report :artifact])))]
+           checked (when (= :work (:kind work)) (read-commit (get-in work [:report :artifact])))
+           split-index (part-index saved work-request)]
        (cond
+         (= :not-done (:kind work))
+         (not-done-fill! work-request work judge-id saved split-index base judge-deadline-ms pause-ms)
          (not= :work (:kind work)) (measured-fill (stopped work record) base)
          (:refusal checked) (measured-fill (stopped checked record) base)
          :else
          (judged-fill! work-request
                        (assoc work :exchange (merge (:exchange work) checked
                                                     {:artifact (get-in work [:report :artifact])}))
-                       judge-id saved base worker-deadline-ms judge-deadline-ms pause-ms))))))
+                       judge-id saved split-index base worker-deadline-ms judge-deadline-ms pause-ms))))))
