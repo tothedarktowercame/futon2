@@ -234,8 +234,8 @@
    A note that arrived inside a listed turn, and a job that never began a
    turn, are not jobs between turns."
   [job jobs]
-  (if (vector? jobs)
-    (cost/token-cost (timed job) (mapv timed (turn-jobs jobs)))
+  (if (sequential? jobs)
+    (cost/token-cost (timed job) (mapv timed (turn-jobs (vec jobs))))
     (let [cost (cost/token-cost (timed job) nil)]
       (if (and (map? jobs) (= :list-unread (:unknown cost)))
         (assoc cost :unread (:unread jobs))

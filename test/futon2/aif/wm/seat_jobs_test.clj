@@ -404,8 +404,26 @@
   (metered "invoke-1798723729163-82148-1c664714" "codex-60" "01a29b7d-e216-7030-98b7-83df54be6327"
            "13:28:50.423876381" "13:29:55.340135721" 65102255 64237696 113251))
 
-(defn- list-response [jobs]
+(defn- raw-list-response [jobs]
   [200 {:ok true :count (count jobs) :jobs jobs}])
+
+(defn- session-seats [jobs]
+  (reduce (fn [seats job]
+            (let [held (get seats (:session-id job))]
+              (if (or (nil? held) (pos? (compare (:started-at job) (:started-at held))))
+                (assoc seats (:session-id job) job)
+                seats)))
+          {} (filter :session-id jobs)))
+
+;; A Codex session belongs to one seat. The recorded 2026-12-31 jobs keep
+;; their live seat names, while the replies here come from seats named by
+;; role; each job is listed under the seat of the newest job of its session.
+(defn- list-response [jobs]
+  (let [seats (session-seats jobs)]
+    (raw-list-response (mapv #(if-let [newest (get seats (:session-id %))]
+                                (assoc % :agent-id (:agent-id newest))
+                                %)
+                             jobs))))
 
 (defn- query-param [call key]
   (some (fn [pair]
@@ -431,15 +449,16 @@
   (let [history [previous60 codex20 codex60 previous20]]
     (with-agency (with-window (constantly nil) (list-response history))
       (fn [base calls]
-        (let [window (jobs/recent-jobs base 400)]
-          (doseq [[current prior tokens total prior-total]
-                  [[codex20 previous20 7993 14941119 14933126]
-                   [codex60 previous60 23992 1001802 977810]]]
-            (is (= {:tokens tokens :job-id (:job-id current) :previous-job-id (:job-id prior)
-                    :total total :previous-total prior-total
-                    :usage (:usage current) :previous-usage (:usage prior)}
-                   (jobs/token-cost current window))))
-          (is (= [["GET" "/api/alpha/invoke/jobs" nil]] @calls)))))))
+        (doseq [[current prior tokens total prior-total]
+                [[codex20 previous20 7993 14941119 14933126]
+                 [codex60 previous60 23992 1001802 977810]]]
+          (is (= {:tokens tokens :job-id (:job-id current) :previous-job-id (:job-id prior)
+                  :total total :previous-total prior-total
+                  :usage (:usage current) :previous-usage (:usage prior)}
+                 (jobs/token-cost current (jobs/recent-jobs base (:agent-id current) 400)))))
+        (is (= [["GET" "/api/alpha/invoke/jobs" nil] ["GET" "/api/alpha/invoke/jobs" nil]] @calls))
+        (is (= ["agent=codex-20&limit=400" "agent=codex-60&limit=400"]
+               (mapv #(:query (meta %)) @calls)))))))
 
 (deftest unknown-costs-have-names
   (let [other-session (assoc previous20 :session-id "another")
