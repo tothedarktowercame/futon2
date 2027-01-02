@@ -4,6 +4,7 @@
             [futon2.aif.wm.lifecycle-click-test :as fixture]
             [futon2.aif.wm.lifecycle-part-refuted :as refuted]
             [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-move-test :as division]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.lifecycle-start-test :as start]))
 
@@ -224,3 +225,22 @@
                      :splits [{:accepted false}])]
     (is (= {:refusal [:split-ended 0]}
            (click/resume (first start/fixtures) true saved example/conditions)))))
+
+(deftest unlevelled-reviews-survive-further-division-and-retirement
+  ;; Prepared relabelling of the Cases.nested fixture, checking the
+  ;; verifiers' reading for later steps rather than claiming a theorem.
+  (let [nested (fn [review-form]
+                 (let [outer (split/split-row example/nested-start (review-form example/outer-plan))
+                       inner (split/split-row outer (review-form example/inner-plan))]
+                   (:saved inner)))
+        with-levels (nested identity)
+        without-levels (nested division/unlevelled-review)
+        x (retire with-levels "Y")
+        y (retire without-levels "Y")]
+    (is (= [true true] (mapv :accepted (:splits with-levels)) (mapv :accepted (:splits without-levels))))
+    (is (= 2 (split/unlevelled-reviews without-levels)))
+    (is (= (:mission with-levels) (:mission without-levels)))
+    (is (= (:note x) (:note y)))
+    (is (= (:mission (:saved x)) (:mission (:saved y))))
+    (is (= 243/266 (click/prior (:saved x) [:attempt-fill "A"])
+           (click/prior (:saved y) [:attempt-fill "A"])))))

@@ -60,9 +60,67 @@
                                  (string? (:statement typing)))
            false))))
 
+(defn reading?
+  "A split observation may carry a measured level or omit the key."
+  [observation]
+  {:pre []}
+  ;; P-CO-1c proves acceptance and the next step for feasibility and built
+  ;; readings. Later steps, votes and the assembly review rely on the
+  ;; reading in V-LEAN-152 and V-LEAN-153 §§5–6. Revisit the ruling
+  ;; before using these levels.
+  (or (click/observation? observation) (click/fill-observation? observation)))
+
+(defn- reading-level-form [reading]
+  {:pre []}
+  (when (map? reading)
+    (cond
+      (not (contains? reading :cost)) :unlevelled
+      (contains? (:cost step/provisional) (:cost reading)) :levelled
+      :else :invalid-split-cost-level)))
+
+(defn- combine-level-forms [a b]
+  {:pre []}
+  (cond
+    (or (= :invalid-split-cost-level a) (= :invalid-split-cost-level b))
+    :invalid-split-cost-level
+    (nil? a) b
+    (or (nil? b) (= a b)) a
+    :else :mixed-split-cost-levels))
+
+(defn review-level-form
+  "Classify the readings of the review job. Built readings have their
+   own job and are checked for a valid level independently."
+  [proposal]
+  {:pre []}
+  (let [parts (:parts proposal)
+        parts (if (sequential? parts) (vec parts) [])
+        review (reading-level-form (get-in proposal [:review :evidence]))
+        n (count parts)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i form review]
+      (if (= i n)
+        form
+        (let [part (get parts i)
+              vote (reading-level-form (get-in part [:vote :evidence]))
+              feasibility (reading-level-form (:feasibility part))
+              built (reading-level-form (get-in part [:built 1]))
+              next-form (combine-level-forms form (combine-level-forms vote feasibility))]
+          (if (or (= :invalid-split-cost-level built) (= :invalid-split-cost-level next-form))
+            :invalid-split-cost-level
+            (recur (inc' i) next-form)))))))
+
+(defn review-verdict-error
+  "A review with an invalid level or mixed presence cannot change the save."
+  [verdict]
+  {:pre []}
+  (when (and (vector? verdict) (= :review (first verdict)))
+    (let [form (review-level-form (second verdict))]
+      (when (contains? #{:invalid-split-cost-level :mixed-split-cost-levels} form)
+        form))))
+
 (defn- vote?
-  "Part.vote. Check the TypingObservation carrier, including the same
-   HoleObservation as a fill. A pattern pair is well-formed but voteOK
+  "Part.vote. Check the TypingObservation carrier and its split reading. A pattern pair is well-formed but voteOK
    checks the expected pair for the assembly and nil for a part."
   [{:keys [proposal verdict pattern evidence] :as vote}]
   (and (map? vote)
@@ -70,7 +128,7 @@
        (#{:adequate :inadequate} verdict)
        (or (nil? pattern)
            (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
-       (string? proposal) (click/observation? evidence)))
+       (string? proposal) (reading? evidence)))
 
 (defn- part? [{:keys [id statement resolver goal share needs] :as part}]
   (and (map? part)
@@ -79,11 +137,11 @@
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
        (or (nil? (:vote part)) (vote? (:vote part)))
-       (or (nil? (:feasibility part)) (click/observation? (:feasibility part)))
+       (or (nil? (:feasibility part)) (reading? (:feasibility part)))
        (let [built (:built part)]
          (or (nil? built)
              (and (vector? built) (= 2 (count built))
-                  (string? (first built)) (click/observation? (second built)))))))
+                  (string? (first built)) (reading? (second built)))))))
 
 (defn- source? [source]
   (and (vector? source)
@@ -96,7 +154,7 @@
 
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
-   The assembly review has the vote shape. Feasibility uses the fill carrier."
+   The assembly review has the vote shape. Parts use the same split reading."
   [{:keys [parent proposer assembly review parts text fit source name blueprints failures] :as p}]
   (and (map? p)
        (= #{:parent :proposer :assembly :review :parts :text :fit :source :name :blueprints :failures}
@@ -695,7 +753,9 @@
   ([ledger p] (accepts? ledger p (spare-names)))
   ([ledger p n]
    {:pre [(map? ledger) (integer? n) (<= 0 n)]}
-   (and (= #{} (:failed (eligibility ledger p n))) (< (before p) (after p)))))
+   (and (not= :mixed-split-cost-levels (review-level-form p))
+        (= #{} (:failed (eligibility ledger p n)))
+        (< (before p) (after p)))))
 
 (defn child
   "LifecycleSplit.child and builtFacts. A built part gets a second update
@@ -731,7 +791,10 @@
   ([ledger p] (split-row ledger p (spare-names)))
   ([{:keys [saved] :as ledger} p n]
    {:pre [(map? ledger) (integer? n) (<= 0 n)]}
-   (let [error (or (click/save-error saved) (when-not (proposal? p) :invalid-proposal))]
+   (let [form (review-level-form p)
+         error (or (click/save-error saved)
+                   (when (contains? #{:invalid-split-cost-level :mixed-split-cost-levels} form) form)
+                   (when-not (proposal? p) :invalid-proposal))]
      (if error
        (assoc ledger :error error)
        (let [accepted (accepts? ledger p n)
@@ -969,28 +1032,63 @@
       [:proposals id (:text-hash view) drafts]
       [:rejected [:ask-split id] (batch-reason saved drafts) [:proposals drafts]])))
 
+(defn- rejected-review [saved id name proposal reason]
+  {:pre [(map? saved)]}
+  (assoc saved :trail (conj (:trail saved) [:rejected [:split-by id name] reason [:review proposal]])))
+
 (defn review-reply
   "LifecycleSplit.reviewReply. Only a matching, listed draft reaches
    split. Its ledger entry survives even when the review is refused."
   [view saved id name proposal]
   (let [waiting (filter #(= name (:name %)) (pending view saved id))
-        refuse (fn [state reason]
-                 (update state :trail conj [:rejected [:split-by id name] reason [:review proposal]]))]
+        form (review-level-form proposal)]
     (cond
+      (contains? #{:invalid-split-cost-level :mixed-split-cost-levels} form)
+      {:error form :saved saved}
+
       (or (empty? waiting)
           (not-any? #(and (= id (row-id %)) (can-ask? view saved %))
                     (get-in saved [:mission :rows])))
-      (refuse saved :no-draft)
+      (rejected-review saved id name proposal :no-draft)
 
-      (not (some #{(draft proposal)} waiting)) (refuse saved :wrong-draft)
-      (not (listed-split? view proposal)) (refuse saved :outside-library)
+      (not (some #{(draft proposal)} waiting)) (rejected-review saved id name proposal :wrong-draft)
+      (not (listed-split? view proposal)) (rejected-review saved id name proposal :outside-library)
       :else
       (let [ledger {:saved saved}
             result (:saved (split-row ledger proposal))]
         (if (:accepted (peek (:splits result)))
           result
           (let [checks (eligibility ledger proposal)]
-            (refuse result (cond
+            (rejected-review result id name proposal (cond
                              (not (valid? checks)) (names-reason saved proposal :invalid-split)
                              (seq (:approval checks)) :split-review
                              :else :no-rise))))))))
+
+(defn- unlevelled-review? [proposal]
+  {:pre []}
+  (and (map? proposal)
+       (let [form (review-level-form proposal)]
+         (or (nil? form) (= :unlevelled form)))))
+
+(defn- unlevelled-split [entry]
+  {:pre []}
+  (if (unlevelled-review? (:proposal entry)) 1 0))
+
+(defn- unlevelled-rejection [entry]
+  {:pre []}
+  ;; Later review refusals have a split ledger entry and are counted there.
+  (if (and (= :rejected (first entry))
+           (= :split-by (get-in entry [1 0]))
+           (contains? #{:no-draft :wrong-draft :outside-library} (get entry 2))
+           (= :review (get-in entry [3 0]))
+           (unlevelled-review? (get-in entry [3 1])))
+    1
+    0))
+
+(defn unlevelled-reviews
+  "Count accepted and refused reviews saved without a job's level.
+   Each ledger review is counted once, including ones also in the trail."
+  [saved]
+  {:pre [(map? saved)]}
+  (+' (reduce +' 0 (mapv unlevelled-split (:splits saved)))
+      (reduce +' 0 (mapv unlevelled-rejection (:trail saved)))))

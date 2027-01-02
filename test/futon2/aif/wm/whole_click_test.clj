@@ -2926,25 +2926,35 @@
     (is (= 1/10 (lifecycle/prior (get-in learned [:saved "a"]) local/fill)))
     (is (not (contains? (get-in learned [:saved "a"]) :current)))))
 
-(deftest unmeasured-split-review-is-outside-this-packet
-  ;; C72 leaves this exception open. These split replies are prepared fixtures.
+(deftest unmeasured-split-review-is-saved-before-the-cut
+  ;; WholeClick.measuredStep, savedLast and checkpoint. Prepared review;
+  ;; Lean's worked unmeasured-delivery example is a fill, not a split.
   (let [seed (cost/initial-costs)
-        mark [:unknown ["assembly"]]
-        frame (constantly ["review" mark])
-        reply [:review division/answer]
-        choice {:action division/review :kind :act}
-        step (whole/step division/drafted division/written-view choice reply)
-        result (whole/after-receipt seed step (whole/receipt-for division/review (frame)))
-        trace (whole/drive (constantly reply) 1 division/drafted division/written-view [] frame seed)
-        saved {"a" division/drafted}]
-    (is (some? (:move step)))
-    (is (= {:kind :unknown-cost :reason :missing-cost} result (:ending trace)))
-    (is (= [] (:moves trace) (whole/receipts trace)))
-    (is (= division/drafted (:last trace)))
-    (is (= saved (whole/store-at saved {:id "a" :trace trace} 1)))
-    (doseq [review [(update-in division/answer [:parts 0 :feasibility] dissoc :cost)
-                    (assoc-in division/answer [:parts 0 :feasibility :cost] nil)]]
-      (is (nil? (:move (whole/step division/drafted division/written-view choice [:review review])))))))
+        reply [:review (division/unlevelled-review division/answer)]
+        saved {"a" division/drafted}
+        after (split-move/apply division/written-view division/drafted division/review reply)]
+    (doseq [mark [[:unknown ["assembly"]] [:incomplete :low ["assembly"]]]]
+      (let [calls (atom [])
+            answer (fn [_ _ action] (swap! calls conj action) reply)
+            frame (constantly ["review" mark])
+            trace (whole/drive answer 4 division/drafted division/written-view [] frame seed)
+            record {:id "a" :trace trace}
+            next-save (get (whole/store-at saved record 1) "a")]
+        (is (= [division/review] @calls))
+        (is (= [:unmeasured mark] (:ending trace)))
+        (is (= after next-save (:last trace) (get-in trace [:moves 0 :after])))
+        (is (= 1 (split/unlevelled-reviews next-save)))
+        (is (empty? (split/pending division/written-view next-save "initial")))
+        (is (= :attempt-fill (first (:action (whole/plan next-save division/written-view [])))))
+        (is (:valid? (whole/check-trace 4 division/drafted division/written-view [] trace :no-list seed)))))
+    (let [unframed (whole/drive (constantly reply) 1 division/drafted division/written-view)]
+      (is (:valid? (whole/check-trace 1 division/drafted division/written-view unframed))))
+    (doseq [[p mark expected] [[(second reply) [:whole :low] :split-review-requires-unmeasured-receipt]
+                                [division/answer [:unknown []] :split-review-requires-whole-receipt]]]
+      (let [trace (whole/drive (constantly [:review p]) 1 division/drafted division/written-view []
+                              (constantly ["review" mark]) seed)
+            check (whole/check-trace 1 division/drafted division/written-view [] trace :no-list seed)]
+        (is (= {:valid? false :failures #{expected}} check))))))
 
 (deftest frame-measures-only-completed-actions
   (let [seen (atom [])

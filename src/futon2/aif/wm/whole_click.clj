@@ -246,7 +246,7 @@
 (defn after-receipt
   "Attach a receipt to a completed step. Keep the move's original before
    and after states for checking. :next-saved carries the counts for the
-   next decision. An unmeasured split review is still outside this click."
+   next decision. An unmeasured move keeps its save and ends the click."
   [table stepped receipt]
   {:pre [(map? stepped)]}
   (let [move (:move stepped)
@@ -257,15 +257,15 @@
       (not= (cost/cost-kind (:action move)) (:kind receipt))
       {:status :refused :reason :receipt-kind}
       :else
-      (let [level (cost/receipt-level receipt)]
-        (if (and (nil? level) (= :split-by (:kind receipt)))
-          {:kind :unknown-cost :reason :missing-cost}
-          (let [costs (cost/update-costs table receipt)]
-            (if (= :refused (:status costs))
-              costs
-              (assoc stepped :move (assoc move :receipt receipt) :costs costs
-                     :next-saved (if level (working costs (:after move)) (:after move))
-                     :cut (when (nil? level) [:unmeasured (:mark receipt)])))))))))
+      (let [level (cost/receipt-level receipt)
+            costs (cost/update-costs table receipt)]
+        (if (= :refused (:status costs))
+          costs
+          (-> stepped
+              (assoc :move (assoc move :receipt receipt))
+              (assoc :costs costs)
+              (assoc :next-saved (if level (working costs (:after move)) (:after move)))
+              (assoc :cut (when (nil? level) [:unmeasured (:mark receipt)]))))))))
 
 (defn- seat-frame [frame]
   {:pre []}
@@ -678,10 +678,28 @@
                     (recur (inc' i) (lifecycle/next current (:before work)
                                                     (:action work) (:verdict work))))))))))
 
+(defn- review-receipt-failure [move]
+  {:pre []}
+  (let [receipt (:receipt move)
+        verdict (:verdict move)]
+    (when (and (= :split-by (get-in move [:action 0]))
+               (vector? verdict) (= :review (first verdict))
+               (= :split-by (:kind receipt))
+               (nil? (cost/receipt-error receipt)))
+      (let [level (cost/receipt-level receipt)
+            form (split/review-level-form (second verdict))]
+        (cond
+          (and (= :levelled form) (nil? level)) :split-review-requires-whole-receipt
+          (= :mixed-split-cost-levels form) :mixed-split-cost-levels
+          (and level (or (nil? form) (= :unlevelled form)))
+          :split-review-requires-unmeasured-receipt
+          :else nil)))))
+
 (defn- trace-failures [view expected trace]
   (let [fields (into (set (keys expected)) (keys trace))
-        differences (set (remove #(= (find expected %) (find trace %)) fields))]
-    (cond-> differences
+        differences (set (remove #(= (find expected %) (find trace %)) fields))
+        review-errors (disj (set (mapv review-receipt-failure (:moves trace))) nil)]
+    (cond-> (into differences review-errors)
       (not= (count (:moves trace)) (count (:decisions trace))) (conj :moves)
       ;; Only compare certificates at the matched replay checkpoints.
       (and (= (:moves expected) (:moves trace))
