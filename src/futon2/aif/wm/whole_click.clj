@@ -23,11 +23,15 @@
     (assoc row :delivered (or (:delivered row)
                               (and (some? saved) (lifecycle/delivered saved))))))
 
+(defn- adequate-judgment? [judgment]
+  {:pre []}
+  (= :adequate (get-in judgment [:observation :verdict])))
+
 (defn pending
   "WholeClickDelivered.pending. Only an adequate typing judgment counts."
   [saved]
-  (boolean (some #(= :adequate (get-in % [:observation :verdict]))
-                 (lifecycle/judgments (:trail saved)))))
+  {:pre []}
+  (boolean (some adequate-judgment? (lifecycle/judgments (:trail saved)))))
 
 (defn feed
   "WholeClickDelivered.feedOn. Replace both settings even with an empty
@@ -255,10 +259,18 @@
                   cause (:refusal decision)]
               (if cause
                 (assoc (outside [:plan-refusal cause]) :run result)
-                (with-comparison
-                  (assoc handoff :before before :run result :target target :row row :view current
-                         :patterns supply :action (action-of decision) :decision decision)
-                  choice)))))
+                (let [action (action-of decision)]
+                  (with-comparison
+                    (-> handoff
+                        (assoc :before before)
+                        (assoc :run result)
+                        (assoc :target target)
+                        (assoc :row row)
+                        (assoc :view current)
+                        (assoc :patterns supply)
+                        (assoc :action action)
+                        (assoc :decision decision))
+                    choice))))))
         (assoc handoff :run result)))
     {:kind :error :run result :why [:missing-target target]}))
 
@@ -301,12 +313,17 @@
     :work [:work (or id (:id row)) action]
     :outside-lean :outside-lean))
 
+(defn- fit-pattern [entry]
+  {:pre []}
+  (first entry))
+
 (defn extend-patterns
   "WholeClick.extend. A fit supplies every pattern, even a refused one.
    A write supplies its proposed additions. Earlier matches stay first."
   [patterns saved view action verdict]
+  {:pre []}
   (into patterns (if (and (vector? verdict) (= :fit (first verdict)))
-                   (map first (second verdict))
+                   (map fit-pattern (second verdict))
                    (lifecycle/proposed view saved action verdict))))
 
 (defn step
@@ -397,6 +414,22 @@
            (recur (inc' i)
                   (if (seq (:plan-ties move)) (inc' plan) plan)
                   (if (seq (:hole-ties move)) (inc' hole) hole))))))))
+
+(def ^:private tie-fields [:plan-ties :hole-ties :tie-order :tie-note :conventions])
+
+(defn- append-tie-fields [record counts]
+  {:pre []}
+  (let [n (count tie-fields) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i result record]
+      (if (= n i)
+        result
+        (let [field (get tie-fields i)
+              entry (find counts field)]
+          (recur (inc' i)
+                 (if entry
+                   (assoc result field (get entry 1))
+                   result)))))))
 
 (defn- seat-replies [reply]
   {:pre []}
@@ -531,7 +564,7 @@
   ([trace n initial measured? fuel]
    {:pre [(map? trace) (integer? n) (<= 0 n)]}
    (let [{:keys [last view moves patterns]} trace
-         counted (merge trace (tie-counts moves (some? fuel)))
+         counted (append-tie-fields trace (tie-counts moves (some? fuel)))
          at-length (= n (count moves))]
      (cond
        (and (lifecycle/delivered last) (or (nil? fuel) at-length))
@@ -592,7 +625,7 @@
        (let [advanced (advance-trace trace decision result fuel?)]
          (if (:cut result)
            {:kind :finished :preferences book
-            :trace (assoc (merge advanced (tie-counts (:moves advanced) fuel?))
+            :trace (assoc (append-tie-fields advanced (tie-counts (:moves advanced) fuel?))
                           :ending (:cut result))}
            {:kind :continue :trace advanced :costs (or (:costs result) table)
             :preferences (:preferences result)}))
@@ -664,8 +697,8 @@
   [{:keys [kind run row action] :as selected} n trace]
   {:pre []}
   (if (= :work kind)
-    (let [record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
-                        (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note :conventions]))]
+    (let [record (append-tie-fields {:kind :work :run run :id (:id row) :action action :length n :trace trace}
+                                    trace)]
       (if (= :outside-lean (get-in trace [:ending :kind]))
         (merge record (:ending trace))
         record))
@@ -879,17 +912,21 @@
 (defn store-at
   "WholeClick.storeAt and checkpoint. A short run saturates at its last move."
   [store record k]
-  (if-let [trace (:trace record)]
-    (let [id (:id record)]
-      (close-store (save-moves store id (take k (:moves trace))) id trace k))
-    store))
+  {:pre []}
+  (let [trace (:trace record)]
+    (if trace
+      (let [id (:id record)]
+        (close-store (save-moves store id (take k (:moves trace))) id trace k))
+      store)))
 
 (defn- click-selection [input]
   {:pre []}
   ;; Decide and report the issue from the same reading and list.
-  (let [input (cond-> input
-                (:conditions input) (update :conditions memoize)
-                (:conditions input) (update :text memoize))]
+  (let [conditions (:conditions input)
+        input (if conditions
+                (assoc (assoc input :conditions (memoize conditions))
+                       :text (memoize (:text input)))
+                input)]
     {:input input :selected (decide input)}))
 
 (defn- with-fuel
@@ -1287,22 +1324,8 @@
           :split-review-requires-unmeasured-receipt
           :else nil)))))
 
-(defn- trace-failures [view expected trace]
-  (let [fields (into (set (keys expected)) (keys trace))
-        differences (set (remove #(= (find expected %) (find trace %)) fields))
-        review-errors (disj (set (mapv review-receipt-failure (:moves trace))) nil)]
-    (cond-> (into differences review-errors)
-      (not= (count (:moves trace)) (count (:decisions trace))) (conj :moves)
-      ;; Only compare certificates at the matched replay checkpoints.
-      (and (= (:moves expected) (:moves trace))
-           (= (count (:moves expected)) (count (:decisions trace)))
-           (not (trace-certificates? view expected trace))) (conj :certificate)
-      (= :outside-lean (get-in expected [:ending :kind])) (conj :outside-lean))))
-
-(defn- differing-fields
-  "The keys whose entries differ between two maps."
-  [left right]
-  {:pre [(map? left) (map? right)]}
+(defn- compared-fields [left right]
+  {:pre []}
   (let [fields (vec (into (set (keys left)) (keys right))) n (count fields) i 0]
     ^{:decreases (-' n i)}
     (loop [i i found #{}]
@@ -1310,6 +1333,28 @@
         found
         (let [field (get fields i)]
           (recur (inc' i) (if (= (find left field) (find right field)) found (conj found field))))))))
+
+(defn- differing-fields
+  "The keys whose entries differ between two maps."
+  [left right]
+  {:pre [(map? left) (map? right)]}
+  (compared-fields left right))
+
+(defn- flagged [failures flag? failure]
+  {:pre [(set? failures)]}
+  (if flag? (conj failures failure) failures))
+
+(defn- trace-failures [view expected trace]
+  {:pre []}
+  (let [differences (compared-fields expected trace)
+        review-errors (disj (set (mapv review-receipt-failure (:moves trace))) nil)]
+    (-> (into differences review-errors)
+        (flagged (not= (count (:moves trace)) (count (:decisions trace))) :moves)
+        ;; Only compare certificates at the matched replay checkpoints.
+        (flagged (and (= (:moves expected) (:moves trace))
+                      (= (count (:moves expected)) (count (:decisions trace)))
+                      (not (trace-certificates? view expected trace))) :certificate)
+        (flagged (= :outside-lean (get-in expected [:ending :kind])) :outside-lean))))
 
 (def ^:private fuel-fields [:withdrawal :convention :comparison])
 
@@ -1371,10 +1416,6 @@
                       (lifecycle/next current before (:action work) (:verdict work))
                       (extend-patterns supply before current (:action work) (:verdict work)))))))))
 
-(defn- flagged [failures flag? failure]
-  {:pre [(set? failures)]}
-  (if flag? (conj failures failure) failures))
-
 (defn- fuel-trace-failures
   "The trace failures of a run with fuel. Comparisons take the place of
    the decisions, and are checked on settings rebuilt at each move."
@@ -1432,8 +1473,7 @@
                                      fuel trace))
         expected (click-output read-input (complete-record selected n replayed) n)
         actual (:record expected)
-        fields (into (set (keys actual)) (keys record))
-        failures (set (remove #(= (find actual %) (find record %)) fields))
+        failures (compared-fields actual record)
         traces? (and (map? (:trace actual)) (map? trace))
         differences (cond
                       (and (some? fuel) traces?)
@@ -1442,11 +1482,11 @@
                                     (named-move-failures (vec (:moves (:trace actual))) (vec (:moves trace))))
                       :else (trace-failures (:view selected) (:trace actual) trace))
         selection (run/check (:raw (ready input)) (:run record))
-        failures (cond-> (into failures differences)
-                  (not= store (:store expected)) (conj :store)
-                  (not= (set (keys result)) #{:record :store}) (conj :result)
-                  (not (:valid? selection)) (conj :run)
-                  (= :outside-lean (:kind actual)) (conj :outside-lean))]
+        failures (-> (into failures differences)
+                     (flagged (not= store (:store expected)) :store)
+                     (flagged (not= (set (keys result)) #{:record :store}) :result)
+                     (flagged (not (:valid? selection)) :run)
+                     (flagged (= :outside-lean (:kind actual)) :outside-lean))]
     {:valid? (empty? failures) :failures failures}))
 
 (defn check
