@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-09:26 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+10:27 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,8 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**10:27 UTC 2027-01-02.** A live click still refuses at layer 1; nothing is wired. The Lean unit that makes a click read the learned tables (P-WIRE-1) has been with its author since 09:36, due about 13:00 UTC, not yet verified. A finding for it from claude-78: the landed comparison for a named reviewer does not test first whether the attempt delivers the mission, so such a click would be recorded as the instruction fault. The frame is down to two packets (the Clojure of the record of patterns offered) and the two move commits; layers 2 and 3 have the reviewer's law in the plan's trial out and one unit accepted and waiting to merge.
 
 **09:26 UTC 2027-01-02.** A live click still refuses at layer 1; nothing is wired. The five Lean units that join the learned tables to choices are verified and landed in one commit (mathlib4 `ddf64c9314`); each leaves every choice as today's until something is learned. The record of patterns offered and judged is in the Lean (`e47b2b3dc8`). Out now: the one Lean unit on the shared files that makes a click read the tables at every move (P-WIRE-1); its full sweep runs on the temporary box, which closes at 13:00 UTC. After it: its Clojure, the move of the old code, and a click on Joe's word. The frame has two packets and the two move commits left. The Austin work on the box ended at 09:10 (summary in `~/storage/c67/linode-helper/results/apm/SUMMARY-FOR-JOE.md`).
 
