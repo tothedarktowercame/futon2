@@ -60,14 +60,33 @@
   ;; SelectionFeasibility.observation and scan. The fill keeps the first
   ;; value. A different worker or receipt is a different attempt.
   (let [trail [failed passed report (assoc-in report [1 :worker] "peer")
-               (assoc-in report [1 :receipt] "second receipt") report]
+               (assoc-in report [1 :receipt] "second receipt")
+               (assoc-in report [1 :statement] "a restated report")]
         result (f/from-save {:trail trail})]
-    (is (= [[:fill "initial" "commit"]
+    (is (= [[:fill "initial" (second failed) "commit"]
             [:report "initial" "worker" "worker receipt"]
             [:report "initial" "peer" "worker receipt"]
             [:report "initial" "worker" "second receipt"]]
            (mapv :key (:readings result))))
     (is (= [fail fail fail fail] (mapv :value (:readings result))))))
+
+(deftest retyped-statement-counts-at-the-same-revision
+  ;; WholeClick.Retype.reading and SelectionFeasibility.Attempt.fill.
+  (let [old (assoc failed 1 "Show the fact")
+        new (assoc passed 1 "Show the fact!")
+        revision (get-in old [2 :artifact-revision])
+        first-key [:fill "initial" (second old) revision]
+        second-key [:fill "initial" (second new) revision]
+        first-read (f/from-save {:trail [old]})
+        both (f/from-save {:trail [old new]})]
+    (is (= revision (get-in new [2 :artifact-revision])))
+    (is (= 2/11 (:chance first-read)))
+    (is (= 2/3 (:chance both)))
+    (is (= [fail pass] (mapv :value (:readings both))))
+    (is (= [first-key second-key] (mapv :key (:readings both))))
+    (is (= first-read (f/from-save {:trail [old (assoc new 1 (second old))]})))
+    (is (= [second-key] (mapv :key (:readings (f/scan [first-key] [old new])))))
+    (is (thrown? AssertionError (f/scan [[:fill "initial" revision]] [old new])))))
 
 (deftest malformed-trail
   ;; EntryOn.fill and notDone require carriers. The disk refuses this
@@ -78,6 +97,8 @@
     (is (= {:mission-id "a" :refusal :fill-observation :entry 1} refusal))
     (is (= {:refusal [:malformed-fill "a" 1]} (whole/feed {"a" saved} w/raw)))
     (doseq [[entry reason] [[[:fill "s"] :malformed-fill]
+                            [(assoc passed 1 nil) :malformed-fill]
+                            [(assoc passed 1 4) :malformed-fill]
                             [(assoc-in passed [2 :value] nil) :malformed-fill]
                             [[:not-done {}] :malformed-not-done]
                             [(update report 1 dissoc :worker) :malformed-not-done]
