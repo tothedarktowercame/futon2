@@ -35,6 +35,7 @@
     futon2.aif.wm.plan-split-row
     futon2.aif.wm.plan-next-move
     futon2.aif.wm.plan-move
+    futon2.aif.wm.plan-retype
     futon2.aif.wm.plan-steps
     futon2.aif.wm.hole-steps
     futon2.aif.wm.plan-trial
