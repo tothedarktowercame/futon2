@@ -14,14 +14,14 @@
 (defn prob [b]
   (plan/pass (plan/bound b)))
 
-(defn post [part]
+(defn part-posterior [part]
   (click/update (:share part) :passing-witness))
 
 (defn fill-chance
   "SituatedSplitRow.fillChance. A missing comparison names the part."
   [part current]
   {:pre [(map? part)]}
-  (let [b (post part)
+  (let [b (part-posterior part)
         win (click/wins current b)]
     (cond
       (= :unseparated-attempt (:refusal win)) {:refusal [:unseparated-attempt (:id part)]}
@@ -91,12 +91,16 @@
     (law saved attempts candidate)))
 
 (defn- split-entry [saved candidate]
+  {:pre [(map? saved) (or (string? candidate) (map? candidate))]}
   (let [id (row-id candidate)
-        entry {:row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}]
+        goals (get-in saved [:mission :want-of])
+        entry {:row-id id :square {:then (get goals id #{})}}]
     (if (string? candidate)
       (assoc entry :kind :question)
-      (assoc entry :kind :split :pattern (get-in candidate [:fit 0 :pattern])
-             :proposal candidate))))
+      (-> entry
+          (assoc :kind :split)
+          (assoc :pattern (get-in candidate [:fit 0 :pattern]))
+          (assoc :proposal candidate)))))
 
 (defn- combine [starts gains]
   (reduce-kv (fn [result start p]

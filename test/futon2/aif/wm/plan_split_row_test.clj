@@ -37,9 +37,9 @@
 (deftest example-masses
   ;; Example.shares, noParent, twoPasses, typing and masses.
   (is (= 133/600 (split/approval named)))
-  (is (= [27/28 18/19] (mapv split/post (:parts named))))
+  (is (= [27/28 18/19] (mapv split/part-posterior (:parts named))))
   (is (= [61/70 163/190] (mapv #(split/fill-chance % nil) (:parts named))))
-  (is (every? #(click/wins nil %) (map split/post (:parts named))))
+  (is (every? #(click/wins nil %) (map split/part-posterior (:parts named))))
   (doseq [[s q] [[start-save 1/4] [after-refusal 9/100]]]
     (is (split/shares-match? s named))
     (is (= #{} (plan/attempts view s)))
