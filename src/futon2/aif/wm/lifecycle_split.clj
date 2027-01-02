@@ -29,6 +29,12 @@
 (defn- rational-value? [x]
   (or (integer? x) (ratio? x)))
 
+(defn- text? [x]
+  (string? x))
+
+(defn- span-point? [x]
+  (nat-int? x))
+
 (defn- resolver? [r]
   (or (= {:kind :operator} r)
       (and (= #{:kind :identity} (set (keys r)))
@@ -43,13 +49,13 @@
        (map? reading) (= #{:source :content-sha256 :receipt} (set (keys reading)))
        (pin? (:source reading)) (string? (:content-sha256 reading))
        (or (string? (:receipt reading)) (pin? (:receipt reading)))
-       (vector? span) (= 2 (count span)) (every? nat-int? span)))
+       (vector? span) (= 2 (count span)) (every? span-point? span)))
 
 (defn- row? [{:keys [hole scope needs belief] :as row}]
   (let [{:keys [id place resolver typing]} hole]
     (and (map? row) (= #{:hole :scope :needs :belief} (set (keys row)))
-         (#{:in-scope :set-aside} scope)
-         (or (nil? needs) (and (sequential? needs) (every? string? needs)))
+         (contains? #{:in-scope :set-aside} scope)
+         (or (nil? needs) (and (sequential? needs) (every? text? needs)))
          (or (nil? belief) (rational-value? belief))
          (map? hole) (= #{:id :place :resolver :typing} (set (keys hole)))
          (string? id) (place? place)
@@ -126,15 +132,15 @@
   [{:keys [proposal verdict pattern evidence] :as vote}]
   (and (map? vote)
        (= #{:proposal :verdict :pattern :evidence} (set (keys vote)))
-       (#{:adequate :inadequate} verdict)
+       (contains? #{:adequate :inadequate} verdict)
        (or (nil? pattern)
-           (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
+           (and (vector? pattern) (= 2 (count pattern)) (every? text? pattern)))
        (string? proposal) (reading? evidence)))
 
 (defn- part? [{:keys [id statement resolver goal share needs] :as part}]
   (and (map? part)
        (= #{:id :statement :resolver :goal :share :vote :feasibility :built :needs} (set (keys part)))
-       (vector? needs) (every? string? needs)
+       (vector? needs) (every? text? needs)
        (string? id) (string? statement) (map? resolver) (resolver? resolver)
        (set? goal) (rational-value? share)
        (or (nil? (:vote part)) (vote? (:vote part)))
@@ -144,6 +150,21 @@
              (and (vector? built) (= 2 (count built))
                   (string? (first built)) (reading? (second built)))))))
 
+(defn- source-index? [x]
+  (and (integer? x) (not (neg? x))))
+
+(defn- source-indices?
+  "Every element of the vector after its tag is a nonnegative integer."
+  [source]
+  {:pre [(vector? source)]}
+  (let [n (count source) i 1]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (cond
+        (>= i n) true
+        (source-index? (get source i)) (recur (inc' i))
+        :else false))))
+
 (defn- source? [source]
   (and (vector? source)
        (= (count source) (case (first source)
@@ -151,21 +172,22 @@
                            (:statement :words :reason) 2
                            :condition 3
                            nil))
-       (every? #(and (integer? %) (not (neg? %))) (rest source))))
+       (source-indices? source)))
 
 (defn proposal?
   "LifecycleSplit.Proposal and Part. Check the carrier separately from Valid.
    The assembly review has the vote shape. Parts use the same split reading."
-  [{:keys [parent proposer assembly review parts text fit source name blueprints failures] :as p}]
+  [{:keys [parent proposer assembly review parts text fit source blueprints failures] :as p
+    proposal-name :name}]
   (and (map? p)
        (= #{:parent :proposer :assembly :review :parts :text :fit :source :name :blueprints :failures}
           (set (keys p)))
-       (string? name) (vector? blueprints) (every? string? blueprints) (string? failures)
+       (string? proposal-name) (vector? blueprints) (every? text? blueprints) (string? failures)
        (row? parent) (string? proposer) (string? assembly) (string? text)
        ;; Proposal.fit is a FittedPattern × Verdict, independent of VerdictOn.fit.
        (or (nil? fit) (and (vector? fit) (= 2 (count fit))
                            (click/fitted? (first fit))
-                           (#{:fits :does-not :could-not-say} (second fit))))
+                           (contains? #{:fits :does-not :could-not-say} (second fit))))
        ;; fitted? already requires cite to have exactly the three input sets.
        (map? source) (= (set (keys source)) (set (keys (:cite (first fit)))))
        (every? source? (vals source))
@@ -180,15 +202,23 @@
 (defn cut
   "LifecycleSplit.cut. The ith point from one to b in n equal steps."
   [b n i]
-  (if (zero? n) 1 (- 1 (/ (*' i (- 1 b)) n))))
+  (if (zero? n) 1 (-' 1 (/ (*' i (-' 1 b)) n))))
+
+(defn- ratio-at
+  "LifecycleSplit.ratios. The ith cut divided by its predecessor."
+  [b n i]
+  (let [previous (cut b n i)]
+    (if (zero? previous) 0 (/ (cut b n (inc' i)) previous))))
 
 (defn ratios
   "LifecycleSplit.ratios. Divide each cut by its predecessor, in order."
   [b n k]
-  (mapv (fn [i]
-          (let [previous (cut b n i)]
-            (if (zero? previous) 0 (/ (cut b n (inc i)) previous))))
-        (range k)))
+  (let [i 0]
+    ^{:decreases (-' k i)}
+    (loop [i i result []]
+      (if (< i k)
+        (recur (inc' i) (conj result (ratio-at b n i)))
+        result))))
 
 (defn- exact-root
   "Find a nonnegative integer nth root by binary search. For x > 1 a
@@ -200,14 +230,17 @@
       (or (<= x 1) (= n 1)) x
       (>= n bits) nil
       :else
-      (loop [lo 1N hi (.shiftLeft java.math.BigInteger/ONE (int (quot (+ bits n -1) n)))]
-        (when (<= lo hi)
-          (let [mid (quot (+ lo hi) 2)
-                power (.pow (biginteger mid) (int n))]
-            (cond
-              (= power x) mid
-              (< power x) (recur (inc mid) hi)
-              :else (recur lo (dec mid)))))))))
+      (let [lo 1N
+            hi (.shiftLeft java.math.BigInteger/ONE (int (quot (-' (+' bits n) 1) n)))]
+        ^{:decreases (-' (inc' hi) lo)}
+        (loop [lo lo hi hi]
+          (when (<= lo hi)
+            (let [mid (quot (+' lo hi) 2)
+                  power (.pow (biginteger mid) (int n))]
+              (cond
+                (= power x) mid
+                (< power x) (recur (inc' mid) hi)
+                :else (recur lo (dec' mid))))))))))
 
 (defn shares
   "LifecycleSplit.shares, shares_equal, shares_product and shares_inside.
@@ -218,15 +251,20 @@
     (zero? n) []
     (neg? b) (into [b] (repeat (dec n) 1))
     :else
-    (let [num (if (ratio? b) (numerator b) b)
-          den (if (ratio? b) (denominator b) 1)]
-      (if-let [root (when-let [a (exact-root num n)]
-                        (when-let [d (exact-root den n)] (/ a d)))]
+    (let [numer (if (ratio? b) (numerator b) b)
+          den (if (ratio? b) (denominator b) 1)
+          a (exact-root numer n)
+          d (when a (exact-root den n))
+          root (when d (/ a d))]
+      (if root
         (vec (repeat n root))
         (ratios b n n)))))
 
+(defn- share-of [part]
+  (:share part))
+
 (defn before "LifecycleSplit.before." [p]
-  (reduce *' 1 (map :share (:parts p))))
+  (reduce *' 1 (mapv share-of (:parts p))))
 
 (defn- part-share [part]
   {:pre [(map? part)]}
@@ -238,45 +276,85 @@
 (defn after "LifecycleSplit.after. Without a review, use the original shares." [p]
   (reduce *' 1 (posteriors p)))
 
+(defn- batch-row
+  "LifecycleSplit.mentioned. The row of a batch item's first element."
+  [item]
+  (:row (first item)))
+
+(defn- entry-row
+  "LifecycleSplit.mentioned. The row a supplied item names."
+  [item]
+  (:row item))
+
 (defn mentioned
   "LifecycleSplit.mentioned. Reserve the attempted, cited and assumed ids."
-  [[kind entry detail answer _posterior assumptions]]
-  (case kind
-    :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
-             (get-in entry [:observation :evidence :hole-id])]
-    :fill (into [(:hole-id detail)] assumptions)
-    :not-done (into [(:row entry)] (:assumptions entry))
-    :part-refuted
-    (let [row (get-in entry [:reading :hole-id]) parent (:parent entry)
-          ids (if (nil? parent) [row] [row parent])]
-      (into (into ids (:removed entry)) (:reopened entry)))
-    (:returned :conditions :operator-answer :length-reached :skim :naming) []
-    :proposals [entry]
-    (:none-fits :written :fitted :no-answer) [(:row entry)]
-    :rejected
-    (let [action (when (vector? entry) [(second entry)])
-          [tag data observation assumed] (when (vector? answer) answer)]
-      (into (vec action)
-            (case tag
-              (:typing :unjudged :fit) [(:row data)]
-              :batch (mapv (comp :row first) data)
-              :fill (into [(:hole-id observation)] assumed)
-              :not-done (into [(:row data)] (:assumptions data))
-              :supply (mapv :row data)
-              [])))
-    []))
+  [trail-entry]
+  (let [kind (nth trail-entry 0 nil)
+        entry (nth trail-entry 1 nil)
+        detail (nth trail-entry 2 nil)
+        answer (nth trail-entry 3 nil)
+        assumptions (nth trail-entry 5 nil)]
+    (case kind
+      :typing [(get-in entry [:before :id]) (get-in entry [:after :id])
+               (get-in entry [:observation :evidence :hole-id])]
+      :fill (into [(:hole-id detail)] assumptions)
+      :not-done (into [(:row entry)] (:assumptions entry))
+      :part-refuted
+      (let [row (get-in entry [:reading :hole-id]) parent (:parent entry)
+            ids (if (nil? parent) [row] [row parent])]
+        (into (into ids (:removed entry)) (:reopened entry)))
+      (:returned :conditions :operator-answer :length-reached :skim :naming) []
+      :proposals [entry]
+      (:none-fits :written :fitted :no-answer) [(:row entry)]
+      :rejected
+      (let [action (when (vector? entry) [(second entry)])
+            [tag data observation assumed] (when (vector? answer) answer)]
+        (into (vec action)
+              (case tag
+                (:typing :unjudged :fit) [(:row data)]
+                :batch (mapv batch-row data)
+                :fill (into [(:hole-id observation)] assumed)
+                :not-done (into [(:row data)] (:assumptions data))
+                :supply (mapv entry-row data)
+                [])))
+      [])))
 
 (defn- row-id [r] (get-in r [:hole :id]))
+
+(defn- id-of [part]
+  (:id part))
+
+(defn- trail-mentions
+  "LifecycleSplit.used. The ids each trail entry mentions, in trail order."
+  [trail]
+  (let [pending (seq trail)]
+    ^{:decreases (count pending)}
+    (loop [pending pending ids []]
+      (if (nil? pending)
+        ids
+        (recur (next pending) (into ids (mentioned (first pending))))))))
+
+(defn- split-ids
+  "LifecycleSplit.used. A ledger entry reserves its parent and part ids."
+  [{:keys [proposal]}]
+  (into [(row-id (:parent proposal))] (mapv id-of (:parts proposal))))
+
+(defn- split-mentions
+  "LifecycleSplit.used. The ids each ledger entry reserves, in ledger order."
+  [splits]
+  (let [pending (seq splits)]
+    ^{:decreases (count pending)}
+    (loop [pending pending ids []]
+      (if (nil? pending)
+        ids
+        (recur (next pending) (into ids (split-ids (first pending))))))))
 
 (defn used
   "LifecycleSplit.used. Only entries in :splits reserve the part ids,
    including those of a refused split. A draft mentions just its row."
   [{:keys [saved]}]
-  (vec (concat (map row-id (get-in saved [:mission :rows]))
-               (mapcat mentioned (:trail saved))
-               (mapcat (fn [{:keys [proposal]}]
-                         (cons (row-id (:parent proposal)) (map :id (:parts proposal))))
-                       (:splits saved)))))
+  (into (into (mapv row-id (get-in saved [:mission :rows])) (trail-mentions (:trail saved)))
+        (split-mentions (:splits saved))))
 
 (defn- extend-ancestry [entries from reached]
   {:pre [(vector? entries) (set? reached)]}
@@ -295,12 +373,23 @@
   {:pre [(map? entry)]}
   (mapv click/part-id (get-in entry [:proposal :parts])))
 
+(defn- entry-name-set
+  "LifecycleSplit.ancestor. Every part id of the ledger, as a set."
+  [entries]
+  {:pre [(vector? entries)]}
+  (let [i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i names #{}]
+      (if (= i (count entries))
+        names
+        (recur (inc' i) (into names (entry-names (get entries i))))))))
+
 (defn ancestor?
   "LifecycleSplit.ancestor. Positive-length reachability through active edges."
   [{:keys [saved]} from to]
   {:pre [(map? saved)]}
   (let [entries (vec (:splits saved))
-        names (into #{} (mapcat entry-names entries))
+        names (entry-name-set entries)
         reached #{}]
     ^{:decreases (-' (count names) (count reached))}
     (loop [reached reached]
@@ -311,7 +400,7 @@
           :else (recur expanded))))))
 
 (defn- goal [saved id]
-  (get-in saved [:mission :want-of id] #{}))
+  (get (get (get saved :mission) :want-of) id #{}))
 
 (defn parent-statement
   "LifecycleSplit.parentStatement. Only the leading list can supply the
@@ -328,7 +417,13 @@
 (defn parent-quote
   "LifecycleSplit.parentQuote. Match a place among all the quotations."
   [saved row place]
-  (first (filter #(= place (:place %)) (:conditions (parent-statement saved row)))))
+  (let [pending (seq (:conditions (parent-statement saved row)))]
+    ^{:decreases (count pending)}
+    (loop [pending pending]
+      (cond
+        (nil? pending) nil
+        (= place (:place (first pending))) (first pending)
+        :else (recur (next pending))))))
 
 (defn- open-quote? [condition]
   (not (:ticked condition)))
@@ -349,11 +444,12 @@
         hole (assoc (:hole row) :typing {:kind :typed :statement words})]
     (assoc row :hole hole :belief (or (:belief row) (:adequacy step/provisional)))))
 
-(defn- current-list [saved row hash]
-  (when-let [judged (parent-statement saved row)]
-    (when (and (nil? (click/list-issue judged hash))
-               (= (click/goals judged) (goal saved (row-id row))))
-      judged)))
+(defn- current-list [saved row text-hash]
+  (let [judged (parent-statement saved row)]
+    (when judged
+      (when (and (nil? (click/list-issue judged text-hash))
+                 (= (click/goals judged) (goal saved (row-id row))))
+        judged))))
 
 (defn parent-on?
   "LifecycleSplit.parentOn. A list can type an untyped row under the
@@ -362,21 +458,43 @@
   {:pre [(map? saved) (map? row) (map? parent)]}
   (or (= row parent)
       (and (= :untyped (get-in row [:hole :typing :kind]))
-           (let [hash (get-in row [:hole :place :reading :content-sha256])
+           (let [row-hash (get-in row [:hole :place :reading :content-sha256])
                  old (get-in parent [:hole :place :reading])]
-             (and (= hash (:content-sha256 old))
-                  (let [judged (current-list saved row hash)]
+             (and (= row-hash (:content-sha256 old))
+                  (let [judged (current-list saved row row-hash)]
                     (and (some? judged)
                          (= parent (from-list (assoc-in row [:hole :place :reading] old)
                                               judged)))))))))
+
+(defn- needs-named?
+  "LifecycleSplit.namesPresent. Each need is a truthy member of ids."
+  [ids needs]
+  (let [pending (seq needs)]
+    ^{:decreases (count pending)}
+    (loop [pending pending]
+      (cond
+        (nil? pending) true
+        (get ids (first pending)) (recur (next pending))
+        :else false))))
+
+(defn- rows-needs-named?
+  "LifecycleSplit.namesPresent. The needs of every row, in row order."
+  [ids rows]
+  (let [pending (seq rows)]
+    ^{:decreases (count pending)}
+    (loop [pending pending]
+      (cond
+        (nil? pending) true
+        (needs-named? ids (:needs (first pending))) (recur (next pending))
+        :else false))))
 
 (defn names-present?
   "LifecycleSplit.namesPresent. Check all needs before rerouting, including
    those of set-aside rows."
   [saved]
   (let [rows (get-in saved [:mission :rows])
-        ids (set (map row-id rows))]
-    (every? ids (mapcat :needs rows))))
+        ids (set (mapv row-id rows))]
+    (rows-needs-named? ids rows)))
 
 (defn- listed-row? [view saved row]
   (and (step/can-work? (get-in saved [:mission :rows]) row)
@@ -418,7 +536,7 @@
    :decreases (-' (count items) i)}
   (if (< i (count items))
     (let [item (nth items i)
-          wanted (if mission (get-in mission [:want-of (row-id item)] #{}) (:goal item))]
+          wanted (if mission (get (get mission :want-of) (row-id item) #{}) (:goal item))]
       (recur items mission (inc' i) (into facts wanted)))
     facts))
 
@@ -563,24 +681,27 @@
 (defn- observed-by
   "LifecycleSplit.observedBy. Check identity, independence and instrument."
   [proposer id observation]
-  (cond-> #{}
-    (not= id (:hole-id observation)) (conj :hole-id)
-    (not= proposer (:author observation)) (conj :author)
-    (empty? (:judge observation)) (conj :judge)
-    (not (step/independent? observation)) (conj :independent)
-    (not= (:instrument step/provisional) (:instrument observation)) (conj :instrument)))
+  (let [hole-id (if (not= id (:hole-id observation)) #{:hole-id} #{})
+        author (if (not= proposer (:author observation)) (conj hole-id :author) hole-id)
+        judge (if (empty? (:judge observation)) (conj author :judge) author)
+        independent (if (step/independent? observation) judge (conj judge :independent))]
+    (if (not= (:instrument step/provisional) (:instrument observation))
+      (conj independent :instrument)
+      independent)))
 
 (defn- vote-failures
   "LifecycleSplit.voteOK and approved, for both assembly and part text."
   [proposer id text expected-pattern {:keys [proposal verdict pattern evidence] :as vote}]
   (if (nil? vote)
     #{:missing}
-    (cond-> (observed-by proposer id evidence)
-      (not= :adequate verdict) (conj :verdict)
-      (not= text proposal) (conj :statement)
-      (not= (:value evidence) (if (= :adequate verdict) :passing-witness :recorded-mismatch))
-      (conj :value)
-      (not= expected-pattern pattern) (conj :pattern))))
+    (let [observed (observed-by proposer id evidence)
+          judged (if (not= :adequate verdict) (conj observed :verdict) observed)
+          stated (if (not= text proposal) (conj judged :statement) judged)
+          valued (if (not= (:value evidence)
+                           (if (= :adequate verdict) :passing-witness :recorded-mismatch))
+                   (conj stated :value)
+                   stated)]
+      (if (not= expected-pattern pattern) (conj valued :pattern) valued))))
 
 (defn- feasibility-failures
   "LifecycleSplit.approved. Match the part vote's judge and revision.
@@ -588,30 +709,52 @@
   [proposer {:keys [id vote feasibility]}]
   (if (nil? feasibility)
     #{:missing}
-    (let [evidence (:evidence vote)]
-      (cond-> (observed-by proposer id feasibility)
-        (not= :passing-witness (:value feasibility)) (conj :value)
-        (and vote (not= (:judge evidence) (:judge feasibility))) (conj :same-judge)
-        (and vote (not= (:artifact-revision evidence) (:artifact-revision feasibility)))
-        (conj :same-revision)))))
+    (let [evidence (:evidence vote)
+          observed (observed-by proposer id feasibility)
+          valued (if (not= :passing-witness (:value feasibility)) (conj observed :value) observed)
+          judged (if (and vote (not= (:judge evidence) (:judge feasibility)))
+                   (conj valued :same-judge)
+                   valued)]
+      (if (and vote (not= (:artifact-revision evidence) (:artifact-revision feasibility)))
+        (conj judged :same-revision)
+        judged))))
 
-(defn- failures-by-part [parts failures]
-  (into {} (keep-indexed (fn [i part]
-                           (let [failed (failures part)]
-                             (when (seq failed) [i {:id (:id part) :failed failed}])))
-                         parts)))
+(defn- vote-failures-by-part
+  "LifecycleSplit.voteOK for each part, keyed by zero-based position."
+  [proposer parts]
+  (let [pending (seq parts) i 0]
+    ^{:decreases (count pending)}
+    (loop [pending pending i i result {}]
+      (if (nil? pending)
+        result
+        (let [part (first pending)
+              failed (vote-failures proposer (:id part) (:statement part) nil (:vote part))]
+          (recur (next pending) (inc' i)
+                 (if (seq failed) (assoc result i {:id (:id part) :failed failed}) result)))))))
+
+(defn- feasibility-failures-by-part
+  "LifecycleSplit.approved. Feasibility failures keyed by zero-based position."
+  [proposer parts]
+  (let [pending (seq parts) i 0]
+    ^{:decreases (count pending)}
+    (loop [pending pending i i result {}]
+      (if (nil? pending)
+        result
+        (let [part (first pending)
+              failed (feasibility-failures proposer part)]
+          (recur (next pending) (inc' i)
+                 (if (seq failed) (assoc result i {:id (:id part) :failed failed}) result)))))))
 
 (defn- approval-failures
   "LifecycleSplit.approved. Keep assembly, vote and feasibility failures separate."
   [{:keys [review proposer parent assembly parts fit]}]
   (let [review-errors (vote-failures proposer (row-id parent) assembly (:pattern (first fit)) review)
-        votes (failures-by-part parts #(vote-failures proposer (:id %) (:statement %) nil (:vote %)))
-        feasibility (failures-by-part parts #(feasibility-failures proposer %))]
+        votes (vote-failures-by-part proposer parts)
+        feasibility (feasibility-failures-by-part proposer parts)
+        reviewed (if (seq review-errors) #{:review} #{})
+        voted (if (seq votes) (conj reviewed :votes) reviewed)]
     {:review review-errors :votes votes :feasibility feasibility
-     :approval (cond-> #{}
-                 (seq review-errors) (conj :review)
-                 (seq votes) (conj :votes)
-                 (seq feasibility) (conj :feasibility))}))
+     :approval (if (seq feasibility) (conj voted :feasibility) voted)}))
 
 (defn approved?
   "LifecycleSplit.approved on a well-formed proposal."
@@ -703,6 +846,19 @@
       (and built feasibility (= (:artifact-revision feasibility) (:artifact-revision observation)))
       (conj :different-revision))))
 
+(defn- built-failures-by-part
+  "LifecycleSplit.BuiltOK for each part, keyed by zero-based position."
+  [parts]
+  (let [pending (seq parts) i 0]
+    ^{:decreases (count pending)}
+    (loop [pending pending i i result {}]
+      (if (nil? pending)
+        result
+        (let [part (first pending)
+              failed (built-failures part)]
+          (recur (next pending) (inc' i)
+                 (if (seq failed) (assoc result i {:id (:id part) :failed failed}) result)))))))
+
 (defn- earlier?
   "LifecycleSplit.Valid.earlier. Compare first positions in this proposal."
   [parts]
@@ -730,7 +886,7 @@
       (if (:refusal fit-check)
         fit-check
         (let [{:keys [fitted citations]} fit-check
-                built (failures-by-part parts built-failures)
+                built (built-failures-by-part parts)
                 checks (approval-failures p)
                 approval (:approval checks)
                 failed (cond-> (if (names-ok? saved p n) approval (conj approval :names))
