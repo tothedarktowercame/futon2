@@ -4,7 +4,7 @@
             [clojure.java.shell :as shell]
             [clojure.set :as set]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [clojure.walk :as walk]
             [futon2.aif.wm.click-briefing :as briefing]
             [futon2.aif.wm.click-entry :as entry]
@@ -62,6 +62,34 @@
 (defn- reply [agent report]
   (#'replies/job agent report))
 
+(defn- rebuttal? [payload]
+  (and (= "worker" (:agent-id payload)) (str/includes? (str (:prompt payload)) "You may answer once.")))
+
+(defn- review-handler
+  "P-A9-46: the worker answers the work, then the argument; the judge the
+   first reading, then the second. Each job has its own id. A report may
+   be :silent (a failed job) or :unreadable (no edn block)."
+  [typing hash {:keys [artifact first-report rebuttal second-report]}]
+  (let [posted (atom {})
+        asked (atom {"worker" 0 "judge" 0})]
+    (fn [[method path payload :as call]]
+      (let [agent (:agent-id payload)]
+        (cond
+          (and (= "POST" method) (contains? #{"worker" "judge"} agent))
+          (let [n (get (swap! asked update agent inc) agent)
+                report (get {["worker" 1] {:text-sha256 hash :artifact artifact :what "Work recorded."}
+                             ["judge" 1] first-report ["worker" 2] rebuttal ["judge" 2] second-report}
+                            [agent n])
+                id (str "job-" agent "-" n)
+                job (case report
+                      :silent (assoc (reply agent {}) :state "failed")
+                      :unreadable (assoc (reply agent {}) :result "No block")
+                      (reply agent (assoc report :text-sha256 hash)))]
+            (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) (assoc job :job-id id))
+            [202 {:job-id id}])
+          (contains? @posted path) (#'server/completed (get @posted path))
+          :else (typing call))))))
+
 (defn- work-handler [typing hash {:keys [artifact value assumed] :or {assumed []}}]
   (let [worker (case value
                  :timeout (assoc (reply "worker" {}) :state "running")
@@ -72,19 +100,24 @@
         measured? (#{:passing-witness :recorded-mismatch} value)
         work (if measured? (#'server/answered worker @#'server/codex20) worker)
         review (if measured? (#'server/answered judge @#'server/codex60) judge)
-        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))]
-    (fn [[_ path :as call]]
-      (if (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
+        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))
+        ;; P-A9-46: after a mismatch this worker agrees with the judge.
+        agreed (assoc (reply "worker" {:text-sha256 hash :accepted "The judge is right."}) :job-id "job-rebuttal")]
+    (fn [[method path payload :as call]]
+      (cond
+        (and (= "POST" method) (rebuttal? payload)) [202 {:job-id "job-rebuttal"}]
+        (str/ends-with? path "/job-rebuttal") (#'server/completed agreed)
+        (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
               (str/ends-with? path "/job-worker") (str/ends-with? path "/job-judge")
               (str/ends-with? path "/invoke/jobs"))
         (fill call)
-        (typing call)))))
+        :else (typing call)))))
 
 (defn- work-sequence [typing hash fills]
   (let [handlers (mapv #(work-handler typing hash %) fills)
         index (atom -1)]
     (fn [[method _ payload :as call]]
-      (when (and (= method "POST") (= "worker" (:agent-id payload)))
+      (when (and (= method "POST") (= "worker" (:agent-id payload)) (not (rebuttal? payload)))
         (swap! index inc))
       ;; The first fit and typing can precede the first worker.
       ((if (neg? @index) typing (nth handlers @index)) call))))
@@ -188,6 +221,7 @@
            typing (fit-handler hash judge-response)
            handler (cond
                      (:writer-reply judge-response) (writing-handler hash (:writer-reply judge-response))
+                     (:review judge-response) (review-handler typing hash (:review judge-response))
                      (vector? fill) (work-sequence typing hash fill)
                      fill (work-handler typing hash fill)
                      :else typing)
@@ -5868,3 +5902,150 @@
             (is (= (* 2 (count (:questions skim))) (count (skim-posts calls))))
             (is (str/includes? (ending-page result) text))
             (is (str/includes? (naming-page result) "The two mission lists differed in 1 click."))))))))
+
+;; P-A9-46. SelectionFeasibilityClicks.DiagnosisExamples at 164c727567:
+;; workFault, the statement's fault, passInstead and failedAgain, as whole
+;; clicks through the loopback seats, the save read back from disk.
+(def ^:private first-fail
+  {:value :recorded-mismatch :evidence :external-judgment :receipt "first-note.md" :assumed []})
+(def ^:private fault-words "The wrong thing was checked.")
+(defn- faulted [at] (assoc first-fail :fault {:at at :words fault-words}))
+(def ^:private argues {:argument "Please check the replay."})
+(def ^:private agrees {:accepted "The judge is right."})
+(def ^:private second-pass (assoc first-fail :value :passing-witness :receipt "second-note.md"))
+(def ^:private second-fail (assoc first-fail :receipt "second-note.md"))
+
+(defn- with-review [review test-fn]
+  (#'server/with-repo
+   (fn [repo]
+     (with-click {:review (assoc review :artifact (select-keys repo [:repo :commit]))
+                  :missing-jobs (or (:missing-jobs review) #{})}
+       (fn [fixture] (test-fn (assoc fixture :commit (:commit repo))))))))
+
+(defn- fill-entry [state]
+  (some #(when (= :fill (first %)) %) (:trail state)))
+
+(defn- beliefs-read-back [options]
+  (let [state (get (saved options) "a")]
+    [(lifecycle/prior state [:attempt-fill "initial"]) (lifecycle/typing-belief state "initial")
+     (:chance (feasibility/from-save state))]))
+
+(defn- fill-posts [calls]
+  (mapv #(get-in % [2 :agent-id]) (filter #(contains? #{"worker" "judge"} (get-in % [2 :agent-id])) (posts calls))))
+
+(def ^:private diagnosis
+  {:fault :work :judge "judge" :receipt "first-note.md" :words fault-words})
+
+(deftest diagnosis-examples-as-whole-clicks
+  (doseq [[label review numbers kind asked expected]
+          [["work at fault" {:first-report (faulted :work) :rebuttal agrees}
+            [1/10 9/10 2/11] :returned ["worker" "judge" "worker"] {:rebuttal nil :diagnosis diagnosis}]
+           ["statement at fault" {:first-report (faulted :statement) :rebuttal agrees}
+            [1/10 1/2 2/11] nil ["worker" "judge" "worker"]
+            {:rebuttal nil :diagnosis (assoc diagnosis :fault :statement)}]
+           ["passed after the argument" {:first-report first-fail :rebuttal argues :second-report second-pass}
+            [9/10 9/10 18/19] :delivered ["worker" "judge" "worker" "judge"] :pass]
+           ["failed again" {:first-report first-fail :rebuttal argues :second-report second-fail}
+            [1/10 9/10 2/11] :returned ["worker" "judge" "worker" "judge"] :fail]]]
+    (with-review review
+      (fn [{:keys [options calls commit]}]
+        (let [ending (entry/click! (dissoc options :length))
+              entry (fill-entry (get (saved options) "a"))
+              audit (get entry 6)
+              page (ending-page ending)
+              jobs (peek (filterv :work (:jobs ending)))]
+          (testing label
+            (is (= numbers (beliefs-read-back options)))
+            (when kind (is (= kind (:kind ending))))
+            (is (= asked (fill-posts calls)))
+            (is (= :recorded-mismatch (get-in audit [:first :value])))
+            (is (= commit (get-in audit [:first :artifact-revision])))
+            (is (= {:job-id "job-worker-2" :seat "worker"} (:rebuttal jobs)))
+            (is (= (when (= 4 (count asked)) {:job-id "job-judge-2" :seat "judge"}) (:second-judge jobs)))
+            (case expected
+              :pass (do (is (= ["Please check the replay." :passing-witness nil]
+                               [(get-in audit [:review :rebuttal 0]) (get-in audit [:review :rebuttal 1 :value])
+                                (get-in audit [:review :diagnosis])]))
+                        (is (= :passing-witness (get-in entry [2 :value])))
+                        (is (str/includes? page "The work was judged to match the statement, and the hole is filled."))
+                        (is (str/includes? page "The second reading replaces the first.")))
+              :fail (do (is (= ["Please check the replay." :recorded-mismatch]
+                               [(get-in audit [:review :rebuttal 0]) (get-in audit [:review :rebuttal 1 :value])]))
+                        (is (= :recorded-mismatch (get-in entry [2 :value]))))
+              (is (= expected (:review audit))))
+            (is (:valid? (read-edn ending "run-check.edn")))))))))
+
+(deftest a-repeated-commit-gets-no-added-question
+  (with-retry [{:value :recorded-mismatch} {:value :recorded-mismatch}]
+    (fn [{:keys [options calls]}]
+      (let [result (entry/click! (assoc options :length 2))
+            {:keys [before after verdict]} (move-file result 2 "record.edn")]
+        (is (= [:length-reached 2] ((juxt :kind :moves) result)))
+        (is (= [:rejected [:attempt-fill "initial"] :reused-revision verdict] (peek (:trail after))))
+        (is (= (:mission before) (:mission after)))
+        (is (= 1 (count (filter #(rebuttal? (get % 2)) (posts calls)))))
+        (is (contains? (:record (move-file result 1 "seats.edn")) :rebuttal))
+        (is (not (contains? (:record (move-file result 2 "seats.edn")) :rebuttal)))))))
+
+(deftest a-silent-or-unreadable-added-answer-keeps-the-failure
+  (let [failure {:rebuttal nil :diagnosis diagnosis}]
+    (doseq [[label review expected]
+            [["worker silent" {:first-report (faulted :work) :rebuttal :silent} failure]
+             ["worker agrees" {:first-report (faulted :work) :rebuttal agrees} failure]
+             ["second judge silent" {:first-report (faulted :work) :rebuttal argues :second-report :silent}
+              (assoc failure :rebuttal ["Please check the replay." nil])]
+             ["second answer unreadable" {:first-report (faulted :work) :rebuttal argues :second-report :unreadable}
+              (assoc failure :rebuttal ["Please check the replay." nil])]]]
+      (with-review review
+        (fn [{:keys [options]}]
+          (let [ending (entry/click! (dissoc options :length))
+                entry (fill-entry (get (saved options) "a"))]
+            (testing label
+              (is (= :returned (:kind ending)))
+              (is (= [1/10 9/10 2/11] (beliefs-read-back options)))
+              (is (= :recorded-mismatch (get-in entry [2 :value])))
+              (is (= expected (get-in entry [6 :review]))))))))))
+
+(deftest an-added-job-without-a-readable-cost-ends-the-click-after-saving
+  (doseq [[label review asked job]
+          [["argument" {:first-report first-fail :rebuttal argues :second-report second-pass
+                        :missing-jobs #{"job-worker-2"}} ["worker" "judge" "worker"] "job-worker-2"]
+           ["second reading" {:first-report first-fail :rebuttal argues :second-report second-pass
+                              :missing-jobs #{"job-judge-2"}} ["worker" "judge" "worker" "judge"] "job-judge-2"]]]
+    (with-review review
+      (fn [{:keys [options calls]}]
+        (let [ending (entry/click! (dissoc options :length))
+              entry (fill-entry (get (saved options) "a"))
+              seats (move-file ending 3 "seats.edn")
+              record (move-file ending 3 "record.edn")
+              brief (briefing/page (briefing/read-clicks [(:directory ending)]))
+              page (ending-page ending)]
+          (testing label
+            (is (= asked (fill-posts calls)))
+            (is (= [:unmeasured "a.edn"] [(:kind ending) (:saved ending)]))
+            (is (= [1/10 9/10] (subvec (beliefs-read-back options) 0 2)))
+            (is (= {:rebuttal ["Please check the replay." nil] :diagnosis nil} (get-in entry [6 :review])))
+            (is (= :incomplete (get-in record [:move :receipt :mark 0])))
+            (is (= [job] (get-in record [:move :receipt :mark 2])))
+            (is (contains? (get-in seats [:record :step-cost :unknown])
+                           (if (= label "argument") :rebuttal :second-judge)))
+            (is (not (contains? (get-in seats [:record :step-cost]) :tokens)))
+            (doseq [text [page brief]]
+              (is (str/includes? text "partly measured"))
+              (is (str/includes? text job)))
+            (is (str/includes? brief "asked the worker for 1 argument and the judge for "))))))))
+
+(deftest an-unreadable-first-fault-is-not-counted
+  (with-review {:first-report (assoc first-fail :fault {:at :elsewhere :words fault-words}) :rebuttal argues}
+    (fn [{:keys [options calls]}]
+      (let [ending (entry/click! (dissoc options :length))
+            state (get (saved options) "a")
+            page (ending-page ending)]
+        (is (= [:no-verdict :invalid-fault] ((juxt :kind :refusal) ending)))
+        (is (= ["worker" "judge"] (fill-posts calls)))
+        (is (nil? (fill-entry state)))
+        (is (= 1/2 (lifecycle/prior state [:attempt-fill "initial"])))
+        (is (str/includes? page "answered :recorded-mismatch with the note first-note.md"))
+        (is (str/includes? page (pr-str {:at :elsewhere :words fault-words})))
+        (is (str/includes? page "(unknown fault)"))
+        (is (str/includes? page "The reading was not counted."))))))
