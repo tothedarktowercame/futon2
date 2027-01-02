@@ -3965,6 +3965,23 @@
                 (is (= before (saved options)))
                 (says? result "alice" "bob" "pattern press" "before asking any seat"))))))))
 
+(deftest conflicting-writers-stop-before-a-question
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [key ["press" "press-v1"]
+            _ (save-writer! options "e" key "bob")
+            _ (save-writer! options "b" key "alice")
+            before (saved options)
+            result (entry/click! (assoc options :reader "skimmer"))]
+        (is (= [:no-verdict :two-writers key ["alice" "bob"]]
+               ((juxt :kind :refusal :pattern :writers) result)))
+        (is (empty? (posts calls)))
+        (is (= before (saved options)))
+        (is (not (.exists (io/file (:directory result) "skim.edn"))))
+        (is (map? (read-edn result "costs-before.edn")))
+        (is (str/starts-with? (page-of result "layer-1.txt") "Before choosing, the click asked 0 questions."))
+        (says? result "alice" "bob" "pattern press" "before asking any seat")))))
+
 (deftest a-saved-fit-by-the-writer-is-no-longer-in-hand
   (with-click {}
     (fn [{:keys [options views calls]}]

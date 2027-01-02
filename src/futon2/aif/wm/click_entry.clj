@@ -1053,15 +1053,14 @@
 
 (defn- start-skim-click! [dir phase initial options limits ties listing recovery]
   (let [captured (capture-skim-input initial)
-        catalogue (:catalogue initial)]
-    (cond
-      (:writer-conflict initial)
-      (assoc (:writer-conflict initial) :kind :no-verdict :outside-lean true)
-
-      (and (realized? catalogue) (:refusal @catalogue))
-      {:kind :no-verdict :outside-lean true :refusal (:refusal @catalogue)}
-
-      :else
+        catalogue (:catalogue initial)
+        refused (or (:writer-conflict initial)
+                    (when (and (realized? catalogue) (:refusal @catalogue))
+                      {:refusal (:refusal @catalogue)}))]
+    (if refused
+      (do (write-text! dir "layer-1.txt" (steps/skim-opening {:questions []}))
+          (write-starting-settings! dir phase initial limits)
+          (assoc refused :kind :no-verdict :outside-lean true))
       (let [{:keys [handoff replayed ending skim]} (skim-click! dir phase captured options)
             opening (steps/skim-opening skim)]
         (cond
