@@ -140,7 +140,7 @@
 
 ;; The newest jobs of one seat. On 2 January 2027 (P-A9-63's report) the
 ;; previous job of every measured Codex job was at most 6 places back in
-;; its seat's own list when it finished; a list of 5 lost 3 of them. 20
+;; its seat's own list when it finished; a list of 5 lost 5 of 448. 20
 ;; leaves room for more notes and cancelled jobs without reading a seat's past.
 (def ^:private seat-window 20)
 (def ^:private usage-timeout-ms 3000)
