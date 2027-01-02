@@ -1055,18 +1055,22 @@
                    {:refusal :unseparated-attempt})
         {:refusal :unseparated-attempt}))))
 
+(defn- beats-belief [saved id belief]
+  {:pre [(map? saved) (string? id)]}
+  (let [result (wins (:current saved) belief)]
+    (if (= :unseparated-attempt (:refusal result))
+      {:refusal [:unseparated-attempt id]}
+      result)))
+
 (defn beats
   "LifecycleClick.beats and SituatedHandOver.comparison. The needed row's
    own belief is scored even when its own needs block an attempt."
   ([saved id]
    {:pre [(map? saved) (string? id)]}
-   (beats saved id (prior saved [:attempt-fill id])))
+   (beats-belief saved id (prior saved [:attempt-fill id])))
   ([saved id belief]
    {:pre [(map? saved) (string? id)]}
-   (let [result (wins (:current saved) belief)]
-     (if (= :unseparated-attempt (:refusal result))
-       {:refusal [:unseparated-attempt id]}
-       result))))
+   (beats-belief saved id belief)))
 
 (defn trial
   "LifecycleClick.trial, sameTrial and directG on the full menu.

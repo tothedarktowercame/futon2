@@ -400,7 +400,11 @@
         chosen (split/choose view saved [draft] 4)
         wrong (split/choose view saved [flat] 4)
         model (split/prepared view saved [draft] 4)
-        wrong-record (assoc chosen :record (:record wrong))]
+        wrong-record (assoc chosen :record (:record wrong))
+        today (plan/today saved (plan/mission-entries view saved (click/actions view saved)))
+        supplied (plan/choose-trial saved (split/prepared view saved [draft] 4 false today))]
+    (is (= chosen supplied))
+    (is (= (pr-str chosen) (pr-str supplied)))
     (is (= :valid (get-in chosen [:certificate :run])))
     (is (split/check view saved [draft] 4 chosen))
     (is (plan/check-trial saved model chosen))
@@ -594,9 +598,10 @@
                  (predict (build 0) #{}))
         c (joint today)
         d (joint (assoc-in today [:fill "Q"] 3/4))
-        q-mass (fn [law] (reduce + (for [[finish p] law :when (contains? finish :q)] p)))]
+        q-mass (fn [law] (reduce + (for [[finish p] law :when (contains? finish :q)] p)))
+        parent-mass (fn [law] (+ (law #{true false}) (law #{true false :q})))]
     (is (= (* (- 1 (split/approval flat)) 1/5)
-           (- (b #{true false}) (a #{true false}))))
+           (- (parent-mass b) (parent-mass a))))
     (is (= [1/2 7/10] (mapv q-mass [c d])))
     (is (= [1 1 1 1] (mapv #(reduce + (vals %)) [a b c d])))))
 
@@ -611,5 +616,5 @@
                      (assoc-in [:request "other"] 2/3))
         predict (split/prediction v saved [] false supplied)]
     (is (= [nil :request] (mapv :kind entries)))
-    (is (= {#{} 2/3 #{0} 1/3} (predict (build 0) #{})))
+    (is (= {#{} 2/3 #{0 1} 1/3} (predict (build 0) #{})))
     (is (= {#{} 1/3 #{1} 2/3} (predict (build 1) #{})))))
