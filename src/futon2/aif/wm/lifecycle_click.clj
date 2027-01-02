@@ -120,6 +120,18 @@
                      [:missing-pattern-writer i]))
                  (:trail saved))))
 
+(defn save-error
+  "Refuse a split history without explicit end marks before reading the save."
+  [saved]
+  {:pre [(map? saved)]}
+  (let [entries (:splits saved) n (count entries) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i 0]
+      (cond
+        (= i n) (writing-error saved)
+        (boolean? (:ended (get entries i))) (recur (inc' i))
+        :else [:split-ended i]))))
+
 (defn- preamble? [entry]
   {:pre [(vector? entry)]}
   (contains? #{:skim :operator-answer} (first entry)))
@@ -151,19 +163,17 @@
    (resume input fact saved nil))
   ([input fact saved judged]
    {:pre [(map? input)]}
-   (let [issue (cond
+   (let [error (when saved (save-error saved))
+         issue (cond
                  (nil? judged) :no-list
                  (begun? saved) :already-saved
                  :else (list-issue judged (get-in input [:text :content-sha256])))
          initial (cond
+                   error {:refusal error}
                    (nil? issue) (assoc (fresh-for input (goals judged))
                                        :trail (conj (get saved :trail []) [:conditions judged]))
 
-                   saved
-                   (let [error (writing-error saved)]
-                     (if error
-                       {:refusal error}
-                       (refresh input (assoc saved :splits (or (:splits saved) [])))))
+                   saved (refresh input (assoc saved :splits (or (:splits saved) [])))
 
                    (= :invalid-conditions issue) {:refusal issue}
                    (nil? fact) {:refusal [:missing-fact (:id input)]}
@@ -574,7 +584,7 @@
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
   [view saved]
-  (if-let [error (writing-error saved)]
+  (if-let [error (save-error saved)]
     {:refusal error}
     (let [credit (fit/credit (:mission saved))]
       (menu saved #(settled? saved % credit) (partial offer view saved)))))
@@ -703,7 +713,7 @@
    uniform habit and unit temperature equate least G with largest mass.
    Ties use this build's row order, not a Lean preference."
   [view saved]
-  (if (and (delivered saved) (nil? (writing-error saved)))
+  (if (and (delivered saved) (nil? (save-error saved)))
     {:selected :done :actions []}
     (let [model (trial view saved)
           decision (if (:refusal model) model (step/run-trial model))
@@ -944,9 +954,11 @@
   (and (not (named-cause? reasons id :operator))
        (named-cause? reasons id :not-better)))
 
-(defn- closes-failures? [id [tag _data evidence _prior can-now restored]]
+(defn- closes-failures? [id [tag data evidence _prior can-now restored]]
+  {:pre []}
   (case tag
-    :operator-answer (and can-now (some #{id} restored))
+    :operator-answer (and can-now (contains? (set restored) id))
+    :part-refuted (or (= id (:parent data)) (contains? (set (:reopened data)) id))
     :fill (and (= id (:hole-id evidence)) (= :passing-witness (:value evidence)))
     false))
 
@@ -1086,26 +1098,37 @@
         total (+ yes (* (- 1 k) (- 1 b)))]
     (if (zero? total) 0 (/ yes total))))
 
-(defn observation?
-  "LifecycleTurn.HoleObservation and EvidenceProvenance. Check the carrier
-   here. Independence, the named hole and the instrument are judged later."
-  [{:keys [hole-id instrument value cost artifact-revision author judge evidence] :as o}]
+(defn fill-observation?
+  "The seven-key observation carried by fills and typing evidence.
+   Independence, the named hole and the instrument are judged later."
+  [{:keys [hole-id instrument value artifact-revision author judge evidence] :as o}]
+  {:pre []}
   (and (map? o)
-       (= #{:hole-id :instrument :value :cost :artifact-revision :author :judge :evidence}
+       (= #{:hole-id :instrument :value :artifact-revision :author :judge :evidence}
           (set (keys o)))
-       (every? string? [hole-id artifact-revision author judge])
-       (#{:passing-witness :recorded-mismatch} value)
-       (contains? (:cost step/provisional) cost)
+       (string? hole-id) (string? artifact-revision) (string? author) (string? judge)
+       (contains? #{:passing-witness :recorded-mismatch} value)
        (map? instrument)
        (= #{:modality :revision :code-hash :reliability} (set (keys instrument)))
-       (every? string? ((juxt :modality :revision :code-hash) instrument))
+       (string? (:modality instrument))
+       (string? (:revision instrument))
+       (string? (:code-hash instrument))
        (or (ratio? (:reliability instrument)) (integer? (:reliability instrument)))
        (< (:adequacy step/provisional) (:reliability instrument))
        (<= (:reliability instrument) 1)
        (or (= :author-assertion evidence)
            (and (vector? evidence) (= 2 (count evidence))
-                (#{:independent-replay :external-judgment} (first evidence))
+                (contains? #{:independent-replay :external-judgment} (first evidence))
                 (string? (second evidence))))))
+
+(defn observation?
+  "The cost-bearing observation carried by split reviews, votes,
+   feasibility readings and already-built parts."
+  [observation]
+  {:pre []}
+  (and (map? observation)
+       (contains? (:cost step/provisional) (:cost observation))
+       (fill-observation? (dissoc observation :cost))))
 
 (defn belief
   "LifecycleSplit.belief. Use the click's fill prior, including its fallback."
@@ -1122,12 +1145,128 @@
                        (get-in r [:hole :id])))]
     (every? #(contains? settled (:id %)) (:parts p))))
 
+(defn active?
+  "LifecycleClick.SplitEntry.active. An ended split is retained as history."
+  [entry]
+  {:pre []}
+  (and (true? (:accepted entry)) (false? (:ended entry))))
+
+(defn- parent-id [proposal]
+  {:pre [(map? proposal)]}
+  (get-in proposal [:parent :hole :id]))
+
+(defn part-id [part]
+  {:pre [(map? part)]}
+  (:id part))
+
+(defn route
+  "LifecycleSplit.route. Expand each occurrence of the parent in the needs."
+  [proposal row]
+  {:pre [(map? proposal) (map? row)]}
+  (let [needs (:needs row) parent (parent-id proposal) parts (mapv part-id (:parts proposal)) i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i routed []]
+      (if (= i (count needs))
+        (if (nil? needs) row (assoc row :needs routed))
+        (let [need (get needs i)]
+          (recur (inc' i) (if (= need parent) (into routed parts) (conj routed need))))))))
+
+(defn- present-needs? [saved needs]
+  {:pre [(map? saved)]}
+  (let [i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i]
+      (cond
+        (= i (count needs)) true
+        (find-row saved (get needs i)) (recur (inc' i))
+        :else false))))
+
+(defn- last-active [entries parent]
+  {:pre [(vector? entries)]}
+  (let [n (count entries)]
+    ^{:decreases n}
+    (loop [n n]
+      (when (pos? n)
+        (let [i (dec n) entry (get entries i)]
+          (if (and (active? entry) (= parent (parent-id (:proposal entry))))
+            entry
+            (recur i)))))))
+
+(defn redirect-names
+  "LifecycleSplit.Refuted.redirect. Replace the division's names in place,
+   keeping the first occurrence of every name if any was redirected."
+  [parent part-ids row]
+  {:pre [(vector? part-ids) (map? row)]}
+  (let [parts (set part-ids) needs (:needs row) i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i routed [] seen #{} changed? false]
+      (if (= i (count needs))
+        (if changed? (assoc row :needs routed) row)
+        (let [need (get needs i)
+              in-part? (contains? parts need)
+              name (if in-part? parent need)]
+          (recur (inc' i) (if (contains? seen name) routed (conj routed name))
+                 (conj seen name) (or changed? in-part?)))))))
+
+(defn- absent-parts [saved proposal]
+  {:pre [(map? saved) (map? proposal)]}
+  (let [parts (:parts proposal) i 0]
+    ^{:decreases (-' (count parts) i)}
+    (loop [i i ids []]
+      (if (= i (count parts)) ids
+          (let [id (:id (get parts i))]
+            (recur (inc' i) (if (find-row saved id) ids (conj ids id))))))))
+
+(defn- turn-back [saved entry row]
+  {:pre [(map? saved) (map? entry) (map? row)]}
+  (if (and (true? (:accepted entry)) (true? (:ended entry)))
+    (let [proposal (:proposal entry)]
+      ;; A previously retained part can be absent because it was divided
+      ;; again. Its need then points at the returned parent and can count
+      ;; before the newer parts supply that part's goal, as in PartReturn.
+      (redirect-names (parent-id proposal) (absent-parts saved proposal) row))
+    row))
+
+(defn- turn-back-all [saved entries row]
+  {:pre [(map? saved) (vector? entries) (map? row)]}
+  (let [n (count entries)]
+    ^{:decreases n}
+    (loop [n n current row]
+      (if (zero? n) current
+          (let [i (dec n)]
+            (recur i (turn-back saved (get entries i) current)))))))
+
+(defn return-needs
+  "LifecycleSplit.returnNeeds. Turn departed parts back into their parent
+   newest first, then expand absent parents in installation order using
+   their latest active entry. Both scans consult the same saved table."
+  [saved row]
+  {:pre [(map? saved) (map? row)]}
+  (if (present-needs? saved (:needs row))
+    row
+    (let [entries (vec (:splits saved)) i 0]
+      ^{:decreases (-' (count entries) i)}
+      (loop [i i current (turn-back-all saved entries row)]
+        (if (= i (count entries))
+          current
+          (let [entry (get entries i) proposal (:proposal entry) id (parent-id proposal)]
+            (recur (inc' i)
+                   (if (and (active? entry) (nil? (find-row saved id))
+                            (= entry (last-active entries id)))
+                     (route proposal current)
+                     current))))))))
+
 (defn parent-now
   "LifecycleSplit.parentNow and filled_iff."
   [saved {:keys [parent] :as p}]
+  {:pre [(map? saved) (map? p)]}
   (if (complete? saved p)
-    (cond-> (assoc parent :belief (belief saved p))
-      (= :typed (get-in parent [:hole :typing :kind])) (assoc-in [:hole :typing :kind] :filled))
+    (let [row (assoc parent :belief (belief saved p))
+          hole (:hole row)]
+      (return-needs saved
+                    (if (= :typed (get-in hole [:typing :kind]))
+                      (assoc row :hole (assoc hole :typing (assoc (:typing hole) :kind :filled)))
+                      row)))
     parent))
 
 (defn back
@@ -1163,14 +1302,33 @@
   [saved p]
   (nil? (find-row saved (get-in p [:parent :hole :id]))))
 
-(defn restored
-  "LifecycleSplit.restored. Insert a completed parent once, keeping the
-   parts and their evidence in the table."
+(defn restore-rows
+  "LifecycleSplit.restoreRows. Restore a completed parent without rewriting
+   the split entries. Entry-based readers already checked activity."
   [saved p]
+  {:pre [(map? saved) (map? p)]}
   (if (and (complete? saved p) (absent? saved p))
-    (update-in saved [:mission :rows]
-               #(into [(parent-now saved p)] (map (partial joined saved p)) %))
+    (let [mission (:mission saved) rows (:rows mission) i 0]
+      ^{:decreases (-' (count rows) i)}
+      (loop [i i result [(parent-now saved p)]]
+        (if (= i (count rows))
+          (assoc saved :mission (assoc mission :rows result))
+          (recur (inc' i) (conj result (joined saved p (get rows i)))))))
     saved))
+
+(defn restored
+  "LifecycleSplit.restored. An ended proposal cannot restore its parent."
+  [saved p]
+  {:pre [(map? saved) (map? p)]}
+  (let [entries (:splits saved) i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i]
+      (if (= i (count entries))
+        (restore-rows saved p)
+        (let [entry (get entries i)]
+          (if (and (true? (:ended entry)) (= p (:proposal entry)))
+            saved
+            (recur (inc' i))))))))
 
 (defn repeated-revision?
   "LifecycleSplit.repeatedRevision. Only an accepted split's own part
@@ -1226,12 +1384,16 @@
             (recur (inc' i))))))))
 
 (defn restore-completed
-  "LifecycleSplit.restoreCompleted. The newest split is read first so
-   an inner parent can complete its own parent in the same fill."
+  "LifecycleSplit.restoreCompleted. Restore active entries newest first."
   [saved]
-  (reduce (fn [state {:keys [accepted proposal]}]
-            (if accepted (restored state proposal) state))
-          saved (reverse (:splits saved))))
+  {:pre [(map? saved)]}
+  (let [entries (:splits saved) n (count entries)]
+    ^{:decreases n}
+    (loop [n n state saved]
+      (if (zero? n)
+        state
+        (let [i (dec n) entry (get entries i)]
+          (recur i (if (active? entry) (restore-rows state (:proposal entry)) state)))))))
 
 (defn- write-fill
   "LifecycleClick.writeFill. Replace matching rows and append the fill,
@@ -1260,7 +1422,7 @@
              (or (nil? argument)
                  (and (vector? argument) (= 2 (count argument))
                       (string? (first argument))
-                      (or (nil? (second argument)) (observation? (second argument)))))))))
+                      (or (nil? (second argument)) (fill-observation? (second argument)))))))))
 
 (defn final-verdict
   "LifecycleClick.finalVerdict. Words alone do not replace the first observation."
@@ -1371,9 +1533,21 @@
                               (= #{:row :statement :worker :reason :receipt :assumptions} (set (keys report)))
                               (every? string? (vals (dissoc report :assumptions)))
                               (vector? (:assumptions report)) (every? string? (:assumptions report))))
-             :fill (and (= 5 (count v)) (string? (second v)) (observation? (v 2))
+             :fill (and (= 5 (count v)) (string? (second v)) (fill-observation? (get v 2))
                         (vector? (v 3)) (every? string? (v 3)) (review? (v 4)))
              false))))
+
+(defn malformed-verdict-reason
+  "Name a legacy cost label on a malformed fill or its second verdict."
+  [verdict]
+  {:pre []}
+  (if (and (vector? verdict) (= :fill (first verdict))
+           (let [initial (get verdict 2)
+                 second-verdict (get-in verdict [4 :rebuttal 1])]
+             (or (and (map? initial) (contains? initial :cost))
+                 (and (map? second-verdict) (contains? second-verdict :cost)))))
+    :observation-cost-label
+    :invalid-verdict))
 
 (defn describe
   "LifecycleClick.describe, rendered and supplied. Rejections hold only
@@ -1518,8 +1692,8 @@
    A well-formed refusal records the reason and the rendered answer."
   [view saved action verdict]
   (cond
-    (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
-    (writing-error saved) {:build-error (writing-error saved) :saved saved}
+    (not (verdict? verdict)) {:error (malformed-verdict-reason verdict) :saved saved}
+    (save-error saved) {:build-error (save-error saved) :saved saved}
     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
     :else
     (let [[kind id] (when (vector? action) action)
@@ -1578,7 +1752,7 @@
   "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision sees the view and Saved before the answer."
   [view saved verdict]
   (if-not (verdict? verdict)
-    {:error :invalid-verdict :saved saved}
+    {:error (malformed-verdict-reason verdict) :saved saved}
     (let [decision (choose view saved)]
       (if (:build-error decision)
         decision

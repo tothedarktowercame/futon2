@@ -2,6 +2,7 @@
   "Saved mission readers from WholeClick and SelectionSkim at f80f00d402.
    Positions are zero-based in the original trail, including passive entries."
   (:require [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.selection-feasibility :as feasibility]))
 
@@ -240,7 +241,7 @@
           raised (when (and (nil? refusal) (some? position)) (advance-row saved id position))
           note (assoc (select-keys settings [:before :if-yes :if-no :price :tied :rank])
                       :key key :failure failure :refusal refusal :reply reply :raised raised)
-          recorded (click/append-passive saved [:skim note])]
+          recorded (cost/persisted (click/append-passive saved [:skim note]))]
       (if raised
         (assoc recorded :mission (assoc mission :rows (raise-rows (:rows mission) id (get raised 2))))
         recorded))

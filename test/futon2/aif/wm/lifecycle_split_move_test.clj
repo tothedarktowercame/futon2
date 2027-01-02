@@ -72,7 +72,7 @@
     (is (split/can-ask? written-view resumed current))
     (is (split/accepts? {:saved resumed} answer))
     (is (= (:trail resumed) (:trail result)))
-    (is (= [{:original resumed :proposal answer :accepted true :posteriors [27/28 18/19]}]
+    (is (= [{:original resumed :proposal answer :accepted true :ended false :posteriors [27/28 18/19]}]
            (:splits result)))))
 
 (deftest moved-draft-parent-conditions
@@ -123,9 +123,9 @@
   (is (= offered-draft (split/draft (assoc answer :failures "reviewed"))))
   (is (split/accepts? {:saved drafted} answer))
   (is (= {:saved accepted :view written-view} (step written-view drafted review [:review answer])))
-  (is (= (:saved (split/split {:saved drafted} answer)) accepted))
+  (is (= (:saved (split/split-row {:saved drafted} answer)) accepted))
   (is (= (:trail drafted) (:trail accepted)))
-  (is (= [{:original drafted :proposal answer :accepted true :posteriors [27/28 18/19]}]
+  (is (= [{:original drafted :proposal answer :accepted true :ended false :posteriors [27/28 18/19]}]
          (:splits accepted)))
   (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in accepted [:mission :rows]))))
   (is (= [] (split/pending written-view accepted id)))
@@ -154,7 +154,7 @@
                            (rejected written-view sent ask [:proposals [bad]] :invalid-drafts)))))
     (is (split/draft-ok? written-view sent (row sent)
                          (assoc-in d [:parts 0 :built]
-                                   ["Show true" (assoc fixture/pass :hole-id "A" :author "worker"
+                                   ["Show true" (assoc fixture/pass :cost :low :hole-id "A" :author "worker"
                                                        :artifact-revision "built")])))
     (rejected view sent ask proposals :invalid-drafts)
     (rejected written-view closed ask proposals :invalid-drafts)
@@ -202,7 +202,7 @@
                               [waiting full :no-rise]]]
       (let [reply [:review p]
             result (:saved (step written-view before review reply))
-            expected (:saved (split/split {:saved before} p))]
+            expected (:saved (split/split-row {:saved before} p))]
         (is (= (update expected :trail conj [:rejected review reason reply]) result))
         (is (= (:mission before) (:mission result)))
         (is (= [false] (mapv :accepted (:splits result))))
@@ -369,7 +369,7 @@
 (deftest refused-split-spends-no-name
   (let [start (ex/lemma-start #{0})
         p (ex/lemma-outer start)
-        rejected (split/split start (assoc p :review nil))
+        rejected (split/split-row start (assoc p :review nil))
         saved (:saved rejected)
         another (-> p
                     (assoc-in [:parts 0 :goal] #{2})
@@ -384,4 +384,19 @@
     (is (= #{} (split/reserved-names saved)))
     (is (= #{2} (split/new-names saved another)))
     (is (split/accepts? rejected another))
-    (is (= #{2} (split/reserved-names (:saved (split/split rejected another)))))))
+    (is (= #{2} (split/reserved-names (:saved (split/split-row rejected another)))))))
+
+(deftest split-review-readings-still-require-a-cost-level
+  (let [built ["Show true" (assoc fixture/pass :cost :low :hole-id "A"
+                                  :author "worker" :artifact-revision "built")]
+        complete (assoc-in answer [:parts 0 :built] built)]
+    (is (move/verdict? [:review complete]))
+    (doseq [path [[:review :evidence]
+                  [:parts 0 :vote :evidence]
+                  [:parts 0 :feasibility]
+                  [:parts 0 :built 1]]
+            bad [(update-in complete path dissoc :cost)
+                 (assoc-in complete (conj path :cost) nil)]]
+      (is (not (move/verdict? [:review bad])))
+      (is (= {:error :invalid-verdict :saved drafted}
+             (move/apply written-view drafted review [:review bad]))))))

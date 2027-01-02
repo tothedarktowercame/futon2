@@ -169,8 +169,12 @@
 (defn before "LifecycleSplit.before." [p]
   (reduce *' 1 (map :share (:parts p))))
 
+(defn- part-share [part]
+  {:pre [(map? part)]}
+  (:share part))
+
 (defn- posteriors [{:keys [review parts]}]
-  (mapv (if review posterior :share) parts))
+  (if review (mapv posterior parts) (mapv part-share parts)))
 
 (defn after "LifecycleSplit.after. Without a review, use the original shares." [p]
   (reduce *' 1 (posteriors p)))
@@ -183,6 +187,10 @@
              (get-in entry [:observation :evidence :hole-id])]
     :fill (into [(:hole-id detail)] assumptions)
     :not-done (into [(:row entry)] (:assumptions entry))
+    :part-refuted
+    (let [row (get-in entry [:reading :hole-id]) parent (:parent entry)
+          ids (if (nil? parent) [row] [row parent])]
+      (into (into ids (:removed entry)) (:reopened entry)))
     (:returned :conditions :operator-answer :length-reached :skim) []
     :proposals [entry]
     (:none-fits :written :fitted :no-answer) [(:row entry)]
@@ -211,21 +219,37 @@
                          (cons (row-id (:parent proposal)) (map :id (:parts proposal))))
                        (:splits saved)))))
 
+(defn- extend-ancestry [entries from reached]
+  {:pre [(vector? entries) (set? reached)]}
+  (let [i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i ids reached]
+      (if (= i (count entries))
+        ids
+        (let [entry (get entries i) proposal (:proposal entry) parent (row-id (:parent proposal))]
+          (recur (inc' i)
+                 (if (and (click/active? entry) (or (= parent from) (contains? reached parent)))
+                   (into ids (mapv click/part-id (:parts proposal)))
+                   ids)))))))
+
+(defn- entry-names [entry]
+  {:pre [(map? entry)]}
+  (mapv click/part-id (get-in entry [:proposal :parts])))
+
 (defn ancestor?
-  "LifecycleSplit.ancestor. Positive-length reachability through accepted edges."
+  "LifecycleSplit.ancestor. Positive-length reachability through active edges."
   [{:keys [saved]} from to]
-  (let [edges (reduce (fn [m {:keys [accepted proposal]}]
-                        (if accepted
-                          (update m (row-id (:parent proposal)) into (map :id (:parts proposal)))
-                          m))
-                      {} (:splits saved))]
-    (loop [pending (seq (edges from)) seen #{}]
-      (if-let [id (first pending)]
+  {:pre [(map? saved)]}
+  (let [entries (vec (:splits saved))
+        names (into #{} (mapcat entry-names entries))
+        reached #{}]
+    ^{:decreases (-' (count names) (count reached))}
+    (loop [reached reached]
+      (let [expanded (extend-ancestry entries from reached)]
         (cond
-          (= id to) true
-          (seen id) (recur (next pending) seen)
-          :else (recur (concat (edges id) (next pending)) (conj seen id)))
-        false))))
+          (contains? expanded to) true
+          (= reached expanded) false
+          :else (recur expanded))))))
 
 (defn- goal [saved id]
   (get-in saved [:mission :want-of id] #{}))
@@ -423,7 +447,7 @@
     goals))
 
 (defn ancestral-goals
-  "LifecycleSplit.ancestralGoals. Follow accepted edges, then check every
+  "LifecycleSplit.ancestralGoals. Follow active edges, then check every
    ledger entry for those parents. Keep distinct goals in ledger order."
   [ledger id]
   {:pre [(map? ledger) (string? id)]}
@@ -632,7 +656,7 @@
    has its own clauses. Strict growth is a separate requirement of accepts."
   ([ledger p] (eligibility ledger p (spare-names)))
   ([{:keys [saved] :as ledger} {:keys [parent proposer assembly parts] :as p} n]
-  (if-let [error (or (click/writing-error saved) (when-not (proposal? p) :invalid-proposal))]
+  (if-let [error (or (click/save-error saved) (when-not (proposal? p) :invalid-proposal))]
     {:error error}
     (let [rows (get-in saved [:mission :rows])
           id (row-id parent)
@@ -684,14 +708,10 @@
      :belief (if built (click/update belief (:value (second built))) belief)}))
 
 (defn route
-  "LifecycleSplit.route and routed. Expand every occurrence of the parent
-   in an outside row's needs, keeping order, repetitions and absent lines."
-  [{:keys [parent parts]} row]
-  (if (nil? (:needs row))
-    row
-    (let [id (row-id parent)
-          ids (mapv :id parts)]
-      (update row :needs #(into [] (mapcat (fn [need] (if (= id need) ids [need]))) %)))))
+  "LifecycleSplit.route. Installation and restoration share the same routing."
+  [proposal row]
+  {:pre [(map? proposal) (map? row)]}
+  (click/route proposal row))
 
 (defn- install
   "LifecycleSplit.install, install_unique, replace and goals. Keep the parent goal and every
@@ -704,44 +724,52 @@
                    #(into [] (mapcat (fn [row] (if (= id (row-id row)) children [(route p row)]))) %))
         (update-in [:mission :want-of] into (map (juxt :id :goal) parts)))))
 
-(defn split
+(defn split-row
   "LifecycleSplit.split and rejected. A malformed Proposal leaves the ledger
    intact. Every well-formed proposal adds one Entry, even on refusal.
    On acceptance restore completed parents newest first, including this split."
-  ([ledger p] (split ledger p (spare-names)))
+  ([ledger p] (split-row ledger p (spare-names)))
   ([{:keys [saved] :as ledger} p n]
    {:pre [(map? ledger) (integer? n) (<= 0 n)]}
-  (if-let [error (or (click/writing-error saved) (when-not (proposal? p) :invalid-proposal))]
-    (assoc ledger :error error)
-    (let [accepted (accepts? ledger p n)
-          entry {:original (dissoc saved :current) :proposal p :accepted accepted :posteriors (posteriors p)}
-          recorded (update (if accepted (install saved p) saved) :splits (fnil conj []) entry)]
-      {:saved (if accepted (click/restore-completed recorded) recorded)}))))
+   (let [error (or (click/save-error saved) (when-not (proposal? p) :invalid-proposal))]
+     (if error
+       (assoc ledger :error error)
+       (let [accepted (accepts? ledger p n)
+             entry {:original (dissoc saved :current) :proposal p :accepted accepted
+                    :posteriors (posteriors p) :ended false}
+             state (if accepted (install saved p) saved)
+             recorded (assoc state :splits (conj (vec (:splits state)) entry))]
+         {:saved (if accepted (click/restore-completed recorded) recorded)})))))
 
 (defn roll
-  "LifecycleNestedSplit.roll, read_filled_iff and product. Rejected entries
-   leave the view alone. For an open split, keep the parts beneath the
-   parent and show their current product on its row. A parent already
-   present is left alone."
-  [{:keys [accepted proposal]} saved]
+  "LifecycleNestedSplit.roll. Read an absent parent of an active split."
+  [{:keys [proposal] :as entry} saved]
+  {:pre [(map? entry) (map? saved)]}
   (cond
-    (or (not accepted) (not (click/absent? saved proposal))) saved
-    (click/complete? saved proposal) (click/restored saved proposal)
-    :else (let [parent (assoc (:parent proposal) :belief (click/belief saved proposal))]
-            (update-in saved [:mission :rows] #(into [parent] %)))))
-
-(defn read-all
-  "LifecycleNestedSplit.readAll and nestedProduct. Read the latest split
-   first so each earlier parent sees its parts' current beliefs. This is
-   a view only. Work and the click use the ledger's saved rows alone."
-  [{:keys [saved]}]
-  (reduce (fn [view entry] (roll entry view)) saved (reverse (:splits saved))))
+    (or (not (click/active? entry)) (not (click/absent? saved proposal))) saved
+    (click/complete? saved proposal) (click/restore-rows saved proposal)
+    :else (let [mission (:mission saved)
+                parent (assoc (:parent proposal) :belief (click/belief saved proposal))]
+            (assoc saved :mission (assoc mission :rows (into [parent] (:rows mission)))))))
 
 (defn at-entry
-  "LifecycleNestedSplit.atEntry. The view immediately before rolling
-   entry n, with only the strictly later entries read back."
+  "LifecycleNestedSplit.atEntry. Read strictly later entries, latest first."
   [{:keys [saved]} n]
-  (reduce (fn [view entry] (roll entry view)) saved (reverse (drop (inc n) (:splits saved)))))
+  {:pre [(map? saved) (integer? n)]}
+  (let [entries (:splits saved) k (count entries)]
+    ^{:decreases k}
+    (loop [k k state saved]
+      (if (and (pos? k) (> k (inc' n)))
+        (let [i (dec k)]
+          (recur i (roll (get entries i) state)))
+        state))))
+
+(defn read-all
+  "LifecycleNestedSplit.readAll. Read the parents of active entries as a
+   view, without changing the saved table from which the click works."
+  [{:keys [saved] :as ledger}]
+  {:pre [(map? saved)]}
+  (at-entry ledger -1))
 
 (defn work
   "LifecycleSplit.work, keepsRecord, work_step and work_list. Preserve the click's error or build
@@ -755,7 +783,7 @@
 (defn check
   "Replay a split against the complete resulting ledger."
   [ledger proposal result]
-  (and (proposal? proposal) (= (split ledger proposal) result)))
+  (and (proposal? proposal) (= (split-row ledger proposal) result)))
 
 
 (defn listed-split? [view {:keys [parent text fit]}]
@@ -782,17 +810,44 @@
        (every? #(<= 0 (:share %) 1) parts)
        (= (before proposal) (click/prior saved [:attempt-fill (row-id parent)]))))
 
+(defn- open-draft? [saved id reserved draft]
+  {:pre [(map? saved) (set? reserved) (map? draft)]}
+  (and (not (reviewed-name? saved id (:name draft)))
+       (shares-match? saved draft)
+       (let [parts (:parts draft) i 0]
+         ^{:decreases (-' (count parts) i)}
+         (loop [i i]
+           (cond
+             (= i (count parts)) true
+             (contains? reserved (:id (get parts i))) false
+             :else (recur (inc' i)))))))
+
+(defn- waiting-drafts [saved id reserved drafts result]
+  {:pre [(map? saved) (set? reserved) (vector? result)]}
+  (let [i 0]
+    ^{:decreases (-' (count drafts) i)}
+    (loop [i i waiting result]
+      (if (= i (count drafts))
+        waiting
+        (let [draft (get drafts i)]
+          (recur (inc' i) (if (open-draft? saved id reserved draft) (conj waiting draft) waiting)))))))
+
 (defn pending
-  "LifecycleSplit.pending. Keep the trail order. A stale allocation
-   remains in the trail and can wait again if the prior returns."
+  "LifecycleSplit.pending. A draft whose names have since been used stays
+   in the trail but no longer waits for review."
   [view saved id]
-  (into []
-        (for [[tag row pin drafts] (:trail saved)
-              :when (and (= :proposals tag) (= id row) (= (:text-hash view) pin))
-              draft drafts
-              :when (and (not (reviewed-name? saved id (:name draft)))
-                         (shares-match? saved draft))]
-          draft)))
+  {:pre [(map? view) (map? saved)]}
+  (let [trail (:trail saved) reserved (set (used {:saved saved})) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i waiting []]
+      (if (= i (count trail))
+        waiting
+        (let [entry (get trail i)]
+          (recur (inc' i)
+                 (if (and (= :proposals (get entry 0)) (= id (get entry 1))
+                          (= (:text-hash view) (get entry 2)))
+                   (waiting-drafts saved id reserved (get entry 3) waiting)
+                   waiting)))))))
 
 (defn ask-now? [view saved row]
   (let [id (row-id row)]
@@ -931,7 +986,7 @@
       (not (listed-split? view proposal)) (refuse saved :outside-library)
       :else
       (let [ledger {:saved saved}
-            result (:saved (split ledger proposal))]
+            result (:saved (split-row ledger proposal))]
         (if (:accepted (peek (:splits result)))
           result
           (let [checks (eligibility ledger proposal)]

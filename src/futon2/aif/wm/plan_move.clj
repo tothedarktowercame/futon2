@@ -159,7 +159,7 @@
    before scoring. The chooser reads the same offered notes by name.
    Retain its complete decision for replay."
   [view saved patterns horizon]
-  (if (and (click/delivered saved) (nil? (click/writing-error saved)))
+  (if (and (click/delivered saved) (nil? (click/save-error saved)))
     {:kind :held-already}
     (let [scan (catalogue view saved patterns)]
       (cond
@@ -174,7 +174,7 @@
    A malformed answer is an error, as in lifecycle-click/click."
   [view saved action verdict]
   (if-not (split-move/verdict? verdict)
-    {:error :invalid-verdict :saved saved}
+    {:error (split-move/malformed-verdict-reason verdict) :saved saved}
     {:saved (split-move/apply view saved action verdict)
      :view (click/next view saved action verdict)}))
 
