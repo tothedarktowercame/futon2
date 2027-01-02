@@ -1110,8 +1110,10 @@ These change how the code is laid out, not what the Lean states.
 | `WholeClickSkim.checkpoint`, `waitingCount` | `click_dispatch/checkpoint`, `waiting-count` | `waiting-count-is-given-the-file-roster` click_dispatch_test |
 | `dispatchRecord` | `click_dispatch/dispatch-record`, `check-naming` | `naming-is-the-entire-turn` click_dispatch_test |
 | `fileDispatch` | the same record as without a dispatcher when every file names its benefit | `all-file-names-keep-the-ordinary-record` click_dispatch_test |
+| `machineAt`, `namingKeepsTables`, `workMachine`, `checkpointStore` (fa75aae1de, V-LEAN-174; C91) | `click_dispatch/machine-at`; nothing calls it yet | `naming-carries-the-starting-tables`, `unnamed-winner-remains-in-wide-selection`, and every dispatch in click_dispatch_test through `record-with-checkpoints` |
+| `carryTo`, `namingPreference`, `carryNamedTrail`, `carryPurposeTrail`, `namingCarriesHistory`, `workCarriesMachine` (fa75aae1de, V-LEAN-174; C91) | `click_dispatch/carry-to`; nothing calls it yet. Outside the Lean: a refused record, cost table or preference book is returned by name | `naming-carries-the-starting-tables`, `carry-rereads-the-named-mission-on-its-next-click`, `handoff-refusals-are-values` click_dispatch_test |
 
-- The Lean gives a machine (store, costs, preference) only for a click that works. What a naming turn hands on is ruled (item 21: both tables unchanged) and waits for its Lean definition.
+- What a naming turn hands on (item 21: both tables unchanged) is in the Lean since fa75aae1de and built as `machine-at` and `carry-to` above (C91). The outer run does not call them yet.
 - Outside the Lean: a third result, `:outside-lean`, when a record cannot be decided; it keeps the readings already made.
 
 ### One choice of plan within a caller's fuel: `PlanSearch.lean` and `SituatedPlanFuel.lean` at mathlib4 `761fc87acf` (V-LEAN-136, V-LEAN-161; C86). No live entry calls it yet
