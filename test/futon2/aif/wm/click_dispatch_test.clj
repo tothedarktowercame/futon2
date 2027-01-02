@@ -254,3 +254,31 @@
     (is (= [roster roster] @observed))
     (is (= 1 (:awaiting-purpose finding)))
     (is (= 0 (:awaiting-purpose named)))))
+
+(deftest a-failed-decision-keeps-the-readings-and-ordinary-work
+  ;; WholeClickNaming.naming: only a wide .work on an unnamed row names.
+  ;; A wide error goes on to the ordinary click. Prepared inputs.
+  (let [[input _] (named-request)
+        stale (assoc-in input [:text "b" :content-sha256] "old")
+        handoff (dispatch/after-readings (dispatch/begin stale))
+        one (snapshot (field-fixture/field [fixture/a]))
+        read (dispatch/take-reading (dispatch/begin one) (quiet-reply))
+        lost (dispatch/after-readings (assoc-in read [:input :text "a" :content-sha256] "old"))
+        wrong {:kind :outside-lean :lean-record? false :reason [:plan-refusal [:unseparated-attempt "initial"]]}]
+    (is (= [:error [:stale-reading "b"]] ((juxt :kind :why) (:wide handoff))))
+    (is (= :work (:kind handoff)))
+    (is (= (whole/decide (:input handoff)) (:ordinary handoff)))
+    ;; The ordinary choice fails after a question: its answer stays saved.
+    (is (= [:work [:error [:stale-reading "a"]]] [(:kind lost) ((juxt :kind :why) (:ordinary lost))]))
+    (is (= ["a"] (mapv :id (:history lost))))
+    (is (= [:skim] (mapv first (get-in lost [:store "a" :trail]))))
+    (let [record (dispatch/dispatch-record one lost (whole/click (:input lost) (constantly :nothing)))]
+      (is (= :error (get-in record [:work :record :kind])))
+      (is (= (:store lost) (:store record))))
+    ;; No wide decision at all: stop, with the readings still in the result.
+    (with-redefs [names/naming-choice (fn [_] {:decision wrong :naming? false :row nil})]
+      (let [stopped (dispatch/after-readings read)]
+        (is (= [:outside-lean (:reason wrong)] ((juxt :kind :reason) stopped)))
+        (is (= (get-in read [:input :saved]) (:store stopped)))
+        (is (= (:history read) (:history stopped)))
+        (is (= stopped (dispatch/dispatch-record one stopped nil)))))))

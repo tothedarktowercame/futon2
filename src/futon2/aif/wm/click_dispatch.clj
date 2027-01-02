@@ -87,7 +87,9 @@
 
 (defn after-readings
   "WholeClickSkim.handoff and dispatch. A naming request stops before
-   ordinary work. Otherwise choose again on the same saved readings."
+   ordinary work. Otherwise choose again on the same saved readings.
+   WholeClickNaming.naming gives no turn when the wide decision is an error,
+   so ordinary work still runs. Every result keeps the readings already made."
   [{:keys [input left history skipped]}]
   {:pre [(map? input) (set? left) (vector? history)]}
   (let [round (skim/skim-next input left)]
@@ -103,17 +105,20 @@
                     :skipped skipped :tie tie :wide wide}]
         (cond
           (refused? choice) choice
-          (refused? wide) wide
+          ;; Without a wide decision, who comes first is unknown. An :error
+          ;; is a decision, and gives no naming turn.
+          (= :outside-lean (:kind wide)) (-> result
+                                             (assoc :kind :outside-lean)
+                                             (assoc :reason (:reason wide)))
           (:naming? choice) (-> result
                                 (assoc :kind :naming)
                                 (assoc :id (get-in wide [:row :id]))
                                 (assoc :start (:start wide))
                                 (assoc :before (:before wide))
                                 (assoc :view (:view wide)))
-          :else (let [ordinary (whole/decide handoff :ordinary)]
-                  (if (refused? ordinary)
-                    ordinary
-                    (assoc (assoc result :kind :work) :ordinary ordinary))))))))
+          :else (-> result
+                    (assoc :kind :work)
+                    (assoc :ordinary (whole/decide handoff :ordinary))))))))
 
 (defn naming-turn
   "WholeClickNaming.Turn. A naming turn has no measurement and the Lean
