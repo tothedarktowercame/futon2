@@ -12,7 +12,7 @@
    whole split proposal, to be learned from reviewed splits."
   {:instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :cost {:low 1 :medium 0 :high 0 :over-budget 0}
-   :preference (assoc (:preference settings/settings) :owner "joe")
+   :preference (settings/owned-preference "joe")
    :threshold {:owner "joe" :value 4/5}
    :adequacy 1/2
    :proposal-adequacy 1/2
@@ -22,26 +22,47 @@
              :threshold "LifecycleTurn.Examples.threshold"
              :adequacy "LifecycleHole.Examples.firstTyping"}})
 
+(defn- member
+  "LifecycleHoleRows.Available membership: true when row is an element of
+   rows, scanned in order, and nil otherwise."
+  [rows row]
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i]
+      (cond
+        (= i (count rows)) nil
+        (= row (get rows i)) true
+        :else (recur (inc' i))))))
+
 (defn can-work?
   "LifecycleHoleWork.CanWork for typeHole. LifecycleHoleRows.Available
    tests membership and scope. The pinned definition does not inspect needs."
   [rows {:keys [scope hole] :as row}]
-  (and (some #(= row %) rows)
+  (and (member (vec rows) row)
        (= :in-scope scope)
        (not= :operator (get-in hole [:resolver :kind]))
        (= :untyped (get-in hole [:typing :kind]))))
+
+(defn- add-row-action
+  "LifecycleFirstStep.actions for one row: type a workable hole, hand over
+   a typed one, otherwise add nothing."
+  [found rows {:keys [scope hole] :as row}]
+  (cond
+    (can-work? rows row) (conj found [:type-hole (get hole :id)])
+    (and (= :in-scope scope) (= :typed (get-in hole [:typing :kind]))) (conj found :hand-over)
+    :else found))
 
 (defn actions
   "LifecycleFirstStep.actions and first_actions. The typing proposal is
    supplied only after the decision. Keep one hand-over for all typed rows."
   [{:keys [rows]}]
-  (into #{:stop}
-        (mapcat (fn [{:keys [scope hole] :as row}]
-                  (cond
-                    (can-work? rows row) [[:type-hole (:id hole)]]
-                    (and (= :in-scope scope) (= :typed (get-in hole [:typing :kind]))) [:hand-over]
-                    :else [])))
-        rows))
+  (let [scanned (vec rows)
+        i 0]
+    ^{:decreases (-' (count scanned) i)}
+    (loop [i i found #{:stop}]
+      (if (= i (count scanned))
+        found
+        (recur (inc' i) (add-row-action found rows (get scanned i)))))))
 
 (defn channel
   "LifecycleFirstStep.channel."
@@ -52,22 +73,24 @@
   [[:holds :probed] [:holds :not-probed] [:fails :probed] [:fails :not-probed]])
 
 (def observations
-  (vec (for [value [nil :passing-witness :recorded-mismatch]
-             cost [:low :medium :high :over-budget]]
-         [value cost])))
+  [[nil :low] [nil :medium] [nil :high] [nil :over-budget]
+   [:passing-witness :low] [:passing-witness :medium]
+   [:passing-witness :high] [:passing-witness :over-budget]
+   [:recorded-mismatch :low] [:recorded-mismatch :medium]
+   [:recorded-mismatch :high] [:recorded-mismatch :over-budget]])
 
 (defn instrument-likelihood
   "LifecycleTurn.instrumentLikelihood."
   [instrument truth value]
-  (let [p (:reliability instrument)]
-    (if (= (= truth :holds) (= value :passing-witness)) p (- 1 p))))
+  (let [p (get instrument :reliability)]
+    (if (= (= truth :holds) (= value :passing-witness)) p (-' 1 p))))
 
 (defn likelihood
   "LifecycleTurnModel.likelihood and LifecycleTurn.adapterLikelihood.
    The probe selects the attempt column. No probe uses the stop column."
   ([state observation]
    {:pre [(vector? state) (vector? observation)]}
-   (likelihood state observation {:probed (:cost provisional) :not-probed (:cost provisional)}))
+   (likelihood state observation {:probed (get provisional :cost) :not-probed (get provisional :cost)}))
   ([state observation columns]
    {:pre [(vector? state) (vector? observation) (map? columns)]}
    (let [truth (first state)
@@ -75,29 +98,44 @@
          value (first observation)
          weight (get (get columns probe) (second observation))]
      (case probe
-       :probed (if value (*' weight (instrument-likelihood (:instrument provisional) truth value)) 0)
+       :probed (if value (*' weight (instrument-likelihood (get provisional :instrument) truth value)) 0)
        :not-probed (if value 0 weight)
        0))))
 
 (defn transition
   "LifecycleTurnModel.transition. Probe status changes, truth stays fixed."
-  [action [truth _] next-state]
-  (if (= next-state [truth (if (= :attempt (channel action)) :probed :not-probed)]) 1 0))
+  [action source next-state]
+  (if (= next-state [(nth source 0 nil) (if (= :attempt (channel action)) :probed :not-probed)]) 1 0))
 
 (defn initial
   "LifecycleTurnModel.initial on the adequacy prior."
-  [belief [truth probe]]
+  [belief state]
   (cond
-    (= :probed probe) 0
-    (= :holds truth) belief
-    :else (- 1 belief)))
+    (= :probed (nth state 1 nil)) 0
+    (= :holds (nth state 0 nil)) belief
+    :else (-' 1 belief)))
 
 (def ^:private fuel 12)
+
+(defn- transition-row
+  "LifecycleTurnModel.transition from one source state, in the order of states."
+  [action source]
+  (let [i 0]
+    ^{:decreases (-' (count states) i)}
+    (loop [i i row []]
+      (if (= i (count states))
+        row
+        (recur (inc' i) (conj row (transition action source (get states i))))))))
 
 (defn transition-matrix
   "LifecycleTurnModel.transition, one distribution per source state."
   [action]
-  (mapv (fn [s] (mapv #(transition action s %) states)) states))
+  (let [i 0]
+    ^{:decreases (-' (count states) i)}
+    (loop [i i matrix []]
+      (if (= i (count states))
+        matrix
+        (recur (inc' i) (conj matrix (transition-row action (get states i))))))))
 
 (defn- likelihood-row [state columns]
   {:pre [(vector? state) (map? columns)]}
@@ -127,7 +165,7 @@
    and may supply a preference in this model’s observation order."
   ([offered transitions belief]
    {:pre [(vector? offered) (vector? transitions)]}
-   (trial-model offered transitions belief {:probed (:cost provisional) :not-probed (:cost provisional)}))
+   (trial-model offered transitions belief {:probed (get provisional :cost) :not-probed (get provisional :cost)}))
   ([offered transitions belief columns]
    {:pre [(vector? offered) (vector? transitions) (map? columns)]}
    (trial-model offered transitions belief columns (settings/preference observations)))
@@ -143,18 +181,48 @@
 
 (defn- recorded-settings [model]
   {:pre [(map? model)]}
-  (let [masses (get (:C model) 0)
+  (let [masses (get (get model :C) 0)
         starting (dissoc provisional :proposal-adequacy)]
     (if (= masses (settings/preference observations))
       starting
       (assoc (assoc starting :preference {:source :learned :masses masses})
-             :sources (assoc (:sources starting) :preference "LifecyclePreferenceTable.Readout.preference")))))
+             :sources (assoc (get starting :sources) :preference "LifecyclePreferenceTable.Readout.preference")))))
 
 (defn first-step
   "LifecycleFirstStep.base, firstStep and projection."
   [state]
   (let [offered (vec (sort-by pr-str (actions state)))]
-    (trial-model offered (mapv transition-matrix offered) (:adequacy provisional))))
+    (trial-model offered (mapv transition-matrix offered) (get provisional :adequacy))))
+
+(defn- shorter
+  "The smaller of two counts."
+  [a b]
+  (if (< b a) b a))
+
+(defn- action-rows
+  "LifecycleFirstStep.G, free and mass for each offered action, in the order
+   offered, stopping at the shortest of the four inputs."
+  [offered gs fs masses]
+  (let [n (shorter (shorter (count offered) (count gs)) (shorter (count fs) (count masses)))
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i out []]
+      (if (= i n)
+        out
+        (recur (inc' i)
+               (conj out {:action (get offered i) :g (select-keys (get gs i) [:lo :hi])
+                          :f (get (get fs i) :value) :mass (get masses i)}))))))
+
+(defn- tied-actions
+  "LifecycleFirstStep.selected for equal leaders: the offered action at each
+   tied index, as a set."
+  [offered indices]
+  (let [i 0]
+    ^{:decreases (-' (count indices) i)}
+    (loop [i i found #{}]
+      (if (= i (count indices))
+        found
+        (recur (inc' i) (conj found (nth offered (get indices i))))))))
 
 (defn run-trial
   "LifecycleFirstStep.obs, G, free, policyG, mass and selected. Read the
@@ -171,13 +239,12 @@
         selection (:action active)]
     (if (= :valid (get-in finished [:verdict :run]))
       {:provisional (recorded-settings model)
-       :actions (mapv (fn [action g f mass]
-                        {:action action :g (select-keys g [:lo :hi]) :f (:value f) :mass mass})
-                      offered (:G active) (get-in finished [:record :step 0 :F])
-                      (:masses selection))
-       :selected (case (:status selection)
-                   :selected (offered (:action selection))
-                   :selected-tied (set (map offered (:actions selection))))
+       :actions (action-rows (vec offered) (vec (get active :G))
+                             (vec (get-in finished [:record :step 0 :F]))
+                             (vec (get selection :masses)))
+       :selected (case (get selection :status)
+                   :selected (nth offered (get selection :action))
+                   :selected-tied (tied-actions offered (vec (get selection :actions))))
        :trial (:record finished) :certificate (:verdict finished)}
       {:refusal [:trial (or (:reason finished) :invalid-certificate)]})))
 
@@ -187,24 +254,24 @@
   {:pre []}
   (cond
     (not (map? model)) {:refusal :invalid-model}
-    (:refusal model) model
-    (:error model) {:refusal (:error model)}
+    (get model :refusal) model
+    (get model :error) {:refusal (get model :error)}
     :else (let [started (engine/begin model)]
-            (if (= :ok (:status started))
+            (if (= :ok (get started :status))
               (engine/intended-settings started)
-              {:refusal (:reason started)}))))
+              {:refusal (get started :reason)}))))
 
 (defn checkable-record?
   "The engine's supplied-settings entry needs a map. These trials also
    require a present first step."
   [record]
   {:pre []}
-  (and (map? record) (vector? (:step record)) (map? (get (:step record) 0))))
+  (and (map? record) (vector? (get record :step)) (map? (get (get record :step) 0))))
 
 (defn- decide-on [state model]
   {:pre [(map? state) (map? model)]}
   (let [result (run-trial model)]
-    (if (:refusal result) result (assoc result :state state))))
+    (if (get result :refusal) result (assoc result :state state))))
 
 (defn decide
   "Run the first-step model and retain the state for replay."
@@ -237,11 +304,11 @@
   (let [model (first-step state)
         expected (decide-on state model)
         failures (decision-failures expected result)
-        record (:trial result)
+        record (get result :trial)
         settings (settings-for model)
-        valid? (and (checkable-record? record) (nil? (:refusal settings))
-                    (= :valid (:run (engine/check-record record settings)))
-                    (empty? failures) (not (:refusal expected)))]
+        valid? (and (checkable-record? record) (nil? (get settings :refusal))
+                    (= :valid (get (engine/check-record record settings) :run))
+                    (empty? failures) (not (get expected :refusal)))]
     {:valid? (boolean valid?) :failures failures}))
 
 (defn independent?
@@ -249,20 +316,20 @@
   [{:keys [author judge evidence]}]
   (and (not= author judge)
        (vector? evidence)
-       (#{:independent-replay :external-judgment} (first evidence))))
+       (get #{:independent-replay :external-judgment} (first evidence))))
 
 (defn- observation-error
   "LifecycleHole.TypingObservation.ValidFor and LifecycleTurn.JudgeIndependent."
   [before {:keys [proposal verdict evidence pattern]}]
   (let [{:keys [author judge hole-id value instrument]} evidence
-        provenance (:evidence evidence)
+        provenance (get evidence :evidence)
         [_ receipt] (when (vector? provenance) provenance)]
     (cond
       (and (map? evidence) (contains? evidence :cost)) :observation-cost-label
       (not (string? proposal)) :invalid-proposal
       (not (and (vector? pattern) (= 2 (count pattern)) (every? string? pattern)))
       :invalid-pattern
-      (not (#{:adequate :inadequate} verdict)) :invalid-verdict
+      (not (contains? #{:adequate :inadequate} verdict)) :invalid-verdict
       (not (independent? evidence))
       :independent-judge-required
       (not (and (= 2 (count provenance)) (string? author) (string? judge) (string? receipt)
@@ -270,9 +337,9 @@
                 (= #{:hole-id :instrument :value :artifact-revision :author :judge :evidence}
                    (set (keys evidence)))))
       :invalid-evidence
-      (not= (:id before) hole-id) :wrong-hole
+      (not= (get before :id) hole-id) :wrong-hole
       (not= value (if (= :adequate verdict) :passing-witness :recorded-mismatch)) :verdict-mismatch
-      (not= instrument (:instrument provisional)) :wrong-instrument
+      (not= instrument (get provisional :instrument)) :wrong-instrument
       (= :filled (get-in before [:typing :kind])) :filled-hole)))
 
 (defn entry
@@ -280,28 +347,30 @@
    using TypingBeliefUpdate and LifecycleTurn.bayesClaim. The prior and instrument
    are fixed by Defaults.provisional and every permitted observation has positive mass."
   [before observation]
-  (if-let [error (observation-error before observation)]
-    {:refusal error}
-    (let [{:keys [instrument value]} (:evidence observation)
-          {:keys [adequacy threshold]} provisional
-          yes (* adequacy (instrument-likelihood instrument :holds value))
-          no (* (- 1 adequacy) (instrument-likelihood instrument :fails value))
-          posterior (/ yes (+ yes no))
-          after (if (<= (:value threshold) posterior)
-                  (assoc before :typing {:kind :typed :statement (:proposal observation)})
-                  before)]
-      {:before before :observation observation :prior-adequate adequacy
-       :posterior-adequate posterior :threshold threshold :after after})))
+  (let [error (observation-error before observation)]
+    (if error
+      {:refusal error}
+      (let [{:keys [instrument value]} (get observation :evidence)
+            {:keys [adequacy threshold]} provisional
+            yes (*' adequacy (instrument-likelihood instrument :holds value))
+            no (*' (-' 1 adequacy) (instrument-likelihood instrument :fails value))
+            posterior (/ yes (+' yes no))
+            after (if (<= (get threshold :value) posterior)
+                    (assoc before :typing {:kind :typed :statement (get observation :proposal)})
+                    before)]
+        {:before before :observation observation :prior-adequate adequacy
+         :posterior-adequate posterior :threshold threshold :after after}))))
 
 (defn record
   "LifecycleFirstStep.record, strict, typed_then and rejected_then.
    Only a fresh start can take this step. Return :state and :breadcrumbs.
    LifecycleClick.Saved carries :mission and :trail between clicks."
   [input state observation]
-  (if (or (:refusal state) (not= state (start/start input)))
+  (if (or (get state :refusal) (not= state (start/start input)))
     {:refusal :not-fresh-start}
     (let [crumb (entry (get-in state [:rows 0 :hole]) observation)]
-      (if (:refusal crumb)
+      (if (get crumb :refusal)
         crumb
-        {:state (assoc-in state [:rows 0 :hole] (:after crumb))
-         :breadcrumbs [crumb]}))))
+        (let [rows (get state :rows)]
+          {:state (assoc state :rows (assoc rows 0 (assoc (get rows 0) :hole (get crumb :after))))
+           :breadcrumbs [crumb]})))))
