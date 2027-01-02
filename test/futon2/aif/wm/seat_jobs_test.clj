@@ -264,7 +264,7 @@
                       prompt (get-in result [:record :judge :request :prompt])]
                   (is (= expected result))
                   (is (= branches (get-in result [:record :work :branches])))
-                  (is (= #{:cost} (:missing result)))
+                  (is (not (contains? result :missing)))
                   (is (not (contains? result :verdict)))
                   (is (not (contains? (:observation result) :cost)))
                   (is (= [["job-worker" 3000] ["job-judge" 1500]] @deadlines))
@@ -490,7 +490,7 @@
         (with-agency (with-window (work-agency worker judge) (measure-window worker judge))
           (fn [base calls]
             (let [result (jobs/fill! question "judge" base 3000 1500 5)
-                  verdict (seats/fill-verdict result 60000 130000)
+                  verdict (seats/fill-verdict result)
                   prompts (mapv #(get-in % [2 :prompt]) (filter #(= "POST" (first %)) @calls))]
               (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))
               (is (= 2 (count prompts)))
@@ -501,7 +501,7 @@
                       {:hole-id "A9" :instrument (:instrument step/provisional)
                        :value :passing-witness :artifact-revision commit
                        :author "worker" :judge "judge" :evidence [:external-judgment "note.md"]
-                       :cost :low} ["A1"] nil] verdict)))))))))
+                       } ["A1"] nil] verdict)))))))))
 
 (deftest fill-measures-without-making-a-verdict
   (with-repo
@@ -515,7 +515,7 @@
               (is (= 23992 (get-in result [:record :judge :cost :tokens])))
               (is (= {:author 7993 :judge 23992 :instrument 0 :tokens 31985}
                      (get-in result [:record :step-cost])))
-              (is (= #{:cost} (:missing result)))
+              (is (not (contains? result :missing)))
               (is (not (contains? (:observation result) :cost)))
               (is (not (contains? result :verdict)))
               (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls))))))))))

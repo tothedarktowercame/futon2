@@ -1226,3 +1226,20 @@ The first reading stands."))
             (is (= (refused :proposals bad 1) (store/write! dir (store/read-store dir) (work bad))))
             (is (= :written (:status (store/write! dir (store/read-store dir) (work rejected)))))
             (is (= rejected (get-in (store/read-store dir) [:saved "a"])))))))))
+
+(deftest saved-observations-refuse-cost-labels-including-nil
+  ;; LifecycleFillCostLabel.fill and typingEntry, eafe84f68a.
+  (let [reviewed (:after (review-case :work nil))
+        typing (get-in example/typed [:trail 1 1 :observation])
+        rendered [:typing {:observation typing} "Statement" "fitter" "judge" "receipt" :inadequate #{} "why"]
+        rejected (update example/typed :trail conj [:rejected [:type-hole "initial" ["p" "h"]] :invalid-omission rendered])]
+    (doseq [[saved path reason index]
+            [[example/filled [:trail 2 2] :fill-observation 2]
+             [reviewed [:trail 2 6 :first] :fill-observation 2]
+             [example/typed [:trail 1 1 :observation :evidence] :typing-observation 1]
+             [rejected [:trail 2 3 1 :observation :evidence] :typing-observation 2]]]
+      (is (= {:saved saved :patterns []} (store/decode "a.edn" (encode "a" saved))))
+      (doseq [label [:low nil]]
+        (let [bad (assoc-in saved (conj path :cost) label)]
+          (is (= {:mission-id "a" :refusal reason :entry index} (encode "a" bad)))
+          (is (= {:file "a.edn" :refusal reason :entry index} (store/decode "a.edn" (envelope bad)))))))))

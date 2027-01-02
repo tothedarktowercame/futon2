@@ -436,8 +436,8 @@
       :else (assoc checked :kind :work-judgment))))
 
 (defn fill-observation
-  "LifecycleTurn.HoleObservation up to the missing cost. Keep both exchanges
-   and identify the provisional instrument. No fill verdict can be made yet."
+  "LifecycleTurn.HoleObservation without a cost label. Keep both exchanges
+   and identify the provisional instrument. The frame still requires measured tokens."
   [work judgment]
   (let [worker (:exchange work)
         judge (:exchange judgment)
@@ -462,8 +462,7 @@
                      :value (:value report)
                      :artifact-revision (get-in work [:report :artifact :commit])
                      :author (:agent-id worker) :judge (:agent-id judge)
-                     :evidence [(:evidence report) (:receipt report)]}
-       :missing #{:cost}})))
+                     :evidence [(:evidence report) (:receipt report)]}})))
 
 (defn cost-level
   "Use the caller's inclusive limits. Unknown tokens give no level."
@@ -475,11 +474,11 @@
       :else :high)))
 
 (defn fill-verdict
-  "Add the measured step cost to a complete fill observation. Only a
-   measured total can supply a level. The limits belong to the caller."
-  [{:keys [statement observation assumed record]} low medium]
-  (when-let [level (cost-level (get-in record [:step-cost :tokens]) low medium)]
-    [:fill statement (assoc observation :cost level) assumed nil]))
+  "LifecycleFillCostLabel.fill at eafe84f68a. The observation carries no
+   cost level. This frame still requires a measured step before using it."
+  [{:keys [statement observation assumed record]}]
+  (when (some? (get-in record [:step-cost :tokens]))
+    [:fill statement observation assumed nil]))
 
 (defn library-text [catalogue answered-hashes]
   (let [ids (sort (for [{:keys [id hash]} (:patterns catalogue)

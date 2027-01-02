@@ -124,7 +124,7 @@
            (let [initial (:first audit)
                  review (:review audit)
                  belief (:typing-after audit)]
-             (and (lifecycle/observation? initial)
+             (and (lifecycle/fill-observation? initial)
                   (map? review) (lifecycle/review? review)
                   (= final (lifecycle/final-verdict initial review))
                   (lifecycle/valid-review? initial final review)
@@ -268,6 +268,14 @@
   (let [prefix (mapv (fn [i] (get trail i)) (range index))]
     (and (every? vector? prefix) (= index (lifecycle/preamble-size prefix)))))
 
+(defn- rejected-typing-observation? [citation]
+  (let [observation (:observation citation)]
+    (or (not (and (map? citation) (contains? citation :observation)))
+        (lifecycle/fill-observation?
+         (if (and (map? observation) (contains? observation :proposal))
+           (:evidence observation)
+           observation)))))
+
 (defn- trail-error [id trail index entry]
   (when (sequential? entry)
     (case (first entry)
@@ -276,7 +284,9 @@
               (cond
                 (not (and (vector? ids) (every? string? ids))) :fill-assumptions
                 (not (and (vector? entry) (= 7 (count entry)))) :fill-review
-                (not (lifecycle/observation? final)) :fill-observation
+                (not (lifecycle/fill-observation? final)) :fill-observation
+                (and (map? (get entry 6)) (contains? (get entry 6) :first)
+                     (not (lifecycle/fill-observation? (get-in entry [6 :first])))) :fill-observation
                 (not (fill-audit? final (get entry 6))) :fill-review))
       :length-reached (when-not (length-ending? entry (vec (take index trail))) :length-ending)
       :skim (when-not (skim-entry? id trail index entry) :skim)
@@ -289,12 +299,15 @@
                 (not (and (vector? entry) (<= 6 (count entry))
                           (set? (nth entry 2)) (#{:adequate :inadequate} (nth entry 3))
                           (set? (nth entry 4)) (set? (nth entry 5)))) :typing-omissions
-                (not (and (= 7 (count entry)) (string? (nth entry 6)))) :judge-words)
+                (not (and (= 7 (count entry)) (string? (nth entry 6)))) :judge-words
+                (not (lifecycle/fill-observation? (get-in entry [1 :observation :evidence]))) :typing-observation)
       :rejected (let [answer (nth entry 3 nil)]
                   (cond
                     (and (sequential? answer) (= :typing (first answer))
                          (not (and (vector? answer) (= 9 (count answer))
                                    (string? (nth answer 8))))) :judge-words
+                    (and (vector? answer) (= :typing (get answer 0))
+                         (not (rejected-typing-observation? (get answer 1)))) :typing-observation
                     (and (sequential? answer) (= :fill (first answer))
                          (not (lifecycle/verdict? answer))) :fill-review))
       :written (when-not (written-entry? entry) :pattern-writer)
@@ -321,7 +334,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :return-held-result :length-ending :skim :conditions :proposals :operator-answer :no-answer :pattern-writer])))
+           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :skim :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
