@@ -1979,3 +1979,24 @@
                           (first-error (update-in record [:step 0 :policy] pop)))))
     (is (= [:B 2 3] ((juxt :field :expected :recorded)
                      (first-error (update-in record [:step 0 :B] #(conj % (peek %)))))))))
+
+(deftest saved-counts-require-readable-step-zero
+  (let [record (:record @counts-finished)]
+    (doseq [[path malformed field expected] [[[:step 0] nil :step :map]
+                                             [[:step 0 :D] nil :D :vector]
+                                             [[:step 0 :policy] (list [0 0]) :policy :vector]]
+            count-path [nil [:eAfter] [:dBefore] [:wholeCounts :cBefore] [:eBefore]]]
+      (let [bad-step (assoc-in record path malformed)
+            changed (if count-path (update-in bad-step count-path conj 1) bad-step)
+            error {:part :malformed-record :reason :count-dimensions
+                   :field field :path [field] :t 0 :expected expected}
+            label (pr-str [path count-path])
+            counts (run-record/check-counts-valid changed)
+            learn (run-record/check-learn changed)
+            verdict (trial/check-record changed)]
+        (is (= :invalid (:QCountsValid counts)) label)
+        (is (= [error] (:errors counts)) label)
+        (is (= :invalid (:QLearn learn)) label)
+        (is (= [error] (:errors learn)) label)
+        (is (= [error] (get-in verdict [:counts :errors])) label)
+        (is (not-any? #(contains? verdict %) [:reads-as :soundness]) label)))))

@@ -517,29 +517,42 @@
 
 (defn- run-dimensions [record intended]
   {:pre [(map? record) (or (nil? intended) (map? intended))]}
-  (let [step (or intended (get (:step record) 0))
-        state-law (:D step)
-        outcomes (get (:A step) 0)
-        moves (:B step)
-        policies (:policy step)
+  (let [step (or intended (get (get record :step) 0))
+        state-law (get step :D)
+        outcomes (get (get step :A) 0)
+        moves (get step :B)
+        policies (get step :policy)
         policy (get policies 0)
-        horizon (if intended (:horizon intended) (when (vector? policy) (count policy)))]
-    (when (and (vector? state-law) (vector? outcomes)
-               (vector? moves) (vector? policies) (integer? horizon) (>= horizon 0))
+        horizon (if intended (get intended :horizon) (when (vector? policy) (count policy)))
+        path (cond
+               (not (map? step)) [:step]
+               (not (vector? state-law)) [:D]
+               (not (vector? outcomes)) [:A 0]
+               (not (vector? moves)) [:B]
+               (not (vector? policies)) [:policy]
+               (and (nil? intended) (not (vector? policy))) [:policy 0]
+               (not (and (integer? horizon) (>= horizon 0))) [:horizon]
+               :else nil)]
+    (if path
+      (let [field (first path)
+            expected (case field :step :map :horizon :nonnegative-integer :vector)]
+        {:part :malformed-record :reason :count-dimensions
+         :field field :path path :t 0 :expected expected})
       {:states (count state-law) :outcomes (count outcomes)
        :moves (count moves) :policies (count policies) :horizon horizon})))
 
 (defn- count-size-error [record after?]
   {:pre [(map? record) (map? (:wholeCounts record)) (boolean? after?)]}
   (let [dims (run-dimensions record nil)]
-    (when dims
+    (if (contains? dims :horizon)
       (let [s (:states dims) o (:outcomes dims) p (:policies dims)
             whole (if after? [[:aAfter [s o]] [:cAfter [o]]]
                       [[:aBefore [s o]] [:cBefore [o]]])
             separate (if after? [[:dAfter [s]] [:eAfter [p]]]
                          [[:dBefore [s]] [:eBefore [p]]])]
         (or (rollout/sized-fields-error (:wholeCounts record) whole)
-            (rollout/sized-fields-error record separate))))))
+            (rollout/sized-fields-error record separate)))
+      dims)))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} check-counts
   "Check QCounts at zero on every stored step. D is skipped exactly when dHanded
@@ -668,7 +681,10 @@
                     {:QLearn :invalid}
                     (check-learn* record false))
             errors (vec (concat
-                         (if (>= (:delta record) 0) [] [{:part :delta_nonneg}])
+                         (if (or (= :count-dimensions (get size-error :reason))
+                                 (>= (:delta record) 0))
+                           []
+                           [{:part :delta_nonneg}])
                          (:errors counts) (:errors learn)))]
         {:status :ok
          :QCountsValid (if (empty? errors) :valid :invalid)
@@ -1361,7 +1377,7 @@
 (defn- run-size-error [record intended]
   {:pre [(map? record) (or (nil? intended) (map? intended))]}
   (let [dims (run-dimensions record intended)]
-    (when dims
+    (when (contains? dims :horizon)
       (let [times (inc' (:horizon dims))
             states (:states dims)]
         (or (rollout/sized-fields-error record [[:step [times]] [:rcv [times]] [:logs [times]]

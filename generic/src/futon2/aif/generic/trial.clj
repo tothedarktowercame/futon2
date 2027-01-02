@@ -654,7 +654,7 @@
                  (assoc :soundness (if (= :first-state-uncertainty (:testStatistic record))
                                      "DarkTower.AIF.QTrialRecord.checkFirst_sound"
                                      "DarkTower.AIF.QTrialRecord.check_sound")))
-             ;; A size refusal replaces the old failure on indexing the counts.
+             ;; Omit the proof notes when step-zero dimensions or count sizes are unreadable.
              (some (fn [error]
                      (and (= :malformed-record (:part error)) (contains? error :expected)))
                    (:errors counts-verdict))
