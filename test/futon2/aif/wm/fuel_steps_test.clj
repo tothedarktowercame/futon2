@@ -153,6 +153,10 @@
     (is (has? (steps/decision-lines decision 2 {}) (str "The best found in 2 of 5 plans was: write the statement of "
                                                         "“initial” (its name is missing) from pattern “press-alt” (hash press-v1)"
                                                         ". This is evidence; it is not what the machine chose.")))
+    ;; The click's pages pass no names: the id names the row, nothing is missing.
+    (is (has? (steps/decision-lines decision 2 nil) (str "The best found in 2 of 5 plans was: write the statement of "
+                                                         "“initial” from pattern “press-alt” (hash press-v1)"
+                                                         ". This is evidence; it is not what the machine chose.")))
     (is (has? (steps/decision-lines decision 3 names) "The comparison's own number is 2, not 3."))
     (is (= ["The choice was refused: “invalid-plan-fuel”."]
            (steps/decision-lines (fuel/decide pf/mixed-view pf/mixed-save pf/supply 3 -1) -1 names)))))

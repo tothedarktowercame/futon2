@@ -5804,8 +5804,7 @@
         (is (str/includes? page
                            (str "The best score with yes was " (steps/number-text (:if-yes note))
                                 " and with no " (steps/number-text (:if-no note)) ".")))
-        (is (not (str/includes? page "best score without asking missing")))
-        (is (not (str/includes? page "score with yes was missing")))
+        (is (not (str/includes? page "missing")))
         (is (str/includes? page (str "Its chance went from " (:before item) " to " (:after item) ".")))
         (is (str/includes? page (str "chosen for work scored " (steps/number-text (:g (get scores index))) ".")))
         (is (= :file (:origin skim)))
