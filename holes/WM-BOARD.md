@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-07:24 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+08:25 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,8 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**08:25 UTC 2027-01-02.** A live click still refuses at layer 1; nothing is wired. ALL ELEVEN Lean items are verified and landed (item 5 at mathlib4 `c5c3bba5c1`, 08:06). Joe, 08:10: the first live click waits for the learning units to land, "so our first tests are testing the real thing in full". So before a click: five Lean units that join the learned tables to choices (the carry between clicks and the learned start have passed their checks; the request table and reviewer trust are in repair; the shared comparison is compiling), one Lean unit on the shared files, their Clojure, and the move of the old code. Merged since 07:24 on futon2 main: reviewer tables `c9d6692bd`, layer 1's loose ends `97a963675`, the run checker's size check `abb579560`, and the frame's units 45, 46, 51C, 52C, 54, 61, 66, 67A. Claude usage is at 10% with six hours to renewal: no new Claude authors; the Austin work on the temporary box is wound down; the box stays for the build's Lean builds and tests while they use it.
 
 **07:24 UTC 2027-01-02.** A live click still refuses at layer 1; nothing is wired. Joe, about 06:40: the Clojure alignment goes out in parallel; one packet in flight per coordinator is lifted for units on verified Lean. Out at once: ten units with claude-77, and sixteen more written for claude-78 and claude-79 with 29 Claude agents minted as authors and reviewers. Four Lean units that join the learned tables to choices (request table, start table, reviewer trust, carry between clicks) are with Codex seats; each starts so that today's choices hold. Item 5's sweep builds on the temporary box, which now builds the War Machine Lean (857 of 859 modules; the two failures are the files meant to fail) and runs the Clojure tests. Zone's load fell from 50 to 30 after a fix in Agency (futon3c `421be7f59`, `890b7424e`).
 
