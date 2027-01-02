@@ -64,7 +64,11 @@
                (review/read-review dir decision))
      :old? old? :errors @errors}
       skim (assoc :skim skim)
-      naming (assoc :naming naming))))
+      naming (assoc :naming naming)
+      (not old?) (assoc :learning (ending/learning-files
+                                   (fn [^java.io.File file]
+                                     (read-file dir (.getName file) errors))
+                                   dir)))))
 
 (defn read-clicks
   "Keep the caller's order. No search for neighbouring clicks or saves."
@@ -885,16 +889,16 @@
 (defn machine-learning-text
   "LifecycleCostLearning.Table and LifecyclePreferenceTable.Book as published.
    Each fresh receipt id is seen once and counted in exactly one of whole,
-   partial or unknown (LifecycleCostLearning.update). Nil without a machine."
-  [machine]
+   partial or unknown (LifecycleCostLearning.update). TABLES are those the
+   newest click left (click-ending/tables-after), not the machine's of today,
+   so that a briefing made again says the same. Nil without them."
+  [tables]
   {:pre []}
-  (let [table (get machine :costs)
-        book (get machine :preferences)
+  (let [table (get tables :costs)
+        book (get tables :preferences)
         drift (when (nil? (preferences/book-error book)) (preferences/drift book))]
     (cond
-      (nil? machine) nil
-      (:refusal machine) (str "The cost table and preference book could not both be read ("
-                              (name (:refusal machine)) "), so what they hold is missing here.")
+      (nil? tables) nil
       (or (some? (cost/table-error table)) (nil? drift))
       "The cost table or the preference book is malformed, so what they hold is missing here."
       :else
@@ -902,7 +906,7 @@
             unknown (get table :unknown)
             upper (ending/drift-cells :upper (get drift :upper))
             lower (ending/drift-cells :lower (get drift :lower))]
-        (str "Costs so far: " (-' (count (get table :seen)) partly unknown) " whole, "
+        (str "What the machine had learned when the newest of these clicks ended\nCosts so far: " (-' (count (get table :seen)) partly unknown) " whole, "
              partly " in part, " unknown " unknown.\n"
              "Preference tallies: " (ending/counted (get book :unclassified) "click") " taught no class; "
              (ending/counted (get book :unmeasured-attempts) "attempt") " and "
@@ -914,6 +918,14 @@
                (str "Weights moved since the start: " (str/join "; " (into upper lower)) "."))
              "\nThe starting weights are provisional, with strength "
              (get settings/settings :start-strength) ".")))))
+
+(defn- newest-tables
+  "The tables left by the first of SUMMARIES (newest first) that holds any."
+  [summaries]
+  (first (keep (fn [click]
+                 (ending/tables-after (merge (:ending click) (:learning click))
+                                      (filterv :record (:moves click))))
+               summaries)))
 
 (defn- start-time [{:keys [directory]}]
   (try (Instant/parse (.getName (io/file directory)))
@@ -1065,7 +1077,7 @@
                          (questions-summary current)
                          (review-questions-text current)
                          (answers-text machine summaries)
-                         (machine-learning-text machine)]
+                         (machine-learning-text (newest-tables summaries))]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run

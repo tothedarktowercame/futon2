@@ -36,6 +36,10 @@
   {:costs (:value (ledger/read-costs (:root options)))
    :preferences (:value (ledger/read-preferences (:root options)))})
 
+(defn- left-by [result]
+  (let [click (first (:clicks (briefing/read-clicks [(:directory result)])))]
+    (ending/tables-after (merge (:ending click) (:learning click)) (:moves click))))
+
 (defn- says [text & parts]
   (doseq [part parts] (is (str/includes? text part) text)))
 
@@ -106,6 +110,7 @@
         (#'futon2.aif.wm.click-entry-test/seed! options "a" (#'futon2.aif.wm.click-entry-test/overlap input 3/5))
         (let [opts (assoc options :length 1 :low 4000 :medium 24000)
               one (entry/click! opts)
+              first-brief (brief one (machine options))
               _ (reset! flag true)
               two (entry/click! opts)
               after (:costs (machine options))
@@ -125,6 +130,11 @@
                 "Layer 3, the attempt at move 1: a pass; its cost was not measured, so nothing was learned.")
           (never-says text "This step cost")
           (says layer-3 "1 reading moved a weight.")
+          ;; The click's own files give what the machine now holds.
+          (is (= (machine options) (left-by two)))
+          ;; A briefing made again after a later click says the same.
+          (is (= first-brief (brief one (machine options))))
+          (says first-brief "Costs so far: 1 whole, 0 in part, 0 unknown.")
           (says briefing "Costs so far: 1 whole, 1 in part, 0 unknown."
                 "Layer 3's preference rests on 1 reading."
                 "The starting weights are provisional, with strength 10."))))))))
@@ -185,8 +195,8 @@
 
 (deftest a-click-without-any-of-this-is-unchanged
   ;; Remove the starting tables and the close record, as in a click made
-  ;; before they were written. Nothing of this packet is told, and a
-  ;; briefing without a machine tells nothing of the tables.
+  ;; before they were written. Nothing of this packet is told, by the
+  ;; page or by the briefing.
   (with-run :passing-witness
     (fn [{:keys [options]}]
       (let [result (entry/click! (assoc options :length 4))

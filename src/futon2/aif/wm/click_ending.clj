@@ -777,6 +777,21 @@
                           found
                           (conj found (str (get labels i) " " (change-words (get changes i))))))))))
 
+(defn tables-after
+  "WholeClick.costAt and preferenceAt past the last move: the cost table and
+   preference book as this click left them, from its own starting tables, its
+   moves, a return's wait and its close. Nil when it holds no starting tables."
+  [ending moves]
+  {:pre []}
+  (let [costs (get ending :costs-before)
+        book (get ending :preferences-before)
+        items (vec moves)
+        receipts (move-receipts items (count items))
+        wait (when (returned-ending? ending) (get ending :wait))]
+    (when (and (some? costs) (some? book))
+      {:costs (cost/carry-costs costs (if (some? wait) (conj receipts wait) receipts))
+       :preferences (preferences/carry book (preference-events items ending))})))
+
 (defn- weights-moved-text [before after]
   (let [earlier (preferences/drift before)
         later (preferences/drift after)
@@ -1187,7 +1202,7 @@
              (not (some (fn [item] (and (= mission (:mission item)) (:file item))) (:questions skim))))
         ["Nothing was saved for this mission, so the next click starts from the same record of it."])))))
 
-(defn- learning-files
+(defn learning-files
   "The starting cost table and preference book, and the close record. A
    file that is absent is left out, so an older click reads as before."
   [read-edn dir]
