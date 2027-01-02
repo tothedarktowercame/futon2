@@ -435,15 +435,15 @@
    Only the ending law is mixed. Novelty is unchanged."
   [chance law]
   (let [masses (vec (take (count endings) law))]
-    (mapv (fn [i]
-            (+ (* chance (get masses i))
-               (if (= (get endings i) :stop-the-line) (- 1 chance) 0)))
+    (mapv (fn mixed-mass [i]
+            (+' (*' chance (get masses i))
+                (if (= (get endings i) :stop-the-line) (-' 1 chance) 0)))
           (range (count masses)))))
 
 (defn- g-interval
   "SelectionCascadeTrial.terms. The observation has zero ambiguity."
   [risk novelty]
-  {:lo (- (:lo risk) novelty) :hi (- (:hi risk) novelty)})
+  {:lo (-' (:lo risk) novelty) :hi (-' (:hi risk) novelty)})
 
 (defn score-terms
   "SelectionCascadeTrial.terms. Risk and G for an exact law and novelty."
@@ -460,7 +460,7 @@
   (if (some nil? patterns)
     {:score-refusal :missing-interpretation}
     (let [reach (containment patterns)]
-      (if (some #(reach [% %]) (range (count patterns)))
+      (if (some (fn reaches-self? [i] (contains? reach [i i])) (range (count patterns)))
         {:score-refusal :cyclic-containment}
         (score-terms (mix chance (law patterns reach initial ending))
                      (expected-novelty patterns reach initial)
@@ -468,7 +468,8 @@
 
 (defn score-policy
   "SelectionCascadeScores.scorePolicy and SelectionCascadeTrial.source, row,
-   pick and score. A missing belief leaves the pick visible."
+   pick and score. A missing belief leaves the pick visible.
+   The field is finite and the supplied reading, relation and chance are functions of their arguments."
   [menu inputs policy]
   (let [survivors (apply-selection-cascade menu (:steps policy))
         pick (first survivors)
@@ -482,7 +483,9 @@
              :gates {:passing (count survivors)
                      :position target
                      :gate-position (when target
-                                      (inc (count (filter #(< (:target %) target) survivors))))}}]
+                                      (inc' (count (filterv (fn earlier-target? [row]
+                                                             (< (:target row) target))
+                                                           survivors))))}}]
     (if (:refusal read)
       row
       (let [q (read-q read)
@@ -502,16 +505,20 @@
    state. A observes the ending, and W depends on the row index alone."
   [rows {:keys [preference habit temperature]}]
   (let [indices (vec (range (count rows)))
-        states (vec (for [i indices, ending endings] [i ending]))
+        classes (count endings)
+        states (mapv (fn row-ending [i]
+                       [(quot i classes) (get endings (rem i classes))])
+                     (range (*' (count indices) classes)))
         width (count states)
         zeros (vec (repeat width 0))
-        observation (fn [[_ ending]] (mapv #(if (= % ending) 1 0) endings))
-        transition (fn [i]
+        observation (fn ending-row [[_ ending]]
+                      (mapv (fn indicator [class] (if (= class ending) 1 0)) endings))
+        transition (fn trial-transition [i]
                      (let [law (:law (rows i))
-                           next (reduce-kv (fn [v j p] (assoc v (+ (* i (count endings)) j) p))
+                           next (reduce-kv (fn [v j p] (assoc v (+' (*' i classes) j) p))
                                            zeros law)]
                        (vec (repeat width next))))
-        novelty (mapv (fn [[i _]] (:novelty (rows i))) states)]
+        novelty (mapv (fn state-novelty [[i _]] (:novelty (rows i))) states)]
     {:states states :observations endings :actions indices :horizon 1
      :A (mapv observation states) :B (mapv transition indices)
      :D (assoc zeros 0 1) :C [preference preference] :preference-extension :repeat-last
@@ -532,6 +539,21 @@
   [row inputs]
   [(:law row) (:preference inputs) (:novelty row) (get (:habit inputs) (:index row))])
 
+(defn- tie-signatures
+  "SelectionCascadeTrial.taskMass. Read exact inputs for positive-weight rows."
+  [rows]
+  (let [pending (seq rows)]
+    ^{:decreases (count pending)}
+    (loop [pending pending signatures {}]
+      (if (nil? pending)
+        signatures
+        (let [{:keys [index mass-inputs]} (first pending)
+              [law pref novelty habit] mass-inputs
+              signatures (if (pos? habit)
+                           (assoc signatures index [0 [law pref novelty] habit])
+                           signatures)]
+          (recur (next pending) signatures))))))
+
 (defn- certify-tie
   "SelectionCascadeTrial.exactG and taskMass. The generic state signatures
    distinguish row slots. At horizon one the pushed law, preference and
@@ -540,16 +562,29 @@
   [state scored]
   (let [selection (:action state)]
     (if (= :action-masses-overlap (:reason selection))
-      (let [signatures (into {} (for [{:keys [index mass-inputs]} scored
-                                      :let [[law pref novelty habit] mass-inputs]
-                                      :when (pos? habit)]
-                                  [index [0 [law pref novelty] habit]]))
-            certified (action/certify-tie selection (:policies state) 0 signatures)
+      (let [certified (action/certify-tie selection (:policies state) 0 (tie-signatures scored))
             result (assoc certified :masses (:masses selection))]
         (-> state
             (assoc :action result)
             (assoc-in [:record :step 0 :engine-action] result)))
       state)))
+
+(defn- scored-rows
+  "SelectionCascadeTrial.exactG and taskMass. Zip the finite rows, G and masses."
+  [rows scores masses inputs]
+  (let [rows (seq rows)]
+    ^{:decreases (count rows)}
+    (loop [rows rows scores scores masses masses result []]
+      (let [scores (seq scores)
+            masses (seq masses)]
+        (if (and rows scores masses)
+          (let [row (first rows)
+                result (conj result (assoc row
+                                          :g (select-keys (first scores) [:lo :hi])
+                                          :mass (first masses)
+                                          :mass-inputs (mass-inputs row inputs)))]
+            (recur (next rows) (rest scores) (rest masses) result))
+          result)))))
 
 (defn trial
   "SelectionCascadeTrial.bel, free, exactG and mass. Received.nothing has
@@ -563,10 +598,7 @@
         (if (:reason first-step)
           {:refusal [:trial (:reason first-step)]}
           (let [state (:state first-step)
-                scored (mapv (fn [row g mass]
-                               (assoc row :g (select-keys g [:lo :hi]) :mass mass
-                                      :mass-inputs (mass-inputs row inputs)))
-                             rows (:G state) (get-in state [:action :masses]))
+                scored (scored-rows rows (:G state) (get-in state [:action :masses]) inputs)
                 last-step (engine/step fuel (certify-tie state scored) {:kind :nothing})
                 finished (if (:reason last-step) last-step (engine/finish (:state last-step)))]
             (cond
@@ -594,7 +626,14 @@
 (defn group
   "SelectionDecision.group."
   [rows key]
-  (set (for [row rows :when (= key (alternative row))] (:index row))))
+  (let [pending (seq rows)]
+    ^{:decreases (count pending)}
+    (loop [pending pending indices #{}]
+      (if (nil? pending)
+        indices
+        (let [row (first pending)
+              indices (if (= key (alternative row)) (conj indices (:index row)) indices)]
+          (recur (next pending) indices))))))
 
 (defn stop-interval
   "SelectionDecision.eligible. A symbolic stop represents exactly
@@ -648,15 +687,16 @@
 
 (defn best
   "SelectionDecision.best over eligible rows. Discard provably dominated
-   rows before comparing possible leaders, regardless of enumeration order."
+   rows before comparing possible leaders in the finite input's row order."
   [rows]
   (if (empty? rows)
     ;; decide handles an empty menu before best. Preserve max's empty-call error.
     (apply max [])
     (let [floor (reduce max (lower-mass (first rows)) (mapv lower-mass (rest rows)))
-          leaders (filterv #(>= (get-in % [:mass :hi]) floor) rows)]
-      (or (some (fn [row]
-                  (let [comparison (compare-mass (first leaders) row)]
+          leaders (filterv (fn reaches-floor? [row] (>= (get-in row [:mass :hi]) floor)) rows)
+          first-leader (first leaders)]
+      (or (some (fn first-unseparated [row]
+                  (let [comparison (compare-mass first-leader row)]
                     (when (:refusal comparison) comparison)))
                 (rest leaders))
           leaders))))
@@ -664,15 +704,24 @@
 (defn tied
   "SelectionDecision.tied. Twins contribute one alternative."
   [leaders]
-  (set (map alternative leaders)))
+  (set (mapv alternative leaders)))
 
 (defn- alternative-order
   "Lexicographic order on target then pattern tags, with shorter prefixes first."
   [[t a] [u b]]
   (let [by-target (compare t u)]
     (if (zero? by-target)
-      (or (some #(when-not (zero? %) %) (map compare a b))
-          (compare (count a) (count b)))
+      (let [left a]
+        ^{:decreases (count left)}
+        (loop [left left right b]
+          (let [left (seq left)
+                right (seq right)]
+            (if (and left right)
+              (let [order (compare (first left) (first right))]
+                (if (zero? order)
+                  (recur (rest left) (rest right))
+                  order))
+              (compare (count a) (count b))))))
       by-target)))
 
 (defn draw-at
@@ -681,24 +730,51 @@
   (cond
     (= 1 (count keys)) [(first keys) nil]
     (and (some? draw) (<= 0 draw) (< draw 1))
-    (let [position (* draw (count keys))]
+    (let [position (*' draw (count keys))]
       [(nth (sort alternative-order keys)
             (if (integer? position) position (quot (numerator position) (denominator position))))
        draw])))
+
+(defn- eligibility-flags
+  "SelectionDecision.eligible for every row in the finite menu."
+  [rows inputs]
+  (mapv (fn eligible-flag [row] (eligible row inputs)) rows))
+
+(defn- eligible-rows
+  "SelectionDecision.eligible. Only true flags enter the selected rows."
+  [rows flags]
+  (let [i 0]
+    ^{:decreases (-' (count flags) i)}
+    (loop [i i kept []]
+      (if (= i (count flags))
+        kept
+        (recur (inc' i) (if (true? (get flags i)) (conj kept (rows i)) kept))))))
+
+(defn- row-index
+  "SelectionDecision.group. Read the row's original index."
+  [row]
+  (:index row))
+
+(defn- flag-refusal
+  "SelectionDecision.Refusal. Retain the whole refusal flag."
+  [flag]
+  (when (:refusal flag) flag))
 
 (defn decide
   "SelectionDecision.decide and Outcome. Retain the comparison for
    SelectionExplanation.compare even when a draw is missing or invalid."
   [field rows inputs]
-  (let [flags (mapv #(eligible % inputs) rows)
-        eligible-rows (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags)
-        eligible (set (map :index eligible-rows))]
+  (let [flags (eligibility-flags rows inputs)
+        kept (eligible-rows rows flags)
+        eligible (set (mapv row-index kept))
+        empty-field? (empty? field)
+        refusal (when-not empty-field? (some flag-refusal flags))]
     (cond
-      (empty? field) {:outcome :abstain-empty-field :eligible #{} :tied #{}}
-      (some :refusal flags) (first (filter :refusal flags))
-      (empty? eligible-rows) {:outcome :stop-epoch :eligible #{} :tied #{}}
+      empty-field? {:outcome :abstain-empty-field :eligible #{} :tied #{}}
+      refusal refusal
+      (empty? kept) {:outcome :stop-epoch :eligible #{} :tied #{}}
       :else
-      (let [leaders (best eligible-rows)]
+      (let [leaders (best kept)]
         (if (:refusal leaders)
           (assoc leaders :eligible eligible)
           (let [keys (tied leaders)]
@@ -714,20 +790,22 @@
 (defn missing-input
   "Name the first missing argument of SelectionDecision.run."
   [inputs]
-  (some #(when (or (not (contains? inputs %))
-                   (and (not= :draw %) (nil? (inputs %))))
-           [:missing-argument %])
+  (some (fn missing-argument [argument]
+          (when (or (not (contains? inputs argument))
+                    (and (not= :draw argument) (nil? (inputs argument))))
+            [:missing-argument argument]))
         required-inputs))
 
 (defn- trial-inputs
   "WholeClickUnnamed.weights on the expanded, ungrouped menu. Preserve
    the caller's habit for ordinary SelectionDecision trials."
   [menu inputs rows]
-  (if (some #{:none} (:kinds menu))
-    (let [flags (mapv #(eligible % inputs) rows)]
-      (or (first (filter :refusal flags))
-          (let [priority (priority? (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags))]
-            (assoc inputs :habit (mapv (partial weight priority) rows)))))
+  (if (some (fn unnamed-kind? [kind] (= :none kind)) (:kinds menu))
+    (let [flags (eligibility-flags rows inputs)]
+      (or (some flag-refusal flags)
+          (let [priority (priority? (keep-indexed (fn eligible-row [i flag]
+                                                   (when (true? flag) (rows i))) flags))]
+            (assoc inputs :habit (mapv (fn row-weight [row] (weight priority row)) rows)))))
     inputs))
 
 (defn selection-settings
@@ -735,6 +813,17 @@
   [menu inputs rows]
   {:pre [(map? menu) (map? inputs) (vector? rows)]}
   (intended-settings rows (trial-inputs menu inputs rows)))
+
+(defn- score-rows
+  "SelectionDecision.run. Score the finite list once, in policy order."
+  [menu inputs policies]
+  (let [pending (seq policies)]
+    ^{:decreases (count pending)}
+    (loop [pending pending i 0 rows []]
+      (if (nil? pending)
+        rows
+        (let [row (assoc (score-policy menu inputs (first pending)) :index i)]
+          (recur (next pending) (inc' i) (conj rows row)))))))
 
 (defn run
   "SelectionDecision.run. A fault at the least row index prevents trial
@@ -746,8 +835,7 @@
     (empty? policies) (if (empty? field) {:outcome :abstain-empty-field :rows []}
                           {:refusal [:empty-menu] :rows []})
     :else
-    (let [rows (mapv (fn [i policy] (assoc (score-policy menu inputs policy) :index i))
-                     (range) policies)]
+    (let [rows (score-rows menu inputs policies)]
       (if-let [cause (some fault rows)]
         {:rows rows :refusal cause}
         (let [scoring (trial-inputs menu inputs rows)
