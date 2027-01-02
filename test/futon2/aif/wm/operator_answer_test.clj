@@ -345,6 +345,7 @@
                                  [:already-answered yes row]
                                  [:changed-text opened (assoc-in row [:pin :sha256] "new")]
                                  [:newer-purpose newer row]
+                                 [:another-missions-row opened (assoc row :id "a")]
                                  [:named-file opened (assoc row :kind [:single "File name"] :link "File name")]]]
           (let [published (store/write! directory (store/read-store directory) (#'disk/work saved))
                 bytes (#'disk/bytes-of file)]
