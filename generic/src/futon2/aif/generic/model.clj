@@ -20,7 +20,7 @@
   policies the caller allows. The caller must verify that support.
   Every numeric vector entry is an integer or ratio representing ℚ, embedded
   into the Lean ℝ; position i corresponds to Fin n value i."
-  )
+  (:require [futon2.aif.generic.transition-counts :as transitions]))
 
 (defn ^{:spec/lean "DarkTower.AIF.Policy"} enumerate-policies
   "Return every length-HORIZON sequence of action indices in lexicographic
@@ -114,6 +114,38 @@
 (def required-rate-keys
   [:eta-a :eta-c :eta-e :omega-a :omega-c :omega-d :omega-e])
 
+(defn learned-transitions?
+  "Raw inputs opt in with any b field. A carried input also declares its mode."
+  [input]
+  {:pre [(map? input)]}
+  (let [counts (:counts input)
+        rates (:rates input)]
+    (or (= :learned (:carry/b input))
+        (and (map? counts) (contains? counts :b))
+        (and (map? rates) (or (contains? rates :eta-b) (contains? rates :omega-b))))))
+
+(defn- transition-input-error [input]
+  {:pre [(map? input)]}
+  (let [counts (:counts input)
+        rates (:rates input)
+        acts (:actions input)
+        states (:states input)]
+    (cond
+      (not (and (map? counts) (contains? counts :b)
+                (map? rates) (contains? rates :eta-b) (contains? rates :omega-b)))
+      (refuse :QTransitions/group-required {:fields [:b :eta-b :omega-b]})
+      (not (and (vector? acts) (seq acts) (vector? states) (seq states)))
+      (refuse :QTransitions/dimensions {:actions acts :states states})
+      :else
+      (let [tensor (:b counts)
+            error (transitions/tensor-error tensor :bBefore_pos (count acts) (count states) true)
+            rate-error (transitions/rates-error (:eta-b rates) (:omega-b rates))]
+        (cond
+          error (refuse :QTransitions/b_pos error)
+          rate-error (refuse :QTransitions/rates rate-error)
+          (and (contains? input :B) (not= (:B input) (transitions/normalise-b tensor)))
+          (refuse :QTransitions/model_B {:field :B}))))))
+
 (declare make-model)
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} model-from-counts
@@ -127,8 +159,11 @@
   (let [counts (:counts input)
         rates (:rates input)
         a (:a counts) c (:c counts) d (:d counts) e (:e counts)
-        missing-rate (first (filterv (fn [key] (not (contains? rates key)))
-                                     required-rate-keys))
+        learned? (learned-transitions? input)
+        b-error (when learned? (transition-input-error input))
+        missing-rate (when-not b-error
+                       (first (filterv (fn [key] (not (contains? rates key)))
+                                       required-rate-keys)))
         bad-eta (first (filterv (fn [key]
                                   (let [value (get rates key)]
                                     (not (and (exact-number? value) (>= value 0)))))
@@ -139,6 +174,7 @@
                                                 (pos? value) (<= value 1)))))
                                   [:omega-a :omega-c :omega-d :omega-e]))]
     (cond
+      b-error b-error
       (or (not (vector? a)) (not (every? vector? a))
           (not (every? (fn [row] (every? positive-exact? row)) a)))
       (refuse :QCounts/a_pos {:value a})
@@ -165,14 +201,19 @@
             c-row (normalise c)
             derived (assoc input
                            :A (mapv normalise a)
-                           :C (vec (repeat (inc horizon) c-row))
+                           :C (vec (repeat (inc' horizon) c-row))
                            :D (normalise d)
                            :E {:policies policies :weights e}
                            :preference-extension :repeat-last)
-            validated (make-model (dissoc derived :counts :rates))]
+            direct (dissoc derived :counts :rates)
+            validated (make-model (if learned?
+                                    (assoc (dissoc direct :carry/b)
+                                           :B (transitions/normalise-b (:b counts)))
+                                    direct))]
         (if (= :refused (:status validated))
           validated
-          (assoc validated :counts-source counts :rates-source rates))))))
+          (let [sourced (assoc (assoc validated :counts-source counts) :rates-source rates)]
+            (if learned? (assoc sourced :carry/b :learned) sourced)))))))
 
 (defn policy-count
   "Size of the complete policy space, without constructing its members."
@@ -278,13 +319,15 @@
   [model]
   {:pre [(or (map? model) (vector? model))]
    :post [(map? %) (keyword? (:status %))]}
-  (if (map? model)
+  (cond
+    (not (map? model)) (refuse :invalid-model {:value model})
+    (learned-transitions? model) (refuse :QTransitions/counted-model-required {:field :counts})
+    :else
     (if-let [detail (first-inexact model)]
       (if (and (= :E (:field detail)) (map? (:E model)) (contains? (:E model) :left-out))
         (refuse :invalid-e {:value (:E model)})
         (refuse :inexact-number detail))
-      (validate-model model))
-    (refuse :invalid-model {:value model})))
+      (validate-model model))))
 
 (defn soft-likelihood-error
   "Check the state vector independently of a receipt, including during replay."

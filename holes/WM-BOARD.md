@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-04:17 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+05:19 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,17 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**05:19 UTC 2027-01-02, hourly check (load 36 on zone, so nothing new was sent to zone seats).**
+Lean: ten of eleven; item 5's check due 08:11. Clojure, the coordinators' counts: layers 2 and 3
+about 5; frame 1 in test, 1 out, 6 drafted, 1 outlined, 4 to write, and the 2 move commits. Ruled:
+the fuel number of a live click is 260, provisional, given by the caller (item 42). The tie on the
+live field comes from equal scores on different inputs; the skim separates the two when it gets a
+yes or a no. At Joe's word a temporary build box is up: Linode 115537163, London, 128 cores, run by
+claude-3, deleted by 13:34 UTC with two timers on zone behind that (14:04, 14:24); first use is
+clean timings of the ants and the engine, then blueprinted Austin problems with Claude agents. The
+structure-learning pilot on 843 live pattern ratings is started with claude-1. A live click still
+refuses at layer 1; nothing is wired.
 
 **04:17 UTC 2027-01-02, hourly check (load 29).** Lean: ten of eleven whole (item 4 landed,
 `761fc87acf`); item 5 is refitted and in a full check due 08:11. Clojure, the coordinators'

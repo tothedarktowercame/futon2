@@ -8,6 +8,9 @@
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.click-entry-test :as clicks]
             [futon2.aif.wm.click-run :as runs]
+            [futon2.aif.wm.cost-store :as ledger]
+            [futon2.aif.wm.learned-preferences :as preferences]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.selection-feasibility-test :as history]
             [futon2.aif.wm.click-readings :as readings]
@@ -408,3 +411,33 @@
          (is (str/includes? text "Click started 2026-12-31T02:00:01Z\nThis click did not end."))
          (is (str/includes? text "No decision is recorded."))
          (is (str/includes? text "0 clicks got nowhere. 0 of those still saved judgments. 1 click did not end.")))))))
+
+(deftest rebuilding-a-briefing-only-reads-the-machine-tables
+  (#'disk/with-directory
+    (fn [root]
+      (let [start "2027-01-01T10:00:00Z"
+            run-file (io/file (str root) "runs" start "run.edn")
+            cost-file (io/file (str root) "costs.edn")
+            book-file (io/file (str root) "preferences.edn")
+            costs (cost/update-costs (cost/initial-costs) {:id "stop" :kind :stop :mark [:whole :high]})
+            book (preferences/close-click (preferences/initial-book) "close" :focused)
+            received (atom nil)]
+        (io/make-parents run-file)
+        (spit run-file (pr-str {:start start :count 1 :clicks []}))
+        (is (= :written (:status (ledger/write-costs! root nil costs))))
+        (is (= :written (:status (ledger/write-preferences! root nil book))))
+        (with-redefs [runs/field-choice (constantly nil)
+                      brief/page (fn [input] (reset! received (:machine input)) "Page")
+                      ledger/start! (fn [& _] (throw (AssertionError. "briefing carried receipts")))]
+          (let [bytes [(slurp cost-file) (slurp book-file) (slurp run-file)]]
+            (runs/briefing! (str root) start {})
+            (is (= {:costs costs :preferences book} @received))
+            (is (= bytes [(slurp cost-file) (slurp book-file) (slurp run-file)])))
+          (spit book-file "{")
+          (runs/briefing! (str root) start {})
+          (is (= {:refusal :preferences :reason :edn} @received))
+          (is (= "{" (slurp book-file)))
+          (is (.delete cost-file))
+          (runs/briefing! (str root) start {})
+          (is (= {:refusal :costs :reason :missing} @received))
+          (is (not (.exists cost-file))))))))

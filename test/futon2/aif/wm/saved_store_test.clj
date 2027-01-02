@@ -8,6 +8,9 @@
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.lifecycle-naming :as naming]
+            [futon2.aif.wm.lifecycle-naming-test :as name-fixture]
+            [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-part-refuted-test :as impossible]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -1542,3 +1545,96 @@ The first reading stands."))
     (let [working (assoc example/typed :current value)]
       (is (= {:mission-id "a" :refusal :current} (encode "a" working)))
       (is (= {:file "a.edn" :refusal :current} (store/decode "a.edn" (envelope working)))))))
+
+(def ^:private disk-naming-answer
+  ;; The file's byte index is a Long, including when built from count.
+  (update-in name-fixture/answer [:passage :span :end-byte] long))
+
+(defn- naming-turn [saved proposal]
+  (naming/turn name-fixture/input saved name-fixture/view proposal))
+
+(deftest naming-turns-round-trip-with-their-endings
+  ;; WholeClickNaming.asked and Turn.closed. Acceptance writes the name
+  ;; alone; a judgment without a name ends at length, and a finding returns.
+  (let [fresh name-fixture/fresh
+        accepted (naming-turn fresh [:propose disk-naming-answer])
+        negative (naming-turn fresh [:propose (assoc disk-naming-answer :verdict :not-stated)])
+        fault (naming-turn fresh [:propose (assoc disk-naming-answer :receipt " \t" :judge "author")])
+        repeated (naming-turn (:closed negative) name-fixture/repeat-name)
+        finding (naming-turn fresh name-fixture/finding)
+        link [:single (:benefit disk-naming-answer)]]
+    (is (= link (get-in accepted [:closed :mission :entry :link])))
+    (is (= [(:answer accepted)] (:trail (:closed accepted))))
+    (is (= [true true] (mapv #(get-in accepted [:answer 1 %]) [:reviewed :accepted])))
+    (is (= :not-stated (:why negative)))
+    (is (= [true false] (mapv #(get-in negative [:answer 1 %]) [:reviewed :accepted])))
+    (is (= :fault (:why fault)))
+    (is (= [false false] (mapv #(get-in fault [:answer 1 %]) [:reviewed :accepted])))
+    (is (= " \t" (get-in fault [:answer 1 :answer :receipt])))
+    (is (= "author" (get-in fault [:answer 1 :answer :judge])))
+    (doseq [result [negative fault]]
+      (is (= [(:answer result) [:length-reached 1 false false [] false]] (:trail (:closed result)))))
+    (is (= :repeat-name (:why repeated)))
+    (is (nil? (:answer repeated)))
+    (is (= (conj (:trail (:closed negative)) [:length-reached 1 false false [] true])
+           (:trail (:closed repeated))))
+    (is (= [(:answer finding) [:returned saved-name/purpose false]] (:trail (:closed finding))))
+    ;; The frame can retain the turn's last state before closing a return.
+    (is (= [(:answer finding)] (:trail (:last finding))))
+    (with-directory
+      (fn [dir]
+        (doseq [state (conj (mapv :closed [accepted negative fault repeated finding])
+                            (:last finding) (:last negative) (assoc-in fresh [:mission :entry :link] [:single "unbacked"]))]
+          (is (= :written (:status (store/write! dir (store/read-store dir) (work state)))))
+          (is (= state (get-in (store/read-store dir) [:saved "b"]))))))))
+
+(deftest malformed-naming-entries-name-their-position
+  (with-directory
+    (fn [dir]
+      (let [prior (:closed (naming-turn name-fixture/fresh [:propose (assoc disk-naming-answer :verdict :not-stated)]))
+            state (:closed (naming-turn prior [:propose (assoc disk-naming-answer :benefit "Another check")]))
+            index 2
+            at [:trail index 1]
+            path (.resolve dir "b.edn")]
+        (is (= [:naming :length-reached :naming] (mapv first (:trail state))))
+        (is (= :written (:status (store/write! dir {} (work state)))))
+        (let [raw (edn/read-string (slurp (.toFile path)))
+              original (bytes-of path)
+              expected {:refusal :naming :entry index}]
+          (doseq [bad [(assoc-in state (conj at :reviewed) false)
+                       (assoc-in state (into at [:answer :verdict]) :not-stated)
+                       (assoc-in state (conj at :asked-hash) "other")
+                       (update-in state at dissoc :asked-hash)
+                       (assoc-in state (conj at :extra) true)]]
+            (is (= expected (select-keys (store/write! dir (store/read-store dir) (work bad))
+                                         [:refusal :entry])))
+            (is (= original (bytes-of path)))
+            (write-text dir "b.edn" (pr-str (assoc raw :saved bad)))
+            (is (= (assoc expected :file "b.edn") (first (:failures (store/read-store dir)))))
+            (write-text dir "b.edn" (pr-str raw))))))))
+
+(deftest naming-preamble-allows-a-list-and-a-lapsed-link-can-be-cleared
+  ;; WholeClickNaming.unname clears the old link and retains its judgment.
+  (with-directory
+    (fn [dir]
+      (let [accepted (:closed (naming-turn name-fixture/fresh [:propose disk-naming-answer]))
+            with-list (:saved (lifecycle/resume (assoc name-fixture/input :benefits [:single (:benefit disk-naming-answer)])
+                                               :unit accepted fixture/conditions))
+            reading (-> name-fixture/reading
+                        (assoc :content-sha256 "new")
+                        (assoc-in [:source :sha256] "new"))
+            current (assoc name-fixture/input :text reading)
+            view (assoc name-fixture/view :text-hash "new")
+            finding (assoc-in name-fixture/finding [1 :reading] reading)
+            lapsed (:closed (naming/turn current accepted view finding))]
+        (is (= [(:trail accepted) [[:conditions fixture/conditions]]]
+               [(vec (take 1 (:trail with-list))) (vec (rest (:trail with-list)))]))
+        (is (= :written (:status (store/write! dir {} (work with-list)))))
+        (is (= with-list (get-in (store/read-store dir) [:saved "b"])))
+        (is (= :written (:status (store/write! dir (store/read-store dir) (work accepted)))))
+        (is (= :written (:status (store/write! dir (store/read-store dir) (work lapsed)))))
+        (let [back (get-in (store/read-store dir) [:saved "b"])]
+          (is (= lapsed back))
+          (is (nil? (get-in back [:mission :entry :link])))
+          (is (= (first (:trail accepted)) (first (:trail back))))
+          (is (= [:returned saved-name/purpose false] (peek (:trail back)))))))))
