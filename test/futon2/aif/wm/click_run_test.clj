@@ -40,7 +40,7 @@
            (brief/field-text field)))))
 
 (deftest a-mission-without-a-score-did-not-lose-to-stopping
-  (let [raw (assoc-in example/raw [:roster 2 :facts] [:not-ready 0 0])
+  (let [raw (assoc-in example/raw [:roster 2] (assoc example/named-b :facts [:not-ready 0 0]))
         field (choice raw {"b" (update example/fresh :trail conj history/no-result)})
         text (brief/field-text field)]
     (is (str/includes? text "not in first place for any pattern: b."))

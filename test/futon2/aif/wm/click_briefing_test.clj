@@ -94,7 +94,8 @@
                    (assoc-in [:pub :sources 0 1] pin)
                    (assoc-in [:roster 1 :pin] pin)
                    (assoc-in [:roster 1 :facts] [:ready 1 1])
-                   (assoc :budget 10000))
+                   (assoc :budget 10000)
+                   (cond-> (:named-rival response) (assoc-in [:roster 2] fixture/named-b)))
            typing (fit-handler hash response)
            handler (cond
                      (:fills response) (work-sequence typing hash (:fills response))
@@ -254,7 +255,7 @@
              (is (str/includes? page "filled earlier, now counts as done.")))))))))
 
 (deftest distinct-next-score
-  (let [click (run-click {})
+  (let [click (run-click {:named-rival true})
         page (brief/page {:clicks [click]})
         record (get-in click [:decision :run :record])
         target (get-in click [:decision :target])
@@ -282,7 +283,7 @@
        (is (str/includes? unsure "For 1 of them it is not known whether it is merged."))))))
 
 (deftest a-tie-between-missions-is-named
-  (let [click (run-click {:length 1})
+  (let [click (run-click {:length 1 :named-rival true})
         tie (-> click
                 (assoc-in [:decision :run :record :comparison :tied] #{[1 [0]] [2 [0]]})
                 (assoc-in [:decision :run :record :outcome] {:refusal [:draw]})
