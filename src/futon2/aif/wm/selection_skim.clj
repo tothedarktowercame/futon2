@@ -10,7 +10,6 @@
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-record :as record]
             [futon2.aif.wm.mission-run-record :as run]
-            [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.whole-click :as whole]))
 
 (defn skim-ready
@@ -367,17 +366,18 @@
             (= :work (:kind (whole/row-to-start row text (:saved input) fact judged)))))))))
 
 (defn- account
-  "WholeClickSkim.account. WholeClick.feed reads saved answers once, in
-   trail order. Check the selected start before matching individual views."
+  "WholeClickSkim.account and SelectionSkim.stopAgrees. Score stop and
+   bids with the preference of this run."
   [input]
   {:pre [(map? input)]}
   (let [data (snapshot input)
-        result (when data (run/run (:raw (whole/ready data))))]
+        raw (when data (:raw (whole/ready data)))
+        result (when raw (run/run raw))]
     (when (and result (admitted? result (get-in data [:raw :draw]))
                (selected-start? data result))
       (let [explanation (:record result)
             ledger (menu/intake (:account explanation))
-            table (score-table explanation feasibility/preference)
+            table (score-table explanation (:preference raw))
             eligible (available data ledger (:alternatives explanation) 1 [])]
         {:table table :views (:view data)
          :eligible eligible :available (filterv matches? eligible)}))))
