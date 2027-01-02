@@ -2782,7 +2782,7 @@
             supply (get-in (store/read-store dir) [:patterns "a"])]
         (doseq [[reason start answer] [[:invalid-omission before (assoc verdict 5 #{:outside})]
                                        [:refused-before after verdict]]]
-          (let [next (lifecycle/apply view start action answer)
+          (let [next (table/persisted (lifecycle/apply view start action answer))
                 entry (peek (:trail next))
                 write (store/write! dir (store/read-store dir)
                                     {:record {:kind :work :id "a" :after next :patterns supply}})
