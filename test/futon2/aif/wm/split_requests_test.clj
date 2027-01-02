@@ -967,7 +967,9 @@
         q (ask-first ledger)
         judge (judge-first (read-first q first-answer) (:saved ledger))]
     ;; Remove only the new instructions before checking the earlier bytes.
+    ;; The prompt names the library's place on this machine; the hash was taken on zone.
     (let [original (-> (:prompt q)
+                       (str/replace (str library/default-library-root) "/home/joe/code/futon3/library")
                        (str/replace "and none may deliver exactly what another open hole delivers. "
                                     "and none may deliver exactly what the whole hole or another open hole delivers. ")
                        (str/replace "Only the last part may deliver exactly what the whole hole delivers, and only if it needs an earlier part of this division. " "")
