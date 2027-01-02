@@ -148,9 +148,10 @@
                                              [:part-refuted (:note (refuted/retire before "B" 0 (assoc reading :judge "")))])
                           "An unnamed judge found"))))
 
-(deftest part-return-turns-the-need-on-u-to-a
-  ;; PartReturn: after U is found impossible, X and Y, which needed T and
-  ;; U, now need A. The note's :redirected is told old then new.
+(defn- part-return
+  "PartReturn: A is divided into T (built) and U, then B, which needed A,
+   into X and Y, which need T and U."
+  []
   (let [split-part (fn [id goal share] (#'example/part id id goal share))
         split-as (fn [saved parent goal ps]
                    (:saved (split/split-row {:saved saved} (#'example/plan-for parent "Combine" goal ps))))
@@ -165,7 +166,13 @@
         two (split-as one (click/find-row one "A") #{0 1}
                       [(#'example/built-part (split-part "T" #{0 1 4} 55/56)) (split-part "U" #{2 4} 54/55)])
         three (split-as two (click/find-row two "B") #{2 3 4}
-                        [(split-part "X" #{2} 37/38) (split-part "Y" #{3 4} 36/37)])
+                        [(split-part "X" #{2} 37/38) (split-part "Y" #{3 4} 36/37)])]
+    three))
+
+(deftest part-return-turns-the-need-on-u-to-a
+  ;; PartReturn: after U is found impossible, X and Y, which needed T and
+  ;; U, now need A. The note's :redirected is told old then new.
+  (let [three (part-return)
         {:keys [saved note]} (refuted/retire three "U" 1 (parts/impossible "U"))
         page (ending/entry-text three saved [:part-refuted note])]
     (is (= [["X" ["T" "U"] ["A"]] ["Y" ["T" "U"] ["A"]]] (:redirected note)))
@@ -173,6 +180,24 @@
     (is (str/includes? page "\nThe hole \"Y\" needed \"T\", \"U\". It now needs \"A\"."))
     (is (str/includes? page "\nThe part \"T\" stayed. Its result counts now."))
     (is (str/includes? page "\nThe division \"\" of the hole \"A\" ended."))))
+
+(deftest a-part-that-stayed-and-does-not-count-yet
+  ;; Refuted.recorded: :credited is creditedRows of the new table, so a part
+  ;; can stay and not be credited. In PartReturn the click offers the work
+  ;; for X while U is still open (LifecycleClick.actions); X passes. When Y
+  ;; is found impossible, X stays, and it still needs U, which is open, so
+  ;; its result does not count yet (creditOrWait).
+  (let [three (part-return)
+        offered (click/actions example/view three)
+        passed (#'parts/pass three "X")
+        {:keys [saved note]} (refuted/retire passed "Y" (refuted/standing-split passed "Y")
+                                             (parts/impossible "Y"))
+        page (ending/entry-text passed saved [:part-refuted note])]
+    (is (some #{[:attempt-fill "X"]} offered))
+    (is (= [nil "B" ["X"] ["Y"] ["T"]]
+           ((juxt :reason :parent :stayed :removed :credited) note)))
+    (is (str/includes? page "\nThe part \"X\" stayed. Its result does not count yet."))
+    (is (not (str/includes? page "Its result counts now.")))))
 
 (deftest nested-lower-division-ends-outer-stands
   ;; LifecyclePartRefuted Cases.nested.
