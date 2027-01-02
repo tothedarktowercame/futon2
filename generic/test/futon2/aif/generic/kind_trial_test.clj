@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.run-record :as run-record]
+            [futon2.aif.generic.run-settings :as settings]
             [futon2.aif.generic.trial :as trial]))
 
 (def options {:delta 1/100 :delta-l 1/1200 :epsilon 1/5 :n 4096
@@ -133,3 +134,50 @@
       (doseq [value [nil [] {} 1.0 [1 0]]]
         (is (false? (:valid (trial/check-with-kinds record (assoc-in kinds path value) options)))
             (pr-str [path value]))))))
+
+(defn- one-outcome-input []
+  (-> input
+      (assoc :states [0] :observations [0] :B [[[1]]])
+      (assoc :counts {:a [[1]] :c [1] :d [1] :e [1]})
+      (assoc-in [:record-options :n] 64)
+      (assoc-in [:likelihood-precision :options :n] 64)))
+
+(deftest intended-settings-remember-the-admitted-precision-mode
+  (let [one (one-outcome-input)
+        learned (trial/intended-settings (trial/begin one))
+        ordinary (trial/intended-settings (trial/begin (dissoc one :likelihood-precision)))]
+    (is (= :learned (:carry/precision learned)))
+    (is (not (contains? ordinary :carry/precision)))))
+
+(deftest intended-precision-mode-survives-the-side-record-boundary
+  (let [one (one-outcome-input)
+        opts (get-in one [:likelihood-precision :options])
+        {learned :record side :kinds state :state} (run-trial one [0 nil])
+        fixed (run-trial (dissoc one :likelihood-precision) [0 nil])
+        omitted (dissoc learned :carry/precision)
+        intended (trial/intended-settings state)
+        ordinary (trial/intended-settings (:state fixed))
+        missing-mode {:part :settings-mismatch :field :carry/precision :t nil
+                      :recorded :missing :supplied :learned}
+        added-mode (assoc missing-mode :recorded :learned :supplied :missing)]
+    (is (= [[1]] (get-in side [:initial :Ak]) (get-in side [:initial :Az])))
+    (is (= :learned (:carry/precision intended)))
+    (is (not (contains? ordinary :carry/precision)))
+    (is (= :valid (:run (trial/check-record omitted))))
+    (is (= :valid (:run (trial/check-record (:record fixed) ordinary))))
+    (is (= {:run :invalid :settings-source :supplied :errors [missing-mode]}
+           (trial/check-record omitted intended)
+           (run-record/check-run-valid omitted intended)))
+    (is (= [added-mode]
+           (:errors (trial/check-record (assoc (:record fixed) :carry/precision :learned) ordinary))))
+    (is (:valid (trial/check-with-kinds learned side opts intended)))
+    (doseq [[record-mode intended-mode recorded supplied]
+            [[{:carry/precision nil} {} nil :missing]
+             [{} {:carry/precision nil} :missing nil]
+             [{:carry/precision :missing} {} :missing :missing]]]
+      (is (= [(assoc missing-mode :recorded recorded :supplied supplied)]
+             (settings/mismatches (merge (:record fixed) record-mode)
+                                  (merge ordinary intended-mode)))))
+    (let [wrong-settings (assoc (assoc intended :delta-beta -1) :A [[0]])]
+      (is (= [:delta-beta :carry/precision :A :A]
+             (mapv :field (settings/mismatches omitted wrong-settings)))))))

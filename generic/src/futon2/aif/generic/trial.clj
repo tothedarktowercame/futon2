@@ -686,7 +686,8 @@
   (settings/from-state state))
 
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord.Valid"} check-record
-  "Check the run and its counts. A record-only call reads its own settings.
+  "Check the run and its counts. A record-only call reads its own settings
+  and cannot tell which mode the caller intended.
   A second argument is the complete map described by intended-settings.
   Mismatches precede all run and count checks."
   ([record]
