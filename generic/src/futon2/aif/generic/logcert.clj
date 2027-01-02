@@ -88,7 +88,7 @@
 
 (defn- ceil-rational [value]
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
-  (- (floor-rational (- value))))
+  (-' (floor-rational (-' value))))
 
 (defn- pow-rational
   "The recurrence starts at literal 1 and consumes one fuel and one exponent

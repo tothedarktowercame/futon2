@@ -28,7 +28,7 @@
         hi (:hi interval)]
     (if (number? lo)
       (if (number? hi)
-        (let [error-bound (/ (- hi lo) 2)]
+        (let [error-bound (/ (-' hi lo) 2)]
           {:top false :lo lo :hi hi
            :error-bound error-bound :method :atanh-series-range-reduced :fuel fuel
            :convergence (if (zero? error-bound) :exact :bounded)})

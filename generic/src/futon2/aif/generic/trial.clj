@@ -49,13 +49,14 @@
 
 (defn- ^{:spec/lean "DarkTower.AIF.QTrialRecord.dHanded"} empty-record
   [{:keys [D E horizon handed-D counts-source]}]
+  {:pre [(integer? horizon) (>= horizon 0) (map? E)]}
   {:stop nil
-   :step (vec (repeat (inc horizon) nil))
-   :rcv (vec (repeat (inc horizon) nil))
-   :smoothed (vec (repeat (inc horizon) nil))
+   :step (vec (repeat (inc' horizon) nil))
+   :rcv (vec (repeat (inc' horizon) nil))
+   :smoothed (vec (repeat (inc' horizon) nil))
    :etaA nil :etaC nil :etaE nil
    :omegaA nil :omegaC nil :omegaD nil :omegaE nil
-   :testValue (vec (repeat (inc horizon) nil))
+   :testValue (vec (repeat (inc' horizon) nil))
    :testBound nil
    :wholeCounts nil
    :dBefore (if (and (some? handed-D) (some? counts-source)) (:d counts-source) D)

@@ -20,10 +20,11 @@
   (or (integer? value) (ratio? value)))
 
 (defn- midpoint [interval]
+  {:pre [(map? interval)]}
   (let [lo (:lo interval) hi (:hi interval)]
     (if (number? lo)
       (if (number? hi)
-        (/ (+ lo hi) 2)
+        (/ (+' lo hi) 2)
         (throw (ex-info "Interval endpoints must be numeric"
                         {:reason :invalid-interval :value interval})))
       (throw (ex-info "Interval endpoints must be numeric"
@@ -381,10 +382,12 @@
                       (policy-outcomes model (policy-rollouts model step-input policy-index))))
 
 (defn- risk-slack-from-outcomes [outcome-rollouts]
-  {:post [(number? %) (exact-rational? %) (>= % 0)]}
+  {:pre [(sequential? outcome-rollouts) (every? sequential? outcome-rollouts)
+         (every? (fn [row] (every? exact-rational? row)) outcome-rollouts)]
+   :post [(number? %) (exact-rational? %) (>= % 0)]}
   (reduce
    (fn [total outcomes]
-     (+ total (reduce (fn [outcome-total mass] (+ outcome-total (abs mass))) 0 outcomes)))
+     (+' total (reduce (fn [outcome-total mass] (+' outcome-total (if (neg? mass) (-' mass) mass))) 0 outcomes)))
    0 outcome-rollouts))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.qriskSlack"} qrisk-slack
@@ -911,7 +914,9 @@
               0 (range (count (:policy step-input)))))))
 
 (defn- distribution-residual [values]
-  (abs (- (reduce + 0 values) 1)))
+  {:pre [(sequential? values) (every? number? values)]}
+  (let [gap (-' (reduce +' 0 values) 1)]
+    (if (neg? gap) (-' gap) gap)))
 
 (defn- point-or-zero [recorded]
   {:pre [(map? recorded)]}
