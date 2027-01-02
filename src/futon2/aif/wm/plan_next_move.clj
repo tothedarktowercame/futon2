@@ -113,7 +113,10 @@
   {:pre [(map? saved) (vector? menu)]}
   (click/trial-on saved (filterv hole-action? menu)))
 
-(defn- hand-over [result menu]
+(defn hand-over
+  "Resolve hand-over using the saved hole trial and any waiting write."
+  [result menu]
+  {:pre [(map? result) (vector? menu)]}
   (let [model (hole-model (:saved result) menu)
         offered (:actions model)
         trial (if (:refusal model) model (step/run-trial model))]
