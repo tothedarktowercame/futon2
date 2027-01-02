@@ -1247,6 +1247,8 @@
                (not (and (vector? w) (every? exact-row? w)))
                (conj errors {:part :malformed-record :field :W :t t})
                policy-error (conj errors policy-error)
+               (and measured? (not= t (:step step)))
+               (conj errors {:part :malformed-record :field :step :t t :recorded (:step step)})
                measured?
                (policy-log-errors step t (count (:policy step))
                                   [:logE :logEvidence :logPrior :logPosterior] 0 errors)

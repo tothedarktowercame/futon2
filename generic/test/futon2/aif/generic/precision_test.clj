@@ -681,3 +681,9 @@
     (is (= {:lo 0 :hi 0}
            (select-keys (get-in error [:prior :posterior 3]) [:lo :hi])))
     (is (= (:beta-bracket without) (:beta-bracket result)))))
+
+(deftest far-witness-checks-the-shifted-upper-endpoint
+  (let [numbers {:E [1] :F [-1] :G [2] :beta-prior 1}
+        params {:m 8 :p 32 :k 0 :s-post Long/MIN_VALUE :s-prior 0}]
+    (is (= {:status :refused :reason :exp-taylor-range :policy 0}
+           (precision/record-precision-cell numbers 1 2 params :up)))))

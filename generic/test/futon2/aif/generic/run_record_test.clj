@@ -1866,3 +1866,20 @@
               verdict (trial/check-record damaged)]
           (is (= :invalid (:run verdict)))
           (is (= [{:part :far_clear :step 1}] (:errors verdict))))))))
+
+(deftest measured-check-names-a-wrong-step-before-reading-it
+  (let [record (:record @counts-finished)
+        last-index (dec' (count (:step record)))]
+    (doseq [[index position] [[0 2] [0 -1] [0 4294967297] [0 nil] [0 1/2]
+                              [last-index 0]]]
+      (let [damaged (assoc-in record [:step index :step] position)
+            verdict (trial/check-record damaged)]
+        (is (= :invalid (:run verdict)))
+        (is (= [{:part :malformed-record :field :step :t index :recorded position}]
+               (:errors verdict)))
+        (is (= :valid (get-in verdict [:counts :QCountsValid])))))
+    (let [bad-index (assoc-in record [:step 0 :step] 2)]
+      (doseq [field [:A :W :policy]]
+        (let [damaged (assoc-in bad-index [:step 0 field] 7)]
+          (is (= [{:part :malformed-record :field field :t 0}]
+                 (:errors (trial/check-record damaged)))))))))
