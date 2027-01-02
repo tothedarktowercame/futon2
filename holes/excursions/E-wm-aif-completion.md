@@ -774,4 +774,4 @@ Tasks that follow, each tied to what he said:
 | 9 | Self-repair as a scored option, chosen when the machine observes it is off course | A15 | future-work paragraph; needs tasks 5 and self-observation |
 | 10 | The explainer rebuilt around his account (war room and nomads; synthesis, dispatch, prediction; causality), and the drawing redrawn to show the table's variables | A2, A3, A12 | to agree with claude-4 |
 | 11 | The 31 omissions and the eleven regrouped under the purposes this dialogue names, for the paper's table | his closing words | mine, next |
-
+| 12 | Structure learning on interactive turns first (Joe, about 04:02): a "redirected-to" edge from a rejected pattern to the one applied instead, read by the ranking of the next offer; nothing removed | A8; Joe 04:02 | claude-1 puts it to Joe as the winged serpent's next job; I supplied the record's shape and the ruling that Joe's next-turn reading is one independent channel. 1,013 turns since 2026-12-16 carry candidates, a pick and the agent's line |
