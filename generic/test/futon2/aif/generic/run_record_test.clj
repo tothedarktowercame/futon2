@@ -1242,13 +1242,17 @@
 (deftest indexed-count-reads-refuse-lists
   (let [record (counted-one-step)]
     (doseq [path [[:eBefore] [:wholeCounts :cBefore]]]
-      (let [changed (assoc-in record path (list 1))]
+      (let [changed (assoc-in record path (list 1))
+            field (peek path)
+            checked (trial/check-record changed)]
         (is (= :valid (:run (run-record/check-run-valid changed))))
         (is (= {:run :valid :delta 1/100 :delta-l 1/100 :n 4
-                :settings-source :record :allowance-check :legacy-record-tolerances-only
-                :counts {:QCountsValid :invalid
-                         :errors [{:part :malformed-record :field (peek path)}]}}
-               (trial/check-record changed)))))))
+                :settings-source :record :allowance-check :legacy-record-tolerances-only}
+               (select-keys checked [:run :delta :delta-l :n :settings-source :allowance-check])))
+        (is (= {:QCounts :invalid :QLearn :invalid :QCountsValid :invalid
+                :errors [{:part :malformed-record :field field :path [field]
+                          :expected 1 :recorded nil}]}
+               (:counts checked)))))))
 
 (deftest successful-checks-skip-diagnostics
   (let [record (counted-one-step)

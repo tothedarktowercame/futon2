@@ -118,7 +118,7 @@
              :policy (:policies state)
              ;; Only :said reads obs. The other kinds retain an unused index 0.
              :obs (if (= :said (:kind received)) (:value received)
-                      (get-in state [:kind-tables t :obsK] 0))
+                      (get (get (:kind-tables state) t) :obsK 0))
              :priorUnder priors
              :belief beliefs
              :missing-fields partial-step-missing-fields}
