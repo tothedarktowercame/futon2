@@ -5,6 +5,7 @@
   (:require [clojure.java.io :as io]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io IOException]
@@ -158,7 +159,11 @@
       (let [written (read-map (io/file dir write-name))]
         (if (:refusal written)
           (throw (ex-info "Cannot read a write result" {:reason (:refusal written)}))
-          {:record (:value record) :write (:value written)})))))
+          (let [step {:record (:value record) :write (:value written)}
+                prepared (when (= record-name "record.edn") (read-map (io/file dir "occasions.edn")))]
+            (if (or (nil? prepared) (:missing prepared))
+              step
+              (assoc step :occasions prepared))))))))
 
 (defn- directories [dir]
   (try
@@ -167,13 +172,18 @@
         (vec (for [path paths :when (Files/isDirectory path options)] (.toFile path)))))
     (catch NoSuchFileException _ [])))
 
-(defn- read-move [dir]
+(defn- read-move [click dir]
   (let [name (.getName dir)]
     (when (re-matches #"[1-9][0-9]*" name)
       (when-let [step (step-files dir "record.edn" "write.edn")]
-        (assoc step :number (bigint name))))))
+        (let [n (bigint name)]
+          (cond-> (assoc step :number n)
+            (:occasions step) (assoc :occasion-place {:click click :move (dec' n)})))))))
 
-(defn- instant-number [name]
+(defn instant-number
+  "A click directory name as epoch nanoseconds."
+  [name]
+  {:pre [(string? name)]}
   (let [time (Instant/parse name)]
     (+' (*' (.getEpochSecond time) 1000000000) (.getNano time))))
 
@@ -195,9 +205,9 @@
     (:value result)))
 
 (defn- read-click [dir]
-  (let [moves (vec (keep read-move (directories (io/file dir "moves"))))
+  (let [name (.getName dir)
+        moves (vec (keep (fn [move] (read-move name move)) (directories (io/file dir "moves"))))
         wait (step-files dir "wait.edn" "return.edn")
-        name (.getName dir)
         close (read-close dir name)]
     (when (or (seq moves) wait close)
       {:time (instant-number name) :name name :moves moves :wait wait :close close})))
@@ -219,6 +229,72 @@
           {:refusal :preferences :reason (:refusal book-written) :not-carried (:not-carried result)}
           (assoc result :previous-costs costs :previous-preferences book))))))
 
+(defn- place-key [{:keys [click move]}]
+  [(instant-number click) click (if (nil? move) -1 move)])
+
+(defn- log-prefix? [old new]
+  (let [n (count old) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (or (= i n)
+          (and (< i (count new)) (= (get old i) (get new i))
+               (recur (inc' i)))))))
+
+(defn- stage-occasion [known step]
+  (let [place (:occasion-place step)
+        prepared (:occasions step)
+        value (:value prepared)
+        previous (or (:next known) (:value known))
+        error (cond
+                (:refusal prepared) (:refusal prepared)
+                (:refusal value) (:refusal value)
+                (not= place (:through value)) :occasion-through
+                :else (get (occasions/file-error (get-in step [:record :id]) value) :reason))]
+    (try
+      (cond
+        (:refusal known) known
+        (and previous (not (neg? (compare (place-key (:through previous)) (place-key place))))) known
+        error (assoc (assoc known :refusal error) :place place)
+        (not (log-prefix? (:log previous) (:log value)))
+        (assoc (assoc known :refusal :occasion-log-prefix) :place place)
+        :else (assoc known :next value))
+      (catch DateTimeException _ (assoc (assoc known :refusal :occasion-through) :place place)))))
+
+(defn- stage-occasions [root missions steps]
+  (let [n (count steps) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i staged {}]
+      (if (= i n)
+        staged
+        (let [step (get steps i)
+              id (get-in step [:record :id])]
+          (recur (inc' i)
+                 (if (and (:occasions step) (saved-step? missions step))
+                   (let [known (if (contains? staged id) (get staged id)
+                                   (occasions/read-occasion root id))]
+                     (assoc staged id (stage-occasion known step)))
+                   staged)))))))
+
+(defn- recover-occasions! [root missions clicks]
+  ;; The keeper publishes only the last saved prospect for each mission.
+  ;; The click files are candidates, never a second occasion record.
+  (let [staged (stage-occasions root missions (ordered-receipts clicks))
+        ids (vec (sort (keys staged)))
+        n (count ids) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i refusals {}]
+      (if (= i n)
+        refusals
+        (let [id (get ids i)
+              candidate (get staged id)
+              problem (or (:refusal candidate)
+                          (when (:next candidate)
+                            (:refusal (occasions/write-occasion! root id (:value candidate) (:next candidate)))))]
+          (recur (inc' i)
+                 (if problem
+                   (assoc refusals id {:reason problem :place (:place candidate)})
+                   refusals)))))))
+
 (defn start!
   "Recover both machine tables before the field is read. An absent pair
    is a fresh start only without a saved step or close."
@@ -233,8 +309,13 @@
         (:refusal book-file) {:refusal :preferences :reason (:refusal book-file)}
         (and book (nil? table)) {:refusal :costs :reason :missing}
         (and table (nil? book)) {:refusal :preferences :reason :missing}
-        :else (let [result (carry table book missions (read-clicks root))]
-                (if (:refusal result) result (publish-recovery! root table book result)))))
+        :else (let [clicks (read-clicks root)
+                    result (carry table book missions clicks)
+                    tables (if (:refusal result) result (publish-recovery! root table book result))]
+                (if (:refusal tables)
+                  tables
+                  (let [refusals (recover-occasions! root missions clicks)]
+                    (if (empty? refusals) tables (assoc tables :occasion-refusals refusals)))))))
     (catch DateTimeException _ {:refusal :costs :reason :click-time})
     (catch IOException _ {:refusal :costs :reason :read})
     (catch clojure.lang.ExceptionInfo e

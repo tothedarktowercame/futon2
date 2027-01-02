@@ -23,6 +23,8 @@
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.naming-requests :as naming]
+            [futon2.aif.wm.occasion-log :as occasion-log]
+            [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.plan-move :as plan]
@@ -476,6 +478,79 @@
       (and (map? comparison) (replan/check view before patterns horizon (:fuel input) comparison))
       (plan/check view before patterns horizon decision))))
 
+(defn- occasion-coverage []
+  ;; The keeper's ruling: the frame has no checked help coverage yet.
+  :unknown)
+
+(defn- occasion-reading [click date move]
+  {:date date :place {:click click :move move :trail nil}})
+
+(defn- occasion-boundary [state view saved at]
+  (let [{:keys [click move]} (:place at)
+        number (if (nil? move) 0 (inc' move))
+        trigger (if (nil? move) (str "Start of click " click ".")
+                    (str "After move " number " of click " click "."))]
+    (occasion-log/at-boundary state view saved at (str click "/" number "/")
+                              trigger (occasion-coverage))))
+
+(defn- occasion-value [id state saved at]
+  {:form 1 :mission-id id :log (:log state) :pending (:pending state)
+   :trail (+' 0 (count (:trail saved))) :through (select-keys (:place at) [:click :move])})
+
+(defn- occasion-refused [stage reason]
+  {:kind :refused :refusal :occasions :occasion-stage stage :reason reason})
+
+(defn- start-occasion! [dir phase root first-choice problem]
+  (vreset! phase :occasion-start)
+  (if problem
+    (merge (occasion-refused :recovery (:reason problem)) (select-keys problem [:place]))
+    (let [id (get-in first-choice [:row :id])
+          saved (:before first-choice)
+          old (occasions/read-occasion root id)
+          click (str (.getFileName ^Path dir))
+          date (ledger/instant-number click)
+          at (occasion-reading click date nil)]
+      (if (:refusal old)
+        (occasion-refused :read (:refusal old))
+        (let [state (or (:value old) {:log [] :pending []})
+              boundary (occasion-boundary state (:view first-choice) saved at)]
+          (if (= :refused (:status boundary))
+            (occasion-refused :boundary (or (:menu boundary) (:reason boundary)))
+            (let [value (occasion-value id (:state boundary) saved at)
+                  result (occasions/write-occasion! root id (:value old) value)]
+              (if (:refusal result)
+                (occasion-refused :write (:refusal result))
+                {:occasion-value value :occasion-date date}))))))))
+
+(defn- prepare-occasion! [dir phase input view after-view record saved]
+  (when-let [previous (:occasion-value input)]
+    (vreset! phase :occasion-prepare)
+    (let [move (dec' (bigint (str (.getFileName ^Path dir))))
+          at (occasion-reading (get-in previous [:through :click]) (:occasion-date input) move)
+          checked (occasion-log/after-move (select-keys previous [:log :pending]) view record at)
+          read-refusal (when (= :refused (:status checked)) (or (:menu checked) (:reason checked)))
+          boundary (when-not read-refusal (occasion-boundary (:state checked) after-view saved at))
+          boundary-refusal (when (= :refused (:status boundary)) (or (:menu boundary) (:reason boundary)))
+          value (if read-refusal {:refusal read-refusal}
+                    (occasion-value (:id record) (:state (if boundary-refusal checked boundary)) saved at))]
+      ;; The keeper's prospect belongs to the move journal before the
+      ;; mission write. Recovery publishes it only for a saved step.
+      (write-edn! dir "occasions.edn" value)
+      {:value value :refusal (or read-refusal boundary-refusal)
+       :stage (if read-refusal :after-move :boundary)})))
+
+(defn- publish-occasion! [phase input id prepared saved]
+  (when prepared
+    (vreset! phase :occasion-publish)
+    (let [value (:value prepared)
+          root (.getParentFile (io/file (str (:saved-dir input))))
+          written (when-not (:refusal value)
+                    (occasions/write-occasion! root id (:occasion-value input) value))
+          refusal (if (:refusal written)
+                    (occasion-refused :write (:refusal written))
+                    (when (:refusal prepared) (occasion-refused (:stage prepared) (:refusal prepared))))]
+      (when refusal (assoc refusal :saved saved)))))
+
 (defn- save-step! [dir phase input {:keys [before action row view patterns] :as choice} verdict stepped measured]
   (let [after (get-in measured [:move :after])
         id (:id row)
@@ -506,7 +581,9 @@
       {:kind :refused :refusal :invalid-check}
       (do
         (vreset! phase :save)
-        (let [written (store/write! (:saved-dir input) input {:record (assoc record :after (cost/persisted after))})]
+        (let [prepared (prepare-occasion! dir phase input view (:view stepped) record (:next-saved measured))
+              _ (vreset! phase :save)
+              written (store/write! (:saved-dir input) input {:record (assoc record :after (cost/persisted after))})]
           (vreset! phase :write-result)
           (write-edn! dir "write.edn" written)
           (if (:refusal written)
@@ -514,7 +591,9 @@
             (or (save-costs! phase input (:costs measured) (:file written))
                 (save-preferences! phase input (:previous-preferences input)
                                    (:preferences measured) (:file written))
-                {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)})))))))
+                (publish-occasion! phase input id prepared (:file written))
+                (cond-> {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)}
+                  prepared (assoc :occasion-value (:value prepared))))))))))
 
 (defn- canonical [root]
   (.toPath (.getCanonicalFile (io/file root))))
@@ -790,11 +869,21 @@
       (assoc noted :conventions (count (filter (fn [move] (some? (:convention move))) (:moves trace))))
       noted)))
 
+(declare work-with-occasion!)
+
 (defn- work!
   "WholeClick.drive at 761fc87acf. Every comparison gets the allowance
    afresh and uses the full planning horizon. Count ties on completed
-   moves. The final next.edn is a preview outside the trace."
+   moves. The final next.edn is a preview outside the trace.
+   The keeper starts the occasion record after comparison and before any
+   move question. Skim and list questions can already have been asked."
   [dir phase input first-choice options limits ties issue]
+  (let [occasion (start-occasion! dir phase (:root options) first-choice (:occasion-refusal options))]
+    (if (:refusal occasion)
+      (fuel-summary occasion (:fuel input) {} (:comparison first-choice))
+      (work-with-occasion! dir phase (merge input occasion) first-choice options limits ties issue))))
+
+(defn- work-with-occasion! [dir phase input first-choice options limits ties issue]
   (let [length (get-in limits [:length :value])
         row (:row first-choice)
         id (:id row)
@@ -880,7 +969,8 @@
                     (recur (cond-> (-> input (assoc :previous-costs costs :previous-preferences learned)
                                        (assoc-in [:saved id] (cost/persisted after))
                                        (assoc-in [:patterns id] supply))
-                             (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
+                             (:catalogue move) (assoc :catalogue (delay (:catalogue move)))
+                             (:occasion-value move) (assoc :occasion-value (:occasion-value move)))
                            costs learned (assoc next :row row :view view :before after :patterns supply)
                            progress advanced))))
               (fuel-summary (with-waiting-drafts (merge progress (dissoc move :jobs :catalogue)) trace)
@@ -1193,7 +1283,9 @@
       (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
       :else
       (assoc (if (:valid? (check-choice! dir phase input decision))
-               (work! dir phase input decision options limits ties issue)
+               (work! dir phase input decision
+                      (assoc options :occasion-refusal (get-in recovery [:occasion-refusals id]))
+                      limits ties issue)
                {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
              :mission id))
       (seq (:not-carried recovery)) (assoc :not-carried (:not-carried recovery))
@@ -1365,12 +1457,15 @@
                                  :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                  :published published))]
           (vreset! phase :decide)
-          (if (:reader options)
-            (start-skim-click! dir phase initial options limits ties listing recovery)
-            (let [input (with-conditions initial dir phase options limits listing)]
-              ;; Lean always has a reader. Omitting it is an option of the frame.
-              (continue-click! dir phase input (whole/decide input) options limits ties listing recovery
-                               "No reader seat was given, so no question was asked before choosing."))))))))
+          (let [result (if (:reader options)
+                         (start-skim-click! dir phase initial options limits ties listing recovery)
+                         (let [input (with-conditions initial dir phase options limits listing)]
+                           ;; Lean always has a reader. Omitting it is an option of the frame.
+                           (continue-click! dir phase input (whole/decide input) options limits ties listing recovery
+                                            "No reader seat was given, so no question was asked before choosing.")))]
+            (if-let [refusals (:occasion-refusals recovery)]
+              (assoc result :occasion-refusals refusals)
+              result)))))))
 
 (defn argument-refusal
   "Check the click arguments before any I/O. Return nil when usable."

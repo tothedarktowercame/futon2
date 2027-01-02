@@ -33,7 +33,10 @@
 
 (def ^:private marker :wm/saved-mission-provisional-2)
 
-(defn- valid-id? [id]
+(defn valid-id?
+  "Can this mission id name a file in the store?"
+  [id]
+  {:pre []}
   (and (string? id)
        (not (empty? id))
        (not (str/starts-with? id "."))

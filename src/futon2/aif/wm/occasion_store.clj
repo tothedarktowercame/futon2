@@ -7,7 +7,6 @@
             [futon2.aif.wm.saved-store :as store])
   (:import [java.io IOException]
            [java.nio.channels FileChannel]
-           [java.nio.charset StandardCharsets]
            [java.nio.file Files StandardOpenOption]
            [java.nio.file.attribute FileAttribute]))
 
@@ -89,24 +88,12 @@
     :else (let [decoded (record/read-log (get value :log))]
             (when (= :refused (get decoded :status)) decoded))))
 
-(defn- filename [id]
-  ;; Match the mission save's filename and reject a name that could escape
-  ;; this directory. The mission store's filename check is private.
-  (when (and (string? id) (not (empty? id))
-             (not (.startsWith ^String id "."))
-             (neg? (.indexOf ^String id "/"))
-             (neg? (.indexOf ^String id "\\"))
-             (neg? (.indexOf ^String id (int 0)))
-             (.canEncode (.newEncoder StandardCharsets/UTF_8) ^String id))
-    (let [name (str id ".edn")]
-      (when (<= (alength (.getBytes ^String name StandardCharsets/UTF_8)) 255) name))))
-
 (defn read-occasion
   "Read one mission's occasion file. Missing is distinct from a refusal."
   [root id]
   {:pre []}
-  (if-let [name (filename id)]
-    (store/read-checked (io/file (str root) "occasions" name) (partial file-error id))
+  (if (store/valid-id? id)
+    (store/read-checked (io/file (str root) "occasions" (str id ".edn")) (partial file-error id))
     {:status :refused :refusal :mission-id}))
 
 (defn- force-occasions! [dir]
@@ -120,13 +107,13 @@
    of the directory sync can follow an already published replacement."
   [root id previous value]
   {:pre []}
-  (if-let [name (filename id)]
+  (if (store/valid-id? id)
     (if-let [invalid (file-error id value)]
       {:status :refused :refusal (get invalid :reason)}
       (let [dir (.toPath (io/file (str root) "occasions"))]
         (try
           (Files/createDirectories dir (make-array FileAttribute 0))
-          (let [result (store/write-checked! root (str "occasions/" name)
+          (let [result (store/write-checked! root (str "occasions/" id ".edn")
                                              previous value (partial file-error id))]
             (if (:refusal result)
               result

@@ -1161,6 +1161,25 @@
        " (" (if (keyword? fault-reason) (str/replace (name fault-reason) "-" " ") (pr-str fault-reason)) ")."
        " The reading was not counted."))
 
+(defn- occasion-refusal-text [{:keys [occasion-stage reason saved place]}]
+  (str (case occasion-stage
+         :read "The click could not read this mission's occasion file"
+         :recovery "The click could not recover this mission's occasions"
+         :boundary "The occasion boundary refused this save"
+         :after-move "The recorder could not read this saved move for its occasions"
+         :write "The click could not write this mission's occasion file"
+         "The occasion record was refused")
+       " (" (pr-str reason) ")."
+       (when place (str " The unread move was " (pr-str place) "."))
+       (when saved " The move was saved.")))
+
+(defn- other-occasion-refusals [ending]
+  (let [refusals (:occasion-refusals ending)]
+    (for [id (sort (keys refusals))
+          :when (or (not= id (:mission ending)) (not= :occasions (:refusal ending)))]
+      (str "The occasion record for " id " could not be recovered ("
+           (pr-str (get-in refusals [id :reason])) ")."))))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -1204,6 +1223,7 @@
                                       (pr-str refusal)) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
       :refused (str (cond
+                      (= :occasions refusal) (occasion-refusal-text ending)
                       (= :preferences refusal) (preference-refusal-text reason (:saved ending))
                       (= :costs refusal)
                       (str "The click stopped because the cost table could not be "
@@ -1292,6 +1312,7 @@
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
             (when-let [waiting (waiting-drafts-text ending)] (str "\n" waiting)))]
+      (other-occasion-refusals ending)
       (when-let [line (return-cost-text ending moves)] [line])
       (when-let [line (taught-text ending moves)] [line])
       (when-let [line (unlevelled-review-text (or (get-in (last kept) [:record :after]) before))]
