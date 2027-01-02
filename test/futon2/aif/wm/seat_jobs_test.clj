@@ -1575,3 +1575,33 @@
         (is (= :unknown-pattern (:refusal result)))
         (is (= {:draft 7993 :instrument 0 :tokens 7993} (get-in result [:record :step-cost])))
         (is (= [(post first-question) (read-call "author") first-window-call] @calls))))))
+
+(defn measured-click-jobs
+  "Loopback replies without supplied usage get a distinct measured session.
+   Keep the supplied real-shaped counters, and any deliberately missing jobs."
+  [handler missing]
+  (let [window (atom {})]
+    (fn [[method path :as call]]
+      (let [[status body :as result] (handler call)
+            job (:job body)
+            id (:job-id job)]
+        (cond
+          (= ["GET" "/api/alpha/invoke/jobs"] [method path])
+          (list-response (into (vec (:jobs body)) (mapcat identity (vals @window))))
+
+          (and job (contains? missing id))
+          [status (assoc body :job (dissoc job :usage))]
+
+          (and job (not (:usage job)))
+          (let [session (str "fixture-" id)
+                start {:job-id (str id "-before") :agent-id (:agent-id job)
+                       :session-id session :started-at "2026-12-31T12:00:00Z"
+                       :finished-at "2026-12-31T12:01:00Z"
+                       :usage {:source "codex" :input_tokens 0 :cached_input_tokens 0 :output_tokens 0}}
+                current (assoc job :session-id session :started-at "2026-12-31T12:02:00Z"
+                               :finished-at "2026-12-31T12:03:00Z"
+                               :usage (assoc (:usage start) :output_tokens 100))]
+            (swap! window assoc id [start current])
+            [status (assoc body :job current)])
+
+          :else result)))))

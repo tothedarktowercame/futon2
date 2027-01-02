@@ -4,6 +4,7 @@
   (:require [clojure.string :as str]))
 
 (defn cost-level [tokens low medium]
+  {:pre [(or (nil? tokens) (integer? tokens)) (integer? low) (integer? medium)]}
   (when (some? tokens)
     (cond
       (<= tokens low) :low
@@ -72,6 +73,7 @@
   "Use the immediately preceding job, including jobs with no usage and
    jobs on the same seat without a session. A nil window failed to read."
   [job jobs]
+  {:pre [(map? job) (or (nil? jobs) (vector? jobs))]}
   (let [{:keys [job-id session-id usage start finish]} job
         others (filterv (fn [other] (same-session? job other)) jobs)
         earlier (filterv (fn [other] (before? (:finish other) start)) others)
@@ -89,12 +91,14 @@
       :else (difference job previous))))
 
 (defn single-cost [role cost]
+  {:pre [(keyword? role) (or (nil? cost) (map? cost))]}
   (let [tokens (:tokens cost)]
     (if (some? tokens)
       {role tokens :instrument 0 :tokens tokens}
       {:unknown #{role} :instrument 0})))
 
 (defn step-cost [author judge]
+  {:pre [(or (nil? author) (map? author)) (or (nil? judge) (map? judge))]}
   (let [a (:tokens author) j (:tokens judge)]
     (cond
       (nil? a) (if (nil? j) {:instrument 0 :unknown #{:author :judge}}
@@ -105,6 +109,7 @@
 (defn fit-step-cost
   "Preserve the exchange record's zero-based positions for missing judges."
   [author judges]
+  {:pre [(or (nil? author) (map? author)) (vector? judges)]}
   (let [i 0]
     ^{:decreases (-' (count judges) i)}
     (loop [i i total 0 missing #{}]
@@ -121,6 +126,7 @@
             (recur (inc' i) (+' total tokens) missing)))))))
 
 (defn first-split-cost [record]
+  {:pre [(map? record)]}
   (let [draft (get-in record [:draft :cost :tokens])
         judge (get-in record [:judge :cost :tokens])]
     (if (contains? record :judge)
@@ -144,6 +150,7 @@
 (defn conditions-cost
   "Conditions keep the existing one-based round and role keys in the record."
   [rounds]
+  {:pre [(vector? rounds)]}
   (let [i 0]
     ^{:decreases (-' (count rounds) i)}
     (loop [i i summary {:known {} :unknown {}}]
@@ -154,3 +161,58 @@
               number (inc' i)
               listed (add-round-cost summary round number :lister)]
           (recur number (add-round-cost listed round number :judge)))))))
+
+(defn- judge-exchange [exchange]
+  ["judge" exchange])
+
+(defn- sent-exchanges [record]
+  ;; The batch follows the fit in its submitted order. Other actions
+  ;; have one author at most and a judge only when one was asked.
+  (cond
+    (contains? record :fit)
+    (into [["fit" (:fit record)]]
+          (mapv judge-exchange (:judges record)))
+    (contains? record :work)
+    (if (contains? record :judge)
+      [["work" (:work record)] ["judge" (:judge record)]]
+      [["work" (:work record)]])
+    (contains? record :draft)
+    (if (contains? record :judge)
+      [["draft" (:draft record)] ["judge" (:judge record)]]
+      [["draft" (:draft record)]])
+    (contains? record :writer) [["writer" (:writer record)]]
+    (contains? record :judge) [["judge" (:judge record)]]
+    :else []))
+
+(defn- job-name [role exchange]
+  (let [id (:job-id exchange)]
+    (if (and (string? id) (not (empty? id))) id role)))
+
+(defn counted
+  "Count the actual exchanges, including a known zero. The older aggregate
+   can omit individual judgments or list an unasked judge as unknown."
+  [record]
+  {:pre [(or (nil? record) (map? record))]}
+  (let [jobs (sent-exchanges record)
+        i 0]
+    ^{:decreases (-' (count jobs) i)}
+    (loop [i i total nil missing []]
+      (if (= i (count jobs))
+        {:tokens total :missing missing}
+        (let [pair (get jobs i)
+              exchange (get pair 1)
+              tokens (get-in exchange [:cost :tokens])]
+          (if (some? tokens)
+            (recur (inc' i) (+' (or total 0) tokens) missing)
+            (recur (inc' i) total (conj missing (job-name (get pair 0) exchange)))))))))
+
+(defn mark
+  "LifecycleCostTable.Measurement at 10cdf1a1fb. A partial sum is a
+   lower bound. Only a whole measurement supplies a learned level."
+  [record low medium]
+  {:pre [(or (nil? record) (map? record)) (integer? low) (integer? medium)]}
+  (let [{:keys [tokens missing]} (counted record)]
+    (cond
+      (nil? tokens) [:unknown missing]
+      (empty? missing) [:whole (cost-level tokens low medium)]
+      :else [:incomplete (cost-level tokens low medium) missing])))

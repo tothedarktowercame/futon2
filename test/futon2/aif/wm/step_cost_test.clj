@@ -15,3 +15,15 @@
     (is (= {:known {[1 :lister] 7993} :unknown {[1 :judge] :no-usage}}
            (cost/conditions-cost [{:lister {:cost work} :judge {:cost missing}}])))
     (is (= 9223372036854775808N (:tokens (cost/step-cost {:tokens 9223372036854775807} {:tokens 1}))))))
+
+(deftest only-sent-jobs-count-in-sending-order
+  (let [known {:job-id "first" :cost {:tokens 60000}}
+        missing {:job-id "second" :cost {:unknown :no-usage}}
+        unnamed {:cost {:unknown :no-session}}
+        fit {:fit known :judges [missing unnamed {:job-id "last" :cost {:tokens 1}}]}]
+    (is (= [:incomplete :medium ["second" "judge"]] (cost/mark fit 60000 130000)))
+    (is (= {:tokens 60001 :missing ["second" "judge"]} (cost/counted fit)))
+    (is (= [:unknown ["second" "judge"]] (cost/mark {:draft missing :judge unnamed} 60000 130000)))
+    (is (= [:whole :low] (cost/mark {:work known :step-cost {:unknown #{:judge}}} 60000 130000)))
+    (is (= [:whole :low] (cost/mark {:writer {:cost {:tokens 0}}} 60000 130000)))
+    (is (= [:whole :high] (cost/mark {:work known :judge {:cost {:tokens 70001}}} 60000 130000)))))

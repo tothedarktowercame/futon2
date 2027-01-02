@@ -257,7 +257,7 @@
            (is (= (dissoc before path) (dissoc (snapshot root) path)))))))))
 
 (deftest unchanging-saves-stop-even-a-different-ending
-  (doseq [kind [:delivered :returned :length-reached :missing-pattern :not-built :unknown-cost
+  (doseq [kind [:delivered :returned :length-reached :missing-pattern :not-built :unknown-cost :unmeasured
                 :no-verdict :no-mission :outside-lean :refused :error]]
     (#'disk/with-directory
      (fn [dir]
@@ -344,8 +344,12 @@
 (deftest a-partial-save-is-enough-to-go-on
   (#'clicks/with-run :unmetered
     (fn [{:keys [options]}]
-      (let [run (:run (pair-run (assoc options :length 4)))]
-        (is (= [:unknown-cost :unknown-cost] (mapv :kind (:clicks run))))
+      (let [run (:run (pair-run (assoc options :length 4)))
+            [one two] (:clicks run)
+            second-ending (edn/read-string (slurp (io/file (:directory two) "ending.edn")))]
+        (is (= [:unmeasured :outside-lean] (mapv :kind (:clicks run))))
+        (is (= [:mission-reading-unavailable "b"] (:reason second-ending)))
+        (is (not= (:directory one) (:directory two)))
         (is (= :no-save (:reason run))))))
   (with-one
    {:length 1}

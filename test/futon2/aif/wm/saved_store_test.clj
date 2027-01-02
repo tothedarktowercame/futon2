@@ -7,6 +7,7 @@
             [futon2.aif.wm.click-briefing :as brief]
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-part-refuted-test :as impossible]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -1481,3 +1482,9 @@ The first reading stands."))
           ;; Clojure = expands the whole tree; the production comparison checks full shape and shares prefixes.
           (is (#'store/same-saved? saved back))
           (println "SPLIT-COMPARISONS" @entry-comparisons (Files/size (.resolve dir "a.edn"))))))))
+
+(deftest a-mission-file-never-carries-current-counts
+  (doseq [value [nil (:counts (cost/initial-costs))]]
+    (let [working (assoc example/typed :current value)]
+      (is (= {:mission-id "a" :refusal :current} (encode "a" working)))
+      (is (= {:file "a.edn" :refusal :current} (store/decode "a.edn" (envelope working)))))))

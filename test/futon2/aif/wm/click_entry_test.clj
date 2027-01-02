@@ -14,6 +14,7 @@
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-cost :as table]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-skim :as skim]
@@ -185,7 +186,15 @@
            library (atom [])
            views (atom [])]
        (#'server/with-agency
-        (if-let [jobs (:list-jobs judge-response)] (with-list-jobs handler jobs) handler)
+        (server/measured-click-jobs
+         (if-let [jobs (:list-jobs judge-response)] (with-list-jobs handler jobs) handler)
+         (cond
+           (= :unmetered (:value fill)) #{"job-worker" "job-judge"}
+           (contains? #{:running :bad-judge} judge-response) #{"job-writer"}
+           (or (:missing-words judge-response)
+               (and (map? judge-response) (contains? judge-response :judge-words)
+                    (str/blank? (:judge-words judge-response)))) #{"job-reader"}
+           :else (or (:missing-jobs judge-response) #{})))
         (fn [base calls]
           (let [options {:root (str root) :paths {:field :fixture} :fitter "writer" :judge "reader"
                          :worker "worker" :work-judge "judge" :worker-deadline-ms 400
@@ -281,15 +290,15 @@
            (is (= [:fitted :fitted :typing :fill] (mapv first (get-in after ["a" :trail]))))
            (is (= [:fits :does-not] (mapv fit-verdict (get-in fit [:after :trail]))))
            (is (= [#{} #{}] (mapv fit-comparison (get-in fit [:after :trail]))))
-           (is (= (:after fit) (:before typing)))
-           (is (= (:after typing) (:before fill)))
+           (is (= (:after fit) (table/persisted (:before typing))))
+           (is (= (table/persisted (:after typing)) (table/persisted (:before fill))))
            (is (= (:store replay) after))
            (doseq [[n move] (map vector [1 2 3] moves)]
-             (is (= {"a" (:after move) "e" other}
+             (is (= {"a" (table/persisted (:after move)) "e" other}
                     (whole/store-at {"e" other} (:record replay) n))))
            (is (not (contains? ending :length-entry)))
            (is (= {"a" (get-in replay [:record :trace :patterns])} (select-keys (:patterns (store/read-store (saved-dir options))) ["a"])))
-           (is (= (:after fill) (get after "a")))
+           (is (= (table/persisted (:after fill)) (get after "a")))
            (is (= {:typing 9/10 :fill 1/2} (get-in typing [:beliefs :after])))
            (is (= {:typing 9/10 :fill 9/10} (get-in fill [:beliefs :after])))
            (is (= 1/2 (:prior (move-file ending 2 "next.edn")) (get-in fill [:beliefs :used])))
@@ -333,7 +342,7 @@
             state (get (saved options) "a")
             record (move-file ending 1 "record.edn")]
         (is (= :length-reached (:kind ending)))
-        (is (= (update (:after record) :trail conj [:length-reached 1 false false [] false]) state))
+        (is (= (update (table/persisted (:after record)) :trail conj [:length-reached 1 false false [] false]) state))
         (let [[pattern statement reply] (get-in record [:verdict 1 0])]
           (is (= [[:fitted (lifecycle/note pattern statement reply) :does-not #{}]
                   [:length-reached 1 false false [] false]] (:trail state))))
@@ -366,7 +375,7 @@
           (let [ending (entry/click! options)
                 decision (read-edn ending "decision.edn")]
             (is (= [1 2] @before-check))
-            (is (= #{"decision.edn" "layer-1.txt" "layer-1-check.edn" "provisional.edn" "moves"} @before-post))
+            (is (= #{"decision.edn" "layer-1.txt" "layer-1-check.edn" "provisional.edn" "costs-before.edn" "moves"} @before-post))
             (is (= 1 (count @reads)))
             (is (= (steps/page (steps/steps (:run decision)))
                    (slurp (io/file (:directory ending) "layer-1.txt"))))
@@ -504,7 +513,7 @@
           (let [ending (entry/click! options)]
             (is (= kind (:kind ending)))
             (is (= reason (or (:why ending) (:reason ending))))
-            (is (= (cond-> #{"decision.edn" "layer-1.txt" "provisional.edn" "ending.edn" "ending.txt"}
+            (is (= (cond-> #{"decision.edn" "layer-1.txt" "provisional.edn" "costs-before.edn" "ending.edn" "ending.txt"}
                      (= :not-built kind) (conj "last-choice"))
                    (filenames (:directory ending))))
             (when (= :not-built kind)
@@ -569,7 +578,9 @@
       (is (= level (cost/cost-level tokens 60000 130000)))
       (is (= [:fill "Statement" {:value :passing-witness} [] nil]
              (seats/fill-verdict answer)))))
-  (is (nil? (seats/fill-verdict {:record {:step-cost {:unknown #{:author}}}}))))
+  (is (= [:fill "Statement" {:value :passing-witness} [] nil]
+         (seats/fill-verdict {:statement "Statement" :observation {:value :passing-witness}
+                              :assumed [] :record {:step-cost {:unknown #{:author}}}}))))
 
 (defn- trace [ending]
   (mapv (fn [n]
@@ -668,7 +679,7 @@
           (is (= 4 (count (:trail mission))))
           (is (= 1/10 (get-in mission [:mission :rows 0 :belief])))
           (is (= :typed (get-in mission [:mission :rows 0 :hole :typing :kind])))
-          (let [last-state (:after (move-file ending 3 "record.edn"))]
+          (let [last-state (table/persisted (:after (move-file ending 3 "record.edn")))]
             (is (= mission (if (= length 3) (update last-state :trail conj [:length-reached 3 true true [] false])
                                (lifecycle/append-return last-state [["initial" [:not-better]]] true)))))
           (is (= #{"1" "2" "3"} (filenames (io/file (:directory ending) "moves")))))))))
@@ -718,25 +729,27 @@
         (is (= [:no-verdict :deadline true] ((juxt :kind :refusal :outside-lean) ending)))
         (is (= ["writer" "reader" "reader" "worker"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
         (is (= "job-worker" (get-in (move-file ending 3 "seats.edn") [:record :work :job-id])))
-        (is (= (get-in (move-file ending 2 "record.edn") [:after]) (get (saved options) "a")))
+        (is (= (table/persisted (:after (move-file ending 2 "record.edn"))) (get (saved options) "a")))
         (is (not (.exists (io/file (:directory ending) "moves/3/record.edn"))))))))
 
 (declare says?)
 
-(deftest unknown-cost-preserves-the-commit-without-a-verdict
+(deftest unknown-delivery-keeps-the-commit-and-the-fill
   (with-run :unmetered
     (fn [{:keys [options commit]}]
       (let [ending (entry/click! (dissoc options :length))]
-        (is (= :unknown-cost (:kind ending)))
-        (is (= {:author :no-usage :judge :no-usage} (:unknown ending)))
-        (is (= commit (:commit ending)))
-        (is (= ["main" "review/first"] (:branches ending)))
-        (is (true? (:merged ending)))
+        (is (= :unmeasured (:kind ending)))
+        (is (= [:unknown ["job-worker" "job-judge"]] (:mark ending)))
+        (is (= commit (get-in (move-file ending 3 "record.edn") [:verdict 2 :artifact-revision])))
+        (is (= ["main" "review/first"] (get-in (move-file ending 3 "seats.edn") [:record :work :branches])))
+        (is (true? (get-in (move-file ending 3 "seats.edn") [:record :work :merged])))
         (says? ending "The work is on branches main, review/first. 0 files changed."
                "Already merged at the time of the check.")
-        (is (= :typed (get-in (saved options) ["a" :mission :rows 0 :hole :typing :kind])))
-        (is (= 2 (count (get-in (saved options) ["a" :trail]))))
-        (is (not (.exists (io/file (:directory ending) "moves/3/record.edn"))))))))
+        (is (lifecycle/delivered (get (saved options) "a")))
+        (is (= 3 (count (get-in (saved options) ["a" :trail]))))
+        (is (:valid? (read-edn ending "run-check.edn")))
+        (is (not (.exists (io/file (:directory ending) "moves/3/next.edn"))))
+        (says? ending "The work was saved." "The mission is delivered.")))))
 
 (deftest interruption-and-resume-from-files
   (with-run :passing-witness
@@ -775,9 +788,9 @@
     (fn [{:keys [options]}]
       (let [check whole/check-trace
             seen (atom nil)]
-        (with-redefs [whole/check-trace (fn [n before view patterns trace issue]
-                                          (reset! seen (check n before view patterns trace issue))
-                                          (check n before view patterns (update trace :decisions (comp vec rest)) issue))]
+        (with-redefs [whole/check-trace (fn [n before view patterns trace issue table]
+                                          (reset! seen (check n before view patterns trace issue table))
+                                          (check n before view patterns (update trace :decisions (comp vec rest)) issue table))]
           (let [ending (entry/click! (dissoc options :length))]
             (is (:valid? @seen))
             (is (= [:refused :invalid-run-check :delivered 3]
@@ -795,7 +808,7 @@
                                               (get-in settings [:medium :value]))))
           (is (not (contains? (get-in (move-file ending 3 "record.edn") [:verdict 2]) :cost))))
         (is (= :delivered (:kind ending)))
-        (is (= (:after (move-file ending 3 "record.edn")) (get (saved options) "a")))
+        (is (= (table/persisted (:after (move-file ending 3 "record.edn"))) (get (saved options) "a")))
         (is (not (contains? (read-edn ending "ending.edn") :length-entry)))))))
 
 (deftest second-save-compares-with-the-first
@@ -810,7 +823,7 @@
             (is (= :delivered (:kind ending)))
             (is (= (into [{:saved {} :patterns {}}]
                          (for [n [1 2] :let [move (move-file ending n "record.edn")]]
-                           {:saved {"a" (:after move)} :patterns {"a" (:patterns move)}}))
+                           {:saved {"a" (table/persisted (:after move))} :patterns {"a" (:patterns move)}}))
                    (mapv #(select-keys % [:saved :patterns]) @previous)))))))))
 
 (defn- ending-page [ending]
@@ -831,13 +844,14 @@
         previous (store/read-store (saved-dir options))
         input (cond-> (-> (readings/read-input! paths (:saved previous))
                           (#'entry/with-view phase library-root)
-                          (assoc :patterns (:patterns previous) :saved-dir (saved-dir options)))
+                          (assoc :costs (table/initial-costs) :patterns (:patterns previous) :saved-dir (saved-dir options)))
                 conditions (assoc :conditions (memoize conditions)))
         choice (whole/decision-for-target input nil 1)
         issue (whole/start-issue input "a")]
     (is (= "a" (get-in choice [:row :id])))
     (is (= :work (:kind choice)))
     (#'entry/write-edn! dir "decision.edn" choice)
+    (#'entry/write-edn! dir "costs-before.edn" (:costs input))
     (let [result (#'entry/work! dir phase input choice options (#'entry/settings options) ties issue)
           finished (merge {:directory (str dir) :mission "a"} result @ties)]
       (#'entry/write-edn! dir "ending.edn" finished)
@@ -901,8 +915,8 @@
         (is (not (str/includes? (ending-page ending) "different action"))))))
   (with-run :unmetered
     (fn [{:keys [options commit]}]
-      (says? (entry/click! (dissoc options :length)) "could not be measured" (str "commit " commit)
-             "not one of the Lean's"))))
+      (says? (entry/click! (dissoc options :length)) "could not be measured" (str "Commit judged: " commit)
+             "The work was saved."))))
 
 (deftest a-result-that-was-not-saved-is-not-called-saved
   (with-click {}
@@ -927,7 +941,7 @@
             move (when (= :length-reached (:kind second)) (move-file second 1 "record.edn"))
             trail (get-in (saved options) ["a" :trail])]
         (is (= :length-reached (:kind second)))
-        (is (= (update (:after (move-file first 1 "record.edn")) :trail conj (:length-entry first))
+        (is (= (update (table/persisted (:after (move-file first 1 "record.edn"))) :trail conj (:length-entry first))
                saved-fit (:before move)))
         (is (= [:type-hole "initial" ["press" "press-v1"]] (:action move)))
         (is (= ["writer" "reader" "a-new-seat"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
@@ -971,13 +985,18 @@
         (says? second "The judge for this click was the fitter of the saved pattern."
                "No question was sent." "Nothing was saved for this mission")))))
 
+(defn- working-after [records]
+  (let [costs (table/carry-costs (table/initial-costs) (mapv :receipt records))]
+    (whole/working costs (:after (last records)))))
+
 (deftest inadequate-statement-leaves-the-next-choice-to-the-click
   (with-click {:adequacy :inadequate}
     (fn [{:keys [options views]}]
       (let [ending (entry/click! (assoc options :length 2))
             move (move-file ending 2 "record.edn")
             view (first @views)
-            decision (whole/plan (:after move) view (:patterns move))]
+            decision (whole/plan (working-after [(move-file ending 1 "record.edn") move])
+                                 view (:patterns move))]
         (is (= :inadequate (get-in move [:verdict 4])))
         (is (= #{} (get-in move [:verdict 5])))
         (is (= decision (:decision (move-file ending 2 "next.edn"))))
@@ -1193,7 +1212,7 @@
                    (do (is (= :delivered (:kind ending)))
                        (says? ending "The mission is delivered on branch work, not merged."
                               "No hole in it needs more work."))
-                   (is (= :unknown-cost (:kind ending)))))))))))))
+                   (is (= :unmeasured (:kind ending)))))))))))))
 
 (deftest page-distinguishes-no-branch-from-unknown
   (let [unknown {:unknown :git-timeout}
@@ -1259,7 +1278,7 @@
         (is (= [:attempt-fill "A9"] action))
         (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"] nil] (peek (:trail after))))
         (is (= :filled (get-in after [:mission :rows 2 :hole :typing :kind])))
-        (is (= (update after :trail conj [:length-reached 1 false true [] false]) disk (:before released)))
+        (is (= (update (table/persisted after) :trail conj [:length-reached 1 false true [] false]) disk (:before released)))
         (is (= #{} (lifecycle/finish disk)))
         (is (not (lifecycle/delivered disk)))
         (is (= 2 (count first-prompts)))
@@ -1290,7 +1309,7 @@
         (is (= 1/10 (lifecycle/prior after action)))
         (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
         (is (= [action :stop] (lifecycle/actions view after)))
-        (is (= (lifecycle/append-return after (:reasons result) true) (get (saved options) "a")))
+        (is (= (lifecycle/append-return (table/persisted after) (:reasons result) true) (get (saved options) "a")))
         (is (= 2 (count (posts calls))))))))
 
 (deftest wrong-assumptions-keep-the-judges-answer
@@ -1304,7 +1323,7 @@
         (is (= [:rejected action :invalid-fill verdict] (peek (:trail after))))
         (is (= (:mission before) (:mission after)))
         (is (= 3/5 (get-in after [:mission :rows 2 :belief])))
-        (is (= (update after :trail conj [:length-reached 1 false false [] false]) (get (saved options) "a")))
+        (is (= (update (table/persisted after) :trail conj [:length-reached 1 false false [] false]) (get (saved options) "a")))
         (is (str/includes? page "the judge's answer did not fit the work: The judge was to name \"A1\" and named \"A5\"."))))))
 
 (deftest page-names-only-distinct-open-needs
@@ -1529,7 +1548,7 @@
                           :because "Only one press." :then "Use different slots."})))
 
 (defn- with-writing [answer test-fn]
-  (with-click {:writer-reply answer}
+  (with-click {:writer-reply answer :missing-jobs (:missing-jobs (meta answer))}
     (fn [{:keys [options] :as fixture}]
       (let [root (io/file (:root options) "library")
             old (io/file root "press/old.flexiarg")]
@@ -1581,8 +1600,8 @@
             (doseq [post (take 3 (posts calls))]
               (is (str/includes? (get-in post [2 :prompt]) (str "Pattern library: " (:library-root options)))))
             (is (= {:writer "job-1"} (get-in ending [:jobs 1])))
-            (is (= :no-usage (get-in answer [:record :writer :cost :unknown])))
-            (is (= #{:writer} (get-in answer [:record :step-cost :unknown])))
+            (is (= 100 (get-in answer [:record :writer :cost :tokens])))
+            (is (= 100 (get-in answer [:record :step-cost :tokens])))
             (is (str/includes? (slurp target) (str "@status proposed ("
                                                   (subs (.getName (io/file (:directory ending))) 0 10))))
             (is (= (slurp target) (get-in answer [:file :text])))
@@ -1613,12 +1632,12 @@
         (is (= [:returned 2 [:returned reasons]] ((juxt :kind :moves :action) result)))
         (is (= [:no-answer {:who "writer" :words decline-words}] (:verdict record)))
         (is (= decline (peek (get-in record [:after :trail]))))
-        (is (= (lifecycle/append-return (:after record) reasons false) state))
+        (is (= (lifecycle/append-return (table/persisted (:after record)) reasons false) state))
         (is (= [:returned reasons false] (peek (:trail state))))
         (is (= :no-mission (:kind again)) (:reason again))
         (is (= state (get (saved options) "a")))
         (is (= 2 (count (posts calls))))
-        (is (= #{:writer} (get-in (move-file result 2 "seats.edn") [:record :step-cost :unknown])))
+        (is (= 100 (get-in (move-file result 2 "seats.edn") [:record :step-cost :tokens])))
         (is (not (.exists target)))
         (is (:valid? (read-edn result "run-check.edn")))
         (is (= page (ending/read-page (:directory result))))
@@ -1935,9 +1954,9 @@
       (let [check whole/check-trace
             seen (atom [])]
         (with-redefs [whole/check-trace
-                      (fn [n before view patterns trace issue]
+                      (fn [n before view patterns trace issue table]
                         (reset! seen [(find trace :list-issue) issue])
-                        (check n before view patterns (assoc trace :list-issue :already-saved) issue))]
+                        (check n before view patterns (assoc trace :list-issue :already-saved) issue table))]
           (let [result (entry/click! options)]
             (is (= [[:list-issue nil] nil] @seen))
             (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
@@ -2035,7 +2054,7 @@
     (fn [{:keys [options]}]
       (let [seen (atom nil)]
         (with-redefs [whole/check-trace
-                      (fn [_ _ _ patterns trace _]
+                      (fn [_ _ _ patterns trace _ _]
                         (reset! seen [(get (saved options) "a") patterns trace])
                         {:valid? false :failures #{:ending}})]
           (let [result (entry/click! (assoc options :length 4))
@@ -2043,7 +2062,7 @@
             (is (= [:refused :invalid-run-check :returned] ((juxt :kind :refusal :ended) result)))
             (is (= [] supply))
             (is (= (get-in (store/read-store (saved-dir options)) [:patterns "a"]) (:patterns trace)))
-            (is (= (:last trace) at-check (get (saved options) "a")))
+            (is (= (table/persisted (:last trace)) at-check (get (saved options) "a")))
             (is (= [:fitted :typing :fill] (mapv first (:trail at-check))))
             (is (not (.exists (io/file (:directory result) "return.edn"))))))))))
 
@@ -2133,7 +2152,7 @@
           (let [result (entry/click! (assoc options :length 4))
                 state (get (saved options) "a")]
             (is (= [:refused :returned :stale "a.edn"] ((juxt :kind :ended :refusal :file) result)))
-            (is (= (:after (move-file result 3 "record.edn")) state))
+            (is (= (table/persisted (:after (move-file result 3 "record.edn"))) state))
             (is (= (lifecycle/append-return state (:reasons result) true)
                    (:unsaved (read-edn result "return.edn"))))
             (says? result ":stale" "another attempt is judged not better than stopping"
@@ -2171,7 +2190,7 @@
         (is (= [:returned 4 reasons] ((juxt :kind :moves :reasons) result)))
         (is (= [:typed (:statement report)]
                ((juxt :kind :statement) (get-in state [:mission :rows 0 :hole :typing]))))
-        (is (= :no-usage (get-in seats [:record :work :cost :unknown])))
+        (is (= 100 (get-in seats [:record :work :cost :tokens])))
         (is (= ["writer" "reader" "reader" "worker" "writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
         (is (= (store/read-store (saved-dir options)) (#'disk/read-in-second-jvm (saved-dir options))))
         (is (:valid? (read-edn result "run-check.edn")))
@@ -2235,13 +2254,13 @@
         page (ending-page result)
         brief (briefing/page (briefing/read-clicks [(:directory result)]))]
     (is (= [:attempt-fill "initial"] action))
-    (is (= (cond-> (:after first-move)
+    (is (= (cond-> (table/persisted (:after first-move))
              (= 1 n) (update :trail conj [:length-reached 1 false true [] false]))
-           before))
+           (table/persisted before)))
     (is (= (:mission before) (:mission after)))
     (is (= 1/2 (get-in after [:mission :rows 0 :belief])))
     (is (= (conj (:trail before) [:rejected action reason verdict]) (:trail after)))
-    (is (= (update after :trail conj [:length-reached (:length result) false (= 2 n) [] false])
+    (is (= (update (table/persisted after) :trail conj [:length-reached (:length result) false (= 2 n) [] false])
            (get (saved options) "a")))
     (is (= :written (:status (move-file result n "write.edn"))))
     (is (:valid? (read-edn result "run-check.edn")))
@@ -2294,8 +2313,8 @@
                (peek (get-in first-move [:after :trail]))))
         (is (= (get-in first-move [:verdict 1 :receipt]) (get-in second-move [:verdict 1 :receipt])))
         (is (= [:not-done 9/10 1/2] [(first report) (get-in report [1 :prior]) (get-in report [1 :posterior])]))
-        (is (= (update (:after first-move) :trail conj [:length-reached 1 false false [] false]) (:before second-move)))
-        (is (= (update (:after second-move) :trail conj [:length-reached 1 false true [] true]) (get (saved options) "a")))
+        (is (= (update (table/persisted (:after first-move)) :trail conj [:length-reached 1 false false [] false]) (:before second-move)))
+        (is (= (update (table/persisted (:after second-move)) :trail conj [:length-reached 1 false true [] true]) (get (saved options) "a")))
         (is (:valid? (read-edn first-result "run-check.edn")))
         (when second-move
           (is (:valid? (read-edn second-result "run-check.edn"))))))))
@@ -2348,7 +2367,7 @@
           (is (= [:rejected [:attempt-fill "initial"] :reused-revision (:verdict move)]
                  (peek (get-in move [:after :trail]))))
           (is (= (:mission answered) (get-in move [:after :mission])))
-          (is (= (update (:after move) :trail conj [:length-reached 1 false false [] false]) (get (saved options) "a")))
+          (is (= (update (table/persisted (:after move)) :trail conj [:length-reached 1 false false [] false]) (get (saved options) "a")))
           (is (:valid? (read-edn one "run-check.edn")))
           (is (:valid? (read-edn two "run-check.edn"))))))))
 
@@ -2429,7 +2448,7 @@
                   (:writer-reply response) (writing-handler hash (:writer-reply response))
                   (:fill response) (work-handler typing (or (:echo response) hash) (:fill response))
                   :else typing)]
-    (#'server/with-agency handler
+    (#'server/with-agency (server/measured-click-jobs handler #{})
       (fn [base calls]
         (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))]
           (test-fn (assoc options :base base) calls old hash))))))
@@ -2747,7 +2766,7 @@
           (is (= verdict (get-in trail [1 1 :observation :verdict])))
           (is (= judge-words (:words seats) (last (:verdict move)) (last (get trail 1))))
           (is (= (vec (.getBytes judge-words "UTF-8")) (vec (.getBytes ^String (last (get trail 1)) "UTF-8"))))
-          (is (= (update (:after move) :trail into (keep :length-entry [result])) (get-in disk [:saved "a"])))
+          (is (= (update (table/persisted (:after move)) :trail into (keep :length-entry [result])) (get-in disk [:saved "a"])))
           (doseq [text [(ending-page result) page]]
             (is (= 1 (count (re-seq (re-pattern (java.util.regex.Pattern/quote line)) text))))))))))
 
@@ -3255,7 +3274,7 @@
            handler (#'server/with-window (#'server/fit-agency (first jobs) (rest jobs))
                                          (#'server/list-response window))]
        (#'server/with-agency
-        handler
+        (server/measured-click-jobs handler (set (map :job-id (filter #(and (:session-id %) (not (:usage %))) jobs))))
         (fn [base calls]
           (let [options {:root (str dir) :paths {} :base base :length 1 :deadline-ms 2000 :pause-ms 5
                          :library-root "test-library" :fitter "author" :judge "judge"
@@ -3317,14 +3336,12 @@
               _ (io/make-parents old)
               _ (spit old (pattern-file "press/old"))
               replies (three-click-jobs hash repo)
-              ;; The metered window begins at the draft and fit judge.
-              ;; The preceding unmetered questions are outside it.
               window (into [@#'server/author-previous @#'server/split-previous]
                            (filter :usage replies))
               handler (#'server/with-window (#'server/fit-agency (first replies) (rest replies))
                                             (#'server/list-response window))]
           (#'server/with-agency
-           handler
+           (server/measured-click-jobs handler #{})
            (fn [base calls]
              (let [options {:root (str dir) :paths {} :base base :length 4 :deadline-ms 2000 :pause-ms 5
                             :library-root (str library) :fitter "author" :judge "judge"
@@ -3348,7 +3365,7 @@
                               (is (= actions (mapv :action records)))
                               (is (:valid? (read-edn result "run-check.edn")))
                               (when prior (is (= prior (:before (first records)))))
-                              (is (= (get (saved options) "a") (update (:after (last records)) :trail into (keep :length-entry [result]))))
+                              (is (= (get (saved options) "a") (update (table/persisted (:after (last records))) :trail into (keep :length-entry [result]))))
                               (doseq [record records]
                                 (is (= 1/2 (lifecycle/typing-belief (:after record) "initial")))
                                 (is (empty? (lifecycle/judgments (get-in record [:after :trail])))))
@@ -3397,7 +3414,7 @@
                                        record (move-file result 1 "record.edn")]
                                    (is (= action (:action record)))
                                    (is (= before (:before record)))
-                                   (is (= (get (saved options) "a") (update (:after record) :trail into (keep :length-entry [result]))))
+                                   (is (= (get (saved options) "a") (update (table/persisted (:after record)) :trail into (keep :length-entry [result]))))
                                    (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
                                    result))
                                [moves/ask moves/review [:attempt-fill "A"] [:attempt-fill "B"]])
@@ -3448,7 +3465,7 @@
         (is (= [moves/ask [:fit-row "initial"]] (mapv :action [first-move second-move])))
         (is (= [:no-answer {:request :split :row "initial" :text-hash hash
                             :who "author" :words decline-words}] (peek (get-in first-move [:after :trail]))))
-        (is (= state (update (:after second-move) :trail into (keep :length-entry [result]))))
+        (is (= state (update (table/persisted (:after second-move)) :trail into (keep :length-entry [result]))))
         (is (= [] (:splits state)))
         (is (not-any? #(= :proposals (first %)) (:trail state)))
         (is (false? (split/ask-now? (:view (read-edn result "decision.edn")) state (get-in state [:mission :rows 0]))))
@@ -3898,7 +3915,7 @@
          (let [result (entry/click! (assoc options :length 4))
                records (mapv #(move-file result % "record.edn") [1 2 3 4])
                final (last records)
-               before-end (:after final)
+               before-end (working-after records)
                length-end [:length-reached 4 true true [] false]
                disk (get (saved options) "a")
                next-choice (:decision (move-file result 4 "next.edn"))]
@@ -3906,12 +3923,14 @@
                    [:attempt-fill "initial"]] (mapv :action records)))
            (is (:valid? (read-edn result "run-check.edn")))
            (is (= length-end (:length-entry result) (:length-entry (read-edn result "ending.edn"))))
-           (is (= (update before-end :trail conj length-end) disk))
+           (is (= (update (table/persisted before-end) :trail conj length-end) disk))
            (is (not-any? #(= :length-reached (first %)) (:trail before-end)))
-           (is (= (mapv :after (butlast records)) (mapv :before (rest records))))
+           (is (= (mapv (comp table/persisted :after) (butlast records))
+                  (mapv (comp table/persisted :before) (rest records))))
            (is (= next-choice (whole/plan before-end (first @views) (:patterns final))))
-           (let [planned (whole/plan disk (first @views) (:patterns final))]
-             (is (= disk (get-in planned [:decision :saved]) (get-in planned [:decision :plan :saved])))
+           (let [after-end (assoc disk :current (:current before-end))
+                 planned (whole/plan after-end (first @views) (:patterns final))]
+             (is (= after-end (get-in planned [:decision :saved]) (get-in planned [:decision :plan :saved])))
              (is (= next-choice (-> planned
                                     (assoc-in [:decision :saved] before-end)
                                     (assoc-in [:decision :plan :saved] before-end)))))
@@ -4042,9 +4061,11 @@
         (is (= action (:action decision)))
         (is (= :written (:status (store/write! saved-dir {} (#'disk/work missed)))))
         (.mkdirs (.toFile move-path))
-        (#'entry/save-step! move-path (volatile! nil)
-                           (assoc (store/read-store saved-dir) :saved-dir saved-dir)
-                           choice reply stepped)
+        (let [receipt (whole/receipt-for action ["budget/1" [:whole :low]])
+              measured (whole/after-receipt (table/initial-costs) stepped receipt)]
+          (#'entry/save-step! move-path (volatile! nil)
+                             (assoc (store/read-store saved-dir) :saved-dir saved-dir)
+                             choice reply stepped measured))
         (#'entry/write-edn! root "ending.edn" ending)
         (#'entry/write-edn! root "decision.edn" (dissoc choice :view))
         (let [actual (get-in (store/read-store saved-dir) [:saved "a"])
@@ -4242,3 +4263,179 @@
                   (is (= (:trail before) (vec (take list-index (:trail state)))))
                   (is (str/includes? (ending-page result) "This mission starts from a list of 3 conditions"))
                   (is (not (str/includes? (ending-page result) "Earlier clicks had already saved")))))))))))
+
+(deftest measured-first-click-saves-only-the-mission
+  ;; WholeClickDelivered.Example.Measured.actualFirst. The loopback worker
+  ;; and judge use the existing 31,985-token example with caller limits.
+  (with-run :passing-witness
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 4 :low 8000 :medium 24000))
+            directory (.getName (io/file (:directory result)))
+            records (mapv #(move-file result % "record.edn") [1 2 3])
+            receipts (mapv :receipt records)
+            seed (table/initial-costs)
+            expected (-> seed
+                         (assoc :seen (set (map #(str directory "/" %) [1 2 3])))
+                         (update-in [:counts :fit-row :low] inc)
+                         (update-in [:counts :type-hole :low] inc)
+                         (update-in [:counts :attempt-fill :high] inc))
+            after (get (saved options) "a")]
+        (is (= [:delivered 3] ((juxt :kind :moves) result)))
+        (is (= seed (read-edn result "costs-before.edn")))
+        (is (= [{:id (str directory "/1") :kind :fit-row :mark [:whole :low]}
+                {:id (str directory "/2") :kind :type-hole :mark [:whole :low]}
+                {:id (str directory "/3") :kind :attempt-fill :mark [:whole :high]}] receipts))
+        (is (= expected (table/carry-costs seed receipts)))
+        (is (not (contains? (:before (first records)) :current)))
+        (is (= (:counts (table/update-costs seed (first receipts))) (get-in records [1 :before :current])))
+        (is (= (:counts (table/carry-costs seed (subvec receipts 0 2))) (get-in records [2 :before :current])))
+        (is (= (table/persisted (:after (last records))) after))
+        (is (not (contains? after :current)))
+        (is (lifecycle/delivered after))
+        (is (not (contains? result :wait)))
+        (is (:valid? (read-edn result "run-check.edn")))
+        (doseq [text (split-pages result)]
+          (is (str/includes? text "This step cost 31985 tokens (high).")))))))
+
+(deftest a-partially-measured-delivery-stops-after-saving
+  (#'server/with-repo
+    (fn [repo]
+      (with-click {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}
+                   :missing-jobs #{"job-judge"}}
+        (fn [{:keys [options]}]
+          (let [result (entry/click! (assoc options :length 4))
+                state (get (saved options) "a")
+                records (mapv #(move-file result % "record.edn") [1 2 3])
+                receipts (mapv :receipt records)
+                seed (table/initial-costs)
+                before (table/carry-costs seed (subvec receipts 0 2))
+                after (table/carry-costs seed receipts)]
+            (is (= [:unmeasured 3 [:incomplete :low ["job-judge"]]]
+                   ((juxt :kind :moves :mark) result)))
+            (is (= (:mark result) (get-in receipts [2 :mark])))
+            (is (= (:counts before) (:counts after)))
+            (is (= [1 0] ((juxt :partial :unknown) after)))
+            (is (lifecycle/delivered state))
+            (is (= (table/persisted (:after (last records))) state))
+            (is (= :written (:status (move-file result 3 "write.edn"))))
+            (is (not (contains? result :wait)))
+            (is (:valid? (read-edn result "run-check.edn")))
+            (doseq [text (split-pages result)]
+              (is (str/includes? text "7993 tokens were counted; the cost of job-judge could not be measured."))
+              (is (str/includes? text "The work was saved. The click stopped because the cost of job-judge could not be measured.")))
+            (is (str/includes? (second (split-pages result)) "1 of those delivered the mission."))
+            (is (str/includes? (second (split-pages result)) "Tokens: at least 8293."))
+            (is (str/includes? (second (split-pages result)) "Part is unknown: the seat reported no token count"))))))))
+
+(deftest a-cut-saves-the-answered-step-only
+  (doseq [[missing n action tag] [[#{"job-writer" "job-reader-0"} 1 :fit-row :fitted]
+                                  [#{"job-reader"} 2 :type-hole :typing]]]
+    (with-click {:missing-jobs missing}
+      (fn [{:keys [options]}]
+        (let [result (entry/click! (assoc options :length 4))
+              record (move-file result n "record.edn")
+              state (get (saved options) "a")
+              receipt (:receipt record)
+              costs (table/update-costs (table/initial-costs) receipt)]
+          (is (= [:unmeasured n] ((juxt :kind :moves) result)))
+          (is (= action (:kind receipt)))
+          (is (= :unknown (first (:mark receipt))))
+          (is (= 1 (:unknown costs)))
+          (is (= (:counts (table/initial-costs)) (:counts costs)))
+          (is (= tag (first (peek (:trail state)))))
+          (is (= (table/persisted (:after record)) state))
+          (is (not (contains? result :wait)))
+          (is (:valid? (read-edn result "run-check.edn")))))))
+  (with-writing (with-meta writer-reply {:missing-jobs #{"job-1"}})
+    (fn [{:keys [options target]}]
+      (let [result (entry/click! options)]
+        (is (= [:unmeasured 2] ((juxt :kind :moves) result)))
+        (is (= :written (first (peek (get-in (saved options) ["a" :trail])))))
+        (is (.isFile target))
+        (is (:valid? (read-edn result "run-check.edn"))))))
+  (with-planned-split [(dissoc @#'server/first-draft-job :usage) @#'server/first-judge-job]
+    (fn [options _]
+      (let [result (entry/click! (assoc options :length 4))]
+        (is (= [:unmeasured 1] ((juxt :kind :moves) result)))
+        (is (= :proposals (first (peek (get-in (saved options) ["a" :trail])))))
+        (is (:valid? (read-edn result "run-check.edn")))))))
+
+(deftest only-a-return-has-a-wait-receipt
+  (with-run :not-done
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 5))
+            worker (move-file result 3 "record.edn")]
+        (is (= :returned (:kind result)))
+        (is (= [:whole :low] (get-in worker [:receipt :mark])))
+        (is (= {:id (str (.getName (io/file (:directory result))) "/wait")
+                :kind :stop :mark [:whole :low]} (:wait result)))
+        (is (= (:wait result) (:wait (read-edn result "ending.edn"))))
+        (is (:valid? (read-edn result "run-check.edn"))))))
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)]
+        (is (= :length-reached (:kind result)))
+        (is (not (contains? result :wait)))))))
+
+(deftest malformed-measurements-refuse-before-any-write
+  (with-click {}
+    (fn [{:keys [options]}]
+      (with-redefs [cost/mark (constantly [:whole :invalid])]
+        (let [result (entry/click! options)]
+          (is (= [:outside-lean :invalid-receipt] ((juxt :kind :reason) result)))
+          (is (empty? (saved options)))
+          (is (not (.exists (io/file (:directory result) "moves/1/write.edn")))))))))
+
+(deftest changing-the-first-receipt-breaks-replay
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [check whole/check-trace]
+        (with-redefs [whole/check-trace
+                      (fn [n before view patterns trace issue costs]
+                        (check n before view patterns (assoc-in trace [:moves 0 :receipt :mark] [:whole :high])
+                               issue costs))]
+          (let [result (entry/click! (assoc options :length 2))]
+            (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
+            (is (false? (:valid? (read-edn result "run-check.edn"))))))))))
+
+(deftest a-high-attempt-changes-the-next-hole-score
+  ;; A9 starts at 3/5 and needs A1. Its high-cost pass leaves A1 at
+  ;; 1/2, so the two scores are for the same hole and the same belief.
+  (with-overlap 3/5 [{:value :passing-witness :assumed ["A1"]}]
+    (fn [options _]
+      (let [result (entry/click! (assoc options :length 1 :low 8000 :medium 24000))
+            choice (read-edn result "decision.edn")
+            next (move-file result 1 "next.edn")
+            record (move-file result 1 "record.edn")
+            trial (fn [decision] (get-in decision [:decision :decision :hole]))
+            score (fn [decision] (some #(when (= [:attempt-fill "A1"] (:action %)) (:g %))
+                                       (:actions (trial decision))))]
+        (is (= [:attempt-fill "A9"] (:action record)))
+        (is (= [:whole :high] (get-in record [:receipt :mark])))
+        (is (= [:attempt-fill "A1"] (:action next)))
+        (is (= 1/2 (:prior next)))
+        (doseq [[decision expected] [[choice 2105226/1000000] [next 2166739/1000000]]]
+          (let [{:keys [lo hi]} (score decision)]
+            (is (and lo hi (<= (- expected 1/1000000) lo hi (+ expected 1/1000000))))))
+        (is (:valid? (read-edn result "run-check.edn")))))))
+
+(deftest a-cut-follows-the-write
+  (with-click {:missing-jobs #{"job-writer" "job-reader-0"}}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)
+            state (get (saved options) "a")]
+        (is (= :unmeasured (:kind result)))
+        (is (= [:fitted] (mapv first (:trail state))))
+        (is (.isFile (io/file (:directory result) "moves/1/write.edn")))))))
+
+(deftest two-moves-never-save-the-current-table
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 2))
+            state (get (saved options) "a")
+            record (move-file result 2 "record.edn")]
+        (is (= :length-reached (:kind result)))
+        (is (= [:fitted :typing :length-reached] (mapv first (:trail state))))
+        (is (contains? (:before record) :current))
+        (is (not (contains? state :current)))
+        (is (= :written (:status (move-file result 2 "write.edn"))))))))
