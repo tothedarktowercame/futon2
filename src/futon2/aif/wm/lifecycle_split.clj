@@ -782,16 +782,38 @@
   {:pre [(map? proposal) (map? row)]}
   (click/route proposal row))
 
-(defn- install
+(defn install
   "LifecycleSplit.install, install_unique, replace and goals. Keep the parent goal and every
    unrelated goal. The children occupy the parent's original position."
   [saved {:keys [parent parts] :as p}]
   (let [id (row-id parent)
-        children (mapv #(child p %) parts)]
-    (-> saved
-        (update-in [:mission :rows]
-                   #(into [] (mapcat (fn [row] (if (= id (row-id row)) children [(route p row)]))) %))
-        (update-in [:mission :want-of] into (map (juxt :id :goal) parts)))))
+        mission (:mission saved)
+        rows (vec (:rows mission))
+        parts (vec parts)
+        j 0
+        children
+        ^{:decreases (-' (count parts) j)}
+        (loop [j j result []]
+          (if (= j (count parts))
+            result
+            (recur (inc' j) (conj result (child p (get parts j))))))
+        i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i installed []]
+      (if (= i (count rows))
+        (let [k 0
+              want
+              ^{:decreases (-' (count parts) k)}
+              (loop [k k want (:want-of mission)]
+                (if (= k (count parts))
+                  want
+                  (let [part (get parts k)]
+                    (recur (inc' k) (assoc want (:id part) (:goal part))))))]
+          (assoc saved :mission (assoc (assoc mission :rows installed) :want-of want)))
+        (let [row (get rows i)]
+          (recur (inc' i) (if (= id (row-id row))
+                            (into installed children)
+                            (conj installed (route p row)))))))))
 
 (defn split-row
   "LifecycleSplit.split and rejected. A malformed Proposal leaves the ledger

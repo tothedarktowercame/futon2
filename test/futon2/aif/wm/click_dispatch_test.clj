@@ -1,6 +1,8 @@
 (ns futon2.aif.wm.click-dispatch-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.click-dispatch :as dispatch]
+            [futon2.aif.wm.learned-preferences :as preferences]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-naming :as naming]
@@ -38,12 +40,21 @@
 (defn- finding []
   [:none-stated {:reading fixture/reading :proposer "author" :receipt "finding receipt"}])
 
+(defn- record-with-checkpoints [input handoff answer]
+  ;; WholeClickSkim.checkpointStore on every successful dispatch fixture.
+  (let [record (dispatch/dispatch-record input handoff answer)]
+    (when (contains? #{:naming :work} (:kind record))
+      (doseq [k (range 5)]
+        (is (= (dispatch/checkpoint record k)
+               (:store (dispatch/machine-at input record k))))))
+    record))
+
 (defn- work-record [input handoff]
   (let [ordinary (:ordinary handoff)
         done (whole/click (:input handoff) (constantly :nothing))]
     (when (= :work (:kind ordinary))
       (is (seq (get-in ordinary [:row :link]))))
-    (dispatch/dispatch-record input handoff done)))
+    (record-with-checkpoints input handoff done)))
 
 (deftest unnamed-winner-remains-in-wide-selection
   ;; WholeClickSkim.nameFirst and WholeClickNaming.naming on the filed row.
@@ -69,6 +80,19 @@
     (is (= :ordinary (get-in record [:work :record :run :mission-list])))
     (is (= saved/link (get-in final-save [:mission :entry :link])))
     (is (= [:skim (get-in read [:history 0 :note])] (get-in final-save [:trail 1])))
+    ;; NamedExample.workCarriesMachine with a reading before work.
+    (let [clicked (get-in record [:work :record])
+          before-work (:input handoff)
+          next-input (dispatch/carry-to input record nil "next")]
+      (is (not= (:saved input) (:saved before-work)))
+      (is (not= (:store (whole/machine-at input clicked 0))
+                (:store (whole/machine-at before-work clicked 0))))
+      (doseq [k (range 5)]
+        (is (= (whole/machine-at before-work clicked k)
+               (dispatch/machine-at input record k))))
+      (is (= (whole/machine-at before-work clicked 4)
+             {:store (:saved next-input) :costs (:costs next-input)
+              :preferences (:preferences next-input)})))
     (is (= {:valid? true :failures #{}} (dispatch/check-naming input record)))
     (is (contains? (:failures (dispatch/check-naming input [] nil record)) :replies))
     (is (contains? (:failures (dispatch/check-naming input [(assoc (quiet-reply) :words "other")] nil record))
@@ -82,7 +106,7 @@
   (let [[input request] (named-request)
         proposal [:propose saved/answer]
         record (with-redefs [whole/click (fn [& _] (throw (ex-info "Unexpected work seat" {})))]
-                 (dispatch/dispatch-record input request proposal))
+                 (record-with-checkpoints input request proposal))
         turn (:turn record)]
     (is (= :naming (:kind request) (:kind record)))
     (is (= "b" (:id request) (:id turn)))
@@ -101,7 +125,7 @@
 (deftest purpose-return-can-be-answered-and-other-work-continues
   ;; NamedExample.purposeReturn, anotherMission and operatorWork.
   (let [[input request] (named-request)
-        record (dispatch/dispatch-record input request (finding))
+        record (record-with-checkpoints input request (finding))
         pending (get-in record [:store "b"])
         open-a (assoc (snapshot fixture/input) :saved {"b" pending})
         ready (dispatch/after-readings (assoc (dispatch/begin open-a) :left #{}))
@@ -124,11 +148,11 @@
   ;; turn has the re-selection premise, supplied by the existing request.
   (let [[input request] (named-request)
         bad (assoc saved/answer :benefit "other" :verdict :not-stated)
-        denied (dispatch/dispatch-record input request [:propose bad])
+        denied (record-with-checkpoints input request [:propose bad])
         refused (get-in denied [:store "b"])
         another (dispatch/naming-turn (assoc request :before refused :store (:store denied))
                                       [:propose saved/answer])
-        purpose (dispatch/dispatch-record input request (finding))
+        purpose (record-with-checkpoints input request (finding))
         available (get-in purpose [:store "b"])
         later (dispatch/naming-turn (assoc request :before available :store (:store purpose)) [:propose bad])
         repeated (dispatch/naming-turn (assoc request :before (:closed later) :store (dispatch/turn-store-at later 4))
@@ -163,7 +187,14 @@
     (is (= :wide (get-in handoff [:wide :run :mission-list])))
     (is (= "a" (get-in other [:wide :row :id])))
     (is (= :no-mission (get-in other [:ordinary :kind])))
-    (is (= :no-mission (get-in (work-record mixed other) [:work :record :kind])))))
+    (let [record (work-record mixed other)
+          clicked (get-in record [:work :record])]
+      ;; Made-up no-mission work, governed by workMachine.
+      (is (= :no-mission (:kind clicked)))
+      (is (nil? (:trace clicked)))
+      (doseq [k (range 5)]
+        (is (= (whole/machine-at (:input other) clicked k)
+               (dispatch/machine-at mixed record k)))))))
 
 (deftest a-mixed-list-keeps-the-judged-list-for-ordinary-work
   ;; Prepared mixed field. The initial action is the same; the ordinary
@@ -249,8 +280,8 @@
         [finding named] (with-redefs [names/awaiting (fn [given]
                                                      (swap! observed conj (get-in given [:raw :roster]))
                                                      (awaiting given))]
-                          [(dispatch/dispatch-record input fake (finding))
-                           (dispatch/dispatch-record input fake [:propose saved/answer])])]
+                          [(record-with-checkpoints input fake (finding))
+                           (record-with-checkpoints input fake [:propose saved/answer])])]
     (is (= [roster roster] @observed))
     (is (= 1 (:awaiting-purpose finding)))
     (is (= 0 (:awaiting-purpose named)))))
@@ -272,7 +303,7 @@
     (is (= [:work [:error [:stale-reading "a"]]] [(:kind lost) ((juxt :kind :why) (:ordinary lost))]))
     (is (= ["a"] (mapv :id (:history lost))))
     (is (= [:skim] (mapv first (get-in lost [:store "a" :trail]))))
-    (let [record (dispatch/dispatch-record one lost (whole/click (:input lost) (constantly :nothing)))]
+    (let [record (record-with-checkpoints one lost (whole/click (:input lost) (constantly :nothing)))]
       (is (= :error (get-in record [:work :record :kind])))
       (is (= (:store lost) (:store record))))
     ;; No wide decision at all: stop, with the readings still in the result.
@@ -281,4 +312,75 @@
         (is (= [:outside-lean (:reason wrong)] ((juxt :kind :reason) stopped)))
         (is (= (get-in read [:input :saved]) (:store stopped)))
         (is (= (:history read) (:history stopped)))
-        (is (= stopped (dispatch/dispatch-record one stopped nil)))))))
+        (is (= stopped (record-with-checkpoints one stopped nil)))))))
+
+(deftest naming-carries-the-starting-tables
+  ;; NamedExample.namingCarriesHistory, carryNamedTrail and carryPurposeTrail.
+  (let [file-input (snapshot naming-fixture/before)
+        low-fit {:id "earlier step" :kind :fit-row :mark [:whole :low]}
+        table (cost/update-costs (cost/initial-costs) low-fit)
+        book (preferences/close-click (preferences/initial-book) nil nil)
+        input (assoc file-input :costs table :preferences book :click-id "naming")
+        handoff (dispatch/after-readings (dispatch/begin input))
+        frame {:id "next frame"}
+        calls (atom 0)]
+    (is (not= (cost/initial-costs) table))
+    (is (not= (preferences/initial-book) book))
+    (doseq [[proposal trail] [[[:propose saved/answer] [saved/judged]]
+                              [(finding) [saved/states-none saved/purpose-return]]]]
+      (let [record (record-with-checkpoints input handoff proposal)
+            next-input (with-redefs [whole/click (fn [& _] (swap! calls inc))]
+                         (dispatch/carry-to input record frame "next click"))]
+        (doseq [k (range 5)]
+          (is (= {:store (dispatch/checkpoint record k) :costs table :preferences book}
+                 (dispatch/machine-at input record k))))
+        (is (= (:handoff-store record) (:store (dispatch/machine-at input record 0))))
+        (is (not= (:store (dispatch/machine-at input record 0))
+                  (:store (dispatch/machine-at input record 1))))
+        (is (= (dispatch/checkpoint record 4) (:saved next-input)))
+        (is (= trail (get-in next-input [:saved "b" :trail])))
+        (is (= (assoc input :saved (dispatch/checkpoint record 4) :frame frame :click-id "next click")
+               next-input))
+        (is (= (get-in (whole/ready input) [:raw :preference])
+               (get-in (whole/ready next-input) [:raw :preference])))))
+    (is (zero? @calls))))
+
+(deftest carry-rereads-the-named-mission-on-its-next-click
+  ;; Made up. The name is in the save. The file roster remains the input.
+  (let [[input request] (named-request)
+        record (record-with-checkpoints input request [:propose saved/answer])
+        carried (dispatch/carry-to input record nil "following")
+        begun (dispatch/begin carried)
+        after (dispatch/after-readings (dispatch/take-reading begun (quiet-reply)))
+        worked (work-record carried after)]
+    (is (= (get-in input [:raw :roster]) (get-in carried [:raw :roster])))
+    (is (= :none (get-in carried [:raw :roster 2 :kind])))
+    (is (= saved/named-b (get-in begun [:input :raw :roster 2])))
+    (is (= :work (:kind after) (get-in worked [:work :record :kind])))
+    (is (= "b" (get-in worked [:work :record :id])))
+    (is (= (whole/start-costs input) (:costs carried)))
+    (is (= (whole/start-book input) (:preferences carried)))))
+
+(deftest handoff-refusals-are-values
+  ;; Made-up malformed and refused inputs at the public boundary.
+  (let [[input request] (named-request)
+        naming (record-with-checkpoints input request [:propose saved/answer])
+        work {:kind :work :handoff-store (:saved input)
+              :work {:record {:kind :no-mission} :store (:saved input)}}
+        refused {:refusal :reader-unavailable}]
+    (doseq [record [naming work]
+            [field expected] [[:costs (cost/table-error nil)]
+                              [:preferences (preferences/book-error nil)]]]
+      (let [bad (assoc input field nil)]
+        (is (= expected (dispatch/machine-at bad record 0)))
+        (is (= expected (dispatch/carry-to bad record nil "next")))))
+    (doseq [[record expected]
+            [[{:kind :unexpected} {:refusal :invalid-dispatch-kind}]
+             [refused refused]
+             [(assoc naming :turn refused) refused]
+             [(assoc work :work refused) refused]
+             [(assoc-in work [:work :record] refused) refused]
+             [(assoc-in work [:work :record] {:kind :outside-lean})
+              {:refusal :outside-lean}]]]
+      (is (= expected (dispatch/machine-at input record 1)))
+      (is (= expected (dispatch/carry-to input record nil "next"))))))
