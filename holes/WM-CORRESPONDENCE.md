@@ -1030,6 +1030,42 @@ This is a rule of the engine's checker (`trial/intended-settings`, `trial/check-
 
 - In each of the seven tests the altered record is a valid run of another model: checked by itself it passes, checked against the intended model it fails with the differing field named.
 
+### Each step's cost is recorded, and the next choice reads it: `WholeClick.lean` at mathlib4 `10cdf1a1fb` (V-LEAN-149; C70B). No live caller supplies a frame or a table yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `working` | `whole_click/working`, the cost table only; the learned preference is not read on main yet | `measured-click-and-checkpoints` whole_click_test |
+| `measure` | `whole_click/receipt-for` | `frame-measures-only-completed-actions` whole_click_test |
+| `TraceOn.receipts`, `receiptsAt`, `costAt`, `TraceOn.costIssue` | `receipts`, `receipts-at`, `costs-at`, `cost-issue` in whole_click | `measured-click-and-checkpoints`, `unmeasured-delivery-still-saves` whole_click_test |
+| `machineAt`, `carryTo` | `whole_click/machine-at`, `carry-to`, the store and the costs | `measured-click-and-checkpoints` whole_click_test |
+| `LifecycleFillCostLabel.fill`, `typing` (`eafe84f68a`, V-LEAN-152; C70C) | the saved fill and the saved typing have no `:cost` | `saved-observations-have-no-cost-label`, `cost-labels-refused-before-writing-a-fill` whole_click_test |
+
+### A part of a split found impossible: `LifecyclePartRefuted.lean`, `PartRefutedClick.lean`, `PartReturn.lean`, `PartRouting.lean` at mathlib4 `6c69a2b116` (V-LEAN-150, 151, 154b; C71)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleSplit.Refuted.refusal` | `lifecycle_part_refuted/refusal` | `refused-readings-and-spent-revisions` lifecycle_part_refuted_test |
+| `Refuted.retire`, the whole change of the table | `lifecycle_part_refuted/retire` | `withdrawn-and-delivery`, `ending-a-nested-division`, `lemma-and-step`, `inquiry-keeps-alternate-support`, `ending-a-division-also-ends-standing-descendants` lifecycle_part_refuted_test |
+| `Cases.Again.reopens`, `secondTable` | the same, then a new split of the returned parent | `returned-parent-can-be-divided-again` lifecycle_part_refuted_test |
+| `PartRefutedClick.ordinaryResult`, `observed`, `threeClicks` | `lifecycle_click/apply` and `whole_click/click` on a judged reading after the fill | `reading-after-failure-only`, `three-clicks-and-the-return` part_refuted_click_test |
+| `freshLimit`, `changes`, `operatorReset` | the failures counted again from the parent's return | `failure-spell-restarts-for-the-parent-and-reopened-rows`, `yes-restores-the-first-prior-of-the-new-spell` part_refuted_click_test |
+| `PartReturn.newParts`, `twoEnds`, `missingName`, `returnWithoutEnds`; `PartRouting.NameCase.routedB` | the parent's name put back where a removed part was named | `returning-a-parent-after-another-division-ended`, `turn-back-before-expanding-the-latest-division`, `parent-returns-with-names-of-the-active-split` part_refuted_click_test |
+
+- The Lean proves no general statement that every saved table keeps its names present (`reachableGap`).
+
+### Naming a mission's benefit: `WholeClickNaming.lean` at mathlib4 `d05413fffe` (V-LEAN-157; C77). Nothing calls it yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `accepts` | `lifecycle_naming/accepts?` | `each-acceptance-condition` lifecycle_naming_test |
+| `asked`, `Turn.closed` | `lifecycle_naming/turn` | `named-click`, `a-turn-teaches-at-most-one-reading`, `repeats-and-superseded-links` lifecycle_naming_test |
+| `answerPurpose` | `lifecycle_naming/answer-purpose` | `an-operator-can-name-through-an-open-purpose`, `a-purpose-answer-restores-no-failed-row` lifecycle_naming_test |
+| `LifecycleClick.preamble` with naming turns | `lifecycle_click/preamble-size` | `the-preamble-and-the-parent` lifecycle_naming_test |
+| `restore`, `restoredIds` | `lifecycle_click/restore` | `a-purpose-answer-restores-no-failed-row` lifecycle_naming_test |
+| `passive`, `namingTarget` | `lifecycle_click/answer-target` and the work tests | `naming-is-passive-work-and-no-answer-target` lifecycle_naming_test |
+
+- An answer to "what is this mission for?" names the benefit and restores no failed row: its reasons hold no "not better", so a row at 1/10 stays there.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
