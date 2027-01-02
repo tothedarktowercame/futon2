@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.reviewer-record-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.closed-set-test :as closed-set]
+            [futon2.aif.wm.reviewer-choice :as choice]
             [futon2.aif.wm.reviewer-record :as record]
             [futon2.aif.wm.reviewer-table :as table]
             [futon2.aif.wm.reviewer-trust :as trust])
@@ -201,3 +202,49 @@
     (is (contains? (:namespaces scan) 'futon2.aif.wm.reviewer-record))
     (is (empty? (:edges scan)) (pr-str (:edges scan)))
     (is (empty? (:errors scan)) (pr-str (:errors scan)))))
+
+(deftest saved-review-pair
+  ;; LifecycleTrustChoice.missingReviewer, differentSeats and otherVersionUnchanged.
+  (let [start (record/start-learning [])
+        a (receipt 0)
+        other-seat (assoc version :reviewer "second reviewer")
+        b (assoc-in (receipt 1) [:judgment :judge] (:reviewer other-seat))
+        first-only (record/learn-saved-review start version a options)
+        first-trust (record/trust-for (:book first-only) version)
+        both (record/learn-saved-review first-only other-seat b options)]
+    (is (nil? (record/saved-review-call nil a)))
+    (is (identical? start (record/learn-saved-review start nil a options)))
+    (is (identical? both (record/learn-saved-review both nil :unread nil)))
+    (is (= (check-call version a) (record/saved-review-call version a)))
+    (is (true? (record/valid? both)))
+    (is (= [version other-seat] (mapv :version (:book both))))
+    (is (identical? first-trust (record/trust-for (:book both) version)))
+    (is (= [b] (:receipts (record/trust-for (:book both) other-seat))))
+    (doseq [bad [false {} (dissoc version :reviewer)
+                 (assoc version :instructions-hash 0) (assoc version :extra true)]]
+      (is (= {:status :refused :reason :invalid-reviewer-version}
+             (record/saved-review-call bad a)))
+      (let [result (record/learn-saved-review start bad a options)]
+        (is (= :invalid-reviewer-version (:reason result)))
+        (is (identical? start (:record result)))))
+    (let [scheduled (record/start-learning [(key-at 0)])]
+      (is (identical? scheduled (record/learn-saved-review scheduled version a options))))))
+
+(deftest third-confirmation
+  ;; LifecycleTrustChoice.Streak.recovery and thirdConfirmation. A tighter
+  ;; rate certificate lets the third confirmation certify one thousandth.
+  (let [settings (assoc options :n 210000 :epsilon 1/1800 :delta 1/9600
+                        :delta-l 1/76800 :fuel 8)
+        started (System/nanoTime)]
+    (loop [i 0 s (record/start-learning [])]
+      (if (= i 4)
+        (prn :recovery-ms (quot (- (System/nanoTime) started) 1000000))
+        (let [entry (receipt i (if (zero? i) :recorded-mismatch :passing-witness))
+              after (record/learn-saved-review s version entry settings)]
+          (is (nil? (:status after)) (pr-str (select-keys after [:status :reason :detail])))
+          (when-not (:status after)
+            (let [learned (record/trust-for (:book after) version)]
+              (is (= (inc i) (count (:receipts learned))))
+              (is (= (if (= i 3) 805/1000 800/1000)
+                     (choice/read-agreement (record/learned learned))))
+              (recur (inc i) after))))))))

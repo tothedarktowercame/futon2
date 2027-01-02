@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.reviewer-record
-  "LifecycleTrustChoice at ddf64c9314. Keep audit evidence separate from
+  "LifecycleTrustChoice at 7c29efa5d3. Keep audit evidence separate from
    reviewer-version trust and preserve the prefix on a computation refusal."
   (:require [futon2.aif.wm.reviewer-choice :as choice]
             [futon2.aif.wm.reviewer-table :as table]
@@ -273,6 +273,27 @@
 
 (def ^:private learning-refusals
   #{:used-for-audit :used-for-trust :scheduled-for-audit :outside-audit-schedule})
+
+(defn saved-review-call
+  "LifecycleTrustChoice.savedReviewCall. Use the version saved with the judgment."
+  [version receipt]
+  {:pre []}
+  (cond
+    (nil? version) nil
+    (not (version? version)) (refusal :invalid-reviewer-version)
+    :else {:kind :trust :version version :receipt receipt}))
+
+(defn learn-saved-review
+  "LifecycleTrustChoice.learnSavedReview. Policy refusals preserve the record
+   as in learnStep. Malformed inputs and computation refusals are returned."
+  [s version receipt options]
+  {:pre []}
+  (let [call (saved-review-call version receipt)]
+    (cond
+      (nil? call) s
+      (:status call) (assoc call :record s)
+      :else (let [result (learn s call options)]
+              (if (contains? learning-refusals (:reason result)) s result)))))
 
 (defn learn-all
   "LifecycleTrustChoice.learnAll. Collect named policy refusals by zero-based
