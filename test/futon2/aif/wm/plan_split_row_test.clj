@@ -1,8 +1,10 @@
 (ns futon2.aif.wm.plan-split-row-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-retype-test :as retype]
             [futon2.aif.wm.lifecycle-split :as lifecycle-split]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.plan-observation :as obs]
@@ -447,3 +449,127 @@
     (conditional draft saved [[#{false} 1467/13300]
                               [#{true false :outside} 9943/13300]
                               [#{true false} 0]])))
+
+(defn- replacement-fit [id goal]
+  {:kind :fit :row-id id :square {:then goal}})
+
+(defn- typed-request [id goal]
+  {:kind :request :row-id id :square {:then goal}})
+
+(defn- probability-of [law fact]
+  (reduce + (for [[facts mass] law :when (contains? facts fact)] mass)))
+
+(defn- preserves-mass-and-start [law start]
+  (is (= 1 (reduce + (vals law))))
+  (is (every? #(every? (fn [fact] (contains? % fact)) start) (keys law))))
+
+(deftest replacement-after-statement-fault
+  ;; LifecycleRetype.forecast, twiceOpen and Forecast.single. The saves
+  ;; are made by apply. Only the future catalogue is supplied here.
+  (let [once (retype/failed-on :statement)
+        twice (click/apply retype/view once ex/fill
+                           (retype/failure retype/old "second work" :statement))
+        entry (assoc ex/alt :kind :fit :statement retype/new-statement :verdict :fits)]
+    (with-redefs [plan/mission-entries (constantly [entry])]
+      (doseq [[saved belief q] [[once 1/2 1/4] [twice 1/10 9/100]]]
+        (is (= :typed (get-in (retype/row saved) [:hole :typing :kind])))
+        (is (= belief (click/typing-belief saved retype/id)))
+        (is (= #{} (plan/attempts retype/view saved)))
+        (is (= q (plan/chance-of saved entry)))
+        (let [prediction (split/prediction retype/view saved [] true)
+              law (prediction (build 0) #{:start})]
+          (is (= {#{:start} (- 1 q) #{:start :unit} q} law))
+          (preserves-mass-and-start law #{:start}))))))
+
+(deftest replacement-displaces-only-selected-attempts
+  ;; Made-up catalogue. Today the menu still offers the typed attempts,
+  ;; and never offers these two ordinary entries.
+  (let [a (typed "initial" [] :typed)
+        b (typed "other" [] :typed)
+        q (assoc-in (typed "question" [] :typed) [:hole :resolver] {:kind :operator})
+        saved (table [a b q] {"initial" #{:a} "other" #{:b} "question" #{:q}})
+        start #{:start}
+        entries [(replacement-fit "initial" #{:a}) (typed-request "other" #{:b})]]
+    (is (= #{"initial" "other"} (plan/attempts view saved)))
+    (with-redefs [plan/mission-entries (constantly entries)]
+      (doseq [[proposals partial] [[[] (build 0)] [["question"] (build 0 2)]]]
+        (let [on (split/prediction view saved proposals true)
+              off (split/prediction view saved proposals false)
+              default (split/prediction view saved proposals)
+              a-only (on partial start)
+              old-double (off partial start)
+              untouched (on handed start)
+              other-request (on (build 1) start)]
+          (is (= old-double (default partial start)))
+          (is (= 1/4 (probability-of a-only :a)))
+          (is (= 5/8 (probability-of old-double :a)))
+          (is (= 1/2 (probability-of a-only :b) (probability-of old-double :b)))
+          (is (= untouched (off handed start)))
+          (is (= 1/2 (probability-of untouched :a) (probability-of untouched :b)))
+          (is (= 1/2 (probability-of other-request :a)))
+          (is (= 1/4 (probability-of other-request :b)))
+          (is (= {start 1} (on (assoc partial :phase :building) start)))
+          (doseq [law [a-only old-double untouched other-request]]
+            (preserves-mass-and-start law start)))))))
+
+(deftest joint-replacement-and-declined-review
+  ;; Made up. O has filled on the assumption that the first row will
+  ;; supply :a. A separate review needs joint because Y requires X.
+  (let [a (typed "initial" [] :typed)
+        outside (typed "outside" ["initial"] :filled)
+        parent (typed "parent" [] :typed)
+        saved (table [a outside parent] {"initial" #{:a} "outside" #{:o}
+                                         "parent" #{true false}})
+        draft (chain parent)
+        entries [(replacement-fit "initial" #{:a}) (typed-request "parent" #{true false})]
+        start #{:start}
+        q (split/approval draft)
+        both-from-parent (+ (* (- 1 q) 1/2) (* q 9943/13300))]
+    (is (= #{"initial" "parent"} (plan/attempts view saved)))
+    (is (not (plan/free? saved)))
+    (with-redefs [plan/mission-entries (constantly entries)]
+      (let [on (split/prediction view saved [draft] true)
+            off (split/prediction view saved [draft] false)
+            joint-on (on (build 0 2) start)
+            joint-off (off (build 0 2) start)
+            review-alone (on (build 2) start)]
+        (is (= 1/4 (probability-of joint-on :a) (probability-of joint-on :o)))
+        (is (= 5/8 (probability-of joint-off :a) (probability-of joint-off :o)))
+        (is (= review-alone (off (build 2) start)))
+        (is (= both-from-parent
+               (reduce + (for [[facts mass] review-alone
+                               :when (and (contains? facts true) (contains? facts false))]
+                           mass))))
+        (is (not (split/allowed saved (#'split/catalogue saved entries [draft]) [] #{1 2} #{})))
+        (doseq [law [joint-on joint-off review-alone]]
+          (preserves-mass-and-start law start))))))
+
+(deftest check-rebuilds-with-the-displacement-setting
+  ;; Made up. Only the forecast option changes between two real trials.
+  (let [saved (table [(typed "initial" [] :typed)] {"initial" #{:a}})
+        entries [(typed-request "initial" #{:a})]]
+    (with-redefs [plan/mission-entries (constantly entries)]
+      (let [off (split/choose view saved [] 4)
+            on (split/choose view saved [] 4 true)
+            model (split/trial view saved [] 4 true)
+            prepared (split/prepared view saved [] 4 true)
+            settings (plan/settings-for model)
+            rejected (engine/check-record (:record off) settings)]
+        (is (= model (:model prepared)))
+        (is (= :valid (:run (engine/check-record (:record off)))))
+        (is (= :valid (:run (engine/check-record (:record on) settings))))
+        (is (not= :valid (:run rejected)))
+        (is (split/check view saved [] 4 off))
+        (is (split/check view saved [] 4 true on))
+        (is (false? (split/check view saved [] 4 true off)))))))
+
+(deftest displacement-off-is-the-default
+  (doseq [[saved proposals partial]
+          [[start-save [named] (build 1)]
+           [after-refusal [named] (build 1)]
+           [(table [(typed "initial" [] :untyped)] {"initial" #{true false}})
+            [(chain (typed "initial" [] :untyped))] (build 1)]]]
+    (is (= ((split/prediction view saved proposals) partial #{})
+           ((split/prediction view saved proposals false) partial #{})))
+    (is (= (split/choose view saved proposals 4)
+           (split/choose view saved proposals 4 false)))))
