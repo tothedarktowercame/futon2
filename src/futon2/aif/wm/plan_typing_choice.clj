@@ -905,7 +905,9 @@
    alphabet horizon prediction-for state-builder & [allowed-only?]]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
-        eligibility (trial-eligibility mission text trail entries)
+        eligibility (if (contains? input :eligibility)
+                      (:eligibility input)
+                      (trial-eligibility mission text trail entries))
         base (preference/fact-base)
         error (or (first (filter :error eligibility))
                   (when (map? base) {:refusal (:reason base)}))]
@@ -980,43 +982,57 @@
                     {:prediction stay}))
                 full-state)))
 
-(defn trial-for
-  "SituatedFitRow.buildTrial. Prepare the entries, prediction and optional
-   allowed predicate against one menu. Only the small initial trial is
-   exposed for a saved mission. The full action alphabet is retained;
-   only the allowed orders receive columns. Rebuild after every move.
-   A search request supplies :horizon and either :stage :listing, or
-   :looked containing the policy columns to build. The split preparer
-   passes this request through the same slot as an ordinary horizon."
-  [view saved search prepare]
-  (let [horizon (if (map? search) (:horizon search) search)]
+(defn- prepare-error [view horizon]
+  (cond
+    (contains? view :catalogue) {:refusal :unexpected-catalogue}
+    (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
+    :else nil))
+
+(defn trial-from
+  "Build the same listing or trial from prepared entries and prediction.
+   Supplied eligibility is indexed in catalogue order."
+  [view saved search menu {:keys [entries prediction allowed facts] :as original}]
+  {:pre [(map? view) (map? saved) (vector? menu) (map? original)]}
+  (let [horizon (if (map? search) (:horizon search) search)
+        refusal (or (prepare-error view horizon)
+                    (reduction-refusal (assoc original :horizon horizon)))
+        mission (:mission saved)
+        trail (click/judgments (:trail saved))]
     (cond
-      (contains? view :catalogue) {:refusal :unexpected-catalogue}
-      (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
+      refusal refusal
+      (some? (:C original)) {:refusal :unsupported-preference}
+      (= :listing (:stage search))
+      {:entries entries :menu menu
+       :eligibility (if (contains? original :eligibility)
+                      (:eligibility original)
+                      (trial-eligibility mission (:text view) trail entries))}
+      (:refusal prediction) prediction
+      (not (ifn? prediction)) {:refusal :missing-prediction}
       :else
+      (let [input {:text (:text view) :catalogue entries :mission mission
+                   :trail trail :wanted (wanted saved) :facts facts
+                   :looked (:looked search) :allowed (or allowed (partial good? saved))}
+            input (if (contains? original :eligibility)
+                    (assoc input :eligibility (:eligibility original))
+                    input)]
+        {:entries (entry-names entries)
+         :menu menu
+         :model (build-model input :reachable horizon
+                             (constantly {:prediction prediction}) small true)}))))
+
+(defn trial-for
+  "SituatedFitRow.buildTrial. Prepare entries against one live menu.
+   Search supplies :horizon and either :stage :listing or :looked."
+  [view saved search prepare]
+  (let [horizon (if (map? search) (:horizon search) search)
+        error (prepare-error view horizon)]
+    (if error
+      error
       (let [menu (click/actions view saved)
             base (mission-entries view saved menu)]
         (if (:refusal base)
           base
-          (let [{:keys [entries prediction allowed facts] :as original} (prepare menu base)
-                refusal (reduction-refusal (assoc original :horizon horizon))
-                mission (:mission saved)
-                trail (click/judgments (:trail saved))]
-            (cond
-              refusal refusal
-              (some? (:C original)) {:refusal :unsupported-preference}
-              (= :listing (:stage search))
-              {:entries entries :menu menu
-               :eligibility (trial-eligibility mission (:text view) trail entries)}
-              (:refusal prediction) prediction
-              (not (ifn? prediction)) {:refusal :missing-prediction}
-              :else
-              {:entries (entry-names entries)
-               :menu menu
-               :model (build-model {:text (:text view) :catalogue entries :mission mission
-                                    :trail trail :wanted (wanted saved) :facts facts
-                                    :looked (:looked search) :allowed (or allowed (partial good? saved))}
-                                   :reachable horizon (constantly {:prediction prediction}) small true)})))))))
+          (trial-from view saved search menu (prepare menu base)))))))
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."
