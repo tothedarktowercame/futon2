@@ -885,16 +885,27 @@
      :weights (vec (repeat (count plans) 1))
      :left-out (- (generic/policy-count moves horizon) (count plans))}))
 
+(defn- trial-eligibility [mission text trail entries]
+  {:pre [(vector? entries)]}
+  (let [n (count entries) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i result []]
+      (if (= i n)
+        result
+        (let [entry (get entries i)]
+          (recur (inc' i)
+                 (conj result (when-not (contains? #{:request :question :split} (:kind entry))
+                                (fit/eligibility mission text trail entry)))))))))
+
 (defn- build-model
   "SituatedMissionTrial.model, trial and lawful on the retained alphabet.
    Provisional.habit has unit weight on each allowable plan. The initial
    state is independent of the supplied end prediction."
-  [{:keys [mission text trail catalogue wanted allowed] :as input}
+  [{:keys [mission text trail catalogue wanted allowed looked] :as input}
    alphabet horizon prediction-for state-builder & [allowed-only?]]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
-        eligibility (mapv #(when-not (#{:request :question :split} (:kind %))
-                             (fit/eligibility mission text trail %)) entries)
+        eligibility (trial-eligibility mission text trail entries)
         base (preference/fact-base)
         error (or (first (filter :error eligibility))
                   (when (map? base) {:refusal (:reason base)}))]
@@ -906,12 +917,13 @@
             moves (conj (mapv #(vector :add-square %) indices) [:hand-over])
             good (partial (or allowed good?) entries eligibility)
             index (zipmap moves (range))
-            plans (if allowed-only?
+            plans (cond
+                    (some? looked) looked
                     ;; Keep the full table's relative order. The posterior
                     ;; uses the first supported exponent as its reference.
-                    (vec (sort-by #(mapv index %)
-                                  (habit/orders indices horizon good)))
-                    (habit/policies indices [] horizon))
+                    allowed-only? (vec (sort-by #(mapv index %)
+                                               (habit/orders indices horizon good)))
+                    :else (habit/policies indices [] horizon))
             habit (if allowed-only?
                     (short-habit moves horizon plans)
                     (let [weights (habit/build-habit indices [] horizon good (zipmap plans (repeat 1)))]
@@ -972,30 +984,39 @@
   "SituatedFitRow.buildTrial. Prepare the entries, prediction and optional
    allowed predicate against one menu. Only the small initial trial is
    exposed for a saved mission. The full action alphabet is retained;
-   only the allowed orders receive columns. Rebuild after every move."
-  [view saved horizon prepare]
-  (cond
-    (contains? view :catalogue) {:refusal :unexpected-catalogue}
-    (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
-    :else
-    (let [menu (click/actions view saved)
-          base (mission-entries view saved menu)]
-      (if (:refusal base)
-        base
-        (let [{:keys [entries prediction allowed facts] :as original} (prepare menu base)
-              refusal (reduction-refusal (assoc original :horizon horizon))]
-          (cond
-            refusal refusal
-            (some? (:C original)) {:refusal :unsupported-preference}
-            (:refusal prediction) prediction
-            (not (ifn? prediction)) {:refusal :missing-prediction}
-            :else
-            {:entries (entry-names entries)
-             :menu menu
-             :model (build-model {:text (:text view) :catalogue entries :mission (:mission saved)
-                                  :trail (click/judgments (:trail saved)) :wanted (wanted saved)
-                                  :facts facts :allowed (or allowed (partial good? saved))}
-                                 :reachable horizon (constantly {:prediction prediction}) small true)}))))))
+   only the allowed orders receive columns. Rebuild after every move.
+   A search request supplies :horizon and either :stage :listing, or
+   :looked containing the policy columns to build. The split preparer
+   passes this request through the same slot as an ordinary horizon."
+  [view saved search prepare]
+  (let [horizon (if (map? search) (:horizon search) search)]
+    (cond
+      (contains? view :catalogue) {:refusal :unexpected-catalogue}
+      (not (and (integer? horizon) (<= 2 horizon))) {:refusal :invalid-horizon}
+      :else
+      (let [menu (click/actions view saved)
+            base (mission-entries view saved menu)]
+        (if (:refusal base)
+          base
+          (let [{:keys [entries prediction allowed facts] :as original} (prepare menu base)
+                refusal (reduction-refusal (assoc original :horizon horizon))
+                mission (:mission saved)
+                trail (click/judgments (:trail saved))]
+            (cond
+              refusal refusal
+              (some? (:C original)) {:refusal :unsupported-preference}
+              (= :listing (:stage search))
+              {:entries entries :menu menu
+               :eligibility (trial-eligibility mission (:text view) trail entries)}
+              (:refusal prediction) prediction
+              (not (ifn? prediction)) {:refusal :missing-prediction}
+              :else
+              {:entries (entry-names entries)
+               :menu menu
+               :model (build-model {:text (:text view) :catalogue entries :mission mission
+                                    :trail trail :wanted (wanted saved) :facts facts
+                                    :looked (:looked search) :allowed (or allowed (partial good? saved))}
+                                   :reachable horizon (constantly {:prediction prediction}) small true)})))))))
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."

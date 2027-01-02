@@ -10,6 +10,7 @@
             [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
@@ -451,11 +452,13 @@
                   (if role
                     "No usable answer came back about the mission's list of conditions."
                     "No usable answer came back.")))
-    :refused (str (if (= :costs refusal)
+    :refused (str (cond
+                    (= :preferences refusal) (ending/preference-refusal-text reason (:saved ending))
+                    (= :costs refusal)
                     (str "The click stopped because the cost table could not be "
                          (if (:saved ending) "written" "read") " (" (name reason) ")."
                          (when (:saved ending) " The mission was saved."))
-                    (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."))
+                    :else (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."))
                   (ending/length-ending-text ending))
     "The click stopped without a result."))
 
@@ -732,16 +735,40 @@
     (when-let [lines (seq (keep skim-summary saves))]
       (str/join "\n" lines))))
 
-(defn- newest-answer [saved]
-  (let [n (count (:trail saved))]
+(defn- newest-answer-index
+  "Locate the saved entry for the notice even when the machine tables
+   could not be read. Only answer-machine decides the effect of a yes."
+  [trail]
+  {:pre [(vector? trail)]}
+  (let [n (count trail)]
     ^{:decreases n}
     (loop [n n]
       (when (pos? n)
         (let [index (dec' n)
-              after (lifecycle/answer saved index "A preview of yes" "briefing preview" true)]
-          (if (and (not (:refusal after)) (not= saved after))
-            {:index index :after after}
-            (recur index)))))))
+              entry (get trail index)]
+          (case (get entry 0)
+            :skim (recur index)
+            :operator-answer (when (false? (get entry 4)) (recur index))
+            :naming nil
+            index))))))
+
+(defn- newest-answer [machine saved]
+  (let [index (newest-answer-index (:trail saved))]
+    (when (some? index)
+      (cond
+        (:refusal machine) {:index index :unavailable machine}
+        (not (and (map? (:costs machine)) (map? (:preferences machine))))
+        {:index index :unavailable {:reason :tables-not-supplied}}
+        :else
+        (let [id (get-in saved [:mission :entry :id])
+              before (cost/persisted saved)
+              result (whole/answer-machine (assoc machine :saved {id before})
+                                           id index "A preview of yes" "briefing preview" true)
+              after (get-in result [:saved id])]
+          (cond
+            (or (:refusal result) (= :refused (:status result)))
+            {:index index :unavailable result}
+            (not= before after) {:index index :after after}))))))
 
 (defn- changed-answer-row [after row]
   (let [id (get-in row [:hole :id])
@@ -754,22 +781,37 @@
              (str " from " before-belief " to " after-belief)
              " back to work")))))
 
-(defn- answer-paragraph [saved]
-  (when-let [{:keys [index after]} (newest-answer saved)]
-    (let [old-chance (:chance (feasibility/from-save saved))
-          new-chance (:chance (feasibility/from-save after))
-          rows (get-in saved [:mission :rows])
-          changes (keep (fn [row] (changed-answer-row after row)) rows)]
-      (when (or (seq changes) (not= old-chance new-chance))
-        (str (get-in saved [:mission :entry :id]) ", saved entry " index ". "
-             (when (seq changes)
-               (str "A yes would restore " (str/join ", " changes) ". "))
-             "The mission's chance of useful work is " (or old-chance "unknown")
-             " now and would be " (or new-chance "unknown") " after a yes.")))))
+(defn- unavailable-answer-text [{:keys [refusal reason]}]
+  (str "The effect of a yes was not worked out because "
+       (case refusal
+         :costs "the cost table could not be read"
+         :preferences "the preference book could not be read"
+         (if (= :tables-not-supplied reason)
+           "the cost table and preference book were not both supplied"
+           "the machine could not check the answer"))
+       (when (and reason (not= :tables-not-supplied reason))
+         (str " (" (if (keyword? reason) (name reason) (pr-str reason)) ")"))
+       "."))
 
-(defn- answers-text [summaries]
+(defn- answer-paragraph [machine saved]
+  (when-let [{:keys [index after unavailable]} (newest-answer machine saved)]
+    (let [prefix (str (get-in saved [:mission :entry :id]) ", saved entry " index ". ")]
+      (if unavailable
+        (str prefix (unavailable-answer-text unavailable))
+        (let [old-chance (:chance (feasibility/from-save saved))
+              new-chance (:chance (feasibility/from-save after))
+              rows (get-in saved [:mission :rows])
+              changes (keep (fn [row] (changed-answer-row after row)) rows)]
+          (when (or (seq changes) (not= old-chance new-chance))
+            (str prefix
+                 (when (seq changes)
+                   (str "A yes would restore " (str/join ", " changes) ". "))
+                 "The mission's chance of useful work is " (or old-chance "unknown")
+                 " now and would be " (or new-chance "unknown") " after a yes.")))))))
+
+(defn- answers-text [machine summaries]
   (let [saves (latest-saves (vec (keep answer-history summaries)))
-        paragraphs (keep answer-paragraph saves)]
+        paragraphs (keep (fn [saved] (answer-paragraph machine saved)) saves)]
     (when (seq paragraphs)
       (str/join "\n\n" (cons "The machine goes on without an answer." paragraphs)))))
 
@@ -796,8 +838,9 @@
 (defn page
   "Render only the supplied clicks, newest first. Outside Lean. Optional :run
    supplies the checkpoint and :field the final reading. Optional :merge-status
-   maps [repository commit] to :merged, :not-merged or :unknown at briefing time."
-  [{:keys [clicks merge-status field run]}]
+   maps [repository commit] to :merged, :not-merged or :unknown at briefing time.
+   Optional :machine supplies costs and preferences for answerMachine."
+  [{:keys [clicks merge-status field run machine]}]
   (if (and (empty? clicks) (nil? run))
     "No clicks were supplied for this briefing."
     (let [ordered (sort-by (juxt start-time :directory) #(compare %2 %1) clicks)
@@ -819,7 +862,7 @@
                          (draft-limit-text saves)
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
-                         (answers-text summaries)]
+                         (answers-text machine summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run
