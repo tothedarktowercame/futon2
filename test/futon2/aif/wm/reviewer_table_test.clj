@@ -183,6 +183,7 @@
                             [(table/law table/seed :yes :adequate) :state]
                             [(table/law table/seed true :bad) :verdict]
                             [(table/verdict-law table/seed 3 []) :state]
+                            [(table/verdict-law table/seed 4294967296N [true]) :state]
                             [(table/posterior table/seed 2 :adequate) :prior]
                             [(table/estimate :bad true) :result]
                             [(table/add table/seed :bad :passing-witness) :verdict]

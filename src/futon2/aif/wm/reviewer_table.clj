@@ -53,6 +53,15 @@
     :else (let [column (get c b)]
             (/ (get column v) (+' (:adequate column) (:inadequate column))))))
 
+(defn state-bit
+  "Read a supplied adequacy bit without truncating a wide vector index."
+  [bits id]
+  {:pre []}
+  (cond
+    (map? bits) (get bits id)
+    (and (vector? bits) (integer? id) (<= 0 id) (< id (count bits))) (get bits id)
+    :else nil))
+
 (defn verdict-law
   "LifecycleReviewerTable.verdictLaw. The partial plan supplies its last
    question id, or nil. Bits address that id with an adequacy Boolean."
@@ -62,7 +71,7 @@
     (not (counts? c)) (refused :counts)
     (nil? last-question) {:none-due 1 :adequate 0 :inadequate 0}
     (not (or (map? bits) (vector? bits))) (refused :bits)
-    :else (let [b (get bits last-question)]
+    :else (let [b (state-bit bits last-question)]
             (if (boolean? b)
               {:none-due 0 :adequate (law c b :adequate) :inadequate (law c b :inadequate)}
               (refused :state)))))
