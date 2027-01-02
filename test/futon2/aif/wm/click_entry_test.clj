@@ -3396,7 +3396,9 @@
         jobs (mapv (fn [n job] (assoc job :job-id (str "split-job-" n))) (range) jobs)]
     (into jobs (split-work-jobs repo))))
 
-(defn- with-three-clicks [test-fn]
+(defn- with-three-clicks
+  ([test-fn] (with-three-clicks {:jobs (fn [hash repo _] (three-click-jobs hash repo)) :missing #{}} test-fn))
+  ([{:keys [jobs missing]} test-fn]
   (#'server/with-repo
    (fn [repo]
      (#'disk/with-directory
@@ -3412,19 +3414,19 @@
               old (io/file library "press/old.flexiarg")
               _ (io/make-parents old)
               _ (spit old (pattern-file "press/old"))
-              replies (three-click-jobs hash repo)
+              replies (jobs hash repo dir)
               window (into [@#'server/author-previous @#'server/split-previous]
                            (filter :usage replies))
               handler (#'server/with-window (#'server/fit-agency (first replies) (rest replies))
                                             (#'server/list-response window))]
           (#'server/with-agency
-           (server/measured-click-jobs handler #{})
+           (server/measured-click-jobs handler missing)
            (fn [base calls]
              (let [options {:root (str dir) :paths {} :base base :length 4 :deadline-ms 2000 :pause-ms 5
                             :library-root (str library) :fitter "author" :judge "judge"
                             :worker "worker" :work-judge "work-judge" :conditions {"a" conditions}}]
                (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))]
-                 (test-fn options calls)))))))))))
+                 (test-fn options calls))))))))))))
 
 (deftest three-clicks-start-with-a-partial-fit
   ;; WholeClick.SplitExample.firstFour, secondFour and third. Only the
@@ -6054,3 +6056,185 @@
         (is (str/includes? page (pr-str {:at :elsewhere :words fault-words})))
         (is (str/includes? page "(unknown fault)"))
         (is (str/includes? page "The reading was not counted."))))))
+
+;; P-A9-55C. PartRefutedClick at 6c69a2b116: the first two clicks of the
+;; split example, then B through the loopback seats. The judge's note is a
+;; real file; its SHA-256 is the reading's revision.
+(defn- note! [dir name]
+  (let [file (io/file (str dir) "notes" name)]
+    (io/make-parents file)
+    (spit file (str "Judgment note " name ".\n"))
+    (str (.getCanonicalPath file))))
+
+(defn- part-jobs
+  "The nine split jobs and A's work of three-click-jobs, then third-jobs."
+  [third-jobs]
+  (fn [hash repo dir]
+    (into (vec (take 11 (three-click-jobs hash repo))) (third-jobs repo dir))))
+
+(def ^:private b-not-done
+  (assoc (reply "worker" {:text-sha256 @#'review/list-hash :not-done "cannot produce this part"}) :job-id "b-work"))
+
+(defn- part-judge [report]
+  (assoc (reply "work-judge" (merge {:text-sha256 @#'review/list-hash :evidence :external-judgment} report))
+         :job-id "b-part"))
+
+(defn- impossible-after-not-done [_ dir]
+  [b-not-done (part-judge {:as-stated :cannot-be-done :receipt (note! dir "b.md")})])
+
+(defn- run-clicks [options n]
+  (mapv (fn [_] (entry/click! options)) (range n)))
+
+(defn- notes-in [state]
+  (filterv #(= :part-refuted (first %)) (:trail state)))
+
+(deftest three-clicks-and-a-part-found-impossible
+  (with-three-clicks {:jobs (part-jobs impossible-after-not-done) :missing #{}}
+    (fn [options calls]
+      (let [before-one (:chance (feasibility/from-save nil))
+            [one two] (run-clicks options 2)
+            before-three (get (saved options) "a")
+            three (entry/click! options)
+            after-three (get (saved options) "a")
+            record (move-file three 1 "record.edn")
+            seats (move-file three 1 "seats.edn")
+            [_ note] (peek (:trail after-three))
+            attempt (peek (pop (:trail after-three)))
+            brief (briefing/page (briefing/read-clicks [(:directory three)]))
+            four (entry/click! options)
+            after-four (get (saved options) "a")
+            five (entry/click! options)]
+        (is (= [:length-reached :length-reached] (mapv :kind [one two])))
+        (doseq [page (split-pages two)]
+          (is (str/includes? page "Chance of success: 27/28."))
+          (is (str/includes? page "Chance of success: 18/19.")))
+        (is (= [[:attempt-fill "B"]] [(:action record)]))
+        (is (= :returned (:kind three)))
+        (is (= ["worker" "work-judge"] (take-last 2 (list-posts calls))))
+        (is (= [:not-done 18/19 2/3] [(first attempt) (get-in attempt [1 :prior]) (get-in attempt [1 :posterior])]))
+        (is (= [nil "initial" ["A"] ["B"] [0] ["A"]]
+               ((juxt :reason :parent :stayed :removed :ended :credited) note)))
+        (is (= (host/sha256 (Files/readAllBytes (.toPath (io/file (str (:root options)) "notes" "b.md"))))
+               (get-in note [:reading :artifact-revision])))
+        (is (= ["initial" "A"] (mapv #(get-in % [:hole :id]) (get-in after-three [:mission :rows]))))
+        (is (= [81/122 243/244] (mapv :belief (get-in after-three [:mission :rows]))))
+        (is (= [:passing-witness :recorded-mismatch] (mapv :value (:readings (feasibility/from-save after-three)))))
+        (is (= [2/3 18/19 2/3] [before-one (:chance (feasibility/from-save before-three))
+                                (:chance (feasibility/from-save after-three))]))
+        (is (= 1 (count (notes-in after-three))))
+        (is (= {:index 0 :answer :cannot-be-done :effect :attached} (:question seats)))
+        (is (= {:job-id "b-part" :seat "work-judge"} (get-in three [:jobs 0 :part-judge])))
+        (is (= "work-judge" (get-in seats [:record :part-judge :agent-id])))
+        (is (:valid? (read-edn three "run-check.edn")))
+        (is (str/includes? brief (str "Asked whether a part can be done as stated: 1. Answered \"cannot be done\": 1. "
+                                      "Unusable or unanswered: 0. Sent with the failed attempt but not taken by the click: 0.")))
+        (is (= [:returned 0] [(:kind four) (:moves four)]))
+        (is (= 2/11 (:chance (feasibility/from-save after-four))))
+        (is (not= "a" (:mission five)))))))
+
+(deftest a-reading-the-click-refuses-moves-no-row
+  ;; Refuted.refusal, each reason reached through the click by bending the
+  ;; reading the frame would send. The record still says what was sent.
+  (doseq [[reason bend] [[:no-standing-split (fn [v] (assoc v 2 7))]
+                         [:not-open (fn [v] (assoc-in v [3 :hole-id] "A"))]
+                         [:not-independent (fn [v] (assoc-in v [3 :judge] (get-in v [3 :author])))]
+                         [:not-mismatch (fn [v] (assoc-in v [3 :value] :passing-witness))]
+                         [:used-revision (fn [v] (assoc-in v [3 :artifact-revision] ""))]]]
+    (with-three-clicks {:jobs (part-jobs impossible-after-not-done) :missing #{}}
+      (fn [options _]
+        (run-clicks options 2)
+        (let [send seats/with-reading
+              three (with-redefs [seats/with-reading
+                                  (fn [reply index answer]
+                                    (let [sent (send reply index answer)]
+                                      (if (= :with-reading (get-in sent [:reply 0])) (update sent :reply bend) sent)))]
+                      (entry/click! options))
+              state (get (saved options) "a")
+              [_ note] (last (notes-in state))
+              brief (briefing/page (briefing/read-clicks [(:directory three)]))]
+          (is (= reason (:reason note)) (name reason))
+          (is (= [nil [] [] [] []] ((juxt :parent :stayed :removed :ended :credited) note)))
+          (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in state [:mission :rows]))))
+          (is (= [243/244 2/3] (mapv :belief (get-in state [:mission :rows]))))
+          (is (= :attached (get-in (move-file three 1 "seats.edn") [:question :effect])))
+          (is (str/includes? brief "Sent with the failed attempt but not taken by the click: 1.")))))))
+
+(deftest part-questions-that-attach-nothing
+  (doseq [[label third missing reason kind]
+          [["can be done" (fn [_ dir] [b-not-done (part-judge {:as-stated :can-be-done :receipt (note! dir "b.md")})])
+            #{} :can-be-done nil]
+           ["silent judge" (fn [_ _] [b-not-done (assoc (part-judge {}) :state "failed")]) #{} :unusable nil]
+           ["unusable answer" (fn [_ dir] [b-not-done (part-judge {:as-stated :maybe :receipt (note! dir "b.md")})])
+            #{} :unusable nil]
+           ["missing note" (fn [_ dir] [b-not-done (part-judge {:as-stated :cannot-be-done
+                                                               :receipt (str (io/file (str dir) "no-such-note.md"))})])
+            #{} :unusable nil]
+           ["unmeasured job" impossible-after-not-done #{"b-part"} :unusable :unmeasured]]]
+    (with-three-clicks {:jobs (part-jobs third) :missing missing}
+      (fn [options _]
+        (run-clicks options 2)
+        (let [three (entry/click! options)
+              state (get (saved options) "a")
+              seats (move-file three 1 "seats.edn")]
+          (testing label
+            (when kind (is (= kind (:kind three))))
+            (is (empty? (notes-in state)))
+            (is (= ["A" "B"] (mapv #(get-in % [:hole :id]) (get-in state [:mission :rows]))))
+            (is (= 2/3 (get-in state [:mission :rows 1 :belief])))
+            (is (= :not-done (first (peek (get-in (move-file three 1 "record.edn") [:after :trail])))))
+            (is (= reason (get-in seats [:question :reason])))
+            (is (= :none (get-in seats [:question :effect])))
+            (when (= label "unmeasured job")
+              (is (= [:incomplete ["b-part"]] ((juxt first last) (get-in (move-file three 1 "record.edn") [:receipt :mark]))))
+              (is (str/includes? (ending-page three) "partly measured")))))))))
+
+(deftest a-pass-on-a-part-asks-no-further-question
+  (with-three-clicks
+    (fn [options calls]
+      (let [results (run-clicks options 3)
+            seats (move-file (peek results) 1 "seats.edn")
+            prompt (get-in seats [:record :judge :request :prompt])]
+        (is (= :delivered (:kind (peek results))))
+        (is (= ["worker" "work-judge"] (take-last 2 (list-posts calls))))
+        (is (str/includes? prompt "one part of a divided hole"))
+        (is (= {:index 0 :effect :none :reason :unusable :refusal :missing-as-stated} (:question seats)))
+        (is (empty? (notes-in (get (saved options) "a"))))))))
+
+(defn- reviewed-b [second-report]
+  (fn [{:keys [repo detached]} dir]
+    (let [hash @#'review/list-hash
+          judged (fn [report id] (assoc (reply "work-judge" (merge {:text-sha256 hash :evidence :external-judgment
+                                                                    :assumed []} report)) :job-id id))]
+      [(assoc (reply "worker" {:text-sha256 hash :artifact {:repo repo :commit detached} :what "Work recorded."})
+              :job-id "b-work")
+       (judged {:value :recorded-mismatch :as-stated :cannot-be-done :receipt (note! dir "first.md")} "b-first")
+       (assoc (reply "worker" {:text-sha256 hash :argument "Please read the commit again."}) :job-id "b-argument")
+       (judged (assoc second-report :receipt (note! dir "second.md")) "b-second")])))
+
+(deftest only-the-answer-beside-the-standing-reading-counts
+  (doseq [[label second-report reason]
+          [["second reading passes" {:value :passing-witness :as-stated :cannot-be-done} :not-a-failure]
+           ["second reading fails, can be done" {:value :recorded-mismatch :as-stated :can-be-done} :can-be-done]]]
+    (with-three-clicks {:jobs (part-jobs (reviewed-b second-report)) :missing #{}}
+      (fn [options calls]
+        (run-clicks options 2)
+        (let [three (entry/click! options)
+              state (get (saved options) "a")
+              seats (move-file three 1 "seats.edn")]
+          (testing label
+            (is (= ["worker" "work-judge" "worker" "work-judge"] (take-last 4 (list-posts calls))))
+            (is (empty? (notes-in state)))
+            (is (= reason (get-in seats [:question :reason])))
+            (is (= :none (get-in seats [:question :effect])))
+            (is (str/includes? (get-in seats [:record :second-judge :request :prompt]) "one part of a divided hole"))))))))
+
+(deftest without-a-split-nothing-is-asked
+  (with-run :recorded-mismatch
+    (fn [{:keys [options calls]}]
+      (let [ending (entry/click! (dissoc options :length))
+            seats (move-file ending 3 "seats.edn")]
+        (is (not (contains? seats :question)))
+        (is (not (contains? seats :split-index)))
+        (is (not (contains? (:record seats) :part-judge)))
+        (is (not-any? #(str/includes? (str (get-in % [2 :prompt])) "divided hole") (posts calls)))
+        (is (not (str/includes? (briefing/page (briefing/read-clicks [(:directory ending)])) "can be done as stated")))))))

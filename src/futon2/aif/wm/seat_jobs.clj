@@ -9,7 +9,9 @@
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [futon2.aif.wm.condition-requests :as conditions]
+            [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-part-refuted :as refuted]
             [futon2.aif.wm.naming-requests :as naming]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
@@ -17,6 +19,7 @@
             [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.step-cost :as cost])
   (:import [java.io File IOException]
+           [java.nio.file Files]
            [java.lang ProcessBuilder$Redirect]
            [java.net InetAddress ProxySelector URI URLEncoder]
            [java.net.http HttpClient HttpClient$Redirect HttpClient$Version
@@ -684,7 +687,7 @@
    worker's argument was measured when it came back."
   [result base]
   (let [record (:record result)
-        roles [:work :judge :second-judge]
+        roles [:work :judge :second-judge :part-judge]
         window (meter-window base (keep (fn [role] (get-in record [role :meter])) roles))
         exchanges (reduce (partial measure-role window) record roles)]
     (assoc result :record (assoc exchanges :step-cost (cost/fill-cost exchanges)))))
@@ -692,7 +695,7 @@
 (defn- exchange-of
   "The exchange of one added question, with the reason a reply was refused."
   [result]
-  (merge (:exchange result) (select-keys result [:kind :refusal :reason :keys])))
+  (merge (:exchange result) (select-keys result [:kind :refusal :reason :keys :as-stated])))
 
 (defn- repeat-answer?
   "LifecycleClick.seenFill and LifecycleSplit.repeatedRevision: the click
@@ -752,28 +755,101 @@
         review (get (seats/fill-review grounded judgment argument usable) 1)]
     (if review (assoc measured :review review) (dissoc measured :review))))
 
-(defn- first-reading! [work-request grounded judge-id base deadline-ms pause-ms]
-  (let [request (seats/work-judge-request work-request grounded judge-id)]
+(defn- note-sha256
+  "The SHA-256 of the judge's note, read at its receipt. Only an absolute
+   path to a regular file is read; otherwise nil, and the answer is unusable."
+  [judgment]
+  (let [receipt (get-in judgment [:report :receipt])
+        file (when (string? receipt) (File. ^String receipt))]
+    (when (and file (.isAbsolute file) (.isFile file))
+      (try (host/sha256 (Files/readAllBytes (.toPath file)))
+           (catch IOException _ nil)))))
+
+(defn- part-answer
+  "seats/judge-answer of the judgment that was asked whether the part can be
+   done as stated. A job that was sent but not measured gives no answer."
+  [judgment exchange]
+  (if (and (some? exchange) (nil? (get-in exchange [:cost :tokens])))
+    {:refusal :unmeasured}
+    (seats/judge-answer judgment (when (contains? (get judgment :as-stated) :answer)
+                                   (note-sha256 judgment)))))
+
+(defn- with-part-answer
+  "Keep the split index and the answer beside the reading that stands, for
+   the click's VerdictOn.withReading. Nothing is added without an index."
+  [result split-index judgment role]
+  (if (nil? split-index)
+    result
+    (assoc (assoc result :split-index split-index)
+           :part-answer (part-answer judgment (get-in result [:record role])))))
+
+(defn- part-index
+  "LifecycleSplit.Refuted: the standing split in which the asked row is an
+   open part, in the save before the step; nil when there is none."
+  [saved work-request]
+  (when (and (map? saved) (string? (:row-id work-request)))
+    (refuted/standing-split saved (:row-id work-request))))
+
+(defn- repeat-report?
+  "LifecycleClick.seenReport: the click would refuse this report as a repeat."
+  [saved work]
+  (let [id (get-in work [:exchange :request :row-id])
+        worker (get-in work [:exchange :agent-id])
+        receipt (get-in work [:exchange :job-id])]
+    (boolean (and (map? saved) (vector? (:trail saved))
+                  (string? id) (string? worker) (string? receipt)
+                  (lifecycle/seen-report? saved id worker receipt)))))
+
+(defn- not-done-fill!
+  "After a worker's not done on an open part of a standing split, one
+   question to the click's work judge, never the worker; none for a report
+   the click would refuse as a repeat. This timing is the frame's choice
+   (claude-67, item 37), not a Lean statement."
+  [work-request work judge-id saved split-index base deadline-ms pause-ms]
+  (let [stopped-work (stopped work {:work (:exchange work)})]
+    (if (or (nil? split-index) (repeat-report? saved work))
+      (measured-fill stopped-work base)
+      (let [request (seats/not-done-judge-request work-request work split-index judge-id)
+            judgment (if (:refusal request)
+                       request
+                       (ask! request seats/read-not-done-judgment base deadline-ms pause-ms))
+            record (cond-> (:record stopped-work)
+                     (:exchange judgment) (assoc :part-judge (exchange-of judgment)))]
+        (with-part-answer (measured-fill (assoc stopped-work :record record) base)
+                          split-index judgment :part-judge)))))
+
+(defn- first-reading! [work-request grounded judge-id split-index base deadline-ms pause-ms]
+  (let [request (seats/as-stated-judge-request
+                 (seats/work-judge-request work-request grounded judge-id) split-index)]
     (if (:refusal request)
       request
       (ask! request seats/read-work-judgment base deadline-ms pause-ms))))
 
+(defn- standing-part-answer
+  "The answer beside the reading that stands: the second judgment when
+   fill-review used it, else the first."
+  [result split-index judgment second-answer]
+  (if (some? (get-in result [:review :rebuttal 1]))
+    (with-part-answer result split-index second-answer :second-judge)
+    (with-part-answer result split-index judgment :judge)))
+
 (defn- judged-fill!
   "The first reading, and after a mismatch the added questions. Which
    questions are sent, and when, is the frame's choice, not a Lean statement."
-  [work-request grounded judge-id saved base worker-deadline-ms judge-deadline-ms pause-ms]
-  (let [judgment (first-reading! work-request grounded judge-id base judge-deadline-ms pause-ms)
+  [work-request grounded judge-id saved split-index base worker-deadline-ms judge-deadline-ms pause-ms]
+  (let [judgment (first-reading! work-request grounded judge-id split-index base judge-deadline-ms pause-ms)
         record (cond-> {:work (:exchange grounded)}
                  (:exchange judgment) (assoc :judge (:exchange judgment)))
         first-fill (if (:refusal judgment) judgment (seats/fill-observation grounded judgment))]
     (cond
       (:refusal first-fill) (measured-fill (stopped first-fill record) base)
-      (not (argue? saved first-fill)) (measured-fill first-fill base)
+      (not (argue? saved first-fill)) (with-part-answer (measured-fill first-fill base) split-index judgment :judge)
       :else
       (let [{argument :argument second-answer :second :as added}
             (added-questions! grounded judgment base worker-deadline-ms judge-deadline-ms pause-ms)
             combined (assoc first-fill :record (merge (:record first-fill) (:record added)))]
-        (reviewed (measured-fill combined base) grounded judgment argument second-answer)))))
+        (standing-part-answer (reviewed (measured-fill combined base) grounded judgment argument second-answer)
+                              split-index judgment second-answer)))))
 
 (defn fill!
   "Send the work question once, ground its commit, then ask a different
@@ -784,7 +860,10 @@
    there is none. Deadlines are separate elapsed milliseconds: the worker's
    for the work and the argument, the judge's for both readings. Keep the
    commit and its location with the work exchange. The observation has no
-   cost label. The frame measures the step separately, every job counted."
+   cost label. The frame measures the step separately, every job counted.
+   When the row is an open part of a standing split, the judge is also
+   asked whether the part can be done as stated, and after a worker's not
+   done one judge is asked that alone (the frame's choice, item 37)."
   ([work-request judge-id worker-deadline-ms judge-deadline-ms]
    (fill! work-request judge-id default-base worker-deadline-ms judge-deadline-ms default-pause-ms))
   ([work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms]
@@ -796,12 +875,15 @@
      :else
      (let [work (ask! work-request seats/read-work base worker-deadline-ms pause-ms)
            record {:work (:exchange work)}
-           checked (when (= :work (:kind work)) (read-commit (get-in work [:report :artifact])))]
+           checked (when (= :work (:kind work)) (read-commit (get-in work [:report :artifact])))
+           split-index (part-index saved work-request)]
        (cond
+         (= :not-done (:kind work))
+         (not-done-fill! work-request work judge-id saved split-index base judge-deadline-ms pause-ms)
          (not= :work (:kind work)) (measured-fill (stopped work record) base)
          (:refusal checked) (measured-fill (stopped checked record) base)
          :else
          (judged-fill! work-request
                        (assoc work :exchange (merge (:exchange work) checked
                                                     {:artifact (get-in work [:report :artifact])}))
-                       judge-id saved base worker-deadline-ms judge-deadline-ms pause-ms))))))
+                       judge-id saved split-index base worker-deadline-ms judge-deadline-ms pause-ms))))))

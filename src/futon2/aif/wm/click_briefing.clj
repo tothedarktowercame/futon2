@@ -906,6 +906,31 @@
                :when (contains? (get-in move [:seats :record]) role)]
            move)))
 
+(defn- accepted-note? [move]
+  ;; The click took the reading when its note, with no refusal, was added.
+  (boolean (some (fn [entry] (and (= :part-refuted (get entry 0)) (nil? (get-in entry [1 :reason]))))
+                 (added (get-in move [:record :before]) (get-in move [:record :after])))))
+
+(defn- part-questions-text
+  "Whether a part of a divided hole can be done as stated: the questions
+   asked, the answers \"cannot be done\", the answers that could not be used
+   or did not come, and those sent to the click that it did not take."
+  [clicks]
+  (let [questions (for [click clicks move (:moves click)
+                        :let [question (get-in move [:seats :question])]
+                        :when (some? question)]
+                    [question move])
+        n (count questions)]
+    (when (pos? n)
+      (str "Asked whether a part can be done as stated: " n ". Answered \"cannot be done\": "
+           (count (filter (fn [[q _]] (= :cannot-be-done (get q :answer))) questions))
+           ". Unusable or unanswered: "
+           (count (filter (fn [[q _]] (contains? #{:unusable :no-answer} (get q :reason))) questions))
+           ". Sent with the failed attempt but not taken by the click: "
+           (count (filter (fn [[q move]] (and (= :attached (get q :effect)) (not (accepted-note? move))))
+                          questions))
+           "."))))
+
 (defn- review-questions-text
   "The questions a fill adds after a failed reading. Asked means sent,
    whether or not a usable answer came back."
@@ -1020,6 +1045,7 @@
                          (skim-summaries summaries)
                          (questions-summary current)
                          (review-questions-text current)
+                         (part-questions-text current)
                          (answers-text machine summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
