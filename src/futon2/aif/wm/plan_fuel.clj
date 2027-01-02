@@ -270,17 +270,22 @@
                 reasons
                 {:move {:kind :returned :reasons reasons} :hole (:trial hole)})))))
 
+(defn- scoring-refusal [scored looked]
+  (cond
+    (:refusal scored) {:refusal [:plan (:refusal scored)]}
+    (:reason scored) {:refusal [:plan (:reason scored)]}
+    (and (seq looked) (nil? (:certificate scored))) {:refusal :missing-plan-certificate}
+    :else nil))
+
 (defn- exhaustion [view saved horizon listing partition fuel]
   {:pre [(map? view) (map? saved) (map? listing) (map? partition)]}
   (let [looked (:looked partition)
         prepared (when (seq looked)
                    (prepare view saved (:candidates listing) {:horizon horizon :looked looked}))
-        scored (when (some? prepared) (plan/choose-trial saved prepared))]
-    (cond
-      (:refusal scored) {:refusal [:plan (:refusal scored)]}
-      (:reason scored) {:refusal [:plan (:reason scored)]}
-      (and (seq looked) (nil? (:certificate scored))) {:refusal :missing-plan-certificate}
-      :else
+        scored (when (some? prepared) (plan/choose-trial saved prepared))
+        refusal (scoring-refusal scored looked)]
+    (if refusal
+      refusal
       (let [exit (exit-move saved (:menu listing))]
         (if (:refusal exit)
           exit
@@ -343,3 +348,82 @@
        (if (seq (get-in decision [:record :left]))
          (valid-exit? view saved horizon decision)
          (move/certificates-valid? view saved horizon (:move decision)))))
+
+(defn- context-actions [entries]
+  (let [n (count entries)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i actions {}]
+      (if (= i n)
+        actions
+        (recur (inc' i) (assoc actions i (entry-action (get entries i))))))))
+
+(defn- context-listing [view saved context horizon]
+  (let [prepared (split/prepared-context view saved context {:horizon horizon :stage :listing})]
+    (if (:refusal prepared)
+      prepared
+      (let [entries (:entries prepared)
+            indices (vec (range (count entries)))]
+        {:entries indices
+         :actions (context-actions entries)
+         :plans (allowed-plans saved prepared indices horizon)
+         :attempt-menu (:attempt-menu prepared)}))))
+
+(defn- scoring-request [horizon partition]
+  (if (empty? (:left partition))
+    horizon
+    {:horizon horizon :looked (:looked partition)}))
+
+(defn- finish-search [saved listed partition fuel scored]
+  (let [complete? (empty? (:left partition))
+        result {:record (scan-record listed partition fuel scored)
+                :scored scored :complete? complete?}]
+    (if complete?
+      result
+      (let [exit (exit-move saved (:attempt-menu listed))]
+        (if (:refusal exit)
+          exit
+          (assoc (into result exit) :trial (:record scored)))))))
+
+(defn search
+  "SituatedRetyping.scan. Enumerate the handed catalogue in order.
+   Only exhaustion chooses a move, using the ordinary attempt/stop exit."
+  [view saved context horizon fuel]
+  {:pre [(map? view) (map? saved) (map? context)]}
+  (if (not (and (integer? fuel) (<= 0 fuel)))
+    {:refusal :invalid-plan-fuel}
+    (let [listed (context-listing view saved context horizon)]
+      (if (:refusal listed)
+        listed
+        (let [partition (scan-partition (:plans listed) fuel)
+              looked (:looked partition)
+              scored (when (seq looked)
+                       (plan/choose-trial
+                        saved (split/prepared-context
+                               view saved context (scoring-request horizon partition))))
+              refusal (scoring-refusal scored looked)]
+          (if refusal
+            refusal
+            (finish-search saved listed partition fuel scored)))))))
+
+(defn check-search
+  "Replay a handed search and check its certificates against rebuilt
+   settings for the handed catalogue and the save's hole trial."
+  [view saved context horizon fuel result]
+  {:pre [(map? view) (map? saved) (map? context) (map? result)]}
+  (and (nil? (:refusal result))
+       (= result (search view saved context horizon fuel))
+       (let [partition (:record result)
+             looked (:looked partition)
+             prepared (when (seq looked)
+                        (split/prepared-context view saved context
+                                                (scoring-request horizon partition)))
+             scored (:scored result)]
+         (and (if (seq looked)
+                (valid-trial? (:record scored) (plan/settings-for (:model prepared)))
+                (nil? scored))
+              (or (:complete? result)
+                  (let [menu (click/actions view saved)
+                        hole (next-move/hole-model saved menu)]
+                    (and (valid-trial? (:hole result) (step/settings-for hole))
+                         (= (:trial result) (:record scored)))))))))

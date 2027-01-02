@@ -122,15 +122,35 @@
                      [:missing-pattern-writer i]))
                  (:trail saved))))
 
+(defn- nil-fit-question? [entry]
+  (case (first entry)
+    (:fitted :none-fits)
+    (let [data (get entry 1)]
+      (and (map? data) (contains? data :asked) (nil? (:asked data))))
+    :rejected
+    (let [answer (get entry 3)]
+      (and (vector? answer) (= :unjudged (first answer))
+           (contains? answer 3) (nil? (get answer 3))))
+    false))
+
+(defn- question-error [trail]
+  (let [entries (vec trail) n (count entries) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (when (< i n)
+        (if (nil-fit-question? (get entries i))
+          [:invalid-fit-question i]
+          (recur (inc' i)))))))
+
 (defn save-error
-  "Refuse a split history without explicit end marks before reading the save."
+  "Check split end marks, saved pattern writers and explicit question stamps."
   [saved]
   {:pre [(map? saved)]}
   (let [entries (:splits saved) n (count entries) i 0]
     ^{:decreases (-' n i)}
     (loop [i 0]
       (cond
-        (= i n) (writing-error saved)
+        (= i n) (or (writing-error saved) (question-error (:trail saved)))
         (boolean? (:ended (get entries i))) (recur (inc' i))
         :else [:split-ended i]))))
 
