@@ -511,33 +511,33 @@
     (loop [i i seen {}]
       (if (= i (count pairs))
         true
-        (let [name (get (get pairs i) 0)
-              hash (get (get pairs i) 1)
-              hashes (if (contains? seen name) (get seen name) #{})]
-          (if (contains? hashes hash)
+        (let [pattern-name (get (get pairs i) 0)
+              pattern-hash (get (get pairs i) 1)
+              hashes (if (contains? seen pattern-name) (get seen pattern-name) #{})]
+          (if (contains? hashes pattern-hash)
             false
-            (recur (inc' i) (assoc seen name (conj hashes hash)))))))))
+            (recur (inc' i) (assoc seen pattern-name (conj hashes pattern-hash)))))))))
 
 (defn- statement-fault-fill?
   "SituatedRetyping.fault at 761fc87acf on a saved fill: this row, the
    audit's text, a recorded mismatch and a diagnosis of the statement."
-  [entry id hash]
+  [entry id text-hash]
   {:pre []}
   (and (vector? entry) (= :fill (get entry 0))
        (= id (get (get entry 2) :hole-id))
        (= :recorded-mismatch (get (get entry 2) :value))
-       (= hash (get (get entry 6) :text-hash))
+       (= text-hash (get (get entry 6) :text-hash))
        (= :statement (get (get (get (get entry 6) :review) :diagnosis) :fault))))
 
 (defn- latest-fault
   "SituatedRetyping.faultEpoch over the entries before position index."
-  [trail index id hash]
+  [trail index id text-hash]
   {:pre [(vector? trail) (integer? index) (<= 0 index) (<= index (count trail))]}
   (let [i index]
     ^{:decreases i}
     (loop [i i]
       (if (pos? i)
-        (if (statement-fault-fill? (get trail (-' i 1)) id hash) (-' i 1) (recur (-' i 1)))
+        (if (statement-fault-fill? (get trail (-' i 1)) id text-hash) (-' i 1) (recur (-' i 1)))
         nil))))
 
 (defn- stamp-row [entry]
@@ -820,10 +820,10 @@
   [written part]
   {:pre [(map? written) (vector? part)]}
   (let [same (equal-list (get written :lists) part)
-        short (if (nil? same) (shortened (get written :records) (get written :lists) part) nil)]
+        trimmed (if (nil? same) (shortened (get written :records) (get written :lists) part) nil)]
     (cond
       (some? same) (assoc written :number same)
-      (some? short) (add-list written short part)
+      (some? trimmed) (add-list written trimmed part)
       :else (add-list written {:pairs part} part))))
 
 (defn- filed-trail
@@ -888,10 +888,10 @@
         {:lists lists}
         (let [record (get records k)
               whole (and (map? record) (= #{:pairs} (set (keys record))) (vector? (get record :pairs)))
-              short (and (map? record) (= #{:of :without} (set (keys record))))
+              trimmed (and (map? record) (= #{:of :without} (set (keys record))))
               error (cond
                       whole nil
-                      short (short-list-error records lists k record)
+                      trimmed (short-list-error records lists k record)
                       :else :questions)
               part (cond
                      (some? error) nil
