@@ -378,7 +378,9 @@
         (recur (inc' i) (if (some? (:convention (get moves i))) (inc' found) found))))))
 
 (defn- tie-counts
-  ([moves] (tie-counts moves false))
+  ([moves]
+   {:pre [(vector? moves)]}
+   (tie-counts moves false))
   ([moves fuel?]
    {:pre [(vector? moves)]}
    (let [n (count moves)
@@ -634,16 +636,24 @@
   "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
    A direct drive has :list-issue :no-list. Ties are taken in listed order.
    The last state precedes any saved return. A nil fuel is the Lean's none."
-  ([reply n saved view] (drive reply n saved view []))
-  ([reply n saved view patterns] (drive reply n saved view patterns nil))
+  ([reply n saved view]
+   {:pre []}
+   (drive reply n saved view []))
+  ([reply n saved view patterns]
+   {:pre []}
+   (drive reply n saved view patterns nil))
   ([reply n saved view patterns first-decision]
+   {:pre []}
    (drive-indexed (seat-replies reply) n saved view patterns (decision-choice first-decision) nil
                   (cost/initial-costs) (preferences/initial-book) nil))
   ([reply n saved view patterns frame table]
+   {:pre []}
    (drive reply n saved view patterns frame table (preferences/initial-book)))
   ([reply n saved view patterns frame table book]
+   {:pre []}
    (drive reply n saved view patterns frame table book nil))
   ([reply n saved view patterns frame table book fuel]
+   {:pre []}
    (let [error (or (given-fuel-refusal fuel) (cost/table-error table) (preferences/book-error book))]
      (if error
        error
@@ -670,12 +680,17 @@
 
 (defn complete
   "WholeClick.complete. Reuse the initial result and keep the prefix on error."
-  ([decision reply] (complete decision reply (:value planned-length)))
+  ([decision reply]
+   {:pre []}
+   (complete decision reply (:value planned-length)))
   ([decision reply n]
+   {:pre []}
    (complete decision reply n (preferences/initial-book)))
   ([decision reply n book]
+   {:pre []}
    (complete decision reply n book nil))
   ([decision reply n book fuel]
+   {:pre []}
    (or (given-fuel-refusal fuel)
        (preferences/book-error book)
        (complete-indexed decision (seat-replies reply) n nil (cost/initial-costs) book fuel))))
@@ -1211,7 +1226,9 @@
    Return the prefix store, saved state and view, before any closing return.
    reads and changes are per move: the recorded :current of the save before,
    and trace-step. Without them this is the replay without fuel."
-  ([id pairs store saved view] (replay id pairs store saved view [] []))
+  ([id pairs store saved view]
+   {:pre []}
+   (replay id pairs store saved view [] []))
   ([id pairs store saved view reads changes]
    {:pre []}
    (let [pairs (vec pairs) reads (vec reads) changes (vec changes) n (count pairs) i 0]
