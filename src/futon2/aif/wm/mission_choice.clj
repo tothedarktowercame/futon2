@@ -28,10 +28,16 @@
       [:order :rank] (fn rank-key [candidate] (nth rank-keys (dec' (:target candidate))))
       (when (and (vector? step) (= :order (first step))) (second step)))))
 
+(defn- gate-step?
+  "R20Step.SelectionStep: the ready gate or a supplied gate."
+  [step]
+  (or (= step :ready-gate)
+      (and (vector? step) (= :gate (get step 0)))))
+
 (defn- gate-passes?
   "R20Step.applySelectionStep. The supplied gate is the final case."
   [facts step candidate]
-  {:pre [(map? candidate)]}
+  {:pre [(gate-step? step) (map? candidate)]}
   (let [t (:target candidate)
         status (first (get-in facts [t :giraffe]))]
     (if (= step :ready-gate)
@@ -47,7 +53,11 @@
   "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
    Sorts are stable. The rank vector is indexed by target minus one."
   [menu field step]
-  {:pre [(map? menu)]}
+  {:pre [(map? menu)
+         (or (gate-step? step)
+             (= step :by-cone)
+             (= step :by-unblocks)
+             (and (vector? step) (= :order (get step 0))))]}
   (case step
     (:by-cone :by-unblocks) (sort-by (order-key menu step) > field)
     (if (and (vector? step) (= :order (first step)))

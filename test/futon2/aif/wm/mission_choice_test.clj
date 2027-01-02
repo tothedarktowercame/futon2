@@ -61,6 +61,16 @@
       (is (= (first field) (choice/cascade-pick m policy)))
       (is (nil? (choice/cascade-pick (assoc m :field []) policy))))))
 
+(deftest unknown-step-stops
+  ;; R20Step.SelectionStep has no constructor for an unknown step tag.
+  (let [candidate {:target 1}
+        m {:facts {1 {:placed-work true}}}]
+    (doseq [step [:unknown [:foo :placed-work]]]
+      (is (nil? (choice/order-key m step)))
+      (doseq [field [[] [candidate]]]
+        (is (thrown? AssertionError (choice/apply-selection-step m field step)))))
+    (is (thrown? AssertionError (#'choice/gate-passes? (:facts m) [:foo :placed-work] candidate)))))
+
 (deftest belief-prefix
   ;; SlowUpdate.lik, evid and update, SelectionMissionReading.Read.q.
   (let [pending [:pending false :witness]
