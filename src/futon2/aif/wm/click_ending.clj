@@ -378,9 +378,84 @@
                        (get raised 1) " to " (get raised 2) ".")
            :else nil))))
 
+;; A part found impossible as it is stated (LifecycleClick Refuted.Note,
+;; EntryOn.partRefuted, Refuted.recorded at 6c69a2b116). Page text, the
+;; edge: every sentence is read from the saved note, nothing is worked out again.
+(def ^:private refuted-reasons
+  {:no-standing-split "no standing division was found at the place it named"
+   :not-open "it named a part that was not an open part of that division"
+   :not-independent "the judge was not named, was the author of the work, or did not use the agreed instrument"
+   :not-mismatch "the reading did not say that the work failed to match the statement"
+   :used-revision "the judge's note had no revision, or its revision had already been used for this hole"})
+
+(defn- among? [ids id]
+  (boolean (some (fn [other] (= id other)) ids)))
+
+(defn- needs-text [needs]
+  (if (nil? needs) "no list of needs" (names-text needs)))
+
+(defn- refuted-reading-text [reading]
+  (str (if (str/blank? (:judge reading)) "An unnamed judge" (:judge reading))
+       " found that the part " (pr-str (shown (:hole-id reading)))
+       " cannot be done as it is stated. Judge's note: " (shown (get-in reading [:evidence 1]))
+       " (revision " (shown (:artifact-revision reading)) ")."))
+
+(defn- refuted-ended-text [after place]
+  (let [entry (get (vec (:splits after)) place)]
+    (str "\nThe division " (pr-str (shown (get-in entry [:proposal :name])))
+         " of the hole " (pr-str (shown (row-id (get-in entry [:proposal :parent]))))
+         " ended. Its part names stay used.")))
+
+(defn- refuted-stayed-text [credited id]
+  (str "\nThe part " (pr-str id) " stayed. "
+       (if (among? credited id) "Its result counts now." "Its result does not count yet.")))
+
+(defn- refuted-lost-text [mission-id [need facts]]
+  (str (pr-str need) (when (seq facts) (str " (" (facts-text mission-id facts) ")"))))
+
+(defn- refuted-withdrawn-text [mission-id reopened [row lost]]
+  (str "\nThe result for the hole " (pr-str (row-id row)) " was withdrawn."
+       (when (seq lost)
+         (str " The needs it lost, with what is now missing: " (str/join "; " (mapv (fn [item] (refuted-lost-text mission-id item)) lost)) "."))
+       (if (among? reopened (row-id row)) " The hole stays, open again." " The hole left.")))
+
+(defn- refuted-discharged-text [mission-id [row need facts]]
+  (str "\nThe hole " (pr-str (row-id row)) " no longer needs " (pr-str need)
+       ": what that was to deliver is held otherwise"
+       (when (seq facts) (str " (" (facts-text mission-id facts) ")")) "."))
+
+(defn- refuted-redirected-text [[id old new]]
+  (str "\nThe hole " (pr-str id) " needed " (needs-text old) ". It now needs " (needs-text new) "."))
+
+(defn- refused-reading-text [{:keys [reading reason]}]
+  (str (refuted-reading-text reading)
+       "\nThe click refused this reading, because " (get refuted-reasons reason "the reason is not understood") "."
+       "\nNo row changed. The reading is kept, and its revision cannot be used again."))
+
+(defn- accepted-reading-text [before after {:keys [reading parent stayed removed withdrawn ended discharged redirected reopened credited]}]
+  (let [mission-id (get-in before [:mission :entry :id])]
+    (str (refuted-reading-text reading)
+         (apply str (mapv (fn [place] (refuted-ended-text after place)) ended))
+         "\nThe hole " (pr-str parent) " came back without a statement."
+         (apply str (mapv (fn [id] (refuted-stayed-text credited id)) stayed))
+         (apply str (mapv (fn [id] (str "\nThe part " (pr-str id) " left.")) removed))
+         (apply str (mapv (fn [item] (refuted-withdrawn-text mission-id reopened item)) withdrawn))
+         (apply str (mapv (fn [item] (refuted-discharged-text mission-id item)) discharged))
+         (apply str (mapv refuted-redirected-text redirected))
+         "\nThis counts as one failed attempt.")))
+
+(defn part-refuted-text
+  "Tell a saved [:part-refuted note]. A refused reading has a reason and no parent."
+  [before after note]
+  {:pre [(map? note)]}
+  (if (some? (:reason note))
+    (refused-reading-text note)
+    (accepted-reading-text before after note)))
+
 (defn- entry-text-with-limits
   [before after [tag value verdict answer posterior assumptions words :as entry] limits]
   (case tag
+    :part-refuted (part-refuted-text before after value)
     :fitted (str "Pattern " (first (:pattern value))
                  (case verdict
                    :fits " was judged to fit."
@@ -448,6 +523,20 @@
   (let [items (if (vector? after) after (vec after))]
     (mapv (fn [index] (get items index)) (range (count before) (count items)))))
 
+;; SplitEntry.active at 6c69a2b116: an accepted division a note has ended
+;; is history. An entry ended by this move is not restored (endedRestored);
+;; its parent's return is told by the move's [:part-refuted note].
+(defn- ended-at? [saved place]
+  (true? (get (get (vec (:splits saved)) place) :ended)))
+
+(defn- not-ended-splits [before after]
+  (let [entries (vec (:splits before)) i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i kept []]
+      (if (= i (count entries))
+        kept
+        (recur (inc' i) (if (or (ended-at? before i) (ended-at? after i)) kept (conj kept (get entries i))))))))
+
 (defn split-results
   "LifecycleClick.reviewReply and restoreCompleted at 6eb3288f90.
    An accepted review appends a split alone. A refusal is told by its
@@ -459,7 +548,7 @@
                   (some :accepted added) (map (partial accepted-split-text before) (filter :accepted added))
                   (= (count (:trail before)) (count (:trail after))) ["The result of the review is missing."]))
     :attempt-fill
-    (for [{:keys [accepted proposal]} (:splits before)
+    (for [{:keys [accepted proposal]} (not-ended-splits before after)
           :let [id (row-id (:parent proposal))
                 parent (row-for after id)]
           :when (and accepted (nil? (row-for before id)) parent)]
