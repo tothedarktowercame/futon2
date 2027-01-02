@@ -388,28 +388,50 @@
 
 (defn result
   "SituatedHandOver.result. Keep the start and add only newly credited
-   facts. A pass can release a fill that had been waiting for it."
-  [saved hit extra start]
-  {:pre [(map? saved) (set? hit) (map? extra) (set? start)]}
-  (let [after (click/finish (written saved hit extra))]
-    (into start (set/difference after (click/finish saved)))))
+   facts, measured against the original save before any installation."
+  ([saved hit extra start]
+   (result saved saved hit extra start))
+  ([saved installed hit extra start]
+   {:pre [(map? saved) (map? installed) (set? hit) (map? extra) (set? start)]}
+   (let [after (click/finish (written installed hit extra))]
+     (into start (set/difference after (click/finish saved))))))
 
 (defn- endpoint
   "SituatedHandOver.endpoint. A hit fills its existing row. A successful
    square installs its yield on its owner. Allowed plans use each owner once."
-  [saved draws start successes]
+  [saved installed draws start grants successes]
   {:pre [(map? saved) (map? draws) (set? start) (set? successes)]}
   (let [indices (vec (sort successes))
         i 0]
     ^{:decreases (-' (count indices) i)}
-    (loop [i i hit #{} extra {}]
+    (loop [i i hit #{} extra grants]
       (if (= i (count indices))
-        (result saved hit extra start)
+        (result saved installed hit extra start)
         (let [unit (get draws (get indices i))
               id (:id unit)]
-          (if (= :row (:kind unit))
-            (recur (inc' i) (conj hit id) extra)
-            (recur (inc' i) hit (assoc extra id (:goal unit)))))))))
+          (cond
+            (= :row (:kind unit)) (recur (inc' i) (conj hit id) extra)
+            (contains? grants id) (recur (inc' i) hit extra)
+            :else (recur (inc' i) hit (assoc extra id (:goal unit)))))))))
+
+(defn subsets
+  "Enumerate all subsets of the supplied distinct unit keys."
+  [ids]
+  (let [ids (vec ids)
+        i 0]
+    ^{:decreases (-' (count ids) i)}
+    (loop [i i choices [#{}]]
+      (if (= i (count ids))
+        choices
+        (let [id (get ids i)
+              j 0
+              extended
+              ^{:decreases (-' (count choices) j)}
+              (loop [j j built choices]
+                (if (= j (count choices))
+                  built
+                  (recur (inc' j) (conj built (conj (get choices j) id)))))]
+          (recur (inc' i) extended))))))
 
 (defn mass
   "SituatedHandOver.mass and massBy. Keep the existing subset weights
@@ -419,15 +441,18 @@
    (mass units start nil))
   ([units start saved]
    {:pre [(map? units) (set? start) (or (nil? saved) (map? saved))]}
-   (let [context {:start start :saved saved}
-         subsets (reduce (fn [sets id] (into sets (map #(conj % id) sets)))
-                         [#{}] (keys units))]
+   (mass units start saved {:table saved :grants {} :law {} :scale 1}))
+  ([units start saved context]
+   {:pre [(map? units) (set? start) (map? context)]}
+   (let [context (assoc (assoc context :basis saved) :start start)
+         subsets (subsets (keys units))]
      (reduce (fn [law successes]
-               (let [finish (if (:saved context)
-                              (endpoint (:saved context) units (:start context) successes)
+               (let [finish (if (:basis context)
+                              (endpoint (:basis context) (:table context) units (:start context) (:grants context) successes)
                               (reduce set/union (:start context) (map #(get-in units [% :goal]) successes)))]
-                 (update law finish (fnil +' 0) (weight units successes))))
-             {} subsets))))
+                 (update law finish (fnil +' 0) (*' (:scale context) (weight units successes)))))
+             (:law context) subsets))))
+
 
 (defn- unit-order [entry]
   {:pre [(vector? entry)]}
@@ -450,12 +475,16 @@
               id (if (= :row kind) index (owner (get entries index)))]
           (recur (inc' i) (assoc draws i (assoc unit :kind kind :id id))))))))
 
-(defn- mass-by
-  "SituatedHandOver.massBy. Index the same units by scalar keys for the
-   dependent table, in tag and row or square order."
-  [saved entries tagged start]
-  {:pre [(map? saved) (vector? entries) (vector? tagged) (set? start)]}
-  (mass (draws-for entries tagged) start saved))
+(defn mass-by
+  "SituatedHandOver.massBy. Draw once per scalar unit key and group
+   outcomes by credited facts. For a split branch, context carries
+   the installed table, question grants and its approval weight."
+  ([saved entries tagged start]
+   {:pre [(map? saved) (vector? entries) (vector? tagged) (set? start)]}
+   (mass (draws-for entries tagged) start saved))
+  ([saved installed draws start context]
+   {:pre [(map? saved) (map? installed) (map? draws) (set? start) (map? context)]}
+   (mass draws start saved (assoc context :table installed))))
 
 (defn hand-over
   "SituatedHandOver.predict. The caller supplies the chance of each

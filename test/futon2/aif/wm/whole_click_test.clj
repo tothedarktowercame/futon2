@@ -2632,17 +2632,9 @@
         draft (get-in saved [:trail 2 3 0])
         parent (:parent draft)
         proposal (lemma-proposal parent [:condition 0 0] [3/4 2/3])]
-    ;; Quoted.firstFour requires the dependent-parts forecast (P-L23-45).
-    ;; At this pin the independent forecast instead selects review twice.
-    ;; Keep the Lean path and check the replies to its two fit requests
-    ;; directly, as distinct from the actual planned moves below.
-    (let [asked (get-in trace [:moves 1 :after])
-          retry (move/step v asked local/fitting (quoted-reply asked v local/fitting))
-          again (move/step v (:saved retry) local/fitting (quoted-reply (:saved retry) v local/fitting))]
-      (is (= [:refused-before :refused-before]
-             (mapv #(get % 2) (drop 3 (get-in again [:saved :trail])))))
-      (is (= [draft] (split/pending v (:saved again) "initial"))))
-    (is (= [local/fitting division/ask [:split-by "initial" "lemma"] [:split-by "initial" "lemma"]]
+    ;; WholeClickQuotedLemma.firstFour. The dependent last part has no
+    ;; credit without the lemma, so another fit beats review.
+    (is (= [local/fitting division/ask local/fitting local/fitting]
            (mapv :action (:moves trace))))
     (is (= [division/ask local/fitting] (:plan-ties ask)))
     (is (= 1 (:plan-ties trace)))
@@ -2651,7 +2643,7 @@
     (is (= [3/4 2/3] (mapv :share (:parts draft))))
     (is (= [27/28 18/19] (mapv split/posterior (:parts proposal))))
     (is (= [draft] (split/pending v saved "initial")))
-    (is (= [:wrong-action :wrong-action] (mapv #(get % 2) (drop 3 (get-in trace [:last :trail])))))
+    (is (= [:refused-before :refused-before] (mapv #(get % 2) (drop 3 (get-in trace [:last :trail])))))
     (is (= 1/2 (lifecycle/typing-belief saved "initial")))
     (is (not (lifecycle/delivered saved)))
     (is (= [:length-reached 4] (:ending trace)))
@@ -2663,10 +2655,8 @@
           current (split-plan/forecast v saved draft)
           [lo hi] (score-difference review 1 0)]
       (is (< (Math/abs (- 0.170375 (quoted-cost lean))) 1e-6))
-      (is (= {#{} 46943/60000 #{false} 549/20000 #{true} 489/20000 #{true false} 9943/60000}
-             current))
-      (is (<= (- (quoted-cost current) 1e-6) lo hi (+ (quoted-cost current) 1e-6)))
-      (is (< hi 0 0.170375)))
+      (is (= lean current))
+      (is (<= (- 0.170375 1e-6) lo hi (+ 0.170375 1e-6))))
     (is (:valid? (whole/check i result)))))
 
 (deftest live-name-limit

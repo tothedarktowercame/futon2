@@ -7,6 +7,7 @@
             [clojure.string :as str]
             [futon2.aif.wm.click-briefing :as brief]
             [futon2.aif.wm.click-entry :as entry]
+            [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.mission-run-record :as selection]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.click-readings :as readings]
@@ -106,13 +107,25 @@
             (checkpoint! root (finish next reason))
             (recur next after)))))))
 
+(defn- read-machine [root]
+  ;; A briefing is a read of the tables as published. Any pending receipt
+  ;; is left for the next click or operator answer to carry.
+  (let [costs (ledger/read-costs root)
+        preferences (ledger/read-preferences root)]
+    (cond
+      (:refusal costs) {:refusal :costs :reason (:refusal costs)}
+      (:missing costs) {:refusal :costs :reason :missing}
+      (:refusal preferences) {:refusal :preferences :reason (:refusal preferences)}
+      (:missing preferences) {:refusal :preferences :reason :missing}
+      :else {:costs (:value costs) :preferences (:value preferences)})))
+
 (defn- write-briefing! [root run options]
   (let [input (brief/read-clicks (mapv :directory (:clicks run)))
         saves (entry/read-saves root)
         field (if (:refusal saves)
                 {:message (str "Could not read the saves in " (io/file root "saved"))}
                 (field-choice (:paths options) (:saved saves)))
-        text (brief/page (assoc input :run run :field field
+        text (brief/page (assoc input :run run :field field :machine (read-machine root)
                                 :merge-status (merge-status (:clicks input))))
         file (io/file root "briefings" (str (:start run) ".md"))]
     (Files/createDirectories (.toPath (.getParentFile file)) (make-array FileAttribute 0))
