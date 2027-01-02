@@ -123,20 +123,32 @@
 
 (defn trial-model
   "LifecycleTurnModel.trial. The three-argument typing trial keeps
-   lowPoint. A hole trial supplies both cost columns for the same menu."
+   lowPoint. A hole trial supplies both cost columns for the same menu
+   and may supply a preference in this model’s observation order."
   ([offered transitions belief]
    {:pre [(vector? offered) (vector? transitions)]}
    (trial-model offered transitions belief {:probed (:cost provisional) :not-probed (:cost provisional)}))
   ([offered transitions belief columns]
    {:pre [(vector? offered) (vector? transitions) (map? columns)]}
-   (let [pref (settings/preference observations)]
-     {:states states :observations observations :actions offered
-      :A (likelihood-matrix columns)
-      :B transitions :D [(initial belief (get states 0)) (initial belief (get states 1))
-                          (initial belief (get states 2)) (initial belief (get states 3))]
-      :C [pref pref] :preference-extension :repeat-last
-      :E {:policies (mapv policy (range (count offered))) :weights (vec (repeat (count offered) 1))}
-      :horizon 1 :beta-prior 1 :delta-beta 0 :record-options {:fuel fuel :n 256}})))
+   (trial-model offered transitions belief columns (settings/preference observations)))
+  ([offered transitions belief columns preference]
+   {:pre [(vector? offered) (vector? transitions) (map? columns) (vector? preference)]}
+   {:states states :observations observations :actions offered
+    :A (likelihood-matrix columns)
+    :B transitions :D [(initial belief (get states 0)) (initial belief (get states 1))
+                        (initial belief (get states 2)) (initial belief (get states 3))]
+    :C [preference preference] :preference-extension :repeat-last
+    :E {:policies (mapv policy (range (count offered))) :weights (vec (repeat (count offered) 1))}
+    :horizon 1 :beta-prior 1 :delta-beta 0 :record-options {:fuel fuel :n 256}}))
+
+(defn- recorded-settings [model]
+  {:pre [(map? model)]}
+  (let [masses (get (:C model) 0)
+        starting (dissoc provisional :proposal-adequacy)]
+    (if (= masses (settings/preference observations))
+      starting
+      (assoc (assoc starting :preference {:source :learned :masses masses})
+             :sources (assoc (:sources starting) :preference "LifecyclePreferenceTable.Readout.preference")))))
 
 (defn first-step
   "LifecycleFirstStep.base, firstStep and projection."
@@ -158,8 +170,7 @@
         finished (if (:reason last-turn) last-turn (engine/finish (:state last-turn)))
         selection (:action active)]
     (if (= :valid (get-in finished [:verdict :run]))
-      {:provisional (assoc (dissoc provisional :proposal-adequacy)
-                           :preference (assoc (:preference settings/settings) :owner "joe"))
+      {:provisional (recorded-settings model)
        :actions (mapv (fn [action g f mass]
                         {:action action :g (select-keys g [:lo :hi]) :f (:value f) :mass mass})
                       offered (:G active) (get-in finished [:record :step 0 :F])

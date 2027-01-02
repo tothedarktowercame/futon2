@@ -395,7 +395,7 @@
                          #(move/certificates-valid? ex/view ex/fresh 4 (assoc-in result [:decision :plan :record] %)))))
 
 (deftest move-hole-certificate-reads-the-working-costs
-  (let [saved (assoc ex/typed :current (:counts (cost-test/high :stop 4)))
+  (let [saved (assoc ex/typed :current {:costs (:counts (cost-test/high :stop 4)) :learned nil})
         result (move/decide-move ex/view saved [] 4)
         other (:trial (step/run-trial (click/trial-on ex/typed [ex/fill :stop])))]
     (is (move/certificates-valid? ex/view saved 4 result))
