@@ -719,11 +719,60 @@
        (if (keyword? reason) (name reason) (pr-str reason)) ")."
        (when saved " The mission was saved.")))
 
+(defn skim-ending-text [{:keys [kind mission seat refusal reason file unknown-jobs]}]
+  (case kind
+    :unmeasured (str "The reading of " mission " was saved. The click stopped before choosing because "
+                     "the cost of " (if (seq unknown-jobs) (str/join ", " unknown-jobs) "the reading")
+                     " could not be measured.")
+    :no-verdict (str "The click stopped before choosing. " seat " gave no usable answer about "
+                     mission " (" (if (keyword? refusal) (str/replace (name refusal) "-" " ") (pr-str refusal)) ").")
+    :refused (case refusal
+               :invalid-skim-check "The click stopped before choosing because the saved reading record did not pass its check."
+               :skim-save (str "The reading of " mission " could not be applied (" (pr-str reason) ").")
+               (str "The click stopped before choosing (" (pr-str (or refusal reason)) ")."
+                    (when file (str " The save " file " was refused."))))
+    (str "The click stopped before choosing (" (pr-str (or reason refusal kind)) ").")))
+
+(defn naming-text
+  "Tell the recorded result of a naming turn, or the frame's reason for stopping."
+  [{:keys [kind why benefit seat refusal file unknown-jobs naming]}]
+  (let [proposal (:proposal naming)
+        answer (second proposal)
+        previous (:previous-name naming)
+        line (cond
+               (= :no-verdict kind)
+               (str seat " gave no usable answer to the naming question (" (pr-str refusal)
+                    "). No naming turn was saved.")
+               (= :refused kind)
+               (str "The naming turn stopped (" (pr-str refusal) ")."
+                    (when file (str " The save " file " was refused.")))
+               (some? benefit)
+               (str "The benefit “" benefit "” proposed by " (:proposer answer)
+                    " and judged by " (:judge answer)
+                    " was accepted, and work on the mission starts with a later click.")
+               (= :not-stated why)
+               (str "The judge did not find “" (:benefit answer) "” stated in the mission.")
+               (= :repeat-name why)
+               (str "The name “" (:benefit answer) "” was refused before on this text.")
+               (and (= :fault why) (nil? proposal)) "The naming reply could not be used."
+               (= :fault why) "The naming reply failed the click's own checks."
+               (= :none-stated (first proposal))
+               "The text states no benefit, so the mission goes back to the operator with the question “what is this mission for?”"
+               :else "The naming record is missing.")]
+    (str line
+         (when (and (= :naming kind) previous)
+           (str " The earlier saved name “" previous "” was cleared."))
+         (when (seq unknown-jobs)
+           (str " The cost of " (str/join ", " unknown-jobs) " could not be measured.")))))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
   (let [outside " This ending is not one of the Lean's."]
-    (case kind
+    (cond
+      (= :skim (:phase ending)) (skim-ending-text ending)
+      (or (= :naming kind) (= :naming (:phase ending))) (naming-text ending)
+      :else (case kind
       :delivered (delivery-text (:recorded-moves ending))
       :unmeasured (let [moves (:recorded-moves ending)
                         saved (last (filter :saved? moves))]
@@ -767,12 +816,15 @@
                     (when (and (= :returned (:ended ending)) (:reasons ending) (not (contains? #{:costs :preferences} refusal)))
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
-      :not-built (if (= :write-pattern reason)
-                   (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
+      :not-built (case reason
+                   :write-pattern (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
+                   :name-benefit (if (:skim-handoff ending)
+                                   "The wide list chose this mission for a naming turn. Naming is not built yet."
+                                   (str "The mission needs a step that is not built yet: " (pr-str reason) "." outside))
                    (str "The mission needs a step that is not built yet: " (pr-str reason) "." outside))
       :exception (str "The click failed at the step " (pr-str step) ": " class
                       (when message (str ", " message)) "." outside)
-      (str "The click ended without a result: " (pr-str (or why reason kind)) "." outside))))
+      (str "The click ended without a result: " (pr-str (or why reason kind)) "." outside)))))
 
 (defn- changed-text [{:keys [rows]}]
   (str "The mission's file has changed since these holes were last read."
@@ -796,6 +848,12 @@
 
 (def list-not-saved-text "A settled list was not saved because the click saved nothing.")
 
+(defn unsaved-list-text [ending]
+  (when (:list-not-saved ending)
+    (if (:skim-saved ending)
+      "A settled list was not saved with the mission. The reading was saved."
+      list-not-saved-text)))
+
 (defn page
   "ENDING is ending.edn. BEFORE is the chosen mission's saved pair at the start,
    or nil. MOVES holds each recorded move's record, any commit judged and
@@ -806,7 +864,12 @@
     (str/join
      "\n\n"
      (concat
-      [(if mission (str "Mission chosen: " mission) "No mission is recorded for this click.")]
+      [(cond
+         (and mission (or (= :naming (:kind ending)) (= :naming (:phase ending))))
+         (str "Mission chosen for a name: " mission)
+         (and mission (= :skim (:phase ending))) (str "Mission read before choosing: " mission)
+         mission (str "Mission chosen: " mission)
+         :else "No mission is recorded for this click.")]
       (when-let [change (:text-changed ending)] [(changed-text change)])
       (when-let [move (:text-moved ending)] [(moved-text move)])
       (when-let [opening (list-opening ending before)] [opening])
@@ -821,7 +884,7 @@
             (when-let [waiting (waiting-drafts-text ending)] (str "\n" waiting)))]
       (when-let [line (unlevelled-review-text (or (get-in (last kept) [:record :after]) before))]
         [line])
-      (when (:list-not-saved ending) [list-not-saved-text])
+      (when-let [line (unsaved-list-text ending)] [line])
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])
       (cond
@@ -861,5 +924,6 @@
     (page (merge {:current-hash (get-in decision [:view :text-hash]) :view (:view decision)}
                  (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
+                 (when-let [record (read-edn (io/file dir "naming.edn"))] {:naming record})
                  (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))
