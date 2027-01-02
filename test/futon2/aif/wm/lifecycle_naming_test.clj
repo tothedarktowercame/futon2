@@ -194,8 +194,9 @@
              [(assoc-in file-row [:pin :sha256] "new") later 1 "other" "r"]]]
       (is (identical? saved (naming/answer-purpose row saved index words receipt))))))
 
-;; Lean purposeAnswer and restoredIds, with a made-up earlier failed fill.
-(deftest a-purpose-answer-restores-a-failed-row
+;; Lean purposeAnswer, putsBack and restoredIds, with a made-up earlier failed
+;; fill. The purpose reasons hold no notBetter, so no row is put back.
+(deftest a-purpose-answer-restores-no-failed-row
   (let [failed (click/apply fixture/view fixture/typed fixture/fill fixture/failing)
         row (assoc file-row :id (get-in failed [:mission :entry :id]))
         asked (-> (assoc-in failed [:mission :entry :link] nil)
@@ -205,8 +206,8 @@
         index (dec (count (:trail asked)))
         decision (naming/answer-purpose row asked index "benefit" "receipt")]
     (is (= 1/10 (get-in asked [:mission :rows 0 :belief])))
-    (is (= 1/2 (get-in decision [:mission :rows 0 :belief])))
-    (is (= [:operator-answer index "benefit" "receipt" true ["initial"]] (peek (:trail decision))))
+    (is (= 1/10 (get-in decision [:mission :rows 0 :belief])))
+    (is (= [:operator-answer index "benefit" "receipt" true []] (peek (:trail decision))))
     (is (= [:single "benefit"] (link decision)))))
 
 (deftest naming-is-passive-work-and-no-answer-target
