@@ -38,20 +38,20 @@
   "R20Step.applySelectionStep. The supplied gate is the final case."
   [facts step candidate]
   {:pre [(gate-step? step) (map? candidate)]}
-  (let [t (:target candidate)
-        status (first (get-in facts [t :giraffe]))]
+  (let [t (:target candidate)]
     (if (= step :ready-gate)
-      (= :ready status)
+      (= :ready (first (get-in facts [t :giraffe])))
       (let [arg (get step 1)]
         (case arg
-          :undetermined (= :undetermined status)
+          :undetermined (= :undetermined (first (get-in facts [t :giraffe])))
           :placed-work (get-in facts [t :placed-work])
           :target (= t (nth step 2))
           (arg candidate))))))
 
 (defn apply-selection-step
   "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
-   Sorts are stable. The rank vector is indexed by target minus one."
+   Sorts are stable. The rank vector is indexed by target minus one.
+   The field represents Lean's finite list and a supplied gate depends only on its candidate."
   [menu field step]
   {:pre [(map? menu)
          (or (gate-step? step)
@@ -170,7 +170,8 @@
   (reduce +' 0 (vals (weighted belief kernel observations))))
 
 (defn update-belief
-  "SlowUpdate.update. A zero evidence has no posterior."
+  "SlowUpdate.update. A zero evidence has no posterior.
+   Observations represent Lean's finite list and the kernel depends only on its state and observation."
   [belief kernel observations]
   {:pre [(or (nil? belief) (map? belief))]}
   (let [weights (weighted belief kernel observations)

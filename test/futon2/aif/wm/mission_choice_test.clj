@@ -71,6 +71,21 @@
         (is (thrown? AssertionError (choice/apply-selection-step m field step)))))
     (is (thrown? AssertionError (#'choice/gate-passes? (:facts m) [:foo :placed-work] candidate)))))
 
+(deftest placed-work-ignores-giraffe-status
+  (let [field [{:target 1} {:target 2}]
+        m {:facts {1 {:giraffe 9 :placed-work true}
+                   2 {:giraffe 9 :placed-work false}}}]
+    (is (= [{:target 1}] (choice/apply-selection-step m field [:gate :placed-work])))))
+
+(deftest supplied-gate-visits-field-once
+  (let [field [{:target 3} {:target 1} {:target 2}]
+        calls (atom [])
+        gate (fn [candidate]
+               (swap! calls conj candidate)
+               (odd? (:target candidate)))]
+    (is (= [{:target 3} {:target 1}] (choice/apply-selection-step {} field [:gate gate])))
+    (is (= field @calls))))
+
 (deftest belief-prefix
   ;; SlowUpdate.lik, evid and update, SelectionMissionReading.Read.q.
   (let [pending [:pending false :witness]
