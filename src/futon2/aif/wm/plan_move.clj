@@ -37,7 +37,10 @@
         :else (recur view saved id pattern trail (inc' i))))
     false))
 
-(defn- matches-fit? [view saved name pattern]
+(defn matches-fit?
+  "Check the supplied pattern against the ordinary name and a held fit."
+  [view saved name pattern]
+  {:pre [(map? view) (map? saved) (vector? name)]}
   (let [id (first name)]
     (and (= name [(:row-id pattern) (:pattern pattern)])
          (click/fitted? pattern)

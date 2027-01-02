@@ -525,26 +525,40 @@
   {:pre [(integer? width) (pos? width) (integer? outcome) (>= outcome 0) (< outcome width)]}
   (mapv (fn [i] (if (= i outcome) 1 0)) (range width)))
 
-(defn ^{:spec/lean "DarkTower.AIF.oneReceipt"} point-input
-  "Build the stored soft receipt and its one-kind observation fields.
-  logK is supplied by the existing soft likelihood certificate producer."
-  [Az logK reading]
+(defn point-reading
+  "Prepare a point for the live step. The run producer adds the kernel logs."
+  [Az reading]
   {:pre []}
   (let [dims (shape Az)
-        states (first dims)
         width (second dims)
         o (:value reading)]
     (cond
       (= :could-not-say (:kind reading)) {:status :refused :errors [{:part :could-not-say}]}
-      (not (and dims (matrix-of? Az states width) (matrix-of? logK states width)))
+      (not (and dims (matrix-of? Az (first dims) width)))
       {:status :refused :errors [{:part :input_shape}]}
       (not (and (= :said (:kind reading)) (integer? o) (>= o 0) (< o width)))
       {:status :refused :errors [{:part :point_reading}]}
       :else
       (let [point (point-vector o width)]
         {:status :ok :table {:Az Az :rcvK true :vecK point :obsK o}
-         :receipt {:kind :soft :K Az :logK logK :xi point :l point
+         :receipt {:kind :soft :K Az :xi point :l point
                    :likelihood (mapv (fn [row] (get row o)) Az)}}))))
+
+(defn ^{:spec/lean "DarkTower.AIF.oneReceipt"} point-input
+  "Build the stored soft receipt and its one-kind observation fields.
+  logK is supplied by the existing soft likelihood certificate producer."
+  [Az logK reading]
+  {:pre []}
+  (let [dims (shape Az)]
+    (cond
+      (= :could-not-say (:kind reading)) {:status :refused :errors [{:part :could-not-say}]}
+      (not (and dims (matrix-of? logK (first dims) (second dims))))
+      {:status :refused :errors [{:part :input_shape}]}
+      :else
+      (let [result (point-reading Az reading)]
+        (if (= :ok (:status result))
+          (assoc result :receipt (assoc (:receipt result) :logK logK))
+          result)))))
 
 (defn- points? [table width]
   {:pre [(map? table) (integer? width) (pos? width)]}

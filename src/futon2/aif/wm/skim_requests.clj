@@ -75,7 +75,8 @@
 
 (defn- place-error [place]
   (if (map? place)
-    (or (seats/field-error place #{:start-byte :end-byte})
+    (or (when-not (= (set (keys place)) #{:start-byte :end-byte})
+          (seats/key-reason place #{:start-byte :end-byte}))
         (when-not (and (integer? (:start-byte place)) (integer? (:end-byte place))
                        (<= 0 (:start-byte place)) (<= 0 (:end-byte place)))
           {:refusal :invalid-place}))
@@ -98,7 +99,9 @@
 
 (defn- reader-error [request report]
   (let [place (:place report)]
-    (or (seats/field-error report #{:text-hash :answer :place :quote :row :words})
+    (or (when-not (and (map? report)
+                       (= (set (keys report)) #{:text-hash :answer :place :quote :row :words}))
+          (seats/key-reason report #{:text-hash :answer :place :quote :row :words}))
         (cond
           (not (contains? #{:yes :no :cannot-tell} (:answer report))) {:refusal :unknown-answer}
           (not (and (string? (:text-hash report)) (string? (:words report))
@@ -139,7 +142,8 @@
                   ":receipt \"path of your note\"}")}))
 
 (defn- judgment-error [report]
-  (or (seats/field-error report #{:text-hash :verdict :words :receipt})
+  (or (when-not (and (map? report) (= (set (keys report)) #{:text-hash :verdict :words :receipt}))
+        (seats/key-reason report #{:text-hash :verdict :words :receipt}))
       (cond
         (not (contains? #{:supported :not-supported} (:verdict report))) {:refusal :unknown-verdict}
         (not (and (string? (:text-hash report)) (string? (:words report))

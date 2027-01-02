@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-skim :as lifecycle-skim]
+            [futon2.aif.wm.seat-requests-test :as seat-test]
             [futon2.aif.wm.skim-requests :as skim]))
 
 (def text "éOpen")
@@ -128,3 +129,19 @@
     (is (= :unknown-verdict (:refusal (join-replies first-request report (assoc judgment :verdict :no)))))
     (is (= :unreadable (:refusal (skim/read-skim first-request (assoc (job "reader" report) :result "~~~edn\n{\n~~~")))))
     (is (= :invalid-place (:refusal (read-answer first-request (assoc report :place {:start-byte -1 :end-byte 5})))))))
+
+;; P-A9-61: every bad key is named, whatever the order of the reply's keys.
+(deftest refused-skims-name-every-bad-key-in-any-order
+  (let [answer #(read-answer first-request %)
+        judge (skim/skim-judge-request first-request (answer report) "judge")
+        judged #(skim/read-skim-judgment judge (job "judge" %))]
+    (seat-test/key-order-checks answer report [:x :y] [:quote :row])
+    (seat-test/key-order-checks #(answer (assoc report :place %)) place [:x :y] [:start-byte :end-byte])
+    (seat-test/key-order-checks judged judgment [:x :y] [:words :receipt])
+    ;; The right replies read as before.
+    (is (= [nil report] ((juxt :refusal :report) (answer report))))
+    (is (= [nil judgment] ((juxt :refusal :report) (judged judgment))))
+    ;; Not a map: refused as before.
+    (is (= :unreadable (:refusal (answer [:answer :yes]))))
+    (is (= :unreadable (:refusal (judged [:verdict :supported]))))
+    (is (= :invalid-place (:refusal (answer (assoc report :place [2 6])))))))

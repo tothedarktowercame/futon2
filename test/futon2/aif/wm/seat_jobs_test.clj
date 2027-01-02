@@ -22,7 +22,8 @@
             [futon2.aif.wm.seat-requests-test :as replies]
             [futon2.aif.wm.skim-requests-test :as skim-replies]
             [futon2.aif.wm.split-requests :as splits]
-            [futon2.aif.wm.split-requests-test :as review])
+            [futon2.aif.wm.split-requests-test :as review]
+            [futon2.aif.wm.step-cost :as step-cost])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress]
            [java.nio.charset StandardCharsets]
@@ -1991,3 +1992,130 @@
     (is (= raw (get-in result [:record :judge :reply])))
     (is (= :fault (:why turn)))
     (is (= [[:length-reached 1 false false [] false]] (:trail (:closed turn))))))
+
+;; P-A9-46: after a mismatch the worker may argue once and the first judge
+;; reads once more. The loopback jobs are numbered in the order posted.
+(def ^:private argument20
+  (metered "job-3" "codex-20" "01a2711c-20ec-7703-8107-fddc19a43e23"
+           "14:12:00" "14:12:30" 1174181538 1161587130 2357711))
+(def ^:private second60
+  (metered "job-4" "codex-60" "01a29b7d-e216-7030-98b7-83df54be6327"
+           "14:13:00" "14:13:40" 66765804 65869061 116059))
+
+(defn- numbered-agency [replies]
+  (let [posted (atom 0)
+        numbered (mapv (fn [n reply] (assoc reply :job-id (str "job-" n))) (range 1 9) replies)]
+    (fn [[method path :as call]]
+      (cond
+        (= ["POST" "/api/alpha/bell"] [method path])
+        [202 {:ok true :job-id (str "job-" (swap! posted inc))}]
+        (= ["GET" "/api/alpha/invoke/jobs"] [method path])
+        (seat-response (list-response (into [previous20 previous60] (filter :usage numbered)))
+                       (query-param call "agent"))
+        :else
+        (if-let [reply (some #(when (= path (str "/api/alpha/invoke/jobs/" (:job-id %))) %) numbered)]
+          (completed reply)
+          [404 {:ok false}])))))
+
+(def ^:private fault {:at :work :words "The replay was not run."})
+(def ^:private mismatch-report
+  (assoc @#'replies/work-judgment :value :recorded-mismatch :fault fault))
+
+(defn- reviewed-replies [repo commit argument second-report]
+  (vec (remove nil?
+               [(answered (work-reply repo commit) codex20)
+                (answered (job "judge" mismatch-report) codex60)
+                (when argument (answered (job "worker" argument) argument20))
+                (when second-report (answered (job "judge" second-report) second60))])))
+
+(def ^:private argued {:text-sha256 @#'replies/exercise-hash :argument "Please check the replay."})
+
+(defn- seats-posted [calls]
+  (mapv #(get-in % [2 :agent-id]) (filter #(= "POST" (first %)) @calls)))
+
+(deftest a-mismatch-asks-the-worker-then-the-same-judge-once
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [second-report (assoc @#'replies/work-judgment :receipt "second note")]
+        (with-agency (numbered-agency (reviewed-replies repo commit argued second-report))
+          (fn [base calls]
+            (let [result (jobs/fill! work-question "judge" base 3000 1500 5 {:trail []})
+                  [_ statement first-reading assumed review] (seats/fill-verdict result)
+                  record (:record result)]
+              (is (= ["worker" "judge" "worker" "judge"] (seats-posted calls)))
+              (is (= ["job-1" "job-2" "job-3" "job-4"]
+                     (mapv #(get-in record [% :job-id]) [:work :judge :rebuttal :second-judge])))
+              (is (= :argument (get-in record [:rebuttal :kind])))
+              (is (str/includes? (get-in record [:rebuttal :request :prompt]) "You may answer once."))
+              (is (= (get-in work-question [:typing :statement]) statement))
+              (is (= [] assumed))
+              (is (= :recorded-mismatch (:value first-reading)))
+              (is (= ["Please check the replay." :passing-witness [:external-judgment "second note"]]
+                     [(get-in review [:rebuttal 0]) (get-in review [:rebuttal 1 :value])
+                      (get-in review [:rebuttal 1 :evidence])]))
+              (is (nil? (:diagnosis review)))
+              (is (= {:instrument 0 :author 7993 :judge 23992 :rebuttal 11000 :second-judge 11000
+                      :tokens 53985} (:step-cost record)))
+              (is (= [:whole :high] (step-cost/mark record 100 1000))))))))))
+
+(deftest nothing-is-added-after-a-pass-an-agreement-or-a-repeat
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [statement (get-in work-question [:typing :statement])
+            seen {:trail [[:fill statement {:hole-id (:row-id work-question) :artifact-revision commit}]]}
+            agreed {:text-sha256 @#'replies/exercise-hash :accepted "The replay was not run."}]
+        (doseq [[label replies saved posted review]
+                [["pass" [(answered (work-reply repo commit) codex20) (answered judge-answer codex60)]
+                  {:trail []} ["worker" "judge"] nil]
+                 ["agrees" (reviewed-replies repo commit agreed nil) {:trail []} ["worker" "judge" "worker"]
+                  {:rebuttal nil :diagnosis {:fault :work :judge "judge" :receipt "note.md"
+                                             :words "The replay was not run."}}]
+                 ["repeat" (reviewed-replies repo commit argued nil) seen ["worker" "judge"]
+                  {:rebuttal nil :diagnosis {:fault :work :judge "judge" :receipt "note.md"
+                                             :words "The replay was not run."}}]]]
+          (testing label
+            (with-agency (numbered-agency replies)
+              (fn [base calls]
+                (let [result (jobs/fill! work-question "judge" base 3000 1500 5 saved)]
+                  (is (= posted (seats-posted calls)))
+                  (is (= review (:review result)))
+                  (is (= (= label "agrees") (contains? (:record result) :rebuttal)))
+                  (is (not (contains? (:record result) :second-judge))))))))))))
+
+(deftest an-argument-without-a-readable-cost-is-not-read-again
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [replies (update (reviewed-replies repo commit argued (assoc @#'replies/work-judgment :receipt "2"))
+                            2 dissoc :usage)]
+        (with-agency (numbered-agency replies)
+          (fn [base calls]
+            (let [result (jobs/fill! work-question "judge" base 3000 1500 5 {:trail []})
+                  record (:record result)]
+              (is (= ["worker" "judge" "worker"] (seats-posted calls)))
+              (is (= {:rebuttal ["Please check the replay." nil]
+                      :diagnosis {:fault :work :judge "judge" :receipt "note.md" :words "The replay was not run."}}
+                     (:review result)))
+              (is (= {:instrument 0 :author 7993 :judge 23992 :unknown #{:rebuttal}} (:step-cost record)))
+              (is (= [:incomplete :high ["job-3"]] (step-cost/mark record 100 1000))))))))))
+
+(deftest a-second-reading-is-used-only-with-its-cost
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [pass (assoc @#'replies/work-judgment :receipt "second note")
+            unmetered (update (reviewed-replies repo commit argued pass) 3 dissoc :usage)
+            silent (assoc-in (reviewed-replies repo commit argued pass) [3 :state] "failed")]
+        (doseq [[label replies step] [["unmetered" unmetered [:incomplete :high ["job-4"]]]
+                                      ["silent" silent [:whole :high]]]]
+          (testing label
+            (with-agency (numbered-agency replies)
+              (fn [base calls]
+                (let [result (jobs/fill! work-question "judge" base 3000 1500 5 {:trail []})
+                      record (:record result)]
+                  (is (= ["worker" "judge" "worker" "judge"] (seats-posted calls)))
+                  (is (= :recorded-mismatch (get-in result [:observation :value])))
+                  (is (= {:rebuttal ["Please check the replay." nil]
+                          :diagnosis {:fault :work :judge "judge" :receipt "note.md" :words "The replay was not run."}}
+                         (:review result)))
+                  (is (= "job-4" (get-in record [:second-judge :job-id])))
+                  (is (= (when (= label "silent") :job-not-done) (get-in record [:second-judge :refusal])))
+                  (is (= step (step-cost/mark record 100 1000))))))))))))
