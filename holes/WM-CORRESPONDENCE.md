@@ -1112,6 +1112,21 @@ These change how the code is laid out, not what the Lean states.
 - The Lean gives a machine (store, costs, preference) only for a click that works. What a naming turn hands on is ruled (item 21: both tables unchanged) and waits for its Lean definition.
 - Outside the Lean: a third result, `:outside-lean`, when a record cannot be decided; it keeps the readings already made.
 
+### One choice of plan within a caller's fuel: `PlanSearch.lean` and `SituatedPlanFuel.lean` at mathlib4 `761fc87acf` (V-LEAN-136, V-LEAN-161; C86). No live entry calls it yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `SituatedPlanFuel.sequences`, `padded`, `plans` | `plan_fuel/sublists`, `permutations`, `allowed-plans` | `mathlib-list-order` plan_fuel_test |
+| `catalogueOrder`, `requestOrder`, `ordinaryOrder`, `splitOrder`, `count` | `plan_fuel/ordered-entries`, `listing` | `catalogue-entries-keep-click-order`, `request-entries-keep-click-order`, `agrees-with-ordinary-choice` plan_fuel_test |
+| `PlanSearch.run`, `partition`, `label`, `leaders`; `SituatedPlanFuel.scan`, `Record` | `plan_fuel/scan-partition`, `label`, `sums`, `scan-record` | `mixed-comparison`, `budget-count-and-replay` plan_fuel_test |
+| `exit`, `exitReturn`, `stopTie` | `plan_fuel/exit-move` | `zero-fuel-and-strict-stop`, `mixed-comparison` plan_fuel_test |
+| `decide`, `completeChoice`, `exhaustion` | `plan_fuel/decide` | `agrees-with-ordinary-choice`, `mixed-comparison` plan_fuel_test |
+| `resolve`, `decideMove` (held already and a missing pattern first) | `plan_fuel/decide` | `zero-fuel-and-strict-stop` plan_fuel_test |
+
+- The caller gives the fuel; anything but a whole number of zero or more is refused, and there is no default.
+- The recorded sums are the engine's masses over the plans looked at; the Lean's are not divided by their total. The order is the same.
+- Outside the Lean: two sums whose bounds overlap without an exact witness of equality are a refusal, also when the fuel had run out and the sums would only have been evidence.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
