@@ -2823,6 +2823,38 @@
     (is (= [local/fitting local/typing] (mapv :action (:moves trace))))
     (is (= [:length-reached 2 false false [] false] (whole/length-entry trace 2)))))
 
+(deftest no-length-entry-without-a-comparison
+  ;; Made up: the Lean comparisons are total. A comparison that does not
+  ;; separate, or a writing without a writer, met only after the last move.
+  (let [refusal {:refusal [:unseparated-attempt "initial"]}
+        reason [:plan-refusal (:refusal refusal)]
+        actions lifecycle/actions
+        late (fn [view saved] (if (empty? (:trail saved)) (actions view saved) refusal))]
+    (with-redefs [lifecycle/actions late]
+      (let [result (whole/click input (constantly fit-reply) 1)
+            trace (get-in result [:record :trace])
+            forged (assoc trace :ending [:length-reached 1])]
+        (is (= [local/fitting] (mapv :action (:moves trace))))
+        (is (= reason (get-in trace [:ending :reason])))
+        (is (= [:outside-lean reason] ((juxt :kind :reason) (:record result))))
+        ;; The move is saved and no ending is made up.
+        (is (= fitted (:last trace) (get-in result [:store "a"])))
+        (is (= {:valid? true :failures #{}} (whole/check input 1 result)))
+        (is (= {:refusal :outside-lean} (whole/preference-at input (:record result) 1)))
+        (is (= refusal (whole/left trace) (whole/length-entry forged 1)))
+        (is (= {} (whole/close-store {} "a" forged 1)))
+        (is (= refusal (whole/ending-class forged nil)))
+        (is (false? (:valid? (whole/check-trace 1 fresh local/view forged))))))
+    (is (= [[:fitted "initial" "hash" (:pattern local/p)]]
+           (whole/remaining fitted local/view (peek (:trail fitted)))))
+    (let [old [:written {:row "other" :text-hash "old" :patterns [(:pattern local/alt)]}]]
+      (is (= {:refusal [:missing-pattern-writer 0]}
+             (whole/remaining (assoc fitted :trail (into [old] (:trail fitted))) local/view
+                              (peek (:trail fitted))))))
+    (let [writing [:written {:row "initial" :text-hash "hash" :patterns [[(:pattern local/p) "w"]]}]]
+      (with-redefs [split/can-ask? (constantly refusal)]
+        (is (= refusal (whole/remaining typed local/view writing)))))))
+
 (defn measured-frame [attempt wait]
   (fn [_ _ action]
     (case (if (vector? action) (first action) action)
