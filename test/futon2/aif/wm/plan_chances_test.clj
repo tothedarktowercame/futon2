@@ -167,17 +167,24 @@
                     {:full 10 :part -1 :none-fits 0} {:full 10 :part 0M :none-fits 0}]]
       (is (= (request/law counts :full) (chances/request-chances counts saved []))))
     (doseq [[bad reason] [[nil :invalid-saved-rows]
+                          [(sorted-map 0 :bad) :invalid-saved-rows]
+                          [(assoc saved :mission (sorted-map 0 :bad)) :invalid-saved-rows]
+                          [(assoc-in saved [:mission :rows 0] (sorted-map 0 :bad)) :invalid-saved-rows]
                           [(assoc saved :trail [nil]) :invalid-saved-trail]
                           [(assoc saved :splits [{}]) :invalid-saved-splits]]]
       (is (= {:status :refused :reason reason}
              (chances/start-chances settings seed bad [])
              (chances/request-chances request-seed bad []))))
     (doseq [[fits reason] [[nil :invalid-fits] [[{}] :invalid-fit-entry]
+                          [[(sorted-map 0 :bad)] :invalid-fit-entry]
                           [[{:row-id "initial" :kind :request}] :invalid-fit-entry]
                           [[{:row-id "missing"}] :fit-row-not-saved]]]
       (is (= {:status :refused :reason reason}
              (chances/start-chances settings seed saved fits)
              (chances/request-chances request-seed saved fits))))
+    (let [bad (assoc-in saved [:mission :want-of] nil)]
+      (is (= (request/request-chance bad "initial" 1)
+             (chances/request-chances request-seed bad []))))
     (let [empty-save (assoc-in saved [:mission :rows] [])]
       (is (= {:request {} :typing [] :fill {} :question {}}
              (chances/start-chances settings seed empty-save [])

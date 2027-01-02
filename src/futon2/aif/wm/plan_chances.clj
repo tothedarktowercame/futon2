@@ -11,13 +11,14 @@
   {:pre []}
   {:status :refused :reason reason})
 
-(defn- refused? [result]
-  {:pre []}
-  (or (= :refused (:status result)) (some? (:refusal result))))
-
 (defn- plain-map? [value]
   {:pre []}
   (and (map? value) (not (record? value)) (not (sorted? value))))
+
+(defn- refused? [result]
+  {:pre []}
+  (and (plain-map? result)
+       (or (= :refused (:status result)) (some? (:refusal result)))))
 
 (defn- exact? [value]
   {:pre []}
@@ -94,31 +95,34 @@
     (loop [i i values []]
       (if (= i n)
         values
-        (let [entry (get fits i)
-              id (:row-id entry)]
+        (let [entry (get fits i)]
           (cond
             (refused? entry) entry
             (not (fit-entry? entry)) (refusal :invalid-fit-entry)
-            (not (contains? by-row id)) (refusal :fit-row-not-saved)
-            :else (recur (inc' i) (conj values (get by-row id)))))))))
+            :else
+            (let [id (:row-id entry)]
+              (if (contains? by-row id)
+                (recur (inc' i) (conj values (get by-row id)))
+                (refusal :fit-row-not-saved)))))))))
 
 (defn- shape [saved fits pool full]
   {:pre []}
-  (let [rows (get-in saved [:mission :rows])
-        ;; A rowless save still has a trail and a split ledger to validate.
-        empty-check (when (or (not (vector? rows)) (empty? rows))
-                      (start/fresh? saved ""))]
-    (cond
-      (refused? saved) saved
-      (refused? fits) fits
-      (refused? empty-check) empty-check
-      (not (vector? fits)) (refusal :invalid-fits)
-      :else
-      (let [values (per-row saved rows pool full)]
-        (if (refused? values)
-          values
-          (let [typing (in-fit-order fits (:typing values))]
-            (if (refused? typing) typing (assoc values :typing typing))))))))
+  (cond
+    (refused? saved) saved
+    (refused? fits) fits
+    (not (vector? fits)) (refusal :invalid-fits)
+    :else
+    (let [recorded (start/recorded saved "")]
+      (if (refused? recorded)
+        recorded
+        (let [rows (get-in saved [:mission :rows])
+              ;; A rowless save still has a trail and a split ledger to validate.
+              empty-check (when (empty? rows) (start/fresh? saved ""))
+              values (if (refused? empty-check) empty-check (per-row saved rows pool full))]
+          (if (refused? values)
+            values
+            (let [typing (in-fit-order fits (:typing values))]
+              (if (refused? typing) typing (assoc values :typing typing)))))))))
 
 (defn start-chances
   "LifecycleStartChoice.chances. Read the start pool only for fresh rows.
