@@ -515,30 +515,37 @@
                            (outside [:plan-refusal (:refusal work)])
                            [:length-reached n]))))
 
+(defn- decision-choice [first-decision]
+  {:pre []}
+  (when first-decision {:decision first-decision}))
+
 (defn- trace-request
   "Choose which value the trace needs. A finished request already holds
    the final trace, including tie counts. With fuel, a delivered save with
    moves left is found through the decision, which holds it already."
-  [trace n initial measured? fuel]
-  {:pre [(map? trace) (integer? n) (<= 0 n)]}
-  (let [{:keys [last view moves patterns]} trace
-        counted (merge trace (tie-counts moves (some? fuel)))
-        at-length (= n (count moves))]
-    (cond
-      (and (lifecycle/delivered last) (or (nil? fuel) at-length))
-      {:kind :finished :trace (assoc counted :ending :delivered)}
-      at-length {:kind :finished :trace (finish-length counted n)}
-      :else
-      (let [choice (or initial (choose last view patterns fuel))
-            decision (:decision choice)]
-        (cond
-          (:refusal decision)
-          {:kind :finished :trace (assoc counted :ending (outside [:plan-refusal (:refusal decision)]))}
-          (= :act (:kind decision))
-          {:kind :verdict :trace counted :choice choice :action (:action decision)}
-          (and measured? (= :returned (:kind decision)))
-          {:kind :wait :trace counted :choice choice :action :stop}
-          :else {:kind :finished :trace (finish-plan counted choice)})))))
+  ([trace n initial measured?]
+   {:pre [(map? trace) (integer? n) (<= 0 n)]}
+   (trace-request trace n (decision-choice initial) measured? nil))
+  ([trace n initial measured? fuel]
+   {:pre [(map? trace) (integer? n) (<= 0 n)]}
+   (let [{:keys [last view moves patterns]} trace
+         counted (merge trace (tie-counts moves (some? fuel)))
+         at-length (= n (count moves))]
+     (cond
+       (and (lifecycle/delivered last) (or (nil? fuel) at-length))
+       {:kind :finished :trace (assoc counted :ending :delivered)}
+       at-length {:kind :finished :trace (finish-length counted n)}
+       :else
+       (let [choice (or initial (choose last view patterns fuel))
+             decision (:decision choice)]
+         (cond
+           (:refusal decision)
+           {:kind :finished :trace (assoc counted :ending (outside [:plan-refusal (:refusal decision)]))}
+           (= :act (:kind decision))
+           {:kind :verdict :trace counted :choice choice :decision decision :action (:action decision)}
+           (and measured? (= :returned (:kind decision)))
+           {:kind :wait :trace counted :choice choice :decision decision :action :stop}
+           :else {:kind :finished :trace (finish-plan counted choice)}))))))
 
 (defn- trace-with-wait [trace choice measurement]
   {:pre [(map? trace) (map? choice)]}
@@ -549,8 +556,8 @@
 
 (defn- advance-trace
   "With fuel the move carries its comparison, so no decision is added."
-  [trace choice stepped]
-  {:pre [(map? trace) (map? choice) (map? stepped)]}
+  [trace decision stepped fuel?]
+  {:pre [(map? trace) (map? decision) (map? stepped)]}
   (let [move (:move stepped)
         advanced (-> trace
                      (assoc :moves (conj (:moves trace) move))
@@ -558,29 +565,32 @@
                      (assoc :view (:view stepped))
                      (assoc :patterns (extend-patterns (:patterns trace) (:last trace) (:view trace)
                                                        (:action move) (:verdict move))))]
-    (if (contains? choice :comparison)
+    (if fuel?
       advanced
-      (assoc advanced :decisions (conj (:decisions trace) (:decision choice))))))
+      (assoc advanced :decisions (conj (:decisions trace) decision)))))
 
 (defn- trace-after-step
   "Complete a verdict's prepared step. Only a whole receipt advances the
    book. Keep loop state beside the trace, outside the record."
-  ([trace choice stepped measured? measurement table]
-   {:pre [(map? trace) (map? choice) (map? stepped) (map? table)]}
-   (trace-after-step trace choice stepped measured? measurement table (preferences/initial-book)))
-  ([trace choice stepped measured? measurement table book]
-   {:pre [(map? trace) (map? choice) (map? stepped) (map? table)]}
+  ([trace decision stepped measured? measurement table]
+   {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
+   (trace-after-step trace decision stepped measured? measurement table (preferences/initial-book)))
+  ([trace decision stepped measured? measurement table book]
+   {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
+   (trace-after-step trace decision stepped measured? measurement table book false))
+  ([trace decision stepped measured? measurement table book fuel?]
+   {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
    (let [result (if (and (:move stepped) measured?)
-                  (let [receipt (receipt-for (:action (:decision choice)) measurement)]
+                  (let [receipt (receipt-for (:action decision) measurement)]
                     (if (= :refused (:status receipt))
                       receipt
                       (after-receipt table book stepped receipt)))
                   stepped)]
      (if (:move result)
-       (let [advanced (advance-trace trace choice result)]
+       (let [advanced (advance-trace trace decision result fuel?)]
          (if (:cut result)
            {:kind :finished :preferences book
-            :trace (assoc (merge advanced (tie-counts (:moves advanced) (contains? choice :comparison)))
+            :trace (assoc (merge advanced (tie-counts (:moves advanced) fuel?))
                           :ending (:cut result))}
            {:kind :continue :trace advanced :costs (or (:costs result) table)
             :preferences (:preferences result)}))
@@ -592,30 +602,33 @@
 (defn- drive-indexed
   "Call the seats and the measurement frame for the requests of the trace.
    With fuel, every decision gets the whole fuel again."
-  [reply n saved view patterns first-choice frame start start-book fuel]
-  {:pre [(nat-int? n) (fn? reply)]}
-  (let [measured? (boolean frame)
-        trace (initial-trace saved view patterns start-book fuel)]
-    ^{:decreases (-' n (count (:moves trace)))}
-    (loop [trace trace initial first-choice table start book (when measured? start-book)]
-      (let [{:keys [kind trace action choice]} (trace-request trace n initial measured? fuel)
-            {:keys [moves last view patterns]} trace]
-        (case kind
-          :wait (trace-with-wait trace choice (frame moves last view action))
-          :verdict
-          (let [verdict (reply moves last view action)
-                stepped (step-with last view patterns choice verdict fuel)
-                measurement (when (and frame (:move stepped))
-                              (frame moves last view action))
-                result (trace-after-step trace choice stepped measured? measurement table book)]
-            (case (:kind result)
-              :continue (recur (:trace result) nil (:costs result) (:preferences result))
-              (:trace result)))
-          trace)))))
-
-(defn- decision-choice [first-decision]
-  {:pre []}
-  (when first-decision {:decision first-decision}))
+  ([reply n saved view patterns first-decision frame start]
+   {:pre [(nat-int? n) (fn? reply)]}
+   (drive-indexed reply n saved view patterns first-decision frame start (preferences/initial-book)))
+  ([reply n saved view patterns first-decision frame start start-book]
+   {:pre [(nat-int? n) (fn? reply)]}
+   (drive-indexed reply n saved view patterns (decision-choice first-decision) frame start start-book nil))
+  ([reply n saved view patterns first-choice frame start start-book fuel]
+   {:pre [(nat-int? n) (fn? reply)]}
+   (let [measured? (boolean frame)
+         trace (initial-trace saved view patterns start-book fuel)]
+     ^{:decreases (-' n (count (:moves trace)))}
+     (loop [trace trace initial first-choice table start book (when measured? start-book)]
+       (let [{:keys [kind trace action choice]} (trace-request trace n initial measured? fuel)
+             {:keys [moves last view patterns]} trace]
+         (case kind
+           :wait (trace-with-wait trace choice (frame moves last view action))
+           :verdict
+           (let [verdict (reply moves last view action)
+                 stepped (step-with last view patterns choice verdict fuel)
+                 measurement (when (and frame (:move stepped))
+                               (frame moves last view action))
+                 result (trace-after-step trace (:decision choice) stepped measured? measurement table book
+                                          (some? fuel))]
+             (case (:kind result)
+               :continue (recur (:trace result) nil (:costs result) (:preferences result))
+               (:trace result)))
+           trace))))))
 
 (defn drive
   "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
@@ -1129,7 +1142,8 @@
                     stepped (step-with (:last trace) (:view trace) (:patterns trace) choice verdict fuel)
                     measurement (when (and measured? (:move stepped))
                                   (recorded-measurement (get-in recorded [:moves i :receipt])))
-                    result (trace-after-step trace choice stepped measured? measurement table book)]
+                    result (trace-after-step trace (:decision choice) stepped measured? measurement table book
+                                             (some? fuel))]
                 (if (= :continue (:kind result))
                   (recur (inc' i) (:trace result) nil (:costs result) (:preferences result))
                   (:trace result)))

@@ -167,7 +167,10 @@
         (is (= (whole/store-at {} (:record plain) k) (whole/store-at {} (:record fueled) k))))
       (is (= 0 (:conventions t)))
       (is (every? nil? (mapv :withdrawal (:moves t))))
-      (is (= (and (vector? (:ending t)) (= :returned (first (:ending t)))) (contains? t :terminal)))
+      ;; A return, or delivery with moves left (held already), keeps :terminal.
+      (is (= (or (and (vector? (:ending t)) (= :returned (first (:ending t))))
+                 (and (= :delivered (:ending t)) (< (count (:moves t)) 4)))
+             (contains? t :terminal)))
       (is (= {:valid? true :failures #{}} (whole/check (assoc clicks/input :fuel 200) fueled))))))
 
 (deftest a-negative-fit-is-stamped-and-the-published-view-kept
