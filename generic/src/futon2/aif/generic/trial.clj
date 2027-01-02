@@ -21,8 +21,7 @@
             [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.rollout-record :as rollout-record]
             [futon2.aif.generic.run-record :as run-record]
-            [futon2.aif.generic.run-settings :as settings]
-            [futon2.aif.generic.transcendental :as real]))
+            [futon2.aif.generic.run-settings :as settings]))
 
 (def missing-pieces
   [{:piece :record-validity
@@ -317,7 +316,7 @@
   [fuel state received]
   {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
    :post [(map? %)]}
-  (real/with-ln-interval-cache #(step* fuel state received)))
+  (step* fuel state received))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))
@@ -664,7 +663,7 @@
               (= :stopped-by-test (:phase state))
               (= :stopped-at-horizon (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
-    (let [record (real/with-ln-interval-cache #(run-record/assemble-run state))]
+    (let [record (run-record/assemble-run state)]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
         (let [verdict (check-record record (intended-settings state))]
