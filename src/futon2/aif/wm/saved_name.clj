@@ -64,7 +64,7 @@
          (not= (:proposer answer) (:judge answer))
          (named-words? (:benefit answer)) (named-words? (:receipt answer)))))
 
-(defn- naming-entry?
+(defn naming-entry?
   "LifecycleClick.NamingAnswer as emitted by WholeClickNaming.asked."
   [entry]
   (let [data (get entry 1)]
