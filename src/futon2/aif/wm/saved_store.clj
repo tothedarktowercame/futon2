@@ -112,26 +112,40 @@
              (and (set? comparison) (set? given)
                   (empty? (set/intersection comparison given)))))))
 
+(defn- supplied-fill-review [audit review]
+  {:pre []}
+  (if (contains? audit :omitted)
+    (let [omitted (get audit :omitted)
+          diagnosis (get omitted 0)]
+      (when (and (vector? omitted) (= 2 (count omitted))
+                 (map? diagnosis) (nil? (get review :diagnosis))
+                 (nil? (get audit :typing-after)))
+        (assoc review :diagnosis diagnosis)))
+    review))
+
 (defn- fill-audit?
-  "LifecycleClick.auditOf and validReview at 164c727567. Check the form,
-   the final reading and when a typing belief is required. The run checker
-   checks the value of that belief. The file reader does not recompute it."
+  "LifecycleClick.auditOf, suppliedReview and validReview at c5c3bba5c1.
+   The run checker checks the value of a recorded typing belief."
   [final audit]
   {:pre []}
   (or (nil? audit)
-      (and (map? audit) (= 4 (count audit))
-           (string? (:text-hash audit))
+      (and (map? audit)
+           (= (if (contains? audit :omitted) 5 4) (count audit))
+           (string? (get audit :text-hash))
            (contains? audit :typing-after)
-           (let [initial (:first audit)
-                 review (:review audit)
-                 belief (:typing-after audit)]
+           (let [initial (get audit :first)
+                 review (get audit :review)
+                 belief (get audit :typing-after)]
              (and (lifecycle/fill-observation? initial)
                   (map? review) (lifecycle/review? review)
-                  (= final (lifecycle/final-verdict initial review))
-                  (lifecycle/valid-review? initial final review)
-                  (if (= :statement (get-in review [:diagnosis :fault]))
-                    (ratio? belief)
-                    (nil? belief)))))))
+                  (let [supplied (supplied-fill-review audit review)]
+                    (and (map? supplied) (lifecycle/review? supplied)
+                         (= (get audit :omitted) (lifecycle/omitted-fault initial supplied))
+                         (= final (lifecycle/final-verdict initial supplied))
+                         (lifecycle/valid-review? initial final supplied)
+                         (if (= :statement (get-in review [:diagnosis :fault]))
+                           (ratio? belief)
+                           (nil? belief)))))))))
 
 (defn- length-word? [value]
   {:pre []}

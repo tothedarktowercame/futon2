@@ -4,6 +4,31 @@
             [futon2.aif.wm.lifecycle-hole-fit-lines :as fit]
             [futon2.aif.wm.lifecycle-provisional-settings :as provisional]))
 
+(defn- in-scope?
+  "A P1 row whose scope is in scope (LifecyclePlanBoundary.missing)."
+  [row]
+  (= :in-scope (get row :scope)))
+
+(defn- unstated?
+  "A P1 row with no Statement in its typing."
+  [row]
+  (not (get (get row :typing) :statement)))
+
+(defn- row-id [row]
+  (get row :id))
+
+(defn- statement-spans
+  "The Statement spans of ROWS in row order, as a set. Calls
+  fit/statement-span once per row, in order."
+  [bytes rows]
+  {:pre [(vector? rows)]}
+  (let [index 0 spans #{}]
+    ^{:decreases (-' (count rows) index)}
+    (loop [index index spans spans]
+      (if (< index (count rows))
+        (recur (inc index) (conj spans (fit/statement-span bytes (get rows index))))
+        spans))))
+
 (defn wanted-set
   "Union of the Statement facts for in-scope rows, as in
   LifecyclePlanBoundary.missing and report (lines 27–32). Supply the P1
@@ -12,20 +37,32 @@
   [table bytes]
   (if (= :refused (:status table))
     table
-    (let [rows (filter #(= :in-scope (:scope %)) (:holes table))
-          missing (mapv :id (remove #(get-in % [:typing :statement]) rows))]
-      (if (seq missing)
+    (let [rows (filterv in-scope? (get table :holes))
+          missing (mapv row-id (filterv unstated? rows))]
+      (if (pos? (count missing))
         {:status :refused :reason :want-unstated :rows missing}
-        (into #{} (map #(fit/statement-span bytes %)) rows)))))
+        (statement-spans bytes rows)))))
 
 (defn fact-base
   "CascadeBuildPlanPreference.factBase. Positive, strictly increasing
   weights require an exact rational base above one."
   []
-  (let [base (get-in provisional/settings [:plan-preference :base])]
+  (let [base (get (get provisional/settings :plan-preference) :base)]
     (if (and (rational? base) (> base 1))
       (rationalize base)
       {:status :refused :reason :invalid-plan-weights})))
+
+(defn- power
+  "BASE multiplied N times onto one, left to right, with *' (so no Long
+  overflow). N is a count."
+  [base n]
+  {:pre [(nat-int? n)]}
+  (let [k n acc 1]
+    ^{:decreases k}
+    (loop [k k acc acc]
+      (if (pos? k)
+        (recur (dec k) (*' acc base))
+        acc))))
 
 (defn fact-weight
   "CascadeBuildPlanPreference.factWeight. Multiply once for each wanted
@@ -34,7 +71,7 @@
   (let [base (fact-base)]
     (if (map? base)
       base
-      (reduce *' 1 (repeat (count (set/intersection wanted visible)) base)))))
+      (power base (count (set/intersection wanted visible))))))
 
 (defn plan-preference
   "Raw mass for a K39 outcome under CascadeBuildPlanPreference.PlanPreference.

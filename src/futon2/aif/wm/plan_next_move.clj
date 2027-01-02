@@ -52,7 +52,7 @@
                      [:ask-split (get action 1)])]
       (recur menu extras (inc' i)
              (if (and question (contains-action? extras question 0))
-               (conj ordered question action)
+               (conj (conj ordered question) action)
                (conj ordered action))))
     ordered))
 
@@ -75,33 +75,72 @@
   {:pre [(vector? menu) (vector? extras)]}
   (append-unpaired menu extras 0 (insert-questions menu extras 0 [])))
 
-(defn- translate [entries [move index]]
-  (if (= :hand-over move)
-    :hand-over
-    (let [{:keys [kind row pattern proposal]} (entries index)]
-      (case kind
-        :fit [:type-hole row pattern]
-        :request [:fit-row row]
-        :question (split-action row)
-        :split (split-action proposal)))))
+(defn- translate
+  "SituatedNextMove.translate. A hand-over has no corresponding click action."
+  [entries leader]
+  (let [move (nth leader 0 nil) index (nth leader 1 nil)]
+    (if (= :hand-over move)
+      :hand-over
+      (let [{:keys [kind row pattern proposal]} (nth entries index)]
+        (case kind
+          :fit [:type-hole row pattern]
+          :request [:fit-row row]
+          :question (split-action row)
+          :split (split-action proposal))))))
 
-(defn- leaders [trial]
+(defn- leaders
+  "SituatedNextMove.tied. The greatest moves of a trial, read only for
+   membership: a tied selection arrives as a set and is kept as a vector."
+  [trial]
   (let [selected (:selected trial)]
-    (if (set? selected) selected #{selected})))
+    (if (set? selected) (vec selected) [selected])))
 
-(defn- ordered [trial menu winners]
-  (let [tied (filterv winners menu)]
-    (cond-> (assoc trial :tied tied)
-      (< 1 (count tied)) (assoc :tie-order :listed-order))))
+(defn- ordered
+  "SituatedNextMove.tied and Ruling 43. The chosen moves in menu order."
+  [trial menu chosen]
+  (let [menu (vec menu) i 0
+        tied ^{:decreases (-' (count menu) i)}
+             (loop [i i tied []]
+               (if (< i (count menu))
+                 (let [action (get menu i)]
+                   (recur (inc' i) (if (contains-action? chosen action 0) (conj tied action) tied)))
+                 tied))
+        trial (assoc trial :tied tied)]
+    (if (< 1 (count tied)) (assoc trial :tie-order :listed-order) trial)))
 
-(defn- winners [trial menu]
-  ;; winnersFor and additions. A hand-over has no corresponding click action.
-  (let [translated (into #{} (map (partial translate (:entries trial))) (leaders trial))]
-    (ordered trial (conj menu :hand-over) translated)))
+(defn- translate-all
+  "SituatedNextMove.winnersFor. Translate each leader, in the order given."
+  [entries leaders]
+  (let [i 0]
+    ^{:decreases (-' (count leaders) i)}
+    (loop [i i actions []]
+      (if (< i (count leaders))
+        (recur (inc' i) (conj actions (translate entries (get leaders i))))
+        actions))))
 
-(defn- writes [menu]
-  (when-not (some #(#{:fit-row :type-hole} (first %)) (filter vector? menu))
-    (filter #(and (vector? %) (= :write-pattern (first %))) menu)))
+(defn- winners
+  "SituatedNextMove.winnersFor and additions. A hand-over has no
+   corresponding click action."
+  [trial menu]
+  (ordered trial (conj menu :hand-over) (translate-all (:entries trial) (leaders trial))))
+
+(defn- work-action?
+  "SituatedNextMove.noWorkEntries. A fit request or a typing in the menu."
+  [action]
+  (and (vector? action)
+       (or (= :fit-row (first action)) (= :type-hole (first action)))))
+
+(defn- write-action?
+  "LifecycleClick.menu. A request to write a pattern."
+  [action]
+  (and (vector? action) (= :write-pattern (first action))))
+
+(defn- writes
+  "SituatedNextMove.closedWrite. The waiting writes, only when the menu
+   offers no fit request or typing."
+  [menu]
+  (when-not (some work-action? menu)
+    (filterv write-action? menu)))
 
 (defn- hole-action? [action]
   {:pre []}
@@ -147,10 +186,12 @@
           (assoc result :plan plan :refusal [:plan (or (:refusal plan) (:error plan))])
           (let [offered (before-fit menu (mapv split-action candidates))
                 choice (winners plan offered)
-                result (cond-> (assoc result :plan choice :menu offered)
-                         (seq candidates) (assoc :proposal-adequacy
-                                                 {:value (:proposal-adequacy step/provisional)
-                                                  :provisional? true}))
+                result (assoc result :plan choice :menu offered)
+                result (if (seq candidates)
+                         (assoc result :proposal-adequacy
+                                {:value (:proposal-adequacy step/provisional)
+                                 :provisional? true})
+                         result)
                 move (first (:tied choice))]
             (cond
               (= :hand-over move) (hand-over result menu)

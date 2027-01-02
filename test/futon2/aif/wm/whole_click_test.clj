@@ -2388,12 +2388,29 @@
         (is (= 1/10 (lifecycle/prior saved local/fill)))
         (is (= 9/10 (lifecycle/typing-belief saved "initial")))
         (is (not (split/can-ask? worker-view saved (worker-row saved))))))
-    (let [bad (assoc-in diagnosis [:receipt] "")
+    (let [bad (assoc diagnosis :fault :statement :receipt "")
           reply [:fill "Both facts" local/mismatch [] {:diagnosis bad :rebuttal nil}]
-          saved (lifecycle/apply worker-view before local/fill reply)]
-      (is (= [:rejected local/fill :invalid-fill reply] (peek (:trail saved))))
-      (is (= (feasibility/readings before) (feasibility/readings saved)))
-      (is (= local/fill (:action (whole/plan saved worker-view [both-facts])))))))
+          result (whole/click worker-input
+                              (fn [saved view action]
+                                (if (= local/fill action)
+                                  reply
+                                  (worker-reply saved view action))))
+          trace (get-in result [:record :trace])
+          saved (:after (last (:moves trace)))
+          persisted (get-in result [:store (get-in result [:record :id])])
+          read-back (feasibility/from-save persisted)]
+      (is (= [local/fitting [:type-hole "initial" (:pattern both-facts)] local/fill]
+             (mapv :action (:moves trace))))
+      (is (= [:fill "Both facts" local/mismatch 1/2 1/10 []
+              {:first local/mismatch :review {:diagnosis nil :rebuttal nil}
+               :text-hash "hash" :typing-after nil :omitted [bad :missing-receipt]}]
+             (peek (:trail saved))))
+      (is (= 9/10 (lifecycle/typing-belief saved "initial")))
+      (is (not (split/can-ask? worker-view saved (worker-row saved))))
+      (is (= [:recorded-mismatch] (mapv :value (:readings read-back))))
+      (is (= 2/11 (:chance read-back)))
+      (is (= :returned (first (peek (:trail persisted)))))
+      (is (:valid? (whole/check worker-input result))))))
 
 (deftest worker-first-work
   ;; firstWork, reportOpens, shareValues, validReview, stopped and resumeChoice.
