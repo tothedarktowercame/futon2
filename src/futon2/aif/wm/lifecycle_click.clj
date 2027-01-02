@@ -870,6 +870,18 @@
       (needs-write? id (:text-hash view) (:trail saved)) [[:write-pattern id]]
       :else [[:fit-row id]])))
 
+(defn- distinct-actions
+  "The actions without repeats, each kept at its first place, as distinct."
+  [offered]
+  {:pre [(vector? offered)]}
+  (let [i 0]
+    ^{:decreases (-' (count offered) i)}
+    (loop [i i kept []]
+      (if (= i (count offered))
+        kept
+        (let [action (get offered i)]
+          (recur (inc' i) (if (includes-key? kept action 0) kept (conj kept action))))))))
+
 (defn menu
   "LifecycleClick.menu. Preserve row and trail order for this build's ties.
    A comparison without a result prevents construction of the menu."
@@ -878,7 +890,7 @@
     ^{:decreases (-' (count rows) i)}
     (loop [i i offered []]
       (if (= i (count rows))
-        (conj (vec (distinct offered)) :stop)
+        (conj (distinct-actions offered) :stop)
         (let [row (get rows i)
               id (get-in row [:hole :id])
               choices (cond
@@ -893,13 +905,36 @@
             choices
             (recur (inc' i) (into offered choices))))))))
 
+(defn- work-menu
+  "LifecycleClick.menu as actions calls it: a settled row is skipped and an
+   open row is asked for its offer. The same loop as menu, without callbacks."
+  [view saved credit]
+  (let [rows (vec (get-in saved [:mission :rows])) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i offered []]
+      (if (= i (count rows))
+        (conj (distinct-actions offered) :stop)
+        (let [row (get rows i)
+              id (get-in row [:hole :id])
+              choices (cond
+                        (settled? saved row credit) []
+                        (step/can-work? rows row) (offer view saved row)
+                        :else (let [fill? (can-fill? saved row id)]
+                                (cond
+                                  (:refusal fill?) fill?
+                                  fill? [[:attempt-fill id]]
+                                  :else [])))]
+          (if (:refusal choices)
+            choices
+            (recur (inc' i) (into offered choices))))))))
+
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
   [view saved]
-  (if-let [error (save-error saved)]
-    {:refusal error}
-    (let [credit (fit/credit (:mission saved))]
-      (menu saved #(settled? saved % credit) (partial offer view saved)))))
+  (let [error (save-error saved)]
+    (if error
+      {:refusal error}
+      (work-menu view saved (fit/credit (:mission saved))))))
 
 (defn- row-at [rows id i]
   {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
@@ -931,7 +966,7 @@
 (defn channel
   "LifecycleClick.channel. All four work actions use the attempt channel."
   [action]
-  (if (and (vector? action) (#{:fit-row :type-hole :write-pattern :attempt-fill} (first action)))
+  (if (and (vector? action) (contains? #{:fit-row :type-hole :write-pattern :attempt-fill} (first action)))
     :attempt :return-to-operator))
 
 (defn- forecast-at [b index]
@@ -1004,7 +1039,8 @@
       (case (real/interval-compare attempt stop)
         :lt true
         :gt false
-        :overlap (if (or (= (:lo attempt) (:hi attempt) (:lo stop) (:hi stop))
+        :overlap (if (or (and (= (:lo attempt) (:hi attempt)) (= (:hi attempt) (:lo stop))
+                              (= (:lo stop) (:hi stop)))
                          (= #{:attempt :stop} (:selected decision)))
                    false
                    {:refusal :unseparated-attempt})
@@ -1027,6 +1063,18 @@
   (let [offered (actions view saved)]
     (if (:refusal offered) offered (trial-on saved offered))))
 
+(defn- first-selected
+  "The first action that the selected set holds, as (first (filter selected ...))."
+  [actions selected]
+  {:pre [(vector? actions) (set? selected)]}
+  (let [i 0]
+    ^{:decreases (-' (count actions) i)}
+    (loop [i i]
+      (cond
+        (= i (count actions)) nil
+        (let [action (get actions i)] (and (contains? selected action) action)) (get actions i)
+        :else (recur (inc' i))))))
+
 (defn choose
   "LifecycleClick.minimum, best, choose, selected and chooses. Common F,
    uniform habit and unit temperature equate least G with largest mass.
@@ -1039,14 +1087,20 @@
           selected (:selected decision)]
       (cond
         (:refusal decision) {:build-error (:refusal decision) :saved saved}
-        (set? selected) (assoc decision :selected (first (filter selected (:actions model)))
+        (set? selected) (assoc decision :selected (first-selected (vec (:actions model)) selected)
                                :tied selected :tie-order :build-row-order)
         :else decision))))
 
 (defn judgments
   "LifecycleClick.judgments. Only typing entries are judgments, in trail order."
   [trail]
-  (into [] (keep (fn [[kind entry]] (when (= :typing kind) entry))) trail))
+  (let [trail (vec trail) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i found []]
+      (if (= i (count trail))
+        found
+        (let [kind (nth (get trail i) 0 nil) entry (nth (get trail i) 1 nil)]
+          (recur (inc' i) (if (and (= :typing kind) (some? entry)) (conj found entry) found)))))))
 
 (defn- current-reading?
   [rows id hash statement]
@@ -1096,13 +1150,34 @@
               value (typing-reading rows id (get trail i))]
           (if (nil? value) (recur i) value))))))
 
-(defn- since-adequate [saved id]
-  (->> (rseq (:trail saved))
-       (take-while (fn [[tag crumb]]
-                     (not (and (= :typing tag)
-                               (= id (get-in crumb [:before :id]))
-                               (= :adequate (get-in crumb [:observation :verdict]))))))
-       reverse))
+(defn- adequate-typing? [id entry]
+  (let [tag (nth entry 0 nil) crumb (nth entry 1 nil)]
+    (and (= :typing tag)
+         (= id (get-in crumb [:before :id]))
+         (= :adequate (get-in crumb [:observation :verdict])))))
+
+(defn- entries-after
+  "The entries of the trail after index start, in trail order."
+  [trail start]
+  {:pre [(vector? trail) (integer? start) (<= -1 start) (< start (count trail))]}
+  (let [i (inc' start)]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i entries []]
+      (if (= i (count trail))
+        entries
+        (recur (inc' i) (conj entries (get trail i)))))))
+
+(defn- since-adequate
+  "The trail after this row's newest adequate typing, oldest first."
+  [saved id]
+  {:pre [(vector? (:trail saved))]}
+  (let [trail (:trail saved) n (count trail)]
+    ^{:decreases n}
+    (loop [n n]
+      (cond
+        (zero? n) trail
+        (adequate-typing? id (get trail (dec n))) (entries-after trail (dec n))
+        :else (recur (dec n))))))
 
 (defn leaves-out?
   "LifecycleClick.leavesOut. Use the effective verdict and the omissions
@@ -1192,8 +1267,24 @@
            (let [parts (in-hand-parts view saved row)]
              (if (:refusal parts) parts (not (empty? parts)))))))
 
+(defn- names-cause? [causes cause]
+  (let [causes (vec causes) i 0]
+    ^{:decreases (-' (count causes) i)}
+    (loop [i i]
+      (cond
+        (= i (count causes)) false
+        (and cause (= cause (get causes i))) true
+        :else (recur (inc' i))))))
+
 (defn- named-cause? [reasons id cause]
-  (boolean (some (fn [[row causes]] (and (= row id) (some #{cause} causes))) reasons)))
+  (let [reasons (vec reasons) i 0]
+    ^{:decreases (-' (count reasons) i)}
+    (loop [i i]
+      (cond
+        (= i (count reasons)) false
+        (let [reason (get reasons i)]
+          (and (= (nth reason 0 nil) id) (names-cause? (nth reason 1 nil) cause))) true
+        :else (recur (inc' i))))))
 
 (defn answer-for?
   "LifecycleClick.answerFor. A raised skim reaches its own row. An
@@ -1277,28 +1368,51 @@
   (and (not (named-cause? reasons id :operator))
        (named-cause? reasons id :not-better)))
 
-(defn- closes-failures? [id [tag data evidence _prior can-now restored]]
-  {:pre []}
+(defn- closes-by? [id tag data evidence can-now restored]
   (case tag
     :operator-answer (and can-now (contains? (set restored) id))
     :part-refuted (or (= id (:parent data)) (contains? (set (:reopened data)) id))
     :fill (and (= id (:hole-id evidence)) (= :passing-witness (:value evidence)))
     false))
 
-(defn- failure-prior [id [tag data evidence prior]]
-  (case tag
-    :fill (when (and (= id (:hole-id evidence)) (= :recorded-mismatch (:value evidence))) prior)
-    :not-done (when (= id (:row data)) (:prior data))
-    nil))
+(defn- closes-failures? [id entry]
+  {:pre []}
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil) evidence (nth entry 2 nil)
+        can-now (nth entry 4 nil) restored (nth entry 5 nil)]
+    (closes-by? id tag data evidence can-now restored)))
+
+(defn- failure-prior [id entry]
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil) evidence (nth entry 2 nil)
+        prior (nth entry 3 nil)]
+    (case tag
+      :fill (when (and (= id (:hole-id evidence)) (= :recorded-mismatch (:value evidence))) prior)
+      :not-done (when (= id (:row data)) (:prior data))
+      nil)))
+
+(defn- oldest-prior
+  "The first truthy failure prior from index start on, otherwise nil, as `some`."
+  [id trail start]
+  {:pre [(vector? trail) (integer? start) (<= 0 start) (<= start (count trail))]}
+  (let [i start]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (if (= i (count trail))
+        nil
+        (let [prior (failure-prior id (get trail i))]
+          (if prior prior (recur (inc' i))))))))
 
 (defn before-failures
   "LifecycleClick.beforeFailures. Read the oldest failed prior since
    this row's last pass or a yes that restored this row."
   [id trail]
-  (->> (rseq trail)
-       (take-while #(not (closes-failures? id %)))
-       reverse
-       (some #(failure-prior id %))))
+  {:pre [(vector? trail)]}
+  (let [n (count trail)]
+    ^{:decreases n}
+    (loop [n n]
+      (cond
+        (zero? n) (oldest-prior id trail 0)
+        (closes-failures? id (get trail (dec n))) (oldest-prior id trail n)
+        :else (recur (dec n))))))
 
 (defn- reset-row
   "Read all tests on the original save. Only a restored belief contributes
@@ -1316,9 +1430,10 @@
         (cond
           (:refusal win) win
           win {:row row}
-          :else (if-some [prior (before-failures id (:trail saved))]
-                  {:row (assoc row :belief prior) :restored id}
-                  {:row row}))))))
+          :else (let [prior (before-failures id (:trail saved))]
+                  (if (some? prior)
+                    {:row (assoc row :belief prior) :restored id}
+                    {:row row})))))))
 
 (defn restore
   "LifecycleClick.restore and restoredIds. Read each row in the original
@@ -1430,8 +1545,8 @@
    provisional instrument and the unclamped claim prior."
   [b value]
   (let [k (step/instrument-likelihood (:instrument step/provisional) :holds value)
-        yes (* k b)
-        total (+ yes (* (- 1 k) (- 1 b)))]
+        yes (*' k b)
+        total (+' yes (*' (-' 1 k) (-' 1 b)))]
     (if (zero? total) 0 (/ yes total))))
 
 (defn fill-observation?
@@ -1469,17 +1584,46 @@
 (defn belief
   "LifecycleSplit.belief. Use the click's fill prior, including its fallback."
   [saved p]
-  (reduce *' 1 (map #(prior saved [:attempt-fill (:id %)]) (:parts p))))
+  (let [parts (vec (:parts p)) i 0]
+    ^{:decreases (-' (count parts) i)}
+    (loop [i i product 1]
+      (if (= i (count parts))
+        product
+        (recur (inc' i) (*' product (prior saved [:attempt-fill (:id (get parts i))])))))))
+
+(defn- settled-ids
+  "Ids of the in-scope settled rows."
+  [saved rows credit]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i ids #{}]
+      (if (= i (count rows))
+        ids
+        (let [r (get rows i)]
+          (recur (inc' i)
+                 (if (and (= :in-scope (:scope r)) (settled? saved r credit))
+                   (conj ids (get-in r [:hole :id]))
+                   ids)))))))
+
+(defn- all-parts-in?
+  "Every part's id is in ids."
+  [parts ids]
+  {:pre [(vector? parts)]}
+  (let [i 0]
+    ^{:decreases (-' (count parts) i)}
+    (loop [i i]
+      (cond
+        (= i (count parts)) true
+        (contains? ids (:id (get parts i))) (recur (inc' i))
+        :else false))))
 
 (defn complete?
   "LifecycleSplit.complete. Every direct part must have an in-scope settled row."
   [saved p]
   (let [credit (fit/credit (:mission saved))
-        settled (set (for [r (get-in saved [:mission :rows])
-                           :when (and (= :in-scope (:scope r))
-                                      (settled? saved r credit))]
-                       (get-in r [:hole :id])))]
-    (every? #(contains? settled (:id %)) (:parts p))))
+        settled (settled-ids saved (vec (get-in saved [:mission :rows])) credit)]
+    (all-parts-in? (vec (:parts p)) settled)))
 
 (defn active?
   "LifecycleClick.SplitEntry.active. An ended split is retained as history."
