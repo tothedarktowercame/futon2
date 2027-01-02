@@ -4,6 +4,7 @@
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-first-fit-test :as first-fit]
             [futon2.aif.wm.lifecycle-retype-test :as retype]
             [futon2.aif.wm.lifecycle-split :as lifecycle-split]
             [futon2.aif.wm.lifecycle-split-test :as example]
@@ -573,3 +574,42 @@
            ((split/prediction view saved proposals false) partial #{})))
     (is (= (split/choose view saved proposals 4)
            (split/choose view saved proposals 4 false)))))
+
+
+(deftest supplied-declined-and-joint-draws
+  ;; Made-up comparisons. Only ordinary fill beliefs move.
+  (let [initial (typed "initial" [] :typed)
+        other (typed "Q" [] :typed)
+        saved (table [initial other] {"initial" #{true false} "Q" #{:q}})
+        flat (assoc-in (chain initial) [:parts 1 :needs] [])
+        draft (chain initial)
+        menu (click/actions view saved)
+        entries (plan/mission-entries view saved menu)
+        today (plan/today saved entries)
+        base (split/prediction view saved [flat] false today)
+        changed (split/prediction view saved [flat] false (assoc-in today [:fill "initial"] 3/4))
+        a (base (build 0) #{})
+        b (changed (build 0) #{})
+        joint #(let [predict (split/prediction view saved [draft] false %)]
+                 (predict (build 0) #{}))
+        c (joint today)
+        d (joint (assoc-in today [:fill "Q"] 3/4))
+        q-mass (fn [law] (reduce + (for [[finish p] law :when (contains? finish :q)] p)))]
+    (is (= (* (- 1 (split/approval flat)) 1/5)
+           (- (b #{true false}) (a #{true false}))))
+    (is (= [1/2 7/10] (mapv q-mass [c d])))
+    (is (= [1 1 1 1] (mapv #(reduce + (vals %)) [a b c d])))))
+
+(deftest supplied-entry-kinds-use-separate-chances
+  (let [saved (assoc control/saved :mission first-fit/two)
+        v control/view
+        menu (click/actions v saved)
+        entries (plan/mission-entries v saved menu)
+        today (plan/today saved entries)
+        supplied (-> today (assoc :typing [1/3])
+                     (assoc-in [:request "initial"] 1/10)
+                     (assoc-in [:request "other"] 2/3))
+        predict (split/prediction v saved [] false supplied)]
+    (is (= [nil :request] (mapv :kind entries)))
+    (is (= {#{} 2/3 #{0} 1/3} (predict (build 0) #{})))
+    (is (= {#{} 1/3 #{1} 2/3} (predict (build 1) #{})))))

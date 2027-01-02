@@ -1002,23 +1002,30 @@
   {:pre [(vector? prediction)]}
   (vec (repeat (count step/states) prediction)))
 
-(defn- forecasts [saved offered]
+(defn- forecasts [saved offered fill]
   {:pre [(map? saved) (vector? offered)]}
   (let [i 0]
     ^{:decreases (-' (count offered) i)}
     (loop [i i rows []]
       (if (= i (count offered))
         rows
-        (recur (inc' i) (conj rows (transition-for (forecast saved (get offered i)))))))))
+        (let [action (get offered i)
+              given (when (= :attempt-fill (get action 0))
+                      (get fill (get action 1)))
+              predicted (if (nil? given) (forecast saved action) (forecast-at given 0))]
+          (recur (inc' i) (conj rows (transition-for predicted))))))))
 
 (defn trial-on
   "LifecycleClick.holeScore. Every listed action installs its own forecast
    from every source state. An unmarked save uses the starting cost law."
-  [saved offered]
-  {:pre [(map? saved) (vector? offered)]}
-  (let [current (:current saved)]
-    (trial-with offered (forecasts saved offered)
-                (if (nil? current) (starting-readout (:counts (cost/initial-costs))) current))))
+  ([saved offered]
+   {:pre [(map? saved) (vector? offered)]}
+   (trial-on saved offered nil))
+  ([saved offered fill]
+   {:pre [(map? saved) (vector? offered)]}
+   (let [current (:current saved)]
+     (trial-with offered (forecasts saved offered fill)
+                 (if (nil? current) (starting-readout (:counts (cost/initial-costs))) current)))))
 
 (defn wins
   "LifecycleClick.liveWins. Without a readout, use the fixed comparison.
@@ -1051,12 +1058,15 @@
 (defn beats
   "LifecycleClick.beats and SituatedHandOver.comparison. The needed row's
    own belief is scored even when its own needs block an attempt."
-  [saved id]
-  {:pre [(map? saved) (string? id)]}
-  (let [result (wins (:current saved) (prior saved [:attempt-fill id]))]
-    (if (= :unseparated-attempt (:refusal result))
-      {:refusal [:unseparated-attempt id]}
-      result)))
+  ([saved id]
+   {:pre [(map? saved) (string? id)]}
+   (beats saved id (prior saved [:attempt-fill id])))
+  ([saved id belief]
+   {:pre [(map? saved) (string? id)]}
+   (let [result (wins (:current saved) belief)]
+     (if (= :unseparated-attempt (:refusal result))
+       {:refusal [:unseparated-attempt id]}
+       result))))
 
 (defn trial
   "LifecycleClick.trial, sameTrial and directG on the full menu.

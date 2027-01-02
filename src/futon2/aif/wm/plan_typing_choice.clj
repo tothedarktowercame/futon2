@@ -221,27 +221,32 @@
 (defn- attempt-ids
   "SituatedHandOver.attempts. Walk the menu in order; the first refused
    comparison ends the walk."
-  [saved actions i ids]
+  [saved actions fill i ids]
   {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
    :decreases (-' (count actions) i)}
   (if (< i (count actions))
     (let [action (get actions i)]
       (if (and (vector? action) (= :attempt-fill (get action 0)))
         (let [id (get action 1)
-              win (click/beats saved id)]
+              given (get fill id)
+              win (if (nil? given) (click/beats saved id) (click/beats saved id given))]
           (cond
             (:refusal win) win
-            win (recur saved actions (inc' i) (conj ids id))
-            :else (recur saved actions (inc' i) ids)))
-        (recur saved actions (inc' i) ids)))
+            win (recur saved actions fill (inc' i) (conj ids id))
+            :else (recur saved actions fill (inc' i) ids)))
+        (recur saved actions fill (inc' i) ids)))
     ids))
 
 (defn attempts-for
   "SituatedHandOver.attempts and offered, on a menu already built."
-  [saved menu]
-  (if (:refusal menu)
-    menu
-    (attempt-ids saved (into [] menu) 0 #{})))
+  ([saved menu]
+   {:pre [(map? saved)]}
+   (attempts-for saved menu nil))
+  ([saved menu chances]
+   {:pre [(map? saved)]}
+   (if (:refusal menu)
+     menu
+     (attempt-ids saved (into [] menu) (get chances :fill) 0 #{}))))
 
 (defn attempts
   "SituatedHandOver.attempts and offered. Score each offered fill once
@@ -257,8 +262,14 @@
 (defn rate
   "SituatedHandOver.rate and bound. Use the click's default for an absent
    belief and clamp only the value used for the forecast."
-  [saved id]
-  (pass (bound (click/prior saved [:attempt-fill id]))))
+  ([saved id]
+   {:pre [(map? saved)]}
+   (rate saved id nil))
+  ([saved id chances]
+   {:pre [(map? saved)]}
+   (let [given (get (get chances :fill) id)
+         belief (if (nil? given) (click/prior saved [:attempt-fill id]) given)]
+     (pass (bound belief)))))
 
 (defn added
   "SituatedHandOver.added. Average over the judgment of a fresh square."
@@ -353,11 +364,93 @@
   [saved id]
   (chance 1 (bound (click/typing-belief saved id)) 1/2))
 
+(defn fit-entry?
+  "Named fits in the live catalogue have no explicit tag."
+  [entry]
+  {:pre [(map? entry)]}
+  (let [kind (get entry :kind)]
+    (or (nil? kind) (= :fit kind))))
+
+(defn- fit-chances [saved entries i values]
+  {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
+   :decreases (-' (count entries) i)}
+  (if (< i (count entries))
+    (let [entry (get entries i)]
+      (recur saved entries (inc' i)
+             (if (fit-entry? entry)
+               (conj values (request-chance saved (owner entry)))
+               values)))
+    values))
+
+(defn- row-chances [saved rows i chances]
+  {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
+   :decreases (-' (count rows) i)}
+  (if (< i (count rows))
+    (let [id (get-in rows [i :hole :id])]
+      (recur saved rows (inc' i)
+             (-> chances
+                 (assoc :request (assoc (get chances :request) id (request-chance saved id)))
+                 (assoc :fill (assoc (get chances :fill) id (click/prior saved [:attempt-fill id])))
+                 (assoc :question (assoc (get chances :question) id (added))))))
+    chances))
+
+(defn today
+  "Read the provisional chances in the order of the mission's fits."
+  [saved entries]
+  {:pre [(map? saved) (vector? entries)]}
+  (row-chances saved (vec (get-in saved [:mission :rows])) 0
+               {:request {} :typing (fit-chances saved entries 0 []) :fill {} :question {}}))
+
+(defn- exact-chance? [value]
+  {:pre []}
+  (or (integer? value) (ratio? value)))
+
+(defn- probability? [value]
+  {:pre []}
+  (and (exact-chance? value) (<= 0 value) (<= value 1)))
+
+(defn- row-values [defaults supplied]
+  {:pre [(map? defaults) (map? supplied)]}
+  (merge defaults (select-keys supplied (keys defaults))))
+
+(defn on-save
+  "Check supplied chances before scoring, fill in missing saved IDs and
+   discard values for IDs no longer present."
+  [saved entries supplied]
+  {:pre [(map? saved) (vector? entries)]}
+  (let [defaults (today saved entries)
+        request (get supplied :request)
+        typing (get supplied :typing)
+        fill (get supplied :fill)
+        question (get supplied :question)]
+    (cond
+      (nil? supplied) defaults
+      (not (map? supplied)) {:refusal :invalid-chances}
+      (not (and (map? request) (every? probability? (vec (vals request)))))
+      {:refusal :invalid-request-chance}
+      (not (and (vector? typing) (= (count typing) (count (get defaults :typing)))
+                (every? probability? typing)))
+      {:refusal :invalid-typing-chance}
+      (not (and (map? fill) (every? exact-chance? (vec (vals fill)))))
+      {:refusal :invalid-fill-belief}
+      (not (and (map? question) (every? probability? (vec (vals question)))))
+      {:refusal :invalid-question-chance}
+      :else {:request (row-values (get defaults :request) request)
+             :typing typing
+             :fill (row-values (get defaults :fill) fill)
+             :question (row-values (get defaults :question) question)})))
+
 (defn chance-of
-  "SituatedFitRow.chanceOf and SituatedSplitRow.q. Both kinds of ordinary
-   entry use the typing chance of the row they belong to."
-  [saved entry]
-  (request-chance saved (owner entry)))
+  "SituatedFitRow.entryChance. The catalogue puts fit indices first."
+  ([saved entry]
+   {:pre [(map? saved)]}
+   (request-chance saved (owner entry)))
+  ([saved entry index chances]
+   {:pre [(map? saved) (map? entry)]}
+   (cond
+     (nil? chances) (chance-of saved entry)
+     (fit-entry? entry) (get (get chances :typing) index)
+     :else (get (get chances :request) (owner entry)))))
 
 (defn- entry-name [entry]
   ;; SituatedFitRow.Entry, as named in a plan result.
@@ -373,19 +466,27 @@
 (defn units
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
   ([view saved partial]
+   {:pre [(map? view) (map? saved)]}
    (let [menu (click/actions view saved)]
      (units (mission-entries view saved menu) saved partial (attempts-for saved menu))))
   ([entries saved partial ids]
+   {:pre [(map? saved)]}
    (units entries saved partial ids chance-of))
   ([entries saved partial ids entry-chance]
+   {:pre [(map? saved)]}
+   (units entries saved partial ids entry-chance nil))
+  ([entries saved partial ids entry-chance supplied]
+   {:pre [(map? saved)]}
    (if (or (:refusal entries) (:refusal ids))
      (if (:refusal entries) entries ids)
      (into {}
            (concat (for [id ids]
-                     [[:row id] {:rate (rate saved id)
+                     [[:row id] {:rate (rate saved id supplied)
                                  :goal (get-in saved [:mission :want-of id] #{})}])
                    (for [index (:squares partial)]
-                     [[:square index] {:rate (entry-chance saved (get entries index))
+                     [[:square index] {:rate (if (nil? supplied)
+                                             (entry-chance saved (get entries index))
+                                             (chance-of saved (get entries index) index supplied))
                                        :goal (yields entries index)}]))))))
 
 (defn weight
@@ -564,30 +665,36 @@
 (defn hand-over
   "SituatedHandOver.predict. The caller supplies the chance of each
    ordinary entry. Only the just-handed phase can change the finish."
-  [saved entries ids entry-chance partial start]
-  {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
-  (if (= :just-handed (:phase partial))
-    (let [tagged (units entries saved partial ids entry-chance)]
-      (if (free? saved)
-        (mass tagged start)
-        (mass-by saved entries (vec (sort-by unit-order tagged)) start)))
-    (stay partial start)))
+  ([saved entries ids entry-chance partial start]
+   {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
+   (hand-over saved entries ids entry-chance nil partial start))
+  ([saved entries ids entry-chance supplied partial start]
+   {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
+   (if (= :just-handed (:phase partial))
+     (let [tagged (units entries saved partial ids entry-chance supplied)]
+       (if (free? saved)
+         (mass tagged start)
+         (mass-by saved entries (vec (sort-by unit-order tagged)) start)))
+     (stay partial start))))
 
-(defn- forecast-for [saved entries menu]
-  (let [ids (attempts-for saved menu)]
+(defn- forecast-for [saved entries menu supplied]
+  (let [used (when (and (some? supplied) (not (:refusal entries)))
+               (on-save saved entries supplied))
+        ids (when-not (:refusal used) (attempts-for saved menu used))]
     (cond
       (:refusal entries) entries
+      (:refusal used) used
       (:refusal ids) ids
-      :else (partial hand-over saved entries ids chance-of))))
+      :else (partial hand-over saved entries ids chance-of used))))
 
 (defn forecast
   "SituatedHandOver.forecast. Resolve the offered fills before closing the
    state space. Every build uses the same certified comparison."
   ([view saved]
    (let [menu (click/actions view saved)]
-     (forecast-for saved (mission-entries view saved menu) menu)))
+     (forecast-for saved (mission-entries view saved menu) menu nil)))
   ([view saved entries]
-   (forecast-for saved entries (click/actions view saved))))
+   (forecast-for saved entries (click/actions view saved) nil)))
 
 (defn predict
   "SituatedHandOver.predict. Only a just-handed build predicts new facts."
@@ -1142,11 +1249,13 @@
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."
-  [view saved horizon prediction]
-  (trial-for view saved horizon
-             (fn [menu entries]
-               {:entries entries
-                :prediction (if (= :forecast prediction) (forecast-for saved entries menu) prediction)})))
+  [view saved horizon prediction supplied]
+  (if (= :forecast prediction)
+    (trial-for view saved horizon
+               (fn [menu entries]
+                 {:entries entries :prediction (forecast-for saved entries menu supplied)}))
+    (trial-for view saved horizon
+               (fn [_ entries] {:entries entries :prediction prediction}))))
 
 (defn mission-model
   "SituatedSmallState.trialCases. Only the initial decision is supported.
@@ -1154,7 +1263,7 @@
   ([view saved horizon]
    (mission-model view saved :forecast horizon))
   ([view saved prediction horizon]
-   (let [trial (mission-trial view saved horizon prediction)]
+   (let [trial (mission-trial view saved horizon prediction nil)]
      (or (:model trial) trial))))
 
 (defn- score-signature
@@ -1321,17 +1430,23 @@
 
 (defn prepare
   "Build the same ordinary mission trial for scoring and checking."
-  [view saved horizon]
-  {:pre [(map? view) (map? saved)]}
-  (mission-trial view saved horizon :forecast))
+  ([view saved horizon]
+   {:pre [(map? view) (map? saved)]}
+   (prepare view saved horizon nil))
+  ([view saved horizon supplied]
+   {:pre [(map? view) (map? saved)]}
+   (mission-trial view saved horizon :forecast supplied)))
 
 (defn choose-with-menu
   "Return the plan and the same click menu used to prepare its entries
    and forecast. The next-move chooser uses that order for ties."
-  [view saved horizon]
-  {:pre [(map? view) (map? saved)]}
-  (let [trial (prepare view saved horizon)]
-    {:menu (:menu trial) :plan (choose-trial saved trial)}))
+  ([view saved horizon]
+   {:pre [(map? view) (map? saved)]}
+   (choose-with-menu view saved horizon nil))
+  ([view saved horizon supplied]
+   {:pre [(map? view) (map? saved)]}
+   (let [trial (prepare view saved horizon supplied)]
+     {:menu (:menu trial) :plan (choose-trial saved trial)})))
 
 (defn choose-mission
   "SituatedSmallState.agrees and sameTies. Score the saved mission at
