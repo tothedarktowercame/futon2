@@ -89,6 +89,14 @@
                        draft (get entry 3)]
                    [:draft (get entry 1) (get entry 2) (:name draft)]))))
 
+(defn- skim-entry? [entry]
+  (= :skim (get entry 0)))
+
+(defn- skim-only-save? [saved]
+  (and (map? saved) (vector? (:trail saved))
+       (some skim-entry? (:trail saved))
+       (not (lifecycle/begun? saved))))
+
 (defn changes [{:keys [moves decision ending]}]
   (let [kept (take-while saved? moves)
         before (get-in (first moves) [:record :before])
@@ -105,6 +113,9 @@
         delivered? (and (= :delivered (:kind ending)) after (lifecycle/delivered after))]
     {:mission (get-in decision [:row :id])
      :typed typed :filled filled :delivered? delivered?
+     :skim-only? (boolean (and (skim-only-save? (or after before (:before decision)))
+                               (not (and (:saved ending)
+                                         (contains? #{:returned :length-reached} (:kind ending))))))
      :reversals (count (filter reversed-reading? entries))
      :divided (when decision (count (filter :accepted (drop (count (:splits before)) (:splits after)))))
      :declined? (boolean (some #(= :no-answer (first %)) entries))
@@ -128,7 +139,7 @@
         drafted (count (filter #(and (:drafted? %) (not (died? %))) clicks))
         declines (count (filter #(and (:declined? %) (not (died? %))) clicks))
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
-                             (:drafted? %) (:declined? %) (died? %)) clicks)
+                             (:drafted? %) (:declined? %) (:skim-only? %) (died? %)) clicks)
         judgments (count (filter :judgments? nowhere))
         reversals (reduce +' 0 (map reversal-count clicks))
         lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
@@ -174,7 +185,7 @@
    longer stands as this click returned it."
   [clicks]
   (->> clicks
-       (filter #(#{:returned :delivered} (get-in % [:ending :kind])))
+       (filter #(and (not (:skim-only? %)) (#{:returned :delivered} (get-in % [:ending :kind]))))
        (reduce (fn [[seen kept] {:keys [mission] :as click}]
                  [(conj seen mission) (if (seen mission) kept (conj kept click))])
                [#{} []])
@@ -293,7 +304,7 @@
       (str "“" (or cut statement) "”"
            (when cut (str " [cut. Full statement in moves/" n "/record.edn]"))))))
 
-(defn- entry-line [{:keys [n record seats]} [tag data result :as entry]]
+(defn- entry-line [{:keys [n record seats decision]} [tag data result :as entry]]
   (let [{:keys [before after]} record
         answer (ending/entry-text before after entry (:limit-words record))]
     (case tag
@@ -310,6 +321,7 @@
       :none-fits (str (:fitter data) " searched. " answer)
       :written (ending/pattern-text entry seats)
       :proposals answer
+      :skim (ending/skim-text data (:view decision) (:trail before))
       :operator-answer answer
       :no-answer answer
       :rejected (case result
@@ -317,7 +329,7 @@
                                      "The click refused the answer: this commit had already been counted for this hole.")
                   :reused-receipt "The click refused the answer: this worker's report had already been counted for this hole."
                   answer)
-      nil)))
+      (when-not (contains? #{:conditions :returned :length-reached} tag) answer))))
 
 (def ^:private cost-causes
   "Why seat-jobs/token-cost has no number, for a reader."
@@ -442,8 +454,9 @@
   (or (= path "decision.edn") (str/ends-with? path "/record.edn")
       (str/ends-with? path "/write.edn")))
 
-(defn- written-history [{:keys [mission moves old? errors]}]
-  (let [after (get-in (last (filter saved? moves)) [:record :after])]
+(defn- written-history [{:keys [mission moves old? errors skim-only? decision]}]
+  (let [after (or (get-in (last (filter saved? moves)) [:record :after])
+                  (when skim-only? (:before decision)))]
     (when (and mission (not old?) (not (some missing-history-file? errors))
                (map? after) (vector? (:trail after)) (vector? (get after :splits [])))
       {:mission mission :after after})))
@@ -496,7 +509,9 @@
                                         (mapcat #(move-lines % merge-status) moves)
                                         [(if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
-                                           (when (or ending (not timing)) (ending-line ending)))
+                                           (if (:skim-only? click)
+                                             "The mission was read. Its work has not begun."
+                                             (when (or ending (not timing)) (ending-line ending))))
                                          (ending/waiting-drafts-text ending)
                                          (when (:list-not-saved ending) ending/list-not-saved-text)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))
@@ -663,6 +678,31 @@
   (when-let [lines (seq (keep draft-limit-line saves))]
     (str/join "\n" lines)))
 
+(defn- refused-skim? [entry]
+  (and (skim-entry? entry) (some? (get-in entry [1 :refusal]))))
+
+(defn- disagreed-skim? [entry]
+  (and (skim-entry? entry) (not (refused-skim? entry))
+       (some? (get-in entry [1 :reply :disagreed]))))
+
+(defn- skim-summary [saved]
+  (let [refused (count (filter refused-skim? (:trail saved)))
+        disagreed (count (filter disagreed-skim? (:trail saved)))
+        only? (skim-only-save? saved)]
+    (when (or (pos? refused) (pos? disagreed) only?)
+      (str (get-in saved [:mission :entry :id]) "."
+           (when (pos? refused) (str " Refused readings: " refused "."))
+           (when (pos? disagreed) (str " Readings on which the judge disagreed: " disagreed "."))
+           (when only? " Read, with work still to begin.")))))
+
+(defn- skim-history [summary]
+  (or (answer-history summary) (written-history summary)))
+
+(defn- skim-summaries [summaries]
+  (let [saves (latest-saves (vec (keep skim-history summaries)))]
+    (when-let [lines (seq (keep skim-summary saves))]
+      (str/join "\n" lines))))
+
 (defn- newest-answer [saved]
   (let [n (count (:trail saved))]
     ^{:decreases n}
@@ -748,6 +788,7 @@
                          (when (some verdict-shown? current) "No choice reads your verdict yet.")
                          (patterns-text saves)
                          (draft-limit-text saves)
+                         (skim-summaries summaries)
                          (answers-text summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))

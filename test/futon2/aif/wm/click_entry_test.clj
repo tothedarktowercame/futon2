@@ -16,6 +16,8 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.lifecycle-skim :as skim]
+            [futon2.aif.wm.lifecycle-skim-test :as skim-example]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-split-test :as split-example]
@@ -4197,3 +4199,37 @@
                 (is (< -1 (str/index-of (:prompt request) commit)
                           (str/index-of (:prompt request) words)))
                 (is (:valid? (read-edn again "run-check.edn")))))))))))
+
+(deftest a-skim-preamble-still-allows-the-first-list
+  ;; LifecycleClick.begun and resumeOn at 27417f110c.
+  (doseq [kind [:skim :skim-and-answer :empty]]
+    (with-list-click (list-jobs [:settled])
+      (fn [{:keys [options calls input]}]
+        (let [reading ((:text input) "a")
+              hash (:content-sha256 reading)
+              fresh (assoc-in fixture/fresh [:mission :rows 0 :hole :place :reading] reading)
+              view {:text example/text :text-hash hash}
+              pre-read (skim/save-reading fresh view (skim-example/skim-reply hash) skim-example/layer-one)
+              before (case kind
+                       :skim pre-read
+                       :skim-and-answer (lifecycle/append-passive pre-read [:operator-answer 0 "No" "operator" false []])
+                       :empty fresh)]
+          (is (= (= :empty kind) (lifecycle/begun? before)))
+          (is (= :written (:status (store/write! (saved-dir options) {} (#'disk/work before)))))
+          (let [result (entry/click! options)
+                state (get (saved options) "a")
+                first-move (move-file result 1 "record.edn")
+                list-index (count (:trail before))]
+            (is (= :length-reached (:kind result)))
+            (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+            (if (= :empty kind)
+              (do (is (= ["writer" "reader"] (list-posts calls)))
+                  (is (= :no-list (:list-issue result)))
+                  (is (not (contains? (filenames (:directory result)) "conditions.edn"))))
+              (do (is (= ["lister" "reader" "writer" "reader"] (list-posts calls)))
+                  (is (= [:judged-list nil] [(get-in result [:conditions :kind]) (:list-issue result)]))
+                  (is (= :conditions (get-in state [:trail list-index 0])))
+                  (is (= :conditions (get-in first-move [:before :trail list-index 0])))
+                  (is (= (:trail before) (vec (take list-index (:trail state)))))
+                  (is (str/includes? (ending-page result) "This mission starts from a list of 3 conditions"))
+                  (is (not (str/includes? (ending-page result) "Earlier clicks had already saved")))))))))))

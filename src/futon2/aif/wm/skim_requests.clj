@@ -16,14 +16,10 @@
 
 ;; WholeClick.workFailure also counts a return and a length ending, so the
 ;; mission's latest failure can be one of those. Name what the save holds.
-(defn- failure-text [[index [tag data evidence]]]
+(defn- failure-text [[index [tag data :as entry]]]
   (str "Entry " index ". "
        (case tag
-         :not-done (str "Another worker did not do it. In that worker's words:\n"
-                        (:reason data))
-         :fill (str "The work did not match the statement. Commit "
-                    (:artifact-revision evidence) ". Judge's note: "
-                    (second (:evidence evidence)))
+         (:not-done :fill) (seats/work-failure-text entry)
          :returned (str "A click ended without an attempt. The operator was told:\n"
                         (ending/return-text data))
          :length-reached (str "A click reached its planned length of "
