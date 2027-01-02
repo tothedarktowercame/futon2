@@ -11,16 +11,42 @@
             [futon2.aif.wm.lifecycle-first-step :as first-step]
             [futon2.aif.wm.plan-next-move :as move]))
 
+(defn- seen-before?
+  "SituatedMove.needed. Ask whether an earlier kept entry equals this one."
+  [kept entry i]
+  {:pre [(vector? kept) (integer? i) (<= 0 i) (<= i (count kept))]
+   :decreases (-' (count kept) i)}
+  (if (< i (count kept))
+    (if (= (get kept i) entry) true (recur kept entry (inc' i)))
+    false))
+
+(defn- after-tag
+  "SituatedMove.naming. The parts of a type-hole action after its tag."
+  [action]
+  {:pre [(vector? action)]}
+  (let [n (count action) i 1]
+    ^{:decreases (-' n i)}
+    (loop [i i parts []]
+      (if (< i n)
+        (recur (inc' i) (conj parts (get action i)))
+        parts))))
+
 (defn names
   "SituatedMove.names and needed. Keep the first occurrence in menu order."
   [view saved]
   (let [menu (click/actions view saved)]
     (if (:refusal menu)
       menu
-      (into [] (comp (filter #(and (vector? %) (= :type-hole (first %))))
-                     (map #(subvec % 1))
-                     (distinct))
-            menu))))
+      (let [actions (vec menu) i 0]
+        ^{:decreases (-' (count actions) i)}
+        (loop [i i kept []]
+          (if (< i (count actions))
+            (let [action (get actions i)
+                  name (when (and (vector? action) (= :type-hole (first action)))
+                         (after-tag action))]
+              (recur (inc' i)
+                     (if (and name (not (seen-before? kept name 0))) (conj kept name) kept)))
+            kept))))))
 
 (defn- matches-note? [view saved id pattern trail i]
   {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
@@ -112,11 +138,39 @@
   "SituatedMove.given. Keep every negative answer for this row in trail
    order, including the text hash of an earlier reading."
   [saved row]
-  (let [id (get-in row [:hole :id])]
-    (into [] (keep (fn [[tag data]]
-                     (when (and (= :no-answer tag) (= id (:row data)))
-                       [:no-answer (:request data) (:text-hash data) (:who data) (:words data)])))
-          (:trail saved))))
+  (let [id (get-in row [:hole :id]) trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i answers []]
+      (if (< i (count trail))
+        (let [entry (get trail i)
+              tag (nth entry 0 nil)
+              data (nth entry 1 nil)]
+          (recur (inc' i)
+                 (if (and (= :no-answer tag) (= id (:row data)))
+                   (conj answers [:no-answer (:request data) (:text-hash data) (:who data) (:words data)])
+                   answers)))
+        answers))))
+
+(defn- unmet-needs
+  "SituatedMove.why. The needs of a filled row that the credit has not met."
+  [met needs]
+  (let [needs (vec needs) i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i unmet []]
+      (if (< i (count needs))
+        (let [need (get needs i)]
+          (recur (inc' i) (if (get met need) unmet (conj unmet need))))
+        unmet))))
+
+(defn- waiting-entries
+  "SituatedMove.why. One waiting cause per unmet need, in order."
+  [causes unmet]
+  (let [unmet (vec unmet) i 0]
+    ^{:decreases (-' (count unmet) i)}
+    (loop [i i causes causes]
+      (if (< i (count unmet))
+        (recur (inc' i) (conj causes [:waiting (get unmet i)]))
+        causes))))
 
 (defn why
   "SituatedMove.why and trueWhy. A losing attempt must actually be
@@ -126,9 +180,7 @@
         operator? (= :operator (get-in row [:hole :resolver :kind]))
         waiting (click/waiting-needs saved row)
         filled? (fit/filled? row)
-        unmet (if filled?
-                (remove (:met (fit/credit (:mission saved))) (:needs row))
-                waiting)
+        met (when filled? (:met (fit/credit (:mission saved))))
         fill? (and (not (:refusal waiting)) (empty? waiting) (click/can-fill? saved row id))
         win (when (and (not (:refusal fill?)) fill?) (click/beats saved id))
         lacking (when (and (not (:refusal waiting)) (not (:refusal fill?)) (not (:refusal win)))
@@ -139,14 +191,16 @@
       (:refusal win) win
       (:refusal lacking) lacking
       :else
-      (cond-> (given saved row)
-        lacking (conj :no-judged-list)
-        operator? (conj :operator)
-        (seq unmet) (into (map #(vector :waiting %) unmet))
-        (and fill? (false? win)) (conj :not-better)
-        (and (not operator?) (empty? waiting) (not filled?) (not fill?)
-             (not (first-step/can-work? (get-in saved [:mission :rows]) row)))
-        (conj :nothing-to-ask)))))
+      (let [causes (given saved row)
+            unmet (if filled? (unmet-needs met (:needs row)) waiting)
+            causes (if lacking (conj causes :no-judged-list) causes)
+            causes (if operator? (conj causes :operator) causes)
+            causes (if (seq unmet) (waiting-entries causes unmet) causes)
+            causes (if (and fill? (false? win)) (conj causes :not-better) causes)]
+        (if (and (not operator?) (empty? waiting) (not filled?) (not fill?)
+                 (not (first-step/can-work? (get-in saved [:mission :rows]) row)))
+          (conj causes :nothing-to-ask)
+          causes)))))
 
 (defn reasons
   "SituatedMove.reasons. Explain every open row in table order."
@@ -165,8 +219,16 @@
                 (recur (inc' i) (conj results [(get-in row [:hole :id]) causes]))))
             (recur (inc' i) results)))))))
 
-(defn- ties [ordered]
-  (let [tied (vec (distinct ordered))]
+(defn- ties
+  "SituatedMove.ties. The distinct tied moves, when more than one."
+  [ordered]
+  (let [moves (vec ordered) i 0
+        tied ^{:decreases (-' (count moves) i)}
+             (loop [i i kept []]
+               (if (< i (count moves))
+                 (let [move (get moves i)]
+                   (recur (inc' i) (if (seen-before? kept move 0) kept (conj kept move))))
+                 kept))]
     (if (< 1 (count tied)) tied [])))
 
 (defn- result-for [saved {:keys [selected plan hole refusal] :as decision}]

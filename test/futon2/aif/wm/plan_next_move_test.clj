@@ -140,7 +140,9 @@
   (doseq [[b action] [[162759/1000000 :stop] [162760/1000000 ex/fill]]]
     (let [saved (assoc-in ex/typed [:mission :rows 0 :belief] b)]
       (is (= action (:selected (step/run-trial (click/trial-on saved [ex/fill :stop])))))))
-  (let [tied (#'move/ordered {} [ex/fill :stop] #{:stop ex/fill})]
+  ;; The winners arrive as a vector (house style: no set of vectors), here in
+  ;; the reverse of menu order; :tied must still follow the menu.
+  (let [tied (#'move/ordered {} [ex/fill :stop] [:stop ex/fill])]
     (is (= [ex/fill :stop] (:tied tied)))
     (is (= :listed-order (:tie-order tied))))
   ;; A supplied winning set exercises the order even when hand-over ties.

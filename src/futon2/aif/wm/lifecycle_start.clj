@@ -1,7 +1,6 @@
 (ns futon2.aif.wm.lifecycle-start
   "LifecycleStart. A mission starts from its benefit key and file reading."
-  (:require [clojure.set :as set]
-            [futon2.aif.wm.mission-choice :as choice]))
+  (:require [futon2.aif.wm.mission-choice :as choice]))
 
 (def provisional
   {:receipt {:source "Field publication reference, pending a live receipt"
@@ -15,9 +14,9 @@
     (= [:set []] benefits) {:refusal :empty-benefit-set}
     (not (or (= :none benefits)
              (and (vector? benefits) (= 2 (count benefits))
-                  (case (first benefits)
-                    :single (string? (second benefits))
-                    :set (and (vector? (second benefits)) (every? string? (second benefits)))
+                  (case (get benefits 0)
+                    :single (string? (get benefits 1))
+                    :set (and (vector? (get benefits 1)) (every? string? (get benefits 1)))
                     false)))) {:refusal :invalid-benefits}
     :else {:id id :text text :benefits benefits}))
 
@@ -52,14 +51,34 @@
          :single [:unrealised [names]]
          :set [:unrealised names])])))
 
+(defn- within?
+  "LifecyclePlanBoundary.missing. The wanted facts all lie in the finish
+   set, with the count test of clojure.set/subset? kept."
+  [wanted finish]
+  (and (<= (count wanted) (count finish))
+       (let [facts (vec wanted) i 0]
+         ^{:decreases (-' (count facts) i)}
+         (loop [i i]
+           (cond
+             (= i (count facts)) true
+             (contains? finish (get facts i)) (recur (inc' i))
+             :else false)))))
+
 (defn report
   "LifecyclePlanBoundary.missing and report on a supplied finish set."
   [{:keys [rows want-of]} finish]
-  (let [missing (into #{} (for [{:keys [scope hole]} rows
-                                :let [id (:id hole)]
-                                :when (and (= :in-scope scope)
-                                           (not (set/subset? (get want-of id #{}) finish)))]
-                            id))]
+  (let [rows (vec rows) i 0
+        missing ^{:decreases (-' (count rows) i)}
+                (loop [i i missing #{}]
+                  (if (< i (count rows))
+                    (let [{:keys [scope hole]} (get rows i)
+                          id (:id hole)]
+                      (recur (inc' i)
+                             (if (and (= :in-scope scope)
+                                      (not (within? (get want-of id #{}) finish)))
+                               (conj missing id)
+                               missing)))
+                    missing))]
     (if (empty? missing) :delivered [:partial missing])))
 
 (defn initial

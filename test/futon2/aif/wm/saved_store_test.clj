@@ -1074,7 +1074,7 @@
   (let [move {:n 1 :record record :write {:status :written} :saved? true}
         end (cond
               (lifecycle/delivered (:after record)) {:kind :delivered :mission "a"}
-              (= :statement (get-in record [:verdict 4 :diagnosis :fault]))
+              (= :statement (get-in (peek (get-in record [:after :trail])) [6 :review :diagnosis :fault]))
               {:kind :length-reached :length 1 :mission "a" :action [:ask-split "initial"]}
               :else {:kind :returned :mission "a" :reasons example/reason})
         click {:directory "example" :decision (whole/decide example/input)
@@ -1150,7 +1150,8 @@
   (let [record (review-case nil nil)
         [page briefing] (reviewed-pages record)
         {:keys [before verdict]} (review-case :work nil)
-        invalid (assoc-in verdict [4 :diagnosis :receipt] "")
+        invalid (assoc-in verdict [4 :rebuttal]
+                          ["Please check the replay." (assoc local/mismatch :judge "another judge")])
         after (lifecycle/apply ((:view example/input) "a") before local/fill invalid)
         rejected (assoc record :after after :verdict invalid)]
     (is (= [:rejected local/fill :invalid-fill invalid] (peek (:trail after))))
@@ -1176,6 +1177,89 @@ The first reading stands."))
     (doseq [text (reviewed-pages (assoc record :after after :verdict reply))]
       (is (str/includes? text "The author said so. There is no judge's note."))
       (is (str/includes? text "This review was not counted.")))))
+
+(defn- omitted-case [judge receipt second-reading]
+  (let [{:keys [before] :as record} (review-case nil nil)
+        diagnosis {:fault :statement :judge judge :receipt receipt
+                   :words "The statement is wrong."}
+        supplied {:diagnosis diagnosis
+                  :rebuttal (when second-reading ["Please check the replay." second-reading])}
+        verdict (assoc (:verdict record) 4 supplied)
+        after (lifecycle/apply ((:view example/input) "a") before local/fill verdict)]
+    (assoc record :verdict verdict :after after)))
+
+(deftest an-unusable-note-counts-once-and-round-trips
+  ;; SelectionFeasibilityClicks.unusableNote, c5c3bba5c1.
+  (let [{:keys [before after verdict] :as record} (omitted-case "judge" "" nil)
+        fill (peek (:trail after))
+        audit (get fill 6)
+        diagnosis (get-in verdict [4 :diagnosis])
+        sentence (str "The judge's fault note was left out because it had no receipt "
+                      "(“The statement is wrong.”), and the failure still counted once.")]
+    (is (= [1/2 1/10] [(lifecycle/prior before local/fill) (lifecycle/prior after local/fill)]))
+    (is (= [1/2 1/10] [(get fill 3) (get fill 4)]))
+    (is (= 9/10 (lifecycle/typing-belief after "initial")))
+    (is (= {:first (get verdict 2)
+            :review {:diagnosis nil :rebuttal nil}
+            :text-hash (get-in (lifecycle/find-row before "initial") [:hole :place :reading :content-sha256])
+            :typing-after nil
+            :omitted [diagnosis :missing-receipt]}
+           audit))
+    (is (= [:recorded-mismatch] (mapv :value (:readings (feasibility/from-save after)))))
+    (is (= 2/11 (:chance (feasibility/from-save after))))
+    (with-directory
+      (fn [dir]
+        (is (= :written (:status (store/write! dir {} (work after)))))
+        (let [disk (store/read-store dir)]
+          (is (= {"a" after} (:saved disk)))
+          (is (= disk (read-in-second-jvm dir))))))
+    (doseq [text (into (reviewed-pages record)
+                       [(:prompt (next-worker after)) (seats/work-failure-text fill)])]
+      (is (str/includes? text sentence))
+      (is (not (str/includes? text "The judge found the statement at fault")))
+      (is (not (str/includes? text "This lets a split be asked for")))
+      (is (not (str/includes? text "This review was not counted"))))))
+
+(deftest a-wrong-judge-note-does-not-displace-the-rebuttal
+  (let [second-reading (assoc local/mismatch :evidence [:independent-replay "Checked again."])
+        {:keys [after verdict] :as record} (omitted-case "other judge" "" second-reading)
+        fill (peek (:trail after))
+        audit (get fill 6)
+        sentence (str "The judge's fault note was left out because it named the wrong judge "
+                      "(“The statement is wrong.”), and the failure still counted once.")
+        [page briefing :as pages] (reviewed-pages record)]
+    (is (= [(get-in verdict [4 :diagnosis]) :wrong-judge] (:omitted audit)))
+    (is (= ["Please check the replay." second-reading] (get-in audit [:review :rebuttal])))
+    (is (= second-reading (get fill 2)))
+    (is (= {:saved after :patterns []} (store/decode "a.edn" (encode "a" after))))
+    (doseq [text (into pages [(:prompt (next-worker after)) (seats/work-failure-text fill)])]
+      (is (str/includes? text sentence))
+      (is (str/includes? text "Please check the replay."))
+      (is (not (str/includes? text "The judge found the statement at fault"))))
+    (doseq [text [page briefing]]
+      (is (str/includes? text "Second reading:"))
+      (is (str/includes? text "The second reading replaces the first. It counts once.")))))
+
+(deftest malformed-omitted-notes-name-the-entry
+  (let [fill (peek (:trail (:after (omitted-case "judge" "" nil))))
+        diagnosis (get-in fill [6 :omitted 0])
+        entry (count (:trail example/typed))]
+    (doseq [bad [(assoc-in fill [6 :omitted] nil)
+                 (assoc-in fill [6 :omitted 1] :wrong-judge)
+                 (-> fill
+                     (assoc-in [2 :author] "judge")
+                     (assoc-in [6 :first :author] "judge")
+                     (assoc-in [6 :omitted 1] :judge-is-worker))
+                 (assoc-in fill [6 :review :diagnosis] diagnosis)
+                 (assoc-in fill [6 :typing-after] 1/2)
+                 (-> fill
+                     (update 6 dissoc :omitted)
+                     (assoc-in [6 :review :diagnosis] diagnosis)
+                     (assoc-in [6 :typing-after] 1/2))]]
+      (let [state (update example/typed :trail conj bad)]
+        (is (= {:mission-id "a" :refusal :fill-review :entry entry} (encode "a" state)))
+        (is (= {:file "a.edn" :refusal :fill-review :entry entry}
+               (store/decode "a.edn" (envelope state))))))))
 
 (deftest malformed-fill-reviews-name-the-entry
   (let [work-entry (peek (:trail (:after (review-case :work nil))))

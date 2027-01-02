@@ -41,8 +41,15 @@
             [futon2.aif.wm.plan-preference :as preference]
             [futon2.aif.wm.plan-situated-model :as situated]))
 
-(def ^:private two-moves (get-in settings/settings [:plan :T2]))
-(def ^:private three-moves (get-in settings/settings [:typing-forecast :horizon]))
+(defn- two-moves
+  "Provisional settings: Example.trial's horizon."
+  []
+  (get-in settings/settings [:plan :T2]))
+
+(defn- three-moves
+  "Provisional settings: Forecast.trial3's horizon."
+  []
+  (get-in settings/settings [:typing-forecast :horizon]))
 (def ^:private fuel 12)
 (def ^:private adequacy-values [nil :adequate :inadequate])
 
@@ -50,10 +57,13 @@
   "SituatedMissionTrial.Provisional.reader. Both bits report fits."
   {:fit (fn [_ _] {:fits 1}) :review (fn [_ _] {:fits 1})})
 
+(defn- true-bit? [bit]
+  (true? bit))
+
 (defn settled
   "Example.settled. The point at the all-true fit assignment."
   [bits]
-  (if (every? true? (vals bits)) 1 0))
+  (if (every? true-bit? (vals bits)) 1 0))
 
 (defn uniform
   "Provisional.hidden and independent. Fair fit bits, independent of adequacy."
@@ -111,10 +121,25 @@
   [_ start]
   {start 1})
 
+(defn- extend-assignments [maps i]
+  ;; Each earlier assignment, in order, with i false and then true.
+  {:pre [(vector? maps)]}
+  (let [j 0]
+    ^{:decreases (-' (count maps) j)}
+    (loop [j j built []]
+      (if (= j (count maps))
+        built
+        (let [m (get maps j)]
+          (recur (inc' j) (conj (conj built (assoc m i false)) (assoc m i true))))))))
+
 (defn- assignments [ids]
-  (reduce (fn [maps i]
-            (vec (for [m maps, bit [false true]] (assoc m i bit))))
-          [{}] ids))
+  (let [ids (into [] ids)
+        k 0]
+    ^{:decreases (-' (count ids) k)}
+    (loop [k k maps [{}]]
+      (if (= k (count ids))
+        maps
+        (recur (inc' k) (extend-assignments maps (get ids k)))))))
 
 (defn- full-states
   "Example.mass and ClosedTrial.Closed. The worked examples retain every
@@ -132,36 +157,41 @@
   "Provisional.independent and startsAt. Independent adequacy bits at the initial build."
   [prior {:keys [partial hidden adequacy]}]
   (if (= partial observation/partial-start)
-    (* (prior hidden) (reduce * 1 (repeat (count adequacy) (:adequacy step/provisional))))
+    (*' (prior hidden) (reduce *' 1 (repeat (count adequacy) (:adequacy step/provisional))))
     0))
 
 (defn adequacy
   "SituatedTypingChoice.adequacy and channelValues. Only the last added
    square has a due judgment."
   [{:keys [partial adequacy]}]
-  (if-let [i (:last partial)]
-    (let [truth (if (adequacy i) :holds :fails)
-          instrument (:instrument step/provisional)]
-      {:adequate (step/instrument-likelihood instrument truth :passing-witness)
-       :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
-    {nil 1}))
+  (let [i (:last partial)]
+    (if i
+      (let [truth (if (adequacy i) :holds :fails)
+            instrument (:instrument step/provisional)]
+        {:adequate (step/instrument-likelihood instrument truth :passing-witness)
+         :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
+      {nil 1})))
 
 (defn pass
   "Forecast.pass and passing. Marginal passing witness at low cost."
   [b]
-  (+ (* b (step/likelihood [:holds :probed] [:passing-witness :low]))
-     (* (- 1 b) (step/likelihood [:fails :probed] [:passing-witness :low]))))
+  (+' (*' b (step/likelihood [:holds :probed] [:passing-witness :low]))
+      (*' (-' 1 b) (step/likelihood [:fails :probed] [:passing-witness :low]))))
+
+(defn- adequate-channel
+  "Forecast.adequateValue. The adequate judgment for one adequacy bit."
+  [bit]
+  (get (adequacy {:partial {:last 0} :adequacy {0 bit}}) :adequate))
 
 (defn adequate
   "Forecast.adequate and adequateValue. Marginal adequate judgment."
   [a]
-  (let [channel #(get (adequacy {:partial {:last 0} :adequacy {0 %}}) :adequate)]
-    (+ (* a (channel true)) (* (- 1 a) (channel false)))))
+  (+' (*' a (adequate-channel true)) (*' (-' 1 a) (adequate-channel false))))
 
 (defn chance
   "Forecast.chance and fresh. Multiply three independent predictions."
   [fits a b]
-  (* fits (adequate a) (pass b)))
+  (*' (*' fits (adequate a)) (pass b)))
 
 (defn- chances
   "Predict fits under the supplied prior before any verdict is observed."
@@ -188,18 +218,30 @@
       (mix (probabilities i) start (get-in squares [i :square :then])))
     (stay nil start)))
 
-(defn attempts-for [saved menu]
+(defn- attempt-ids
+  "SituatedHandOver.attempts. Walk the menu in order; the first refused
+   comparison ends the walk."
+  [saved actions i ids]
+  {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
+   :decreases (-' (count actions) i)}
+  (if (< i (count actions))
+    (let [action (get actions i)]
+      (if (and (vector? action) (= :attempt-fill (get action 0)))
+        (let [id (get action 1)
+              win (click/beats saved id)]
+          (cond
+            (:refusal win) win
+            win (recur saved actions (inc' i) (conj ids id))
+            :else (recur saved actions (inc' i) ids)))
+        (recur saved actions (inc' i) ids)))
+    ids))
+
+(defn attempts-for
+  "SituatedHandOver.attempts and offered, on a menu already built."
+  [saved menu]
   (if (:refusal menu)
     menu
-    (reduce (fn [ids [kind id]]
-              (if (= :attempt-fill kind)
-                (let [win (click/beats saved id)]
-                  (cond
-                    (:refusal win) (reduced win)
-                    win (conj ids id)
-                    :else ids))
-                ids))
-            #{} (filter vector? menu))))
+    (attempt-ids saved (into [] menu) 0 #{})))
 
 (defn attempts
   "SituatedHandOver.attempts and offered. Score each offered fill once
@@ -223,13 +265,21 @@
   []
   (chance 1 (:adequacy step/provisional) 1/2))
 
+(defn- request-ids [actions i ids]
+  ;; SituatedFitRow.requests. A fit-row offer names its row; nil is dropped.
+  {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
+   :decreases (-' (count actions) i)}
+  (if (< i (count actions))
+    (let [action (get actions i)
+          id (when (and (vector? action) (= :fit-row (first action)))
+               (second action))]
+      (recur actions (inc' i) (if (nil? id) ids (conj ids id))))
+    ids))
+
 (defn- requests-for [menu]
   (if (:refusal menu)
     menu
-    (into #{} (keep (fn [action]
-                      (when (and (vector? action) (= :fit-row (first action)))
-                        (second action))))
-          menu)))
+    (request-ids (into [] menu) 0 #{})))
 
 (defn requests
   "SituatedFitRow.requests and offered. A write is not a request."
@@ -263,6 +313,22 @@
   [view saved actions]
   (entries-in-hand view saved (vec (sort-by typing-order actions)) 0 []))
 
+(defn- want-of
+  "SituatedMissionTrial.wants. The saved want of a row, or the empty set
+   when the save names none (as get-in with a default)."
+  [saved id]
+  (let [want (get (get (get saved :mission) :want-of) id ::absent)]
+    (if (= ::absent want) #{} want)))
+
+(defn- request-entries [saved ids i entries]
+  {:pre [(vector? ids) (integer? i) (<= 0 i) (<= i (count ids))]
+   :decreases (-' (count ids) i)}
+  (if (< i (count ids))
+    (let [id (get ids i)]
+      (recur saved ids (inc' i)
+             (conj entries {:kind :request :row-id id :square {:then (want-of saved id)}})))
+    entries))
+
 (defn mission-entries
   "SituatedFitRow.Entry. Fit indices precede the requests, whose only
    square data is the goal they would deliver."
@@ -272,9 +338,7 @@
     (let [held (in-hand view saved actions)]
       (if (:refusal held)
         held
-        (into held
-              (for [id (sort (requests-for actions))]
-                {:kind :request :row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}))))))
+        (request-entries saved (vec (sort (requests-for actions))) 0 held)))))
 
 (defn owner "SituatedFitRow.owner." [entry] (:row-id entry))
 
@@ -295,12 +359,16 @@
   [saved entry]
   (request-chance saved (owner entry)))
 
+(defn- entry-name [entry]
+  ;; SituatedFitRow.Entry, as named in a plan result.
+  (let [named {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
+               :yield (get-in entry [:square :then])}]
+    (if (= :split (:kind entry))
+      (assoc named :proposal (:proposal entry))
+      named)))
+
 (defn- entry-names [entries]
-  (mapv (fn [entry]
-          (cond-> {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
-                   :yield (get-in entry [:square :then])}
-            (= :split (:kind entry)) (assoc :proposal (:proposal entry))))
-        entries))
+  (mapv entry-name entries))
 
 (defn units
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
@@ -323,9 +391,15 @@
 (defn weight
   "SituatedHandOver.weight. The successful units pass and all others fail."
   [units successes]
-  (reduce-kv (fn [product id {:keys [rate]}]
-               (*' product (if (contains? successes id) rate (- 1 rate))))
-             1 units))
+  (let [ids (vec (keys units))
+        i 0]
+    ^{:decreases (-' (count ids) i)}
+    (loop [i i product 1]
+      (if (= i (count ids))
+        product
+        (let [id (get ids i)
+              rate (get (get units id) :rate)]
+          (recur (inc' i) (*' product (if (contains? successes id) rate (-' 1 rate)))))))))
 
 (defn- self-contained? [rows id i]
   {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
@@ -383,7 +457,8 @@
     ^{:decreases (-' (count rows) i)}
     (loop [i i marked []]
       (if (= i (count rows))
-        (assoc saved :mission (assoc mission :rows marked :want-of (into (:want-of mission) extra)))
+        (assoc saved :mission (assoc (assoc mission :rows marked)
+                                     :want-of (into (:want-of mission) extra)))
         (recur (inc' i) (conj marked (mark (get rows i) hit extra)))))))
 
 (defn result
@@ -643,7 +718,7 @@
 (defn- visit [graph action source edges]
   {:pre [(map? graph) (integer? action) (integer? source) (vector? edges)]}
   (let [indexed (index-edges (:states graph) edges)]
-    (assoc graph :states (:states indexed)
+    (assoc (assoc graph :states (:states indexed))
            :rows (assoc-in (:rows graph) [action source] (:row indexed)))))
 
 (defn- complete-row [empty-row id edges]
@@ -879,11 +954,42 @@
   [saved]
   [{:snapshot [(click/finish saved) observation/partial-start] :fit nil :review nil} nil])
 
-(defn- short-habit [moves horizon plans]
-  (let [index (zipmap moves (range))]
-    {:policies (mapv #(mapv index %) plans)
-     :weights (vec (repeat (count plans) 1))
-     :left-out (- (generic/policy-count moves horizon) (count plans))}))
+(defn- last-index
+  "The index zipmap over moves would give a move: its last position, or nil."
+  [moves move]
+  {:pre [(vector? moves)]}
+  (let [i (count moves)]
+    ^{:decreases i}
+    (loop [i i]
+      (cond
+        (= 0 i) nil
+        (= move (get moves (dec' i))) (dec' i)
+        :else (recur (dec' i))))))
+
+(defn- policy-indices [moves policy]
+  {:pre [(vector? moves) (vector? policy)]}
+  (let [i 0]
+    ^{:decreases (-' (count policy) i)}
+    (loop [i i indices []]
+      (if (= i (count policy))
+        indices
+        (recur (inc' i) (conj indices (last-index moves (get policy i))))))))
+
+(defn- plan-indices [moves plans]
+  {:pre [(vector? moves) (vector? plans)]}
+  (let [i 0]
+    ^{:decreases (-' (count plans) i)}
+    (loop [i i policies []]
+      (if (= i (count plans))
+        policies
+        (recur (inc' i) (conj policies (policy-indices moves (into [] (get plans i)))))))))
+
+(defn- short-habit
+  "Provisional.habit on the allowable plans: unit weights, columns as move indices."
+  [moves horizon plans]
+  {:policies (plan-indices (into [] moves) (into [] plans))
+   :weights (vec (repeat (count plans) 1))
+   :left-out (-' (generic/policy-count moves horizon) (count plans))})
 
 (defn- trial-eligibility [mission text trail entries]
   {:pre [(vector? entries)]}
@@ -971,11 +1077,11 @@
    supply their own stay or forecast prediction. :full keeps all outcomes
    for small controls."
   ([input] (model input :kept))
-  ([input alphabet] (model input alphabet three-moves))
+  ([input alphabet] (model input alphabet (three-moves)))
   ([{:keys [mission prior reader] :as input} alphabet horizon]
    (build-model input alphabet horizon
                 (fn [squares]
-                  (if (= horizon three-moves)
+                  (if (= horizon (three-moves))
                     (let [probabilities (chances mission squares prior reader)]
                       {:prediction (partial example-forecast squares probabilities)
                        :probabilities probabilities})
@@ -1102,12 +1208,24 @@
    horizon times log of the retained preference mass. Posterior is shared.
    SituatedReachableOutcomes.score applies to positive habit weights only."
   [model state]
-  (let [shift (real/scale-interval (:horizon model) (real/ln-interval fuel (/ 1 (:retained-mass model))))]
-    (mapv (fn [plan weight g mass]
-            {:plan plan :allowable? (pos? weight) :kept-g (select-keys g [:lo :hi])
-             :full-g (real/add-interval g shift) :mass (select-keys mass [:lo :hi])})
-          (:plans model) (get-in model [:E :weights]) (:G state)
-          (get-in state [:posterior-enclosure :posterior]))))
+  (let [shift (real/scale-interval (:horizon model) (real/ln-interval fuel (/ 1 (:retained-mass model))))
+        plans (into [] (:plans model))
+        weights (into [] (get-in model [:E :weights]))
+        gs (into [] (:G state))
+        masses (into [] (get-in state [:posterior-enclosure :posterior]))
+        ;; Stop at the shortest input, as mapv over four collections does.
+        n (min (min (count plans) (count weights)) (min (count gs) (count masses)))
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i scores []]
+      (if (= i n)
+        scores
+        (let [g (get gs i)]
+          (recur (inc' i)
+                 (conj scores {:plan (get plans i) :allowable? (pos? (get weights i))
+                               :kept-g (select-keys g [:lo :hi])
+                               :full-g (real/add-interval g shift)
+                               :mass (select-keys (get masses i) [:lo :hi])})))))))
 
 (defn- trial-input [model]
   {:pre [(map? model)]}
@@ -1175,13 +1293,13 @@
   "Forecast.trial3. Score the three-move forecast at the initial snapshot."
   [input]
   {:pre [(map? input)]}
-  (decide (example-model input three-moves)))
+  (decide (example-model input (three-moves))))
 
 (defn choose-two
   "Example.trial, retained for the Forecast.failComparison control."
   [input]
   {:pre [(map? input)]}
-  (decide (example-model input two-moves)))
+  (decide (example-model input (two-moves))))
 
 (defn choose-trial
   "Score a prepared mission trial. Keep the small state's EDN names and
@@ -1192,10 +1310,13 @@
     trial
     (let [result (decide model)]
       (if (:certificate result)
-        (cond-> (assoc result :entries entries :saved saved
-                       :coverage :allowed-plans-only :left-out (get-in model [:E :left-out]))
-          (boolean? (get-in model [:states 0 :adequacy]))
-          (assoc :state-names (:states model) :observation-names (:observations model)))
+        (let [covered (assoc (assoc (assoc (assoc result :entries entries) :saved saved)
+                                    :coverage :allowed-plans-only)
+                             :left-out (get-in model [:E :left-out]))]
+          (if (boolean? (get-in model [:states 0 :adequacy]))
+            (assoc (assoc covered :state-names (:states model))
+                   :observation-names (:observations model))
+            covered))
         result))))
 
 (defn prepare
@@ -1218,6 +1339,40 @@
   [view saved horizon]
   (:plan (choose-with-menu view saved horizon)))
 
+(defn- column-plan [column]
+  (get column :plan))
+
+(defn- column-plans [columns]
+  (mapv column-plan columns))
+
+(defn- member? [xs x i]
+  {:pre [(vector? xs) (integer? i) (<= 0 i) (<= i (count xs))]
+   :decreases (-' (count xs) i)}
+  (cond
+    (= i (count xs)) false
+    (= x (get xs i)) true
+    :else (recur xs x (inc' i))))
+
+(defn- all-members?
+  "Every element of xs occurs in ys, as (subset? (set xs) (set ys))."
+  [xs ys i]
+  {:pre [(vector? xs) (vector? ys) (integer? i) (<= 0 i) (<= i (count xs))]
+   :decreases (-' (count xs) i)}
+  (cond
+    (= i (count xs)) true
+    (member? ys (get xs i) 0) (recur xs ys (inc' i))
+    :else false))
+
+(defn- distinct-from?
+  "No element of xs from i on equals a later one, as (= (count xs) (count (set xs)))."
+  [xs i]
+  {:pre [(vector? xs) (integer? i) (<= 0 i) (<= i (count xs))]
+   :decreases (-' (count xs) i)}
+  (cond
+    (= i (count xs)) true
+    (member? xs (get xs i) (inc' i)) false
+    :else (recur xs (inc' i))))
+
 (defn check-list
   "SituatedAllowedRecord.checkList. The model comes from the current
    mission, not the submitted record. Compare the list in any order.
@@ -1225,10 +1380,11 @@
    state and observation names. The click menu belongs to the chooser."
   [{:keys [actions horizon plans]} result]
   (and (vector? (:plans result))
-       (let [submitted (mapv :plan (:plans result))]
-         (and (= (count submitted) (count (set submitted)))
-              (= (set plans) (set submitted))
-              (= (:left-out result) (- (generic/policy-count actions horizon) (count submitted)))))))
+       (let [submitted (column-plans (:plans result))]
+         (and (distinct-from? submitted 0)
+              (let [listed (into [] plans)]
+                (and (all-members? listed submitted 0) (all-members? submitted listed 0)))
+              (= (:left-out result) (-' (generic/policy-count actions horizon) (count submitted)))))))
 
 (defn bound-to
   "SituatedAllowedRecord.boundTo. Decode every present step using the
@@ -1273,7 +1429,7 @@
   ([input horizon result]
    {:pre [(map? input) (map? result)]}
    (let [record (:record result)]
-     (and (or (= two-moves horizon) (= three-moves horizon))
+     (and (or (= (two-moves) horizon) (= (three-moves) horizon))
           (step/checkable-record? record)
           (let [model (example-model input horizon)
                 settings (settings-for model)]

@@ -60,6 +60,23 @@
                            (failure old "commit" :statement))]
       (is (= [] (retype/candidates view one (row one) supply))))))
 
+(deftest omitted-diagnosis-does-not-open-a-finding
+  ;; SelectionFeasibilityClicks.unusableNote, with the alternate fit in hand.
+  (let [reply (assoc-in (failure old "commit" :statement) [4 :diagnosis :receipt] "")
+        saved (click/apply view typed fixture/fill reply)]
+    (is (= [:fill old (get reply 2) 1/2 1/10 []
+            {:first (get reply 2) :review {:diagnosis nil :rebuttal nil}
+             :text-hash "hash" :typing-after nil
+             :omitted [(get-in reply [4 :diagnosis]) :missing-receipt]}]
+           (peek (:trail saved))))
+    (is (= 9/10 (click/typing-belief saved id)))
+    (is (= 1/10 (click/prior saved fixture/fill)))
+    (is (click/seen-fill? saved id old "commit"))
+    (is (nil? (retype/finding view saved (row saved))))
+    (is (not (split/can-ask? view saved (row saved))))
+    (is (= 1/2 (click/typing-belief failed id)))
+    (is (= 3 (retype/finding view failed (row failed))))))
+
 (deftest latest-on-the-row
   (let [fill-entry (peek (:trail failed))
         typing-entry (peek (:trail typed))]
