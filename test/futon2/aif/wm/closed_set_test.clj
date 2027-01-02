@@ -42,6 +42,7 @@
     futon2.aif.wm.plan-turn
     futon2.aif.wm.saved-store
     futon2.aif.wm.cost-store
+    futon2.aif.wm.occasion-store
     futon2.aif.wm.operator-answer
     futon2.aif.wm.whole-click
     futon2.aif.wm.lifecycle-click
@@ -249,7 +250,7 @@
 
 (deftest no-unlisted-file-names-the-store
   (is (< 100 (count (source-files))))
-  (is (= #{"click_entry.clj" "operator_answer.clj" "cost_store.clj"} (store-mentions (source-files)))))
+  (is (= #{"click_entry.clj" "operator_answer.clj" "cost_store.clj" "occasion_store.clj"} (store-mentions (source-files)))))
 
 (deftest no-review-writers
   ;; Check even files outside the entry closure. The review namespace defines

@@ -13,7 +13,8 @@
    An occasion is open when the first opening of its id stands in the log
    and no closing that OccasionRecord.canClose accepts follows it
    (occasion-record/first-close, with the current date as cutoff)."
-  (:require [futon2.aif.wm.occasion-boundary :as ob]
+  (:require [futon2.aif.wm.lifecycle-click :as click]
+            [futon2.aif.wm.occasion-boundary :as ob]
             [futon2.aif.wm.occasion-record :as oc]))
 
 ;; ---------------------------------------------------------------- open occasions
@@ -73,6 +74,45 @@
                      (conj log [:closed c]) (conj events [:closed c]) kept)))
     {:log log :events events :pending kept}))
 
+;; ---------------------------------------------------------------- supersession
+
+(defn- need-of [checked]
+  (get checked :need))
+
+(defn- superseding-reason [saved need]
+  (let [scope (get need :scope)
+        row (when (= :row (get scope 0)) (click/find-row saved (get scope 1)))
+        old (get need :version)
+        current (when row (ob/version row (get need :kind)))]
+    (cond
+      (or (nil? row) (= old current)) nil
+      (not= (get old 1) (get current 1)) "The row's text changed."
+      :else "The row's statement changed or was taken off.")))
+
+(defn- supersede [closed saved due date]
+  ;; The keeper's ruling of 09:27 UTC on 2 January 2027: a changed
+  ;; version ends an obsolete, result-less occasion. Lean leaves it open to the caller.
+  (let [log (get closed :log)
+        open (open-occasions log date)
+        with-result (mapv need-of (get closed :pending))
+        n (count open)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i state closed]
+      (if (= i n)
+        state
+        (let [opening (get open i)
+              need (get opening :need)
+              reason (when (and (not (member? due need 0))
+                                (not (member? with-result need 0)))
+                       (superseding-reason saved need))]
+          (if (nil? reason)
+            (recur (inc' i) state)
+            (let [event [:closed {:id (get opening :id) :date date
+                                  :disposition [:superseded reason]}]]
+              (recur (inc' i) (assoc (assoc state :log (conj (get state :log) event))
+                                    :events (conj (get state :events) event))))))))))
+
 ;; ---------------------------------------------------------------- opening
 
 (defn- open-due [due at trigger prefix i log events]
@@ -102,11 +142,13 @@
 
 (defn- boundary-with [state view saved at prefix trigger coverage due rows]
   (let [closed (close-pending view saved at coverage (get state :pending) 0 (get state :log) [] [])
-        result (if (contains? closed :status) closed (opened-after closed due rows at prefix trigger))]
+        result (if (contains? closed :status)
+                 closed
+                 (opened-after (supersede closed saved due (get at :date)) due rows at prefix trigger))]
     (if (= :ok (get result :status)) result (assoc result :state state))))
 
 (defn at-boundary
-  "At a save, before anything is chosen from it: first close, then open.
+  "At a save: close credited results, supersede changed needs, then open.
    Close: each pending result, in order, whose Need has an open occasion
    is passed to closeFrom with that occasion's id; a closing takes it out
    of :pending, nil leaves it there. Open: each Need of OccasionRecord.due
@@ -114,8 +156,8 @@
    its position in due; a Need whose occasion is open gets nothing, so a
    retry or a later click does not count again. notOffered and its count
    are returned beside the events, and the ids of occasions that are open
-   and not due (the Lean does not say when a recorder must withdraw or
-   supersede them; nothing is written for them here). A refusal from
+   and not due. The keeper supersedes a changed version with no result
+   when its row remains and the need is no longer due. A refusal from
    occasion-boundary, or a prefix that would reuse an id, is returned with
    the state unchanged."
   [state view saved at prefix trigger coverage]
