@@ -30,6 +30,13 @@
     (doseq [title titles]
       (is (= (str/index-of page title) (str/last-index-of page title))))))
 
+(deftest awaiting-an-analysis-of-expected-benefit
+  ;; SelectionBenefitRequired.revise and SelectionBenefitUnrealised.tag.
+  (let [one (steps/page (steps/steps (run/run whole/raw)))
+        two (steps/page (steps/steps (run/run (assoc fixture/one :roster m/rs))))]
+    (is (str/includes? one "1 awaiting an analysis of its expected benefit"))
+    (is (str/includes? two "2 awaiting an analysis of their expected benefit"))))
+
 (deftest unnamed-pages
   ;; WholeClickUnnamed.Example.resultMixed and resultLone.
   (doseq [[raw priority?] [[whole/raw true] [whole/only-b false]]]
