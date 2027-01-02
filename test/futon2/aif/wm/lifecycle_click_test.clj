@@ -536,8 +536,7 @@
       (is (not (click/verdict? bad))))))
 
 (deftest invalid-fill-reviews
-  ;; LifecycleClick.validReview and V-LEAN-124 §7. Even a sound first
-  ;; failure with an empty diagnosis receipt must leave the row untouched.
+  ;; LifecycleClick.validReview. A diagnosis requires a final mismatch.
   (let [d {:fault :statement :judge "judge" :receipt "second receipt" :words "wrong claim"}
         reviewed (assoc failing 4 {:diagnosis d :rebuttal nil})
         reversed (assoc failing 4 {:diagnosis nil :rebuttal ["Please check the replay." pass]})
@@ -551,9 +550,6 @@
                      (assoc-in reversed [4 :rebuttal 1 :evidence] :author-assertion)
                      (assoc-in reversed [4 :rebuttal 1 :instrument :revision] "other")
                      (assoc-in reversed [4 :diagnosis] d)
-                     (assoc-in reviewed [4 :diagnosis :judge] "other")
-                     (assoc-in reviewed [4 :diagnosis :judge] "author")
-                     (assoc-in reviewed [4 :diagnosis :receipt] "")
                      (assoc-in reversed [2 :evidence] :author-assertion)
                      (assoc-in reversed [2 :instrument :revision] "other")
                      (assoc-in reviewed [2 :judge] "author")]]
@@ -566,6 +562,38 @@
         (is (= (feasibility/readings start) (feasibility/readings after)))
         (is (= [fill :stop] (click/actions view after)))
         (is (= [] (click/worker-history after (get-in after [:mission :rows 0]))))))))
+
+(deftest omitted-fill-diagnoses
+  ;; LifecycleClick.suppliedReview and typingOnFault.
+  (let [diagnosis {:fault :statement :judge "judge" :receipt "note" :words "wrong claim"}
+        start (click/apply view fitted typing accept)
+        ordinary (click/apply view start fill failing)]
+    (doseq [[note reason] [[diagnosis nil]
+                           [(assoc diagnosis :judge "other") :wrong-judge]
+                           [(assoc diagnosis :judge "author") :wrong-judge]
+                           [(assoc diagnosis :receipt "") :missing-receipt]
+                           [(assoc diagnosis :judge "other" :receipt "") :wrong-judge]]
+            rebuttal [nil ["Same result on replay." mismatch]]]
+      (let [review {:diagnosis note :rebuttal rebuttal}
+            after (click/apply view start fill (assoc failing 4 review))
+            audit (get-in after [:trail 2 6])
+            expected {:first mismatch
+                      :review (assoc review :diagnosis (when-not reason note))
+                      :text-hash "hash"
+                      :typing-after (when-not reason 1/2)}
+            expected (if reason (assoc expected :omitted [note reason]) expected)
+            supplied (if-let [[original] (:omitted audit)]
+                       (assoc (:review audit) :diagnosis original)
+                       (:review audit))]
+        (is (= (assoc-in ordinary [:trail 2 6] expected) after))
+        (is (= (pr-str expected) (pr-str audit)))
+        (is (= review supplied))
+        (is (= (if reason 9/10 1/2) (click/typing-belief after "initial")))))
+    ;; A valid first observation is independent. Exercise the defensive
+    ;; branch with a made-up observation before that check.
+    (is (= [diagnosis :judge-is-worker]
+           (#'click/omitted-fault (assoc mismatch :author "judge")
+                                  {:diagnosis diagnosis :rebuttal nil})))))
 
 (deftest review-without-second-verdict
   ;; argumentOnly and ordinaryAudit. A present review is recorded even if empty.

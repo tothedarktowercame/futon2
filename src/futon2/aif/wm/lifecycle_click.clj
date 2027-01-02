@@ -2000,20 +2000,32 @@
            (= (:judge observation) (:judge final))
            (step/independent? final)
            (= (:instrument step/provisional) (:instrument final))
-           (let [d (:diagnosis review)]
-             (or (nil? d)
-                 (and (= :recorded-mismatch (:value final))
-                      (= (:judge observation) (:judge d))
-                      (not= (:author observation) (:judge d))
-                      (not= "" (:receipt d))))))))
+           (or (nil? (:diagnosis review))
+               (= :recorded-mismatch (:value final))))))
+
+(defn- omitted-fault
+  "Keep a supplied diagnosis with the first reason it cannot be used."
+  [observation review]
+  {:pre [(map? observation) (map? review)]}
+  (let [diagnosis (:diagnosis review)]
+    (cond
+      (nil? diagnosis) nil
+      (not= (:judge observation) (:judge diagnosis)) [diagnosis :wrong-judge]
+      (= (:author observation) (:judge diagnosis)) [diagnosis :judge-is-worker]
+      (= "" (:receipt diagnosis)) [diagnosis :missing-receipt]
+      :else nil)))
 
 (defn- audit-of [saved row observation review]
   {:pre [(map? saved) (map? row) (map? observation) (or (nil? review) (map? review))]}
   (when (some? review)
-    {:first observation :review review
-     :text-hash (get-in row [:hole :place :reading :content-sha256])
-     :typing-after (when (= :statement (get-in review [:diagnosis :fault]))
-                     (update (typing-belief saved (get-in row [:hole :id])) :recorded-mismatch))}))
+    (let [omitted (omitted-fault observation review)
+          effective (if omitted (assoc review :diagnosis nil) review)
+          audit {:first observation :review effective
+                 :text-hash (get-in row [:hole :place :reading :content-sha256])
+                 :typing-after (when (= :statement (get-in effective [:diagnosis :fault]))
+                                 (update (typing-belief saved (get-in row [:hole :id]))
+                                         :recorded-mismatch))}]
+      (if omitted (assoc audit :omitted omitted) audit))))
 
 (defn- record-attempt [saved row id verdict]
   {:pre [(map? saved) (map? row) (string? id) (vector? verdict)]}
