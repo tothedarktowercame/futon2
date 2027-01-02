@@ -2043,7 +2043,21 @@
                                          :recorded-mismatch))}]
       (if omitted (assoc audit :omitted omitted) audit))))
 
-(defn- record-attempt [saved row id verdict]
+(defn- attempt-prior
+  "LifecycleClick.apply's reading of the accepted attempt's own row."
+  [saved id beliefs]
+  {:pre [(map? saved) (string? id)]}
+  (cond
+    (nil? beliefs) (prior saved [:attempt-fill id])
+    (not (and (map? beliefs) (not (record? beliefs)) (not (sorted? beliefs))))
+    {:refusal :invalid-fill-priors}
+    (not (contains? beliefs id)) {:refusal :missing-fill-prior}
+    :else (let [b (get beliefs id)]
+            (if (and (or (integer? b) (ratio? b)) (<= 0 b) (<= b 1))
+              b
+              {:refusal :invalid-fill-prior}))))
+
+(defn- record-attempt [saved row id verdict beliefs]
   {:pre [(map? saved) (map? row) (string? id) (vector? verdict)]}
   (let [report? (= :not-done (first verdict))
         data (get verdict 1)
@@ -2065,19 +2079,24 @@
       (:refusal fill?) fill?
       (:refusal expected) expected
       (and (some? expected) (= assumptions expected))
-      (let [b (prior saved [:attempt-fill id])
-            posterior (update b (if report? :recorded-mismatch (:value final)))
-            passed (= :passing-witness (:value final))
-            next-row (assoc row :belief posterior)
-            next-row (if passed
-                       (assoc-in next-row [:hole :typing :kind] :filled)
-                       next-row)
-            entry (if report?
-                    [:not-done (assoc data :prior b :posterior posterior
-                                      :text-hash (get-in row [:hole :place :reading :content-sha256]))]
-                    [:fill statement final b posterior assumptions (audit-of saved row evidence review)])
-            written (write-fill saved next-row entry)]
-        (if passed (restore-completed written) written))
+      (let [b (attempt-prior saved id beliefs)]
+        (if (:refusal b)
+          b
+          (let [posterior (update b (if report? :recorded-mismatch (:value final)))
+                passed (= :passing-witness (:value final))
+                believed (assoc row :belief posterior)
+                hole (:hole row)
+                next-row (if passed
+                           (assoc believed :hole (assoc hole :typing (assoc (:typing hole) :kind :filled)))
+                           believed)
+                entry (if report?
+                        [:not-done (-> data
+                                       (assoc :prior b)
+                                       (assoc :posterior posterior)
+                                       (assoc :text-hash (get-in hole [:place :reading :content-sha256])))]
+                        [:fill statement final b posterior assumptions (audit-of saved row evidence review)])
+                written (write-fill saved next-row entry)]
+            (if passed (restore-completed written) written))))
       :else nil)))
 
 (defn fitted?
@@ -2172,8 +2191,12 @@
 (defn- reject [saved action reason answer]
   (append-entry saved [:rejected action reason answer]))
 
-(defn- apply-attempt [saved action id [tag data evidence :as verdict]]
-  (let [named (if (= :not-done tag) (:row data) (:hole-id evidence))]
+(defn- apply-attempt [saved action id verdict beliefs]
+  {:pre [(map? saved) (vector? verdict)]}
+  (let [tag (get verdict 0)
+        data (get verdict 1)
+        evidence (get verdict 2)
+        named (if (= :not-done tag) (:row data) (:hole-id evidence))]
     (cond
       (not= id named) (reject saved action :wrong-row verdict)
       (and (= :fill tag)
@@ -2185,7 +2208,7 @@
       :else
       (let [row (find-row saved id)]
         (if row
-          (let [result (record-attempt saved row id verdict)]
+          (let [result (record-attempt saved row id verdict beliefs)]
             (cond
               (:refusal result) {:build-error (:refusal result) :saved saved}
               result result
@@ -2352,46 +2375,52 @@
 
 (defn apply
   "LifecycleClick.apply. Malformed input leaves even the trail intact.
-   A well-formed refusal records the reason and the rendered answer."
-  [view saved action verdict]
-  (cond
-    (not (verdict? verdict)) {:error (malformed-verdict-reason verdict) :saved saved}
-    (save-error saved) {:build-error (save-error saved) :saved saved}
-    (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
-    :else
-    (let [[kind id] (when (vector? action) action)
-          [tag data] (when (vector? verdict) verdict)]
-      (case [kind tag]
-        [:fit-row :fit]
-        (if (empty? data)
-          (reject saved action :empty-fit (describe verdict))
-          (let [i 0]
-            ^{:decreases (-' (count data) i)}
-            (loop [i i state saved]
-              (if (or (:refusal state) (= i (count data)))
-                state
-                (recur (inc' i) (record-fit view id state (get data i)))))))
+   A well-formed refusal records the reason and the rendered answer.
+   For an accepted attempt, supply the same bounded fill belief used
+   for scoring, read from the save before the write. Nil uses today's prior."
+  ([view saved action verdict]
+   {:pre []}
+   (apply view saved action verdict nil))
+  ([view saved action verdict beliefs]
+   {:pre []}
+   (cond
+     (not (verdict? verdict)) {:error (malformed-verdict-reason verdict) :saved saved}
+     (save-error saved) {:build-error (save-error saved) :saved saved}
+     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
+     :else
+     (let [[kind id] (when (vector? action) action)
+           [tag data] (when (vector? verdict) verdict)]
+       (case [kind tag]
+         [:fit-row :fit]
+         (if (empty? data)
+           (reject saved action :empty-fit (describe verdict))
+           (let [i 0]
+             ^{:decreases (-' (count data) i)}
+             (loop [i i state saved]
+               (if (or (:refusal state) (= i (count data)))
+                 state
+                 (recur (inc' i) (record-fit view id state (get data i)))))))
 
-        [:type-hole :typing] (type-hole view saved action verdict)
+         [:type-hole :typing] (type-hole view saved action verdict)
 
-        [:fit-row :none-fits]
-        (if (and (= (:text-hash data) (:text-hash view))
-                 (seq (:tension data)) (seq (:fitter data)))
-          (append-entry saved [:none-fits (assoc data :row id)])
-          (reject saved action :invalid-reading (describe verdict)))
+         [:fit-row :none-fits]
+         (if (and (= (:text-hash data) (:text-hash view))
+                  (seq (:tension data)) (seq (:fitter data)))
+           (append-entry saved [:none-fits (assoc data :row id)])
+           (reject saved action :invalid-reading (describe verdict)))
 
-        ([:write-pattern :no-answer] [:ask-split :no-answer])
-        (let [request (if (= :write-pattern kind) :write :split)]
-          (append-entry saved
-                        [:no-answer (assoc data :request request :row id :text-hash (:text-hash view))]))
+         ([:write-pattern :no-answer] [:ask-split :no-answer])
+         (let [request (if (= :write-pattern kind) :write :split)]
+           (append-entry saved
+                         [:no-answer (assoc data :request request :row id :text-hash (:text-hash view))]))
 
-        [:write-pattern :supply]
-        (assoc saved :trail (into (get saved :trail) (supply-trail view saved id data)))
+         [:write-pattern :supply]
+         (assoc saved :trail (into (get saved :trail) (supply-trail view saved id data)))
 
-        ([:attempt-fill :fill] [:attempt-fill :not-done])
-        (apply-attempt saved action id verdict)
+         ([:attempt-fill :fill] [:attempt-fill :not-done])
+         (apply-attempt saved action id verdict beliefs)
 
-        (reject saved action :wrong-action (describe verdict))))))
+         (reject saved action :wrong-action (describe verdict)))))))
 
 (defn- drafts
   [view saved action verdict]

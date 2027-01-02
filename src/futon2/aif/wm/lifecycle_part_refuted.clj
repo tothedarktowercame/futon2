@@ -443,3 +443,29 @@
                 :withdrawn (:withdrawn result) :ended (second marked)
                 :discharged (:discharged result) :redirected (:redirected result)
                 :reopened (:reopened result) :credited (credited-ids mission)}}))))
+
+(defn- failed-attempt? [entry id]
+  {:pre []}
+  (case (first entry)
+    :fill (and (= id (get-in entry [2 :hole-id]))
+               (= :recorded-mismatch (get-in entry [2 :value])))
+    :not-done (= id (get-in entry [1 :row]))
+    false))
+
+(defn with-reading
+  "LifecycleClick.apply's checked-part wrapper. The extra reading follows
+   an accepted failed attempt and adds its own note without a fill prior."
+  [view saved action verdict beliefs]
+  {:pre [(map? view) (map? saved) (vector? verdict)]}
+  (let [reply (get verdict 1) id (get action 1)
+        tag (when (vector? reply) (first reply))]
+    (if (and (vector? action) (= :attempt-fill (first action))
+             (contains? #{:fill :not-done} tag))
+      (let [after (click/apply view saved action reply beliefs)
+            trail (:trail after)]
+        (if (and (< (count (:trail saved)) (count trail))
+                 (failed-attempt? (peek trail) id))
+          (let [{state :saved note :note} (retire after id (get verdict 2) (get verdict 3))]
+            (assoc state :trail (conj trail [:part-refuted note])))
+          after))
+      (assoc saved :trail (conj (:trail saved) [:rejected action :wrong-action verdict])))))
