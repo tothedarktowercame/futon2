@@ -3,6 +3,7 @@
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.record-values :as record-values]
@@ -403,11 +404,11 @@
 
 (deftest scoped-taylor-distinguishes-k-and-numeric-representation
   (let [inputs [[8 0 32 1/3] [8 1 32 1/3] [8 1 32 1] [8 1 32 1N]]
-        run #(mapv (fn [args] (typed-print (apply logcert/exp-taylor args))) inputs)
-        uncached @#'logcert/exp-taylor-uncached
+        run #(mapv (fn [args] (typed-print (apply log-reuse/exp-taylor args))) inputs)
+        uncached logcert/exp-taylor
         misses (volatile! 0)]
     (with-redefs-fn
-      {#'logcert/exp-taylor-uncached (fn [m k p x]
+      {#'logcert/exp-taylor (fn [m k p x]
                                       (vswap! misses inc)
                                       (uncached m k p x))}
       (fn []
@@ -416,7 +417,7 @@
           (is (not= (expected 0) (expected 1)))
           (is (not= (expected 2) (expected 3)))
           (vreset! misses 0)
-          (logcert/with-exp-taylor-cache
+          (log-reuse/with-exp-taylor-cache
            (fn []
              (is (= expected (run)))
              (is (= expected (run)))
@@ -427,8 +428,8 @@
 (deftest taylor-lookup-is-fresh-per-search-cell-and-absent-from-record-checks
   (let [values {:E [1 1] :F [3 0] :G [0 2] :beta-prior 1/5}
         search-cell (fn [] (#'precision/least-record-parameters values [1/5 1/5] :up))
-        exp logcert/exp-taylor
-        uncached @#'logcert/exp-taylor-uncached
+        exp log-reuse/exp-taylor
+        uncached logcert/exp-taylor
         requests (volatile! [])
         misses (volatile! [])
         clear! (fn [] (vreset! requests []) (vreset! misses []))
@@ -440,10 +441,10 @@
                 (is (= (vec (distinct @requests)) @misses))
                 [(typed-print (:enclosure result)) @misses]))]
     (with-redefs-fn
-      {#'logcert/exp-taylor (fn [m k p x]
+      {#'log-reuse/exp-taylor (fn [m k p x]
                              (vswap! requests conj (typed-print [m k p x]))
                              (exp m k p x))
-       #'logcert/exp-taylor-uncached (fn [m k p x]
+       #'logcert/exp-taylor (fn [m k p x]
                                       (vswap! misses conj (typed-print [m k p x]))
                                       (uncached m k p x))}
       (fn []
@@ -451,8 +452,8 @@
         (clear!)
         (precision/record-precision-cell values 1/5 1/5
                                          {:m 12 :k 4 :p 40 :s-post -3 :s-prior 0} :up)
-        (is (pos? (count @requests)))
-        (is (= @requests @misses))))))
+        (is (empty? @requests))
+        (is (seq @misses))))))
 
 (deftest rational-precision-cell-agrees-with-lean-fixture
   (let [values {:E [1 1] :F [3 0] :G [0 2] :beta-prior 1/5}

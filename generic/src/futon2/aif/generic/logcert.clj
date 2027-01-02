@@ -11,9 +11,11 @@
            (java.math BigInteger)))
 
 (defn- exact-rational? [value]
+  {:pre []}
   (or (integer? value) (ratio? value)))
 
 (defn- integer-power ^BigInteger [^BigInteger base exponent]
+  {:pre [(instance? BigInteger base) (int? exponent) (>= exponent 0)]}
   ;; The fuel contract allows long exponents. Only 0 and ±1 can have
   ;; representable powers beyond BigInteger.pow's int exponent range.
   (if (and (> exponent Integer/MAX_VALUE) (<= (.bitLength (.abs base)) 1))
@@ -43,6 +45,8 @@
         (bigint powered)))))
 
 (defn- reciprocal [value]
+  ;; exp-hi requires x<n and n>0, so its powered base is positive.
+  {:pre [(exact-rational? value) (not (zero? value))]}
   (if (ratio? value)
     (let [^BigInteger n (numerator value)
           ^BigInteger d (denominator value)]
@@ -53,11 +57,12 @@
         :else (Ratio. d n)))
     (let [^BigInteger n (biginteger value)]
       (cond
-        (zero? (.signum n)) (throw (ArithmeticException. "Divide by zero"))
         (= BigInteger/ONE (.abs n)) (if (int? value) value (bigint n))
         (neg? (.signum n)) (Ratio. (.negate BigInteger/ONE) (.negate n))
         :else (Ratio. BigInteger/ONE n)))))
 
+;; Keep the checked fuel increment in both bounds. The finished-run
+;; checker names :n when it receives the Long/MAX_VALUE overflow.
 (defn ^{:spec/lean "DarkTower.AIF.expLo"} exp-lo
   "Return Lean expLo n x = (1+x/n)^n exactly (RationalCheck.lean:68-69)."
   [n x]
@@ -73,17 +78,17 @@
    :post [(number? %) (exact-rational? %)]}
   (reciprocal (exact-power (inc n) (- 1 (/ x n)) n)))
 
-(defn- floor-grid-rational [value]
+(defn- floor-rational [value]
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
   (if (integer? value)
     value
     (let [n (numerator value) d (denominator value)
           q (quot n d) r (rem n d)]
-      (if (and (neg? n) (not (zero? r))) (dec q) q))))
+      (if (and (neg? n) (not (zero? r))) (dec' q) q))))
 
 (defn- ceil-rational [value]
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
-  (- (floor-grid-rational (- value))))
+  (- (floor-rational (- value))))
 
 (defn- pow-rational
   "The recurrence starts at literal 1 and consumes one fuel and one exponent
@@ -98,6 +103,7 @@
       1
       ;; The first multiply normalizes the representation (including raw
       ;; Ratios). Square only when that power is needed by the exponent.
+      ^{:decreases k}
       (loop [k k, power (* base 1), acc 1]
         (if (= k 1)
           (* power acc)
@@ -109,7 +115,7 @@
   {:pre [(int? fuel) (>= fuel 0) (int? n) (>= n 0)] :decreases fuel}
   (if (or (zero? n) (zero? fuel))
     1
-    (*' n (factorial (dec fuel) (dec n)))))
+    (*' n (factorial (dec' fuel) (dec' n)))))
 
 (defn- two-power
   "The recurrence starts at literal 1 and consumes one fuel and one exponent
@@ -124,45 +130,13 @@
       (bigint (.shiftLeft BigInteger/ONE (int k))))))
 
 (defn- round-down-grid [p value]
+  {:pre [(int? p) (>= p 0) (exact-rational? value)]}
   (let [scale (two-power (inc p) p)]
-    (/ (floor-grid-rational (* value scale)) scale)))
+    (/ (floor-rational (* value scale)) scale)))
 
 (defn- round-up-grid [p value]
+  {:pre [(int? p) (>= p 0) (exact-rational? value)]}
   (let [scale (two-power (inc p) p)] (/ (ceil-rational (* value scale)) scale)))
-
-(defn- exp-taylor-uncached [m k p x]
-  (let [two-k (two-power (inc k) k)
-        y (/ x two-k)]
-    (if (> (abs y) 1)
-      {:status :refused :reason :exp-taylor-range :x x :k k}
-      (let [indices (vec (range m))
-            sum (reduce (fn [total j]
-                          (+ total (/ (pow-rational (inc j) y j)
-                                      (factorial (inc j) j))))
-                        0 indices)
-            remainder (/ (* (pow-rational (inc m) (abs y) m) (inc m))
-                         (* (factorial (inc m) m) m))
-            lo0 (max (- sum remainder) 0)
-            hi0 (+ sum remainder)
-            initial {:lo (round-down-grid p lo0) :hi (round-up-grid p hi0)}]
-        (loop [left k interval initial]
-          (if (zero? left)
-            (assoc interval :m m :k k :p p :input x)
-            (recur (dec left)
-                   {:lo (round-down-grid p (* (:lo interval) (:lo interval)))
-                    :hi (round-up-grid p (* (:hi interval) (:hi interval)))})))))))
-
-(def ^:dynamic ^:private *exp-taylor-cache* nil)
-
-(defn ^:no-doc with-exp-taylor-cache
-  "Compute one synchronous precision-search cell or point witness with a fresh table."
-  [compute]
-  (binding [*exp-taylor-cache* (volatile! {})]
-    (compute)))
-
-(defn- exp-taylor-key [m k p x]
-  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
-    (pr-str [m k p x])))
 
 (defn ^{:spec/lean "DarkTower.AIF.expTaylor"} exp-taylor
   "Exact seven-step expTaylor enclosure. Set y=x/2^k and refuse when
@@ -175,14 +149,30 @@
   {:pre [(int? m) (pos? m) (int? k) (>= k 0) (int? p) (pos? p)
          (number? x) (exact-rational? x)]
    :post [(map? %)]}
-  (if-let [cache *exp-taylor-cache*]
-    (let [key (exp-taylor-key m k p x)]
-      (if-some [result (get @cache key)]
-        result
-        (let [result (exp-taylor-uncached m k p x)]
-          (vswap! cache assoc key result)
-          result)))
-    (exp-taylor-uncached m k p x)))
+  (let [two-k (two-power (inc k) k)
+        y (/ x two-k)]
+    (if (> (abs y) 1)
+      {:status :refused :reason :exp-taylor-range :x x :k k}
+      (let [j 0
+            sum ^{:decreases (-' m j)}
+            (loop [j j total 0]
+              (if (= j m)
+                total
+                (recur (inc' j) (+ total (/ (pow-rational (inc' j) y j)
+                                             (factorial (inc' j) j))))))
+            remainder (/ (* (pow-rational (inc m) (abs y) m) (inc m))
+                         (* (factorial (inc m) m) m))
+            lo0 (max (- sum remainder) 0)
+            hi0 (+ sum remainder)
+            initial {:lo (round-down-grid p lo0) :hi (round-up-grid p hi0)}
+            left k]
+        ^{:decreases left}
+        (loop [left left interval initial]
+          (if (zero? left)
+            (-> interval (assoc :m m) (assoc :k k) (assoc :p p) (assoc :input x))
+            (recur (dec' left)
+                   {:lo (round-down-grid p (* (:lo interval) (:lo interval)))
+                    :hi (round-up-grid p (* (:hi interval) (:hi interval)))})))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.LogCert"} log-cert?
   "Transcribe all five LogCert conjuncts (RationalCheck.lean:114-120).
@@ -202,15 +192,8 @@
                    :upper-range upper-range
                    :exp-hi-lower exp-hi-lower
                    :exp-lo-upper exp-lo-upper}]
-    {:valid (every? true? (vals conjuncts))
+    {:valid (and n-positive lower-range upper-range exp-hi-lower exp-lo-upper)
      :conjuncts conjuncts}))
-
-(defn- floor-rational [x]
-  {:pre [(exact-rational? x)] :post [(integer? %)]}
-  (if (integer? x)
-    x
-    (let [n (numerator x) d (denominator x) q (quot n d) r (rem n d)]
-      (if (and (neg? n) (not (zero? r))) (dec q) q))))
 
 (defn- expand-upper [fuel n l v candidate]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
@@ -223,7 +206,7 @@
       (:valid check) {:status :ok :upper candidate :check check}
       (= fuel 0) {:status :refused :reason :certificate-search-exhausted
                   :last-delta candidate :check check}
-      :else (expand-upper (dec fuel) n l v (* 2 candidate)))))
+      :else (expand-upper (dec' fuel) n l v (* 2 candidate)))))
 
 (defn- bisect-delta [fuel n l v lower upper]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
@@ -237,50 +220,18 @@
     (let [midpoint (/ (+ lower upper) 2)
           check (log-cert? n midpoint l v)]
       (if (:valid check)
-        (bisect-delta (dec fuel) n l v lower midpoint)
-        (bisect-delta (dec fuel) n l v midpoint upper)))))
+        (bisect-delta (dec' fuel) n l v lower midpoint)
+        (bisect-delta (dec' fuel) n l v midpoint upper)))))
 
-(def ^:dynamic ^:private *certificate-cache* nil)
-
-(defn with-certificate-cache
-  "Call ASSEMBLE synchronously with a fresh cache for a single record."
-  [assemble]
-  (binding [*certificate-cache* (volatile! {})]
-    (assemble)))
-
-(defn- print-cache-key [& arguments]
-  (try
-    (binding [*print-dup* true *print-readably* true *print-meta* true
-              *print-level* nil *print-length* nil *print-namespace-maps* false]
-      (apply pr-str arguments))
-    (catch IllegalArgumentException _
-      ;; An opaque extra option may have no print-dup method. Certify as usual.
-      nil)))
-
-(defn- certificate-key
-  "Print v and all options without truncation, retaining numeric types.
-  A different map print order only costs a cache miss. Include the effective
-  option lookups too: a sorted map's comparator does not appear in its print."
+(defn ^{:spec/lean "DarkTower.AIF.LogCert"} certify-log
+  "For positive exact v, choose l from the certified ln interval, floored to
+  the grid 2^-l-bits (option :l-bits, default 24), and find a
+  dyadic bracket for the least delta making LogCert true at caller-supplied n.
+  The search returns its failing lower endpoint as tightness evidence. For
+  v=0 return :zero because Lean guards zero arguments outside LogCert."
   [v options]
-  (print-cache-key v options [(:n options) (:fuel options) (:delta-max options)
-                            (get options :l-bits 24)]))
-
-(defn cached-tightening
-  "Return the tightened delta for an initial bracket [0, delta], using the
-  current record's certificate cache if bound. BISECT computes the delta on
-  a miss; callers retain the original certificate fields and request path."
-  [fuel n l value delta bisect]
-  (if-let [printed (when *certificate-cache* (print-cache-key n l value delta fuel))]
-    (let [key [:tightening printed]]
-      (if-let [entry (find @*certificate-cache* key)]
-        (val entry)
-        (let [result (bisect)]
-          (vswap! *certificate-cache* assoc key result)
-          result)))
-    (bisect)))
-
-(defn ^:no-doc certify-log-uncached [v options]
-  {:pre [(exact-rational? v) (>= v 0) (map? options)]}
+  {:pre [(number? v) (exact-rational? v) (>= v 0) (map? options)]
+   :post [(map? %)]}
   (let [n (:n options)
         delta-max (:delta-max options)
         fuel (:fuel options)
@@ -326,22 +277,3 @@
                :lower-failing (:lower-failing result)
                :check (:check result)
                :ln-interval interval})))))))
-
-(defn ^{:spec/lean "DarkTower.AIF.LogCert"} certify-log
-  "For positive exact v, choose l from the certified ln interval, floored to
-  the grid 2^-l-bits (option :l-bits, default 24), and find a
-  dyadic bracket for the least delta making LogCert true at caller-supplied n.
-  The search returns its failing lower endpoint as tightness evidence. For
-  v=0 return :zero because Lean guards zero arguments outside LogCert. Within
-  assembly, reuse results keyed by the exact printed inputs; map print order
-  can cause a miss, never a different result."
-  [v options]
-  {:pre [(number? v) (exact-rational? v) (>= v 0) (map? options)]
-   :post [(map? %)]}
-  (if-let [key (when *certificate-cache* (certificate-key v options))]
-    (if-let [entry (find @*certificate-cache* key)]
-      (val entry)
-      (let [result (certify-log-uncached v options)]
-        (vswap! *certificate-cache* assoc key result)
-        result))
-    (certify-log-uncached v options)))

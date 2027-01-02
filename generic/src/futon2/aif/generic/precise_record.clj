@@ -1,7 +1,6 @@
 (ns futon2.aif.generic.precise-record
   "Exact Clojure transcription of QTrialRecord.checkRunPrecise."
   (:require [futon2.aif.generic.precision-certificate :as certificate]
-            [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.run-record :as run-record]))
 
 (defn- exact-rational? [value]
@@ -25,7 +24,7 @@
   positive ordered endpoints and expTaylorOk on all four Live exponent ends."
   [step walk]
   {:pre [(map? step) (map? walk)] :post [(map? %) (boolean? (:valid %))]}
-  (logcert/with-exp-taylor-cache (fn [] (certificate/check-walk step walk))))
+  (certificate/check-walk step walk))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.walkWithin"} check-walk-within
   "Add walkWithin's bracket-width conjunct to check-walk."
@@ -33,7 +32,7 @@
   {:pre [(map? step) (map? walk) (number? delta-beta)
          (exact-rational? delta-beta)]
    :post [(map? %) (boolean? (:valid %))]}
-  (logcert/with-exp-taylor-cache (fn [] (certificate/check-walk-within step walk delta-beta))))
+  (certificate/check-walk-within step walk delta-beta))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.checkRunPrecise"} check-run-precise
   "Transcribe QRunValidPrecise: QRunValid at the supplied δ,δl,n; nonnegative
@@ -47,8 +46,7 @@
         checks (if (= delta-beta (:delta-beta record))
                  (:precision-check run-check) nil)
         result (if checks checks
-                   (logcert/with-exp-taylor-cache
-                    (fn [] (certificate/check-certificates (:step record) delta-beta))))]
+                   (certificate/check-certificates (:step record) delta-beta))]
     (if (= :valid (:run run-check))
       (assoc result :run-check run-check)
       (assoc result :valid false :run-check run-check

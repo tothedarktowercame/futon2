@@ -3,6 +3,7 @@
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]
@@ -1055,7 +1056,7 @@
   (let [certificates [tightening-certificate (assoc tightening-certificate :delta 1/3)]
         expected (mapv tighten-for-test certificates)]
     (is (not= (:delta (first expected)) (:delta (second expected))))
-    (is (= expected (logcert/with-certificate-cache #(mapv tighten-for-test certificates))))))
+    (is (= expected (log-reuse/with-certificate-cache #(mapv tighten-for-test certificates))))))
 
 (defn- count-tightening-checks [exercise]
   (let [checks (volatile! 0)
@@ -1073,7 +1074,7 @@
         expected (mapv (comp pr-str tighten-for-test) certificates)]
     (count-tightening-checks
      (fn [checks]
-       (logcert/with-certificate-cache
+       (log-reuse/with-certificate-cache
         #(do (is (= expected (mapv (comp pr-str tighten-for-test) certificates)))
              (is (= 80 @checks) "Each printed representation bisects separately")
              (is (= expected (mapv (comp pr-str tighten-for-test) certificates)))
@@ -1086,13 +1087,13 @@
        (tighten-for-test cert)
        (tighten-for-test cert)
        (is (= 40 @checks) "Both unscoped calls bisect")
-       (logcert/with-certificate-cache
+       (log-reuse/with-certificate-cache
         #(let [first (tighten-for-test (assoc cert :path [:first]))
                second (tighten-for-test (assoc cert :path [:second]))]
            (is (identical? (:delta first) (:delta second)))
            (is (= [[:first] [:second]] (mapv :path [first second])))
            (is (= 60 @checks) "One search serves both paths")))
-       (logcert/with-certificate-cache
+       (log-reuse/with-certificate-cache
         #(do (tighten-for-test cert)
              (is (= 80 @checks) "A fresh scope starts empty")))))))
 
@@ -1100,11 +1101,11 @@
   (let [state (run-state counts-switching-model observations)
         calls (volatile! 0)
         misses (volatile! 0)
-        cached-tightening logcert/cached-tightening
-        uncached (with-redefs [logcert/cached-tightening (fn [_fuel _n _l _value _delta bisect]
+        cached-tightening log-reuse/cached-tightening
+        uncached (with-redefs [log-reuse/cached-tightening (fn [_fuel _n _l _value _delta bisect]
                                                           (bisect))]
                    (trial/finish state))
-        cached (with-redefs [logcert/cached-tightening
+        cached (with-redefs [log-reuse/cached-tightening
                              (fn [fuel n l value delta bisect]
                                (vswap! calls inc)
                                (cached-tightening fuel n l value delta
@@ -1762,3 +1763,24 @@
           (is (= :invalid (:run verdict)))
           (is (some #(and (= :malformed-record (:part %)) (= field (:field %)))
                     (:errors verdict))))))))
+
+
+(deftest measured-run-check-ignores-planted-producer-certificates
+  (let [record (:record @counts-finished)
+        args (volatile! [])
+        kernel logcert/certify-log
+        expected (with-redefs [logcert/certify-log
+                              (fn [v options]
+                                (vswap! args conj [v options])
+                                (kernel v options))]
+                   (run-record/check-run-valid record))
+        poison {:status :refused :reason :planted-producer-entry}]
+    (is (= :valid (:run expected)))
+    (is (seq @args))
+    (log-reuse/with-certificate-cache
+     (fn []
+       (let [outer @#'log-reuse/*certificate-cache*]
+         (doseq [[v options] @args]
+           (vswap! outer assoc (#'log-reuse/certificate-key v options) poison))
+         (is (= poison (apply log-reuse/certify-log (first @args))))
+         (is (= expected (run-record/check-run-valid record))))))))

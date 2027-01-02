@@ -14,6 +14,7 @@
   its correctness rests on the engine's forward-backward calculation, while
   QLearn checks that the stored values are used exactly."
   (:require [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.precision-certificate :as certificate]
@@ -293,7 +294,7 @@
 (defn- log-allowance [n fuel value]
   {:pre [(integer? n) (pos? n) (integer? fuel) (>= fuel 0)
          (exact-rational? value) (pos? value)]}
-  (let [result (logcert/certify-log-uncached value {:n n :fuel fuel :delta-max n})
+  (let [result (logcert/certify-log value {:n n :fuel fuel :delta-max n})
         certificate (:certificate result)]
     (if (= :ok (:status result))
       {:raw (:delta certificate)
@@ -306,7 +307,7 @@
     (let [{:keys [l value delta]} certificate
           fuel 20]
       (assoc certificate :delta
-             (logcert/cached-tightening fuel n l value delta
+             (log-reuse/cached-tightening fuel n l value delta
                                        #(tighten-delta fuel n l value 0 delta))))))
 
 (defn- tighten-step-certificates [step]
@@ -350,7 +351,7 @@
   ;; each other active positive entry for the receipt.
   (let [certificates (mapv (fn [value weight]
                              (when (and (pos? weight) (pos? value))
-                               (logcert/certify-log value options)))
+                               (log-reuse/certify-log value options)))
                            row xi)]
     (if-let [failure (some #(when (and % (not= :ok (:status %))) %) certificates)]
       (select-keys failure [:status :reason])
@@ -486,7 +487,7 @@
   bound truthfully claims no early crossing and is not fitted to the run."
   [state]
   {:pre [(map? state)] :post [(map? %)]}
-  (logcert/with-certificate-cache #(assemble-run-fields state)))
+  (log-reuse/with-certificate-cache #(assemble-run-fields state)))
 
 (defn- max-row-residual [actual expected]
   (reduce (fn [largest row-index]
@@ -1432,18 +1433,16 @@
 
 (defn- check-in-context [record controls]
   {:pre [(or (nil? controls) (map? controls))]}
-  ;; Only the transcendental certificates need fresh scopes. Beliefs and
-  ;; rollouts are recomputed by the plain kernel, even inside a producer.
+  ;; Transcendental scopes are separate. LogCert and expTaylor checks use
+  ;; their plain kernels, even inside a producer.
   (let [result (checked-result
                 #(real/with-fresh-ln-interval-cache
                   (fn []
                     (real/with-exp-interval-cache
                      (fn []
-                       (logcert/with-exp-taylor-cache
-                        (fn []
-                          (if controls
-                            (run-at-controls record controls)
-                            (check-run-valid* record))))))))
+                       (if controls
+                         (run-at-controls record controls)
+                         (check-run-valid* record))))))
                 #(run-failure record %))]
     (assoc result :settings-source :record
            :allowance-check (get result :allowance-check :legacy-record-tolerances-only))))
