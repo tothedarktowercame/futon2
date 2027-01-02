@@ -17,6 +17,7 @@
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.occasion-log-test :as occasion-fixture]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-jobs-test :as server]
@@ -625,3 +626,45 @@
     (is (nil? (ending/unlevelled-review-text moves/drafted)))
     (is (not (str/includes? (brief/page {:clicks [(budget-click "one" moves/drafted moves/drafted)]})
                             "no cost level")))))
+
+(deftest needed-steps-report-outcomes-and-exclude-unreadable-files
+  (let [opening (occasion-fixture/typing-opening "initial")
+        other (-> (occasion-fixture/typing-opening "other")
+                  (assoc-in [1 :need :kind] :fit))
+        future (-> (occasion-fixture/typing-opening "future")
+                   (assoc-in [1 :at-boundary :date] 6))
+        closed [:closed {:id "initial" :date 3
+                         :disposition [:superseded "The row's text changed."]}]
+        log [opening other future closed]
+        input {:run {:start "2027-01-01T10:00:00Z" :count 0 :clicks []} :clicks []}
+        page (brief/page (assoc input :occasions
+                                {:date 5 :missions [{:mission "a" :value {:log log}}
+                                                    {:mission "b" :refusal :edn}]}))]
+    (is (= (brief/page input) (brief/page (assoc input :occasions {:date 5 :missions []}))))
+    (is (str/includes? page "**Total** (excluding unreadable records)\n2 steps needed."))
+    (is (str/includes? page "**a**\n2 steps needed."))
+    (is (str/includes? page "Could not read the needed steps for b (:edn)."))
+    (is (not (str/includes? page "**b**")))
+    (is (not (str/includes? page "0 steps needed")))
+    (is (str/includes? page "1 — withdrawn or superseded"))
+    (is (str/includes? page "0 — no recorded help on this step"))
+    (is (str/includes? page "A statement was needed for hole “initial” and was superseded. The row's text changed."))
+    (is (str/includes? page "A fit was needed for hole “other” and is still open."))
+    (is (str/includes? page "The record does not say whether these open steps are still offered."))
+    (is (not (str/includes? page "future")))
+    (is (= 1 (count (re-seq #"Nobody has checked" page))))
+    (is (= 1 (count (re-seq #"The record covers only missions that clicks worked on" page))))
+    (is (not (str/includes? page "independent")))
+    (is (not (str/includes? page "%")))))
+
+(deftest total-sums-only-records-for-the-missions-with-readable-files
+  (let [opened (occasion-fixture/typing-opening "initial")
+        done (occasion-fixture/typing-closing "initial" 2 :unknown)
+        a {:mission "a" :value {:log [opened done]}}
+        b {:mission "b" :value {:log [opened]}}
+        input {:run {:start "2027-01-01T10:00:00Z" :count 0 :clicks []} :clicks []}
+        page (brief/page (assoc input :occasions {:date 5 :missions [a b]}))]
+    (is (str/includes? page "**Total**\n2 steps needed.\n- 0 — no recorded help on this step"))
+    (is (str/includes? page "1 — not known whether the operator's help was used on this step"))
+    (is (str/includes? page "**a**\n1 step needed."))
+    (is (str/includes? page "**b**\n1 step needed."))))

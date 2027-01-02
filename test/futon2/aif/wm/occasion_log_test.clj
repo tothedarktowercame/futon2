@@ -345,3 +345,77 @@
     ;; The generated run is not vacuous: it opens and closes occasions.
     (is (< 10 (count (oc/openings log))))
     (is (< 5 (count (closings log))))))
+
+(defn typing-opening [row]
+  [:opened {:id row :need {:mission "mission" :scope [:row row] :kind :typing
+                          :version [:text "text-1"]}
+            :at-boundary (at 1 "example" nil) :trigger "fit can be typed"}])
+
+(defn typing-closing [row date coverage]
+  [:closed {:id row :date date
+            :disposition [:done {:need (get-in (typing-opening row) [1 :need])
+                                 :result (at date "example" nil) :credit nil} coverage]}])
+
+(deftest recovered-operator-answers-follow-the-restored-rows-and-the-cursor
+  (let [typing (typing-opening "two")
+        fit (-> (typing-opening "fit-row") (assoc-in [1 :need :kind] :fit))
+        work (-> (typing-opening "work-row")
+                 (assoc-in [1 :need :kind] :work)
+                 (assoc-in [1 :need :version] [:statement "text-1" "statement"]))
+        ended (typing-opening "done")
+        log [typing fit work ended (typing-closing "done" 1 :unknown)]
+        state {:log log :pending []}
+        trail [[:operator-answer 0 "Already read" "old" true ["two"]]
+               [:operator-answer 0 "This is now possible" "operator-turn-2" true ["two" "done"]]
+               [:operator-answer 0 "Wait" "wait" false []]
+               [:operator-answer 0 "No recorded step" "other" true ["unrecorded"]]
+               [:operator-answer 0 "Still possible" "operator-turn-3" true ["two"]]]
+        help {:id "two" :need (get-in typing [1 :need]) :date 2 :receipt "operator-turn-2"
+              :mark nil :use :unknown :predecessor nil}
+        events [[:helped help] [:helped (assoc help :receipt "operator-turn-3")]]
+        recovered (olog/after-operator-answers state trail 1 2)
+        again (olog/after-operator-answers (:state recovered) trail (:trail recovered) 3)]
+    (is (= {:status :ok :state {:log (into log events) :pending []}
+            :trail 5 :events events} recovered))
+    (is (= {:status :ok :state (:state recovered) :trail 5 :events []} again))
+    (is (= :refused (:status (olog/after-operator-answers state trail 6 2))))
+    (is (oc/relevant-help? (second typing) 3 help))
+    (is (not (oc/relevant-help? (second typing) 1 help)))
+    (is (not (oc/relevant-help? (second typing) 3 (assoc help :receipt ""))))
+    (is (not (oc/relevant-help? (second fit) 3 help)))))
+
+(deftest recorded-unknown-use-remains-unknown-when-the-step-is-done
+  ;; OccasionRecord.Example.fourTyping, and the same log with an operator
+  ;; answer whose use is unknown in place of the witnessed clarification.
+  (let [opened (mapv typing-opening ["one" "two" "three" "four"])
+        need (get-in (typing-opening "two") [1 :need])
+        closings [(typing-closing "one" 3 :checked)
+                  (typing-closing "two" 3 :checked)
+                  (typing-closing "four" 4 :unknown)]
+        recorded (into (conj opened [:helped {:id "two" :need need :date 2 :receipt "operator-turn-2"
+                                              :mark :clarify :use [:used (:place (at 2 "example" nil))]
+                                              :predecessor nil}])
+                       closings)
+        with-answer (olog/after-operator-answers
+                     {:log opened :pending []}
+                     [[:operator-answer 0 "This is now possible" "operator-turn-2" true ["two"]]] 0 2)
+        unknown (into (get-in with-answer [:state :log]) closings)
+        period {:start 1 :end-exclusive 8 :cutoff 7}]
+    (is (= :ok (:status (oc/read-log recorded))))
+    (is (= {:needed 4 :alone 1 :with-help 1 :still-open 1 :withdrawn-or-superseded 0
+            :help-unknown 1} (oc/counts recorded period)))
+    (is (= {:needed 4 :alone 1 :with-help 0 :still-open 1 :withdrawn-or-superseded 0
+            :help-unknown 2} (oc/counts unknown period)))))
+
+(deftest real-closed-work-with-an-unchecked-answer
+  (let [before (get-in (two-facts :unknown) [:r0 :state])
+        next (olog/after-operator-answers
+              before [[:operator-answer 0 "The row is ready again" "work-answer" true ["other"]]] 0 1)
+        s1 (moved (:state next) t/two-view t/m1 (t/result-at 0))
+        r1 (boundary s1 t/two-view (:after t/m1) b1 "c1/b1/" :unknown)
+        s2 (moved (:state r1) t/two-view t/m2 (t/result-at 1))
+        r2 (boundary s2 t/two-view (:after t/m2) b2 "c1/b2/" :unknown)]
+    (is (= 1 (count (:events next))))
+    (is (= (get-in (two-facts :unknown) [:r2 :events]) (:events r2)))
+    (is (= {:needed 2 :alone 0 :with-help 0 :still-open 0 :withdrawn-or-superseded 0
+            :help-unknown 2} (oc/counts (get-in r2 [:state :log]) week)))))

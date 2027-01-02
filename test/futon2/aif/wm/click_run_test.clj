@@ -11,6 +11,8 @@
             [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.occasion-log-test :as occasion-fixture]
+            [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.selection-feasibility-test :as history]
             [futon2.aif.wm.click-readings :as readings]
@@ -441,3 +443,35 @@
           (runs/briefing! (str root) start {})
           (is (= {:refusal :costs :reason :missing} @received))
           (is (not (.exists cost-file))))))))
+
+(deftest briefing-reads-only-the-occasion-files-for-its-worked-missions
+  (#'disk/with-directory
+    (fn [root]
+      (let [start "2027-01-01T10:00:00Z"
+            run-file (io/file (str root) "runs" start "run.edn")
+            clicks (mapv (fn [time id]
+                           (let [dir (io/file (str root) "clicks" time)
+                                 file (io/file dir "decision.edn")]
+                             (io/make-parents file)
+                             (spit file (pr-str {:kind :work :row {:id id} :patterns []}))
+                             {:directory (str dir) :start time}))
+                         ["2027-01-01T10:00:01Z" "2027-01-01T10:00:02Z" "2027-01-01T10:00:03Z"]
+                         ["a" "b" "a"])
+            file {:form 1 :mission-id "a" :pending [] :trail 0
+                  :through {:click "2027-01-01T10:00:01Z" :move nil}
+                  :log [(assoc-in (occasion-fixture/typing-opening "initial") [1 :need :mission] "a")]}
+            path (io/file (str root) "occasions" "b.edn")
+            inputs (atom nil)]
+        (io/make-parents run-file)
+        (spit run-file (pr-str {:start start :count 3 :clicks clicks}))
+        (is (= :written (:status (occasions/write-occasion! root "a" nil file))))
+        (spit path "{")
+        (spit (io/file (str root) "occasions" "unrelated.edn") "{")
+        (with-redefs [runs/field-choice (constantly nil)
+                      brief/page (fn [input] (reset! inputs (:occasions input)) "Page")]
+          (runs/briefing! (str root) start {})
+          (is (= [{:mission "a" :value file} {:mission "b" :refusal :edn}]
+                 (mapv #(select-keys % [:mission :value :refusal]) (get @inputs :missions))))
+          (is (<= 1000000000000000000 (get @inputs :date)))
+          (is (= file (:value (occasions/read-occasion root "a"))))
+          (is (= "{" (slurp path))))))))
