@@ -9,9 +9,11 @@
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.saved-name :as saved-name]
@@ -868,6 +870,47 @@
     (when (seq paragraphs)
       (str/join "\n\n" (cons "The machine goes on without an answer." paragraphs)))))
 
+(defn- guarded-entry? [entry]
+  (true? (get entry :guarded)))
+
+(defn- readings-text [label table]
+  (let [history (get table :history)
+        guarded (count (filterv guarded-entry? history))]
+    (str label " preference rests on " (ending/counted (count history) "reading")
+         (when (pos? guarded) (str ", " guarded " of them read but moving no weight")) ".")))
+
+(defn machine-learning-text
+  "LifecycleCostLearning.Table and LifecyclePreferenceTable.Book as published.
+   Each fresh receipt id is seen once and counted in exactly one of whole,
+   partial or unknown (LifecycleCostLearning.update). Nil without a machine."
+  [machine]
+  (let [table (get machine :costs)
+        book (get machine :preferences)
+        drift (when (nil? (preferences/book-error book)) (preferences/drift book))]
+    (cond
+      (nil? machine) nil
+      (:refusal machine) (str "The cost table and preference book could not both be read ("
+                              (name (:refusal machine)) "), so what they hold is missing here.")
+      (or (some? (cost/table-error table)) (nil? drift))
+      "The cost table or the preference book is malformed, so what they hold is missing here."
+      :else
+      (let [partly (get table :partial)
+            unknown (get table :unknown)
+            upper (ending/drift-cells :upper (get drift :upper))
+            lower (ending/drift-cells :lower (get drift :lower))]
+        (str "Costs so far: " (-' (count (get table :seen)) partly unknown) " whole, "
+             partly " in part, " unknown " unknown.\n"
+             "Preference tallies: " (ending/counted (get book :unclassified) "click") " taught no class; "
+             (ending/counted (get book :unmeasured-attempts) "attempt") " and "
+             (ending/counted (get book :unmeasured-waits) "wait") " were not measured.\n"
+             (readings-text "Layer 1's" (get book :upper)) " "
+             (readings-text "Layer 3's" (get book :lower)) "\n"
+             (if (and (empty? upper) (empty? lower))
+               "No weight has moved since the start."
+               (str "Weights moved since the start: " (str/join "; " (into upper lower)) "."))
+             "\nThe starting weights are provisional, with strength "
+             (get settings/settings :start-strength) ".")))))
+
 (defn- start-time [{:keys [directory]}]
   (try (Instant/parse (.getName (io/file directory)))
        (catch java.time.format.DateTimeParseException _ Instant/MIN)))
@@ -915,7 +958,8 @@
                          (draft-limit-text saves)
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
-                         (answers-text machine summaries)]
+                         (answers-text machine summaries)
+                         (machine-learning-text machine)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run
