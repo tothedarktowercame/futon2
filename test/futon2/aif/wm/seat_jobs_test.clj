@@ -8,11 +8,19 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-naming :as naming-turn]
+            [futon2.aif.wm.lifecycle-naming-test :as naming-case]
+            [futon2.aif.wm.lifecycle-skim :as skim-turn]
+            [futon2.aif.wm.lifecycle-skim-test :as skim-case]
+            [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as plan]
+            [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.naming-requests :as naming]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.seat-requests-test :as replies]
+            [futon2.aif.wm.skim-requests-test :as skim-replies]
             [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.split-requests-test :as review])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
@@ -1609,3 +1617,227 @@
             [status (assoc body :job current)])
 
           :else result)))))
+
+;; The loopback server stands in for Agency. The readers and turns are real.
+(defn- two-questions-agency [replies]
+  (fn [[method path payload]]
+    (cond
+      (= ["POST" "/api/alpha/bell"] [method path])
+      [202 {:ok true :job-id (str "job-" (:agent-id payload))}]
+
+      (= ["GET" "/api/alpha/invoke/jobs"] [method path])
+      (list-response [])
+
+      :else
+      (if-let [reply (get replies path)]
+        [200 {:ok true :job reply}]
+        [404 {:ok false}]))))
+
+(defn- turns-over-loopback [send request judge first-job second-job missing deadline]
+  (let [replies {(get (read-call (:to request)) 1) first-job
+                 (get (read-call "judge") 1) second-job}
+        results (atom nil)]
+    (with-agency (measured-click-jobs (two-questions-agency replies) missing)
+      (fn [base calls]
+        (let [result (send request judge base deadline 10)]
+          (reset! results [result @calls]))))
+    @results))
+
+(defn- posted-seats [calls]
+  (mapv #(get-in % [2 :agent-id]) (filterv #(= "POST" (first %)) calls)))
+
+(defn- no-text-in-record [record role]
+  (not-any? #(contains? % :text)
+            [(get-in record [role :request])
+             (get-in record [:judge :request])
+             (get-in record [:judge :request :answer :exchange :request])]))
+
+(deftest skim-keeps-the-judged-answer-even-for-another-hash
+  ;; Supplied text, following WholeClickSkim.beforeStart and Example.badHash.
+  ;; The disagreement carrier follows the frame's ruling, not a Lean verdict.
+  (let [request skim-replies/first-request
+        reading (:reading request)
+        input (start/start-input (:mission-id request) reading :none)
+        saved (lifecycle/fresh input :unit)
+        view {:text (:text request) :text-hash (:content-sha256 reading)}]
+    (doseq [[answer presented-hash verdict expected refusal]
+            [[:yes skim-replies/digest :supported :yes nil]
+             [:no skim-replies/digest :supported :no nil]
+             [:cannot-tell skim-replies/digest :supported :cannot-tell nil]
+             [:yes skim-replies/digest :not-supported :cannot-tell nil]
+             [:yes "another text" :supported :yes :wrong-hash]]]
+      (let [report (assoc skim-replies/report :answer answer :text-hash presented-hash
+                          :row (when (= :yes answer) "initial"))
+            review (assoc skim-replies/judgment :verdict verdict)
+            [{:keys [reply record]} calls]
+            (turns-over-loopback jobs/skim! request "judge" (job "reader" report)
+                                 (job "judge" review) #{} 2000)
+            recorded (skim-turn/save-reading saved view reply skim-case/layer-one)
+            [tag note] (peek (:trail recorded))]
+        (is (false? (lifecycle/begun? recorded)))
+        (is (= (:mission saved) (:mission recorded)))
+        (is (= ["reader" "judge"] (posted-seats calls)))
+        (is (= [first-window-call] (filterv #{first-window-call} calls)))
+        (is (skim-turn/skim-reply? reply))
+        (is (= [:skim refusal reply] [tag (:refusal note) (:reply note)]))
+        (is (= expected (:answer reply)))
+        (is (= (when (= :not-supported verdict) {:answer answer :judge-words (:words review)})
+               (:disagreed reply)))
+        (is (= {:instrument 0 :reader 100 :judge 100 :tokens 200} (:step-cost record)))
+        (is (no-text-in-record record :reader))))))
+
+(def ^:private name-reading
+  (let [id (host/sha256 (.getBytes ^String naming-case/text "UTF-8"))]
+    (assoc naming-case/reading :source {:path "b" :sha256 id} :content-sha256 id)))
+
+(def ^:private name-row (assoc naming-case/file-row :pin (:source name-reading)))
+(def ^:private name-input (start/start-input "b" name-reading :none))
+(def ^:private name-fresh (lifecycle/fresh name-input :unit))
+(def ^:private name-view (assoc naming-case/view :text-hash (:content-sha256 name-reading)))
+(def ^:private name-report
+  {:benefit "a reproducible check" :place {:start-byte 0 :end-byte (count naming-case/text)}
+   :text-sha256 (:content-sha256 name-reading) :words naming-case/text :receipt "proposing note"})
+(def ^:private name-review
+  {:text-sha256 (:content-sha256 name-reading) :verdict :stated
+   :words "The text states it." :receipt "naming receipt"})
+
+(defn- naming-question [saved]
+  (naming/naming-request name-row naming-case/text name-reading [] saved "author"))
+
+(defn- send-naming [saved first-job second-job]
+  (turns-over-loopback jobs/name! (naming-question saved) "judge" first-job second-job #{} 2000))
+
+(deftest naming-judgments-join-before-the-record-is-compacted
+  ;; WholeClickNaming.Example.positive, namedClick and refusedReading.
+  (doseq [[verdict why accepted ending]
+          [[:stated nil true :naming] [:not-stated :not-stated false :length-reached]]]
+    (let [review (assoc name-review :verdict verdict)
+          author (job "author" name-report)
+          judge (job "judge" review)
+          [{:keys [proposal record]} calls] (send-naming nil author judge)
+          turn (naming-turn/turn name-input name-fresh name-view proposal)]
+      (is (= ["author" "judge"] (posted-seats calls)))
+      (is (= [first-window-call] (filterv #{first-window-call} calls)))
+      (is (= [:propose (assoc naming-case/answer :verdict verdict
+                              :passage {:reading name-reading :span (:place name-report)})]
+             proposal))
+      (is (= [why accepted ending]
+             [(:why turn) (get-in turn [:answer 1 :accepted]) (first (peek (:trail (:closed turn))))]))
+      (is (= (when accepted [:single (:benefit name-report)])
+             (get-in turn [:closed :mission :entry :link])))
+      (is (= (if accepted [(:answer turn)]
+                 [(:answer turn) [:length-reached 1 false false [] false]])
+             (:trail (:closed turn))))
+      (is (no-text-in-record record :proposer))
+      (is (= [(:words name-report) (:words review) nil false]
+             ((juxt :proposer-words :judge-words :none :listed?) record)))
+      (is (= [(:result author) (:result judge)]
+             [(get-in record [:proposer :reply]) (get-in record [:judge :reply])]))
+      (is (= [(:prompt (naming-question nil)) ["b" (:content-sha256 name-reading)]]
+             [(get-in record [:proposer :request :prompt])
+              [(get-in record [:judge :request :reading :source :path])
+               (get-in record [:judge :request :reading :content-sha256])]]))
+      (is (= {:instrument 0 :proposer 100 :judge 100 :tokens 200} (:step-cost record))))))
+
+(deftest naming-does-not-send-barred-none-or-unreadable-to-the-judge
+  ;; WholeClickNaming.noRepeat, missingReading and asked with no proposal.
+  (let [rejected (assoc naming-case/answer :verdict :not-stated
+                        :passage {:reading name-reading :span (:place name-report)})
+        old (:closed (naming-turn/turn name-input name-fresh name-view [:propose rejected]))
+        none (dissoc (assoc name-report :none "No benefit is stated.") :benefit :place :words)
+        author (job "author" name-report)]
+    (doseq [[saved report kind why last-tag]
+            [[old author :repeat-name :repeat-name :length-reached]
+             [nil (job "author" none) :none-stated nil :returned]
+             [nil (assoc author :result "not an EDN answer") nil :fault :length-reached]]]
+      (let [[{:keys [proposal record] :as result} calls] (send-naming saved report nil)
+            turn (naming-turn/turn name-input (or saved name-fresh) name-view proposal)]
+        (is (= ["author"] (posted-seats calls)))
+        (is (contains? result :proposal))
+        (is (= kind (first proposal)))
+        (is (= why (:why turn)))
+        (is (= last-tag (first (peek (:trail (:closed turn))))))
+        (is (= (:none (when (= kind :none-stated) none)) (:none record)))
+        (is (not (contains? record :judge)))
+        (is (= {:instrument 0 :proposer 100 :tokens 100} (:step-cost record)))))))
+
+(deftest naming-without-a-job-reply-is-not-an-unusable-proposal
+  (doseq [failure ["failed" "running" "wrong seat" "no reply"]
+          role [:proposer :judge]]
+    (let [seat (if (= role :proposer) "author" "judge")
+          author (job "author" name-report)
+          judge (job "judge" name-review)
+          target (if (= role :proposer) author judge)
+          bad (case failure
+                "wrong seat" (assoc target :agent-id "another")
+                "no reply" (assoc target :result nil)
+                (assoc target :state failure))
+          [result calls] (turns-over-loopback jobs/name! (naming-question nil) "judge"
+                                              (if (= role :proposer) bad author)
+                                              (if (= role :judge) bad judge) #{} 400)]
+      (is (= (if (= role :proposer) ["author"] ["author" "judge"]) (posted-seats calls)))
+      (is (not (contains? result :proposal)))
+      (is (= [(case failure "failed" :job-not-done "running" :deadline
+                            "wrong seat" :wrong-seat "no reply" :no-reply)
+              seat]
+             ((juxt :refusal :seat) result)))
+      (when (= role :judge)
+        (is (= (:result author) (get-in result [:record :proposer :reply])))))))
+
+(deftest skim-keeps-the-first-exchange-when-the-judge-gives-no-reply
+  (doseq [failure ["failed" "running" "unreadable"]
+          role [:reader :judge]]
+    (let [reader (job "reader" skim-replies/report)
+          judge (job "judge" skim-replies/judgment)
+          target (if (= role :reader) reader judge)
+          bad (if (= "unreadable" failure)
+                (assoc target :result "not an EDN answer")
+                (assoc target :state failure))
+          [result calls] (turns-over-loopback jobs/skim! skim-replies/first-request "judge"
+                                              (if (= role :reader) bad reader)
+                                              (if (= role :judge) bad judge) #{} 400)]
+      (is (= (if (= role :reader) ["reader"] ["reader" "judge"]) (posted-seats calls)))
+      (is (not (contains? result :reply)))
+      (is (= [(case failure "failed" :job-not-done "running" :deadline "unreadable" :no-block)
+              (if (= role :reader) "reader" "judge")]
+             ((juxt :refusal :seat) result)))
+      (when (= role :judge)
+        (is (= (:result reader) (get-in result [:record :reader :reply])))))))
+
+(deftest skim-and-naming-validate-the-seats-before-sending
+  (with-agency (constantly nil)
+    (fn [base calls]
+      (doseq [[send request] [[jobs/skim! skim-replies/first-request]
+                              [jobs/name! (naming-question nil)]]]
+        (doseq [[judge reason] [[" " :unnamed-seat] [(:to request) :same-seat]]]
+          (is (= {:seat judge :refusal reason :record {:step-cost {:instrument 0 :tokens 0}}}
+                 (send request judge base 400 5))))
+        (let [refused {:refusal :text-hash}]
+          (is (= refused (send refused "judge" base 400 5)))))
+      (is (empty? @calls)))))
+
+(deftest a-missing-judge-cost-withholds-neither-a-skim-nor-a-name
+  (doseq [[send request role first-job second-job key]
+          [[jobs/skim! skim-replies/first-request :reader (job "reader" skim-replies/report)
+            (job "judge" skim-replies/judgment) :reply]
+           [jobs/name! (naming-question nil) :proposer (job "author" name-report)
+            (job "judge" name-review) :proposal]]]
+    (let [[result calls] (turns-over-loopback send request "judge" first-job second-job
+                                              #{(:job-id second-job)} 2000)]
+      (is (= [(:to request) "judge"] (posted-seats calls)))
+      (is (= [first-window-call] (filterv #{first-window-call} calls)))
+      (is (some? (get result key)))
+      (is (= {:instrument 0 role 100 :unknown #{:judge}} (get-in result [:record :step-cost])))
+      (is (= {:job-id (:job-id second-job) :unknown :no-usage} (get-in result [:record :judge :cost]))))))
+
+(deftest an-unreadable-naming-judgment-is-an-arrived-answer
+  ;; WholeClickNaming.asked with no proposal. This time both jobs answered.
+  (let [raw "The judge answered without a report block."
+        [result calls] (send-naming nil (job "author" name-report)
+                                    (assoc (job "judge" name-review) :result raw))
+        turn (naming-turn/turn name-input name-fresh name-view (:proposal result))]
+    (is (= ["author" "judge"] (posted-seats calls)))
+    (is (= {:proposal nil :reason :no-block} (dissoc result :record)))
+    (is (= raw (get-in result [:record :judge :reply])))
+    (is (= :fault (:why turn)))
+    (is (= [[:length-reached 1 false false [] false]] (:trail (:closed turn))))))
