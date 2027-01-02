@@ -4988,6 +4988,7 @@
             id (get-in move [:receipt :id])
             before (book-on-disk options)]
         (is (= [:refused :preferences :stale "a.edn"] ((juxt :kind :refusal :reason :saved) result)))
+        (says? result "The mission was saved.")
         (is (= (:after move) (get (saved options) "a")))
         (is (contains? (:seen (recorded-costs options)) id))
         (is (not (.exists (close-file result))))

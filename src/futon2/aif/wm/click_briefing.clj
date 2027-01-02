@@ -452,7 +452,7 @@
                     "No usable answer came back about the mission's list of conditions."
                     "No usable answer came back.")))
     :refused (str (cond
-                    (= :preferences refusal) (ending/preference-refusal-text reason)
+                    (= :preferences refusal) (ending/preference-refusal-text reason (:saved ending))
                     (= :costs refusal)
                     (str "The click stopped because the cost table could not be "
                          (if (:saved ending) "written" "read") " (" (name reason) ")."
