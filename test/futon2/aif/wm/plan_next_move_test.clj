@@ -520,3 +520,64 @@
                              [(assoc-in today [:fill "initial"] 0.5) :invalid-fill-belief]
                              [(assoc-in today [:question "initial"] 2) :invalid-question-chance]]]
         (is (= [:plan refusal] (:refusal (move/choose ex/view s 4 bad))))))))
+
+(defn- guarded-request-save []
+  (let [history (ex/expected-typing {:text fit/reading}
+                                    (ex/expected-observation "previous statement" :adequate (:pattern fit/pattern))
+                                    9/10 {:kind :typed :statement "previous statement"})]
+    {:mission (assoc fit/two :want-of {"initial" #{0} "other" #{0 1}})
+     :trail [history] :splits []}))
+
+(deftest trust-example-choices
+  ;; LifecycleTrustChoice.Example.changesSingleFits, changes and sameAtStart.
+  (let [saved (guarded-request-save)
+        v (assoc fixture/view :library [])
+        today (supplied-today v saved)
+        guard (assoc today :review {true 4/5 false 1/5}
+                     :request {"initial" 37/100 "other" 1/4})
+        start (move/choose v saved 3)
+        changed (move/choose v saved 3 guard)
+        score (fn [result i]
+                (let [key [[:add-square i] [:hand-over] [:hand-over]]]
+                  (first (filter #(= key (:plan %)) (get-in result [:plan :plans])))))
+        initial [:fit-row "initial"]
+        other [:fit-row "other"]]
+    (is (= #{"initial" "other"} (plan/requests v saved)))
+    (is (= {"initial" 41/100 "other" 1/4} (:request today)))
+    (is (= [initial] (get-in start [:plan :tied])))
+    (is (= [other] (get-in changed [:plan :tied])))
+    (is (= other (:selected changed)))
+    (is (= :lt (real/interval-compare (:full-g (score start 0)) (:full-g (score start 1)))))
+    (is (= :lt (real/interval-compare (:full-g (score changed 1)) (:full-g (score changed 0)))))
+    (is (move/check v saved 3 changed guard))))
+
+(deftest review-law-today-and-replay
+  ;; The default likelihood is the same when the law is written out.
+  (doseq [[v s] [[ex/view ex/fitted] [example/view example/on-list]]
+          :let [today (supplied-today v s)
+                old (move/choose v s 3)]]
+    (doseq [review [nil {true 9/10 false 1/10}]]
+      (let [given (assoc today :review review)
+            result (move/choose v s 3 given)]
+        (is (= old result))
+        (is (= (pr-str old) (pr-str result)))))
+    (let [given (assoc today :review {true 7/10 false 1/10})
+          alternative (assoc today :review {true 4/5 false 1/5})
+          result (move/choose v s 3 given)]
+      (is (move/check v s 3 result given))
+      (is (false? (move/check v s 3 result alternative)))
+      (is (false? (move/check v s 3 result))))))
+
+(deftest review-law-refusals
+  (let [today (supplied-today ex/view ex/fitted)]
+    (doseq [[law why] [[{true 0.9 false 1/10} :invalid-review-law]
+                       [{true 2 false 1/10} :invalid-review-law]
+                       [{true 9/10 false -1/10} :invalid-review-law]
+                       [{true 9/10} :invalid-review-law]
+                       [{true 9/10 false 1/10 :extra 0} :invalid-review-law]
+                       [{true {:lo 9/10 :hi 9/10} false 1/10} :invalid-review-law]
+                       [{true {:lo 9/10 :hi 1/2} false 1/10} :invalid-review-law]
+                       [{true {:lo 4/5 :hi 9/10} false 1/10} :inexact-review-law]
+                       [{true 9/10 false {:lo 1/10 :hi 1/5}} :inexact-review-law]]]
+      (is (= [:plan why]
+             (:refusal (move/choose ex/view ex/fitted 3 (assoc today :review law))))))))
