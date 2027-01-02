@@ -1098,26 +1098,37 @@
         total (+ yes (* (- 1 k) (- 1 b)))]
     (if (zero? total) 0 (/ yes total))))
 
-(defn observation?
-  "LifecycleTurn.HoleObservation and EvidenceProvenance. Check the carrier
-   here. Independence, the named hole and the instrument are judged later."
-  [{:keys [hole-id instrument value cost artifact-revision author judge evidence] :as o}]
+(defn fill-observation?
+  "The seven-key observation carried by fills and typing evidence.
+   Independence, the named hole and the instrument are judged later."
+  [{:keys [hole-id instrument value artifact-revision author judge evidence] :as o}]
+  {:pre []}
   (and (map? o)
-       (= #{:hole-id :instrument :value :cost :artifact-revision :author :judge :evidence}
+       (= #{:hole-id :instrument :value :artifact-revision :author :judge :evidence}
           (set (keys o)))
-       (every? string? [hole-id artifact-revision author judge])
-       (#{:passing-witness :recorded-mismatch} value)
-       (contains? (:cost step/provisional) cost)
+       (string? hole-id) (string? artifact-revision) (string? author) (string? judge)
+       (contains? #{:passing-witness :recorded-mismatch} value)
        (map? instrument)
        (= #{:modality :revision :code-hash :reliability} (set (keys instrument)))
-       (every? string? ((juxt :modality :revision :code-hash) instrument))
+       (string? (:modality instrument))
+       (string? (:revision instrument))
+       (string? (:code-hash instrument))
        (or (ratio? (:reliability instrument)) (integer? (:reliability instrument)))
        (< (:adequacy step/provisional) (:reliability instrument))
        (<= (:reliability instrument) 1)
        (or (= :author-assertion evidence)
            (and (vector? evidence) (= 2 (count evidence))
-                (#{:independent-replay :external-judgment} (first evidence))
+                (contains? #{:independent-replay :external-judgment} (first evidence))
                 (string? (second evidence))))))
+
+(defn observation?
+  "The cost-bearing observation carried by split reviews, votes,
+   feasibility readings and already-built parts."
+  [observation]
+  {:pre []}
+  (and (map? observation)
+       (contains? (:cost step/provisional) (:cost observation))
+       (fill-observation? (dissoc observation :cost))))
 
 (defn belief
   "LifecycleSplit.belief. Use the click's fill prior, including its fallback."
@@ -1411,7 +1422,7 @@
              (or (nil? argument)
                  (and (vector? argument) (= 2 (count argument))
                       (string? (first argument))
-                      (or (nil? (second argument)) (observation? (second argument)))))))))
+                      (or (nil? (second argument)) (fill-observation? (second argument)))))))))
 
 (defn final-verdict
   "LifecycleClick.finalVerdict. Words alone do not replace the first observation."
@@ -1522,9 +1533,21 @@
                               (= #{:row :statement :worker :reason :receipt :assumptions} (set (keys report)))
                               (every? string? (vals (dissoc report :assumptions)))
                               (vector? (:assumptions report)) (every? string? (:assumptions report))))
-             :fill (and (= 5 (count v)) (string? (second v)) (observation? (v 2))
+             :fill (and (= 5 (count v)) (string? (second v)) (fill-observation? (get v 2))
                         (vector? (v 3)) (every? string? (v 3)) (review? (v 4)))
              false))))
+
+(defn malformed-verdict-reason
+  "Name a legacy cost label on a malformed fill or its second verdict."
+  [verdict]
+  {:pre []}
+  (if (and (vector? verdict) (= :fill (first verdict))
+           (let [initial (get verdict 2)
+                 second-verdict (get-in verdict [4 :rebuttal 1])]
+             (or (and (map? initial) (contains? initial :cost))
+                 (and (map? second-verdict) (contains? second-verdict :cost)))))
+    :observation-cost-label
+    :invalid-verdict))
 
 (defn describe
   "LifecycleClick.describe, rendered and supplied. Rejections hold only
@@ -1669,7 +1692,7 @@
    A well-formed refusal records the reason and the rendered answer."
   [view saved action verdict]
   (cond
-    (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
+    (not (verdict? verdict)) {:error (malformed-verdict-reason verdict) :saved saved}
     (save-error saved) {:build-error (save-error saved) :saved saved}
     (or (= :done action) (and (= :stop action) (= :nothing verdict))) saved
     :else
@@ -1729,7 +1752,7 @@
   "LifecycleClick.click, clickKeeps, clickPattern and click_total. The decision sees the view and Saved before the answer."
   [view saved verdict]
   (if-not (verdict? verdict)
-    {:error :invalid-verdict :saved saved}
+    {:error (malformed-verdict-reason verdict) :saved saved}
     (let [decision (choose view saved)]
       (if (:build-error decision)
         decision

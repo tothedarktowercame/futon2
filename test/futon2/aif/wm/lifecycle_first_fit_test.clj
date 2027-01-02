@@ -27,7 +27,7 @@
   {:proposal statement :pattern ["press" "press-v1"] :verdict :adequate
    :evidence {:hole-id "initial" :instrument {:modality "test" :revision "tool"
                                               :code-hash "code" :reliability 9/10}
-              :value :passing-witness :cost :low :artifact-revision "hash"
+              :value :passing-witness :artifact-revision "hash"
               :author "writer" :judge "reader" :evidence [:external-judgment receipt]}})
 (def accepted {:before hole :observation observation :prior-adequate 1/2
                :posterior-adequate 9/10 :threshold {:owner "joe" :value 4/5} :after typed-hole})
