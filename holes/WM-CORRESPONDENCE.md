@@ -1138,6 +1138,9 @@ These change how the code is laid out, not what the Lean states.
 | `barred`, `usable` | `barred?`, `usable?` | `barred-statements` lifecycle_retype_test |
 | `replacement`, `withdrawals`, `withdrawal`, `byConvention` | `withdrawals`, `withdrawal`, `by-convention` | `withdrawn-only-on-choice` lifecycle_retype_test |
 | `reset`, `replace`, `retype`, `SituatedRetyping.write` | `write` | `withdrawn-only-on-choice`, `invalid-replacement-answers` lifecycle_retype_test |
+| `question`, `faultEpoch`, `asked` (C88) | `unjudged-keys`, `fault-epoch`, `asked` | `stamp-before-the-answer`, `fault-epoch-and-exhaustion` fit_question_test |
+| `sameQuestion`, `exhausted`, `closedQuestion`; `repeated`, `noGuess`, `onNoneFits`, `notFinished`, `changedQuestion` (theorems) | `same-question?`, `closed-question?` | `closing-only-the-same-question`, `fault-epoch-and-exhaustion` fit_question_test |
+| `mechanical`, `stamp`, `remember`; `onMechanical` (theorem) | `mechanical?`, `stamp`, `remember` | `no-stamp-for-unsound-or-positive-batch`, `stamped-readers-and-nil` fit_question_test |
 
 - `statement-fault?` alone decides whether a fill's audit blames the statement; item 5 will narrow it.
 - Outside the Lean: a malformed answer or a trail that cannot be read is returned by name with the save as it was, the old statement still on the row.
