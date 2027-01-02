@@ -8,6 +8,9 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.lifecycle-naming :as naming]
+            [futon2.aif.wm.lifecycle-naming-test :as name-fixture]
+            [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.operator-answer :as answer]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
@@ -45,7 +48,7 @@
             peer-file (.resolve directory "e.edn")]
         (is (= :written (:status (store/write! directory (store/read-store directory) (#'disk/work peer)))))
         (let [peer-bytes (#'disk/bytes-of peer-file)
-              result (answer/write! (.getParent directory) "a" 3 words receipt true)
+              result (answer/write! (.getParent directory) "a" 3 words receipt true nil)
               after (read-a directory)
               msg [:operator-answer 3 words receipt true ["initial"]]]
           (is (= {:status :written :file "a.edn" :restored ["initial"]} result))
@@ -56,7 +59,7 @@
           (is (= patterns (get-in (store/read-store directory) [:patterns "a"])))
           (is (= peer-bytes (#'disk/bytes-of peer-file)))
           (let [bytes (#'disk/bytes-of (.resolve directory "a.edn"))]
-            (is (= {:status :not-answerable} (answer/write! (.getParent directory) "a" 3 words receipt true)))
+            (is (= {:status :not-answerable} (answer/write! (.getParent directory) "a" 3 words receipt true nil)))
             (is (= bytes (#'disk/bytes-of (.resolve directory "a.edn"))))))))))
 
 (deftest no-then-yes-on-a-return-length-and-bare-entry
@@ -70,19 +73,19 @@
           (let [directory (.resolve root "saved")]
             (is (= :written (:status (store/write! directory {} (#'disk/work initial)))))
             (is (= {:status :written :file "a.edn" :restored []}
-                   (answer/write! root "a" index "Still blocked" "n1" false)))
+                   (answer/write! root "a" index "Still blocked" "n1" false nil)))
             (let [first-no (read-a directory)]
               (is (= (update initial :trail conj [:operator-answer index "Still blocked" "n1" false []]) first-no))
               (is (= [1/10 2/11] (chances first-no)))
-              (is (= :not-answerable (:status (answer/write! root "a" index "Still blocked" "n1" false))))
-              (is (= :written (:status (answer/write! root "a" index "Still no" "n2" false))))
+              (is (= :not-answerable (:status (answer/write! root "a" index "Still blocked" "n1" false nil))))
+              (is (= :written (:status (answer/write! root "a" index "Still no" "n2" false nil))))
               (let [second-no (read-a directory)]
                 (is (= (update first-no :trail conj [:operator-answer index "Still no" "n2" false []]) second-no))
                 (is (= [1/10 2/11] (chances second-no)))
-                (is (= :written (:status (answer/write! root "a" index words receipt true))))
+                (is (= :written (:status (answer/write! root "a" index words receipt true nil))))
                 (is (= [1/2 2/3] (chances (read-a directory))))
                 (let [bytes (#'disk/bytes-of (.resolve directory "a.edn"))]
-                  (is (= :not-answerable (:status (answer/write! root "a" index "Another answer" "fresh" false))))
+                  (is (= :not-answerable (:status (answer/write! root "a" index "Another answer" "fresh" false nil))))
                   (is (= bytes (#'disk/bytes-of (.resolve directory "a.edn")))))))))))))
 
 (deftest a-later-work-entry-closes-the-older-ending
@@ -93,7 +96,7 @@
             path (.resolve directory "a.edn")]
         (is (= :written (:status (store/write! directory (store/read-store directory) (#'disk/work later patterns)))))
         (let [bytes (#'disk/bytes-of path)]
-          (is (= :not-answerable (:status (answer/write! (.getParent directory) "a" 3 words receipt true))))
+          (is (= :not-answerable (:status (answer/write! (.getParent directory) "a" 3 words receipt true nil))))
           (is (= bytes (#'disk/bytes-of path))))))))
 
 (deftest a-newer-click-makes-the-answer-stale
@@ -105,7 +108,7 @@
                                  (fn [dir previous record]
                                    (is (= :written (:status (write dir previous (#'disk/work newer patterns)))))
                                    (write dir previous record))]
-                     (answer/write! (.getParent directory) "a" 3 words receipt true))]
+                     (answer/write! (.getParent directory) "a" 3 words receipt true nil))]
         (is (= [:refused :stale] ((juxt :status :refusal) result)))
         (is (= newer (read-a directory)))))))
 
@@ -116,22 +119,22 @@
              [-1 words receipt true :invalid-index] [1/2 words receipt true :invalid-index]
              [1.0 words receipt true :invalid-index] [0 words receipt :yes :invalid-answer]]]
       (is (= {:status :refused :refusal reason}
-             (answer/write! nil "a" index words ticket yes))))))
+             (answer/write! nil "a" index words ticket yes nil))))))
 
 (deftest no-save-and-read-or-comparison-refusals
   (#'disk/with-directory
     (fn [directory]
-      (is (= {:status :no-save} (answer/write! directory "absent" 0 words receipt true)))
+      (is (= {:status :no-save} (answer/write! directory "absent" 0 words receipt true nil)))
       (is (empty? (#'disk/names-in directory)))
       (with-redefs [store/read-store (constantly {:refusal :saved-store :failures [{:file "x.edn"}]})]
         (is (= {:status :refused :refusal :saved-store :failures [{:file "x.edn"}]}
-               (answer/write! directory "a" 0 words receipt true))))))
+               (answer/write! directory "a" 0 words receipt true nil))))))
   (with-return
     (fn [directory before _]
       (let [failure {:refusal [:comparison :unseparated]}]
         (with-redefs [lifecycle/answer (constantly failure)
                       store/write! (fn [& _] (throw (AssertionError. "refusal was written")))]
-          (is (= (assoc failure :status :refused) (answer/write! (.getParent directory) "a" 3 words receipt true))))
+          (is (= (assoc failure :status :refused) (answer/write! (.getParent directory) "a" 3 words receipt true nil))))
         (is (= before (read-a directory)))))))
 
 (defn- recorded-click [directory after ending]
@@ -185,7 +188,7 @@
         (let [root (.getParent directory)]
           (machine-files! root (stop-table n))
           (let [bytes (table-bytes root)
-                result (answer/write! root "a" 3 words receipt true)
+                result (answer/write! root "a" 3 words receipt true nil)
                 after (read-a directory)]
             (is (= 1/10 (first (chances before))))
             (is (= {:status :written :file "a.edn" :restored restored} result))
@@ -208,7 +211,7 @@
         (io/make-parents wait)
         (spit wait (pr-str {:receipt receipt-on-disk :id "a" :after before}))
         (is (= {:status :written :file "a.edn" :restored []}
-               (answer/write! root "a" 3 words receipt true)))
+               (answer/write! root "a" 3 words receipt true nil)))
         (is (= 1/10 (first (chances (read-a directory)))))
         (is (= {:value (cost/update-costs costs receipt-on-disk)} (ledger/read-costs root)))
         (is (= {:value (whole/learn-wait {:ending [:returned] :wait receipt-on-disk}
@@ -229,7 +232,7 @@
           (machine-files! root (cost/initial-costs))
           (if broken (spit path broken) (is (.delete path)))
           (is (= {:status :refused :refusal table :reason reason}
-                 (answer/write! root "a" 3 words receipt true)))
+                 (answer/write! root "a" 3 words receipt true nil)))
           (is (= original (#'disk/bytes-of mission)))
           (is (= broken (when (.exists path) (slurp path)))))))))
 
@@ -245,7 +248,7 @@
                          :preferences (:value (ledger/read-preferences root))}
                 checkpoint (table-bytes root)
                 page (briefing/page {:clicks [click] :machine machine})
-                result (answer/write! root "a" 3 words receipt true)
+                result (answer/write! root "a" 3 words receipt true nil)
                 after (read-a directory)
                 clause (str "The mission's chance of useful work is " (second (chances before))
                             " now and would be " (second (chances after)) " after a yes.")]
@@ -270,3 +273,123 @@
           (is (str/includes? page (str "a, saved entry 3. The effect of a yes was not worked out because " expected ".")))
           (is (not (str/includes? page "A yes would restore")))
           (is (not (str/includes? page "The mission's chance of useful work is"))))))))
+
+(defn- naming-turn [saved proposal]
+  (naming/turn name-fixture/input saved name-fixture/view proposal))
+
+(defn- with-purpose [test-fn]
+  (#'disk/with-directory
+    (fn [root]
+      (let [directory (.resolve root "saved")
+            opened (:closed (naming-turn name-fixture/fresh name-fixture/finding))]
+        (is (= :written (:status (store/write! directory {} (#'disk/work opened)))))
+        (test-fn root directory opened)))))
+
+(defn- read-b [directory]
+  (get-in (store/read-store directory) [:saved "b"]))
+
+(deftest purpose-answer-saves-the-operators-benefit
+  ;; WholeClickNaming.purposeAnswer. The words supply the link and
+  ;; append the same operator answer, with no row restored for this reason.
+  (with-purpose
+    (fn [root directory opened]
+      (machine-files! root (stop-table 4))
+      (let [tables (table-bytes root)
+            words "  Give a reproducible check.\r\nÉpreuve.  "
+            result (answer/write! root "b" 1 words receipt true name-fixture/file-row)
+            saved (read-b directory)]
+        (is (= {:status :written :file "b.edn" :restored []} result))
+        (is (= [:single words] (get-in saved [:mission :entry :link])))
+        (is (= (conj (:trail opened) [:operator-answer 1 words receipt true []]) (:trail saved)))
+        (is (= {:origin [:operator 2] :row (assoc name-fixture/file-row :kind [:single words] :link words)}
+               (saved-name/read-row name-fixture/file-row saved)))
+        (is (= tables (table-bytes root)))))))
+
+(deftest after-naming-the-earlier-purpose-is-still-open
+  ;; WholeClickNaming.afterNaming and openAfter. A negative answer and
+  ;; a later reviewed refusal with its one-move ending preserve the question.
+  (with-purpose
+    (fn [root directory opened]
+      (is (= {:status :written :file "b.edn" :restored []}
+             (answer/write! root "b" 1 "Still thinking" "no" false nil)))
+      (let [no (read-b directory)
+            later (:closed (naming-turn no [:propose (assoc @#'disk/disk-naming-answer :verdict :not-stated)]))
+            tables (table-bytes root)]
+        (is (= (conj (:trail opened) [:operator-answer 1 "Still thinking" "no" false []]) (:trail no)))
+        (is (= 1 (saved-name/open-purpose name-fixture/file-row no)))
+        (is (= :written (:status (store/write! directory (store/read-store directory) (#'disk/work later)))))
+        (is (= [:naming :returned :operator-answer :naming :length-reached] (mapv first (:trail later))))
+        (is (= 1 (saved-name/open-purpose name-fixture/file-row later)))
+        (is (= {:status :written :file "b.edn" :restored []}
+               (answer/write! root "b" 1 words receipt true name-fixture/file-row)))
+        (let [saved (read-b directory)]
+          (is (= (conj (:trail later) [:operator-answer 1 words receipt true []]) (:trail saved)))
+          (is (= [:operator 5] (saved-name/origin name-fixture/file-row saved))))
+        (is (= tables (table-bytes root)))))))
+
+(deftest closed-purpose-refuses-each-superseding-case
+  ;; WholeClickNaming.closedPurpose: the link, the file's kind, the pin,
+  ;; and the open suffix are all necessary. A closed save keeps its bytes.
+  (with-purpose
+    (fn [root directory opened]
+      (machine-files! root (cost/initial-costs))
+      (let [row name-fixture/file-row
+            accepted (:closed (naming-turn opened [:propose @#'disk/disk-naming-answer]))
+            yes (lifecycle/answer opened 1 "Already answered" "legacy" true)
+            newer (:closed (naming-turn opened name-fixture/finding))
+            file (.resolve directory "b.edn")
+            tables (table-bytes root)]
+        (is (nil? (get-in yes [:mission :entry :link])))
+        (is (= 3 (saved-name/open-purpose row newer)))
+        (doseq [[case saved row] [[:accepted accepted row]
+                                 [:already-answered yes row]
+                                 [:changed-text opened (assoc-in row [:pin :sha256] "new")]
+                                 [:newer-purpose newer row]
+                                 [:named-file opened (assoc row :kind [:single "File name"] :link "File name")]]]
+          (let [published (store/write! directory (store/read-store directory) (#'disk/work saved))
+                bytes (#'disk/bytes-of file)]
+            (is (contains? #{:written :unchanged} (:status published)) (name case))
+            (is (= {:status :not-answerable} (answer/write! root "b" 1 words receipt true row)) (name case))
+            (is (= bytes (#'disk/bytes-of file)) (name case))
+            (is (= tables (table-bytes root)) (name case))))))))
+
+(deftest a-purpose-yes-without-a-file-row-writes-nothing
+  (with-purpose
+    (fn [root directory _]
+      (let [file (.resolve directory "b.edn")
+            bytes (#'disk/bytes-of file)
+            expected {:status :refused :refusal :mission-row}]
+        (is (= expected (answer/write! root "b" 1 words receipt true nil)))
+        (is (= #{"saved"} (#'disk/names-in root)))
+        (machine-files! root (cost/initial-costs))
+        (let [tables (table-bytes root)]
+          (is (= expected (answer/write! root "b" 1 words receipt true nil)))
+          (is (= bytes (#'disk/bytes-of file)))
+          (is (= tables (table-bytes root))))))))
+
+(deftest a-purpose-reader-refusal-keeps-its-reason-and-position
+  (with-purpose
+    (fn [root directory _]
+      (let [file (.resolve directory "b.edn")
+            bytes (#'disk/bytes-of file)
+            refusal {:status :refused :reason :malformed-naming :index 0}]
+        (with-redefs [saved-name/purpose-at (constantly refusal)]
+          (is (= refusal (answer/write! root "b" 1 words receipt true name-fixture/file-row))))
+        (is (= bytes (#'disk/bytes-of file)))
+        (is (= #{"saved"} (#'disk/names-in root)))))))
+
+(deftest the-briefing-does-not-preview-a-purpose-as-an-ordinary-yes
+  (let [opened (:closed (naming-turn name-fixture/fresh name-fixture/finding))
+        record (assoc-in (recorded-click "2027-01-01T10:00:00Z" opened nil) [:decision :row :id] "b")
+        machine {:costs (cost/initial-costs) :preferences (preferences/initial-book)}
+        preview whole/answer-machine
+        calls (atom [])]
+    (with-redefs [whole/answer-machine (fn [& args]
+                                       (swap! calls conj args)
+                                       (apply preview args))]
+      (let [page (briefing/page {:machine machine :clicks [record]})
+            missing-tables (briefing/page {:clicks [record]})]
+        (is (empty? @calls))
+        (is (not (str/includes? page "b, saved entry 1.")))
+        (is (not (str/includes? missing-tables "b, saved entry 1.")))
+        (is (not (str/includes? page "after a yes")))))))

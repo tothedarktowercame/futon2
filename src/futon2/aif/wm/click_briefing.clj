@@ -14,6 +14,7 @@
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
+            [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.step-cost :as meter]
             [futon2.aif.wm.whole-click :as whole])
@@ -754,7 +755,9 @@
 
 (defn- newest-answer [machine saved]
   (let [index (newest-answer-index (:trail saved))]
-    (when (some? index)
+    ;; A yes to a purpose return is a naming answer. Leave that turn
+    ;; out of the ordinary preview, which has no original field row.
+    (when (and (some? index) (nil? (saved-name/purpose-at saved index)))
       (cond
         (:refusal machine) {:index index :unavailable machine}
         (not (and (map? (:costs machine)) (map? (:preferences machine))))
