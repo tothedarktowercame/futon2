@@ -232,6 +232,12 @@
   {:pre []}
   (or (book-error book) (normalise (lower-weights (:counts (:lower book))))))
 
+(defn lower-history-empty?
+  "WholeClick.working. Guarded readings count as history too."
+  [book]
+  {:pre [(map? book)]}
+  (empty? (get-in book [:lower :history])))
+
 (defn- passing-entry? [entry]
   {:pre [(map? entry)]}
   (= :passing-witness (first (:outcome entry))))

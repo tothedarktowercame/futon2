@@ -131,13 +131,22 @@
   {:pre [(map? input)]}
   (if (contains? input :costs) (:costs input) (cost/initial-costs)))
 
+(defn- start-book [input]
+  {:pre [(map? input)]}
+  (if (contains? input :preferences) (:preferences input) (preferences/initial-book)))
+
 (defn working
-  "WholeClick.working. Earlier measurements inform choices on this save."
-  [table saved]
-  {:pre [(map? table) (map? saved)]}
-  (if (empty? (:seen table))
-    saved
-    (assoc saved :current (lifecycle/starting-readout (:counts table)))))
+  "WholeClick.working. Either cost receipts or lower history mark the save."
+  ([table saved]
+   {:pre [(map? table) (map? saved)]}
+   (working table (preferences/initial-book) saved))
+  ([table book saved]
+   {:pre [(map? table) (map? saved)]}
+   (let [error (preferences/book-error book)]
+     (cond
+       error error
+       (and (empty? (:seen table)) (preferences/lower-history-empty? book)) saved
+       :else (assoc saved :current (preferences/project (:counts table) book))))))
 
 (defn answer-machine
   "WholeClick.answerMachine. Apply an operator answer under the machine's
@@ -145,13 +154,14 @@
   [input id index words receipt yes]
   {:pre [(map? input) (map? (:saved input))]}
   (let [table (start-costs input)
-        error (cost/table-error table)
+        book (start-book input)
+        error (or (cost/table-error table) (preferences/book-error book))
         store (:saved input)
         saved (get store id)]
     (cond
       error error
       (nil? saved) input
-      :else (let [result (lifecycle/answer (working table saved) index words receipt yes)]
+      :else (let [result (lifecycle/answer (working table book saved) index words receipt yes)]
               (if (:refusal result)
                 result
                 (assoc input :saved (assoc store id (cost/persisted result))))))))
@@ -184,7 +194,7 @@
             {:kind :error :run result :why [:stale-reading (:id row)]}
             :else
             (let [supply (if patterns (or (patterns id) []) [])
-                  before (working table (cost/persisted (:before handoff)))
+                  before (working table (start-book input) (cost/persisted (:before handoff)))
                   decision (plan before current supply)]
               (if-let [cause (:refusal decision)]
                 (assoc (outside [:plan-refusal cause]) :run result)
@@ -267,39 +277,69 @@
           (or (cost/receipt-error receipt) receipt)
           {:status :refused :reason :invalid-receipt})))))
 
+(declare learn-move)
+
 (defn after-receipt
-  "Attach a receipt to a completed step. Keep the move's original before
-   and after states for checking. :next-saved carries the counts for the
-   next decision. An unmeasured move keeps its save and ends the click."
-  [table stepped receipt]
-  {:pre [(map? stepped)]}
-  (let [move (:move stepped)
-        error (cost/receipt-error receipt)]
-    (cond
-      (nil? move) stepped
-      error error
-      (not= (cost/cost-kind (:action move)) (:kind receipt))
-      {:status :refused :reason :receipt-kind}
-      :else
-      (let [level (cost/receipt-level receipt)
-            costs (cost/update-costs table receipt)]
-        (if (= :refused (:status costs))
-          costs
-          (-> stepped
-              (assoc :move (assoc move :receipt receipt))
-              (assoc :costs costs)
-              (assoc :next-saved (if level (working costs (:after move)) (:after move)))
-              (assoc :cut (when (nil? level) [:unmeasured (:mark receipt)]))))))))
+  "WholeClick.afterReceipt. A whole measurement teaches before marking the
+   next save. A cut retains the move's own after state."
+  ([table stepped receipt]
+   {:pre [(map? stepped)]}
+   (after-receipt table (preferences/initial-book) stepped receipt))
+  ([table book stepped receipt]
+   {:pre [(map? stepped)]}
+   (let [move (:move stepped)
+         error (or (cost/receipt-error receipt) (preferences/book-error book))]
+     (cond
+       (nil? move) stepped
+       error error
+       (not= (cost/cost-kind (:action move)) (:kind receipt))
+       {:status :refused :reason :receipt-kind}
+       :else
+       (let [level (cost/receipt-level receipt)
+             costs (cost/update-costs table receipt)
+             recorded (assoc move :receipt receipt)]
+         (cond
+           (= :refused (:status costs)) costs
+           (nil? level)
+           (-> stepped
+               (assoc :move recorded)
+               (assoc :costs costs)
+               (assoc :preferences book)
+               (assoc :next-saved (:after move))
+               (assoc :cut [:unmeasured (:mark receipt)]))
+           :else
+           (let [learned (learn-move book recorded)
+                 readout (preferences/project (:counts costs) learned)]
+             (-> stepped
+                 (assoc :move recorded)
+                 (assoc :costs costs)
+                 (assoc :preferences learned)
+                 (assoc :next-saved (assoc (:after move) :current readout))))))))))
 
 (defn- seat-frame [frame]
   {:pre []}
   (when (fn? frame)
     (fn [_ saved view action] (frame saved view action))))
 
-(defn- initial-trace [saved view patterns]
-  {:pre []}
-  {:moves [] :decisions [] :last saved :view view
-   :patterns patterns :list-issue :no-list})
+(defn- bind-starting-book
+  "Record the input for equality checking. Even a receipt that changes
+   no score can affect a later observation. Replay takes its book from
+   the caller and reconstructs this field independently."
+  [record book]
+  {:pre [(map? record)]}
+  (if (= book (preferences/initial-book))
+    record
+    (assoc record :starting-preferences book)))
+
+(defn- initial-trace
+  ([saved view patterns]
+   {:pre []}
+   (initial-trace saved view patterns (preferences/initial-book)))
+  ([saved view patterns book]
+   {:pre []}
+   (bind-starting-book {:moves [] :decisions [] :last saved :view view
+                        :patterns patterns :list-issue :no-list}
+                       book)))
 
 (defn- finish-plan [trace decision]
   {:pre [(map? trace) (map? decision)]}
@@ -348,49 +388,56 @@
                                          (:action move) (:verdict move))))))
 
 (defn- trace-after-step
-  "Complete a verdict's prepared step. The action is measured only if
-   the step produced a move. A cut retains that move."
-  [trace decision stepped measured? measurement table]
-  {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
-  (let [result (if (and (:move stepped) measured?)
-                 (let [receipt (receipt-for (:action decision) measurement)]
-                   (if (= :refused (:status receipt))
-                     receipt
-                     (after-receipt table stepped receipt)))
-                 stepped)]
-    (if (:move result)
-      (let [advanced (advance-trace trace decision result)]
-        (if (:cut result)
-          {:kind :finished
-           :trace (assoc (merge advanced (tie-counts (:moves advanced))) :ending (:cut result))}
-          {:kind :continue :trace advanced :costs (or (:costs result) table)}))
-      {:kind :finished
-       :trace (assoc trace :ending (if (= :refused (:status result))
-                                    (outside (:reason result))
-                                    result))})))
+  "Complete a verdict's prepared step. Only a whole receipt advances the
+   book. Keep loop state beside the trace, outside the record."
+  ([trace decision stepped measured? measurement table]
+   {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
+   (trace-after-step trace decision stepped measured? measurement table (preferences/initial-book)))
+  ([trace decision stepped measured? measurement table book]
+   {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
+   (let [result (if (and (:move stepped) measured?)
+                  (let [receipt (receipt-for (:action decision) measurement)]
+                    (if (= :refused (:status receipt))
+                      receipt
+                      (after-receipt table book stepped receipt)))
+                  stepped)]
+     (if (:move result)
+       (let [advanced (advance-trace trace decision result)]
+         (if (:cut result)
+           {:kind :finished :preferences book
+            :trace (assoc (merge advanced (tie-counts (:moves advanced))) :ending (:cut result))}
+           {:kind :continue :trace advanced :costs (or (:costs result) table)
+            :preferences (:preferences result)}))
+       {:kind :finished
+        :trace (assoc trace :ending (if (= :refused (:status result))
+                                     (outside (:reason result))
+                                     result))}))))
 
 (defn- drive-indexed
   "Call the seats and the measurement frame for the requests of the trace."
-  [reply n saved view patterns first-decision frame start]
-  {:pre [(nat-int? n) (fn? reply)]}
-  (let [measured? (boolean frame)
-        trace (initial-trace saved view patterns)]
-    ^{:decreases (-' n (count (:moves trace)))}
-    (loop [trace trace initial first-decision table start]
-      (let [{:keys [kind trace action decision]} (trace-request trace n initial measured?)
-            {:keys [moves last view]} trace]
-        (case kind
-          :wait (trace-with-wait trace decision (frame moves last view action))
-          :verdict
-          (let [verdict (reply moves last view action)
-                stepped (step last view decision verdict)
-                measurement (when (and frame (:move stepped))
-                              (frame moves last view action))
-                result (trace-after-step trace decision stepped measured? measurement table)]
-            (case (:kind result)
-              :continue (recur (:trace result) nil (:costs result))
-              (:trace result)))
-          trace)))))
+  ([reply n saved view patterns first-decision frame start]
+   {:pre [(nat-int? n) (fn? reply)]}
+   (drive-indexed reply n saved view patterns first-decision frame start (preferences/initial-book)))
+  ([reply n saved view patterns first-decision frame start start-book]
+   {:pre [(nat-int? n) (fn? reply)]}
+   (let [measured? (boolean frame)
+         trace (initial-trace saved view patterns start-book)]
+     ^{:decreases (-' n (count (:moves trace)))}
+     (loop [trace trace initial first-decision table start book (when measured? start-book)]
+       (let [{:keys [kind trace action decision]} (trace-request trace n initial measured?)
+             {:keys [moves last view]} trace]
+         (case kind
+           :wait (trace-with-wait trace decision (frame moves last view action))
+           :verdict
+           (let [verdict (reply moves last view action)
+                 stepped (step last view decision verdict)
+                 measurement (when (and frame (:move stepped))
+                               (frame moves last view action))
+                 result (trace-after-step trace decision stepped measured? measurement table book)]
+             (case (:kind result)
+               :continue (recur (:trace result) nil (:costs result) (:preferences result))
+               (:trace result)))
+           trace))))))
 
 (defn drive
   "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
@@ -401,11 +448,13 @@
   ([reply n saved view patterns first-decision]
    (drive-indexed (seat-replies reply) n saved view patterns first-decision nil (cost/initial-costs)))
   ([reply n saved view patterns frame table]
-   (let [error (cost/table-error table)]
+   (drive reply n saved view patterns frame table (preferences/initial-book)))
+  ([reply n saved view patterns frame table book]
+   (let [error (or (cost/table-error table) (preferences/book-error book))]
      (if error
        error
-       (drive-indexed (seat-replies reply) n (working table saved) view patterns nil
-                      (seat-frame frame) table)))))
+       (drive-indexed (seat-replies reply) n (working table book saved) view patterns nil
+                      (seat-frame frame) table book)))))
 
 (defn- complete-record
   [{:keys [kind run row action] :as selected} n trace]
@@ -419,16 +468,19 @@
     selected))
 
 (defn- complete-indexed
-  [{:keys [kind before view decision patterns] :as selected} reply n frame table]
+  [{:keys [kind before view decision patterns] :as selected} reply n frame table book]
   {:pre []}
   (complete-record selected n (when (= :work kind)
-                                (drive-indexed reply n before view patterns decision frame table))))
+                                (drive-indexed reply n before view patterns decision frame table book))))
 
 (defn complete
   "WholeClick.complete. Reuse the initial result and keep the prefix on error."
   ([decision reply] (complete decision reply (:value planned-length)))
   ([decision reply n]
-   (complete-indexed decision (seat-replies reply) n nil (cost/initial-costs))))
+   (complete decision reply n (preferences/initial-book)))
+  ([decision reply n book]
+   (or (preferences/book-error book)
+       (complete-indexed decision (seat-replies reply) n nil (cost/initial-costs) book))))
 
 (defn save-moves
   "WholeClick.saveMoves. Only completed moves write the selected entry."
@@ -615,13 +667,15 @@
   {:pre []}
   (let [record (if (:trace record)
                  (assoc record :trace (assoc (:trace record) :list-issue (start-issue input (:id record))))
-                 record)]
+                 (if (contains? #{:no-mission :error} (:kind record))
+                   (bind-starting-book record (start-book input))
+                   record))]
     {:record record :store (store-at (:saved input) record n)}))
 
 (defn- click-indexed [input reply n frame]
   {:pre []}
   (let [{:keys [input selected]} (click-selection input)
-        record (complete-indexed selected reply n frame (start-costs input))]
+        record (complete-indexed selected reply n frame (start-costs input) (start-book input))]
     (click-output input record n)))
 
 (defn click
@@ -842,26 +896,30 @@
 (defn recorded-trace
   "Replan through the recorded verdicts and measurement data. Exhausting
    the recorded moves does not end the run: the next reply is nil."
-  [n saved view patterns first-decision measured? start recorded]
-  {:pre [(nat-int? n) (map? start)]}
-  (let [trace (initial-trace saved view patterns)
-        moves (vec (:moves recorded))
-        i 0]
-    ^{:decreases (-' n i)}
-    (loop [i i trace trace initial first-decision table start]
-      (let [{:keys [kind trace decision]} (trace-request trace n initial measured?)]
-        (case kind
-          :wait (trace-with-wait trace decision (recorded-measurement (:wait recorded)))
-          :verdict
-          (let [verdict (recorded-verdict moves i)
-                stepped (step (:last trace) (:view trace) decision verdict)
-                measurement (when (and measured? (:move stepped))
-                              (recorded-measurement (get-in recorded [:moves i :receipt])))
-                result (trace-after-step trace decision stepped measured? measurement table)]
-            (if (= :continue (:kind result))
-              (recur (inc' i) (:trace result) nil (:costs result))
-              (:trace result)))
-          trace)))))
+  ([n saved view patterns first-decision measured? start recorded]
+   {:pre [(nat-int? n) (map? start)]}
+   (recorded-trace n saved view patterns first-decision measured? start (preferences/initial-book) recorded))
+  ([n saved view patterns first-decision measured? start start-book recorded]
+   {:pre [(nat-int? n) (map? start)]}
+   (or (preferences/book-error start-book)
+       (let [trace (initial-trace (working start start-book saved) view patterns start-book)
+             moves (vec (:moves recorded))
+             i 0]
+         ^{:decreases (-' n i)}
+         (loop [i i trace trace initial first-decision table start book (when measured? start-book)]
+           (let [{:keys [kind trace decision]} (trace-request trace n initial measured?)]
+             (case kind
+               :wait (trace-with-wait trace decision (recorded-measurement (:wait recorded)))
+               :verdict
+               (let [verdict (recorded-verdict moves i)
+                     stepped (step (:last trace) (:view trace) decision verdict)
+                     measurement (when (and measured? (:move stepped))
+                                   (recorded-measurement (get-in recorded [:moves i :receipt])))
+                     result (trace-after-step trace decision stepped measured? measurement table book)]
+                 (if (= :continue (:kind result))
+                   (recur (inc' i) (:trace result) nil (:costs result) (:preferences result))
+                   (:trace result)))
+               trace)))))))
 
 (defn replay
   "WholeClick.replay. Apply recorded [action verdict] pairs without choosing.
@@ -927,19 +985,19 @@
            (not (trace-certificates? view expected trace))) (conj :certificate)
       (= :outside-lean (get-in expected [:ending :kind])) (conj :outside-lean))))
 
-(defn- check-trace-with-costs [n saved view patterns trace expected-issue table]
-  (let [error (cost/table-error table)]
+(defn- check-trace-with-costs [n saved view patterns trace expected-issue table book]
+  {:pre [(map? saved) (map? view)]}
+  (let [error (or (cost/table-error table) (preferences/book-error book))]
     (if error
       {:valid? false :failures #{(:reason error)}}
-      (let [start (working table saved)
-            expected (assoc (recorded-trace n start view patterns nil (measurement-fields? trace) table trace)
-                            :list-issue expected-issue)
+      (let [replayed (recorded-trace n saved view patterns nil (measurement-fields? trace) table book trace)
+            expected (assoc replayed :list-issue expected-issue)
             failures (trace-failures view expected trace)]
         {:valid? (empty? failures) :failures failures}))))
 
 (defn check-trace
   "Replan from the original supply and verify the stored certificates.
-   A measured trace requires the starting cost table."
+   A measured trace requires the starting cost table and uses the caller's book."
   ([n saved view trace]
    {:pre [(map? saved) (map? view)]}
    (check-trace n saved view [] trace :no-list))
@@ -950,10 +1008,14 @@
    {:pre [(map? saved) (map? view)]}
    (if (measurement-fields? trace)
      {:valid? false :failures #{:missing-cost-table}}
-     (check-trace-with-costs n saved view patterns trace expected-issue (cost/initial-costs))))
+     (check-trace-with-costs n saved view patterns trace expected-issue
+                             (cost/initial-costs) (preferences/initial-book))))
   ([n saved view patterns trace expected-issue table]
    {:pre [(map? saved) (map? view)]}
-   (check-trace-with-costs n (cost/persisted saved) view patterns trace expected-issue table)))
+   (check-trace n saved view patterns trace expected-issue table (preferences/initial-book)))
+  ([n saved view patterns trace expected-issue table book]
+   {:pre [(map? saved) (map? view)]}
+   (check-trace-with-costs n (cost/persisted saved) view patterns trace expected-issue table book)))
 
 (defn- check-result [input n {:keys [record store] :as result} measured?]
   (let [trace (:trace record)
@@ -961,7 +1023,7 @@
         table (start-costs read-input)
         replayed (when (= :work (:kind selected))
                    (recorded-trace n (:before selected) (:view selected) (:patterns selected)
-                                   (:decision selected) measured? table trace))
+                                   (:decision selected) measured? table (start-book read-input) trace))
         expected (click-output read-input (complete-record selected n replayed) n)
         actual (:record expected)
         fields (into (set (keys actual)) (keys record))
@@ -985,7 +1047,10 @@
   ([input n {:keys [record] :as result}]
    {:pre [(map? input)]}
    (let [trace (:trace record)
-         measured? (measurement-fields? trace)]
-     (if (and measured? (not (contains? input :costs)))
+         measured? (measurement-fields? trace)
+         error (preferences/book-error (start-book input))]
+     (cond
+       error {:valid? false :failures #{(:reason error)}}
+       (and measured? (not (contains? input :costs)))
        {:valid? false :failures #{:missing-cost-table}}
-       (check-result input n result (or measured? (fn? (:frame input))))))))
+       :else (check-result input n result (or measured? (fn? (:frame input))))))))
