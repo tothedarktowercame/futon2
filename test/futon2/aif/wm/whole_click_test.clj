@@ -24,6 +24,7 @@
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]
             [futon2.aif.wm.selection-feasibility :as feasibility]
+            [futon2.aif.wm.selection-naming :as naming]
             [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]))
@@ -36,6 +37,7 @@
 (def b {:id "b" :link nil :needs [] :delivered false :in-scope true
         :pin pin :facts nil :rank nil :kind :none
         :extra [false false false false] :reach 1})
+(def named-b (assoc b :kind [:single "y"] :link "y"))
 (def empty-b (assoc b :kind [:set []]))
 (def e {:id "e" :link nil :needs [] :delivered true :in-scope true
         :pin pin :facts [:ready 0 0] :rank 4 :kind :none
@@ -74,14 +76,23 @@
 (deftest fixture-decision
   ;; accounts, costs, scoreMixed, resultMixed and lookup.
   (let [read-ids (atom [])
-        result (whole/decide (assoc input :text #(do (swap! read-ids conj %) reading)))
+        wide (naming/naming-choice (assoc input :text #(do (swap! read-ids conj %) reading)))
+        result (:decision wide)
+        ordinary (whole/decide input)
+        ordinary-record (get-in ordinary [:run :record])
         record (get-in result [:run :record])]
     (is (= ["a"] @read-ids))
     (is (= {:kind :work :target 1 :row a :start x :before fresh :action [:fit-row "initial"]}
            (select-keys result [:kind :target :row :start :before :action])))
     (is (= :valid (get-in result [:decision :decision :plan :certificate :run])))
     (is (= a (whole/lookup input 1)))
-    (is (= b (whole/lookup input 2)))
+    (is (false? (:naming? wide)))
+    (is (= a (:row ordinary)))
+    (is (nil? (whole/lookup input 2)))
+    (is (= [1 1 0 0 0 1 0] (:counts ordinary-record)))
+    (is (= [[0 1]] (mapv :pair (:alternatives ordinary-record))))
+    (is (= [24 15 120] ((juxt :original :added :budget) ordinary-record)))
+    (is (= b (menu/at-target (menu/intake (:account record)) 2)))
     (is (= [{:row a :status :candidate :remaining ["x"]}
             {:row b :status :candidate :remaining []}
             {:row e :status :delivered :remaining []}] (:account record)))
@@ -216,17 +227,19 @@
 (deftest mixed-record-check
   ;; WholeClickUnnamed.weights, comparison and explain. An interval
   ;; touching zero is insufficient for a member with zero habit.
-  (let [result (run/run raw)
+  (let [result (run/run raw :wide)
         uniform (assoc-in result [:record :outside-lean-record :trial :step 0 :E 1 :value] 1)
         positive (assoc-in result [:record :comparison :masses 1] {:lo 0 :hi 1/10000000000})
         ;; Reconstruct the old single-candidate run, restoring b's old
         ;; disposition in place of the empty-set control.
         old (-> (run/run (assoc raw :roster [e a empty-b]))
+                (assoc :mission-list :wide)
+                (assoc-in [:record :mission-list] :wide)
                 (assoc-in [:record :account 1] {:row b :status :no-benefit-stated :remaining []})
                 (assoc-in [:record :counts] [1 1 0 0 0 1 0]))]
-    (is (:valid? (run/check raw result)))
+    (is (:valid? (run/check raw result :wide)))
     (doseq [[forged field] [[uniform :live] [positive :trial] [old :account]]]
-      (let [check (run/check raw forged)]
+      (let [check (run/check raw forged :wide)]
         (is (false? (:valid? check)))
         (is (contains? (:record-failures check) field))))))
 
@@ -496,44 +509,49 @@
 (deftest fixture-click3
   ;; WholeClickUnnamed.Example.accounts, costs, resultLone, resultLast,
   ;; fixture_click3, only_b, unnamed_today and firstAction.
-  (let [statement "The benefit is a reproducible check"
-        v [:fit [[(pattern-for "b") statement lifecycle/fit-yes]]]
-        before (-> fresh (assoc-in [:mission :entry :id] "b")
+  (let [before (-> fresh (assoc-in [:mission :entry :id] "b")
                    (assoc-in [:mission :entry :link] nil)
                    (assoc-in [:mission :want-of "initial"] #{"b"}))
-        saved (assoc before :trail [[:fitted (note-for "b" statement) :fits #{}]])
         lone [{:row b :status :candidate :remaining []}]
         last-account (into [{:row finished-a :status :delivered :remaining ["x"]}]
                            (conj lone {:row e :status :delivered :remaining []}))]
     (doseq [[i account]
             [[(assoc input :saved {"a" filled}) last-account]
              [(assoc input :raw only-b) lone]]]
-      (let [result (round-trip (whole/click i (constantly v) 1))
-            selection (get-in result [:record :run])
+      (let [result (round-trip (whole/click i (fn [& _] (throw (ex-info "Unexpected work" {}))) 1))
+            ordinary (get-in result [:record :run :record])
+            {:keys [decision naming? row]} (naming/naming-choice i)
+            selection (:run decision)
             record (:record selection)]
-        (is (= b (whole/lookup i 1)))
+        (is (= :no-mission (get-in result [:record :kind])))
+        (is (nil? (whole/lookup i 1)))
+        (is (= (mapv #(if (= b (:row %)) (assoc % :status :no-benefit-stated) %) account)
+               (:account ordinary)))
+        (is (empty? (:alternatives ordinary)))
+        (is (= (:saved i) (:store result) (whole/store' i (constantly :nothing) 1)))
+        (is (= {:valid? true :failures #{}} (whole/check i 1 result)))
+        (is (true? naming?))
+        (is (= b row (:row decision)))
+        (is (= :work (:kind decision)))
+        (is (= before (:before decision)))
+        (is (= [:fit-row "initial"] (:action decision)))
         (is (= [(get-in before [:mission :rows 0]) :name-benefit]
-               (start/starting-hole (:start (whole/decide i)))))
+               (start/starting-hole (:start decision))))
         (is (= account (:account record)))
         (is (= [39 120] (get-in record [:outcome :receipt])))
         (is (= {:masses [{:lo 1 :hi 1}] :eligible #{0} :tied #{[1 [3]]} :used nil}
                (:comparison record)))
         (is (= [[0 1]] (mapv :pair (:alternatives record))))
         (is (= 1 (run/selected selection)))
-        (is (nil? (get-in record [:comparison :used])))
-        (is (= {:kind :work :run (run/run (:raw (whole/ready i))) :id "b" :action [:fit-row "initial"]
-                :length 1 :plan-ties 0 :hole-ties 0 :tie-order :listed-order
-                :trace {:moves [{:action [:fit-row "initial"] :verdict v :before before :after saved
-                                 :plan-ties [] :hole-ties []}]
-                        :plan-ties 0 :hole-ties 0 :tie-order :listed-order :patterns [(ffirst (second v))]
-                        :last saved :view local/view :ending [:length-reached 1] :list-issue :no-list}}
-               (update (:record result) :trace dissoc :decisions)))
-        (is (= (assoc (:saved i) "b" (saved-fit saved)) (:store result) (whole/store' i (constantly v) 1)))
-        (is (= {:valid? true :failures #{}} (whole/check i 1 result)))))))
+        (is (nil? (get-in record [:comparison :used])))))))
 
 (deftest original-budget
   ;; WholeClickUnnamed.Example.originalBudget.
-  (let [result (run/run (assoc raw :budget 39))]
+  (let [source (assoc raw :budget 39)
+        result (run/run source :wide)
+        ordinary (run/run source)]
+    (is (= 1 (run/selected ordinary)))
+    (is (= [39 39] (get-in ordinary [:record :outcome :receipt])))
     (is (= [:over-budget 120 39] (get-in result [:record :outcome :refusal])))
     (is (nil? (run/selected result)))))
 
@@ -721,7 +739,7 @@
     (doseq [[source stage ending]
             [[(assoc-in raw [:pub :candidates] ["a" "a"]) :publication [:duplicate "a"]]
              [(assoc raw :records conflict) :decoder ["x" "a" 1 [:started :backlog]]]
-             [(assoc raw :budget 38) :finished [:over-budget 120 38]]
+             [(assoc raw :budget 38) :finished [:over-budget 39 38]]
              [(assoc raw :roster [e a empty-b] :stated (constantly true)) :finished :abstain-empty-field]
              [(assoc raw :roster [e a empty-b] :store {"a" {[:capability false :none] 1}}) :finished :stop-epoch]
              [(assoc pair :pending #{"b"}) :finished [:draw]]]]
@@ -797,7 +815,8 @@
     (is (lifecycle/delivered partial))
     (is (= finished-a (whole/mark {"a" partial} a)))
     (is (= :untyped (get-in partial [:mission :rows 1 :hole :typing :kind])))
-    (is (= b (:row (whole/decide (assoc input :saved {"a" partial})))))
+    (let [i (assoc-in input [:raw :roster 2] named-b)]
+      (is (= named-b (:row (whole/decide (assoc i :saved {"a" partial}))))))
     ;; A separate outstanding goal still gives WholeClickEvidence.partialFill.
     (let [distinct-goals (assoc-in two [:mission :want-of "other"] #{:other})
           open (:saved (lifecycle/click local/view distinct-goals v2))]
@@ -842,7 +861,7 @@
 (deftest outside-lean
   (let [store {"a" typed}]
     (doseq [[source reason] [[{:refusal [:reader "unreadable"]} [:layer-1 :reader [:reader "unreadable"]]]
-                             [(assoc raw :class-limit 0) [:layer-1 :class-limit [:class-limit 2 0]]]]]
+                             [(assoc raw :class-limit 0) [:layer-1 :class-limit [:class-limit 1 0]]]]]
       (let [i (assoc input :raw source :saved store)
             result (whole/click i (constantly v1) 1)]
         (is (= {:kind :outside-lean :lean-record? false :reason reason}
@@ -998,7 +1017,7 @@
         trace (get-in result [:record :trace])
         steps (:moves trace)
         last-state (:last trace)
-        next-input (assoc i :saved (:store result))
+        next-input (assoc (assoc-in i [:raw :roster 2] named-b) :saved (:store result))
         next-run (whole/click next-input (constantly :nothing) 1)]
     (is (= [[:attempt-fill "other"] :stop] (lifecycle/actions local/view initial)))
     (is (nil? (get-in trace [:decisions 0 :tied])))
@@ -1015,7 +1034,7 @@
 (deftest distinct-starting-facts
   ;; ClickInputOn.fact and resumeOn. The reader supplies the id for each
   ;; mission. Filling a does not establish a fact in b's saved mission.
-  (let [i (assoc (readings/click-input raw {}) :text (constantly reading)
+  (let [i (assoc (readings/click-input (assoc-in raw [:roster 2] named-b) {}) :text (constantly reading)
                  :view (constantly local/view))
         first-run (whole/click i replies)
         next-input (assoc i :saved (:store first-run))
@@ -1239,17 +1258,21 @@
   (let [result (whole/click input misses 3)
         trace (get-in result [:record :trace])
         next-input (assoc input :saved (:store result))
-        again (whole/decide next-input)]
+        again (whole/decide next-input)
+        wide (naming/naming-choice next-input)]
     (is (= [:length-reached 3] (:ending trace)))
     (is (= (update (:last trace) :trail conj [:length-reached 3 true true [] false])
            (get-in result [:store "a"])))
     (is (= [:returned reason false]
            (peek (:trail (local-return (:last trace))))))
     ;; SelectionFeasibilityClicks.second. The failure counts even without
-    ;; a return. Here the eligible unnamed mission is still on the menu.
-    (is (= :work (:kind again)))
-    (is (= b (:row again)))
-    (is (= [2/11 2/3] (mapv :chance (get-in again [:run :record :alternatives]))))))
+    ;; a return. Only the wider list includes the unnamed mission.
+    (is (= :no-mission (:kind again)))
+    (is (= :stop-epoch (get-in again [:run :record :outcome :outcome])))
+    (is (= [2/11] (mapv :chance (get-in again [:run :record :alternatives]))))
+    (is (true? (:naming? wide)))
+    (is (= b (:row wide)))
+    (is (= [2/11 2/3] (mapv :chance (get-in wide [:decision :run :record :alternatives]))))))
 
 (def only-a
   (assoc raw :roster [a] :budget 39
@@ -1690,7 +1713,7 @@
         states (into [revised] (map :after moves))
         stale (assoc-in trace [:moves 0 :before] old)]
     (is (= 2/11 ((:feasible (whole/feed closed raw)) "a")))
-    (is (= "b" (get-in (whole/decide (revised-click-input closed)) [:row :id])))
+    (is (= "b" (get-in (whole/decide (assoc-in (revised-click-input closed) [:raw :roster 2] named-b)) [:row :id])))
     (is (= (repeat 4 local/fitting) (map :action (:moves first-trace))))
     (is (= [:length-reached 4] (:ending first-trace)))
     (is (= [1/2 1/2 1/2 1/2 1/2] (mapv #(lifecycle/typing-belief % "initial")
@@ -1743,7 +1766,8 @@
     (is (= [] (get-in record [:trace :moves])))
     (is (= ((:text i) "a") (get-in last-state [:mission :rows 0 :hole :place :reading])))
     (is (= (pr-str (:saved i)) (pr-str store)))
-    (is (= "b" (get-in (whole/click (assoc i :saved store) (constantly :nothing) 1) [:record :id])))
+    (is (= "b" (get-in (whole/click (assoc (assoc-in i [:raw :roster 2] named-b) :saved store)
+                                     (constantly :nothing) 1) [:record :id])))
     (is (:valid? (whole/check-trace 4 last-state ((:view i) "a") (:trace record)))))
   (let [other (-> (get-in fresh [:mission :rows 0])
                   (assoc-in [:hole :id] "other")
@@ -2384,7 +2408,7 @@
         resumed (whole/plan saved worker-view (:patterns trace))
         later (assoc worker-input :saved (:store result) :patterns (constantly [both-facts]))
         mixed (whole/click later worker-reply)
-        ;; The pinned account excludes b. WholeClickUnnamed admits it.
+        ;; Both ordinary runs exclude b. WholeClickUnnamed admits it.
         ;; Exercise the single named candidate with the same saved work.
         pin-a (get-in both-facts [:reading :source])
         named (assoc later :raw (-> only-a
@@ -2431,7 +2455,7 @@
       (is (:accepted (peek (:splits reviewed)))))
     (is (= :no-mission (get-in stopped [:record :kind])))
     (is (= :stop-epoch (get-in stopped [:record :run :record :outcome :outcome])))
-    (is (= :candidate (get-in mixed [:record :run :record :account 1 :status])))
+    (is (= :no-benefit-stated (get-in mixed [:record :run :record :account 1 :status])))
     (is (= 2/11 (get-in stopped [:record :run :record :alternatives 0 :chance])))
     (is (= [:not-done] (mapv :kind (:readings (feasibility/from-save saved)))))
     (is (= (:store result) (:store stopped)))

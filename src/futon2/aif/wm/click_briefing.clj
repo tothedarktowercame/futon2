@@ -14,6 +14,7 @@
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.selection-feasibility :as feasibility]
+            [futon2.aif.wm.step-cost :as meter]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.io PushbackReader]
            [java.time Instant]))
@@ -110,7 +111,7 @@
                           :let [id (get-in row [:hole :id])]
                           :when (some #(and (= :fill (first %)) (= id (get-in % [2 :hole-id]))) entries)]
                       id))
-        delivered? (and (= :delivered (:kind ending)) after (lifecycle/delivered after))]
+        delivered? (and after (lifecycle/delivered after))]
     {:mission (get-in decision [:row :id])
      :typed typed :filled filled :delivered? delivered?
      :skim-only? (boolean (and (skim-only-save? (or after before (:before decision)))
@@ -143,11 +144,15 @@
         judgments (count (filter :judgments? nowhere))
         reversals (reduce +' 0 (map reversal-count clicks))
         lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
-        conflicts (count (filter two-writers? clicks))]
+        conflicts (count (filter two-writers? clicks))
+        cuts (filter #(= :unmeasured (get-in % [:ending :kind])) clicks)]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
          (ending/counted (count (filter :delivered? clicks)) "mission") " delivered."
+         (when (seq cuts)
+           (str " " (ending/counted (count cuts) "click") " stopped at an unmeasured step. "
+                (count (filter :delivered? cuts)) " of those delivered the mission."))
          (when (pos? reversals)
            (str " " (ending/counted reversals "first reading")
                 (if (= 1 reversals) " was" " were") " reversed."))
@@ -185,7 +190,8 @@
    longer stands as this click returned it."
   [clicks]
   (->> clicks
-       (filter #(and (not (:skim-only? %)) (#{:returned :delivered} (get-in % [:ending :kind]))))
+       (filter #(and (not (:skim-only? %))
+                     (or (:delivered? %) (= :returned (get-in % [:ending :kind])))))
        (reduce (fn [[seen kept] {:keys [mission] :as click}]
                  [(conj seen mission) (if (seen mission) kept (conj kept click))])
                [#{} []])
@@ -357,25 +363,32 @@
       (nil? exchange) "no job was recorded"
       :else "the cause is not in the record")))
 
+(defn- known-step-tokens [move]
+  (let [record (get-in move [:seats :record])]
+    (if (get-in move [:record :receipt])
+      [(:tokens (meter/counted record))]
+      (let [step (:step-cost record)]
+        (if (number? (:tokens step))
+          [(:tokens step)]
+          (keep #(get step %) [:author :judge :writer :draft :lister]))))))
+
 (defn- costs [moves list-cost]
-  (let [records (keep #(get-in % [:seats :record]) moves)
-        list-amounts (if (number? (:tokens list-cost)) [(:tokens list-cost)] (vals (:known list-cost)))
-        amounts (concat list-amounts
-                        (mapcat (fn [{:keys [step-cost]}]
-                                  (if (number? (:tokens step-cost))
-                                    [(:tokens step-cost)]
-                                    (keep #(get step-cost %) [:author :judge :writer :draft :lister])))
-                                records))
+  (let [list-amounts (if (number? (:tokens list-cost)) [(:tokens list-cost)] (vals (:known list-cost)))
+        amounts (concat list-amounts (remove nil? (mapcat known-step-tokens moves)))
         reasons (distinct (concat
                            (for [[_ cause] (:unknown list-cost)]
                              (get cost-causes cause (steps/words cause)))
-                           (for [r records role (get-in r [:step-cost :unknown])]
+                           (for [move moves
+                                 :let [r (get-in move [:seats :record])]
+                                 role (get-in r [:step-cost :unknown])
+                                 :when (or (not (get-in move [:record :receipt]))
+                                           (not= :judge role) (contains? r :judge))]
                              (cost-reason r role))))
         incomplete? (some #(and (nil? (:seats %)) (or (:record %) (:decision %))) moves)
         unknown? (or (seq reasons) incomplete?)]
     (when (or (seq amounts) unknown?)
       (str "Tokens: " (if (seq amounts)
-                        (str (when unknown? "at least ") (reduce + amounts))
+                        (str (when unknown? "at least ") (reduce +' 0 amounts))
                         "unknown")
            (when (seq reasons) (str ". Part is unknown: " (str/join ", " reasons)))
            (when incomplete? ". A seat record is missing")
@@ -398,6 +411,7 @@
             (when (and before after) (ending/newly-settled-text before after))
             [(ending/tie-text "plan" (:plan-ties record))
              (ending/tie-text "hole" (:hole-ties record))
+             (ending/step-cost-text (:receipt record) (:record seats))
              (when work (work-text merge-status work))
              (when-let [cause (when-not (or (:writer-judged seats) (= :missing-cost (:refusal seats)))
                                    (:refusal seats))]
@@ -416,7 +430,10 @@
   (case kind
     nil "No ending was written. It cannot be told whether the click was still running."
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
-    :returned "The mission came back to you. The reasons are above."
+    :returned (str "The mission came back to you. The reasons are above."
+                   (when-let [cost (ending/step-cost-text (:wait ending) nil)] (str " " cost)))
+    :unmeasured (str (ending/unmeasured-text (:mark ending))
+                     (when (:delivered? ending) " The mission was delivered."))
     :delivered "The mission was delivered."
     :length-reached (str "The click reached its planned length of " (ending/counted length "move") "."
                          (ending/length-ending-text ending))
@@ -511,7 +528,7 @@
                                            "The ending could not be read."
                                            (if (:skim-only? click)
                                              "The mission was read. Its work has not begun."
-                                             (when (or ending (not timing)) (ending-line ending))))
+                                             (when (or ending (not timing)) (ending-line (assoc ending :delivered? (:delivered? click))))))
                                          (ending/waiting-drafts-text ending)
                                          (when (:list-not-saved ending) ending/list-not-saved-text)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))

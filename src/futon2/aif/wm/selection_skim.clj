@@ -13,7 +13,8 @@
             [futon2.aif.wm.whole-click :as whole]))
 
 (defn skim-ready
-  "WholeClickSkim.readAgain. The saved benefit name belongs to item 10, still unverified. For now the entrance returns its input unchanged."
+  "WholeClickSkim.readAgain. The caller supplies its roster after reading
+   saved names, before the ordinary skim reads the candidate list."
   [input]
   {:pre [(map? input)]}
   input)
@@ -296,12 +297,12 @@
         (recur input entries (inc' n) texts views)))))
 
 (defn- snapshot
-  "WholeClickSkim.account. The disposed intake decides which readings
+  "WholeClickSkim.account. The ordinary intake decides which readings
    can be needed. Publication failure needs no text."
   [input]
   {:pre [(map? input)]}
   (let [raw (:raw (whole/ready input))
-        entries (when-not (:refusal raw) (:account (run/dispose raw)))]
+        entries (when-not (:refusal raw) (:account (run/dispose raw :ordinary)))]
     (when (vector? entries)
       (read-missions input entries 0 {} {}))))
 

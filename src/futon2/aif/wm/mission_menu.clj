@@ -86,28 +86,43 @@
   [stated _rows kind]
   (filterv #(not (stated %)) (benefit-names kind)))
 
-(defn entry
-  "WholeClickUnnamed.entry. An unnamed row keeps its field disposition.
-   A named set with no remaining members is realised, even for an empty set."
-  [stated rows [row status]]
-  (let [remaining (unrealised-members stated rows (:kind row))]
+(defn- entry-on
+  "SelectionBenefitRequired.revise and SelectionBenefitUnrealised.entry.
+   WholeClickUnnamed.entry keeps the field disposition of an unnamed row."
+  [mission-list stated pair]
+  (let [row (get pair 0)
+        status (get pair 1)
+        kind (:kind row)
+        remaining (unrealised-members stated nil kind)]
     {:row row
-     :status (if (and (not= :none (:kind row)) (empty? remaining)
-                      (candidate-or-waiting? status))
-               [:benefit-realised (benefit-names (:kind row))]
-               status)
+     :status (cond
+               (not (candidate-or-waiting? status)) status
+               (= :none kind) (if (= :ordinary mission-list) :no-benefit-stated status)
+               (empty? remaining) [:benefit-realised (benefit-names kind)]
+               :else status)
      :remaining remaining}))
 
+(defn entry
+  "SelectionBenefitUnrealised.entry for the ordinary account."
+  [stated _rows pair]
+  {:pre [(vector? pair)]}
+  (entry-on :ordinary stated pair))
+
 (defn dispose
-  "WholeClickUnnamed.dispose. Keep one entry for every published ID."
-  [publication rows stated]
-  (let [{:keys [ledger] :as result} (dispose-field publication rows stated)]
-    (if ledger
-      {:account (mapv #(entry stated rows %) ledger)}
-      result)))
+  "SelectionBenefitUnrealised.dispose or WholeClickUnnamed.dispose.
+   Keep one entry for every published ID in either account."
+  ([publication rows stated]
+   {:pre [(or (nil? publication) (map? publication))]}
+   (dispose publication rows stated :ordinary))
+  ([publication rows stated mission-list]
+   {:pre [(or (nil? publication) (map? publication)) (contains? #{:ordinary :wide} mission-list)]}
+   (let [{:keys [ledger] :as result} (dispose-field publication rows stated)]
+     (if ledger
+       {:account (mapv (fn [pair] (entry-on mission-list stated pair)) ledger)}
+       result))))
 
 (defn tag
-  "SelectionBenefitUnrealised.tag. Slot five stays reserved in the seven counts."
+  "SelectionBenefitUnrealised.tag. Slot five counts unnamed rows excluded from ordinary choice."
   [status]
   (case (if (vector? status) (first status) status)
     :candidate 0
@@ -477,11 +492,14 @@
              :policies (mapv #(compile-policy code %) rows)))))
 
 (defn menu
-  "WholeClickUnnamed.dispose and intake followed by bounded construction.
-   SelectionExplanation.Example.refused retains the account and construction
-   summary when the work exceeds the budget."
-  [publication rows stated budget]
-  (let [{:keys [account] :as result} (dispose publication rows stated)]
-    (if account
-      (assoc (build (intake account) budget) :account account :counts (counts account))
-      result)))
+  "Account disposal followed by bounded construction. A budget refusal
+   retains the account and construction summary."
+  ([publication rows stated budget]
+   {:pre [(or (nil? publication) (map? publication))]}
+   (menu publication rows stated budget :ordinary))
+  ([publication rows stated budget mission-list]
+   {:pre [(or (nil? publication) (map? publication)) (contains? #{:ordinary :wide} mission-list)]}
+   (let [{:keys [account] :as result} (dispose publication rows stated mission-list)]
+     (if account
+       (assoc (assoc (build (intake account) budget) :account account) :counts (counts account))
+       result))))

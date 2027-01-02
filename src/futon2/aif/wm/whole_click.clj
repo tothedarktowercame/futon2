@@ -1,9 +1,8 @@
 (ns futon2.aif.wm.whole-click
   "WholeClick.ClickInputOn at 70c5987089, with item 56 at b000c54228. The input supplies Raw, a mission reading and
    a starting fact and optional judged list per id, and saved missions. Replies enter only
-   after each decision. An unnamed mission starts by fitting its initial hole.
-   Until there is a separate rule for
-   recording a benefit name, it stays unnamed even after an accepted typing."
+   after each decision. Ordinary work uses named candidates. The naming
+   handoff may ask for the wider list, including unnamed candidates."
   (:require [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
@@ -72,12 +71,17 @@
                             {:refusal [(:reason preference)]}
                             (assoc raw :preference preference)))))))
 
+(defn- lookup-in
+  "WholeClick.lookup and WholeClickUnnamed.lookup use the same list as the run."
+  [raw target mission-list]
+  (let [account (:account (run/dispose raw mission-list))]
+    (when account (menu/at-target (menu/intake account) target))))
+
 (defn lookup
-  "WholeClick.lookup on WholeClickDelivered.ready. Number candidates in
-   the disposed intake, after saved deliveries have been accounted for."
+  "WholeClick.lookup. Number candidates in the ordinary disposed intake."
   [input target]
-  (when-let [account (:account (run/dispose (:raw (ready input))))]
-    (menu/at-target (menu/intake account) target)))
+  {:pre [(map? input)]}
+  (lookup-in (:raw (ready input)) target :ordinary))
 
 (defn- outside [reason]
   {:kind :outside-lean :lean-record? false :reason reason})
@@ -166,13 +170,13 @@
                 result
                 (assoc input :saved (assoc store id (cost/persisted result))))))))
 
-(defn decision-for-target
+(defn- decision-for-row
   "WholeClick.Decision.work and chosen_is_layer1. Only a found row can
    request a reading. Only its own starting fact is read, and only when it
    has no saved state. A preamble alone still allows a judged list.
    Keep the local trial beside its chosen action."
-  [{:keys [text view saved fact conditions patterns] :as input} result target]
-  (if-let [row (lookup input target)]
+  [{:keys [text view saved fact conditions patterns] :as input} result target row]
+  (if row
     (let [id (:id row)
           reading (text id)
           snapshot (get saved id)
@@ -195,25 +199,41 @@
             :else
             (let [supply (if patterns (or (patterns id) []) [])
                   before (working table (start-book input) (cost/persisted (:before handoff)))
-                  decision (plan before current supply)]
-              (if-let [cause (:refusal decision)]
+                  decision (plan before current supply)
+                  cause (:refusal decision)]
+              (if cause
                 (assoc (outside [:plan-refusal cause]) :run result)
                 (assoc handoff :before before :run result :target target :row row :view current
                        :patterns supply :action (action-of decision) :decision decision)))))
         (assoc handoff :run result)))
     {:kind :error :run result :why [:missing-target target]}))
 
-(defn decide
-  "WholeClick.decide on WholeClickDelivered.ready. Selection and lookup
-   use the same saved deliveries. Reader and build failures stay outside Lean."
-  [input]
-  (let [result (run/run (:raw (ready input)))
+(defn decision-for-target
+  "WholeClick.Decision.work for an ordinary target. Read the row from the
+   ordinary list before reading its text."
+  [input result target]
+  {:pre [(map? input)]}
+  (decision-for-row input result target (lookup input target)))
+
+(defn- decide-on [input mission-list]
+  (let [raw (:raw (ready input))
+        result (if (= :ordinary mission-list) (run/run raw) (run/run raw mission-list))
         target (run/selected result)]
     (cond
       (not (:lean-record? result))
       (assoc (outside [:layer-1 (:stage result) (:refusal result)]) :run result)
-      target (decision-for-target input result target)
+      target (decision-for-row input result target (lookup-in raw target mission-list))
       :else {:kind :no-mission :run result})))
+
+(defn decide
+  "WholeClick.decide or WholeClickUnnamed.decide after feeding saved
+   deliveries. Selection and lookup use the same intended list."
+  ([input]
+   {:pre [(map? input)]}
+   (decide-on input :ordinary))
+  ([input mission-list]
+   {:pre [(map? input) (contains? #{:ordinary :wide} mission-list)]}
+   (decide-on input mission-list)))
 
 (defn kind
   "WholeClick.Decision.kind and ClickRecord.kind. The work case retains

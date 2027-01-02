@@ -1,0 +1,38 @@
+{
+  "updated": "2027-01-02 02:15 UTC",
+  "kept_by": "claude-67, at each hourly check; the coordinators' own counts",
+  "live_click": {
+    "today": "A live click refuses at layer 1. Nothing is wired.",
+    "stages": [
+      {"name": "Layer 1 chooses a mission from the live field and explains the choice", "reached": false},
+      {"name": "Layer 2 plans within that mission", "reached": false},
+      {"name": "Layer 3 chooses a piece of work and has it done and checked", "reached": false},
+      {"name": "The click ends with certificates that check its record against the Lean", "reached": false}
+    ]
+  },
+  "lean": {
+    "note": "The eleven items set on 2027-01-01. Verified means checked by a seat other than the author.",
+    "items": [
+      {"n": 1, "name": "A split into a lemma and the step that uses it", "state": "verified"},
+      {"n": 2, "name": "A part found false", "state": "verified"},
+      {"n": 3, "name": "The rest of splitting (5b)", "state": "verified"},
+      {"n": 4, "name": "Search inside a click, and fuel (5d)", "state": "checked, landing"},
+      {"n": 5, "name": "Three remaining units of entry 6", "state": "lands last"},
+      {"n": 6, "name": "Learning costs", "state": "verified"},
+      {"n": 7, "name": "Learning preferences", "state": "verified"},
+      {"n": 8, "name": "A result for each pattern used", "state": "verified"},
+      {"n": 9, "name": "The operator's verdict on a briefing", "state": "verified"},
+      {"n": 10, "name": "Naming a benefit", "state": "verified"},
+      {"n": 11, "name": "The skim at layer 1", "state": "verified"}
+    ]
+  },
+  "clojure": {
+    "note": "Units still to merge, by each coordinator's own estimate. A merged unit is not progress of the live machine; the stages above are.",
+    "parts": [
+      {"part": "Layer 1 and the engine", "left": "no single count: the naming join, the last engine tables, b and ζ in the engine"},
+      {"part": "Layers 2 and 3", "left": "about 3 to write, 1 to check, 6 reviewed and waiting"},
+      {"part": "The frame around a click", "left": "1 out, 9 drafted, about 3 to write, and the 2 commits that move the old code"}
+    ]
+  },
+  "completion": "Beyond the eleven: the excursion on the variables the theory has and the machine does not yet use (futon2 holes/excursions/E-wm-aif-completion.md). Five first units are verified in Lean; none is joined to a choice."
+}
