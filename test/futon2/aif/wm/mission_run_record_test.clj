@@ -212,6 +212,14 @@
       (is (= ["x" "a" 2 [:started :not-in-run :completed]]
              (:why (checked (assoc raw :records history) :decoder 1)))))))
 
+(deftest decoder-conflict-before-stop
+  ;; SelectionRunRecord.run and WholeClickUnnamed.run skip stop on conflict.
+  ;; A nil preference would fail the stop score's vector check.
+  (let [raw (assoc one :records conflict :preference nil)
+        result (run/run raw)]
+    (is (= [:decoder ["x" "a" 1 [:started :backlog]]]
+           ((juxt :stage :why) result)))))
+
 (deftest stop-before-budget
   ;; SelectionRunRecord.Example.stopFailure and stopped. The same charge
   ;; appears in the finished over-budget explanation of unit 19.
