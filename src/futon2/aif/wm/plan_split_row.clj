@@ -252,9 +252,26 @@
                      (merge-with + result (update-vals (ordinary facts) #(* p %))))
                    {} starts)))))
 
+(defn- retain-attempts [attempts entries squares]
+  {:pre [(set? attempts) (vector? entries) (set? squares)]}
+  (let [n (count entries)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i retained attempts]
+      (if (= i n)
+        retained
+        (let [entry (get entries i)]
+          (recur (inc' i)
+                 (if (and (contains? squares i) (not (split-kind? entry)))
+                   (disj retained (plan/owner entry))
+                   retained)))))))
+
 (defn- predict [saved entries attempts data partial start]
   (let [squares (:squares partial)
-        chosen (selected entries squares)]
+        chosen (selected entries squares)
+        attempts (if (and (:displace? data) (= :just-handed (:phase partial)))
+                   (retain-attempts attempts entries squares)
+                   attempts)]
     (cond
       (or (empty? chosen) (not= :just-handed (:phase partial)))
       (plan/hand-over saved entries attempts plan/chance-of partial start)
@@ -298,29 +315,34 @@
                          (repeated-part (vec (get-in entry [:proposal :parts]))))]
           (if repeated repeated (recur (inc' i))))))))
 
-(defn- prediction-for [saved entries menu]
+(defn- prediction-for [saved entries menu displace?]
   (let [ids (plan/attempts-for saved menu)
         repeated (repeated-draft-part entries)]
     (cond
       (:refusal ids) ids
       repeated {:refusal [:duplicate-part-id repeated]}
       :else
-      (let [laws (prediction-data saved entries ids)]
+      (let [laws (prediction-data saved entries ids)
+            laws (if (:refusal laws) laws (assoc laws :displace? displace?))]
         (if (:refusal laws) laws (partial predict saved entries ids laws))))))
 
 (defn- catalogue [saved base candidates]
   (into base (map #(split-entry saved %) (distinct candidates))))
 
 (defn prediction
-  "SituatedSplitRow.prediction. Forecast selected entries from the saved table."
-  [view saved proposals]
-  (let [menu (click/actions view saved)]
-    (if (:refusal menu)
-      menu
-      (let [base (plan/mission-entries view saved menu)]
-        (if (:refusal base)
-          base
-          (prediction-for saved (catalogue saved base proposals) menu))))))
+  "SituatedSplitRow.prediction. With displace? true, a selected ordinary
+   entry replaces its owner's attempt in a just-handed plan."
+  ([view saved proposals]
+   (prediction view saved proposals false))
+  ([view saved proposals displace?]
+   {:pre [(boolean? displace?)]}
+   (let [menu (click/actions view saved)]
+     (if (:refusal menu)
+       menu
+       (let [base (plan/mission-entries view saved menu)]
+         (if (:refusal base)
+           base
+           (prediction-for saved (catalogue saved base proposals) menu displace?)))))))
 
 (defn- ready-splits? [saved entries squares i]
   {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
@@ -374,30 +396,46 @@
        (separate-reviews? entries (selected entries squares))))
 
 (defn prepared
-  "The split trial inputs shared by scoring and replay."
-  [view saved proposals horizon]
-  {:pre [(map? view) (map? saved)]}
-  (plan/trial-for
-   view saved horizon
-   (fn [menu base]
-     (let [entries (catalogue saved base proposals)]
-       {:entries entries
-        :facts (reduce set/union #{} (mapcat #(map :goal (:parts %)) proposals))
-        :prediction (prediction-for saved entries menu)
-        :allowed (partial allowed saved)}))))
+  "The split trial inputs shared by scoring and replay. The caller may
+   opt into displacing attempts owned by selected ordinary entries."
+  ([view saved proposals horizon]
+   (prepared view saved proposals horizon false))
+  ([view saved proposals horizon displace?]
+   {:pre [(map? view) (map? saved) (boolean? displace?)]}
+   (let [options {:proposals proposals :displace? displace?}]
+     (plan/trial-for
+      view saved horizon
+      (fn [menu base]
+        (let [proposals (:proposals options)
+              entries (catalogue saved base proposals)]
+          {:entries entries
+           :facts (reduce set/union #{} (mapcat #(map :goal (:parts %)) proposals))
+           :prediction (prediction-for saved entries menu (:displace? options))
+           :allowed (partial allowed saved)}))))))
 
 (defn trial
   "SituatedSplitRow.trial at the initial reading."
-  [view saved proposals horizon]
-  (let [result (prepared view saved proposals horizon)]
-    (or (:model result) result)))
+  ([view saved proposals horizon]
+   (trial view saved proposals horizon false))
+  ([view saved proposals horizon displace?]
+   (let [result (prepared view saved proposals horizon displace?)]
+     (or (:model result) result))))
 
-(defn choose-with-menu [view saved candidates horizon]
-  (let [trial (prepared view saved candidates horizon)]
-    {:menu (:menu trial) :plan (plan/choose-trial saved trial)}))
+(defn choose-with-menu
+  ([view saved candidates horizon]
+   (choose-with-menu view saved candidates horizon false))
+  ([view saved candidates horizon displace?]
+   (let [trial (prepared view saved candidates horizon displace?)]
+     {:menu (:menu trial) :plan (plan/choose-trial saved trial)})))
 
-(defn choose [view saved candidates horizon]
-  (:plan (choose-with-menu view saved candidates horizon)))
+(defn choose
+  ([view saved candidates horizon]
+   (choose view saved candidates horizon false))
+  ([view saved candidates horizon displace?]
+   (:plan (choose-with-menu view saved candidates horizon displace?))))
 
-(defn check [view saved proposals horizon result]
-  (plan/check-trial saved (prepared view saved proposals horizon) result))
+(defn check
+  ([view saved proposals horizon result]
+   (check view saved proposals horizon false result))
+  ([view saved proposals horizon displace? result]
+   (plan/check-trial saved (prepared view saved proposals horizon displace?) result)))
