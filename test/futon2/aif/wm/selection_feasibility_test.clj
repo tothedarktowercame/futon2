@@ -1,5 +1,5 @@
 (ns futon2.aif.wm.selection-feasibility-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.mission-classes :as lump]
             [futon2.aif.wm.mission-expanded-record :as expanded]
@@ -39,6 +39,39 @@
                              [[pass] 18/19] [[pass fail] 2/3]]]
     (is (= expected (f/chance (f/belief values)))))
   (is (= (f/belief [fail pass pass]) (f/belief [pass fail pass]))))
+
+(deftest unusable-note-still-counts-the-failed-fill
+  ;; SelectionFeasibility.Clicks.DiagnosisExamples.unusableNote and
+  ;; LifecycleClick.typingOnFault.
+  (let [row "initial"
+        action [:attempt-fill row]
+        view ((:view w/input) "a")
+        [_ statement observation assumptions] (w/misses w/typed view action)
+        diagnosis {:fault :statement :judge (:judge observation)
+                   :receipt "" :words "The statement is wrong."}]
+    (is (= 1/2 (lifecycle/prior w/typed action)))
+    (is (= 9/10 (lifecycle/typing-belief w/typed row)))
+    (doseq [[label note omitted typing-after]
+            [["unusable note" diagnosis [diagnosis :missing-receipt] nil]
+             ["usable note" (assoc diagnosis :receipt "note") nil 1/2]]]
+      (testing label
+        (let [review {:diagnosis note :rebuttal nil}
+              attempted (lifecycle/apply view w/typed action
+                                         [:fill statement observation assumptions review])
+              saved (if omitted (lifecycle/append-return attempted w/reason true) attempted)
+              decoded (:saved (disk/decode "a.edn" (disk/encode "a" saved [])))
+              audit {:first observation :review {:diagnosis (when-not omitted note) :rebuttal nil}
+                     :text-hash "hash" :typing-after typing-after}
+              expected-audit (if omitted (assoc audit :omitted omitted) audit)
+              feasibility (f/from-save decoded)]
+          (is (= saved decoded))
+          (is (= [:fill statement observation 1/2 1/10 assumptions expected-audit]
+                 (get-in decoded [:trail 2])))
+          (is (= 1/10 (lifecycle/prior decoded action)))
+          (is (= (or typing-after 9/10) (lifecycle/typing-belief decoded row)))
+          (is (= [fail] (mapv :value (:readings feasibility))))
+          (is (= 2/11 (:chance feasibility)))
+          (is (lifecycle/seen-fill? decoded row statement (:artifact-revision observation))))))))
 
 (deftest first-result-only
   ;; SelectionFeasibility.observation, scan, repeatScan, returned and silent.
