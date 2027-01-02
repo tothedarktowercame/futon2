@@ -442,7 +442,7 @@
        (= #{:tension :ground :result :words :said} (set (keys reply)))
        (boolean? (:tension reply)) (boolean? (:ground reply)) (boolean? (:result reply))
        (string? (:words reply))
-       (contains? #{:fits :does-not :could-not-say} (:said reply))))
+       (get #{:fits :does-not :could-not-say} (:said reply))))
 
 (defn read-fit-reply
   "FitReply.read. Return [effective verdict, disagreement?] for display.
@@ -1159,15 +1159,16 @@
          (= :adequate (get-in crumb [:observation :verdict])))))
 
 (defn- entries-after
-  "The entries of the trail after index start, in trail order."
+  "The entries of the trail after index start, oldest first, as a list, as
+   reverse of the newest-first scan gave them."
   [trail start]
   {:pre [(vector? trail) (integer? start) (<= -1 start) (< start (count trail))]}
-  (let [i (inc' start)]
-    ^{:decreases (-' (count trail) i)}
-    (loop [i i entries []]
-      (if (= i (count trail))
+  (let [n (count trail)]
+    ^{:decreases (-' n start)}
+    (loop [n n entries ()]
+      (if (= n (inc' start))
         entries
-        (recur (inc' i) (conj entries (get trail i)))))))
+        (recur (dec n) (conj entries (get trail (dec n))))))))
 
 (defn- since-adequate
   "The trail after this row's newest adequate typing, oldest first."
@@ -1177,7 +1178,7 @@
     ^{:decreases n}
     (loop [n n]
       (cond
-        (zero? n) trail
+        (zero? n) (entries-after trail -1)
         (adequate-typing? id (get trail (dec n))) (entries-after trail (dec n))
         :else (recur (dec n))))))
 
