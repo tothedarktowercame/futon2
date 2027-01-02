@@ -234,15 +234,25 @@
 (defn- attempt? [action]
   (and (vector? action) (= :attempt-fill (first action))))
 
+(defn- action? [action]
+  (or (= :stop action) (= :done action)
+      (and (vector? action) (string? (get action 1))
+           (case (first action)
+             (:fit-row :write-pattern :attempt-fill :ask-split) (= 2 (count action))
+             :type-hole (let [key (get action 2)]
+                          (and (= 3 (count action)) (vector? key) (= 2 (count key))
+                               (string? (get key 0)) (string? (get key 1))))
+             :split-by (and (= 3 (count action)) (string? (get action 2)))
+             false))))
+
 (defn- move? [move]
-  (and (plain-map? move)
-       (let [action (:action move)]
-         (and (or (keyword? action) (and (vector? action) (keyword? (first action))))
-              (or (not (attempt? action))
-                  (and (= 2 (count action)) (string? (get action 1))))))
+  (and (plain-map? move) (action? (:action move))
        (plain-map? (:before move)) (vector? (get-in move [:before :trail]))
        (plain-map? (:after move)) (vector? (get-in move [:after :trail]))
        (cost-receipt? (:receipt move))))
+
+(defn- trail-entry? [entry]
+  (and (vector? entry) (keyword? (first entry))))
 
 (defn move-verdict
   "LifecycleStartLearning.Move.verdict. Read the final judgment of the first
@@ -253,11 +263,15 @@
     (not (move? move)) (refusal :invalid-move)
     (not (attempt? (:action move))) nil
     :else (let [index (count (get-in move [:before :trail]))
-                entry (get-in move [:after :trail index])]
-            (when (= :fill (get entry 0))
-              (let [detail (get entry 2)
-                    verdict (when (plain-map? detail) (:value detail))]
-                (if (verdict? verdict) verdict (refusal :invalid-verdict)))))))
+                after (get-in move [:after :trail])
+                entry (get after index)]
+            (cond
+              (>= index (count after)) nil
+              (not (trail-entry? entry)) (refusal :invalid-move-entry)
+              (= :fill (first entry)) (let [detail (get entry 2)
+                                          verdict (when (plain-map? detail) (:value detail))]
+                                      (if (verdict? verdict) verdict (refusal :invalid-verdict)))
+              :else nil))))
 
 (defn read-move
   "LifecycleStartLearning.read. Accept only the first judged attempt on a
@@ -300,9 +314,6 @@
                     (refused? receipt) receipt
                     (nil? receipt) (recur (inc' i) current)
                     :else (recur (inc' i) (advance settings current receipt)))))))))
-
-(defn- trail-entry? [entry]
-  (and (vector? entry) (keyword? (first entry))))
 
 (defn request-chance
   "LifecycleStartLearning.requestChance. Use the row's current typing

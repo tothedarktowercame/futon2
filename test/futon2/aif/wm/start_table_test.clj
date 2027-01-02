@@ -222,7 +222,11 @@
   (is (= (refused :invalid-belief) (start/estimate -1 miss)))
   (is (= (refused :invalid-start-receipt) (start/carry settings initial [first-miss nil])))
   (is (= (refused :invalid-start-receipts) (start/carry settings initial :bad)))
-  (is (= (refused :invalid-move) (start/read-move {:action [:attempt-fill]})))
+  (let [move (observed before fixture/failing)]
+    (doseq [action [:attempt-fill :unknown [:attempt-fill] [:fit-row "i" 1]
+                    [:split-by "i"] [:type-hole "i" ["key"]] [:stop]]]
+      (is (= (refused :invalid-move) (start/read-move (assoc move :action action)))))
+    (is (= (refused :invalid-move-entry) (start/move-verdict (assoc-in move [:after :trail] [nil])))))
   (is (= (refused :invalid-saved-rows) (start/recorded {:mission {:rows [false]}} row-id)))
   (is (= (refused :invalid-typing-belief)
          (start/request-chance settings seed
