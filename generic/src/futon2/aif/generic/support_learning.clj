@@ -43,7 +43,7 @@
           i 0]
       (cond
         (not (and (vector? allowed) (every? boolean? allowed))) (refusal :support)
-        (not (some true? allowed)) (refusal :empty-support)
+        (every? false? allowed) (refusal :empty-support)
         (not (and (vector? counts) (= width (count counts)))) (refusal :count-width)
         :else
         ^{:decreases (-' width i)}
@@ -342,8 +342,10 @@
 (defn ^{:spec/lean "DarkTower.AIF.SupportLearning.Tables.learnForgetting"} learn-forgetting
   "Apply the stopped prefix's sufficient statistics. Raw a and b are before
    eta. Raw d is the start estimate and has no eta. Dropped amounts are in
-   count units after eta, by supported row. The caller supplies and verifies
-   the raw statistics. Preference c and habit e follow their existing rules."
+   count units after eta, by row. As in Lean, there is one learning rate,
+   so callers joining it to the engine must account for separate a and b
+   rates. The caller supplies and verifies the raw statistics. Preference
+   c and habit e follow their existing rules."
   [before raw eta omega]
   {:pre []}
   (cond

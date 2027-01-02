@@ -101,6 +101,8 @@
     (is (= {:status :refused :reason :count :side :starting :index 1}
            (support/follows fixed (assoc-in fixed [:count 1] 11/8))))
     (is (= :count-update (:reason (support/valid-step both both 1 [1 0]))))
+    (is (= {:status :refused :reason :law :side :after :valid false}
+           (support/check both (assoc both :count [2 2] :law [1 0]) 1 [1 1])))
     (is (false? (:valid (support/check both both 1 [1 0]))))))
 
 (deftest review-and-single-update
