@@ -11,10 +11,12 @@
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.cost-store :as ledger]
+            [futon2.aif.wm.fuel-steps :as fuel-page]
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-retype :as retype]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.step-cost :as meter]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -24,6 +26,7 @@
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.plan-move :as plan]
+            [futon2.aif.wm.plan-replan :as replan]
             [futon2.aif.wm.plan-steps :as plan-page]
             [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.saved-store :as store]
@@ -46,6 +49,7 @@
 
 (defn provisional []
   {:length whole/planned-length
+   :fuel {:value 260 :reason "Provisional ruling, claude-67, 05:19 UTC 2 January 2027. Fresh open missions each had two plans. The allowance matches the count on a prepared save with seven fits in hand on seven rows."}
    :returns {:value 1 :reason "claude-67, 2026-12-31 21:24 UTC, item 25. Return a named omission to the lister once."}
    :low {:value 60000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded first tercile (57,099) of 83 measured single-seat Codex jobs, none a fill. A fill's cost adds its worker and its judge. Replace with measured fills."}
    :medium {:value 130000 :reason "claude-67, 2026-12-31 15:11 UTC. Rounded second tercile (131,475) of the same 83 jobs. Replace with measured fills."}})
@@ -425,7 +429,25 @@
       (cond-> {:kind :refused :refusal :preferences :reason (:refusal result)}
         saved (assoc :saved saved)))))
 
-(defn- save-step! [dir phase input {:keys [before action decision row view patterns]} verdict stepped measured]
+(defn- perform-step [input {:keys [before view decision] :as choice} verdict]
+  ;; WholeClick.complete on an already chosen move, with a single supplied
+  ;; verdict. The layer applies its compared move before the frame measures it.
+  (if (contains? input :fuel)
+    (let [record (whole/complete (assoc choice :kind :work) (constantly verdict)
+                                 1 (:preferences input) (:fuel input))
+          trace (:trace record)
+          move (get (:moves trace) 0)]
+      (if move {:move move :decision decision :view (:view trace)}
+          {:reason (:reason record)}))
+    (whole/step before view decision verdict)))
+
+(defn- choice-valid? [input {:keys [view before patterns decision comparison]}]
+  (let [horizon (:value whole/planned-length)]
+    (if (contains? input :fuel)
+      (and (map? comparison) (replan/check view before patterns horizon (:fuel input) comparison))
+      (plan/check view before patterns horizon decision))))
+
+(defn- save-step! [dir phase input {:keys [before action row view patterns] :as choice} verdict stepped measured]
   (let [after (get-in measured [:move :after])
         id (:id row)
         hole-id (second action)
@@ -442,13 +464,13 @@
                  record)
         _ (vreset! phase :check)
         failures (cond-> #{}
-                   (not (plan/check view before patterns (:value whole/planned-length) decision))
+                   (not (choice-valid? input choice))
                    (conj :decision)
-                   (not= stepped (whole/step before view decision verdict))
+                   (not= stepped (perform-step input choice verdict))
                    (conj :step))
         checked {:valid? (empty? failures) :failures failures}]
     (vreset! phase :record)
-    (write-edn! dir "record.edn" record)
+    (write-edn! dir "record.edn" (dissoc record :comparison))
     (vreset! phase :check-result)
     (write-edn! dir "check.edn" checked)
     (if-not (:valid? checked)
@@ -506,9 +528,9 @@
           (assoc result :preferences (whole/learn-move preferences (:move result)))
           result)))))
 
-(defn- apply-verdict! [dir phase input {:keys [before decision view measurement] :as choice} answer root verdict]
+(defn- apply-verdict! [dir phase input {:keys [measurement] :as choice} answer root verdict]
   (vreset! phase :complete)
-  (let [stepped (whole/step before view decision verdict)
+  (let [stepped (perform-step input choice verdict)
         entry (peek (get-in stepped [:move :after :trail]))
         measured (when (:move stepped) (measured-step input stepped measurement))]
     (cond
@@ -525,16 +547,25 @@
           published
           (merge (save-step! dir phase input choice verdict stepped measured) published))))))
 
+(defn- comparison-text [comparison fuel]
+  (str (str/join "\n" (fuel-page/decision-lines comparison fuel nil))
+       "\nNo count yet comes from a mission really worked on. The allowance is provisional.\n"))
+
 (defn- choice-pages!
   "Write the pages of one choice inside the mission, for reading a click a
    step at a time. There is no layer 3 page when the plan did not hand over.
    Outside Lean. A page that cannot be made says so and stops no work."
-  [dir phase decision note]
+  [dir phase {:keys [decision comparison]} fuel note]
   (vreset! phase :choice-pages)
   (doseq [[file make] [["layer-2.txt" plan-page/steps] ["layer-3.txt" hole-page/steps]]
           :let [text (try
-                       (let [parts (make decision)]
-                         (when (seq parts) (str note (steps/page parts))))
+                       (if (and comparison (= "layer-2.txt" file))
+                         (str note (comparison-text comparison fuel)
+                              (when (and (= :complete (get-in comparison [:record :label 0]))
+                                         (get-in decision [:decision :plan]))
+                                (str "\n" (steps/page (make decision)))))
+                         (let [parts (make decision)]
+                           (when (seq parts) (str note (steps/page parts)))))
                        (catch Exception e
                          (str "This page could not be made from the record. "
                               (.getName (class e)) ": " (ex-message e) "\n")))]
@@ -542,13 +573,13 @@
     (write-text! dir file text)))
 
 (defn- last-choice!
-  "The choice the click ends on leads to no move, so it has no move directory.
-   When it is a move, the page says first that the click did not make it."
-  [^Path dir phase decision view]
-  (choice-pages! (Files/createDirectories (.resolve dir "last-choice") (make-array FileAttribute 0))
-                 phase (assoc decision :view view)
-                 (when (= :act (:kind decision))
-                   "The click ended here. It did not make the move chosen below.\n\n")))
+  "A choice or preview at the end leads to no move directory."
+  [^Path dir phase {:keys [decision view comparison] :as choice} fuel]
+  (let [path (Files/createDirectories (.resolve dir "last-choice") (make-array FileAttribute 0))]
+    (when comparison (write-edn! path "comparison.edn" comparison))
+    (choice-pages! path phase (assoc choice :decision (assoc decision :view view)) fuel
+                   (when (= :act (:kind decision))
+                     "The click ended here. It did not make the move chosen below.\n\n"))))
 
 (defn- step-id [^Path dir suffix]
   (str (.getFileName dir) "/" suffix))
@@ -558,7 +589,9 @@
   (let [path (Files/createDirectories (.resolve dir (str "moves/" n)) (make-array FileAttribute 0))]
     (vreset! phase :move-decision)
     (write-edn! path "decision.edn" (disk-decision (select-keys decision [:action :decision :before :view :patterns])))
-    (choice-pages! path phase (:decision decision) nil)
+    (when-let [comparison (:comparison decision)]
+      (write-edn! path "comparison.edn" comparison))
+    (choice-pages! path phase decision (:fuel input) nil)
     (let [response (ask-seats! phase input decision options)
           root (:library-root options)
           answer (cond-> response
@@ -569,7 +602,9 @@
       (write-edn! path "seats.edn" (cond-> answer (:question result) (assoc :question (:question result))))
       (when-let [conflict (:writer-judged answer)]
         (replace-text! (.toFile (.resolve path "layer-2.txt"))
-                       (steps/page (plan-page/steps (assoc (:decision decision) :writer-judged conflict)))))
+                       (str (when-let [comparison (:comparison decision)]
+                              (comparison-text comparison (:fuel input)))
+                            (steps/page (plan-page/steps (assoc (:decision decision) :writer-judged conflict))))))
       (assoc (if-let [verdict (:verdict result)]
                (let [limits (settings options)
                      mark (meter/mark (:record answer) (get-in limits [:low :value])
@@ -579,20 +614,27 @@
                result)
              :jobs ids))))
 
-(defn- next-choice! [^Path dir phase n view after patterns]
+(defn- next-choice! [^Path dir phase n view after patterns fuel]
   (vreset! phase :next-choice)
-  (let [decision (if (lifecycle/delivered after)
-                   {:kind :held-already}
-                   (whole/plan after view patterns))
+  (let [comparison (when (some? fuel)
+                     (replan/decide view after patterns (:value whole/planned-length) fuel))
+        decision (cond
+                   (:refusal comparison) comparison
+                   comparison (:move comparison)
+                   (lifecycle/delivered after) {:kind :held-already}
+                   :else (whole/plan after view patterns))
         action (case (:kind decision)
                  :held-already :done
                  :returned [:returned (:reasons decision)]
                  :missing-pattern [:missing-pattern (:row decision) (:key decision)]
-                 (:action decision))]
+                 (:action decision))
+        choice {:decision decision :action action}]
+    ;; next.edn is a preview, including at the length. The comparison will
+    ;; be recorded separately if this is a move or a terminal decision.
     (write-edn! (.resolve dir (str "moves/" n)) "next.edn"
-                (cond-> {:decision decision :action action}
+                (cond-> choice
                   (= :act (:kind decision)) (assoc :prior (lifecycle/prior after action))))
-    {:decision decision :action action}))
+    (if comparison (assoc choice :comparison comparison) choice)))
 
 (defn- save-ending!
   "Close the checked trace with WholeClick.closeStore. Return write receipts
@@ -656,14 +698,40 @@
           (assoc (merge ending error) :ended (:kind ending))
           ending)))))
 
+(defn- check-fuel-run [input length first-choice trace]
+  (let [record (merge {:kind :work :id (get-in first-choice [:row :id]) :run (:run first-choice)
+                       :action (:action first-choice) :length length :fuel (:fuel input) :trace trace}
+                      (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note :conventions]))]
+    (whole/check input length {:record record :store (whole/store-at (:saved input) record length)})))
+
+(defn- fuel-summary [ending fuel trace pending]
+  (if (nil? fuel)
+    ending
+    (let [comparisons (mapv (fn [move] (:comparison move)) (:moves trace))
+          decisions (conj comparisons (or (:terminal trace) pending))
+          summary (fuel-page/fuel-lines fuel decisions)]
+      (merge ending {:fuel fuel :plans-compared (:largest summary) :fuel-lines (:lines summary)}))))
+
+(defn- write-fuel-trace! [dir trace fuel]
+  (when (some? fuel)
+    ;; Move comparisons live next to their move files. A terminal choice is
+    ;; the only comparison in this trace header and belongs to no move.
+    (write-edn! dir "trace.edn"
+                (assoc (select-keys trace [:ending :terminal :wait :list-issue :conventions])
+                       :fuel fuel))))
+
 (defn- check-run!
   "Replay the recorded verdicts from the original supply before closing
    the trace. The move files already hold the completed prefix."
-  [dir phase input length {:keys [before view patterns row]} trace ending]
+  [dir phase input starting length {:keys [before view patterns row] :as first-choice} trace ending]
   (vreset! phase :run-check)
-  (let [checked (whole/check-trace length before view patterns trace (:list-issue ending)
-                                   (:costs input) (:preferences input))
-        ending (with-waiting-drafts ending trace)]
+  (let [fuel (:fuel input)
+        checked (if (some? fuel)
+                  (check-fuel-run starting length first-choice trace)
+                  (whole/check-trace length before view patterns trace (:list-issue ending)
+                                     (:costs input) (:preferences input)))
+        ending (fuel-summary (with-waiting-drafts ending trace) fuel trace nil)]
+    (write-fuel-trace! dir trace fuel)
     (write-edn! dir "run-check.edn" checked)
     (cond
       (not (:valid? checked))
@@ -685,53 +753,86 @@
     (seq (:plan-ties move)) (update :plan-ties inc)
     (seq (:hole-ties move)) (update :hole-ties inc)))
 
+(defn- trace-counts [trace ties fuel]
+  (let [counted (merge trace ties {:tie-order :listed-order})
+        noted (if (or (pos? (:plan-ties ties)) (pos? (:hole-ties ties)))
+                (assoc counted :tie-note "Tied, taken in listed order.") counted)]
+    (if (some? fuel)
+      (assoc noted :conventions (count (filter (fn [move] (some? (:convention move))) (:moves trace))))
+      noted)))
+
 (defn- work!
-  "WholeClick.drive at 10cdf1a1fb. Only the run limit varies. The plan
-   always uses the full horizon. Count ties on completed moves only,
-   including on interruption. The last next.edn is outside the trace."
+  "WholeClick.drive at 761fc87acf. Every comparison gets the allowance
+   afresh and uses the full planning horizon. Count ties on completed
+   moves. The final next.edn is a preview outside the trace."
   [dir phase input first-choice options limits ties issue]
   (let [length (get-in limits [:length :value])
         row (:row first-choice)
-        id (:id row)]
-    (loop [input input table (:costs input) book (:preferences input) choice first-choice ending {:moves 0 :jobs [] :list-issue issue}
-           trace (cond-> {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)
-                          :patterns (:patterns first-choice) :list-issue issue}
-                   (not= (:preferences input) (preferences/initial-book))
-                   (assoc :starting-preferences (:preferences input)))]
-      (let [{:keys [action before decision]} choice
+        id (:id row)
+        fuel (:fuel input)
+        starting input
+        ending {:moves 0 :jobs [] :list-issue issue}
+        trace (cond-> {:moves [] :last (:before first-choice) :view (:view first-choice)
+                       :patterns (:patterns first-choice) :list-issue issue}
+                (nil? fuel) (assoc :decisions [])
+                (not= (:preferences input) (preferences/initial-book))
+                (assoc :starting-preferences (:preferences input)))]
+    ^{:decreases (-' length (:moves ending))}
+    (loop [input input table (:costs input) book (:preferences input) choice first-choice ending ending trace trace]
+      (let [{:keys [action before decision comparison]} choice
             n (:moves ending)
             ending (assoc ending :action action)
-            trace (cond-> (merge trace @ties {:tie-order :listed-order})
-                    (pos? (+ (:plan-ties @ties) (:hole-ties @ties)))
-                    (assoc :tie-note "Tied, taken in listed order."))
+            trace (trace-counts trace @ties fuel)
+            length-entry (when (and (some? fuel) (>= n length) (not (lifecycle/delivered before)))
+                           (whole/length-entry trace length))
+            withdrawal (when (and (some? fuel) (< n length) (= :type-hole (get action 0)))
+                         (retype/withdrawal (:view choice) before (:patterns choice) action))
+            retyping? (some? (:row withdrawal))
             unwritable? (and (vector? action) (= :write-pattern (first action)) (not (private-library? (:library-root options))))
-            _ (when (or (lifecycle/delivered before) (>= n length) (not= :act (:kind decision)) unwritable?)
-                (last-choice! dir phase decision (:view choice)))
+            _ (when (or (lifecycle/delivered before) (>= n length) (not= :act (:kind decision)) unwritable? retyping?)
+                (last-choice! dir phase choice fuel))
             finish (fn [result fields]
-                     (check-run! dir phase input length first-choice
-                                 (cond-> (assoc trace :ending result)
-                                   (#{:returned :missing-pattern} (:kind fields))
-                                   (assoc :end-decision decision))
+                     (check-run! dir phase input starting length first-choice
+                                 (let [ended (assoc trace :ending result)]
+                                   (cond
+                                     (and (some? fuel) (< n length)) (assoc ended :terminal comparison)
+                                     (and (nil? fuel) (contains? #{:returned :missing-pattern} (:kind fields)))
+                                     (assoc ended :end-decision decision)
+                                     :else ended))
                                  (merge ending fields)))]
         (cond
+          (:refusal length-entry)
+          (fuel-summary (with-waiting-drafts
+                          (merge ending {:kind :outside-lean :reason [:plan-refusal (:refusal length-entry)]})
+                          trace) fuel trace nil)
           (lifecycle/delivered before)
           (finish :delivered {:kind :delivered})
           (>= n length)
           (finish [:length-reached length] {:kind :length-reached :length length
                                            :reason (str "ended at planned length " length)})
           (:refusal decision)
-          (with-waiting-drafts (assoc ending :kind :outside-lean :reason [:plan-refusal (:refusal decision)]) trace)
+          (fuel-summary
+           (with-waiting-drafts (merge ending {:kind :outside-lean :reason [:plan-refusal (:refusal decision)]}) trace)
+           fuel trace comparison)
           (= :missing-pattern (:kind decision))
           (finish action (select-keys decision [:kind :row :key]))
           (= :returned (:kind decision))
           (let [wait (whole/receipt-for :stop [(step-id dir "wait") [:whole :low]])]
             (if (= :refused (:status wait))
-              (assoc ending :kind :outside-lean :reason (:reason wait))
-              (check-run! dir phase input length first-choice
-                          (assoc trace :ending action :end-decision decision :wait wait)
+              (fuel-summary (merge ending {:kind :outside-lean :reason (:reason wait)}) fuel trace comparison)
+              (check-run! dir phase input starting length first-choice
+                          (merge trace {:ending action :wait wait}
+                                 (if (some? fuel) {:terminal comparison} {:end-decision decision}))
                           (merge ending (select-keys decision [:kind :reasons]) {:wait wait}))))
+          (:refusal withdrawal)
+          (fuel-summary (merge ending {:kind :outside-lean :reason [:withdrawal-refusal (:refusal withdrawal)]})
+                        fuel trace comparison)
+          retyping?
+          (fuel-summary (with-waiting-drafts (merge ending {:kind :not-built :reason :retype}) trace)
+                        fuel trace comparison)
           unwritable?
-          (with-waiting-drafts (assoc ending :kind :not-built :reason :write-pattern) trace)
+          (fuel-summary (with-waiting-drafts (merge ending {:kind :not-built :reason :write-pattern}) trace)
+                        fuel trace comparison)
           :else
           (let [move (move! dir phase (assoc (assoc input :costs table) :preferences book) choice options (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
@@ -740,23 +841,23 @@
                     supply (:patterns move)
                     _ (vswap! ties count-ties step)
                     progress (assoc progress :saved (:saved move))
-                    advanced (-> trace (update :moves conj step) (update :decisions conj decision)
-                                 (assoc :last after :view view :patterns supply)
-                                 (merge @ties))]
+                    advanced (merge trace {:moves (conj (:moves trace) step) :last after :view view :patterns supply})
+                    advanced (if (nil? fuel)
+                               (assoc advanced :decisions (conj (:decisions trace) decision))
+                               advanced)]
                 (if cut
-                  (check-run! dir phase (assoc input :previous-preferences learned) length first-choice
-                              (cond-> (assoc advanced :ending cut)
-                                (pos? (+ (:plan-ties @ties) (:hole-ties @ties)))
-                                (assoc :tie-note "Tied, taken in listed order."))
+                  (check-run! dir phase (assoc input :previous-preferences learned) starting length first-choice
+                              (assoc (trace-counts advanced @ties fuel) :ending cut)
                               (assoc progress :kind :unmeasured :mark (second cut)))
-                  (let [next (next-choice! dir phase (inc n) view after supply)]
+                  (let [next (next-choice! dir phase (inc n) view after supply fuel)]
                     (recur (cond-> (-> input (assoc :previous-costs costs :previous-preferences learned)
                                        (assoc-in [:saved id] (cost/persisted after))
                                        (assoc-in [:patterns id] supply))
                              (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
                            costs learned (assoc next :row row :view view :before after :patterns supply)
                            progress advanced))))
-              (with-waiting-drafts (merge progress (dissoc move :jobs :catalogue)) trace))))))))
+              (fuel-summary (with-waiting-drafts (merge progress (dissoc move :jobs :catalogue)) trace)
+                            fuel trace comparison))))))))
 
 (defn- check-choice!
   "SelectionRunRecord.Valid on the run that chose this mission. The check
@@ -1032,7 +1133,7 @@
 
 (defn- write-layer-one! [dir phase decision opening]
   (vreset! phase :decision)
-  (write-edn! dir "decision.edn" (disk-decision decision))
+  (write-edn! dir "decision.edn" (disk-decision (dissoc decision :comparison)))
   (vreset! phase :page)
   (write-text! dir "layer-1.txt" (str opening "\n\n" (steps/page (steps/steps (:run decision))))))
 
@@ -1211,6 +1312,9 @@
               (assoc result :skim-saved true)
               result)))))))
 
+(defn- fuel-input [limits]
+  (if (contains? limits :fuel) {:fuel (get-in limits [:fuel :value])} {}))
+
 (defn- run-click! [dir phase {:keys [paths root] :as options} ties published listing]
   (let [saved-dir (io/file root "saved")
         previous (read-saves root)
@@ -1226,6 +1330,7 @@
         (let [limits (settings options)
               initial (-> (readings/read-input! paths (:saved previous))
                           (with-view phase (:library-root options))
+                          (into (fuel-input limits))
                           (assoc :costs (:costs recovery) :previous-costs (:previous-costs recovery)
                                  :preferences (:preferences recovery)
                                  :previous-preferences (:previous-preferences recovery)
@@ -1245,7 +1350,8 @@
   [{:keys [fitter judge worker work-judge lister reader] :as options}]
   (if-let [missing (some #(when (nil? (get options %)) %) [:root :paths :fitter :judge :worker :work-judge])]
     {:kind :refused :refusal :missing-argument :key missing}
-    (if-let [reason (cond
+    (if-let [reason (or (:refusal (whole/fuel-refusal (fuel-input (settings options))))
+                        (cond
                       (not-every? #(and (string? %) (not (str/blank? %)))
                                   [fitter judge worker work-judge]) :unnamed-seat
                       (and (contains? options :lister) (not (seats/written? lister))) :unnamed-seat
@@ -1253,14 +1359,28 @@
                       (or (= fitter judge) (= worker work-judge) (= lister judge) (= reader judge)) :same-seat
                       (and lister (contains? options :conditions)) :conflicting-conditions
                       (and lister (contains? options :returns)
-                           (not (and (integer? (:returns options)) (<= 0 (:returns options))))) :invalid-returns)]
+                           (not (and (integer? (:returns options)) (<= 0 (:returns options))))) :invalid-returns
+                      :else nil))]
       {:kind :refused :refusal reason}
       nil)))
+
+(defn- interrupted-fuel-summary [dir options]
+  (let [fuel (:fuel (fuel-input (settings options)))]
+    (when (some? fuel)
+      (let [moves (.listFiles (io/file (str dir) "moves"))
+            decisions (mapv (fn [^java.io.File move]
+                              (read-click-record (.toPath move) "comparison.edn"))
+                            moves)
+            terminal (:terminal (read-click-record dir "trace.edn"))
+            summary (fuel-page/fuel-lines fuel (conj decisions terminal))]
+        {:fuel fuel :plans-compared (:largest summary)
+         :fuel-lines (conj (:lines summary) "These counts cover the comparisons recorded before the click failed.")}))))
 
 (defn click!
   "Run one click and return the ending also written to ending.edn.
    Optional :on-start receives the new directory as a string before any read.
    Optional :reader asks questions before choosing a mission.
+   Optional :fuel sets the allowance for each comparison of plans.
    Optional :conditions supplies a judged list by mission id. Alternatively
    :lister asks for it once, with :judge and the provisional :returns limit.
    The decision,
@@ -1277,8 +1397,10 @@
           listing (volatile! nil)]
       (try
         (when on-start (on-start (str dir)))
-        (let [ending (merge {:directory (str dir) :jobs [] :moves 0}
-                            (run-click! dir phase options ties published listing)
+        (let [result (run-click! dir phase options ties published listing)
+              ending (merge {:directory (str dir) :jobs [] :moves 0}
+                            (if (contains? result :fuel) result
+                                (fuel-summary result (:fuel (fuel-input (settings options))) {} nil))
                             (when @published {:pattern-file @published})
                             (list-not-saved root @listing)
                             @ties)]
@@ -1293,7 +1415,8 @@
                         (cond-> (assoc @ties :kind :exception :step @phase :directory (str dir)
                                       :class (.getName (class e)) :message (ex-message e))
                           @published (assoc :pattern-file @published)
-                          true (merge (list-not-saved root @listing))))
+                          true (merge (list-not-saved root @listing)
+                                      (interrupted-fuel-summary dir options))))
             (write-text! dir "ending.txt" (ending-page/read-page (str dir)))
             (catch Throwable secondary (.addSuppressed e secondary)))
           (throw e))))))

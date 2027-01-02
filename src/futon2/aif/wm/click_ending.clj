@@ -8,6 +8,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.fuel-steps :as fuel-page]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
@@ -917,7 +918,16 @@
                  (str/join "\n" (reading-lines items ending before after)) "\n"
                  (weights-moved-text before after)))))
 
-(defn- move-text [n {:keys [record artifact history saved? pattern seats]} view choice]
+(defn fuel-choice-text
+  "Read a move or terminal comparison and any recorded withdrawal as words."
+  [{:keys [comparison withdrawal convention] :as choice} fuel]
+  {:pre [(or (nil? choice) (map? choice))]}
+  (when comparison
+    (str/join "\n"
+              (into (fuel-page/decision-lines comparison fuel nil)
+                    (when withdrawal (fuel-page/withdrawal-lines withdrawal convention nil))))))
+
+(defn- move-text [n {:keys [record artifact history saved? pattern seats]} view choice fuel]
   (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
@@ -935,6 +945,7 @@
                 (location-text artifact)))
          (when-let [cost (step-cost-text (:receipt record) seats)] (str "\n" cost))
          (when choice (str "\n" choice))
+         (when-let [search (fuel-choice-text record fuel)] (str "\n" search))
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
@@ -1202,6 +1213,7 @@
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
       :not-built (case reason
+                   :retype "The plan chose a replacement statement. The click cannot send a question to judge it yet. No question was sent for this move."
                    :write-pattern (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
                    :name-benefit (if (:skim-handoff ending)
                                    "The wide list chose this mission for a naming turn. Naming is not built yet."
@@ -1265,13 +1277,16 @@
       (when-let [change (:text-changed ending)] [(changed-text change)])
       (when-let [move (:text-moved ending)] [(moved-text move)])
       (when-let [opening (list-opening ending before)] [opening])
+      (when (seq (:fuel-lines ending)) [(str/join "\n" (:fuel-lines ending))])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
       (for [entry (:trail before)
             :when (and (= :skim (first entry))
                        (not (some (fn [item] (= (:note item) (second entry))) (:questions skim))))]
         (skim-text (second entry) (:view ending) (:trail before)))
-      (map-indexed #(move-text (inc %1) %2 (:view ending) (choice-cost-text (:costs-before ending) moves (inc %1))) moves)
+      (map-indexed #(move-text (inc %1) %2 (:view ending)
+                               (choice-cost-text (:costs-before ending) moves (inc %1)) (:fuel ending)) moves)
+      (when-let [terminal (fuel-choice-text {:comparison (:terminal ending)} (:fuel ending))] [terminal])
       (when-let [{:keys [action history]} (:unrecorded ending)]
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
@@ -1322,7 +1337,9 @@
                     work (:work seats)
                     artifact (or (:artifact work) (get-in seats [:judge :request :artifact]))]
                 (recur (inc n)
-                       (conj found {:record record :seats seats
+                       (conj found {:record (if-let [comparison (read-edn (io/file path "comparison.edn"))]
+                                              (assoc record :comparison comparison) record)
+                                    :seats seats
                                     :history history
                                     :pattern (when (= :write-pattern (first (:action record)))
                                                (pattern-text (peek (get-in record [:after :trail])) answer))
@@ -1340,6 +1357,7 @@
                  (read-edn (io/file dir "ending.edn"))
                  (when skim {:skim skim :run (:run decision)})
                  (when-let [record (read-edn (io/file dir "naming.edn"))] {:naming record})
+                 (select-keys (read-edn (io/file dir "trace.edn")) [:terminal])
                  (learning-files read-edn dir)
                  (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))
