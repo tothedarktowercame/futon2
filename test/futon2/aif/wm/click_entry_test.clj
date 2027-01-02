@@ -4376,12 +4376,15 @@
                           {:artifact {:repo repo :commit detached} :value :passing-witness}]}
         (fn [{:keys [options]}]
           (let [first-click (entry/click! (assoc options :length 4))
-                path (saved-dir options)
                 before (get (saved options) "a")
                 words "The checker can now be run."
                 receipt "operator receipt"
                 msg [:operator-answer 4 words receipt true ["initial"]]
-                page (briefing/page (briefing/read-clicks [(:directory first-click)]))
+                root (:root options)
+                machine {:costs (:value (ledger/read-costs root))
+                         :preferences (:value (ledger/read-preferences root))}
+                page (briefing/page (assoc (briefing/read-clicks [(:directory first-click)])
+                                           :machine machine))
                 notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
                             "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
             (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
@@ -4391,7 +4394,7 @@
             (when-let [dir (System/getProperty "answer.report")]
               (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
             (is (= {:status :written :file "a.edn" :restored ["initial"]}
-                   (operator-answer/write! path "a" 4 words receipt true)))
+                   (operator-answer/write! (:root options) "a" 4 words receipt true)))
             (let [after (get (saved options) "a")]
               (is (= msg (peek (:trail after))))
               (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))
