@@ -7,8 +7,9 @@ One row per Lean declaration the build implements (`WM-BOARD.md`, section 3). Ea
 Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure namespaces are under `futon2.aif.wm` unless given as engine namespaces. The other sections cover the rest of the click and its frame.
 
 - **Verified by:** the last verification identified for the present Lean declaration. A verification concerns the Lean statement. The Test column describes the Clojure evidence.
-- **State:** *built* means on main with a test. *Click* means reachable from `click-entry/click!`, *reader* adds the requirement that the entry receives `:reader`, and *click record* means reached while a click records or rechecks its result. *Standalone* identifies a tested function with no production caller found. An unqualified *built* makes no claim about that row's call path.
-- **Click path:** ordinary choice reads saved feasibility and learned preferences via `whole-click/ready`. With `:reader`, `click-dispatch` reads saved names before asking questions on the ordinary list. Its hand-off tries the wide list for naming and uses the ordinary list for work. The expanded layer 1 record is rechecked on the entry path. The compact `mission-record/check` and `mission-classes/check` have direct tests and no production caller found.
+- **State:** *built* means on main with a test. *Click* means reachable from `click-entry/click!`, *reader* adds the requirement that the entry receives `:reader`, and *click record* means reached while a click records or rechecks its result. *Standalone* identifies a tested function with no production caller found. An unqualified *built* makes no claim about that row's call path. *Briefing* and *operator answer* refer to the separate briefing and operator-answer paths. Some named Clojure functions are private.
+- **Live status:** the recorded live click still refuses at layer 1. The call paths in this section describe reachability in code.
+- **Click path:** ordinary choice reads saved feasibility and learned preferences via `whole-click/ready`. With `:reader`, `click-dispatch` reads saved names before asking questions on the ordinary list. Its hand-off tries the wide list for naming and uses the ordinary list for work. The expanded ordinary layer 1 record is rechecked on the entry path. The compact `mission-record/check` and `mission-classes/check` have direct tests and no production caller found.
 - **Test:** the words after the name say what it compares.
   - *Lean value*: a value the Lean proves for one of its examples; real numbers are compared as decimals.
   - *Lean refusal*: a refusal or ending the Lean states.
@@ -17,6 +18,7 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
   - *hand-worked value*: worked out from the definition, not proved in the Lean.
 - **Where the rows come from:** the 30 December table plus subsequent packets. The name checker confirms the listed declarations, functions and tests exist. Descriptions carried forward from the earlier table retain its test evidence.
 - **Differs from the Lean by ruling:** the budget test, see `SelectionLumped.run`.
+- **Caller settings:** P-L1-38 compares a stored trial with the intended settings supplied by the caller. The `intended-trial-settings` tests in `mission-record-test`, `mission-expanded-record-test` and `mission-classes-test` replace a whole trial with one made at a different temperature or preference. This comparison is outside the Lean.
 - **No row:** `SelectionDraw` (`mission-inputs/draw!` reads a draw, but by ruling nothing is built on one). Other definitions without a function, and theorems no test exercises, are listed as of 30 December in `~/storage/c77/layer1-correspondence.md`, part (a).
 - **To check the names in this section again:** `python3 ~/storage/c77/correspondence/check.py <this file> <futon2 commit> <mathlib4 commit>`.
 
@@ -196,8 +198,8 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | `held` | V-LEAN-33 | `mission-menu/held?` | `mission-menu-test/unrealised-benefits`, Lean value<br>`mission-inputs-test/closed-is-not-delivered`, hand-worked value | built |  |
 | `unrealisedMembers` | V-LEAN-53 | `mission-menu/unrealised-members` | `mission-menu-test/unrealised-benefits`, Lean value | built |  |
 | `dispose` | V-LEAN-33 | `mission-menu/dispose` | `mission-menu-test/unrealised-benefits`, Lean value<br>`mission-inputs-test/dispositions`, hand-worked value | built | ordinary list excludes an eligible row with no stated benefit; the naming list keeps it |
-| `tag` | V-LEAN-33 | `mission-menu/tag` | `mission-menu-test/unrealised-benefits`, Lean value<br>`selection-naming-test/benefit-required-example`, Lean value | built (click) | Separate slot for no benefit stated. |
-| `tally` | V-LEAN-33 | `mission-menu/tally`<br>`mission-menu/counts` | `mission-menu-test/one-disposition-per-id`, law on fixtures<br>`selection-naming-test/benefit-required-example`, Lean value | built (click for counts) | The run records the seven disposition counts, including the ordinary list's unnamed exclusions. |
+| `tag` | V-LEAN-33 | `mission-menu/tag` | `mission-menu-test/unrealised-benefits`, Lean value<br>`selection-naming-test/benefit-required-example`, hand-worked value | built (click) | Separate slot for no benefit stated. |
+| `tally` | V-LEAN-33 | `mission-menu/tally`<br>`mission-menu/counts` | `mission-menu-test/one-disposition-per-id`, law on fixtures<br>`selection-naming-test/benefit-required-example`, hand-worked value | built (click for counts) | The run records the seven disposition counts, including the ordinary list's unnamed exclusions. |
 | `intake` | V-LEAN-33 | `mission-menu/intake` | `mission-menu-test/unrealised-benefits`, Lean value | built |  |
 | `total` (theorem) | V-LEAN-33 | `mission-menu/dispose`<br>`mission-menu/tally` | `mission-menu-test/one-disposition-per-id`, law on fixtures | built |  |
 | `remaining_iff` (theorem) | V-LEAN-53 | `mission-menu/unrealised-members` | `mission-menu-test/shared-kind`, law on fixtures | built |  |
@@ -431,7 +433,7 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | `code` | V-LEAN-41 | `mission-run-record/code`<br>`mission-menu/code` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `cs` | V-LEAN-41 | `mission-menu/rows` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `pol` | V-LEAN-41 | `mission-menu/compile-policy` | `mission-run-record-test/first-and-second`, Lean value | built |  |
-| `menu` | V-LEAN-102 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `mission-run-record-test/first-and-second`, Lean value | built | ordinary by default; naming expressly asks for the wide list |
+| `menu` | V-LEAN-102 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `mission-run-record-test/first-and-second`, Lean value | built | Built from the account of the list the run was given. |
 | `input` | V-LEAN-41 | `mission-run-record/decoded-inputs`<br>`mission-expanded-record/full-menu` | `mission-run-record-test/first-and-second`, Lean value | built |  |
 | `stop` | V-LEAN-41 | `mission-run-record/stop` | `mission-run-record-test/stop-before-budget`, Lean value | built |  |
 | `stopped` | V-LEAN-41 | `mission-run-record/stopped` | `mission-run-record-test/stop-before-budget`, Lean value | built |  |
@@ -491,9 +493,9 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `Attempt` | V-LEAN-160 | `selection-feasibility/observation` | `selection-feasibility-test/retyped-statement-counts-at-the-same-revision`, law on fixtures | built (click) | Fills use row, statement and work revision. Reports use row, worker and receipt. |
-| `observation` | V-LEAN-160 | `selection-feasibility/observation` | `selection-feasibility-test/retyped-statement-counts-at-the-same-revision`, law on fixtures<br>`selection-feasibility-test/counts-new-fill-and-refuses-old-form`, record check | built (click) | Reads the statement with the fill. Malformed statements get a named refusal. |
-| `scan` | V-LEAN-160 | `selection-feasibility/scan` | `selection-feasibility-test/retyped-statement-counts-at-the-same-revision`, law on fixtures | built (click) | One result per key. A corrected statement can count again on the same revision. |
+| `Attempt` | V-LEAN-160 | `selection-feasibility/observation` | `selection-feasibility-test/retyped-statement-counts-at-the-same-revision`, Lean value | built (click) | Fills use row, statement and work revision. Reports use row, worker and receipt. |
+| `observation` | V-LEAN-157 | `selection-feasibility/observation` | `selection-feasibility-test/retyped-statement-counts-at-the-same-revision`, Lean value<br>`selection-feasibility-test/counts-new-fill-and-refuses-old-form`, record check | built (click) | Reads the statement with the fill. Naming contributes no reading. Malformed statements get a named refusal. |
+| `scan` | V-LEAN-160 | `selection-feasibility/scan` | `selection-feasibility-test/retyped-statement-counts-at-the-same-revision`, Lean value | built (click) | One result per key. A corrected statement can count again on the same revision. |
 | `readings` | V-LEAN-160 | `selection-feasibility/readings` | `selection-feasibility-test/first-result-only`, law on fixtures | built (click) | Projects observations in trail order. |
 | `read` | V-LEAN-107 | `selection-feasibility/belief` | `selection-feasibility-test/exact-belief`, Lean value | built | no function of its own |
 | `fromSave` | V-LEAN-160 | `selection-feasibility/from-save` | `selection-feasibility-test/next-choice`, Lean value | built (click) | The ordinary and wide choices read the saved chance. |
@@ -504,7 +506,7 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 - `failedAgain`, `reportAgain`: `next-click-after-result` whole_click_test; the only mission, after one failure: the next click stops.
 - `Clicks.first`, `failedFirst`, `afterFailure`, `afterOperator`: `next-choice` selection_feasibility_test; the peer is chosen.
 - `Clicks.OpenRow.histories`, `values`, `again`: `operator-left` selection_feasibility_test and `open-row` whole_click_test; 2/3, 18/19, 2/3, 2/11, then stop.
-- The whole-click entries in claude-78's section have their own revision pins. The trail rows above cover the current key. One prior failure followed by a pass on the corrected statement at the same work revision gives 2/3. Repeating the result on the same statement keeps the first result.
+- The whole-click entries in claude-78's section have their own revision pins. The trail rows above cover the current key. One prior failure followed by a pass on the corrected statement at the same work revision gives 2/3 by `Clicks.statementKey` (V-LEAN-124 and V-LEAN-160), `SelectionFeasibility.order` and `Clicks.dropped`. Repeating the result on the same statement keeps the first result.
 
 ### `SelectionBenefitRequired.lean`
 
@@ -516,12 +518,12 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `entry` | V-LEAN-59 | `mission-menu/entry-on` | `selection-naming-test/benefit-required-example`, Lean value | built (reader) | The wide account keeps an unnamed candidate's field disposition. |
-| `dispose` | V-LEAN-59 | `mission-menu/dispose`<br>`mission-run-record/dispose` | `selection-naming-test/alone-naming-selects-the-unnamed-mission`, Lean value | built (reader) | For the naming list. Ordinary choice and skim use the benefit-required list. |
-| `menu` | V-LEAN-107 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `selection-naming-test/benefit-required-example`, Lean value | built (reader) | The wider roster is numbered separately. |
+| `entry` | V-LEAN-59 | `mission-menu/entry-on` | `mission-menu-test/unnamed-dispositions`, hand-worked value | built (reader) | The wide account keeps an unnamed candidate's field disposition. |
+| `dispose` | V-LEAN-59 | `mission-menu/dispose`<br>`mission-run-record/dispose` | `whole-click-test/fixture-click3`, Lean value<br>`mission-menu-test/unnamed-dispositions`, hand-worked value | built (reader) | For the naming list. Ordinary choice and skim use the benefit-required list. |
+| `menu` | V-LEAN-107 | `mission-menu/build`<br>`mission-choice/menu-inputs` | `mission-choice-test/candidate-reading`, Lean value | built (reader) | A picked unnamed target reads the uniform prior. |
 | `run` | V-LEAN-107 | `mission-run-record/run`<br>`mission-run-record/check` | `selection-naming-test/intended-list-is-checked`, record check | built (reader) | The caller supplies the list. A run or embedded explanation on the other list can be refused. |
-| `lookup` | V-LEAN-59 | `whole-click/lookup`<br>`whole-click/lookup-in` | `selection-naming-test/lookup-uses-the-runs-list`, hand-worked value | built (reader) | Resolve a target on the list that numbered it. |
-| `hand` | V-LEAN-171 | `selection-naming/mixed-handoff` | `selection-naming-test/mixed-handoff-keeps-the-callers-fact`, hand-worked value | built (reader) | A mixed roster uses the single fact instead of the judged list. |
+| `lookup` | V-LEAN-59 | `whole-click/lookup-in` | `selection-naming-test/alone-naming-selects-the-unnamed-mission`, hand-worked value | built (reader) | The wide decision uses this lookup on the list that numbered the target. The public lookup and lookup-uses-the-runs-list cover the ordinary list. |
+| `hand` | V-LEAN-171 | `whole-click/row-to-start`<br>`whole-click/decision-for-row`<br>`selection-naming/mixed-handoff` | `selection-skim-test/selected-start-and-individual-matching`, hand-worked value<br>`selection-naming-test/mixed-handoff-keeps-the-callers-fact`, hand-worked value | built (reader) | Checks the selected row, prepares the start and reads the plan. The ordinary decision tests the shared start checks. A mixed roster uses the single fact. |
 | `decide` | V-LEAN-167 | `selection-naming/naming-choice`<br>`whole-click/decide-on` | `selection-naming-test/mixed-unnamed-with-a-judged-list-and-no-fact`, hand-worked value | built (reader) | Wide choice is used to see whether naming is needed. |
 
 ### `WholeClickNaming.lean`
@@ -529,17 +531,17 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
 | `retained` | V-LEAN-157 | `saved-name/retained` | `saved-name-test/changed-typed`, Lean value | built (reader) | Keeps the original reading of a typed or filled row. |
-| `holdsFor` | V-LEAN-157 | `saved-name/holds-for` | `saved-name-test/changed-untyped`, Lean value | built (reader) | Checks the pin and retained reading. |
-| `purposeAt` | V-LEAN-157 | `saved-name/purpose-at` | `saved-name-test/purpose-answer-backs-link`, law on fixtures | built (reader and operator answer) | Reads the purpose finding at its saved position. |
-| `backs` | V-LEAN-157 | `saved-name/backs` | `saved-name-test/unbacked`, Lean refusal<br>`saved-name-test/purpose-answer-backs-link`, law on fixtures | built (reader) | Requires evidence for the saved link. |
+| `holdsFor` | V-LEAN-157 | `saved-name/holds-for` | `saved-name-test/changed-untyped`, Lean value | built (reader) | Checks the pin and retained reading. The test reaches it through origin and read-row. |
+| `purposeAt` | V-LEAN-157 | `saved-name/purpose-at` | `saved-name-test/purpose-answer-backs-link`, hand-worked value | built (briefing and operator answer) | Reads the purpose finding at its saved position. The reader reaches the private purpose-reading helper through the saved-link check. |
+| `backs` | V-LEAN-157 | `saved-name/backs`<br>`saved-name/supports-link?` | `saved-name-test/saved-b-positive`, Lean value<br>`saved-name-test/purpose-answer-backs-link`, hand-worked value | built (reader) | Requires evidence for the saved link. The reader uses supports-link?, which the public backs wrapper also calls. |
 | `waiting` | V-LEAN-157 | `saved-name/waiting?` | `saved-name-test/waiting-for-purpose`, Lean value | built (reader) | A finding on the current text counts once. |
-| `origin` | V-LEAN-157 | `saved-name/origin` | `saved-name-test/file-name-wins`, Lean value<br>`saved-name-test/purpose-answer-backs-link`, law on fixtures | built (reader) | Tracks file, naming or operator evidence beside the row. |
-| `readRow` | V-LEAN-157 | `saved-name/read-row` | `saved-name-test/saved-b-positive`, Lean value<br>`saved-name-test/unbacked`, Lean refusal | built (reader) | Reads the saved link with its evidence. |
+| `origin` | V-LEAN-157 | `saved-name/origin` | `saved-name-test/file-name-wins`, hand-worked value<br>`saved-name-test/purpose-answer-backs-link`, hand-worked value | built (reader) | Tracks file, naming or operator evidence beside the row. |
+| `readRow` | V-LEAN-157 | `saved-name/read-row` | `saved-name-test/saved-b-positive`, Lean value<br>`saved-name-test/unbacked`, hand-worked value | built (reader) | Reads the saved link with its evidence. An unbacked link leaves the row as it was. |
 | `ready` | V-LEAN-157 | `selection-naming/ready` | `selection-naming-test/saved-b-positive-second`, Lean value<br>`selection-naming-test/malformed-save-stops-selection`, record check | built (reader) | Projects saved names into the roster before pricing a skim or choosing. |
-| `stillOpen` | V-LEAN-157 | `saved-name/still-open?`<br>`saved-name/open-purpose` | `saved-name-test/open-purpose-stays-answerable`, Lean value<br>`saved-name-test/open-purpose-newest`, hand-worked value | built (reader and operator answer) | Uses the latest eligible purpose finding. |
+| `stillOpen` | V-LEAN-157 | `saved-name/still-open?`<br>`saved-name/open-purpose` | `saved-name-test/open-purpose-stays-answerable`, hand-worked value<br>`saved-name-test/open-purpose-newest`, hand-worked value | built (operator answer) | Tests cover still-open? through open-purpose, which finds the latest eligible purpose finding. |
 | `canName` | V-LEAN-157 | `saved-name/can-name?` | `saved-name-test/can-name-after-naming`, Lean value | built (operator answer) | Checks a proposed operator answer. |
-| `refusedOn` | V-LEAN-157 | `saved-name/refused-on` | `saved-name-test/refused-on-first-occurrence`, hand-worked value<br>`saved-name-test/barred-only-after-review`, Lean refusal | built (reader) | Prior refusals bar a name for the pinned text. |
-| `awaiting` | V-LEAN-157 | `selection-naming/awaiting` | `selection-naming-test/awaiting-purpose`, Lean value<br>`click-dispatch-test/waiting-count-is-given-the-file-roster`, law on fixtures | built (reader) | Lists pending purposes using the original roster and updated saves. |
+| `refusedOn` | V-LEAN-157 | `saved-name/refused-on` | `saved-name-test/refused-on-first-occurrence`, hand-worked value<br>`saved-name-test/barred-only-after-review`, hand-worked value | built (reader) | A prior reviewed refusal bars a name for the pinned text. |
+| `awaiting` | V-LEAN-157 | `selection-naming/awaiting` | `selection-naming-test/awaiting-purpose`, Lean value<br>`click-dispatch-test/waiting-count-is-given-the-file-roster`, hand-worked value | built (reader) | Lists pending purposes using the original roster and updated saves. |
 | `naming` | V-LEAN-157 | `selection-naming/naming-choice`<br>`click-dispatch/naming-turn` | `click-dispatch-test/naming-is-the-entire-turn`, Lean value | built (reader) | Selection hands off to the frame for the naming turn. |
 
 ### `SelectionSkim.lean`
@@ -550,8 +552,8 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | `after` | V-LEAN-116 | `selection-skim/after` | `selection-skim-test/readings`, Lean value | built (reader) | Chance conditional on the answer. |
 | `move` | V-LEAN-116 | `selection-skim/move` | `selection-skim-test/readings`, Lean value | built (reader) | An inconclusive reading preserves the chance. |
 | `cost` | V-LEAN-167 | `selection-skim/cost` | `selection-skim-test/examples`, Lean value | built (reader) | Uses the preference of the run. |
-| `scored` | V-LEAN-167 | `selection-skim/score-table` | `selection-skim-test/three-firstRead-peerAfterNo-and-bounded`, Lean value | built (reader) | Retains the expanded rows and their scores. |
-| `step` | V-LEAN-167 | `selection-skim/changed-scores` | `selection-skim-test/three-firstRead-peerAfterNo-and-bounded`, Lean value | built (reader) | Reprices every row of the asked mission. |
+| `scored` (theorem) | V-LEAN-167 | `selection-skim/score-table`<br>`selection-skim/cost` | `selection-skim-test/three-firstRead-peerAfterNo-and-bounded`, law on fixtures | built (reader) | The fixture exercises the row scores through skim-next and skim-fields. |
+| `step` | V-LEAN-167 | `selection-skim/after-best`<br>`selection-skim/changed-scores` | `selection-skim-test/three-firstRead-peerAfterNo-and-bounded`, Lean value | built (reader) | The hypothetical answer changes the asked mission’s chance. Every row for that mission is then repriced. |
 | `stopAt` | V-LEAN-167 | `selection-skim/account`<br>`mission-record/stop-score` | `selection-learned-preference-test/skim-uses-the-learned-stop`, law on fixtures | built (reader) | Uses stop from the same run as the menu. |
 | `best` | V-LEAN-167 | `selection-skim/best` | `selection-skim-test/examples`, Lean value | built (reader) | The minimum includes stop. |
 | `price` | V-LEAN-167 | `selection-skim/price`<br>`selection-skim/after-best` | `selection-skim-test/examples`, Lean value | built (reader) | Weights the best of the full menu after yes and after no. |
@@ -560,6 +562,8 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | `ranked` | V-LEAN-167 | `selection-skim/ranked` | `selection-skim-test/peers-prices-tied-and-rankedFirst`, Lean value | built (reader) | Read ranks only among equal price leaders. |
 
 ### `WholeClickSkim.lean`
+
+V-LEAN-174 verified P-NB-3 at this pin. Its additions changed none of the statements listed here.
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
@@ -572,18 +576,18 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | `request` | V-LEAN-145 | `selection-skim/request` | `selection-skim-test/example-firstRead-once-and-savedFirst`, Lean value | built (reader) | Builds the question in mission row order. |
 | `next` | V-LEAN-145 | `selection-skim/skim-next` | `selection-skim-test/second-question-after-no`, law on fixtures<br>`selection-skim-test/lowest-needs-equality-or-separation`, hand-worked value | built (reader) | Recomputes the best question after each answer. |
 | `skipped` | V-LEAN-145 | `selection-skim/skim-skipped` | `selection-skim-test/noGain-nobody-missingScore-and-skipped`, Lean refusal | built (reader) | Names stale and unpinned readings. |
-| `handoff` | V-LEAN-145 | `selection-skim/skim-handoff` | `click-dispatch-test/tied-questions-clear-the-draw-for-both-decisions`, law on fixtures | built (reader) | A tie clears the draw before deciding again. |
+| `handoff` | V-LEAN-145 | `selection-skim/skim-handoff` | `selection-skim-test/peers-prices-tied-and-rankedFirst`, Lean value<br>`click-dispatch-test/tied-questions-clear-the-draw-for-both-decisions`, hand-worked value | built (reader) | A tie clears the draw before deciding again. |
 | `dispatch` | V-LEAN-157 | `selection-naming/naming-choice`<br>`click-dispatch/after-readings` | `selection-naming-test/wider-stops-ordinary-still-chooses`, Lean value<br>`click-dispatch-test/a-mixed-list-keeps-the-judged-list-for-ordinary-work`, law on fixtures | built (reader) | When naming takes no turn, decide fresh on the ordinary list with saved names still read in. |
 
 ### `WholeClick.lean`
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `ClickInputOn.fed` | V-LEAN-167 | `whole-click/ready`<br>`mission-run-record/supplied` | `selection-learned-preference-test/ready-replaces-after-feed`, hand-worked value<br>`selection-learned-preference-test/check-requires-the-used-preference`, record check<br>`selection-naming-test/malformed-save-precedes-malformed-preferences`, hand-worked value | built (click) | Read the feasibility trail first, then the preference book. The run carries the resulting table. |
-| `currentPreference` | V-LEAN-167 | `whole-click/ready`<br>`learned-preferences/selection-preference` | `selection-learned-preference-test/ready-reads-the-book`, Lean value | built (click) | Select from the book or the starting weights. |
+| `ClickInputOn.fed` | V-LEAN-167 | `whole-click/ready`<br>`mission-run-record/supplied` | `selection-learned-preference-test/ready-replaces-after-feed`, law on fixtures<br>`selection-learned-preference-test/check-requires-the-used-preference`, record check | built (click) | Read the feasibility trail first, then the preference book. The run carries the resulting table. `selection-naming-test/malformed-save-precedes-malformed-preferences` separately tests the Clojure refusal order. |
+| `currentPreference` (theorem) | V-LEAN-167 | `whole-click/ready`<br>`learned-preferences/selection-preference` | `selection-learned-preference-test/ready-reads-the-book`, Lean value | built (click) | Select from the book or the starting weights. |
 | `skimNote` | V-LEAN-167 | `selection-skim/skim-fields` | `selection-skim-test/three-firstRead-peerAfterNo-and-bounded`, Lean value<br>`selection-learned-preference-test/skim-uses-the-learned-stop`, law on fixtures | built (reader) | Stores the price, both conditional minima, the prior and the pre-rank tie. |
 | `readBase` | V-LEAN-145 | `selection-skim/read-base` | `selection-skim-test/example-firstRead-once-and-savedFirst`, Lean value | built (reader) | The question uses the save itself before refreshing a start. |
-| `replayPreferences` | V-LEAN-167 | `learned-preferences/carry` | `learned-preferences-test/replay-across-clicks`, record check | built (standalone) | The click replays through its own ordered receipt path. |
+| `replayPreferences` (theorem) | V-LEAN-167 | `whole-click/preference-at`<br>`learned-preferences/carry` | `whole-click-test/preference-checkpoints-and-ordered-learning`, law on fixtures<br>`learned-preferences-test/replay-across-clicks`, law on fixtures | built (click and standalone) | The click learns from the ordered moves, then the wait, then the ending. The standalone carry folds supplied events. |
 
 ### `LifecyclePreferenceTable.lean`
 
@@ -592,12 +596,12 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 | `Book` | V-LEAN-167 | `learned-preferences/book-error` | `learned-preferences-test/damaged-book-and-events-refused`, record check | built (click) | Names malformed persisted books. |
 | `initial` | V-LEAN-167 | `learned-preferences/initial-book` | `learned-preferences-test/starting-tables`, Lean value | built (click) | Initial upper and lower counts. |
 | `observe` | V-LEAN-167 | `learned-preferences/observe` | `learned-preferences-test/one-reading-per-id`, law on fixtures<br>`learned-preferences-test/failures-guarded`, Lean value | built (click) | A receipt counts once. Guarded readings leave weights unchanged. |
-| `closeClick` | V-LEAN-167 | `learned-preferences/close-click` | `learned-preferences-test/stop-class-guarded`, Lean value<br>`learned-preferences-test/omission-tallies`, hand-worked value | built (click) | A separate click id can teach an ending. |
+| `closeClick` | V-LEAN-167 | `learned-preferences/close-click` | `learned-preferences-test/stop-class-guarded`, law on fixtures<br>`learned-preferences-test/omission-tallies`, hand-worked value | built (click) | A separate click id can teach an ending. |
 | `upperC` | V-LEAN-167 | `learned-preferences/upper-preference` | `learned-preferences-test/starting-tables`, Lean value | built (standalone) | Normalises the upper counts. |
 | `selectionC` | V-LEAN-167 | `learned-preferences/selection-preference` | `learned-preferences-test/focused-delivery-and-low-pass`, Lean value | built (click) | Feeds mission choice, stop and skim from one table. |
 | `lowerC` | V-LEAN-167 | `learned-preferences/lower-preference` | `learned-preferences-test/focused-delivery-and-low-pass`, Lean value | built (standalone) | Lower preference as a vector. Work uses the projected readout below. |
-| `project` | V-LEAN-167 | `learned-preferences/project` | `whole-click-test/preference-checkpoints-and-ordered-learning`, record check | built (click) | Projects the learned book onto the work state. |
-| `Readout.preference` | V-LEAN-167 | `learned-preferences/readout-preference` | `whole-click-test/preference-checkpoints-and-ordered-learning`, record check | built (click) | Readout in the hole choice's observation order. |
+| `project` | V-LEAN-167 | `learned-preferences/project` | `lifecycle-live-preference-test/starting-readout`, Lean value<br>`whole-click-test/second-row-reads-the-final-verdict`, law on fixtures | built (click) | Projects the learned book onto the work state. |
+| `Readout.preference` | V-LEAN-167 | `learned-preferences/readout-preference` | `lifecycle-live-preference-test/starting-readout`, Lean value<br>`whole-click-test/second-row-reads-the-final-verdict`, law on fixtures | built (click) | Readout in the hole choice's observation order. |
 
 ### `LifecycleGuardedPreference.lean`
 
@@ -610,20 +614,20 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `drift` | V-LEAN-167 | `learned-preferences/drift` | `learned-preferences-test/focused-delivery-and-low-pass`, hand-worked value | built (standalone) | Diagnostic from the two sets of counts. |
+| `drift` | V-LEAN-167 | `learned-preferences/drift` | `learned-preferences-test/focused-delivery-and-low-pass`, hand-worked value | built (standalone) | The Clojure returns only the change in each preference entry. The Lean also gives a KL distance. |
 
 ### `PatternUse.lean`
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `Work.key` | V-LEAN-160 | `pattern-use/work-key` | `pattern-use-test/first-key-and-latest-matching-installation`, law on fixtures | built (briefing) | The usage ledger also keys fills by row, statement and work revision. |
+| `Work.key` | V-LEAN-160 | `pattern-use/work-key` | `pattern-use-test/first-key-and-latest-matching-installation`, law on fixtures | built (briefing) | The briefing’s usage ledger keys fills by row, statement and work revision. This path is outside click!. |
 
 ### `DarkTower/AIF/RationalCheckTrial.lean`
 
 | Lean | Verified by | Clojure | Test | State | Note |
 |---|---|---|---|---|---|
-| `QSame` | not determined | `mission-record/check`<br>`mission-expanded-record/check`<br>`mission-classes/check` | `mission-record-test/intended-trial-settings`, record check<br>`mission-expanded-record-test/intended-trial-settings`, record check<br>`mission-classes-test/intended-trial-settings`, record check | built (click record and standalone) | P-L1-38 supplies intended settings to the engine. Tests replace a valid trial with one made at a different temperature or preference. The expanded check is used on the click path. |
-| `QRunState` | not determined | `mission-record/certified?`<br>`mission-expanded-record/certified?`<br>`mission-classes/intended-settings` | `mission-record-test/intended-trial-settings`, record check<br>`mission-expanded-record-test/intended-trial-settings`, record check<br>`mission-classes-test/intended-trial-settings`, record check | built (click record and standalone) | The fresh trial or rebuilt caller inputs supply the intended model and settings. The engine's comparison is an adapter check alongside the Lean predicates. |
+| `QSame` | not determined | `trial/check-exact-chain`<br>`run-record/check-run-valid` | `trial-test/record-w-is-observation-by-state-and-policy-reorder-fails-qsame`, record check | built (click record) | Checks the same A, B, D, W, C, E, beta0 and policies across the stored steps of one trial. |
+| `QRunState` | not determined | `run-record/check-run-valid` | `trial-test/handed-d-preserves-counts-and-learns-from-its-own-smoothed-estimate`, record check<br>`run-record-test/run-bad-cases-name-their-clause`, record check | built (click record) | Checks handed D, smoothed distributions and agreement between the terminal smoothed row and state estimate. Layer 1 delegates to the engine. |
 
 **Verification not determined:** `SelectionBenefitRequired.revise` and `RationalCheckTrial.QSame` and `QRunState`. The tests named in those rows give the Clojure evidence.
 
@@ -633,7 +637,7 @@ Code: futon2 main `e04efad38`. Lean: mathlib4 `fa75aae1de`. 423 rows. Clojure na
 |---|---|---|
 | SupportLearning | V-LEAN-162 | P-EN-11 |
 | LifecycleRequestTable | V-LEAN-163 | P-LT-1 |
-| LifecycleStartTable | V-LEAN-166 | P-LT-2 |
+| LifecycleStartTable | V-LEAN-166 at `182c4ddfb5`. V-LEAN-166b recalculated wait cases at `58c9dbb474`. Verification of the revised statements is undetermined. | P-LT-2 |
 | LifecycleReviewerTable | V-LEAN-165 | P-LT-3 |
 | LifecycleReviewerTrust | V-LEAN-169 | P-LT-3 |
 | LifecycleCostNovelty | V-LEAN-164 | None, by ruling 109 |
