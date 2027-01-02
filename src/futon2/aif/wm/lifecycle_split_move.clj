@@ -11,8 +11,8 @@
   (or (click/verdict? v)
       (and (vector? v) (= 2 (count v))
            (case (first v)
-             :proposals (and (vector? (second v)) (every? split/proposal? (second v)))
-             :review (and (split/proposal? (second v)) (nil? (split/review-verdict-error v)))
+             :proposals (and (vector? (get v 1)) (every? split/proposal? (get v 1)))
+             :review (and (split/proposal? (get v 1)) (nil? (split/review-verdict-error v)))
              false))))
 
 (defn- with-reading? [v]
@@ -49,7 +49,7 @@
 
 (defn- with-part-reading [view saved action verdict]
   {:pre [(map? view) (map? saved) (vector? verdict)]}
-  (let [reply (get verdict 1) id (second action)
+  (let [reply (get verdict 1) id (get action 1)
         tag (when (vector? reply) (first reply))]
     (if (and (vector? action) (= :attempt-fill (first action))
              (contains? #{:fill :not-done} tag))
