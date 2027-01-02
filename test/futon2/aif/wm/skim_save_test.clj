@@ -190,11 +190,17 @@
             note (peek (:trail save))
             bad (assoc-in save [:trail 1 1 :reply :answer] :yes)
             page (ending/page {:mission "a" :kind :length-reached :length 0 :view local/view} save [])
+            ;; WholeClick.skimRefusal: the same question, asked once more on this save.
+            twice (skim/save-reading save local/view disagreement fixtures/layer-one)
+            twice-text (ending/skim-text (get (peek (:trail twice)) 1) local/view (:trail save))
             newer (skim-only-click whole/fresh save)
             older (assoc (skim-only-click whole/fresh refused) :directory "2027-01-01T21:59:00Z")
             brief (briefing/page {:clicks [older newer]})]
         (is (= :wrong-hash (get-in refused [:trail 0 1 :refusal])))
         (is (nil? (get-in note [1 :refusal])))
+        (is (= :already-read (get-in twice [:trail 2 1 :refusal])))
+        (is (str/includes? twice-text "It changed nothing, and the earlier answer stands."))
+        (is (not (str/includes? twice-text "may be asked again")))
         (is (= :written (:status (store/write! directory {} (#'disk/work save)))))
         (is (= save (read-a directory)))
         (is (= {:file "a.edn" :entry 1 :refusal :skim} (store/decode "a.edn" (#'disk/envelope bad))))

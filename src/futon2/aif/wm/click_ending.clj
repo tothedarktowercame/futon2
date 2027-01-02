@@ -364,7 +364,10 @@
            (when (seq words) (str "\nIn the reader's words:\n" words)))
          (cond
            refusal (str "\nThis answer was refused (" (skim-refusal-words refusal)
-                        "). It changed nothing, and the question may be asked again.")
+                        "). It changed nothing, and "
+                        (if (= :already-read refusal)
+                          "the earlier answer stands."
+                          "the question may be asked again."))
            (= :cannot-tell answer) "\nIt changed nothing, and it uses up this reading."
            raised (str "\nThe chance of success for " (pr-str row) " rose from "
                        (get raised 1) " to " (get raised 2) ".")
