@@ -241,14 +241,19 @@
                                (get-in r [:hole :id])))
         filled (set (map #(get-in % [:hole :id]) (filter fit/filled? earlier)))
         needed (filterv #(and (not (contains? met %)) (contains? candidates %)) (:needs row))
-        allowed (reduce (fn [ok id]
-                          (let [win (or (contains? filled id) (beats saved id))]
-                            (cond
-                              (:refusal win) (throw (ex-info "Cannot decide an assumption" win))
-                              win (conj ok id)
-                              :else ok)))
-                        #{} (distinct needed))]
-    (filterv allowed needed)))
+        i 0]
+    ^{:decreases (-' (count needed) i)}
+    (loop [i i seen #{} allowed #{} result []]
+      (if (= i (count needed))
+        result
+        (let [id (get needed i)
+              win (if (contains? seen id)
+                    (contains? allowed id)
+                    (or (contains? filled id) (beats saved id)))]
+          (cond
+            (:refusal win) win
+            win (recur (inc' i) (conj seen id) (conj allowed id) (conj result id))
+            :else (recur (inc' i) (conj seen id) allowed result)))))))
 
 (defn assumed
   "LifecycleClick.assumed and assumeWhen. Preserve order and repetitions.
@@ -264,8 +269,11 @@
   [saved row]
   (if (seq (:needs row))
     (let [met (:met (fit/credit (:mission saved)))
-          available (into met (assumptions saved row met))]
-      (filterv #(not (contains? available %)) (:needs row)))
+          assumed (assumptions saved row met)]
+      (if (:refusal assumed)
+        assumed
+        (let [available (into met assumed)]
+          (filterv #(not (contains? available %)) (:needs row)))))
     []))
 
 (defn can-fill?
@@ -277,7 +285,8 @@
        (not= :operator (get-in hole [:resolver :kind]))
        (= id (:id hole))
        (= :typed (get-in hole [:typing :kind]))
-       (empty? (waiting-needs saved row))))
+       (let [waiting (waiting-needs saved row)]
+         (if (:refusal waiting) waiting (empty? waiting)))))
 
 (declare judgments)
 
@@ -405,24 +414,52 @@
                   (cited-hash id hash data))))
         (:trail saved)))
 
+(defn- writer-in? [patterns hash judge i]
+  {:pre [(vector? patterns) (integer? i) (<= 0 i) (<= i (count patterns))]
+   :decreases (-' (count patterns) i)}
+  (if (= i (count patterns))
+    false
+    (let [pair (get patterns i)]
+      (if (and (= hash (get-in pair [0 1])) (= judge (get pair 1)))
+        true
+        (recur patterns hash judge (inc' i))))))
+
 (defn written-by?
-  "LifecycleClick.writtenBy. A writer follows the hash across rows and texts."
+  "LifecycleClick.writtenBy. A writer follows the hash across rows and texts.
+   Validate the whole trail before accepting even an early match."
   [saved hash judge]
-  (when-let [error (writing-error saved)]
-    (throw (ex-info "Cannot identify a pattern's writer" {:refusal error})))
-  (boolean
-   (some (fn [[tag data]]
-           (and (= :written tag)
-                (some (fn [[[_ revision] writer]] (and (= hash revision) (= judge writer)))
-                      (:patterns data))))
-         (:trail saved))))
+  {:pre []}
+  (let [error (writing-error saved)
+        trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (cond
+        error {:refusal error}
+        (= i (count trail)) false
+        :else (let [entry (get trail i)]
+                (if (and (= :written (first entry))
+                         (writer-in? (get-in entry [1 :patterns]) hash judge 0))
+                  true
+                  (recur (inc' i))))))))
 
 (defn listed-writer? [view hash judge]
-  (boolean (some #(and (= hash (second (:key %))) (= judge (:writer %))) (:library view))))
+  {:pre [(map? view)]}
+  (let [library (vec (:library view)) i 0]
+    ^{:decreases (-' (count library) i)}
+    (loop [i i]
+      (if (= i (count library))
+        false
+        (let [listing (get library i)]
+          (if (and (= hash (get-in listing [:key 1])) (= judge (:writer listing)))
+            true
+            (recur (inc' i))))))))
 
 (defn may-judge? [view saved hash judge]
-  (and (not (listed-writer? view hash judge))
-       (not (written-by? saved hash judge))))
+  {:pre [(map? view)]}
+  (if (listed-writer? view hash judge)
+    false
+    (let [written (written-by? saved hash judge)]
+      (if (:refusal written) written (not written)))))
 
 (defn listed-pattern?
   "LifecycleClick.listedPattern. Match the row, current text and whole key."
@@ -447,30 +484,51 @@
                                                (judgments (:trail saved)) (entry fitted statement))]
     (when (and row (empty? failed)) row)))
 
+(defn- usable-note? [view saved row data]
+  {:pre [(map? view) (map? saved) (map? row) (map? data)]}
+  (let [judge (may-judge? view saved (second (:pattern data)) (:judge data))]
+    (if (:refusal judge)
+      judge
+      (and judge
+           (let [fitted (rebuild data row)]
+             (and (listed-pattern? view (get-in row [:hole :id]) fitted)
+                  (= data (note fitted (:statement data) (:judgment data)))
+                  (= row (eligible-row view saved fitted (:statement data)))))))))
+
 (defn fit-notes
   "LifecycleClick.fitsInHand. Recheck each positive note against the current
    view, row, trail and goal. The three separate corners fix the witness."
   [view saved row]
+  {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
-        blocked (set (refused id (:text-hash view) saved))]
-    (into []
-          (keep (fn [[tag data verdict]]
-                  (when (and (= :fitted tag) (= :fits verdict)
-                             (positive? data)
-                             (= id (:row data)) (= (:text-hash view) (:text-hash data))
-                             (not (blocked (second (:pattern data))))
-                             (may-judge? view saved (second (:pattern data)) (:judge data)))
-                    (let [fitted (rebuild data row)]
-                      (when (and (listed-pattern? view id fitted)
-                                 (= data (note fitted (:statement data) (:judgment data)))
-                                 (= row (eligible-row view saved fitted (:statement data))))
-                        data)))))
-          (:trail saved))))
+        blocked (set (refused id (:text-hash view) saved))
+        trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i notes []]
+      (if (= i (count trail))
+        notes
+        (let [entry (get trail i)
+              data (get entry 1)
+              keep? (and (= :fitted (first entry)) (= :fits (get entry 2))
+                         (positive? data)
+                         (= id (:row data)) (= (:text-hash view) (:text-hash data))
+                         (not (contains? blocked (second (:pattern data))))
+                         (usable-note? view saved row data))]
+          (cond
+            (:refusal keep?) keep?
+            keep? (recur (inc' i) (conj notes data))
+            :else (recur (inc' i) notes)))))))
+
+(defn- note-key [data]
+  {:pre [(map? data)]}
+  (:pattern data))
 
 (defn fits-in-hand
   "LifecycleClick.fitsInHand. Preserve the offered keys in trail order."
   [view saved row]
-  (mapv :pattern (fit-notes view saved row)))
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (let [notes (fit-notes view saved row)]
+    (if (:refusal notes) notes (mapv note-key notes))))
 
 (defn- remaining [facts held]
   (set/difference facts held))
@@ -528,10 +586,11 @@
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
   (let [keys (fits-in-hand view saved row)]
-    (if (seq keys)
-      (hand-parts (vec (:trail saved)) (get-in row [:hole :id]) (:text-hash view)
+    (cond
+      (:refusal keys) keys
+      (seq keys) (hand-parts (vec (:trail saved)) (get-in row [:hole :id]) (:text-hash view)
                   keys (owed saved row) 0 [])
-      [])))
+      :else [])))
 
 (defn- covering-note [notes key wanted i]
   {:pre [(vector? notes) (integer? i) (<= 0 i) (<= i (count notes))]
@@ -546,7 +605,8 @@
   "First eligible note of this key that covers the row's outstanding facts."
   [view saved row key]
   {:pre [(map? view) (map? saved) (map? row)]}
-  (covering-note (fit-notes view saved row) key (owed saved row) 0))
+  (let [notes (fit-notes view saved row)]
+    (if (:refusal notes) notes (covering-note notes key (owed saved row) 0))))
 
 (defn- typing-actions [notes wanted id i keys actions]
   {:pre [(vector? notes) (integer? i) (<= 0 i) (<= i (count notes))]
@@ -564,8 +624,10 @@
   {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
         notes (fit-notes view saved row)
-        typings (when (seq notes) (typing-actions notes (owed saved row) id 0 [] []))]
+        typings (when (and (not (:refusal notes)) (seq notes))
+                  (typing-actions notes (owed saved row) id 0 [] []))]
     (cond
+      (:refusal notes) notes
       (seq typings) typings
       (closed? saved id (:text-hash view) :write) []
       (needs-write? id (:text-hash view) (:trail saved)) [[:write-pattern id]]
@@ -575,19 +637,24 @@
   "LifecycleClick.menu. Preserve row and trail order for this build's ties.
    A comparison without a result prevents construction of the menu."
   [saved skip? ask]
-  (let [rows (get-in saved [:mission :rows])]
-    (try
-      (conj (vec (distinct (mapcat (fn [row]
-                                    (let [id (get-in row [:hole :id])]
-                                      (cond
-                                        (skip? row) []
-                                        (step/can-work? rows row) (ask row)
-                                        (can-fill? saved row id) [[:attempt-fill id]]
-                                        :else [])))
-                                  rows)))
-            :stop)
-      (catch clojure.lang.ExceptionInfo e
-        (if (:refusal (ex-data e)) (ex-data e) (throw e))))))
+  (let [rows (vec (get-in saved [:mission :rows])) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i offered []]
+      (if (= i (count rows))
+        (conj (vec (distinct offered)) :stop)
+        (let [row (get rows i)
+              id (get-in row [:hole :id])
+              choices (cond
+                        (skip? row) []
+                        (step/can-work? rows row) (ask row)
+                        :else (let [fill? (can-fill? saved row id)]
+                                (cond
+                                  (:refusal fill?) fill?
+                                  fill? [[:attempt-fill id]]
+                                  :else [])))]
+          (if (:refusal choices)
+            choices
+            (recur (inc' i) (into offered choices))))))))
 
 (defn actions
   "LifecycleClick.actions, offers and noWork. The latter assumes unique ids."
@@ -885,7 +952,8 @@
        (= :untyped (get-in row [:hole :typing :kind]))
        (not (settled? saved row))
        (or (not (empty? (narrow view saved row)))
-           (not (empty? (in-hand-parts view saved row))))))
+           (let [parts (in-hand-parts view saved row)]
+             (if (:refusal parts) parts (not (empty? parts)))))))
 
 (defn- named-cause? [reasons id cause]
   (boolean (some (fn [[row causes]] (and (= row id) (some #{cause} causes))) reasons)))
@@ -957,13 +1025,16 @@
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
   (let [id (get-in row [:hole :id])
-        hash (:text-hash view)]
-    (and (can-fill? saved row id)
-         (not (settled? saved row))
-         (string? hash)
-         (= hash (get-in row [:hole :place :reading :content-sha256]))
-         (not (empty? (owed saved row)))
-         (reported? (worker-history saved row) hash 0))))
+        hash (:text-hash view)
+        fill? (can-fill? saved row id)]
+    (if (:refusal fill?)
+      fill?
+      (and fill?
+           (not (settled? saved row))
+           (string? hash)
+           (= hash (get-in row [:hole :place :reading :content-sha256]))
+           (not (empty? (owed saved row)))
+           (reported? (worker-history saved row) hash 0)))))
 
 (defn puts-back? [reasons id]
   (and (not (named-cause? reasons id :operator))
@@ -1029,21 +1100,23 @@
                    (if (:restored change) (conj restored (:restored change)) restored))))))))
 
 (defn- retry-reasons [saved]
-  (try
-    (reduce (fn [reasons row]
-              (let [id (get-in row [:hole :id])]
-                (if (and (= :in-scope (:scope row)) (not (settled? saved row))
+  {:pre [(map? saved)]}
+  (let [rows (vec (get-in saved [:mission :rows])) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i reasons []]
+      (if (= i (count rows))
+        reasons
+        (let [row (get rows i)
+              id (get-in row [:hole :id])
+              fill? (and (= :in-scope (:scope row)) (not (settled? saved row))
                          (can-fill? saved row id))
-                  (let [win (beats saved id)]
-                    (cond
-                      (:refusal win) (reduced win)
-                      (and (not win) (some? (before-failures id (:trail saved))))
-                      (conj reasons [id [:not-better]])
-                      :else reasons))
-                  reasons)))
-            [] (get-in saved [:mission :rows]))
-    (catch clojure.lang.ExceptionInfo e
-      (if (:refusal (ex-data e)) (ex-data e) (throw e)))))
+              win (when (and (not (:refusal fill?)) fill?) (beats saved id))]
+          (cond
+            (:refusal fill?) fill?
+            (:refusal win) win
+            (and fill? (not win) (some? (before-failures id (:trail saved))))
+            (recur (inc' i) (conj reasons [id [:not-better]]))
+            :else (recur (inc' i) reasons)))))))
 
 (defn previous-bare?
   "WholeClick.previousBare. Walk the trail before a new ending. A return
@@ -1489,15 +1562,20 @@
         assumptions (if report? (:assumptions data) (get verdict 3))
         evidence (get verdict 2)
         review (get verdict 4)
-        final (when-not report? (final-verdict evidence review))]
-    (when (and (can-fill? saved row id)
-               (= statement (get-in row [:hole :typing :statement]))
-               (if report?
-                 (not (settled? saved row))
-                 (and (step/independent? evidence)
-                      (= (:instrument step/provisional) (:instrument evidence))
-                      (valid-review? evidence final review)))
-               (= assumptions (assumed saved row)))
+        final (when-not report? (final-verdict evidence review))
+        fill? (can-fill? saved row id)
+        expected (when (and (not (:refusal fill?)) fill?
+                            (= statement (get-in row [:hole :typing :statement]))
+                            (if report?
+                              (not (settled? saved row))
+                              (and (step/independent? evidence)
+                                   (= (:instrument step/provisional) (:instrument evidence))
+                                   (valid-review? evidence final review))))
+                   (assumed saved row))]
+    (cond
+      (:refusal fill?) fill?
+      (:refusal expected) expected
+      (and (some? expected) (= assumptions expected))
       (let [b (prior saved [:attempt-fill id])
             posterior (update b (if report? :recorded-mismatch (:value final)))
             passed (= :passing-witness (:value final))
@@ -1510,7 +1588,8 @@
                                       :text-hash (get-in row [:hole :place :reading :content-sha256]))]
                     [:fill statement final b posterior assumptions (audit-of saved row evidence review)])
             written (write-fill saved next-row entry)]
-        (if passed (restore-completed written) written)))))
+        (if passed (restore-completed written) written))
+      :else nil)))
 
 (defn fitted?
   "Check the FittedPattern carrier with the existing first-fit validator."
@@ -1601,13 +1680,11 @@
       (reject saved action :reused-receipt verdict)
       :else
       (if-let [row (find-row saved id)]
-        (try
-          (or (record-attempt saved row id verdict)
-              (reject saved action :invalid-fill verdict))
-          (catch clojure.lang.ExceptionInfo e
-            (if-let [reason (:refusal (ex-data e))]
-              {:build-error reason :saved saved}
-              (throw e))))
+        (let [result (record-attempt saved row id verdict)]
+          (cond
+            (:refusal result) {:build-error (:refusal result) :saved saved}
+            result result
+            :else (reject saved action :invalid-fill verdict)))
         (reject saved action :wrong-row verdict)))))
 
 (defn- unjudged [p]
@@ -1675,43 +1752,59 @@
       (not (independent-fit-judge? data))
       (reject saved action :invalid-fit-judge answer)
 
-      (not (may-judge? view saved (second (:pattern p)) (:judge p)))
-      (reject saved action :writer-judged answer)
+      :else
+      (let [judge (may-judge? view saved (second (:pattern p)) (:judge p))]
+        (cond
+          (:refusal judge) judge
+          (not judge) (reject saved action :writer-judged answer)
+          :else (assoc saved :trail (conj (:trail saved) [:fitted data verdict (missing saved id p)])))))))
 
-      :else (assoc saved :trail (conj (:trail saved) [:fitted data verdict (missing saved id p)])))))
+(defn- matching-fit? [view saved p q i]
+  {:pre [(map? view) (map? saved) (map? p) (integer? i) (<= 0 i) (<= i (count (:trail saved)))]
+   :decreases (-' (count (:trail saved)) i)}
+  (if (= i (count (:trail saved)))
+    false
+    (let [entry (nth (:trail saved) i)
+          data (get entry 1)
+          judge (and (= :fitted (first entry)) (= :fits (get entry 2))
+                     (positive? data)
+                     (may-judge? view saved (second (:pattern data)) (:judge data)))]
+      (cond
+        (:refusal judge) judge
+        (and judge (= data (note (assoc p :judge (:judge data)) q (:judgment data)))) true
+        :else (recur view saved p q (inc' i))))))
 
 (defn held-fit?
   "LifecycleClick.heldFit. Match the entire positive note using its own
    fit judge. The supplied statement judge is checked by eligibility."
   [view saved id p q]
-  (and (listed-pattern? view id p)
-       (some (fn [[tag data verdict]]
-               (and (= :fitted tag) (= :fits verdict)
-                    (positive? data)
-                    (may-judge? view saved (second (:pattern data)) (:judge data))
-                    (= data (note (assoc p :judge (:judge data)) q (:judgment data)))))
-             (:trail saved))
-       (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))
+  {:pre [(map? view) (map? saved) (map? p)]}
+  (let [matched (and (listed-pattern? view id p) (matching-fit? view saved p q 0))]
+    (if (:refusal matched)
+      matched
+      (and matched (not (some #{(second (:pattern p))} (refused id (:text-hash view) saved)))))))
 
 (defn- type-hole [view saved [_ id key :as action] [_ p q receipt said omitted words :as v]]
-  (cond
-    (and (= key (:pattern p)) (held-fit? view saved id p q) (eligible-row view saved p q))
-    (if (set/subset? omitted (get-in saved [:mission :want-of id] #{}))
-      (let [found (missing saved id p)
-            covered (part-facts saved id p omitted found)
-            [effective _] (typing-read said (set/union omitted found))
-            {:keys [mission breadcrumbs]}
-            (fit/write (:mission saved) (judgments (:trail saved))
-                       [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict effective}])]
-        (-> saved
-            (assoc :mission mission)
-            (update-in [:trail] conj [:typing (first breadcrumbs) omitted said found covered words])))
-      (reject saved action :invalid-omission (describe v)))
+  (let [held (and (= key (:pattern p)) (held-fit? view saved id p q))]
+    (cond
+      (:refusal held) held
+      (and held (eligible-row view saved p q))
+      (if (set/subset? omitted (get-in saved [:mission :want-of id] #{}))
+        (let [found (missing saved id p)
+              covered (part-facts saved id p omitted found)
+              [effective _] (typing-read said (set/union omitted found))
+              {:keys [mission breadcrumbs]}
+              (fit/write (:mission saved) (judgments (:trail saved))
+                         [:typing {:text (:text view) :fit (entry p q) :receipt receipt :verdict effective}])]
+          (-> saved
+              (assoc :mission mission)
+              (update-in [:trail] conj [:typing (first breadcrumbs) omitted said found covered words])))
+        (reject saved action :invalid-omission (describe v)))
 
-    (some #{(second (:pattern p))} (refused id (:text-hash view) saved))
-    (reject saved action :refused-before (describe v))
+      (some #{(second (:pattern p))} (refused id (:text-hash view) saved))
+      (reject saved action :refused-before (describe v))
 
-    :else (reject saved action :no-fit-in-hand (describe v))))
+      :else (reject saved action :no-fit-in-hand (describe v)))))
 
 (defn apply
   "LifecycleClick.apply. Malformed input leaves even the trail intact.
@@ -1728,7 +1821,12 @@
         [:fit-row :fit]
         (if (empty? data)
           (reject saved action :empty-fit (describe verdict))
-          (reduce (partial record-fit view id) saved data))
+          (let [i 0]
+            ^{:decreases (-' (count data) i)}
+            (loop [i i state saved]
+              (if (or (:refusal state) (= i (count data)))
+                state
+                (recur (inc' i) (record-fit view id state (get data i)))))))
 
         [:type-hole :typing] (type-hole view saved action verdict)
 

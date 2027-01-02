@@ -27,13 +27,14 @@
    :decreases (-' (count trail) i)}
   (if (< i (count trail))
     (let [entry (nth trail i)
-          note (get entry 1)]
-      (if (and (= :fitted (first entry)) (= :fits (get entry 2))
-               (= id (:row note)) (= (:pattern pattern) (:pattern note))
-               (click/held-fit? view saved id pattern (:statement note))
-               (click/eligible-row view saved pattern (:statement note)))
-        true
-        (recur view saved id pattern trail (inc' i))))
+          note (get entry 1)
+          held (and (= :fitted (first entry)) (= :fits (get entry 2))
+                    (= id (:row note)) (= (:pattern pattern) (:pattern note))
+                    (click/held-fit? view saved id pattern (:statement note)))]
+      (cond
+        (:refusal held) held
+        (and held (click/eligible-row view saved pattern (:statement note))) true
+        :else (recur view saved id pattern trail (inc' i))))
     false))
 
 (defn- matches-fit? [view saved name pattern]
@@ -43,18 +44,34 @@
          (empty? (click/missing saved id pattern))
          (matches-note? view saved id pattern (vec (:trail saved)) 0))))
 
+(defn- matching-pattern [view saved name patterns i]
+  {:pre [(map? view) (map? saved) (vector? patterns) (integer? i) (<= 0 i) (<= i (count patterns))]
+   :decreases (-' (count patterns) i)}
+  (when (< i (count patterns))
+    (let [pattern (get patterns i)
+          matches (matches-fit? view saved name pattern)]
+      (cond
+        (:refusal matches) matches
+        matches pattern
+        :else (recur view saved name patterns (inc' i))))))
+
 (defn catalogue
   "SituatedMove.scan and catalogue. Return the ordered [pattern :fits]
    entries or the first missing name. Never substitute a later name."
   [view saved patterns]
-  (let [needed (names view saved)]
-    (if (:refusal needed)
-      needed
-      (reduce (fn [entries name]
-                (if-let [pattern (first (filter #(matches-fit? view saved name %) patterns))]
-                  (conj entries [pattern :fits])
-                  (reduced {:missing-pattern name})))
-              [] needed))))
+  {:pre [(map? view) (map? saved)]}
+  (let [needed (names view saved) supply (vec patterns) i 0]
+    ^{:decreases (-' (count needed) i)}
+    (loop [i i entries []]
+      (cond
+        (:refusal needed) needed
+        (= i (count needed)) entries
+        :else (let [name (get needed i)
+                    pattern (matching-pattern view saved name supply 0)]
+                (cond
+                  (:refusal pattern) pattern
+                  (nil? pattern) {:missing-pattern name}
+                  :else (recur (inc' i) (conj entries [pattern :fits]))))))))
 
 (defn- span-bound [spans bound]
   {:pre [(or (nil? spans) (set? spans) (seq? spans))]
@@ -109,12 +126,18 @@
         unmet (if filled?
                 (remove (:met (fit/credit (:mission saved))) (:needs row))
                 waiting)
-        fill? (and (empty? waiting) (click/can-fill? saved row id))
-        win (when fill? (click/beats saved id))]
-    (if (:refusal win)
-      win
+        fill? (and (not (:refusal waiting)) (empty? waiting) (click/can-fill? saved row id))
+        win (when (and (not (:refusal fill?)) fill?) (click/beats saved id))
+        lacking (when (and (not (:refusal waiting)) (not (:refusal fill?)) (not (:refusal win)))
+                  (lacking-list? saved row))]
+    (cond
+      (:refusal waiting) waiting
+      (:refusal fill?) fill?
+      (:refusal win) win
+      (:refusal lacking) lacking
+      :else
       (cond-> (given saved row)
-        (lacking-list? saved row) (conj :no-judged-list)
+        lacking (conj :no-judged-list)
         operator? (conj :operator)
         (seq unmet) (into (map #(vector :waiting %) unmet))
         (and fill? (false? win)) (conj :not-better)
@@ -125,17 +148,19 @@
 (defn reasons
   "SituatedMove.reasons. Explain every open row in table order."
   [saved]
-  (try
-    (reduce (fn [rows row]
-              (if (and (= :in-scope (:scope row)) (not (click/settled? saved row)))
-                (let [causes (why saved row)]
-                  (if (:refusal causes)
-                    (reduced causes)
-                    (conj rows [(get-in row [:hole :id]) causes])))
-                rows))
-            [] (get-in saved [:mission :rows]))
-    (catch clojure.lang.ExceptionInfo e
-      (if (:refusal (ex-data e)) (ex-data e) (throw e)))))
+  {:pre [(map? saved)]}
+  (let [rows (vec (get-in saved [:mission :rows])) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i results []]
+      (if (= i (count rows))
+        results
+        (let [row (get rows i)]
+          (if (and (= :in-scope (:scope row)) (not (click/settled? saved row)))
+            (let [causes (why saved row)]
+              (if (:refusal causes)
+                causes
+                (recur (inc' i) (conj results [(get-in row [:hole :id]) causes]))))
+            (recur (inc' i) results)))))))
 
 (defn- ties [ordered]
   (let [tied (vec (distinct ordered))]
@@ -175,8 +200,11 @@
   [view saved action verdict]
   (if-not (split-move/verdict? verdict)
     {:error (or (split/review-verdict-error verdict) (split-move/malformed-verdict-reason verdict)) :saved saved}
-    {:saved (split-move/apply view saved action verdict)
-     :view (click/next view saved action verdict)}))
+    (let [after (split-move/apply view saved action verdict)]
+      (cond
+        (:refusal after) {:error (:refusal after) :saved saved}
+        (:build-error after) {:error (:build-error after) :saved saved}
+        :else {:saved after :view (click/next view saved action verdict)}))))
 
 (defn certificates-valid?
   "Check the stored trials against the caller's pre-decision inputs.

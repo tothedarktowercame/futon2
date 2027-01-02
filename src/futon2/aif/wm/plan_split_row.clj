@@ -139,7 +139,10 @@
   (let [menu (click/actions view saved)]
     (if (:refusal menu)
       menu
-      (prediction-for saved (catalogue saved (plan/mission-entries view saved menu) proposals) menu))))
+      (let [base (plan/mission-entries view saved menu)]
+        (if (:refusal base)
+          base
+          (prediction-for saved (catalogue saved base proposals) menu))))))
 
 (defn- ready-splits? [saved entries squares i]
   {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
