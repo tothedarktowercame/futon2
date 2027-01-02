@@ -157,6 +157,99 @@
            (choice/read-for (assoc one :kernel (fn [_ observed] (if observed 0 1)))
                            "a" [:single "x"])))))
 
+(deftest reading-callbacks
+  (let [calls (atom [])
+        args {:observations (fn [id] (swap! calls conj [:observations id]) [])
+              :store (fn [id] (swap! calls conj [:store id]) choice/uniform)
+              :promised (fn [id] (swap! calls conj [:promised id]) true)}]
+    (is (= {:origin :stored :belief choice/uniform :members ["x"]}
+           (choice/read-at args [:single "x"])))
+    (is (= [[:observations "x"] [:store "x"] [:promised "x"]] @calls))
+    (reset! calls [])
+    (is (= {:origin :set :belief choice/uniform :members ["x"]}
+           (choice/read-for args "a" [:set ["x"]])))
+    (is (= [[:observations "a"]] @calls))
+    (reset! calls [])
+    (let [with-report (assoc args :observations (constantly [true]) :kernel pending-reading)]
+      (is (= [:updated 1] (:origin (choice/read-for with-report "a" [:set ["x"]]))))
+      (is (empty? @calls)))
+    (reset! calls [])
+    (is (= {:refusal ["a" [:bad]]}
+           (choice/read-row (assoc args :observations (constantly {:refusal [:bad]}))
+                            {:id "a" :kind [:single "x"]})))
+    (is (nil? (choice/read-at args [:unknown "x"])))
+    (is (empty? @calls))))
+
+(deftest reader-keys
+  (let [{:keys [link reading]} (choice/menu-inputs {:mission-ids ["a"] :kinds [:none]} inputs)]
+    (is (= {:origin :prior :belief choice/uniform :members []} (reading (link 1))))
+    (is (nil? (link 2)))
+    (is (nil? (link nil)))
+    (is (= {:origin :prior :belief choice/uniform :members "x"}
+           (reading ["ghost" [:unknown "x"]]))))
+  (is (thrown? IndexOutOfBoundsException
+               ((:link (choice/menu-inputs {:mission-ids [] :kinds [[:single "x"]]} inputs)) 1))))
+
+(deftest score-prefix
+  (let [patterns [{:consumes #{} :produces #{:x}}
+                  {:consumes #{:x} :produces #{:y}}
+                  {:consumes #{:y} :produces #{:z}}]
+        reach (#'choice/containment patterns)
+        initial (choice/initial-r1 1/2 #{:can-begin})]
+    (is (= #{[0 1] [1 2]} (#'choice/containment-pass patterns #{} nil)))
+    (is (= #{[0 1] [0 2] [1 2]} reach))
+    (is (= {#{:benefit-below} 1} (choice/initial-r1 1/2 #{:benefit-below})))
+    (is (= [0] (choice/enabled-frontier patterns reach #{:can-begin})))
+    (is (true? (#'choice/reaches-enabled? reach [0 2] 0)))
+    (is (= #{:can-begin :x :z} (choice/co-step patterns [2 0 2] #{:can-begin})))
+    (is (thrown? IndexOutOfBoundsException (choice/co-step patterns [3] #{})))
+    (is (= 1/4 (choice/expected-novelty patterns reach initial)))
+    (is (= [1/2 0 1/2 0 0] (choice/law patterns reach initial :focused)))
+    (is (= [0 0 1 0 0] (choice/law patterns reach initial :unrelated)))
+    (is (thrown? NullPointerException (choice/law patterns reach initial :unknown))))
+  (is (= [(get menu/interpret :only-what-can-start-now) nil]
+         (:patterns (choice/benefit-candidate {:patterns [:only-what-can-start-now :unknown]}
+                                             #{} 1/2 :focused)))))
+
+(def feeding-patterns
+  [{:consumes #{} :produces #{:link :can-begin :benefit-below}}
+   {:consumes #{:link} :produces #{:other}}])
+
+(deftest feeding-frontier
+  ;; enabledFrontier excludes 0 because 0 reaches enabled 1. Only 1 adds a
+  ;; fact, so can-begin stays absent and predictionOf puts all mass on not-yet-evaluated.
+  (let [tokens #{:link}
+        reach #{[0 1]}]
+    (is (= [1] (choice/enabled-frontier feeding-patterns reach tokens)))
+    (is (= [0 0 0 0 1] (choice/law feeding-patterns reach {tokens 1} :focused)))))
+
+(deftest fork-frontier
+  ;; Both leaves have a holding guard and reach no enabled occurrence.
+  ;; Unit mass on this state gives two contributions of 1/4 to novelty.
+  (let [tokens #{:link}
+        patterns (conj feeding-patterns {:consumes #{:link} :produces #{:tail}})
+        reach #{[0 1] [0 2]}]
+    (is (= [1 2] (choice/enabled-frontier patterns reach tokens)))
+    (is (= 1/2 (choice/expected-novelty patterns reach {tokens 1})))))
+
+(deftest four-chain-frontier
+  ;; Every guard holds: each consumes a held token and produces a fresh one.
+  ;; 0, 1 and 2 reach their immediate successors, and 3 reaches nobody.
+  (let [patterns [{:consumes #{:a} :produces #{:b :fresh-0}}
+                  {:consumes #{:b} :produces #{:c :fresh-1}}
+                  {:consumes #{:c} :produces #{:d :fresh-2}}
+                  {:consumes #{:d} :produces #{:e}}]]
+    (is (= [3] (choice/enabled-frontier patterns (#'choice/containment patterns) #{:a :b :c :d})))))
+
+(deftest reach-query-order
+  ;; For 0 the first hit is 1. For 1 both tests miss. Neither guard filters out a row.
+  (let [queries (atom [])
+        reach (fn [pair]
+                (swap! queries conj pair)
+                (= [0 1] pair))]
+    (is (= [1] (choice/enabled-frontier feeding-patterns reach #{:link})))
+    (is (= [[0 0] [0 1] [1 0] [1 1]] @queries))))
+
 (deftest candidate-reading
   ;; SelectionCandidateReading.Example.scores, q, G, picks and exactValues.
   (let [m (menu/build fixture/ledger 100)

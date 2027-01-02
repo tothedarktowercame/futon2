@@ -193,50 +193,55 @@
   (let [belief (:belief reading)]
     (if belief (below-mass belief) 1)))
 
+(defn- read-reports
+  "SelectionMissionReading.readAt, after reading the finite list of reports.
+   The supplied lookups and kernel are functions of their arguments."
+  [{:keys [store promised kernel]} id reports set-link?]
+  (if (:refusal reports)
+    reports
+    (let [saved (when-not set-link? (store id))
+          base (or saved uniform)]
+      (cond
+        (and (not set-link?) (promised id) (nil? saved)) {:refusal [:unreadable id]}
+        (empty? reports) {:origin (if saved :stored :prior) :belief base :members [id]}
+        :else (let [belief (update-belief base kernel reports)]
+                (if belief
+                  {:origin [:updated (count reports)] :belief belief :members [id]}
+                  {:refusal [:impossible id]}))))))
+
 (defn read-at
   "SelectionMissionReading.readAt and Refusal. A single-link decoder can
-   return a named refusal in place of its observation list."
-  [{:keys [store observations kernel promised]} kind]
-  (let [[form b] (when (vector? kind) kind)]
+   return a named refusal in place of its finite observation list."
+  [{:keys [observations] :as inputs} kind]
+  (let [form (when (vector? kind) (get kind 0))
+        b (when (vector? kind) (get kind 1))]
     (cond
       (= kind :none) {:origin :unlinked :belief nil :members []}
       (= form :set) {:origin :set :belief uniform :members b}
-      (= form :single)
-      (let [records (observations b)]
-        (if (:refusal records)
-          records
-          (let [saved (store b)
-                base (or saved uniform)]
-            (cond
-              (and (promised b) (nil? saved)) {:refusal [:unreadable b]}
-              (empty? records) {:origin (if saved :stored :prior) :belief base :members [b]}
-              :else (if-let [belief (update-belief base kernel records)]
-                      {:origin [:updated (count records)] :belief belief :members [b]}
-                      {:refusal [:impossible b]}))))))))
+      (= form :single) (read-reports inputs b (observations b) false)
+      :else nil)))
 
 (defn read-for
-  "SelectionMissionEvidence.readFor. The provisional rule is that each
-   mission reads its own evidence. A set starts from uniform, regardless
-   of stored or promised beliefs, and retains its full member list."
+  "SelectionMissionEvidence.readFor. Each mission reads its own finite
+   evidence list. A set starts from uniform and retains its full member list."
   [{:keys [observations] :as inputs} id kind]
   (if (= :none kind)
     {:origin :unlinked :belief nil :members []}
     (let [[form value] kind
           members (if (= :single form) [value] value)
           reports (observations id)
-          source (if (= :set form)
-                   (assoc inputs :store (constantly nil) :promised (constantly false))
-                   inputs)]
-      (if (and (= :set form) (empty? reports))
+          set-link? (= :set form)]
+      (if (and set-link? (empty? reports))
         {:origin :set :belief uniform :members members}
-        (let [result (read-at (assoc source :observations (constantly reports)) [:single id])]
+        (let [result (read-reports inputs id reports set-link?)]
           (if (:refusal result) result (assoc result :members members)))))))
 
 (defn read-row
-  "Read the mission and retain its id on a refusal."
+  "SelectionMissionEvidence.readFor. Retain the mission id on a refusal."
   [inputs row]
-  (let [reading (read-for inputs (:id row) (:kind row))]
-    (if-let [cause (:refusal reading)]
+  (let [reading (read-for inputs (:id row) (:kind row))
+        cause (:refusal reading)]
+    (if cause
       {:refusal [(:id row) cause]}
       reading)))
 
@@ -259,15 +264,16 @@
    Only a picked unnamed mission gets this prior. A missing pick stays
    unlinked. The private key never reaches the mission evidence functions."
   [menu inputs]
-  {:link (fn [target]
+  {:link (fn link-for-target [target]
            (when target
              (let [i (dec target)
                    kind (get (:kinds menu) i)]
                (if (= :none kind)
                  unnamed-key
-                 (when-let [key (benefit-key kind)]
-                   [(nth (:mission-ids menu) i) key])))))
-   :reading (fn [[id key :as lookup]]
+                 (let [key (benefit-key kind)]
+                   (when key
+                     [(nth (:mission-ids menu) i) key]))))))
+   :reading (fn read-lookup [[id key :as lookup]]
               (if (= unnamed-key lookup)
                 {:origin :prior :belief uniform :members []}
                 (read-for inputs id (decode key))))})
@@ -295,7 +301,9 @@
 (defn initial-r1
   "SelectionR1.initialR1."
   [q base]
-  (merge-with + {(conj base :benefit-below) q} {base (- 1 q)}))
+  (let [below (conj base :benefit-below)
+        rest-mass (-' 1 q)]
+    (assoc {below q} base (if (= below base) (+' q rest-mass) rest-mass))))
 
 (defn observed-class-r1
   "SelectionR1.observedClassR1."
@@ -305,59 +313,114 @@
     (tokens :benefit-below) ending
     :else :unrelated))
 
+(defn- containment-pass
+  "ContainmentOrder: add direct edges, or paths through one occurrence.
+   All paths in this pass read the same incoming relation."
+  [patterns reach via]
+  (let [n (count patterns)
+        limit (*' n n)
+        position 0]
+    ^{:decreases (-' limit position)}
+    (loop [position position result reach]
+      (if (= position limit)
+        result
+        (let [i (quot position n)
+              j (rem position n)
+              edge? (if (nil? via)
+                      (and (not= i j)
+                           (seq (set/intersection (:produces (patterns i))
+                                                  (:consumes (patterns j)))))
+                      (and (contains? reach [i via]) (contains? reach [via j])))]
+          (recur (inc' position) (if edge? (conj result [i j]) result)))))))
+
 (defn- containment
   "ContainmentOrder.containmentOrder and its strict transitive reach.
    Occurrences are indexed even when a pattern appears twice."
   [patterns]
-  (let [indices (range (count patterns))
-        edges (set (for [i indices, j indices
-                         :when (and (not= i j)
-                                    (seq (set/intersection (:produces (patterns i))
-                                                           (:consumes (patterns j)))))]
-                     [i j]))]
-    (reduce (fn [reach k]
-              (into reach (for [i indices, j indices
-                                :when (and (reach [i k]) (reach [k j]))]
-                            [i j])))
-            edges indices)))
+  (let [n (count patterns)
+        k 0]
+    ^{:decreases (-' n k)}
+    (loop [k k reach (containment-pass patterns #{} nil)]
+      (if (= k n)
+        reach
+        (recur (inc' k) (containment-pass patterns reach k))))))
+
+(defn- reaches-enabled?
+  "CoApplicationKernel.enabledFrontier. Does i reach any enabled occurrence?
+   Visit them in order and stop at the first hit."
+  [reach enabled i]
+  (let [j 0]
+    ^{:decreases (-' (count enabled) j)}
+    (loop [j j]
+      (if (= j (count enabled))
+        false
+        (if (reach [i (get enabled j)])
+          true
+          (recur (inc' j)))))))
 
 (defn enabled-frontier
-  "CoApplicationKernel.enabledFrontier."
+  "CoApplicationKernel.enabledFrontier. The guard and reach functions
+   depend on their arguments over a finite list of occurrences."
   [patterns reach tokens]
-  (let [enabled (filterv #(menu/guard? (patterns %) tokens) (range (count patterns)))]
-    (filterv (fn [i] (not-any? #(reach [i %]) enabled)) enabled)))
+  (let [enabled (filterv (fn enabled-index? [i] (menu/guard? (patterns i) tokens))
+                         (range (count patterns)))]
+    (filterv (fn frontier-index? [i] (not (reaches-enabled? reach enabled i))) enabled)))
 
 (defn co-step
   "SelectionGOverChains.coStep. All five interpretations have theta one,
-   so CascadeCoApplyG.coKernel puts unit mass on this successor."
+   so CascadeCoApplyG.coKernel puts unit mass on this successor.
+   The frontier is a finite list and each occurrence supplies its fixed tokens."
   [patterns frontier tokens]
-  (reduce #(set/union %1 (:produces (patterns %2))) tokens frontier))
+  (let [pending (seq frontier)]
+    ^{:decreases (count pending)}
+    (loop [pending pending held tokens]
+      (if (nil? pending)
+        held
+        (let [held (set/union held (:produces (patterns (first pending))))]
+          (recur (next pending) held))))))
 
 (defn expected-novelty
   "CascadeCoApplyGNovelty.expectedNovelty at tau zero. benefitCandidate
    assigns (1,1) to each occurrence, with novelty_11 = 1/4."
   [patterns reach initial]
-  (reduce + (for [[tokens mass] initial]
-              (* mass (count (enabled-frontier patterns reach tokens)) 1/4))))
+  (let [pending (seq initial)]
+    ^{:decreases (count pending)}
+    (loop [pending pending total 0]
+      (if (nil? pending)
+        total
+        (let [[tokens mass] (first pending)
+              amount (*' mass (count (enabled-frontier patterns reach tokens)) 1/4)]
+          (recur (next pending) (+' total amount)))))))
 
 (defn law
-  "SelectionCascadeTrial.law. Push each initial state through coKernel and
+  "SelectionCascadeTrial.predictionOf. Push each initial state through coKernel and
    the deterministic observation, adding probabilities of shared endings."
   [patterns reach initial ending]
-  (let [predicted (reduce (fn [dist [tokens mass]]
-                            (let [frontier (enabled-frontier patterns reach tokens)
-                                  successor (co-step patterns frontier tokens)
-                                  class (observed-class-r1 ending successor)]
-                              (update dist class + mass)))
-                          (zipmap endings (repeat 0)) initial)]
-    (mapv predicted endings)))
+  (let [dist (zipmap endings (repeat 0))
+        pending (seq initial)
+        predicted ^{:decreases (count pending)}
+                  (loop [pending pending dist dist]
+                    (if (nil? pending)
+                      dist
+                      (let [[tokens mass] (first pending)
+                            frontier (enabled-frontier patterns reach tokens)
+                            successor (co-step patterns frontier tokens)
+                            class (observed-class-r1 ending successor)
+                            dist (assoc dist class (+' (get dist class) mass))]
+                        (recur (next pending) dist))))]
+    (mapv (fn ending-mass [class] (get predicted class)) endings)))
 
 (def ^:private fuel 12)
+
+(defn- interpret-pattern
+  "SelectionBenefitScore.benefitCandidate. An unmapped pattern reads nil."
+  [pattern]
+  (get menu/interpret pattern))
 
 (defn benefit-candidate
   "SelectionBenefitScore.benefitCandidate at horizon one."
   [policy base q ending]
-  {:patterns (mapv menu/interpret (:patterns policy))
+  {:patterns (mapv interpret-pattern (:patterns policy))
    :initial (initial-r1 q base)
    :ending ending})
 
