@@ -59,49 +59,13 @@
 
 ;; ---------------------------------------------------------------- closing
 
-(defn- same-entry? [a b]
-  (and (= (get a :click) (get b :click)) (= (get a :move) (get b :move))
-       (= (get a :trail) (get b :trail))))
-
-(defn- done-place [e]
-  (let [d (get (get e 1) :disposition)]
-    (if (and (= :closed (get e 0)) (= :done (get d 0)))
-      (get (get (get d 1) :result) :place)
-      nil)))
-
-(defn- settled-by [log place i]
-  {:pre [(vector? log) (integer? i) (<= 0 i) (<= i (count log))]
-   :decreases (-' (count log) i)}
-  (if (< i (count log))
-    (let [p (done-place (get log i))]
-      (if (and (some? p) (same-entry? p place))
-        (get (get (get log i) 1) :id)
-        (recur log place (inc' i))))
-    nil))
-
-(defn- superseded [id date first-id]
-  {:id id :date date :disposition [:superseded (str "settled by the same trail entry as " first-id)]})
-
-(defn- closing-for
-  "closeFrom for the occasion o. When the same trail entry already settled
-   another occasion, this one closes as superseded, naming it (closeFrom's
-   docstring)."
-  [view saved at coverage log o read]
-  (let [c (ob/close-from (get o :id) view saved at coverage read)
-        first-id (settled-by log (get (get read :at-result) :place) 0)]
-    (cond
-      (nil? c) nil
-      (contains? c :status) c
-      (nil? first-id) c
-      :else (superseded (get o :id) (get at :date) first-id))))
-
 (defn- close-pending [view saved at coverage pending i log events kept]
   {:pre [(vector? pending) (integer? i) (<= 0 i) (<= i (count pending))]
    :decreases (-' (count pending) i)}
   (if (< i (count pending))
     (let [read (get pending i)
           o (open-with (open-occasions log (get at :date)) (get read :need) 0)
-          c (if (nil? o) nil (closing-for view saved at coverage log o read))]
+          c (if (nil? o) nil (ob/close-from (get o :id) view saved at coverage read))]
       (cond
         (nil? c) (recur view saved at coverage pending (inc' i) log events (conj kept read))
         (contains? c :status) c

@@ -165,6 +165,29 @@
            (:events r1)))
     (is (= ["c/b0/0"] (:open-not-due r1)))))
 
+;; ------------------------------------------------------------ one fill, two Needs (closeFrom's docstring)
+
+(deftest one-fill-closes-one-need
+  ;; CONSTRUCTED: two rows with the id "other" and different text hashes give
+  ;; two work Needs, both due, and one fill is read for both. LifecycleClick
+  ;; .writeFill replaces every row of that id with the filled row, so only one
+  ;; version is credited after the move: one closing, and the other occasion
+  ;; stays open and not due. No superseded closing is written.
+  (let [row-b (assoc-in t/other-row [:hole :place :reading :content-sha256] "hash-b")
+        dup (-> t/initial (assoc-in [:mission :rows] [t/other-row row-b]) (assoc-in [:mission :want-of] {}))
+        mv (t/step dup t/two-view [:attempt-fill "other"]
+                   [:fill "Show the other fact" (assoc ex/pass :hole-id "other") [] nil])
+        r0 (boundary empty-state t/two-view dup (at 1 "d" 0) "d/b0/" :unknown)
+        s1 (moved (:state r0) t/two-view mv {:date 1 :place {:click "d" :move 0 :trail nil}})
+        r1 (boundary s1 t/two-view (:after mv) (at 2 "d" 1) "d/b1/" :unknown)]
+    (is (= 2 (count (:events r0))))
+    (is (= 2 (count (:pending s1))))
+    (is (= 1 (count (set (mapv #(get-in % [:at-result :place]) (:pending s1))))))
+    (is (= ["d/b0/0"] (mapv (comp :id second) (closings (:events r1)))))
+    (is (= [:done :unknown] ((juxt first #(get % 2)) (get-in (first (closings (:events r1))) [1 :disposition]))))
+    (is (= ["d/b0/1"] (:open-not-due r1)))
+    (is (= [(second (:pending s1))] (get-in r1 [:state :pending])))))
+
 ;; ------------------------------------------------------------ refusals and the saved form
 
 (deftest refusals-leave-the-state
