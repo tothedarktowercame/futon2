@@ -65,8 +65,10 @@
     {:refusal :invalid-condition}
     (let [{:keys [words place]} entry
           actual (when (map? place) (seats/passage bytes place))]
-      (or (seats/field-error entry #{:words :place})
-          (when (map? place) (seats/field-error place #{:start-byte :end-byte}))
+      (or (when-not (= (set (keys entry)) #{:words :place})
+            (seats/key-reason entry #{:words :place}))
+          (when (and (map? place) (not (= (set (keys place)) #{:start-byte :end-byte})))
+            (seats/key-reason place #{:start-byte :end-byte}))
           (cond
             (nil? actual) {:refusal :unreadable-place}
             (not (string? words)) {:refusal :invalid-words}
@@ -105,8 +107,19 @@
   (let [response (seats/read-reply request reply)
         entries (get-in response [:report :conditions])
         none? (and (vector? entries) (empty? entries))
-        required (cond-> #{:text-sha256 :conditions} none? (conj :none))
-        {:keys [report refusal exchange] :as checked} (seats/checked-report request response required)
+        {:keys [report exchange]} response
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (if none?
+                              (= (set (keys report)) #{:text-sha256 :conditions :none})
+                              (= (set (keys report)) #{:text-sha256 :conditions}))))
+                  (merge response (seats/key-reason report (if none? #{:text-sha256 :conditions :none}
+                                                               #{:text-sha256 :conditions})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         result (cond
                  refusal checked
                  (not (vector? entries)) {:refusal :invalid-conditions}
@@ -188,10 +201,14 @@
   (let [repeat? (= :repeat why)]
     (cond
       (not (map? strike)) {:refusal :invalid-strike}
-      (not (contains? strike :why)) {:refusal :missing-key :key :why}
+      (not (contains? strike :why)) {:refusal :missing-key :keys #{:why}}
       (not (#{:repeat :not-a-condition} why)) {:refusal :unknown-why}
       :else
-      (or (seats/field-error strike (cond-> #{:number :why :reason} repeat? (conj :same-as)))
+      (or (when-not (if repeat?
+                      (= (set (keys strike)) #{:number :why :reason :same-as})
+                      (= (set (keys strike)) #{:number :why :reason}))
+            (seats/key-reason strike (if repeat? #{:number :why :reason :same-as}
+                                         #{:number :why :reason})))
           (when-not (listed-number? conditions number) {:refusal :strike-number :number number})
           (when (and repeat? (not (listed-number? conditions same-as)))
             {:refusal :strike-number :number same-as})
@@ -225,7 +242,7 @@
     (let [condition (read-condition bytes (dissoc entry :reason))]
       (cond
         (:refusal condition) condition
-        (not (contains? entry :reason)) {:refusal :missing-key :key :reason}
+        (not (contains? entry :reason)) {:refusal :missing-key :keys #{:reason}}
         (not (seats/written? (:reason entry))) {:refusal :blank-reason}
         (contains? listed (:place condition)) {:refusal :already-listed}
         :else (assoc condition :reason (:reason entry))))))
@@ -242,8 +259,17 @@
    2026-12-31 21:24 UTC, outside Lean. Keep the job exchange on every reply."
   [{:keys [listing text] :as request} reply]
   (let [response (seats/read-reply request reply)
-        {:keys [report exchange refusal] :as checked}
-        (seats/checked-report request response #{:text-sha256 :strikes :left-out :receipt})
+        report (:report response)
+        exchange (:exchange response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (= (set (keys report)) #{:text-sha256 :strikes :left-out :receipt})))
+                  (merge response (seats/key-reason report #{:text-sha256 :strikes :left-out :receipt}))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         {:keys [receipt strikes left-out]} report
         {:keys [conditions lister text-hash]} listing
         judge (:agent-id exchange)

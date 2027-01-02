@@ -5,7 +5,8 @@
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-start :as start]
-            [futon2.aif.wm.seat-requests :as seats]))
+            [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.seat-requests-test :as seat-test]))
 
 (defn- ask [text]
   (let [hash (host/sha256 (.getBytes ^String text "UTF-8"))]
@@ -399,3 +400,35 @@
     (is (str/includes? (:prompt again) "You gave an empty list. Your reason:\nNo criteria."))
     (is (str/includes? (:prompt again) "What the judge struck and why:\nNothing."))
     (is (str/includes? (:prompt again) (:words missed)))))
+
+;; P-A9-61: every bad key is named, whatever the order of the reply's keys.
+(deftest refused-conditions-name-every-bad-key-in-any-order
+  (let [listed #(conditions/read-conditions request (job %))
+        entry #(listed (assoc answer :conditions [%]))
+        strike #(review (assoc judgment :strikes [%]))
+        omission #(review (assoc judgment :left-out [%]))
+        missed (assoc (passage "The report gives limits.") :reason "An independent check.")]
+    (seat-test/key-order-checks listed answer [:x :y] [:text-sha256 :conditions])
+    (seat-test/key-order-checks listed (assoc answer :conditions [] :none "None here.") [:x :y] [:text-sha256 :none])
+    (seat-test/key-order-checks entry (first entries) [:x :y] [:words :place])
+    (seat-test/key-order-checks #(entry (assoc (first entries) :place %)) (:place (first entries))
+                                [:x :y] [:start-byte :end-byte])
+    (seat-test/key-order-checks review judgment [:x :y] [:strikes :receipt])
+    (seat-test/key-order-checks strike repeat-strike [:x :y] [:number :same-as])
+    (seat-test/key-order-checks strike optional-strike [:x :y] [:number :reason])
+    (seat-test/key-order-checks omission missed [:x :y] [:words :place])
+    ;; The right replies read as before.
+    (is (= :conditions (:kind (listed answer))))
+    (is (= 3 (count (:conditions (listed answer)))))
+    (is (nil? (:refusal (review judgment))))
+    (is (= "None here." (:none (listed (assoc answer :conditions [] :none "None here.")))))
+    ;; Not a map: refused as before.
+    (is (= :unreadable (:refusal (listed [:conditions]))))
+    (is (= :unreadable (:refusal (review [:strikes]))))
+    (is (= :invalid-condition (:refusal (entry [:words]))))
+    (is (= :unreadable-place (:refusal (entry (assoc (first entries) :place [0 14])))))
+    (is (= :invalid-strike (:refusal (strike [:number]))))
+    (is (= :invalid-condition (:refusal (omission [:words]))))
+    ;; Hand-named single keys are a set of one.
+    (is (= #{:why} (:keys (strike (dissoc optional-strike :why)))))
+    (is (= #{:reason} (:keys (omission (dissoc missed :reason)))))))

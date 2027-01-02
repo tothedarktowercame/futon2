@@ -99,32 +99,27 @@
                   {:refusal :unreadable})
               (catch Exception _ {:refusal :unreadable}))))))))
 
-(defn field-error [report required]
-  (or (some (fn [key] (when-not (contains? required key)
-                        {:refusal :unknown-key :key key}))
-            (keys report))
-      (some (fn [key] (when-not (contains? report key)
-                        {:refusal :missing-key :key key}))
-            required)))
+(defn key-reason
+  "Why a reply's keys are not the set: every unknown key, or if there is
+   none, every missing key, as a set. It decides nothing; the caller has
+   already refused the reply with its own test of the key set."
+  [report required]
+  {:pre [(map? report) (set? required)]}
+  (let [unknown (set (filterv (fn [key] (not (contains? required key))) (keys report)))]
+    (if (empty? unknown)
+      {:refusal :missing-key
+       :keys (set (filterv (fn [key] (not (contains? report key))) required))}
+      {:refusal :unknown-key :keys unknown})))
 
 (defn read-reply [request {:keys [job-id agent-id state result]}]
   (let [exchange {:request request :reply result :job-id job-id :agent-id agent-id}
         response (cond
                    (not (#{"done" :done} state)) {:refusal :job-not-done}
                    (not= agent-id (:to request)) {:refusal :wrong-seat}
-                   (nil? job-id) {:refusal :missing-key :key :job-id}
+                   (nil? job-id) {:refusal :missing-key :keys #{:job-id}}
                    (not (string? result)) {:refusal :unreadable}
                    :else (block result))]
     (assoc response :exchange exchange)))
-
-(defn checked-report [request response required]
-  (let [report (:report response)]
-    (if (:refusal response)
-      response
-      (merge response
-             (or (field-error report required)
-                 (when (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
-                   {:refusal :text-hash}))))))
 
 (defn- pattern-for [request id]
   (some #(when (= id (:id %)) %) (get-in request [:catalogue :patterns])))
@@ -341,7 +336,8 @@
   (let [{:keys [repo commit]} artifact]
     (if-not (map? artifact)
       {:refusal :invalid-artifact}
-      (or (field-error artifact #{:repo :commit})
+      (or (when-not (= (set (keys artifact)) #{:repo :commit})
+            (key-reason artifact #{:repo :commit}))
           (when-not (and (string? repo) (.isAbsolute (File. ^String repo))
                          ;; The path goes into the judge's prompt. A line break
                          ;; would let the worker add words of its own there.
@@ -359,8 +355,19 @@
   [request reply]
   (let [response (read-reply request reply)
         stopped? (contains? (:report response) :not-done)
-        required (if stopped? #{:text-sha256 :not-done} #{:text-sha256 :artifact :what})
-        {:keys [report refusal] :as checked} (checked-report request response required)]
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (if stopped?
+                              (= (set (keys report)) #{:text-sha256 :not-done})
+                              (= (set (keys report)) #{:text-sha256 :artifact :what}))))
+                  (merge response (key-reason report (if stopped? #{:text-sha256 :not-done}
+                                                         #{:text-sha256 :artifact :what})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)]
     (cond
       refusal checked
       stopped? (if (written? (:not-done report))
@@ -432,29 +439,19 @@
                   "as a vector of strings; [] if none were listed"
                   (fault-question))))))
 
-(defn- key-diagnostic [report expected]
-  ;; The caller has already refused the shape. Name all the keys at fault.
-  (let [actual (set (keys report))
-        unknown (set/difference actual expected)
-        missing (set/difference expected actual)
-        bad (if (seq unknown) unknown missing)
-        reason (if (seq unknown) :unknown-key :missing-key)
-        result {:refusal reason :keys bad}]
-    (if (= 1 (count bad)) (assoc result :key (first bad)) result)))
-
 (defn- fault-diagnostic [report]
   (let [fault (:fault report)]
     (cond
       (not (map? fault)) {:refusal :invalid-fault :reason :not-a-map}
       (not (and (map? fault) (= (set (keys fault)) #{:at :words})))
-      (let [details (key-diagnostic fault #{:at :words})]
+      (let [details (key-reason fault #{:at :words})]
         (assoc (assoc (dissoc details :refusal) :refusal :invalid-fault) :reason (:refusal details)))
       (not (contains? #{:work :statement} (:at fault))) {:refusal :invalid-fault :reason :unknown-fault}
       (not (string? (:words fault))) {:refusal :invalid-fault :reason :invalid-words}
       :else nil)))
 
 (defn- judgment-key-diagnostic [report]
-  (key-diagnostic report (if (contains? report :fault)
+  (key-reason report (if (contains? report :fault)
                            #{:text-sha256 :value :evidence :receipt :assumed :fault}
                            #{:text-sha256 :value :evidence :receipt :assumed})))
 
@@ -581,7 +578,7 @@
       refusal response
       (not (or (and (map? report) (= (set (keys report)) #{:text-sha256 :argument}))
                (and (map? report) (= (set (keys report)) #{:text-sha256 :accepted}))))
-      (merge response (key-diagnostic report (if (contains? report :accepted)
+      (merge response (key-reason report (if (contains? report :accepted)
                                                #{:text-sha256 :accepted}
                                                #{:text-sha256 :argument})))
       (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
@@ -631,7 +628,7 @@
   (let [exchange (:exchange response)
         fault (get-in first-reading [:report :fault])]
     (cond
-      (:refusal response) (merge exchange (select-keys response [:refusal :reason :keys :key]))
+      (:refusal response) (merge exchange (select-keys response [:refusal :reason :keys]))
       fault (assoc exchange :replaced-fault {:fault fault :reason :second-reading})
       :else exchange)))
 
@@ -765,8 +762,19 @@
   [request reply]
   (let [response (read-reply request reply)
         none? (contains? (:report response) :none-fits)
-        required (if none? #{:text-sha256 :none-fits} #{:text-sha256 :fits})
-        {:keys [report refusal] :as checked} (checked-report request response required)
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (if none?
+                              (= (set (keys report)) #{:text-sha256 :none-fits})
+                              (= (set (keys report)) #{:text-sha256 :fits}))))
+                  (merge response (key-reason report (if none? #{:text-sha256 :none-fits}
+                                                         #{:text-sha256 :fits})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         proposals (:fits report)]
     (cond
       refusal checked
@@ -882,8 +890,16 @@
    request. LifecycleClick.typingRead handles any disagreement later."
   [request reply]
   (let [response (read-reply request reply)
-        {:keys [report refusal exchange] :as checked}
-        (checked-report request response #{:text-sha256 :adequacy :receipt :leaves-out :words})
+        {:keys [report exchange]} response
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (= (set (keys report)) #{:text-sha256 :adequacy :receipt :leaves-out :words})))
+                  (merge response (key-reason report #{:text-sha256 :adequacy :receipt :leaves-out :words}))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         {:keys [adequacy receipt leaves-out words]} report
         wanted (:wanted request)]
     (cond
@@ -902,8 +918,16 @@
    they disagree, only LifecycleClick.FitReply.read interprets the verdict."
   [request reply]
   (let [response (read-reply request reply)
-        {:keys [report refusal] :as checked}
-        (checked-report request response #{:text-sha256 :verdict :joint :words :receipt})
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (= (set (keys report)) #{:text-sha256 :verdict :joint :words :receipt})))
+                  (merge response (key-reason report #{:text-sha256 :verdict :joint :words :receipt}))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         joint (:joint report)]
     (cond
       refusal checked
@@ -911,16 +935,15 @@
       (not (written? (:receipt report))) (assoc checked :refusal :blank-receipt)
       (not (written? (:words report))) (assoc checked :refusal :blank-words)
       (not (map? joint)) (assoc checked :refusal :unreadable)
-      :else (if-let [error (field-error joint #{:tension :ground :result})]
-              (merge checked error)
-              (if (every? boolean? (vals joint))
-                (assoc checked :kind :fit-judgment)
-                (assoc checked :refusal :invalid-joint))))))
+      (not (= (set (keys joint)) #{:tension :ground :result}))
+      (merge checked (key-reason joint #{:tension :ground :result}))
+      (every? boolean? (vals joint)) (assoc checked :kind :fit-judgment)
+      :else (assoc checked :refusal :invalid-joint))))
 
 (defn- judgment-error [fits position judgment]
   (let [{:keys [request agent-id]} (:exchange judgment)]
     (cond
-      (:refusal judgment) (select-keys judgment [:refusal :key])
+      (:refusal judgment) (select-keys judgment [:refusal :keys])
       (not= :fit-judgment (:kind judgment)) {:refusal :no-judgment}
       (= agent-id (get-in fits [:exchange :agent-id])) {:refusal :same-seat}
       (not= (fit-subject fits position) (dissoc request :kind :to :prompt))
