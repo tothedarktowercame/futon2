@@ -20,7 +20,8 @@
             [futon2.aif.generic.precision-certificate :as certificate]
             [futon2.aif.generic.enclosures :as enclosures]
             [futon2.aif.generic.run-settings :as settings]
-            [futon2.aif.generic.transcendental :as real]))
+            [futon2.aif.generic.transcendental :as real]
+            [futon2.aif.generic.transition-counts :as transitions]))
 
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
@@ -51,39 +52,12 @@
                   (conj {:part :QPreference}))]
      {:valid (empty? errors) :errors errors :delta delta})))
 
-(defn- backward-one [model policy filtered next-prior next-smoothed t]
-  (let [action-index (get policy t)
-        unnormalised
-        (mapv (fn [state]
-                (* (get filtered state)
-                   (reduce (fn [total next-state]
-                             (let [prior-mass (get next-prior next-state)]
-                               (if (zero? prior-mass)
-                                 total
-                                 (+ total
-                                    (* (get-in model [:B action-index state next-state])
-                                       (/ (get next-smoothed next-state) prior-mass))))))
-                           0 (range (count filtered)))))
-              (range (count filtered)))
-        total (reduce + 0 unnormalised)]
-    (if (zero? total) nil (mapv (fn [mass] (/ mass total)) unnormalised))))
-
 (defn- policy-smoothed [steps stop policy-index]
-  ;; RationalPrefixSmoothing.rewind reads the B and policy at the source
-  ;; of each transition and the next step's predicted prior.
-  (loop [t stop
-         result [(get-in steps [stop :belief policy-index])]]
-    (cond
-      (nil? (peek result)) nil
-      (zero? t) (vec (rseq result))
-      :else
-      (let [k (dec t)
-            source (get steps k)
-            filtered (get-in source [:belief policy-index])
-            prior (get-in steps [t :priorUnder policy-index])
-            policy (get-in source [:policy policy-index])]
-        (when (and filtered prior policy)
-          (recur k (conj result (backward-one source policy filtered prior (peek result) k))))))))
+  {:pre [(vector? steps) (integer? stop) (<= 0 stop) (< stop (count steps))
+         (integer? policy-index) (>= policy-index 0)]}
+  (let [path (transitions/smoothed-path steps stop policy-index
+                                        (count (get-in steps [stop :D])))]
+    (when (some? (first path)) path)))
 
 (defn- smoothed-run [steps stop]
   (let [last-step (get steps stop)

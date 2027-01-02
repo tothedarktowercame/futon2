@@ -11,7 +11,8 @@
             [futon2.aif.generic.rollout-record :as rollout]
             [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.rollout-record-test :as fixture]
-            [futon2.aif.generic.trial :as trial]))
+            [futon2.aif.generic.trial :as trial]
+            [futon2.aif.generic.transition-counts :as transitions]))
 
 (def observations
   [(model/received :said 0) (model/received :said 1) (model/received :said 0)])
@@ -535,7 +536,7 @@
   (let [[first-step last-step :as steps] (reset-steps)
         smooth #'run-record/smoothed-run
         first-value #(run-record/stopping-statistic :first-state-uncertainty %1 %2)]
-    (is (= [1/2 1/2] (#'run-record/backward-one first-step [0] [1/2 1/2] [1 0] [1 0] 0)))
+    (is (= [1/2 1/2] (transitions/backward-one (get-in first-step [:B 0]) [1/2 1/2] [1 0] [1 0])))
     (is (= [[1/2 1/2]] (smooth steps 0)))
     (is (= [[1/2 1/2] [1 0]] (smooth steps 1)))
     (is (= 1/2 (first-value first-step []) (first-value last-step [first-step])))
