@@ -483,9 +483,12 @@
   (if (or (nil? split-index) (contains? judge-request :refusal))
     judge-request
     (assoc (assoc judge-request :split-index split-index)
-           :prompt (str (:prompt judge-request) "\n" as-stated-field "\n\n"
-                        "This statement is one part of a divided hole. "
-                        "Whatever you think of this commit: " as-stated-question))))
+           :prompt (str (:prompt judge-request) "\n\n"
+                        "This statement is one part of a divided hole, so your map has one more key besides those above:\n"
+                        as-stated-field "\n\n"
+                        "Whatever you answered about this commit and its fault: " as-stated-question
+                        " A fault at :statement does not by itself mean that the part cannot be done: "
+                        "a vague statement can still be doable."))))
 
 (defn as-stated-reading
   "The answer to the question, decided on an inline literal set of answers.
@@ -789,6 +792,7 @@
     (contains? (get judgment :as-stated) :refusal) {:refusal (get-in judgment [:as-stated :refusal])}
     (not (written? note-sha256)) {:refusal :no-note-hash}
     :else {:as-stated (get-in judgment [:as-stated :answer])
+           :beside (get judgment :kind)
            :judge (get-in judgment [:exchange :agent-id])
            :evidence [(get-in judgment [:report :evidence]) (get-in judgment [:report :receipt])]
            :note-sha256 note-sha256}))
@@ -818,9 +822,12 @@
                                    :effect :none :reason :not-a-failure}
     ;; The frame's choice: a fill's answer must come from the reading that
     ;; stands (LifecycleClick.finalVerdict). Its evidence pair names the
-    ;; judge's note, which a second reading writes anew.
-    (and (= :fill (get reply 0))
-         (not= (get answer :evidence) (:evidence (click/final-verdict (get reply 2) (get reply 4)))))
+    ;; judge's note, which a second reading writes anew. After a not done
+    ;; the answer must come from the question asked about that not done.
+    (if (= :fill (get reply 0))
+      (not (and (= :work-judgment (get answer :beside))
+                (= (get answer :evidence) (:evidence (click/final-verdict (get reply 2) (get reply 4))))))
+      (not= :not-done-judgment (get answer :beside)))
     {:index index :answer (get answer :as-stated) :effect :none :reason :not-the-standing-reading}
     (not= :cannot-be-done (get answer :as-stated)) {:index index :answer (get answer :as-stated)
                                                     :effect :none :reason (get answer :as-stated)}
