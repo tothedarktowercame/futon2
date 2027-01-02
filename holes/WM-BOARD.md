@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-02:15 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+03:15 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,19 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**03:15 UTC 2027-01-02, hourly check (load 30).** Lean: nine of eleven whole; 4 and 5 as before;
+no new item for me from any coordinator. Clojure, the coordinators' counts: layers 2 and 3 about 2
+to write, 1 out, 6 reviewed and waiting for main; frame 1 out, 9 drafted, 2 outlined, 1 to write,
+and the 2 move commits. Merged this hour: each step of a click is measured and an unmeasured step
+ends it after the save (P-A9-52A); a split review without a measured cost is saved, then the click
+ends (P-A9-53); the click carries the learned weights from move to move (C80 to C82). Supplement
+page split at Joe's word: the main page says what is being built and shows the build from
+`holes/wm-progress.json`; the R1 to R20 rows and earlier plans are on a history page
+(`3d56d33e6`). With Joe since 02:38: his account of why active inference, kept in
+`~/storage/c67/paper/aif-in-joes-words-2027-01-02.md`; he wants structure learning back within two
+weeks (read-only discovery D-STRUCT-1 asked of claude-77). A live click still refuses at layer 1;
+nothing is wired.
 
 **02:15 UTC 2027-01-02, hourly check (load 34, so nothing new was sent).** Lean: nine of eleven
 whole; items 4 and 5 as before. The record of occasions and operator help is verified on its

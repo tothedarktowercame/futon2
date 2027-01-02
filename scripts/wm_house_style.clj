@@ -28,15 +28,26 @@
   "Functions at the edge inside files that also hold checked functions (claude-79, 2027-01-01).
   A violation inside one of these top-level definitions is not reported; reviews still are."
   (let [wm #(str "src/futon2/aif/wm/" % ".clj")]
-    {(wm "click_entry") '#{new-directory replace-text! write-text! last-choice! move! click!}
+    {(wm "click_entry") '#{new-directory replace-text! write-text! last-choice! move! click!
+                            step-id measured-step}
      (wm "saved_store") '#{read-store write-temp! force-directory! publish! compare-and-write! write!}
      (wm "click_run") '#{begin! click-once! write-briefing!}
      (wm "click_steps") '#{decimal}
-     (wm "click_briefing") '#{read-click}
+     (wm "click_briefing") '#{read-click answers-text answer-paragraph changed-answer-row
+                               answer-history known-step-tokens unlevelled-review-line
+                               unlevelled-reviews-text}
      ;; These dispatch seat or measurement calls, or pass their sources through.
      (wm "whole_click") '#{seat-replies seat-frame drive-indexed drive complete-indexed complete
                            click-indexed click carry-to store'}
-     (wm "seat_requests") '#{passage}
+     (wm "seat_requests") '#{passage unknown-history-text work-failure-text skim-history-text
+                              skim-citation}
+     ;; claude-79, EDGE-FILES.md blocks for P-A9-43, P-A9-49, P-A9-52A and P-A9-53 (2027-01-02):
+     ;; job records read from Agency, a mission's save written, and words for a page.
+     (wm "seat_jobs") '#{instant timed token-cost}
+     (wm "operator_answer") '#{write!}
+     (wm "split_requests") '#{failure-line}
+     (wm "click_ending") '#{skim-text skim-answer-text skim-refusal-words skim-failure-text
+                            missing-jobs step-cost-text unmeasured-text unlevelled-review-text}
      (wm "condition_requests") '#{line-before}
      ;; Cache wrappers around the plain belief calculation (claude-77, P-EN-4, futon2 d9b7b6b27).
      ;; The run checker calls the plain calculation, never these.
