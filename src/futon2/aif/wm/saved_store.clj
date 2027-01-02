@@ -20,7 +20,8 @@
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-skim :as skim]
-            [futon2.aif.wm.lifecycle-split :as split])
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.saved-name :as saved-name])
   (:import [java.io IOException PushbackReader StringReader]
            [java.util IdentityHashMap]
            [java.nio ByteBuffer]
@@ -398,6 +399,7 @@
       :skim (when-not (skim-entry? id trail index entry) :skim)
       :not-done (when-not (not-done? entry) :not-done)
       :operator-answer (when-not (operator-answer? index entry) :operator-answer)
+      :naming (when-not (saved-name/naming-entry? entry) :naming)
       :fitted (cond
                 (not (fit-comparison? entry)) :fit-comparison
                 (not (lifecycle/read-fit-reply (get-in entry [1 :judgment]))) :fit-judgment)
@@ -445,7 +447,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :invalid-split-cost-level :mixed-split-cost-levels :proposals :operator-answer :no-answer :pattern-writer])))
+           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :invalid-split-cost-level :mixed-split-cost-levels :proposals :operator-answer :no-answer :pattern-writer :naming])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]

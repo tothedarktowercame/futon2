@@ -3,17 +3,28 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [futon2.aif.wm.cost-store :as ledger]
+            [futon2.aif.wm.lifecycle-naming :as naming]
+            [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.whole-click :as whole]))
 
+(defn- answered-save [input mission-id index words receipt can-now purpose row]
+  (if purpose
+    (naming/answer-purpose row (get-in input [:saved mission-id]) index words receipt)
+    (let [result (whole/answer-machine input mission-id index words receipt can-now)]
+      (if (or (:refusal result) (= :refused (:status result)))
+        result
+        (get-in result [:saved mission-id])))))
+
 (defn write!
-  "WholeClick.answerMachine at 58c9dbb474. Read the tables beside saved/
-   under root. The answer changes only the selected save.
-   The frame, not Lean, requires nonblank words and receipt, a natural
-   trail index and a Boolean answer. The caller supplies the receipt.
+  "WholeClick.answerMachine at 58c9dbb474 and WholeClickNaming.answerPurpose
+   at d05413fffe. Use the tables beside saved/ under root. A yes to a
+   purpose return also needs row, the mission's original field row.
+   The frame requires nonblank words and receipt, a natural trail index
+   and a Boolean answer. The caller supplies the receipt and row.
    This function cannot identify the caller. An agent's answer on the
    operator's behalf is not the operator's answer."
-  [root mission-id index words receipt can-now]
+  [root mission-id index words receipt can-now row]
   (cond
     (not (and (string? words) (not (str/blank? words)))) {:status :refused :refusal :blank-words}
     (not (and (string? receipt) (not (str/blank? receipt)))) {:status :refused :refusal :blank-receipt}
@@ -22,10 +33,16 @@
     :else
     (let [directory (io/file (str root) "saved")
           disk (store/read-store directory)
-          before (get-in disk [:saved mission-id])]
+          before (get-in disk [:saved mission-id])
+          purpose (when (and before can-now (not (:refusal disk)))
+                    (saved-name/purpose-at before index))]
       (cond
         (:refusal disk) (assoc disk :status :refused)
         (nil? before) {:status :no-save}
+        (= :refused (:status purpose)) purpose
+        ;; The frame can refuse a missing file row before publishing any
+        ;; recovered tables. The naming rule itself uses the supplied row.
+        (and purpose (not (map? row))) {:status :refused :refusal :mission-row}
         :else
         ;; The frame recovers an interrupted click before using the
         ;; machine's counts. WholeClick.answerMachine teaches neither table.
@@ -33,10 +50,9 @@
           (if (:refusal tables)
             (assoc tables :status :refused)
             (let [input {:saved (:saved disk) :costs (:costs tables) :preferences (:preferences tables)}
-                  result (whole/answer-machine input mission-id index words receipt can-now)
-                  after (get-in result [:saved mission-id])]
+                  after (answered-save input mission-id index words receipt can-now purpose row)]
               (cond
-                (or (:refusal result) (= :refused (:status result))) (assoc result :status :refused)
+                (or (:refusal after) (= :refused (:status after))) (assoc after :status :refused)
                 (= before after) {:status :not-answerable}
                 :else
                 (let [record {:kind :work :id mission-id :after after

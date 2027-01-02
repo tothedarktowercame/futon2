@@ -4394,7 +4394,7 @@
             (when-let [dir (System/getProperty "answer.report")]
               (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
             (is (= {:status :written :file "a.edn" :restored ["initial"]}
-                   (operator-answer/write! (:root options) "a" 4 words receipt true)))
+                   (operator-answer/write! (:root options) "a" 4 words receipt true nil)))
             (let [after (get (saved options) "a")]
               (is (= msg (peek (:trail after))))
               (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))

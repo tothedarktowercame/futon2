@@ -77,10 +77,10 @@
         (is (= :written (:status (store/write! directory {} (#'disk/work saved)))))
         (let [file (.resolve directory "a.edn")
               bytes (#'disk/bytes-of file)]
-          (is (= {:status :not-answerable} (operator/write! root "a" 1 words "answer" true)))
+          (is (= {:status :not-answerable} (operator/write! root "a" 1 words "answer" true nil)))
           (is (= bytes (#'disk/bytes-of file))))
         (is (= {:status :written :file "a.edn" :restored []}
-               (operator/write! root "a" 0 words "answer" true)))
+               (operator/write! root "a" 0 words "answer" true nil)))
         (let [after (read-a directory)]
           (is (= (conj (:trail saved) msg) (:trail after)))
           (is (= [msg] (click/worker-history after (click/find-row after "initial")))))))))
