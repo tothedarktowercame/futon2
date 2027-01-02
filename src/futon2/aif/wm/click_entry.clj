@@ -378,6 +378,16 @@
     (when (:refusal result)
       {:kind :refused :refusal :costs :reason (:refusal result) :saved saved})))
 
+(defn- save-preferences! [phase input previous book saved]
+  ;; The frame publishes the book after costs. A saved step can be
+  ;; recovered for either table independently.
+  (vreset! phase :save-preferences)
+  (let [root (.getParentFile (io/file (str (:saved-dir input))))
+        result (ledger/write-preferences! root previous book)]
+    (when (:refusal result)
+      (cond-> {:kind :refused :refusal :preferences :reason (:refusal result)}
+        saved (assoc :saved saved)))))
+
 (defn- save-step! [dir phase input {:keys [before action decision row view patterns]} verdict stepped measured]
   (let [after (get-in measured [:move :after])
         id (:id row)
@@ -414,6 +424,8 @@
           (if (:refusal written)
             (select-keys (assoc written :kind :refused) [:kind :refusal :file :entry])
             (or (save-costs! phase input (:costs measured) (:file written))
+                (save-preferences! phase input (:previous-preferences input)
+                                   (:preferences measured) (:file written))
                 {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)})))))))
 
 (defn- canonical [root]
@@ -450,7 +462,12 @@
   (let [receipt (whole/receipt-for (get-in stepped [:move :action]) measurement)]
     (if (= :refused (:status receipt))
       receipt
-      (whole/after-receipt costs preferences stepped receipt))))
+      (let [result (whole/after-receipt costs preferences stepped receipt)]
+        ;; A cut retains the old mission projection. The enacted event
+        ;; still consumes its receipt in WholeClick.replayPreferences.
+        (if (:cut result)
+          (assoc result :preferences (whole/learn-move preferences (:move result)))
+          result)))))
 
 (defn- apply-verdict! [dir phase input {:keys [before decision view measurement] :as choice} answer root verdict]
   (vreset! phase :complete)
@@ -562,7 +579,10 @@
           (not returned?) (assoc :length-entry nil))
         (if returned?
           (let [table (cost/update-costs (or (:previous-costs input) (:costs input)) (:wait trace))]
-            (or (when-let [error (save-costs! phase input table (:file written))]
+            (or (when-let [error (or (save-costs! phase input table (:file written))
+                                      (save-preferences! phase input (:previous-preferences input)
+                                                         (whole/learn-wait trace (:previous-preferences input))
+                                                         (:file written)))]
                   (assoc (merge ending error) :ended :returned))
                 (assoc ending :saved (:file written))))
           (assoc ending :saved (:file written) :length-entry (peek (:trail after))))))))
@@ -580,6 +600,25 @@
       (assoc ending :pending-drafts waiting)
       ending)))
 
+(defn- close-preferences! [dir phase input record book ending]
+  (let [id (:click-id input)
+        relation (when (= :work (:kind record))
+                   (get (run/supplied-relations (:raw input) [(:id record)]) (:id record)))
+        class (whole/record-class record relation)
+        expected (whole/preference-at input record (count (get-in record [:trace :moves])))
+        actual (when-not (:refusal class) (preferences/close-click book id class))]
+    (if (or (:refusal class) (= :refused (:status actual)) (not= expected actual))
+      (assoc ending :kind :refused :ended (:kind ending) :refusal :preferences
+                    :reason (or (:refusal class) (:reason actual) :preference-replay))
+      (do
+        ;; The frame writes a durable witness of the checked close before
+        ;; publishing its book. Recovery uses the class read here.
+        (vreset! phase :preference-close)
+        (write-edn! dir "close.edn" {:id id :class class :relation relation})
+        (if-let [error (save-preferences! phase input book actual (:saved ending))]
+          (assoc (merge ending error) :ended (:kind ending))
+          ending)))))
+
 (defn- check-run!
   "Replay the recorded verdicts from the original supply before closing
    the trace. The move files already hold the completed prefix."
@@ -593,9 +632,16 @@
       (not (:valid? checked))
       (cond-> (assoc ending :kind :refused :refusal :invalid-run-check :ended (:kind ending))
         (= :length-reached (:kind ending)) (assoc :length-entry nil))
-      (#{:returned :length-reached} (:kind ending))
-      (save-ending! dir phase input (:id row) trace ending)
-      :else ending)))
+      :else
+      (let [result (if (#{:returned :length-reached} (:kind ending))
+                     (save-ending! dir phase input (:id row) trace ending)
+                     ending)]
+        (if (= :refused (:kind result))
+          result
+          (let [book (:previous-preferences input)
+                book (if (= :returned (:kind result)) (whole/learn-wait trace book) book)]
+            (close-preferences! dir phase input {:kind :work :id (:id row) :trace trace}
+                                book result)))))))
 
 (defn- count-ties [counts move]
   (cond-> counts
@@ -611,8 +657,10 @@
         row (:row first-choice)
         id (:id row)]
     (loop [input input table (:costs input) book (:preferences input) choice first-choice ending {:moves 0 :jobs [] :list-issue issue}
-           trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)
-                  :patterns (:patterns first-choice) :list-issue issue}]
+           trace (cond-> {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)
+                          :patterns (:patterns first-choice) :list-issue issue}
+                   (not= (:preferences input) (preferences/initial-book))
+                   (assoc :starting-preferences (:preferences input)))]
       (let [{:keys [action before decision]} choice
             n (:moves ending)
             ending (assoc ending :action action)
@@ -659,13 +707,13 @@
                                  (assoc :last after :view view :patterns supply)
                                  (merge @ties))]
                 (if cut
-                  (check-run! dir phase input length first-choice
+                  (check-run! dir phase (assoc input :previous-preferences learned) length first-choice
                               (cond-> (assoc advanced :ending cut)
                                 (pos? (+ (:plan-ties @ties) (:hole-ties @ties)))
                                 (assoc :tie-note "Tied, taken in listed order."))
                               (assoc progress :kind :unmeasured :mark (second cut)))
                   (let [next (next-choice! dir phase (inc n) view after supply)]
-                    (recur (cond-> (-> input (assoc :previous-costs costs)
+                    (recur (cond-> (-> input (assoc :previous-costs costs :previous-preferences learned)
                                        (assoc-in [:saved id] (cost/persisted after))
                                        (assoc-in [:patterns id] supply))
                              (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
@@ -767,7 +815,9 @@
               initial (-> (readings/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
                                (assoc :costs (:costs recovery) :previous-costs (:previous-costs recovery)
-                                      :preferences (preferences/initial-book)
+                                      :preferences (:preferences recovery)
+                                      :previous-preferences (:previous-preferences recovery)
+                                      :click-id (str (.getFileName ^Path dir))
                                       :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                       :published published))
               input (cond-> initial
@@ -792,6 +842,7 @@
           (vreset! phase :settings)
           (write-edn! dir "provisional.edn" limits)
           (write-edn! dir "costs-before.edn" (:costs input))
+          (write-edn! dir "preferences-before.edn" (:preferences input))
           (cond->
            (cond
             list-refusal
@@ -801,6 +852,11 @@
             (and (= :outside-lean (:kind decision)) (realized? (:catalogue input))
                  (:refusal @(:catalogue input)))
             {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
+            (= :no-mission (:kind decision))
+            (if (:valid? (check-choice! dir phase input decision))
+              (close-preferences! dir phase input {:kind :no-mission}
+                                  (:previous-preferences input) {:kind :no-mission})
+              {:kind :refused :refusal :invalid-layer-1-check})
             (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
             (= :none (get-in decision [:row :kind]))
             (do (last-choice! dir phase (:decision decision) (:view decision))
