@@ -2839,8 +2839,10 @@
         (is (= [:outside-lean reason] ((juxt :kind :reason) (:record result))))
         ;; The move is saved and no ending is made up.
         (is (= fitted (:last trace) (get-in result [:store "a"])))
-        (is (= {:valid? true :failures #{}} (whole/check input 1 result)))
+        ;; As for every outside-Lean record: replay agrees, no certificate.
+        (is (= {:valid? false :failures #{:outside-lean}} (whole/check input 1 result)))
         (is (= {:refusal :outside-lean} (whole/preference-at input (:record result) 1)))
+        (is (= refusal (whole/preference-at input {:kind :work :id "a" :trace forged} 1)))
         (is (= refusal (whole/left trace) (whole/length-entry forged 1)))
         (is (= {} (whole/close-store {} "a" forged 1)))
         (is (= refusal (whole/ending-class forged nil)))
@@ -2853,7 +2855,19 @@
                               (peek (:trail fitted))))))
     (let [writing [:written {:row "initial" :text-hash "hash" :patterns [[(:pattern local/p) "w"]]}]]
       (with-redefs [split/can-ask? (constantly refusal)]
-        (is (= refusal (whole/remaining typed local/view writing)))))))
+        (is (= refusal (whole/remaining typed local/view writing)))))
+    ;; The first move's refusal stands when another move follows it.
+    (let [trace (whole/drive (fn [_ _ action] (if (= local/fitting action) fit-reply v1))
+                             2 fresh local/view)]
+      (is (= [local/fitting local/typing] (mapv :action (:moves trace))))
+      (with-redefs [lifecycle/actions (constantly refusal)]
+        (is (= refusal (whole/left trace)))))
+    ;; An undecided judge settles it: the menu is not asked for.
+    (let [asked (atom 0)]
+      (with-redefs [lifecycle/may-judge? (constantly refusal)
+                    lifecycle/actions (fn [_ _] (swap! asked inc) [])]
+        (is (= refusal (whole/remaining fitted local/view (peek (:trail fitted)))))
+        (is (= 0 @asked))))))
 
 (defn measured-frame [attempt wait]
   (fn [_ _ action]

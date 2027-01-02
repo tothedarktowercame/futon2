@@ -858,7 +858,8 @@
 
 (defn preference-at
   "WholeClick.preferenceAt. Learn from the moves, then the wait, then the
-   click. Outside-Lean records have no ClickRecordOn and teach nothing."
+   click. Outside-Lean records have no ClickRecordOn and teach nothing.
+   A class that could not be decided is returned as its own refusal."
   [input record k]
   {:pre [(map? input) (map? record) (integer? k) (<= 0 k)]}
   (let [book (start-book input)
@@ -874,8 +875,10 @@
       (let [after (if (= :work (:kind record)) (learn-at trace book k) book)]
         (if (or (= :refused (:status after)) (not (closed-at? record k)))
           after
-          (preferences/close-click after (:click-id input)
-                                   (record-class record (worked-relation (:raw input) record))))))))
+          (let [class (record-class record (worked-relation (:raw input) record))]
+            (if (:refusal class)
+              class
+              (preferences/close-click after (:click-id input) class))))))))
 
 (defn machine-at
   "WholeClick.machineAt. The mission store, costs and preferences at a checkpoint."
