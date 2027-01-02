@@ -1127,6 +1127,22 @@ These change how the code is laid out, not what the Lean states.
 - The recorded sums are the engine's masses over the plans looked at; the Lean's are not divided by their total. The order is the same.
 - Outside the Lean: two sums whose bounds overlap without an exact witness of equality are a refusal, also when the fuel had run out and the sums would only have been evidence.
 
+### A statement found at fault is written again: `LifecycleRetype.lean` and `SituatedRetyping.lean` at mathlib4 `761fc87acf` (V-LEAN-147, V-LEAN-160, V-LEAN-171; C87). No live entry calls it yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecycleRetype.concerns`, `latest`, `finding`; `SituatedRetyping.fault` | `lifecycle_retype/concerns?`, `latest`, `finding`; `statement-fault?` | `finding-and-candidates`, `latest-on-the-row` lifecycle_retype_test |
+| `openFor`; `openFault` | `open-fault?` | `open-row-guards` lifecycle_retype_test |
+| `clear`, `withdraw` | `withdraw` | `finding-and-candidates` lifecycle_retype_test |
+| `eligible`, `judged`, `candidate`, `candidates` | `candidate?`, `candidates` | `finding-and-candidates`, `covering-typing`, `reopened-parent`, `supplied-order` lifecycle_retype_test |
+| `barred`, `usable` | `barred?`, `usable?` | `barred-statements` lifecycle_retype_test |
+| `replacement`, `withdrawals`, `withdrawal`, `byConvention` | `withdrawals`, `withdrawal`, `by-convention` | `withdrawn-only-on-choice` lifecycle_retype_test |
+| `reset`, `replace`, `retype`, `SituatedRetyping.write` | `write` | `withdrawn-only-on-choice`, `invalid-replacement-answers` lifecycle_retype_test |
+
+- `statement-fault?` alone decides whether a fill's audit blames the statement; item 5 will narrow it.
+- Outside the Lean: a malformed answer or a trail that cannot be read is returned by name with the save as it was, the old statement still on the row.
+- Not in this file: the forecast of a typing that replaces another, the names and the menu, and the question saved with a fit request.
+
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
 | Lean | Clojure | Checked by |
