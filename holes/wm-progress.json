@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-02 03:15 UTC",
+  "updated": "2027-01-02 03:34 UTC",
   "kept_by": "claude-67, at each hourly check; the coordinators' own counts",
   "live_click": {
     "today": "A live click refuses at layer 1. Nothing is wired.",
@@ -43,12 +43,12 @@
       {
         "n": 4,
         "name": "Search inside a click, and fuel (5d)",
-        "state": "checked, landing"
+        "state": "verified"
       },
       {
         "n": 5,
         "name": "Three remaining units of entry 6",
-        "state": "lands last"
+        "state": "being refitted, then checked, then lands"
       },
       {
         "n": 6,
