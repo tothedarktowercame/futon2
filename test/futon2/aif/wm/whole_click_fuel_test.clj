@@ -155,8 +155,9 @@
         (is (not (contains? t :terminal)))))))
 
 (deftest enough-run
-  ;; WholeClick.enoughRun and enoughClick on ordinary saves.
-  (doseq [r [clicks/replies clicks/misses clicks/written-run]]
+  ;; WholeClick.enoughRun and enoughClick on ordinary saves. sufficientRun
+  ;; asks that remember changes no save, so no reply here is a negative fit.
+  (doseq [r [clicks/replies clicks/misses]]
     (let [plain (whole/click clicks/input r)
           fueled (whole/click (assoc clicks/input :fuel 200) r)
           t (get-in fueled [:record :trace])]
@@ -168,6 +169,22 @@
       (is (every? nil? (mapv :withdrawal (:moves t))))
       (is (= (and (vector? (:ending t)) (= :returned (first (:ending t)))) (contains? t :terminal)))
       (is (= {:valid? true :failures #{}} (whole/check (assoc clicks/input :fuel 200) fueled))))))
+
+(deftest a-negative-fit-is-stamped-and-the-published-view-kept
+  ;; written-run answers the first fit request with none-fits, so it is
+  ;; outside sufficientRun: with fuel that answer is stamped. The view for
+  ;; the next move is the ordinary step's, from the save before the move.
+  (let [plain (whole/drive clicks/written-run 4 clicks/fresh ex/view)
+        t (whole/drive clicks/written-run 4 clicks/fresh ex/view [] nil (cost/initial-costs)
+                       (pref/initial-book) 200)
+        first-after (get-in t [:moves 0 :after])]
+    (is (= (mapv :action (:moves plain)) (mapv :action (:moves t))))
+    (is (= (:ending plain) (:ending t)))
+    (is (= ex/enlarged (:view plain) (:view t)))
+    (is (= (retype/asked ex/view clicks/fresh "initial") (get-in first-after [:trail 0 1 :asked])))
+    (is (= (assoc-in (get-in plain [:moves 0 :after]) [:trail 0 1 :asked] (get-in first-after [:trail 0 1 :asked]))
+           first-after))
+    (is (not (contains? t :terminal)))))
 
 (deftest saved-last-and-replay
   ;; WholeClick.replay_prefix and savedLast, on whole too.
