@@ -494,16 +494,18 @@
   "Settle using the saved smoothing and the actual masks, including nil suffixes.
   For one kind, the soft outcome vector is the ordinary producer's count vector."
   [record prior tables]
-  {:pre [(map? record) (map? prior) (map? (:initial prior)) (map? (:settings prior))
-         (map? (:options prior)) (vector? tables) (vector? (:smoothed record))]}
-  (let [options (:options prior)
-        result (lp/settle (:initial prior) (:smoothed record) tables (:settings prior) options)]
-    (if (not= :ok (:status result))
-      result
-      {:mode :learned :options options :initial (:initial prior) :tables tables
-       :counts (:wholeCounts record) :precision (:precision result)
-       :certificates {:flatten (mapv (fn [table] (when table (:flatten prior))) tables)
-                      :precision (:certificate result)}})))
+  {:pre []}
+  (let [options (:options prior)]
+    (if (not (and (map? record) (map? prior) (map? (:initial prior)) (map? (:settings prior))
+                  (map? options) (vector? tables) (vector? (:smoothed record))))
+      {:status :refused :reason :QKinds/trace-shape}
+      (let [result (lp/settle (:initial prior) (:smoothed record) tables (:settings prior) options)]
+        (if (not= :ok (:status result))
+          result
+          {:mode :learned :options options :initial (:initial prior) :tables tables
+           :counts (:wholeCounts record) :precision (:precision result)
+           :certificates {:flatten (mapv (fn [table] (when table (:flatten prior))) tables)
+                          :precision (:certificate result)}})))))
 
 (defn- max-row-residual [actual expected]
   (reduce (fn [largest row-index]

@@ -2,6 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
             [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.trial :as trial]))
 
 (def options {:delta 1/100 :delta-l 1/1200 :epsilon 1/5 :n 4096
@@ -42,6 +43,7 @@
     (is (= reason (:reason (trial/begin bad)))))
   (let [state (trial/begin input)]
     (is (= [[1/24 3/8] [3/8 1/24]] (get-in state [:model :novelty])))
+    (is (= (:model state) (:model (trial/begin (:model state)))))
     (doseq [receipt [{:kind :could-not-say} {:kind :said :value 2} {:kind :said :value -1}
                      {:kind :said :value 1/2} {:kind :said} {:kind :soft}]]
       (let [result (trial/step 8 state receipt)]
@@ -76,7 +78,7 @@
                         [(assoc-in kinds [:initial :Az] nil) :kind_prior_Az]
                         [(assoc-in kinds [:tables 0 :obsK] 2) :obsK]
                         [(assoc-in kinds [:tables 1 :vecK] [1 0]) :vecK_unreceived]
-                        [(assoc-in kinds [:tables 0 :Az] [[1 0]]) :Az_shape]
+                        [(assoc-in kinds [:tables 1 :Az] [[1 0]]) :Az_shape]
                         [(assoc-in kinds [:tables 0 :Ak] [[1 0]]) :kind_same]
                         [(assoc-in kinds [:certificates :flatten 0 :w 0] [1]) :weight_shape]
                         [(assoc-in kinds [:precision :zeta] nil) :exponent_bound]
@@ -114,6 +116,11 @@
         kinds (:kinds result)]
     (is (:valid (:verdict result)))
     (is (= (:counts kinds) (:wholeCounts record)))
+    (let [prior (get-in result [:state :model :kind-prior])]
+      (doseq [[r p tables] [[nil prior (:tables kinds)]
+                            [record nil (:tables kinds)]
+                            [record prior nil] [(assoc record :smoothed 1.0) prior (:tables kinds)]]]
+        (is (= :QKinds/trace-shape (:reason (run-record/kind-bundle r p tables))))))
     (is (= (:aBefore (:counts kinds)) (:aAfter (:counts kinds))))
     (is (= (:cBefore (:counts kinds)) (:cAfter (:counts kinds))))
     (is (= (get-in (trial/check-with-kinds [] kinds options) [:errors 0 :part])

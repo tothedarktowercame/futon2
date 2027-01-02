@@ -249,7 +249,7 @@
             (assoc :novelty (kind-novelty a (count (:Ck initial))))
             (assoc :carry/precision :learned)
             (assoc :kind-prior prior)
-            (assoc :likelihood-precision config))))))
+            (assoc :likelihood-precision (assoc config :rate1 (:rate1 settings))))))))
 
 (declare make-model)
 
