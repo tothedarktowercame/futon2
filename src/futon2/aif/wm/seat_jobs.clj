@@ -692,7 +692,7 @@
 (defn- exchange-of
   "The exchange of one added question, with the reason a reply was refused."
   [result]
-  (merge (:exchange result) (select-keys result [:kind :refusal :reason :key :keys])))
+  (merge (:exchange result) (select-keys result [:kind :refusal :reason :keys])))
 
 (defn- repeat-answer?
   "LifecycleClick.seenFill and LifecycleSplit.repeatedRevision: the click
