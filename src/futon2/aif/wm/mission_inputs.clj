@@ -229,7 +229,7 @@
      :relation-defaults {:count (count missing) :ids missing}}))
 
 (def ^:private dispositions
-  [:candidate :delivered :out-of-scope :waiting :benefit-realised])
+  [:candidate :delivered :out-of-scope :waiting :no-benefit-stated :benefit-realised])
 
 (defn- report-line
   "Assign every ID to its Lean disposition and reason, or flag an unexpected tag."

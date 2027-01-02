@@ -382,7 +382,8 @@
   ;; with both names, although the decoder sees one projected event.
   (let [event {:mission "c" :about ["y" "z"] :at 1 :state :started}
         set-row (second (beliefs (assoc one :records [event])))
-        unnamed (first (beliefs (assoc click/only-b :pending #{"b"})))]
+        unnamed (get-in (run/run (assoc click/only-b :pending #{"b"}) :wide)
+                        [:outside-lean-record :beliefs 0])]
     (is (= (uniform :set ["y" "z"]) (:start set-row)))
     (is (= (pending ["y" "z"]) (:end set-row)))
     (is (= [true] (:reports set-row)))
@@ -404,7 +405,8 @@
                 final (if (= :same end) start end)]
             (is (= link (:link row)))
             (is (= reading [(:origin final) (:q final)]))))))
-    (is (= ["a" "b"] (mapv :id (beliefs raw))))
+    (is (= ["a"] (mapv :id (beliefs raw))))
+    (is (= ["a" "b"] (mapv :id (get-in (run/run raw :wide) [:outside-lean-record :beliefs]))))
     ;; A budget ending still has a finished explanation with no alternatives.
     (let [short (run/run (assoc one :budget 91))]
       (is (empty? (get-in short [:record :alternatives])))

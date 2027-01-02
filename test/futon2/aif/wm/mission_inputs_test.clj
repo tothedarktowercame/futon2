@@ -19,7 +19,7 @@
   {:id id :status status :unblocks 0 :cone 0})
 
 (deftest dispositions
-  ;; SelectionMissionField.reason, WholeClickUnnamed.unnamedCandidate and
+  ;; SelectionMissionField.reason, SelectionBenefitRequired.revise and
   ;; SelectionBenefitUnrealised.dispose and deliveryKeepsCandidate.
   ;; Delivery supplies a need but does not state the benefit.
   (let [field {:status :ok
@@ -36,9 +36,9 @@
     (is (every? (comp false? :delivered) roster))
     (is (= ["a" "b" "c" "d" "e" "f" "g" "h"] (:candidates pub)))
     (is (= [:candidate :candidate :delivered :out-of-scope :unpinned
-            [:waiting "absent"] :candidate :candidate]
+            [:waiting "absent"] :no-benefit-stated :candidate]
            (mapv :status account)))
-    (is (= [4 1 1 1 1 0 0] (menu/counts account)))
+    (is (= [3 1 1 1 1 1 0] (menu/counts account)))
     (is (= [:set ["x" "z"]] (:kind (second roster))))
     (is (nil? (:link (second roster))))
     (is (= ["x" "z"] (:remaining (second account))))
@@ -68,7 +68,7 @@
         giraffe (inputs/giraffe-inputs [] priority)
         assembled (inputs/assemble "root" field giraffe)
         {:keys [relation focus] :as raw} (:inputs assembled)
-        account (:account (run/dispose raw))
+        account (:account (run/dispose raw :wide))
         ledger (menu/intake account)
         numbered (run/numbered raw account)]
     (is (= {"a" :focus "b" :associated "c" [:other 0]} (:relations assembled)))
@@ -237,10 +237,10 @@
                :unlabelled ["e"]}
         report (:outside-lean-record (inputs/assemble "root" field (inputs/giraffe-inputs [] [])))
         lines (:dispositions report)]
-    (is (= [2 0 2 0 0 0 0] (:counts report)))
+    (is (= [1 0 2 0 0 1 0] (:counts report)))
     (is (= {:count 1 :ids ["b"]} (get-in lines [:out-of-scope :reasons :closed])))
     (is (= {:count 1 :ids ["a"]} (get-in lines [:candidate :reasons :single])))
-    (is (= {:count 1 :ids ["e"]} (get-in lines [:candidate :reasons :none])))
+    (is (= {:count 1 :ids ["e"]} (get-in lines [:no-benefit-stated :reasons :no-benefit-stated])))
     (is (= {:count 1 :reasons {:invented {:count 1 :ids ["c"]}}} (:unruled report)))
     (is (= 4 (+ (get-in report [:unruled :count]) (reduce + (map :count (vals lines))))))
     (is (= {:open 3 :closed 1 :files 4 :unlabelled ["e"]}

@@ -356,7 +356,7 @@
   (let [raw (-> w/raw
                 (assoc-in [:roster 2 :facts] [:ready 0 0])
                 (assoc :feasible {"a" 18/19 "b" 2/3} :preference f/preference))
-        result (run/run raw)
+        result (run/run raw :wide)
         rec (:record result)
         classes (get-in rec [:outside-lean-record :classes])]
     (is (= [[:single "x"] :none] (mapv :link (:alternatives rec))))
@@ -366,7 +366,7 @@
     (is (= [[0] [1]] (mapv :members classes)))
     (is (= [1 0] (mapv :value (get-in rec [:outside-lean-record :trial :step 0 :E]))))
     (is (= 1 (run/selected result)))
-    (is (:valid? (run/check raw result)))))
+    (is (:valid? (run/check raw result :wide)))))
 
 (deftest feed-and-check
   ;; WholeClickDelivered.feedOn, ownChance, sameReading, numberedReading.

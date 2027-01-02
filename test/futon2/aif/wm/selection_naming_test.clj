@@ -3,6 +3,7 @@
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.mission-menu :as menu]
+            [futon2.aif.wm.mission-menu-test :as field-fixture]
             [futon2.aif.wm.mission-run-record :as run]
             [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.saved-name-test :as saved]
@@ -49,8 +50,14 @@
                   (assoc-in [:raw :roster 0 :link] "delivered")
                   (assoc-in [:raw :roster 2] saved/named-b))]
     (is (= input (naming/ready input)))
-    (is (= {:decision (whole/decide input) :naming? false :row nil}
-           (naming/naming-choice input)))))
+    (let [ordinary (whole/decide input)
+          named (naming/naming-choice input)
+          wide (:decision named)]
+      (is (= :ordinary (get-in ordinary [:run :mission-list])))
+      (is (= :wide (get-in wide [:run :mission-list])))
+      (is (= (update ordinary :run dissoc :mission-list)
+             (update wide :run dissoc :mission-list)))
+      (is (= {:naming? false :row nil} (dissoc named :decision))))))
 
 (deftest awaiting-purpose
   (let [again (assoc saved/purpose-save :trail [saved/states-none saved/purpose-return
@@ -62,7 +69,7 @@
     (is (= 0 (naming/awaiting (assoc-in input [:raw :roster 2 :delivered] true))))
     (is (= 0 (naming/awaiting later)))))
 
-(deftest ordinary-and-skim-use-the-wider-field-on-main
+(deftest ordinary-skim-pool
   (let [input (-> fixture/input
                   (assoc-in [:raw :pub :candidates] ["a" "b"])
                   (assoc-in [:raw :pub :sources] [["a" fixture/pin] ["b" fixture/pin]])
@@ -71,13 +78,11 @@
         choice (naming/naming-choice input)]
     (is (= fixture/a (get-in choice [:decision :row])))
     (is (false? (:naming? choice)))
-    (is (= [[1 "a"] [2 "b"]]
-           (mapv (fn [target] [target (:id (menu/at-target (menu/intake account) target))]) [1 2])))
-    (is (= #{"a" "b"} (skim/skim-pool input)))))
+    (is (= ["a"] (mapv :id (menu/candidates (menu/intake account)))))
+    (is (= #{"a"} (skim/skim-pool input)))))
 
 (deftest rank-example-different
-  ;; WholeClickSkim.RankExample.different. Removing C here projects the
-  ;; ordinary candidate ledger. The published field itself is never changed.
+  ;; WholeClickSkim.RankExample.different on the same publication and roster.
   (let [a (assoc fixture/a :rank nil :facts [:not-ready 0 1] :extra [false false true false])
         b (assoc fixture/b :rank 1 :kind [:single "y"] :link "y")
         c (assoc fixture/b :id "c" :rank 0)
@@ -86,10 +91,11 @@
                        (assoc fixture/raw :roster rows :pub
                               (assoc (:pub fixture/raw) :candidates (mapv :id rows)
                                      :sources (mapv (juxt :id :pin) rows)))))
-        wide-field (field [a b c])
-        budget (survivors/work (run/code (:account (run/dispose (:raw wide-field)))))
-        wide (naming/naming-choice (assoc-in wide-field [:raw :budget] budget))
-        ordinary-candidates (whole/decide (assoc-in (field [a b]) [:raw :budget] budget))]
+        unbudgeted (field [a b c])
+        budget (survivors/work (run/code (:account (run/dispose (:raw unbudgeted) :wide))))
+        input (assoc-in unbudgeted [:raw :budget] budget)
+        wide (naming/naming-choice input)
+        ordinary-candidates (whole/decide input)]
     (is (= a (get-in wide [:decision :row])))
     (is (false? (:naming? wide)))
     (is (= [[0 1] [1 3]] (mapv :pair (get-in wide [:decision :run :record :alternatives]))))
@@ -148,3 +154,83 @@
            (select-keys decision [:kind :reason])))
     (is (false? naming?))
     (is (nil? row))))
+
+(deftest benefit-required-example
+  ;; SelectionBenefitRequired.Example.account and SelectionBenefitUnrealised.tag.
+  (let [pub field-fixture/pub
+        rows field-fixture/rs
+        stated field-fixture/s
+        ordinary (:account (menu/dispose pub rows stated))
+        wide (:account (menu/dispose pub rows stated :wide))]
+    (is (= [["a" :candidate] ["b" :no-benefit-stated] ["c" :candidate]
+            ["d" :no-benefit-stated] ["e" :delivered]]
+           (mapv (juxt (comp :id :row) :status) ordinary)))
+    (is (= [2 1 0 0 0 2 0] (menu/counts ordinary)))
+    (is (= 5 (menu/tally ordinary)))
+    (is (= [[1 "a"] [2 "c"]]
+           (mapv (fn [n] [n (:id (menu/at-target (menu/intake ordinary) n))]) [1 2])))
+    (is (= [:candidate :candidate :candidate [:waiting "x"] :delivered] (mapv :status wide)))
+    (is (= [3 1 0 0 1 0 0] (menu/counts wide)))))
+
+(deftest alone-ordinary-selects-nothing
+  ;; WholeClickUnnamed.Example.alone and SelectionBenefitRequired.revise.
+  (let [input (assoc before :raw fixture/only-b)
+        decision (whole/decide input)
+        record (get-in decision [:run :record])]
+    (is (= :no-mission (:kind decision)))
+    (is (= :ordinary (get-in decision [:run :mission-list])))
+    (is (= :no-benefit-stated (get-in record [:account 0 :status])))
+    (is (= [] (:alternatives record)))
+    (is (nil? (whole/lookup input 1)))))
+
+(deftest alone-naming-selects-the-unnamed-mission
+  (let [input (assoc before :raw fixture/only-b)
+        {:keys [row naming? decision]} (naming/naming-choice input)]
+    (is (= :wide (get-in decision [:run :mission-list])))
+    (is (= 1 (:target decision)))
+    (is (= fixture/b row))
+    (is (true? naming?))))
+
+(deftest lookup-uses-the-runs-list
+  (let [unnamed (assoc fixture/b :id "a")
+        named (assoc fixture/a :id "b")
+        input (-> fixture/input
+                  (assoc-in [:raw :pub :candidates] ["a" "b"])
+                  (assoc-in [:raw :pub :sources] [["a" fixture/pin] ["b" fixture/pin]])
+                  (assoc-in [:raw :roster] [unnamed named]))
+        decision (whole/decide input)]
+    (is (= 1 (:target decision)))
+    (is (= named (:row decision) (whole/lookup input 1)))))
+
+(deftest intended-list-is-checked
+  ;; With one named row the calculations agree, so only the intentional list
+  ;; distinction can reject the record. Check both directions.
+  (let [raw (-> fixture/only-b (assoc :roster [saved/named-b]))
+        ordinary (run/run raw)
+        wide (run/run raw :wide)]
+    (is (= (dissoc ordinary :mission-list) (dissoc wide :mission-list)))
+    (is (:valid? (run/check raw ordinary)))
+    (is (:valid? (run/check raw wide :wide)))
+    (is (= :mission-list-mismatch (:reason (run/check raw wide))))
+    (is (= #{:mission-list} (:failures (run/check raw ordinary :wide))))
+    (is (= :mission-list-mismatch (:reason (run/check raw (dissoc ordinary :mission-list)))))))
+
+(deftest malformed-save-precedes-malformed-preferences
+  (let [input (assoc fixture/input :saved {"a" (assoc fixture/fresh :trail [[:fill]])}
+                     :preferences {})
+        decision (whole/decide input)]
+    (is (= {:refusal [:malformed-fill "a" 0]} (:raw (whole/ready input))))
+    (is (= [:layer-1 :reader [:malformed-fill "a" 0]] (:reason decision)))))
+
+(deftest wider-stops-ordinary-still-chooses
+  ;; WholeClickSkim.BudgetExample.widerStops and WholeClickUnnamed.Example.originalBudget.
+  (let [input (assoc-in fixture/input [:raw :budget] 39)
+        wide (naming/naming-choice input)
+        ordinary (whole/decide input)
+        raw (:raw (whole/ready input))]
+    (is (false? (:naming? wide)))
+    (is (= :no-mission (get-in wide [:decision :kind])))
+    (is (= [:over-budget 120 39] (get-in wide [:decision :run :record :outcome :refusal])))
+    (is (= fixture/a (:row ordinary)))
+    (is (:valid? (run/check raw (:run ordinary))))
+    (is (:valid? (run/check raw (get-in wide [:decision :run]) :wide)))))
