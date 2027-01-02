@@ -126,7 +126,7 @@
   fresh at its own step. The sequence must hand over and the supplied
   good predicate must accept the resulting square and joining sets."
   [good policy]
-  (let [built (built-partial (vec policy))]
+  (let [built (built-partial (into [] policy))]
     (and (some? built)
          (not= :building (:phase built))
          (boolean (good (:squares built) (:joinings built))))))
