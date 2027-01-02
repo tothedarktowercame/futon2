@@ -1,7 +1,6 @@
 (ns futon2.aif.generic.precise-diagnostics
   "Report-only diagnostics over finished rational trial records."
-  (:require [futon2.aif.generic.logcert :as logcert]
-            [futon2.aif.generic.precision-certificate :as certificate]))
+  (:require [futon2.aif.generic.precision-certificate :as certificate]))
 
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
@@ -41,4 +40,4 @@
   {:pre [(map? record) (vector? (:step record))]
    :post [(vector? %) (= (count %) (count (:step record)))
           (every? (fn [row] (or (nil? row) (exact-rational? (:value row)))) %)]}
-  (logcert/with-exp-taylor-cache (fn [] (mapv shift-row (:step record)))))
+  (mapv shift-row (:step record)))

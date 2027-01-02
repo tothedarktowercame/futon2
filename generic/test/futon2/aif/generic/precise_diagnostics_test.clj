@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.precise-diagnostics :as diagnostics]
             [futon2.aif.generic.precise-record :as precise-record]
             [futon2.aif.generic.precise-record-test :as fixtures]
@@ -65,21 +66,23 @@
     (is (= (* (:value row) a a) (* 2 (:dG row) (- b a))))
     (is (= original (diagnostics/pi-shift-bound planted)))))
 
-(deftest diagnostics-own-their-taylor-scope
+(deftest diagnostics-use-the-plain-exponential
   (let [record (:record (first @records))
         expected (diagnostics/pi-shift-bound record)
         original logcert/exp-taylor
         seen (volatile! [])]
-    (logcert/with-exp-taylor-cache
+    (log-reuse/with-exp-taylor-cache
      (fn []
-       (let [outer @#'logcert/*exp-taylor-cache*]
+       (let [outer @#'log-reuse/*exp-taylor-cache*]
          (with-redefs [logcert/exp-taylor
                        (fn [m k p x]
-                         (vswap! seen conj @#'logcert/*exp-taylor-cache*)
+                         (vswap! seen conj @#'log-reuse/*exp-taylor-cache*)
                          (original m k p x))]
-           (is (= expected (diagnostics/pi-shift-bound record))))
+           (with-redefs [log-reuse/exp-taylor
+                         (fn [& _] (throw (AssertionError. "producer wrapper used by diagnostics")))]
+             (is (= expected (diagnostics/pi-shift-bound record)))))
          (is (seq @seen))
-         (is (not-any? #(identical? outer %) @seen))
+         (is (every? #(identical? outer %) @seen))
          (is (= 1 (count (distinct @seen)))))))))
 
 (deftest diagnostic-must-not-feed-generic-source

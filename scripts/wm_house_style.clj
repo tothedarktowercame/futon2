@@ -34,7 +34,13 @@
      (wm "click_steps") '#{decimal}
      (wm "click_briefing") '#{read-click}
      (wm "seat_requests") '#{passage}
-     (wm "condition_requests") '#{line-before}}))
+     (wm "condition_requests") '#{line-before}
+     ;; Cache wrappers around the plain belief calculation (claude-77, P-EN-4, futon2 d9b7b6b27).
+     ;; The run checker calls the plain calculation, never these.
+     "generic/src/futon2/aif/generic/belief_reuse.clj"
+     '#{with-rollouts prepared validated-transition? shared-rollout predicted-state
+        q-predicted-state rollout-state q-rollout-state novelty-rows predicted-outcomes
+        q-predicted-outcomes}}))
 
 (def conversions '#{double float bigdec})
 (def observers '#{int? class instance? type pr-str print-str})

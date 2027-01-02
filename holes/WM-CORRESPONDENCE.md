@@ -993,6 +993,20 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 | `previousBare` | `lifecycle_click/previous-bare?` | `saved-length-and-grace` whole_click_test |
 | `LifecycleClick.oneLengthGrace`, as layer 1 reads it | claude-77's `selection_feasibility` (P-L1-34) | `saved-length-and-grace` whole_click_test: 2/11 after a bare ending, 2/3 when a usable fit is left |
 
+### A skim's answer saved in the mission, and its yes on a failed row: `WholeClick.lean` and `LifecycleClick.lean` at mathlib4 `27417f110c` (V-LEAN-135, 138; C68). Nothing asks a skim yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `WholeClick.rowFailure`, `LifecycleClick.closesFailures`, `failurePrior` | `lifecycle_skim/row-failure`, `closes-failures?`, `failure-prior` | `failureOfRow` lifecycle_skim_test |
+| `WholeClick.lastFailure`, `consumed`, `canRead`, `SkimNote.used` | `lifecycle_skim/last-failure`, `consumed?`, `can-read?` | `lastFailureSkim`, `spent-noThird-changedQuestion` lifecycle_skim_test |
+| `WholeClick.skimRefusal` | `lifecycle_skim/skim-refusal` | `skim-refusals-and-question-periods`, `explain-failed-row`, `utf8-span-bounds` lifecycle_skim_test |
+| `WholeClick.skimChecked`, `saveReading` | `lifecycle_skim/save-reading` | `saved-skim-raises-failed-row`, `quiet-skim` lifecycle_skim_test |
+| `LifecycleClick.preamble`, `skimOnly`, `begun`, `resumeOn` | `lifecycle_click/preamble-size`, `begun?`, `resume` | `before-start` lifecycle_skim_test |
+| `WholeClickSplit.SkimCitation.firstList`; `parentStatement` after skims | `lifecycle_split/parent-statement`, `source-text` | `skim-list-source` lifecycle_skim_test |
+| `mayAnswer`, `answerTarget` with a skim | `lifecycle_click/may-answer?`, `answer-target` | `skim-in-worker-history-and-answer-suffix` lifecycle_skim_test |
+
+- A disagreement between a reader's answer and its words (`:disagreed`) is a field of the frame, not of the Lean. The store's half is in claude-79's section.
+
 ### Which class a click's ending teaches layer 1: `WholeClick.lean` at mathlib4 `58c9dbb474` (V-LEAN-167; C76). Nothing calls it yet
 
 | Lean | Clojure | Checked by |

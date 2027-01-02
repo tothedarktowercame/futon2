@@ -15,6 +15,7 @@
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.transcendental :as transcendental]))
@@ -153,26 +154,62 @@
   (loop [k 0 divisor 1]
     (if (<= (/ (abs x) divisor) 1) k (recur (inc k) (* 2 divisor)))))
 
+(defn- record-weight [index e lo hi]
+  {:pre [(integer? index) (>= index 0) (number? e)
+         (map? lo) (map? hi)]}
+  (if (or (= :refused (:status lo)) (= :refused (:status hi)))
+    {:status :refused :reason :exp-taylor-range :policy index}
+    {:lo (* e (:lo lo)) :hi (* e (:hi hi))}))
+
+(defn- same-endpoint? [lo hi]
+  {:pre []}
+  (or (identical? lo hi)
+      (and (ratio? lo) (ratio? hi)
+           (= (numerator lo) (numerator hi))
+           (= (denominator lo) (denominator hi)))))
+
 (defn- record-weights [m p k shift weights boxes]
   {:pre [(int? m) (pos? m) (int? p) (pos? p) (int? k) (>= k 0) (number? shift)
          (vector? weights) (vector? boxes) (= (count weights) (count boxes))]
    :post [(map? %)]}
-  (let [indices (vec (range (count weights)))]
-    (reduce
-     (fn [result index]
-       (if (= :refused (:status result))
-         result
-         (let [e (get weights index)
-               box (get boxes index)]
-           (if (or (zero? e) (nil? box))
-             (update result :weights conj {:lo 0 :hi 0})
-             (let [lo (logcert/exp-taylor m k p (- (:lo box) shift))
-                   hi (logcert/exp-taylor m k p (- (:hi box) shift))]
-               (if (or (= :refused (:status lo)) (= :refused (:status hi)))
-                 {:status :refused :reason :exp-taylor-range :policy index}
-                 (update result :weights conj
-                         {:lo (* e (:lo lo)) :hi (* e (:hi hi))})))))))
-     {:weights []} indices)))
+  (let [i 0]
+    ^{:decreases (-' (count weights) i)}
+    (loop [i i result []]
+      (if (= i (count weights))
+        {:weights result}
+        (let [e (get weights i)
+              box (get boxes i)]
+          (if (or (zero? e) (nil? box))
+            (recur (inc' i) (conj result {:lo 0 :hi 0}))
+            (let [lower (:lo box)
+                  upper (:hi box)
+                  lo (logcert/exp-taylor m k p (- lower shift))
+                  hi (if (same-endpoint? lower upper) lo
+                         (logcert/exp-taylor m k p (- upper shift)))
+                  weight (record-weight i e lo hi)]
+              (if (= :refused (:status weight))
+                weight
+                (recur (inc' i) (conj result weight))))))))))
+
+(defn- reuse-record-weights [m p k shift weights boxes]
+  {:pre [(int? m) (pos? m) (int? p) (pos? p) (int? k) (>= k 0) (number? shift)
+         (vector? weights) (vector? boxes) (= (count weights) (count boxes))]
+   :post [(map? %)]}
+  (let [i 0]
+    ^{:decreases (-' (count weights) i)}
+    (loop [i i result []]
+      (if (= i (count weights))
+        {:weights result}
+        (let [e (get weights i)
+              box (get boxes i)]
+          (if (or (zero? e) (nil? box))
+            (recur (inc' i) (conj result {:lo 0 :hi 0}))
+            (let [lo (log-reuse/exp-taylor m k p (- (:lo box) shift))
+                  hi (log-reuse/exp-taylor m k p (- (:hi box) shift))
+                  weight (record-weight i e lo hi)]
+              (if (= :refused (:status weight))
+                weight
+                (recur (inc' i) (conj result weight))))))))))
 
 (defn- exponent-arguments [shift boxes]
   {:pre [(number? shift) (vector? boxes)
@@ -207,6 +244,72 @@
           :hi (/ (:hi w) (+ (:hi w) (sum-other weights index :lo)))})))
    (vec (range (count weights)))))
 
+(defn- live-record-weights [weights fs]
+  {:pre [(vector? weights) (vector? fs)]}
+  (let [n (min (count weights) (count fs))
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i result []]
+      (if (= i n)
+        result
+        (let [weight (get weights i)
+              live (and (pos? weight) (some? (get fs i)))]
+          (recur (inc' i) (conj result (if live weight 0))))))))
+
+(defn- record-cell-boxes [a b fs gs live-weights prior?]
+  {:pre [(number? a) (number? b) (pos? a) (<= a b)
+         (vector? fs) (vector? gs) (vector? live-weights) (boolean? prior?)]}
+  (let [n (min (count live-weights) (count gs))
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i result []]
+      (if (= i n)
+        result
+        (let [box (if (zero? (get live-weights i))
+                    nil
+                    (record-exponent-box a b (if prior? 0 (get fs i)) (get gs i)))]
+          (recur (inc' i) (conj result box)))))))
+
+(defn- record-cell-input [record-values a b params]
+  {:pre [(map? record-values) (number? a) (number? b) (pos? a) (<= a b)
+         (map? params)]}
+  (let [weights (vec (:E record-values))
+        fs (vec (:F record-values))
+        gs (vec (:G record-values))
+        live-weights (live-record-weights weights fs)
+        post-boxes (record-cell-boxes a b fs gs live-weights false)
+        prior-boxes (record-cell-boxes a b fs gs live-weights true)
+        k (if (int? (:k params))
+            (:k params)
+            (cell-k (:s-post params) post-boxes (:s-prior params) prior-boxes))]
+    {:weights live-weights :post-boxes post-boxes :prior-boxes prior-boxes :k k}))
+
+(defn- record-cell-result [record-values a b direction k post prior]
+  {:pre [(map? record-values) (number? a) (number? b) (keyword? direction)
+         (int? k) (map? post) (map? prior)]}
+  (let [gs (:G record-values)]
+    (if (or (= :refused (:status post)) (= :refused (:status prior)))
+      (if (= :refused (:status post)) post prior)
+      (let [ps (normalize-record-weights (:weights post))
+            p0s (normalize-record-weights (:weights prior))
+            i 0
+            initial {:lo (- (:beta-prior record-values) b)
+                     :hi (- (:beta-prior record-values) a)}
+            result ^{:decreases (-' (count gs) i)}
+            (loop [i i total initial]
+              (if (= i (count gs))
+                total
+                (let [p (get ps i)
+                      p0 (get p0s i)
+                      g (get gs i)
+                      term (transcendental/signed-product
+                            {:lo (- (:lo p) (:hi p0))
+                             :hi (- (:hi p) (:lo p0))}
+                            {:lo g :hi g})]
+                  (recur (inc' i) (add-intervals total term)))))]
+        (assoc (assoc result :clear (initial-sign-excluded? direction result))
+               :k k)))))
+
 (defn ^{:spec/lean "DarkTower.AIF.StepRecord.precisionErrorAt"} record-precision-cell
   "Compute the record-number precision-error enclosure on [a,b]. Steps:
   gamma is [1/b,1/a]; exact F-hat/G-hat form exponent boxes; distinct
@@ -218,39 +321,26 @@
          (map? params) (int? (:m params)) (pos? (:m params))
          (int? (:p params)) (pos? (:p params)) (keyword? direction)]
    :post [(map? %)]}
-  (let [weights (:E record-values)
-        fs (:F record-values)
-        gs (:G record-values)
-        live (mapv (fn [e f] (and (pos? e) (some? f))) weights fs)
-        live-weights (mapv (fn [e is-live] (if is-live e 0)) weights live)
-        post-boxes (mapv (fn [f g is-live]
-                           (if is-live (record-exponent-box a b f g) nil)) fs gs live)
-        prior-boxes (mapv (fn [_ g is-live]
-                            (if is-live (record-exponent-box a b 0 g) nil)) fs gs live)
-        k (if (int? (:k params))
-            (:k params)
-            (cell-k (:s-post params) post-boxes (:s-prior params) prior-boxes))
+  (let [input (record-cell-input record-values a b params)
+        k (:k input)
         post (record-weights (:m params) (:p params) k (:s-post params)
-                             live-weights post-boxes)
+                              (:weights input) (:post-boxes input))
         prior (record-weights (:m params) (:p params) k (:s-prior params)
-                              live-weights prior-boxes)]
-        (if (or (= :refused (:status post)) (= :refused (:status prior)))
-          (if (= :refused (:status post)) post prior)
-          (let [ps (normalize-record-weights (:weights post))
-                p0s (normalize-record-weights (:weights prior))
-                result (reduce
-                        (fn [total index]
-                          (add-intervals
-                           total
-                           (transcendental/signed-product
-                            {:lo (- (get-in ps [index :lo]) (get-in p0s [index :hi]))
-                             :hi (- (get-in ps [index :hi]) (get-in p0s [index :lo]))}
-                            {:lo (get gs index) :hi (get gs index)})))
-                        {:lo (- (:beta-prior record-values) b)
-                         :hi (- (:beta-prior record-values) a)}
-                        (vec (range (count gs))))]
-            (assoc result :clear (initial-sign-excluded? direction result)
-                   :k k)))))
+                               (:weights input) (:prior-boxes input))]
+    (record-cell-result record-values a b direction k post prior)))
+
+(defn- reuse-record-precision-cell [record-values a b params direction]
+  {:pre [(map? record-values) (number? a) (number? b) (pos? a) (<= a b)
+         (map? params) (int? (:m params)) (pos? (:m params))
+         (int? (:p params)) (pos? (:p params)) (keyword? direction)]
+   :post [(map? %)]}
+  (let [input (record-cell-input record-values a b params)
+        k (:k input)
+        post (reuse-record-weights (:m params) (:p params) k (:s-post params)
+                              (:weights input) (:post-boxes input))
+        prior (reuse-record-weights (:m params) (:p params) k (:s-prior params)
+                               (:weights input) (:prior-boxes input))]
+    (record-cell-result record-values a b direction k post prior)))
 
 (defn- record-shifts [record-values a b]
   (let [post-boxes (mapv (fn [e f g]
@@ -265,14 +355,18 @@
      :s-prior (first-finite-lower prior-boxes)}))
 
 (defn- least-record-parameters [record-values cell direction]
-  (logcert/with-exp-taylor-cache
+  {:pre [(map? record-values) (vector? cell) (= 2 (count cell))
+         (number? (first cell)) (number? (second cell)) (keyword? direction)]}
+  (log-reuse/with-exp-taylor-cache
    (fn []
-     (let [a (first cell) b (second cell) shifts (record-shifts record-values a b)]
-       (loop [j 1]
+     (let [a (first cell) b (second cell) shifts (record-shifts record-values a b)
+           j 1]
+       ^{:decreases (-' 17 j)}
+       (loop [j j]
          (if (> j 16)
            {:status :not-clear}
            (let [params (merge shifts {:m (* 8 j) :p (* 32 j)})
-                 result (record-precision-cell record-values a b params direction)]
+                 result (reuse-record-precision-cell record-values a b params direction)]
              (if (:clear result)
                {:status :clear :params (assoc params :k (:k result)) :enclosure result}
                (recur (inc j))))))))))

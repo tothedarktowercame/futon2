@@ -5,6 +5,7 @@
    Until there is a separate rule for
    recording a benefit name, it stays unnamed even after an accepted typing."
   (:require [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -56,9 +57,20 @@
             :else (update marked :pending (fnil into #{}) typed)))))))
 
 (defn ready
-  "WholeClickDelivered.ready. Feed the saved store into Raw alone."
+  "WholeClick.ClickInputOn.fed and startingPreference. Read the machine
+   preference after feeding the saved missions."
   [input]
-  (update input :raw (partial feed (:saved input))))
+  {:pre [(map? input)]}
+  (let [raw (feed (:saved input) (:raw input))]
+    (if (:refusal raw)
+      (assoc input :raw raw)
+      (let [book (if (contains? input :preferences)
+                   (:preferences input)
+                   (preferences/initial-book))
+            preference (preferences/selection-preference book)]
+        (assoc input :raw (if (= :refused (:status preference))
+                            {:refusal [(:reason preference)]}
+                            (assoc raw :preference preference)))))))
 
 (defn lookup
   "WholeClick.lookup on WholeClickDelivered.ready. Number candidates in

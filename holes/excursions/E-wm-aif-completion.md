@@ -740,3 +740,12 @@ a live click does; a cell count is not progress on its own.
 - 21:56: Joe: outcome and learning are separate signals; the Go adage. Design statement so far written (12 points).
 - 22:01: Joe confirms the 12-point summary; adds: a prior handed down and applied to saved state; a pattern is the model of what to expect (points 13 to 15).
 - 22:04: Joe ends his walk-through; candidate answers to be prepared for the two technical questions; work may go ahead from the statement.
+
+- 2027-01-02, about 00:47 UTC, Joe on trust in a reviewer: "wm-reviewer would get a system prompt,
+  so stopping the machine if they prove to be unreliable doesn't mean that we give up and throw in
+  the towel, it means that we acknowledge a fault in the system prompt, more likely. 6/10 is
+  probably good enough for that." Ruling on item 108 changed: the guard has a limit, below which the
+  machine ends with a named fault in the reviewer's instructions (QUEUE.md). And, for later: "build
+  some synthetic situations that prove that these kinds of alarms really can fire." Each joining
+  unit's acceptance gets one constructed history on which its alarm fires and one on which it does
+  not, labelled as constructed.
