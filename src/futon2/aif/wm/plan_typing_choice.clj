@@ -133,7 +133,7 @@
           (recur (inc' j) (conj (conj built (assoc m i false)) (assoc m i true))))))))
 
 (defn- assignments [ids]
-  (let [ids (vec ids)
+  (let [ids (into [] ids)
         k 0]
     ^{:decreases (-' (count ids) k)}
     (loop [k k maps [{}]]
@@ -241,7 +241,7 @@
   [saved menu]
   (if (:refusal menu)
     menu
-    (attempt-ids saved (vec menu) 0 #{})))
+    (attempt-ids saved (into [] menu) 0 #{})))
 
 (defn attempts
   "SituatedHandOver.attempts and offered. Score each offered fill once
@@ -279,7 +279,7 @@
 (defn- requests-for [menu]
   (if (:refusal menu)
     menu
-    (request-ids (vec menu) 0 #{})))
+    (request-ids (into [] menu) 0 #{})))
 
 (defn requests
   "SituatedFitRow.requests and offered. A write is not a request."
@@ -982,12 +982,12 @@
     (loop [i i policies []]
       (if (= i (count plans))
         policies
-        (recur (inc' i) (conj policies (policy-indices moves (vec (get plans i)))))))))
+        (recur (inc' i) (conj policies (policy-indices moves (into [] (get plans i)))))))))
 
 (defn- short-habit
   "Provisional.habit on the allowable plans: unit weights, columns as move indices."
   [moves horizon plans]
-  {:policies (plan-indices (vec moves) (vec plans))
+  {:policies (plan-indices (into [] moves) (into [] plans))
    :weights (vec (repeat (count plans) 1))
    :left-out (-' (generic/policy-count moves horizon) (count plans))})
 
@@ -1209,10 +1209,10 @@
    SituatedReachableOutcomes.score applies to positive habit weights only."
   [model state]
   (let [shift (real/scale-interval (:horizon model) (real/ln-interval fuel (/ 1 (:retained-mass model))))
-        plans (vec (:plans model))
-        weights (vec (get-in model [:E :weights]))
-        gs (vec (:G state))
-        masses (vec (get-in state [:posterior-enclosure :posterior]))
+        plans (into [] (:plans model))
+        weights (into [] (get-in model [:E :weights]))
+        gs (into [] (:G state))
+        masses (into [] (get-in state [:posterior-enclosure :posterior]))
         ;; Stop at the shortest input, as mapv over four collections does.
         n (min (min (count plans) (count weights)) (min (count gs) (count masses)))
         i 0]
@@ -1382,7 +1382,7 @@
   (and (vector? (:plans result))
        (let [submitted (column-plans (:plans result))]
          (and (distinct-from? submitted 0)
-              (let [listed (vec plans)]
+              (let [listed (into [] plans)]
                 (and (all-members? listed submitted 0) (all-members? submitted listed 0)))
               (= (:left-out result) (-' (generic/policy-count actions horizon) (count submitted)))))))
 
