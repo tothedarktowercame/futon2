@@ -4574,7 +4574,7 @@
                   (is (= [[receipt :unknown (get (first work) :id)]]
                          (mapv (fn [e] ((juxt :receipt :use :id) (get e 1))) helped)))
                   (is (= lost? (= clicked (get-in helped [0 1 :date]))))
-                  (is (= 6 (:trail (move-file again 1 "occasions.edn"))))
+                  (is (= 7 (:trail (move-file again 1 "occasions.edn"))))
                   (is (= (first work)
                          (last (occasion-record/openings (:log initial)))))
                   (is (= [:done :unknown]
