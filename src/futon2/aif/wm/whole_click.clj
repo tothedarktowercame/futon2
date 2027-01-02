@@ -831,7 +831,7 @@
    click. Outside-Lean records have no ClickRecordOn and teach nothing."
   [input record k]
   {:pre [(map? input) (map? record) (integer? k) (<= 0 k)]}
-  (let [book (if (contains? input :preferences) (:preferences input) (preferences/initial-book))
+  (let [book (start-book input)
         error (preferences/book-error book)
         trace (:trace record)]
     (cond
