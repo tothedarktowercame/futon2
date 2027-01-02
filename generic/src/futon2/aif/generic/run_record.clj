@@ -13,7 +13,8 @@
   before the stop is Lean's declared trust boundary (RunRecord.lean:150-160):
   its correctness rests on the engine's forward-backward calculation, while
   QLearn checks that the stored values are used exactly."
-  (:require [futon2.aif.generic.logcert :as logcert]
+  (:require [futon2.aif.generic.likelihood-precision :as lp]
+            [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.rollout-record :as rollout]
@@ -462,6 +463,9 @@
                         :dAfter (if (some? counts) missing absent)
                         :eBefore (if (some? counts) (:e counts) absent)
                         :eAfter (if (some? counts) missing absent)}
+                base-record (if (= :learned (:carry/precision model))
+                              (assoc base-record :carry/precision :learned)
+                              base-record)
                 base-record (certify-soft-receipts base-record options)]
             (cond
               (map? smoothed) smoothed
@@ -485,6 +489,21 @@
   [state]
   {:pre [(map? state)] :post [(map? %)]}
   (log-reuse/with-certificate-cache #(assemble-run-fields state)))
+
+(defn kind-bundle
+  "Settle using the saved smoothing and the actual masks, including nil suffixes.
+  For one kind, the soft outcome vector is the ordinary producer's count vector."
+  [record prior tables]
+  {:pre [(map? record) (map? prior) (map? (:initial prior)) (map? (:settings prior))
+         (map? (:options prior)) (vector? tables) (vector? (:smoothed record))]}
+  (let [options (:options prior)
+        result (lp/settle (:initial prior) (:smoothed record) tables (:settings prior) options)]
+    (if (not= :ok (:status result))
+      result
+      {:mode :learned :options options :initial (:initial prior) :tables tables
+       :counts (:wholeCounts record) :precision (:precision result)
+       :certificates {:flatten (mapv (fn [table] (when table (:flatten prior))) tables)
+                      :precision (:certificate result)}})))
 
 (defn- max-row-residual [actual expected]
   (reduce (fn [largest row-index]
