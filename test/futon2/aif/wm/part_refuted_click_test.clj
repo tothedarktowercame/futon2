@@ -2,7 +2,6 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
-            [futon2.aif.wm.click-ending-class :as ending]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-part-refuted :as refuted]
             [futon2.aif.wm.lifecycle-part-refuted-test :as parts]
@@ -45,9 +44,9 @@
              (move/apply example/view saved action reply)
              (plan-move/step example/view saved action reply))))
     (let [with-reading (attempt "B" fail diagnosis)
-          result (move/apply example/view (assoc saved :current (cost/initial-costs)) action with-reading)
+          result (move/apply example/view (assoc saved :current {:costs (:counts (cost/initial-costs)) :learned nil}) action with-reading)
           note (second (peek (:trail result)))]
-      (is (= (cost/initial-costs) (:current result)))
+      (is (= {:costs (:counts (cost/initial-costs)) :learned nil} (:current result)))
       (is (= [:fill :part-refuted] (mapv first (:trail result))))
       (is (= 1 (count (:readings (feasibility/from-save result)))))
       (is (= ["B" "initial" "A" "B"] (split/mentioned [:part-refuted
@@ -89,7 +88,7 @@
     (is (= [try-b] (mapv :action (:moves trace))))
     (is (= :returned (first (:ending trace))))
     (is (whole/held-result? work))
-    (is (= :stop-the-line (ending/ending-class trace nil)))
+    (is (= :stop-the-line (whole/ending-class trace nil)))
     (is (= ["initial" "A"] (mapv #(get-in % [:hole :id]) (get-in saved [:mission :rows]))))
     (is (= [81/122 243/244] (mapv :belief (get-in saved [:mission :rows]))))
     (is (= [nil "initial" ["A"] ["B"] [0] ["A"]]

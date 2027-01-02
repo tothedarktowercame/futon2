@@ -89,17 +89,20 @@
 (defn- preference-step [provisional {:keys [C]}]
   (let [weights (first C)
         groups (group-by first (map vector weights first-step/observations))
+        learned? (= :learned (get-in provisional [:preference :source]))
         owner (get-in provisional [:preference :owner])]
     (step :preference "What the trial prefers" "LifecycleHoleChoice.pref"
           {:provisional provisional :C C}
-          (concat [(str "The preference is provisional. "
-                        (if owner (str (str/capitalize owner) " can change it.")
-                            "Who can change it is not in the record."))
+          (concat [(if learned?
+                     "These weights were learned. They began at the provisional ones and changed with the results of earlier attempts."
+                     (str "The preference is provisional. "
+                          (if owner (str (str/capitalize owner) " can change it.")
+                              "Who can change it is not in the record.")))
                    "The trial gives each result a weight at each of four costs. More weight means a stronger preference."]
                   (map group-text (sort-by first > (dissoc groups nil)))
                   [(when (or (some nil? weights) (not= (count weights) (count first-step/observations)))
                      "Some weights are not in the record.")])
-          (concat (when (nil? owner) [:owner])
+          (concat (when-not (or learned? owner) [:owner])
                   (when (or (some nil? weights) (not= (count weights) (count first-step/observations))) [:C])))))
 
 (defn- common-weight [label actions weights]

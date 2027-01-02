@@ -798,9 +798,9 @@
     (fn [{:keys [options]}]
       (let [check whole/check-trace
             seen (atom nil)]
-        (with-redefs [whole/check-trace (fn [n before view patterns trace issue table]
-                                          (reset! seen (check n before view patterns trace issue table))
-                                          (check n before view patterns (update trace :decisions (comp vec rest)) issue table))]
+        (with-redefs [whole/check-trace (fn [n before view patterns trace issue table book]
+                                          (reset! seen (check n before view patterns trace issue table book))
+                                          (check n before view patterns (update trace :decisions (comp vec rest)) issue table book))]
           (let [ending (entry/click! (dissoc options :length))]
             (is (:valid? @seen))
             (is (= [:refused :invalid-run-check :delivered 3]
@@ -1969,9 +1969,9 @@
       (let [check whole/check-trace
             seen (atom [])]
         (with-redefs [whole/check-trace
-                      (fn [n before view patterns trace issue table]
+                      (fn [n before view patterns trace issue table book]
                         (reset! seen [(find trace :list-issue) issue])
-                        (check n before view patterns (assoc trace :list-issue :already-saved) issue table))]
+                        (check n before view patterns (assoc trace :list-issue :already-saved) issue table book))]
           (let [result (entry/click! options)]
             (is (= [[:list-issue nil] nil] @seen))
             (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
@@ -2069,7 +2069,7 @@
     (fn [{:keys [options]}]
       (let [seen (atom nil)]
         (with-redefs [whole/check-trace
-                      (fn [_ _ _ patterns trace _ _]
+                      (fn [_ _ _ patterns trace _ _ _]
                         (reset! seen [(get (saved options) "a") patterns trace])
                         {:valid? false :failures #{:ending}})]
           (let [result (entry/click! (assoc options :length 4))
@@ -3419,6 +3419,24 @@
         (when-let [dir (System/getProperty "split.report")]
           (spit (io/file dir "question.txt") question))))))
 
+(deftest a-pass-changes-the-weights-of-the-next-choice-in-the-same-click
+  ;; WholeClick.drive with LifecyclePreferenceTable.project at 58c9dbb474:
+  ;; only a passing result activates the learned weights. Loopback seats.
+  (#'server/with-repo
+   (fn [repo]
+     (with-planned-split (into (split-answers @#'review/report) (split-work-jobs repo))
+       (fn [options _]
+         (let [result (entry/click! (assoc options :length 4))
+               records (mapv #(move-file result % "record.edn") [1 2 3 4])
+               learned (mapv #(get-in % [:before :current :learned]) records)
+               page (slurp (io/file (:directory result) "moves/4/layer-3.txt"))]
+           (is (= [moves/ask moves/review [:attempt-fill "A"] [:attempt-fill "B"]] (mapv :action records)))
+           (is (= [true true true false] (mapv nil? learned)))
+           (is (= :delivered (:kind result)))
+           (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+           (is (str/includes? page "These weights were learned."))
+           (is (not (str/includes? page "The preference is provisional.")))))))))
+
 (deftest the-planner-asks-reviews-and-works-on-both-parts
   (#'server/with-repo
    (fn [repo]
@@ -3574,7 +3592,7 @@
     (fn [options _]
       (let [check whole/check-trace]
         (with-redefs [whole/check-trace
-                      (fn [n before view patterns trace issue costs]
+                      (fn [n before view patterns trace issue costs book]
                         (let [path [:moves 1 :verdict 1]
                               plan (get-in trace path)
                               labelled (-> plan
@@ -3583,7 +3601,7 @@
                                                                   (-> part
                                                                       (assoc-in [:vote :evidence :cost] :low)
                                                                       (assoc-in [:feasibility :cost] :low))) %)))]
-                          (check n before view patterns (assoc-in trace path labelled) issue costs)))]
+                          (check n before view patterns (assoc-in trace path labelled) issue costs book)))]
           (let [result (entry/click! (assoc options :length 4))
                 checked (read-edn result "run-check.edn")]
             (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
@@ -4491,9 +4509,9 @@
     (fn [{:keys [options]}]
       (let [check whole/check-trace]
         (with-redefs [whole/check-trace
-                      (fn [n before view patterns trace issue costs]
+                      (fn [n before view patterns trace issue costs book]
                         (check n before view patterns (assoc-in trace [:moves 0 :receipt :mark] [:whole :high])
-                               issue costs))]
+                               issue costs book))]
           (let [result (entry/click! (assoc options :length 2))]
             (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
             (is (false? (:valid? (read-edn result "run-check.edn"))))))))))

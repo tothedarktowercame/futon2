@@ -267,13 +267,12 @@
   {:pre [(map? raw) (vector? account)]}
   (finish-on raw account :ordinary))
 
-(defn- supplied-relations
-  "SelectionRunRecord.Raw diagnostics. Realize the supplied relation in
-   publication order at the same mission ids the old diagnostics used."
-  [raw]
-  {:pre [(map? raw)]}
-  (let [ids (vec (get-in raw [:pub :candidates]))
-        i 0]
+(defn supplied-relations
+  "SelectionRunRecord.Raw diagnostics. Read the supplied relation at the
+   requested mission ids, in order."
+  [raw ids]
+  {:pre [(map? raw) (vector? ids)]}
+  (let [i 0]
     ^{:decreases (-' (count ids) i)}
     (loop [i i relations {}]
       (if (= i (count ids))
@@ -289,7 +288,7 @@
   (let [settings (select-keys raw [:focus :preference :temperature :draw :budget
                                    :unread-count :class-limit])
         values (vec (assoc (assoc settings :slice-cutoff (second (:slice raw)))
-                           :relation (supplied-relations raw)))
+                           :relation (supplied-relations raw (vec (get-in raw [:pub :candidates])))))
         provisional (assoc inputs/provisional :slice-source
                            (assoc (:slice-source inputs/provisional) :value (first (:slice raw))))
         preference (:preference raw)

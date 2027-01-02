@@ -1,7 +1,8 @@
 (ns futon2.aif.wm.learned-preferences
   "LifecyclePreferenceTable and LifecycleGuardedPreference at 58c9dbb474.
    One book belongs to the machine. Only learned cells have counts."
-  (:require [futon2.aif.wm.lifecycle-cost :as cost]))
+  (:require [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.lifecycle-provisional-settings :as settings]))
 
 (def ^:private endings [:focused :related :unrelated :stop-the-line :not-yet-evaluated])
 (def ^:private upper-start
@@ -230,6 +231,46 @@
   [book]
   {:pre []}
   (or (book-error book) (normalise (lower-weights (:counts (:lower book))))))
+
+(defn lower-history-empty?
+  "WholeClick.working. Guarded readings count as history too."
+  [book]
+  {:pre [(map? book)]}
+  (empty? (get-in book [:lower :history])))
+
+(defn- passing-entry? [entry]
+  {:pre [(map? entry)]}
+  (= :passing-witness (first (:outcome entry))))
+
+(defn project
+  "LifecyclePreferenceTable.project. Only a passing reading activates the
+   learned preference. Pass counts and cost counts are working data."
+  [counts book]
+  {:pre [(map? counts)]}
+  (or (book-error book)
+      (let [lower (:lower book)]
+        {:costs counts
+         :learned (when (some passing-entry? (:history lower)) (:counts lower))})))
+
+(defn- observed-weights [counts observations i weights]
+  {:pre [(map? counts) (vector? observations) (integer? i)
+         (<= 0 i) (<= i (count observations)) (vector? weights)]
+   :decreases (-' (count observations) i)}
+  (if (= i (count observations))
+    weights
+    (let [[verdict level] (get observations i)
+          column (if (= verdict :passing-witness) counts (get lower-start verdict))]
+      (recur counts observations (inc' i) (conj weights (get column level))))))
+
+(defn readout-preference
+  "Readout.preference, in the supplied model's own observation order.
+   The observations list each of the twelve verdict and cost cells once."
+  [readout observations]
+  {:pre [(map? readout) (contains? readout :costs) (contains? readout :learned)
+         (vector? observations)]}
+  (if-let [counts (:learned readout)]
+    (normalise (observed-weights counts observations 0 []))
+    (settings/preference observations)))
 
 (defn- changes
   "LifecyclePreferenceLearning.drift.change in the corresponding preference order."

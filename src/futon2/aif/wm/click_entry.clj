@@ -11,6 +11,7 @@
             [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.step-cost :as meter]
@@ -430,17 +431,17 @@
       (catch FileAlreadyExistsException _ (assoc failure :refusal :pattern-exists))
       (catch IOException _ (assoc failure :refusal :pattern-write)))))
 
-(defn- measured-step [table stepped measurement]
+(defn- measured-step [{:keys [costs preferences]} stepped measurement]
   (let [receipt (whole/receipt-for (get-in stepped [:move :action]) measurement)]
     (if (= :refused (:status receipt))
       receipt
-      (whole/after-receipt table stepped receipt))))
+      (whole/after-receipt costs preferences stepped receipt))))
 
 (defn- apply-verdict! [dir phase input {:keys [before decision view measurement] :as choice} answer root verdict]
   (vreset! phase :complete)
   (let [stepped (whole/step before view decision verdict)
         entry (peek (get-in stepped [:move :after :trail]))
-        measured (when (:move stepped) (measured-step (:costs input) stepped measurement))]
+        measured (when (:move stepped) (measured-step input stepped measurement))]
     (cond
       (not (:move stepped)) {:kind :no-verdict :outside-lean true :refusal (:reason stepped)}
       (= :refused (:status measured)) {:kind :outside-lean :reason (:reason measured)}
@@ -561,7 +562,8 @@
    the trace. The move files already hold the completed prefix."
   [dir phase input length {:keys [before view patterns row]} trace ending]
   (vreset! phase :run-check)
-  (let [checked (whole/check-trace length before view patterns trace (:list-issue ending) (:costs input))
+  (let [checked (whole/check-trace length before view patterns trace (:list-issue ending)
+                                   (:costs input) (:preferences input))
         ending (with-waiting-drafts ending trace)]
     (write-edn! dir "run-check.edn" checked)
     (cond
@@ -585,7 +587,7 @@
   (let [length (get-in limits [:length :value])
         row (:row first-choice)
         id (:id row)]
-    (loop [input input table (:costs input) choice first-choice ending {:moves 0 :jobs [] :list-issue issue}
+    (loop [input input table (:costs input) book (:preferences input) choice first-choice ending {:moves 0 :jobs [] :list-issue issue}
            trace {:moves [] :decisions [] :last (:before first-choice) :view (:view first-choice)
                   :patterns (:patterns first-choice) :list-issue issue}]
       (let [{:keys [action before decision]} choice
@@ -623,10 +625,10 @@
           unwritable?
           (with-waiting-drafts (assoc ending :kind :not-built :reason :write-pattern) trace)
           :else
-          (let [move (move! dir phase (assoc input :costs table) choice options (inc n))
+          (let [move (move! dir phase (assoc (assoc input :costs table) :preferences book) choice options (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
             (if-let [after (:after move)]
-              (let [{step :move view :view costs :costs cut :cut} (:step move)
+              (let [{step :move view :view costs :costs learned :preferences cut :cut} (:step move)
                     supply (:patterns move)
                     _ (vswap! ties count-ties step)
                     progress (assoc progress :saved (:saved move))
@@ -643,7 +645,7 @@
                     (recur (cond-> (-> input (assoc-in [:saved id] (cost/persisted after))
                                        (assoc-in [:patterns id] supply))
                              (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
-                           costs (assoc next :row row :view view :before after :patterns supply)
+                           costs learned (assoc next :row row :view view :before after :patterns supply)
                            progress advanced))))
               (with-waiting-drafts (merge progress (dissoc move :jobs :catalogue)) trace))))))))
 
@@ -735,7 +737,8 @@
         (let [limits (settings options)
               initial (-> (readings/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
-                               (assoc :costs (cost/initial-costs) :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
+                               (assoc :costs (cost/initial-costs) :preferences (preferences/initial-book)
+                                      :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                       :published published))
               input (cond-> initial
                       (:conditions options) (assoc :conditions (memoize (:conditions options)))
