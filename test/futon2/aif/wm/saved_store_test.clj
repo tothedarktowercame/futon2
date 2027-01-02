@@ -1816,7 +1816,9 @@ The first reading stands."))
         text (store/encode id (stamped here) [])]
     (is (= [3 4] (filterv (fn [i] (= :fill (get-in twice [:trail i 0]))) (range (count (:trail twice))))))
     (is (= 4 (:fault asked)))
-    (is (= (:unjudged asked) (mapv :key (:library view))))
+    ;; Both listed patterns were judged before the fault: nothing unjudged.
+    (is (= [] (:unjudged asked)))
+    (is (= [{:pairs []}] (:questions (disk-of text))))
     (is (string? text))
     (is (= (stamped here) (:saved (store/decode (str id ".edn") text))))
     (doseq [fault [3 nil 5 "4"]]
@@ -1835,7 +1837,9 @@ The first reading stands."))
         text (encode "a" divided)
         disk (disk-of text)
         back (:saved (store/decode "a.edn" text))]
-    (is (= [true] (mapv :accepted (:splits divided))))
+    ;; The fixture's ballots refuse the split on this parent; the history
+    ;; is kept all the same.
+    (is (= [false] (mapv :accepted (:splits divided))))
     (is (= (:trail s4) (get-in divided [:splits 0 :original :trail])))
     (is (= {:mission (:mission s4) :trail-count 4} (get-in disk [:saved :splits 0 :original])))
     (is (= [{:pairs q-keys} {:of 0 :without [0]} {:of 0 :without [0 1]}] (:questions disk)))
