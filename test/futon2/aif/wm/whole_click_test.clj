@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.benefit-observations :as observations]
             [futon2.aif.wm.host-reads :as host]
+            [futon2.aif.wm.learned-preferences :as pref]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-cost :as cost]
@@ -3114,3 +3115,235 @@
     (is (= 1 (count (:moves replayed))))
     (is (= #{:moves :decisions :last :ending :end-decision :wait :outside-lean}
            (:failures (whole/check-trace 4 fresh local/view [] changed :no-list seed))))))
+
+(defn- learning-frame [id]
+  (fn [_ _ action]
+    [(str id (case (first action) :fit-row "/fit" :type-hole "/type" "/attempt"))
+     [:whole :low]]))
+
+(defn- learning-failure []
+  (let [opening (:before (whole/row-to-start d reading {} "d"))
+        pattern (pattern-for "d")
+        fit (lifecycle/apply local/view opening local/fitting [:fit [[pattern q lifecycle/fit-yes]]])
+        first (lifecycle/apply local/view fit local/typing (assoc v1 1 pattern))]
+    (lifecycle/apply local/view first local/fill (misses first local/view local/fill))))
+
+(defn- taught-by-hand [book id click-id]
+  (let [fit (pref/observe book {:id (str id "/fit") :kind :fit-row :mark [:whole :low]} :fit-row nil)
+        typing (pref/observe fit {:id (str id "/type") :kind :type-hole :mark [:whole :low]} :type-hole nil)
+        delivery (pref/observe typing {:id (str id "/attempt") :kind :attempt-fill :mark [:whole :low]}
+                               :attempt-fill :passing-witness)]
+    (pref/close-click delivery click-id :focused)))
+
+(deftest click-learning-and-the-next-choice
+  ;; WholeClickLearning.start, learned, classRead, secondChoice, second and waitCount.
+  ;; Theorems for the prepared two-mission example with d already failed.
+  (let [failed (learning-failure)
+        i (assoc input :raw raw4 :saved {"d" failed} :frame (learning-frame "a") :click-id "first")
+        following (whole/carry-to i replies nil "second")
+        book (:preferences following)
+        first-book (taught-by-hand (pref/initial-book) "a" "first")
+        quiet (whole/drive replies 1 (lifecycle/apply local/view typed local/fill
+                                                     (misses typed local/view local/fill))
+                           local/view [] (constantly ["between" [:whole :low]]) (:costs following))
+        between (whole/learn-wait quiet book)
+        with-wait (assoc following :preferences between :costs
+                         (cost/carry-costs (:costs following) (whole/receipts quiet)))]
+    (is (= 2/11 (:chance (feasibility/from-save failed))))
+    (is (= 1/10 (lifecycle/prior failed local/fill)))
+    (is (= failed (get-in following [:saved "d"])))
+    (is (lifecycle/delivered (get-in following [:saved "a"])))
+    (is (= "second" (:click-id following)))
+    (is (= first-book book))
+    (is (= (+ 1100/223 1) (get-in book [:upper :counts :focused])))
+    (is (= (+ 80/33 1) (get-in book [:lower :counts :low])))
+    (is (= #{"a/fit" "a/type" "a/attempt"} (get-in book [:lower :seen])))
+    (is (= [1323/2453 700/2453 100/2453 30/2453 300/2453]
+           (get-in (whole/ready following) [:raw :preference])))
+    (is (= [] (:moves quiet)))
+    (is (= returned (:ending quiet)))
+    (is (= (conj (get-in book [:lower :history]) {:id "between" :guarded true :outcome [nil :low]})
+           (get-in between [:lower :history])))
+    (is (= (:upper book) (:upper between)))
+    (is (= (:saved following) (:saved with-wait)))
+    (doseq [next-input [following with-wait]]
+      (let [next-run (whole/click next-input replies)]
+        (is (nil? (run/selected (get-in next-run [:record :run]))))
+        (is (= :no-mission (get-in next-run [:record :kind])))
+        (is (= (:saved next-input) (:store next-run)))))))
+
+(deftest preference-checkpoints-and-ordered-learning
+  ;; WholeClick.replayPreferences and finalPreferences, tested on a measured
+  ;; failed attempt and wait. The call order is observed separately.
+  (let [seed (pref/initial-book)
+        i (assoc input :click-id "stop" :costs (cost/initial-costs)
+                       :frame (measured-frame [:whole :high] [:whole :low]))
+        record (:record (whole/click i misses))
+        trace (:trace record)
+        [fit typing attempt] (:moves trace)
+        one (pref/observe seed (:receipt fit) :fit-row nil)
+        two (pref/observe one (:receipt typing) :type-hole nil)
+        three (pref/observe two (:receipt attempt) :attempt-fill :recorded-mismatch)
+        waited (pref/observe three (:wait trace) :stop nil)
+        closed (pref/close-click waited "stop" :stop-the-line)
+        calls (atom [])
+        observe pref/observe
+        close pref/close-click]
+    (is (= returned (:ending trace)))
+    (is (= [false false false true true] (mapv #(whole/closed-at? record %) (range 5))))
+    (is (= [seed one two closed closed] (mapv #(whole/preference-at i record %) (range 5))))
+    (is (= closed (:preferences (whole/machine-at i record 4))))
+    (is (= (get-in seed [:lower :counts]) (get-in closed [:lower :counts])))
+    (is (= [{:id "attempt" :guarded true :outcome [:recorded-mismatch :high]}
+            {:id "wait" :guarded true :outcome [nil :low]}] (get-in closed [:lower :history])))
+    (with-redefs [pref/observe (fn [book receipt kind verdict]
+                                 (swap! calls conj kind)
+                                 (observe book receipt kind verdict))
+                  pref/close-click (fn [book id ending]
+                                     (swap! calls conj :close)
+                                     (close book id ending))]
+      (is (= closed (whole/preference-at i record 3))))
+    (is (= [:fit-row :type-hole :attempt-fill :stop :close] @calls))
+    (let [length (assoc trace :ending [:length-reached 3])]
+      (is (= three (whole/learn-at length seed 3)))
+      (is (= three (whole/learn-at (dissoc length :wait) seed 4))))
+    (let [unmeasured (dissoc trace :wait)]
+      (is (= (pref/observe three nil :stop nil) (whole/learn-at unmeasured seed 3))))))
+
+(deftest wait-and-typed-return-teach-different-readings
+  ;; WholeClickLearning.Wait.cheapWait and typedReturn. The latter prepares
+  ;; the return after real fit and typing steps, as in the theorem.
+  (let [seed (pref/initial-book)
+        failed (lifecycle/apply local/view typed local/fill (misses typed local/view local/fill))
+        quiet (whole/drive replies 1 failed local/view [] (constantly ["between" [:whole :low]])
+                           (cost/initial-costs))
+        book (whole/learn-wait quiet seed)
+        progress (assoc (whole/drive replies 2 fresh local/view) :ending returned)
+        record {:kind :work :id "a" :trace progress}
+        saved (get (whole/store-at {} record 2) "a")
+        learned (whole/preference-at (assoc input :click-id "progress") record 2)]
+    (is (= [] (:moves quiet)))
+    (is (= returned (:ending quiet)))
+    (is (= (pref/observe seed (:wait quiet) :stop nil) book))
+    (is (= [{:id "between" :outcome [nil :low] :guarded true}] (get-in book [:lower :history])))
+    (is (= (get-in seed [:lower :counts]) (get-in book [:lower :counts])))
+    (is (nil? (whole/record-class record :focus)))
+    (is (= 2/11 (:chance (feasibility/from-save saved))))
+    (is (= 1 (:unclassified learned)))
+    (is (= 1 (:unmeasured-waits learned)))
+    (is (empty? (get-in learned [:upper :history])))))
+
+(deftest learning-the-counted-fill
+  ;; WholeClickLearning.Audit.counted, auditMiss, rejected, replacement and approved.
+  (let [seed (pref/initial-book)
+        receipt {:id "trial" :kind :attempt-fill :mark [:whole :high]}
+        mismatch (assoc evidence :value :recorded-mismatch)
+        bad [:fill q mismatch [] nil]
+        judged [:with-reading bad 0 mismatch]
+        audited (whole/drive (constantly judged) 1 typed local/view []
+                             (constantly ["trial" [:whole :high]]) (cost/initial-costs))
+        tried (lifecycle/apply local/view typed local/fill bad)
+        repeated (assoc (:move (whole/step tried local/view {:action local/fill} bad)) :receipt receipt)
+        review {:diagnosis nil :rebuttal ["The witness was overlooked" evidence]}
+        replacement (assoc (:move (whole/step typed local/view {:action local/fill} (assoc bad 4 review)))
+                           :receipt receipt)
+        split-save (:saved (split/split-row parts/initial parts/plan))
+        first-a (lifecycle/apply parts/view split-save [:attempt-fill "A"] (#'parts/pass parts/a))
+        failure (assoc mismatch :hole-id "B" :artifact-revision "worker-B")
+        judgment (assoc failure :artifact-revision "judge-B")
+        response [:with-reading [:fill (:statement parts/b) failure [] nil] 0 judgment]
+        approved (assoc (:move (whole/step first-a parts/view {:action [:attempt-fill "B"]} response))
+                        :receipt receipt)
+        guarded (pref/observe seed receipt :attempt-fill :recorded-mismatch)
+        passed (pref/observe seed receipt :attempt-fill :passing-witness)]
+    (is (= [:fill :part-refuted] (mapv first (take-last 2 (get-in audited [:last :trail])))))
+    (is (= :no-standing-split (get-in audited [:last :trail 3 1 :reason])))
+    (is (= guarded (whole/learn-at audited seed 1) (whole/learn-at audited guarded 1)))
+    (is (= :reused-revision (get-in repeated [:after :trail 3 2])))
+    (is (nil? (whole/outcome repeated)))
+    (is (= (pref/observe seed receipt :attempt-fill nil) (whole/learn-move seed repeated)))
+    (is (= #{"trial"} (get-in (whole/learn-move seed repeated) [:lower :seen])))
+    (is (= :passing-witness (whole/outcome replacement)))
+    (is (= passed (whole/learn-move seed replacement) (whole/learn-move passed replacement)))
+    (is (= :part-refuted (first (peek (get-in approved [:after :trail])))))
+    (is (nil? (:reason (second (peek (get-in approved [:after :trail]))))))
+    (is (= :recorded-mismatch (whole/outcome approved)))
+    (is (= guarded (whole/learn-move seed approved) (whole/learn-move guarded approved)))
+    (is (= [{:id "trial" :outcome [:recorded-mismatch :high] :guarded true}]
+           (get-in guarded [:lower :history])))))
+
+(deftest click-identity-and-the-worked-relation
+  ;; Prepared cases for click ids, the raw relation and non-work records.
+  (let [seed (pref/initial-book)
+        i (assoc input :click-id "first" :frame (learning-frame "a"))
+        record (:record (whole/click i replies))
+        first-book (whole/preference-at i record 3)
+        seen (atom [])
+        by-id (assoc-in i [:raw :relation] (fn [id] (swap! seen conj id)
+                                             (if (= "a" id) :associated :focus)))
+        related (whole/preference-at by-id record 3)
+        missing (whole/preference-at (dissoc i :click-id) record 3)
+        invalid {:status :refused :reason :invalid-preference-book}]
+    (is (= ["a"] @seen))
+    (is (= :related (get-in related [:upper :history 0 :outcome])))
+    (is (= 1 (:unclassified missing)))
+    (is (= (:upper seed) (:upper missing)))
+    (is (= missing (whole/preference-at (assoc i :click-id nil) record 3)))
+    (is (= first-book (whole/preference-at (assoc i :preferences first-book) record 3)))
+    (is (= seed (whole/preference-at i record 0)))
+    (doseq [bad [nil {} (assoc seed :unclassified -1)]]
+      (is (= invalid (whole/preference-at (assoc i :preferences bad) record 0))))
+    (doseq [kind [:no-mission :error]]
+      (let [empty-record {:kind kind}]
+        (is (whole/closed-at? empty-record 0))
+        (is (= (pref/close-click seed "first" nil)
+               (whole/preference-at i empty-record 0) (whole/preference-at i empty-record 9)))))
+    (doseq [outside [(assoc record :kind :outside-lean)
+                     (assoc-in record [:trace :ending] {:kind :outside-lean})]]
+      (is (= {:refusal :outside-lean} (whole/preference-at i outside 0)
+             (whole/preference-at i outside 3))))))
+
+(deftest carry-two-clicks-and-never-higher
+  ;; Prepared deliveries of a and d. WholeClick.carriedPreferences,
+  ;; nextClickPreference and neverHigher, with exact guarded/learned ratios.
+  (let [seed (pref/initial-book)
+        i (assoc input :raw raw4 :click-id "first" :frame (learning-frame "a") :extra :kept)
+        following (whole/carry-to i replies (learning-frame "d") "second")
+        d-pattern (pattern-for "d")
+        answer (fn [_ _ action]
+                 (case (first action)
+                   :fit-row [:fit [[d-pattern q lifecycle/fit-yes]]]
+                   :type-hole (assoc v1 1 d-pattern)
+                   :attempt-fill v2))
+        twice (whole/carry-to following answer nil)
+        one (taught-by-hand seed "a" "first")
+        two (taught-by-hand one "d" "second")
+        ratios (fn [book]
+                 (let [u (pref/upper-preference book) l (pref/lower-preference book)]
+                   [(/ (get u 3) (get u 0)) (/ (get l 6) (get l 0))]))]
+    (is (= one (:preferences following)))
+    (is (= two (:preferences twice)))
+    (is (= [30/1100 5/80] (ratios seed)))
+    (is (= [30/1323 5/113] (ratios one)))
+    (is (= [30/1546 5/146] (ratios two)))
+    (is (= :kept (:extra twice)))
+    (is (= (:raw i) (:raw twice)))
+    (is (contains? twice :click-id))
+    (is (nil? (:click-id twice)))
+    (is (= (pref/selection-preference two) (get-in (whole/ready twice) [:raw :preference])))))
+
+(deftest every-move-uses-its-receipt
+  ;; Prepared write, unmeasured split review and unmeasured delivery.
+  (let [seed (pref/initial-book)
+        write (whole/drive written-run 2 fresh local/view []
+                           (fn [_ _ action] [(name (first action)) [:whole :low]]) (cost/initial-costs))
+        review (whole/drive (constantly [:review (division/unlevelled-review division/answer)])
+                            4 division/drafted division/written-view []
+                            (constantly ["review" [:unknown ["judge"]]]) (cost/initial-costs))
+        cut (whole/drive replies 4 fresh local/view []
+                         (measured-frame [:unknown ["judge"]] nil) (cost/initial-costs))]
+    (is (= #{"fit-row" "write-pattern"} (get-in (whole/learn-at write seed 2) [:lower :seen])))
+    (is (= #{"review"} (get-in (whole/learn-at review seed 1) [:lower :seen])))
+    (is (= #{"fit" "type" "attempt"} (get-in (whole/learn-at cut seed 3) [:lower :seen])))
+    (is (= 1 (:unmeasured-attempts (whole/learn-at cut seed 3))))
+    (is (= 0 (:unmeasured-waits (whole/learn-at cut seed 3))))))

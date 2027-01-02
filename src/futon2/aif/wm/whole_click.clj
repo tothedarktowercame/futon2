@@ -666,21 +666,155 @@
       (and wait (nil? (cost/receipt-level wait))) (:mark wait)
       :else nil)))
 
+(defn outcome
+  "WholeClick.MoveOn.outcome. Read the fill added by this attempt, before
+   any entries appended after it."
+  [move]
+  {:pre [(map? move)]}
+  (let [action (:action move)]
+    (when (and (vector? action) (= :attempt-fill (first action)))
+      (let [entry (get (get-in move [:after :trail])
+                       (count (get-in move [:before :trail])))]
+        (when (= :fill (first entry))
+          (case (get-in entry [2 :value])
+            :passing-witness :passing-witness
+            :recorded-mismatch :recorded-mismatch
+            nil))))))
+
+(defn- passing? [move]
+  {:pre [(map? move)]}
+  (= :passing-witness (outcome move)))
+
+(defn- relation-class [relation]
+  {:pre []}
+  (case relation
+    :focus :focused
+    :associated :related
+    :useful-elsewhere :unrelated
+    nil))
+
+(defn- length-grace? [trace]
+  {:pre [(map? trace)]}
+  (and (seq (left trace))
+       (not (lifecycle/previous-bare? (get-in trace [:last :trail])))))
+
+(defn ending-class
+  "WholeClick.TraceOn.endingClass. Nil means the Lean gives no class.
+   The relation is for the mission that was worked."
+  [trace relation]
+  {:pre [(map? trace)]}
+  (let [ending (:ending trace)
+        tag (when (vector? ending) (first ending))
+        moves (:moves trace)]
+    (cond
+      (or (= :outside-lean (:kind trace))
+          (= :outside-lean (:kind ending))) {:refusal :outside-lean}
+      (lifecycle/delivered (:last trace)) (or (relation-class relation) :not-yet-evaluated)
+      (some passing? moves) nil
+      (some held-result? moves) :stop-the-line
+      (and (= :returned tag) (not (some typed? moves))) :stop-the-line
+      (and (= :length-reached tag)
+           (not (some typed? moves))
+           (not (length-grace? trace))) :stop-the-line
+      :else nil)))
+
+(defn record-class
+  "WholeClick.ClickRecordOn.endingClass. The caller supplies the relation
+   for the record's mission id."
+  [record relation]
+  {:pre [(map? record)]}
+  (case (:kind record)
+    :work (ending-class (:trace record) relation)
+    :outside-lean {:refusal :outside-lean}
+    nil))
+
+(defn learn-move
+  "WholeClick.MoveOn.learn. Every measured action uses its receipt id."
+  [book move]
+  {:pre [(map? move)]}
+  (preferences/observe book (:receipt move) (cost/cost-kind (:action move)) (outcome move)))
+
+(defn learn-wait
+  "WholeClick.TraceOn.learnWait. A return also records an absent wait."
+  [trace book]
+  {:pre [(map? trace)]}
+  (let [ending (:ending trace)]
+    (if (and (vector? ending) (= :returned (first ending)))
+      (preferences/observe book (:wait trace) :stop nil)
+      book)))
+
+(defn learn-at
+  "WholeClick.TraceOn.learnAt. Read the prefix before its possible wait."
+  [trace book k]
+  {:pre [(map? trace) (integer? k) (<= 0 k)]}
+  (let [moves (:moves trace)
+        n (count moves)
+        limit (min k n)
+        i 0]
+    ^{:decreases (-' limit i)}
+    (loop [i i current book]
+      (cond
+        (= :refused (:status current)) current
+        (= i limit) (if (<= n k) (learn-wait trace current) current)
+        :else (recur (inc' i) (learn-move current (get moves i)))))))
+
+(defn closed-at?
+  "WholeClick.ClickRecordOn.closedAt. A record without work is already closed."
+  [record k]
+  {:pre [(map? record) (integer? k) (<= 0 k)]}
+  (or (not= :work (:kind record)) (<= (count (get-in record [:trace :moves])) k)))
+
+(defn- worked-relation [raw record]
+  {:pre [(map? record)]}
+  (when (= :work (:kind record))
+    (let [id (:id record)]
+      (get (run/supplied-relations raw [id]) id))))
+
+(defn preference-at
+  "WholeClick.preferenceAt. Learn from the moves, then the wait, then the
+   click. Outside-Lean records have no ClickRecordOn and teach nothing."
+  [input record k]
+  {:pre [(map? input) (map? record) (integer? k) (<= 0 k)]}
+  (let [book (if (contains? input :preferences) (:preferences input) (preferences/initial-book))
+        error (preferences/book-error book)
+        trace (:trace record)]
+    (cond
+      error error
+      (or (= :outside-lean (:kind record))
+          (= :outside-lean (:kind trace))
+          (= :outside-lean (get-in trace [:ending :kind])))
+      {:refusal :outside-lean}
+      :else
+      (let [after (if (= :work (:kind record)) (learn-at trace book k) book)]
+        (if (or (= :refused (:status after)) (not (closed-at? record k)))
+          after
+          (preferences/close-click after (:click-id input)
+                                   (record-class record (worked-relation (:raw input) record))))))))
+
 (defn machine-at
-  "WholeClick.machineAt. The mission store and cost table at a checkpoint."
+  "WholeClick.machineAt. The mission store, costs and preferences at a checkpoint."
   [input record k]
   {:pre [(map? input) (map? record) (integer? k) (<= 0 k)]}
   {:store (store-at (:saved input) record k)
-   :costs (costs-at (start-costs input) record k)})
+   :costs (costs-at (start-costs input) record k)
+   :preferences (preference-at input record k)})
 
 (defn carry-to
-  "WholeClick.carryTo. The next click uses both resulting stores."
-  [input reply frame]
-  {:pre [(map? input)]}
-  (let [n (:value planned-length)
-        result (click input reply n)
-        after (machine-at input (:record result) n)]
-    (assoc input :saved (:store after) :costs (:costs after) :frame frame)))
+  "WholeClick.carryTo. Carry the machine state and the next click's id."
+  ([input reply frame]
+   {:pre [(map? input)]}
+   (carry-to input reply frame nil))
+  ([input reply frame click-id]
+   {:pre [(map? input)]}
+   (let [n (:value planned-length)
+         result (click input reply n)
+         after (machine-at input (:record result) n)]
+     (-> input
+         (assoc :saved (:store after))
+         (assoc :costs (:costs after))
+         (assoc :preferences (:preferences after))
+         (assoc :frame frame)
+         (assoc :click-id click-id)))))
 
 (defn store'
   "WholeClick.store', projected from the same run."

@@ -2,7 +2,6 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
-            [futon2.aif.wm.click-ending-class :as ending]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-part-refuted :as refuted]
             [futon2.aif.wm.lifecycle-part-refuted-test :as parts]
@@ -89,7 +88,7 @@
     (is (= [try-b] (mapv :action (:moves trace))))
     (is (= :returned (first (:ending trace))))
     (is (whole/held-result? work))
-    (is (= :stop-the-line (ending/ending-class trace nil)))
+    (is (= :stop-the-line (whole/ending-class trace nil)))
     (is (= ["initial" "A"] (mapv #(get-in % [:hole :id]) (get-in saved [:mission :rows]))))
     (is (= [81/122 243/244] (mapv :belief (get-in saved [:mission :rows]))))
     (is (= [nil "initial" ["A"] ["B"] [0] ["A"]]
