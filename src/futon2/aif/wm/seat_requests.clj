@@ -424,11 +424,60 @@
                   ":assumed the ids of the holes you were told to take for granted, in the order listed, "
                   "as a vector of strings; [] if none were listed")))))
 
+;; P-A9-54. WHEN a judge is asked whether a part can be done as it is stated
+;; is the frame's choice, not a Lean statement (claude-67, 13:55 and 13:59 UTC
+;; 2027-01-01, item 37). The choices of that kind made here: the question is
+;; asked only with a split index (LifecycleSplit.Refuted standing-split gives
+;; it); with a judged commit it is part of the work judge's own reply; after
+;; a worker's "not done" it goes to one judge who is not the worker; never
+;; after a pass has effect; only :cannot-be-done becomes a reading; the
+;; reading's revision is the SHA-256 of the judge's note and its author is
+;; the worker. The Lean states the reply (VerdictOn.withReading) and its five
+;; refusals (Refuted.refusal), which the click makes, not this file.
+
+(def ^:private as-stated-question
+  "can the part be done as it is stated? All three answers are equally useful. 'Cannot be done' means that no work could produce it, not that this attempt failed or that it is hard.")
+
+(def ^:private as-stated-field
+  ":as-stated your answer to the question below: :cannot-be-done, :can-be-done or :cannot-tell")
+
+(defn as-stated-judge-request
+  "Add the question to a work judge's request when the row is an open part
+   of the standing split at split-index. With a nil index, or a refused
+   request, the request is returned as it is. The prompt is the edge."
+  [judge-request split-index]
+  (if (or (nil? split-index) (contains? judge-request :refusal))
+    judge-request
+    (assoc (assoc judge-request :split-index split-index)
+           :prompt (str (:prompt judge-request) "\n" as-stated-field "\n\n"
+                        "This statement is one part of a divided hole. "
+                        "Whatever you think of this commit: " as-stated-question))))
+
+(defn as-stated-reading
+  "The answer to the question, decided on an inline literal set of answers.
+   An unusable answer is a refusal of the answer only."
+  [report]
+  {:pre [(map? report)]}
+  (cond
+    (not (contains? report :as-stated)) {:refusal :missing-as-stated}
+    (contains? #{:cannot-be-done :can-be-done :cannot-tell} (get report :as-stated))
+    {:answer (get report :as-stated)}
+    :else {:refusal :invalid-as-stated}))
+
+(defn- as-stated-apart
+  "Take the answer out of the work judge's report before its own keys are
+   checked, so that an unusable answer leaves the verdict alone."
+  [request response]
+  (if (and (contains? request :split-index) (map? (get response :report)))
+    (assoc (assoc response :report (dissoc (get response :report) :as-stated))
+           :as-stated (as-stated-reading (get response :report)))
+    response))
+
 (defn read-work-judgment
   "Keep the judge's list in order. Only LifecycleClick.apply compares it
    with the assumptions for the row."
   [request reply]
-  (let [response (read-reply request reply)
+  (let [response (as-stated-apart request (read-reply request reply))
         {:keys [report refusal] :as checked}
         (checked-report request response #{:text-sha256 :value :evidence :receipt :assumed})]
     (cond
@@ -458,7 +507,7 @@
       (not= :work (:kind work)) {:refusal :no-work}
       (not= :work-judgment (:kind judgment)) {:refusal :no-judgment}
       (= (:agent-id worker) (:agent-id judge)) {:refusal :same-seat}
-      (not= (judgment-subject request work) (dissoc asked :kind :to :prompt))
+      (not= (judgment-subject request work) (dissoc asked :kind :to :prompt :split-index))
       {:refusal :wrong-request}
       :else
       {:record {:work worker :judge judge :provisional #{:instrument}}
@@ -477,6 +526,148 @@
   [{:keys [statement observation assumed]}]
   (when observation
     [:fill statement observation assumed nil]))
+
+(defn not-done-judge-request
+  "After a worker's not done, ask one judge who is not the worker whether
+   the part can be done as it is stated. The worker's reason is passed on
+   as the worker's words, not as evidence. No verdict on the attempt is
+   asked for. The prompt is the edge."
+  [request work split-index seat-id]
+  (cond
+    (nil? split-index) {:refusal :no-split-index}
+    (= seat-id (get-in work [:exchange :agent-id])) {:refusal :same-seat}
+    (not= request (get-in work [:exchange :request])) {:refusal :wrong-request}
+    (not= :not-done (:kind work)) {:refusal :no-not-done}
+    :else
+    (let [{:keys [assumed] :as subject}
+          (select-keys request [:mission-id :benefits :titles :reading :statement-reading :row-id :typing :assumed])]
+      (assoc subject :kind :not-done-judge :to seat-id :split-index split-index
+             :reason (:not-done work)
+             :prompt
+             (str (context subject)
+                  (assumed-text assumed)
+                  "A worker was asked to do the work this statement calls for and did not do it. "
+                  "The worker's reason follows, in the worker's own words. It is the worker's account, "
+                  "not evidence.\n" (:not-done work) "\n\n"
+                  "You are not asked to judge that attempt. Change nothing except one new note of your own "
+                  "under /home/joe/storage/" seat-id "/ explaining your answer.\n\n"
+                  "This statement is one part of a divided hole. Whatever you think of that attempt: "
+                  as-stated-question "\n\n"
+                  collected
+                  "Reply with exactly one fenced edn block containing one map with exactly these keys:\n"
+                  ":text-sha256 the hash of the mission bytes you read, a string\n"
+                  ":as-stated :cannot-be-done, :can-be-done or :cannot-tell\n"
+                  ":evidence :external-judgment if you read and reasoned about the statement, "
+                  "or :independent-replay if you tried the work yourself\n"
+                  ":receipt the path of your note, a nonblank string")))))
+
+(defn key-error
+  "Decide a report's keys on literal sets: every key is in allowed and every
+   key of required is present. The refusal names all unknown keys, or if
+   none all missing keys, as a set."
+  [report allowed required]
+  {:pre [(map? report) (set? allowed) (set? required)]}
+  (let [unknown (into #{} (remove (fn [k] (contains? allowed k))) (keys report))
+        missing (into #{} (remove (fn [k] (contains? report k))) required)]
+    (cond
+      (seq unknown) {:refusal :unknown-keys :keys unknown}
+      (seq missing) {:refusal :missing-keys :keys missing}
+      :else nil)))
+
+(defn read-not-done-judgment
+  "Read {:text-sha256 :as-stated :evidence :receipt}. An unusable answer is
+   kept as the answer's refusal; the worker's report stands as it is."
+  [request reply]
+  (let [response (read-reply request reply)
+        report (get response :report)
+        keys-wrong (when (map? report)
+                     (key-error report #{:text-sha256 :as-stated :evidence :receipt}
+                                #{:text-sha256 :as-stated :evidence :receipt}))]
+    (cond
+      (contains? response :refusal) response
+      keys-wrong (merge response keys-wrong)
+      (not= (get report :text-sha256) (get-in request [:reading :content-sha256]))
+      (assoc response :refusal :text-hash)
+      (not (contains? #{:external-judgment :independent-replay} (get report :evidence)))
+      (assoc response :refusal :invalid-evidence)
+      (not (written? (get report :receipt))) (assoc response :refusal :blank-receipt)
+      :else (assoc (assoc response :kind :not-done-judgment)
+                   :as-stated (as-stated-reading report)))))
+
+(defn judge-answer
+  "The answer to hand to with-reading: from a read judgment that was asked
+   the question, with the SHA-256 of the bytes of the judge's note, which
+   the frame reads at the receipt. Nil or a refusal is an unusable answer."
+  [judgment note-sha256]
+  {:pre []}
+  (cond
+    (nil? judgment) nil
+    (contains? judgment :refusal) {:refusal (get judgment :refusal)}
+    (not (contains? judgment :as-stated)) {:refusal :not-asked}
+    (contains? (get judgment :as-stated) :refusal) {:refusal (get-in judgment [:as-stated :refusal])}
+    (not (written? note-sha256)) {:refusal :no-note-hash}
+    :else {:as-stated (get-in judgment [:as-stated :answer])
+           :judge (get-in judgment [:exchange :agent-id])
+           :evidence [(get-in judgment [:report :evidence]) (get-in judgment [:report :receipt])]
+           :note-sha256 note-sha256}))
+
+(defn- failed-attempt?
+  "LifecycleClick.failedAttempt on the reply: a not done, or a fill whose
+   final value (LifecycleClick.finalVerdict) is a mismatch."
+  [reply]
+  {:pre []}
+  (and (vector? reply)
+       (case (get reply 0)
+         :not-done true
+         :fill (and (map? (get reply 2))
+                    (= :recorded-mismatch (:value (click/final-verdict (get reply 2) (get reply 4)))))
+         false)))
+
+(defn- reading-question
+  "What became of the one question asked beside the reading that stands."
+  [reply index answer]
+  {:pre []}
+  (cond
+    (nil? index) nil
+    (nil? answer) {:index index :effect :none :reason :no-answer}
+    (contains? answer :refusal) {:index index :effect :none :reason :unusable
+                                 :refusal (get answer :refusal)}
+    (not (failed-attempt? reply)) {:index index :answer (get answer :as-stated)
+                                   :effect :none :reason :not-a-failure}
+    (not= :cannot-be-done (get answer :as-stated)) {:index index :answer (get answer :as-stated)
+                                                    :effect :none :reason (get answer :as-stated)}
+    :else {:index index :answer :cannot-be-done :effect :attached}))
+
+(defn- reading-observation
+  "A fill's observation without :cost (V-LEAN-152). The row's id and the
+   worker come from the attempt, never from the judge's seat."
+  [reply answer]
+  {:pre [(vector? reply) (map? answer)]}
+  (let [fill? (= :fill (get reply 0))
+        hole-id (if fill? (get-in reply [2 :hole-id]) (get-in reply [1 :row]))
+        author (if fill? (get-in reply [2 :author]) (get-in reply [1 :worker]))]
+    {:hole-id hole-id
+     :instrument (:instrument step/provisional)
+     :value :recorded-mismatch
+     :artifact-revision (get answer :note-sha256)
+     :author author
+     :judge (get answer :judge)
+     :evidence (get answer :evidence)}))
+
+(defn with-reading
+  "LifecycleClick.VerdictOn.withReading: the reply to send, and what became
+   of the question. The answer is the one given beside the reading that
+   STANDS (with a rebuttal, the merge joins that choice in). Only a failed
+   attempt with :cannot-be-done gets a reading; everything else sends the
+   attempt's reply unchanged. LifecycleSplit.Refuted.refusal is made by
+   the click."
+  [reply index answer]
+  {:pre []}
+  (let [question (reading-question reply index answer)]
+    {:reply (if (= :attached (get question :effect))
+              [:with-reading reply index (reading-observation reply answer)]
+              reply)
+     :question question}))
 
 (defn library-text [catalogue answered-hashes]
   (let [ids (sort (for [{:keys [id hash]} (:patterns catalogue)

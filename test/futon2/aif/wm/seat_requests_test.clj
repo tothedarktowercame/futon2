@@ -7,6 +7,7 @@
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-split-test :as parts]
             [futon2.aif.wm.seat-requests :as seats])
   (:import [java.nio.charset StandardCharsets]))
 
@@ -822,3 +823,155 @@
     (is (str/includes? (:prompt (question-after-answer (about "initial" []))) "Use the new source."))
     (is (str/includes? (:prompt (question-after-answer (about "other" ["initial"]))) "Use the new source."))
     (is (= plain (:prompt (question-after-answer (about "other" ["other"])))))))
+
+;; P-A9-54. A judge is asked whether a failed part can be done as it is stated.
+;; PartRefutedClick at mathlib4 6c69a2b116: report, diagnosis and response.
+(def ^:private lean-report
+  [:not-done {:row "B" :statement (:statement parts/b) :worker "worker"
+              :reason "cannot produce this part" :receipt "work-B" :assumptions []}])
+(def ^:private lean-diagnosis
+  (assoc local/mismatch :hole-id "B" :artifact-revision "judge-B"))
+(def ^:private lean-response [:with-reading lean-report 0 lean-diagnosis])
+(def ^:private lean-answer
+  {:as-stated :cannot-be-done :judge "judge" :evidence [:independent-replay "proof"]
+   :note-sha256 "judge-B"})
+
+(def ^:private asked-judge (seats/as-stated-judge-request work-judge 0))
+(defn- asked-judgment [report]
+  (seats/read-work-judgment asked-judge (job "judge" report)))
+(def ^:private mismatch-judgment
+  (assoc work-judgment :value :recorded-mismatch :as-stated :cannot-be-done))
+(defn- fill-reply [judgment]
+  (seats/fill-verdict (seats/fill-observation work-answer judgment)))
+
+(deftest judge-reading-of-the-lean-example
+  ;; PartRefutedClick.judgeReading and attached: the reply is the Lean's
+  ;; response. The packet names the worker as the reading's author; the
+  ;; Lean's diagnosis has author "author" beside worker "worker".
+  (let [{:keys [reply question]} (seats/with-reading lean-report 0 lean-answer)]
+    (is (= lean-response (assoc-in reply [3 :author] "author")))
+    (is (= "worker" (get-in reply [3 :author])))
+    (is (= {:index 0 :answer :cannot-be-done :effect :attached} question))
+    (is (= 7 (count (get reply 3))))
+    (is (not (contains? (get reply 3) :cost)))))
+
+(deftest a-pass-gets-no-reading
+  (let [pass (fill-reply (asked-judgment (assoc work-judgment :as-stated :cannot-be-done)))
+        answer (seats/judge-answer (asked-judgment (assoc work-judgment :as-stated :cannot-be-done)) "note-hash")
+        {:keys [reply question]} (seats/with-reading pass 0 answer)]
+    (is (= :passing-witness (get-in pass [2 :value])))
+    (is (= pass reply))
+    (is (= {:index 0 :answer :cannot-be-done :effect :none :reason :not-a-failure} question))))
+
+(deftest the-final-value-decides
+  (let [judgment (asked-judgment mismatch-judgment)
+        answer (seats/judge-answer judgment "note-hash")
+        failed (fill-reply judgment)
+        pass-obs (assoc (get failed 2) :value :passing-witness)
+        reversed (assoc failed 4 {:diagnosis nil :rebuttal ["the witness was overlooked" pass-obs]})
+        words-only (assoc failed 4 {:diagnosis nil :rebuttal ["the witness was overlooked" nil]})]
+    (is (= reversed (:reply (seats/with-reading reversed 0 answer))))
+    (let [reply (:reply (seats/with-reading words-only 0 answer))]
+      (is (= [:with-reading words-only 0
+              {:hole-id "initial" :instrument (:instrument step/provisional) :value :recorded-mismatch
+               :artifact-revision "note-hash" :author "worker" :judge "judge"
+               :evidence [:external-judgment "note.md"]}]
+             reply))
+      (is (not= (:commit artifact) (get-in reply [3 :artifact-revision]))))))
+
+(deftest answers-other-than-cannot-leave-the-reply
+  (let [failed (fill-reply (asked-judgment mismatch-judgment))
+        silent (seats/read-work-judgment asked-judge (assoc (job "judge" mismatch-judgment) :state "failed"))
+        cases [[(assoc mismatch-judgment :as-stated :can-be-done)
+                {:index 0 :answer :can-be-done :effect :none :reason :can-be-done}]
+               [(assoc mismatch-judgment :as-stated :cannot-tell)
+                {:index 0 :answer :cannot-tell :effect :none :reason :cannot-tell}]
+               [(dissoc mismatch-judgment :as-stated)
+                {:index 0 :effect :none :reason :unusable :refusal :missing-as-stated}]
+               [(assoc mismatch-judgment :as-stated :cannot-be-don)
+                {:index 0 :effect :none :reason :unusable :refusal :invalid-as-stated}]]]
+    (doseq [[report question] cases]
+      (let [judgment (asked-judgment report)
+            result (seats/with-reading failed 0 (seats/judge-answer judgment "note-hash"))]
+        ;; The verdict is read whatever the answer.
+        (is (= :work-judgment (:kind judgment)))
+        (is (= failed (fill-reply judgment)))
+        (is (= failed (:reply result)))
+        (is (= question (:question result)))))
+    (is (= {:reply failed :question {:index 0 :effect :none :reason :unusable :refusal :job-not-done}}
+           (seats/with-reading failed 0 (seats/judge-answer silent "note-hash"))))
+    (is (= {:reply failed :question {:index 0 :effect :none :reason :no-answer}}
+           (seats/with-reading failed 0 (seats/judge-answer nil "note-hash"))))
+    (is (= {:reply failed :question nil} (seats/with-reading failed nil (seats/judge-answer (asked-judgment mismatch-judgment) "note-hash"))))))
+
+(deftest a-fault-at-the-statement-is-not-the-answer
+  (let [failed (fill-reply (asked-judgment mismatch-judgment))
+        faulted (assoc failed 4 {:rebuttal nil
+                                 :diagnosis {:fault :statement :judge "judge" :receipt "note.md" :words "vague"}})
+        answer (seats/judge-answer (asked-judgment (assoc mismatch-judgment :as-stated :can-be-done)) "note-hash")]
+    (is (= faulted (:reply (seats/with-reading faulted 0 answer))))))
+
+(deftest the-question-is-asked-only-with-an-index
+  (is (= work-judge (seats/as-stated-judge-request work-judge nil)))
+  (is (= {:refusal :no-split-index}
+         (seats/not-done-judge-request work-question work-answer nil "judge")))
+  (is (str/ends-with? (:prompt asked-judge)
+                      (str "\n:as-stated your answer to the question below: :cannot-be-done, :can-be-done or :cannot-tell\n\n"
+                           "This statement is one part of a divided hole. Whatever you think of this commit: "
+                           "can the part be done as it is stated? All three answers are equally useful. "
+                           "'Cannot be done' means that no work could produce it, not that this attempt failed or that it is hard.")))
+  (is (= 0 (:split-index asked-judge)))
+  ;; Without the question, :as-stated is still an unknown key, as on main.
+  (is (= {:refusal :unknown-key :key :as-stated}
+         (select-keys (seats/read-work-judgment work-judge (job "judge" mismatch-judgment)) [:refusal :key]))))
+
+(def ^:private stopped-reason "The dependency is missing.")
+(def ^:private stopped-work
+  (seats/read-work work-question (job "worker" {:text-sha256 exercise-hash :not-done stopped-reason})))
+(def ^:private stopped-judge (seats/not-done-judge-request work-question stopped-work 0 "judge"))
+(def ^:private stopped-judgment
+  {:text-sha256 exercise-hash :as-stated :cannot-be-done :evidence :external-judgment :receipt "note.md"})
+
+(deftest after-not-done-another-judge-is-asked
+  (is (= {:refusal :same-seat} (seats/not-done-judge-request work-question stopped-work 0 "worker")))
+  (is (= {:refusal :no-not-done} (seats/not-done-judge-request work-question work-answer 0 "judge")))
+  (is (= :not-done-judge (:kind stopped-judge)))
+  (doseq [phrase [exercise-statement stopped-reason "the worker's own words" "not evidence"
+                  "can the part be done as it is stated?" ":as-stated :cannot-be-done, :can-be-done or :cannot-tell"]]
+    (is (str/includes? (:prompt stopped-judge) phrase) phrase))
+  (is (not (str/includes? (:prompt stopped-judge) ":value")))
+  (let [judgment (seats/read-not-done-judgment stopped-judge (job "judge" stopped-judgment))
+        report (seats/not-done-verdict stopped-work)
+        {:keys [reply question]} (seats/with-reading report 0 (seats/judge-answer judgment "note-hash"))]
+    (is (= :not-done-judgment (:kind judgment)))
+    (is (= [:with-reading report 0
+            {:hole-id "initial" :instrument (:instrument step/provisional) :value :recorded-mismatch
+             :artifact-revision "note-hash" :author "worker" :judge "judge"
+             :evidence [:external-judgment "note.md"]}]
+           reply))
+    (is (= :attached (:effect question)))))
+
+(deftest not-done-judgments-have-one-key-set
+  (doseq [[report refusal] [[(assoc stopped-judgment :hole-id "other") {:refusal :unknown-keys :keys #{:hole-id}}]
+                            [(assoc stopped-judgment :hole-id "other" :value :recorded-mismatch)
+                             {:refusal :unknown-keys :keys #{:hole-id :value}}]
+                            [(dissoc stopped-judgment :receipt :evidence) {:refusal :missing-keys :keys #{:receipt :evidence}}]
+                            [(assoc stopped-judgment :text-sha256 "wrong") {:refusal :text-hash}]
+                            [(assoc stopped-judgment :evidence :author-assertion) {:refusal :invalid-evidence}]
+                            [(assoc stopped-judgment :receipt " ") {:refusal :blank-receipt}]]]
+    (is (= refusal (select-keys (seats/read-not-done-judgment stopped-judge (job "judge" report)) [:refusal :keys]))))
+  (is (= {:answer :cannot-tell}
+         (:as-stated (seats/read-not-done-judgment stopped-judge (job "judge" (assoc stopped-judgment :as-stated :cannot-tell))))))
+  (is (= {:refusal :invalid-as-stated}
+         (:as-stated (seats/read-not-done-judgment stopped-judge (job "judge" (assoc stopped-judgment :as-stated "cannot")))))))
+
+(deftest a-work-judge-naming-another-row-is-refused
+  (is (= {:refusal :unknown-key :key :hole-id}
+         (select-keys (asked-judgment (assoc mismatch-judgment :hole-id "other")) [:refusal :key]))))
+
+(deftest the-asked-judgment-still-gives-the-fill
+  (let [judgment (asked-judgment mismatch-judgment)
+        result (seats/fill-observation work-answer judgment)]
+    (is (= {:answer :cannot-be-done} (:as-stated judgment)))
+    (is (= :recorded-mismatch (get-in result [:observation :value])))
+    (is (= (:commit artifact) (get-in result [:observation :artifact-revision])))))
