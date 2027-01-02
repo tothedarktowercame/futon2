@@ -190,8 +190,11 @@
 
 (defn- assumed-rows [saved row]
   (let [rows (get-in saved [:mission :rows])
-        statements (into {} (map (fn [r] [(get-in r [:hole :id]) (get-in r [:hole :typing :statement])])) rows)]
-    (mapv (fn [id] {:id id :statement (get statements id)}) (click/assumed saved row))))
+        statements (into {} (map (fn [r] [(get-in r [:hole :id]) (get-in r [:hole :typing :statement])])) rows)
+        assumed (click/assumed saved row)]
+    (if (:refusal assumed)
+      assumed
+      (mapv (fn [id] {:id id :statement (get statements id)}) assumed))))
 
 (defn- assumed-text [assumed]
   (when (seq assumed)
@@ -297,15 +300,19 @@
    The worker's question and its transport are outside Lean."
   [mission-id benefits titles text reading saved row-id seat-id]
   (let [rows (get-in saved [:mission :rows])
-        row (first (filter #(= row-id (get-in % [:hole :id])) rows))]
+        row (first (filter #(= row-id (get-in % [:hole :id])) rows))
+        typed? (= :typed (get-in row [:hole :typing :kind]))
+        allowed (when typed? (click/can-fill? saved row row-id))
+        assumptions (when typed? (assumed-rows saved row))]
     (cond
       (nil? row) {:refusal :unknown-row :row-id row-id}
-      (not= :typed (get-in row [:hole :typing :kind])) {:refusal :not-typed :row-id row-id}
-      (not (click/can-fill? saved row row-id)) {:refusal :cannot-fill :row-id row-id}
+      (not typed?) {:refusal :not-typed :row-id row-id}
+      (:refusal allowed) allowed
+      (not allowed) {:refusal :cannot-fill :row-id row-id}
+      (:refusal assumptions) assumptions
       (not (string? (get-in row [:hole :typing :statement]))) {:refusal :missing-statement :row-id row-id}
       :else
-      (let [assumptions (assumed-rows saved row)
-            history (click/worker-history saved row)
+      (let [history (click/worker-history saved row)
             original (get-in row [:hole :place :reading])
             changed? (not= (:content-sha256 original) (:content-sha256 reading))
             ;; The same bytes at another path are the text the statement was

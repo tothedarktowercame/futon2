@@ -382,12 +382,17 @@
 
 (defn- writer-conflict
   "LifecycleClick.mayJudge at 53effdc754 compares hashes. Check once
-   the fitter has named the pattern, before posting any judgment."
+   the fitter has named the pattern, before posting any judgment. A
+   refused comparison is handed back, so nothing is posted on it either."
   [view saved judge-id key]
   {:pre [(or (nil? view) (map? view)) (or (nil? saved) (map? saved))
          (vector? key)]}
-  (when (and view (not (lifecycle/may-judge? view saved (get key 1) judge-id)))
-    {:refusal :same-seat :writer-judged {:writer judge-id :pattern key}}))
+  (when view
+    (let [allowed (lifecycle/may-judge? view saved (get key 1) judge-id)]
+      (cond
+        (:refusal allowed) allowed
+        allowed nil
+        :else {:refusal :same-seat :writer-judged {:writer judge-id :pattern key}}))))
 
 (defn- first-conflict
   ([view saved judge-id fits]
