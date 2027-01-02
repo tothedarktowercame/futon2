@@ -221,15 +221,30 @@
       (str "\nThe judge found the " (if (= :statement (:fault diagnosis)) "statement" "work")
            " at fault. In the judge's words:\n" (:words diagnosis)))))
 
+(defn omitted-fault-text
+  "Explain a saved but unused fault note for the pages and seat prompts."
+  [omitted]
+  {:pre []}
+  (let [reason (case (get omitted 1)
+                 :wrong-judge "it named the wrong judge"
+                 :judge-is-worker "the judge is the worker"
+                 :missing-receipt "it had no receipt"
+                 nil)]
+    (when reason
+      (str "The judge's fault note was left out because " reason
+           " (“" (get-in omitted [0 :words]) "”), and the failure still counted once."))))
+
 (defn fill-history-text [entry]
   {:pre []}
   (let [final (get entry 2)
-        review (get-in entry [6 :review])]
+        review (get-in entry [6 :review])
+        omitted (omitted-fault-text (get-in entry [6 :omitted]))]
     (str (if (= :passing-witness (:value final))
            "The work was judged to match after the worker argued. Commit "
            "The work did not match the statement. Commit ")
          (:artifact-revision final) ". Judge's note: " (second (:evidence final))
-         (diagnosis-text review) (argument-text review))))
+         (diagnosis-text review) (argument-text review)
+         (when omitted (str " " omitted)))))
 
 (defn unknown-history-text [tag]
   (str "The saved entry " (pr-str tag) " was not understood."))

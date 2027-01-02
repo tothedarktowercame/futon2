@@ -204,10 +204,12 @@
 
 (defn- audit-text [audit]
   (when audit
-    (str (fill-review-text (:first audit) (:review audit) true)
-         (when (= :statement (get-in audit [:review :diagnosis :fault]))
-           (str "\nBelief in the statement afterwards: " (:typing-after audit)
-                ". This lets a split be asked for, if anything is still owed.")))))
+    (let [omitted (seats/omitted-fault-text (get audit :omitted))]
+      (str (fill-review-text (:first audit) (:review audit) true)
+           (when omitted (str "\n" omitted))
+           (when (= :statement (get-in audit [:review :diagnosis :fault]))
+             (str "\nBelief in the statement afterwards: " (:typing-after audit)
+                  ". This lets a split be asked for, if anything is still owed."))))))
 
 (defn- shown [value]
   (if (nil? value) "missing" value))
