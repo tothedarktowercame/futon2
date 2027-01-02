@@ -714,6 +714,10 @@
       :else (str "\nThis ending counts as one failed click of this mission."
                  (when (and previous (seq left)) " The one free ending was already used.")))))
 
+(defn preference-refusal-text [reason]
+  (str "The click stopped because the preference book was refused ("
+       (if (keyword? reason) (name reason) (pr-str reason)) ")."))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -751,13 +755,15 @@
                                       (str/replace (name refusal) "-" " ")
                                       (pr-str refusal)) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
-      :refused (str (if (= :costs refusal)
+      :refused (str (cond
+                      (= :preferences refusal) (preference-refusal-text reason)
+                      (= :costs refusal)
                       (str "The click stopped because the cost table could not be "
                            (if (:saved ending) "written" "read") " (" (name reason) ")."
                            (when (:saved ending) " The mission was saved."))
-                      (str "The click refused to go on: " (pr-str refusal) "." outside))
+                      :else (str "The click refused to go on: " (pr-str refusal) "." outside))
                     (length-ending-text ending)
-                    (when (and (= :returned (:ended ending)) (:reasons ending) (not= :costs refusal))
+                    (when (and (= :returned (:ended ending)) (:reasons ending) (not (#{:costs :preferences} refusal)))
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
       :not-built (if (= :write-pattern reason)
