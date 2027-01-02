@@ -272,9 +272,9 @@
                (seats/fill-observation work (assoc-in answer [:exchange :request :assumed] []))))))
     (doseq [ids ["A1" '("A1") nil [:A1]]]
       (is (= :invalid-assumed (:refusal (seats/read-work-judgment judge (job "judge" (assoc a9-judgment :assumed ids)))))))
-    (is (= {:refusal :missing-key :key :assumed}
+    (is (= {:refusal :missing-key :keys #{:assumed}}
            (select-keys (seats/read-work-judgment judge (job "judge" (dissoc a9-judgment :assumed)))
-                        [:refusal :key])))))
+                        [:refusal :keys])))))
 
 (defn- ask-fits [hashes]
   (seats/fits-request "a" [:single "Jobs"] {"Jobs" "Jobs run on time"}
@@ -878,3 +878,195 @@
     ;; One missing key is still named, as a set of one.
     (is (= {:refusal :missing-key :keys #{:job-id}}
            (reason-of (seats/read-work work-question (dissoc (job "worker" work-report) :job-id)))))))
+
+
+(defn- mismatch-report [receipt]
+  (assoc work-judgment :value :recorded-mismatch :evidence :independent-replay :receipt receipt))
+
+(defn- worker-argument [question words]
+  (seats/read-rebuttal question (job (:to question) {:text-sha256 exercise-hash :argument words})))
+
+(defn- read-first [report]
+  (seats/read-work-judgment work-judge (job "judge" report)))
+
+(defn- replacement [first-reading report]
+  (let [ask (seats/rebuttal-request work-answer first-reading)
+        argument (worker-argument ask "Please check the replay.")
+        second-ask (seats/second-judge-request first-reading argument)
+        second-reading (seats/read-second-judgment first-reading second-ask (job "judge" report))]
+    {:ask ask :argument argument :second-ask second-ask :second-reading second-reading}))
+
+(deftest diagnosis-examples-join-the-four-reviews
+  ;; DiagnosisExamples.claim and argument, 164c727567. The literal Lean
+  ;; revision "commit" belongs to the join fixture, not the Git artifact reader.
+  (let [request (assoc-in work-question [:typing :statement] "The checker rejects empty names and accepts x")
+        work (-> work-answer
+                 (assoc-in [:exchange :request] request)
+                 (assoc-in [:exchange :agent-id] "author")
+                 (assoc-in [:report :artifact :commit] "commit"))
+        question (seats/work-judge-request request work "judge")
+        fail local/mismatch
+        pass local/pass]
+    (doseq [fault [:work :statement]]
+      (let [report (assoc (mismatch-report "second receipt") :fault
+                          {:at fault :words "The wrong thing was checked."})
+            first-reading (seats/read-work-judgment question (job "judge" report))]
+        (is (= [(assoc fail :evidence [:independent-replay "second receipt"])
+                {:rebuttal nil :diagnosis {:fault fault :judge "judge" :receipt "second receipt"
+                                          :words "The wrong thing was checked."}}]
+               (seats/fill-review work first-reading nil nil)))))
+    (let [first-reading (seats/read-work-judgment question (job "judge" (mismatch-report "proof")))
+          argument (worker-argument (seats/rebuttal-request work first-reading) "Please check the replay.")
+          second-question (seats/second-judge-request first-reading argument)]
+      (doseq [expected [pass fail]]
+        (let [report (assoc (mismatch-report "proof") :value (:value expected))
+              second-reading (seats/read-second-judgment first-reading second-question (job "judge" report))]
+          (is (= [fail {:diagnosis nil :rebuttal ["Please check the replay." expected]}]
+                 (seats/fill-review work first-reading argument second-reading))))))))
+
+(deftest fault-note-uses-the-judges-words-and-own-receipt
+  ;; WholeClickSplitMoves.faultNote, 164c727567 line 1627.
+  (let [words "The claim joins two independent facts."
+        judgment (read-first (assoc (mismatch-report "receipt 2") :fault {:at :statement :words words}))
+        result (seats/fill-observation work-answer judgment)
+        question (seats/rebuttal-request work-answer judgment)]
+    (is (= {:fault :statement :judge "judge" :receipt "receipt 2" :words words}
+           (get-in result [:review :diagnosis])))
+    (is (= [:independent-replay "receipt 2"] (get-in result [:observation :evidence])))
+    (is (str/includes? (:prompt question) words))
+    (is (str/includes? (:prompt question) "The judge's note: receipt 2"))
+    (is (str/includes? (:prompt question) exercise-statement))
+    (is (str/includes? (:prompt question) (:commit artifact)))
+    (is (= "worker" (:to question)))
+    (is (str/includes? (:prompt question) "You may answer once."))))
+
+(deftest malformed-fault-refuses-the-whole-reading
+  (doseq [[fault reason] [[nil :not-a-map]
+                           [:statement :not-a-map]
+                           [{:at :other :words "why"} :unknown-fault]
+                           [{:at :work :words nil} :invalid-words]
+                           [{:at :work} :missing-key]
+                           [{:at :work :words "why" :receipt "extra"} :unknown-key]]]
+    (let [report (assoc (mismatch-report "first receipt") :fault fault)
+          judgment (read-first report)]
+      (is (= [:invalid-fault reason] ((juxt :refusal :reason) judgment)))
+      (is (= report (:report judgment)))
+      (is (= judgment (seats/fill-observation work-answer judgment)))))
+  (let [judgment (read-first (assoc (mismatch-report "note") :fault {:at :work :words ""}))
+        [_ review] (seats/fill-review work-answer judgment nil nil)]
+    (is (= "" (get-in review [:diagnosis :words])))))
+
+(deftest a-fault-on-a-pass-reaches-the-layer-and-is-refused
+  (let [judgment (read-first (assoc work-judgment :fault {:at :work :words "wrong thing"}))
+        verdict (seats/fill-verdict (seats/fill-observation work-answer judgment))
+        after (click/apply {} (saved [exercise-row]) [:attempt-fill "initial"] verdict)]
+    (is (= :work-judgment (:kind judgment)))
+    (is (= :work (get-in verdict [4 :diagnosis :fault])))
+    (is (= [[:rejected [:attempt-fill "initial"] :invalid-fill verdict]] (:trail after)))
+    (is (= 1/2 (get-in after [:mission :rows 0 :belief])))))
+
+(deftest a-pass-asks-nobody-and-yields-no-review
+  (let [first-reading (read-first work-judgment)
+        [observation review] (seats/fill-review work-answer first-reading nil nil)]
+    (is (= :passing-witness (:value observation)))
+    (is (nil? review))
+    (is (= {:refusal :no-mismatch} (seats/rebuttal-request work-answer first-reading)))
+    (is (= {:refusal :no-mismatch} (seats/second-judge-request first-reading nil)))))
+
+(deftest a-pass-on-review-replaces-the-earlier-fault
+  (let [first-reading (read-first (assoc (mismatch-report "first note") :fault
+                                         {:at :statement :words "first fault"}))
+        {:keys [argument second-reading]} (replacement first-reading (assoc work-judgment :receipt "second note"))
+        [first-observation review] (seats/fill-review work-answer first-reading argument second-reading)
+        verdict [:fill exercise-statement first-observation [] review]
+        after (click/apply {} (saved [exercise-row]) [:attempt-fill "initial"] verdict)]
+    (is (= :recorded-mismatch (:value first-observation)))
+    (is (nil? (:diagnosis review)))
+    (is (= :passing-witness (get-in review [:rebuttal 1 :value])))
+    (is (= [:external-judgment "second note"] (get-in review [:rebuttal 1 :evidence])))
+    (is (= :filled (get-in after [:mission :rows 0 :hole :typing :kind])))
+    (is (= 9/10 (get-in after [:mission :rows 0 :belief])))
+    (is (= "first fault" (get-in first-reading [:report :fault :words])))
+    (is (= {:fault {:at :statement :words "first fault"} :reason :second-reading}
+           (get-in second-reading [:exchange :replaced-fault])))))
+
+(deftest a-fault-explicitly-given-on-a-second-pass-is-refused-by-the-layer
+  (let [first-reading (read-first (mismatch-report "first note"))
+        {:keys [argument second-reading]}
+        (replacement first-reading (assoc work-judgment :receipt "second note"
+                                          :fault {:at :work :words "explicit fault"}))
+        [first-observation review] (seats/fill-review work-answer first-reading argument second-reading)
+        verdict [:fill exercise-statement first-observation [] review]
+        after (click/apply {} (saved [exercise-row]) [:attempt-fill "initial"] verdict)]
+    (is (= :passing-witness (get-in review [:rebuttal 1 :value])))
+    (is (= "explicit fault" (get-in review [:diagnosis :words])))
+    (is (= [[:rejected [:attempt-fill "initial"] :invalid-fill verdict]] (:trail after)))))
+
+(deftest a-second-mismatch-without-a-fault-keeps-no-earlier-fault
+  (let [first-reading (read-first (assoc (mismatch-report "first note") :fault
+                                         {:at :statement :words "first fault"}))
+        {:keys [argument second-reading]} (replacement first-reading (mismatch-report "second note"))
+        [first-observation review] (seats/fill-review work-answer first-reading argument second-reading)
+        after (click/apply {} (saved [exercise-row]) [:attempt-fill "initial"]
+                           [:fill exercise-statement first-observation [] review])]
+    (is (nil? (:diagnosis review)))
+    (is (= [:independent-replay "second note"] (get-in review [:rebuttal 1 :evidence])))
+    (is (= 1/10 (get-in after [:mission :rows 0 :belief])))
+    (is (= "first fault" (get-in first-reading [:report :fault :words])))
+    (is (= {:fault {:at :statement :words "first fault"} :reason :second-reading}
+           (get-in second-reading [:exchange :replaced-fault])))))
+
+(deftest the-second-question-repeats-the-reading-and-marks-the-argument
+  (let [first-reading (read-first (mismatch-report "first note"))
+        {:keys [second-ask]} (replacement first-reading work-judgment)
+        prompt (:prompt second-ask)]
+    (is (= "judge" (:to second-ask)))
+    (is (= artifact (:artifact second-ask)))
+    (is (str/starts-with? prompt (:prompt work-judge)))
+    (is (str/includes? prompt "The first judgment is in first note."))
+    (is (str/includes? prompt "In the worker's words (an argument, not evidence):\nPlease check the replay."))
+    (is (str/includes? prompt "Neither keeping nor changing it is expected. Write a new judgment note."))))
+
+(deftest an-unusable-second-reading-leaves-the-first-standing
+  (let [first-reading (read-first (mismatch-report "first note"))
+        {:keys [argument second-ask]} (replacement first-reading work-judgment)
+        changed (assoc-in second-ask [:artifact :commit] "ffffffffffffffffffffffffffffffffffffffff")]
+    (doseq [[ask reply reason] [[second-ask (job "another-judge" work-judgment) :wrong-seat]
+                                [changed (job "judge" work-judgment) :wrong-request]
+                                [second-ask (job "judge" (assoc work-judgment :text-sha256 "old")) :text-hash]
+                                [second-ask (job "judge" (assoc work-judgment :fault :unknown)) :invalid-fault]
+                                [second-ask (assoc (job "judge" work-judgment) :state "running") :job-not-done]]]
+      (let [second-reading (seats/read-second-judgment first-reading ask reply)
+            [first-observation review] (seats/fill-review work-answer first-reading argument second-reading)]
+        (is (= reason (:refusal second-reading) (get-in second-reading [:exchange :refusal])))
+        (is (= (:result reply) (get-in second-reading [:exchange :reply])))
+        (is (= {:diagnosis nil :rebuttal ["Please check the replay." nil]} review))
+        (is (= first-observation (click/final-verdict first-observation review)))))))
+
+(deftest a-worker-cannot-submit-new-work-in-an-argument
+  (let [first-reading (read-first (mismatch-report "first note"))
+        ask (seats/rebuttal-request work-answer first-reading)
+        read-answer (fn [report] (seats/read-rebuttal ask (job "worker" report)))
+        new-work (read-answer {:text-sha256 exercise-hash :argument "review this" :commit (:commit artifact)})
+        blank (read-answer {:text-sha256 exercise-hash :argument " "})
+        accepted (read-answer {:text-sha256 exercise-hash :accepted "The check is right."})]
+    (is (= [:unknown-key #{:commit}] ((juxt :refusal :keys) new-work)))
+    (is (= :blank-argument (:refusal blank)))
+    (is (= :accepted (:kind accepted)))
+    (doseq [answer [new-work blank accepted]]
+      (is (= {:refusal :no-argument} (seats/second-judge-request first-reading answer)))
+      (is (nil? (second (seats/fill-review work-answer first-reading answer nil)))))))
+
+(deftest work-review-key-refusals-do-not-depend-on-insertion-order
+  (let [first-reading (read-first (mismatch-report "first note"))
+        ask (seats/rebuttal-request work-answer first-reading)
+        read-answer (fn [report] (seats/read-rebuttal ask (job "worker" report)))
+        fields (fn [response] (select-keys response [:refusal :keys :key]))]
+    (doseq [[reader pairs reason keys]
+            [[read-first (into (vec work-judgment) [[:x 1] [:y 2]]) :unknown-key #{:x :y}]
+             [read-first (vec (dissoc work-judgment :evidence :receipt)) :missing-key #{:evidence :receipt}]
+             [read-answer [[:text-sha256 exercise-hash] [:argument "why"] [:x 1] [:y 2]] :unknown-key #{:x :y}]
+             [read-answer [] :missing-key #{:text-sha256 :argument}]]]
+      (let [one (into (array-map) pairs)
+            two (into (array-map) (reverse pairs))]
+        (is (= {:refusal reason :keys keys} (fields (reader one)) (fields (reader two))))))))

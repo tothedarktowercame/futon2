@@ -7,6 +7,7 @@
             [clojure.set :as set]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.seat-requests :as seats]
@@ -728,10 +729,20 @@
                      mission " (" (if (keyword? refusal) (str/replace (name refusal) "-" " ") (pr-str refusal)) ").")
     :refused (case refusal
                :invalid-skim-check "The click stopped before choosing because the saved reading record did not pass its check."
-               :skim-save (str "The reading of " mission " could not be applied (" (pr-str reason) ").")
-               (str "The click stopped before choosing (" (pr-str (or refusal reason)) ")."
+               :skim-save (str "The reading of " mission " could not be applied [" reason "].")
+               (str "The click stopped before choosing [" (or refusal reason) "]."
                     (when file (str " The save " file " was refused."))))
-    (str "The click stopped before choosing (" (pr-str (or reason refusal kind)) ").")))
+    (str "The click stopped before choosing [" (or reason refusal kind) "].")))
+
+(defn- naming-details [{:keys [proposal record]}]
+  (when proposal
+    (let [proposer (get-in record [:proposer :agent-id])
+          judge (get-in record [:judge :agent-id])]
+      (str (when (= :none-stated (first proposal))
+             (str " " proposer " said “" (or (:none record) "missing") "”."))
+           (when (contains? #{:propose :repeat-name} (first proposal))
+             (str " " proposer " cited “" (or (:proposer-words record) "missing") "”."))
+           (when judge (str " " judge " said “" (or (:judge-words record) "missing") "”."))))))
 
 (defn naming-text
   "Tell the recorded result of a naming turn, or the frame's reason for stopping."
@@ -741,10 +752,10 @@
         previous (:previous-name naming)
         line (cond
                (= :no-verdict kind)
-               (str seat " gave no usable answer to the naming question (" (pr-str refusal)
-                    "). No naming turn was saved.")
+               (str seat " gave no usable answer to the naming question [" refusal
+                    "]. No naming turn was saved.")
                (= :refused kind)
-               (str "The naming turn stopped (" (pr-str refusal) ")."
+               (str "The naming turn stopped [" refusal "]."
                     (when file (str " The save " file " was refused.")))
                (some? benefit)
                (str "The benefit “" benefit "” proposed by " (:proposer answer)
@@ -760,6 +771,7 @@
                "The text states no benefit, so the mission goes back to the operator with the question “what is this mission for?”"
                :else "The naming record is missing.")]
     (str line
+         (naming-details naming)
          (when (and (= :naming kind) previous)
            (str " The earlier saved name “" previous "” was cleared."))
          (when (seq unknown-jobs)
@@ -860,22 +872,31 @@
    whether its save was confirmed."
   [{:keys [mission saved] :as ending} before moves]
   (let [earlier (count (earlier-results before))
-        kept (filter :saved? moves)]
+        kept (filter :saved? moves)
+        skim (:skim ending)
+        naming? (or (= :naming (:kind ending)) (= :naming (:phase ending)))
+        questions (cond
+                    (= :unreadable skim) ["The record of questions before choosing could not be read."]
+                    skim [(steps/skim-opening skim (:run ending))])]
     (str/join
      "\n\n"
      (concat
+      (when-not naming? questions)
       [(cond
-         (and mission (or (= :naming (:kind ending)) (= :naming (:phase ending))))
+         (and mission naming?)
          (str "Mission chosen for a name: " mission)
          (and mission (= :skim (:phase ending))) (str "Mission read before choosing: " mission)
          mission (str "Mission chosen: " mission)
          :else "No mission is recorded for this click.")]
+      (when naming? questions)
       (when-let [change (:text-changed ending)] [(changed-text change)])
       (when-let [move (:text-moved ending)] [(moved-text move)])
       (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
-      (for [entry (:trail before) :when (= :skim (first entry))]
+      (for [entry (:trail before)
+            :when (and (= :skim (first entry))
+                       (not (some (fn [item] (= (:note item) (second entry))) (:questions skim))))]
         (skim-text (second entry) (:view ending) (:trail before)))
       (map-indexed #(move-text (inc %1) %2 (:view ending)) moves)
       (when-let [{:keys [action history]} (:unrecorded ending)]
@@ -889,8 +910,11 @@
         [(str "Pattern file: " (:pattern-file ending) ".")])
       (cond
         (and (seq kept) (= (:mission before) (get-in (last kept) [:record :after :mission])))
-        ["The answers above are saved with the mission. None of its holes changed."]
-        (and mission before (empty? kept) (nil? saved))
+        [(if skim
+           "The moves above are saved with the mission. None of its holes changed during those moves."
+           "The answers above are saved with the mission. None of its holes changed.")]
+        (and mission before (empty? kept) (nil? saved)
+             (not (some (fn [item] (and (= mission (:mission item)) (:file item))) (:questions skim))))
         ["Nothing was saved for this mission, so the next click starts from the same record of it."])))))
 
 (defn read-page
@@ -920,10 +944,14 @@
                                                 (merge artifact (select-keys work [:branches :changed :closed-set :merged])))})))
               [found (when (seq history)
                        {:action (:action (read-edn (io/file path "decision.edn"))) :history history})])))
-        decision (read-edn (io/file dir "decision.edn"))]
+        decision (read-edn (io/file dir "decision.edn"))
+        skim (try
+               (read-edn (io/file dir "skim.edn"))
+               (catch Exception _ :unreadable))]
     (page (merge {:current-hash (get-in decision [:view :text-hash]) :view (:view decision)}
                  (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
+                 (when skim {:skim skim :run (:run decision)})
                  (when-let [record (read-edn (io/file dir "naming.edn"))] {:naming record})
                  (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))

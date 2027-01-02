@@ -489,34 +489,132 @@
   (str/join "\n\n" (for [{:keys [n layer title text]} steps]
                     (str "Layer " layer " · " n ". " title "\n" text))))
 
+(defn- asked? [item]
+  (true? (:asked? item)))
+
 (defn- skim-answer-text [{:keys [mission reply before after note file]}]
   (str mission
+       (cond
+         file (str " was read. The saved answer was “" (if-let [answer (:answer reply)] (words answer) "missing") "”."
+                   (when (:refusal note)
+                     (str " The reading was refused (" (words (:refusal note)) ").")))
+         reply " was asked about. Its save was not confirmed."
+         :else " was asked about. No reading was saved for that question.")
        (if file
-         (str " was read. The saved answer was “"
-              (words (:answer reply)) "”."
-              (when (:refusal note)
-                (str " The reading was refused (" (words (:refusal note)) ")."))
-              " Its chance went from " (or before "missing") " to " (or after "missing") ".")
-         (if reply
-           " was asked about. Its save was not confirmed."
-           " was asked about. No reading was saved for that question."))))
+         (str " Its chance went from " (or before "missing") " to " (or after "missing") ".")
+         (str " Its chance before the question was " (or before "missing") "."))))
 
 (defn- skim-bid-text [{:keys [id price]}]
   (str id " (" (or (number-text price) "price missing") ")"))
 
+(defn- leader-name [bid]
+  (:id bid))
+
+(defn- skim-scores [{:keys [note best by-rank leaders]}]
+  ;; SelectionSkim.price and WholeClick.skimNote at 27417f110c.
+  ;; The two conditional fields hold best scores, not mission chances.
+  (str "Expected best score after asking " (or (number-text (:price note)) "missing")
+       ", best score without asking " (or (number-text best) "missing") ". Lower is better."
+       (when by-rank
+         (str " The operator’s ranking decided among " (str/join ", " (mapv leader-name leaders))
+              ", tied at the same price."))
+       (when note
+         (str " The best score with yes was " (or (number-text (:if-yes note)) "missing")
+              " and with no " (or (number-text (:if-no note)) "missing")
+              "."))))
+
+(defn- skim-seats [{:keys [reply record file]}]
+  (let [report (get-in record [:judge :request :answer :report])
+        reader (or (:reader reply) (get-in record [:reader :agent-id])
+                   (get-in record [:reader :request :to]))
+        judge (or (:judge reply) (get-in record [:judge :agent-id])
+                  (get-in record [:judge :request :to]))
+        disagreement (:disagreed reply)]
+    (str (when reader (str reader (if (or report reply) " answered." " was asked.")))
+         (when judge (str " " judge (if reply " judged the answer." " was asked to judge.")))
+         (when (or reply report)
+           (str " Passage cited “" (or (:quote report) "missing") "”."
+                " Reader’s words “" (or (:words reply) (:words report) "missing") "”."))
+         (when disagreement
+           (str " The reader answered “" (words (:answer disagreement))
+                "”. The judge disagreed and said “" (:judge-words disagreement)
+                "”. The frame therefore " (if file "kept" "gave")
+                " the answer as “cannot tell”.")))))
+
+(defn- skim-paragraph [item]
+  (str (skim-answer-text item)
+       (when-let [question (get-in item [:key 1 1])] (str " The question was “" question "”."))
+       " " (skim-scores item) " " (skim-seats item)))
+
+(defn- skim-lines [asked]
+  (let [n (count asked)]
+    (mapv (fn [i]
+            (let [item (get asked i)]
+              (if (or (< i 5) (= i (dec' n)))
+                (skim-paragraph item)
+                (skim-answer-text item))))
+          (range n))))
+
 (defn- skim-choice-text [choice]
   (or (:mission choice) (when (= :no-mission (:kind choice)) "no mission") "missing"))
 
-(defn skim-opening [{:keys [questions tie wide ordinary]}]
-  (let [asked (filterv :asked? questions)
-        n (count asked)]
-    (str/join "\n"
-              (concat [(str "Before choosing, the click asked " n
-                            (if (= 1 n) " question." " questions."))]
-                      (mapv skim-answer-text asked)
-                      (when (seq tie)
-                        [(str "These questions were equally good, so none was asked. The tied missions were "
-                              (str/join ", " (mapv skim-bid-text tie)) ".")])
-                      (when (and wide ordinary (not= (skim-choice-text wide) (skim-choice-text ordinary)))
-                        [(str "The wide list chose " (skim-choice-text wide)
-                              ". The ordinary list chose " (skim-choice-text ordinary) ".")])))))
+(defn- no-choice-text [run]
+  (let [outcome (get-in run [:record :outcome])
+        reason (first (:refusal outcome))]
+    (case reason
+      :draw "the leading choices were tied"
+      :over-budget "the choices exceeded the budget"
+      :empty-menu "there was no alternative to score"
+      (cond
+        (= :stop-epoch (:outcome outcome)) "no mission beat stopping"
+        (= :abstain-empty-field (:outcome outcome)) "the field was empty"
+        reason (str "the choice was refused [" reason "]")
+        :else "the reason is missing"))))
+
+(defn- list-comparison [wide ordinary run]
+  (when (and wide ordinary (not= (skim-choice-text wide) (skim-choice-text ordinary)))
+    (str "With unnamed missions in the list, "
+         (if (:mission wide) (str (:mission wide) " came first.") "no mission was chosen.")
+         " Among the named missions "
+         (if (:mission ordinary)
+           (str (:mission ordinary) " came first, so " (:mission ordinary) " was chosen for work.")
+           (str "no mission could be chosen because " (no-choice-text run) ".")))))
+
+(defn- origin-text [skim]
+  (let [origin (:origin skim)]
+    (cond
+      (not (contains? skim :origin)) "The source of the benefit is missing."
+      (= :file origin) "The benefit came from the mission file."
+      (nil? origin) "The benefit is a saved name with nothing to back it."
+      (= :naming (get origin 0)) (str "The benefit came from a naming turn at trail entry " (get origin 1) ".")
+      (= :operator (get origin 0)) (str "The benefit came from the operator’s answer at trail entry " (get origin 1) ".")
+      (:reason origin) (str "The source of the benefit could not be read [" (:reason origin) "].")
+      :else "The source of the benefit is missing.")))
+
+(defn- work-score [run]
+  (let [record (:record run)
+        index (first (sort (get-in record [:outcome :indices])))]
+    (str "The mission chosen for work scored "
+         (or (number-text (get-in record [:alternatives index :g])) "missing") ".")))
+
+(defn skim-opening
+  "Read the recorded questions and the ordinary layer 1 decision. A missing
+   value stays missing, including on an interrupted question."
+  ([skim] (skim-opening skim nil))
+  ([{:keys [questions tie wide ordinary] :as skim} run]
+   (let [asked (filterv asked? questions)
+         n (count asked)]
+     (str/join "\n\n"
+               (remove nil?
+                       (concat [(str "Before choosing, the click asked " n
+                                     (if (= 1 n) " question." " questions."))
+                                (when (> n 6)
+                                  (str (-' n 6) (if (= n 7) " question is" " questions are")
+                                       " shown in brief."))]
+                               (skim-lines asked)
+                               [(when (seq tie)
+                                  (str "These questions were equally good, so none was asked. The tied missions were "
+                                       (str/join ", " (mapv skim-bid-text tie)) "."))
+                                (list-comparison wide ordinary run)
+                                (when (= :work (:kind ordinary)) (work-score run))
+                                (when (= :work (:kind ordinary)) (origin-text skim))]))))))

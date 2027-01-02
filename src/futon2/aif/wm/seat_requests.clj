@@ -99,14 +99,6 @@
                   {:refusal :unreadable})
               (catch Exception _ {:refusal :unreadable}))))))))
 
-(defn field-error [report required]
-  (or (some (fn [key] (when-not (contains? required key)
-                        {:refusal :unknown-key :key key}))
-            (keys report))
-      (some (fn [key] (when-not (contains? report key)
-                        {:refusal :missing-key :key key}))
-            required)))
-
 (defn key-reason
   "Why a reply's keys are not the set: every unknown key, or if there is
    none, every missing key, as a set. It decides nothing; the caller has
@@ -128,15 +120,6 @@
                    (not (string? result)) {:refusal :unreadable}
                    :else (block result))]
     (assoc response :exchange exchange)))
-
-(defn checked-report [request response required]
-  (let [report (:report response)]
-    (if (:refusal response)
-      response
-      (merge response
-             (or (field-error report required)
-                 (when (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
-                   {:refusal :text-hash}))))))
 
 (defn- pattern-for [request id]
   (some #(when (= id (:id %)) %) (get-in request [:catalogue :patterns])))
@@ -415,6 +398,13 @@
   (assoc (select-keys request [:mission-id :benefits :titles :reading :statement-reading :row-id :typing :assumed])
          :artifact (get-in work [:report :artifact])))
 
+(defn- fault-question []
+  (str "\nFor :recorded-mismatch, also give :fault, a map with :at (:work or :statement) and :words (your reason).\n"
+       "Use :work if the statement is sound and this commit does not do it. "
+       "Use :statement if the statement is itself wrong or cannot be judged. "
+       "Say what in the statement is wrong so a later division can quote your words. "
+       "Neither fault is preferred. The path of your judgment note is the receipt for the reading and the fault."))
+
 (defn work-judge-request
   "Ask about the committed revision, without passing on the worker's account."
   [request work seat-id]
@@ -446,29 +436,61 @@
                   "or :independent-replay if you ran it again yourself\n"
                   ":receipt the path of your note, a nonblank string\n"
                   ":assumed the ids of the holes you were told to take for granted, in the order listed, "
-                  "as a vector of strings; [] if none were listed")))))
+                  "as a vector of strings; [] if none were listed"
+                  (fault-question))))))
+
+(defn- fault-diagnostic [report]
+  (let [fault (:fault report)]
+    (cond
+      (not (map? fault)) {:refusal :invalid-fault :reason :not-a-map}
+      (not (and (map? fault) (= (set (keys fault)) #{:at :words})))
+      (let [details (key-reason fault #{:at :words})]
+        (assoc (assoc (dissoc details :refusal) :refusal :invalid-fault) :reason (:refusal details)))
+      (not (contains? #{:work :statement} (:at fault))) {:refusal :invalid-fault :reason :unknown-fault}
+      (not (string? (:words fault))) {:refusal :invalid-fault :reason :invalid-words}
+      :else nil)))
+
+(defn- judgment-key-diagnostic [report]
+  (key-reason report (if (contains? report :fault)
+                           #{:text-sha256 :value :evidence :receipt :assumed :fault}
+                           #{:text-sha256 :value :evidence :receipt :assumed})))
 
 (defn read-work-judgment
-  "Keep the judge's list in order. Only LifecycleClick.apply compares it
-   with the assumptions for the row."
+  "Keep the judge's ordered assumptions and any well-formed fault. The
+   pinned Lean allows blank fault words and checks fault with pass in apply."
   [request reply]
-  (let [response (read-reply request reply)
-        {:keys [report refusal] :as checked}
-        (checked-report request response #{:text-sha256 :value :evidence :receipt :assumed})]
+  (let [{:keys [report refusal] :as response} (read-reply request reply)
+        fault-error (when (contains? report :fault) (fault-diagnostic report))]
     (cond
-      refusal checked
+      refusal response
+      (not (or (and (map? report) (= (set (keys report)) #{:text-sha256 :value :evidence :receipt :assumed}))
+               (and (map? report) (= (set (keys report)) #{:text-sha256 :value :evidence :receipt :assumed :fault}))))
+      (merge response (judgment-key-diagnostic report))
+      (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+      (assoc response :refusal :text-hash)
+      (some? fault-error) (merge response fault-error)
       (not (and (vector? (:assumed report)) (every? string? (:assumed report))))
-      (assoc checked :refusal :invalid-assumed)
-      (not (#{:passing-witness :recorded-mismatch} (:value report)))
-      (assoc checked :refusal :invalid-value)
-      (not (#{:external-judgment :independent-replay} (:evidence report)))
-      (assoc checked :refusal :invalid-evidence)
-      (not (written? (:receipt report))) (assoc checked :refusal :blank-receipt)
-      :else (assoc checked :kind :work-judgment))))
+      (assoc response :refusal :invalid-assumed)
+      (not (contains? #{:passing-witness :recorded-mismatch} (:value report)))
+      (assoc response :refusal :invalid-value)
+      (not (contains? #{:external-judgment :independent-replay} (:evidence report)))
+      (assoc response :refusal :invalid-evidence)
+      (not (written? (:receipt report))) (assoc response :refusal :blank-receipt)
+      :else (assoc response :kind :work-judgment))))
+
+(defn- diagnosis [judgment]
+  (let [{:keys [fault receipt]} (:report judgment)]
+    (when fault
+      {:fault (:at fault) :judge (get-in judgment [:exchange :agent-id])
+       :receipt receipt :words (:words fault)})))
+
+(defn- review-of [rebuttal diagnosis]
+  (when (or rebuttal diagnosis)
+    {:rebuttal rebuttal :diagnosis diagnosis}))
 
 (defn fill-observation
   "LifecycleTurn.HoleObservation without a cost label. Keep both exchanges
-   and identify the provisional instrument. The frame still requires measured tokens."
+   and identify the provisional instrument. The frame records tokens separately."
   [work judgment]
   (let [worker (:exchange work)
         judge (:exchange judgment)
@@ -485,22 +507,170 @@
       (not= (judgment-subject request work) (dissoc asked :kind :to :prompt))
       {:refusal :wrong-request}
       :else
-      {:record {:work worker :judge judge :provisional #{:instrument}}
-       :statement (get-in request [:typing :statement])
-       :assumed (:assumed report)
-       :observation {:hole-id (:row-id request)
-                     :instrument (:instrument step/provisional)
-                     :value (:value report)
-                     :artifact-revision (get-in work [:report :artifact :commit])
-                     :author (:agent-id worker) :judge (:agent-id judge)
-                     :evidence [(:evidence report) (:receipt report)]}})))
+      (let [result {:record {:work worker :judge judge :provisional #{:instrument}}
+                    :statement (get-in request [:typing :statement])
+                    :assumed (:assumed report)
+                    :observation {:hole-id (:row-id request)
+                                  :instrument (:instrument step/provisional)
+                                  :value (:value report)
+                                  :artifact-revision (get-in work [:report :artifact :commit])
+                                  :author (:agent-id worker) :judge (:agent-id judge)
+                                  :evidence [(:evidence report) (:receipt report)]}}
+            review (review-of nil (diagnosis judgment))]
+        (if review (assoc result :review review) result)))))
 
 (defn fill-verdict
   "A judged fill is a verdict even when its cost is unknown. The frame
    records the measurement separately and cuts only after the save."
-  [{:keys [statement observation assumed]}]
+  [{:keys [statement observation assumed review]}]
   (when observation
-    [:fill statement observation assumed nil]))
+    [:fill statement observation assumed review]))
+
+(defn- mismatch-judgment? [judgment]
+  (and (not (:refusal judgment))
+       (= :work-judgment (:kind judgment))
+       (= :recorded-mismatch (get-in judgment [:report :value]))))
+
+(defn- rebuttal-subject [first-reading]
+  (let [asked (get-in first-reading [:exchange :request])]
+    {:artifact (:artifact asked) :reading (:reading asked)
+     :statement (get-in asked [:typing :statement])
+     :first-receipt (get-in first-reading [:report :receipt])
+     :fault (get-in first-reading [:report :fault])}))
+
+(defn- rebuttal-prompt [{:keys [statement artifact first-receipt fault reading]}]
+  (str "The statement you worked on: " statement "\n"
+       "Repository: " (:repo artifact) "\nCommit: " (:commit artifact) "\n"
+       "The judge's note: " first-receipt "\n"
+       (if fault
+         (str "The judge found the " (name (:at fault)) " at fault and said:\n" (:words fault) "\n")
+         "The judge reported a mismatch without naming a fault.\n")
+       "You may answer once. Your answer is an argument and not new work: "
+       "the same commit will be read again. Agreeing is as good an answer.\n"
+       collected
+       "Reply in one fenced edn block with {:text-sha256 \"hash\" :argument \"your argument\"} "
+       "or {:text-sha256 \"hash\" :accepted \"why you agree\"}. "
+       "The hash is " (:content-sha256 reading) "."))
+
+(defn rebuttal-request
+  "Offer one argument after a mismatch. A caller sends at most one such
+   question. Transport and the number of questions sent belong to the frame."
+  [work first-reading]
+  {:pre [(or (nil? work) (map? work))
+         (or (nil? first-reading) (map? first-reading))]}
+  (let [fill (fill-observation work first-reading)]
+    (cond
+      (:refusal fill) fill
+      (not (mismatch-judgment? first-reading)) {:refusal :no-mismatch}
+      :else (let [subject (rebuttal-subject first-reading)]
+              (merge subject {:kind :rebuttal :to (get-in work [:exchange :agent-id])
+                              :prompt (rebuttal-prompt subject)})))))
+
+(defn read-rebuttal
+  "Keep an acceptance or a refusal with its exchange, for the frame. Only
+   an argument makes a second judgment possible. Blank words are refused here."
+  [request reply]
+  {:pre [(or (nil? request) (map? request))
+         (or (nil? reply) (map? reply))]}
+  (let [{:keys [report refusal] :as response} (read-reply request reply)]
+    (cond
+      (:refusal request) request
+      refusal response
+      (not (or (and (map? report) (= (set (keys report)) #{:text-sha256 :argument}))
+               (and (map? report) (= (set (keys report)) #{:text-sha256 :accepted}))))
+      (merge response (key-reason report (if (contains? report :accepted)
+                                               #{:text-sha256 :accepted}
+                                               #{:text-sha256 :argument})))
+      (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+      (assoc response :refusal :text-hash)
+      (contains? report :accepted)
+      (if (string? (:accepted report)) (assoc response :kind :accepted)
+          (assoc response :refusal :invalid-accepted))
+      (not (written? (:argument report))) (assoc response :refusal :blank-argument)
+      :else (assoc response :kind :argument))))
+
+(defn- argument-for? [first-reading argument]
+  (and (not (:refusal argument))
+       (= :argument (:kind argument))
+       (= (rebuttal-subject first-reading)
+          (dissoc (get-in argument [:exchange :request]) :kind :to :prompt))))
+
+(defn- second-judge-prompt [asked first-reading argument]
+  (str (:prompt asked) "\n\nThe first judgment is in " (get-in first-reading [:report :receipt]) ".\n"
+       "In the worker's words (an argument, not evidence):\n" (get-in argument [:report :argument]) "\n"
+       "Read the same revision again and answer the same question. Your answer replaces the first. "
+       "Neither keeping nor changing it is expected. Write a new judgment note."))
+
+(defn second-judge-request
+  "Ask the first judge to read the first question again, including the
+   worker's argument. The seat and revision come from the first exchange."
+  [first-reading argument]
+  {:pre [(or (nil? first-reading) (map? first-reading))
+         (or (nil? argument) (map? argument))]}
+  (cond
+    (not (mismatch-judgment? first-reading)) {:refusal :no-mismatch}
+    (not (argument-for? first-reading argument)) {:refusal :no-argument}
+    :else (let [asked (get-in first-reading [:exchange :request])]
+            (merge asked {:kind :second-judge
+                          :to (get-in first-reading [:exchange :agent-id])
+                          :prompt (second-judge-prompt asked first-reading argument)}))))
+
+(defn- second-request-error [first-reading request]
+  (let [first-question (get-in first-reading [:exchange :request])]
+    (cond
+      (not (mismatch-judgment? first-reading)) :no-mismatch
+      (not= :second-judge (:kind request)) :wrong-request
+      (not= (:to request) (get-in first-reading [:exchange :agent-id])) :wrong-seat
+      (not= (dissoc first-question :kind :to :prompt) (dissoc request :kind :to :prompt)) :wrong-request
+      :else nil)))
+
+(defn- second-exchange [response first-reading]
+  (let [exchange (:exchange response)
+        fault (get-in first-reading [:report :fault])]
+    (cond
+      (:refusal response) (merge exchange (select-keys response [:refusal :reason :keys]))
+      fault (assoc exchange :replaced-fault {:fault fault :reason :second-reading})
+      :else exchange)))
+
+(defn read-second-judgment
+  "Keep any refusal, or the fault a replacement displaces, in the
+   exchange. Read the same form as the first judgment."
+  [first-reading request reply]
+  {:pre [(or (nil? first-reading) (map? first-reading))
+         (or (nil? request) (map? request))
+         (or (nil? reply) (map? reply))]}
+  (let [response (read-work-judgment request reply)
+        error (or (:refusal request) (second-request-error first-reading request))
+        checked (if error (assoc response :refusal error) response)]
+    (assoc checked :exchange (second-exchange checked first-reading))))
+
+(defn fill-review
+  "Return [first observation, optional review]
+   for the frame. LifecycleClick.finalVerdict, argumentOnly and onRebuttal.
+   Keep the supplied parsed replies separately as the exchange record,
+   including a refused second reply or the fault displaced by a new reading."
+  [work first-reading argument second-reading]
+  {:pre [(or (nil? work) (map? work))
+         (or (nil? first-reading) (map? first-reading))
+         (or (nil? argument) (map? argument))
+         (or (nil? second-reading) (map? second-reading))]}
+  (let [first-fill (fill-observation work first-reading)]
+    (if (:refusal first-fill)
+      first-fill
+      (let [words (when (and (mismatch-judgment? first-reading)
+                            (argument-for? first-reading argument)
+                            (= (get-in argument [:exchange :agent-id]) (get-in work [:exchange :agent-id])))
+                    (get-in argument [:report :argument]))
+            second-fill (when (and words
+                                   (not (second-request-error first-reading (get-in second-reading [:exchange :request])))
+                                   (= (get-in first-reading [:exchange :agent-id])
+                                      (get-in second-reading [:exchange :agent-id])))
+                          (fill-observation work second-reading))
+            final-reading (if (:observation second-fill) second-reading first-reading)
+            rebuttal (when words [words (:observation second-fill)])]
+        ;; A fault explicitly supplied with a pass must reach validReview;
+        ;; only an earlier fault is displaced by the new reading.
+        [(:observation first-fill) (review-of rebuttal (diagnosis final-reading))]))))
 
 (defn library-text [catalogue answered-hashes]
   (let [ids (sort (for [{:keys [id hash]} (:patterns catalogue)
