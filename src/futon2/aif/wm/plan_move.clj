@@ -174,7 +174,7 @@
    A malformed answer is an error, as in lifecycle-click/click."
   [view saved action verdict]
   (if-not (split-move/verdict? verdict)
-    {:error :invalid-verdict :saved saved}
+    {:error (click/malformed-verdict-reason verdict) :saved saved}
     {:saved (split-move/apply view saved action verdict)
      :view (click/next view saved action verdict)}))
 

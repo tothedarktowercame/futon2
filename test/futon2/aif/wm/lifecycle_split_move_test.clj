@@ -154,7 +154,7 @@
                            (rejected written-view sent ask [:proposals [bad]] :invalid-drafts)))))
     (is (split/draft-ok? written-view sent (row sent)
                          (assoc-in d [:parts 0 :built]
-                                   ["Show true" (assoc fixture/pass :hole-id "A" :author "worker"
+                                   ["Show true" (assoc fixture/pass :cost :low :hole-id "A" :author "worker"
                                                        :artifact-revision "built")])))
     (rejected view sent ask proposals :invalid-drafts)
     (rejected written-view closed ask proposals :invalid-drafts)
@@ -385,3 +385,18 @@
     (is (= #{2} (split/new-names saved another)))
     (is (split/accepts? rejected another))
     (is (= #{2} (split/reserved-names (:saved (split/split rejected another)))))))
+
+(deftest split-review-readings-still-require-a-cost-level
+  (let [built ["Show true" (assoc fixture/pass :cost :low :hole-id "A"
+                                  :author "worker" :artifact-revision "built")]
+        complete (assoc-in answer [:parts 0 :built] built)]
+    (is (move/verdict? [:review complete]))
+    (doseq [path [[:review :evidence]
+                  [:parts 0 :vote :evidence]
+                  [:parts 0 :feasibility]
+                  [:parts 0 :built 1]]
+            bad [(update-in complete path dissoc :cost)
+                 (assoc-in complete (conj path :cost) nil)]]
+      (is (not (move/verdict? [:review bad])))
+      (is (= {:error :invalid-verdict :saved drafted}
+             (move/apply written-view drafted review [:review bad]))))))

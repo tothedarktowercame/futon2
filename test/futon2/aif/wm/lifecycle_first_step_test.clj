@@ -8,7 +8,7 @@
 ;; LifecycleFirstStep.exampleVerdict and LifecycleTurn.Examples.obs.
 (def adequate
   {:proposal "proposal" :verdict :adequate :pattern ["proposal" "proposal-v1"]
-   :evidence {:hole-id "initial" :value :passing-witness :cost :low
+   :evidence {:hole-id "initial" :value :passing-witness
               :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
               :artifact-revision "commit" :author "author" :judge "judge"
               :evidence [:independent-replay "proof"]}})
@@ -117,3 +117,12 @@
                              (assoc-in [:rows 0 :needs] ["second"])))))
     (is (= #{:stop [:type-hole "initial"] [:type-hole "second"]}
            (step/actions (update state :rows conj (assoc-in (first (:rows state)) [:hole :id] "second")))))))
+
+(deftest typing-evidence-rejects-a-cost-label
+  (let [input (first fixture/fixtures)
+        before (start/start input)]
+    (doseq [level [:low :medium :high :over-budget nil]]
+      (let [labelled (assoc-in adequate [:evidence :cost] level)]
+        (is (= {:refusal :observation-cost-label} (step/record input before labelled)))
+        (is (= (step/record input before adequate)
+               (step/record input before (update labelled :evidence dissoc :cost))))))))

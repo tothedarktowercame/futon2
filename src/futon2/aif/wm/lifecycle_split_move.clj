@@ -25,7 +25,7 @@
    rejections. An ordinary reply still uses the click's own rendering."
   [view saved action verdict]
   (cond
-    (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
+    (not (verdict? verdict)) {:error (click/malformed-verdict-reason verdict) :saved saved}
     (click/writing-error saved) {:error (click/writing-error saved) :saved saved}
     :else
     (let [[kind id name] (when (vector? action) action)

@@ -23,7 +23,7 @@
 
 (defn- partial-plan [observation]
   (let [part (assoc example/a :built [(:statement example/a)
-                                      (assoc observation :hole-id "A" :author "worker"
+                                      (assoc observation :cost :low :hole-id "A" :author "worker"
                                              :artifact-revision "built")])]
     (assoc example/plan :parts [part example/b])))
 

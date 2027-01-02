@@ -472,3 +472,11 @@
         (is (= chosen (run/selected result)))
         (is (= (if chosen :chosen :stop-epoch) (get-in result [:record :outcome :outcome])))
         (is (:valid? (run/check fed result)))))))
+
+(deftest counts-new-fill-and-refuses-old-form
+  (is (= 18/19 (:chance (f/from-save {:trail [passed]}))))
+  (doseq [level [:low nil]]
+    (is (= {:refusal :malformed-fill}
+           (f/observation (assoc-in passed [2 :cost] level))))
+    (is (= {:refusal [:malformed-fill 0]}
+           (f/from-save {:trail [(assoc-in passed [2 :cost] level)]})))))
