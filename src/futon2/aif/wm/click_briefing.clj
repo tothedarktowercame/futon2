@@ -45,6 +45,8 @@
         errors (atom [])
         decision (read-file dir "decision.edn" errors)
         ending (read-file dir "ending.edn" errors)
+        skim (read-file dir "skim.edn" errors)
+        naming (read-file dir "naming.edn" errors)
         ;; WholeClick's work decision now always carries the pattern supply.
         ;; Older decisions have different trail and answer shapes.
         old? (review/old-work? decision)
@@ -55,10 +57,12 @@
                        (keep parse-long)
                        sort))
         moves (mapv #(read-move dir % errors) numbers)]
-    {:directory (str dir) :decision decision :ending ending :moves moves
+    (cond-> {:directory (str dir) :decision decision :ending ending :moves moves
      :review (when (and (not old?) (= :work (:kind decision)) (get-in decision [:row :id]))
                (review/read-review dir decision))
-     :old? old? :errors @errors}))
+     :old? old? :errors @errors}
+      skim (assoc :skim skim)
+      naming (assoc :naming naming))))
 
 (defn read-clicks
   "Keep the caller's order. No search for neighbouring clicks or saves."
@@ -100,7 +104,7 @@
        (some skim-entry? (:trail saved))
        (not (lifecycle/begun? saved))))
 
-(defn changes [{:keys [moves decision ending]}]
+(defn changes [{:keys [moves decision ending naming]}]
   (let [kept (take-while saved? moves)
         before (get-in (first moves) [:record :before])
         after (get-in (last kept) [:record :after])
@@ -124,7 +128,9 @@
      :declined? (boolean (some #(= :no-answer (first %)) entries))
      :drafted? (drafted-and-waiting? ending entries)
      :judgments? (boolean (or (some #(#{:typing :fitted :fill} (first %)) entries)
-                              (> (count (:splits after)) (count (:splits before)))))
+                              (> (count (:splits after)) (count (:splits before)))
+                              (and (= :naming (:kind ending))
+                                   (= :judged (get-in naming [:entries 0 1 :kind])))))
      :work (when delivered?
              (for [move kept :when (and (= :fill (get-in move [:record :verdict 0]))
                                         (contains? filled (get-in move [:record :verdict 2 :hole-id])))
@@ -134,6 +140,23 @@
 (defn- two-writers? [click]
   (= :two-writers (get-in click [:ending :refusal])))
 
+(defn- naming-click? [click]
+  (= :naming (get-in click [:ending :kind])))
+
+(defn- naming-return? [click]
+  (and (naming-click? click)
+       (= :returned (first (peek (get-in click [:naming :entries]))))))
+
+(defn- named-click? [click]
+  (and (naming-click? click) (some? (get-in click [:ending :benefit]))))
+
+(defn- naming-counts [clicks]
+  (let [turns (filter naming-click? clicks)]
+    (when (seq turns)
+      (str " " (count (filter named-click? turns)) " named, "
+           (count (filter (fn [click] (some? (get-in click [:ending :why]))) turns))
+           " not named, " (count (filter naming-return? turns)) " returned for a name."))))
+
 (defn- totals [clicks]
   (let [died? (fn [{:keys [timing]}] (and timing (not (:end timing))))
         died (count (filter died? clicks))
@@ -142,16 +165,21 @@
         drafted (count (filter #(and (:drafted? %) (not (died? %))) clicks))
         declines (count (filter #(and (:declined? %) (not (died? %))) clicks))
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
-                             (:drafted? %) (:declined? %) (:skim-only? %) (died? %)) clicks)
+                             (:drafted? %) (:declined? %) (:skim-only? %) (died? %)
+                             (named-click? %) (naming-return? %)
+                             (and (not (naming-click? %)) (empty? (:moves %))
+                                  (some (fn [item] (:file item)) (get-in % [:skim :questions])))) clicks)
         judgments (count (filter :judgments? nowhere))
         reversals (reduce +' 0 (map reversal-count clicks))
         lists (count (filter #(get-in % [:ending :list-not-saved]) clicks))
         conflicts (count (filter two-writers? clicks))
-        cuts (filter #(= :unmeasured (get-in % [:ending :kind])) clicks)]
+        cuts (filter #(and (= :unmeasured (get-in % [:ending :kind]))
+                           (not= :skim (get-in % [:ending :phase]))) clicks)]
     (str (ending/counted (count clicks) "click") " run. "
          (ending/counted (reduce + (map (comp count :typed) clicks)) "hole") " got an accepted statement. "
          (ending/counted (reduce + (map (comp count :filled) clicks)) "hole") " filled. "
          (ending/counted (count (filter :delivered? clicks)) "mission") " delivered."
+         (naming-counts clicks)
          (when (seq cuts)
            (str " " (ending/counted (count cuts) "click") " stopped at an unmeasured step. "
                 (count (filter :delivered? cuts)) " of those delivered the mission."))
@@ -165,8 +193,12 @@
          (ending/counted (count nowhere) "click") " got nowhere. "
          judgments " of those still saved judgments."
          (when (pos? died) (str " " (ending/counted died "click") " did not end."))
-         (when (pos? lists) (str " " (ending/counted lists "settled list")
-                                 " not saved because the click saved nothing."))
+         (when (pos? lists)
+           (str " " (ending/counted lists "settled list")
+                (if (some (fn [click] (and (get-in click [:ending :list-not-saved])
+                                          (get-in click [:ending :skim-saved]))) clicks)
+                  " not saved with the mission."
+                  " not saved because the click saved nothing.")))
          (when (pos? conflicts) (str " " (ending/counted conflicts "click")
                                      " refused because saved missions name two writers for one pattern.")))))
 
@@ -192,13 +224,14 @@
    longer stands as this click returned it."
   [clicks]
   (->> clicks
-       (filter #(and (not (:skim-only? %))
-                     (or (:delivered? %) (= :returned (get-in % [:ending :kind])))))
+       (filter #(or (naming-click? %)
+                    (and (not (:skim-only? %))
+                         (or (:delivered? %) (= :returned (get-in % [:ending :kind]))))))
        (reduce (fn [[seen kept] {:keys [mission] :as click}]
                  [(conj seen mission) (if (seen mission) kept (conj kept click))])
                [#{} []])
        second
-       (filter #(= :returned (get-in % [:ending :kind])))))
+       (filter #(or (naming-return? %) (= :returned (get-in % [:ending :kind]))))))
 
 (defn- decisions [clicks merge-status]
   (let [work (->> clicks (mapcat :work)
@@ -216,8 +249,10 @@
                                    (when (pos? unknown)
                                      (str " For " unknown " of them it is not known whether it is merged.")))
                               (map #(work-text merge-status %) work)))
-                      (for [{:keys [mission ending directory decision]} returns]
-                        (str mission ". " (ending/return-text (:reasons ending) (get-in decision [:view :text-hash]))
+                      (for [{:keys [mission ending directory decision] :as click} returns]
+                        (str mission ". " (if (naming-return? click)
+                                            "What is this mission for?"
+                                            (ending/return-text (:reasons ending) (get-in decision [:view :text-hash])))
                              "\nSee " directory "/ending.edn."))
                       [(when (and (empty? work) (empty? returns))
                          "Nothing needs your decision.")
@@ -282,7 +317,7 @@
 (defn field-text
   "The last layer 1 reading, outside Lean. Use the recorded strict comparison
    with stopping. A candidate absent from the alternatives had no score."
-  [{:keys [run target] :as field}]
+  [{:keys [run target before-readings] :as field}]
   (let [{:keys [account outcome]} (:record run)
         {:keys [stopped unscored]} (failed-missions run)
         n (count stopped)]
@@ -291,7 +326,9 @@
      (remove nil?
              ["On today's field"
               (when (pos? n)
-                (str "As things stand, no click will choose these missions again by itself. None scored better than stopping: "
+                (str (if before-readings
+                       "These missions scored no better than stopping on the ordinary list before further readings: "
+                       "As things stand, no click will choose these missions again by itself. None scored better than stopping: ")
                      (str/join ", " (take 10 stopped))
                      (when (> n 10) (str ", " (- n 10) " more")) "."))
               (when (seq unscored)
@@ -302,7 +339,10 @@
                 (str "The field could not be read for the next choice."
                      (when-let [message (:message field)] (str " [" message "]")))
                 (= :draw (first (:refusal outcome))) (choice-text field)
-                target (str "The next click would choose " (steps/mission (steps/mission-names account) target) ".")
+                target (str (if before-readings "The ordinary list before further readings points to "
+                                "The next click would choose ")
+                            (steps/mission (steps/mission-names account) target) ".")
+                before-readings "The ordinary list before further readings chose no mission."
                 (= :stop-epoch (:outcome outcome)) "No mission beat stopping."
                 :else "No mission was chosen.")]))))
 
@@ -428,7 +468,10 @@
                (nil? record) "The move record is missing.")])))
 
 (defn- ending-line [{:keys [kind step length reason refusal row key role] :as ending}]
-  (case kind
+  (cond
+    (= :skim (:phase ending)) (ending/skim-ending-text ending)
+    (or (= :naming kind) (= :naming (:phase ending))) (ending/naming-text ending)
+    :else (case kind
     nil "No ending was written. It cannot be told whether the click was still running."
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
     :returned (str "The mission came back to you. The reasons are above."
@@ -442,7 +485,9 @@
     :no-mission "No mission was chosen."
     :unknown-cost "The cost was unknown, so the work was not saved as a fill."
     :not-built (case reason
-                 :name-benefit "The mission needs a named benefit."
+                 :name-benefit (if (:skim-handoff ending)
+                                 "The wide list chose this mission for a naming turn. Naming is not built yet."
+                                 "The mission needs a named benefit.")
                  :write-pattern "A pattern cannot yet be written to the live library."
                  "The next step is not built yet.")
     :no-verdict (if-let [conflict (:writer-judged ending)]
@@ -461,7 +506,7 @@
                          (when (:saved ending) " The mission was saved."))
                     :else (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."))
                   (ending/length-ending-text ending))
-    "The click stopped without a result."))
+    "The click stopped without a result.")))
 
 (defn- verdict-text [{:keys [decision mission old? review]}]
   (when (and mission (not old?) (= :work (:kind decision)))
@@ -488,7 +533,7 @@
 (defn- move-record [move]
   (:record move))
 
-(defn- answer-history [{:keys [mission moves old? errors decision ending]}]
+(defn- answer-history [{:keys [mission moves old? errors decision ending naming]}]
   ;; Move records precede the terminal save. The ending receipt confirms
   ;; that the closing entry was saved. For returns use WholeClick.closeStore
   ;; to recover that entry, including its held-result bit.
@@ -501,6 +546,10 @@
                (map? after) (vector? (:trail after)))
       {:mission mission
        :after (cond
+                (and closed? (= :naming (:kind ending)) (vector? (:entries naming)))
+                (-> after
+                    (assoc-in [:mission :entry :link] (:link naming))
+                    (assoc :trail (into (:trail after) (:entries naming))))
                 (and closed? (= :returned (:kind ending)))
                 (get (whole/close-store {} mission {:moves records :last after
                                                    :ending [:returned (:reasons ending)]}
@@ -527,18 +576,19 @@
                                (when old? "Older provisional form. Its results cannot be counted here.")]
                               (when-not old?
                                 (concat [(when-not decision "No decision is recorded.")
-                                         (when mission (benefit decision moves))
+                                         (when (and mission (not= :naming (:kind decision)))
+                                           (benefit decision moves))
                                          (verdict-text click)
                                          (choice-text decision)]
                                         (mapcat #(move-lines % merge-status) moves)
                                         [(if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
-                                           (if (:skim-only? click)
+                                           (if (and (:skim-only? click) (nil? (:skim click)))
                                              "The mission was read. Its work has not begun."
-                                             (when (or ending (not timing)) (ending-line (assoc ending :delivered? (:delivered? click)
+                                             (when (or ending (not timing)) (ending-line (assoc ending :naming (:naming click) :delivered? (:delivered? click)
                                                                  :last-action (get-in (last (filter saved? moves)) [:record :action]))))))
                                          (ending/waiting-drafts-text ending)
-                                         (when (:list-not-saved ending) ending/list-not-saved-text)
+                                         (ending/unsaved-list-text ending)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))
                               (map #(str "Could not read " % ".") errors)
                               [(missing-history-text click)]

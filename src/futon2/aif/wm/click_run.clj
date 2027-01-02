@@ -10,25 +10,36 @@
             [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.mission-run-record :as selection]
             [futon2.aif.wm.seat-jobs :as jobs]
+            [futon2.aif.wm.selection-naming :as names]
             [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]
            [java.time Instant]))
 
-(defn field-choice
-  "Read the field for the briefing alone. Use the caller's current saves.
-   No draw, plan or seat. The result is for the page, never the run file."
-  [paths saved]
+(defn- read-briefing-field
+  "Read the field for the briefing alone. With a reader, show the ordinary
+   list after saved names and before further readings. No draw, plan or seat."
+  [paths saved reader]
   (try
-    (let [input (readings/read-input! paths saved)
-          run (selection/run (assoc (:raw (whole/ready input)) :draw nil))]
-      (cond-> {:run run :target (selection/selected run)}
-        (:refusal run) (assoc :message (if (vector? (:refusal run))
-                                         (str/join " " (or (seq (rest (:refusal run))) (:refusal run)))
-                                         (str (:refusal run))))))
+    (let [file-input (readings/read-input! paths saved)
+          input (if reader (names/ready file-input) file-input)]
+      (if (= :refused (:status input))
+        {:refusal (:reason input) :message (str (:reason input))}
+        (let [run (selection/run (assoc (:raw (whole/ready input)) :draw nil))]
+          (cond-> {:run run :target (selection/selected run)}
+            reader (assoc :before-readings true)
+            (:refusal run) (assoc :message (if (vector? (:refusal run))
+                                             (str/join " " (or (seq (rest (:refusal run))) (:refusal run)))
+                                             (str (:refusal run))))))))
     (catch Exception e
       {:refusal :field-read :message (ex-message e)})))
+
+
+(defn field-choice
+  "Read the current ordinary field for the briefing, with saved names when a reader is present."
+  ([paths saved] (read-briefing-field paths saved nil))
+  ([paths saved reader] (read-briefing-field paths saved reader)))
 
 (defn merge-status
   "Check only delivered work, once per repository and commit. A failed
@@ -124,7 +135,9 @@
         saves (entry/read-saves root)
         field (if (:refusal saves)
                 {:message (str "Could not read the saves in " (io/file root "saved"))}
-                (field-choice (:paths options) (:saved saves)))
+                (if (:reader options)
+                  (field-choice (:paths options) (:saved saves) (:reader options))
+                  (field-choice (:paths options) (:saved saves))))
         text (brief/page (assoc input :run run :field field :machine (read-machine root)
                                 :merge-status (merge-status (:clicks input))))
         file (io/file root "briefings" (str (:start run) ".md"))]

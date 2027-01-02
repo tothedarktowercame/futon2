@@ -488,3 +488,35 @@
   [steps]
   (str/join "\n\n" (for [{:keys [n layer title text]} steps]
                     (str "Layer " layer " · " n ". " title "\n" text))))
+
+(defn- skim-answer-text [{:keys [mission reply before after note file]}]
+  (str mission
+       (if file
+         (str " was read. The saved answer was “"
+              (words (:answer reply)) "”."
+              (when (:refusal note)
+                (str " The reading was refused (" (words (:refusal note)) ")."))
+              " Its chance went from " (or before "missing") " to " (or after "missing") ".")
+         (if reply
+           " was asked about. Its save was not confirmed."
+           " was asked about. No reading was saved for that question."))))
+
+(defn- skim-bid-text [{:keys [id price]}]
+  (str id " (" (or (number-text price) "price missing") ")"))
+
+(defn- skim-choice-text [choice]
+  (or (:mission choice) (when (= :no-mission (:kind choice)) "no mission") "missing"))
+
+(defn skim-opening [{:keys [questions tie wide ordinary]}]
+  (let [asked (filterv :asked? questions)
+        n (count asked)]
+    (str/join "\n"
+              (concat [(str "Before choosing, the click asked " n
+                            (if (= 1 n) " question." " questions."))]
+                      (mapv skim-answer-text asked)
+                      (when (seq tie)
+                        [(str "These questions were equally good, so none was asked. The tied missions were "
+                              (str/join ", " (mapv skim-bid-text tie)) ".")])
+                      (when (and wide ordinary (not= (skim-choice-text wide) (skim-choice-text ordinary)))
+                        [(str "The wide list chose " (skim-choice-text wide)
+                              ". The ordinary list chose " (skim-choice-text ordinary) ".")])))))
