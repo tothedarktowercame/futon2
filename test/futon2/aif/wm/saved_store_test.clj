@@ -1395,6 +1395,34 @@ The first reading stands."))
         (is (= {:file "a.edn" :refusal :part-refuted :entry position}
                (store/decode "a.edn" (envelope (assoc-in disk [:trail previous] wrong)))))))))
 
+;; PartRefutedClick.refusedReading, 6c69a2b116: an attached reading about
+;; another row changes nothing and is saved as :not-open.
+(deftest a-reading-about-another-row-is-saved-as-not-open
+  (let [start (simple-division)
+        saved (attempted-reading start "B" 0 (impossible/impossible "A"))
+        position (dec (count (:trail saved)))
+        disk (:saved (edn/read-string (encode "a" saved)))]
+    (is (= "B" (get-in saved [:trail (dec position) 1 :row])))
+    (is (= [:not-open "A"] [(get-in saved [:trail position 1 :reason])
+                            (get-in saved [:trail position 1 :reading :hole-id])]))
+    (is (= [(:mission start) (:splits start)] [(:mission saved) (:splits saved)]))
+    (is (= saved (compact-round-trip saved)))
+    (doseq [reason [:no-standing-split :not-independent :not-mismatch :used-revision]]
+      (is (= {:mission-id "a" :refusal :part-refuted :entry position}
+             (encode "a" (assoc-in saved [:trail position 1 :reason] reason))))
+      (is (= {:file "a.edn" :refusal :part-refuted :entry position}
+             (store/decode "a.edn" (envelope (assoc-in disk [:trail position 1 :reason] reason))))))))
+
+(deftest a-note-cannot-end-a-division-made-after-it
+  (let [again (refuted-and-divided-again)
+        disk (:saved (edn/read-string (encode "a" again)))
+        position (first (keep-indexed (fn [i entry] (when (= :part-refuted (first entry)) i)) (:trail again)))
+        bad (fn [saved] (-> saved (assoc-in [:trail position 1 :ended] [0 1])
+                            (assoc-in [:splits 1 :ended] true)))]
+    (is (< position (get-in disk [:splits 1 :original :trail-count])))
+    (is (= {:mission-id "a" :refusal :split-ended :split 1} (encode "a" (bad again))))
+    (is (= {:file "a.edn" :refusal :split-ended :split 1} (store/decode "a.edn" (envelope (bad disk)))))))
+
 (deftest split-votes-and-feasibility-keep-their-costs
   (let [saved (simple-division)
         disk (:saved (edn/read-string (encode "a" saved)))]

@@ -326,23 +326,27 @@
   (and (vector? item) (= 3 (count item)) (string? (get item 0))
        (needs? (get item 1)) (needs? (get item 2))))
 
-(defn- preceding-failure? [trail position row]
+(defn- failed-row
+  "The row whose failed attempt is the entry before this position, or nil."
+  [trail position]
   (let [entry (get trail (-' position 1))]
     (case (get entry 0)
-      :fill (and (= row (get-in entry [2 :hole-id]))
-                 (= :recorded-mismatch (get-in entry [2 :value])))
-      :not-done (= row (get-in entry [1 :row]))
-      false)))
+      :fill (if (= :recorded-mismatch (get-in entry [2 :value])) (get-in entry [2 :hole-id]) nil)
+      :not-done (get-in entry [1 :row])
+      nil)))
 
 (defn- part-refuted?
   "LifecycleClick.Refuted.Note at 6c69a2b116. Check the carrier and its
-   references. The layer determines the withdrawal, credit and refusal."
+   references. The layer determines the withdrawal, credit and refusal.
+   A reading about another row than the attempted one is saved only as
+   :not-open (PartRefutedClick.refusedReading)."
   [entry trail position splits]
   (let [note (get entry 1)
         ended (:ended note)
         index (:index note)
         reading (:reading note)
-        reason (:reason note)]
+        reason (:reason note)
+        attempted (failed-row trail position)]
     (and (vector? entry) (= 2 (count entry))
          (map? note) (= #{:index :reading :reason :parent :stayed :removed :withdrawn
                          :ended :discharged :redirected :reopened :credited} (set (keys note)))
@@ -353,7 +357,8 @@
          (vector? (:discharged note)) (every? discharged-need? (:discharged note))
          (vector? (:redirected note)) (every? redirected-row? (:redirected note))
          (vector? ended)
-         (preceding-failure? trail position (:hole-id reading))
+         (string? attempted)
+         (or (= attempted (:hole-id reading)) (= :not-open reason))
          (if (nil? reason)
            (and (string? (:parent note)) (contains? (set ended) index)
                 (every? (fn [place] (and (natural? place) (true? (:accepted (get splits place))))) ended))
@@ -492,7 +497,10 @@
   (and (= (shape (dissoc left :saved)) (shape (dissoc right :saved)))
        (same-saved? (:saved left) (:saved right))))
 
-(defn- split-error [id trail entry expected-ended]
+(defn- split-error
+  "ended-at is the position of the first accepted note that lists this
+   split, or nil. A note can only end a split made before it."
+  [id trail entry ended-at]
   (let [{:keys [original proposal accepted posteriors]} entry
         {:keys [mission trail-count]} original]
     (cond
@@ -504,7 +512,8 @@
       (saved-error id {:mission mission :trail []}) :split-mission
       (not (split/proposal? proposal)) :split-proposal
       (not (boolean? accepted)) :split-accepted
-      (not= expected-ended (:ended entry)) :split-ended
+      (not= (some? ended-at) (:ended entry)) :split-ended
+      (and (some? ended-at) (< ended-at trail-count)) :split-ended
       (not (and (vector? posteriors) (= (count posteriors) (count (:parts proposal)))
                 (every? rational? posteriors))) :split-posteriors)))
 
@@ -577,7 +586,7 @@
                                               (= #{:mission :trail :splits} (set (keys original)))
                                               (vector? (:trail original)))))
               invalid (if invalid-original :split-history
-                          (split-error id trail compact (ended-before? first-ended i (count trail))))]
+                          (split-error id trail compact (get first-ended i)))]
           (if invalid
             {:refusal invalid :split i}
             (let [restored (restore-original trail variants first-ended reference)]
