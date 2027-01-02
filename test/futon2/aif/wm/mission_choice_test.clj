@@ -27,6 +27,57 @@
   (is (<= (:lo interval) value (:hi interval)))
   (is (< (- (:hi interval) (:lo interval)) 1/1000000000)))
 
+(deftest literal-benefits
+  ;; R1ThreeAxes.BenefitState and R1ThreeAxesWitness.uniform.
+  (let [states (vec (for [avail [:none :promised :pending :capability]
+                          habit [false true]
+                          :when (or (not habit) (= avail :capability))
+                          reach [:none :witness :realised]]
+                      [avail habit reach]))
+        prior (zipmap states (repeat 1/15))]
+    (is (= 15 (count states)))
+    (is (= states choice/benefit-states))
+    (is (= prior choice/uniform))
+    (is (= (pr-str prior) (pr-str choice/uniform)))))
+
+(deftest cascade-prefix
+  ;; R20Step.applySelectionCascade and SelectionRankEvidence.rankStep.
+  (let [field [{:target 3 :reach 1} {:target 2 :reach 2} {:target 1 :reach 1}]
+        m {:field field
+           :facts {1 {:giraffe [:ready 2 3] :placed-work true}
+                   2 {:giraffe [:undetermined 3 2]}
+                   3 {:giraffe [:ready 2 3] :placed-work true}}
+           :rank-keys [1 2 1]}
+        targets (fn [step] (mapv :target (choice/apply-selection-step m field step)))]
+    (is (= [3 2 3] (mapv (choice/order-key m :by-cone) field)))
+    (is (= [3 1 2] (targets :by-cone) (targets [:order :rank]) (targets [:order :reach])))
+    (is (= [2 3 1] (targets :by-unblocks)))
+    (is (= [3 1] (targets :ready-gate) (targets [:gate :placed-work])))
+    (is (= [2] (targets [:gate :target 2]) (targets [:gate :undetermined])
+           (targets [:gate #(even? (:target %))])))
+    (is (= field (choice/apply-selection-cascade m [])))
+    (let [policy {:steps [:by-unblocks [:order :rank]]}]
+      (is (= [3 1 2] (mapv :target (choice/apply-selection-cascade m (:steps policy)))))
+      (is (= (first field) (choice/cascade-pick m policy)))
+      (is (nil? (choice/cascade-pick (assoc m :field []) policy))))))
+
+(deftest belief-prefix
+  ;; SlowUpdate.lik, evid and update, SelectionMissionReading.Read.q.
+  (let [pending [:pending false :witness]
+        capable [:capability false :none]
+        prior {pending 1/2 capable 1/2}
+        observations [true true]
+        posterior {pending 9/10 capable 1/10}]
+    (is (= [0 1/2] (mapv #'choice/capability-mass prior)))
+    (is (= 1/2 (choice/below-mass prior) (choice/read-q {:belief prior})))
+    (is (= 1 (choice/read-q {}) (choice/below-mass {pending 1})))
+    (is (= {pending 9/32 capable 1/32} (#'choice/weighted prior pending-reading observations)))
+    (is (= 5/16 (choice/evid prior pending-reading observations)))
+    (is (= posterior (choice/update-belief prior pending-reading observations)))
+    (is (= (pr-str posterior) (pr-str (choice/update-belief prior pending-reading observations))))
+    (is (= 0 (choice/evid prior (constantly 0) observations)))
+    (is (nil? (choice/update-belief prior (constantly 0) observations)))))
+
 (deftest bounded-choice
   ;; SelectionBoundedChoice.Example.at42 and SelectionBenefitRequired.Example.scoreNow.
   (let [m (menu/menu fixture/pub fixture/named-rs fixture/s 42)
