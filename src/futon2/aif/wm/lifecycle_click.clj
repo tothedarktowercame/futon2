@@ -2083,7 +2083,7 @@
            (case (first v)
              :typing (and (= 7 (count v)) (fitted? (second v))
                           (string? (get v 2)) (string? (get v 3))
-                          (contains? #{:adequate :inadequate} (get v 4))
+                          (get #{:adequate :inadequate} (get v 4))
                           (set? (get v 5)) (string? (get v 6)))
              :fit (and (= 2 (count v)) (vector? (second v))
                        (every? fit-answer? (second v)))
