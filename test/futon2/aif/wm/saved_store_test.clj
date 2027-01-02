@@ -1245,14 +1245,15 @@ The first reading stands."))
           (is (= {:mission-id "a" :refusal reason :entry index} (encode "a" bad)))
           (is (= {:file "a.edn" :refusal reason :entry index} (store/decode "a.edn" (envelope bad)))))))))
 
-(defn- attempted-reading [saved row index reading]
+(defn- not-done-reply [saved row]
   (let [current (lifecycle/find-row saved row)]
-    (split-move/apply fixture/view saved [:attempt-fill row]
-      [:with-reading
-       [:not-done {:row row :statement (get-in current [:hole :typing :statement])
-                   :worker "worker" :reason "Could not finish." :receipt (str "attempt on " row)
-                   :assumptions (vec (lifecycle/assumed saved current))}]
-       index reading])))
+    [:not-done {:row row :statement (get-in current [:hole :typing :statement])
+                :worker "worker" :reason "Could not finish." :receipt (str "attempt on " row)
+                :assumptions (vec (lifecycle/assumed saved current))}]))
+
+(defn- attempted-reading [saved row index reading]
+  (split-move/apply fixture/view saved [:attempt-fill row]
+                    [:with-reading (not-done-reply saved row) index reading]))
 
 (defn- recorded-refutation [saved row index]
   (attempted-reading saved row index (impossible/impossible row)))
@@ -1262,7 +1263,9 @@ The first reading stands."))
 
 (defn- refuted-and-divided-again []
   ;; Cases.Again.secondTable. Use an actual trail note for the retire in the
-  ;; example, so the file can reconstruct both marks from the trail.
+  ;; example, so the file can reconstruct both marks from the trail. A click
+  ;; saves the failed attempt on A before the note, which lowers the parent's
+  ;; chance, so the shares are computed from it, not the 29/40 and 18/29 of Lean.
   (let [installed (simple-division)
         b (lifecycle/find-row installed "B")
         passed (lifecycle/apply fixture/view installed [:attempt-fill "B"]
@@ -1273,8 +1276,9 @@ The first reading stands."))
         parent (assoc-in (lifecycle/find-row returned "initial") [:hole :typing]
                          {:kind :typed :statement "Combination"})
         before (assoc-in returned [:mission :rows 0] parent)
-        x (assoc fixture/nested-x :share 29/40)
-        y (assoc fixture/nested-y :share 18/29 :goal #{1 2})
+        [for-x for-y] (split/shares (:belief parent) 2)
+        x (assoc fixture/nested-x :share for-x)
+        y (assoc fixture/nested-y :share for-y :goal #{1 2})
         proposal (assoc (#'fixture/plan-for parent "Combination" #{0 1 2} [x y]) :name "second")]
     (:saved (split/split-row {:saved before} proposal))))
 
@@ -1289,6 +1293,8 @@ The first reading stands."))
         before (nested-save)
         outer-ended-later (recorded-refutation before "B" 0)
         inner-ended (recorded-refutation before "Y" 1)]
+    (is (= [true true] (mapv :accepted (:splits again))))
+    (is (= ["X" "Y" "B"] (mapv #(get-in % [:hole :id]) (get-in again [:mission :rows]))))
     (is (= [true false] (mapv :ended (:splits again))))
     (let [back (compact-round-trip again)]
       (is (= [true] (mapv :ended (get-in back [:splits 1 :original :splits]))))
@@ -1405,7 +1411,9 @@ The first reading stands."))
     (is (= "B" (get-in saved [:trail (dec position) 1 :row])))
     (is (= [:not-open "A"] [(get-in saved [:trail position 1 :reason])
                             (get-in saved [:trail position 1 :reading :hole-id])]))
-    (is (= [(:mission start) (:splits start)] [(:mission saved) (:splits saved)]))
+    ;; Only the attempt itself changed anything.
+    (is (= (lifecycle/apply fixture/view start [:attempt-fill "B"] (not-done-reply start "B"))
+           (update saved :trail pop)))
     (is (= saved (compact-round-trip saved)))
     (doseq [reason [:no-standing-split :not-independent :not-mismatch :used-revision]]
       (is (= {:mission-id "a" :refusal :part-refuted :entry position}
