@@ -83,15 +83,19 @@
     (= :nothing-to-ask cause) "nothing is left to ask"
     (and (vector? cause) (= :waiting (get cause 0))) (str "waiting for " (quoted (get cause 1)))
     (and (vector? cause) (= :no-answer (get cause 0)))
-    (str (quoted (get cause 3)) " gave no answer to the request " (quoted (get cause 1)))
+    (str (quoted (get cause 3)) " answered no to the request " (quoted (get cause 1))
+         (if (= "" (get cause 4)) ", without words" (str ", in these words: " (quoted (get cause 4)))))
     (vector? cause) (str "an unknown reason " (quoted (get cause 0)))
     :else (str "an unknown reason " (quoted cause))))
 
-(defn- reason-text [names pair]
+(defn- reason-text
+  "SituatedMove.why of one row. No cause means that something could still
+   be asked about it, as when the number of plans ran out first."
+  [names pair]
   (if (and (vector? pair) (vector? (get pair 1)))
     (let [causes (get pair 1)]
       (str (row-text names (get pair 0)) ": "
-           (if (empty? causes) "no reason given" (joined (mapv cause-text causes) ", "))))
+           (if (empty? causes) "nothing recorded blocks it" (joined (mapv cause-text causes) ", "))))
     "a reason whose row or causes are missing"))
 
 (defn- reasons-text [names reasons]

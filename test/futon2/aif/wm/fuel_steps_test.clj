@@ -48,7 +48,7 @@
     (is (has? lines "The number ran out: 1 of 2 plans was looked at."))
     (is (has? lines (str "The best found in 1 of 2 plans was: hand over. "
                          "This is evidence; it is not what the machine chose.")))
-    (is (has? lines "Instead it returns to the operator. Reasons: “Initial hole”: no reason given."))
+    (is (has? lines "Instead it returns to the operator. Reasons: “Initial hole”: nothing recorded blocks it."))
     (is (not (mentions? lines "The move chosen")))
     (is (not (mentions? lines "Every plan")))))
 
@@ -74,9 +74,23 @@
     (is (has? lines "The number ran out: 2 of 5 plans were looked at."))
     (is (has? lines (str "The best found in 2 of 5 plans was: " ra-text
                          ". This is evidence; it is not what the machine chose.")))
-    (is (has? lines (str "Instead it returns to the operator. Reasons: “Initial hole”: no reason given; "
-                         "“Other hole”: no reason given.")))
+    (is (has? lines (str "Instead it returns to the operator. Reasons: “Initial hole”: nothing recorded blocks it; "
+                         "“Other hole”: nothing recorded blocks it.")))
     (is (not (mentions? lines "The move chosen")))))
+
+(deftest a-negative-answer-keeps-the-seats-words
+  ;; SituatedMove.why: the cause of a saved no-answer carries who and words.
+  (let [lines (fn [words]
+                (steps/decision-lines
+                 (fuel/decide ex/view
+                              (update ex/fresh :trail conj
+                                      [:no-answer {:request :split :row "initial" :text-hash "old"
+                                                   :who "codex-9" :words words}])
+                              [] 4 0)
+                 0 names))]
+    (is (mentions? (lines "one idea only")
+                   "“codex-9” answered no to the request “split”, in these words: “one idea only”"))
+    (is (mentions? (lines "") "“codex-9” answered no to the request “split”, without words"))))
 
 (deftest two-leaders-of-an-unfinished-search
   ;; SituatedPlanFuel.Example.mixedLeaders at 3: both heads tie.
