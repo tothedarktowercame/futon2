@@ -464,9 +464,9 @@
         choices (atom [])
         calls (atom [])]
     (with-redefs [lifecycle/choose (fn [& _] (throw (ex-info "Old chooser" {})))
-                  move/decide-move (fn [view saved patterns horizon]
+                  move/decide-move (fn [view saved patterns horizon & [readings]]
                                      (swap! choices conj [(count (:trail saved)) horizon])
-                                     (choose view saved patterns horizon))]
+                                     (choose view saved patterns horizon readings))]
       (let [reply (fn [s v a] (swap! calls conj a) (replies s v a))]
         (is (= [:length-reached 0] (:ending (whole/drive reply 0 fresh local/view))))
         (is (= :delivered (:ending (whole/drive reply 0 filled local/view))))
