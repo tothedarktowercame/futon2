@@ -367,6 +367,18 @@
       (assoc :ending (action-of decision))
       (assoc :end-decision decision)))
 
+(declare left)
+
+(defn- finish-length
+  "End at the length. Without the comparisons that decide what is left,
+   no length entry can be written: end as a refused decision does."
+  [trace n]
+  {:pre [(map? trace) (integer? n) (<= 0 n)]}
+  (let [work (left trace)]
+    (assoc trace :ending (if (:refusal work)
+                           (outside [:plan-refusal (:refusal work)])
+                           [:length-reached n]))))
+
 (defn- trace-request
   "Choose which value the trace needs. A finished request already holds
    the final trace, including tie counts."
@@ -376,7 +388,7 @@
         counted (merge trace (tie-counts moves))]
     (cond
       (lifecycle/delivered last) {:kind :finished :trace (assoc counted :ending :delivered)}
-      (= n (count moves)) {:kind :finished :trace (assoc counted :ending [:length-reached n])}
+      (= n (count moves)) {:kind :finished :trace (finish-length counted n)}
       :else
       (let [decision (or initial (plan last view patterns))]
         (cond
@@ -543,14 +555,17 @@
   {:pre [(map? saved) (map? view) (map? data)]}
   (let [id (:row data)
         hash (:text-hash data)
-        row (lifecycle/find-row saved id)]
-    (if (and (= hash (:text-hash view))
-             (not (lifecycle/needs-write? id hash (:trail saved)))
-             (some? row)
-             (= hash (get-in row [:hole :place :reading :content-sha256]))
-             (not (lifecycle/settled? saved row))
-             (or (= :untyped (get-in row [:hole :typing :kind]))
-                 (split/can-ask? view saved row)))
+        row (lifecycle/find-row saved id)
+        open? (and (= hash (:text-hash view))
+                   (not (lifecycle/needs-write? id hash (:trail saved)))
+                   (some? row)
+                   (= hash (get-in row [:hole :place :reading :content-sha256]))
+                   (not (lifecycle/settled? saved row))
+                   (or (= :untyped (get-in row [:hole :typing :kind]))
+                       (split/can-ask? view saved row)))]
+    (cond
+      (:refusal open?) open?
+      open?
       (let [keys (mapv listing-key (:library view))
             answered (lifecycle/answered id hash saved)
             pairs (:patterns data) i 0]
@@ -564,22 +579,25 @@
                               (not (lifecycle/includes-key? answered (second key) 0)))
                        (conj left [:written id hash key])
                        left))))))
-      [])))
+      :else [])))
 
 (defn- fitted-left [saved view data]
   {:pre [(map? saved) (map? view) (map? data)]}
   (let [id (:row data)
         hash (:text-hash data)
         key (:pattern data)
-        revision (second key)]
-    (if (and (not (lifecycle/includes-key? (lifecycle/refused id (:text-hash view) saved)
-                                          revision 0))
-             (lifecycle/positive? data)
-             (= hash (:text-hash view))
-             (lifecycle/may-judge? view saved revision (:judge data))
-             (lifecycle/includes-key? (lifecycle/actions view saved) [:type-hole id key] 0))
-      [[:fitted id hash key]]
-      [])))
+        revision (second key)
+        judge (and (not (lifecycle/includes-key? (lifecycle/refused id (:text-hash view) saved)
+                                                revision 0))
+                   (lifecycle/positive? data)
+                   (= hash (:text-hash view))
+                   (lifecycle/may-judge? view saved revision (:judge data)))
+        offered (when (and judge (not (:refusal judge))) (lifecycle/actions view saved))]
+    (cond
+      (:refusal judge) judge
+      (:refusal offered) offered
+      (and judge (lifecycle/includes-key? offered [:type-hole id key] 0)) [[:fitted id hash key]]
+      :else [])))
 
 (defn- drafts-left [saved view id hash drafts]
   {:pre [(map? saved) (map? view) (vector? drafts)]}
@@ -625,17 +643,21 @@
       (loop [i i work left]
         (if (>= i (count trail))
           work
-          (recur (inc' i) (into work (remaining saved view (get trail i)))))))
+          (let [found (remaining saved view (get trail i))]
+            (if (:refusal found)
+              found
+              (recur (inc' i) (into work found)))))))
     left))
 
 (defn left
-  "WholeClick.TraceOn.left. Visit each new entry in move and trail order."
+  "WholeClick.TraceOn.left. Visit each new entry in move and trail order.
+   The first comparison without a result is returned in place of the list."
   [trace]
   {:pre [(map? trace) (vector? (:moves trace))]}
   (let [moves (:moves trace) i 0]
     ^{:decreases (-' (count moves) i)}
     (loop [i i work []]
-      (if (= i (count moves))
+      (if (or (:refusal work) (= i (count moves)))
         work
         (recur (inc' i) (new-work (:last trace) (:view trace) (get moves i) work))))))
 
@@ -643,9 +665,12 @@
   "WholeClick.TraceOn.lengthEntry. Only the moves of this click count."
   [trace n]
   {:pre [(map? trace) (vector? (:moves trace)) (integer? n) (<= 0 n)]}
-  (let [moves (:moves trace)]
-    [:length-reached n (boolean (some typed? moves)) (boolean (some held-result? moves))
-     (left trace) (lifecycle/previous-bare? (get-in trace [:last :trail]))]))
+  (let [moves (:moves trace)
+        work (left trace)]
+    (if (:refusal work)
+      work
+      [:length-reached n (boolean (some typed? moves)) (boolean (some held-result? moves))
+       work (lifecycle/previous-bare? (get-in trace [:last :trail]))])))
 
 (defn close-store
   "WholeClick.closeStore and TraceOn.saved. Only the final checkpoint
@@ -661,9 +686,12 @@
                          (cost/persisted
                           (lifecycle/append-return saved (second ending)
                                                    (boolean (some held-result? moves)))))
-        :length-reached (assoc store id
-                               (cost/persisted
-                                (lifecycle/append-passive saved (length-entry trace (second ending)))))
+        :length-reached (let [entry (length-entry trace (second ending))]
+                          ;; finish-length never ends such a run at its length.
+                          ;; A supplied one gets no entry, so check refuses it.
+                          (if (:refusal entry)
+                            store
+                            (assoc store id (cost/persisted (lifecycle/append-passive saved entry)))))
         store)
       store)))
 
@@ -769,9 +797,9 @@
     :useful-elsewhere :unrelated
     nil))
 
-(defn- length-grace? [trace]
-  {:pre [(map? trace)]}
-  (and (seq (left trace))
+(defn- length-grace? [trace work]
+  {:pre [(map? trace) (vector? work)]}
+  (and (seq work)
        (not (lifecycle/previous-bare? (get-in trace [:last :trail])))))
 
 (defn ending-class
@@ -781,8 +809,10 @@
   {:pre [(map? trace)]}
   (let [ending (:ending trace)
         tag (when (vector? ending) (first ending))
-        moves (:moves trace)]
+        moves (:moves trace)
+        work (if (= :length-reached tag) (left trace) [])]
     (cond
+      (:refusal work) work
       (or (= :outside-lean (:kind trace))
           (= :outside-lean (:kind ending))) {:refusal :outside-lean}
       (lifecycle/delivered (:last trace)) (or (relation-class relation) :not-yet-evaluated)
@@ -791,7 +821,7 @@
       (and (= :returned tag) (not (some typed? moves))) :stop-the-line
       (and (= :length-reached tag)
            (not (some typed? moves))
-           (not (length-grace? trace))) :stop-the-line
+           (not (length-grace? trace work))) :stop-the-line
       :else nil)))
 
 (defn record-class
@@ -848,7 +878,8 @@
 
 (defn preference-at
   "WholeClick.preferenceAt. Learn from the moves, then the wait, then the
-   click. Outside-Lean records have no ClickRecordOn and teach nothing."
+   click. Outside-Lean records have no ClickRecordOn and teach nothing.
+   A class that could not be decided is returned as its own refusal."
   [input record k]
   {:pre [(map? input) (map? record) (integer? k) (<= 0 k)]}
   (let [book (start-book input)
@@ -864,8 +895,10 @@
       (let [after (if (= :work (:kind record)) (learn-at trace book k) book)]
         (if (or (= :refused (:status after)) (not (closed-at? record k)))
           after
-          (preferences/close-click after (:click-id input)
-                                   (record-class record (worked-relation (:raw input) record))))))))
+          (let [class (record-class record (worked-relation (:raw input) record))]
+            (if (:refusal class)
+              class
+              (preferences/close-click after (:click-id input) class))))))))
 
 (defn machine-at
   "WholeClick.machineAt. The mission store, costs and preferences at a checkpoint."

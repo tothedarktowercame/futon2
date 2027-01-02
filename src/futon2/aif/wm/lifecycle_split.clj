@@ -397,15 +397,15 @@
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
   (and (listed-row? view saved row)
-       (or (click/may-split? view saved row)
-           (click/single-miss-witness? view saved row))))
+       (let [part (click/may-split? view saved row)]
+         (if (:refusal part) part (or part (click/single-miss-witness? view saved row))))))
 
 (defn can-ask?
   "LifecycleClick.canAsk. A worker's report needs no judged list."
   [view saved row]
   {:pre [(map? view) (map? saved) (map? row)]}
-  (or (listed-ask? view saved row)
-      (click/worker-ready? view saved row)))
+  (let [listed (listed-ask? view saved row)]
+    (if (:refusal listed) listed (or listed (click/worker-ready? view saved row)))))
 
 (defn spare-names
   "LifecycleClick.spareNames. Provisional allowance per mission."
@@ -678,13 +678,16 @@
                                       (nil? content) [fact #{:source}]
                                       (contains? (check content {fact span}) :citation) [fact #{:citation}]))))
                           (:cite pattern))
-          common (check text {})]
-      {:citations citations
-       :fitted (cond-> (reduce set/union common (vals citations))
-                 (click/written-by? saved (second (:pattern pattern)) (:judge pattern)) (conj :writer-judged)
-                 (not= proposer (:fitter pattern)) (conj :proposer)
-                 (not (set/subset? then covered)) (conj :then-covered)
-                 (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered))})))
+          common (check text {})
+          writer (click/written-by? saved (second (:pattern pattern)) (:judge pattern))]
+      (if (:refusal writer)
+        writer
+        {:citations citations
+         :fitted (cond-> (reduce set/union common (vals citations))
+                   writer (conj :writer-judged)
+                   (not= proposer (:fitter pattern)) (conj :proposer)
+                   (not (set/subset? then covered)) (conj :then-covered)
+                   (not (set/subset? (set/difference wanted held) then)) (conj :outstanding-covered))}))))
 
 (defn- built-failures
   "LifecycleSplit.BuiltOK. The builder need not be the proposer."
@@ -723,31 +726,34 @@
           ancestors (ancestral-goals ledger id)
           operator? (= :operator (get-in parent [:hole :resolver :kind]))
           details (part-details saved (vec parts) id reserved ancestors operator? 0 {})
-          {:keys [fitted citations]} (fitted-failures saved p)
-          built (failures-by-part parts built-failures)
-          checks (approval-failures p)
-          approval (:approval checks)
-          failed (cond-> (if (names-ok? saved p n) approval (conj approval :names))
-                   (not (some #(and (= :in-scope (:scope %)) (parent-on? saved % parent)) rows))
-                   (conj :available)
-                   (not (names-present? saved)) (conj :names-present)
-                   (not= :typed (get-in parent [:hole :typing :kind])) (conj :typed)
-                   (not= (:belief parent) (before p)) (conj :prior)
-                   (not= (mapv :share parts) (shares (before p) (count parts))) (conj :allocation)
-                   (empty? assembly) (conj :assembly)
-                   (empty? proposer) (conj :proposer)
-                   (not (unique? (map row-id rows))) (conj :unique)
-                   (< (count parts) 2) (conj :size)
-                   (not (unique? (map :id parts))) (conj :ids)
-                   (some #{id} (:needs parent)) (conj :parent-not-self)
-                   (not (earlier? parts)) (conj :earlier)
-                   (not (distinct-part-goals? (vec parts) 0 [])) (conj :distinct)
-                   (seq details) (conj :parts)
-                   (seq fitted) (conj :fitted)
-                   (seq built) (conj :built)
-                   (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
-                   (conj :covers))]
-      (assoc checks :failed failed :parts details :fitted fitted :citations citations :built built)))))
+          fit-check (fitted-failures saved p)]
+      (if (:refusal fit-check)
+        fit-check
+        (let [{:keys [fitted citations]} fit-check
+                built (failures-by-part parts built-failures)
+                checks (approval-failures p)
+                approval (:approval checks)
+                failed (cond-> (if (names-ok? saved p n) approval (conj approval :names))
+                         (not (some #(and (= :in-scope (:scope %)) (parent-on? saved % parent)) rows))
+                         (conj :available)
+                         (not (names-present? saved)) (conj :names-present)
+                         (not= :typed (get-in parent [:hole :typing :kind])) (conj :typed)
+                         (not= (:belief parent) (before p)) (conj :prior)
+                         (not= (mapv :share parts) (shares (before p) (count parts))) (conj :allocation)
+                         (empty? assembly) (conj :assembly)
+                         (empty? proposer) (conj :proposer)
+                         (not (unique? (map row-id rows))) (conj :unique)
+                         (< (count parts) 2) (conj :size)
+                         (not (unique? (map :id parts))) (conj :ids)
+                         (some #{id} (:needs parent)) (conj :parent-not-self)
+                         (not (earlier? parts)) (conj :earlier)
+                         (not (distinct-part-goals? (vec parts) 0 [])) (conj :distinct)
+                         (seq details) (conj :parts)
+                         (seq fitted) (conj :fitted)
+                         (seq built) (conj :built)
+                         (not (set/subset? (goal saved id) (reduce set/union #{} (map :goal parts))))
+                         (conj :covers))]
+          (assoc checks :failed failed :parts details :fitted fitted :citations citations :built built)))))))
 
 (defn accepts?
   "LifecycleSplit.accepts and rise. Equality at either endpoint is insufficient."
@@ -755,8 +761,10 @@
   ([ledger p n]
    {:pre [(map? ledger) (integer? n) (<= 0 n)]}
    (and (not= :mixed-split-cost-levels (review-level-form p))
-        (= #{} (:failed (eligibility ledger p n)))
-        (< (before p) (after p)))))
+        (let [checks (eligibility ledger p n)]
+          (if (:refusal checks)
+            checks
+            (and (= #{} (:failed checks)) (< (before p) (after p))))))))
 
 (defn child
   "LifecycleSplit.child and builtFacts. A built part gets a second update
@@ -798,12 +806,14 @@
                    (when-not (proposal? p) :invalid-proposal))]
      (if error
        (assoc ledger :error error)
-       (let [accepted (accepts? ledger p n)
-             entry {:original (dissoc saved :current) :proposal p :accepted accepted
-                    :posteriors (posteriors p) :ended false}
-             state (if accepted (install saved p) saved)
-             recorded (assoc state :splits (conj (vec (:splits state)) entry))]
-         {:saved (if accepted (click/restore-completed recorded) recorded)})))))
+       (let [accepted (accepts? ledger p n)]
+         (if (:refusal accepted)
+           accepted
+           (let [entry {:original (dissoc saved :current) :proposal p :accepted accepted
+                        :posteriors (posteriors p) :ended false}
+                 state (if accepted (install saved p) saved)
+                 recorded (assoc state :splits (conj (vec (:splits state)) entry))]
+             {:saved (if accepted (click/restore-completed recorded) recorded)})))))))
 
 (defn roll
   "LifecycleNestedSplit.roll. Read an absent parent of an active split."
@@ -914,11 +924,14 @@
                    waiting)))))))
 
 (defn ask-now? [view saved row]
-  (let [id (row-id row)]
-    (and (can-ask? view saved row)
-         (empty? (pending view saved id))
-         (not (click/closed? saved id (:text-hash view) :split))
-         (not (click/needs-write? id (:text-hash view) (:trail saved))))))
+  (let [id (row-id row)
+        can (can-ask? view saved row)]
+    (if (:refusal can)
+      can
+      (and can
+           (empty? (pending view saved id))
+           (not (click/closed? saved id (:text-hash view) :split))
+           (not (click/needs-write? id (:text-hash view) (:trail saved)))))))
 
 (defn unreviewed? [{:keys [review failures parts]}]
   (and (nil? review) (= "" failures)
@@ -926,8 +939,10 @@
 
 (defn- valid?
   "Valid excludes the assembly, vote and feasibility clauses of approved."
-  [{:keys [error failed approval]}]
-  (and (nil? error) (empty? (set/difference failed approval))))
+  [{:keys [error failed approval] :as checks}]
+  (if (:refusal checks)
+    checks
+    (and (nil? error) (empty? (set/difference failed approval)))))
 
 (defn draft-ok? [view saved row p]
   (and (proposal? p) (not= "" (:name p))
@@ -940,10 +955,25 @@
 (defn draft-ids [drafts]
   (mapcat #(map :id (:parts %)) drafts))
 
+(defn- valid-drafts? [view saved row drafts i]
+  {:pre [(vector? drafts) (integer? i) (<= 0 i) (<= i (count drafts))]
+   :decreases (-' (count drafts) i)}
+  (if (= i (count drafts))
+    true
+    (let [valid (draft-ok? view saved row (get drafts i))]
+      (cond
+        (:refusal valid) valid
+        valid (recur view saved row drafts (inc' i))
+        :else false))))
+
 (defn draft-batch? [view saved row drafts]
-  (and (ask-now? view saved row) (seq drafts)
-       (unique? (map :name drafts)) (unique? (draft-ids drafts))
-       (every? #(draft-ok? view saved row %) drafts)))
+  {:pre [(map? view) (map? saved) (map? row)]}
+  (let [now (ask-now? view saved row)]
+    (if (:refusal now)
+      now
+      (and now (seq drafts)
+           (unique? (map :name drafts)) (unique? (draft-ids drafts))
+           (valid-drafts? view saved row (vec drafts) 0)))))
 
 (defn draft
   "Proposal.draft. Clear just the fields the review may supply."
@@ -953,10 +983,14 @@
       (update :parts #(mapv (fn [part] (assoc part :vote nil :feasibility nil)) %))))
 
 (defn split-offers [view saved row]
-  (let [id (row-id row)]
+  (let [id (row-id row)
+        now (ask-now? view saved row)
+        can (when (and (not (:refusal now)) (not now)) (can-ask? view saved row))]
     (cond
-      (ask-now? view saved row) [[:ask-split id]]
-      (can-ask? view saved row) (mapv #(vector :split-by id (:name %)) (pending view saved id))
+      (:refusal now) now
+      now [[:ask-split id]]
+      (:refusal can) can
+      can (mapv #(vector :split-by id (:name %)) (pending view saved id))
       :else [])))
 
 (defn- names-reason [saved proposal otherwise]
@@ -1028,43 +1062,60 @@
   "LifecycleSplit.askReply. One entry for the whole batch."
   [view saved id drafts]
   {:pre [(map? view) (map? saved) (string? id) (vector? drafts)]}
-  (let [row (click/find-row saved id)]
-    (if (and row (draft-batch? view saved row drafts))
-      [:proposals id (:text-hash view) drafts]
-      [:rejected [:ask-split id] (batch-reason saved drafts) [:proposals drafts]])))
+  (let [row (click/find-row saved id)
+        valid (and row (draft-batch? view saved row drafts))]
+    (cond
+      (:refusal valid) valid
+      valid [:proposals id (:text-hash view) drafts]
+      :else [:rejected [:ask-split id] (batch-reason saved drafts) [:proposals drafts]])))
 
 (defn- rejected-review [saved id name proposal reason]
   {:pre [(map? saved)]}
   (assoc saved :trail (conj (:trail saved) [:rejected [:split-by id name] reason [:review proposal]])))
+
+(defn- askable-parent? [view saved id i]
+  {:pre [(integer? i) (<= 0 i) (<= i (count (get-in saved [:mission :rows])))]
+   :decreases (-' (count (get-in saved [:mission :rows])) i)}
+  (let [rows (vec (get-in saved [:mission :rows]))]
+    (if (= i (count rows))
+      false
+      (let [row (get rows i)
+            can (and (= id (row-id row)) (can-ask? view saved row))]
+        (cond
+          (:refusal can) can
+          can true
+          :else (recur view saved id (inc' i)))))))
 
 (defn review-reply
   "LifecycleSplit.reviewReply. Only a matching, listed draft reaches
    split. Its ledger entry survives even when the review is refused."
   [view saved id name proposal]
   (let [waiting (filter #(= name (:name %)) (pending view saved id))
-        form (review-level-form proposal)]
+        form (review-level-form proposal)
+        malformed? (contains? #{:invalid-split-cost-level :mixed-split-cost-levels} form)
+        can (and (not malformed?) (seq waiting) (askable-parent? view saved id 0))]
     (cond
-      (contains? #{:invalid-split-cost-level :mixed-split-cost-levels} form)
-      {:error form :saved saved}
-
-      (or (empty? waiting)
-          (not-any? #(and (= id (row-id %)) (can-ask? view saved %))
-                    (get-in saved [:mission :rows])))
-      (rejected-review saved id name proposal :no-draft)
-
+      malformed? {:error form :saved saved}
+      (:refusal can) can
+      (not can) (rejected-review saved id name proposal :no-draft)
       (not (some #{(draft proposal)} waiting)) (rejected-review saved id name proposal :wrong-draft)
       (not (listed-split? view proposal)) (rejected-review saved id name proposal :outside-library)
       :else
       (let [ledger {:saved saved}
-            result (:saved (split-row ledger proposal))]
-        (if (:accepted (peek (:splits result)))
-          result
+            split (split-row ledger proposal)
+            result (:saved split)]
+        (cond
+          (:refusal split) split
+          (:accepted (peek (:splits result))) result
+          :else
           (let [checks (eligibility ledger proposal)]
-            (rejected-review result id name proposal
-                             (cond
-                               (not (valid? checks)) (names-reason saved proposal :invalid-split)
-                               (seq (:approval checks)) :split-review
-                               :else :no-rise))))))))
+            (if (:refusal checks)
+              checks
+              (rejected-review result id name proposal
+                               (cond
+                                 (not (valid? checks)) (names-reason saved proposal :invalid-split)
+                                 (seq (:approval checks)) :split-review
+                                 :else :no-rise)))))))))
 
 (defn- unlevelled-review? [proposal]
   {:pre []}

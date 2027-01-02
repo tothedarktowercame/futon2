@@ -62,12 +62,30 @@
           after))
       (assoc saved :trail (conj (:trail saved) [:rejected action :wrong-action verdict])))))
 
+(defn- open-question? [view saved id i]
+  {:pre [(integer? i) (<= 0 i) (<= i (count (get-in saved [:mission :rows])))]
+   :decreases (-' (count (get-in saved [:mission :rows])) i)}
+  (let [rows (vec (get-in saved [:mission :rows]))]
+    (if (= i (count rows))
+      false
+      (let [row (get rows i)
+            now (and (= id (get-in row [:hole :id])) (split/ask-now? view saved row))]
+        (cond
+          (:refusal now) now
+          now true
+          :else (recur view saved id (inc' i)))))))
+
 (defn- no-fit [view saved id {:keys [text-hash tension fitter] :as data}]
-  (if (and (= text-hash (:text-hash view)) (seq tension) (seq fitter)
-           (some #(and (= id (get-in % [:hole :id])) (split/ask-now? view saved %))
-                 (get-in saved [:mission :rows])))
-    [:none-fits (assoc data :row id)]
-    [:rejected [:ask-split id] :invalid-reading [:none-fits data]]))
+  (let [now (and (= text-hash (:text-hash view)) (seq tension) (seq fitter)
+                 (open-question? view saved id 0))]
+    (cond
+      (:refusal now) now
+      now [:none-fits (assoc data :row id)]
+      :else [:rejected [:ask-split id] :invalid-reading [:none-fits data]])))
+
+(defn- append-answer [saved entry]
+  {:pre [(map? saved)]}
+  (if (:refusal entry) entry (assoc saved :trail (conj (:trail saved) entry))))
 
 (defn apply
   "Apply the split-aware replies and delegate ordinary actions to the
@@ -84,8 +102,8 @@
             trail (:trail saved)]
         (case [kind tag]
           [:attempt-fill :with-reading] (with-part-reading view saved action verdict)
-          [:ask-split :proposals] (assoc saved :trail (conj trail (split/ask-reply view saved id data)))
-          [:ask-split :none-fits] (assoc saved :trail (conj trail (no-fit view saved id data)))
+          [:ask-split :proposals] (append-answer saved (split/ask-reply view saved id data))
+          [:ask-split :none-fits] (append-answer saved (no-fit view saved id data))
           [:split-by :review] (split/review-reply view saved id name data)
           (cond
             (= :done action) saved
