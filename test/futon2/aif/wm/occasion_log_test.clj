@@ -1,0 +1,225 @@
+(ns futon2.aif.wm.occasion-log-test
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.occasion-boundary :as ob]
+            [futon2.aif.wm.occasion-boundary-test :as t]
+            [futon2.aif.wm.occasion-log :as olog]
+            [futon2.aif.wm.occasion-record :as oc]))
+
+;; OccasionRecord.Example (mathlib4 5e0da7e317) through the recorder, on the
+;; fixtures of occasion-boundary-test: WholeClick.Example.TwoFacts (initial,
+;; m1, m2) and LifecycleStart.Example.single (seed, short-move, whole-move).
+
+(def empty-state {:log [] :pending []})
+(def week {:start 0 :end-exclusive 100 :cutoff 100})
+
+(defn at [d click move] {:date d :place {:click click :move move :trail nil}})
+
+(defn boundary [state view saved reading prefix coverage]
+  (olog/at-boundary state view saved reading prefix "offered" coverage))
+
+(defn moved [state view move reading]
+  (:state (olog/after-move state view move reading)))
+
+(defn closings [events]
+  (filterv (fn [e] (= :closed (first e))) events))
+
+;; ------------------------------------------------------------ TwoFacts
+
+(def b0 (at 1 "two-facts" 0))
+(def b1 (at 1 "two-facts" 1))
+(def b2 (at 1 "two-facts" 2))
+
+(defn two-facts [coverage]
+  (let [r0 (boundary empty-state t/two-view t/initial b0 "c1/b0/" coverage)
+        s1 (moved (:state r0) t/two-view t/m1 (t/result-at 0))
+        r1 (boundary s1 t/two-view (:after t/m1) b1 "c1/b1/" coverage)
+        s2 (moved (:state r1) t/two-view t/m2 (t/result-at 1))
+        r2 (boundary s2 t/two-view (:after t/m2) b2 "c1/b2/" coverage)]
+    {:r0 r0 :s1 s1 :r1 r1 :s2 s2 :r2 r2}))
+
+(deftest two-facts-through-the-recorder
+  (let [{:keys [r0 s1 r1 s2 r2]} (two-facts :unknown)
+        other-read {:need t/other-need :at-result {:date 1 :place {:click "two-facts" :move 0 :trail 0}} :result :pass}
+        first-read {:need t/first-need :at-result {:date 1 :place {:click "two-facts" :move 1 :trail 1}} :result :pass}]
+    (testing "realDue and waitingNotOffered at the start"
+      (is (= [[:opened {:id "c1/b0/0" :need t/other-need :at-boundary b0 :trigger "offered"}]] (:events r0)))
+      (is (= [t/first-row] (:not-offered r0)))
+      (is (= 1 (:not-offered-count r0)))
+      (is (= [] (:open-not-due r0))))
+    (testing "realPassing: the move's reads wait in :pending"
+      (is (= [other-read] (:pending s1)))
+      (is (= [first-read] (:pending s2))))
+    (testing "other is credited at the second save, earlier than realClosed's atEnd"
+      ;; OccasionRecord.witness at m1's end: other is no longer due and its
+      ;; filled row is credited, so closeFrom gives a closing there.
+      (is (= {:need t/other-need :result (:at-result other-read) :credit (:place b1)}
+             (ob/witness t/two-view (:after t/m1) (:place b1) other-read)))
+      (is (= [[:closed {:id "c1/b0/0" :date 1
+                        :disposition [:done {:need t/other-need :result (:at-result other-read)
+                                             :credit (:place b1)} :unknown]}]
+              [:opened {:id "c1/b1/0" :need t/first-need :at-boundary b1 :trigger "offered"}]]
+             (:events r1)))
+      (is (= [] (get-in r1 [:state :pending]))))
+    (testing "realClosed for first, at the last save; nothing is due there"
+      (is (= [] (ob/due t/two-view (:after t/m2))))
+      (is (= [[:closed {:id "c1/b1/0" :date 1
+                        :disposition [:done {:need t/first-need :result (:at-result first-read)
+                                             :credit (:place b2)} :unknown]}]]
+             (:events r2)))
+      ;; The same witness as realClosed's, credit aside: closeFrom takes the
+      ;; credit place from the closing's reading.
+      (is (= (dissoc (second (:disposition (ob/close-from "initial-work" t/two-view (:after t/m2) (t/result-at 1)
+                                                          :unknown first-read))) :credit)
+             (dissoc (second (:disposition (second (first (:events r2))))) :credit)))
+      (is (= [] (:open-not-due r2))))
+    (testing "counts: two needed, both closed; coverage is passed through"
+      (is (= {:needed 2 :alone 0 :with-help 0 :still-open 0 :withdrawn-or-superseded 0 :help-unknown 2}
+             (oc/counts (get-in r2 [:state :log]) week)))
+      (is (= {:needed 2 :alone 2 :with-help 0 :still-open 0 :withdrawn-or-superseded 0 :help-unknown 0}
+             (oc/counts (get-in (:r2 (two-facts :checked)) [:state :log]) week))))))
+
+;; ------------------------------------------------------------ a failed attempt and a retry
+
+;; CONSTRUCTED from the TwoFacts fixture: the mission with the row other only.
+(def single (-> t/initial
+                (assoc-in [:mission :rows] [t/other-row])
+                (assoc-in [:mission :want-of] {"other" #{false}})))
+(def failed (t/step single t/two-view [:attempt-fill "other"]
+                    [:fill "Show the other fact" (assoc ex/mismatch :hole-id "other") [] nil]))
+(def retried (t/step (:after failed) t/two-view [:attempt-fill "other"]
+                     [:fill "Show the other fact" (assoc ex/pass :hole-id "other" :artifact-revision "commit-2") [] nil]))
+
+(deftest a-retry-in-a-later-click-counts-once
+  (let [r0 (boundary empty-state t/two-view single (at 1 "c1" 0) "c1/b0/" :unknown)
+        s1 (moved (:state r0) t/two-view failed {:date 1 :place {:click "c1" :move 0 :trail nil}})
+        r1 (boundary s1 t/two-view (:after failed) (at 2 "c2" 0) "c2/b0/" :unknown)
+        s2 (moved (:state r1) t/two-view retried {:date 2 :place {:click "c2" :move 0 :trail nil}})
+        r2 (boundary s2 t/two-view (:after retried) (at 2 "c2" 1) "c2/b1/" :unknown)
+        log (get-in r2 [:state :log])]
+    (is (= [] (:pending s1)))
+    (is (= [] (:events r1)))
+    (is (= 1 (count (:pending s2))))
+    (is (= 1 (count (oc/openings log))))
+    (is (= 1 (count (closings log))))
+    (is (= "c1/b0/0" (:id (second (first (closings log))))))
+    (is (= 1 (:needed (oc/counts log week))))))
+
+;; ------------------------------------------------------------ a pass now, credit later
+
+;; CONSTRUCTED: TwoFacts with other listed first, so initial may be filled
+;; assuming other (LifecycleClick.assumed); its fill passes but is credited
+;; only once other is filled.
+(def reordered (assoc-in t/initial [:mission :rows] [t/other-row t/first-row]))
+(def first-early (t/step reordered t/two-view [:attempt-fill "initial"] [:fill t/q ex/pass ["other"] nil]))
+(def other-late (t/step (:after first-early) t/two-view [:attempt-fill "other"]
+                        [:fill "Show the other fact" (assoc ex/pass :hole-id "other") [] nil]))
+
+(deftest a-pass-and-its-later-credit
+  (let [r0 (boundary empty-state t/two-view reordered (at 1 "c" 0) "c/b0/" :unknown)
+        first-id (some (fn [[_ o]] (when (= t/first-need (:need o)) (:id o))) (:events r0))
+        s1 (moved (:state r0) t/two-view first-early {:date 1 :place {:click "c" :move 0 :trail nil}})
+        r1 (boundary s1 t/two-view (:after first-early) (at 2 "c" 1) "c/b1/" :unknown)
+        s2 (moved (:state r1) t/two-view other-late {:date 2 :place {:click "c" :move 1 :trail nil}})
+        r2 (boundary s2 t/two-view (:after other-late) (at 3 "c" 2) "c/b2/" :unknown)
+        closing (some (fn [[_ c]] (when (= first-id (:id c)) c)) (closings (:events r2)))]
+    (is (= [t/other-need t/first-need] (mapv (comp :need second) (:events r0))))
+    (is (= 1 (count (:pending s1))))
+    (testing "nothing closed at the save after the pass; the pass stays pending"
+      (is (= [] (closings (:events r1))))
+      (is (= (:pending s1) (get-in r1 [:state :pending])))
+      (is (= [first-id] (:open-not-due r1))))
+    (testing "one closing after the credit, with the credit's place"
+      (is (= 1 (count (filterv (fn [[_ c]] (= first-id (:id c))) (closings (get-in r2 [:state :log]))))))
+      (is (= {:click "c" :move 2 :trail nil} (get-in closing [:disposition 1 :credit])))
+      (is (= {:date 1 :place {:click "c" :move 0 :trail 0}} (get-in closing [:disposition 1 :result])))
+      (is (= [] (get-in r2 [:state :pending]))))))
+
+;; ------------------------------------------------------------ partial fit, then the whole fit
+
+(deftest a-partial-fit-leaves-the-fit-open
+  ;; partialThenFull (shortMove, wholeMove), through the recorder.
+  (let [r0 (boundary empty-state t/short-view t/seed (t/dated 1) "f/b0/" :checked)
+        s1 (moved (:state r0) t/short-view t/short-move (t/dated 2))
+        r1 (boundary s1 t/whole-view (:after t/short-move) (t/dated 2) "f/b1/" :checked)
+        s2 (moved (:state r1) t/whole-view t/whole-move (t/dated 3))
+        r2 (boundary s2 t/whole-view (:after t/whole-move) (t/dated 3) "f/b2/" :checked)]
+    (is (= [[:opened {:id "f/b0/0" :need t/fit-need :at-boundary (t/dated 1) :trigger "offered"}]] (:events r0)))
+    (is (= [] (:events r1)))
+    (is (= [[:closed (assoc (t/try-closing t/whole-view t/whole-move 3) :id "f/b0/0")]]
+           (closings (:events r2))))
+    ;; The typing offered after the full fit opens its own occasion.
+    (is (= [(assoc t/fit-need :kind :typing)]
+           (mapv (comp :need second) (filterv (fn [e] (= :opened (first e))) (:events r2)))))))
+
+;; ------------------------------------------------------------ a statement written again
+
+(deftest a-new-statement-is-a-new-need
+  ;; CONSTRUCTED: other's statement changed between two saves.
+  (let [again (assoc-in single [:mission :rows 0 :hole :typing] {:kind :typed :statement "Show the other fact again"})
+        r0 (boundary empty-state t/two-view single (at 1 "c" 0) "c/b0/" :unknown)
+        r1 (boundary (:state r0) t/two-view again (at 2 "c" 1) "c/b1/" :unknown)]
+    (is (= [[:opened {:id "c/b1/0" :need (ob/row-need again (get-in again [:mission :rows 0]) :work)
+                      :at-boundary (at 2 "c" 1) :trigger "offered"}]]
+           (:events r1)))
+    (is (= ["c/b0/0"] (:open-not-due r1)))))
+
+;; ------------------------------------------------------------ refusals and the saved form
+
+(deftest refusals-leave-the-state
+  (let [r0 (boundary empty-state t/two-view t/initial b0 "c1/b0/" :unknown)
+        again (boundary (:state r0) t/two-view (:after t/m1) b1 "c1/b0/" :unknown)]
+    (is (= {:status :refused :reason :id-already-opened :id "c1/b0/0" :state (:state r0)} again)))
+  ;; A split without its end mark: LifecycleClick.actions refuses the save.
+  (let [r0 (boundary empty-state t/two-view t/initial b0 "c1/b0/" :unknown)
+        broken (assoc (:after t/m1) :splits [{}])
+        r (boundary (:state r0) t/two-view broken b1 "c1/b1/" :unknown)
+        m (olog/after-move (:state r0) t/two-view {:before broken :after broken} b1)]
+    (is (= {:status :refused :reason :menu :menu [:split-ended 0] :state (:state r0)} r))
+    (is (= {:status :refused :reason :menu :menu [:split-ended 0] :state (:state r0)} m))))
+
+(deftest the-log-reads-back-through-edn
+  (let [log (get-in (:r2 (two-facts :unknown)) [:state :log])]
+    (is (= {:status :ok :log log} (oc/read-log (edn/read-string (pr-str log)))))))
+
+;; ------------------------------------------------------------ generated
+
+(def saves
+  [[t/two-view t/initial] [t/two-view (:after t/m1)] [t/two-view (:after t/m2)]
+   [t/two-view single] [t/two-view (:after failed)] [t/two-view (:after retried)]
+   [t/two-view reordered] [t/two-view (:after first-early)] [t/two-view (:after other-late)]
+   [t/short-view t/seed] [t/whole-view (:after t/short-move)] [t/whole-view (:after t/whole-move)]])
+
+(def moves
+  [[t/two-view t/m1] [t/two-view t/m2] [t/two-view failed] [t/two-view retried]
+   [t/two-view first-early] [t/two-view other-late] [t/short-view t/short-move] [t/whole-view t/whole-move]])
+
+(defn- open-needs-distinct? [log cutoff]
+  (let [needs (mapv :need (olog/open-occasions log cutoff))]
+    (= (count needs) (count (set needs)))))
+
+(defn- generated-step [rng n state]
+  (if (< (.nextInt rng 3) 2)
+    (let [[view saved] (get saves (.nextInt rng (count saves)))
+          reading (at n "g" n)
+          r (boundary state view saved reading (str "g" n "/") (if (.nextBoolean rng) :checked :unknown))
+          log (get-in r [:state :log])
+          twice (boundary (:state r) view saved reading (str "g" n "/again/") :unknown)
+          ids (mapv :id (oc/openings log))]
+      (is (= :ok (:status r)))
+      (is (= (count ids) (count (set ids))) "no id opened twice")
+      (is (open-needs-distinct? log n) "never two open occasions with one Need")
+      (is (= [] (:events twice)) "a boundary given twice adds nothing")
+      (is (= (oc/counts log week) (oc/counts (get-in twice [:state :log]) week)))
+      (:state r))
+    (let [[view move] (get moves (.nextInt rng (count moves)))]
+      (moved state view move (at n "g" n)))))
+
+(deftest generated-logs-keep-their-invariants
+  ;; Seed 6801, 400 steps over the fixture saves and moves above.
+  (let [rng (java.util.Random. 6801)
+        log (:log (reduce (fn [state n] (generated-step rng n state)) empty-state (range 400)))]
+    ;; The generated run is not vacuous: it opens and closes occasions.
+    (is (< 10 (count (oc/openings log))))
+    (is (< 5 (count (closings log))))))
