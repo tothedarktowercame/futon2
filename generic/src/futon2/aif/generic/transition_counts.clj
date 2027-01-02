@@ -59,7 +59,7 @@
     (not (and (exact-rational? omega) (pos? omega) (<= omega 1))) {:part :omegaB}))
 
 (defn- divide-row [row total]
-  {:pre [(vector? row) (every? exact-rational? row) (exact-rational? total) (not (zero? total))]}
+  {:pre [(vector? row) (every? number? row) (number? total) (not (zero? total))]}
   (mapv (fn [x] (/ x total)) row))
 
 (defn- positive-row-law [row]
@@ -77,9 +77,7 @@
   (mapv move-law before))
 
 (defn- backward-mass [row prior successor filtered width]
-  {:pre [(vector? prior) (vector? successor) (exact-rational? filtered)
-         (integer? width) (>= width 0)
-         (<= width (count prior)) (<= width (count successor))]}
+  {:pre [(integer? width) (>= width 0)]}
   (let [z 0]
     ^{:decreases (-' width z)}
     (loop [z z total 0]
@@ -91,11 +89,10 @@
 
 (defn ^{:spec/lean "DarkTower.AIF.backOne"} backward-one
   "Rewind over the source filter's state indices. Zero-prior terms never
-  read a transition cell. The transition checker admits square exact laws."
+  read a transition cell. The ordinary reader uses lookup and arithmetic
+  as supplied. The learned reader checks square exact laws in rewind."
   [matrix filtered prior successor]
-  {:pre [(vector? filtered) (every? exact-rational? filtered)
-         (vector? prior) (vector? successor) (vector? matrix)
-         (<= (count filtered) (count prior)) (<= (count filtered) (count successor))]}
+  {:pre []}
   (let [width (count filtered)
         s 0
         raw ^{:decreases (-' width s)}
@@ -158,6 +155,16 @@
   (and (vector? row) (= horizon (count row))
        (every? (fn [u] (and (integer? u) (<= 0 u) (< u moves))) row)))
 
+(defn- last-missing-time [path]
+  {:pre [(vector? path) (seq path) (nil? (first path))]}
+  (let [n (count path)
+        t 1]
+    ^{:decreases (-' n t)}
+    (loop [t t]
+      (if (and (< t n) (nil? (get path t)))
+        (recur (inc' t))
+        (dec' t)))))
+
 (defn- collect-paths [steps stop states moves]
   {:pre [(vector? steps) (integer? stop) (<= 0 stop) (< stop (count steps))
          (integer? states) (> states 0) (integer? moves) (> moves 0)]}
@@ -181,7 +188,7 @@
                 :else
                 (let [path (smoothed-path steps stop p states)]
                   (if (nil? (first path))
-                    {:error {:part :paths :policy p :t (dec' (count (take-while nil? path)))}}
+                    {:error {:part :paths :policy p :t (last-missing-time path)}}
                     (recur (inc' p) (conj paths path))))))))))))
 
 (defn- policy-count-at [data t u s z]

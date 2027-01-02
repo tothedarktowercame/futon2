@@ -299,16 +299,25 @@
       (when (not= (:policy-order adapter) (get-in record [:step 0 :policy]))
         (chain-error :adapter :policy-order))))
 
-(defn- transition-entry-error [entry record]
+(defn- transition-entry-error [entry record intended-mode]
   {:pre [(map? record)]}
-  (let [learned? (= :learned (get-in entry [:adapter :carry/b]))
+  (let [mode (get-in entry [:adapter :carry/b])
         table (:transitions entry)]
     (cond
-      learned?
+      (and (some? intended-mode) (not= intended-mode mode))
+      (assoc (assoc (chain-error :settings :transition-mode) :supplied intended-mode) :recorded mode)
+
+      (= :learned mode)
       (let [checked (transitions/check-table record table (:delta record))]
         (when-not (:valid checked)
           (assoc (chain-error :record :transitions) :errors (:errors checked))))
+
       (some? table) (chain-error :adapter :transition-mode))))
+
+(defn- indexed-transition-error [entry record intended-mode i]
+  {:pre [(map? record) (integer? i) (>= i 0)]}
+  (let [error (transition-entry-error entry record intended-mode)]
+    (when error (assoc error :record-index i))))
 
 (defn- learned-seam? [left right]
   {:pre []}
@@ -334,7 +343,7 @@
               (conj adapter-layout :stop-test)))))
 
 (defn- check-chain*
-  [expected-table entries p]
+  [expected-table entries p intended-mode]
   (if-not (and (vector? entries) (seq entries))
     (assoc (chain-error :record :chain) :seam nil)
     (let [entry (first entries)
@@ -344,7 +353,7 @@
           left-shape (record-shape-error left)
           left-error (or left-shape (check-locally left))]
       (if (= 1 (count entries))
-        (if-let [error (or left-error (snapshot-error entry) (transition-entry-error entry left))]
+        (if-let [error (or left-error (snapshot-error entry) (transition-entry-error entry left intended-mode))]
           (assoc error :seam nil :record-index 0)
           {:status :ok :seams 0})
         (loop [i 0 left left]
@@ -360,10 +369,8 @@
                           (when right-error (assoc right-error :record-index (inc i)))
                           (when-let [e (and (zero? i) (snapshot-error a))] (assoc e :record-index i))
                           (when-let [e (snapshot-error b)] (assoc e :record-index (inc i)))
-                          (when-let [e (and (zero? i) (transition-entry-error a left))]
-                            (assoc e :record-index i))
-                          (when-let [e (transition-entry-error b right)]
-                            (assoc e :record-index (inc' i)))
+                          (when (zero? i) (indexed-transition-error a left intended-mode i))
+                          (indexed-transition-error b right intended-mode (inc' i))
                           (when (learned-seam? a b) (b-seam-error a b p))
                           (adapter-seam-error a b))]
             (cond
@@ -393,9 +400,14 @@
   and the stop config are adapter rules, not QCarries. The record does not
   contain ordered labels or the full stop config, so those are only as reliable
   as the adapter snapshot; compiled policy order is also checked against the
-  recorded policies. Snapshots cannot satisfy a numeric or size obligation."
-  [entries]
-  (check-chain* identity entries nil))
+  recorded policies. Snapshots cannot satisfy a numeric or size obligation.
+  With intended-mode (:learned or :fixed-reduction), each entry must match
+  that caller setting. With no intended mode the mode is the record's own."
+  ([entries]
+   (check-chain entries nil))
+  ([entries intended-mode]
+   {:pre [(or (nil? intended-mode) (contains? #{:learned :fixed-reduction} intended-mode))]}
+   (check-chain* identity entries nil intended-mode)))
 
 (defn- checker-round-up [scale q]
   ;; Independent from the producer's numerator/denominator implementation:
@@ -415,15 +427,19 @@
   no bound on accumulated drift. The stacked carry stays exact.
 
   DarkTower/AIF/RationalCarryRounded.lean (QTrialRecord.QCarriesRounded),
-  mathlib4 darktower b4d475130f51156c03d9f631db84caf628e19bec."
-  [p entries]
-  (cond
-    (not (grid-exponent? p))
-    (assoc (chain-error :settings :grid-exponent) :seam nil)
+  mathlib4 darktower b4d475130f51156c03d9f631db84caf628e19bec.
+  The optional intended-mode has the same meaning as in check-chain."
+  ([p entries]
+   (check-chain-rounded p entries nil))
+  ([p entries intended-mode]
+   {:pre [(or (nil? intended-mode) (contains? #{:learned :fixed-reduction} intended-mode))]}
+   (cond
+     (not (grid-exponent? p))
+     (assoc (chain-error :settings :grid-exponent) :seam nil)
 
-    (not (grid-scale-representable? p))
-    (assoc (chain-error :settings :grid-exponent) :seam nil :reason :unrepresentable)
+     (not (grid-scale-representable? p))
+     (assoc (chain-error :settings :grid-exponent) :seam nil :reason :unrepresentable)
 
-    :else
-    (let [scale (delay (grid-scale p))]
-      (check-chain* #(map-count-table (partial checker-round-up @scale) %) entries p))))
+     :else
+     (let [scale (delay (grid-scale p))]
+       (check-chain* #(map-count-table (partial checker-round-up @scale) %) entries p intended-mode)))))

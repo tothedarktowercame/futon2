@@ -1884,3 +1884,25 @@
         (let [damaged (assoc-in bad-index [:step 0 field] 7)]
           (is (= [{:part :malformed-record :field field :t 0}]
                  (:errors (trial/check-record damaged)))))))))
+
+(deftest fixed-smoothing-accepts-a-lookup-matrix
+  (let [previous {:step 0 :policy [[0]] :belief [[1]] :B [{0 [1]}]}
+        step {:step 1 :policy [[0]] :D [1] :posterior [1] :priorUnder [[1]] :belief [[1]]}]
+    (is (= 0 (run-record/stopping-statistic :first-state-uncertainty step [previous])))))
+
+(deftest fixed-smoothing-skips-zero-prior-without-reading-b
+  (let [previous {:step 0 :policy [[0]] :belief [[1]] :B [nil]}
+        step {:step 1 :policy [[0]] :D [1] :posterior [1] :priorUnder [[0]] :belief [[1]]}]
+    (is (= {:status :refused :reason :missing-smoothed-policy :t 1 :policy 0}
+           (run-record/stopping-statistic :first-state-uncertainty step [previous])))))
+
+(deftest fixed-smoothing-keeps-terminal-double-diagnostics
+  (let [record (dissoc (:record @counts-finished) :refinement-steps)
+        changed (update-in record [:step (:stop record) :belief 0] #(mapv double %))
+        errors [{:part :bayes :policy 0 :state 0 :residual 0.0}
+                {:part :bayes :policy 0 :state 1 :residual 0.0}
+                {:part :atStop/estimate}
+                {:part :smoothed_value :t 0}
+                {:part :smoothed_value :t 1}]]
+    (is (= errors (:errors (run-record/check-run-valid changed))))
+    (is (= errors (:errors (trial/check-record changed))))))

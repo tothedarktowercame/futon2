@@ -541,3 +541,27 @@
         (is (= (select-keys a [:A :C :D :E :W]) (select-keys b [:A :C :D :E :W])))
         (is (not= (:B a) (:B b)))
         (is (= [0 choice] [(:action a) (:action b)]))))))
+
+(deftest nonmap-transition-rates-are-refused-by-name
+  (is (= {:status :refused :reason :QTransitions/group-required
+          :detail {:fields [:b :eta-b :omega-b]}}
+         (trial/begin (assoc learned-input :rates 7)))))
+
+(deftest nonmap-transition-counts-are-refused-by-name
+  (is (= {:status :refused :reason :QTransitions/group-required
+          :detail {:fields [:b :eta-b :omega-b]}}
+         (trial/begin (assoc learned-input :counts 7)))))
+
+(deftest chain-check-uses-caller-transition-mode
+  (let [entry (carry/chain-entry (run-learned learned-input zeros))
+        stripped (-> entry (dissoc :transitions) (assoc-in [:adapter :carry/b] :fixed-reduction))
+        wrong-mode {:status :refused :kind :settings :part :transition-mode :seam nil :record-index 0
+                    :supplied :learned :recorded :fixed-reduction}
+        missing {:status :refused :kind :record :part :transitions :seam nil :record-index 0
+                 :errors [{:part :transition-table}]}]
+    (is (= {:status :ok :seams 0} (carry/check-chain [stripped])))
+    (is (= {:status :ok :seams 0} (carry/check-chain [stripped] :fixed-reduction)))
+    (is (= wrong-mode (carry/check-chain [stripped] :learned)))
+    (is (= wrong-mode (carry/check-chain-rounded 8 [stripped] :learned)))
+    (is (= missing (carry/check-chain [(dissoc entry :transitions)] :learned)))
+    (is (= {:status :ok :seams 0} (carry/check-chain [entry] :learned)))))

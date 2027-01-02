@@ -53,8 +53,7 @@
      {:valid (empty? errors) :errors errors :delta delta})))
 
 (defn- policy-smoothed [steps stop policy-index]
-  {:pre [(vector? steps) (integer? stop) (<= 0 stop) (< stop (count steps))
-         (integer? policy-index) (>= policy-index 0)]}
+  {:pre []}
   ;; Keep the ordinary reader's source indices and skip zero-prior cells
   ;; in the shared backward step. Transition evidence has its own shapes.
   (let [t stop]

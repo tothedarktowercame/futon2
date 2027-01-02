@@ -161,8 +161,9 @@
         a (:a counts) c (:c counts) d (:d counts) e (:e counts)
         learned? (learned-transitions? input)
         b-error (when learned? (transition-input-error input))
-        missing-rate (first (filterv (fn [key] (not (contains? rates key)))
-                                     required-rate-keys))
+        missing-rate (when-not b-error
+                       (first (filterv (fn [key] (not (contains? rates key)))
+                                       required-rate-keys)))
         bad-eta (first (filterv (fn [key]
                                   (let [value (get rates key)]
                                     (not (and (exact-number? value) (>= value 0)))))
@@ -200,7 +201,7 @@
             c-row (normalise c)
             derived (assoc input
                            :A (mapv normalise a)
-                           :C (vec (repeat (inc horizon) c-row))
+                           :C (vec (repeat (inc' horizon) c-row))
                            :D (normalise d)
                            :E {:policies policies :weights e}
                            :preference-extension :repeat-last)
