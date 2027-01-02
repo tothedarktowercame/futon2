@@ -3,6 +3,7 @@
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-split :as lifecycle-split]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.plan-observation :as obs]
             [futon2.aif.wm.plan-split-row :as split]
@@ -130,6 +131,8 @@
               (update-in [:mission :rows] conj second-row)
               (assoc-in [:mission :want-of "other"] #{true :extra}))
         second-plan (-> named (assoc :parent second-row)
+                        (assoc-in [:parts 0 :id] "X")
+                        (assoc-in [:parts 1 :id] "Y")
                         (assoc-in [:parts 1 :goal] #{:extra}))
         predict (split/prediction view s [named second-plan])
         law (predict (build 2 3) #{})
@@ -261,3 +264,186 @@
     (is (split/ready-entry? saved "initial"))
     (is (split/ready-entry? saved named))
     (is (not (split/ready-entry? saved (proposal 0 0))))))
+
+(defn- typed [id needs kind]
+  (-> row
+      (assoc :needs needs :belief 1/2)
+      (assoc-in [:hole :id] id)
+      (assoc-in [:hole :typing] {:kind kind :statement id})))
+
+(defn- table [rows goals]
+  (-> start-save
+      (assoc :trail [] :splits [])
+      (assoc-in [:mission :rows] rows)
+      (assoc-in [:mission :want-of] goals)))
+
+(defn- piece [part id goal share needs]
+  (assoc part :id id :goal goal :share share :needs needs))
+
+(defn- chain [parent]
+  (assoc named :parent parent
+         :parts [(piece (get-in named [:parts 0]) "X" #{true} 3/4 [])
+                 (piece (get-in named [:parts 1]) "Y" #{false} 2/3 ["X"])]))
+
+(defn- live-law [saved candidates squares start]
+  (let [menu (click/actions view saved)
+        entries (#'split/catalogue saved (plan/mission-entries view saved menu) candidates)
+        indices (keep-indexed (fn [i entry] (when (contains? squares (:proposal entry)) i)) entries)]
+    ((split/prediction view saved candidates) (apply build indices) start)))
+
+(defn- conditional [proposal save others]
+  (let [start #{:start}
+        law (live-law save [proposal] #{proposal} start)
+        p (split/approval proposal)]
+    (is (= 1 (reduce + (vals law))))
+    (is (every? #(contains? % :start) (keys law)))
+    (doseq [[facts expected] others]
+      (is (= (* p expected) (get law (conj facts :start) 0))))))
+
+(deftest credit-requires-each-link
+  ;; SituatedNeedsForecast.Example: two and three links (Lean theorems).
+  (let [parent (typed "initial" [] :untyped)
+        saved (table [parent] {"initial" #{true false 2}})
+        two (chain parent)
+        three (update two :parts conj (piece (get-in named [:parts 0]) "Z" #{2} 1/2 ["Y"]))]
+    (conditional two saved [[#{false} 0] [#{true false} 9943/13300]])
+    (conditional three saved [[#{2} 0] [#{true false 2} 407663/665000]])))
+
+(deftest parent-and-built-dependencies
+  ;; V-LEAN-137 section 3, conditioned on an approval.
+  (let [p (typed "P" [] :typed)
+        parent (assoc (typed "initial" ["P"] :typed) :belief 1/100)
+        saved (table [p parent] {"P" #{:p} "initial" #{true false}})
+        draft (chain parent)
+        held (assoc-in saved [:mission :rows 0 :hole :typing :kind] :filled)
+        built-x (assoc-in draft [:parts 0 :built] ["X" (assoc ex/pass :hole-id "X")])
+        built-y (assoc-in draft [:parts 1 :built] ["Y" (assoc ex/pass :hole-id "Y")])]
+    (conditional draft saved [[#{:p true} 1647/26600] [#{:p true false} 9943/26600]
+                              [#{true false} 0]])
+    (conditional draft held [[#{true false} 9943/13300] [#{false} 0]])
+    (conditional built-x held [[#{true false} 163/190] [#{true} 27/190]])
+    (conditional built-y held [[#{true false} 61/70] [#{false} 0]])
+    (is (= (- 1 (* (split/approval built-y) 61/70))
+           (get (live-law held [built-y] #{built-y} #{}) #{})))))
+
+(deftest joint-fills-release-other-work
+  ;; V-LEAN-143 section 3 and verifier calculation: a filled outside
+  ;; row is released, including where its need is met by a held goal.
+  (let [parent (typed "initial" [] :untyped)
+        outside (typed "O" ["initial"] :filled)
+        saved (table [parent outside] {"initial" #{true false} "O" #{:outside}})
+        draft (chain parent)
+        held (assoc-in saved [:mission :stated] #{true})]
+    (conditional draft saved [[#{true false :outside} 9943/13300] [#{true false} 0]])
+    (conditional draft held [[#{false :outside} 163/190] [#{true} 0]])))
+
+(deftest shared-review-constraints
+  ;; SituatedNextMove.SharedName, including the installation order witness.
+  (let [a (typed "initial" ["other"] :untyped)
+        b (typed "other" [] :untyped)
+        saved (table [a b] {"initial" #{true false} "other" #{2 3}})
+        p (chain a)
+        q (-> (chain b) (assoc-in [:parts 0 :id] "Z")
+              (assoc-in [:parts 0 :goal] #{2})
+              (assoc-in [:parts 1 :id] "W")
+              (assoc-in [:parts 1 :goal] #{3})
+              (assoc-in [:parts 1 :needs] ["Z"]))
+        shared (assoc-in q [:parts 1 :id] "X")
+        a-free (assoc a :needs [])
+        free-save (assoc-in saved [:mission :rows 0] a-free)
+        free-plan (assoc p :parent a-free)
+        allowed (fn [s proposals indices]
+                  (let [entries (#'split/catalogue s [] proposals)]
+                    (split/allowed s entries [] indices #{})))]
+    (is (not= (-> saved (lifecycle-split/install p) (lifecycle-split/install q))
+              (-> saved (lifecycle-split/install q) (lifecycle-split/install p))))
+    (is (allowed free-save [free-plan q] #{0 1}))
+    (doseq [[s proposals] [[saved [p q]] [saved [q p]]
+                           [free-save [free-plan shared]] [free-save [shared free-plan]]]]
+      (is (allowed s proposals #{0}))
+      (is (allowed s proposals #{1}))
+      (is (not (allowed s proposals #{0 1}))))
+    (let [bad (assoc-in q [:parts 1 :id] "Z")]
+      (is (= {:refusal [:duplicate-part-id "Z"]} (split/prediction view saved [bad])))
+      (is (= {:refusal [:duplicate-part-id "Z"]} (split/trial view saved [bad] 2)))
+      (with-redefs [split/fill-chance (constantly {:refusal :attempted-forecast})]
+        (is (= {:refusal [:duplicate-part-id "Z"]} (split/prediction view saved [p bad])))))))
+
+(deftest joint-keeps-the-refused-review-attempt
+  ;; Made-up branch with a live parent and a distinct question row.
+  (let [parent (typed "initial" [] :typed)
+        other (typed "Q" [] :typed)
+        saved (table [parent other] {"initial" #{true false} "Q" #{:q}})
+        draft (chain parent)
+        proposals [draft "Q"]
+        law (live-law saved proposals #{draft} #{})
+        p (split/approval draft)
+        menu (click/actions view saved)
+        entries (#'split/catalogue saved (plan/mission-entries view saved menu) proposals)
+        joint-q ((split/prediction view saved proposals) (apply build (range (- (count entries) 2) (count entries))) #{})
+        q-mass (fn [dist] (reduce + (for [[facts mass] dist :when (contains? facts :q)] mass)))]
+    (is (= (/ (+ (/ (- 1 p) 2) (* p 9943/13300)) 2)
+           (get law #{true false})))
+    (is (= 1/2 (q-mass law)))
+    (is (= 1/4 (q-mass joint-q)))
+    (is (= 1 (reduce + (vals joint-q))))))
+
+(deftest certificates-replay-the-dependent-table
+  (let [parent (typed "initial" [] :untyped)
+        outside (typed "O" ["initial"] :filled)
+        saved (table [parent outside] {"initial" #{true false} "O" #{:outside}})
+        draft (chain parent)
+        flat (assoc-in draft [:parts 1 :needs] [])
+        chosen (split/choose view saved [draft] 4)
+        wrong (split/choose view saved [flat] 4)
+        model (split/prepared view saved [draft] 4)
+        wrong-record (assoc chosen :record (:record wrong))]
+    (is (= :valid (get-in chosen [:certificate :run])))
+    (is (split/check view saved [draft] 4 chosen))
+    (is (plan/check-trial saved model chosen))
+    (is (some #(and (= #{1} (get-in % [:partial :squares]))
+                    (contains? (:finish %) :outside))
+              (get-in model [:model :states])))
+    (is (= :valid (get-in wrong [:certificate :run])))
+    (is (false? (split/check view saved [draft] 4 wrong-record)))
+    (is (false? (plan/check-trial saved model wrong-record)))))
+
+(deftest shared-work-has-one-draw
+  ;; Made-up two-review case. One P pass releases both branches'
+  ;; requirements, so its probability appears once in the product.
+  (let [p (typed "P" [] :typed)
+        a (typed "initial" ["P"] :untyped)
+        b (typed "other" ["P"] :untyped)
+        saved (table [p a b] {"P" #{:p} "initial" #{true false} "other" #{2 3}})
+        one (chain a)
+        two (-> (chain b) (assoc-in [:parts 0 :id] "Z")
+                (assoc-in [:parts 0 :goal] #{2})
+                (assoc-in [:parts 1 :id] "W")
+                (assoc-in [:parts 1 :goal] #{3})
+                (assoc-in [:parts 1 :needs] ["Z"]))
+        law (live-law saved [one two] #{one two} #{})]
+    (is (= 1 (reduce + (vals law))))
+    (is (= (* 1/2 133/600 133/600 9943/13300 9943/13300)
+           (get law #{:p true false 2 3})))))
+
+(deftest built-parts-are-not-drawn
+  (let [parent (typed "initial" [] :untyped)
+        saved (table [parent] {"initial" #{true false}})
+        draft (assoc-in (chain parent) [:parts 0 :built] ["X" (assoc ex/pass :hole-id "X")])
+        original split/fill-chance
+        draws (atom [])]
+    (with-redefs [split/fill-chance (fn [part current]
+                                    (swap! draws conj (:id part))
+                                    (original part current))]
+      (let [law (live-law saved [draft] #{draft} #{})]
+        (is (= ["Y"] @draws))
+        (is (= (* 133/600 163/190) (get law #{true false})))))))
+
+(deftest flat-draft-can-release-an-outside-need
+  (let [parent (typed "initial" [] :untyped)
+        outside (typed "O" ["initial"] :filled)
+        saved (table [parent outside] {"initial" #{true false} "O" #{:outside}})
+        draft (assoc-in (chain parent) [:parts 1 :needs] [])]
+    (conditional draft saved [[#{false} 1467/13300]
+                              [#{true false :outside} 9943/13300]
+                              [#{true false} 0]])))
