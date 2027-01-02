@@ -157,6 +157,7 @@
   (= seat (get job :agent-id)))
 
 (defn- one-seat? [seat jobs]
+  {:pre [(vector? jobs)]}
   (every? (fn [job] (seat-job? seat job)) jobs))
 
 (defn recent-jobs
@@ -196,9 +197,11 @@
          :created (instant (:created-at job))))
 
 (defn- listed-job? [jobs id]
+  {:pre [(vector? jobs)]}
   (some? (some (fn [job] (= id (get job :job-id))) jobs)))
 
 (defn- inside-turn? [jobs job]
+  {:pre [(vector? jobs) (map? job)]}
   ;; futon3c attach-notes! and delivered-note: a held note is marked done
   ;; only when its text is put into the prompt of the turn it names, so its
   ;; tokens are in that turn's total. Agency never runs it as a turn of its own.
@@ -213,6 +216,7 @@
   (contains? #{"running" "delivered"} (get event :type)))
 
 (defn- never-ran? [job]
+  {:pre [(map? job)]}
   ;; futon3c mark-invoke-job-running! alone sets started-at and appends the
   ;; "running" event, and only from queued or activating; an inbox delivery
   ;; appends "delivered". A job with neither, in one of these states, never
@@ -226,6 +230,7 @@
        (not (some running-or-delivered? (get job :events)))))
 
 (defn- turn-jobs [jobs]
+  {:pre [(vector? jobs) (every? map? jobs)]}
   (filterv (fn [job] (not (or (inside-turn? jobs job) (never-ran? job)))) jobs))
 
 (defn token-cost
