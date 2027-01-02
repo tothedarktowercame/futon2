@@ -228,3 +228,29 @@
     (says (ending/taught-text (assoc base :wait nil) [])
           "The wait before the return: no result; its cost receipt is missing, so nothing was learned.")
     (never-says (ending/taught-text base []) "The wait before the return")))
+
+(deftest missing-offers-file-is-said-only-beside-an-existing-record
+  (let [record {:action [:fit-row "initial"] :before {:trail []} :after {:trail []}}
+        fit {:record record :saved? true}
+        noted (assoc fit :offers {:status :refused :reason :old-format})
+        ending {:mission "a" :kind :length-reached :length 2}
+        without (ending/page ending nil [fit fit])
+        partial (ending/page ending nil [noted fit])]
+    (is (not (str/includes? without "offers file")))
+    (is (= 1 (count (re-seq #"offers file for this fit request was not written" partial))))
+    (is (str/includes? partial "The pattern offers record could not be read: :old-format."))))
+
+(deftest offers-page-uses-the-recorded-verdict-even-when-the-words-differ
+  (let [pattern ["press" "v1"]
+        note {:pattern pattern :judgment {:tension false :ground true :result true
+                                          :said :fits :words "Only one corner."}}
+        record {:action [:fit-row "initial"] :before {:trail []}
+                :after {:trail [[:fitted note :could-not-say nil]]}}
+        offers {:offered [pattern] :not-judged []
+                :judged [{:place 0 :pattern pattern :judge "reader" :said :fits
+                          :verdict :could-not-say :words "Only one corner." :coverage nil}]}
+        text (ending/page {:mission "a" :kind :length-reached :length 1}
+                          nil [{:record record :saved? true :offers offers}])]
+    (is (str/includes? text "the judge could not say whether it fits."))
+    (is (str/includes? text "The judge said it fits, but answered no to: is there a tension here."))
+    (is (not (str/includes? text "It counts as not fitting.")))))

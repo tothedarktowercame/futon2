@@ -13,10 +13,12 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.pattern-offers :as offers]
             [futon2.aif.wm.seat-requests :as seats]
             [futon2.aif.wm.step-cost :as meter]
             [futon2.aif.wm.whole-click :as whole])
-  (:import [java.nio.charset StandardCharsets]))
+  (:import [java.io PushbackReader]
+           [java.nio.charset StandardCharsets]))
 
 (defn counted [n noun]
   (str n " " noun (when (not= 1 n) "s")))
@@ -460,16 +462,19 @@
     (refused-reading-text note)
     (accepted-reading-text before after note)))
 
+(defn- fit-verdict-text [pattern verdict]
+  (str "Pattern " (get pattern 0)
+       (case verdict
+         :fits " was judged to fit."
+         :does-not " was judged not to fit."
+         :could-not-say " — the judge could not say whether it fits."
+         (str " received " (pr-str verdict) "."))))
+
 (defn- entry-text-with-limits
   [before after [tag value verdict answer posterior assumptions words :as entry] limits]
   (case tag
     :part-refuted (part-refuted-text before after value)
-    :fitted (str "Pattern " (first (:pattern value))
-                 (case verdict
-                   :fits " was judged to fit."
-                   :does-not " was judged not to fit."
-                   :could-not-say " — the judge could not say whether it fits."
-                   (str " received " (pr-str verdict) "."))
+    :fitted (str (fit-verdict-text (get value :pattern) verdict)
                  (judgment-text true (:judgment value))
                  (comparison-text after value verdict (get entry 3)))
     :none-fits (str "The fitter found no pattern that fits. The tension: " (:tension value))
@@ -929,11 +934,87 @@
               (into (fuel-page/decision-lines comparison fuel nil)
                     (when withdrawal (fuel-page/withdrawal-lines withdrawal convention nil))))))
 
-(defn- move-text [n {:keys [record artifact history saved? pattern seats]} view choice fuel]
-  (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
+(defn- coverage-text [coverage after entry verdict]
+  (case coverage
+    :full "\nNothing the hole still owes is left out."
+    :part (str "\nIt covers part of what the hole owed."
+               (when (= :fitted (get entry 0)) (comparison-text after (get entry 1) verdict (get entry 3))))
+    :nothing (str "\nIt covers none of what the hole owed."
+                  (when (and (= :fits verdict) (= :fitted (get entry 0)))
+                    (comparison-text after (get entry 1) verdict (get entry 3))))
+    nil))
+
+(defn- reported-judgment-text [after judgment]
+  (let [found (get (get after :trail) (get judgment :place))
+        entry (when (and (= :fitted (get found 0))
+                         (= (get judgment :pattern) (get-in found [1 :pattern])))
+                found)
+        original (get-in entry [1 :judgment])
+        said (get judgment :said)
+        verdict (get judgment :verdict)
+        answers (assoc (assoc (if (map? original) original {}) :said said) :words (get judgment :words))
+        disagreed (get (lifecycle/read-fit-reply answers) 1)]
+    (str (fit-verdict-text (get judgment :pattern) verdict)
+         " Judge: " (get judgment :judge) "."
+         (when (and (not= said verdict) (not disagreed))
+           (str " The judge "
+                (case said
+                  :fits "said it fits."
+                  :does-not "said it does not fit."
+                  :could-not-say "could not say whether it fits."
+                  "gave no word.")))
+         (judgment-text (= :does-not verdict) answers)
+         (coverage-text (get judgment :coverage) after entry verdict))))
+
+(defn- report-covers-entry? [report entry place]
+  (and (some? report) (not= :refused (get report :status))
+       (case (get entry 0)
+         :fitted (some (fn [judgment]
+                         (and (= place (get judgment :place))
+                              (= (get-in entry [1 :pattern]) (get judgment :pattern))))
+                       (get report :judged))
+         :none-fits (let [note (get entry 1)
+                         answer (get report :answer)]
+                     (and (some? answer) (= (get report :row) (get note :row))
+                          (= (get report :text-hash) (get note :text-hash))
+                          (= (get answer :fitter) (get note :fitter))
+                          (= (get answer :tension) (get note :tension))))
+         false)))
+
+(defn- offers-text [report after missing?]
+  (cond
+    missing? "The pattern offers file for this fit request was not written."
+    (nil? report) nil
+    (= :refused (get report :status))
+    (str "The pattern offers record could not be read: " (pr-str (get report :reason)) ".")
+    :else
+    (let [judged (get report :judged)
+          unanswered (count (get report :not-judged))
+          current (get report :in-use)
+          answer (get report :answer)]
+      (str "This fit request offered " (counted (count (get report :offered)) "pattern") "."
+           (when current (str "\nThe row's current statement came from pattern " (get current 0) "."))
+           (when (seq judged)
+             (str "\n" (str/join "\n" (mapv (fn [j] (reported-judgment-text after j)) judged))))
+           (when (pos? unanswered)
+             (str "\n" (counted unanswered "offered pattern")
+                  (if (= 1 unanswered) " was" " were")
+                  " not judged. That says nothing against any of them."))
+           (when answer
+             (str "\nThe fitter found no pattern that fits. This answers the whole request. The tension: "
+                  (get answer :tension)))))))
+
+(defn- move-text [n {:keys [record artifact history saved? pattern seats offers missing-offers?]} view choice fuel]
+  (let [before (get-in record [:before :trail])
+        entries (appended-items before (get-in record [:after :trail]))
+        indexed (keep-indexed (fn [i entry]
+                                (when-not (report-covers-entry? offers entry (+' (count before) i))
+                                  entry))
+                              entries)
+        reporting (offers-text offers (get record :after) missing-offers?)]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
-         (str/join "\n" (concat (for [entry entries]
+         (str/join "\n" (concat (for [entry indexed]
                                     (cond
                                       (and pattern (= :written (first entry))) pattern
                                       (= :skim (first entry)) (skim-text (second entry) view (get-in record [:before :trail]))
@@ -948,7 +1029,8 @@
          (when-let [cost (step-cost-text (:receipt record) seats)] (str "\n" cost))
          (when choice (str "\n" choice))
          (when-let [search (fuel-choice-text record fuel)] (str "\n" search))
-         (when-not saved? "\nThis result is not recorded as saved."))))
+         (when-not saved? "\nThis result is not recorded as saved.")
+         (when reporting (str "\n\n" reporting)))))
 
 (defn- earlier-results [before]
   (remove #(#{:conditions :returned :operator-answer :length-reached :skim} (first %)) (:trail before)))
@@ -1280,6 +1362,7 @@
   [{:keys [mission saved] :as ending} before moves]
   (let [earlier (count (earlier-results before))
         kept (filter :saved? moves)
+        offers? (some (fn [move] (some? (get move :offers))) moves)
         skim (:skim ending)
         naming? (or (= :naming (:kind ending)) (= :naming (:phase ending)))
         questions (cond
@@ -1306,8 +1389,13 @@
             :when (and (= :skim (first entry))
                        (not (some (fn [item] (= (:note item) (second entry))) (:questions skim))))]
         (skim-text (second entry) (:view ending) (:trail before)))
-      (map-indexed #(move-text (inc %1) %2 (:view ending)
-                               (choice-cost-text (:costs-before ending) moves (inc %1)) (:fuel ending)) moves)
+      (map-indexed (fn [i move]
+                     (let [n (inc' i)
+                           missing? (and offers? (nil? (get move :offers))
+                                         (= :fit-row (get-in move [:record :action 0])))]
+                       (move-text n (assoc move :missing-offers? missing?) (:view ending)
+                                  (choice-cost-text (:costs-before ending) moves n) (:fuel ending))))
+                   moves)
       (when-let [terminal (fuel-choice-text {:comparison (:terminal ending)} (:fuel ending))] [terminal])
       (when-let [{:keys [action history]} (:unrecorded ending)]
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
@@ -1342,6 +1430,19 @@
       (some? book) (assoc :preferences-before book)
       (some? close) (assoc :close-record close))))
 
+(defn read-offers
+  "Read and restore a move's optional offers file. Keep read errors and
+   the frame's recorded refusals distinct from an absent file."
+  [file]
+  (when (.exists (io/file file))
+    (try
+      (with-open [r (PushbackReader. (io/reader file :encoding "UTF-8"))]
+        (let [value (edn/read r)]
+          (if (= ::end (edn/read {:eof ::end} r))
+            (offers/restore value)
+            {:status :refused :reason :invalid-offers-file})))
+      (catch Exception _ {:status :refused :reason :unreadable-offers-file}))))
+
 (defn read-page
   "Read a click directory and build its page. An attempt can have a sent
    question and history even when it ended before a move record was written.
@@ -1363,6 +1464,7 @@
                        (conj found {:record (if-let [comparison (read-edn (io/file path "comparison.edn"))]
                                               (assoc record :comparison comparison) record)
                                     :seats seats
+                                    :offers (read-offers (io/file path "offers.edn"))
                                     :history history
                                     :pattern (when (= :write-pattern (first (:action record)))
                                                (pattern-text (peek (get-in record [:after :trail])) answer))
