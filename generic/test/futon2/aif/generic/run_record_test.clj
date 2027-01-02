@@ -1181,8 +1181,9 @@
 (deftest zero-horizon-does-not-read-bound-or-actions
   (let [record (counted-one-step)]
     (check-base-verdict (dissoc record :testBound) [:valid :valid :valid :valid])
-    (check-base-verdict (assoc-in record [:step 0 :policy] (list []))
-                        [:valid :valid :valid :valid])))
+    (let [bad (assoc-in record [:step 0 :policy] (list []))]
+      (is (= [{:part :malformed-record :field :policy :t 0}]
+             (:errors (run-record/check-run-valid bad)))))))
 
 (deftest long-log-depth
   (let [record (assoc (counted-one-step) :n 2147483648)]
@@ -1807,3 +1808,17 @@
            (vswap! outer assoc (#'log-reuse/certificate-key v options) poison))
          (is (= poison (apply log-reuse/certify-log (first @args))))
          (is (= expected (run-record/check-run-valid record))))))))
+
+(deftest chain-rejects-moves-before-indexing-b
+  (let [record (:record @counts-finished)
+        [left right] (:step record)
+        matrices (rollout/prepare-matrices (#'run-record/step-model left) left true)
+        errors #'run-record/chain-step-errors]
+    (is (empty? (errors left right 0 0 matrices)))
+    (doseq [move [4294967297 -1]]
+      (let [bad (assoc-in left [:policy 0 0] move)
+            both (assoc-in bad [:F 0 :value] 42)
+            expected [{:part :malformed-record :field :policy :t 0 :policy 0 :move move}]]
+        (with-redefs [rollout/prepared-push (fn [& _] (throw (AssertionError. "read B")))]
+          (is (= expected (errors bad right 0 0 matrices)))
+          (is (= expected (errors both right 0 0 matrices))))))))

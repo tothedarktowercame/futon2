@@ -658,32 +658,35 @@
 (defn- chain-step-errors [left right delta t matrices]
   {:pre [(map? left) (map? right) (exact-rational? delta) (integer? t) (>= t 0)
          (map? matrices)]}
-  (reduce
-   (fn [result p]
-     (let [b (get (:belief left) p)
-           prior (get (:priorUnder right) p)
-           f-errors (if (= (get-in right [:FBefore p]) (get-in left [:F p :value]))
-                      [] [{:part :chain_F :t t :policy p}])]
-       (cond
-         (nil? b)
-         (into result (concat f-errors
-                              (if (nil? prior) [] [{:part :chain_none :t t :policy p}])))
-         (nil? prior)
-         (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
-         :else
-         (let [action-index (get-in left [:policy p t])
-               pushed (rollout/prepared-push (get-in left [:B action-index]) b
-                                             (get (:B matrices) action-index))
-               state-errors
-               (reduce (fn [errors state]
-                         (cond-> errors
-                           (> (abs (- (get prior state) (get pushed state))) delta)
-                           (conj {:part :chain_some :t t :policy p :state state})
-                           (not= (= 0 (get prior state)) (= 0 (get pushed state)))
-                           (conj {:part :chain_zero_iff :t t :policy p :state state})))
-                       [] (range (count pushed)))]
-           (into result (concat f-errors state-errors))))))
-   [] (range (count (:policy left)))))
+  (let [error (rollout/move-error left t)]
+    (if error
+      [error]
+      (reduce
+       (fn [result p]
+         (let [b (get (:belief left) p)
+               prior (get (:priorUnder right) p)
+               f-errors (if (= (get-in right [:FBefore p]) (get-in left [:F p :value]))
+                          [] [{:part :chain_F :t t :policy p}])]
+           (cond
+             (nil? b)
+             (into result (concat f-errors
+                                  (if (nil? prior) [] [{:part :chain_none :t t :policy p}])))
+             (nil? prior)
+             (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
+             :else
+             (let [action-index (get-in left [:policy p t])
+                   pushed (rollout/prepared-push (get-in left [:B action-index]) b
+                                                 (get (:B matrices) action-index))
+                   state-errors
+                   (reduce (fn [errors state]
+                             (cond-> errors
+                               (> (abs (- (get prior state) (get pushed state))) delta)
+                               (conj {:part :chain_some :t t :policy p :state state})
+                               (not= (= 0 (get prior state)) (= 0 (get pushed state)))
+                               (conj {:part :chain_zero_iff :t t :policy p :state state})))
+                           [] (range (count pushed)))]
+               (into result (concat f-errors state-errors))))))
+       [] (range (count (:policy left)))))))
 
 (defn- soft-matrix? [matrix states width]
   (and (vector? matrix) (= states (count matrix))
@@ -1242,7 +1245,9 @@
                (conj errors {:part :malformed-record :field :A :t t})
                (not (and (vector? w) (every? exact-row? w)))
                (conj errors {:part :malformed-record :field :W :t t})
-               (and measured? (sequential? (:policy step)))
+               (not (vector? (:policy step)))
+               (conj errors {:part :malformed-record :field :policy :t t})
+               measured?
                (policy-log-errors step t (count (:policy step))
                                   [:logE :logEvidence :logPrior :logPosterior] 0 errors)
                :else errors)))))

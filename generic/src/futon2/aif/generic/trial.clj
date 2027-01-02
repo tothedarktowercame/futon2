@@ -396,9 +396,15 @@
                  (let [current (get-in record [:step t])
                        next-record (get-in record [:step (inc t)])]
                    (if (and (some? current) (some? next-record))
-                     (mapcat (fn [policy-index]
-                               (chain-errors-for-policy delta current next-record policy-index))
-                             (range (count (:policy current))))
+                     (let [position (:step current)
+                           error (if (integer? position)
+                                   (rollout-record/move-error current position)
+                                   {:part :malformed-record :field :step :t t})]
+                       (if error
+                         [(assoc error :clause :QChain)]
+                         (mapcat (fn [policy-index]
+                                   (chain-errors-for-policy delta current next-record policy-index))
+                                 (range (count (:policy current))))))
                      [])))
                (range stop))))))
 

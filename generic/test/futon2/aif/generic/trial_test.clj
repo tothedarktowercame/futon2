@@ -571,3 +571,16 @@
     (is (= :invalid (:run result)))
     (is (= :invalid (get-in result [:counts :QCountsValid])))
     (is (some #(= :step (:field %)) (get-in result [:counts :errors])))))
+
+(deftest partial-chain-refuses-a-narrowed-move
+  (let [state (run-two-steps small-model (model/received :said 0) (model/received :said 1))
+        record (assoc (:record state) :stop 1)]
+    (is (= :passed (get-in (trial/check-exact-chain record 0) [:clauses :QChain])))
+    (doseq [move [4294967297 -1]]
+      (let [bad (assoc-in record [:step 0 :policy 0 0] move)
+            both (assoc-in bad [:step 1 :D] [1 0])
+            expected {:clause :QChain :part :malformed-record :field :policy
+                      :t 0 :policy 0 :move move}]
+        (with-redefs [belief/predicted-state (fn [& _] (throw (AssertionError. "read B")))]
+          (is (= expected (last (:errors (trial/check-exact-chain bad 0)))))
+          (is (= expected (last (:errors (trial/check-exact-chain both 0))))))))))

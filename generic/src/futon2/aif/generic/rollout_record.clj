@@ -648,16 +648,26 @@
    :ambiguity (get (:ambiguity step-input) policy-index)
    :novelty (get (:novelty step-input) policy-index)})
 
+(defn- wrong-w [model]
+  {:pre [(map? model)]}
+  {:valid false
+   :errors [{:part :qnovelty/W-index-order
+             :expected [(count (:observations model)) (count (:states model))]}]})
+
+(defn- policy-refusal []
+  {:pre []}
+  {:status :refused :reason :malformed-record :fields [:policy]
+   :errors [{:part :malformed-record :field :policy}]})
+
 (defn- recompute-check
   "Rebuild the checker inputs once for this record, independently of
    the producer. Both delta thresholds use the same exact residuals."
   [model step-input beta matrices]
-  {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)
+  {:pre [(map? model) (map? step-input) (vector? (:policy step-input))
+         (exact-rational? beta) (pos? beta)
          (or (nil? matrices) (map? matrices))]}
   (if (not (w-observation-by-state? model step-input))
-    {:valid false
-     :errors [{:part :qnovelty/W-index-order
-               :expected [(count (:observations model)) (count (:states model))]}]}
+    (wrong-w model)
     (let [logs (:rollout step-input)
           delta-l (:delta-l logs)
           terms (mapv (fn [i] (recorded-terms step-input i))
@@ -693,7 +703,10 @@
   {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)
          (exact-rational? delta) (>= delta 0) (or (nil? matrices) (map? matrices))]}
   ;; QRolloutValid: only the novelty inequality has no logarithmic slack.
-  (check-at (recompute-check model step-input beta matrices) delta 0))
+  (cond
+    (not (w-observation-by-state? model step-input)) (wrong-w model)
+    (not (vector? (:policy step-input))) {:valid false :errors (:errors (policy-refusal))}
+    :else (check-at (recompute-check model step-input beta matrices) delta 0)))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} check-rollout-valid
   "Check the required stored logs against the model and the three
@@ -706,12 +719,9 @@
    :post [(map? %) (boolean? (:valid %))]}
   (check-rollout-with-matrices model step-input beta delta nil))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} rollout-least-delta
-  "Derive the least QRolloutValid delta for the stored representatives and
-  shared delta-l. BETA is explicit because the current precision result is a
-  bracket, not an honestly chosen StepRecord.beta."
+(defn- rollout-least-delta-with-policy
   [model step-input logs terms beta]
-  {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
+  {:pre [(map? model) (map? step-input) (vector? (:policy step-input)) (map? logs) (vector? terms)
          (number? beta) (exact-rational? beta) (pos? beta)]
    :post [(map? %)]}
   (reuse/with-rollouts model false
@@ -737,11 +747,21 @@
          :valid (:valid at-delta) :errors (:errors at-delta)
          :below-valid (:valid below-delta)}))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} attach-rollout
-  "Attach independently produced engine term representatives, QRollout logs,
-  and the derived least rollout delta to one partial QStepRecord."
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} rollout-least-delta
+  "Derive the least QRolloutValid delta for the stored representatives and
+  shared delta-l. BETA is explicit because the current precision result is a
+  bracket, not an honestly chosen StepRecord.beta."
+  [model step-input logs terms beta]
+  {:pre [(map? model) (map? step-input) (map? logs) (vector? terms)
+         (number? beta) (exact-rational? beta) (pos? beta)]
+   :post [(map? %)]}
+  (if (not (vector? (:policy step-input)))
+    (policy-refusal)
+    (rollout-least-delta-with-policy model step-input logs terms beta)))
+
+(defn- attach-rollout-with-policy
   [fuel model step-input beta options]
-  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input) (vector? (:policy step-input))
          (number? beta) (exact-rational? beta) (pos? beta) (map? options)]
    :post [(map? %)]}
   (reuse/with-rollouts model false
@@ -772,6 +792,17 @@
                    :rollout-below-valid? (:below-valid checked)
                    :rollout-requirements (:requirements checked)
                    :missing-fields missing)))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} attach-rollout
+  "Attach independently produced engine term representatives, QRollout logs,
+  and the derived least rollout delta to one partial QStepRecord."
+  [fuel model step-input beta options]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+         (number? beta) (exact-rational? beta) (pos? beta) (map? options)]
+   :post [(map? %)]}
+  (if (not (vector? (:policy step-input)))
+    (policy-refusal)
+    (attach-rollout-with-policy fuel model step-input beta options)))
 
 (defn- floor-rational [value]
   (if (integer? value)
@@ -1276,17 +1307,48 @@
                  (conj {:part :handed_first}))]
     {:valid (empty? errors) :errors errors}))
 
+(defn ^:no-doc move-error
+  "Check the actual move before a vector lookup can narrow it to an int."
+  [step-input t]
+  {:pre [(map? step-input) (integer? t)]}
+  (let [policies (:policy step-input)
+        i 0]
+    (cond
+      (not (vector? policies)) {:part :malformed-record :field :policy :t t}
+      (or (neg? t) (> t (count (first policies)))) {:part :malformed-record :field :step :t t}
+      (= t (count (first policies))) nil
+      :else
+      (let [size (count (:B step-input))]
+        ^{:decreases (-' (count policies) i)}
+        (loop [i i]
+          (when (< i (count policies))
+            (let [move (get (get policies i) t)]
+              (if (and (integer? move) (<= 0 move) (< move size))
+                (recur (inc' i))
+                {:part :malformed-record :field :policy :t t :policy i :move move}))))))))
+
+(defn- checked-handoff [step-input delta matrices]
+  {:pre [(map? step-input) (exact-rational? delta) (>= delta 0)
+         (or (nil? matrices) (map? matrices))]}
+  (let [t (:step step-input)
+        error (if (integer? t)
+                (move-error step-input t)
+                {:part :malformed-record :field :step :t t})]
+    (if error
+      {:valid false :errors [error]}
+      (check-handoff step-input delta
+                     (handed-values step-input (or matrices (handoff-matrices step-input)))))))
+
 (defn ^:no-doc check-handed-with-matrices [step-input delta matrices]
   {:pre [(map? step-input) (exact-rational? delta) (>= delta 0) (map? matrices)]}
-  (check-handoff step-input delta (handed-values step-input matrices)))
+  (checked-handoff step-input delta matrices))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QHanded"} check-handed-valid
   "Transcribe QHanded at DELTA using the stored posterior point and beliefs.
   Check the auxiliary predictedNext exactly, including before an early stop."
   [step-input delta]
   {:pre [(map? step-input) (number? delta) (exact-rational? delta) (>= delta 0)]}
-  (check-handed-with-matrices step-input delta
-                              (handoff-matrices step-input)))
+  (checked-handoff step-input delta nil))
 
 (defn- action-budget-from [step-input expected]
   {:pre [(map? step-input) (map? expected)] :post [(map? %)]}
@@ -1324,12 +1386,9 @@
   (action-budget-from step-input
                  (handed-values step-input (handoff-matrices step-input))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRunValid"} assemble-step
-  "Assemble one rational step at a beta fixed solely by beta-representative's
-  midpoint-floor rule. OPTIONS supplies stated :n (default 256); no beta,
-  delta, or n is searched to improve acceptance."
+(defn- assemble-step-with-policy
   [fuel model step-input observations options]
-  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input) (vector? (:policy step-input))
          (vector? observations) (map? options)]
    :post [(map? %)]}
   (reuse/with-rollouts model false
@@ -1431,6 +1490,18 @@
                                                            (:valid action-below)
                                                            (:valid handed-below))
                                    :missing-fields missing)))))))))))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRunValid"} assemble-step
+  "Assemble one rational step at a beta fixed solely by beta-representative's
+  midpoint-floor rule. OPTIONS supplies stated :n (default 256); no beta,
+  delta, or n is searched to improve acceptance."
+  [fuel model step-input observations options]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+         (vector? observations) (map? options)]
+   :post [(map? %)]}
+  (if (not (vector? (:policy step-input)))
+    (policy-refusal)
+    (assemble-step-with-policy fuel model step-input observations options)))
 
 (defn ^:no-doc likelihood-at [step-input state]
   {:pre [(map? step-input) (vector? (:A step-input))
@@ -1697,13 +1768,9 @@
            :value evidence :certificate result}
           result)))))
 
-(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} attach-step-values
-  "Attach cumulative F, evidence logs, generic G, and the least belief/G-sum
-  deltas to an already rollout-attached step. OBSERVATIONS is the real run
-  prefix through this step; BETA remains explicit until precision chooses a
-  StepRecord representative."
+(defn- attach-step-values-with-policy
   [fuel model step-input observations beta]
-  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input) (vector? (:policy step-input))
          (vector? observations) (number? beta) (exact-rational? beta) (pos? beta)]
    :post [(map? %)]}
   (let [t (:step step-input)
@@ -1785,3 +1852,16 @@
                :step-below-valid? (and (:valid rollout-below) (:valid belief-below)
                                        (:valid gsum-below))
                :missing-fields missing)))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QBelief"} attach-step-values
+  "Attach cumulative F, evidence logs, generic G, and the least belief/G-sum
+  deltas to an already rollout-attached step. OBSERVATIONS is the real run
+  prefix through this step; BETA remains explicit until precision chooses a
+  StepRecord representative."
+  [fuel model step-input observations beta]
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (map? step-input)
+         (vector? observations) (number? beta) (exact-rational? beta) (pos? beta)]
+   :post [(map? %)]}
+  (if (not (vector? (:policy step-input)))
+    (policy-refusal)
+    (attach-step-values-with-policy fuel model step-input observations beta)))
