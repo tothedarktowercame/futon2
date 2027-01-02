@@ -562,7 +562,7 @@
               (is (not (contains? result :missing)))
               (is (not (contains? (:observation result) :cost)))
               (is (not (contains? result :verdict)))
-              (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls))))))))))
+              (is (= ["POST" "GET" "POST" "GET" "GET" "GET"] (mapv first @calls))))))))))
 
 (deftest early-answer-keeps-the-measured-cost
   (let [reply (answered (job "worker" {:text-sha256 @#'replies/exercise-hash :not-done "No source."})
@@ -1725,7 +1725,8 @@
           (is (not (contains? (:step-cost record) :tokens)))
           (doseq [role (:unknown cost)]
             (is (= :no-usage (get-in record [role :cost :unknown]))))
-          (is (= (cond-> (first-calls draft) (= 2 (count (:unknown cost))) pop) @calls)))))))
+          ;; One list read for each seat whose job has usage.
+          (is (= (vec (drop-last (count (:unknown cost)) (first-calls draft))) @calls)))))))
 
 (deftest a-missing-pattern-stops-before-the-judge
   (with-agency (first-agency first-draft-job first-judge-job)
