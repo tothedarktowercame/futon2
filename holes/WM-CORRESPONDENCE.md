@@ -1587,7 +1587,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 - The scores and masses in the tests are calculated in V-LEAN-84 and V-LEAN-109, not proved.
 - No row (abbreviations, fixtures and proof steps): `wins`, `sameTest`, `bounds`, `approvalBounds`, `fallback`, `nonneg`, `score`, `monotoneWin`, `Candidate`, `chancePositive`, `Base`, `Entry`, `fresh`, `qBounds`, `ordinary`, `project`, `active`, `owner`, `yields`, `supported`, `onePerRow`, `order`, `Example.r`, `Example.named`, `Example.other`, `Example.narrow`, `Example.view`, `Example.cat`, `Example.startSave`, `Example.afterRefusal`, `Example.hand`.
 
-### After a fault: which typings have a name: `SituatedRetyping.lean` at mathlib4 `761fc87acf` (V-LEAN-136, V-LEAN-160, V-LEAN-161, V-LEAN-171; C89B, C89C). No caller yet
+### After a fault: which typings have a name: `SituatedRetyping.lean` at mathlib4 `761fc87acf` (V-LEAN-136, V-LEAN-160, V-LEAN-161, V-LEAN-171; C89B, C89C, C89D). No caller yet
 
 | Lean | Clojure | Checked by |
 |---|---|---|
@@ -1601,6 +1601,9 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `requests`; `exhaustedOnly`, `freshRequest` (theorems; C89C) | `plan_retype/requests` | `a-stamp-closes-the-faults-question`, `exhausted-ordinary-questions` plan_retype_test |
 | `order`, `menu`; `WholeClickRetype.menuOrder` (C89C) | `plan_retype/order` | `fault-menu-and-admissible-replacement`, `order-keeps-the-other-row-between-the-fault-rows-actions`, `a-replacement-can-outlive-its-rows-ordinary-actions` plan_retype_test |
 | `entries`, `admissible`; `WholeClickRetype.twoEntries` (C89C) | `plan_retype/context` (`:base`, `:candidates`, `:admissible`) | `fault-menu-and-admissible-replacement`, `ordinary-context-agrees-on-menu-and-entries` plan_retype_test |
+| `entries`, `action`, `allowed`, `trial` (C89D) | `plan_split_row/prepared-context` | `supplied-order-and-distinct-owners`, `handed-ordinary-contexts-agree` plan_fuel_test |
+| `displaced`, `prediction` over a handed menu (C89D) | `plan_split_row/prepared-context` | `search-uses-saved-attempts-and-displacement` plan_fuel_test |
+| `scan`, `count`; `WholeClickRetype.three`, `shortOnFault` (C89D) | `plan_fuel/search`, `check-search` | `search-after-statement-fault` plan_fuel_test |
 
 ### A split forecast with its needs: `SituatedSplitRow.lean` at mathlib4 `761fc87acf` (V-LEAN-122, V-LEAN-137, V-LEAN-143, V-LEAN-160, V-LEAN-171; C69B)
 
