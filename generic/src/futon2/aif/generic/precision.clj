@@ -13,6 +13,7 @@
   selecting an arbitrary zero from the existence bracket. Finite vectors use
   position i for Fin n policy i; exact ratios are Q embedded in R."
   (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.record-values :as record-values]
@@ -330,7 +331,7 @@
       (cond
         (nil? previous) nil
         (map? previous) previous
-        :else (belief/predicted-state
+        :else (reuse/predicted-state
                (get (:B model) (policy-action policy (dec step))) previous)))))
 
 (defn- f-signature [model policy observations t]
@@ -371,9 +372,9 @@
             steps (vec (range 1 (inc (count rest-policy))))]
         (mapv
          (fn [n]
-           (let [state (belief/rollout-state planning-model rest-policy n)]
+           (let [state (reuse/rollout-state planning-model rest-policy n)]
              {:state state
-              :outcome (belief/predicted-outcomes planning-model state)
+              :outcome (reuse/predicted-outcomes planning-model state)
               :preference (get (:C model) (min (+ t n) (:horizon model)))
               :novelty (novelty-input-value model state)}))
          steps)))))
