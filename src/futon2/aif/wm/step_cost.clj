@@ -125,19 +125,26 @@
             (recur (inc' i) total (conj missing [:judge i]))
             (recur (inc' i) (+' total tokens) missing)))))))
 
-(defn first-split-cost [record]
-  {:pre [(map? record)]}
-  (let [draft (get-in record [:draft :cost :tokens])
+(defn two-seat-cost
+  "Sum the costs of roles actually sent. Unknown roles identify their exchanges."
+  [record first-role]
+  {:pre [(map? record) (keyword? first-role)]}
+  (let [first-tokens (get-in record [first-role :cost :tokens])
         judge (get-in record [:judge :cost :tokens])]
     (if (contains? record :judge)
       (cond
-        (nil? draft) (if (nil? judge) {:instrument 0 :unknown #{:draft :judge}}
-                         {:instrument 0 :judge judge :unknown #{:draft}})
-        (nil? judge) {:instrument 0 :draft draft :unknown #{:judge}}
-        :else {:instrument 0 :draft draft :judge judge :tokens (+' draft judge)})
-      (if (contains? record :draft)
-        (single-cost :draft (:cost (:draft record)))
+        (nil? first-tokens) (if (nil? judge) {:instrument 0 :unknown #{first-role :judge}}
+                               {:instrument 0 :judge judge :unknown #{first-role}})
+        (nil? judge) {:instrument 0 first-role first-tokens :unknown #{:judge}}
+        :else {:instrument 0 first-role first-tokens :judge judge
+               :tokens (+' first-tokens judge)})
+      (if (contains? record first-role)
+        (single-cost first-role (:cost (get record first-role)))
         {:instrument 0 :tokens 0}))))
+
+(defn first-split-cost [record]
+  {:pre [(map? record)]}
+  (two-seat-cost record :draft))
 
 (defn- add-round-cost [summary round number role]
   (let [cost (:cost (get round role))

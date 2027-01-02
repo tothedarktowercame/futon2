@@ -257,7 +257,8 @@
         empty-feed (fed-values (whole/feed {} raw))
         expected (assoc empty-feed :roster [e finished-a b] :pending #{"a"}
                         :feasible {"a" 18/19 "b" 2/3 "e" 2/3}
-                        :feasibility-readings {"a" [{:kind :fill :key [:fill "initial" (:artifact-revision evidence)]
+                        :feasibility-readings {"a" [{:kind :fill :key [:fill "initial" (second (peek (:trail filled)))
+                                                                     (:artifact-revision evidence)]
                                                   :value :passing-witness}]
                                                "b" [] "e" []})]
     (is (= {"a" 2/3 "b" 2/3 "e" 2/3} (:feasible empty-feed)))
@@ -1492,15 +1493,16 @@
     (is (lifecycle/delivered done))))
 
 (deftest statement-key
-  ;; SelectionFeasibilityClicks.Answer.statementKey. This supplied save shows
-  ;; a known difference between the two readers. No path from fresh work was
-  ;; found. The hole distinguishes statements, layer 1 keeps the first result.
+  ;; SelectionFeasibilityClicks.Answer.statementKey and WholeClick.Retype.reading.
+  ;; The fill reader and layer 1 distinguish the statements in this supplied save.
   (let [failed [:fill "Earlier statement" (assoc evidence :value :recorded-mismatch) 1/2 1/10 [] nil]
         saved (assoc typed :trail [failed])
-        result (lifecycle/apply local/view saved local/fill v2)]
+        result (lifecycle/apply local/view saved local/fill v2)
+        reading (feasibility/from-save result)]
     (is (lifecycle/delivered result))
     (is (= [:fill :fill] (mapv first (:trail result))))
-    (is (= [:recorded-mismatch] (mapv :value (:readings (feasibility/readings result)))))))
+    (is (= [:recorded-mismatch :passing-witness] (mapv :value (:readings reading))))
+    (is (= 2/3 (:chance reading)))))
 
 (deftest endpoint-once-only-and-four-repeats
   ;; SelectionFeasibilityClicks.OpenRow.Endpoint.onceOnly and repeated.
