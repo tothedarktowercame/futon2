@@ -20,21 +20,6 @@
   (step/instrument-likelihood (:instrument step/provisional)
                               (if (= state :nothing) :fails :holds) value))
 
-(defn- channel-row
-  "SelectionFeasibility.channel at one state."
-  [state]
-  {:pre [(#{:nothing :part :all} state)]}
-  {:passing-witness (likelihood state :passing-witness)
-   :recorded-mismatch (likelihood state :recorded-mismatch)})
-
-(defn- make-channel
-  "SelectionFeasibility.channel in nothing, part, all order."
-  []
-  {:pre []}
-  {:nothing (channel-row :nothing) :part (channel-row :part) :all (channel-row :all)})
-
-(def channel (make-channel))
-
 (defn- reading-value?
   "LifecycleTurn.ObservationValue."
   [value]
@@ -50,7 +35,7 @@
    :decreases (- (count values) index)}
   (if (= index (count values))
     weight
-    (recur state values (inc' index) (*' weight (get-in channel [state (values index)])))))
+    (recur state values (inc' index) (*' weight (likelihood state (get values index))))))
 
 (defn belief
   "SelectionFeasibility.belief. Normalize the three exact joint weights."
@@ -71,14 +56,9 @@
 
 (def nowhere 3/10)
 
-(defn- preference-vector
+(def preference
   "SelectionFeasibility.preference in CTauClassPreference.EndingClass order."
-  []
-  {:pre []}
-  (let [total (+' 11 7 1 nowhere 3)]
-    [(/ 11 total) (/ 7 total) (/ 1 total) (/ nowhere total) (/ 3 total)]))
-
-(def preference (preference-vector))
+  [110/223 70/223 10/223 3/223 30/223])
 
 (defn- saved-report?
   "EntryOn.notDone at mathlib4 dd80d94311 adds the two beliefs and the hash

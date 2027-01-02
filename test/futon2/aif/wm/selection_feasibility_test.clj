@@ -21,12 +21,20 @@
 (def after-result [:returned w/reason true])
 (def no-result [:returned [["initial" [:operator]]] false])
 
+(defn channel-row [state]
+  {pass (f/likelihood state pass) fail (f/likelihood state fail)})
+
+(deftest preference-from-weights
+  (let [weights [11 7 1 f/nowhere 3]
+        total (reduce + weights)]
+    (is (= (mapv #(/ % total) weights) f/preference))))
+
 (deftest exact-belief
   ;; SelectionFeasibility.prior, channel, initial, mismatch, twice, order,
   ;; direction and SelectionFeasibilityClicks.values.
   (is (= {:nothing 1/3 :part 1/3 :all 1/3} f/prior))
-  (is (= {pass 1/10 fail 9/10} (:nothing f/channel)))
-  (is (= {pass 9/10 fail 1/10} (:part f/channel) (:all f/channel)))
+  (is (= {pass 1/10 fail 9/10} (channel-row :nothing)))
+  (is (= {pass 9/10 fail 1/10} (channel-row :part) (channel-row :all)))
   (doseq [[values expected] [[[] 2/3] [[fail] 2/11] [[fail fail] 2/83]
                              [[pass] 18/19] [[pass fail] 2/3]]]
     (is (= expected (f/chance (f/belief values)))))
