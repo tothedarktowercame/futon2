@@ -148,70 +148,90 @@
 
 (defn hole-model
   "The restricted attempt/stop trial shared by hand-over and fuel exhaustion."
-  [saved menu]
-  {:pre [(map? saved) (vector? menu)]}
-  (click/trial-on saved (filterv hole-action? menu)))
+  ([saved menu]
+   {:pre [(map? saved) (vector? menu)]}
+   (hole-model saved menu nil))
+  ([saved menu chances]
+   {:pre [(map? saved) (vector? menu)]}
+   (click/trial-on saved (filterv hole-action? menu) (get chances :fill))))
 
 (defn hand-over
   "Resolve hand-over using the saved hole trial and any waiting write."
-  [result menu]
-  {:pre [(map? result) (vector? menu)]}
-  (let [model (hole-model (:saved result) menu)
-        offered (:actions model)
-        trial (if (:refusal model) model (step/run-trial model))]
-    (if (:refusal trial)
-      (assoc result :refusal [:hole (:refusal trial)] :hole trial)
-      (let [hole (ordered trial offered (leaders trial))
-            first-move (first (:tied hole))]
-        (assoc result :hole hole
-               :selected (if (= :stop first-move)
-                           (or (first (writes menu)) :stop)
-                           first-move))))))
+  ([result menu]
+   {:pre [(map? result) (vector? menu)]}
+   (hand-over result menu nil))
+  ([result menu chances]
+   {:pre [(map? result) (vector? menu)]}
+   (let [model (hole-model (:saved result) menu chances)
+         offered (:actions model)
+         trial (if (:refusal model) model (step/run-trial model))]
+     (if (:refusal trial)
+       (assoc (assoc result :refusal [:hole (:refusal trial)]) :hole trial)
+       (let [hole (ordered trial offered (leaders trial))
+             first-move (first (:tied hole))]
+         (assoc (assoc result :hole hole)
+                :selected (if (= :stop first-move)
+                            (or (first (writes menu)) :stop)
+                            first-move)))))))
+
+(defn- delivered-choice [saved chances result]
+  {:pre [(map? saved) (map? result)]}
+  (let [used (when (some? chances) (plan/on-save saved [] chances))]
+    (if (:refusal used)
+      (assoc (assoc result :plan used) :refusal [:plan (:refusal used)])
+      (assoc result :selected :done))))
 
 (defn choose
   "SituatedNextMove.choose. Keep the plan and, only on hand-over alone,
    the restricted hole trial. Each trial's :tied lists its greatest moves
    in click order, with hand-over or stop last. Ruling 43 settles ties
    by that order. A refusal names the trial and leaves the move unset."
-  [view saved horizon]
-  (let [result {:saved saved :horizon horizon}]
-    (if (and (click/delivered saved) (nil? (click/save-error saved)))
-      (assoc result :selected :done)
-      (let [candidates (extra view saved)
-            {:keys [menu plan]} (cond
-                                  (:refusal candidates) {:plan candidates}
-                                  (seq candidates) (split-plan/choose-with-menu view saved candidates horizon)
-                                  :else (plan/choose-with-menu view saved horizon))]
-        (if (or (:refusal plan) (:error plan))
-          (assoc result :plan plan :refusal [:plan (or (:refusal plan) (:error plan))])
-          (let [offered (before-fit menu (mapv split-action candidates))
-                choice (winners plan offered)
-                result (assoc result :plan choice :menu offered)
-                result (if (seq candidates)
-                         (assoc result :proposal-adequacy
-                                {:value (:proposal-adequacy step/provisional)
-                                 :provisional? true})
-                         result)
-                move (first (:tied choice))]
-            (cond
-              (= :hand-over move) (hand-over result menu)
-              move (assoc result :selected move)
-              :else (assoc result :refusal [:plan :winner-not-offered]))))))))
+  ([view saved horizon]
+   {:pre [(map? view) (map? saved)]}
+   (choose view saved horizon nil))
+  ([view saved horizon chances]
+   {:pre [(map? view) (map? saved)]}
+   (let [result {:saved saved :horizon horizon}]
+     (if (and (click/delivered saved) (nil? (click/save-error saved)))
+       (delivered-choice saved chances result)
+       (let [candidates (extra view saved)
+             {:keys [menu plan]} (cond
+                                   (:refusal candidates) {:plan candidates}
+                                   (seq candidates) (split-plan/choose-with-menu view saved candidates horizon false chances)
+                                   :else (plan/choose-with-menu view saved horizon chances))]
+         (if (or (:refusal plan) (:error plan))
+           (assoc (assoc result :plan plan) :refusal [:plan (or (:refusal plan) (:error plan))])
+           (let [offered (before-fit menu (mapv split-action candidates))
+                 choice (winners plan offered)
+                 result (assoc (assoc result :plan choice) :menu offered)
+                 result (if (seq candidates)
+                          (assoc result :proposal-adequacy
+                                 {:value (:proposal-adequacy step/provisional)
+                                  :provisional? true})
+                          result)
+                 move (first (:tied choice))]
+             (cond
+               (= :hand-over move) (hand-over result menu chances)
+               move (assoc result :selected move)
+               :else (assoc result :refusal [:plan :winner-not-offered])))))))))
 
 (defn decision-settings
   "Rebuild settings using the same ordinary or split trial and hole
    menu as choose. The caller requests a hole check only if present."
-  [view saved horizon hole?]
-  {:pre [(map? view) (map? saved)]}
-  (let [candidates (extra view saved)
-        prepared (cond
-                   (:refusal candidates) candidates
-                   (seq candidates) (split-plan/prepared view saved candidates horizon)
-                   :else (plan/prepare view saved horizon))
-        settings (if (:refusal prepared) prepared (plan/settings-for (get prepared :model prepared)))]
-    {:plan settings
-     :hole (when (and hole? (nil? (:refusal settings)))
-             (step/settings-for (hole-model saved (:menu prepared))))}))
+  ([view saved horizon hole?]
+   {:pre [(map? view) (map? saved)]}
+   (decision-settings view saved horizon hole? nil))
+  ([view saved horizon hole? chances]
+   {:pre [(map? view) (map? saved)]}
+   (let [candidates (extra view saved)
+         prepared (cond
+                    (:refusal candidates) candidates
+                    (seq candidates) (split-plan/prepared view saved candidates horizon false chances)
+                    :else (plan/prepare view saved horizon chances))
+         settings (if (:refusal prepared) prepared (plan/settings-for (get prepared :model prepared)))]
+     {:plan settings
+      :hole (when (and hole? (nil? (:refusal settings)))
+              (step/settings-for (hole-model saved (:menu prepared) chances)))})))
 
 (defn- record-valid? [record settings]
   {:pre []}
@@ -221,13 +241,16 @@
 (defn check
   "Replay the choice and check the stored engine records against the
    intended settings. Compare the menu and names in index order."
-  [view saved horizon result]
-  {:pre [(map? view) (map? saved) (map? result)]}
-  (boolean
-   (and (not (:refusal result))
-        (let [plan (:plan result)
-              hole (:hole result)
-              intended (when (or plan hole) (decision-settings view saved horizon (some? hole)))]
-          (and (or (nil? plan) (record-valid? (:record plan) (:plan intended)))
-               (or (nil? hole) (record-valid? (:trial hole) (:hole intended)))
-               (= result (choose view saved horizon)))))))
+  ([view saved horizon result]
+   {:pre [(map? view) (map? saved) (map? result)]}
+   (check view saved horizon result nil))
+  ([view saved horizon result chances]
+   {:pre [(map? view) (map? saved) (map? result)]}
+   (boolean
+    (and (not (:refusal result))
+         (let [plan (:plan result)
+               hole (:hole result)
+               intended (when (or plan hole) (decision-settings view saved horizon (some? hole) chances))]
+           (and (or (nil? plan) (record-valid? (:record plan) (:plan intended)))
+                (or (nil? hole) (record-valid? (:trial hole) (:hole intended)))
+                (= result (choose view saved horizon chances))))))))
