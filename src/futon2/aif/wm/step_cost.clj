@@ -114,14 +114,14 @@
       :else (assoc summary role tokens))))
 
 (defn fill-cost
-  "step-cost of the work and its judge, with the worker's argument and the
-   second reading when they were sent. Every job sent counts; an unknown
+  "step-cost of the work and its judge, with the worker's argument, the
+   second reading and the question after a not done when they were sent. Every job sent counts; an unknown
    one is named by its role."
   [record]
   {:pre [(map? record)]}
   (reduce (partial with-added-cost record)
           (step-cost (get-in record [:work :cost]) (get-in record [:judge :cost]))
-          (filterv (fn [role] (contains? record role)) [:rebuttal :second-judge])))
+          (filterv (fn [role] (contains? record role)) [:rebuttal :second-judge :part-judge])))
 
 (defn fit-step-cost
   "Preserve the exchange record's zero-based positions for missing judges."
@@ -190,10 +190,12 @@
   ["judge" exchange])
 
 (defn- added-exchanges
-  "The worker's argument and the second reading, after the work and its judge."
+  "The worker's argument, the second reading and the question after a not
+   done, after the work and its judge."
   [record]
   (filterv some? [(when (contains? record :rebuttal) ["rebuttal" (:rebuttal record)])
-                  (when (contains? record :second-judge) ["second-judge" (:second-judge record)])]))
+                  (when (contains? record :second-judge) ["second-judge" (:second-judge record)])
+                  (when (contains? record :part-judge) ["part-judge" (:part-judge record)])]))
 
 (defn- sent-exchanges [record]
   ;; The batch follows the fit in its submitted order. Other actions

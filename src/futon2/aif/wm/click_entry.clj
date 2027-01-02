@@ -349,8 +349,9 @@
   (when (:job-id exchange)
     {:job-id (:job-id exchange) :seat (or (:agent-id exchange) (get-in exchange [:request :to]))}))
 
-(defn- job-ids [{:keys [fit judges judge work writer draft rebuttal second-judge]}]
+(defn- job-ids [{:keys [fit judges judge work writer draft rebuttal second-judge part-judge]}]
   (cond-> {}
+    (added-job part-judge) (assoc :part-judge (added-job part-judge))
     (added-job rebuttal) (assoc :rebuttal (added-job rebuttal))
     (added-job second-judge) (assoc :second-judge (added-job second-judge))
     (:job-id fit) (assoc :fit (:job-id fit))
@@ -376,6 +377,17 @@
     {:judge-report (select-keys (:report answer) [:value :receipt :fault])
      :fault-judge (get-in answer [:record :judge :agent-id])
      :fault-reason (:reason answer)}))
+
+(defn- with-question
+  "LifecycleClick.VerdictOn.withReading through seats/with-reading, when
+   the row was an open part of a standing split. :question says what was
+   sent; whether the click took the reading is read from the save."
+  [answer result]
+  (if (and (contains? answer :split-index) (contains? result :verdict))
+    (let [{:keys [reply question]} (seats/with-reading (:verdict result) (:split-index answer)
+                                                       (:part-answer answer))]
+      (assoc (assoc result :verdict reply) :question question))
+    result))
 
 (defn- outcome [answer]
   (let [{:keys [kind refusal record observation]} answer
@@ -552,9 +564,9 @@
           answer (cond-> response
                    (:file response) (assoc :pattern-file (str (io/file root (get-in response [:file :path])))))
           ids (job-ids (:record answer))
-          result (outcome answer)]
+          result (with-question answer (outcome answer))]
       (vreset! phase :exchanges)
-      (write-edn! path "seats.edn" answer)
+      (write-edn! path "seats.edn" (cond-> answer (:question result) (assoc :question (:question result))))
       (when-let [conflict (:writer-judged answer)]
         (replace-text! (.toFile (.resolve path "layer-2.txt"))
                        (steps/page (plan-page/steps (assoc (:decision decision) :writer-judged conflict)))))

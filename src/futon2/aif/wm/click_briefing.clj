@@ -143,6 +143,43 @@
                    :let [item (artifact move)] :when item]
                item))}))
 
+;; Parts found impossible as stated (LifecycleClick EntryOn.partRefuted,
+;; Refuted.Note at 6c69a2b116), read from the entries each saved move
+;; appended. Page text, the edge.
+(defn- part-refuted-entry? [entry]
+  (= :part-refuted (get entry 0)))
+
+(defn- move-notes [move]
+  (let [record (:record move)]
+    (mapv second (filterv part-refuted-entry? (vec (added (:before record) (:after record)))))))
+
+(defn- refuted-notes [click]
+  (vec (mapcat move-notes (take-while saved? (:moves click)))))
+
+(defn- refused-note? [note]
+  (some? (:reason note)))
+
+(defn- handed-back-only?
+  "A click after a part was found impossible that made no move and handed
+   the mission back (PartRefutedClick, the click after threeClicks). The
+   totals count it with every other click that got nowhere."
+  [click]
+  (and (empty? (:moves click))
+       (= :returned (get-in click [:ending :kind]))
+       (boolean (some part-refuted-entry? (get-in click [:decision :before :trail])))))
+
+(defn- refuted-totals [clicks]
+  (let [notes (vec (mapcat refuted-notes clicks))
+        refused (count (filterv refused-note? notes))
+        found (- (count notes) refused)]
+    (str (when (pos? found) (str " " (ending/counted found "part") " found impossible as stated."))
+         (when (pos? refused) (str " " (ending/counted refused "reading") " of a part as impossible "
+                                   (if (= 1 refused) "was" "were") " refused.")))))
+
+(defn- handed-back-text [click]
+  (when (handed-back-only? click)
+    "This click made no move and tried no work. It only handed the mission back to you."))
+
 (defn- two-writers? [click]
   (= :two-writers (get-in click [:ending :refusal])))
 
@@ -193,6 +230,7 @@
            (str " " (ending/counted reversals "first reading")
                 (if (= 1 reversals) " was" " were") " reversed."))
          (when (pos? divided) (str " " (ending/counted divided "hole") " divided into parts."))
+         (refuted-totals clicks)
          (when (pos? drafted) (str " " (ending/counted drafted "click") " left a division waiting for review."))
          (when (pos? declines) (str " " (ending/counted declines "click") " saved a seat's decision to decline."))
          "\n"
@@ -587,7 +625,8 @@
                                          (verdict-text click)
                                          (choice-text decision)]
                                         (mapcat #(move-lines % merge-status) moves)
-                                        [(if (some #{"ending.edn"} errors)
+                                        [(handed-back-text click)
+                                         (if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
                                            (if (and (:skim-only? click) (nil? (:skim click)))
                                              "The mission was read. Its work has not begun."
@@ -962,6 +1001,31 @@
                :when (contains? (get-in move [:seats :record]) role)]
            move)))
 
+(defn- accepted-note? [move]
+  ;; The click took the reading when its note, with no refusal, was added.
+  (boolean (some (fn [entry] (and (= :part-refuted (get entry 0)) (nil? (get-in entry [1 :reason]))))
+                 (added (get-in move [:record :before]) (get-in move [:record :after])))))
+
+(defn- part-questions-text
+  "Whether a part of a divided hole can be done as stated: the questions
+   asked, the answers \"cannot be done\", the answers that could not be used
+   or did not come, and those sent to the click that it did not take."
+  [clicks]
+  (let [questions (for [click clicks move (:moves click)
+                        :let [question (get-in move [:seats :question])]
+                        :when (some? question)]
+                    [question move])
+        n (count questions)]
+    (when (pos? n)
+      (str "Asked whether a part can be done as stated: " n ". Answered \"cannot be done\": "
+           (count (filter (fn [[q _]] (= :cannot-be-done (get q :answer))) questions))
+           ". Unusable or unanswered: "
+           (count (filter (fn [[q _]] (contains? #{:unusable :no-answer} (get q :reason))) questions))
+           ". Sent with the failed attempt but not taken by the click: "
+           (count (filter (fn [[q move]] (and (= :attached (get q :effect)) (not (accepted-note? move))))
+                          questions))
+           "."))))
+
 (defn- review-questions-text
   "The questions a fill adds after a failed reading. Asked means sent,
    whether or not a usable answer came back."
@@ -1076,6 +1140,7 @@
                          (skim-summaries summaries)
                          (questions-summary current)
                          (review-questions-text current)
+                         (part-questions-text current)
                          (answers-text machine summaries)
                          (machine-learning-text (newest-tables summaries))]
                         (map #(click-text % merge-status) summaries)
