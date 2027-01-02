@@ -87,10 +87,12 @@
   (- (:work result) (original menu)))
 
 (def ^:private precision
+  "List stop G, alternative risk and G, comparison masses, ranking scores,
+   then class risk, G, mass and member mass in that order."
   {:tolerance 1/1000000000
-   :intervals #{[:stop-g] [:alternatives :risk] [:alternatives :g]
+   :intervals [[:stop-g] [:alternatives :risk] [:alternatives :g]
                 [:comparison :masses] [:ranking :scores]
-                [:classes :risk] [:classes :g] [:classes :mass] [:classes :member-mass]}
+                [:classes :risk] [:classes :g] [:classes :mass] [:classes :member-mass]]
    :exact :all-other-fields})
 
 (defn- diagnostics

@@ -129,9 +129,10 @@
 
 (def ^:private precision
   "The record's interval contract. The tolerance limits widths, never
-   the ordering used by SelectionDecision."
+   the ordering used by SelectionDecision. List row risk, row G, stop G,
+   comparison masses and ranking scores in that order."
   {:tolerance 1/1000000000
-   :intervals #{[:rows :risk] [:rows :g] [:stop-g] [:comparison :masses] [:ranking :scores]}
+   :intervals [[:rows :risk] [:rows :g] [:stop-g] [:comparison :masses] [:ranking :scores]]
    :exact :all-other-fields})
 
 (defn write
