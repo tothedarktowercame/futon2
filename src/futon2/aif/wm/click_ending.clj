@@ -747,9 +747,13 @@
                                       (str/replace (name refusal) "-" " ")
                                       (pr-str refusal)) "."))
                        (when commit (str " The work is kept: commit " commit ". " (location-text ending))) outside)
-      :refused (str "The click refused to go on: " (pr-str refusal) "." outside
+      :refused (str (if (= :costs refusal)
+                      (str "The click stopped because the cost table could not be "
+                           (if (:saved ending) "written" "read") " (" (name reason) ")."
+                           (when (:saved ending) " The mission was saved."))
+                      (str "The click refused to go on: " (pr-str refusal) "." outside))
                     (length-ending-text ending)
-                    (when (and (= :returned (:ended ending)) (:reasons ending))
+                    (when (and (= :returned (:ended ending)) (:reasons ending) (not= :costs refusal))
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
       :not-built (if (= :write-pattern reason)
