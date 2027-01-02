@@ -592,8 +592,8 @@
     ;; A valid first observation is independent. Exercise the defensive
     ;; branch with a made-up observation before that check.
     (is (= [diagnosis :judge-is-worker]
-           (#'click/omitted-fault (assoc mismatch :author "judge")
-                                  {:diagnosis diagnosis :rebuttal nil})))))
+           (click/omitted-fault (assoc mismatch :author "judge")
+                                {:diagnosis diagnosis :rebuttal nil})))))
 
 (deftest review-without-second-verdict
   ;; argumentOnly and ordinaryAudit. A present review is recorded even if empty.

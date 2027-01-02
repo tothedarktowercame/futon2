@@ -2003,8 +2003,10 @@
            (or (nil? (:diagnosis review))
                (= :recorded-mismatch (:value final))))))
 
-(defn- omitted-fault
-  "Keep a supplied diagnosis with the first reason it cannot be used."
+(defn omitted-fault
+  "LifecycleClick.omittedFault. Given the first observation and the review
+   as it was supplied, [diagnosis reason] with the first reason the
+   diagnosis cannot be used, or nil. The saved store reads a save by it."
   [observation review]
   {:pre [(map? observation) (map? review)]}
   (let [diagnosis (:diagnosis review)]
