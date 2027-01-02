@@ -201,3 +201,30 @@
     (is (contains? (:namespaces scan) 'futon2.aif.wm.reviewer-record))
     (is (empty? (:edges scan)) (pr-str (:edges scan)))
     (is (empty? (:errors scan)) (pr-str (:errors scan)))))
+
+(deftest saved-review-pair
+  ;; LifecycleTrustChoice.missingReviewer, differentSeats and otherVersionUnchanged.
+  (let [start (record/start-learning [])
+        a (receipt 0)
+        other-seat (assoc version :reviewer "second reviewer")
+        b (assoc-in (receipt 1) [:judgment :judge] (:reviewer other-seat))
+        first-only (record/learn-saved-review start version a options)
+        first-trust (record/trust-for (:book first-only) version)
+        both (record/learn-saved-review first-only other-seat b options)]
+    (is (nil? (record/saved-review-call nil a)))
+    (is (identical? start (record/learn-saved-review start nil a options)))
+    (is (identical? both (record/learn-saved-review both nil :unread nil)))
+    (is (= (check-call version a) (record/saved-review-call version a)))
+    (is (true? (record/valid? both)))
+    (is (= [version other-seat] (mapv :version (:book both))))
+    (is (identical? first-trust (record/trust-for (:book both) version)))
+    (is (= [b] (:receipts (record/trust-for (:book both) other-seat))))
+    (doseq [bad [false {} (dissoc version :reviewer)
+                 (assoc version :instructions-hash 0) (assoc version :extra true)]]
+      (is (= {:status :refused :reason :invalid-reviewer-version}
+             (record/saved-review-call bad a)))
+      (let [result (record/learn-saved-review start bad a options)]
+        (is (= :invalid-reviewer-version (:reason result)))
+        (is (identical? start (:record result)))))
+    (let [scheduled (record/start-learning [(key-at 0)])]
+      (is (identical? scheduled (record/learn-saved-review scheduled version a options))))))

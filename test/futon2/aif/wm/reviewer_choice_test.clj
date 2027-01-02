@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.reviewer-choice-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.transcendental :as real]
             [futon2.aif.wm.closed-set-test :as closed-set]
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.reviewer-choice :as choice]
@@ -14,10 +15,15 @@
   (let [one (point 1)]
     (is (= one (choice/effective one)))
     (is (= (point 9/10) (choice/agreement-at one)))
+    (is (= 9/10 (choice/read-agreement one)))
+    (is (= 9/10 (choice/approval one 1)))
+    (is (= 9/10 (choice/posterior one :adequate)))
+    (is (= 1/10 (choice/posterior one :inadequate)))
+    (is (nil? (choice/review-law one)))
     (is (= (point 27/28) (choice/agreement-at (point 3/2))))
     (is (= (point 1/4) (choice/agreement (point -1/2))))
     (doseq [b [0 1/4 1/2 9/10 1]]
-      (is (= (point (plan/chance 1 b 1/2)) (choice/chance one b))))
+      (is (= (plan/chance 1 b 1/2) (choice/chance one b))))
     (is (true? (choice/installs? one :adequate)))
     (is (false? (choice/installs? one :inadequate)))))
 
@@ -29,9 +35,9 @@
     (doseq [z [after (point 1/2) {:lo -1 :hi 1/2}]]
       (is (= (choice/guard-precision) (choice/effective z)))
       (is (= (point 4/5) (choice/agreement-at z)))
-      (is (= (point 37/100) (choice/chance z 9/10)))
-      (is (= (point 1/4) (choice/chance z 1/2)))
-      (is (= (point 1/5) (choice/posterior z :inadequate))))))
+      (is (= 37/100 (choice/chance z 9/10)))
+      (is (= 1/4 (choice/chance z 1/2)))
+      (is (= 1/5 (choice/posterior z :inadequate))))))
 
 (defn- odds-fourth [q]
   (let [odds (/ q (- 1 q))
@@ -55,21 +61,60 @@
 
 (deftest half-and-posteriors-use-the-complementary-channel
   ;; LifecycleTrustChoice.guardAccepts, freshPosterior and reviewLawReads.
-  (doseq [z [(point 0) {:lo 0 :hi 3/4} {:lo 1/2 :hi 1} (point 1) {:lo 1 :hi 2}]
-          :let [g (choice/agreement-at z)
-                other {:lo (- 1 (:hi g)) :hi (- 1 (:lo g))}]]
-    (is (= (point 1/2) (choice/approval z 1/2)))
-    (is (= (point 1/4) (choice/chance z 1/2)))
-    (is (= g (choice/posterior z :adequate)))
-    (is (= other (choice/posterior z :inadequate)))
-    (is (= {true {:adequate g :inadequate other}
-            false {:adequate other :inadequate g}}
+  (doseq [z [(point 0) {:lo 0 :hi 3/4} {:lo 1/2 :hi 1} (point 1) {:lo 1 :hi 2}]]
+    (is (= 1/2 (choice/approval z 1/2)))
+    (is (= 1/4 (choice/chance z 1/2))))
+  (doseq [[z g] [[(point 0) 4/5] [{:lo 0 :hi 1/2} 4/5]
+                 [(point 3/4) 838/1000] [(point 1) 9/10]]]
+    (is (= g (choice/read-agreement z) (choice/posterior z :adequate)))
+    (is (= (- 1 g) (choice/posterior z :inadequate)))
+    (is (= (when-not (= z (point 1)) {true g false (- 1 g)})
            (choice/review-law z)))
     (is (true? (choice/installs? z :adequate)))
     (is (false? (choice/installs? z :inadequate))))
-  (with-redefs [choice/posterior (constantly {:lo 3/4 :hi 9/10})]
-    (is (= {:status :refused :reason :install-threshold-straddled}
-           (choice/installs? (point 1) :adequate)))))
+  (with-redefs [choice/read-agreement (fn [_] (throw (ex-info "unexpected reading" {})))]
+    (is (= 1/2 (choice/approval {:lo 0 :hi 1} 1/2)))
+    (is (= 1/4 (choice/chance {:lo 0 :hi 1} 1/2)))))
+
+(defn- trust-at [q]
+  ;; LifecycleTrustChoice.ReadingExamples.trustAt.
+  (let [{l :lo u :hi} (real/ln-interval 48 (/ q (- 1 q)))
+        {a :lo b :hi} (real/ln-interval 48 9)]
+    {:lo (/ l b) :hi (/ u a)}))
+
+(deftest near-guard-and-mark
+  ;; LifecycleTrustChoice.nearGuard, nearMark and readAgreementAtGuard.
+  (is (= 4/5 (choice/read-agreement (choice/guard-precision))))
+  (is (= 4/5 (choice/read-agreement (trust-at 7999/10000))))
+  (is (= 801/1000 (choice/read-agreement (trust-at 8011/10000))))
+  (doseq [[q marked] [[5599/10000 true] [5605/10000 false]]]
+    (let [z (trust-at q)]
+      (is (= marked (choice/marked? z)))
+      (is (= 4/5 (choice/read-agreement z))))))
+
+(deftest refines-evaluation-before-refusing
+  ;; The default endpoint evaluation crosses the grid line, but the
+  ;; input trust is narrow enough for a tighter numerical evaluation.
+  (let [z (trust-at (+ 805/1000 1/1000000000000000000))
+        bounds (choice/agreement-at z)]
+    (is (< (:lo bounds) 805/1000 (:hi bounds)))
+    (is (= 805/1000 (choice/read-agreement z)))))
+
+(deftest ambiguous-reading-passes-through
+  (let [z {:lo (:lo (trust-at 8049/10000)) :hi (:hi (trust-at 8051/10000))}
+        result (choice/read-agreement z)
+        bounds (:bounds result)]
+    (is (= :refused (:status result)))
+    (is (= :reading-straddled (:reason result)))
+    (is (and (map? bounds) (< (:lo bounds) 805/1000 (:hi bounds))))
+    (is (= result (choice/approval z 9/10) (choice/chance z 9/10)
+           (choice/review-law z) (choice/posterior z :adequate)
+           (choice/posterior z :inadequate) (choice/installs? z :adequate)))
+    (is (= 1/2 (choice/approval z 1/2)))
+    (is (= 1/4 (choice/chance z 1/2))))
+  (let [result (choice/read-agreement {:lo -1/3 :hi 3/4})]
+    (is (= :reading-straddled (:reason result)))
+    (is (= 4/5 (get-in result [:bounds :lo])))))
 
 (deftest fault-mark-uses-unguarded-trust
   ;; LifecycleTrustChoice.faultMark, and monotonicity on the unguarded law.
@@ -82,7 +127,7 @@
   (doseq [bad [nil {} {:lo 1 :hi 0} {:lo 0.5 :hi 1} (sorted-map 0 :bad)]]
     (let [expected {:status :refused :reason :invalid-trust}]
       (is (= expected (choice/effective bad) (choice/agreement bad)
-             (choice/agreement-at bad) (choice/chance bad 1/2)
+             (choice/agreement-at bad) (choice/read-agreement bad) (choice/chance bad 1/2)
              (choice/posterior bad :adequate) (choice/review-law bad)
              (choice/installs? bad :adequate) (choice/marked? bad)))))
   (doseq [bad [-1/3 4/3 0.5 nil]]
