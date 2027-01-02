@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-11:30 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+12:32 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,8 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**12:32 UTC 2027-01-02.** A live click still refuses at layer 1. P-WIRE-1 came back partial at 11:54: the finished part (a click may be given its chances; with none given every choice and save is as today) passed its check (V-LEAN-185) and may land by itself; it changes no click. The half on requests and first tries is with codex-96 (P-WIRE-1b, due about 15:53 UTC). The reviewer's half had five questions, ruled at 12:33 (QUEUE.md): the chance read from the trust is rounded down to a thousandth with the guard and the mark tested on the trust itself; trust belongs to the pair of reviewing seat and instruction hash; "delivered" is asked first. The request table in Clojure starts as the Lean does (futon2 `1fe7cff36`). The box (load 8 of 128) is deleted at 13:34 UTC.
 
 **11:30 UTC 2027-01-02.** A live click still refuses at layer 1. The Lean unit that makes a click read the learned tables (P-WIRE-1) is still with its author (codex-96, since 09:36, due about 13:00 UTC); not verified, nothing committed. Lean checks for it are running on the box (load 5 of 128, one Lean build, Axolotl scans); zone load 3. No new items from the coordinators. Both deletion timers for the box are set; the claw-back ran at 11:25 (266 branches). Leftover Austin jobs queued on claude-32 were cancelled.
 
