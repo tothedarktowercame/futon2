@@ -271,7 +271,7 @@
   "LifecycleStartChoice.hasOwnResult in the uncommitted LifecycleStartChoice-c.lean."
   [saved id]
   (let [trail (:trail saved)
-        splits (:splits saved)
+        splits (get saved :splits [])
         n (count trail)
         k (count splits) i 0]
     (or ^{:decreases (-' n i)}
@@ -288,12 +288,13 @@
    No own result and either an absent belief or the birth belief of one half."
   [saved id]
   {:pre []}
-  (let [belief (recorded saved id)]
+  (let [belief (recorded saved id)
+        splits (get saved :splits [])]
     (cond
       (refused? belief) belief
       (not (and (vector? (:trail saved)) (every? result-entry? (:trail saved))))
       (refusal :invalid-saved-trail)
-      (not (and (vector? (:splits saved)) (every? split-entry? (:splits saved))))
+      (not (and (vector? splits) (every? split-entry? splits)))
       (refusal :invalid-saved-splits)
       :else (and (not (has-own-result? saved id)) (or (nil? belief) (= 1/2 belief))))))
 

@@ -260,6 +260,28 @@
 
 (defn refused [reason] {:status :refused :reason reason})
 
+(deftest absent-splits-match-empty
+  (let [empty-save (assoc fixture/typed :splits [])
+        older-save (dissoc empty-save :splits)
+        empty-move (observed empty-save fixture/failing)
+        older-move (assoc empty-move :before older-save)
+        key [(get-in empty-save [:mission :entry :id]) row-id]]
+    (is (= true (start/fresh? older-save row-id) (start/fresh? empty-save row-id)))
+    (is (= 1/6 (start/prior settings floor-counts older-save row-id)
+               (start/prior settings floor-counts empty-save row-id)))
+    (is (= {:key key :mark mark :verdict miss}
+           (start/read-move older-move) (start/read-move empty-move)))
+    (is (= (start/replay settings initial [older-move])
+           (start/replay settings initial [empty-move])))
+    (doseq [invalid [nil {}]
+            :let [saved (assoc empty-save :splits invalid)
+                  move (assoc empty-move :before saved)]]
+      (is (= (refused :invalid-saved-splits)
+             (start/fresh? saved row-id)
+             (start/prior settings floor-counts saved row-id)
+             (start/read-move move)
+             (start/replay settings initial [move]))))))
+
 (deftest malformed-carriers
   (doseq [bad [nil [] {} (assoc first-miss :key "key") (assoc first-miss :key ["m"])
                 (assoc first-miss :key ["m" 1]) (assoc first-miss :key ["m" "r" "extra"])
