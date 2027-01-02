@@ -565,3 +565,23 @@
     (is (= wrong-mode (carry/check-chain-rounded 8 [stripped] :learned)))
     (is (= missing (carry/check-chain [(dissoc entry :transitions)] :learned)))
     (is (= {:status :ok :seams 0} (carry/check-chain [entry] :learned)))))
+
+(deftest every-learned-entry-must-match-the-callers-transition-mode
+  (let [input (-> learned-input (assoc-in [:rates :eta-b] 0) (assoc-in [:rates :omega-b] 1))
+        first-run (run-learned input zeros)
+        settings (learned-settings first-run input)]
+    (doseq [rounded? [false true]]
+      (let [settings (if rounded? (assoc settings :carry {:mode :rounded :grid-exponent 4}) settings)
+            advance (fn [run] (run-learned (:input (carry/successor-input run settings)) zeros))
+            second-run (advance first-run)
+            third-run (advance second-run)
+            entries (mapv carry/chain-entry [first-run second-run third-run])
+            check (fn [xs] (if rounded? (carry/check-chain-rounded 4 xs :learned)
+                                         (carry/check-chain xs :learned)))]
+        (is (= {:status :ok :seams 2} (check entries)))
+        (doseq [i [1 2]]
+          (let [relabelled (-> entries (assoc-in [i :adapter :carry/b] :fixed-reduction)
+                               (update i dissoc :transitions))
+                error (check relabelled)]
+            (is (= :transition-mode (:part error)))
+            (is (= i (:record-index error)))))))))

@@ -25,19 +25,22 @@
         counts (:counts-source state)
         rates (:rates-source state)
         stop (:stop-test state)
-        options (:record-options state)]
-    {:A (:A model) :B (:B model) :D (:D model) :W (:novelty model)
-     :C (preferences model 0 []) :E (get-in model [:E :weights])
-     :beta0 (:beta-prior model) :policy (:policies state)
-     :horizon (:horizon model) :dHanded (:handed-D model)
-     :testBound (get stop :bound -1)
-     :testStatistic (get stop :statistic :estimate-uncertainty)
-     :aBefore (:a counts) :cBefore (:c counts) :dBefore (:d counts) :eBefore (:e counts)
-     :etaA (:eta-a rates) :etaC (:eta-c rates) :etaE (:eta-e rates)
-     :omegaA (:omega-a rates) :omegaC (:omega-c rates)
-     :omegaD (:omega-d rates) :omegaE (:omega-e rates)
-     :n (get options :n 256) :refinement-steps (get options :fuel 8)
-     :delta-beta (:delta-beta state)}))
+        options (:record-options state)
+        fixed {:A (:A model) :B (:B model) :D (:D model) :W (:novelty model)
+                :C (preferences model 0 []) :E (get-in model [:E :weights])
+                :beta0 (:beta-prior model) :policy (:policies state)
+                :horizon (:horizon model) :dHanded (:handed-D model)
+                :testBound (get stop :bound -1)
+                :testStatistic (get stop :statistic :estimate-uncertainty)
+                :aBefore (:a counts) :cBefore (:c counts) :dBefore (:d counts) :eBefore (:e counts)
+                :etaA (:eta-a rates) :etaC (:eta-c rates) :etaE (:eta-e rates)
+                :omegaA (:omega-a rates) :omegaC (:omega-c rates)
+                :omegaD (:omega-d rates) :omegaE (:omega-e rates)
+                :n (get options :n 256) :refinement-steps (get options :fuel 8)
+                :delta-beta (:delta-beta state)}]
+    (if (= :learned (:carry/precision model))
+      (assoc fixed :carry/precision :learned)
+      fixed)))
 
 (defn- habit-value [entry]
   {:pre []}
@@ -88,8 +91,9 @@
                  errors))))))
 
 (defn mismatches
-  "Run fields first, then QSame fields in step order. Missing values are
-  explicit, including a missing key where the intended value would be nil."
+  "Run fields first, then precision mode, then QSame fields in step order.
+  Missing values are explicit, including a missing key where the intended
+  value would be nil."
   [record settings]
   {:pre [(map? record) (map? settings)]}
   (let [steps (:step record)
@@ -97,8 +101,16 @@
                                [:horizon :dHanded :testBound :testStatistic
                                 :aBefore :cBefore :dBefore :eBefore
                                 :etaA :etaC :etaE :omegaA :omegaC :omegaD :omegaE
-                                :n :refinement-steps :delta-beta] 0 [])]
-    (compare-steps (if (vector? steps) steps []) settings 0 false errors)))
+                                :n :refinement-steps :delta-beta] 0 [])
+        field :carry/precision
+        recorded (get record field :missing)
+        supplied (get settings field :missing)
+        mode-errors (if (and (= (contains? record field) (contains? settings field))
+                             (= recorded supplied))
+                      errors
+                      (conj errors {:part :settings-mismatch :field field :t nil
+                                    :recorded recorded :supplied supplied}))]
+    (compare-steps (if (vector? steps) steps []) settings 0 false mode-errors)))
 
 (defn refusal [errors]
   {:pre [(vector? errors) (seq errors)]}
