@@ -40,6 +40,7 @@
     (is (seq fits))
     (is (= [true] (mapv :accepted (:splits split-move/accepted))))
     (is (= [false] (mapv :accepted (:splits refused))))
+    (is (= request-seed (request/seed)))
     (doseq [[saved held] [[fixture/fresh []] [fixture/fitted fits] [fixture/typed []]
                           [(failed) []] [split-move/accepted []] [refused []]]]
       (is (= (today saved held)
@@ -131,8 +132,10 @@
       (is (= (/ 10 (* 4 (+ 10 n))) (get-in result [:request "other"])))
       (is (= (/ 10 (+ 10 n)) (/ (get-in result [:request "other"]) 1/4)))
       (is (= (dissoc baseline :request) (dissoc result :request))))
-    (is (= 9/40 (get-in (chances/request-chances (request/seed) saved fits)
+    (is (= 1/4 (get-in (chances/request-chances (request/seed) saved fits)
                        [:request "other"])))
+    (is (= 9/40 (get-in (chances/request-chances {:full 9 :part 1/2 :none-fits 1/2} saved fits)
+                        [:request "other"])))
     (is (= 0 (get-in (chances/request-chances {:full 0 :part 2 :none-fits 0} saved fits)
                     [:request "other"])))))
 
