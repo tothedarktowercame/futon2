@@ -816,6 +816,12 @@
                                  :refusal (get answer :refusal)}
     (not (failed-attempt? reply)) {:index index :answer (get answer :as-stated)
                                    :effect :none :reason :not-a-failure}
+    ;; The frame's choice: a fill's answer must come from the reading that
+    ;; stands (LifecycleClick.finalVerdict). Its evidence pair names the
+    ;; judge's note, which a second reading writes anew.
+    (and (= :fill (get reply 0))
+         (not= (get answer :evidence) (:evidence (click/final-verdict (get reply 2) (get reply 4)))))
+    {:index index :answer (get answer :as-stated) :effect :none :reason :not-the-standing-reading}
     (not= :cannot-be-done (get answer :as-stated)) {:index index :answer (get answer :as-stated)
                                                     :effect :none :reason (get answer :as-stated)}
     :else {:index index :answer :cannot-be-done :effect :attached}))

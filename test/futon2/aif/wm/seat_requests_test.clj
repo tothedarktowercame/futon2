@@ -1191,3 +1191,26 @@
       (is (= :cannot-be-done (:as-stated answer)))
       (is (= [:external-judgment "second"]
              (get-in (:reply (seats/with-reading reply 0 answer)) [3 :evidence]))))))
+
+(deftest an-answer-beside-a-reading-that-does-not-stand-is-not-used
+  ;; The first judge says :cannot-be-done; the second reading replaces it with
+  ;; :can-be-done. The first answer handed in beside the second reading has no
+  ;; effect. If the second reading is refused, the first stands and its answer is used.
+  (let [first-reading (asked-judgment mismatch-judgment)
+        argument (worker-argument (seats/rebuttal-request work-answer first-reading) "Please check the replay.")
+        second-ask (seats/second-judge-request first-reading argument)
+        reply-after (fn [report]
+                      (let [second-reading (seats/read-second-judgment first-reading second-ask (job "judge" report))
+                            [observation review] (seats/fill-review work-answer first-reading argument second-reading)]
+                        [[:fill exercise-statement observation [] review] second-reading]))
+        first-answer (seats/judge-answer first-reading "first-note-hash")
+        [replaced second-reading] (reply-after (assoc mismatch-judgment :receipt "second" :as-stated :can-be-done))
+        [kept refused] (reply-after (assoc mismatch-judgment :receipt "second" :value :maybe))]
+    (is (= {:reply replaced
+            :question {:index 0 :answer :cannot-be-done :effect :none :reason :not-the-standing-reading}}
+           (seats/with-reading replaced 0 first-answer)))
+    (is (= :can-be-done
+           (get-in (seats/with-reading replaced 0 (seats/judge-answer second-reading "second-note-hash"))
+                   [:question :reason])))
+    (is (= :invalid-value (:refusal refused)))
+    (is (= :attached (get-in (seats/with-reading kept 0 first-answer) [:question :effect])))))
