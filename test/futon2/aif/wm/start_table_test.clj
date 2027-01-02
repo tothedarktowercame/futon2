@@ -2,6 +2,10 @@
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as fixture]
+            [futon2.aif.wm.lifecycle-part-refuted :as refuted]
+            [futon2.aif.wm.lifecycle-retype :as retype]
+            [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-test :as division]
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.start-table :as start]))
 
@@ -97,7 +101,10 @@
   (is (= 1/2 (start/recorded fixture/fresh row-id)))
   (doseq [saved [before fixed fixture/fresh fixture/fitted]
           id [row-id "absent"]]
-    (is (= (click/prior saved [:attempt-fill id]) (start/prior settings seed saved id)))))
+    (is (= (click/prior saved [:attempt-fill id]) (start/prior settings seed saved id))))
+  (is (false? (start/fresh? fixed row-id)))
+  (is (true? (start/fresh? fixture/fresh row-id)))
+  (is (= 1/5 (start/prior (assoc settings :floor 1/5) floor-counts fixture/fresh row-id))))
 
 (deftest first-judgment-and-no-second
   ;; Move.verdict, firstJudgment, quiet and noSecond.
@@ -109,7 +116,9 @@
     (is (= pass (start/move-verdict reversed)))
     (is (= {:key key :mark mark :verdict pass} (start/read-move reversed)))
     (is (= {:key key :mark nil :verdict miss} (start/read-move (dissoc missed :receipt))))
-    (is (nil? (start/read-move (observed fixture/typed fixture/failing))))
+    (is (= {:key key :mark mark :verdict miss}
+           (start/read-move (observed fixture/typed fixture/failing))))
+    (is (nil? (start/read-move (assoc-in missed [:after :trail 0 2 :hole-id] "other"))))
     (is (nil? (start/read-move (observed (assoc-in before [:mission :rows] []) fixture/failing))))
     (doseq [move [(assoc missed :action :stop)
                   (assoc missed :action [:type-hole row-id ["name" "hash"]])
@@ -122,6 +131,59 @@
   (let [prior-trail (update before :trail conj [:returned [] false])
         moved (observed prior-trail fixture/failing)]
     (is (= miss (start/move-verdict moved)))))
+
+(deftest birth-half-and-retyping
+  ;; LifecycleStartChoice.firstAttemptOnce.
+  (let [view fixture/enlarged
+        statement "proposal!"
+        fitted (click/apply view fixture/fresh fixture/fitting
+                            [:fit [[fixture/p "proposal" click/fit-yes]
+                                   [fixture/alt statement click/fit-yes]]])
+        typed (click/apply view fitted fixture/typing fixture/accept)
+        failure (assoc fixture/failing 4 {:diagnosis {:fault :statement :judge "judge"
+                                                      :receipt "fault" :words "The statement fails."}
+                                          :rebuttal nil})
+        failed (click/apply view typed fixture/fill failure)
+        first-move {:action fixture/fill :before typed :after failed :receipt mark}
+        withdrawal (retype/withdrawal view failed [fixture/p fixture/alt] fixture/typing-alt)
+        typed-again (:saved (retype/write view failed withdrawal fixture/typing-alt
+                                         [:typing fixture/alt statement "replacement" :adequate #{} ""]))
+        later-move (assoc (observed typed-again [:fill statement fixture/pass [] nil])
+                          :receipt (assoc mark :id "second"))
+        after (start/replay settings initial [first-move later-move])]
+    (is (= statement (:statement withdrawal)))
+    (is (= 1/2 (start/recorded typed row-id) (start/recorded typed-again row-id)))
+    (is (= miss (:verdict (start/read-move first-move))))
+    (is (= :fill (first (peek (get-in later-move [:after :trail])))))
+    (is (false? (start/fresh? typed-again row-id)))
+    (is (nil? (start/read-move later-move)))
+    (is (= 10 (start/total seed)))
+    (is (= 11 (start/total (:counts after))))
+    (is (= after (start/replay settings initial [first-move first-move later-move])
+                 (start/replay settings after [first-move])))))
+
+(deftest restored-parent-and-refused-split
+  ;; LifecycleStartChoice.restoredParent and freshAfterRejectedSplit.
+  (let [installed (:saved (split/split-row division/initial division/plan))
+        reviewed (-> installed
+                     (assoc-in [:mission :rows 0 :belief] 243/244)
+                     (assoc-in [:mission :rows 0 :hole :typing :kind] :filled)
+                     (assoc-in [:mission :rows 1 :belief] 122/243))
+        reading (assoc fixture/mismatch :hole-id "B" :artifact-revision "refutation")
+        {:keys [saved note]} (refuted/retire reviewed "B" 0 reading)
+        restored (update saved :trail conj [:part-refuted note])
+        refused-split (assoc (get-in installed [:splits 0]) :accepted false)
+        refused (assoc fixture/fresh :splits [refused-split])]
+    (is (= "initial" (:parent note)))
+    (is (= [true] (mapv :ended (:splits restored))))
+    (is (= (* 243/244 122/243) 1/2 (start/recorded restored row-id)))
+    (is (false? (start/fresh? restored row-id)))
+    (is (false? (start/fresh? restored "A")))
+    (doseq [counts [seed floor-counts {:yes 7 :no 3}]]
+      (is (= 1/2 (start/prior settings counts restored row-id))))
+    (is (= true (start/fresh? fixture/fresh row-id) (start/fresh? refused row-id)))
+    (is (= (start/prior settings floor-counts fixture/fresh row-id)
+           (start/prior settings floor-counts refused row-id)))))
 
 (deftest replay-cut
   ;; replayCut and betweenClicks. Retain the unmeasured row in seen at the cut.
@@ -178,9 +240,14 @@
                 [lo-next hi-next] (mapv #(/ % 1000000) (get grid (inc n)))]]
     (is (<= 0 lo hi 1))
     (is (<= lo-next (next-bound n lo) (next-bound n hi) hi-next)))
-  (doseq [[n counts] (map-indexed vector (take 9 (iterate #(start/add settings % miss) seed)))
-          :let [[lo hi] (mapv #(/ % 1000000) (get grid n))]]
+  (let [n 14
+        receipts (mapv #(receipt "chain" (str "row-" %) (str "receipt-" %) miss) (range n))
+        table (start/carry settings initial receipts)
+        counts (:counts table)
+        [lo hi] (mapv #(/ % 1000000) (get grid n))]
     (is (= (+ 10 n) (start/total counts)))
+    (is (= n (count (:seen table)) (count (:used table))))
+    (is (zero? (:omitted table)))
     (is (<= lo (start/raw counts) hi)))
   (doseq [end (get grid 28)
           :let [yes (* 38 (/ end 1000000))
@@ -192,6 +259,28 @@
     (is (= (/ end 1000000) (start/start settings {:yes yes :no (- 37 yes)})))))
 
 (defn refused [reason] {:status :refused :reason reason})
+
+(deftest absent-splits-match-empty
+  (let [empty-save (assoc fixture/typed :splits [])
+        older-save (dissoc empty-save :splits)
+        empty-move (observed empty-save fixture/failing)
+        older-move (assoc empty-move :before older-save)
+        key [(get-in empty-save [:mission :entry :id]) row-id]]
+    (is (= true (start/fresh? older-save row-id) (start/fresh? empty-save row-id)))
+    (is (= 1/6 (start/prior settings floor-counts older-save row-id)
+               (start/prior settings floor-counts empty-save row-id)))
+    (is (= {:key key :mark mark :verdict miss}
+           (start/read-move older-move) (start/read-move empty-move)))
+    (is (= (start/replay settings initial [older-move])
+           (start/replay settings initial [empty-move])))
+    (doseq [invalid [nil {}]
+            :let [saved (assoc empty-save :splits invalid)
+                  move (assoc empty-move :before saved)]]
+      (is (= (refused :invalid-saved-splits)
+             (start/fresh? saved row-id)
+             (start/prior settings floor-counts saved row-id)
+             (start/read-move move)
+             (start/replay settings initial [move]))))))
 
 (deftest malformed-carriers
   (doseq [bad [nil [] {} (assoc first-miss :key "key") (assoc first-miss :key ["m"])
@@ -227,6 +316,12 @@
                     [:split-by "i"] [:type-hole "i" ["key"]] [:stop]]]
       (is (= (refused :invalid-move) (start/read-move (assoc move :action action)))))
     (is (= (refused :invalid-move-entry) (start/move-verdict (assoc-in move [:after :trail] [nil])))))
+  (doseq [[saved reason] [[(assoc before :trail [[:fill "statement" {}]]) :invalid-saved-trail]
+                           [(assoc before :splits [false]) :invalid-saved-splits]]]
+    (is (= (refused reason)
+           (start/fresh? saved row-id)
+           (start/prior settings seed saved row-id)
+           (start/read-move (assoc (observed before fixture/failing) :before saved)))))
   (is (= (refused :invalid-saved-rows) (start/recorded {:mission {:rows [false]}} row-id)))
   (is (= (refused :invalid-typing-belief)
          (start/request-chance settings seed
