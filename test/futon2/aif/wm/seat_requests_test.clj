@@ -249,6 +249,8 @@
   (let [undecided {:refusal [:unseparated-attempt "A1"]}]
     (with-redefs [click/beats (constantly undecided)]
       (is (= undecided (ask-a9 apparatus-rows))))
+    (with-redefs [click/can-fill? (constantly undecided)]
+      (is (= undecided (ask-a9 apparatus-rows))))
     (with-redefs [click/assumed (constantly undecided)]
       (is (= undecided (ask-a9 apparatus-rows))))))
 

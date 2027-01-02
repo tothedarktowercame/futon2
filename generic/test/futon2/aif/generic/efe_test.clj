@@ -201,3 +201,15 @@
                                               (push matrix p))]
           (is (= (pr-str expected) (pr-str (efe/expected-free-energies 8 m policies observations 0))))
           (is (= 5 @calls)))))))
+
+(deftest equal-entropy-rows-keep-the-last-number-class
+  (let [model (assoc identity-model :A [[1 0] [1N 0N]])
+        rows (#'efe/row-entropies 8 model)]
+    (is (= ["0N" "0N"] (mapv (comp pr-str :lo) rows)))
+    (is (= ["0N" "0N"] (mapv (comp pr-str :hi) rows)))))
+
+(deftest scores-accept-a-policy-list-and-absent-beliefs
+  (let [observations [(model/received :said 0)]]
+    (is (= (efe/expected-free-energies 4 identity-model [[0]] observations 0)
+           (efe/expected-free-energies 4 identity-model '([0]) observations 0)))
+    (is (= [nil] (efe/horizon-ambiguities 4 identity-model [[0]] nil 0)))))

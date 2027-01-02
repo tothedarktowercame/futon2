@@ -63,8 +63,8 @@
 
 (defn- public-precision-pre [& args]
   ;; The same checks in the worker must not mask a missing public check.
-  (with-redefs [transcendental/with-exp-interval-cache
-                (fn [_] (throw (ex-info "Reached the public body" {})))]
+  (with-redefs [precision/settle-precision*
+                (fn [& _] (throw (ex-info "Reached the public body" {})))]
     (apply precision/settle-precision args)))
 
 (deftest settlement-checks-model-fields-on-both-entry-points
@@ -160,51 +160,44 @@
   (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
     (pr-str value)))
 
-(deftest scoped-score-exp-distinguishes-fuel-and-numeric-representation
+(deftest score-exp-preserves-fuel-and-numeric-representation
   (let [inputs [[0 1/3] [8 1/3] [8 1] [8 1N]]
         run (fn [] (mapv (fn [[fuel x]] (typed-print (transcendental/exp-interval fuel x))) inputs))
-        uncached @#'transcendental/exp-interval-uncached
-        misses (volatile! 0)]
-    (with-redefs-fn
-      {#'transcendental/exp-interval-uncached (fn [fuel x] (vswap! misses inc) (uncached fuel x))}
-      (fn []
-        (let [expected (run)]
-          (is (= 4 @misses))
-          (is (not= (expected 0) (expected 1)))
-          (is (not= (expected 2) (expected 3)))
-          (vreset! misses 0)
-          (transcendental/with-exp-interval-cache
-           (fn []
-             (is (= expected (run)))
-             (is (= expected (run)))
-             (is (= 4 @misses))))
-          (is (= expected (run)))
-          (is (= 8 @misses)))))))
+        expected (run)]
+    (is (not= (expected 0) (expected 1)))
+    (is (not= (expected 2) (expected 3)))
+    (is (= expected (run)))))
 
-(deftest score-exp-cache-is-fresh-for-each-real-settle
+(deftest repeated-settlements-use-the-same-plain-exponentials
   (let [fs (vec (repeat 4 (exact 0)))
         gs (vec (repeat 4 (exact 2)))
         settle #(precision/settle-precision 20 base-model fs gs 1 {} 0)
         exp transcendental/exp-interval
-        uncached @#'transcendental/exp-interval-uncached
         requests (volatile! [])
-        misses (volatile! [])
         run (fn []
               (vreset! requests [])
-              (vreset! misses [])
               (let [result (settle)]
                 (is (= :equal-prior (:convergence result)))
-                (is (< 0 (count @misses) (count @requests)))
-                (is (= (vec (distinct @requests)) @misses))
-                [(typed-print result) @misses]))]
-    (with-redefs-fn
-      {#'transcendental/exp-interval (fn [fuel x]
-                                     (vswap! requests conj (typed-print [fuel x]))
-                                     (exp fuel x))
-       #'transcendental/exp-interval-uncached (fn [fuel x]
-                                              (vswap! misses conj (typed-print [fuel x]))
-                                              (uncached fuel x))}
-      (fn [] (is (= (run) (run)))))))
+                (is (seq @requests))
+                [(typed-print result) @requests]))]
+    (with-redefs [transcendental/exp-interval (fn [fuel x]
+                                             (vswap! requests conj (typed-print [fuel x]))
+                                             (exp fuel x))]
+      (is (= (run) (run))))))
+
+(deftest least-k-handles-minimum-long
+  (is (= 63 (#'precision/least-k Long/MIN_VALUE)))
+  (is (= 63 (#'precision/least-k Long/MAX_VALUE)))
+  (is (= 0 (#'precision/least-k -1)))
+  (is (= 1 (#'precision/least-k -3/2))))
+
+(deftest initial-taylor-upper-endpoint-rounds-up
+  ;; 1+1 plus the 3/4 remainder is 11/4. The half-unit grid gives 3.
+  (is (= 3 (:hi (logcert/exp-taylor 2 0 1 1)))))
+
+(deftest taylor-refuses-minimum-long-outside-its-range
+  (is (= {:status :refused :reason :exp-taylor-range :x Long/MIN_VALUE :k 0}
+         (logcert/exp-taylor 1 0 9 Long/MIN_VALUE))))
 
 (deftest lean-bracket-uses-step-record-live-support
   ;; Live is E>0 and F finite, so policies 0 and 2 give K=2, lower=1/6,
@@ -688,3 +681,9 @@
     (is (= {:lo 0 :hi 0}
            (select-keys (get-in error [:prior :posterior 3]) [:lo :hi])))
     (is (= (:beta-bracket without) (:beta-bracket result)))))
+
+(deftest far-witness-checks-the-shifted-upper-endpoint
+  (let [numbers {:E [1] :F [-1] :G [2] :beta-prior 1}
+        params {:m 8 :p 32 :k 0 :s-post Long/MIN_VALUE :s-prior 0}]
+    (is (= {:status :refused :reason :exp-taylor-range :policy 0}
+           (precision/record-precision-cell numbers 1 2 params :up)))))

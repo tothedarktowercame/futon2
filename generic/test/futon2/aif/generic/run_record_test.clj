@@ -1181,8 +1181,9 @@
 (deftest zero-horizon-does-not-read-bound-or-actions
   (let [record (counted-one-step)]
     (check-base-verdict (dissoc record :testBound) [:valid :valid :valid :valid])
-    (check-base-verdict (assoc-in record [:step 0 :policy] (list []))
-                        [:valid :valid :valid :valid])))
+    (let [bad (assoc-in record [:step 0 :policy] (list []))]
+      (is (= [{:part :malformed-record :field :policy :t 0}]
+             (:errors (run-record/check-run-valid bad)))))))
 
 (deftest long-log-depth
   (let [record (assoc (counted-one-step) :n 2147483648)]
@@ -1577,6 +1578,29 @@
     (is (= :legacy-record-tolerances-only
            (:allowance-check (trial/check-record (dissoc record :refinement-steps)))))))
 
+(deftest log-allowances-are-computed-once-but-each-request-is-checked
+  (let [requests [{:kind :kernel :value 1/3 :path [:first]}
+                  {:kind :policy :value 1/2 :stored 0 :path [:second]}
+                  {:kind :policy :value 1/3 :stored 0 :path [:third]}
+                  {:kind :policy :value 0 :stored 0 :path [:fourth]}
+                  {:kind :policy :value 1/2 :stored 0 :path [:last]}]
+        calls (volatile! [])
+        allowance @#'run-record/log-allowance
+        check (fn []
+                (vreset! calls [])
+                (let [result (#'run-record/measure-logs {:n 64 :refinement-steps 8}
+                                                       {:requests requests})]
+                  (is (= [1/3 1/2] @calls))
+                  (is (= [[:second] [:third] [:fourth] [:last]]
+                         (mapv :path (:errors result))))
+                  (is (= :invalid-value (get-in result [:errors 2 :reason])))
+                  result))]
+    (with-redefs-fn
+      {#'run-record/log-allowance (fn [n fuel value]
+                                  (vswap! calls conj value)
+                                  (allowance n fuel value))}
+      (fn [] (is (= (check) (check)))))))
+
 (deftest false-logarithm-cannot-set-the-allowance
   (let [ln real/ln-interval
         bad (with-redefs [real/ln-interval
@@ -1784,3 +1808,78 @@
            (vswap! outer assoc (#'log-reuse/certificate-key v options) poison))
          (is (= poison (apply log-reuse/certify-log (first @args))))
          (is (= expected (run-record/check-run-valid record))))))))
+
+(deftest chain-rejects-moves-before-indexing-b
+  (let [record (:record @counts-finished)
+        [left right] (:step record)
+        matrices (rollout/prepare-matrices (#'run-record/step-model left) left true)
+        errors #'run-record/chain-step-errors]
+    (is (empty? (errors left right 0 0 matrices)))
+    (doseq [move [4294967297 -1 2]]
+      (let [bad (assoc-in left [:policy 0 0] move)
+            both (assoc-in bad [:F 0 :value] 42)
+            expected [{:part :malformed-record :field :policy :t 0 :policy 0 :move move}]]
+        (with-redefs [rollout/prepared-push (fn [& _] (throw (AssertionError. "read B")))]
+          (is (= expected (errors bad right 0 0 matrices)))
+          (is (= expected (errors both right 0 0 matrices))))))))
+
+(deftest minimum-stored-log-is-a-fault-at-its-own-path
+  (doseq [[kind path] [[:policy [:logPosterior 2]] [:rollout [:logA 1 0]]]]
+    (let [request {:kind kind :path path :t 3 :value 1 :stored Long/MIN_VALUE}
+          result (#'run-record/measure-logs {:n 1 :refinement-steps 1}
+                                            {:requests [request]})]
+      (is (= [{:part :LogCert :path path :t 3 :n 1 :value 1
+               :stored Long/MIN_VALUE :bound 0}]
+             (:errors result))))))
+
+(deftest minimum-stored-log-precedes-a-later-fault
+  (let [first-request {:kind :policy :path [:logPrior 2] :t 1 :value 1 :stored Long/MIN_VALUE}
+        later {:kind :rollout :path [:logA 0 1] :t 1 :value 1/2 :stored 0}
+        record {:n 1 :refinement-steps 1}]
+    (doseq [requests [[first-request later] [later first-request]]]
+      (let [faults (:errors (#'run-record/measure-logs record {:requests requests}))]
+        (is (= (mapv :path requests) (mapv :path faults)))
+        (is (= (mapv :stored requests) (mapv :stored faults)))
+        (is (= (mapv :value requests) (mapv :value faults)))
+        (is (= [:LogCert :LogCert] (mapv :part faults)))))))
+
+(deftest run-chain-refuses-a-terminal-edge-and-malformed-rows
+  (let [record (:record @counts-finished)
+        [left right terminal] (:step record)
+        matrices (rollout/prepare-matrices (#'run-record/step-model left) left true)
+        errors #'run-record/chain-step-errors
+        expected [{:part :malformed-record :field :step :t 2}]]
+    (is (= expected (errors (assoc left :step 2) right 0 0 matrices)))
+    (is (= expected (errors terminal right 0 2 matrices)))
+    (doseq [[policies index] [[[7] 0] [[[0 0] 7] 1] [[[] [0 0]] 1] [[[0 0] []] 1]]]
+      (let [bad (assoc left :policy policies)
+            error {:part :malformed-record :field :policy :t 0 :policy index}]
+        (is (= [error] (errors bad right 0 0 matrices)))
+        (is (= error (first (:errors (run-record/check-run-valid
+                                     (assoc-in record [:step 0] bad))))))))))
+
+(deftest minimum-far-witness-shifts-name-the-far-check
+  (let [record (:record @counts-finished)]
+    (doseq [field [:s-post :s-prior]]
+      (testing (name field)
+        (let [damaged (assoc-in record [:step 1 :far-witness field] Long/MIN_VALUE)
+              verdict (trial/check-record damaged)]
+          (is (= :invalid (:run verdict)))
+          (is (= [{:part :far_clear :step 1}] (:errors verdict))))))))
+
+(deftest measured-check-names-a-wrong-step-before-reading-it
+  (let [record (:record @counts-finished)
+        last-index (dec' (count (:step record)))]
+    (doseq [[index position] [[0 2] [0 -1] [0 4294967297] [0 nil] [0 1/2]
+                              [last-index 0]]]
+      (let [damaged (assoc-in record [:step index :step] position)
+            verdict (trial/check-record damaged)]
+        (is (= :invalid (:run verdict)))
+        (is (= [{:part :malformed-record :field :step :t index :recorded position}]
+               (:errors verdict)))
+        (is (= :valid (get-in verdict [:counts :QCountsValid])))))
+    (let [bad-index (assoc-in record [:step 0 :step] 2)]
+      (doseq [field [:A :W :policy]]
+        (let [damaged (assoc-in bad-index [:step 0 field] 7)]
+          (is (= [{:part :malformed-record :field field :t 0}]
+                 (:errors (trial/check-record damaged)))))))))

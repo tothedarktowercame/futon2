@@ -33,11 +33,16 @@
    :decreases horizon}
   (if (zero? horizon)
     [[]]
-    (let [prefixes (enumerate-policies actions (dec horizon))
-          indices (vec (range (count actions)))]
-      (reduce (fn [result prefix]
-                (reduce (fn [rows index] (conj rows (conj prefix index))) result indices))
-              [] prefixes))))
+    (let [prefixes (enumerate-policies actions (dec' horizon))
+          width (count actions)
+          size (*' (count prefixes) width)]
+      (mapv (fn [i]
+              (conj (get prefixes (quot i width)) (rem i width)))
+            (range size)))))
+
+(defn ^:no-doc policy-suffix [policy t]
+  {:pre [(vector? policy) (integer? t) (<= 0 t (count policy))]}
+  (mapv (fn [i] (get policy i)) (range t (count policy))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Preference"} preference-at
   "Return C at natural step TAU under the declared :repeat-last reduction."
@@ -61,7 +66,7 @@
   (and (vector? xs)
        (= n (count xs))
        (every? nonnegative-number? xs)
-       (= 1 (reduce + 0 xs))))
+       (= 1 (reduce +' 0 xs))))
 
 (defn- first-inexact-vector [field value path]
   (when (vector? value)

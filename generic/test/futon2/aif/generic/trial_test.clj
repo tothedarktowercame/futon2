@@ -6,7 +6,6 @@
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.run-record-test :as run-fixture]
             [futon2.aif.generic.test-source :as source]
-            [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as trial]))
 
@@ -380,33 +379,20 @@
                   {:rows (vec (repeat (count matrix) [])) :width (count matrix)}))
           (is (= clean (trial/check-exact-chain record 0))))))))
 
-(deftest record-check-is-independent-of-the-producer
+(deftest record-check-recomputes-the-logarithm-after-production
   (let [state (reduce (fn [state received] (:state (trial/step 8 state received)))
                       (trial/begin run-fixture/counts-switching-model)
                       run-fixture/observations)
         clean (trial/finish state)
-        cache #'real/*ln-interval-cache*
-        check run-record/check-model]
-    (real/with-ln-interval-cache
-     (fn []
-       (let [producer @cache
-             key (#'real/interval-key 8 1/2)
-             correct (real/ln-interval 8 1/2)
-             wrong (assoc correct :lo 0 :hi 0)]
-         (vswap! producer assoc key wrong)
-         (is (= wrong (real/ln-interval 8 1/2)))
-         ;; Observe the scope at the real run check, even if it checks the
-         ;; log certificates directly without calling ln-interval.
-         (with-redefs [run-record/check-model
-                       (fn [step delta]
-                         (is (not (identical? producer @cache)))
-                         (is (= correct (real/ln-interval 8 1/2)))
-                         (check step delta))]
-           (let [result (trial/finish state)]
-             (is (not= (:record clean) (:record result)))
-             (is (= (:verdict result)
-                    (assoc (trial/check-record (:record result)) :settings-source :supplied)))))
-         (is (= wrong (real/ln-interval 8 1/2))))))))
+        log real/ln-interval
+        wrong (with-redefs [real/ln-interval
+                            (fn [fuel x]
+                              (let [result (log fuel x)]
+                                (if (= x 1/2) (assoc result :lo 0 :hi 0) result)))]
+                (trial/finish state))]
+    (is (not= (:record clean) (:record wrong)))
+    (is (= :valid (:run (trial/check-record (:record clean)))))
+    (is (= :invalid (:run (trial/check-record (:record wrong)))))))
 
 (deftest finish-refuses-an-incomplete-run
   (let [result (trial/finish (trial/begin small-model))]
@@ -511,8 +497,7 @@
              'futon2.aif.generic.posterior
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
              'futon2.aif.generic.precision 'futon2.aif.generic.rollout-record
-             'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings
-             'futon2.aif.generic.transcendental}
+             'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings}
            (set direct)))))
 
 (deftest record-w-is-observation-by-state-and-policy-reorder-fails-qsame
@@ -586,3 +571,27 @@
     (is (= :invalid (:run result)))
     (is (= :invalid (get-in result [:counts :QCountsValid])))
     (is (some #(= :step (:field %)) (get-in result [:counts :errors])))))
+
+(deftest partial-chain-refuses-a-narrowed-move
+  (let [state (run-two-steps small-model (model/received :said 0) (model/received :said 1))
+        record (assoc (:record state) :stop 1)]
+    (is (= :passed (get-in (trial/check-exact-chain record 0) [:clauses :QChain])))
+    (doseq [move [4294967297 -1 2]]
+      (let [bad (assoc-in record [:step 0 :policy 0 0] move)
+            both (assoc-in bad [:step 1 :D] [1 0])
+            expected {:clause :QChain :part :malformed-record :field :policy
+                      :t 0 :policy 0 :move move}]
+        (with-redefs [belief/predicted-state (fn [& _] (throw (AssertionError. "read B")))]
+          (is (= expected (last (:errors (trial/check-exact-chain bad 0)))))
+          (is (= expected (last (:errors (trial/check-exact-chain both 0))))))))))
+
+(deftest partial-chain-refuses-a-terminal-edge-and-malformed-rows
+  (let [state (run-two-steps small-model (model/received :said 0) (model/received :said 1))
+        record (assoc (:record state) :stop 1)
+        damaged (assoc-in record [:step 0 :step] 2)]
+    (is (= {:clause :QChain :part :malformed-record :field :step :t 2}
+           (last (:errors (trial/check-exact-chain damaged 0)))))
+    (doseq [[policies index] [[[7] 0] [[[0 0] 7] 1] [[[] [0 0]] 1] [[[0 0] []] 1]]]
+      (let [bad (assoc-in record [:step 0 :policy] policies)]
+        (is (= {:clause :QChain :part :malformed-record :field :policy :t 0 :policy index}
+               (last (:errors (trial/check-exact-chain bad 0)))))))))

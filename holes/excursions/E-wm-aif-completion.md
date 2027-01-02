@@ -749,3 +749,29 @@ a live click does; a cell count is not progress on its own.
   some synthetic situations that prove that these kinds of alarms really can fire." Each joining
   unit's acceptance gets one constructed history on which its alarm fires and one on which it does
   not, labelled as constructed.
+
+## Debrief of the interview of 2027-01-02 (02:38 to about 03:55 UTC; written 03:57 UTC)
+
+Joe's answers are in `~/storage/c67/paper/aif-in-joes-words-2027-01-02.md` (A1 to A15); the page
+assembled from his sentences is `p4ng/walkthrough/why-active-inference-2027-01-02.md`. His own
+conclusion: "my main takeaway from this dialogue is that we're missing structure learning and
+that's a major liability above and beyond the other 30 things"; and "if we just say a list of 30
+features here or 47 features there it lacks coherence whereas I hope that the dialogue form ...
+builds a degree of coherence".
+
+Tasks that follow, each tied to what he said:
+
+| # | Task | From | State |
+|---|---|---|---|
+| 1 | Structure learning, first unit: the comparison of a plan with a newly written pattern against the plan without it, shown and saved, refusing nothing | A6, A7, A8; item 119 | ruled; drafted after Lean item 5; to me before sending |
+| 2 | The record of a pattern's use gains the click, the move and which patterns were offered and judged | A6 (a learning loop that changes nothing), A8 | ruled yes; beside task 1 |
+| 3 | Which pattern to expect next, given the situation and the pattern just used (all staying on offer) | A8 ("higher order patterns that guide us to find the right patterns") | accepted as the second unit; not sent |
+| 4 | Retirement and merging of patterns between clicks, by the winged serpent on the machine's record | A7, A8 | with claude-1 once the record's shape is final |
+| 5 | What kinds of item layer 1 ranges over (mission, excursion, ticket, algorithm) and whether a ticket's symptom is read | A14 | reading asked of claude-77 |
+| 6 | Blueprint patterns against the Lean for splitting, sufficiency first | A10, A11 | IN (04:00): ~/storage/codex-3/D-BLUEPRINT-LEAN-1/REPORT.md. The parts cover the parent's listed facts and settle it (proved); that the part statements give the parent's claim rests on a judge's yes or no on the assembly text; confidence in sufficiency is not a quantity. Eight of ten patterns partly stated; absent: try to break the statement first, say what you doubt. No unit opened |
+| 7 | The three façade counts as things the machine reads about itself (input, processing, output) | A6; D-STRUCT-1 part 3 | not started; after task 5 |
+| 8 | Beliefs over named candidate causes, not one chance per piece of work | A12, A13 | design finding for after the first live click |
+| 9 | Self-repair as a scored option, chosen when the machine observes it is off course | A15 | future-work paragraph; needs tasks 5 and self-observation |
+| 10 | The explainer rebuilt around his account (war room and nomads; synthesis, dispatch, prediction; causality), and the drawing redrawn to show the table's variables | A2, A3, A12 | to agree with claude-4 |
+| 11 | The 31 omissions and the eleven regrouped under the purposes this dialogue names, for the paper's table | his closing words | mine, next |
+

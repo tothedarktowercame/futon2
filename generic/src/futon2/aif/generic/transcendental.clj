@@ -6,45 +6,46 @@
   floating-point value enters this namespace.")
 
 (defn- exact-rational? [x]
+  {:pre []}
   (or (integer? x) (ratio? x)))
 
 (defn- power-of-two [exponent]
-  {:pre [(int? exponent) (>= exponent 0)]
+  {:pre [(int? exponent) (>= exponent 0) (<= exponent 2147483646)]
    :post [(integer? %) (pos? %)]
    :decreases exponent}
   (cond
     (zero? exponent) 1
     (even? exponent) (let [half (power-of-two (quot exponent 2))] (*' half half))
-    :else (*' 2 (power-of-two (dec exponent)))))
+    :else (*' 2 (power-of-two (dec' exponent)))))
 
 (def ^:private bit-chunk-size 4096)
 (def ^:private bit-chunk (power-of-two bit-chunk-size))
 
 (defn- bounded-bit-length [low high n]
-  {:pre [(int? low) (>= low 0) (int? high) (>= high low)
+  {:pre [(int? low) (>= low 0) (int? high) (>= high low) (< high bit-chunk-size)
          (integer? n) (pos? n)]
    :post [(int? %) (pos? %)]
-   :decreases (- high low)}
+   :decreases (-' high low)}
   (if (= low high)
-    (inc low)
-    (let [middle (quot (+ low high 1) 2)]
+    (inc' low)
+    (let [middle (quot (+' (+' low high) 1) 2)]
       (if (<= (power-of-two middle) n)
         (bounded-bit-length middle high n)
-        (bounded-bit-length low (dec middle) n)))))
+        (bounded-bit-length low (dec' middle) n)))))
 
 (defn- integer-bit-length [n chunks]
-  {:pre [(integer? n) (pos? n) (int? chunks) (>= chunks 0)]
+  {:pre [(integer? n) (pos? n) (int? chunks) (>= chunks 0) (<= chunks 524287)]
    :post [(int? %) (pos? %)]
    :decreases n}
   (if (< n bit-chunk)
-    (+ (* chunks bit-chunk-size)
+    (+' (*' chunks bit-chunk-size)
        (bounded-bit-length 0 (dec bit-chunk-size) n))
-    (integer-bit-length (quot n bit-chunk) (inc chunks))))
+    (integer-bit-length (quot n bit-chunk) (inc' chunks))))
 
 (defn- absolute [x]
   {:pre [(exact-rational? x)]
    :post [(exact-rational? %) (>= % 0)]}
-  (if (neg? x) (- x) x))
+  (if (neg? x) (-' x) x))
 
 (defn- magnitude-exponent [x]
   {:pre [(exact-rational? x) (not (zero? x))]
@@ -52,16 +53,18 @@
   (let [magnitude (absolute x)
         n (if (ratio? magnitude) (numerator magnitude) magnitude)
         d (if (ratio? magnitude) (denominator magnitude) 1)
-        candidate (- (integer-bit-length n 0) (integer-bit-length d 0))
+        candidate (-' (integer-bit-length n 0) (integer-bit-length d 0))
         threshold (if (neg? candidate)
-                    (/ 1 (power-of-two (- candidate)))
+                    (/ 1 (power-of-two (-' candidate)))
                     (power-of-two candidate))]
-    (if (>= magnitude threshold) candidate (dec candidate))))
+    (if (>= magnitude threshold) candidate (dec' candidate))))
 
 (defn- signed-power-of-two [exponent]
-  {:pre [(int? exponent)] :post [(exact-rational? %) (pos? %)]}
+  ;; BigInteger needs one bit beyond the exponent for the leading one.
+  {:pre [(int? exponent) (<= (absolute exponent) 2147483646)]
+   :post [(exact-rational? %) (pos? %)]}
   (if (neg? exponent)
-    (/ 1 (power-of-two (- exponent)))
+    (/ 1 (power-of-two (-' exponent)))
     (power-of-two exponent)))
 
 (defn- floor-rational [x]
@@ -69,33 +72,33 @@
   (if (integer? x)
     x
     (let [n (numerator x) d (denominator x) q (quot n d) r (rem n d)]
-      (if (and (neg? n) (not (zero? r))) (dec q) q))))
+      (if (and (neg? n) (not (zero? r))) (dec' q) q))))
 
 (defn- ceil-rational [x]
   {:pre [(exact-rational? x)] :post [(integer? %)]}
   (if (integer? x)
     x
     (let [n (numerator x) d (denominator x) q (quot n d) r (rem n d)]
-      (if (and (pos? n) (not (zero? r))) (inc q) q))))
+      (if (and (pos? n) (not (zero? r))) (inc' q) q))))
 
 (defn- endpoint-grid [bits x]
   {:pre [(int? bits) (>= bits 2) (exact-rational? x) (not (zero? x))]
    :post [(exact-rational? %) (pos? %)]}
-  (signed-power-of-two (inc (- (magnitude-exponent x) bits))))
+  (signed-power-of-two (inc' (-' (magnitude-exponent x) bits))))
 
 (defn- round-down [bits x]
   {:pre [(int? bits) (>= bits 2) (exact-rational? x)]
    :post [(exact-rational? %) (<= % x)]}
   (if (zero? x)
     0
-    (let [grid (endpoint-grid bits x)] (* (floor-rational (/ x grid)) grid))))
+    (let [grid (endpoint-grid bits x)] (*' (floor-rational (/ x grid)) grid))))
 
 (defn- round-up [bits x]
   {:pre [(int? bits) (>= bits 2) (exact-rational? x)]
    :post [(exact-rational? %) (>= % x)]}
   (if (zero? x)
     0
-    (let [grid (endpoint-grid bits x)] (* (ceil-rational (/ x grid)) grid))))
+    (let [grid (endpoint-grid bits x)] (*' (ceil-rational (/ x grid)) grid))))
 
 (defn round-outward
   "Round each nonzero endpoint outward to BITS significant binary bits, using
@@ -120,8 +123,8 @@
   approximate 3^(-2F) scale and the Taylor truncation scale, so rounding does
   not dominate the series enclosure."
   [fuel]
-  {:pre [(int? fuel) (>= fuel 0)] :post [(int? %) (>= % 8)]}
-  (max 8 (* 4 fuel)))
+  {:pre [(int? fuel) (>= fuel 0)] :post [(integer? %) (>= % 8)]}
+  (max 8 (*' 4 fuel)))
 
 (defn rounding-unit
   "Relative dyadic resolution 2^-bits at the enclosure rounding precision."
@@ -130,29 +133,34 @@
   (/ 1 (power-of-two (rounding-bits fuel))))
 
 (defn- round-result [fuel result]
-  {:pre [(int? fuel) (>= fuel 0) (map? result)] :post [(map? %)]}
+  {:pre [(int? fuel) (>= fuel 0) (map? result)
+         (or (= :refused (:status result)) (= true (:top result))
+             (and (exact-rational? (:lo result)) (exact-rational? (:hi result))
+                  (<= (:lo result) (:hi result))))] :post [(map? %)]}
   (cond
     (or (= :refused (:status result)) (= true (:top result))) result
     (and (zero? (:lo result)) (zero? (:hi result)))
-    (assoc result :error-bound 0 :convergence :exact
-           :rounding {:bits (rounding-bits fuel)})
+    (-> result
+        (assoc :error-bound 0)
+        (assoc :convergence :exact)
+        (assoc :rounding {:bits (rounding-bits fuel)}))
     :else
     (let [bits (rounding-bits fuel)
           rounded (round-outward bits result)]
       (merge result rounded
-             {:error-bound (/ (- (:hi rounded) (:lo rounded)) 2)
+             {:error-bound (/ (-' (:hi rounded) (:lo rounded)) 2)
               :convergence (if (= (:lo rounded) (:hi rounded)) :exact :bounded)
               :rounding {:bits bits}}))))
 
 (defn- atanh-sum
   [fuel z k power total]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? z) (int? k) (>= k 0)
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? z) (integer? k) (>= k 0)
          (exact-rational? power) (exact-rational? total)]
    :decreases fuel}
   (if (zero? fuel)
     total
-    (atanh-sum (dec fuel) z (inc k) (* power z z)
-               (+ total (/ power (inc (* 2 k)))))))
+    (atanh-sum (dec' fuel) z (inc' k) (*' (*' power z) z)
+               (+' total (/ power (inc' (*' 2 k)))))))
 
 (defn- series-interval
   "ln y for exact rational y>0 by the atanh series after FUEL terms, with the
@@ -162,34 +170,35 @@
   [fuel y]
   {:pre [(int? fuel) (>= fuel 0) (exact-rational? y) (pos? y)]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  (let [z (/ (- y 1) (+ y 1))
-        magnitude (if (neg? z) (- z) z)
-        partial (* 2 (atanh-sum fuel z 0 z 0))
-        exponent (inc (* 2 fuel))
-        tail (/ (* 2 (reduce * 1 (vec (repeat exponent magnitude))))
-                (* exponent (- 1 (* magnitude magnitude))))]
-    {:lo (- partial tail) :hi (+ partial tail) :error-bound tail}))
+  (let [z (/ (-' y 1) (+' y 1))
+        magnitude (absolute z)
+        partial (*' 2 (atanh-sum fuel z 0 z 0))
+        exponent (inc' (*' 2 fuel))
+        tail (/ (*' 2 (reduce *' 1 (vec (repeat exponent magnitude))))
+                (*' exponent (-' 1 (*' magnitude magnitude))))]
+    {:lo (-' partial tail) :hi (+' partial tail) :error-bound tail}))
 
 (defn- halvings
   "Return [k m] with x = 2^k * m and 1/2 <= m < 2, or nil if FUEL runs out."
   [fuel x k]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x) (pos? x) (int? k)]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x) (pos? x) (integer? k)]
    :decreases fuel}
   (cond
     (and (<= 1/2 x) (< x 2)) [k x]
     (zero? fuel) nil
-    (>= x 2) (halvings (dec fuel) (/ x 2) (inc k))
-    :else (halvings (dec fuel) (* x 2) (dec k))))
+    (>= x 2) (halvings (dec' fuel) (/ x 2) (inc' k))
+    :else (halvings (dec' fuel) (*' x 2) (dec' k))))
 
 (defn- digit-count [n]
-  (count (str (if (neg? n) (- n) n))))
+  {:pre [(integer? n)]}
+  (let [magnitude (absolute n)]
+    ^{:decreases magnitude}
+    (loop [magnitude magnitude digits 1]
+      (if (< magnitude 10)
+        digits
+        (recur (quot magnitude 10) (inc' digits))))))
 
-(defn- interval-key [fuel x]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x)]}
-  (binding [*print-dup* true *print-readably* true *print-level* nil *print-length* nil]
-    (pr-str [fuel x])))
-
-(defn- ln-interval-uncached
+(defn ^{:spec/lean "Real.log"} ln-interval
   "For exact rational x>0: write x = 2^k * m with 1/2 <= m < 2 (exact), so
   ln x = k ln 2 + ln m. Both ln 2 (z=1/3) and ln m (|z| <= 1/3) use the
   atanh series of series-interval, whose tail bound is stated there, so each
@@ -210,8 +219,8 @@
                         :error-bound 0 :convergence :exact})
 
     :else
-    (let [range-fuel (* 4 (if (ratio? x)
-                                 (+ (digit-count (numerator x)) (digit-count (denominator x)))
+    (let [range-fuel (*' 4 (if (ratio? x)
+                                 (+' (digit-count (numerator x)) (digit-count (denominator x)))
                                  (digit-count x)))
           reduced (halvings range-fuel x 0)]
       (if (nil? reduced)
@@ -220,44 +229,11 @@
               m (second reduced)
               ln2 (series-interval fuel 2)
               lnm (series-interval fuel m)
-              lo (+ (:lo lnm) (if (neg? k) (* k (:hi ln2)) (* k (:lo ln2))))
-              hi (+ (:hi lnm) (if (neg? k) (* k (:lo ln2)) (* k (:hi ln2))))]
+              lo (+' (:lo lnm) (if (neg? k) (*' k (:hi ln2)) (*' k (:lo ln2))))
+              hi (+' (:hi lnm) (if (neg? k) (*' k (:lo ln2)) (*' k (:hi ln2))))]
           (round-result
            fuel {:lo lo :hi hi :method :atanh-series-range-reduced :fuel fuel
-                 :input x :error-bound (/ (- hi lo) 2) :convergence :bounded}))))))
-
-(def ^:dynamic ^:private *ln-interval-cache* nil)
-
-(defn ^:no-doc with-fresh-ln-interval-cache
-  "Run an independent check without consulting the producer's table."
-  [run]
-  {:pre [(ifn? run)]}
-  (binding [*ln-interval-cache* (volatile! {})]
-    (run)))
-
-(defn ^:no-doc with-ln-interval-cache
-  "Share exact log results within a synchronous trial. Nested calls reuse
-  the outer table. Work realised after the outer call returns runs outside it."
-  [run]
-  {:pre [(ifn? run)]}
-  (if *ln-interval-cache*
-    (run)
-    (with-fresh-ln-interval-cache run)))
-
-(defn ^{:spec/lean "Real.log"} ln-interval
-  "Enclose ln x as in ln-interval-uncached, reusing the complete result,
-  including refusals, only for the same fuel and exact input representation."
-  [fuel x]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x)]
-   :post [(map? %)]}
-  (if-let [cache *ln-interval-cache*]
-    (let [key (interval-key fuel x)]
-      (if-some [result (get @cache key)]
-        result
-        (let [result (ln-interval-uncached fuel x)]
-          (vswap! cache assoc key result)
-          result)))
-    (ln-interval-uncached fuel x)))
+                 :input x :error-bound (/ (-' hi lo) 2) :convergence :bounded}))))))
 
 (defn add-interval
   "Add two rational intervals."
@@ -266,7 +242,7 @@
          (every? exact-rational? [(:lo a) (:hi a) (:lo b) (:hi b)])
          (<= (:lo a) (:hi a)) (<= (:lo b) (:hi b))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  {:lo (+ (:lo a) (:lo b)) :hi (+ (:hi a) (:hi b))})
+  {:lo (+' (:lo a) (:lo b)) :hi (+' (:hi a) (:hi b))})
 
 (defn signed-product
   "Enclose the product of two signed rational intervals by all four corners."
@@ -275,32 +251,33 @@
          (every? exact-rational? [(:lo left) (:hi left) (:lo right) (:hi right)])
          (<= (:lo left) (:hi left)) (<= (:lo right) (:hi right))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  (let [products [(* (:lo left) (:lo right)) (* (:lo left) (:hi right))
-                  (* (:hi left) (:lo right)) (* (:hi left) (:hi right))]]
-    {:lo (reduce min products) :hi (reduce max products)}))
+  (let [products [(*' (:lo left) (:lo right)) (*' (:lo left) (:hi right))
+                  (*' (:hi left) (:lo right)) (*' (:hi left) (:hi right))]]
+    {:lo (reduce min (first products) products)
+     :hi (reduce max (first products) products)}))
 
 (defn- exp-reduction
   "Return [k y] with x=2^k*y and |y|<=1/2, choosing the least k, or nil
   when the structurally supplied reduction fuel is exhausted."
   [fuel x k]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x) (int? k) (>= k 0)]
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? x) (integer? k) (>= k 0)]
    :decreases fuel}
   (cond
     (<= (absolute x) 1/2) [k x]
     (zero? fuel) nil
-    :else (exp-reduction (dec fuel) (/ x 2) (inc k))))
+    :else (exp-reduction (dec' fuel) (/ x 2) (inc' k))))
 
 (defn- exp-taylor-data
   "Return the first FUEL Taylor terms and the next term y^FUEL/FUEL!."
   [fuel y term total j]
   {:pre [(int? fuel) (>= fuel 0) (exact-rational? y)
          (exact-rational? term) (exact-rational? total)
-         (int? j) (>= j 0)]
+         (integer? j) (>= j 0)]
    :decreases fuel}
   (if (zero? fuel)
     {:sum total :next term}
-    (exp-taylor-data (dec fuel) y (/ (* term y) (inc j))
-                     (+ total term) (inc j))))
+    (exp-taylor-data (dec' fuel) y (/ (*' term y) (inc' j))
+                     (+' total term) (inc' j))))
 
 (defn- square-positive-intervals [fuel bits interval]
   {:pre [(int? fuel) (>= fuel 0) (int? bits) (>= bits 2) (map? interval)
@@ -313,43 +290,9 @@
     (square-positive-intervals
      ;; *' promotes: an integer endpoint (2 at fuel 0) squared k times
      ;; overflows a long, and plain * throws rather than growing.
-     (dec fuel) bits
+     (dec' fuel) bits
      (round-outward bits {:lo (*' (:lo interval) (:lo interval))
                          :hi (*' (:hi interval) (:hi interval))}))))
-
-(defn- exp-interval-uncached [fuel x]
-  (if (zero? x)
-    (round-result fuel {:lo 1 :hi 1 :method :taylor-range-reduced :fuel fuel :input x
-                        :error-bound 0 :convergence :exact})
-    (let [range-fuel (* 4 (if (ratio? x)
-                            (+ (digit-count (numerator x))
-                               (digit-count (denominator x)))
-                            (digit-count x)))
-          reduced (exp-reduction range-fuel x 0)]
-      (if (nil? reduced)
-        {:status :refused :reason :range-reduction-exhausted
-         :input x :fuel fuel}
-        (let [k (first reduced)
-              y (second reduced)
-              data (exp-taylor-data fuel y 1 0 0)
-              radius (* 2 (absolute (:next data)))
-              reduced-interval {:lo (max 1/2 (- (:sum data) radius))
-                                :hi (+ (:sum data) radius)}
-              bits (+ (rounding-bits fuel) k 8)
-              result (square-positive-intervals k bits reduced-interval)
-              error-bound (/ (- (:hi result) (:lo result)) 2)]
-          (round-result
-           fuel {:lo (:lo result) :hi (:hi result)
-                 :method :taylor-range-reduced :fuel fuel :input x
-                 :error-bound error-bound :convergence :bounded}))))))
-
-(def ^:dynamic ^:private *exp-interval-cache* nil)
-
-(defn ^:no-doc with-exp-interval-cache
-  "Run one synchronous precision computation with a fresh exact exp lookup."
-  [settle]
-  (binding [*exp-interval-cache* (volatile! {})]
-    (settle)))
 
 (defn ^{:spec/lean "Real.exp"} exp-interval
   "For exact rational x, choose the least k>=0 with y=x/2^k and |y|<=1/2.
@@ -363,14 +306,30 @@
   [fuel x]
   {:pre [(int? fuel) (>= fuel 0) (number? x) (exact-rational? x)]
    :post [(map? %)]}
-  (if-let [cache *exp-interval-cache*]
-    (let [key (interval-key fuel x)]
-      (if-some [result (get @cache key)]
-        result
-        (let [result (exp-interval-uncached fuel x)]
-          (vswap! cache assoc key result)
-          result)))
-    (exp-interval-uncached fuel x)))
+  (if (zero? x)
+    (round-result fuel {:lo 1 :hi 1 :method :taylor-range-reduced :fuel fuel :input x
+                        :error-bound 0 :convergence :exact})
+    (let [range-fuel (*' 4 (if (ratio? x)
+                            (+' (digit-count (numerator x))
+                               (digit-count (denominator x)))
+                            (digit-count x)))
+          reduced (exp-reduction range-fuel x 0)]
+      (if (nil? reduced)
+        {:status :refused :reason :range-reduction-exhausted
+         :input x :fuel fuel}
+        (let [k (first reduced)
+              y (second reduced)
+              data (exp-taylor-data fuel y 1 0 0)
+              radius (*' 2 (absolute (:next data)))
+              reduced-interval {:lo (max 1/2 (-' (:sum data) radius))
+                                :hi (+' (:sum data) radius)}
+              bits (+' (+' (rounding-bits fuel) k) 8)
+              result (square-positive-intervals k bits reduced-interval)
+              error-bound (/ (-' (:hi result) (:lo result)) 2)]
+          (round-result
+           fuel {:lo (:lo result) :hi (:hi result)
+                 :method :taylor-range-reduced :fuel fuel :input x
+                 :error-bound error-bound :convergence :bounded}))))))
 
 (defn ^{:spec/lean "Real.exp"} exp-of-interval
   "Use monotonicity of Real.exp to enclose exp([lo,hi]) by the lower endpoint
@@ -383,7 +342,9 @@
    :post [(map? %)]}
   (let [input (round-outward (rounding-bits fuel) interval)
         lower (exp-interval fuel (:lo input))
-        upper (exp-interval fuel (:hi input))
+        upper (if (= (:lo input) (:hi input))
+                lower
+                (exp-interval fuel (:hi input)))
         lo (:lo lower)
         hi (:hi upper)]
     (cond
@@ -392,7 +353,7 @@
       :else
       (round-result
        fuel {:lo lo :hi hi :method :taylor-range-reduced :fuel fuel :input interval
-             :error-bound (/ (- hi lo) 2)
+             :error-bound (/ (-' hi lo) 2)
              :convergence (if (and (= :exact (:convergence lower))
                                    (= :exact (:convergence upper)))
                             :exact :bounded)}))))
@@ -404,7 +365,7 @@
          (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
          (<= (:lo interval) (:hi interval))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  {:lo (* k (:lo interval)) :hi (* k (:hi interval))})
+  {:lo (*' k (:lo interval)) :hi (*' k (:hi interval))})
 
 (defn negate-interval
   "Negate a rational interval, reversing endpoints."
@@ -413,44 +374,57 @@
          (exact-rational? (:lo interval)) (exact-rational? (:hi interval))
          (<= (:lo interval) (:hi interval))]
    :post [(map? %) (<= (:lo %) (:hi %))]}
-  {:lo (- (:hi interval)) :hi (- (:lo interval))})
+  {:lo (-' (:hi interval)) :hi (-' (:lo interval))})
 
-(defn ^:no-doc ln-interval-once
-  "Return [interval logs], threading an exact-input table owned by one sum."
-  [logs fuel x]
-  (let [key (binding [*print-dup* true *print-readably* true
-                      *print-level* nil *print-length* nil]
-              (pr-str [fuel x]))]
-    (if-some [interval (get logs key)]
-      [interval logs]
-      (let [interval (ln-interval fuel x)]
-        [interval (assoc logs key interval)]))))
+(defn ^:no-doc positive-inputs
+  "The distinct positive arguments in first occurrence order."
+  [values]
+  {:pre [(vector? values) (every? exact-rational? values)]}
+  (let [i 0]
+    ^{:decreases (-' (count values) i)}
+    (loop [i i seen #{} inputs []]
+      (if (= i (count values))
+        inputs
+        (let [x (get values i)]
+          (if (or (not (pos? x)) (contains? seen x))
+            (recur (inc' i) seen inputs)
+            (recur (inc' i) (conj seen x) (conj inputs x))))))))
 
-(defn- neg-mul-log-term [logs fuel p]
-  {:pre [(int? fuel) (>= fuel 0) (exact-rational? p) (>= p 0) (<= p 1)]}
-  (if (zero? p)
-    [(round-result fuel {:lo 0 :hi 0 :method :atanh-series :fuel fuel :input p
-                         :error-bound 0 :convergence :exact}) logs]
-    (let [[logged next-logs] (if (nil? logs)
-                               [(ln-interval fuel p) nil]
-                               (ln-interval-once logs fuel p))
-          result (negate-interval (scale-interval p logged))]
-      [(round-result
-        fuel (merge logged result {:input p :error-bound (* p (:error-bound logged))}))
-       next-logs])))
+(defn ^:no-doc log-bounds
+  "Compute the two endpoints once per positive argument of one sum.
+  Only endpoints are used. The sum retains the original inputs at their
+  original positions, including repeated values and their number classes."
+  [fuel values]
+  {:pre [(int? fuel) (>= fuel 0) (vector? values) (every? exact-rational? values)]}
+  (into {} (mapv (fn [x]
+                   (let [interval (ln-interval fuel x)]
+                     [x {:lo (:lo interval) :hi (:hi interval)}]))
+                 (positive-inputs values))))
 
 (defn ^{:spec/lean "Real.negMulLog"} neg-mul-log
   "Bound -p ln p, with the Lean convention 0 ln 0 = 0."
   [fuel p]
-  {:post [(map? %)]}
-  (first (neg-mul-log-term nil fuel p)))
+  {:pre [(int? fuel) (>= fuel 0) (exact-rational? p) (>= p 0) (<= p 1)]
+   :post [(map? %)]}
+  (if (zero? p)
+    (round-result fuel {:lo 0 :hi 0 :method :atanh-series :fuel fuel :input p
+                        :error-bound 0 :convergence :exact})
+    (let [logged (ln-interval fuel p)
+          result (negate-interval (scale-interval p logged))]
+      (round-result
+       fuel (merge logged result {:input p :error-bound (*' p (:error-bound logged))})))))
 
 (defn- sum-entropy [fuel probabilities]
-  (first
-   (reduce (fn [[total logs] p]
-             (let [[term next-logs] (neg-mul-log-term logs fuel p)]
-               [(add-interval total term) next-logs]))
-           [{:lo 0 :hi 0} {}] probabilities)))
+  {:pre [(int? fuel) (>= fuel 0) (vector? probabilities)
+         (every? exact-rational? probabilities)
+         (every? (fn [p] (and (>= p 0) (<= p 1))) probabilities)]}
+  (let [bounds (log-bounds fuel probabilities)]
+    (reduce (fn [total p]
+              (if (zero? p)
+                total
+                (let [term (negate-interval (scale-interval p (get bounds p)))]
+                  (add-interval total (round-result fuel term)))))
+            {:lo 0 :hi 0} probabilities)))
 
 (defn- nonnegative-cell? [value]
   {:pre [(exact-rational? value)]}
@@ -478,11 +452,14 @@
    :post [(map? %) (number? (:lo %)) (number? (:hi %)) (<= (:lo %) (:hi %))]}
   (q-entropy fuel probabilities))
 
-(defn- kl-term [fuel q c]
+(defn- kl-term [bounds q c]
+  {:pre [(map? bounds) (exact-rational? q) (exact-rational? c)
+         (>= q 0) (>= c 0) (or (zero? q) (and (pos? c) (contains? bounds q)
+                                             (contains? bounds c)))]}
   (if (zero? q)
     {:lo 0 :hi 0}
-    (scale-interval q (add-interval (ln-interval fuel q)
-                                    (negate-interval (ln-interval fuel c))))))
+    (scale-interval q (add-interval (get bounds q)
+                                    (negate-interval (get bounds c))))))
 
 (defn- kl-top? [q c]
   {:pre [(vector? q) (vector? c) (seq q) (= (count q) (count c))
@@ -491,14 +468,14 @@
             (or top? (and (pos? (get q index)) (zero? (get c index)))))
           false (vec (range (count q)))))
 
-(defn- sum-kl [fuel q c i total]
-  {:pre [(int? fuel) (>= fuel 0) (vector? q) (vector? c) (= (count q) (count c))
+(defn- sum-kl [bounds q c i total]
+  {:pre [(map? bounds) (vector? q) (vector? c) (= (count q) (count c))
          (integer? i) (<= 0 i (count q)) (map? total)]
    :decreases (-' (count q) i)}
   (if (= i (count q))
     total
-    (recur fuel q c (inc' i)
-           (add-interval total (kl-term fuel (get q i) (get c i))))))
+    (recur bounds q c (inc' i)
+           (add-interval total (kl-term bounds (get q i) (get c i))))))
 
 (defn ^:no-doc q-kl
   "The same enclosure on Q rows, before any normalization test."
@@ -510,7 +487,10 @@
   (if (kl-top? q c)
     {:top true :method :atanh-series :fuel fuel :input {:q q :c c}
      :error-bound 0 :convergence :exact}
-    (let [result (sum-kl fuel q c 0 {:lo 0 :hi 0})
+    (let [needed (mapv (fn [i] (if (zero? (get q i)) 0 (get c i)))
+                       (range (count q)))
+          bounds (log-bounds fuel (into q needed))
+          result (sum-kl bounds q c 0 {:lo 0 :hi 0})
           error (/ (-' (:hi result) (:lo result)) 2)]
       (round-result
        fuel (merge result {:top false :method :atanh-series :fuel fuel

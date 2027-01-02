@@ -15,6 +15,7 @@
   (:require [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.model :as model]
             [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.record-values :as record-values]
@@ -31,7 +32,7 @@
       (if (number? left-hi)
         (if (number? right-lo)
           (if (number? right-hi)
-            {:lo (+ left-lo right-lo) :hi (+ left-hi right-hi)}
+            {:lo (+' left-lo right-lo) :hi (+' left-hi right-hi)}
             (throw (ex-info "Interval endpoints must be numeric"
                             {:reason :invalid-interval :left left :right right})))
           (throw (ex-info "Interval endpoints must be numeric"
@@ -50,11 +51,15 @@
   (= :refused (:status value)))
 
 (defn- live-model [model fs]
-  {:pre [(map? model) (vector? fs)] :post [(map? %)]}
-  (assoc-in model [:E :weights]
-            (mapv (fn [weight f]
-                    (if (and (pos? weight) (not (top? f))) weight 0))
-                  (get-in model [:E :weights]) fs)))
+  {:pre [(map? model) (vector? fs) (vector? (get-in model [:E :weights]))]
+   :post [(map? %)]}
+  (let [weights (get-in model [:E :weights])
+        n (min (count weights) (count fs))
+        live (mapv (fn [i]
+                     (let [weight (get weights i)]
+                       (if (and (pos? weight) (not (top? (get fs i)))) weight 0)))
+                   (range n))]
+    (assoc model :E (assoc (:E model) :weights live))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.precisionError"} precision-error
   "Enclose betaPrior-beta+sum_i (pi_i-pi0_i)*G_i. EReal top G contributes
@@ -137,7 +142,7 @@
   (when (some? f)
     (let [scaled (transcendental/signed-product {:lo (/ 1 b) :hi (/ 1 a)}
                                                 {:lo g :hi g})]
-      {:lo (- (+ (:hi scaled) f)) :hi (- (+ (:lo scaled) f))})))
+      {:lo (-' (+' (:hi scaled) f)) :hi (-' (+' (:lo scaled) f))})))
 
 (declare initial-sign-excluded?)
 
@@ -151,15 +156,20 @@
 
 (defn- least-k [x]
   {:pre [(number? x)] :post [(int? %) (>= % 0)]}
-  (loop [k 0 divisor 1]
-    (if (<= (/ (abs x) divisor) 1) k (recur (inc k) (* 2 divisor)))))
+  (let [magnitude (if (neg? x) (-' x) x)
+        divisor 1]
+    ^{:decreases (quot magnitude divisor)}
+    (loop [k 0 divisor divisor]
+      (if (<= (/ magnitude divisor) 1)
+        k
+        (recur (inc' k) (*' 2 divisor))))))
 
 (defn- record-weight [index e lo hi]
   {:pre [(integer? index) (>= index 0) (number? e)
          (map? lo) (map? hi)]}
   (if (or (= :refused (:status lo)) (= :refused (:status hi)))
     {:status :refused :reason :exp-taylor-range :policy index}
-    {:lo (* e (:lo lo)) :hi (* e (:hi hi))}))
+    {:lo (*' e (:lo lo)) :hi (*' e (:hi hi))}))
 
 (defn- same-endpoint? [lo hi]
   {:pre []}
@@ -183,9 +193,9 @@
             (recur (inc' i) (conj result {:lo 0 :hi 0}))
             (let [lower (:lo box)
                   upper (:hi box)
-                  lo (logcert/exp-taylor m k p (- lower shift))
+                  lo (logcert/exp-taylor m k p (-' lower shift))
                   hi (if (same-endpoint? lower upper) lo
-                         (logcert/exp-taylor m k p (- upper shift)))
+                         (logcert/exp-taylor m k p (-' upper shift)))
                   weight (record-weight i e lo hi)]
               (if (= :refused (:status weight))
                 weight
@@ -231,7 +241,7 @@
 
 (defn- sum-other [weights index endpoint]
   (reduce (fn [total j]
-            (if (= index j) total (+ total (get-in weights [j endpoint]))))
+            (if (= index j) total (+' total (get-in weights [j endpoint]))))
           0 (vec (range (count weights)))))
 
 (defn- normalize-record-weights [weights]
@@ -240,8 +250,8 @@
      (let [w (get weights index)]
        (if (zero? (:hi w))
          {:lo 0 :hi 0}
-         {:lo (/ (:lo w) (+ (:lo w) (sum-other weights index :hi)))
-          :hi (/ (:hi w) (+ (:hi w) (sum-other weights index :lo)))})))
+         {:lo (/ (:lo w) (+' (:lo w) (sum-other weights index :hi)))
+          :hi (/ (:hi w) (+' (:hi w) (sum-other weights index :lo)))})))
    (vec (range (count weights)))))
 
 (defn- live-record-weights [weights fs]
@@ -293,8 +303,8 @@
       (let [ps (normalize-record-weights (:weights post))
             p0s (normalize-record-weights (:weights prior))
             i 0
-            initial {:lo (- (:beta-prior record-values) b)
-                     :hi (- (:beta-prior record-values) a)}
+            initial {:lo (-' (:beta-prior record-values) b)
+                     :hi (-' (:beta-prior record-values) a)}
             result ^{:decreases (-' (count gs) i)}
             (loop [i i total initial]
               (if (= i (count gs))
@@ -303,8 +313,8 @@
                       p0 (get p0s i)
                       g (get gs i)
                       term (transcendental/signed-product
-                            {:lo (- (:lo p) (:hi p0))
-                             :hi (- (:hi p) (:lo p0))}
+                            {:lo (-' (:lo p) (:hi p0))
+                             :hi (-' (:hi p) (:lo p0))}
                             {:lo g :hi g})]
                   (recur (inc' i) (add-intervals total term)))))]
         (assoc (assoc result :clear (initial-sign-excluded? direction result))
@@ -343,14 +353,13 @@
     (record-cell-result record-values a b direction k post prior)))
 
 (defn- record-shifts [record-values a b]
-  (let [post-boxes (mapv (fn [e f g]
-                           (if (and (pos? e) (some? f))
-                             (record-exponent-box a b f g) nil))
-                         (:E record-values) (:F record-values) (:G record-values))
-        prior-boxes (mapv (fn [e f g]
-                            (if (and (pos? e) (some? f))
-                              (record-exponent-box a b 0 g) nil))
-                          (:E record-values) (:F record-values) (:G record-values))]
+  {:pre [(map? record-values) (number? a) (number? b) (pos? a) (<= a b)
+         (vector? (:E record-values)) (vector? (:F record-values)) (vector? (:G record-values))]}
+  (let [fs (:F record-values)
+        gs (:G record-values)
+        live (live-record-weights (:E record-values) fs)
+        post-boxes (record-cell-boxes a b fs gs live false)
+        prior-boxes (record-cell-boxes a b fs gs live true)]
     {:s-post (first-finite-lower post-boxes)
      :s-prior (first-finite-lower prior-boxes)}))
 
@@ -403,11 +412,14 @@
          (every? number? (get-in model [:E :weights]))
          (every? map? fs) (every? map? gs)]
    :post [(vector? %)]}
-  (let [weights (get-in model [:E :weights])]
-    (reduce (fn [result index]
-              (if (finite-policy? (get weights index) (get fs index) (get gs index))
-                (conj result index) result))
-            [] (vec (range (count fs))))))
+  (let [weights (get-in model [:E :weights])
+        i 0]
+    ^{:decreases (-' (count fs) i)}
+    (loop [i i result []]
+      (if (= i (count fs))
+        result
+        (let [live (finite-policy? (get weights i) (get fs i) (get gs i))]
+          (recur (inc' i) (if live (conj result i) result)))))))
 
 (defn- policy-action [policy t]
   {:pre [(vector? policy) (every? int? policy)
@@ -435,21 +447,37 @@
   (mapv (fn [step]
           {:prior (exact-prior-under model policy observations step)
            :belief (belief/belief-under model policy observations step)})
-        (vec (range (inc t)))))
+        (vec (range (inc' t)))))
 
 (defn- novelty-input-value [model state]
   {:pre [(map? model) (vector? state) (vector? (:observations model))]
    :post [(number? %)]}
   (reduce
    (fn [total state-index]
-     (+ total
-        (* (get state state-index)
+     (+' total
+        (*' (get state state-index)
            (reduce
             (fn [subtotal outcome]
-              (+ subtotal (* (get-in model [:A state-index outcome])
+              (+' subtotal (*' (get-in model [:A state-index outcome])
                              (get-in model [:novelty outcome state-index]))))
             0 (vec (range (count (:observations model))))))))
    0 (vec (range (count state)))))
+
+(defn- future-signature [model policy current t]
+  {:pre [(map? model) (vector? policy) (vector? current) (int? t) (>= t 0)]}
+  (let [remaining (model/policy-suffix policy t)
+        planning-model (assoc model :D current)
+        n 1]
+    ^{:decreases (-' (inc' (count remaining)) n)}
+    (loop [n n result []]
+      (if (> n (count remaining))
+        result
+        (let [state (reuse/rollout-state planning-model remaining n)
+              entry {:state state
+                     :outcome (reuse/predicted-outcomes planning-model state)
+                     :preference (get (:C model) (min (+' t n) (:horizon model)))
+                     :novelty (novelty-input-value model state)}]
+          (recur (inc' n) (conj result entry)))))))
 
 (defn- g-signature [model policy observations t]
   {:pre [(map? model) (vector? policy) (vector? observations)
@@ -460,18 +488,7 @@
       (nil? current) nil
       (map? current) current
       (>= t (:horizon model)) []
-      :else
-      (let [rest-policy (subvec policy t)
-            planning-model (assoc model :D current)
-            steps (vec (range 1 (inc (count rest-policy))))]
-        (mapv
-         (fn [n]
-           (let [state (reuse/rollout-state planning-model rest-policy n)]
-             {:state state
-              :outcome (reuse/predicted-outcomes planning-model state)
-              :preference (get (:C model) (min (+ t n) (:horizon model)))
-              :novelty (novelty-input-value model state)}))
-         steps)))))
+      :else (future-signature model policy current t))))
 
 (defn- partition-indices [indices signature]
   {:pre [(vector? indices) (ifn? signature)] :post [(vector? %)]}
@@ -498,7 +515,7 @@
          (fn [total index]
            (if (and (some (fn [candidate] (= index candidate)) (:indices f-class))
                     (some (fn [candidate] (= index candidate)) (:indices g-class)))
-             (+ total (get weights index)) total))
+             (+' total (get weights index)) total))
          0 (vec (range (count weights)))))
       g-classes))
    f-classes))
@@ -539,10 +556,9 @@
          (every? map? fs)]
    :post [(vector? %)]}
   (let [weights (get-in model [:E :weights])]
-    (reduce (fn [result index]
-              (if (and (pos? (get weights index)) (not (top? (get fs index))))
-                (conj result index) result))
-            [] (vec (range (count fs))))))
+    (filterv (fn [index]
+               (and (pos? (get weights index)) (not (top? (get fs index)))))
+             (vec (range (count fs))))))
 
 (defn- signature-classes [model policies observations t support]
   {:pre [(map? model) (vector? policies) (vector? observations)
@@ -554,10 +570,15 @@
                                  #(g-signature model (get policies %) observations t))})
 
 (defn- class-index [classes]
-  {:pre [(vector? classes)] :post [(map? %)]}
-  (reduce-kv (fn [indices class-id members]
-               (reduce #(assoc %1 %2 class-id) indices members))
-             {} classes))
+  {:pre [(vector? classes) (every? vector? classes)] :post [(map? %)]}
+  (let [i 0]
+    ^{:decreases (-' (count classes) i)}
+    (loop [i i result {}]
+      (if (= i (count classes))
+        result
+        (let [members (get classes i)
+              entries (mapv (fn [p] [p i]) members)]
+          (recur (inc' i) (into result entries)))))))
 
 (defn policy-signatures
   "Map each supported policy index to [F class, G class, exact habit weight].
@@ -574,8 +595,8 @@
                   settled
                   (let [parts (signature-classes model (:policies context)
                                                  (:observations context) t support)]
-                    {:f-classes (mapv :indices (:f-classes parts))
-                     :g-classes (mapv :indices (:g-classes parts))}))
+                    {:f-classes (mapv (fn [entry] (:indices entry)) (:f-classes parts))
+                     :g-classes (mapv (fn [entry] (:indices entry)) (:g-classes parts))}))
         f-index (class-index (:f-classes classes))
         g-index (class-index (:g-classes classes))
         weights (get-in model [:E :weights])]
@@ -600,9 +621,9 @@
             (signature-classes model policies observations t support)
             matrix (habit-matrix (get-in model [:E :weights]) f-classes g-classes)]
         (when (rank-at-most-one? matrix)
-          {:steps (vec (range (inc t))) :support support
-           :f-classes (mapv :indices f-classes)
-           :g-classes (mapv :indices g-classes)
+          {:steps (vec (range (inc' t))) :support support
+           :f-classes (mapv (fn [entry] (:indices entry)) f-classes)
+           :g-classes (mapv (fn [entry] (:indices entry)) g-classes)
            :habit-matrix matrix})))))
 
 (defn- g-as-finite [g]
@@ -916,5 +937,4 @@
          (every? (fn [v] (or (= :refused (:status v)) (= true (:top v))
                              (and (number? (:lo v)) (number? (:hi v))))) gs)]
    :post [(map? %)]}
-  (transcendental/with-exp-interval-cache
-   #(settle-precision* fuel model fs gs t context delta-beta)))
+  (settle-precision* fuel model fs gs t context delta-beta))
