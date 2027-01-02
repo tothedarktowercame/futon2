@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-briefing :as briefing]
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.click-ending :as ending]
+            [futon2.aif.wm.click-run :as runs]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.cost-store :as ledger]
@@ -19,6 +20,8 @@
             [futon2.aif.wm.lifecycle-cost :as table]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.lifecycle-naming :as naming-turn]
+            [futon2.aif.wm.lifecycle-naming-test :as name-fixture]
             [futon2.aif.wm.lifecycle-skim :as skim]
             [futon2.aif.wm.lifecycle-skim-test :as skim-example]
             [futon2.aif.wm.lifecycle-split :as split]
@@ -30,6 +33,7 @@
             [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.plan-steps :as plan-page]
             [futon2.aif.wm.selection-feasibility :as feasibility]
+            [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.seat-jobs :as jobs]
@@ -5112,8 +5116,39 @@
           (is (= prior (saved options))))))))
 
 (defn- skim-post? [payload]
-  (or (= "skimmer" (:agent-id payload))
-      (str/includes? (or (:prompt payload) "") "Does the cited passage support this answer?")))
+  (let [prompt (or (:prompt payload) "")]
+    (or (str/includes? prompt "Skim the title")
+        (str/includes? prompt "Does the cited passage support this answer?"))))
+
+(defn- naming-transport [text hash outcome fallback]
+  ;; The same loopback Agency stand-in handles the two naming questions.
+  (let [posted (atom {})
+        next-job (atom -1)]
+    (fn [[method path payload :as call]]
+      (let [prompt (or (:prompt payload) "")
+            proposer? (str/includes? prompt "Read the mission and say what benefit")
+            judge? (str/includes? prompt "Does this mission's text state that")]
+        (cond
+          (and (= method "POST") (or proposer? judge?))
+          (let [id (str "name-" (swap! next-job inc))
+                report (cond
+                         judge? {:text-sha256 hash :verdict (if (= :not-stated outcome) :not-stated :stated)
+                                 :words "The judgment." :receipt "naming receipt"}
+                         (or (nil? outcome) (= :none-stated outcome))
+                         {:text-sha256 hash :none "There is no stated benefit." :receipt "finding"}
+                         :else {:text-sha256 hash :benefit "a reproducible check" :words text
+                                :place {:start-byte 0 :end-byte (count text)} :receipt "proposal"})
+                job (assoc (reply (:agent-id payload) report) :job-id id)
+                response (cond
+                           (or (and proposer? (= :silent-proposer outcome))
+                               (and judge? (= :silent-judge outcome))) (assoc job :state "running")
+                           (and proposer? (= :unreadable outcome)) (assoc job :result "No answer block")
+                           :else job)]
+            (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) response)
+            [202 {:ok true :job-id id}])
+
+          (contains? @posted path) (#'server/completed (get @posted path))
+          :else (fallback call))))))
 
 (defn- skim-transport [text hash answers fallback on-post]
   (let [posted (atom {})
@@ -5157,8 +5192,9 @@
                       (assoc-in [:pub :sources] (mapv (fn [id] [id (pin id)]) (get-in raw [:pub :candidates]))))
             fit (fit-handler hash (:fit setup))
             base (if (:list? setup) (with-list-jobs fit (list-jobs [:settled])) fit)
-            handler (skim-transport text hash (:answers setup) base
-                                    (when-let [verify (:on-post setup)] #(verify root %)))]
+            skims (skim-transport text hash (:answers setup) base
+                                  (when-let [verify (:on-post setup)] #(verify root %)))
+            handler (naming-transport text hash (:name setup) skims)]
         (#'server/with-agency
           (server/measured-click-jobs handler (set (:missing-jobs setup)))
           (fn [base calls]
@@ -5167,7 +5203,7 @@
                            :worker "worker" :work-judge "judge" :library-root "test-library"
                            :base base :length 1 :deadline-ms 700 :pause-ms 10}]
               (with-redefs [readings/read-input! (fn [_ saved]
-                                                (readings/click-input {:inputs field :titles {"a" "A"}} saved))
+                                                (readings/click-input {:inputs field :titles (or (:titles setup) {"a" "A"})} saved))
                             catalogue/read-library (constantly @#'replies/catalogue)]
                 (test-fn options calls)))))))))
 
@@ -5275,15 +5311,24 @@
         (is (= [:skim] (mapv first (skim-trail options "a"))))
         (is (not (.exists (io/file (:directory result) "decision.edn"))))))))
 
+(defn- naming-page [result]
+  (briefing/page (briefing/read-clicks [(:directory result)])))
+
 (deftest an-unnamed-wide-winner-does-not-send-work-or-list-questions
   (with-skim-click fixture/only-b {}
     (fn [options calls]
       (let [result (entry/click! (assoc options :lister "lister"))]
-        (is (= [:not-built :name-benefit "b"] ((juxt :kind :reason :mission) result)))
+        (is (= [:naming nil "b" "b.edn"] ((juxt :kind :why :mission :saved) result)))
         (is (= :naming (get-in (read-edn result "skim.edn") [:kind])))
-        (is (= [] (list-posts calls)))
-        (is (empty? (saved options)))
-        (is (str/includes? (ending-page result) "The wide list chose this mission for a naming turn."))))))
+        (is (= ["skimmer"] (list-posts calls)))
+        (is (= [[:naming {:kind :none-stated :reading (get-in (read-edn result "decision.edn") [:start :text])
+                          :proposer "skimmer" :receipt "finding"}]
+                [:returned saved-name/purpose false]] (skim-trail options "b")))
+        (is (= 1 (:awaiting-purpose (read-edn result "naming.edn"))))
+        (is (= 2/11 (:chance (feasibility/from-save (get (saved options) "b")))))
+        (is (str/includes? (naming-page result) "0 clicks got nowhere."))
+        (is (str/includes? (ending-page result) "what is this mission for?"))
+        (is (str/includes? (briefing/page (briefing/read-clicks [(:directory result)])) "1 returned for a name."))))))
 
 (deftest a-skim-alone-does-not-save-the-list
   (doseq [response [:bad-fit :fits]]
@@ -5363,10 +5408,10 @@
   (with-skim-click fixture/raw {:answers [:no]}
     (fn [options calls]
       (let [result (entry/click! (assoc options :lister "lister"))]
-        (is (= [:not-built :name-benefit "b"] ((juxt :kind :reason :mission) result)))
-        (is (= ["skimmer" "reader"] (list-posts calls)))
+        (is (= [:naming nil "b"] ((juxt :kind :why :mission) result)))
+        (is (= ["skimmer" "reader" "skimmer"] (list-posts calls)))
         (is (= [:skim] (mapv first (skim-trail options "a"))))
-        (is (nil? (skim-trail options "b")))))))
+        (is (= [:naming :returned] (mapv first (skim-trail options "b"))))))))
 
 (deftest work-after-a-list-must-match-the-replayed-choice
   (with-skim-click one-skim {:answers [:yes] :list? true :text conditions-text}
@@ -5384,3 +5429,270 @@
         (is (= [:skim] (mapv first (skim-trail options "a"))))
         (is (true? (:list-not-saved result)))
         (is (str/includes? (ending-page result) "A settled list was not saved with the mission."))))))
+
+(defn- with-naming [outcome test-fn]
+  (with-skim-click fixture/only-b {:text name-fixture/text :name outcome
+                                    :titles {"z" "Last title" "a" "First title"}}
+    (fn [options calls]
+      (test-fn (assoc options :reader "author" :judge "judge" :lister "lister") calls))))
+
+(defn- table-bytes [options]
+  (mapv (fn [filename] (vec (Files/readAllBytes (.toPath (io/file (:root options) filename)))))
+        ["costs.edn" "preferences.edn"]))
+
+(deftest named-click-saved-b-and-charged-naming
+  ;; WholeClickNaming.Example.namedClick, savedB and chargedNaming.
+  ;; The frame uses the synthetic text with a pin of its actual bytes.
+  (with-naming :stated
+    (fn [options calls]
+      (let [root (:root options)
+            first (ledger/start! root {})
+            high (table/update-costs (:costs first) {:id "old" :kind :attempt-fill :mark [:whole :high]})
+            _ (is (= :written (:status (ledger/write-costs! root (:costs first) high))))
+            before (table-bytes options)
+            result (entry/click! options)
+            decision (read-edn result "decision.edn")
+            log (read-edn result "naming.edn")
+            answer (assoc-in name-fixture/answer [:passage :reading] (get-in decision [:start :text]))
+            state (get (saved options) "b")
+            page (ending-page result)]
+        (is (= [:naming "b" nil "a reproducible check" "b.edn"]
+               ((juxt :kind :mission :why :benefit :saved) result)))
+        (is (= ["author" "judge"] (list-posts calls)))
+        (is (= [["a" "First title"] ["z" "Last title"]]
+               (get-in log [:record :proposer :request :benefits])))
+        (is (= [:propose answer] (:proposal log)))
+        (is (= [[:naming {:kind :judged :answer answer :accepted true :reviewed true
+                          :asked-hash (get-in decision [:start :text :content-sha256])}]]
+               (:trail state)))
+        (is (= [:single "a reproducible check"] (get-in state [:mission :entry :link])))
+        (is (= [:naming 0] (saved-name/origin (:row decision) state)))
+        (is (= 2/3 (:chance (feasibility/from-save state))))
+        (is (not (contains? state :current)))
+        (is (= before (table-bytes options)))
+        (is (= high (read-edn result "costs-before.edn")))
+        (is (not-any? (filenames (:directory result)) ["close.edn" "wait.edn" "moves" "return.edn"]))
+        (is (not (contains? result :outside-lean)))
+        (is (true? (:cost-known? log)))
+        (is (= 0 (:awaiting-purpose log)))
+        (is (not (contains? log :store)))
+        (is (nil? (get-in log [:record :proposer :request :text])))
+        (is (str/starts-with? page "Mission chosen for a name: b"))
+        (is (str/includes? page "proposed by author and judged by judge"))
+        (is (str/includes? (naming-page result) "1 named, 0 not named, 0 returned for a name."))
+        (is (str/includes? (naming-page result) "0 clicks got nowhere."))))))
+
+(deftest second-click-reads-the-saved-name
+  ;; WholeClickNaming.Example.second on the remaining row, with the
+  ;; reader still available for the ordinary skim before work.
+  (with-naming :stated
+    (fn [options calls]
+      (let [first (entry/click! options)
+            second (entry/click! (assoc (dissoc options :lister) :judge "reader"))
+            decision (read-edn second "decision.edn")
+            skims (read-edn second "skim.edn")]
+        (is (= :naming (:kind first)))
+        (is (= [:work "b" [:single "a reproducible check"]]
+               [(:kind decision) (get-in decision [:row :id]) (get-in decision [:row :kind])]))
+        (is (= [:fit-row "initial"] (:action decision)))
+        (is (= :naming (ffirst (get-in decision [:before :trail]))))
+        (is (= (vec (concat ["author" "judge"]
+                            (mapcat (constantly ["author" "reader"]) (:questions skims))
+                            ["writer" "reader"]))
+               (list-posts calls)))
+        (is (= {:valid? true :failures #{}} (read-edn second "run-check.edn")))))))
+
+(deftest no-gain-has-one-ending
+  ;; WholeClickNaming.oneReason, refusedReading and noGain. The Clojure
+  ;; layer gives :fault both for a bad judgment and for a nil proposal.
+  (doseq [[outcome why tags seats phrase]
+          [[:not-stated :not-stated [:naming :length-reached] ["author" "judge"] "did not find"]
+           [:unreadable :fault [:length-reached] ["author"] "could not be used"]
+           [:mechanical :fault [:naming :length-reached] ["author" "judge"] "failed the click's own checks"]]]
+    (with-naming outcome
+      (fn [options calls]
+        (let [ask jobs/name!
+              result (with-redefs [jobs/name! (fn [& args]
+                                                (let [answer (apply ask args)]
+                                                  ;; Supplied mechanical fault after the reader.
+                                                  (if (= :mechanical outcome)
+                                                    (assoc-in answer [:proposal 1 :receipt] " ")
+                                                    answer)))]
+                       (entry/click! options))
+              state (get (saved options) "b")
+              record (read-edn result "naming.edn")]
+          (is (= [:naming why nil] ((juxt :kind :why :benefit) result)))
+          (is (= seats (list-posts calls)))
+          (is (= tags (mapv first (:trail state))))
+          (is (= [:length-reached 1 false false [] false] (peek (:trail state))))
+          (is (= 2/11 (:chance (feasibility/from-save state))))
+          (is (contains? record :proposal))
+          (is (= (= outcome :unreadable) (nil? (:proposal record))))
+          (is (str/includes? (ending-page result) phrase))
+          (is (str/includes? (naming-page result) phrase))
+          (is (str/includes? (naming-page result) "1 not named"))
+          (is (str/includes? (naming-page result)
+                             (if (= :unreadable outcome) "0 of those still saved judgments."
+                                 "1 of those still saved judgments."))))))))
+
+(deftest a-barred-name-is-not-sent-again
+  ;; WholeClickNaming.noRepeat on a saved negative judgment before its ending.
+  (with-naming :stated
+    (fn [options calls]
+      (let [input (readings/read-input! (:paths options) {})
+            reading ((:text input) "b")
+            start (assoc name-fixture/input :text reading)
+            view (assoc name-fixture/view :text-hash (:content-sha256 reading))
+            rejected (-> name-fixture/rejected
+                         (assoc-in [:passage :reading] reading)
+                         (update-in [:passage :span :end-byte] long))
+            before (:last (naming-turn/turn start (lifecycle/fresh start :unit) view [:propose rejected]))
+            _ (seed! options "b" before)
+            result (entry/click! options)
+            state (get (saved options) "b")]
+        (is (= [:naming :repeat-name] ((juxt :kind :why) result)))
+        (is (= ["author"] (list-posts calls)))
+        (is (= [:naming :length-reached] (mapv first (:trail state))))
+        (is (= 2/3 (:chance (feasibility/from-save before))))
+        (is (= 2/11 (:chance (feasibility/from-save state))))
+        (is (str/includes? (ending-page result) "refused before on this text"))
+        (is (str/includes? (naming-page result) "refused before on this text"))))))
+
+(deftest silent-naming-seats-leave-the-earlier-reading
+  (doseq [[outcome seat posts] [[:silent-proposer "skimmer" ["skimmer" "reader" "skimmer"]]
+                                [:silent-judge "reader" ["skimmer" "reader" "skimmer" "reader"]]]]
+    (with-skim-click fixture/raw {:answers [:no] :text name-fixture/text :name outcome}
+      (fn [options calls]
+        (let [result (entry/click! options)]
+          (is (= [:no-verdict :naming true "b" :deadline seat]
+                 ((juxt :kind :phase :outside-lean :mission :refusal :seat) result)))
+          (is (= posts (list-posts calls)))
+          (is (= [:skim] (mapv first (skim-trail options "a"))))
+          (is (nil? (skim-trail options "b")))
+          (is (not (contains? (read-edn result "naming.edn") :proposal)))
+          (is (str/includes? (ending-page result) (str seat " gave no usable answer")))
+          (is (str/includes? (naming-page result) (str seat " gave no usable answer"))))))))
+
+(deftest edited-naming-verdict-is-refused-before-the-save
+  (with-naming :stated
+    (fn [options calls]
+      (let [before (assoc name-fixture/fresh :trail [])
+            _ (seed! options "b" before)
+            file (io/file (saved-dir options) "b.edn")
+            bytes (vec (Files/readAllBytes (.toPath file)))
+            write @#'entry/write-edn!
+            result (with-redefs [entry/write-edn! (fn [dir filename data]
+                                                    (write dir filename data)
+                                                    (when (= "naming.edn" filename)
+                                                      (spit (io/file (str dir) filename)
+                                                            (pr-str (assoc-in data [:proposal 1 :verdict]
+                                                                              :not-stated)))))]
+                     (entry/click! options))]
+        (is (= [:refused :invalid-naming-check] ((juxt :kind :refusal) result)))
+        (is (= bytes (vec (Files/readAllBytes (.toPath file)))))
+        (is (= ["author" "judge"] (list-posts calls)))
+        (is (= :not-stated (get-in (read-edn result "naming.edn") [:proposal 1 :verdict])))))))
+
+(deftest a-naming-with-unknown-cost-still-saves-the-link
+  (with-skim-click fixture/only-b {:text name-fixture/text :name :stated :missing-jobs #{"name-1"}}
+    (fn [options calls]
+      (let [result (entry/click! options)]
+        (is (= ["skimmer" "reader"] (list-posts calls)))
+        (is (= [:naming ["name-1"]] ((juxt :kind :unknown-jobs) result)))
+        (is (= [:single "a reproducible check"] (get-in (saved options) ["b" :mission :entry :link])))
+        (is (false? (:cost-known? (read-edn result "naming.edn"))))
+        (is (str/includes? (ending-page result) "cost of name-1 could not be measured"))
+        (is (str/includes? (naming-page result) "cost of name-1 could not be measured"))))))
+
+(deftest a-lapsed-link-is-cleared-on-the-next-turn
+  (with-naming :unreadable
+    (fn [options calls]
+      (let [old (:closed (naming-turn/turn name-fixture/input name-fixture/fresh name-fixture/view
+                                          [:propose (update-in name-fixture/answer [:passage :span :end-byte] long)]))
+            _ (seed! options "b" old)
+            result (entry/click! options)]
+        (is (= ["author"] (list-posts calls)))
+        (is (= [:naming :fault] ((juxt :kind :why) result)))
+        (is (nil? (get-in (saved options) ["b" :mission :entry :link])))
+        (is (= [:naming :length-reached] (mapv first (skim-trail options "b"))))
+        (is (str/includes? (ending-page result) "earlier saved name “a reproducible check” was cleared"))
+        (is (str/includes? (naming-page result) "earlier saved name “a reproducible check” was cleared"))))))
+
+(deftest naming-interruptions-do-not-teach-either-table
+  (with-naming :stated
+    (fn [options calls]
+      (let [root (:root options)
+            interrupted (with-redefs [store/write! (fn [_ _ _] {:status :refused :file "b.edn" :refusal :stale})]
+                          (entry/click! options))
+            before (table-bytes options)
+            _ (is (= [:refused :stale "b.edn"] ((juxt :kind :refusal :file) interrupted)))
+            _ (is (nil? (skim-trail options "b")))
+            _ (is (= :propose (first (:proposal (read-edn interrupted "naming.edn")))))
+            _ (is (.delete (io/file (:directory interrupted) "ending.edn")))
+            next (entry/click! options)
+            _ (is (= :naming (:kind next)))
+            _ (is (= before (table-bytes options)))
+            _ (is (.delete (io/file (:directory next) "ending.edn")))
+            _ (is (= before (do (ledger/start! root (saved options)) (table-bytes options))))
+            again (entry/click! (assoc (dissoc options :lister) :judge "reader"))]
+        (is (= :work (:kind (read-edn again "decision.edn"))))
+        (is (= :naming (ffirst (skim-trail options "b"))))
+        (is (= ["author" "judge" "author" "judge"]
+               (take 4 (list-posts calls))))
+        (is (= (vec (concat ["author" "judge" "author" "judge"]
+                            (mapcat (constantly ["author" "reader"]) (:questions (read-edn again "skim.edn")))
+                            ["writer" "reader"]))
+               (list-posts calls)))))))
+
+(deftest a-naming-save-is-readable-in-a-second-jvm
+  (with-naming :stated
+    (fn [options calls]
+      (let [result (entry/click! options)]
+        (is (= :naming (:kind result)))
+        (is (= ["author" "judge"] (list-posts calls)))
+        (is (= (store/read-store (saved-dir options))
+               (#'disk/read-in-second-jvm (saved-dir options))))))))
+
+
+(deftest a-run-briefing-reads-the-name-before-any-further-questions
+  (with-naming :stated
+    (fn [options calls]
+      (let [result (runs/run! (assoc options :count 1))
+            page (:text result)]
+        (is (= ["author" "judge"] (list-posts calls)))
+        (is (= [:naming] (mapv :kind (get-in result [:run :clicks]))))
+        (is (str/includes? page "The ordinary list before further readings points to b."))
+        (is (str/includes? page "The benefit “a reproducible check” proposed by author"))
+        (is (not (str/includes? page "The next click would choose")))))))
+
+(deftest naming-refusals-never-write-the-turn
+  (doseq [[proposal reason] [[[:repeat-name {:benefit "unbarred"}] :not-barred]
+                             [:bad-shape :malformed-naming-proposal]]]
+    (with-naming :stated
+      (fn [options calls]
+        (let [ask jobs/name!
+              result (with-redefs [jobs/name! (fn [& args] (assoc (apply ask args) :proposal proposal))]
+                       (entry/click! options))]
+          (is (= [:refused :naming reason] ((juxt :kind :phase :refusal) result)))
+          (is (= ["author" "judge"] (list-posts calls)))
+          (is (empty? (saved options))))))))
+
+
+(deftest named-b-keeps-the-other-mission-and-its-patterns
+  ;; WholeClickNaming.Example.before and namedClick. A is already delivered.
+  (with-skim-click fixture/raw {:text name-fixture/text :name :stated}
+    (fn [options calls]
+      (let [dir (saved-dir options)
+            a fixture/filled
+            b name-fixture/fresh
+            patterns [(fixture/pattern-for "a")]
+            _ (is (= :written (:status (store/write! dir {} (#'disk/work a patterns)))))
+            _ (is (= :written (:status (store/write! dir {} (#'disk/work b patterns)))))
+            before (store/read-store dir)
+            result (entry/click! (assoc options :reader "author" :judge "judge"))
+            after (store/read-store dir)]
+        (is (= ["author" "judge"] (list-posts calls)))
+        (is (= [:naming "b" "a reproducible check"] ((juxt :kind :mission :benefit) result)))
+        (is (= (get-in before [:saved "a"]) (get-in after [:saved "a"])))
+        (is (= (:patterns before) (:patterns after)))
+        (is (= [:naming] (mapv first (get-in after [:saved "b" :trail]))))))))

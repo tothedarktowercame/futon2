@@ -18,7 +18,9 @@
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.step-cost :as meter]
             [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.naming-requests :as naming]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.plan-move :as plan]
@@ -843,9 +845,9 @@
 (defn- record-skim! [dir record]
   (replace-text! (.toFile (.resolve ^Path dir "skim.edn")) (edn-text record)))
 
-(defn- read-skim-record [^Path dir]
+(defn- read-click-record [^Path dir filename]
   (try
-    (with-open [reader (java.io.PushbackReader. (io/reader (.toFile (.resolve dir "skim.edn")) :encoding "UTF-8"))]
+    (with-open [reader (java.io.PushbackReader. (io/reader (.toFile (.resolve dir filename)) :encoding "UTF-8"))]
       (let [record (edn/read {:eof nil} reader)]
         (when (and (map? record) (= ::end (edn/read {:eof ::end} reader)))
           record)))
@@ -887,16 +889,16 @@
     (skim-requests/skim-request id (:text request) (get (:text input) id)
                                 reader (:failure request) (:rows request) ids)))
 
-(defn- skim-unknown-jobs [answer]
+(defn- unknown-jobs [answer roles]
   (let [record (:record answer)
         unknown (get-in record [:step-cost :unknown])]
     (vec (keep (fn [role]
                  (when (contains? unknown role)
                    (or (get-in record [role :job-id]) (name role))))
-               [:reader :judge]))))
+               roles))))
 
-(defn- write-skim! [input id after]
-  ;; The skim has no measurement receipt. The store's existing write
+(defn- write-passive! [input id after]
+  ;; Skims and naming turns have no receipt. The store's existing write
   ;; carrier compares and preserves the pattern supply with the mission.
   (store/write! (:saved-dir input) input
                 {:record {:kind :work :id id :after after :patterns (get (:patterns input) id [])}}))
@@ -925,7 +927,7 @@
                           :reason (or (:refusal advanced) (:reason advanced)))}
           (do
             (vreset! phase :skim-save)
-            (let [written (write-skim! input id (get-in advanced [:input :saved id]))
+            (let [written (write-passive! input id (get-in advanced [:input :saved id]))
                   kept? (= :written (:status written))
                   item (if kept?
                          (assoc (merge record (skim-history-item (peek (:history advanced))))
@@ -940,7 +942,7 @@
                 (nil? (get-in answer [:record :step-cost :tokens]))
                 {:item item
                  :ending (assoc ending :kind :unmeasured :saved (:file written)
-                                :unknown-jobs (skim-unknown-jobs answer))}
+                                :unknown-jobs (unknown-jobs answer [:reader :judge]))}
 
                 :else {:item item
                        :state (assoc-in advanced [:input :patterns id] (get (:patterns input) id []))}))))))))
@@ -973,7 +975,7 @@
             (record-skim! dir final-record)
             (if (skim-refusal? handoff)
               {:ending (skim-stop handoff) :skim final-record}
-              (if-let [replayed (check-skim initial handoff (read-skim-record dir))]
+              (if-let [replayed (check-skim initial handoff (read-click-record dir "skim.edn"))]
                 {:handoff handoff :replayed replayed :skim final-record}
                 {:ending (invalid-skim-check) :skim final-record}))))))))
 
@@ -1022,10 +1024,6 @@
                             (:previous-preferences input) {:kind :no-mission})
         {:kind :refused :refusal :invalid-layer-1-check})
       (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
-      (= :none (get-in decision [:row :kind]))
-      (do (last-choice! dir phase (:decision decision) (:view decision))
-          {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
-           :action (:action decision) :list-issue issue})
       :else
       (assoc (if (:valid? (check-choice! dir phase input decision))
                (work! dir phase input decision options limits ties issue)
@@ -1051,6 +1049,90 @@
         decision))
     ordinary))
 
+(defn- titled-benefits [titles]
+  ;; The field gives the titles beside the raw record. Keep Lean String order.
+  (mapv (fn [code] [code (get titles code)]) (menu/sort-ids (keys titles))))
+
+(defn- naming-question [handoff reader]
+  (let [id (:id handoff)
+        start (:start handoff)
+        input (:input handoff)]
+    (naming/naming-request (assoc start :kind (:benefits start))
+                           (get-in input [:view id :text]) (:text start)
+                           (titled-benefits (:titles input)) (get (:store handoff) id) reader)))
+
+(defn- naming-fault [id fault]
+  (merge {:kind :refused :phase :naming :mission id :outside-lean true
+          :refusal (or (:refusal fault) (:reason fault))}
+         (select-keys fault [:entry :file :reason])))
+
+(defn- recorded-skim-reply [item]
+  (:reply item))
+
+(defn- naming-checked? [initial record skim-file naming-file]
+  (and (vector? (:questions skim-file))
+       (contains? naming-file :proposal)
+       (= (get-in record [:turn :id]) (:mission naming-file))
+       (:valid? (dispatch/check-naming initial (mapv recorded-skim-reply (:questions skim-file))
+                                        (:proposal naming-file) record))))
+
+(defn- naming-entries [turn]
+  ;; Keep the actual new entries for the briefing, without a second store.
+  (let [trail (get-in turn [:closed :trail])
+        start (count (get-in turn [:before :trail]))]
+    (mapv (fn [index] (get trail index)) (range start (count trail)))))
+
+(defn- save-naming! [dir phase initial handoff answer]
+  ;; WholeClickNaming.Turn.closed and storeAt, WholeClickSkim.dispatch
+  ;; and checkpoint at d05413fffe. Only the closed mission is published.
+  (let [id (:id handoff)
+        turn (dispatch/naming-turn handoff (:proposal answer))
+        record (if (skim-refusal? turn) turn
+                   (dispatch/dispatch-record initial handoff (:proposal answer)))]
+    (if (skim-refusal? record)
+      (naming-fault id record)
+      (let [closed (get-in record [:store id])
+            unknown (unknown-jobs answer [:proposer :judge])
+            benefit (get-in closed [:mission :entry :link 1])
+            previous (get-in handoff [:store id :mission :entry :link 1])
+            note {:mission id :proposal (:proposal answer) :record (:record answer)
+                  :why (:why turn) :awaiting-purpose (:awaiting-purpose record)
+                  :cost-known? (some? (get-in answer [:record :step-cost :tokens]))
+                  :entries (naming-entries turn) :previous-name previous
+                  :link (get-in closed [:mission :entry :link])}]
+        (vreset! phase :naming-record)
+        (write-edn! dir "naming.edn" note)
+        (vreset! phase :naming-check)
+        (if-not (naming-checked? initial record (read-click-record dir "skim.edn")
+                                 (read-click-record dir "naming.edn"))
+          (naming-fault id {:refusal :invalid-naming-check})
+          (do
+            (vreset! phase :naming-save)
+            (let [written (write-passive! (:input handoff) id closed)]
+              (if (:refusal written)
+                (naming-fault id written)
+                (cond-> {:kind :naming :mission id :why (:why turn)
+                         :benefit benefit :saved (:file written)}
+                  (seq unknown) (assoc :unknown-jobs unknown))))))))))
+
+(defn- name-mission! [dir phase initial handoff options]
+  ;; The frame handles transport separately from WholeClickNaming.asked.
+  ;; A present nil is the turn's silence. A missing reply makes no turn.
+  (vreset! phase :naming-question)
+  (let [id (:id handoff)
+        question (naming-question handoff (:reader options))]
+    (if (:refusal question)
+      (naming-fault id question)
+      (let [answer (jobs/name! question (:judge options) (or (:base options) jobs/default-base)
+                               (or (:deadline-ms options) jobs/default-deadline-ms)
+                               (or (:pause-ms options) jobs/default-pause-ms))]
+        (if (contains? answer :proposal)
+          (save-naming! dir phase initial handoff answer)
+          (do
+            (write-edn! dir "naming.edn" (assoc (select-keys answer [:refusal :seat :record]) :mission id))
+            {:kind :no-verdict :phase :naming :outside-lean true :mission id
+             :seat (:seat answer) :refusal (:refusal answer)}))))))
+
 (defn- start-skim-click! [dir phase initial options limits ties listing recovery]
   (let [captured (capture-skim-input initial)
         catalogue (:catalogue initial)
@@ -1072,7 +1154,7 @@
           (= :naming (:kind handoff))
           (do (write-layer-one! dir phase (assoc (:wide handoff) :kind :naming) opening)
               (write-starting-settings! dir phase initial limits)
-              {:kind :not-built :reason :name-benefit :mission (:id handoff) :skim-handoff true})
+              (name-mission! dir phase captured handoff options))
 
           :else
           (let [input (with-conditions (:input handoff) dir phase options limits listing)

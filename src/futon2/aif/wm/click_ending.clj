@@ -733,13 +733,46 @@
                     (when file (str " The save " file " was refused."))))
     (str "The click stopped before choosing (" (pr-str (or reason refusal kind)) ").")))
 
+(defn naming-text
+  "Tell the recorded result of a naming turn, or the frame's reason for stopping."
+  [{:keys [kind why benefit seat refusal file unknown-jobs naming]}]
+  (let [proposal (:proposal naming)
+        answer (second proposal)
+        previous (:previous-name naming)
+        line (cond
+               (= :no-verdict kind)
+               (str seat " gave no usable answer to the naming question (" (pr-str refusal)
+                    "). No naming turn was saved.")
+               (= :refused kind)
+               (str "The naming turn stopped (" (pr-str refusal) ")."
+                    (when file (str " The save " file " was refused.")))
+               (some? benefit)
+               (str "The benefit “" benefit "” proposed by " (:proposer answer)
+                    " and judged by " (:judge answer)
+                    " was accepted, and work on the mission starts with a later click.")
+               (= :not-stated why)
+               (str "The judge did not find “" (:benefit answer) "” stated in the mission.")
+               (= :repeat-name why)
+               (str "The name “" (:benefit answer) "” was refused before on this text.")
+               (and (= :fault why) (nil? proposal)) "The naming reply could not be used."
+               (= :fault why) "The naming reply failed the click's own checks."
+               (= :none-stated (first proposal))
+               "The text states no benefit, so the mission goes back to the operator with the question “what is this mission for?”"
+               :else "The naming record is missing.")]
+    (str line
+         (when (and (= :naming kind) previous)
+           (str " The earlier saved name “" previous "” was cleared."))
+         (when (seq unknown-jobs)
+           (str " The cost of " (str/join ", " unknown-jobs) " could not be measured.")))))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
   (let [outside " This ending is not one of the Lean's."]
-    (if (= :skim (:phase ending))
-      (skim-ending-text ending)
-      (case kind
+    (cond
+      (= :skim (:phase ending)) (skim-ending-text ending)
+      (or (= :naming kind) (= :naming (:phase ending))) (naming-text ending)
+      :else (case kind
       :delivered (delivery-text (:recorded-moves ending))
       :unmeasured (let [moves (:recorded-moves ending)
                         saved (last (filter :saved? moves))]
@@ -832,6 +865,8 @@
      "\n\n"
      (concat
       [(cond
+         (and mission (or (= :naming (:kind ending)) (= :naming (:phase ending))))
+         (str "Mission chosen for a name: " mission)
          (and mission (= :skim (:phase ending))) (str "Mission read before choosing: " mission)
          mission (str "Mission chosen: " mission)
          :else "No mission is recorded for this click.")]
@@ -889,5 +924,6 @@
     (page (merge {:current-hash (get-in decision [:view :text-hash]) :view (:view decision)}
                  (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
+                 (when-let [record (read-edn (io/file dir "naming.edn"))] {:naming record})
                  (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))
