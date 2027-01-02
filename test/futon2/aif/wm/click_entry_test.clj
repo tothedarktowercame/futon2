@@ -32,6 +32,7 @@
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-jobs-test :as server]
             [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.step-cost :as cost]
             [futon2.aif.wm.seat-requests-test :as replies]
             [futon2.aif.wm.split-requests-test :as review]
             [futon2.aif.wm.click-readings :as readings]
@@ -565,7 +566,7 @@
   (doseq [[tokens level] [[60000 :low] [60001 :medium] [130000 :medium] [130001 :high]]]
     (let [answer {:statement "Statement" :observation {:value :passing-witness} :assumed []
                   :record {:step-cost {:tokens tokens}}}]
-      (is (= level (seats/cost-level tokens 60000 130000)))
+      (is (= level (cost/cost-level tokens 60000 130000)))
       (is (= [:fill "Statement" {:value :passing-witness} [] nil]
              (seats/fill-verdict answer)))))
   (is (nil? (seats/fill-verdict {:record {:step-cost {:unknown #{:author}}}}))))
@@ -790,7 +791,7 @@
             settings (read-edn ending "provisional.edn")]
         (is (= [3 1 31984] (mapv #(get-in settings [% :value]) [:length :low :medium])))
         (let [tokens (get-in (move-file ending 3 "seats.edn") [:record :step-cost :tokens])]
-          (is (= :high (seats/cost-level tokens (get-in settings [:low :value])
+          (is (= :high (cost/cost-level tokens (get-in settings [:low :value])
                                               (get-in settings [:medium :value]))))
           (is (not (contains? (get-in (move-file ending 3 "record.edn") [:verdict 2]) :cost))))
         (is (= :delivered (:kind ending)))

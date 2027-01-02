@@ -464,15 +464,6 @@
                      :author (:agent-id worker) :judge (:agent-id judge)
                      :evidence [(:evidence report) (:receipt report)]}})))
 
-(defn cost-level
-  "Use the caller's inclusive limits. Unknown tokens give no level."
-  [tokens low medium]
-  (when (some? tokens)
-    (cond
-      (<= tokens low) :low
-      (<= tokens medium) :medium
-      :else :high)))
-
 (defn fill-verdict
   "LifecycleFillCostLabel.fill at eafe84f68a. The observation carries no
    cost level. This frame still requires a measured step before using it."

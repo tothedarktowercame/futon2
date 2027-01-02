@@ -12,7 +12,8 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
-            [futon2.aif.wm.split-requests :as splits])
+            [futon2.aif.wm.split-requests :as splits]
+            [futon2.aif.wm.step-cost :as cost])
   (:import [java.io File IOException]
            [java.lang ProcessBuilder$Redirect]
            [java.net InetAddress ProxySelector URI URLEncoder]
@@ -165,74 +166,19 @@
 
 (defn- instant [s]
   (when (string? s)
-    (try (Instant/parse s)
-         (catch DateTimeParseException _ nil))))
+    (try
+      (let [time (Instant/parse s)]
+        (+' (*' (.getEpochSecond time) 1000000000) (.getNano time)))
+      (catch DateTimeParseException _ nil))))
 
 (defn- timed [job]
-  (assoc job :start (instant (:started-at job)) :finish (instant (:finished-at job))))
-
-(defn- before? [a b]
-  (and a b (.isBefore ^Instant a b)))
-
-(defn- total [{:keys [input_tokens cached_input_tokens output_tokens]}]
-  (when (and (every? nat-int? [input_tokens cached_input_tokens output_tokens])
-             (<= cached_input_tokens input_tokens))
-    (+ (- input_tokens cached_input_tokens) output_tokens)))
-
-(defn- difference [job previous]
-  (let [now (:usage job)
-        then (:usage previous)
-        current (total now)
-        prior (total then)
-        evidence {:job-id (:job-id job) :previous-job-id (:job-id previous)
-                  :usage now :previous-usage then :total current :previous-total prior}]
-    (cond
-      (nil? then) (assoc evidence :unknown :earlier-no-usage)
-      (not= "codex" (:source then)) (assoc evidence :unknown :earlier-source)
-      (or (nil? current) (nil? prior)) (assoc evidence :unknown :invalid-usage)
-      (or (< current prior)
-          (some #(< (get now %) (get then %)) [:input_tokens :cached_input_tokens :output_tokens])
-          (< (- (:input_tokens now) (:cached_input_tokens now))
-             (- (:input_tokens then) (:cached_input_tokens then))))
-      (assoc evidence :unknown :total-decreased)
-      :else (assoc evidence :tokens (- current prior)))))
+  (assoc job :start (instant (:started-at job)) :finish (instant (:finished-at job))
+         :created (instant (:created-at job))))
 
 (defn token-cost
-  "Difference of running totals for one finished job and its immediately
-   preceding session job. A nil window means the list read failed. Never
-   skip an intervening job because of its state or missing usage. Agency
-   lists running and some failed jobs without a session, so a job of this
-   seat with none counts as this session's."
+  "Decode Agency times at the edge before comparing exact session totals."
   [job jobs]
-  (let [{:keys [job-id agent-id session-id usage start finish]} (timed job)
-        others (->> jobs
-                    (filter #(and (not= job-id (:job-id %))
-                                  (if (str/blank? (:session-id %))
-                                    (= agent-id (:agent-id %))
-                                    (= session-id (:session-id %)))))
-                    (mapv timed))
-        previous (last (sort-by :finish (filter #(and (:finish %) (before? (:finish %) start)) others)))
-        unknown (fn [reason] {:job-id job-id :unknown reason})]
-    (cond
-      (nil? usage) (unknown :no-usage)
-      (or (not (string? session-id)) (str/blank? session-id)) (unknown :no-session)
-      (not= "codex" (:source usage)) (unknown :unsupported-source)
-      (nil? jobs) (unknown :list-unread)
-      (or (nil? start) (nil? finish) (before? finish start)) (unknown :missing-times)
-      (some #(and (:start %) (not (before? finish (:start %)))
-                  (or (not (before? (:start %) start))
-                      (not (before? (:finish previous) (:start %)))
-                      (:finish %))
-                  (not (before? (:finish %) start))) others)
-      (unknown :overlap)
-      (nil? previous) (unknown :no-earlier-job)
-      (some #(and (not= (:job-id previous) (:job-id %))
-                  (or (before? (:start %) start)
-                      (and (nil? (:start %)) (not (before? finish (instant (:created-at %))))))
-                  (or (nil? (:finish %)) (not (before? (:finish %) (:finish previous)))))
-            others)
-      (unknown :intervening-job)
-      :else (difference job previous))))
+  (cost/token-cost (timed job) (when jobs (mapv timed jobs))))
 
 (defn- ask-job! [request base deadline-ms pause-ms]
   (let [id (send! request base deadline-ms)]
@@ -255,14 +201,6 @@
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
 
-(defn- step-cost [author judge]
-  (let [terms {:author (:tokens author) :judge (:tokens judge) :instrument 0}
-        unknown (set (keep (fn [[role n]] (when (nil? n) role)) terms))
-        known (into {} (remove (comp nil? val)) terms)]
-    (if (seq unknown)
-      (assoc known :unknown unknown)
-      (assoc known :tokens (reduce + (vals known))))))
-
 (defn- meter-window [base meters]
   (when (some #(and (= "codex" (get-in % [:usage :source]))
                     (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
@@ -279,7 +217,7 @@
                               rec))
                           record roles)]
     (assoc result :record
-           (assoc exchanges :step-cost (step-cost (get-in exchanges [author-key :cost])
+           (assoc exchanges :step-cost (cost/step-cost (get-in exchanges [author-key :cost])
                                                   (get-in exchanges [:judge :cost]))))))
 
 (defn- single-seat! [role request read-answer base deadline-ms pause-ms]
@@ -290,9 +228,7 @@
                            (meter-window base [job]))
           result (if job (read-answer request job cost) outcome)
           measured (assoc (:exchange result) :cost cost)
-          step (if-let [tokens (:tokens cost)]
-                 {role tokens :instrument 0 :tokens tokens}
-                 {:unknown #{role} :instrument 0})]
+          step (cost/single-cost role cost)]
       (assoc result :exchange measured :record {role measured :step-cost step}))))
 
 (defn adequacy!
@@ -336,19 +272,9 @@
            exchange (update (:exchange result) :request dissoc :text)]
        (assoc result :exchange exchange :record (assoc (:record result) :lister exchange))))))
 
-(defn- conditions-cost [rounds]
-  (let [costs (for [[index round] (map-indexed vector rounds)
-                    [role exchange] round]
-                [[(inc index) role] (:cost exchange)])
-        known (into {} (keep (fn [[key cost]] (when (:tokens cost) [key (:tokens cost)]))) costs)
-        unknown (into {} (keep (fn [[key cost]] (when (:unknown cost) [key (:unknown cost)]))) costs)]
-    (if (seq unknown)
-      {:known known :unknown unknown}
-      {:tokens (reduce + (vals known))})))
-
 (defn- settled [returns rounds outcome]
   (assoc outcome :record {:rounds rounds :returns returns :returned (max 0 (dec (count rounds)))
-                          :step-cost (conditions-cost rounds)}))
+                          :step-cost (cost/conditions-cost rounds)}))
 
 (defn- conditions-round! [request judge n base deadline-ms pause-ms]
   (let [listing (list-conditions! request base deadline-ms pause-ms)
@@ -429,7 +355,7 @@
    (single-seat! :judge request
                  (fn [q job cost]
                    (splits/reviewed-proposal q (:proposal q) job
-                                             (seats/cost-level (:tokens cost) low medium)))
+                                             (cost/cost-level (:tokens cost) low medium)))
                  base deadline-ms pause-ms)))
 
 (defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
@@ -441,16 +367,6 @@
         (stopped result (assoc record :judge (:exchange judgment)))
         result))))
 
-(defn- fit-step-cost [author judges]
-  (let [missing (into #{} (keep-indexed (fn [position cost]
-                                         (when (nil? (:tokens cost)) [:judge position]))
-                                       judges))
-        judge (when (empty? missing) {:tokens (reduce + (map :tokens judges))})
-        total (step-cost author judge)]
-    (if (seq missing)
-      (update total :unknown #(into (disj % :judge) missing))
-      total)))
-
 (defn- measure-exchange [jobs {:keys [meter] :as exchange}]
   (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
     (assoc (dissoc exchange :meter) :cost (token-cost job jobs))))
@@ -461,7 +377,7 @@
         author (measure-exchange jobs fit)
         reviews (mapv (partial measure-exchange jobs) judges)]
     (assoc result :record {:fit author :judges reviews
-                           :step-cost (fit-step-cost (:cost author) (mapv :cost reviews))})))
+                           :step-cost (cost/fit-step-cost (:cost author) (mapv :cost reviews))})))
 
 (defn- writer-conflict
   "LifecycleClick.mayJudge at 53effdc754 compares hashes. Check once
@@ -528,15 +444,7 @@
   (let [record (:record result)
         window (meter-window base (map :meter (vals record)))
         exchanges (update-vals record (partial measure-exchange window))
-        known (into {:instrument 0}
-                    (keep (fn [[role exchange]]
-                            (when-let [tokens (get-in exchange [:cost :tokens])]
-                              [role tokens])))
-                    exchanges)
-        unknown (set (remove #(contains? known %) (keys exchanges)))
-        cost (if (seq unknown)
-               (assoc known :unknown unknown)
-               (assoc known :tokens (reduce + (vals known))))]
+        cost (cost/first-split-cost exchanges)]
     (assoc result :record (assoc exchanges :step-cost cost))))
 
 (defn first-split!
