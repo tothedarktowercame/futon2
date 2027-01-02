@@ -1,5 +1,6 @@
 (ns futon2.aif.wm.request-table-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.edn :as edn]
+            [clojure.test :refer [deftest is]]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as click-ex]
@@ -8,6 +9,7 @@
             [futon2.aif.wm.request-table :as request]))
 
 (def rates {:eta 1 :omega 1})
+;; The original positive Counts remain valid inputs (LifecycleRequestChoice.ofPositive).
 (def seed-counts {:full 9 :part 1/2 :none-fits 1/2})
 (def start-table {:counts seed-counts :seen {}})
 (def wanted #{0 1 2})
@@ -32,10 +34,10 @@
   (request/carry rates start-table (partials n)))
 
 (deftest settings-example
-  (is (= {:full 9/10 :strength 10 :rates rates} (request/settings))))
+  (is (= {:full 1 :strength 10 :rates rates} (request/settings))))
 
 (deftest seed-example
-  (is (= seed-counts (request/seed))))
+  (is (= {:full 10 :part 0 :none-fits 0} (request/seed))))
 
 (deftest total-example
   ;; startLaw and history (including exact promotion at the Long boundary).
@@ -115,7 +117,7 @@
          (request/table seed-counts {"other-click" #{2 4}}))))
 
 (deftest initial-example
-  (is (= start-table (request/initial))))
+  (is (= {:counts {:full 10 :part 0 :none-fits 0} :seen {}} (request/initial))))
 
 (deftest update-example
   ;; silent and once. The first receipt wins even if a duplicate disagrees.
@@ -219,7 +221,7 @@
       (is (= :refused (:status (request/update-table rates start-table bad))) (pr-str bad))
       (is (= :refused (:status (request/carry rates start-table [item bad]))) (pr-str bad)))
     (doseq [bad [nil [] #{} {} {:counts seed-counts}
-                 (assoc start-table :counts nil) (assoc-in start-table [:counts :full] 0)
+                 (assoc start-table :counts nil) (assoc start-table :counts {:full 0 :part 0 :none-fits 0})
                  (assoc-in start-table [:counts :full] -1/2) (assoc-in start-table [:counts :full] 9.0)
                  (assoc-in start-table [:counts :full] "9") (assoc-in start-table [:counts :extra] 6)
                  (assoc start-table :seen #{["c" 0]}) (assoc start-table :seen {"c" [0]})
@@ -244,3 +246,61 @@
   (is (= :invalid-request-plan-entry
          (:reason (request/prediction view mission [request-entry] seed-counts
                                       {:phase :just-handed :squares #{9223372036854775808N}} #{} ask)))))
+
+(deftest landed-start-and-ordered-partials
+  ;; LifecycleRequestChoice.startCover, Example.history and Example.fourAndFive.
+  ;; OrderedExample.near and changes use these same tables.
+  (let [initial (request/initial)
+        outcomes [:full :part :none-fits]]
+    (is (= [1 0 0] (mapv #(request/law (:counts initial) %) outcomes)))
+    (is (= 1/4 (request/chance-of mission request-entry (:counts initial))))
+    (doseq [[n cover chance] [[4 5/7 5/28] [5 2/3 1/6]]]
+      (let [result (request/carry rates initial (partials n))
+            counts (:counts result)]
+        (is (= {:full 10 :part n :none-fits 0} counts))
+        (is (= (+ 10 n) (request/total counts)))
+        (is (= {"request" (set (range n))} (:seen result)))
+        (is (= cover (request/law counts :full)))
+        (is (= chance (request/chance-of mission request-entry counts)))
+        (is (= 1/4 (request/chance-of mission named-entry counts)))))))
+
+(deftest exact-nonnegative-counts-need-positive-total
+  ;; Counts, normalized, lawBounds and totalAfter.
+  (doseq [[key counts] [[:full {:full 1/2 :part 0 :none-fits 0}]
+                        [:part {:full 0 :part 1/2 :none-fits 0}]
+                        [:none-fits {:full 0 :part 0 :none-fits 1/2}]]]
+    (is (= 1/2 (request/total counts)))
+    (is (= 1 (request/law counts key)))
+    (is (= 1 (reduce + (map #(request/law counts %) [:full :part :none-fits]))))
+    (is (= 5/4 (request/total (request/add {:omega 1/2 :eta 1} counts :part)))))
+  (let [counts {:full 0 :part 3/2 :none-fits 0}]
+    (is (= {:full 0 :part 3/4 :none-fits 0}
+           (request/add {:omega 1/2 :eta 0} counts :none-fits)))
+    (is (= 0 (request/chance-of mission request-entry counts))))
+  (doseq [counts [{:full 0 :part 0 :none-fits 0}
+                  {:full -1/2 :part 2 :none-fits 0}
+                  {:full 2 :part -1/2 :none-fits 0}
+                  {:full 2 :part 0 :none-fits -1/2}
+                  {:full 2 :part 0.0 :none-fits 0}
+                  {:full 2 :part 0 :none-fits 0M}
+                  (sorted-map 0 2 1 0 2 0)]]
+    (let [refused {:status :refused :reason :invalid-request-counts}]
+      (is (= refused (request/total counts)))
+      (is (= refused (request/law counts :full)))
+      (is (= refused (request/add rates counts :part)))
+      (is (= refused (request/table counts {}))))))
+
+(deftest landed-table-round-trips-across-carry
+  ;; LifecycleRequestChoice.betweenClicks, silentCounts and once.
+  (let [seed (request/initial)
+        first-four (partials 4)
+        later [{:id ["request" 3] :answer :full}
+               {:id ["later" 0] :answer nil} {:id ["request" 4] :answer :part}]
+        carried (request/carry rates seed first-four)
+        decoded (edn/read-string (pr-str carried))
+        replay (request/carry rates decoded later)]
+    (is (= carried decoded))
+    (is (= replay (request/carry rates seed (into first-four later))))
+    (is (= {:counts {:full 10 :part 5 :none-fits 0}
+            :seen {"request" #{0 1 2 3 4} "later" #{0}}}
+           replay))))

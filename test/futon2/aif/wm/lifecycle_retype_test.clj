@@ -232,3 +232,16 @@
       (is (= refusal (retype/withdrawals view failed supply)))
       (is (= {:error :unreadable-typing-trail :saved failed}
              (retype/write view failed expected typing replacement))))))
+
+(deftest write-at-scored-prior
+  (let [result (retype/write view typed nil fixture/fill fixture/passing {"initial" 51/110})]
+    (is (= [51/110 459/518] (subvec (peek (get-in result [:saved :trail])) 3 5)))
+    (is (= 459/518 (:belief (click/find-row (:saved result) "initial"))))
+    (is (= view (:view result))))
+  (is (= {:error :invalid-fill-prior :saved typed}
+         (retype/write view typed nil fixture/fill fixture/passing {"initial" -1/10})))
+  (fixture/same-written (retype/write view typed nil fixture/fill fixture/passing)
+                        (retype/write view typed nil fixture/fill fixture/passing
+                                      (fixture/today-attempt-beliefs typed)))
+  (fixture/same-written (retype/write view failed expected typing replacement)
+                        (retype/write view failed expected typing replacement :unread)))

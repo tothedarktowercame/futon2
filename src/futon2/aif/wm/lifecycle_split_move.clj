@@ -39,29 +39,6 @@
         (malformed-verdict-reason (get v 1))))
     (click/malformed-verdict-reason v)))
 
-(defn- failed-attempt? [entry id]
-  {:pre []}
-  (case (first entry)
-    :fill (and (= id (get-in entry [2 :hole-id]))
-               (= :recorded-mismatch (get-in entry [2 :value])))
-    :not-done (= id (get-in entry [1 :row]))
-    false))
-
-(defn- with-part-reading [view saved action verdict]
-  {:pre [(map? view) (map? saved) (vector? verdict)]}
-  (let [reply (get verdict 1) id (get action 1)
-        tag (when (vector? reply) (first reply))]
-    (if (and (vector? action) (= :attempt-fill (first action))
-             (contains? #{:fill :not-done} tag))
-      (let [after (click/apply view saved action reply)
-            trail (:trail after)]
-        (if (and (< (count (:trail saved)) (count trail))
-                 (failed-attempt? (peek trail) id))
-          (let [{state :saved note :note} (refuted/retire after id (get verdict 2) (get verdict 3))]
-            (assoc state :trail (conj trail [:part-refuted note])))
-          after))
-      (assoc saved :trail (conj (:trail saved) [:rejected action :wrong-action verdict])))))
-
 (defn- open-question? [view saved id i]
   {:pre [(integer? i) (<= 0 i) (<= i (count (get-in saved [:mission :rows])))]
    :decreases (-' (count (get-in saved [:mission :rows])) i)}
@@ -90,23 +67,26 @@
 (defn apply
   "Apply the split-aware replies and delegate ordinary actions to the
    click. Preserve the whole answer on a wrong action."
-  [view saved action verdict]
-  {:pre [(map? view) (map? saved)]}
-  (let [error (click/save-error saved)]
-    (cond
-      (not (verdict? verdict)) {:error (or (split/review-verdict-error verdict) (malformed-verdict-reason verdict)) :saved saved}
-      error {:error error :saved saved}
-      :else
-      (let [[kind id name] (when (vector? action) action)
-            [tag data] (when (vector? verdict) verdict)
-            trail (:trail saved)]
-        (case [kind tag]
-          [:attempt-fill :with-reading] (with-part-reading view saved action verdict)
-          [:ask-split :proposals] (append-answer saved (split/ask-reply view saved id data))
-          [:ask-split :none-fits] (append-answer saved (no-fit view saved id data))
-          [:split-by :review] (split/review-reply view saved id name data)
-          (cond
-            (= :done action) saved
-            (contains? #{:proposals :review :with-reading} tag)
-            (assoc saved :trail (conj trail [:rejected action :wrong-action verdict]))
-            :else (click/apply view saved action verdict)))))))
+  ([view saved action verdict]
+   {:pre [(map? view) (map? saved)]}
+   (apply view saved action verdict nil))
+  ([view saved action verdict beliefs]
+   {:pre [(map? view) (map? saved)]}
+   (let [error (click/save-error saved)]
+     (cond
+       (not (verdict? verdict)) {:error (or (split/review-verdict-error verdict) (malformed-verdict-reason verdict)) :saved saved}
+       error {:error error :saved saved}
+       :else
+       (let [[kind id name] (when (vector? action) action)
+             [tag data] (when (vector? verdict) verdict)
+             trail (:trail saved)]
+         (case [kind tag]
+           [:attempt-fill :with-reading] (refuted/with-reading view saved action verdict beliefs)
+           [:ask-split :proposals] (append-answer saved (split/ask-reply view saved id data))
+           [:ask-split :none-fits] (append-answer saved (no-fit view saved id data))
+           [:split-by :review] (split/review-reply view saved id name data)
+           (cond
+             (= :done action) saved
+             (contains? #{:proposals :review :with-reading} tag)
+             (assoc saved :trail (conj trail [:rejected action :wrong-action verdict]))
+             :else (click/apply view saved action verdict beliefs))))))))

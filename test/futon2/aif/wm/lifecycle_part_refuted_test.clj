@@ -4,6 +4,7 @@
             [futon2.aif.wm.lifecycle-click-test :as fixture]
             [futon2.aif.wm.lifecycle-part-refuted :as refuted]
             [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.lifecycle-split-move :as move]
             [futon2.aif.wm.lifecycle-split-move-test :as division]
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.lifecycle-start-test :as start]))
@@ -244,3 +245,26 @@
     (is (= (:mission (:saved x)) (:mission (:saved y))))
     (is (= 243/266 (click/prior (:saved x) [:attempt-fill "A"])
            (click/prior (:saved y) [:attempt-fill "A"])))))
+
+(deftest checked-part-at-scored-prior
+  ;; LifecycleClick.VerdictOn.withReading. Only the nested attempt reads it.
+  (let [saved division/accepted
+        view division/written-view
+        row (click/find-row saved "A")
+        action [:attempt-fill "A"]
+        reply [:fill (get-in row [:hole :typing :statement])
+               (observation "A" :recorded-mismatch "failed attempt")
+               (click/assumed saved row) nil]
+        reading (impossible "A")
+        verdict [:with-reading reply 0 reading]
+        beliefs {"A" 51/110}
+        missed (click/apply view saved action reply beliefs)
+        {state :saved note :note} (refuted/retire missed "A" 0 reading)
+        result (move/apply view saved action verdict beliefs)]
+    (is (= [51/110 17/194] (subvec (peek (:trail missed)) 3 5)))
+    (fixture/same-written (assoc state :trail (conj (:trail missed) [:part-refuted note])) result)
+    (fixture/same-written result (refuted/with-reading view saved action verdict beliefs))
+    (fixture/same-written (move/apply view saved action verdict)
+                          (move/apply view saved action verdict (fixture/today-attempt-beliefs saved)))
+    (is (= {:build-error :invalid-fill-prior :saved saved}
+           (move/apply view saved action verdict {"A" 11/10})))))

@@ -489,3 +489,36 @@
       (let [before (assoc-in drafted [:trail (dec (count (:trail drafted))) 3 0] (split/draft p))]
         (is (= (update before :trail conj [:rejected review :wrong-draft [:review q]])
                (move/apply written-view before review [:review q])))))))
+
+(deftest split-moves-at-todays-beliefs
+  (doseq [[v saved action reply]
+          [[view refused-on-list ask fixture/none-answer]
+           [view denied fixture/writing [:supply [(fixture/draft q)]]]
+           [written-view sent ask proposals]
+           [written-view drafted review [:review answer]]
+           [written-view drafted review [:review (assoc answer :review nil)]]
+           [view fixture/typed fixture/fill fixture/report]]]
+    (fixture/same-written (move/apply v saved action reply)
+                          (move/apply v saved action reply (fixture/today-attempt-beliefs saved)))))
+
+(defn- passing-part [saved id]
+  (let [row (click/find-row saved id)]
+    [:fill (get-in row [:hole :typing :statement])
+     (assoc fixture/pass :hole-id id :artifact-revision "later")
+     (click/assumed saved row) nil]))
+
+(deftest scored-prior-before-restoration
+  ;; LifecycleClick.fillAtPrior, exercised through the existing two-part split.
+  (let [a (move/apply written-view accepted [:attempt-fill "A"] (passing-part accepted "A") {"A" 51/110})
+        b (move/apply written-view a [:attempt-fill "B"] (passing-part a "B") {"B" 51/110})
+        prior-on-row (update-in a [:mission :rows]
+                                (fn [rows] (mapv #(if (= "B" (get-in % [:hole :id]))
+                                                    (assoc % :belief 51/110)
+                                                    %) rows)))]
+    (is (= [51/110 459/518] (subvec (peek (:trail a)) 3 5)))
+    (is (= 459/518 (:belief (click/find-row a "A"))))
+    (is (= [51/110 459/518] (subvec (peek (:trail b)) 3 5)))
+    (is (click/delivered b))
+    (is (= :filled (get-in (click/find-row b "initial") [:hole :typing :kind])))
+    (fixture/same-written (move/apply written-view prior-on-row [:attempt-fill "B"] (passing-part a "B"))
+                          b)))
