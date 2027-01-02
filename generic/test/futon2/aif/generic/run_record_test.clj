@@ -1857,3 +1857,12 @@
         (is (= [error] (errors bad right 0 0 matrices)))
         (is (= error (first (:errors (run-record/check-run-valid
                                      (assoc-in record [:step 0] bad))))))))))
+
+(deftest minimum-far-witness-shifts-name-the-far-check
+  (let [record (:record @counts-finished)]
+    (doseq [field [:s-post :s-prior]]
+      (testing (name field)
+        (let [damaged (assoc-in record [:step 1 :far-witness field] Long/MIN_VALUE)
+              verdict (trial/check-record damaged)]
+          (is (= :invalid (:run verdict)))
+          (is (= [{:part :far_clear :step 1}] (:errors verdict))))))))

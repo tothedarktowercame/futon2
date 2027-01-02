@@ -142,7 +142,7 @@
   (when (some? f)
     (let [scaled (transcendental/signed-product {:lo (/ 1 b) :hi (/ 1 a)}
                                                 {:lo g :hi g})]
-      {:lo (- (+ (:hi scaled) f)) :hi (- (+ (:lo scaled) f))})))
+      {:lo (-' (+' (:hi scaled) f)) :hi (-' (+' (:lo scaled) f))})))
 
 (declare initial-sign-excluded?)
 
@@ -169,7 +169,7 @@
          (map? lo) (map? hi)]}
   (if (or (= :refused (:status lo)) (= :refused (:status hi)))
     {:status :refused :reason :exp-taylor-range :policy index}
-    {:lo (* e (:lo lo)) :hi (* e (:hi hi))}))
+    {:lo (*' e (:lo lo)) :hi (*' e (:hi hi))}))
 
 (defn- same-endpoint? [lo hi]
   {:pre []}
@@ -193,9 +193,9 @@
             (recur (inc' i) (conj result {:lo 0 :hi 0}))
             (let [lower (:lo box)
                   upper (:hi box)
-                  lo (logcert/exp-taylor m k p (- lower shift))
+                  lo (logcert/exp-taylor m k p (-' lower shift))
                   hi (if (same-endpoint? lower upper) lo
-                         (logcert/exp-taylor m k p (- upper shift)))
+                         (logcert/exp-taylor m k p (-' upper shift)))
                   weight (record-weight i e lo hi)]
               (if (= :refused (:status weight))
                 weight
@@ -241,7 +241,7 @@
 
 (defn- sum-other [weights index endpoint]
   (reduce (fn [total j]
-            (if (= index j) total (+ total (get-in weights [j endpoint]))))
+            (if (= index j) total (+' total (get-in weights [j endpoint]))))
           0 (vec (range (count weights)))))
 
 (defn- normalize-record-weights [weights]
@@ -250,8 +250,8 @@
      (let [w (get weights index)]
        (if (zero? (:hi w))
          {:lo 0 :hi 0}
-         {:lo (/ (:lo w) (+ (:lo w) (sum-other weights index :hi)))
-          :hi (/ (:hi w) (+ (:hi w) (sum-other weights index :lo)))})))
+         {:lo (/ (:lo w) (+' (:lo w) (sum-other weights index :hi)))
+          :hi (/ (:hi w) (+' (:hi w) (sum-other weights index :lo)))})))
    (vec (range (count weights)))))
 
 (defn- live-record-weights [weights fs]
@@ -303,8 +303,8 @@
       (let [ps (normalize-record-weights (:weights post))
             p0s (normalize-record-weights (:weights prior))
             i 0
-            initial {:lo (- (:beta-prior record-values) b)
-                     :hi (- (:beta-prior record-values) a)}
+            initial {:lo (-' (:beta-prior record-values) b)
+                     :hi (-' (:beta-prior record-values) a)}
             result ^{:decreases (-' (count gs) i)}
             (loop [i i total initial]
               (if (= i (count gs))
@@ -313,8 +313,8 @@
                       p0 (get p0s i)
                       g (get gs i)
                       term (transcendental/signed-product
-                            {:lo (- (:lo p) (:hi p0))
-                             :hi (- (:hi p) (:lo p0))}
+                            {:lo (-' (:lo p) (:hi p0))
+                             :hi (-' (:hi p) (:lo p0))}
                             {:lo g :hi g})]
                   (recur (inc' i) (add-intervals total term)))))]
         (assoc (assoc result :clear (initial-sign-excluded? direction result))
