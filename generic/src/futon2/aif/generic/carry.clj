@@ -1,6 +1,8 @@
 (ns futon2.aif.generic.carry
   "Build counted successor inputs and independently check exact or rounded seams."
-  (:require [futon2.aif.generic.run-record :as run-record]
+  (:require [futon2.aif.generic.likelihood-precision-carry :as precision]
+            [futon2.aif.generic.trial :as trial]
+            [futon2.aif.generic.run-record :as run-record]
             [futon2.aif.generic.transition-counts :as transitions])
   (:import (java.math BigInteger)))
 
@@ -82,6 +84,37 @@
       (assoc (assoc rates :eta-b (:etaB table)) :omega-b (:omegaB table))
       rates)))
 
+(defn- kind-carry-error [finished settings transfer]
+  {:pre [(map? finished) (map? settings) (map? transfer)]}
+  (let [record (:record finished)
+        bundle (:kinds finished)
+        options (:precision-options settings)]
+    (cond
+      (not (and (map? bundle) (identical? bundle (get-in finished [:state :kinds]))
+                (true? (get-in finished [:verdict :valid]))))
+      (refuse :invalid-verdict :kinds)
+      (not (map? options)) (refuse :precision-options :precision-options)
+      (not= options (:options bundle)) (refuse :precision-options :precision-options)
+      (and (= :rounded (:mode transfer)) (not (boolean? (:round-rate transfer))))
+      (refuse :invalid-settings :round-rate)
+      :else
+      (let [checked (trial/check-with-kinds record bundle options)]
+        (when-not (:valid checked)
+          (assoc (refuse :invalid-verdict :kinds) :errors (:errors checked)))))))
+
+(defn- carry-kind [result bundle transfer]
+  {:pre [(map? result) (map? bundle) (map? transfer)]}
+  (let [p (:precision bundle)
+        initial (:initial bundle)
+        carried (precision/carry-rate initial p transfer)]
+    (if (not= :ok (:status carried))
+      carried
+      (let [config {:rate0 (:rate0 carried) :rate1 (:rate1 p) :floor (:floor p)
+                    :omega (:omega p) :muted (:muted initial) :options (:options bundle)}
+            input (assoc (assoc (:input result) :carry/precision :learned)
+                         :likelihood-precision config)]
+        (assoc result :input (dissoc input :novelty))))))
+
 (defn successor-input
   "Given the actual in-process trial/finish result and explicit next settings,
   return {:status :ok :input begin-input} or a typed refusal. The settings map
@@ -101,6 +134,10 @@
   - Lean's shared nP/nS/nO/nU/H are the sizes of policy-order/states/
     observations/actions and horizon. Equal ordered labels, enumeration and
     epoch are additional adapter rules, not Lean equalities.
+
+  A likelihood-precision successor requires the caller's :precision-options.
+  For rounded carry, supply :round-rate in :carry. Rebuild the tempered table
+  and plain-count novelty at begin. Muted rates stay exact.
 
   Retain fixed B (:carry/b :fixed-reduction). Learned mode requires the
   checked transition side table and carries its raw after counts, with the
@@ -122,9 +159,10 @@
   mathlib4 darktower b4d475130f51156c03d9f631db84caf628e19bec.
   trial/begin delegates count-to-model conversion to model-from-counts.
   This constructs the candidate input; it does not check a successor record."
-  [{:keys [record verdict state transitions transition-verdict]} settings]
+  [{:keys [record verdict state transitions transition-verdict kinds] :as finished} settings]
   {:pre []}
   (let [model (:model state)
+        kind? (= :learned (:carry/precision model))
         whole (:wholeCounts record)
         learned? (= :learned (:carry/b model))
         fixed-counts {:a (:aAfter whole) :c (:cAfter whole)
@@ -142,10 +180,10 @@
       (not (and (map? (:counts-source state)) (every? vector? (vals fixed-counts))))
       (refuse :not-counted :wholeCounts)
 
-      (not= :valid (:run verdict))
+      (and (not kind?) (not= :valid (:run verdict)))
       (refuse :invalid-verdict :run)
 
-      (not= :valid (get-in verdict [:counts :QCountsValid]))
+      (and (not kind?) (not= :valid (get-in verdict [:counts :QCountsValid])))
       (refuse :invalid-verdict :QCountsValid)
 
       (and learned?
@@ -159,12 +197,19 @@
       (not (map? settings))
       (refuse :invalid-settings :settings)
 
+      (and kind? learned?) (refuse :no-joint-transition-check :kinds)
+      (and (not kind?) (or (some? kinds) (contains? record :carry/precision)))
+      (refuse :precision-mode :kinds)
+
       :else
       (or (some #(when (contains? settings %) (refuse :count-override %))
                 [:counts :A :C :D :E])
-          (some #(when-not (contains? setting-fields %) (refuse :unsupported-setting %))
+          (some #(when-not (contains? (if kind? (conj setting-fields :precision-options) setting-fields) %)
+                   (refuse :unsupported-setting %))
                 (keys settings))
-          (carry-setting-error carry)
+          (carry-setting-error (if (and kind? (map? carry) (= :rounded (:mode carry)))
+                                 (dissoc carry :round-rate) carry))
+          (when kind? (kind-carry-error finished settings carry))
           (some #(when-not (and (contains? settings %) (= (get model %) (get settings %)))
                    (refuse :layout-mismatch %))
                 layout-fields)
@@ -181,7 +226,7 @@
             (refuse :bound-mismatch :testBound))
           (when-not (= (:stop-test state) stop-test)
             (refuse :stopping-rule-mismatch :stop-test))
-          {:status :ok
+          (let [result {:status :ok
            :input (merge (select-keys model (if learned?
                                              (into layout-fields [:novelty :beta-prior :preference-extension])
                                              (conj layout-fields :B :novelty :beta-prior :preference-extension)))
@@ -193,7 +238,8 @@
                           :rates (carried-rates record learned? transitions)
                           :carry/b (if learned? :learned :fixed-reduction)}
                          (when (contains? settings :handed-D)
-                           {:handed-D (:handed-D settings)}))}))))
+                           {:handed-D (:handed-D settings)}))}]
+            (if kind? (carry-kind result kinds carry) result))))))
 
 (def ^:private adapter-layout [:states :observations :actions :policy-order])
 (def ^:private adapter-fields (conj adapter-layout :carry/b :stop-test))
@@ -202,7 +248,7 @@
   "Snapshot the carry adapter evidence alongside an actual trial/finish's
   record. No verdict is read. An absent original stop test becomes an explicit
   nil snapshot, distinct from an explicit estimate-uncertainty rule at -1."
-  [{:keys [record state transitions]}]
+  [{:keys [record state transitions kinds]}]
   {:pre []}
   (if (and (= :stopped (:phase state)) (map? record) (identical? record (:record state)))
     (let [mode (get-in state [:model :carry/b])
@@ -210,7 +256,11 @@
                                 :carry/b mode)
                          :stop-test (:stop-test state))
           entry {:record record :adapter adapter}]
-      (if (= :learned mode) (assoc entry :transitions transitions) entry))
+      (cond
+        (= :learned (get-in state [:model :carry/precision]))
+        (assoc (assoc entry :adapter (assoc adapter :carry/precision :learned)) :kinds kinds)
+        (= :learned mode) (assoc entry :transitions transitions)
+        :else entry))
     {:status :refused :kind :record :part :finish-result}))
 
 (defn- chain-error [kind part]
@@ -252,7 +302,8 @@
 
 (defn- record-shape-error [record]
   (cond
-    (not (and (map? record) (vector? (:step record)) (dimensions record)))
+    (not (and (map? record) (vector? (:step record)) (map? (get (:step record) 0))
+              (dimensions record)))
     (chain-error :record :shape)
 
     (inexact-data? record)
@@ -342,8 +393,49 @@
         (some #(when (not= (get a %) (get b %)) (chain-error :adapter %))
               (conj adapter-layout :stop-test)))))
 
+(defn- entry-error [entry record intended]
+  {:pre [(map? record) (or (nil? intended) (map? intended))]}
+  (let [mode (get-in entry [:adapter :carry/precision])
+        bundle (:kinds entry)
+        options (:options intended)]
+    (cond
+      (and intended (not= (:mode intended) (or mode :fixed)))
+      (chain-error :settings :precision-mode)
+      (and (nil? mode) (not (contains? record :carry/precision)) (nil? bundle))
+      (check-locally record)
+      (not (and (= :learned mode) (= :learned (:carry/precision record))))
+      (chain-error :adapter :precision-mode)
+      (or (= :learned (get-in entry [:adapter :carry/b])) (some? (:transitions entry)))
+      (chain-error :adapter :no-joint-transition-check)
+      (not (map? bundle)) (chain-error :record :kinds)
+      (not (map? options)) (chain-error :settings :precision-options)
+      (not= options (:options bundle)) (chain-error :settings :precision-options)
+      :else
+      (let [checked (trial/check-with-kinds record bundle options)]
+        (when-not (:valid checked)
+          (assoc (chain-error :record :kinds) :errors (:errors checked)))))))
+
+(defn- first-kind-error [entry]
+  {:pre []}
+  (let [bundle (:kinds entry)]
+    (when (map? bundle)
+      (let [checked (precision/check-first (:initial bundle) (:precision bundle))]
+        (when-not (:valid checked)
+          (assoc (chain-error :qcarries :first-rate) :errors (:errors checked)))))))
+
+(defn- precision-seam-error [left right p intended]
+  {:pre [(or (nil? p) (and (integer? p) (>= p 0))) (or (nil? intended) (map? intended))]}
+  (let [a (:kinds left)
+        b (:kinds right)
+        transfer (if (nil? p) {:mode :exact}
+                     {:mode :rounded :grid-exponent p :round-rate (:round-rate intended)})]
+    (when (or (some? a) (some? b))
+      (let [checked (precision/check-follows a b transfer)]
+        (when-not (:valid checked)
+          (assoc (chain-error :qcarries :precision) :errors (:errors checked)))))))
+
 (defn- check-chain*
-  [expected-table entries p intended-mode]
+  [expected-table entries p intended-mode intended-precision]
   (if-not (and (vector? entries) (seq entries))
     (assoc (chain-error :record :chain) :seam nil)
     (let [entry (first entries)
@@ -351,7 +443,8 @@
           record (fn [entry] (let [r (:record entry)] (if (map? r) (dissoc r :verdict) r)))
           left (record entry)
           left-shape (record-shape-error left)
-          left-error (or left-shape (check-locally left))]
+          left-error (or left-shape (entry-error entry left intended-precision)
+                         (first-kind-error entry))]
       (if (= 1 (count entries))
         (if-let [error (or left-error (snapshot-error entry) (transition-entry-error entry left intended-mode))]
           (assoc error :seam nil :record-index 0)
@@ -360,18 +453,19 @@
           (let [a (nth entries i) b (nth entries (inc i))
                 right (record b)
                 right-shape (record-shape-error right)
-                right-error (or right-shape (check-locally right))
+                right-error (or right-shape (entry-error b right intended-precision))
                 error (or (when (and (zero? i) left-shape) (assoc left-shape :record-index i))
                           (when right-shape (assoc right-shape :record-index (inc i)))
                           (numeric-seam-error expected-table left right)
                           (when-not (learned-seam? a b) (fixed-b-error left right))
                           (when (and (zero? i) left-error) (assoc left-error :record-index i))
-                          (when right-error (assoc right-error :record-index (inc i)))
+                          (when right-error (assoc right-error :record-index (inc' i)))
                           (when-let [e (and (zero? i) (snapshot-error a))] (assoc e :record-index i))
                           (when-let [e (snapshot-error b)] (assoc e :record-index (inc i)))
                           (when (zero? i) (indexed-transition-error a left intended-mode i))
                           (indexed-transition-error b right intended-mode (inc' i))
                           (when (learned-seam? a b) (b-seam-error a b p))
+                          (precision-seam-error a b p intended-precision)
                           (adapter-seam-error a b))]
             (cond
               error (assoc error :seam i)
@@ -402,12 +496,19 @@
   as the adapter snapshot; compiled policy order is also checked against the
   recorded policies. Snapshots cannot satisfy a numeric or size obligation.
   With intended-mode (:learned or :fixed-reduction), each entry must match
-  that caller setting. With no intended mode the mode is the record's own."
+  that caller setting. With no intended transition mode the mode is the
+  record's own. For learned likelihood precision the third argument must
+  supply {:mode :learned :options ...} for every entry. The first rate must
+  equal rate1 and later rates must follow their predecessors."
   ([entries]
    (check-chain entries nil))
   ([entries intended-mode]
    {:pre [(or (nil? intended-mode) (contains? #{:learned :fixed-reduction} intended-mode))]}
-   (check-chain* identity entries nil intended-mode)))
+   (check-chain entries intended-mode nil))
+  ([entries intended-mode intended-precision]
+   {:pre [(or (nil? intended-mode) (contains? #{:learned :fixed-reduction} intended-mode))
+          (or (nil? intended-precision) (map? intended-precision))]}
+   (check-chain* identity entries nil intended-mode intended-precision)))
 
 (defn- checker-round-up [scale q]
   ;; Independent from the producer's numerator/denominator implementation:
@@ -428,11 +529,16 @@
 
   DarkTower/AIF/RationalCarryRounded.lean (QTrialRecord.QCarriesRounded),
   mathlib4 darktower b4d475130f51156c03d9f631db84caf628e19bec.
-  The optional intended-mode has the same meaning as in check-chain."
+  The optional intended-mode has the same meaning as in check-chain.
+  The fourth argument for likelihood precision also supplies :round-rate."
   ([p entries]
    (check-chain-rounded p entries nil))
   ([p entries intended-mode]
    {:pre [(or (nil? intended-mode) (contains? #{:learned :fixed-reduction} intended-mode))]}
+   (check-chain-rounded p entries intended-mode nil))
+  ([p entries intended-mode intended-precision]
+   {:pre [(or (nil? intended-mode) (contains? #{:learned :fixed-reduction} intended-mode))
+          (or (nil? intended-precision) (map? intended-precision))]}
    (cond
      (not (grid-exponent? p))
      (assoc (chain-error :settings :grid-exponent) :seam nil)
@@ -442,4 +548,5 @@
 
      :else
      (let [scale (delay (grid-scale p))]
-       (check-chain* #(map-count-table (partial checker-round-up @scale) %) entries p intended-mode)))))
+       (check-chain* #(map-count-table (partial checker-round-up @scale) %) entries p intended-mode
+                     intended-precision)))))

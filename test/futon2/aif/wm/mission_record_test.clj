@@ -76,10 +76,16 @@
     (is (= [{:index 0 :passing 2 :position 1 :gate-position 1}] gates))
     (is (= :valid (get-in record [:certificate :run])))
     (is (= [1] (get-in record [:trial :step 0 :posterior])))
-    (is (= #{[:rows :risk] [:rows :g] [:stop-g] [:comparison :masses] [:ranking :scores]}
+    (is (= [[:rows :risk] [:rows :g] [:stop-g] [:comparison :masses] [:ranking :scores]]
            (get-in record [:precision :intervals])))
     (is (= 1/1000000000 (get-in record [:precision :tolerance])))
     (round-trip first-input record)))
+
+(deftest refuses-legacy-interval-paths
+  (let [record (:record (record/live-run first-input))
+        old (update-in record [:precision :intervals] set)]
+    (is (= {:valid? true :failures #{}} (record/check first-input record)))
+    (is (= {:valid? false :failures #{:precision}} (record/check first-input old)))))
 
 (deftest second-live
   ;; SelectionLiveInputs.Example.choosesC and SelectionExplanation.Example.refused.

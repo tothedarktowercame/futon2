@@ -20,7 +20,8 @@
   policies the caller allows. The caller must verify that support.
   Every numeric vector entry is an integer or ratio representing ℚ, embedded
   into the Lean ℝ; position i corresponds to Fin n value i."
-  (:require [futon2.aif.generic.transition-counts :as transitions]))
+  (:require [futon2.aif.generic.likelihood-precision :as lp]
+            [futon2.aif.generic.transition-counts :as transitions]))
 
 (defn ^{:spec/lean "DarkTower.AIF.Policy"} enumerate-policies
   "Return every length-HORIZON sequence of action indices in lexicographic
@@ -146,6 +147,110 @@
           (and (contains? input :B) (not= (:B input) (transitions/normalise-b tensor)))
           (refuse :QTransitions/model_B {:field :B}))))))
 
+(defn learned-precision?
+  "The likelihood-precision group is explicit. A carried input also names its mode."
+  [input]
+  {:pre [(map? input)]}
+  (or (contains? input :likelihood-precision) (contains? input :carry/precision)))
+
+(defn precision-options? [options]
+  {:pre []}
+  (and (map? options)
+                (= #{:delta :delta-l :exponent-bound :n :epsilon :fuel :bisect-fuel}
+                   (set (keys options)))
+                (every? nonnegative-number? [(:delta options) (:delta-l options)
+                                             (:exponent-bound options) (:epsilon options)])
+                (int? (:n options)) (pos? (:n options)) (<= (:n options) Integer/MAX_VALUE)
+                (int? (:fuel options)) (>= (:fuel options) 0)
+                (int? (:bisect-fuel options)) (>= (:bisect-fuel options) 0)
+                (<= (:delta options) 1)
+                (<= (*' 5 (:delta options)) (:epsilon options))
+                (<= (*' 4 (+' (:exponent-bound options) 1) (:delta-l options))
+                    (:delta options))))
+
+(defn- precision-input-error [input]
+  {:pre [(map? input)]}
+  (let [config (:likelihood-precision input)
+        options (:options config)
+        rate (:rate0 config)
+        first-rate (get config :rate1 rate)
+        omega (:omega config)
+        floor (:floor config)
+        counts (:counts input)
+        record-options (:record-options input)]
+    (cond
+      (learned-transitions? input)
+      (refuse :QKinds/no-joint-transition-check {:field :b})
+      (not (and (map? counts) (map? (:rates input))))
+      (refuse :QKinds/counted-model-required {:field :counts})
+      (not (and (map? config)
+                (or (not (contains? input :carry/precision)) (= :learned (:carry/precision input)))
+                (= (set (keys config))
+                   (if (= :learned (:carry/precision input))
+                     #{:rate0 :rate1 :floor :omega :muted :options}
+                     #{:rate0 :floor :omega :muted :options}))))
+      (refuse :QKinds/group-required {:field :likelihood-precision})
+      (not (and (positive-exact? rate) (positive-exact? first-rate)))
+      (refuse :QKinds/rate {:field :rate0})
+      (not (positive-exact? floor)) (refuse :QKinds/floor {:field :floor})
+      (not (and (positive-exact? omega) (<= omega 1))) (refuse :QKinds/omega {:field :omega})
+      (not (boolean? (:muted config))) (refuse :QKinds/muted {:field :muted})
+      (not (precision-options? options))
+      (refuse :QKinds/options {:field :options})
+      (not (and (map? record-options) (= (:n options) (:n record-options))
+                (int? (:fuel record-options)) (>= (:fuel record-options) 0)))
+      (refuse :QKinds/record-options {:field :record-options})
+      (not (and (vector? (:states input)) (seq (:states input))
+                (vector? (:observations input)) (seq (:observations input))
+                (vector? (:actions input)) (seq (:actions input))
+                (int? (:horizon input)) (>= (:horizon input) 0)
+                (vector? (:a counts)) (= (count (:a counts)) (count (:states input)))
+                (vector? (:c counts)) (= (count (:c counts)) (count (:observations input)))))
+      (refuse :QKinds/dimensions {:field :counts})
+      (not (and (vector? (:d counts)) (= (count (:d counts)) (count (:states input)))))
+      (refuse :QKinds/dimensions {:field :d})
+      (not (every? (fn [row] (and (vector? row) (= (count row) (count (:c counts)))))
+                   (:a counts)))
+      (refuse :QKinds/dimensions {:field :a}))))
+
+(defn- kind-normalise [row]
+  {:pre [(vector? row) (seq row) (every? positive-exact? row)]}
+  (let [total (reduce +' 0 row)]
+    (mapv (fn [x] (/ x total)) row)))
+
+(defn ^{:spec/lean "DarkTower.AIF.KindCounts.noveltyWhole"} kind-novelty
+  "One kind's half inverse-count difference in W's [outcome][state] order."
+  [a width]
+  {:pre [(vector? a) (integer? width) (pos? width)
+         (every? (fn [row] (and (vector? row) (= width (count row))
+                               (every? positive-exact? row))) a)]}
+  (let [totals (mapv (fn [row] (reduce +' 0 row)) a)]
+    (mapv (fn [o]
+            (mapv (fn [s] (/ (-' (/ 1 (get-in a [s o])) (/ 1 (get totals s))) 2))
+                  (range (count a))))
+          (range width))))
+
+(defn- install-precision [model config]
+  {:pre [(map? model) (map? config) (positive-exact? (:rate0 config)) (map? (:options config))]}
+  (let [a (get-in model [:counts-source :a])
+        Ak (:A model)
+        rate (:rate0 config)
+        zeta (if (:muted config) 0 (/ 1 rate))
+        options (:options config)
+        result (lp/temper-table Ak zeta options)]
+    (if (not= :ok (:status result))
+      (assoc result :reason :QKinds/prior)
+      (let [initial {:Ak Ak :Az (:Az result) :Ck (first (:C model))
+                     :rate0 rate :muted (:muted config) :zeta zeta}
+            settings {:rate1 (get config :rate1 rate) :floor (:floor config) :omega (:omega config)}
+            prior {:initial initial :settings settings :options options :flatten (:certificate result)}]
+        (-> model
+            (assoc :A (:Az result))
+            (assoc :novelty (kind-novelty a (count (:Ck initial))))
+            (assoc :carry/precision :learned)
+            (assoc :kind-prior prior)
+            (assoc :likelihood-precision (assoc config :rate1 (:rate1 settings))))))))
+
 (declare make-model)
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} model-from-counts
@@ -159,9 +264,11 @@
   (let [counts (:counts input)
         rates (:rates input)
         a (:a counts) c (:c counts) d (:d counts) e (:e counts)
+        precision? (learned-precision? input)
+        precision-error (when precision? (precision-input-error input))
         learned? (learned-transitions? input)
         b-error (when learned? (transition-input-error input))
-        missing-rate (when-not b-error
+        missing-rate (when-not (or precision-error b-error)
                        (first (filterv (fn [key] (not (contains? rates key)))
                                        required-rate-keys)))
         bad-eta (first (filterv (fn [key]
@@ -174,6 +281,7 @@
                                                 (pos? value) (<= value 1)))))
                                   [:omega-a :omega-c :omega-d :omega-e]))]
     (cond
+      precision-error precision-error
       b-error b-error
       (or (not (vector? a)) (not (every? vector? a))
           (not (every? (fn [row] (every? positive-exact? row)) a)))
@@ -198,14 +306,16 @@
       :else
       (let [horizon (:horizon input)
             policies (enumerate-policies (:actions input) horizon)
-            c-row (normalise c)
+            c-row (if precision? (kind-normalise c) (normalise c))
             derived (assoc input
-                           :A (mapv normalise a)
+                           :A (if precision? (mapv kind-normalise a) (mapv normalise a))
                            :C (vec (repeat (inc' horizon) c-row))
-                           :D (normalise d)
+                           :D (if precision? (kind-normalise d) (normalise d))
                            :E {:policies policies :weights e}
                            :preference-extension :repeat-last)
-            direct (dissoc derived :counts :rates)
+            direct (if precision?
+                     (dissoc derived :counts :rates :likelihood-precision :carry/precision :novelty)
+                     (dissoc derived :counts :rates))
             validated (make-model (if learned?
                                     (assoc (dissoc direct :carry/b)
                                            :B (transitions/normalise-b (:b counts)))
@@ -213,7 +323,10 @@
         (if (= :refused (:status validated))
           validated
           (let [sourced (assoc (assoc validated :counts-source counts) :rates-source rates)]
-            (if learned? (assoc sourced :carry/b :learned) sourced)))))))
+            (cond
+              learned? (assoc sourced :carry/b :learned)
+              precision? (install-precision sourced (:likelihood-precision input))
+              :else sourced)))))))
 
 (defn policy-count
   "Size of the complete policy space, without constructing its members."
@@ -321,6 +434,7 @@
    :post [(map? %) (keyword? (:status %))]}
   (cond
     (not (map? model)) (refuse :invalid-model {:value model})
+    (learned-precision? model) (refuse :QKinds/counted-model-required {:field :counts})
     (learned-transitions? model) (refuse :QTransitions/counted-model-required {:field :counts})
     :else
     (if-let [detail (first-inexact model)]
