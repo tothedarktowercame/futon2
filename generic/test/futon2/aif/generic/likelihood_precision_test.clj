@@ -337,3 +337,19 @@
     (is (= :d_after (first-part (z/check-kind-counts (assoc record :omegaD 1) initial [nil] counts 0))))
     (is (= :dHanded_shape (first-part (z/check-kind-counts (assoc record :dHanded 1.0) initial [nil]
                                                          counts 0))))))
+
+(deftest muted-settlement-replays-with-an-omitted-trace
+  (let [initial {:Ak [[1]] :rate0 1 :muted true}
+        result (z/settle initial nil nil settle-settings settle-options)
+        precision (:precision result)
+        certificate (:certificate result)]
+    (is (= :ok (:status result)))
+    (is (:valid (z/check-precision initial nil nil precision certificate settle-options)))
+    (doseq [[kind masses tables] [[(assoc initial :muted false) nil nil]
+                                 [initial nil []]
+                                 [initial [] nil]]]
+      (let [settled (z/settle kind masses tables settle-settings settle-options)
+            replay (z/check-precision kind masses tables precision certificate settle-options)]
+        (is (= :refused (:status settled)))
+        (is (= :rate_shape (first-part settled)))
+        (is (= :rate_shape (first-part replay)))))))

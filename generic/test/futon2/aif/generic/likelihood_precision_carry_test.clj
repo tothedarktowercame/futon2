@@ -225,3 +225,17 @@
     (let [muted (bundle 4/3 true)]
       (is (= :rate0 (part (carry/carry-rate (assoc (:initial muted) :rate0 1.0)
                                             (:precision muted) exact-mode)))))))
+
+(deftest muted-trial-keeps-its-saved-trace-shape
+  (let [fixture (saved-fixture)
+        kind (assoc (get-in fixture [:bundle :initial]) :muted true :zeta 0)
+        muted (-> fixture
+                  (assoc-in [:bundle :initial] kind)
+                  (assoc-in [:bundle :tables] [kind kind])
+                  (assoc-in [:bundle :precision :zeta] 0))
+        without-smoothing (assoc-in muted [:record :smoothed] nil)
+        without-trace (assoc-in without-smoothing [:bundle :tables] nil)]
+    (doseq [check [check-trial-side check-saved]]
+      (is (:valid (check muted)))
+      (is (= :rate_shape (part (check without-smoothing))))
+      (is (= :kind_steps_shape (part (check without-trace)))))))

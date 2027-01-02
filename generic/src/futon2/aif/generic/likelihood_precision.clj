@@ -95,7 +95,9 @@
 
 (defn ^{:spec/lean "DarkTower.AIF.QTempered"} check-tempered
   "Check both LogCerts and the cross-multiplied normalization per cell.
-  The JVM LogCert adapter requires n <= Integer/MAX_VALUE. Lean does not."
+  The JVM LogCert adapter requires n <= Integer/MAX_VALUE. Lean does not.
+  A JVM Ratio constructed with denominator zero is outside the domain,
+  and the EDN reader cannot produce one."
   [Ak expo cert Az options]
   {:pre [(map? options)]}
   (let [dims (shape Ak)
@@ -395,6 +397,12 @@
           (> (magnitude (-' (:next precision) (next-rate initial precision))) eps))
       {:part :next_eq :recorded (:next precision) :expected (next-rate initial precision)})))
 
+(defn- precision-trace [initial smoothed tables]
+  {:pre []}
+  (if (and (true? (:muted initial)) (nil? smoothed) (nil? tables))
+    {:smoothed [] :tables []}
+    {:smoothed smoothed :tables tables}))
+
 (defn ^{:spec/lean "DarkTower.AIF.QPrecision"} check-precision
   "Check the settled certificate. The active qrate check includes rateSlack.
   The tolerant next-rate clause accepts exactly the stated residual."
@@ -408,9 +416,10 @@
         tempered (when-not budget-error
                    (check-tempered Ak (:zeta precision) (:temper certificate) (:Tz certificate) options))
         dims (shape Ak)
+        trace (precision-trace initial smoothed tables)
         error (or budget-error (first (:errors tempered))
                   (precision-settings-error initial precision)
-                  (rate-source-error smoothed tables (first dims) (second dims)))
+                  (rate-source-error (:smoothed trace) (:tables trace) (first dims) (second dims)))
         eps (:epsilon options)]
     (cond
       error (verdict error)
@@ -420,7 +429,8 @@
                  (not (zero? (:zeta precision))) {:part :muted_zeta}
                  (not= (:next precision) (:rate0 initial)) {:part :muted_next}))
       :else
-      (let [terms (raw-rate* initial smoothed tables certificate (:delta options) (:delta-l options))]
+      (let [terms (raw-rate* initial (:smoothed trace) (:tables trace) certificate
+                             (:delta options) (:delta-l options))]
         (verdict (check-active initial precision terms eps))))))
 
 (defn- settled-candidate [initial observations settings options prepared z]
@@ -482,16 +492,14 @@
   {:pre [(map? options)]}
   (let [Ak (:Ak initial)
         dims (shape Ak)
-        muted-without-trace? (and (true? (:muted initial)) (nil? smoothed) (nil? tables))
-        masses (if muted-without-trace? [] smoothed)
-        kind-tables (if muted-without-trace? [] tables)
+        trace (precision-trace initial smoothed tables)
         error (or (when-not (map? initial) {:part :kind_table_shape})
                   (when-not (map? settings) {:part :precision_shape})
                   (precision-options-error options) (likelihood-error Ak)
                   (precision-settings-error initial settings)
                   (when-not (and (fuel? (:fuel options)) (fuel? (:bisect-fuel options)))
                     {:part :fuel})
-                  (rate-source-error masses kind-tables (first dims) (second dims)))]
+                  (rate-source-error (:smoothed trace) (:tables trace) (first dims) (second dims)))]
     (if error
       {:status :refused :errors [error]}
       (let [prepared (prepared-likelihood Ak (:fuel options))]
@@ -499,7 +507,7 @@
           {:status :indeterminate :reason :temper-certificate
            :errors [(:error prepared)]
            :bracket [0 (if (:muted initial) 0 (/ 1 (:floor settings)))]}
-          (settle-bracket initial {:smoothed masses :tables kind-tables} settings options prepared))))))
+          (settle-bracket initial trace settings options prepared))))))
 
 (defn- outcome-error [outcome width]
   {:pre [(integer? width) (pos? width)]}
