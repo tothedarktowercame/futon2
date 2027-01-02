@@ -254,28 +254,53 @@
       (assoc result :context (context raw account) :contributors sources
              :unread-count (:unread-count raw)))))
 
-(defn- supplied
-  "SelectionRunRecord.Raw diagnostics. Record the supplied scalar settings
-   and the sources of the remaining inputs, without closures."
+(defn- supplied-relations
+  "SelectionRunRecord.Raw diagnostics. Realize the supplied relation in
+   publication order at the same mission ids the old diagnostics used."
   [raw]
+  {:pre [(map? raw)]}
+  (let [ids (vec (get-in raw [:pub :candidates]))
+        i 0]
+    ^{:decreases (-' (count ids) i)}
+    (loop [i i relations {}]
+      (if (= i (count ids))
+        relations
+        (let [id (get ids i)]
+          (recur (inc' i) (assoc relations id ((:relation raw) id))))))))
+
+(defn- supplied
+  "SelectionRunRecord.Raw diagnostics and WholeClick.ClickInputOn.fed.
+   Record the preference actually supplied to the trial."
+  [raw]
+  {:pre [(map? raw)]}
   (let [settings (select-keys raw [:focus :preference :temperature :draw :budget
-                                   :unread-count :class-limit])]
-    (reduce-kv (fn [table key value] (assoc-in table [key :value] value))
-               (cond-> (assoc-in inputs/provisional [:slice-source :value] (first (:slice raw)))
-                 (:feasibility-readings raw)
-                 (assoc :feasibility
-                        {:reason "SelectionFeasibility.prior and preference. A small doubt can beat certainty."
-                         :prior feasibility/prior :nowhere-weight feasibility/nowhere
-                         :weight-range (str "At q=3/5 and one firing, the nowhere weights for focused, related and unrecorded are as follows. "
-                                            "Certainty beats 80% below 0.676879 / 0.516100 / 0.310419. "
-                                            "Stop beats 10% at or below 1.414902 / 1.458185 / 1.542924.")
-                         :starting-chance "At weight 0.3, q=3/5 and one firing, a ready pick needs more than about 0.414436 focused or 0.537111 unrecorded."
-                         :instrument :lifecycle-first-step/provisional
-                         :preference feasibility/preference}
-                        :preference {:reason "WholeClickDelivered.feedOn replaces preference and chance together."}))
-               (assoc settings :slice-cutoff (second (:slice raw))
-                       :relation (into {} (map (juxt identity (:relation raw))
-                                               (get-in raw [:pub :candidates])))))))
+                                   :unread-count :class-limit])
+        values (vec (assoc (assoc settings :slice-cutoff (second (:slice raw)))
+                           :relation (supplied-relations raw)))
+        provisional (assoc inputs/provisional :slice-source
+                           (assoc (:slice-source inputs/provisional) :value (first (:slice raw))))
+        preference (:preference raw)
+        table (if (:feasibility-readings raw)
+                (assoc (assoc provisional :feasibility
+                              {:reason "SelectionFeasibility.prior and preference. A small doubt can beat certainty."
+                               :prior feasibility/prior :nowhere-weight feasibility/nowhere
+                               :weight-range (str "At q=3/5 and one firing, the nowhere weights for focused, related and unrecorded are as follows. "
+                                                  "Certainty beats 80% below 0.676879 / 0.516100 / 0.310419. "
+                                                  "Stop beats 10% at or below 1.414902 / 1.458185 / 1.542924.")
+                               :starting-chance "At weight 0.3, q=3/5 and one firing, a ready pick needs more than about 0.414436 focused or 0.537111 unrecorded."
+                               :instrument :lifecycle-first-step/provisional
+                               :preference feasibility/preference})
+                       :preference {:reason (if (= preference feasibility/preference)
+                                               "WholeClickDelivered.feedOn replaces preference and chance together."
+                                               "The run uses Raw.preference. WholeClick.fed reads LifecyclePreferenceTable.selectionC from the machine book.")})
+                provisional)
+        i 0]
+    ^{:decreases (-' (count values) i)}
+    (loop [i i result table]
+      (if (= i (count values))
+        result
+        (let [[k v] (get values i)]
+          (recur (inc' i) (assoc result k (assoc (get result k) :value v))))))))
 
 (defn run
   "SelectionRunRecord.run, complete and exactlyOne. Dispose, then check
@@ -314,6 +339,7 @@
    unit 19 record with freshly decoded observations and contributors.
    Reproducing a build refusal does not establish Valid."
   [raw stored]
+  {:pre []}
   (let [expected (run raw)
         name (:stage expected)]
     (cond
@@ -332,7 +358,11 @@
                     (expanded/check (decoded-inputs raw (get-in expected [:record :account])
                                                     (:contributors expected))
                                     (:record stored)))
-            failures (cond-> failures
+            preference-path [:outside-lean-record :provisional :preference :value]
+            settings-failures (if (= (get-in outer preference-path) (get-in actual preference-path))
+                                failures
+                                (conj failures :preference))
+            failures (cond-> settings-failures
                        (and inner (seq (disj (:failures inner) :full))) (conj :record)
                        (contains? (:failures inner) :full) (conj :full)
                        (and (nil? inner) (map? stored) (contains? stored :record)) (conj :record))]

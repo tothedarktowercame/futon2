@@ -233,24 +233,61 @@
          (:artifact-revision final) ". Judge's note: " (second (:evidence final))
          (diagnosis-text review) (argument-text review))))
 
-(defn- history-text [history]
+(defn unknown-history-text [tag]
+  (str "The saved entry " (pr-str tag) " was not understood."))
+
+(defn work-failure-text
+  "The same words in the worker's next question and in a skim question."
+  [entry]
+  (case (get entry 0)
+    :not-done (str "Another worker did not do it. In that worker's words:\n"
+                   (get-in entry [1 :reason]))
+    :fill (fill-history-text entry)
+    (unknown-history-text (get entry 0))))
+
+(defn skim-history-text
+  ([note] (skim-history-text note nil))
+  ([note failure]
+   (str "After the failure at saved entry " (get (:raised note) 0)
+        ", " (get-in note [:reply :reader]) " read the mission again."
+        (when failure (str "\nThe earlier failure:\n" (work-failure-text failure)))
+        "\nIn the reader's words:\n" (get-in note [:reply :words]))))
+
+(defn- skim-citation [history trail entry]
+  (some (fn [later]
+          (when (= :skim (get later 0))
+            (let [index (get-in later [1 :raised 0])]
+              (when (= entry (get trail index)) index))))
+        history))
+
+(defn- history-text
+  ([history] (history-text history nil))
+  ([history trail]
   (when (seq history)
     (let [answers? (some #(= :operator-answer (first %)) history)
-          attempts? (some #(#{:not-done :fill} (first %)) history)]
+          attempts? (some #(#{:not-done :fill} (first %)) history)
+          skims? (some #(= :skim (first %)) history)]
       (str (cond
+             skims? "Earlier work and readings on this statement, oldest first:\n"
              (not answers?) "Earlier attempts on this statement, oldest first:\n"
              attempts? "Earlier attempts and the operator's answers, oldest first:\n"
              :else "The operator's answers, oldest first:\n")
            (apply str
                   (for [[tag data :as entry] history]
-                    (case tag
-                      :not-done (str "Another worker did not do it. In that worker's words:\n"
-                                     (:reason data) "\n")
-                      :fill (str (fill-history-text entry) "\n")
-                      :operator-answer (str (operator-answer-text entry) "\n"))))
+                    (str (case tag
+                           (:not-done :fill) (let [index (when skims? (skim-citation history trail entry))]
+                                               (str (when (some? index) (str "Saved entry " index ". "))
+                                                    (work-failure-text entry)))
+                           :operator-answer (operator-answer-text entry)
+                           :skim (let [failure (get trail (get-in data [:raised 0]))]
+                                   (skim-history-text data
+                                                      (when-not (some (fn [earlier] (= earlier failure)) history)
+                                                        failure)))
+                           (unknown-history-text tag))
+                         "\n")))
            (if attempts?
              "Say whether anything has changed that makes it possible now. Not done is still a good answer.\n"
-             "Say whether the work can be done now. Not done is a good answer.\n")))))
+             "Say whether the work can be done now. Not done is a good answer.\n"))))))
 
 (defn work-request
   "Ask about the saved row's statement when LifecycleClick.canFill holds.
@@ -281,7 +318,7 @@
         (assoc request :prompt
                (str (context request)
                     (assumed-text assumptions)
-                    (history-text history)
+                    (history-text history (:trail saved))
                     "Do the work this statement calls for. Another seat will judge your commit "
                     "against the statement. It sees the commit, with its message, and not your reply here.\n"
                     "Not done, and why, is as good an answer as a commit.\n"
@@ -399,8 +436,8 @@
       :else (assoc checked :kind :work-judgment))))
 
 (defn fill-observation
-  "LifecycleTurn.HoleObservation up to the missing cost. Keep both exchanges
-   and identify the provisional instrument. No fill verdict can be made yet."
+  "LifecycleTurn.HoleObservation without a cost label. Keep both exchanges
+   and identify the provisional instrument. The frame still requires measured tokens."
   [work judgment]
   (let [worker (:exchange work)
         judge (:exchange judgment)
@@ -425,8 +462,7 @@
                      :value (:value report)
                      :artifact-revision (get-in work [:report :artifact :commit])
                      :author (:agent-id worker) :judge (:agent-id judge)
-                     :evidence [(:evidence report) (:receipt report)]}
-       :missing #{:cost}})))
+                     :evidence [(:evidence report) (:receipt report)]}})))
 
 (defn cost-level
   "Use the caller's inclusive limits. Unknown tokens give no level."
@@ -438,11 +474,11 @@
       :else :high)))
 
 (defn fill-verdict
-  "Add the measured step cost to a complete fill observation. Only a
-   measured total can supply a level. The limits belong to the caller."
-  [{:keys [statement observation assumed record]} low medium]
-  (when-let [level (cost-level (get-in record [:step-cost :tokens]) low medium)]
-    [:fill statement (assoc observation :cost level) assumed nil]))
+  "LifecycleFillCostLabel.fill at eafe84f68a. The observation carries no
+   cost level. This frame still requires a measured step before using it."
+  [{:keys [statement observation assumed record]}]
+  (when (some? (get-in record [:step-cost :tokens]))
+    [:fill statement observation assumed nil]))
 
 (defn library-text [catalogue answered-hashes]
   (let [ids (sort (for [{:keys [id hash]} (:patterns catalogue)

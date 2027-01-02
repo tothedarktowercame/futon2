@@ -19,12 +19,12 @@
   "LifecycleSplit.Example.ballot."
   [id statement verdict]
   {:proposal statement :verdict verdict :pattern nil
-   :evidence (assoc (if (= :adequate verdict) fixture/pass fixture/mismatch) :hole-id id)})
+   :evidence (assoc (if (= :adequate verdict) fixture/pass fixture/mismatch) :cost :low :hole-id id)})
 
 (defn- part [id statement goal share]
   {:id id :statement statement :resolver {:kind :agent :identity "agent"}
    :goal goal :share share :needs [] :vote (ballot id statement :adequate) :built nil
-   :feasibility (assoc fixture/pass :hole-id id)})
+   :feasibility (assoc fixture/pass :cost :low :hole-id id)})
 
 (def a (part "A" "Show true" #{true} 1/10))
 (def b (part "B" "Show false" #{false} 1/10))
@@ -578,7 +578,7 @@
 (deftest retry
   ;; Example.retry. The parent stays available, the rejected ids do not.
   (let [[ledger p] (with-parent (assoc whole :belief 1/50))
-        first-plan (assoc p :parts [(assoc a :share 51/100 :feasibility (assoc fixture/mismatch :hole-id "A"))
+        first-plan (assoc p :parts [(assoc a :share 51/100 :feasibility (assoc fixture/mismatch :cost :low :hole-id "A"))
                                     (assoc b :share 2/51)])
         restated (assoc p :parts [(part "C" "Prove true directly" #{true} 51/100)
                                   (part "D" "Show false" #{false} 2/51)])
@@ -1022,7 +1022,7 @@
     (is (= parent (click/parent-now aside proposal)))))
 
 (defn- built-part [part]
-  (assoc part :built [(:statement part) (assoc fixture/pass :hole-id (:id part)
+  (assoc part :built [(:statement part) (assoc fixture/pass :cost :low :hole-id (:id part)
                                               :author "worker" :artifact-revision "built")]))
 
 (deftest partial-delivery
@@ -1041,14 +1041,15 @@
                :scope :in-scope :needs [] :belief 1/2}
         single (-> saved (assoc :splits []) (assoc-in [:mission :rows] [(-> row-a (assoc :belief 1/2)
                                                           (assoc-in [:hole :typing :kind] :typed))]))
-        clicked (:saved (click/click view single (conj (into [:fill] (:built ready)) [] nil)))]
+        built-evidence (dissoc (second (:built ready)) :cost)
+        clicked (:saved (click/click view single [:fill (first (:built ready)) built-evidence [] nil]))]
     (is (split/accepts? initial partial))
     (is (= 1/100 (split/before partial)))
     (is (= 1/4 (split/after partial)))
     (is (= [1/2 1/2] (get-in installed [:saved :splits 0 :posteriors])))
     (is (= [row-a row-b] (get-in saved [:mission :rows])))
     (is (= row-a (split/child partial ready) (get-in clicked [:mission :rows 0])))
-    (is (= [[:fill "Show true" (second (:built ready)) 1/2 9/10 [] nil]] (:trail clicked)))
+    (is (= [[:fill "Show true" built-evidence 1/2 9/10 [] nil]] (:trail clicked)))
     (is (= {"initial" #{true false} "A" #{true} "B" #{false}} (get-in saved [:mission :want-of])))
     (is (= #{} (get-in saved [:mission :stated])))
     (is (= #{true} (click/finish saved)))
@@ -1061,7 +1062,7 @@
     (is (= [(-> whole (assoc :belief 81/100) (assoc-in [:hole :typing :kind] :filled))
             row-a (-> row-b (assoc :belief 9/10) (assoc-in [:hole :typing :kind] :filled))]
            (get-in after [:mission :rows])))
-    (is (= [[:fill "Show false" (assoc (:feasibility b) :artifact-revision "fill") 1/2 9/10 [] nil]] (:trail after)))
+    (is (= [[:fill "Show false" (assoc (dissoc (:feasibility b) :cost) :artifact-revision "fill") 1/2 9/10 [] nil]] (:trail after)))
     (is (split/check initial partial (edn/read-string (pr-str installed))))))
 
 (deftest refused-builds
@@ -1421,11 +1422,11 @@
   (let [ledger (split/split-row initial plan)
         s (:saved ledger)
         action [:attempt-fill "A"]
-        reused [:fill "Show true" (:feasibility a) [] nil]
+        reused [:fill "Show true" (dissoc (:feasibility a) :cost) [] nil]
         expected (update s :trail conj [:rejected action :reused-revision reused])
         missing (update-in s [:mission :rows] subvec 1)
         built (split/split-row initial (assoc-in plan [:parts 0] (built-part a)))
-        built-reply [:fill "Show true" (second (:built (built-part a))) [] nil]]
+        built-reply [:fill "Show true" (dissoc (second (:built (built-part a))) :cost) [] nil]]
     (is (= expected (:saved (click/click view s reused))))
     (is (= {:saved expected} (split/work view ledger reused)))
     (is (= (click/actions view s) (click/actions view expected)))

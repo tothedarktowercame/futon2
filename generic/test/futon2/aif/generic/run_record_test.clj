@@ -1,7 +1,9 @@
 (ns futon2.aif.generic.run-record-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]
@@ -1054,7 +1056,7 @@
   (let [certificates [tightening-certificate (assoc tightening-certificate :delta 1/3)]
         expected (mapv tighten-for-test certificates)]
     (is (not= (:delta (first expected)) (:delta (second expected))))
-    (is (= expected (logcert/with-certificate-cache #(mapv tighten-for-test certificates))))))
+    (is (= expected (log-reuse/with-certificate-cache #(mapv tighten-for-test certificates))))))
 
 (defn- count-tightening-checks [exercise]
   (let [checks (volatile! 0)
@@ -1072,7 +1074,7 @@
         expected (mapv (comp pr-str tighten-for-test) certificates)]
     (count-tightening-checks
      (fn [checks]
-       (logcert/with-certificate-cache
+       (log-reuse/with-certificate-cache
         #(do (is (= expected (mapv (comp pr-str tighten-for-test) certificates)))
              (is (= 80 @checks) "Each printed representation bisects separately")
              (is (= expected (mapv (comp pr-str tighten-for-test) certificates)))
@@ -1085,13 +1087,13 @@
        (tighten-for-test cert)
        (tighten-for-test cert)
        (is (= 40 @checks) "Both unscoped calls bisect")
-       (logcert/with-certificate-cache
+       (log-reuse/with-certificate-cache
         #(let [first (tighten-for-test (assoc cert :path [:first]))
                second (tighten-for-test (assoc cert :path [:second]))]
            (is (identical? (:delta first) (:delta second)))
            (is (= [[:first] [:second]] (mapv :path [first second])))
            (is (= 60 @checks) "One search serves both paths")))
-       (logcert/with-certificate-cache
+       (log-reuse/with-certificate-cache
         #(do (tighten-for-test cert)
              (is (= 80 @checks) "A fresh scope starts empty")))))))
 
@@ -1099,11 +1101,11 @@
   (let [state (run-state counts-switching-model observations)
         calls (volatile! 0)
         misses (volatile! 0)
-        cached-tightening logcert/cached-tightening
-        uncached (with-redefs [logcert/cached-tightening (fn [_fuel _n _l _value _delta bisect]
+        cached-tightening log-reuse/cached-tightening
+        uncached (with-redefs [log-reuse/cached-tightening (fn [_fuel _n _l _value _delta bisect]
                                                           (bisect))]
                    (trial/finish state))
-        cached (with-redefs [logcert/cached-tightening
+        cached (with-redefs [log-reuse/cached-tightening
                              (fn [fuel n l value delta bisect]
                                (vswap! calls inc)
                                (cached-tightening fuel n l value delta
@@ -1353,9 +1355,9 @@
   (let [record (:record @counts-finished)
         step (first (:step record))
         expected (trial/check-record record)]
-    (belief/with-rollouts step false
+    (reuse/with-rollouts step false
       (fn []
-        (let [scope (var-get #'belief/*rollouts*)]
+        (let [scope (var-get #'reuse/*rollouts*)]
           (doseq [matrix (:B step)]
             (.put (:transitions scope) matrix
                   {:rows (vec (repeat (count matrix) []))
@@ -1456,10 +1458,10 @@
    [0 2 3]))
 
 (defn- redirect-forage! [step]
-  {:pre [(map? step) (vector? (:B step)) (some? (var-get #'belief/*rollouts*))]}
-  (let [table (:transitions (var-get #'belief/*rollouts*))]
+  {:pre [(map? step) (vector? (:B step)) (some? (var-get #'reuse/*rollouts*))]}
+  (let [table (:transitions (var-get #'reuse/*rollouts*))]
     (.put table (first (:B step))
-          (#'belief/sparse-rows (vec (repeat 4 [0 0 0 1])) 4))))
+          (belief/sparse-rows (vec (repeat 4 [0 0 0 1])) 4))))
 
 (deftest ant-projection-error-cannot-raise-its-own-allowance
   ;; BELIEF-CACHE-1 prepared B as a projection. The same push now uses
@@ -1478,15 +1480,15 @@
     (is (= :valid (get-in (trial/check-record record) [:counts :QCountsValid])))))
 
 (defn- plant-entry! [model step part]
-  {:pre [(map? model) (map? step) (keyword? part) (some? (var-get #'belief/*rollouts*))]}
-  (let [scope (var-get #'belief/*rollouts*)
+  {:pre [(map? model) (map? step) (keyword? part) (some? (var-get #'reuse/*rollouts*))]}
+  (let [scope (var-get #'reuse/*rollouts*)
         a (:A model)
         b (first (:B model))
-        wrong (#'belief/sparse-rows [[0 1] [0 1]] 2)]
+        wrong (belief/sparse-rows [[0 1] [0 1]] 2)]
     (case part
       :prefix (vswap! (:prefixes scope) assoc
-                      [belief/predicted-state (first (:belief step)) [0]] [0 1]
-                      [belief/q-predicted-state (first (:belief step)) [0]] [0 1])
+                      [reuse/predicted-state (first (:belief step)) [0]] [0 1]
+                      [reuse/q-predicted-state (first (:belief step)) [0]] [0 1])
       :projection (.put (:projections scope) a wrong)
       :transition (.put (:transitions scope) b wrong)
       :novelty (.put (:novelty scope) a {:w (:novelty model) :dimensions [2 2] :values [5 5]}))))
@@ -1513,7 +1515,7 @@
           (is (not= clean bad))
           (is (contains? (run-parts bad) failure))
           (let [damaged (trial/check-record bad)]
-            (belief/with-rollouts model false
+            (reuse/with-rollouts model false
               (fn []
                 (plant-entry! model step kind)
                 (is (:valid (rollout/check-handed-valid step 0)))
@@ -1521,6 +1523,21 @@
                                                          (:beta step) (:delta clean))))
                 (is (= expected (trial/check-record clean)))
                 (is (= damaged (trial/check-record bad)))))))))))
+
+(deftest checker-ignores-planted-validation
+  (let [record (:record @counts-finished)
+        step (first (:step record))
+        invalid (assoc-in record [:step 0 :B 0 0] [0 0])
+        clean (trial/check-record record)
+        damaged (trial/check-record invalid)]
+    (is (= :valid (:run clean)))
+    (is (not= clean damaged))
+    (reuse/with-rollouts step false
+      (fn []
+        (let [scope (var-get #'reuse/*rollouts*)]
+          (.put (:validated-transitions scope) (get-in invalid [:step 0 :B 0]) true)
+          (is (= damaged (trial/check-record invalid)))
+          (is (= clean (trial/check-record record))))))))
 
 (deftest measured-allowances-follow-required-probabilities
   (let [model (assoc collapse-model
@@ -1716,3 +1733,54 @@
     (doseq [field [:aBefore :aAfter]]
       (let [bad (update-in record [:wholeCounts field] conj nil)]
         (is (= field (get-in (trial/check-record bad) [:counts :errors 0 :field])))))))
+
+(deftest measured-check-prepares-each-step-matrix-once
+  (let [record (:record @counts-finished)
+        control (run-record/check-run-valid record)
+        calls (atom [])
+        prepare belief/prepare]
+    (with-redefs [belief/prepare (fn [matrix width]
+                                  (swap! calls conj [matrix width])
+                                  (prepare matrix width))]
+      (is (= control (run-record/check-run-valid record))))
+    (let [step (get-in record [:step 0])
+          expected (into [[(:A step) (count (first (:A step)))]]
+                         (map (fn [matrix] [matrix (count matrix)]) (:B step)))]
+      (is (= (frequencies (concat expected expected)) (frequencies @calls))))))
+
+(deftest full-run-refuses-invalid-remaining-policy-moves
+  (let [model (-> counts-switching-model
+                  (dissoc :counts :rates)
+                  (assoc-in [:E :weights] [1 0 0 0]))
+        record (:record (finished model observations))]
+    (is (= :valid (:run (trial/check-record record))))
+    (doseq [[move field] [[4294967297 :policy] [4294967296 :policy]
+                          [0N :unidentified] [1N :unidentified] [-1 :policy]]]
+      (testing (pr-str move)
+        (let [damaged (update record :step
+                              (fn [steps] (mapv #(assoc-in % [:policy 1 1] move) steps)))
+              verdict (trial/check-record damaged)]
+          (is (= :invalid (:run verdict)))
+          (is (some #(and (= :malformed-record (:part %)) (= field (:field %)))
+                    (:errors verdict))))))))
+
+
+(deftest measured-run-check-ignores-planted-producer-certificates
+  (let [record (:record @counts-finished)
+        args (volatile! [])
+        kernel logcert/certify-log
+        expected (with-redefs [logcert/certify-log
+                              (fn [v options]
+                                (vswap! args conj [v options])
+                                (kernel v options))]
+                   (run-record/check-run-valid record))
+        poison {:status :refused :reason :planted-producer-entry}]
+    (is (= :valid (:run expected)))
+    (is (seq @args))
+    (log-reuse/with-certificate-cache
+     (fn []
+       (let [outer @#'log-reuse/*certificate-cache*]
+         (doseq [[v options] @args]
+           (vswap! outer assoc (#'log-reuse/certificate-key v options) poison))
+         (is (= poison (apply log-reuse/certify-log (first @args))))
+         (is (= expected (run-record/check-run-valid record))))))))

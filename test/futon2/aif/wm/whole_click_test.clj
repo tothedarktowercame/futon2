@@ -11,6 +11,7 @@
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as parts]
+            [futon2.aif.wm.lifecycle-split-move :as split-move]
             [futon2.aif.wm.lifecycle-split-move-test :as division]
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-inputs :as inputs]
@@ -129,7 +130,7 @@
 ;; are supplied, as in LifecycleClick.evidence and proposal.
 (def q "The checker rejects empty names and accepts x")
 (def evidence
-  {:hole-id "initial" :value :passing-witness :cost :low
+  {:hole-id "initial" :value :passing-witness
    :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
@@ -1313,7 +1314,7 @@
     (doseq [[answer cause] [[:nothing :wrong-action]
                             [(assoc-in pass [2 :hole-id] "B") :wrong-row]
                             [(assoc pass 1 "other statement") :invalid-fill]
-                            [(assoc pass 2 (:feasibility parts/a)) :reused-revision]]]
+                            [(assoc pass 2 (dissoc (:feasibility parts/a) :cost)) :reused-revision]]]
       (let [move (:move (whole/step s parts/view decision answer))
             trace {:moves [move] :last (:after move) :ending returned}
             saved (get (whole/close-store {} "a" trace 1) "a")]
@@ -1790,7 +1791,7 @@
   ;; reusedStep, reusedDrive, reusedReplay and driveSplits.
   (let [s (:saved (split/split-row parts/initial parts/plan))
         action [:attempt-fill "A"]
-        reply [:fill "Show true" (:feasibility parts/a) [] nil]
+        reply [:fill "Show true" (dissoc (:feasibility parts/a) :cost) [] nil]
         expected (update s :trail conj [:rejected action :reused-revision reply])
         decision (whole/plan s parts/view [])
         trace (whole/drive (constantly reply) 1 s parts/view)]
@@ -1811,7 +1812,7 @@
         i (assoc input :saved {"a" saved})
         answer (fn [_ _ [_ id]]
                  (let [part (if (= id "A") parts/a parts/b)]
-                   [:fill (:statement part) (assoc (:feasibility part) :artifact-revision "fill") [] nil]))
+                   [:fill (:statement part) (assoc (dissoc (:feasibility part) :cost) :artifact-revision "fill") [] nil]))
         result (round-trip (whole/click i answer))
         trace (get-in result [:record :trace])
         entries (:splits saved)]
@@ -2963,3 +2964,55 @@
              (mapv (juxt :kind (comp first :mark)) (whole/receipts trace))))
       (is (not (contains? (get-in result [:store "a"]) :current)))
       (is (:valid? (whole/check i 1 result))))))
+
+(deftest saved-observations-have-no-cost-label
+  ;; LifecycleFillCostLabel.fill, typingEntry, Same.choose and Same.actions.
+  (let [typed-plan (whole/plan typed local/view [(pattern-for "a")])
+        filled-plan (whole/plan filled local/view [(pattern-for "a")])
+        labelled-entry (peek (:trail typed))]
+    (doseq [level cost/levels]
+      (let [fill-without-level (dissoc (assoc evidence :cost level) :cost)
+            typing-without-level
+            (update-in (assoc-in labelled-entry [1 :observation :evidence :cost] level)
+                       [1 :observation :evidence] dissoc :cost)
+            saved-typing (assoc typed :trail (conj (pop (:trail typed)) typing-without-level))
+            actual-typing (lifecycle/apply local/view fitted local/typing v1)
+            saved-fill (lifecycle/apply local/view saved-typing local/fill
+                                        [:fill q fill-without-level [] nil])]
+        (is (= typed actual-typing saved-typing))
+        (is (= filled saved-fill))
+        (is (= 9/10 (lifecycle/typing-belief saved-typing "initial")
+               (lifecycle/prior saved-fill local/fill)))
+        (is (lifecycle/delivered saved-fill))
+        (is (= typed-plan (whole/plan saved-typing local/view [(pattern-for "a")])))
+        (is (= filled-plan (whole/plan saved-fill local/view [(pattern-for "a")])))
+        (is (= (feasibility/from-save typed) (feasibility/from-save saved-typing)))
+        (is (= (feasibility/from-save filled) (feasibility/from-save saved-fill)))))))
+
+(deftest cost-labels-refused-before-writing-a-fill
+  ;; The carrier check names the old format even if the value is nil.
+  (let [rebuttal (assoc evidence :value :passing-witness)
+        missed (assoc evidence :value :recorded-mismatch)
+        review [:fill q missed [] {:rebuttal ["Checked again" rebuttal] :diagnosis nil}]
+        before (get-in (whole/decide (assoc input :saved {"a" typed})) [:before])]
+    (is (lifecycle/delivered (lifecycle/apply local/view before local/fill review)))
+    (doseq [reply [(assoc-in v2 [2 :cost] :low)
+                    (assoc-in v2 [2 :cost] nil)
+                    (assoc-in review [4 :rebuttal 1 :cost] :high)
+                    (assoc-in review [4 :rebuttal 1 :cost] nil)]]
+      (is (false? (boolean (lifecycle/verdict? reply))))
+      (is (= {:error :observation-cost-label :saved before}
+             (lifecycle/apply local/view before local/fill reply)
+             (lifecycle/click local/view before reply)
+             (split-move/apply local/view before local/fill reply)
+             (move/step local/view before local/fill reply))))
+    (let [table (cost/initial-costs)
+          i (assoc input :costs table :frame (measured-frame [:whole :high] nil))
+          result (whole/click i replies)
+          record (:record result)
+          final (get-in result [:store "a" :trail 2 2])]
+      ;; LifecycleFillCostLabel.Example.high counts the receipt once.
+      (is (= evidence final))
+      (is (= (inc' (get-in table [:counts :attempt-fill :high]))
+             (get-in (whole/costs-at table record 4) [:counts :attempt-fill :high])))
+      (is (= 1 (count (filter #(= :attempt-fill (:kind %)) (whole/receipts (:trace record)))))))))

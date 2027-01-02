@@ -9,6 +9,7 @@
   zero shortcut is justified by stepFreeEnergyReceived_nothing_zero and
   stepFreeEnergyReceived_nothing_succ (ReceivedTurn.lean:134,142)."
   (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.transcendental :as transcendental]))
 
 (defn- exact-rational? [value]
@@ -169,7 +170,7 @@
               :else
               (variational-free-energy
                fuel (likelihood model received)
-               (belief/predicted-state
+               (reuse/predicted-state
                 (get (:B model) (policy-action policy (dec t))) previous)
                current))))))))
 

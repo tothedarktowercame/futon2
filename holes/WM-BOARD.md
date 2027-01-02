@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-23:10 UTC 2027-01-01. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+01:15 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,28 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**01:15 UTC 2027-01-02, hourly check.** Lean: nine of eleven whole; item 4's patches are fitted
+to `d05413fffe` and being checked; item 5 lands last. Clojure units left by the coordinators' own
+counts (about 00:50): layers 2 and 3 about 6 to write, 2 being written, 4 reviewed and waiting;
+frame 1 out, 8 drafted, 2 to write, and the 2 move commits; layer 1 and engine no single count.
+Merged since the last check: the separated belief calculation (`d9b7b6b27`) and layer 1 reading a
+learned preference when the input has one (`d9c3ca551`); no present choice changes. Joe, 00:47:
+an unreliable reviewer is a fault in its instructions; ruled (item 116): named at fault when its
+learned trust gives a right word at most 14/25, provisional; new instructions are a new reviewer.
+The record of occasions failed its check (two faults) and is being repaired. Supplement page: a
+read-only survey for a tidy-up is with codex-3. A live click still refuses at layer 1; nothing is
+wired.
+
+**00:12 UTC 2027-01-02, hourly check.** Lean: nine of the eleven are verified whole (item 10,
+naming a benefit, landed at `d05413fffe`); left are 4 (checked, being fitted to the new head) and
+5 (lands last). Completion excursion, verified and read by no live choice: trust in a reviewer as
+one number (`c74bf9f462`) and one plan step handed to a piece of work and back (`9b69283d94`).
+Ruled: item 113, the engine's separated belief calculation may merge at its times; item 108,
+trust learns from ordinary work with a provisional guard at 4/5 for a fresh approval; claude-79's
+item 39, a job that never answered is not a reading. Layer 1 Clojure merged since the last check:
+the learned-preferences table, the intended-settings checks and the naming readers; nothing calls
+the new files yet. A live click still refuses at layer 1; nothing is wired.
 
 **23:10 UTC 2027-01-01, hourly check.** Lean: eight of the eleven are verified whole (item 7,
 learned preferences, passed at `58c9dbb474`); left are 4, 5 and 10, all written and checked or

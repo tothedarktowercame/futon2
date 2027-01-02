@@ -11,6 +11,7 @@
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.lifecycle-start-test :as start]
             [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.plan-move :as plan-move]
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as scenario]))
@@ -36,6 +37,13 @@
       (is (= (click/apply example/view s action reply)
              (move/apply example/view s action (attempt "B" reply diagnosis)))))
     (is (not (move/verdict? (attempt "B" fail (assoc diagnosis :cost :low)))))
+    ;; LifecycleFillCostLabel.withReading: a level on either reading is refused by name.
+    (doseq [level [:low nil]
+            reply [(attempt "B" fail (assoc diagnosis :cost level))
+                   (attempt "B" (assoc-in fail [2 :cost] level) diagnosis)]]
+      (is (= {:error :observation-cost-label :saved saved}
+             (move/apply example/view saved action reply)
+             (plan-move/step example/view saved action reply))))
     (let [with-reading (attempt "B" fail diagnosis)
           result (move/apply example/view (assoc saved :current (cost/initial-costs)) action with-reading)
           note (second (peek (:trail result)))]

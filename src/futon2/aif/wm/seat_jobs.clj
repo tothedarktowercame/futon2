@@ -704,7 +704,8 @@
   "Send the work question once, ground its commit, then ask a different
    seat to judge the work. Deadlines are separate elapsed milliseconds.
    Keep the commit and its location with the work exchange. The observation
-   still lacks cost, so this returns no fill verdict."
+   has no cost label. The frame uses the measured exchanges to decide
+   whether to give the click a fill verdict."
   ([work-request judge-id worker-deadline-ms judge-deadline-ms]
    (fill! work-request judge-id default-base worker-deadline-ms judge-deadline-ms default-pause-ms))
   ([work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms]

@@ -138,14 +138,14 @@
 
 ;; LifecycleClick.evidence and proposal, with LifecycleTurn.Examples.obs.
 (def pass
-  {:hole-id "initial" :value :passing-witness :cost :low
+  {:hole-id "initial" :value :passing-witness
    :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
    :artifact-revision "commit" :author "author" :judge "judge"
    :evidence [:independent-replay "proof"]})
 (def mismatch (assoc pass :value :recorded-mismatch))
 (defn expected-observation [statement verdict pattern]
   {:proposal statement :verdict verdict :pattern pattern
-   :evidence {:hole-id "initial" :cost :low :artifact-revision "hash"
+   :evidence {:hole-id "initial" :artifact-revision "hash"
               :value (if (= verdict :adequate) :passing-witness :recorded-mismatch)
               :instrument {:modality "test" :revision "tool" :code-hash "code" :reliability 9/10}
               :author "author" :judge "judge" :evidence [:external-judgment "adequacy-review"]}})

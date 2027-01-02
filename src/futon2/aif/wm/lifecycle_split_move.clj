@@ -15,30 +15,6 @@
              :review (split/proposal? (second v))
              false))))
 
-(defn- reading?
-  "Check the seven-field carrier. The judgment is checked against the
-   actual part and provisional instrument only after the attempt."
-  [reading]
-  {:pre []}
-  (let [instrument (:instrument reading)
-        reliability (:reliability instrument)
-        evidence (:evidence reading)]
-    (and (map? reading)
-         (= #{:hole-id :instrument :value :artifact-revision :author :judge :evidence}
-            (set (keys reading)))
-         (string? (:hole-id reading)) (string? (:artifact-revision reading))
-         (string? (:author reading)) (string? (:judge reading))
-         (contains? #{:passing-witness :recorded-mismatch} (:value reading))
-         (map? instrument)
-         (= #{:modality :revision :code-hash :reliability} (set (keys instrument)))
-         (string? (:modality instrument)) (string? (:revision instrument)) (string? (:code-hash instrument))
-         (or (ratio? reliability) (integer? reliability))
-         (< 1/2 reliability) (<= reliability 1)
-         (or (= :author-assertion evidence)
-             (and (vector? evidence) (= 2 (count evidence))
-                  (contains? #{:independent-replay :external-judgment} (first evidence))
-                  (string? (second evidence)))))))
-
 (defn- with-reading? [v]
   {:pre []}
   (and (vector? v) (= :with-reading (first v))))
@@ -47,9 +23,21 @@
   {:pre []}
   (if (with-reading? v)
     (let [reply (get v 1) index (get v 2)]
-      (and (= 4 (count v)) (integer? index) (<= 0 index) (reading? (get v 3))
+      (and (= 4 (count v)) (integer? index) (<= 0 index) (click/fill-observation? (get v 3))
            (or (plain-verdict? reply) (with-reading? reply))))
     (plain-verdict? v)))
+
+(defn malformed-verdict-reason
+  "Name a cost label on a second judge's reading or on the reply it is
+   attached to. Otherwise the click names the fault."
+  [v]
+  {:pre []}
+  (if (and (with-reading? v) (= 4 (count v)))
+    (let [reading (get v 3)]
+      (if (and (map? reading) (contains? reading :cost))
+        :observation-cost-label
+        (malformed-verdict-reason (get v 1))))
+    (click/malformed-verdict-reason v)))
 
 (defn- failed-attempt? [entry id]
   {:pre []}
@@ -88,7 +76,7 @@
   {:pre [(map? view) (map? saved)]}
   (let [error (click/save-error saved)]
     (cond
-      (not (verdict? verdict)) {:error :invalid-verdict :saved saved}
+      (not (verdict? verdict)) {:error (malformed-verdict-reason verdict) :saved saved}
       error {:error error :saved saved}
       :else
       (let [[kind id name] (when (vector? action) action)

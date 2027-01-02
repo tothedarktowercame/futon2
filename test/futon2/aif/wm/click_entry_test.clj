@@ -16,6 +16,8 @@
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
+            [futon2.aif.wm.lifecycle-skim :as skim]
+            [futon2.aif.wm.lifecycle-skim-test :as skim-example]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-split-test :as split-example]
@@ -292,7 +294,8 @@
            (is (= 1/2 (:prior (move-file ending 2 "next.edn")) (get-in fill [:beliefs :used])))
            (is (= :done (:action (move-file ending 3 "next.edn"))))
            (is (= :filled (get-in after ["a" :mission :rows 0 :hole :typing :kind])))
-           (is (= :low (get-in fill [:verdict 2 :cost])))
+           (is (not (contains? (get-in fill [:verdict 2]) :cost)))
+           (is (not (contains? (get-in after ["a" :trail 3 2]) :cost)))
            (is (= [#{} :adequate #{} #{} judge-words] (subvec (get-in after ["a" :trail 2]) 2)))
            (is (contains? (lifecycle/finish (get after "a")) "a"))
            (is (not (str/includes? page "No longer asked for")))
@@ -314,7 +317,11 @@
                                              (str "-Dstore.dir=" (saved-dir options)) "clojure.main" "-e"
                                              "(require '[futon2.aif.wm.saved-store :as s]) (prn (:saved (s/read-store (System/getProperty \"store.dir\"))))")]
              (is (zero? exit))
-             (is (= after (edn/read-string out))))))))))
+             (is (= after (edn/read-string out))))
+           (let [again (entry/click! (assoc options :length 0))]
+             (is (= [(:paths options) after] (peek @reads)))
+             (is (= (get after "a") (get (saved options) "a")))
+             (is (not= "a" (:mission again))))))))))
 
 (declare resume-local-work)
 
@@ -558,9 +565,10 @@
   (doseq [[tokens level] [[60000 :low] [60001 :medium] [130000 :medium] [130001 :high]]]
     (let [answer {:statement "Statement" :observation {:value :passing-witness} :assumed []
                   :record {:step-cost {:tokens tokens}}}]
-      (is (= [:fill "Statement" {:value :passing-witness :cost level} [] nil]
-             (seats/fill-verdict answer 60000 130000)))))
-  (is (nil? (seats/fill-verdict {:record {:step-cost {:unknown #{:author}}}} 60000 130000))))
+      (is (= level (seats/cost-level tokens 60000 130000)))
+      (is (= [:fill "Statement" {:value :passing-witness} [] nil]
+             (seats/fill-verdict answer)))))
+  (is (nil? (seats/fill-verdict {:record {:step-cost {:unknown #{:author}}}}))))
 
 (defn- trace [ending]
   (mapv (fn [n]
@@ -781,7 +789,10 @@
       (let [ending (entry/click! (assoc options :length 3 :low 1 :medium 31984))
             settings (read-edn ending "provisional.edn")]
         (is (= [3 1 31984] (mapv #(get-in settings [% :value]) [:length :low :medium])))
-        (is (= :high (get-in (move-file ending 3 "record.edn") [:verdict 2 :cost])))
+        (let [tokens (get-in (move-file ending 3 "seats.edn") [:record :step-cost :tokens])]
+          (is (= :high (seats/cost-level tokens (get-in settings [:low :value])
+                                              (get-in settings [:medium :value]))))
+          (is (not (contains? (get-in (move-file ending 3 "record.edn") [:verdict 2]) :cost))))
         (is (= :delivered (:kind ending)))
         (is (= (:after (move-file ending 3 "record.edn")) (get (saved options) "a")))
         (is (not (contains? (read-edn ending "ending.edn") :length-entry)))))))
@@ -2825,8 +2836,7 @@
                                      {#'entry/apply-verdict!
                                       (fn [_ _ _ _ _ _ verdict]
                                         (plan/step (:view choice) saved action verdict))}
-                                     #(#'entry/move! dir (volatile! nil) (:input fixture) choice settings
-                                                    (#'entry/settings settings) index))
+                                     #(#'entry/move! dir (volatile! nil) (:input fixture) choice settings index))
                             answer (move-file {:directory (str dir)} index "seats.edn")]
                         (is (= (#'entry/job-ids (:record answer)) (:jobs result)))
                         {:answer answer :result result :saved (:saved result)}))]
@@ -4197,3 +4207,37 @@
                 (is (< -1 (str/index-of (:prompt request) commit)
                           (str/index-of (:prompt request) words)))
                 (is (:valid? (read-edn again "run-check.edn")))))))))))
+
+(deftest a-skim-preamble-still-allows-the-first-list
+  ;; LifecycleClick.begun and resumeOn at 27417f110c.
+  (doseq [kind [:skim :skim-and-answer :empty]]
+    (with-list-click (list-jobs [:settled])
+      (fn [{:keys [options calls input]}]
+        (let [reading ((:text input) "a")
+              hash (:content-sha256 reading)
+              fresh (assoc-in fixture/fresh [:mission :rows 0 :hole :place :reading] reading)
+              view {:text example/text :text-hash hash}
+              pre-read (skim/save-reading fresh view (skim-example/skim-reply hash) skim-example/layer-one)
+              before (case kind
+                       :skim pre-read
+                       :skim-and-answer (lifecycle/append-passive pre-read [:operator-answer 0 "No" "operator" false []])
+                       :empty fresh)]
+          (is (= (= :empty kind) (lifecycle/begun? before)))
+          (is (= :written (:status (store/write! (saved-dir options) {} (#'disk/work before)))))
+          (let [result (entry/click! options)
+                state (get (saved options) "a")
+                first-move (move-file result 1 "record.edn")
+                list-index (count (:trail before))]
+            (is (= :length-reached (:kind result)))
+            (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+            (if (= :empty kind)
+              (do (is (= ["writer" "reader"] (list-posts calls)))
+                  (is (= :no-list (:list-issue result)))
+                  (is (not (contains? (filenames (:directory result)) "conditions.edn"))))
+              (do (is (= ["lister" "reader" "writer" "reader"] (list-posts calls)))
+                  (is (= [:judged-list nil] [(get-in result [:conditions :kind]) (:list-issue result)]))
+                  (is (= :conditions (get-in state [:trail list-index 0])))
+                  (is (= :conditions (get-in first-move [:before :trail list-index 0])))
+                  (is (= (:trail before) (vec (take list-index (:trail state)))))
+                  (is (str/includes? (ending-page result) "This mission starts from a list of 3 conditions"))
+                  (is (not (str/includes? (ending-page result) "Earlier clicks had already saved")))))))))))
