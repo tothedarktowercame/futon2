@@ -641,6 +641,11 @@
                       (assoc result :patterns patterns))))))
       (catch Exception _ (failure :edn)))))
 
+(defn- print-form [value]
+  (binding [*print-length* nil *print-level* nil *print-meta* false
+            *print-namespace-maps* false *print-dup* false *print-readably* true]
+    (pr-str value)))
+
 (defn encode
   "Return EDN text or {:mission-id id :refusal check}. Verify the text using
    the same decoder as the directory reader before returning it."
@@ -656,26 +661,23 @@
         (let [compact (split-history id saved true)]
           (if (:refusal compact)
             (assoc compact :mission-id id)
-            (let [text (binding [*print-length* nil
-                                 *print-level* nil
-                                 *print-meta* false
-                                 *print-namespace-maps* false
-                                 *print-dup* false
-                                 *print-readably* true]
-                         (pr-str {:form marker :mission-id id :saved (:saved compact) :patterns patterns}))]
+            (let [text (print-form {:form marker :mission-id id :saved (:saved compact) :patterns patterns})]
               (if (and (.canEncode (.newEncoder StandardCharsets/UTF_8) text)
                        (same-value? {:saved saved :patterns patterns} (decode (str id ".edn") text)))
                 text
                 (failure :round-trip)))))
         (catch Exception _ (failure :round-trip))))))
 
-(defn- read-file [^Path path filename]
+(defn- read-decoded [^Path path filename decoder]
   (try
     (let [bytes (Files/readAllBytes path)
           text (str (.decode (.newDecoder StandardCharsets/UTF_8) (ByteBuffer/wrap bytes)))]
-      (decode filename text))
+      (decoder filename text))
     (catch CharacterCodingException _ {:file filename :refusal :utf-8})
     (catch IOException _ {:file filename :refusal :read})))
+
+(defn- read-file [path filename]
+  (read-decoded path filename decode))
 
 (defn- collect-file [store ^Path path]
   (let [filename (str (.getFileName path))]
@@ -726,14 +728,14 @@
                                                         [StandardOpenOption/READ]))]
     (.force channel true)))
 
-(defn- publish! [^Path dir ^Path target filename text value phase]
+(defn- publish! [^Path dir ^Path target filename text value phase reader same?]
   (vreset! phase :temporary-file)
   (let [temp (Files/createTempFile dir ".saved-" ".tmp" (make-array FileAttribute 0))]
     (try
       (vreset! phase :write)
       (write-temp! temp text)
       (vreset! phase :read-back)
-      (if (same-value? value (read-file temp filename))
+      (if (same? value (reader temp filename))
         (do
           (vreset! phase :move)
           (Files/move temp target (into-array StandardCopyOption
@@ -748,19 +750,69 @@
         (when-not (#{:force-directory :after-move} @phase)
           (Files/deleteIfExists temp))))))
 
-(defn- compare-and-write! [^Path dir filename previous id value text phase]
+(defn- compare-and-write! [^Path dir filename old value text phase reader same?]
   (vreset! phase :read)
   (let [target (.resolve dir filename)
         absent? (Files/notExists target (into-array LinkOption [LinkOption/NOFOLLOW_LINKS]))
-        current (when-not absent? (read-file target filename))
-        old (when (contains? (:saved previous) id)
-              {:saved (get-in previous [:saved id]) :patterns (get-in previous [:patterns id])})]
+        current (when-not absent? (reader target filename))]
     (cond
-      (and (not absent?) (not (contains? current :saved))) current
-      (not (same-value? old current))
-      {:refusal :stale}
-      (same-value? old value) {:status :unchanged :file filename}
-      :else (publish! dir target filename text value phase))))
+      (:refusal current) current
+      (not (same? old current)) {:refusal :stale}
+      (same? old value) {:status :unchanged :file filename}
+      :else (publish! dir target filename text value phase reader same?))))
+
+(defn- locked-write! [^Path lock-dir ^Path dir filename old value text phase reader same?]
+  (vreset! phase :directory)
+  (Files/createDirectories lock-dir (make-array FileAttribute 0))
+  (vreset! phase :lock)
+  (locking writer-lock
+    (with-open [channel (FileChannel/open (.resolve lock-dir ".saved-store.lock")
+                                          (into-array StandardOpenOption
+                                                      [StandardOpenOption/CREATE
+                                                       StandardOpenOption/WRITE]))
+                _lock (.lock channel)]
+      (compare-and-write! dir filename old value text phase reader same?))))
+
+(defn- checked-reader [check]
+  (fn [path filename]
+    (read-decoded path filename
+                  (fn [_ text]
+                    (try
+                      (let [result (read-form text)
+                            invalid (when-not (:refusal result) (check (:value result)))]
+                        (if invalid {:refusal (:reason invalid)} result))
+                      (catch Exception _ {:refusal :edn}))))))
+
+(defn read-checked
+  "Read one UTF-8 EDN value. The check returns nil or a refusal with
+   :reason. A missing file is distinct from an unreadable one."
+  [file check]
+  (let [path (Path/of (str file) (make-array String 0))]
+    (if (Files/notExists path (into-array LinkOption [LinkOption/NOFOLLOW_LINKS]))
+      {:missing true}
+      ((checked-reader check) path (str (.getFileName path))))))
+
+(defn- same-checked? [left right]
+  (= (shape left) (shape right)))
+
+(defn write-checked!
+  "Publish a checked machine table beside saved/. The frame chooses the
+   file's place. Use the mission store's lock and the same atomic write.
+   Previous is the value read, or nil for an absent file. Compare the
+   classes on read-back, including integers inside collections."
+  [root filename previous value check]
+  (let [phase (volatile! :encode)
+        reader (checked-reader check)]
+    (try
+      (let [invalid (check value)
+            dir (Path/of (str root) (make-array String 0))
+            old (when (some? previous) {:value previous})]
+        (if invalid
+          {:status :refused :refusal (:reason invalid)}
+          (let [result (locked-write! (.resolve dir "saved") dir filename old {:value value}
+                                      (print-form value) phase reader same-checked?)]
+            (if (:refusal result) (assoc result :status :refused) result))))
+      (catch Exception _ {:status :refused :refusal @phase}))))
 
 (defn write!
   "Publish the work record's after value and patterns under its ID. A refusal returns the
@@ -777,19 +829,12 @@
           (let [text (encode id after patterns)]
             (if-not (string? text)
               (merge (refuse (:refusal text)) (select-keys text [:entry :split]))
-              (let [directory (Path/of (str dir) (make-array String 0))]
-                (vreset! phase :directory)
-                (Files/createDirectories directory (make-array FileAttribute 0))
-                (vreset! phase :lock)
-                (locking writer-lock
-                  (with-open [channel (FileChannel/open (.resolve directory ".saved-store.lock")
-                                                        (into-array StandardOpenOption
-                                                                    [StandardOpenOption/CREATE
-                                                                     StandardOpenOption/WRITE]))
-                              _lock (.lock channel)]
-                    (let [outcome (compare-and-write! directory filename previous id
-                                                      {:saved after :patterns patterns} text phase)]
-                      (if-let [check (:refusal outcome)]
-                        (merge (refuse check) (select-keys outcome [:entry :split]))
-                        outcome)))))))
+              (let [directory (Path/of (str dir) (make-array String 0))
+                    old (when (contains? (:saved previous) id)
+                          {:saved (get-in previous [:saved id]) :patterns (get-in previous [:patterns id])})
+                    outcome (locked-write! directory directory filename old
+                                           {:saved after :patterns patterns} text phase read-file same-value?)]
+                (if-let [check (:refusal outcome)]
+                  (merge (refuse check) (select-keys outcome [:entry :split]))
+                  outcome))))
           (catch Exception _ (refuse @phase)))))))
