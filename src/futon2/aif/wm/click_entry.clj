@@ -247,26 +247,55 @@
                          (or deadline-ms jobs/default-deadline-ms)
                          (or pause-ms jobs/default-pause-ms))))
 
-(defn- ask-adequacy! [input {:keys [view before row action patterns]} hole-row text
+(defn- replacement-fit [view before hole-row patterns {:keys [fit statement]}]
+  ;; The withdrawal names the key and text. Recover the first eligible
+  ;; full pattern in supply order, as SituatedRetyping.withdrawals does.
+  (let [n (count patterns) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (when (< i n)
+        (let [pattern (get patterns i)
+              candidate (and (= fit (:pattern pattern))
+                             (retype/candidate? view before hole-row pattern statement))]
+          (cond
+            (:refusal candidate) candidate
+            candidate pattern
+            :else (recur (inc' i))))))))
+
+(defn- replacement-prompt [request before withdrawal]
+  (if (or (:refusal request) (nil? withdrawal))
+    request
+    (let [diagnosis (get-in before [:trail (:position withdrawal) 6 :review :diagnosis])]
+      (assoc request :prompt
+             (str "The previous statement was:\n" (:old withdrawal)
+                  "\n\nThe judge of the work found that statement at fault and wrote:\n"
+                  (:words diagnosis) "\n\n"
+                  "The question below is about the proposed replacement.\n\n"
+                  (:prompt request))))))
+
+(defn- ask-adequacy! [input {:keys [view before row action patterns withdrawal]} hole-row text
                       {:keys [judge base deadline-ms pause-ms]}]
   ;; LifecycleClick.heldFit at c409f86ef3 retains the original fit judge.
   ;; Ask this click's judge and use the answering seat for the typing.
   (let [[_ id key] action
-        offered (plan/catalogue view before patterns)
-        fitted (when-not (:refusal offered)
-                 (some (fn [[p _]] (when (= [id key] [(:row-id p) (:pattern p)]) p)) offered))
-        note (when fitted (lifecycle/full-note view before hole-row key))]
+        offered (when-not withdrawal (plan/catalogue view before patterns))
+        fitted (cond
+                 withdrawal (replacement-fit view before hole-row patterns withdrawal)
+                 (:refusal offered) offered
+                 :else (some (fn [[p _]] (when (= [id key] [(:row-id p) (:pattern p)]) p)) offered))
+        note (when (and (nil? withdrawal) fitted (not (:refusal fitted)))
+               (lifecycle/full-note view before hole-row key))]
     (cond
-      (:refusal offered) offered
-      (nil? note) {:refusal :no-fit-in-hand}
+      (:refusal fitted) fitted
       (:refusal note) note
+      (or (nil? fitted) (and (nil? withdrawal) (nil? note))) {:refusal :no-fit-in-hand}
       :else
-      (let [statement (:statement note)
-            wanted (get-in before [:mission :want-of (second action)])
+      (let [statement (:statement (or withdrawal note))
+            wanted (get-in before [:mission :want-of id])
             request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row
                                             wanted @(:catalogue input) fitted statement judge
                                             (lifecycle/owed before hole-row))
-            result (jobs/adequacy! request (or base jobs/default-base)
+            result (jobs/adequacy! (replacement-prompt request before withdrawal) (or base jobs/default-base)
                                    (or deadline-ms jobs/default-deadline-ms)
                                    (or pause-ms jobs/default-pause-ms))]
         (if (:refusal result)
@@ -787,9 +816,8 @@
                            (whole/length-entry trace length))
             withdrawal (when (and (some? fuel) (< n length) (= :type-hole (get action 0)))
                          (retype/withdrawal (:view choice) before (:patterns choice) action))
-            retyping? (some? (:row withdrawal))
             unwritable? (and (vector? action) (= :write-pattern (first action)) (not (private-library? (:library-root options))))
-            _ (when (or (lifecycle/delivered before) (>= n length) (not= :act (:kind decision)) unwritable? retyping?)
+            _ (when (or (lifecycle/delivered before) (>= n length) (not= :act (:kind decision)) unwritable?)
                 (last-choice! dir phase choice fuel))
             finish (fn [result fields]
                      (check-run! dir phase input starting length first-choice
@@ -827,14 +855,13 @@
           (:refusal withdrawal)
           (fuel-summary (merge ending {:kind :outside-lean :reason [:withdrawal-refusal (:refusal withdrawal)]})
                         fuel trace comparison)
-          retyping?
-          (fuel-summary (with-waiting-drafts (merge ending {:kind :not-built :reason :retype}) trace)
-                        fuel trace comparison)
           unwritable?
           (fuel-summary (with-waiting-drafts (merge ending {:kind :not-built :reason :write-pattern}) trace)
                         fuel trace comparison)
           :else
-          (let [move (move! dir phase (assoc (assoc input :costs table) :preferences book) choice options (inc n))
+          (let [question-choice (if withdrawal (assoc choice :withdrawal withdrawal) choice)
+                move (move! dir phase (assoc (assoc input :costs table) :preferences book)
+                            question-choice options (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
             (if-let [after (:after move)]
               (let [{step :move view :view costs :costs learned :preferences cut :cut} (:step move)

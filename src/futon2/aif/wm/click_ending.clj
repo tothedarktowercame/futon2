@@ -1213,7 +1213,6 @@
                       (str "\n" (return-text (:reasons ending) (:current-hash ending))
                            "\nThis return is not recorded as saved.")))
       :not-built (case reason
-                   :retype "The plan chose a replacement statement. The click cannot send a question to judge it yet. No question was sent for this move."
                    :write-pattern (str "The mission needs a new pattern. A written pattern may not go into the live library yet." outside)
                    :name-benefit (if (:skim-handoff ending)
                                    "The wide list chose this mission for a naming turn. Naming is not built yet."

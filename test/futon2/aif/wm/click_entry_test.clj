@@ -16,6 +16,8 @@
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-click-test :as local]
+            [futon2.aif.wm.lifecycle-retype :as retype]
             [futon2.aif.wm.lifecycle-retype-test :as retype-example]
             [futon2.aif.wm.fuel-steps :as fuel-page]
             [futon2.aif.wm.learned-preferences :as preferences]
@@ -208,6 +210,40 @@
         (lists call)
         (handler call)))))
 
+(defn- retype-handler
+  "Loopback replies for two typings and two judgments of the same revision."
+  [hash {:keys [artifact adequacy]}]
+  (let [posted (atom {})
+        next-id (atom 0)
+        judged-work (atom 0)]
+    (fn [[method path payload]]
+      (if (= "POST" method)
+        (let [agent (:agent-id payload)
+              prompt (:prompt payload)
+              n (swap! next-id inc)
+              id (str "retype-job-" n)
+              result (cond
+                       (str/includes? prompt "Is the statement adequate?")
+                       (if (and (= n 5) (= :unreadable adequacy))
+                         (assoc (reply agent {}) :result "No EDN block.")
+                         (reply agent {:text-sha256 hash :receipt (str "adequacy-" n)
+                                       :adequacy (if (= n 5) adequacy :adequate)
+                                       :leaves-out [] :words "My adequacy reading."}))
+                       (rebuttal? payload)
+                       (reply agent {:text-sha256 hash :accepted "The judge is right."})
+                       (= "worker" agent)
+                       (reply agent {:text-sha256 hash :artifact artifact :what "Work recorded."})
+                       (= "judge" agent)
+                       (let [failed? (= 1 (swap! judged-work inc))]
+                         (reply agent (cond-> {:text-sha256 hash :evidence :external-judgment
+                                              :receipt (str "work-reading-" n) :assumed []
+                                              :value (if failed? :recorded-mismatch :passing-witness)}
+                                       failed? (assoc :fault {:at :statement :words "The finding."}))))
+                       :else (reply agent {:text-sha256 hash :none-fits "Nothing else fits."}))]
+          (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) (assoc result :job-id id))
+          [202 {:job-id id}])
+        (if-let [result (get @posted path)] (#'server/completed result) [404 {:ok false}])))))
+
 (defn- with-click [judge-response test-fn]
   (let [fill (:fill judge-response)
         judge-response (if fill (dissoc judge-response :fill) judge-response)]
@@ -223,6 +259,7 @@
                    (assoc-in [:roster 1 :pin] pin))
            typing (fit-handler hash judge-response)
            handler (cond
+                     (:retype-replies judge-response) (retype-handler hash (:retype-replies judge-response))
                      (:writer-reply judge-response) (writing-handler hash (:writer-reply judge-response))
                      (:review judge-response) (review-handler typing hash (:review judge-response))
                      (vector? fill) (work-sequence typing hash fill)
@@ -6402,30 +6439,157 @@
       (is (not (.exists (saved-dir options)))))))
 
 
-(deftest fuel-retype-stops-without-asking-an-ordinary-typing-question
-  ;; WholeClickRetype.finalChoice. Give the frame the layer's choice
-  ;; on the failed row. Layer 1 is outside this fixture.
-  (with-click {:mission-text (:text retype-example/view)}
-    (fn [{:keys [options calls input]}]
-      (let [reading ((:text input) "a")
-            old-reading (get-in retype-example/failed [:mission :rows 0 :hole :place :reading])
-            pins {old-reading reading (:content-sha256 old-reading) (:content-sha256 reading)}
-            failed (walk/postwalk-replace pins retype-example/failed)
-            supply (walk/postwalk-replace pins retype-example/supply)
-            view (assoc retype-example/view :text-hash (:content-sha256 reading))
-            comparison (replan/decide view failed supply (:value whole/planned-length) 3)
-            choice {:kind :work :row {:id "a"} :before failed :view view :patterns supply
-                    :comparison comparison :decision (:move comparison) :action (get-in comparison [:move :action])}
-            dir (.toPath (io/file (:root options) "retype"))
-            _ (.mkdirs (.toFile dir))
-            result (#'entry/work! dir (volatile! nil) {:fuel 3} choice options
-                                   {:length {:value 2}} (volatile! {:plan-ties 0 :hole-ties 0}) :already-saved)]
-        (is (= [:complete 3 3] (get-in comparison [:record :label])))
-        (is (= [:type-hole "initial" (:fit retype-example/expected)] (:action choice)))
-        (is (= [:not-built :retype 3 3] ((juxt :kind :reason :fuel :plans-compared) result)))
-        (is (empty? (posts calls)))
-        (is (not (.exists (saved-dir options))))))))
+(defn- with-retype-run [answer fitter missing test-fn]
+  (#'server/with-repo
+   (fn [repo]
+     (with-click {:mission-text (:text retype-example/view)
+                  :missing-jobs missing
+                  :retype-replies {:artifact (select-keys repo [:repo :commit]) :adequacy answer}}
+       (fn [{:keys [options input calls]}]
+         (let [reading ((:text input) "a")
+               start (assoc-in local/fresh [:mission :rows 0 :hole :place :reading] reading)
+               view (assoc retype-example/view :text-hash (:content-sha256 reading))
+               [first-fit alternate] retype-example/supply
+               supply [(assoc first-fit :reading reading)
+                       (assoc alternate :reading reading :fitter fitter)]
+               fits [:fit (mapv (fn [p q] [p q lifecycle/fit-yes]) supply
+                                [retype-example/old retype-example/new-statement])]
+               ready (lifecycle/apply view start [:fit-row "initial"] fits)
+               file (io/file (saved-dir options) "a.edn")
+               library {:patterns (mapv (fn [{[id hash] :key parts :parts}]
+                                          (assoc parts :id id :hash hash))
+                                        (:library view))
+                        :unread []}
+               encoded (store/encode "a" ready supply)]
+           (is (string? encoded) (pr-str encoded))
+           (.mkdirs (saved-dir options))
+           (spit file encoded)
+           (with-redefs [catalogue/read-library (constantly library)]
+             (test-fn (assoc options :fuel 3 :length 4) calls ready supply view))))))))
 
+(defn- replacement-question [result]
+  (get-in (move-file result 3 "seats.edn") [:record :judge :request]))
+
+(deftest retype-replacement-is-judged-and-attempted
+  ;; WholeClickRetype.whole, counted and facts at 761fc87acf.
+  (with-retype-run :adequate "author" #{}
+    (fn [options calls ready supply view]
+      (let [result (entry/click! options)
+            moves (mapv #(move-file result % "record.edn") [1 2 3 4])
+            [_ fault rewrite attempt] moves
+            after (get (saved options) "a")
+            request (replacement-question result)
+            prompt (:prompt request)
+            actions [local/typing local/fill local/typing-alt local/fill]]
+        (is (= [:delivered 4 3 3] ((juxt :kind :moves :fuel :plans-compared) result)))
+        (is (= actions (mapv :action moves)))
+        (is (= [nil nil retype-example/expected nil] (mapv :withdrawal moves)))
+        (is (= [nil nil :by-convention nil] (mapv :convention moves)))
+        (is (= 1 (:conventions (read-edn result "trace.edn"))))
+        (is (= [1/2 1/10 1/2 9/10] (mapv #(lifecycle/prior (:after %) local/fill) moves)))
+        (is (= [9/10 1/2 9/10 9/10] (mapv #(lifecycle/typing-belief (:after %) "initial") moves)))
+        (is (= [:fitted :fitted :typing :fill :typing :fill] (mapv first (:trail after))))
+        (is (= (:trail ready) (subvec (:trail after) 0 2)))
+        (is (= (table/persisted (:after fault))
+               (table/persisted (lifecycle/apply view (:before fault) local/fill (:verdict fault)))))
+        (is (= (table/persisted (:after rewrite))
+               (table/persisted (:saved (retype/write view (:before rewrite) retype-example/expected
+                                                     local/typing-alt (:verdict rewrite))))))
+        (is (= after (table/persisted (lifecycle/apply view (:before attempt) local/fill (:verdict attempt)))))
+        (is (= "The finding." (get-in fault [:after :trail 3 6 :review :diagnosis :words])))
+        (is (= {:kind :typed :statement retype-example/old}
+               (get-in fault [:after :mission :rows 0 :hole :typing])))
+        (is (= {:kind :typed :statement retype-example/new-statement}
+               (get-in rewrite [:after :mission :rows 0 :hole :typing])))
+        (is (= (table/persisted (:after attempt)) after))
+        (is (= supply (get-in (store/read-store (saved-dir options)) [:patterns "a"])))
+        (is (= "reader" (:to request)))
+        (is (= retype-example/new-statement (:statement request) (get-in rewrite [:verdict 2])))
+        (is (str/includes? prompt (str "The previous statement was:\n" retype-example/old)))
+        (is (str/includes? prompt "found that statement at fault and wrote:\nThe finding."))
+        (is (str/includes? prompt (str "Proposed statement: " retype-example/new-statement)))
+        (is (= ["reader" "worker" "judge" "worker" "reader" "worker" "judge"]
+               (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+        (doseq [page [(ending-page result) (briefing/page (briefing/read-clicks [(:directory result)]))]]
+          (is (str/includes? page "The old statement was taken off the row."))
+          (is (str/includes? page "By convention")))
+        (let [n (count (posts calls))
+              again (entry/click! options)]
+          (is (= :no-mission (:kind again)))
+          (is (= n (count (posts calls))))
+          (is (= after (get (saved options) "a"))))))))
+
+(deftest retype-inadequate-keeps-the-failed-chance
+  (with-retype-run :inadequate "author" #{}
+    (fn [options calls _ _ _]
+      (let [result (entry/click! options)
+            move (move-file result 3 "record.edn")
+            after (:after move)
+            next (move-file result 3 "next.edn")
+            n (count (posts calls))]
+        (is (= retype-example/expected (:withdrawal move)))
+        (is (= :inadequate (get-in move [:verdict 4])))
+        (is (= {:kind :untyped} (get-in after [:mission :rows 0 :hole :typing])))
+        (is (= 1/10 (lifecycle/prior after local/fill)))
+        (is (= :inadequate (get-in after [:trail 4 1 :observation :verdict])))
+        (is (not= local/typing-alt (:action next)))
+        (is (= 5 n))
+        (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+        (let [again (entry/click! options)]
+          (is (not= local/typing-alt (:action again)))
+          (is (= n (count (posts calls)))))))))
+
+(deftest retype-no-usable-answer-keeps-the-faulted-row
+  ;; TypingVerdict at this pin has only adequate and inadequate.
+  (doseq [[answer reason] [[:unreadable :no-block] [:cannot-tell :invalid-adequacy]]]
+    (with-retype-run answer "author" #{}
+      (fn [options calls _ _ _]
+        (let [result (entry/click! options)
+              failed (:after (move-file result 2 "record.edn"))]
+          (is (= [:no-verdict reason] ((juxt :kind :refusal) result)))
+          (is (= (table/persisted failed) (get (saved options) "a")))
+          (is (= 1/10 (lifecycle/prior failed local/fill)))
+          (is (= 5 (count (posts calls))))
+          (is (not (.exists (io/file (:directory result) "moves" "3" "record.edn")))))))))
+
+(deftest retype-unmeasured-answer-is-saved
+  (with-retype-run :adequate "author" #{"retype-job-5"}
+    (fn [options calls _ _ _]
+      (let [result (entry/click! options)
+            move (move-file result 3 "record.edn")
+            after (get (saved options) "a")]
+        (is (= [:unmeasured [:unknown ["retype-job-5"]]] ((juxt :kind :mark) result)))
+        (is (= retype-example/expected (:withdrawal move)))
+        (is (= (table/persisted (:after move)) after))
+        (is (= 1/2 (lifecycle/prior after local/fill)))
+        (is (= 5 (count (posts calls))))
+        (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))))))
+
+(deftest retype-fitter-cannot-judge-the-replacement
+  (with-retype-run :adequate "reader" #{}
+    (fn [options calls _ _ _]
+      (let [result (entry/click! options)]
+        (is (= [:no-verdict :same-seat] ((juxt :kind :refusal) result)))
+        (is (= ["reader" "worker" "judge" "worker"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (= (table/persisted (:after (move-file result 2 "record.edn")))
+               (get (saved options) "a")))
+        (says? result "A different seat must judge the statement. No question was sent.")))))
+
+(deftest retype-withdrawal-refusal-ends-before-asking
+  (with-retype-run :adequate "author" #{}
+    (fn [options calls _ _ _]
+      (let [withdrawal retype/withdrawal
+            result (with-redefs [retype/withdrawal (fn [view before patterns action]
+                                                   (if (= local/typing-alt action)
+                                                     {:refusal :unreadable}
+                                                     (withdrawal view before patterns action)))]
+                     (entry/click! options))]
+        (is (= [:outside-lean [:withdrawal-refusal :unreadable]]
+               ((juxt :kind :reason) result)))
+        (is (= 4 (count (posts calls))))
+        (is (= (table/persisted (:after (move-file result 2 "record.edn")))
+               (get (saved options) "a")))))))
 
 (deftest fuel-later-plan-refusal-keeps-the-prefix-maximum
   (with-click nil
