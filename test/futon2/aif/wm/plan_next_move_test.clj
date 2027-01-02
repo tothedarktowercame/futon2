@@ -1,7 +1,11 @@
 (ns futon2.aif.wm.plan-next-move-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.transcendental :as real]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-start-test :as start-fixture]
@@ -441,6 +445,23 @@
         (is (= (if (= hand-over action) :hand-over action)
                (first (get-in choice [:plan :tied]))))))))
 
+(defn- hole-score-enclosure [model index]
+  ;; Bound the logs at outward endpoints. The observation and state
+  ;; probabilities used as weights remain exact.
+  (let [policy [index]
+        received [{:kind :said :value 0}]
+        observed (assoc model :D (belief/belief-under model policy received 0))
+        p (belief/predicted-outcomes observed policy 1)
+        preference (model/preference-at observed 1)
+        risk (reduce real/add-interval {:lo 0 :hi 0}
+                     (for [[q c] (map vector p preference) :when (pos? q)]
+                       (let [ratio (/ q c)
+                             bounds (real/round-outward 32 {:lo ratio :hi ratio})]
+                         (real/scale-interval
+                          q {:lo (:lo (real/ln-interval 10 (:lo bounds)))
+                             :hi (:hi (real/ln-interval 10 (:hi bounds)))}))))]
+    (real/add-interval risk (efe/step-ambiguity 10 observed policy 1))))
+
 (deftest supplied-hole-beliefs-change-choice
   ;; LifecycleStartChoice.twoOffers, near and changes.
   (let [older (-> (get-in ex/typed [:mission :rows 0])
@@ -461,13 +482,13 @@
     ;; Check separation on the same intended model without a run record.
     (doseq [[b winner] [[(after 13) 1] [(after 14) 0]]]
       (let [given (assoc-in today [:fill "another"] b)
-            model (move/hole-model saved menu given)
-            received [{:kind :said :value 0}]
-            scores (mapv #(efe/expected-free-energy 4 model [%] received 0) [0 1 2])]
+            model (:model (engine/begin (move/hole-model saved menu given)))
+            scores (mapv #(hole-score-enclosure model %) [0 1 2])]
         (is (= [[:attempt-fill "other"] [:attempt-fill "another"] :stop]
                (:actions model)))
+        (is (every? zero? (mapcat identity (:novelty model))))
         (doseq [i (remove #{winner} [0 1 2])]
-          (is (< (:hi (scores winner)) (:lo (scores i)))))))))
+          (is (= :lt (real/interval-compare (scores winner) (scores i)))))))))
 
 (deftest supplied-fill-readers
   (let [saved ex/typed

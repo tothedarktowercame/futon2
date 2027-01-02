@@ -1249,13 +1249,17 @@
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."
-  [view saved horizon prediction supplied]
-  (if (= :forecast prediction)
-    (trial-for view saved horizon
-               (fn [menu entries]
-                 {:entries entries :prediction (forecast-for saved entries menu supplied)}))
-    (trial-for view saved horizon
-               (fn [_ entries] {:entries entries :prediction prediction}))))
+  ([view saved horizon prediction]
+   {:pre [(map? view) (map? saved)]}
+   (mission-trial view saved horizon prediction nil))
+  ([view saved horizon prediction supplied]
+   {:pre [(map? view) (map? saved)]}
+   (if (= :forecast prediction)
+     (trial-for view saved horizon
+                (fn [menu entries]
+                  {:entries entries :prediction (forecast-for saved entries menu supplied)}))
+     (trial-for view saved horizon
+                (fn [_ entries] {:entries entries :prediction prediction})))))
 
 (defn mission-model
   "SituatedSmallState.trialCases. Only the initial decision is supported.
