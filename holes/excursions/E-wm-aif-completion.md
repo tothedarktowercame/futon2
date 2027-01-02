@@ -768,7 +768,7 @@ Tasks that follow, each tied to what he said:
 | 3 | Which pattern to expect next, given the situation and the pattern just used (all staying on offer) | A8 ("higher order patterns that guide us to find the right patterns") | accepted as the second unit; not sent |
 | 4 | Retirement and merging of patterns between clicks, by the winged serpent on the machine's record | A7, A8 | with claude-1 once the record's shape is final |
 | 5 | What kinds of item layer 1 ranges over (mission, excursion, ticket, algorithm) and whether a ticket's symptom is read | A14 | reading asked of claude-77 |
-| 6 | Blueprint patterns against the Lean for splitting, sufficiency first | A10, A11 | D-BLUEPRINT-LEAN-1, codex-3 |
+| 6 | Blueprint patterns against the Lean for splitting, sufficiency first | A10, A11 | IN (04:00): ~/storage/codex-3/D-BLUEPRINT-LEAN-1/REPORT.md. The parts cover the parent's listed facts and settle it (proved); that the part statements give the parent's claim rests on a judge's yes or no on the assembly text; confidence in sufficiency is not a quantity. Eight of ten patterns partly stated; absent: try to break the statement first, say what you doubt. No unit opened |
 | 7 | The three façade counts as things the machine reads about itself (input, processing, output) | A6; D-STRUCT-1 part 3 | not started; after task 5 |
 | 8 | Beliefs over named candidate causes, not one chance per piece of work | A12, A13 | design finding for after the first live click |
 | 9 | Self-repair as a scored option, chosen when the machine observes it is off course | A15 | future-work paragraph; needs tasks 5 and self-observation |
