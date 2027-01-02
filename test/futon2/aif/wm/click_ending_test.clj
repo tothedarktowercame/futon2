@@ -47,11 +47,13 @@
 
 (def ^:private start-costs
   ;; LifecycleCostLearning.Example.startLaw: 81/84 (printed 27/28) and 1/84.
-  "low 27/28, medium 1/84, high 1/84, over budget 1/84, from 0 measurements")
+  (str "low " (page/number-text 27/28) ", medium " (page/number-text 1/84) ", high " (page/number-text 1/84)
+       ", over budget " (page/number-text 1/84) ", from 0 measurements"))
 
 (def ^:private one-high
   ;; The attempt column after one whole high reading: (seed + 1) / 11.
-  "low 135/154, medium 5/462, high 47/462, over budget 5/462, from 1 measurement")
+  (str "low " (page/number-text 135/154) ", medium " (page/number-text 5/462) ", high " (page/number-text 47/462)
+       ", over budget " (page/number-text 5/462) ", from 1 measurement"))
 
 (deftest first-with-cost-reads-the-table-in-force
   ;; WholeClickDelivered.firstWithCost and actualFirst at 58c9dbb474:
@@ -70,7 +72,8 @@
               "What this click taught:"
               (str "Layer 1: the class “" (str/replace (name (:class close)) "-" " ") "”.")
               "Layer 3, the attempt at move 3: a pass at high cost. It moves the weight of that cell."
-              "a pass at high cost 4/33 to 73/363")
+              (str "a pass at high cost " (page/number-text 4/33) " to " (page/number-text 73/363))
+              "A layer's weights always add to 1")
         ;; Only the attempt reads the table, so it is told once.
         (is (= 1 (count (re-seq #"read these expected costs" text))))
         (is (= 2 (count (re-seq #"Measured; no choice reads it yet\." text))))))))
@@ -205,3 +208,13 @@
         (says text "The choice to stop rather than attempt again read these expected costs. Of an attempt: "
               "from 1 measurement. Of stopping: "
               "The wait before the return: no result at low cost. Read, but moves no weight.")))))
+
+(deftest a-return-without-a-wait-receipt-says-so
+  ;; WholeClick.TraceOn.learnWait: a return whose wait has no receipt is
+  ;; still read, and the page says that it is missing. By hand.
+  (let [base {:ended :returned :kind :returned :reasons [["initial" [:not-better]]]
+              :preferences-before (preferences/initial-book)
+              :close-record {:id "click" :class nil}}]
+    (says (ending/taught-text (assoc base :wait nil) [])
+          "The wait before the return: no result; its cost receipt is missing, so nothing was learned.")
+    (never-says (ending/taught-text base []) "The wait before the return")))

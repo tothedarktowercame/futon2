@@ -7,6 +7,7 @@
             [clojure.set :as set]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
@@ -588,8 +589,10 @@
 (defn- expected-cost-text [counts kind]
   (let [forecast (cost/cost-forecast counts kind)
         n (measurements counts kind)]
-    (str "low " (get forecast :low) ", medium " (get forecast :medium) ", high " (get forecast :high)
-         ", over budget " (get forecast :over-budget) ", from " (counted n "measurement"))))
+    (str "low " (steps/number-text (get forecast :low))
+         ", medium " (steps/number-text (get forecast :medium))
+         ", high " (steps/number-text (get forecast :high))
+         ", over budget " (steps/number-text (get forecast :over-budget)) ", from " (counted n "measurement"))))
 
 (defn choice-cost-text
   "LifecycleCostLearning.usedForChoice and WholeClick.costAt. START is
@@ -647,8 +650,11 @@
    "a mismatch at low cost" "a mismatch at medium cost" "a mismatch at high cost" "a mismatch at over-budget cost"
    "no result at low cost" "no result at medium cost" "no result at high cost" "no result at over-budget cost"])
 
-(defn- returned-ending? [ending]
-  (and (= :returned (or (get ending :ended) (get ending :kind))) (some? (get ending :wait))))
+(defn- returned-ending?
+  "WholeClick.TraceOn.learnWait: a return reads its wait, also one whose
+   receipt is absent. An ending without the key was written before waits were."
+  [ending]
+  (and (= :returned (or (get ending :ended) (get ending :kind))) (contains? ending :wait)))
 
 (defn- move-event [move]
   {:pre [(map? move)]}
@@ -675,7 +681,7 @@
   (case (or (get ending :ended) (get ending :kind))
     :unmeasured "the click was cut by an unmeasured cost before the mission was delivered"
     :returned "the mission came back after some progress"
-    :length-reached "the click reached its length after some progress"
+    :length-reached "the click reached its length after some progress, or with work left that can still be used"
     :missing-pattern "a full pattern was missing"
     "this ending gives no class"))
 
@@ -748,10 +754,11 @@
         found
         (recur (inc' i) (if (= (get old-drift i) (get new-drift i))
                           found
-                          (conj found (str (get labels i) " " (get old-mass i) " to " (get new-mass i)))))))))
+                          (conj found (str (get labels i) " " (steps/number-text (get old-mass i))
+                                           " to " (steps/number-text (get new-mass i))))))))))
 
 (defn- change-words [change]
-  (if (neg? change) (str "down by " (-' change)) (str "up by " change)))
+  (if (neg? change) (str "down by " (steps/number-text (-' change))) (str "up by " (steps/number-text change))))
 
 (defn drift-cells
   "The cells of LAYER (:upper or :lower) whose learned-preferences/drift
@@ -780,7 +787,9 @@
              (str "Layer 1 weights that moved, old to new: " (str/join "; " upper) "."))
          "\n"
          (if (empty? lower) "No layer 3 weight moved."
-             (str "Layer 3 weights that moved, old to new: " (str/join "; " lower) ".")))))
+             (str "Layer 3 weights that moved, old to new: " (str/join "; " lower) "."))
+         (when (or (seq upper) (seq lower))
+           "\nA layer's weights always add to 1, so when one goes up the others go down."))))
 
 (defn taught-text
   "What this click taught, from preferences-before.edn, each move's receipt,
