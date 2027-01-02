@@ -141,7 +141,8 @@
    :moves [{:n 1 :record {:after after :before after} :write {:status :written}}]})
 
 (deftest the-briefing-previews-only-the-latest-save
-  (let [bare (get-in @failed-run [:record :trace :last])
+  (let [machine {:costs (cost/initial-costs) :preferences (preferences/initial-book)}
+        bare (get-in @failed-run [:record :trace :last])
         old (recorded-click "2027-01-01T10:00:00Z" bare
                             {:kind :length-reached :length 3 :moves 1 :saved "a.edn"
                              :length-entry [:length-reached 3 true true [] false]})
@@ -150,14 +151,14 @@
         newer (recorded-click "2027-01-01T11:00:00Z" yes nil)
         no (lifecycle/answer low 3 "Still blocked" "later" false)
         latest (recorded-click "2027-01-01T11:00:00Z" no nil)
-        page (briefing/page {:clicks [old]})
-        one (briefing/page {:clicks [old latest]})
-        closed (briefing/page {:clicks [newer old]})
-        no-change (briefing/page {:clicks [(recorded-click "2027-01-01T09:00:00Z" example/typed nil)]})
+        page (briefing/page {:machine machine :clicks [old]})
+        one (briefing/page {:machine machine :clicks [old latest]})
+        closed (briefing/page {:machine machine :clicks [newer old]})
+        no-change (briefing/page {:machine machine :clicks [(recorded-click "2027-01-01T09:00:00Z" example/typed nil)]})
         notice "a, saved entry 3. A yes would restore \"initial\" from 1/10 to 1/2. The mission's chance of useful work is 2/11 now and would be 2/3 after a yes."]
     (is (str/includes? page notice))
     (is (= 1 (count (filter #{notice} (str/split-lines one)))))
-    (is (= one (briefing/page {:clicks [latest old]})))
+    (is (= one (briefing/page {:machine machine :clicks [latest old]})))
     (is (not (str/includes? closed "The machine goes on without an answer.")))
     (is (not (str/includes? no-change "The machine goes on without an answer.")))))
 
@@ -231,3 +232,41 @@
                  (answer/write! root "a" 3 words receipt true)))
           (is (= original (#'disk/bytes-of mission)))
           (is (= broken (when (.exists path) (slurp path)))))))))
+
+
+(deftest previews-and-written-answers-agree-with-both-tables
+  (doseq [[n expected] [[0 1/2] [4 1/10]]]
+    (with-return
+      (fn [directory before _]
+        (let [root (.getParent directory)
+              click (recorded-click "2027-01-01T10:00:00Z" before nil)]
+          (machine-files! root (stop-table n))
+          (let [machine {:costs (:value (ledger/read-costs root))
+                         :preferences (:value (ledger/read-preferences root))}
+                checkpoint (table-bytes root)
+                page (briefing/page {:clicks [click] :machine machine})
+                result (answer/write! root "a" 3 words receipt true)
+                after (read-a directory)
+                clause (str "The mission's chance of useful work is " (second (chances before))
+                            " now and would be " (second (chances after)) " after a yes.")]
+            (is (= :written (:status result)))
+            (is (= expected (first (chances after))))
+            (is (= [2/11 2/3] (mapv (comp second chances) [before after])))
+            (is (str/includes? page (str "a, saved entry 3. "
+                                        (when (seq (:restored result))
+                                          (str "A yes would restore \"initial\" from 1/10 to " expected ". "))
+                                        clause)))
+            (is (= (boolean (seq (:restored result))) (str/includes? page "A yes would restore")))
+            (is (= checkpoint (table-bytes root)))))))))
+
+(deftest missing-machine-tables-leave-the-preview-unknown
+  (let [before (get-in @failed-run [:store "a"])
+        click (recorded-click "2027-01-01T10:00:00Z" before nil)]
+    (with-redefs [whole/answer-machine (fn [& _] (throw (AssertionError. "preview guessed a table")))]
+      (doseq [[machine expected] [[nil "the cost table and preference book were not both supplied"]
+                                 [{:refusal :costs :reason :missing} "the cost table could not be read (missing)"]
+                                 [{:refusal :preferences :reason :edn} "the preference book could not be read (edn)"]]]
+        (let [page (briefing/page {:clicks [click] :machine machine})]
+          (is (str/includes? page (str "a, saved entry 3. The effect of a yes was not worked out because " expected ".")))
+          (is (not (str/includes? page "A yes would restore")))
+          (is (not (str/includes? page "The mission's chance of useful work is"))))))))

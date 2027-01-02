@@ -4380,7 +4380,11 @@
                 words "The checker can now be run."
                 receipt "operator receipt"
                 msg [:operator-answer 4 words receipt true ["initial"]]
-                page (briefing/page (briefing/read-clicks [(:directory first-click)]))
+                root (:root options)
+                machine {:costs (:value (ledger/read-costs root))
+                         :preferences (:value (ledger/read-preferences root))}
+                page (briefing/page (assoc (briefing/read-clicks [(:directory first-click)])
+                                           :machine machine))
                 notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
                             "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
             (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
