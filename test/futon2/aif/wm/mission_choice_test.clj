@@ -518,6 +518,12 @@
       (is (false? (choice/eligible row {:stop-g symbolic :preference pref})))
       (is (= [[12 law pref] [12 law pref]] @calls)))))
 
+(deftest empty-set-has-no-draw
+  ;; SelectionDecision.drawAt uses optional indexing. Nothing is at index 0.
+  (is (nil? (choice/draw-at #{} 0)))
+  (is (nil? (choice/draw-at #{} 2/3)))
+  (is (nil? (choice/draw-at #{} nil))))
+
 (deftest trial-construction-order
   (is (= [:missing-argument :stop-g] (choice/missing-input {})))
   (let [calls (atom [])
