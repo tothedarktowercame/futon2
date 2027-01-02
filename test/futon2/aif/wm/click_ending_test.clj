@@ -15,7 +15,8 @@
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as table]
-            [futon2.aif.wm.saved-store :as store]))
+            [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.seat-jobs-test]))
 
 (def ^:private with-click @#'futon2.aif.wm.click-entry-test/with-click)
 (def ^:private with-run @#'futon2.aif.wm.click-entry-test/with-run)
@@ -45,8 +46,8 @@
   (:saved (store/read-store (io/file (:root options) "saved"))))
 
 (def ^:private start-costs
-  ;; LifecycleCostLearning.Example.startLaw: 81/84 and 1/84 at the seed.
-  "low 81/84, medium 1/84, high 1/84, over budget 1/84, from 0 measurements")
+  ;; LifecycleCostLearning.Example.startLaw: 81/84 (printed 27/28) and 1/84.
+  "low 27/28, medium 1/84, high 1/84, over budget 1/84, from 0 measurements")
 
 (def ^:private one-high
   ;; The attempt column after one whole high reading: (seed + 1) / 11.
@@ -93,7 +94,10 @@
   ;; click, then a partial medium attempt in the next. The partial keeps
   ;; its names and adds nothing to the counts.
   (let [flag (atom false)]
-    (with-click {:fill [{:value :passing-witness :assumed ["A1"]} {:value :passing-witness}]
+    (#'futon2.aif.wm.seat-jobs-test/with-repo
+     (fn [repo]
+    (with-click {:fill (mapv #(assoc % :artifact (select-keys repo [:repo :commit]))
+                             [{:value :passing-witness :assumed ["A1"]} {:value :passing-witness}])
                  :missing-jobs (second-click-set flag)}
       (fn [{:keys [options input]}]
         (#'futon2.aif.wm.click-entry-test/seed! options "a" (#'futon2.aif.wm.click-entry-test/overlap input 3/5))
@@ -120,7 +124,7 @@
           (says layer-3 "1 reading moved a weight.")
           (says briefing "Costs so far: 1 whole, 1 in part, 0 unknown."
                 "Layer 3's preference rests on 1 reading."
-                "The starting weights are provisional, with strength 10."))))))
+                "The starting weights are provisional, with strength 10."))))))))
 
 (deftest unknown-delivery-says-both
   ;; WholeClickDelivered.unknownDelivery: the passing fill is saved before
