@@ -474,29 +474,36 @@
                                                  [] [:inadmissible])})))))))))
 
 (defn prepared-context
-  "SituatedRetyping.trial. The handed catalogue supplies fit eligibility
-   by original position. Forecast attempts come from the save's actions."
-  [view saved context search]
-  {:pre [(map? view) (map? saved) (map? context)]}
-  (if (:refusal context)
-    context
-    (let [menu (click/actions view saved)]
-      (if (:refusal menu)
-        menu
-        (let [candidates (:candidates context)
-              base (context-entries (:base context) (:admissible context))
-              entries (catalogue saved (:entries base) candidates)
-              extras (-' (count entries) (count (:entries base)))
-              eligibility (into (:eligibility base) (repeat extras nil))
-              data (assoc (split-trial-data saved menu entries candidates true nil)
-                          :eligibility eligibility)
-              prediction (:prediction data)]
-          (if (:refusal prediction)
-            prediction
-            (let [prepared (plan/trial-from view saved search (:menu context) data)]
-              (if (and (= :listing (:stage search)) (nil? (:refusal prepared)))
-                (assoc prepared :attempt-menu menu)
-                prepared))))))))
+  "SituatedRetyping.trial. Resolve the handed catalogue and index the
+   caller's readings in that order. Attempts come from the save's actions."
+  ([view saved context search]
+   {:pre [(map? view) (map? saved) (map? context)]}
+   (prepared-context view saved context search nil))
+  ([view saved context search readings]
+   {:pre [(map? view) (map? saved) (map? context)]}
+   (if (:refusal context)
+     context
+     (let [menu (click/actions view saved)]
+       (if (:refusal menu)
+         menu
+         (let [candidates (:candidates context)
+               base (context-entries (:base context) (:admissible context))
+               entries (catalogue saved (:entries base) candidates)
+               chances (plan/chances-from-readings saved entries readings)]
+           (if (:refusal chances)
+             chances
+             (let [extras (-' (count entries) (count (:entries base)))
+                   eligibility (into (:eligibility base) (repeat extras nil))
+                   data (assoc (split-trial-data saved menu entries candidates true chances)
+                               :eligibility eligibility)
+                   prediction (:prediction data)]
+               (if (:refusal prediction)
+                 prediction
+                 (let [prepared (plan/trial-from view saved search (:menu context) data)]
+                   (if (and (= :listing (:stage search)) (nil? (:refusal prepared)))
+                     (let [listed (assoc prepared :attempt-menu menu)]
+                       (if (nil? chances) listed (assoc listed :chances chances)))
+                     prepared)))))))))))
 
 (defn trial
   "SituatedSplitRow.trial at the initial reading."
