@@ -941,7 +941,7 @@
     (doseq [t [-1 4294967297]]
       (is (= {:valid false :errors [{:part :malformed-record :field :step :t t}]}
              (rollout/check-handed-valid (assoc step :step t) 0))))
-    (doseq [move [4294967297 -1]]
+    (doseq [move [4294967297 -1 2]]
       (let [damaged (assoc-in step [:policy 0 0] move)
             both (assoc damaged :predictedNext [])
             expected {:valid false :errors [{:part :malformed-record :field :policy
@@ -950,3 +950,21 @@
           (is (= expected (rollout/check-handed-valid damaged 0)))
           (is (= expected (rollout/check-handed-valid both 0)))
           (is (= expected (rollout/check-handed-with-matrices damaged 0 {}))))))))
+
+(deftest handover-checks-all-rows-but-needs-no-terminal-move
+  (let [step (assembled-first-step)]
+    (is (nil? (rollout/move-error (assoc step :step 2) 2)))
+    (doseq [[policies index] [[[7] 0] [[[0 0] 7] 1] [[[] [0 0]] 1] [[[0 0] []] 1]]]
+      (let [error {:part :malformed-record :field :policy :t 0 :policy index}]
+        (is (= {:valid false :errors [error]}
+               (rollout/check-handed-valid (assoc step :policy policies) 0)))))))
+
+(deftest missing-distributions-retain-their-named-errors
+  (let [step {:beta0 1 :beta 1 :policy [] :E [] :posterior [1] :policyPrior [1]}
+        measured {:precision 0 :posterior-odds 0 :prior-odds 0}]
+    (doseq [[field part] [[:posterior :posterior_dist] [:policyPrior :prior_dist]]]
+      (is (= {:valid false :errors [{:part part}]}
+             (rollout/check-posterior-measured (assoc step field nil) 0 measured))))
+    (is (= [{:part :posterior_dist} {:part :prior_dist}]
+           (:errors (rollout/check-posterior-measured
+                     (assoc step :posterior nil :policyPrior []) 0 measured))))))

@@ -658,7 +658,7 @@
 (defn- chain-step-errors [left right delta t matrices]
   {:pre [(map? left) (map? right) (exact-rational? delta) (integer? t) (>= t 0)
          (map? matrices)]}
-  (let [error (rollout/move-error left t)]
+  (let [error (rollout/chain-move-error left t)]
     (if error
       [error]
       (reduce
@@ -1237,7 +1237,8 @@
     errors
     (let [step (get steps t)
           a (:A step)
-          w (:W step)]
+          w (:W step)
+          policy-error (when (some? step) (rollout/policy-row-error (:policy step) t))]
       (recur steps measured? (inc' t)
              (cond
                (nil? step) errors
@@ -1245,8 +1246,7 @@
                (conj errors {:part :malformed-record :field :A :t t})
                (not (and (vector? w) (every? exact-row? w)))
                (conj errors {:part :malformed-record :field :W :t t})
-               (not (vector? (:policy step)))
-               (conj errors {:part :malformed-record :field :policy :t t})
+               policy-error (conj errors policy-error)
                measured?
                (policy-log-errors step t (count (:policy step))
                                   [:logE :logEvidence :logPrior :logPosterior] 0 errors)

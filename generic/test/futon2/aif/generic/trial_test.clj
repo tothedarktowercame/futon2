@@ -576,7 +576,7 @@
   (let [state (run-two-steps small-model (model/received :said 0) (model/received :said 1))
         record (assoc (:record state) :stop 1)]
     (is (= :passed (get-in (trial/check-exact-chain record 0) [:clauses :QChain])))
-    (doseq [move [4294967297 -1]]
+    (doseq [move [4294967297 -1 2]]
       (let [bad (assoc-in record [:step 0 :policy 0 0] move)
             both (assoc-in bad [:step 1 :D] [1 0])
             expected {:clause :QChain :part :malformed-record :field :policy
@@ -584,3 +584,14 @@
         (with-redefs [belief/predicted-state (fn [& _] (throw (AssertionError. "read B")))]
           (is (= expected (last (:errors (trial/check-exact-chain bad 0)))))
           (is (= expected (last (:errors (trial/check-exact-chain both 0))))))))))
+
+(deftest partial-chain-refuses-a-terminal-edge-and-malformed-rows
+  (let [state (run-two-steps small-model (model/received :said 0) (model/received :said 1))
+        record (assoc (:record state) :stop 1)
+        damaged (assoc-in record [:step 0 :step] 2)]
+    (is (= {:clause :QChain :part :malformed-record :field :step :t 2}
+           (last (:errors (trial/check-exact-chain damaged 0)))))
+    (doseq [[policies index] [[[7] 0] [[[0 0] 7] 1] [[[] [0 0]] 1] [[[0 0] []] 1]]]
+      (let [bad (assoc-in record [:step 0 :policy] policies)]
+        (is (= {:clause :QChain :part :malformed-record :field :policy :t 0 :policy index}
+               (last (:errors (trial/check-exact-chain bad 0)))))))))

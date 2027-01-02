@@ -102,7 +102,7 @@
 
 (defn- ambiguity-totals [fuel model policies beliefs t rows]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policies)
-         (vector? beliefs) (integer? t) (>= t 0) (or (nil? rows) (vector? rows))]}
+         (or (nil? beliefs) (vector? beliefs)) (integer? t) (>= t 0) (or (nil? rows) (vector? rows))]}
   (let [i 0]
     ^{:decreases (-' (count policies) i)}
     (loop [i i result []]
@@ -119,7 +119,7 @@
   policy has no interval. Entropy of A is independent of each policy's D."
   [fuel model policies beliefs t]
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policies)
-         (vector? beliefs) (integer? t) (>= t 0)]}
+         (or (nil? beliefs) (vector? beliefs)) (integer? t) (>= t 0)]}
   (reuse/with-rollouts model false
     (fn []
       (let [indices (range (count policies))
@@ -243,11 +243,12 @@
   "Compute G for a step's policies, sharing entropy and equal rollout prefixes.
   Every policy retains its own conditional belief and score."
   [fuel model policies observations t]
-  {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policies)
+  {:pre [(int? fuel) (>= fuel 0) (map? model) (sequential? policies)
          (vector? observations) (int? t) (>= t 0)]}
   (reuse/with-rollouts model false
     (fn []
-      (let [i 0
+      (let [policies (vec policies)
+            i 0
             beliefs ^{:decreases (-' (count policies) i)}
             (loop [i i result []]
               (if (= i (count policies))

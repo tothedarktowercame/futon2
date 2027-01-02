@@ -1815,7 +1815,7 @@
         matrices (rollout/prepare-matrices (#'run-record/step-model left) left true)
         errors #'run-record/chain-step-errors]
     (is (empty? (errors left right 0 0 matrices)))
-    (doseq [move [4294967297 -1]]
+    (doseq [move [4294967297 -1 2]]
       (let [bad (assoc-in left [:policy 0 0] move)
             both (assoc-in bad [:F 0 :value] 42)
             expected [{:part :malformed-record :field :policy :t 0 :policy 0 :move move}]]
@@ -1842,3 +1842,18 @@
         (is (= (mapv :stored requests) (mapv :stored faults)))
         (is (= (mapv :value requests) (mapv :value faults)))
         (is (= [:LogCert :LogCert] (mapv :part faults)))))))
+
+(deftest run-chain-refuses-a-terminal-edge-and-malformed-rows
+  (let [record (:record @counts-finished)
+        [left right terminal] (:step record)
+        matrices (rollout/prepare-matrices (#'run-record/step-model left) left true)
+        errors #'run-record/chain-step-errors
+        expected [{:part :malformed-record :field :step :t 2}]]
+    (is (= expected (errors (assoc left :step 2) right 0 0 matrices)))
+    (is (= expected (errors terminal right 0 2 matrices)))
+    (doseq [[policies index] [[[7] 0] [[[0 0] 7] 1] [[[] [0 0]] 1] [[[0 0] []] 1]]]
+      (let [bad (assoc left :policy policies)
+            error {:part :malformed-record :field :policy :t 0 :policy index}]
+        (is (= [error] (errors bad right 0 0 matrices)))
+        (is (= error (first (:errors (run-record/check-run-valid
+                                     (assoc-in record [:step 0] bad))))))))))

@@ -945,7 +945,7 @@
               0 (range (count (:policy step-input)))))))
 
 (defn- distribution-residual [values]
-  {:pre [(sequential? values) (every? number? values)]}
+  {:pre [(or (nil? values) (sequential? values)) (every? number? values)]}
   (let [gap (-' (reduce +' 0 values) 1)]
     (if (neg? gap) (-' gap) gap)))
 
@@ -1307,14 +1307,28 @@
                  (conj {:part :handed_first}))]
     {:valid (empty? errors) :errors errors}))
 
+(defn ^:no-doc policy-row-error [policies t]
+  {:pre [(integer? t)]}
+  (if (not (vector? policies))
+    {:part :malformed-record :field :policy :t t}
+    (let [i 0]
+      ^{:decreases (-' (count policies) i)}
+      (loop [i i width nil]
+        (when (< i (count policies))
+          (let [row (get policies i)]
+            (if (and (vector? row) (or (nil? width) (= width (count row))))
+              (recur (inc' i) (count row))
+              {:part :malformed-record :field :policy :t t :policy i})))))))
+
 (defn ^:no-doc move-error
   "Check the actual move before a vector lookup can narrow it to an int."
   [step-input t]
   {:pre [(map? step-input) (integer? t)]}
   (let [policies (:policy step-input)
+        error (policy-row-error policies t)
         i 0]
     (cond
-      (not (vector? policies)) {:part :malformed-record :field :policy :t t}
+      error error
       (or (neg? t) (> t (count (first policies)))) {:part :malformed-record :field :step :t t}
       (= t (count (first policies))) nil
       :else
@@ -1326,6 +1340,17 @@
               (if (and (integer? move) (<= 0 move) (< move size))
                 (recur (inc' i))
                 {:part :malformed-record :field :policy :t t :policy i :move move}))))))))
+
+(defn ^:no-doc chain-move-error
+  "A successor requires a move at the recorded position, even at an early stop."
+  [step-input t]
+  {:pre [(map? step-input) (integer? t)]}
+  (let [position (:step step-input)]
+    (if (not= position t)
+      {:part :malformed-record :field :step :t position}
+      (or (move-error step-input t)
+          (when (= t (count (first (:policy step-input))))
+            {:part :malformed-record :field :step :t t})))))
 
 (defn- checked-handoff [step-input delta matrices]
   {:pre [(map? step-input) (exact-rational? delta) (>= delta 0)
