@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.precise-record :as precise]
             [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.rollout-record-test :as model-fixture]
@@ -120,24 +121,27 @@
 
 (deftest precision-check-is-independent-of-an-enclosing-walk
   (let [record (:record @fixture/counts-finished)
-        expected (precise-check record)
         step (get-in record [:step 1])
         walk (precise/walk-from-step step)
-        original logcert/exp-taylor
-        seen (volatile! [])]
-    (logcert/with-exp-taylor-cache
+        args (volatile! [])
+        kernel logcert/exp-taylor
+        expected (with-redefs [logcert/exp-taylor
+                              (fn [m k p x]
+                                (vswap! args conj [m k p x])
+                                (kernel m k p x))]
+                   (precise-check record))
+        poison {:status :refused :reason :planted-producer-entry}]
+    (is (:valid expected))
+    (is (seq @args))
+    (log-reuse/with-exp-taylor-cache
      (fn []
-       (let [outer @#'logcert/*exp-taylor-cache*]
-         (with-redefs [logcert/exp-taylor
-                       (fn [m k p x]
-                         (vswap! seen conj @#'logcert/*exp-taylor-cache*)
-                         (original m k p x))]
-           (is (= expected (precise-check record)))
-           (is (= 1 (count (distinct @seen))))
-           (is (:valid (precise/check-walk step walk)))
-           (is (:valid (precise/check-walk-within step walk (:delta-beta record)))))
-         (is (not-any? #(identical? outer %) @seen))
-         (is (= 3 (count (distinct @seen)))))))))
+       (let [outer @#'log-reuse/*exp-taylor-cache*]
+         (doseq [arguments @args]
+           (vswap! outer assoc (apply #'log-reuse/exp-taylor-key arguments) poison))
+         (is (= poison (apply log-reuse/exp-taylor (first @args))))
+         (is (= expected (precise-check record)))
+         (is (:valid (precise/check-walk step walk)))
+         (is (:valid (precise/check-walk-within step walk (:delta-beta record)))))))))
 
 (deftest supplied-tolerance-is-distinct-from-the-recorded-measurement
   (let [record (:record @fixture/counts-finished)

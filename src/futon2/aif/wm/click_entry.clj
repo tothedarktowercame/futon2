@@ -350,7 +350,7 @@
       {:kind :no-verdict :outside-lean true :refusal (:refusal verdict)}
       {:verdict verdict})))
 
-(defn- outcome [answer limits]
+(defn- outcome [answer]
   (let [{:keys [kind refusal record observation]} answer
         exchange (:work record)
         work (when-let [artifact (:artifact exchange)]
@@ -362,7 +362,7 @@
       (:answer answer) {:verdict (:answer answer)}
       (= :not-done kind) (report-outcome answer)
       observation
-      (if-let [fill (seats/fill-verdict answer (get-in limits [:low :value]) (get-in limits [:medium :value]))]
+      (if-let [fill (seats/fill-verdict answer)]
         {:verdict fill}
         (merge {:kind :unknown-cost :outside-lean true :unknown (cost-failure record)} work))
       :else {:kind :no-verdict :outside-lean true :refusal :missing-verdict})))
@@ -478,7 +478,7 @@
                  (when (= :act (:kind decision))
                    "The click ended here. It did not make the move chosen below.\n\n")))
 
-(defn- move! [^Path dir phase input decision options limits n]
+(defn- move! [^Path dir phase input decision options n]
   (vreset! phase :move-directory)
   (let [path (Files/createDirectories (.resolve dir (str "moves/" n)) (make-array FileAttribute 0))]
     (vreset! phase :move-decision)
@@ -489,7 +489,7 @@
           answer (cond-> response
                    (:file response) (assoc :pattern-file (str (io/file root (get-in response [:file :path])))))
           ids (job-ids (:record answer))
-          result (outcome answer limits)]
+          result (outcome answer)]
       (vreset! phase :exchanges)
       (write-edn! path "seats.edn" answer)
       (when-let [conflict (:writer-judged answer)]
@@ -609,7 +609,7 @@
           unwritable?
           (with-waiting-drafts (assoc ending :kind :not-built :reason :write-pattern) trace)
           :else
-          (let [move (move! dir phase input choice options limits (inc n))
+          (let [move (move! dir phase input choice options (inc n))
                 progress (-> ending (assoc :moves (inc n)) (update :jobs conj (:jobs move)))]
             (if-let [after (:after move)]
               (let [{step :move view :view} (:step move)

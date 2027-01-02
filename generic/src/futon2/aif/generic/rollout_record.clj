@@ -11,6 +11,7 @@
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.logcert :as logcert]
+            [futon2.aif.generic.logcert-reuse :as log-reuse]
             [futon2.aif.generic.record-values :as record-values]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.posterior :as posterior]))
@@ -29,7 +30,7 @@
                       {:reason :invalid-interval :value interval})))))
 
 (defn- certify-request [n fuel request]
-  (let [result (logcert/certify-log (:value request)
+  (let [result (log-reuse/certify-log (:value request)
                                     {:n n :fuel fuel :delta-max n})]
     (if (= :ok (:status result))
       (assoc request
@@ -819,7 +820,7 @@
 (defn- certify-positive [n fuel value]
   (if (zero? value)
     nil
-    (let [result (logcert/certify-log value {:n n :fuel fuel :delta-max n})]
+    (let [result (log-reuse/certify-log value {:n n :fuel fuel :delta-max n})]
       (if (= :ok (:status result))
         {:l (get-in result [:certificate :l])
          :delta (get-in result [:certificate :delta])
@@ -1681,7 +1682,7 @@
   (let [evidence (qev step-input policy-index)]
     (if (zero? evidence)
       nil
-      (let [result (logcert/certify-log evidence
+      (let [result (log-reuse/certify-log evidence
                                         {:n (get-in step-input [:rollout :n])
                                          :fuel fuel
                                          :delta-max (get-in step-input [:rollout :n])})]

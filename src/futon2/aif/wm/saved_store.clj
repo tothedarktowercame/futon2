@@ -124,7 +124,7 @@
            (let [initial (:first audit)
                  review (:review audit)
                  belief (:typing-after audit)]
-             (and (lifecycle/observation? initial)
+             (and (lifecycle/fill-observation? initial)
                   (map? review) (lifecycle/review? review)
                   (= final (lifecycle/final-verdict initial review))
                   (lifecycle/valid-review? initial final review)
@@ -268,7 +268,107 @@
   (let [prefix (mapv (fn [i] (get trail i)) (range index))]
     (and (every? vector? prefix) (= index (lifecycle/preamble-size prefix)))))
 
-(defn- trail-error [id trail index entry]
+(defn- rejected-typing-observation? [citation]
+  (let [observation (:observation citation)]
+    (or (not (and (map? citation) (contains? citation :observation)))
+        (lifecycle/fill-observation?
+         (if (and (map? observation) (contains? observation :proposal))
+           (:evidence observation)
+           observation)))))
+
+(defn- row-ids? [ids]
+  (and (vector? ids) (every? string? ids)))
+
+(defn- needs? [ids]
+  (or (nil? ids) (and (sequential? ids) (every? string? ids))))
+
+(defn- note-pin? [pin]
+  (and (map? pin) (= #{:path :sha256} (set (keys pin)))
+       (string? (:path pin)) (string? (:sha256 pin))))
+
+(defn- noted-place? [place]
+  (let [reading (:reading place) span (:span place)]
+    (and (map? place) (= #{:reading :span} (set (keys place)))
+         (map? reading) (= #{:source :content-sha256 :receipt} (set (keys reading)))
+         (note-pin? (:source reading)) (string? (:content-sha256 reading))
+         (or (string? (:receipt reading)) (note-pin? (:receipt reading)))
+         (vector? span) (= 2 (count span)) (every? natural? span))))
+
+(defn- noted-row? [row]
+  (let [hole (:hole row) resolver (:resolver hole) typing (:typing hole)]
+    (and (map? row) (= #{:hole :scope :needs :belief} (set (keys row)))
+         (contains? #{:in-scope :set-aside} (:scope row))
+         (needs? (:needs row)) (or (nil? (:belief row)) (exact-number? (:belief row)))
+         (map? hole) (= #{:id :place :resolver :typing} (set (keys hole)))
+         (string? (:id hole)) (noted-place? (:place hole))
+         (or (= {:kind :operator} resolver)
+             (and (map? resolver) (= #{:kind :identity} (set (keys resolver)))
+                  (= :agent (:kind resolver)) (string? (:identity resolver))))
+         (case (:kind typing)
+           :untyped (= {:kind :untyped} typing)
+           (:typed :filled) (and (map? typing) (= #{:kind :statement} (set (keys typing)))
+                                 (string? (:statement typing)))
+           false))))
+
+(defn- missing-need? [pair]
+  (and (vector? pair) (= 2 (count pair)) (string? (get pair 0)) (set? (get pair 1))))
+
+(defn- withdrawn-row? [item]
+  (let [causes (get item 1)]
+    (and (vector? item) (= 2 (count item)) (noted-row? (get item 0))
+         (vector? causes) (every? missing-need? causes))))
+
+(defn- discharged-need? [item]
+  (and (vector? item) (= 3 (count item)) (noted-row? (get item 0))
+       (string? (get item 1)) (set? (get item 2))))
+
+(defn- redirected-row? [item]
+  (and (vector? item) (= 3 (count item)) (string? (get item 0))
+       (needs? (get item 1)) (needs? (get item 2))))
+
+(defn- failed-row
+  "The row whose failed attempt is the entry before this position, or nil."
+  [trail position]
+  (let [entry (get trail (-' position 1))]
+    (case (get entry 0)
+      :fill (if (= :recorded-mismatch (get-in entry [2 :value])) (get-in entry [2 :hole-id]) nil)
+      :not-done (get-in entry [1 :row])
+      nil)))
+
+(defn- part-refuted?
+  "LifecycleClick.Refuted.Note at 6c69a2b116. Check the carrier and its
+   references. The layer determines the withdrawal, credit and refusal.
+   A reading about another row than the attempted one is saved only as
+   :not-open (PartRefutedClick.refusedReading)."
+  [entry trail position splits]
+  (let [note (get entry 1)
+        ended (:ended note)
+        index (:index note)
+        reading (:reading note)
+        reason (:reason note)
+        attempted (failed-row trail position)]
+    (and (vector? entry) (= 2 (count entry))
+         (map? note) (= #{:index :reading :reason :parent :stayed :removed :withdrawn
+                         :ended :discharged :redirected :reopened :credited} (set (keys note)))
+         (natural? index) (lifecycle/fill-observation? reading)
+         (row-ids? (:stayed note)) (row-ids? (:removed note))
+         (row-ids? (:reopened note)) (row-ids? (:credited note))
+         (vector? (:withdrawn note)) (every? withdrawn-row? (:withdrawn note))
+         (vector? (:discharged note)) (every? discharged-need? (:discharged note))
+         (vector? (:redirected note)) (every? redirected-row? (:redirected note))
+         (vector? ended)
+         (string? attempted)
+         (or (= attempted (:hole-id reading)) (= :not-open reason))
+         (if (nil? reason)
+           (and (string? (:parent note)) (contains? (set ended) index)
+                (every? (fn [place] (and (natural? place) (true? (:accepted (get splits place))))) ended))
+           (and (contains? #{:no-standing-split :not-open :not-independent :not-mismatch :used-revision} reason)
+                (nil? (:parent note)) (empty? ended)
+                (empty? (:stayed note)) (empty? (:removed note)) (empty? (:withdrawn note))
+                (empty? (:discharged note)) (empty? (:redirected note))
+                (empty? (:reopened note)) (empty? (:credited note)))))))
+
+(defn- trail-error [id trail index entry splits]
   (when (sequential? entry)
     (case (first entry)
       :fill (let [ids (nth entry 5 nil)
@@ -276,9 +376,12 @@
               (cond
                 (not (and (vector? ids) (every? string? ids))) :fill-assumptions
                 (not (and (vector? entry) (= 7 (count entry)))) :fill-review
-                (not (lifecycle/observation? final)) :fill-observation
+                (not (lifecycle/fill-observation? final)) :fill-observation
+                (and (map? (get entry 6)) (contains? (get entry 6) :first)
+                     (not (lifecycle/fill-observation? (get-in entry [6 :first])))) :fill-observation
                 (not (fill-audit? final (get entry 6))) :fill-review))
       :length-reached (when-not (length-ending? entry (vec (take index trail))) :length-ending)
+      :part-refuted (when-not (part-refuted? entry trail index splits) :part-refuted)
       :skim (when-not (skim-entry? id trail index entry) :skim)
       :not-done (when-not (not-done? entry) :not-done)
       :operator-answer (when-not (operator-answer? index entry) :operator-answer)
@@ -289,12 +392,15 @@
                 (not (and (vector? entry) (<= 6 (count entry))
                           (set? (nth entry 2)) (#{:adequate :inadequate} (nth entry 3))
                           (set? (nth entry 4)) (set? (nth entry 5)))) :typing-omissions
-                (not (and (= 7 (count entry)) (string? (nth entry 6)))) :judge-words)
+                (not (and (= 7 (count entry)) (string? (nth entry 6)))) :judge-words
+                (not (lifecycle/fill-observation? (get-in entry [1 :observation :evidence]))) :typing-observation)
       :rejected (let [answer (nth entry 3 nil)]
                   (cond
                     (and (sequential? answer) (= :typing (first answer))
                          (not (and (vector? answer) (= 9 (count answer))
                                    (string? (nth answer 8))))) :judge-words
+                    (and (vector? answer) (= :typing (get answer 0))
+                         (not (rejected-typing-observation? (get answer 1)))) :typing-observation
                     (and (sequential? answer) (= :fill (first answer))
                          (not (lifecycle/verdict? answer))) :fill-review))
       :written (when-not (written-entry? entry) :pattern-writer)
@@ -311,17 +417,17 @@
                       :conditions))
       nil)))
 
-(defn- first-trail-error [id trail]
+(defn- first-trail-error [id saved]
   ;; Keep the existing precedence across checks, then the earliest entry
   ;; failing that check. Report the same zero-based position on both paths.
   (let [errors (keep-indexed (fn [index entry]
-                               (when-let [reason (trail-error id trail index entry)]
+                               (when-let [reason (trail-error id (:trail saved) index entry (:splits saved))]
                                  {:refusal reason :entry index}))
-                             trail)
+                             (:trail saved))
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :return-held-result :length-ending :skim :conditions :proposals :operator-answer :no-answer :pattern-writer])))
+           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
@@ -335,7 +441,7 @@
                (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
       (not (vector? (:trail saved))) :trail
       (not (vector? (:splits saved []))) :splits
-      :else (first-trail-error id (:trail saved)))))
+      :else (first-trail-error id saved))))
 
 (defn- patterns? [patterns]
   (and (vector? patterns)
@@ -391,32 +497,82 @@
   (and (= (shape (dissoc left :saved)) (shape (dissoc right :saved)))
        (same-saved? (:saved left) (:saved right))))
 
-(defn- split-error [id trail entry]
+(defn- split-error
+  "ended-at is the position of the first accepted note that lists this
+   split, or nil. A note can only end a split made before it."
+  [id trail entry ended-at]
   (let [{:keys [original proposal accepted posteriors]} entry
         {:keys [mission trail-count]} original]
     (cond
-      (not (and (map? entry) (= #{:original :proposal :accepted :posteriors} (set (keys entry)))
+      (and (map? entry) (not (boolean? (:ended entry)))) :split-ended
+      (not (and (map? entry) (= #{:original :proposal :accepted :posteriors :ended} (set (keys entry)))
                 (map? original) (= #{:mission :trail-count} (set (keys original))))) :split-form
       (not (and (integer? trail-count) (<= 0 trail-count (count trail)))) :split-trail-count
       ;; The same checks as the saved mission itself.
       (saved-error id {:mission mission :trail []}) :split-mission
       (not (split/proposal? proposal)) :split-proposal
       (not (boolean? accepted)) :split-accepted
+      (not= (some? ended-at) (:ended entry)) :split-ended
+      (and (some? ended-at) (< ended-at trail-count)) :split-ended
       (not (and (vector? posteriors) (= (count posteriors) (count (:parts proposal)))
                 (every? rational? posteriors))) :split-posteriors)))
 
-(defn- restore-original [trail earlier {:keys [mission trail-count]}]
-  {:mission mission :trail (subvec trail 0 trail-count) :splits earlier})
+(defn- record-mark-positions [first-ended places position]
+  (let [i 0]
+    ^{:decreases (-' (count places) i)}
+    (loop [i i first-ended first-ended]
+      (if (= i (count places))
+        first-ended
+        (let [place (get places i)]
+          (recur (inc' i) (if (contains? first-ended place)
+                            first-ended
+                            (assoc first-ended place position))))))))
+
+(defn- first-ended-at [trail]
+  (let [i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i positions {}]
+      (if (= i (count trail))
+        positions
+        (let [entry (get trail i)
+              note (get entry 1)
+              accepted (and (= :part-refuted (get entry 0)) (nil? (:reason note)))]
+          (recur (inc' i) (if accepted (record-mark-positions positions (:ended note) i) positions)))))))
+
+(defn- ended-before? [first-ended split trail-count]
+  (let [position (get first-ended split)]
+    (and (some? position) (< position trail-count))))
+
+(defn- restore-prefix [variants first-ended trail-count]
+  ;; Each split has at most two immutable objects. All versions share
+  ;; its original, which is reconstructed once at its own trail length.
+  (let [i 0]
+    ^{:decreases (-' (count variants) i)}
+    (loop [i i restored []]
+      (if (= i (count variants))
+        restored
+        (recur (inc' i) (conj restored (get-in variants [i (if (ended-before? first-ended i trail-count) 1 0)])))))))
+
+(defn- restore-original [trail variants first-ended {:keys [mission trail-count]}]
+  {:mission mission :trail (mapv (fn [i] (get trail i)) (range trail-count))
+   :splits (restore-prefix variants first-ended trail-count)})
 
 (defn- split-history
-  "LifecycleClick.SavedOn and SplitEntry (6eb3288f90). The file stores
-   each earlier mission once, naming the trail and split prefixes by
-   position. Check both prefixes before discarding any in-memory data."
+  "Keep original missions by reference. An original uses only earlier
+   splits and marks strictly before its own trail length (Refuted.recorded
+   at 6c69a2b116). Verify the complete in-memory originals before writing."
   [id saved writing?]
-  (let [trail (:trail saved)]
-    (loop [entries (:splits saved) done []]
-      (if-let [remaining (seq entries)]
-        (let [entry (first remaining)
+  (let [trail (:trail saved)
+        entries (:splits saved)
+        first-ended (first-ended-at trail)
+        i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i variants [] compacted []]
+      (if (= i (count entries))
+        {:saved (if (zero? i) saved
+                    (assoc saved :splits (if writing? compacted
+                                            (restore-prefix variants first-ended (count trail)))))}
+        (let [entry (get entries i)
               original (:original entry)
               reference (if writing?
                           {:mission (:mission original)
@@ -425,21 +581,21 @@
               compact (if (and writing? (map? entry) (contains? entry :original))
                         (assoc entry :original reference)
                         entry)
-              failure (fn [reason] {:refusal reason :split (count done)})]
-          (if (and writing? (map? entry) (contains? entry :original)
-                 (not (and (map? original)
-                           (= #{:mission :trail :splits} (set (keys original)))
-                           (vector? (:trail original)))))
-            (failure :split-history)
-            (if-let [reason (split-error id trail compact)]
-              (failure reason)
-              (let [earlier (if writing? (subvec (:splits saved) 0 (count done)) done)
-                    restored (restore-original trail earlier reference)]
-                (cond
-                  (not writing?) (recur (next remaining) (conj done (assoc entry :original restored)))
-                  (same-saved? original restored) (recur (next remaining) (conj done compact))
-                  :else (failure :split-history))))))
-        {:saved (if (seq done) (assoc saved :splits done) saved)}))))
+              invalid-original (and writing? (map? entry) (contains? entry :original)
+                                    (not (and (map? original)
+                                              (= #{:mission :trail :splits} (set (keys original)))
+                                              (vector? (:trail original)))))
+              invalid (if invalid-original :split-history
+                          (split-error id trail compact (get first-ended i)))]
+          (if invalid
+            {:refusal invalid :split i}
+            (let [restored (restore-original trail variants first-ended reference)]
+              (if (and writing? (not (same-saved? original restored)))
+                {:refusal :split-history :split i}
+                (let [standing (assoc (assoc compact :original restored) :ended false)
+                      ended (assoc standing :ended true)]
+                  (recur (inc' i) (conj variants [standing ended])
+                         (if writing? (conj compacted compact) compacted)))))))))))
 
 (defn decode
   "Return the saved state and patterns or {:file filename :refusal check}."

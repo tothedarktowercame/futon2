@@ -394,7 +394,7 @@
     :fill (str (audit-text words) (when words "\n") "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
                                         "not to match the statement, so the hole is still unfilled.")
-               " Cost: " (name (:cost verdict)) ". Belief that this work can be done: now " posterior "."
+               " Belief that this work can be done: now " posterior "."
                (when (= :passing-witness (:value verdict))
                  (pending-text after (:hole-id verdict) assumptions)))
     :proposals (if (seq answer)

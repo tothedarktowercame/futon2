@@ -148,16 +148,14 @@
                                      (assoc-in judgment (into [:exchange :request] path) value)))))))
 
 (deftest exercise-fill-observations
-  ;; The frame adds cost only after measurement. The assumption list
+  ;; The frame requires measured tokens. The assumption list
   ;; is supplied by the judgment even when it is empty.
   (doseq [[value evidence] [[:passing-witness :external-judgment]
                             [:recorded-mismatch :independent-replay]]]
     (let [report (assoc work-judgment :value value :evidence evidence)
           judgment (seats/read-work-judgment work-judge (job "judge" report))
           {:keys [statement observation] :as result} (seats/fill-observation work-answer judgment)
-          complete (assoc observation :cost :medium)
-          verdict (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 60001)
-                                     60000 130000)
+          verdict (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 60001))
           after (click/apply {} (saved [exercise-row]) [:attempt-fill "initial"] verdict)
           row (get-in after [:mission :rows 0])
           passed? (= :passing-witness value)]
@@ -167,14 +165,13 @@
               :assumed []
               :observation {:hole-id "initial" :instrument (:instrument step/provisional)
                             :value value :artifact-revision (:commit artifact)
-                            :author "worker" :judge "judge" :evidence [evidence "note.md"]}
-              :missing #{:cost}}
+                            :author "worker" :judge "judge" :evidence [evidence "note.md"]}}
              result))
-      (is (nil? (seats/fill-verdict result 60000 130000)))
-      (is (= [:fill statement complete [] nil] verdict))
+      (is (nil? (seats/fill-verdict result)))
+      (is (= [:fill statement observation [] nil] verdict))
       (is (= (if passed? :filled :typed) (get-in row [:hole :typing :kind])))
       (is (= (if passed? 9/10 1/10) (:belief row)))
-      (is (= [[:fill statement complete 1/2 (:belief row) [] nil]] (:trail after))))))
+      (is (= [[:fill statement observation 1/2 (:belief row) [] nil]] (:trail after))))))
 
 ;; LifecycleHoleRows.Apparatus at 1a1bc4ca06, lines 42–60.
 (def ^:private apparatus-hash "b995a10f9dcbf06a32f78ced897834408b437ac823b9912ca74611d7a230afc7")
@@ -258,8 +255,8 @@
         (is (= :work-judgment (:kind answer)))
         (is (= ids (:assumed result)))
         (is (not (contains? observation :assumed)))
-        (is (= [:fill a9-statement (assoc observation :cost :low) ids nil]
-               (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 100) 60000 130000)))
+        (is (= [:fill a9-statement observation ids nil]
+               (seats/fill-verdict (assoc-in result [:record :step-cost :tokens] 100))))
         (is (= {:refusal :wrong-request}
                (seats/fill-observation work (assoc-in answer [:exchange :request :assumed] []))))))
     (doseq [ids ["A1" '("A1") nil [:A1]]]
