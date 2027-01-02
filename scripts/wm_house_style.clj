@@ -40,7 +40,13 @@
      "generic/src/futon2/aif/generic/belief_reuse.clj"
      '#{with-rollouts prepared validated-transition? shared-rollout predicted-state
         q-predicted-state rollout-state q-rollout-state novelty-rows predicted-outcomes
-        q-predicted-outcomes}}))
+        q-predicted-outcomes}
+     ;; Reuse tables for logarithms, used only by code that builds a record (P-EN-5, bcbb29504).
+     "generic/src/futon2/aif/generic/logcert_reuse.clj"
+     '#{with-exp-taylor-cache exp-taylor-key exp-taylor with-certificate-cache print-cache-key
+        certificate-key cached-tightening certify-log}
+     "generic/src/futon2/aif/generic/precision.clj"
+     '#{reuse-record-weights reuse-record-precision-cell}}))
 
 (def conversions '#{double float bigdec})
 (def observers '#{int? class instance? type pr-str print-str})
