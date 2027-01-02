@@ -208,20 +208,6 @@
                     (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
     (recent-jobs base usage-window)))
 
-(defn- measured [result base author-key]
-  (let [record (:record result)
-        roles [author-key :judge]
-        meters (keep #(get-in record [% :meter]) roles)
-        jobs (meter-window base meters)
-        exchanges (reduce (fn [rec role]
-                            (if-let [meter (get-in rec [role :meter])]
-                              (update rec role #(assoc (dissoc % :meter) :cost (token-cost meter jobs)))
-                              rec))
-                          record roles)]
-    (assoc result :record
-           (assoc exchanges :step-cost (cost/step-cost (get-in exchanges [author-key :cost])
-                                                  (get-in exchanges [:judge :cost]))))))
-
 (defn- single-seat! [role request read-answer base deadline-ms pause-ms]
   (if (:refusal request)
     request
@@ -360,15 +346,6 @@
                    (splits/reviewed-proposal q (:proposal q) job
                                              (cost/cost-level (:tokens cost) low medium)))
                  base deadline-ms pause-ms)))
-
-(defn- judge! [request first-answer record read-answer combine base deadline-ms pause-ms]
-  (if (:refusal request)
-    (stopped request record)
-    (let [judgment (ask! request read-answer base deadline-ms pause-ms)
-          result (combine first-answer judgment)]
-      (if (:refusal result)
-        (stopped result (assoc record :judge (:exchange judgment)))
-        result))))
 
 (defn- measure-exchange [jobs {:keys [meter] :as exchange}]
   (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
@@ -697,30 +674,134 @@
           (some #(= text (str commit " " % "\n")) ["blob" "tree" "tag"]) {:refusal :not-a-commit}
           :else {:refusal :git-error}))))
 
+(defn- measure-role [window record role]
+  (if-let [meter (get-in record [role :meter])]
+    (assoc record role (assoc (dissoc (get record role) :meter) :cost (token-cost meter window)))
+    record))
+
+(defn- measured-fill
+  "One job window for the work, its judge and any second reading. The
+   worker's argument was measured when it came back."
+  [result base]
+  (let [record (:record result)
+        roles [:work :judge :second-judge]
+        window (meter-window base (keep (fn [role] (get-in record [role :meter])) roles))
+        exchanges (reduce (partial measure-role window) record roles)]
+    (assoc result :record (assoc exchanges :step-cost (cost/fill-cost exchanges)))))
+
+(defn- exchange-of
+  "The exchange of one added question, with the reason a reply was refused."
+  [result]
+  (merge (:exchange result) (select-keys result [:kind :refusal :reason :key :keys])))
+
+(defn- repeat-answer?
+  "LifecycleClick.seenFill and LifecycleSplit.repeatedRevision: the click
+   would refuse this reading as a repeat, so an argument could change nothing."
+  [saved first-fill]
+  (let [observation (:observation first-fill)
+        id (:hole-id observation)
+        statement (:statement first-fill)
+        revision (:artifact-revision observation)]
+    (boolean (and (map? saved) (vector? (:trail saved))
+                  (string? id) (string? statement) (string? revision)
+                  (or (lifecycle/repeated-revision? saved id observation)
+                      (lifecycle/seen-fill? saved id statement revision))))))
+
+(defn- argue?
+  [saved first-fill]
+  (and (= :recorded-mismatch (get-in first-fill [:observation :value]))
+       (not (repeat-answer? saved first-fill))))
+
+(defn- rebuttal! [grounded judgment base deadline-ms pause-ms]
+  (let [request (seats/rebuttal-request grounded judgment)]
+    (if (:refusal request)
+      request
+      (ask! request seats/read-rebuttal base deadline-ms pause-ms))))
+
+(defn- second-reading! [judgment argument base deadline-ms pause-ms]
+  (let [request (seats/second-judge-request judgment argument)]
+    (if (:refusal request)
+      request
+      (ask! request (partial seats/read-second-judgment judgment) base deadline-ms pause-ms))))
+
+(defn- measured-now [base exchange]
+  (let [meter (:meter exchange)
+        job (or meter (select-keys exchange [:job-id :agent-id]))]
+    (assoc (dissoc exchange :meter) :cost (token-cost job (meter-window base [meter])))))
+
+(defn- added-questions!
+  "The worker may argue once, then the same judge reads once more. The
+   second judge is asked only when the argument came back with a readable
+   cost. An argument that was not sent leaves no exchange."
+  [grounded judgment base worker-deadline-ms judge-deadline-ms pause-ms]
+  (let [argument (rebuttal! grounded judgment base worker-deadline-ms pause-ms)
+        rebuttal (when (:exchange argument) (measured-now base (exchange-of argument)))
+        second-answer (when (and (= :argument (:kind argument))
+                                 (some? (get-in rebuttal [:cost :tokens])))
+                        (second-reading! judgment argument base judge-deadline-ms pause-ms))]
+    {:argument argument :second second-answer
+     :record (cond-> {}
+               rebuttal (assoc :rebuttal rebuttal)
+               (:exchange second-answer) (assoc :second-judge (exchange-of second-answer)))}))
+
+(defn- reviewed
+  "LifecycleClick.finalVerdict reads the review fill-review gives. A
+   second reading whose cost cannot be read is kept in the record only."
+  [measured grounded judgment argument second-answer]
+  (let [usable (when (some? (get-in measured [:record :second-judge :cost :tokens])) second-answer)
+        review (get (seats/fill-review grounded judgment argument usable) 1)]
+    (if review (assoc measured :review review) (dissoc measured :review))))
+
+(defn- first-reading! [work-request grounded judge-id base deadline-ms pause-ms]
+  (let [request (seats/work-judge-request work-request grounded judge-id)]
+    (if (:refusal request)
+      request
+      (ask! request seats/read-work-judgment base deadline-ms pause-ms))))
+
+(defn- judged-fill!
+  "The first reading, and after a mismatch the added questions. Which
+   questions are sent, and when, is the frame's choice, not a Lean statement."
+  [work-request grounded judge-id saved base worker-deadline-ms judge-deadline-ms pause-ms]
+  (let [judgment (first-reading! work-request grounded judge-id base judge-deadline-ms pause-ms)
+        record (cond-> {:work (:exchange grounded)}
+                 (:exchange judgment) (assoc :judge (:exchange judgment)))
+        first-fill (if (:refusal judgment) judgment (seats/fill-observation grounded judgment))]
+    (cond
+      (:refusal first-fill) (measured-fill (stopped first-fill record) base)
+      (not (argue? saved first-fill)) (measured-fill first-fill base)
+      :else
+      (let [{argument :argument second-answer :second :as added}
+            (added-questions! grounded judgment base worker-deadline-ms judge-deadline-ms pause-ms)
+            combined (assoc first-fill :record (merge (:record first-fill) (:record added)))]
+        (reviewed (measured-fill combined base) grounded judgment argument second-answer)))))
+
 (defn fill!
   "Send the work question once, ground its commit, then ask a different
-   seat to judge the work. Deadlines are separate elapsed milliseconds.
-   Keep the commit and its location with the work exchange. The observation
-   has no cost label. The frame measures the step separately."
+   seat to judge the work. After a mismatch only, offer the worker one
+   argument and, if the worker argues, ask the first judge once more: at
+   most four jobs. No added question for a reading the click would refuse
+   as a repeat; saved is the mission as saved before this step, nil when
+   there is none. Deadlines are separate elapsed milliseconds: the worker's
+   for the work and the argument, the judge's for both readings. Keep the
+   commit and its location with the work exchange. The observation has no
+   cost label. The frame measures the step separately, every job counted."
   ([work-request judge-id worker-deadline-ms judge-deadline-ms]
    (fill! work-request judge-id default-base worker-deadline-ms judge-deadline-ms default-pause-ms))
   ([work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms]
+   (fill! work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms nil))
+  ([work-request judge-id base worker-deadline-ms judge-deadline-ms pause-ms saved]
    (cond
      (:refusal work-request) work-request
      (= judge-id (:to work-request)) {:refusal :same-seat}
      :else
      (let [work (ask! work-request seats/read-work base worker-deadline-ms pause-ms)
-           record {:work (:exchange work)}]
-       (measured
-        (if (not= :work (:kind work))
-          (stopped work record)
-          (let [checked (read-commit (get-in work [:report :artifact]))]
-            (if (:refusal checked)
-              (stopped checked record)
-              (let [grounded (update work :exchange merge checked
-                                     {:artifact (get-in work [:report :artifact])})]
-                (judge! (seats/work-judge-request work-request grounded judge-id)
-                        grounded {:work (:exchange grounded)}
-                        seats/read-work-judgment seats/fill-observation
-                        base judge-deadline-ms pause-ms)))))
-        base :work)))))
+           record {:work (:exchange work)}
+           checked (when (= :work (:kind work)) (read-commit (get-in work [:report :artifact])))]
+       (cond
+         (not= :work (:kind work)) (measured-fill (stopped work record) base)
+         (:refusal checked) (measured-fill (stopped checked record) base)
+         :else
+         (judged-fill! work-request
+                       (assoc work :exchange (merge (:exchange work) checked
+                                                    {:artifact (get-in work [:report :artifact])}))
+                       judge-id saved base worker-deadline-ms judge-deadline-ms pause-ms))))))

@@ -106,6 +106,23 @@
       (nil? j) {:instrument 0 :author a :unknown #{:judge}}
       :else {:instrument 0 :author a :judge j :tokens (+' a j)})))
 
+(defn- with-added-cost [record summary role]
+  (let [tokens (get-in record [role :cost :tokens])]
+    (cond
+      (nil? tokens) (dissoc (assoc summary :unknown (conj (get summary :unknown #{}) role)) :tokens)
+      (contains? summary :tokens) (assoc (assoc summary role tokens) :tokens (+' (:tokens summary) tokens))
+      :else (assoc summary role tokens))))
+
+(defn fill-cost
+  "step-cost of the work and its judge, with the worker's argument and the
+   second reading when they were sent. Every job sent counts; an unknown
+   one is named by its role."
+  [record]
+  {:pre [(map? record)]}
+  (reduce (partial with-added-cost record)
+          (step-cost (get-in record [:work :cost]) (get-in record [:judge :cost]))
+          (filterv (fn [role] (contains? record role)) [:rebuttal :second-judge])))
+
 (defn fit-step-cost
   "Preserve the exchange record's zero-based positions for missing judges."
   [author judges]
@@ -172,6 +189,12 @@
 (defn- judge-exchange [exchange]
   ["judge" exchange])
 
+(defn- added-exchanges
+  "The worker's argument and the second reading, after the work and its judge."
+  [record]
+  (filterv some? [(when (contains? record :rebuttal) ["rebuttal" (:rebuttal record)])
+                  (when (contains? record :second-judge) ["second-judge" (:second-judge record)])]))
+
 (defn- sent-exchanges [record]
   ;; The batch follows the fit in its submitted order. Other actions
   ;; have one author at most and a judge only when one was asked.
@@ -180,9 +203,10 @@
     (into [["fit" (:fit record)]]
           (mapv judge-exchange (:judges record)))
     (contains? record :work)
-    (if (contains? record :judge)
-      [["work" (:work record)] ["judge" (:judge record)]]
-      [["work" (:work record)]])
+    (into (if (contains? record :judge)
+            [["work" (:work record)] ["judge" (:judge record)]]
+            [["work" (:work record)]])
+          (added-exchanges record))
     (contains? record :draft)
     (if (contains? record :judge)
       [["draft" (:draft record)] ["judge" (:judge record)]]

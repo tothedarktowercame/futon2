@@ -900,6 +900,23 @@
                  (+' jobs (count exchanges)) (+' tokens (reduce +' 0 measured))
                  (+' missing (-' (count exchanges) (count measured)))))))))
 
+(defn- added-asked [clicks role]
+  (count (for [click clicks
+               move (:moves click)
+               :when (contains? (get-in move [:seats :record]) role)]
+           move)))
+
+(defn- review-questions-text
+  "The questions a fill adds after a failed reading. Asked means sent,
+   whether or not a usable answer came back."
+  [clicks]
+  (let [arguments (added-asked clicks :rebuttal)
+        seconds (added-asked clicks :second-judge)]
+    (when (pos? arguments)
+      (str "After a failed reading the clicks asked the worker for "
+           (ending/counted arguments "argument") " and the judge for "
+           (ending/counted seconds "second reading") "."))))
+
 (defn- questions-text [label {:keys [questions jobs tokens missing]}]
   (when (pos? jobs)
     (str (ending/counted questions (str label " question")) ", "
@@ -1002,6 +1019,7 @@
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
                          (questions-summary current)
+                         (review-questions-text current)
                          (answers-text machine summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
