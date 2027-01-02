@@ -14,6 +14,7 @@
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-cost :as table]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
@@ -854,7 +855,8 @@
         previous (store/read-store (saved-dir options))
         input (cond-> (-> (readings/read-input! paths (:saved previous))
                           (#'entry/with-view phase library-root)
-                          (assoc :costs (table/initial-costs) :patterns (:patterns previous) :saved-dir (saved-dir options)))
+                          (assoc :costs (table/initial-costs) :preferences (preferences/initial-book)
+                                 :patterns (:patterns previous) :saved-dir (saved-dir options)))
                 conditions (assoc :conditions (memoize conditions)))
         choice (whole/decision-for-target input nil 1)
         issue (whole/start-issue input "a")]
