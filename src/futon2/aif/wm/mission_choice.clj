@@ -345,15 +345,16 @@
         reach
         (recur (inc' k) (containment-pass patterns reach k))))))
 
-(defn- has-predecessor?
-  "CoApplicationKernel.enabledFrontier. Test the enabled predecessors in order."
+(defn- reaches-enabled?
+  "CoApplicationKernel.enabledFrontier. Does i reach any enabled occurrence?
+   Visit them in order and stop at the first hit."
   [reach enabled i]
   (let [j 0]
     ^{:decreases (-' (count enabled) j)}
     (loop [j j]
       (if (= j (count enabled))
         false
-        (if (reach [(get enabled j) i])
+        (if (reach [i (get enabled j)])
           true
           (recur (inc' j)))))))
 
@@ -363,7 +364,7 @@
   [patterns reach tokens]
   (let [enabled (filterv (fn enabled-index? [i] (menu/guard? (patterns i) tokens))
                          (range (count patterns)))]
-    (filterv (fn frontier-index? [i] (not (has-predecessor? reach enabled i))) enabled)))
+    (filterv (fn frontier-index? [i] (not (reaches-enabled? reach enabled i))) enabled)))
 
 (defn co-step
   "SelectionGOverChains.coStep. All five interpretations have theta one,
@@ -392,7 +393,7 @@
           (recur (next pending) (+' total amount)))))))
 
 (defn law
-  "SelectionCascadeTrial.law. Push each initial state through coKernel and
+  "SelectionCascadeTrial.predictionOf. Push each initial state through coKernel and
    the deterministic observation, adding probabilities of shared endings."
   [patterns reach initial ending]
   (let [dist (zipmap endings (repeat 0))

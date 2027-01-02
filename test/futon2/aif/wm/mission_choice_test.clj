@@ -200,7 +200,7 @@
     (is (= #{[0 1] [0 2] [1 2]} reach))
     (is (= {#{:benefit-below} 1} (choice/initial-r1 1/2 #{:benefit-below})))
     (is (= [0] (choice/enabled-frontier patterns reach #{:can-begin})))
-    (is (true? (#'choice/has-predecessor? reach [0 2] 2)))
+    (is (true? (#'choice/reaches-enabled? reach [0 2] 0)))
     (is (= #{:can-begin :x :z} (choice/co-step patterns [2 0 2] #{:can-begin})))
     (is (thrown? IndexOutOfBoundsException (choice/co-step patterns [3] #{})))
     (is (= 1/4 (choice/expected-novelty patterns reach initial)))
@@ -210,6 +210,45 @@
   (is (= [(get menu/interpret :only-what-can-start-now) nil]
          (:patterns (choice/benefit-candidate {:patterns [:only-what-can-start-now :unknown]}
                                              #{} 1/2 :focused)))))
+
+(def feeding-patterns
+  [{:consumes #{} :produces #{:link :can-begin :benefit-below}}
+   {:consumes #{:link} :produces #{:other}}])
+
+(deftest feeding-frontier
+  ;; enabledFrontier excludes 0 because 0 reaches enabled 1. Only 1 adds a
+  ;; fact, so can-begin stays absent and predictionOf puts all mass on not-yet-evaluated.
+  (let [tokens #{:link}
+        reach #{[0 1]}]
+    (is (= [1] (choice/enabled-frontier feeding-patterns reach tokens)))
+    (is (= [0 0 0 0 1] (choice/law feeding-patterns reach {tokens 1} :focused)))))
+
+(deftest fork-frontier
+  ;; Both leaves have a holding guard and reach no enabled occurrence.
+  ;; Unit mass on this state gives two contributions of 1/4 to novelty.
+  (let [tokens #{:link}
+        patterns (conj feeding-patterns {:consumes #{:link} :produces #{:tail}})
+        reach #{[0 1] [0 2]}]
+    (is (= [1 2] (choice/enabled-frontier patterns reach tokens)))
+    (is (= 1/2 (choice/expected-novelty patterns reach {tokens 1})))))
+
+(deftest four-chain-frontier
+  ;; Every guard holds: each consumes a held token and produces a fresh one.
+  ;; 0, 1 and 2 reach their immediate successors, and 3 reaches nobody.
+  (let [patterns [{:consumes #{:a} :produces #{:b :fresh-0}}
+                  {:consumes #{:b} :produces #{:c :fresh-1}}
+                  {:consumes #{:c} :produces #{:d :fresh-2}}
+                  {:consumes #{:d} :produces #{:e}}]]
+    (is (= [3] (choice/enabled-frontier patterns (#'choice/containment patterns) #{:a :b :c :d})))))
+
+(deftest reach-query-order
+  ;; For 0 the first hit is 1. For 1 both tests miss. Neither guard filters out a row.
+  (let [queries (atom [])
+        reach (fn [pair]
+                (swap! queries conj pair)
+                (= [0 1] pair))]
+    (is (= [1] (choice/enabled-frontier feeding-patterns reach #{:link})))
+    (is (= [[0 0] [0 1] [1 0] [1 1]] @queries))))
 
 (deftest candidate-reading
   ;; SelectionCandidateReading.Example.scores, q, G, picks and exactValues.
