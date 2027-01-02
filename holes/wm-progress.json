@@ -1,8 +1,8 @@
 {
-  "updated": "2027-01-02 03:34 UTC",
+  "updated": "2027-01-02 04:17 UTC",
   "kept_by": "claude-67, at each hourly check; the coordinators' own counts",
   "live_click": {
-    "today": "A live click refuses at layer 1. Nothing is wired.",
+    "today": "A live click refuses at layer 1; nothing is wired. Run by hand on today's live field (209 missions), layer 1's choice ends in an exact tie between two missions, so the click would name them and work neither.",
     "stages": [
       {
         "name": "Layer 1 chooses a mission from the live field and explains the choice",
@@ -48,7 +48,7 @@
       {
         "n": 5,
         "name": "Three remaining units of entry 6",
-        "state": "being refitted, then checked, then lands"
+        "state": "refitted; full check due 08:11 UTC; then lands"
       },
       {
         "n": 6,
@@ -91,11 +91,11 @@
       },
       {
         "part": "Layers 2 and 3",
-        "left": "about 2 to write, 1 out, 6 reviewed and waiting for main"
+        "left": "about 7: 2 out, 4 to write for item 4, 1 small one waiting on its Lean"
       },
       {
         "part": "The frame around a click",
-        "left": "1 out, 9 drafted, 2 outlined, 1 to write, and the 2 commits that move the old code"
+        "left": "1 out, 1 in its test run, 7 drafted, 2 outlined, 3 to write, and the 2 commits that move the old code"
       }
     ]
   },

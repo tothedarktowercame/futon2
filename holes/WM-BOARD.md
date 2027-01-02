@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-03:15 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+04:17 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,18 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**04:17 UTC 2027-01-02, hourly check (load 29).** Lean: ten of eleven whole (item 4 landed,
+`761fc87acf`); item 5 is refitted and in a full check due 08:11. Clojure, the coordinators'
+counts: layers 2 and 3 about 7 (item 4's four packets were released); frame 1 out, 1 in test, 7
+drafted, 2 outlined, 3 to write, and the 2 move commits. Two findings about the live field, no
+unit opened: layer 1 ranges over missions only (209 admitted today; 81 tickets on file, none
+read; `Requirements.Q1` asks for missions, excursions and tickets); and run by hand on today's
+field layer 1 ends in an exact tie between M-pattern-ingest and M-implementation-reconsidered, so
+a first click would work no mission. With Joe, 02:38 to about 04:10: sixteen answers on why active
+inference (`p4ng/walkthrough/why-active-inference-2027-01-02.md`), a debrief of thirteen tasks in
+`excursions/E-wm-aif-completion.md`; structure learning is tried first on interactive turns with
+claude-1. A live click still refuses at layer 1; nothing is wired.
 
 **03:15 UTC 2027-01-02, hourly check (load 30).** Lean: nine of eleven whole; 4 and 5 as before;
 no new item for me from any coordinator. Clojure, the coordinators' counts: layers 2 and 3 about 2
