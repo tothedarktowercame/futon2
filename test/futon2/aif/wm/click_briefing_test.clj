@@ -11,6 +11,7 @@
             [futon2.aif.wm.lifecycle-click-test :as history]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-test :as division]
+            [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-start-test :as start]
             [futon2.aif.wm.lifecycle-first-fit-test :as example]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
@@ -594,3 +595,20 @@
     (is (= page-both (brief/page {:clicks [second-click first-click]})))
     (is (= [line] (filterv #(str/starts-with? % "a had ")
                            (str/split-lines (brief/page {:clicks [second-click]})))))))
+
+(deftest reviews-without-a-level-count-once-per-mission
+  ;; Supplied saves, with one early refusal and a second recorded review.
+  (let [p (moves/unlevelled-review moves/answer)
+        early (update moves/drafted :trail conj [:rejected moves/review :no-draft [:review p]])
+        later (update early :trail conj [:rejected moves/review :outside-library [:review p]])
+        first-click (budget-click "2027-01-01T10:00:00Z" moves/drafted early)
+        second-click (budget-click "2027-01-01T11:00:00Z" early later)
+        page (brief/page {:clicks [first-click second-click]})]
+    (is (= 1 (split/unlevelled-reviews early)))
+    (is (= 2 (split/unlevelled-reviews later)))
+    (is (= ["a. 2 saved reviews have no cost level."]
+           (filterv #(str/includes? % "no cost level") (str/split-lines page))))
+    (is (= page (brief/page {:clicks [second-click first-click]})))
+    (is (nil? (ending/unlevelled-review-text moves/drafted)))
+    (is (not (str/includes? (brief/page {:clicks [(budget-click "one" moves/drafted moves/drafted)]})
+                            "no cost level")))))

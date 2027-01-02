@@ -945,9 +945,9 @@
               (is (= 1/100 (split/after votes-only)))
               (is (false? (split/accepts? plan/initial votes-only))))))))))
 
-(deftest unknown-split-cost-keeps-the-whole-answer-and-its-refusal
+(deftest unknown-split-cost-keeps-the-whole-answer-or-its-own-refusal
   (let [reply (job "judge" split-report)]
-    (doseq [[reason bad] [[:missing-cost reply]
+    (doseq [[reason bad] [[nil reply]
                           [:wrong-parts (job "judge" (update split-report :parts pop))]
                           [:invalid-can-be-done (job "judge" (assoc-in split-report [:parts 0 :can-be-done] "yes"))]
                           [:blank-words (job "judge" (assoc-in split-report [:fails 0 :words] " "))]
@@ -963,7 +963,11 @@
                 exchange {:request split-question :reply (:result bad) :job-id (:job-id bad)
                           :agent-id (:agent-id bad) :cost (unmeasured bad)}]
             (is (= reason (:refusal result)))
-            (is (nil? (:proposal result)))
+            (if reason
+              (is (nil? (:proposal result)))
+              (do
+                (is (= :unlevelled (split/review-level-form (:proposal result))))
+                (is (split/accepts? plan/initial (:proposal result)))))
             (is (= exchange (:exchange result)))
             (is (= {:judge exchange :step-cost {:unknown #{:judge} :instrument 0}} (:record result)))
             (is (= [(post split-question) (read-call "judge")] @calls))))))))

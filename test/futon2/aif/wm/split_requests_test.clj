@@ -109,11 +109,36 @@
       (is (split/approved? plan))
       (is (split/accepts? example/initial plan))
       (is (= 1/4 (split/after plan)))))
-  (is (= :missing-cost (:refusal (requests/reviewed-proposal request proposal (job report) nil))))
+  (is (= :invalid-cost (:refusal (requests/reviewed-proposal request proposal (job report) :other))))
   (let [p (assoc proposal :fit nil)]
     (is (nil? (get-in (requests/reviewed-proposal (ask p "judge") p (job report) :low)
                       [:proposal :review :pattern])))
     (is (not (str/includes? (:prompt (ask p "judge")) "drafted from")))))
+
+(deftest an-unmeasured-review-omits-all-five-levels
+  ;; LifecycleFillCostLabel.approval and acceptance at 3335d493f1.
+  ;; The same proposed division as Example.plan, with a supplied job.
+  (let [result (requests/reviewed-proposal request proposal (job report) nil)
+        plan (:proposal result)
+        readings (into [(get-in plan [:review :evidence])]
+                       (mapcat #(vector (get-in % [:vote :evidence]) (:feasibility %)) (:parts plan)))]
+    (is (nil? (:refusal result)))
+    (is (= proposal (unreviewed plan)))
+    (is (= 5 (count readings)))
+    (is (every? split/reading? readings))
+    (is (not-any? #(contains? % :cost) readings))
+    (is (= :unlevelled (split/review-level-form plan)))
+    (is (split/approved? plan))
+    (is (split/accepts? example/initial plan))
+    (is (= 1/4 (split/after plan)))))
+
+(deftest review-fields-do-not-depend-on-map-order
+  (doseq [[a b reason] [[(assoc report :a 1 :b 2) (assoc report :b 2 :a 1) :unknown-key]
+                        [(dissoc report :assembly :parts) (dissoc report :parts :assembly) :missing-key]]]
+    (let [read-bad (fn [answer] (dissoc (requests/reviewed-proposal request proposal (job answer) nil) :exchange :report))]
+      (is (= reason (:refusal (read-bad a))))
+      (is (= (read-bad a) (read-bad b)))
+      (is (= 2 (count (:keys (read-bad a))))))))
 
 (deftest two-parts-with-one-id-are-stopped-by-the-split-checker
   (let [p (assoc-in proposal [:parts 1 :id] "A")

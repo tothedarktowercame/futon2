@@ -338,12 +338,6 @@
     (:job-id judge) (assoc :judge (:job-id judge))
     (seq judges) (assoc :judges (vec (keep :job-id judges)))))
 
-(defn- cost-failure [record]
-  (let [unknown (get-in record [:step-cost :unknown])]
-    (into {} (for [role unknown
-                   :let [seat (if (= role :author) :work role)]]
-               [role (get-in record [seat :cost :unknown])]))))
-
 (defn- report-outcome [answer]
   ;; LifecycleClick.seenReport at 164c727567 belongs to the attempt.
   ;; Hand it the entire reply, including the worker and the row.
@@ -358,7 +352,6 @@
         work (when-let [artifact (:artifact exchange)]
                (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
-      (= :missing-cost refusal) {:kind :unknown-cost :outside-lean true :unknown (cost-failure record)}
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal}
                      (select-keys answer [:writer-judged]) work)
       (:answer answer) {:verdict (:answer answer)}

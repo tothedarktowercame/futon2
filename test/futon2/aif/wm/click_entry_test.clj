@@ -2978,17 +2978,18 @@
             (is (= (count jobs) (count (posts calls))))
             (is (nil? (:answer answer)))))))))
 
-(deftest a-review-with-unknown-cost-saves-the-reply-without-a-verdict
+(deftest a-review-with-unknown-cost-gives-the-verdict
   (let [job (dissoc (review-job @#'review/report) :usage)]
     (with-split-seats [@#'server/first-draft-job @#'server/first-judge-job job] {}
       (fn [{:keys [before]} ask calls]
         (let [drafted (:saved (ask before moves/ask))
               {:keys [answer result]} (ask drafted moves/review)]
-          (is (= :missing-cost (:refusal answer)))
-          (is (= {:kind :unknown-cost :outside-lean true :unknown {:judge :no-usage}
-                  :jobs {:judge "job-review"}} result))
+          (is (nil? (:refusal answer)))
+          (is (= {:judge "job-review"} (:jobs result)))
           (is (= (:result job) (get-in answer [:record :judge :reply])))
-          (is (nil? (:answer answer)))
+          (is (= [:review (:proposal answer)] (:answer answer)))
+          (is (= :unlevelled (split/review-level-form (:proposal answer))))
+          (is (true? (get-in result [:saved :splits 0 :accepted])))
           (is (= ["author" "judge" "judge"] (mapv :agent-id (split-posts calls)))))))))
 
 (deftest a-question-names-only-the-divisions-closed-for-its-own-row
@@ -3478,17 +3479,99 @@
         (when-let [dir (System/getProperty "decline.pages")]
           (spit (io/file dir "drafter.txt") (first pages)))))))
 
-(deftest an-unmeasured-review-is-not-called-work
-  (split-run [@#'server/first-draft-job @#'server/first-judge-job
-              (dissoc (review-job @#'review/report) :usage)] 2
-    (fn [result _ [page brief]]
-      (is (= :unknown-cost (:kind result)))
-      (doseq [text [page brief]]
-        (is (str/includes? text "but its tokens could not be counted. The review was not saved with the mission."))
-        (is (not (str/includes? text "The work")))
-        (is (not (str/includes? text "ommit")))
-        (is (not (str/includes? text "was accepted"))))
-      (is (str/includes? brief "1 click left a division waiting for review.\n0 clicks got nowhere.")))))
+(defn- unmeasured-review-jobs [report]
+  [@#'server/first-draft-job @#'server/first-judge-job (dissoc (review-job report) :usage)])
+
+(deftest unmeasured-review-saves-before-cut-and-resumes-on-a-part
+  ;; WholeClick.measuredStep, savedLast and checkpoint at 3335d493f1.
+  ;; Loopback seats. The review case is supplied, using the split example.
+  (#'server/with-repo
+    (fn [repo]
+      (with-planned-split (into (unmeasured-review-jobs @#'review/report) (split-work-jobs repo))
+        (fn [options calls]
+          (let [result (entry/click! (assoc options :length 4))
+                state (get (saved options) "a")
+                record (move-file result 2 "record.edn")
+                view (:view (read-edn result "decision.edn"))
+                pages (split-pages result)
+                mark [:unknown ["job-review"]]]
+            (is (= [:unmeasured 2 mark] ((juxt :kind :moves :mark) result)))
+            (is (= moves/review (:action record)))
+            (is (= [:split-by mark] ((juxt :kind :mark) (:receipt record))))
+            (is (= :written (:status (move-file result 2 "write.edn"))))
+            (is (= (table/persisted (:after record)) state))
+            (is (true? (get-in state [:splits 0 :accepted])))
+            (is (= :unlevelled (split/review-level-form (get-in state [:splits 0 :proposal]))))
+            (is (empty? (split/pending view state "initial")))
+            (is (empty? (:pending-drafts result)))
+            (is (not (.exists (io/file (:directory result) "moves/2/next.edn"))))
+            (is (= ["author" "judge" "judge"] (list-posts calls)))
+            (is (:valid? (read-edn result "run-check.edn")))
+            (doseq [text pages]
+              (is (str/includes? text "The division \"two facts\" was accepted."))
+              (is (str/includes? text "The review was saved. The click stopped because the cost of job-review could not be measured."))
+              (is (str/includes? text "1 saved review has no cost level."))
+              (is (not (str/includes? text "The work was saved")))
+              (is (not (str/includes? text "ommit"))))
+            (let [next (entry/click! options)
+                  step (move-file next 1 "record.edn")
+                  combined (briefing/page (briefing/read-clicks [(:directory result) (:directory next)]))]
+              (is (= [:attempt-fill "A"] (:action step)))
+              (is (= state (:before step)))
+              (is (= ["author" "judge" "judge" "worker" "work-judge"] (list-posts calls)))
+              (is (:valid? (read-edn next "run-check.edn")))
+              (is (= 1 (count (re-seq #"1 saved review has no cost level[.]" combined)))))))))))
+
+(deftest unmeasured-negative-review-is-saved-as-refused
+  (let [answer (assoc-in @#'review/report [:parts 0 :adequacy] :inadequate)]
+    (split-run (unmeasured-review-jobs answer) 4
+      (fn [result states pages]
+        (let [state (get states "a")
+              review (peek (:splits state))]
+          (is (= [:unmeasured 2 [:unknown ["job-review"]]] ((juxt :kind :moves :mark) result)))
+          (is (false? (:accepted review)))
+          (is (= :unlevelled (split/review-level-form (:proposal review))))
+          (is (= [:rejected moves/review :split-review [:review (:proposal review)]] (peek (:trail state))))
+          (is (= 1 (split/unlevelled-reviews state)))
+          (is (:valid? (read-edn result "run-check.edn")))
+          (doseq [text pages]
+            (is (str/includes? text "The review was saved."))
+            (is (str/includes? text "1 saved review has no cost level."))
+            (is (str/includes? text "The judge found the statement for part \"A\" inadequate."))
+            (is (not (str/includes? text "was accepted")))))))))
+
+(deftest malformed-unmeasured-review-is-no-verdict
+  (let [bad (assoc-in @#'review/report [:parts 0 :can-be-done] "yes")]
+    (split-run (unmeasured-review-jobs bad) 4
+      (fn [result states _]
+        (let [state (get states "a")]
+          (is (= [:no-verdict :invalid-can-be-done] ((juxt :kind :refusal) result)))
+          (is (= (table/persisted (:after (move-file result 1 "record.edn"))) state))
+          (is (empty? (:splits state)))
+          (is (= :proposals (first (peek (:trail state)))))
+          (is (not (.exists (io/file (:directory result) "moves/2/record.edn"))))
+          (is (not (.exists (io/file (:directory result) "moves/2/write.edn")))))))))
+
+(deftest changing-the-review-levels-breaks-replay
+  (with-planned-split (unmeasured-review-jobs @#'review/report)
+    (fn [options _]
+      (let [check whole/check-trace]
+        (with-redefs [whole/check-trace
+                      (fn [n before view patterns trace issue costs]
+                        (let [path [:moves 1 :verdict 1]
+                              plan (get-in trace path)
+                              labelled (-> plan
+                                           (assoc-in [:review :evidence :cost] :low)
+                                           (update :parts #(mapv (fn [part]
+                                                                  (-> part
+                                                                      (assoc-in [:vote :evidence :cost] :low)
+                                                                      (assoc-in [:feasibility :cost] :low))) %)))]
+                          (check n before view patterns (assoc-in trace path labelled) issue costs)))]
+          (let [result (entry/click! (assoc options :length 4))
+                checked (read-edn result "run-check.edn")]
+            (is (= [:refused :invalid-run-check] ((juxt :kind :refusal) result)))
+            (is (false? (:valid? checked)))
+            (is (contains? (:failures checked) :split-review-requires-whole-receipt))))))))
 
 (deftest a-refused-division-gives-its-reasons-once
   (split-run [@#'server/first-draft-job @#'server/first-judge-job
@@ -4439,3 +4522,15 @@
         (is (contains? (:before record) :current))
         (is (not (contains? state :current)))
         (is (= :written (:status (move-file result 2 "write.edn"))))))))
+
+(deftest a-review-cut-keeps-the-save-and-asks-nothing-more
+  ;; The loopback seats have no answer for any move beyond the review.
+  (with-planned-split (unmeasured-review-jobs @#'review/report)
+    (fn [options calls]
+      (let [result (entry/click! (assoc options :length 4))
+            state (get (saved options) "a")]
+        (is (= [:unmeasured 2] ((juxt :kind :moves) result)))
+        (is (true? (get-in state [:splits 0 :accepted])))
+        (is (.isFile (io/file (:directory result) "moves/2/write.edn")))
+        (is (not (.exists (io/file (:directory result) "moves/3"))))
+        (is (= ["author" "judge" "judge"] (list-posts calls)))))))

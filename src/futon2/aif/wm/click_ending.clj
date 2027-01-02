@@ -540,9 +540,16 @@
         :unknown (str "The cost of " (missing-jobs mark) " could not be measured.")
         nil))))
 
-(defn unmeasured-text [mark]
-  (str "The work was saved. The click stopped because the cost of "
+(defn unmeasured-text [mark action]
+  (str (if (= :split-by (get action 0)) "The review" "The work")
+       " was saved. The click stopped because the cost of "
        (missing-jobs mark) " could not be measured."))
+
+(defn unlevelled-review-text [saved]
+  (when (map? saved)
+    (let [n (split/unlevelled-reviews saved)]
+      (when (pos? n)
+        (str (counted n "saved review") (if (= 1 n) " has" " have") " no cost level.")))))
 
 (defn- move-text [n {:keys [record artifact history saved? pattern seats]} view]
   (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
@@ -660,11 +667,6 @@
                     "The hole has an accepted statement, but its work is still pending: no attempt was made."
                     "The hole has no accepted statement yet, and no attempt at its work was made."))))))
 
-(defn split-ending [{:keys [kind action]}]
-  (when (and (= :unknown-cost kind) (vector? action) (= :split-by (first action)))
-    (str "The judge reviewed the division " (pr-str (nth action 2 nil))
-         ", but its tokens could not be counted. The review was not saved with the mission.")))
-
 (defn- left-item-text [item]
   (let [row (pr-str (get item 1))
         name (get item 3)]
@@ -716,7 +718,7 @@
       :delivered (delivery-text (:recorded-moves ending))
       :unmeasured (let [moves (:recorded-moves ending)
                         saved (last (filter :saved? moves))]
-                    (str (unmeasured-text (:mark ending))
+                    (str (unmeasured-text (:mark ending) (get-in saved [:record :action]))
                          (when (and saved (lifecycle/delivered (get-in saved [:record :after])))
                            (str " " (delivery-text moves)))))
       :missing-pattern (str "The mission has an accepted fit whose full pattern was not kept, "
@@ -729,10 +731,10 @@
                            (unattempted-text (:recorded-moves ending))
                            (length-ending-text ending))
       :no-mission "Layer 1 chose no mission. No move was made."
-      :unknown-cost (or (split-ending ending)
-                        (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
+      ;; Historical unmeasured fills predate receipts.
+      :unknown-cost (str "The work was judged, but what it cost could not be measured (" (pr-str unknown)
                          "), so no result was recorded. The work is kept: commit " commit
-                         ". " (location-text ending) outside))
+                         ". " (location-text ending) outside)
       :no-verdict (str (cond
                          (= :two-writers refusal)
                          (two-writers-text ending)
@@ -802,6 +804,8 @@
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
             (when-let [waiting (waiting-drafts-text ending)] (str "\n" waiting)))]
+      (when-let [line (unlevelled-review-text (or (get-in (last kept) [:record :after]) before))]
+        [line])
       (when (:list-not-saved ending) [list-not-saved-text])
       (when (and (:pattern-file ending) (not-any? :pattern moves))
         [(str "Pattern file: " (:pattern-file ending) ".")])

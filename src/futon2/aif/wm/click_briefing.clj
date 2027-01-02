@@ -413,8 +413,7 @@
              (ending/tie-text "hole" (:hole-ties record))
              (ending/step-cost-text (:receipt record) (:record seats))
              (when work (work-text merge-status work))
-             (when-let [cause (when-not (or (:writer-judged seats) (= :missing-cost (:refusal seats)))
-                                   (:refusal seats))]
+             (when-let [cause (when-not (:writer-judged seats) (:refusal seats))]
                (str "Question refused: " (case cause
                                            :no-block "the seat sent no answer block"
                                            :text-hash "the text did not match"
@@ -432,14 +431,14 @@
     :exception (str "The click failed at " (if step (steps/words step) "an unrecorded step") ".")
     :returned (str "The mission came back to you. The reasons are above."
                    (when-let [cost (ending/step-cost-text (:wait ending) nil)] (str " " cost)))
-    :unmeasured (str (ending/unmeasured-text (:mark ending))
+    :unmeasured (str (ending/unmeasured-text (:mark ending) (:last-action ending))
                      (when (:delivered? ending) " The mission was delivered."))
     :delivered "The mission was delivered."
     :length-reached (str "The click reached its planned length of " (ending/counted length "move") "."
                          (ending/length-ending-text ending))
     :missing-pattern (str "The full text of pattern " (first key) " is missing for the hole “" row "”.")
     :no-mission "No mission was chosen."
-    :unknown-cost (or (ending/split-ending ending) "The cost was unknown, so the work was not saved as a fill.")
+    :unknown-cost "The cost was unknown, so the work was not saved as a fill."
     :not-built (case reason
                  :name-benefit "The mission needs a named benefit."
                  :write-pattern "A pattern cannot yet be written to the live library."
@@ -528,7 +527,8 @@
                                            "The ending could not be read."
                                            (if (:skim-only? click)
                                              "The mission was read. Its work has not begun."
-                                             (when (or ending (not timing)) (ending-line (assoc ending :delivered? (:delivered? click))))))
+                                             (when (or ending (not timing)) (ending-line (assoc ending :delivered? (:delivered? click)
+                                                                 :last-action (get-in (last (filter saved? moves)) [:record :action]))))))
                                          (ending/waiting-drafts-text ending)
                                          (when (:list-not-saved ending) ending/list-not-saved-text)
                                          (costs moves (get-in ending [:conditions :step-cost]))]))
@@ -691,6 +691,14 @@
              ", counting every draft of a batch in which one did")
            "."))))
 
+(defn- unlevelled-review-line [saved]
+  (when-let [line (ending/unlevelled-review-text saved)]
+    (str (get-in saved [:mission :entry :id]) ". " line)))
+
+(defn- unlevelled-reviews-text [saves]
+  (when-let [lines (seq (keep unlevelled-review-line saves))]
+    (str/join "\n" lines)))
+
 (defn- draft-limit-text [saves]
   (when-let [lines (seq (keep draft-limit-line saves))]
     (str/join "\n" lines)))
@@ -805,6 +813,7 @@
                          (when (some verdict-shown? current) "No choice reads your verdict yet.")
                          (patterns-text saves)
                          (draft-limit-text saves)
+                         (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
                          (answers-text summaries)]
                         (map #(click-text % merge-status) summaries)
