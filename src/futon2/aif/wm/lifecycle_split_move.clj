@@ -12,7 +12,7 @@
       (and (vector? v) (= 2 (count v))
            (case (first v)
              :proposals (and (vector? (second v)) (every? split/proposal? (second v)))
-             :review (split/proposal? (second v))
+             :review (and (split/proposal? (second v)) (nil? (split/review-verdict-error v)))
              false))))
 
 (defn- with-reading? [v]
@@ -76,7 +76,7 @@
   {:pre [(map? view) (map? saved)]}
   (let [error (click/save-error saved)]
     (cond
-      (not (verdict? verdict)) {:error (malformed-verdict-reason verdict) :saved saved}
+      (not (verdict? verdict)) {:error (or (split/review-verdict-error verdict) (malformed-verdict-reason verdict)) :saved saved}
       error {:error error :saved saved}
       :else
       (let [[kind id name] (when (vector? action) action)
