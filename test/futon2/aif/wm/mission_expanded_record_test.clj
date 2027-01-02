@@ -58,12 +58,19 @@
     (is (= {"a" [] "c" []} (:sources extra)))
     (is (= 0 (:unread-count extra)))
     (is (= :valid (get-in extra [:certificate :run])))
-    (is (= #{[:stop-g] [:alternatives :risk] [:alternatives :g]
+    (is (= [[:stop-g] [:alternatives :risk] [:alternatives :g]
              [:comparison :masses] [:ranking :scores]
-             [:classes :risk] [:classes :g] [:classes :mass] [:classes :member-mass]}
+             [:classes :risk] [:classes :g] [:classes :mass] [:classes :member-mass]]
            (get-in extra [:precision :intervals])))
     (is (= 1/1000000000 (get-in extra [:precision :tolerance])))
     (round-trip first-input record)))
+
+(deftest refuses-legacy-interval-paths
+  (let [record (:record (expanded/live-run first-input))
+        old (update-in record [:outside-lean-record :precision :intervals] set)]
+    (is (:valid? (expanded/check first-input record)))
+    (is (= {:valid? false :failures #{:outside-lean-record} :full :passed}
+           (expanded/check first-input old)))))
 
 (deftest refused
   ;; SelectionExpandedExplanation.Example.refused and reached.
