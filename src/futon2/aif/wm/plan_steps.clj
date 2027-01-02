@@ -287,6 +287,13 @@
                  masses)
     ["The weights of the first moves are not in the record."]))
 
+;; SplitEntry.active at 6c69a2b116: a division a note has ended is history.
+(defn- not-ended? [entry]
+  (not (true? (get entry :ended))))
+
+(defn- division-left? [splits]
+  (boolean (some not-ended? splits)))
+
 (defn- choice-step [action {:keys [plan selected]} {:keys [engine-action beta0 beta]}]
   (let [{:keys [entries tied tie-order]} plan
         masses (:masses engine-action)
@@ -310,7 +317,7 @@
                      "The move chosen is not in the record.")
                    (when handed?
                      "The next layer compares doing the work with stopping.")
-                   (when (and handed? (seq (get-in plan [:saved :splits]))
+                   (when (and handed? (division-left? (get-in plan [:saved :splits]))
                               (vector? action) (= :attempt-fill (first action)))
                      (str "The next layer chose to " (action-text action) "."))
                    (when (and handed? (vector? action) (= :write-pattern (first action)))
