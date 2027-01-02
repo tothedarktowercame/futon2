@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.condition-requests :as conditions]
+            [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.learned-preferences :as preferences]
@@ -368,6 +369,15 @@
   {:typing (lifecycle/typing-belief saved id)
    :fill (lifecycle/prior saved [:attempt-fill id])})
 
+(defn- save-costs! [phase input table saved]
+  ;; The frame writes the table only after the mission. If the table
+  ;; refuses, the saved move and its write result are recovery evidence.
+  (vreset! phase :save-costs)
+  (let [root (.getParentFile (io/file (str (:saved-dir input))))
+        result (ledger/write-costs! root (:previous-costs input) table)]
+    (when (:refusal result)
+      {:kind :refused :refusal :costs :reason (:refusal result) :saved saved})))
+
 (defn- save-step! [dir phase input {:keys [before action decision row view patterns]} verdict stepped measured]
   (let [after (get-in measured [:move :after])
         id (:id row)
@@ -403,7 +413,8 @@
           (write-edn! dir "write.edn" written)
           (if (:refusal written)
             (select-keys (assoc written :kind :refused) [:kind :refusal :file :entry])
-            {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)}))))))
+            (or (save-costs! phase input (:costs measured) (:file written))
+                {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)})))))))
 
 (defn- canonical [root]
   (.toPath (.getCanonicalFile (io/file root))))
@@ -539,14 +550,22 @@
     (let [closed (whole/close-store (:saved input) id trace (count (:moves trace)))
           after (get closed id)
           record {:kind :work :id id :after after :patterns (:patterns trace)}
+          _ (when returned?
+              ;; The frame needs the intended persistent state as well
+              ;; as the receipt if the process dies before return.edn.
+              (write-edn! dir "wait.edn" {:id id :receipt (:wait trace) :after after}))
           written (store/write! (:saved-dir input) input {:record record})]
       (when returned?
         (write-edn! dir "return.edn" written))
       (if (:refusal written)
         (cond-> (merge ending {:kind :refused :ended kind} (select-keys written [:refusal :file :entry]))
           (not returned?) (assoc :length-entry nil))
-        (cond-> (assoc ending :saved (:file written))
-          (not returned?) (assoc :length-entry (peek (:trail after))))))))
+        (if returned?
+          (let [table (cost/update-costs (or (:previous-costs input) (:costs input)) (:wait trace))]
+            (or (when-let [error (save-costs! phase input table (:file written))]
+                  (assoc (merge ending error) :ended :returned))
+                (assoc ending :saved (:file written))))
+          (assoc ending :saved (:file written) :length-entry (peek (:trail after))))))))
 
 (defn- with-waiting-drafts
   "Hand the pages names from LifecycleSplit.pending at the completed checkpoint."
@@ -646,7 +665,8 @@
                                 (assoc :tie-note "Tied, taken in listed order."))
                               (assoc progress :kind :unmeasured :mark (second cut)))
                   (let [next (next-choice! dir phase (inc n) view after supply)]
-                    (recur (cond-> (-> input (assoc-in [:saved id] (cost/persisted after))
+                    (recur (cond-> (-> input (assoc :previous-costs costs)
+                                       (assoc-in [:saved id] (cost/persisted after))
                                        (assoc-in [:patterns id] supply))
                              (:catalogue move) (assoc :catalogue (delay (:catalogue move))))
                            costs learned (assoc next :row row :view view :before after :patterns supply)
@@ -733,15 +753,21 @@
 
 (defn- run-click! [dir phase {:keys [paths root] :as options} ties published listing]
   (let [saved-dir (io/file root "saved")
-        previous (read-saves root)]
-    (if (:refusal previous)
-      (assoc previous :kind :refused)
+        previous (read-saves root)
+        recovery (when-not (:refusal previous)
+                   (vreset! phase :read-costs)
+                   (ledger/start! root (:saved previous)))]
+    (cond
+      (:refusal previous) (assoc previous :kind :refused)
+      (:refusal recovery) (assoc recovery :kind :refused)
+      :else
       (do
         (vreset! phase :read-field)
         (let [limits (settings options)
               initial (-> (readings/read-input! paths (:saved previous))
                                (with-view phase (:library-root options))
-                               (assoc :costs (cost/initial-costs) :preferences (preferences/initial-book)
+                               (assoc :costs (:costs recovery) :previous-costs (:previous-costs recovery)
+                                      :preferences (preferences/initial-book)
                                       :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
                                       :published published))
               input (cond-> initial
@@ -785,6 +811,7 @@
                      (work! dir phase input decision options limits ties issue)
                      {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
                    :mission id))
+            (seq (:not-carried recovery)) (assoc :not-carried (:not-carried recovery))
             @listing (assoc :conditions (list-summary @listing))
             changed (assoc :text-changed changed)
             moved (assoc :text-moved moved)))))))

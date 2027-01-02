@@ -11,6 +11,7 @@
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.condition-requests :as conditions]
+            [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.hole-steps :as hole-page]
             [futon2.aif.wm.host-reads :as host]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
@@ -853,9 +854,11 @@
         phase (volatile! :read-store)
         ties (volatile! {:plan-ties 0 :hole-ties 0})
         previous (store/read-store (saved-dir options))
+        recovery (ledger/start! root (:saved previous))
         input (cond-> (-> (readings/read-input! paths (:saved previous))
                           (#'entry/with-view phase library-root)
-                          (assoc :costs (table/initial-costs) :preferences (preferences/initial-book)
+                          (assoc :costs (:costs recovery) :previous-costs (:previous-costs recovery)
+                                 :preferences (preferences/initial-book)
                                  :patterns (:patterns previous) :saved-dir (saved-dir options)))
                 conditions (assoc :conditions (memoize conditions)))
         choice (whole/decision-for-target input nil 1)
@@ -954,7 +957,8 @@
             trail (get-in (saved options) ["a" :trail])]
         (is (= :length-reached (:kind second)))
         (is (= (update (table/persisted (:after (move-file first 1 "record.edn"))) :trail conj (:length-entry first))
-               saved-fit (:before move)))
+               saved-fit (table/persisted (:before move))))
+        (is (= (whole/working (read-edn second "costs-before.edn") saved-fit) (:before move)))
         (is (= [:type-hole "initial" ["press" "press-v1"]] (:action move)))
         (is (= ["writer" "reader" "a-new-seat"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
         (is (= "a-new-seat" (get-in move [:verdict 1 :judge])
@@ -1295,7 +1299,7 @@
         (is (= [:attempt-fill "A9"] action))
         (is (= [:fill @#'replies/a9-statement (nth verdict 2) 3/5 27/29 ["A1"] nil] (peek (:trail after))))
         (is (= :filled (get-in after [:mission :rows 2 :hole :typing :kind])))
-        (is (= (update (table/persisted after) :trail conj [:length-reached 1 false true [] false]) disk (:before released)))
+        (is (= (update (table/persisted after) :trail conj [:length-reached 1 false true [] false]) disk (table/persisted (:before released))))
         (is (= #{} (lifecycle/finish disk)))
         (is (not (lifecycle/delivered disk)))
         (is (= 2 (count first-prompts)))
@@ -1930,7 +1934,7 @@
         ;; A partial fit opens the split
         ;; question. This agency has no answer to it, so nothing is saved.
         (is (= [:no-verdict [:ask-split "initial"]] ((juxt :kind :action) second-click)))
-        (is (= state (:before (read-edn second-click "decision.edn")) (get (saved options) "a")))
+        (is (= state (table/persisted (:before (read-edn second-click "decision.edn"))) (get (saved options) "a")))
         (is (str/includes? question "1. \"Name required.\"\n2. \"Proof required.\""))
         (is (not (str/includes? question "New fact")))
         (is (str/includes? page "Earlier clicks had already saved 2 results for this mission."))
@@ -2086,18 +2090,19 @@
 (deftest the-run-limit-does-not-change-the-plan
   (with-click {:verdict :does-not}
     (fn [{:keys [options]}]
-      (let [decisions (fn [length]
-                        (let [result (entry/click! (assoc options :length length))]
+      (let [decisions (fn [root length]
+                        (let [result (entry/click! (assoc options :root (str root) :length length))]
                           (is (:valid? (read-edn result "run-check.edn")))
                           (mapv (fn [n]
                                   (let [decision (:decision (move-file result n "decision.edn"))]
                                     (is (= 4 (get-in decision [:decision :horizon])))
                                     decision))
                                 [1 2])))
-            short (decisions 2)]
-        ;; Use the exact same source, pins and library for the second run.
-        (Files/delete (.toPath (io/file (saved-dir options) "a.edn")))
-        (is (= short (decisions 4)))))))
+            short (decisions (:root options) 2)]
+        ;; Use the same source, pins and library, with a second empty store
+        ;; and the same starting counts.
+        (#'disk/with-directory
+         (fn [root] (is (= short (decisions root 4)))))))))
 
 (deftest the-hole-tie-is-counted-separately
   ;; SituatedMove, plan-move-test/ties-and-write. Two equally ready
@@ -2330,7 +2335,7 @@
                (peek (get-in first-move [:after :trail]))))
         (is (= (get-in first-move [:verdict 1 :receipt]) (get-in second-move [:verdict 1 :receipt])))
         (is (= [:not-done 9/10 1/2] [(first report) (get-in report [1 :prior]) (get-in report [1 :posterior])]))
-        (is (= (update (table/persisted (:after first-move)) :trail conj [:length-reached 1 false false [] false]) (:before second-move)))
+        (is (= (update (table/persisted (:after first-move)) :trail conj [:length-reached 1 false false [] false]) (table/persisted (:before second-move))))
         (is (= (update (table/persisted (:after second-move)) :trail conj [:length-reached 1 false true [] true]) (get (saved options) "a")))
         (is (:valid? (read-edn first-result "run-check.edn")))
         (when second-move
@@ -2380,7 +2385,7 @@
         (let [two (resume-local-work options)
               move (move-file two 1 "record.edn")]
           (is (= :length-reached (:kind two)))
-          (is (= answered (:before move)))
+          (is (= answered (table/persisted (:before move))))
           (is (= [:rejected [:attempt-fill "initial"] :reused-revision (:verdict move)]
                  (peek (get-in move [:after :trail]))))
           (is (= (:mission answered) (get-in move [:after :mission])))
@@ -3384,7 +3389,7 @@
                                                 (range 1 (inc (count actions))))]
                               (is (= actions (mapv :action records)))
                               (is (:valid? (read-edn result "run-check.edn")))
-                              (when prior (is (= prior (:before (first records)))))
+                              (when prior (is (= (whole/working (read-edn result "costs-before.edn") prior) (:before (first records)))))
                               (is (= (get (saved options) "a") (update (table/persisted (:after (last records))) :trail into (keep :length-entry [result]))))
                               (doseq [record records]
                                 (is (= 1/2 (lifecycle/typing-belief (:after record) "initial")))
@@ -3451,7 +3456,7 @@
                                        result (entry/click! options)
                                        record (move-file result 1 "record.edn")]
                                    (is (= action (:action record)))
-                                   (is (= before (:before record)))
+                                   (is (= (whole/working (read-edn result "costs-before.edn") before) (:before record)))
                                    (is (= (get (saved options) "a") (update (table/persisted (:after record)) :trail into (keep :length-entry [result]))))
                                    (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
                                    result))
@@ -3554,7 +3559,7 @@
                   step (move-file next 1 "record.edn")
                   combined (briefing/page (briefing/read-clicks [(:directory result) (:directory next)]))]
               (is (= [:attempt-fill "A"] (:action step)))
-              (is (= state (:before step)))
+              (is (= (whole/working (read-edn next "costs-before.edn") state) (:before step)))
               (is (= ["author" "judge" "judge" "worker" "work-judge"] (list-posts calls)))
               (is (:valid? (read-edn next "run-check.edn")))
               (is (= 1 (count (re-seq #"1 saved review has no cost level[.]" combined)))))))))))
@@ -4421,7 +4426,7 @@
                   (is (str/includes? (ending-page result) "This mission starts from a list of 3 conditions"))
                   (is (not (str/includes? (ending-page result) "Earlier clicks had already saved")))))))))))
 
-(deftest measured-first-click-saves-only-the-mission
+(deftest measured-first-click-saves-the-mission-and-the-table
   ;; WholeClickDelivered.Example.Measured.actualFirst. The loopback worker
   ;; and judge use the existing 31,985-token example with caller limits.
   (with-run :passing-witness
@@ -4442,7 +4447,7 @@
         (is (= [{:id (str directory "/1") :kind :fit-row :mark [:whole :low]}
                 {:id (str directory "/2") :kind :type-hole :mark [:whole :low]}
                 {:id (str directory "/3") :kind :attempt-fill :mark [:whole :high]}] receipts))
-        (is (= expected (table/carry-costs seed receipts)))
+        (is (= expected (table/carry-costs seed receipts) (:value (ledger/read-costs (:root options)))))
         (is (not (contains? (:before (first records)) :current)))
         (is (= {:costs (:counts (table/update-costs seed (first receipts))) :learned nil} (get-in records [1 :before :current])))
         (is (= {:costs (:counts (table/carry-costs seed (subvec receipts 0 2))) :learned nil} (get-in records [2 :before :current])))
@@ -4526,7 +4531,10 @@
         (is (= [:whole :low] (get-in worker [:receipt :mark])))
         (is (= {:id (str (.getName (io/file (:directory result))) "/wait")
                 :kind :stop :mark [:whole :low]} (:wait result)))
-        (is (= (:wait result) (:wait (read-edn result "ending.edn"))))
+        (is (= (:wait result) (:wait (read-edn result "ending.edn"))
+               (:receipt (read-edn result "wait.edn"))))
+        (is (= (get (saved options) "a") (:after (read-edn result "wait.edn"))))
+        (is (contains? (:seen (:value (ledger/read-costs (:root options)))) (get-in result [:wait :id])))
         (is (:valid? (read-edn result "run-check.edn"))))))
   (with-click {}
     (fn [{:keys [options]}]
@@ -4613,3 +4621,228 @@
         (is (.isFile (io/file (:directory result) "moves/2/write.edn")))
         (is (not (.exists (io/file (:directory result) "moves/3"))))
         (is (= ["author" "judge" "judge"] (list-posts calls)))))))
+
+(defn- cost-path [options]
+  (io/file (:root options) "costs.edn"))
+
+(defn- recorded-costs [options]
+  (:value (ledger/read-costs (:root options))))
+
+(deftest a-written-mission-precedes-its-costs
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [publish ledger/write-costs!
+            seen (atom [])]
+        (with-redefs [ledger/write-costs! (fn [root previous next]
+                                           (let [dir (first (.listFiles (io/file root "clicks")))]
+                                             (swap! seen conj [(mapv first (get-in (saved options) ["a" :trail]))
+                                                               (.isFile (io/file dir "moves/1/record.edn"))
+                                                               (.isFile (io/file dir "moves/1/write.edn"))
+                                                               previous]))
+                                           (publish root previous next))]
+          (let [result (entry/click! options)]
+            (is (= :length-reached (:kind result)))
+            (is (= [[[:fitted] true true nil]] @seen))
+            (is (= (table/update-costs (table/initial-costs) (:receipt (move-file result 1 "record.edn")))
+                   (recorded-costs options)))))))))
+
+(deftest a-rejected-move-still-counts
+  (with-retry [{:value :not-done} {:value :not-done}]
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 2))
+            receipts (mapv #(:receipt (move-file result % "record.edn")) [1 2])
+            saved-costs (recorded-costs options)]
+        (is (= :reused-receipt (get (peek (pop (get-in (saved options) ["a" :trail]))) 2)))
+        (is (= [:attempt-fill :attempt-fill] (mapv :kind receipts)))
+        (is (= (table/carry-costs (table/initial-costs) receipts) saved-costs))
+        (is (= 2 (count (:seen saved-costs))))))))
+
+(deftest a-cost-refusal-precedes-the-field-and-seats
+  (doseq [[text reason] [["{" :edn] ["{}" :invalid-cost-table]]]
+    (with-click {}
+      (fn [{:keys [options reads calls]}]
+        (spit (cost-path options) text)
+        (let [result (entry/click! options)]
+          (is (= [:refused :costs reason] ((juxt :kind :refusal :reason) result)))
+          (is (empty? @reads))
+          (is (empty? @calls))
+          (is (not (.exists (io/file (:directory result) "decision.edn"))))
+          (is (= text (slurp (cost-path options))))
+          (says? result "cost table could not be read")))))
+  (with-click {}
+    (fn [{:keys [options reads calls]}]
+      (let [one (entry/click! options)
+            prior (saved options)
+            sent (count @calls)]
+        (is (= :length-reached (:kind one)))
+        (is (.delete (cost-path options)))
+        (let [result (entry/click! options)]
+          (is (= [:refused :costs :missing] ((juxt :kind :refusal :reason) result)))
+          (is (= 1 (count @reads)))
+          (is (= sent (count @calls)))
+          (is (= prior (saved options)))
+          (is (not (.exists (cost-path options))))
+          (is (not (.exists (io/file (:directory result) "decision.edn")))))))))
+
+(deftest a-refused-table-write-leaves-the-mission-for-recovery
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [publish ledger/write-costs!
+            other (table/update-costs (table/initial-costs) {:id "other" :kind :stop :mark [:whole :low]})
+            result (with-redefs [ledger/write-costs!
+                                 (fn [root previous next]
+                                   (is (= :written (:status (publish root previous other))))
+                                   (publish root previous next))]
+                     (entry/click! options))
+            record (move-file result 1 "record.edn")
+            prior (saved options)]
+        (is (= [:refused :costs :stale "a.edn"] ((juxt :kind :refusal :reason :saved) result)))
+        (is (= :written (:status (move-file result 1 "write.edn"))))
+        (is (= (table/persisted (:after record)) (get prior "a")))
+        (is (= other (recorded-costs options)))
+        (is (= 2 (count (posts calls))))
+        (says? result "The mission was saved.")
+        (let [next (entry/click! options)]
+          (is (= (table/update-costs other (:receipt record)) (read-edn next "costs-before.edn")))
+          (is (= [:type-hole "initial" ["press" "press-v1"]] (:action (move-file next 1 "record.edn"))))
+          (is (:valid? (read-edn next "run-check.edn"))))))))
+
+(deftest returning-writes-its-receipt-before-the-save
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [write store/write!
+            witnessed (atom nil)
+            result (with-redefs [store/write!
+                                 (fn [dir previous record]
+                                   (when (= :returned (first (peek (get-in record [:record :after :trail]))))
+                                     (let [click (first (.listFiles (io/file (:root options) "clicks")))
+                                           wait (io/file click "wait.edn")]
+                                       (reset! witnessed (when (.isFile wait) (edn/read-string (slurp wait))))))
+                                   (write dir previous record))]
+                     (entry/click! (assoc options :length 4)))]
+        (is (= :returned (:kind result)))
+        (is (= {:id "a" :receipt (:wait result) :after (get (saved options) "a")} @witnessed))
+        (is (= (:wait result) (:receipt (read-edn result "wait.edn"))))
+        (is (contains? (:seen (recorded-costs options)) (get-in result [:wait :id])))))))
+
+(defn- interrupted-click [options stage]
+  ;; Terminate a scratch click at a publication boundary, keeping just
+  ;; what its files reveal at that point. A real crash has no ending.
+  (let [write store/write!
+        publish ledger/write-costs!
+        calls (atom 0)
+        stop (fn [] (throw (ex-info "simulated crash" {})))
+        crash (fn [dir previous record]
+                (let [n (swap! calls inc)
+                      returning (= :returned (first (peek (get-in record [:record :after :trail]))))]
+                  (when (and (= :record stage) (= n 2)) (stop))
+                  (let [result (write dir previous record)]
+                    (when (or (and (= :mission stage) (= n 2))
+                              (and (= :return stage) returning)) (stop))
+                    result)))
+        crash-table (fn [root previous next]
+                      (let [result (publish root previous next)]
+                        (when (and (= :table stage) (= 2 @calls)) (stop))
+                        result))]
+    (with-redefs [store/write! crash ledger/write-costs! crash-table]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"simulated crash"
+                            (entry/click! (assoc options :length 4)))))
+    (let [dir (first (.listFiles (io/file (:root options) "clicks")))]
+      (doseq [name ["ending.edn" "ending.txt"]]
+        (Files/deleteIfExists (.toPath (io/file dir name))))
+      {:directory (str dir) :mission "a"})))
+
+(deftest the-next-start-recovers-the-last-saved-checkpoint
+  (doseq [stage [:record :mission :table]]
+    (with-run :passing-witness
+      (fn [{:keys [options]}]
+        (let [crashed (interrupted-click options stage)
+              n (if (= stage :record) 1 2)
+              records (mapv #(move-file crashed % "record.edn") [1 2])
+              second-id (get-in records [1 :receipt :id])
+              trace {:moves records :last (:after (peek records)) :ending :interrupted}
+              input {:raw fixture/raw :saved {} :costs (table/initial-costs)}
+              ;; The interrupted prefix was not closed at its length.
+              ;; Keep the two moves and use the unclosed trace checkpoint.
+              record {:kind :work :id "a" :trace trace}
+              expected (whole/machine-at input record n)
+              next (entry/click! (assoc options :length 0))
+              before (read-edn next "costs-before.edn")]
+          ;; A zero-length click can itself append a length entry. Use
+          ;; the pre-choice state to compare the recovered pair.
+          (is (= (table/persisted (:before (read-edn next "decision.edn")))
+                 (get-in expected [:store "a"])))
+          (is (= before (:costs expected)))
+          (is (= (when (= stage :record) [second-id]) (:not-carried next)))
+          (is (= before (recorded-costs options))))))))
+
+(deftest a-return-recovers-from-its-intended-save
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [crashed (interrupted-click options :return)
+            wait (read-edn crashed "wait.edn")
+            previous (recorded-costs options)
+            saved (get (saved options) "a")
+            records (mapv #(move-file crashed % "record.edn") [1 2 3])
+            action (:action (move-file crashed 3 "next.edn"))
+            trace {:moves records :last (:after (peek records)) :ending action :wait (:receipt wait)}
+            record {:kind :work :id "a" :trace trace}
+            expected (whole/machine-at {:raw fixture/raw :saved {} :costs (table/initial-costs)} record 3)
+            recovered (ledger/start! (:root options) {"a" saved})]
+        (is (= :returned (first action)))
+        (is (= saved (:after wait) (get-in expected [:store "a"])))
+        (is (not (.exists (io/file (:directory crashed) "return.edn"))))
+        (is (= (table/update-costs previous (:receipt wait)) (:costs recovered) (:costs expected)))
+        (is (= (:costs recovered) (recorded-costs options)))))))
+
+(defn second-measured-mission [root]
+  ;; A new JVM supplies only mission d and reads the root's real files.
+  (#'server/with-repo
+    (fn [repo]
+      (with-click {:fill {:artifact (select-keys repo [:repo :commit]) :value :passing-witness}
+                   :missing-jobs #{"job-judge"}}
+        (fn [{:keys [options input]}]
+          (let [raw (walk/postwalk-replace {"a" "d"} (:raw input))
+                data {:inputs raw :titles (:titles input)}]
+            (with-redefs [readings/read-input! (fn [_ saved] (readings/click-input data saved))]
+              (select-keys (entry/click! (assoc options :root root :length 4 :low 5000 :medium 24000))
+                           [:kind :mission :mark :directory]))))))))
+
+(deftest counted-across-two-jvms
+  ;; WholeClickDelivered.Example.Measured.counted, 10cdf1a1fb.
+  ;; The two loopback jobs use caller limits to make 31,985 high
+  ;; and the known 7,993 tokens of the second attempt medium.
+  (with-run :passing-witness
+    (fn [{:keys [options]}]
+      (let [one (entry/click! (assoc options :length 4 :low 8000 :medium 24000))
+            first-table (recorded-costs options)
+            first-file (io/file (saved-dir options) "a.edn")
+            original (vec (Files/readAllBytes (.toPath first-file)))
+            root (:root options)
+            cp (System/getProperty "java.class.path")
+            code (str "(require 'futon2.aif.wm.click-entry-test) "
+                      "(prn (futon2.aif.wm.click-entry-test/second-measured-mission "
+                      "(System/getProperty \"test.root\"))) (shutdown-agents)")]
+        (is (= [:delivered "a"] ((juxt :kind :mission) one)))
+        (is (= [:whole :high] (get-in (move-file one 3 "record.edn") [:receipt :mark])))
+        (let [{:keys [exit out err]} (shell/sh "java" "-XX:ActiveProcessorCount=2"
+                                              (str "-Djava.io.tmpdir=" (System/getProperty "java.io.tmpdir"))
+                                              "-Dfuton2.test-run=true" "-Dfuton2.data-root.test=true"
+                                              (str "-Dtest.root=" root) "-cp" cp "clojure.main" "-e" code)]
+          (is (= 0 exit) err)
+          (when (zero? exit)
+            (let [two (edn/read-string out)
+                  final (recorded-costs options)
+                  seed (table/initial-costs)
+                  count-at (fn [t level] (get-in t [:counts :attempt-fill level]))]
+              (is (= [:unmeasured "d" [:incomplete :medium ["job-judge"]]]
+                     ((juxt :kind :mission :mark) two)))
+              (is (= first-table (read-edn two "costs-before.edn")))
+              (is (= (:counts first-table) (get-in (move-file two 1 "record.edn") [:before :current :costs])))
+              (is (= (inc (count-at seed :high)) (count-at final :high)))
+              (is (= (count-at seed :medium) (count-at final :medium)))
+              (is (= [1 0] ((juxt :partial :unknown) final)))
+              (is (= 6 (count (:seen final))))
+              (is (= original (vec (Files/readAllBytes (.toPath first-file)))))
+              (is (lifecycle/delivered (get (saved options) "d")))
+              (is (:valid? (read-edn two "run-check.edn"))))))))))
