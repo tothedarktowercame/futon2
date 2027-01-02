@@ -107,12 +107,24 @@
                         {:refusal :missing-key :key key}))
             required)))
 
+(defn key-reason
+  "Why a reply's keys are not the set: every unknown key, or if there is
+   none, every missing key, as a set. It decides nothing; the caller has
+   already refused the reply with its own test of the key set."
+  [report required]
+  {:pre [(map? report) (set? required)]}
+  (let [unknown (set (filterv (fn [key] (not (contains? required key))) (keys report)))]
+    (if (empty? unknown)
+      {:refusal :missing-key
+       :keys (set (filterv (fn [key] (not (contains? report key))) required))}
+      {:refusal :unknown-key :keys unknown})))
+
 (defn read-reply [request {:keys [job-id agent-id state result]}]
   (let [exchange {:request request :reply result :job-id job-id :agent-id agent-id}
         response (cond
                    (not (#{"done" :done} state)) {:refusal :job-not-done}
                    (not= agent-id (:to request)) {:refusal :wrong-seat}
-                   (nil? job-id) {:refusal :missing-key :key :job-id}
+                   (nil? job-id) {:refusal :missing-key :keys #{:job-id}}
                    (not (string? result)) {:refusal :unreadable}
                    :else (block result))]
     (assoc response :exchange exchange)))
@@ -341,7 +353,8 @@
   (let [{:keys [repo commit]} artifact]
     (if-not (map? artifact)
       {:refusal :invalid-artifact}
-      (or (field-error artifact #{:repo :commit})
+      (or (when-not (= (set (keys artifact)) #{:repo :commit})
+            (key-reason artifact #{:repo :commit}))
           (when-not (and (string? repo) (.isAbsolute (File. ^String repo))
                          ;; The path goes into the judge's prompt. A line break
                          ;; would let the worker add words of its own there.
@@ -359,8 +372,19 @@
   [request reply]
   (let [response (read-reply request reply)
         stopped? (contains? (:report response) :not-done)
-        required (if stopped? #{:text-sha256 :not-done} #{:text-sha256 :artifact :what})
-        {:keys [report refusal] :as checked} (checked-report request response required)]
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (if stopped?
+                              (= (set (keys report)) #{:text-sha256 :not-done})
+                              (= (set (keys report)) #{:text-sha256 :artifact :what}))))
+                  (merge response (key-reason report (if stopped? #{:text-sha256 :not-done}
+                                                         #{:text-sha256 :artifact :what})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)]
     (cond
       refusal checked
       stopped? (if (written? (:not-done report))
@@ -568,8 +592,19 @@
   [request reply]
   (let [response (read-reply request reply)
         none? (contains? (:report response) :none-fits)
-        required (if none? #{:text-sha256 :none-fits} #{:text-sha256 :fits})
-        {:keys [report refusal] :as checked} (checked-report request response required)
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (if none?
+                              (= (set (keys report)) #{:text-sha256 :none-fits})
+                              (= (set (keys report)) #{:text-sha256 :fits}))))
+                  (merge response (key-reason report (if none? #{:text-sha256 :none-fits}
+                                                         #{:text-sha256 :fits})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         proposals (:fits report)]
     (cond
       refusal checked
@@ -685,8 +720,16 @@
    request. LifecycleClick.typingRead handles any disagreement later."
   [request reply]
   (let [response (read-reply request reply)
-        {:keys [report refusal exchange] :as checked}
-        (checked-report request response #{:text-sha256 :adequacy :receipt :leaves-out :words})
+        {:keys [report exchange]} response
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (= (set (keys report)) #{:text-sha256 :adequacy :receipt :leaves-out :words})))
+                  (merge response (key-reason report #{:text-sha256 :adequacy :receipt :leaves-out :words}))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         {:keys [adequacy receipt leaves-out words]} report
         wanted (:wanted request)]
     (cond
@@ -705,8 +748,16 @@
    they disagree, only LifecycleClick.FitReply.read interprets the verdict."
   [request reply]
   (let [response (read-reply request reply)
-        {:keys [report refusal] :as checked}
-        (checked-report request response #{:text-sha256 :verdict :joint :words :receipt})
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (= (set (keys report)) #{:text-sha256 :verdict :joint :words :receipt})))
+                  (merge response (key-reason report #{:text-sha256 :verdict :joint :words :receipt}))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         joint (:joint report)]
     (cond
       refusal checked
@@ -714,16 +765,15 @@
       (not (written? (:receipt report))) (assoc checked :refusal :blank-receipt)
       (not (written? (:words report))) (assoc checked :refusal :blank-words)
       (not (map? joint)) (assoc checked :refusal :unreadable)
-      :else (if-let [error (field-error joint #{:tension :ground :result})]
-              (merge checked error)
-              (if (every? boolean? (vals joint))
-                (assoc checked :kind :fit-judgment)
-                (assoc checked :refusal :invalid-joint))))))
+      (not (= (set (keys joint)) #{:tension :ground :result}))
+      (merge checked (key-reason joint #{:tension :ground :result}))
+      (every? boolean? (vals joint)) (assoc checked :kind :fit-judgment)
+      :else (assoc checked :refusal :invalid-joint))))
 
 (defn- judgment-error [fits position judgment]
   (let [{:keys [request agent-id]} (:exchange judgment)]
     (cond
-      (:refusal judgment) (select-keys judgment [:refusal :key])
+      (:refusal judgment) (select-keys judgment [:refusal :keys])
       (not= :fit-judgment (:kind judgment)) {:refusal :no-judgment}
       (= agent-id (get-in fits [:exchange :agent-id])) {:refusal :same-seat}
       (not= (fit-subject fits position) (dissoc request :kind :to :prompt))

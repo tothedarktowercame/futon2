@@ -494,8 +494,8 @@
 (deftest fit-words-are-required-and-nonblank
   (let [question (seats/fit-judge-request (read-batch batch) 0 "reader")
         read-answer #(seats/read-fit-judgment question (job "reader" %))]
-    (is (= {:refusal :missing-key :key :words}
-           (select-keys (read-answer (dissoc fit-judgment :words)) [:refusal :key])))
+    (is (= {:refusal :missing-key :keys #{:words}}
+           (select-keys (read-answer (dissoc fit-judgment :words)) [:refusal :keys])))
     (doseq [words ["" " \t\n" nil 42 [:words]]]
       (is (= :blank-words (:refusal (read-answer (assoc fit-judgment :words words))))))))
 
@@ -607,7 +607,7 @@
   (let [report (dissoc adequacy-report :leaves-out)
         reply (job "reader" report)
         result (seats/read-adequacy (ask-adequacy "reader") reply)]
-    (is (= [:missing-key :leaves-out] ((juxt :refusal :key) result)))
+    (is (= [:missing-key #{:leaves-out}] ((juxt :refusal :keys) result)))
     (is (= report (:report result)))
     (is (= (:result reply) (get-in result [:exchange :reply])))))
 
@@ -765,8 +765,8 @@
             result (seats/read-adequacy request bad)]
         (is (= :blank-words (:refusal result)))
         (is (= (:result bad) (get-in result [:exchange :reply])))))
-    (is (= [:missing-key :words]
-           ((juxt :refusal :key) (seats/read-adequacy request (job "reader" (dissoc adequacy-report :words))))))))
+    (is (= [:missing-key #{:words}]
+           ((juxt :refusal :keys) (seats/read-adequacy request (job "reader" (dissoc adequacy-report :words))))))))
 
 (defn- question-after-answer [state]
   (let [reading (get-in state [:mission :rows 0 :hole :place :reading])]
@@ -822,3 +822,56 @@
     (is (str/includes? (:prompt (question-after-answer (about "initial" []))) "Use the new source."))
     (is (str/includes? (:prompt (question-after-answer (about "other" ["initial"]))) "Use the new source."))
     (is (= plain (:prompt (question-after-answer (about "other" ["other"])))))))
+
+;; P-A9-61: a refused reply names every bad key, whatever the order of the
+;; reply's keys. Two unknown keys are added in both orders; for missing keys
+;; the remaining keys are written in both orders.
+(defn- two-orders [m pairs]
+  [(into (array-map) (concat m pairs)) (into (array-map) (concat m (reverse pairs)))])
+
+(defn- reordered [m]
+  [(into (array-map) m) (into (array-map) (reverse (seq m)))])
+
+(defn- reason-of [result]
+  (select-keys result [:refusal :keys]))
+
+(defn key-order-checks
+  "read takes the map in the reader's place. Shared with the other request tests."
+  [read good [u v] missing]
+  (let [[a b] (two-orders good [[u 1] [v 2]])]
+    (when (<= (count a) 8) (is (not= (vec (keys a)) (vec (keys b)))))
+    (is (= {:refusal :unknown-key :keys #{u v}} (reason-of (read a)) (reason-of (read b)))))
+  (when (seq missing)
+    (let [[a b] (reordered (apply dissoc good missing))]
+      (is (= {:refusal :missing-key :keys (set missing)} (reason-of (read a)) (reason-of (read b)))))))
+
+(def ^:private stopped-report {:text-sha256 exercise-hash :not-done "The dependency is missing."})
+
+(deftest refused-replies-name-every-bad-key-in-any-order
+  (let [work #(seats/read-work work-question (job "worker" %))
+        fits #(seats/read-fits batch-request (job "writer" %))
+        judge-q (seats/fit-judge-request (read-batch batch) 0 "reader")
+        judged #(seats/read-fit-judgment judge-q (job "reader" %))
+        adequacy #(seats/read-adequacy (ask-adequacy "reader") (job "reader" %))]
+    (key-order-checks work work-report [:x :y] [:artifact :what])
+    (key-order-checks work stopped-report [:x :y] [])
+    (key-order-checks #(work (assoc work-report :artifact %)) artifact [:x :y] [:repo :commit])
+    (key-order-checks fits batch [:x :y] [:text-sha256 :fits])
+    (key-order-checks fits {:text-sha256 "hash" :none-fits "tension"} [:x :y] [])
+    (key-order-checks judged fit-judgment [:x :y] [:verdict :words])
+    (key-order-checks #(judged (assoc fit-judgment :joint %)) (:joint example/pattern) [:x :y] [:ground :result])
+    (key-order-checks adequacy adequacy-report [:x :y] [:receipt :words])
+    ;; The right replies read as before.
+    (is (= :work (:kind (work work-report))))
+    (is (= :not-done (:kind (work stopped-report))))
+    (is (= :fits (:kind (fits batch))))
+    (is (= :fit-judgment (:kind (judged fit-judgment))))
+    (is (= :adequacy-judgment (:kind (adequacy adequacy-report))))
+    ;; Not a map: refused as before.
+    (doseq [read-one [work fits judged adequacy]]
+      (is (= :unreadable (:refusal (read-one [:text-sha256 "hash"])))))
+    (is (= :invalid-artifact (:refusal (work (assoc work-report :artifact [:repo])))))
+    (is (= :unreadable (:refusal (judged (assoc fit-judgment :joint [:tension])))))
+    ;; One missing key is still named, as a set of one.
+    (is (= {:refusal :missing-key :keys #{:job-id}}
+           (reason-of (seats/read-work work-question (dissoc (job "worker" work-report) :job-id)))))))
