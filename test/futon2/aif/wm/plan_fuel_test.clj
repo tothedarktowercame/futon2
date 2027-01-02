@@ -12,6 +12,7 @@
             [futon2.aif.wm.plan-fuel :as fuel]
             [futon2.aif.wm.plan-move :as move]
             [futon2.aif.wm.plan-next-move :as next-move]
+            [futon2.aif.wm.plan-retype :as retype-menu]
             [futon2.aif.wm.plan-split-row :as split-trial]
             [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]))
@@ -290,3 +291,166 @@
     (is (= refusal (fuel/search retype/view retype/failed refusal 4 3)))
     (with-redefs [click/actions (constantly refusal)]
       (is (= refusal (fuel/search retype/view retype/failed context 4 3))))))
+
+(defn- current-readings [view saved]
+  (let [menu (click/actions view saved)
+        chances (plan/today saved (plan/mission-entries view saved menu))]
+    (assoc (select-keys chances [:request :fill :question])
+           :typing-row (:request chances))))
+
+(deftest readings-through-the-three-scan-menus
+  ;; SituatedPlanFuel.scanAtToday and learnedWinners, on three Clojure fixtures.
+  (let [other (assoc-in fit/second-pattern [:square :then] #{1})
+        named (assoc mixed-save :trail (conj (:trail mixed-save) (fixture/fitted-note other)))
+        names (conj supply (dissoc other :verdict :statement))]
+    (doseq [[view saved patterns changed]
+            [[fixture/view named names {:typing-row {"initial" 1}}]
+             [mixed-view mixed-save supply {:request {"other" 0}}]
+             [split/view split/refused-on-list [ex/p split/q]
+              {:question {"initial" 0}}]]]
+      (let [today (current-readings view saved)
+            chances (move/decision-chances view saved changed)
+            chosen (next-move/choose view saved 3 chances)
+            complete (fuel/decide view saved patterns 3 260 changed)
+            old-complete (fuel/decide view saved patterns 3 260)]
+        (doseq [n [0 1 2 260]]
+          (let [plain (fuel/decide view saved patterns 3 n)
+                supplied (fuel/decide view saved patterns 3 n today)]
+            (is (= plain supplied))
+            (is (= (pr-str plain) (pr-str supplied)))))
+        (is (nil? (:refusal complete)))
+        (is (= (set (get-in chosen [:plan :tied]))
+               (set (get-in complete [:record :leaders]))))
+        (is (false? (= old-complete complete)))
+        (is (true? (fuel/check view saved patterns 3 260 complete changed)))
+        (is (false? (fuel/check view saved patterns 3 260 complete)))))))
+
+(deftest supplied-fill-reaches-the-exit-and-reasons
+  (let [low {:fill {"initial" 1/10}}
+        half {:fill {"initial" 1/2}}
+        result (fuel/decide ex/view ex/typed [] 4 0 low)]
+    (is (= [["initial" [:not-better]]] (move/reasons ex/typed low)))
+    (is (= [["initial" []]] (move/reasons ex/typed half)))
+    (is (= {:kind :returned :reasons [["initial" [:not-better]]]} (:move result)))
+    (is (= ex/fill (get-in (fuel/decide ex/view ex/typed [] 4 0 half) [:move :action])))
+    (is (true? (fuel/check ex/view ex/typed [] 4 0 result low)))
+    (is (false? (fuel/check ex/view ex/typed [] 4 0 result half)))
+    (let [row (get-in ex/typed [:mission :rows 0])
+          other (assoc-in row [:hole :id] "other")
+          both (-> ex/typed
+                   (assoc-in [:mission :rows] [row other])
+                   (assoc-in [:mission :want-of "other"] #{:different}))]
+      (is (= [["initial" [:not-better]] ["other" []]]
+             (move/reasons both low))))))
+
+(deftest supplied-chance-reaches-the-exhausted-partition
+  (let [readings {:typing-row {"initial" 1}}
+        normal (fuel/decide mixed-view mixed-save supply 3 2)
+        learned (fuel/decide mixed-view mixed-save supply 3 2 readings)]
+    (is (= (:move normal) (:move learned)))
+    (is (= (get-in normal [:record :looked]) (get-in learned [:record :looked])))
+    (is (false? (= (:trial normal) (:trial learned))))
+    (is (true? (fuel/check mixed-view mixed-save supply 3 2 learned readings)))
+    (is (false? (fuel/check mixed-view mixed-save supply 3 2 learned)))))
+
+(deftest readings-are-validated-before-comparison
+  (doseq [[readings refusal]
+          [[{:fill {"initial" -1/10}} :invalid-fill-belief]
+           [{:typing-row {"initial" 11/10}} :invalid-typing-chance]
+           [{:review {true 1}} :invalid-review-law]]]
+    (with-redefs [click/actions (constantly {:refusal :menu-read-before-validation})]
+      (is (= {:refusal refusal} (fuel/decide ex/view ex/typed [] 4 0 readings)))
+      (doseq [n [0 260]]
+        (is (false? (fuel/check ex/view ex/typed [] 4 n (fuel/decide ex/view ex/typed [] 4 n readings) readings))))
+      (is (= {:refusal refusal} (move/decide-move ex/view ex/typed [] 4 readings)))
+      (is (false? (move/check ex/view ex/typed [] 4 (move/decide-move ex/view ex/typed [] 4 readings) readings))))
+    ;; A record made without readings does not pass with unusable ones.
+    (doseq [n [0 260]]
+      (is (false? (fuel/check ex/view ex/typed [] 4 n (fuel/decide ex/view ex/typed [] 4 n) readings))))
+    (is (false? (move/check ex/view ex/typed [] 4 (move/decide-move ex/view ex/typed [] 4) readings))))
+  (doseq [belief [0 1]]
+    (is (nil? (:refusal (fuel/decide ex/view ex/typed [] 4 0 {:fill {"initial" belief}})))))
+  (let [held (click/apply ex/view ex/typed ex/fill ex/passing)]
+    (with-redefs [click/actions (fn [& _] (throw (ex-info "menu read before delivery" {})))]
+      (is (= {:move {:kind :held-already}}
+             (fuel/decide ex/view held [] 4 0 {:fill {"initial" -1}})))
+      (is (= {:kind :held-already}
+             (move/decide-move ex/view held [] 4 {:fill {"initial" -1}}))))))
+
+(deftest ordered-request-learning
+  ;; LifecycleRequestChoice.OrderedExample, V-LEAN-185 section 5.
+  (let [saved (assoc-in mixed-save [:mission :want-of "other"] #{0 1})]
+    (doseq [horizon [3 4]
+            [request action] [[5/28 rb] [1/6 ra]]]
+      (let [result (fuel/decide mixed-view saved supply horizon 5
+                                {:typing-row {"initial" 1/4}
+                                 :request {"other" request}})]
+        (is (= [:complete 5 5] (get-in result [:record :label])))
+        (is (= action (get-in result [:move :action])))))))
+
+(deftest settings-use-the-callers-readings-even-with-equal-replay
+  (let [supplied {:typing-row {"initial" 1}}
+        other {:typing-row {"initial" 1/4}}]
+    (doseq [n [2 260]]
+      (let [decision (fuel/decide mixed-view mixed-save supply 3 n supplied)]
+        (with-redefs [fuel/decide (constantly decision)]
+          (is (true? (fuel/check mixed-view mixed-save supply 3 n decision supplied)))
+          (is (false? (fuel/check mixed-view mixed-save supply 3 n decision other))))))))
+
+(deftest learned-complete-handed-scan
+  ;; SituatedRetyping.learnedFull applies after the whole scan.
+  (let [view retype/view
+        saved retype/failed
+        context (fault-context)
+        readings {:typing-row {"initial" 1} :question {"initial" 0}}
+        done (fuel/search view saved context 4 260 readings)
+        old (fuel/search view saved context 4 260)
+        full (plan/choose-trial saved (split-trial/prepared-context view saved context 4 readings))
+        selected (:selected full)
+        winners (if (set? selected) selected [selected])
+        translated (into #{} (map #(if (= :hand-over (first %))
+                                     :hand-over
+                                     (get-in done [:record :actions (second %)])))
+                         winners)]
+    (is (:complete? done))
+    (is (= translated (set (get-in done [:record :leaders]))))
+    (is (= [retype/typing] (get-in done [:record :leaders])))
+    (is (not= (get-in old [:record :leaders]) (get-in done [:record :leaders])))
+    (doseq [n [2 260]]
+      (let [result (fuel/search view saved context 4 n readings)]
+        (is (true? (fuel/check-search view saved context 4 n result readings)))
+        (is (false? (fuel/check-search view saved context 4 n result)))))))
+
+(deftest readings-follow-the-handed-fit-order
+  ;; Made up: reverse the rows so catalogue order differs from in-hand order.
+  (let [other (assoc-in fit/second-pattern [:square :then] #{1})
+        saved (-> mixed-save
+                  (assoc :trail (conj (:trail mixed-save) (fixture/fitted-note other)))
+                  (update-in [:mission :rows] (comp vec reverse)))
+        supply (conj supply (dissoc other :verdict :statement))
+        view fixture/view
+        own (plan/mission-entries view saved (click/actions view saved))
+        context (retype-menu/context view saved supply)
+        readings {:typing-row {"initial" 1/5 "other" 4/5}}
+        listed (split-trial/prepared-context view saved context {:horizon 3 :stage :listing} readings)
+        done (fuel/search view saved context 3 260 readings)]
+    (is (= ["initial" "other"] (mapv :row-id own)))
+    (is (= ["other" "initial"] (mapv :row-id (:base context))))
+    (is (= [4/5 1/5] (get-in listed [:chances :typing])))
+    (is (:complete? done))
+    (is (= "other" (get-in done [:record :leaders 0 1])))))
+
+(deftest handed-exit-uses-readings
+  ;; Made up: keep the original attempt available beside an open fault.
+  (let [context (fault-context)
+        saved (assoc-in retype/failed [:mission :rows 0 :belief] 1/2)
+        low {:fill {"initial" 1/10}}
+        half {:fill {"initial" 1/2}}
+        result (fuel/search retype/view saved context 4 0 low)]
+    (is (= {:kind :returned :reasons [["initial" [:not-better]]]} (:move result)))
+    (is (= ex/fill (get-in (fuel/search retype/view saved context 4 0 half) [:move :action])))
+    (is (true? (fuel/check-search retype/view saved context 4 0 result low)))
+    (is (false? (fuel/check-search retype/view saved context 4 0 result half)))
+    (is (= {:refusal :invalid-fill-belief}
+           (fuel/search retype/view saved context 4 0 {:fill {"initial" -1/10}})))
+    (is (false? (fuel/check-search retype/view saved context 4 0 result {:fill {"initial" -1/10}})))))

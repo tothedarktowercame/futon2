@@ -1275,9 +1275,9 @@
             called (atom [])]
         (with-redefs [lifecycle/next (fn [view & args]
                                      (update (apply advance view args) :marker (fnil inc 0)))
-                      replan/decide (fn [view before patterns horizon fuel]
+                      replan/decide (fn [view before patterns horizon fuel & [readings]]
                                       (swap! called conj [view before])
-                                      (decide view before patterns horizon fuel))]
+                                      (decide view before patterns horizon fuel readings))]
           (let [ending (entry/click! (assoc options :length 2))
                 next-view (:view (move-file ending 2 "decision.edn"))
                 before (:before (move-file ending 2 "record.edn"))
@@ -1886,9 +1886,9 @@
   (with-writing writer-reply
     (fn [{:keys [options target]}]
       (let [check replan/check]
-        (with-redefs [replan/check (fn [view before patterns horizon fuel result]
+        (with-redefs [replan/check (fn [view before patterns horizon fuel result & [readings]]
                                      (and (not= :write-pattern (get-in result [:move :action 0]))
-                                          (check view before patterns horizon fuel result)))]
+                                          (check view before patterns horizon fuel result readings)))]
           (let [ending (entry/click! options)]
             (is (= [:refused :invalid-check (str target)]
                    ((juxt :kind :refusal :pattern-file) ending)))
@@ -6641,10 +6641,10 @@
     (fn [{:keys [options]}]
       (let [decide replan/decide
             result (with-redefs [replan/decide
-                                 (fn [view state supply length fuel]
+                                 (fn [view state supply length fuel & [readings]]
                                    (if (= :fitted (first (peek (:trail state))))
                                      {:refusal :fixture}
-                                     (decide view state supply length fuel)))]
+                                     (decide view state supply length fuel readings)))]
                      (entry/click! (assoc options :length 2)))]
         (is (= [:outside-lean 260 2] ((juxt :kind :fuel :plans-compared) result)))
         (is (= [:plan-refusal :fixture] (:reason result)))

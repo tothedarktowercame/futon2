@@ -209,3 +209,48 @@
     (is (contains? namespaces 'futon2.aif.wm.plan-replan))
     (is (empty? errors) (pr-str errors))
     (is (empty? edges) (pr-str edges))))
+
+(deftest same-at-todays-readings
+  ;; SituatedReplan.compareAtToday, on the ordinary and fault fixtures.
+  (doseq [[saved typing] [[(ready) 1/4] [example/failed 1/4]]
+          n [0 1 2 260]]
+    (let [belief (click/prior saved ex/fill)
+          readings {:request {"initial" typing} :typing-row {"initial" typing}
+                    :fill {"initial" belief} :question {"initial" 1/4} :review nil}
+          plain (plan/decide view saved supply 4 n)
+          explicit (plan/decide view saved supply 4 n readings)]
+      (is (= plain explicit))
+      (is (= (pr-str plain) (pr-str explicit))))))
+
+(deftest replan-rechecks-the-callers-readings
+  ;; A completed and an exhausted run on each route, with a different forecast.
+  (let [high {:typing-row {"initial" 1}}
+        low {:typing-row {"initial" 1/10}}
+        invalid {:fill {"initial" -1/10}}]
+    (doseq [saved [(ready) example/failed]
+            n [2 260]]
+      (let [plain (plan/decide view saved supply 4 n)
+            picked (plan/decide view saved supply 4 n high)]
+        (is (false? (= plain picked)))
+        (is (true? (plan/check view saved supply 4 n picked high)))
+        (is (false? (plan/check view saved supply 4 n picked low)))
+        (is (false? (plan/check view saved supply 4 n plain invalid)))))
+    (doseq [saved [(ready) example/failed]
+            b [-1/10 11/10]]
+      (is (= {:refusal :invalid-fill-belief}
+             (plan/decide view saved [] 4 0 {:fill {"initial" b}}))))
+    (let [delivered (click/apply view (rewritten) ex/fill [:fill example/new-statement ex/pass [] nil])]
+      (is (= :held-already (get-in (plan/decide view delivered [] 4 0 invalid) [:move :kind]))))))
+
+(deftest supplied-beliefs-drive-a-finished-hand-over
+  (let [saved (assoc-in (closed-second-fault) [:mission :rows 0 :belief] 1/2)
+        low {:fill {"initial" 1/10}}
+        half {:fill {"initial" 1/2}}
+        stopped (plan/decide view saved supply 4 1 low)
+        attempted (plan/decide view saved supply 4 1 half)]
+    (is (= :retype (:path stopped)))
+    (is (:complete? stopped))
+    (is (= {:kind :returned :reasons [["initial" [:not-better]]]} (:move stopped)))
+    (is (= ex/fill (get-in attempted [:move :action])))
+    (is (true? (plan/check view saved supply 4 1 stopped low)))
+    (is (false? (plan/check view saved supply 4 1 stopped half)))))

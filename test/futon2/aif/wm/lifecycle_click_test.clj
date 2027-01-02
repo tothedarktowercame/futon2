@@ -2238,3 +2238,69 @@
              (:trail (click/apply v state fitting [:fit [[pattern "First" click/fit-yes]]])))))
     (is (= [:rejected fitting :refused-before [:unjudged (click/citation narrow) "author"]]
            (peek (:trail (click/apply view judged fitting answer)))))))
+
+(defn today-attempt-beliefs [saved]
+  (into {} (for [row (get-in saved [:mission :rows])
+                 :let [id (get-in row [:hole :id])]]
+             [id (click/prior saved [:attempt-fill id])])))
+
+(defn same-written [a b]
+  (is (= a b))
+  (is (= (pr-str a) (pr-str b))))
+
+(deftest apply-at-todays-beliefs
+  ;; LifecycleClick.applyAtToday, for the direct actions and their refusals.
+  (doseq [[saved action reply]
+          [[fresh fitting fit-reply] [fresh fitting none-answer] [fresh fitting [:fit []]]
+           [fitted typing accept] [fitted typing decline]
+           [fresh writing [:supply [(draft alt)]]]
+           [fresh writing [:no-answer {:who "" :words ""}]]
+           [fresh :stop :nothing] [fresh :done :nothing]
+           [typed fill passing] [typed fill failing] [typed fill report]
+           [typed fill [:fill]] [typed fill (assoc-in passing [2 :hole-id] "other")]]]
+    (same-written (click/apply view saved action reply)
+                  (click/apply view saved action reply (today-attempt-beliefs saved))))
+  ;; A supplied but unusable map is irrelevant to a typing.
+  (same-written (click/apply view fitted typing accept)
+                (click/apply view fitted typing accept :unread)))
+
+(deftest fill-at-scored-prior
+  ;; LifecycleClick.fillAtPrior and reportAtPrior, with the prior in
+  ;; WholeClickLearnedReadings.Example after a first miss.
+  (doseq [[reply posterior] [[passing 459/518] [failing 17/194] [report 17/194]]]
+    (let [result (click/apply view typed fill reply (array-map "other" 1/10 "initial" 51/110))
+          entry (peek (:trail result))
+          recorded (if (= :not-done (first entry))
+                     ((juxt :prior :posterior) (second entry))
+                     (subvec entry 3 5))]
+      (is (= [51/110 posterior] recorded))
+      (is (= posterior (:belief (click/find-row result "initial"))))))
+  (doseq [prior [0 1] reply [passing failing report]]
+    (let [result (click/apply view typed fill reply {"initial" prior})
+          entry (peek (:trail result))]
+      (is (= prior (:belief (click/find-row result "initial"))))
+      (is (= [prior prior] (if (= :not-done (first entry))
+                             ((juxt :prior :posterior) (second entry))
+                             (subvec entry 3 5)))))))
+
+(deftest unusable-fill-prior
+  (doseq [reply [passing failing report]
+          [beliefs reason] [[{"initial" -1/10} :invalid-fill-prior]
+                            [{"initial" 11/10} :invalid-fill-prior]
+                            [{"initial" 0.5} :invalid-fill-prior]
+                            [{"initial" nil} :invalid-fill-prior]
+                            [{} :missing-fill-prior]
+                            [{"other" 51/110} :missing-fill-prior]
+                            [:unread :invalid-fill-priors]]]
+    (is (= {:build-error reason :saved typed}
+           (click/apply view typed fill reply beliefs)))))
+
+(deftest attempt-refusals-precede-the-prior
+  (let [failed (click/apply view typed fill failing)
+        settled (click/apply view typed fill passing)]
+    (doseq [[saved reply] [[typed [:fill]]
+                           [typed (assoc-in passing [2 :hole-id] "other")]
+                           [typed (assoc-in passing [2 :judge] (:author pass))]
+                           [failed passing] [settled report]]]
+      (same-written (click/apply view saved fill reply)
+                    (click/apply view saved fill reply {"initial" -1/10})))))

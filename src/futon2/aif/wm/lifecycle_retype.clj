@@ -272,31 +272,48 @@
   (when (and record (click/includes-key? tied-actions [:ask-split (:row record)] 0))
     :by-convention))
 
+(defn- step-with-beliefs [view saved action verdict beliefs]
+  {:pre []}
+  ;; The caller has already checked the verdict. Leave ordinary steps on
+  ;; plan-move/step; that entry point has no supplied-belief arity yet.
+  (if (and (some? beliefs) (vector? action) (= :attempt-fill (first action)))
+    (let [after (split-move/apply view saved action verdict beliefs)
+          error (or (:refusal after) (:build-error after))]
+      (if error
+        {:error error :saved saved}
+        {:saved after :view (click/next view saved action verdict)}))
+    (move/step view saved action verdict)))
+
 (defn write
   "SituatedRetyping.write. Return a plan-move step result. A malformed
-   answer or unreadable save retains the original statement."
-  [view saved record action verdict]
-  {:pre [(map? view) (map? saved) (vector? (get-in saved [:mission :rows]))
-         (or (nil? record) (map? record))]}
-  (let [valid (split-move/verdict? verdict)
-        error (when valid (read-error saved))]
-    (cond
-      (not valid) (move/step view saved action verdict)
-      error {:error error :saved saved}
-      (:refusal record) {:error (:refusal record) :saved saved}
-      (nil? record) (move/step view saved action verdict)
-      :else
-      (let [id (:row record)
-            cleared (withdraw saved id)]
-        (if (and (vector? verdict) (= :typing (first verdict))
-                 (not= (:statement record) (get verdict 2)))
-          {:saved (assoc cleared :trail
-                         (conj (:trail saved) [:rejected action :no-fit-in-hand (click/describe verdict)]))
-           :view view}
-          (let [result (move/step view cleared (withdrawal-action record) verdict)]
-            (if (:error result)
-              (assoc result :saved saved)
-              (assoc result :saved (changed-rows (:saved result) id true)))))))))
+   answer or unreadable save retains the original statement. An attempt
+   may use the same bounded belief supplied for scoring."
+  ([view saved record action verdict]
+   {:pre [(map? view) (map? saved) (vector? (get-in saved [:mission :rows]))
+          (or (nil? record) (map? record))]}
+   (write view saved record action verdict nil))
+  ([view saved record action verdict beliefs]
+   {:pre [(map? view) (map? saved) (vector? (get-in saved [:mission :rows]))
+          (or (nil? record) (map? record))]}
+   (let [valid (split-move/verdict? verdict)
+         error (when valid (read-error saved))]
+     (cond
+       (not valid) (move/step view saved action verdict)
+       error {:error error :saved saved}
+       (:refusal record) {:error (:refusal record) :saved saved}
+       (nil? record) (step-with-beliefs view saved action verdict beliefs)
+       :else
+       (let [id (:row record)
+             cleared (withdraw saved id)]
+         (if (and (vector? verdict) (= :typing (first verdict))
+                  (not= (:statement record) (get verdict 2)))
+           {:saved (assoc cleared :trail
+                          (conj (:trail saved) [:rejected action :no-fit-in-hand (click/describe verdict)]))
+            :view view}
+           (let [result (step-with-beliefs view cleared (withdrawal-action record) verdict beliefs)]
+             (if (:error result)
+               (assoc result :saved saved)
+               (assoc result :saved (changed-rows (:saved result) id true))))))))))
 
 (defn- unjudged-keys [library answered]
   (let [n (count library) i 0]

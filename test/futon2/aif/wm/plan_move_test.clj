@@ -5,6 +5,7 @@
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-cost-test :as cost-test]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-first-fit-test :as fit-fixture]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move-test :as example]
             [futon2.aif.wm.plan-move :as move]
@@ -429,3 +430,19 @@
     (is (plan/check input 2 (plan/choose-two input)))
     (is (false? (plan/check input 2 result)))
     (refuses-other-model other :testBound #(plan/check input 3 (assoc result :record %)))))
+
+(deftest row-readings-follow-resolved-fit-indices
+  (let [other (assoc-in fit-fixture/second-pattern [:square :then] #{1})
+        saved (-> fixture/mixed-menu
+                  (assoc :trail (conj (:trail fixture/mixed-menu) (fixture/fitted-note other)))
+                  (update-in [:mission :rows] (comp vec reverse)))
+        supply [(dissoc other :verdict :statement)
+                (dissoc fit-fixture/alt :verdict :statement)]
+        readings {:typing-row {"initial" 1/4 "other" 4/5}}
+        decision (move/decide-move fixture/view saved supply 3 readings)]
+    (is (= ["other" "initial"]
+           (mapv (comp :row-id first) (move/catalogue fixture/view saved supply))))
+    (is (= [1/4 4/5] (:typing (move/decision-chances fixture/view saved readings))))
+    (is (true? (move/check fixture/view saved supply 3 decision readings)))
+    (is (false? (move/certificates-valid? fixture/view saved 3 decision
+                                         {:typing-row {"initial" 4/5 "other" 1/4}})))))

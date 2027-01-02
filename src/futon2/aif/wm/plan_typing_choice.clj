@@ -479,6 +479,41 @@
                        :question (row-values (get defaults :question) question)}]
               (if (nil? review) uses (assoc uses :review review))))))
 
+(defn chances-from-readings
+  "Validate row readings and index the typing chances in catalogue order.
+   An empty catalogue checks the readings before resolving any fits."
+  [saved entries readings]
+  {:pre [(map? saved) (vector? entries)]}
+  (if (nil? readings)
+    nil
+    (let [request (get readings :request {})
+          typing-row (get readings :typing-row {})
+          fill (get readings :fill {})
+          question (get readings :question {})]
+      (cond
+        (not (map? readings)) {:refusal :invalid-chances}
+        (not (and (map? request) (every? probability? (vec (vals request)))))
+        {:refusal :invalid-request-chance}
+        (not (and (map? typing-row) (every? probability? (vec (vals typing-row)))))
+        {:refusal :invalid-typing-chance}
+        (not (and (map? fill) (every? probability? (vec (vals fill)))))
+        {:refusal :invalid-fill-belief}
+        (not (and (map? question) (every? probability? (vec (vals question)))))
+        {:refusal :invalid-question-chance}
+        :else
+        (let [n (count entries) i 0]
+          ^{:decreases (-' n i)}
+          (loop [i i typing []]
+            (if (= i n)
+              (on-save saved entries {:request request :typing typing :fill fill
+                                     :question question :review (get readings :review)})
+              (let [entry (get entries i)]
+                (if (fit-entry? entry)
+                  (let [id (owner entry)
+                        p (get typing-row id)]
+                    (recur (inc' i) (conj typing (if (nil? p) (request-chance saved id) p))))
+                  (recur (inc' i) typing))))))))))
+
 (defn chance-of
   "SituatedFitRow.entryChance. The catalogue puts fit indices first."
   ([saved entry]
