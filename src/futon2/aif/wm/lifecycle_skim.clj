@@ -128,7 +128,7 @@
         (unit-before? unit "\uE000") (recur text j (inc' total))
         :else (recur text j (+' total 3))))))
 
-(defn- utf8-size
+(defn utf8-size
   "Count bytes of the text, including four per surrogate pair. Mission
    text is decoded UTF-8. A lone surrogate takes the JVM's one-byte
    replacement width for an in-memory string outside that reader."
@@ -144,7 +144,9 @@
     (contains? #{" " "\t" "\r" "\n"} (subs words i (inc' i))) (recur words (inc' i))
     :else false))
 
-(defn- lean-blank? [words]
+(defn lean-blank?
+  "Every character is Lean Char.isWhitespace, including the empty string."
+  [words]
   {:pre [(string? words)]}
   (lean-blank-from? words 0))
 
