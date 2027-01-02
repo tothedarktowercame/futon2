@@ -18,6 +18,7 @@
             [futon2.aif.generic.belief :as belief]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -637,17 +638,24 @@
   [saved action]
   (forecast-at (prior saved action) (if (= :attempt (channel action)) 0 1)))
 
+(defn starting-readout
+  "Project a cost table with no learned book yet."
+  [counts]
+  {:pre [(map? counts)]}
+  (preferences/project counts (preferences/initial-book)))
+
 (defn- trial-with [offered forecasts current]
   {:pre [(vector? offered) (vector? forecasts)]}
   (let [belief (:adequacy step/provisional)]
     (if (nil? current)
       (step/trial-model offered forecasts belief)
-      (let [work (cost/cost-forecast current :attempt-fill)
-            back (cost/cost-forecast current :stop)]
+      (let [work (cost/cost-forecast (:costs current) :attempt-fill)
+            back (cost/cost-forecast (:costs current) :stop)]
         (cond
           (:reason work) {:refusal (:reason work)}
           (:reason back) {:refusal (:reason back)}
-          :else (step/trial-model offered forecasts belief {:probed work :not-probed back}))))))
+          :else (step/trial-model offered forecasts belief {:probed work :not-probed back}
+                                  (preferences/readout-preference current step/observations)))))))
 
 (defn- transition-for [prediction]
   {:pre [(vector? prediction)]}
@@ -669,11 +677,11 @@
   {:pre [(map? saved) (vector? offered)]}
   (let [current (:current saved)]
     (trial-with offered (forecasts saved offered)
-                (if (nil? current) (:counts (cost/initial-costs)) current))))
+                (if (nil? current) (starting-readout (:counts (cost/initial-costs))) current))))
 
 (defn wins
-  "LifecycleClick.liveWins. With no counts, use the fixed comparison.
-   Otherwise use both learned columns. Only a certified equality can
+  "LifecycleClick.liveWins. Without a readout, use the fixed comparison.
+   Otherwise use both cost columns and the readout preference. Only a certified equality can
    settle overlapping G."
   [current b]
   {:pre [(or (integer? b) (ratio? b))]}
@@ -1776,6 +1784,10 @@
         decision
         {:decision decision :saved (apply view saved (:selected decision) verdict)}))))
 
+(defn- different-preference? [error]
+  {:pre [(map? error)]}
+  (and (= :settings-mismatch (:part error)) (= :C (:field error))))
+
 (defn check
   "Rebuild the decision and the next Saved from the original pair and
    verdict. Verify the engine's stored certificate for a scored decision."
@@ -1787,8 +1799,10 @@
         done? (= :done (get-in expected [:decision :selected]))
         settings (when (and (not done?) (step/checkable-record? trial-record))
                    (step/settings-for (trial view saved)))
-        certified? (or done?
-                       (and (map? settings) (nil? (:refusal settings))
-                            (= :valid (:run (engine/check-record trial-record settings)))))]
+        certificate (when (and (map? settings) (nil? (:refusal settings)))
+                      (engine/check-record trial-record settings))
+        certified? (or done? (= :valid (:run certificate)))]
     {:valid? (and (empty? failures) (contains? expected :decision) certified?)
-     :failures failures}))
+     :failures (if (some different-preference? (:errors certificate))
+                 (conj failures :C)
+                 failures)}))

@@ -171,6 +171,19 @@
   {:pre []}
   (= (count items) (count (set items))))
 
+(defn- proposal-level-error [proposal]
+  {:pre []}
+  (let [form (split/review-level-form proposal)]
+    (when (contains? #{:invalid-split-cost-level :mixed-split-cost-levels} form)
+      form)))
+
+(defn- proposal-level-errors [drafts]
+  ;; The batch is ordered. An invalid level or mixture is local to
+  ;; one proposal, even when the batch itself was rejected.
+  {:pre []}
+  (when (vector? drafts)
+    (some proposal-level-error drafts)))
+
 (defn- proposal-batch?
   "Check the names and ids that LifecycleSplit.draftBatch keeps distinct.
    A rejected batch follows a separate trail check."
@@ -401,6 +414,10 @@
                                    (string? (nth answer 8))))) :judge-words
                     (and (vector? answer) (= :typing (get answer 0))
                          (not (rejected-typing-observation? (get answer 1)))) :typing-observation
+                    (and (vector? answer) (= :review (get answer 0)))
+                    (proposal-level-error (get answer 1))
+                    (and (vector? answer) (= :proposals (get answer 0)))
+                    (proposal-level-errors (get answer 1))
                     (and (sequential? answer) (= :fill (first answer))
                          (not (lifecycle/verdict? answer))) :fill-review))
       :written (when-not (written-entry? entry) :pattern-writer)
@@ -410,7 +427,8 @@
                   (not (and (vector? entry) (= 3 (count entry))
                             (vector? (nth entry 1)) (boolean? (nth entry 2)))) :return-held-result
                   (malformed-decline? (second entry)) :no-answer)
-      :proposals (when-not (proposal-batch? entry) :proposals)
+      :proposals (or (proposal-level-errors (get entry 3))
+                     (when-not (proposal-batch? entry) :proposals))
       :conditions (let [judged (second entry)]
                     (when-not (and (list-at-preamble? trail index) (vector? entry) (= 2 (count entry))
                                    (nil? (lifecycle/list-issue judged (:text-hash judged))))
@@ -427,7 +445,7 @@
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :proposals :operator-answer :no-answer :pattern-writer])))
+           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :invalid-split-cost-level :mixed-split-cost-levels :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
@@ -503,7 +521,8 @@
    split, or nil. A note can only end a split made before it."
   [id trail entry ended-at]
   (let [{:keys [original proposal accepted posteriors]} entry
-        {:keys [mission trail-count]} original]
+        {:keys [mission trail-count]} original
+        level-error (proposal-level-error proposal)]
     (cond
       (and (map? entry) (not (boolean? (:ended entry)))) :split-ended
       (not (and (map? entry) (= #{:original :proposal :accepted :posteriors :ended} (set (keys entry)))
@@ -511,6 +530,7 @@
       (not (and (integer? trail-count) (<= 0 trail-count (count trail)))) :split-trail-count
       ;; The same checks as the saved mission itself.
       (saved-error id {:mission mission :trail []}) :split-mission
+      level-error level-error
       (not (split/proposal? proposal)) :split-proposal
       (not (boolean? accepted)) :split-accepted
       (not= (some? ended-at) (:ended entry)) :split-ended

@@ -19,6 +19,9 @@
   (cost/carry-costs (cost/initial-costs)
                     (mapv #(receipt (str %) kind [:whole :high]) (range n))))
 
+(defn- readout [counts]
+  (when counts {:costs counts :learned nil}))
+
 (deftest starting-columns
   ;; seedTotal, startLaw, one, many and otherColumn.
   (let [initial (cost/initial-costs)
@@ -73,7 +76,7 @@
     (is (nil? (cost/receipt-error valid)))
     (is (nil? (cost/table-error initial)))
     (let [counts (dissoc (:counts initial) :stop)
-          bad (assoc ex/typed :current counts)]
+          bad (assoc ex/typed :current (readout counts))]
       (is (= {:status :refused :reason :invalid-cost-counts} (cost/cost-forecast counts :stop)))
       (is (= :invalid-cost-counts (:build-error (click/choose ex/view bad))))
       (is (= {:refusal [:attempt-trial :invalid-cost-counts]} (click/beats bad "initial"))))
@@ -111,25 +114,25 @@
         many (:counts (high :attempt-fill 1000))
         pair [ex/fill :stop]
         fixed (step/run-trial (click/direct 1/2))
-        seeded (assoc ex/typed :current seed)]
+        seeded (assoc ex/typed :current (readout seed))]
     (is (= (click/trial-on ex/typed pair) (click/trial-on seeded pair)))
     (is (= 1 (get-in (click/direct 1/2) [:A 1 0])))
     (is (= 81/84 (get-in (click/trial-on seeded pair) [:A 1 0])))
     (is (= (scores ex/typed) (scores seeded)))
-    (is (false? (click/wins seed 1/10)))
-    (is (= (click/wins nil 1/10) (click/wins seed 1/10)))
+    (is (false? (click/wins (readout seed) 1/10)))
+    (is (= (click/wins nil 1/10) (click/wins (readout seed) 1/10)))
     (doseq [[old new] (map vector (:actions fixed) (scores seeded))]
       (is (ex/encloses? new (ex/starting-score (double (get-in old [:g :lo]))))))
     (doseq [counts [nil seed one ten many]]
-      (is (true? (click/wins counts 1/2)))
-      (is (= ex/fill (:selected (click/choose ex/view (assoc ex/typed :current counts))))))
+      (is (true? (click/wins (readout counts) 1/2)))
+      (is (= ex/fill (:selected (click/choose ex/view (assoc ex/typed :current (readout counts)))))))
     (doseq [[counts value] [[seed 2.105226] [one 2.166739] [ten 2.443548]]]
-      (check-scores (assoc ex/typed :current counts) [value 2.819864]))
+      (check-scores (assoc ex/typed :current (readout counts)) [value 2.819864]))
     (let [other (-> (get-in ex/typed [:mission :rows 0]) (assoc-in [:hole :id] "other"))
           tied (-> ex/typed (update-in [:mission :rows] conj other)
                    (assoc-in [:mission :want-of "other"] #{:other}))]
       (doseq [counts [nil seed]]
-        (let [result (next-move/choose ex/view (assoc tied :current counts) 4)]
+        (let [result (next-move/choose ex/view (assoc tied :current (readout counts)) 4)]
           (is (= [ex/fill [:attempt-fill "other"]] (get-in result [:hole :tied])))
           (is (= ex/fill (:selected result))))))))
 
@@ -138,16 +141,16 @@
   ;; the decision for the same failed row. No price enters plan G.
   (let [current (:counts (high :stop 4))
         failed (click/apply ex/view ex/typed ex/fill ex/failing)
-        learned (assoc failed :current current)
+        learned (assoc failed :current (readout current))
         row (get-in learned [:mission :rows 0])
         other (-> row (assoc-in [:hole :id] "other") (assoc :needs ["initial"] :belief 1/2))
         waiting (-> failed (update-in [:mission :rows] conj other)
                     (assoc-in [:mission :want-of "other"] #{:other}))
-        offered (assoc waiting :current current)
+        offered (assoc waiting :current (readout current))
         returned (click/append-return failed [["initial" [:not-better]]] true)
         last-index (dec (count (:trail returned)))
         restored (click/answer returned last-index "yes" "receipt" true)
-        same (click/answer (assoc returned :current current) last-index "yes" "receipt" true)]
+        same (click/answer (assoc returned :current (readout current)) last-index "yes" "receipt" true)]
     (is (= 1/10 (:belief row)))
     (is (= 89/294 (let [stop (cost/cost-forecast current :stop)]
                      (+ (:high stop) (:over-budget stop)))))
@@ -176,14 +179,14 @@
         p (draft/proposal 1/82 1/2)
         part (first (:parts p))
         plain (proposal/forecast draft/view draft/start-save p)
-        learned (proposal/forecast draft/view (assoc draft/start-save :current current) p)
-        ledger (assoc-in parts/initial [:saved :current] current)
+        learned (proposal/forecast draft/view (assoc draft/start-save :current (readout current)) p)
+        ledger (assoc-in parts/initial [:saved :current] (readout current))
         saved (:saved (split/split-row ledger parts/plan))]
     (is (= 1/10 (proposal/post part)))
     (is (= 0 (proposal/fill-chance part nil)))
-    (is (= 9/50 (proposal/fill-chance part current)))
+    (is (= 9/50 (proposal/fill-chance part (readout current))))
     (is (= 0 (get plain #{true} 0) (get plain #{true false} 0)))
     (is (= (* (proposal/approval p) 9/50)
            (+ (get learned #{true} 0) (get learned #{true false} 0))))
-    (is (= current (:current saved)))
+    (is (= (readout current) (:current saved)))
     (is (= (:saved parts/initial) (get-in saved [:splits 0 :original])))))

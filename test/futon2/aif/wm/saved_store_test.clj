@@ -1432,17 +1432,71 @@ The first reading stands."))
     (is (= {:mission-id "a" :refusal :split-ended :split 1} (encode "a" (bad again))))
     (is (= {:file "a.edn" :refusal :split-ended :split 1} (store/decode "a.edn" (envelope (bad disk)))))))
 
-(deftest split-votes-and-feasibility-keep-their-costs
-  (let [saved (simple-division)
-        disk (:saved (edn/read-string (encode "a" saved)))]
-    (is (= saved (compact-round-trip saved)))
-    (doseq [path [[:parts 0 :vote :evidence] [:parts 0 :feasibility] [:review :evidence]]
-            :let [path (into [:splits 0 :proposal] path)]]
-      (is (contains? (get-in saved path) :cost))
-      (is (= {:mission-id "a" :refusal :split-proposal :split 0}
-             (encode "a" (update-in saved path dissoc :cost))))
-      (is (= {:file "a.edn" :refusal :split-proposal :split 0}
-             (store/decode "a.edn" (envelope (update-in disk path dissoc :cost))))))))
+(defn- review-sites [plan]
+  ;; The same readings in a ledger entry, a proposed batch, and each
+  ;; rejected form. The batch fixtures test the carrier, not eligibility.
+  (let [standing (simple-division)
+        before (get-in standing [:splits 0 :original])
+        index (count (:trail before))
+        action [:split-by "initial" (:name plan)]]
+    [[(assoc-in standing [:splits 0 :proposal] plan)
+      [:splits 0 :proposal] :split 0]
+     [(update before :trail conj [:proposals "initial" "hash" [plan]])
+      [:trail index 3 0] :entry index]
+     [(update before :trail conj [:rejected action :no-draft [:review plan]])
+      [:trail index 3 1] :entry index]
+     [(update before :trail conj [:rejected [:ask-split "initial"] :invalid-drafts [:proposals [plan]]])
+      [:trail index 3 1 0] :entry index]]))
+
+(deftest both-review-forms-round-trip-with-independent-built-costs
+  ;; LifecycleFillCostLabel.splitLabels and acceptance. A built reading
+  ;; is an earlier job. The review's presence test must leave it alone.
+  (let [plan fixture/outer-plan
+        unmeasured (moves/unlevelled-review plan)
+        built (:built (#'fixture/built-part (get-in plan [:parts 0])))]
+    (doseq [review [plan unmeasured]
+            own [built (update built 1 dissoc :cost)]
+            :let [p (assoc-in review [:parts 0 :built] own)]
+            [saved] (review-sites p)]
+      (is (split/proposal? p))
+      (is (= (split/review-level-form review) (split/review-level-form p)))
+      (is (= saved (compact-round-trip saved)))))
+  ;; A supplied frame can carry a partial receipt, unlike a single
+  ;; review job. Only the resulting save is written to the mission file.
+  (let [reply [:review (moves/unlevelled-review moves/answer)]
+        mark [:incomplete :low ["judge"]]
+        trace (whole/drive (constantly reply) 4 moves/drafted moves/written-view []
+                           (constantly ["review" mark]) (cost/initial-costs))
+        saved (get (whole/store-at {"a" moves/drafted} {:id "a" :trace trace} 1) "a")]
+    (is (= [:unmeasured mark] (:ending trace)))
+    (is (true? (get-in saved [:splits 0 :accepted])))
+    (is (= 1 (split/unlevelled-reviews saved)))
+    (is (= saved (compact-round-trip saved)))))
+
+(deftest invalid-review-levels-refused-in-every-carrier
+  (with-directory
+    (fn [dir]
+      (let [path (.resolve dir "a.edn")
+            plan fixture/outer-plan
+            paths [[:review :evidence] [:parts 0 :vote :evidence] [:parts 0 :feasibility]
+                   [:parts 1 :vote :evidence] [:parts 1 :feasibility]]]
+        (is (= :written (:status (store/write! dir {} (work example/fresh)))))
+        (doseq [[saved place tag index] (review-sites plan)
+                reading paths
+                [reason change] [[:invalid-split-cost-level #(assoc % :cost nil)]
+                                 [:invalid-split-cost-level #(assoc % :cost :bad)]
+                                 [:mixed-split-cost-levels #(dissoc % :cost)]]]
+          (let [address (into place reading)
+                bad (update-in saved address change)
+                compact (:saved (edn/read-string (encode "a" saved)))
+                bad-file (update-in compact address change)
+                before (bytes-of path)
+                expected {:refusal reason tag index}]
+            (is (= (assoc expected :mission-id "a") (encode "a" bad)))
+            (is (= (assoc (refused reason bad) tag index)
+                   (store/write! dir (store/read-store dir) (work bad))))
+            (is (= before (bytes-of path)))
+            (is (= (assoc expected :file "a.edn") (store/decode "a.edn" (envelope bad-file))))))))))
 
 (deftest two-identical-compact-splits-get-their-own-marks
   ;; Equal on disk: the original mission and trail length agree. In memory

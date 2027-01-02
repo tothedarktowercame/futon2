@@ -1,6 +1,5 @@
 (ns futon2.aif.wm.click-ending-class-test
   (:require [clojure.test :refer [deftest is]]
-            [futon2.aif.wm.click-ending-class :as ending]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-split-move-test :as division]
@@ -25,11 +24,11 @@
                                  [:useful-elsewhere :unrelated] [nil nil]]]
       (is (= expected (choice/outcome-class 1 (constantly relation) "a")))
       (let [class (or expected :not-yet-evaluated)]
-        (is (= class (ending/ending-class trace relation)))
-        (is (= class (ending/ending-class unmeasured relation)))
-        (is (= class (ending/record-class {:kind :work :id "a" :trace trace} relation))))))
+        (is (= class (whole/ending-class trace relation)))
+        (is (= class (whole/ending-class unmeasured relation)))
+        (is (= class (whole/record-class {:kind :work :id "a" :trace trace} relation))))))
   (doseq [kind [:no-mission :error]]
-    (is (nil? (ending/record-class {:kind kind} :focus)))))
+    (is (nil? (whole/record-class {:kind kind} :focus)))))
 
 (deftest typed-return
   ;; Wait.typedReturn and progressReturn use a prepared return after typing.
@@ -38,7 +37,7 @@
     (is (= [:fit-row :type-hole] (actions trace)))
     (is (some whole/typed? (:moves trace)))
     (is (not-any? whole/held-result? (:moves trace)))
-    (is (nil? (ending/ending-class trace :focus)))
+    (is (nil? (whole/ending-class trace :focus)))
     (is (= :returned (first (peek (:trail saved)))))
     (is (= {:chance 2/11 :values [:recorded-mismatch]}
            (let [{:keys [chance readings]} (feasibility/from-save saved)]
@@ -56,16 +55,16 @@
                              (assoc-in ex/typed [:mission :rows 0 :belief] 1/10) ex/view)]
     (is (= [:attempt-fill] (actions trace)))
     (is (= :returned (first (:ending trace))))
-    (is (= [:recorded-mismatch] (mapv ending/outcome (:moves trace))))
-    (is (= :stop-the-line (ending/ending-class trace :focus)))
+    (is (= [:recorded-mismatch] (mapv whole/outcome (:moves trace))))
+    (is (= :stop-the-line (whole/ending-class trace :focus)))
     (is (= :missing-pattern (first (:ending missing))))
-    (is (nil? (ending/ending-class missing :focus)))
+    (is (nil? (whole/ending-class missing :focus)))
     (is (= :returned (first (:ending stopped))))
     (is (empty? (:moves stopped)))
-    (is (= :stop-the-line (ending/ending-class stopped nil)))
-    (is (nil? (ending/ending-class (assoc stopped :ending [:unmeasured :unknown]) :focus)))
+    (is (= :stop-the-line (whole/ending-class stopped nil)))
+    (is (nil? (whole/ending-class (assoc stopped :ending [:unmeasured :unknown]) :focus)))
     (doseq [tag [:missing-pattern :unmeasured :length-reached]]
-      (is (= :stop-the-line (ending/ending-class (assoc trace :ending [tag]) :focus))))))
+      (is (= :stop-the-line (whole/ending-class (assoc trace :ending [tag]) :focus))))))
 
 (deftest worker-report
   ;; A supplied worker's report is a held result without a fill outcome.
@@ -82,8 +81,8 @@
     (is (some whole/typed? (:moves trace)))
     (is (= :not-done (first (peek (get-in move [:after :trail])))))
     (is (whole/held-result? move))
-    (is (nil? (ending/outcome move)))
-    (is (= :stop-the-line (ending/ending-class trace nil)))))
+    (is (nil? (whole/outcome move)))
+    (is (= :stop-the-line (whole/ending-class trace nil)))))
 
 (defn- split-replies [saved _ [tag id]]
   (case tag
@@ -101,10 +100,10 @@
         failed (whole/drive split-replies 2 division/drafted division/written-view)]
     (is (= [:split-by] (actions accepted)))
     (is (whole/typed? (first (:moves accepted))))
-    (is (nil? (ending/ending-class (returned accepted) :focus)))
+    (is (nil? (whole/ending-class (returned accepted) :focus)))
     (is (= [:split-by :attempt-fill] (actions failed)))
-    (is (= [nil :recorded-mismatch] (mapv ending/outcome (:moves failed))))
-    (is (= :stop-the-line (ending/ending-class failed :focus)))))
+    (is (= [nil :recorded-mismatch] (mapv whole/outcome (:moves failed))))
+    (is (= :stop-the-line (whole/ending-class failed :focus)))))
 
 (defn- after-two-attempts [other-goal]
   (let [row (-> (get-in ex/typed [:mission :rows 0])
@@ -128,11 +127,11 @@
     (doseq [trace [partial delivered]]
       (is (= [[:attempt-fill "initial"] [:attempt-fill "other"]]
              (mapv :action (:moves trace))))
-      (is (= [:recorded-mismatch :passing-witness] (mapv ending/outcome (:moves trace)))))
+      (is (= [:recorded-mismatch :passing-witness] (mapv whole/outcome (:moves trace)))))
     (is (not (click/delivered (:last partial))))
-    (is (nil? (ending/ending-class partial :focus)))
+    (is (nil? (whole/ending-class partial :focus)))
     (is (= :delivered (:ending delivered)))
-    (is (= :focused (ending/ending-class delivered :focus)))))
+    (is (= :focused (whole/ending-class delivered :focus)))))
 
 (deftest length-grace-and-return
   ;; Verifier's table. On click two a changed library still leaves a usable
@@ -147,12 +146,12 @@
       (is (= [:fit-row] (actions trace)))
       (is (= [:length-reached 1] (:ending trace)))
       (is (seq (whole/left trace))))
-    (is (nil? (ending/ending-class fit :focus)))
+    (is (nil? (whole/ending-class fit :focus)))
     (is (click/previous-bare? (get-in again [:last :trail])))
-    (is (= :stop-the-line (ending/ending-class again :focus)))
-    (is (= :stop-the-line (ending/ending-class (returned fit) :focus)))
-    (is (= :stop-the-line (ending/ending-class empty :focus)))
-    (is (nil? (ending/ending-class typed :focus)))))
+    (is (= :stop-the-line (whole/ending-class again :focus)))
+    (is (= :stop-the-line (whole/ending-class (returned fit) :focus)))
+    (is (= :stop-the-line (whole/ending-class empty :focus)))
+    (is (nil? (whole/ending-class typed :focus)))))
 
 (deftest outcome-reads-the-new-fill
   ;; A synthetic separate audit entry tests the index rule. Main embeds
@@ -165,14 +164,14 @@
                          (update-in [:after :trail] #(into [old-pass] %)))
         rejected (assoc-in with-history [:after :trail] [old-pass [:rejected :wrong-row]])
         no-entry (assoc with-history :after (:before with-history))]
-    (is (= :recorded-mismatch (ending/outcome audited) (ending/outcome with-history)))
-    (is (nil? (ending/outcome rejected)))
-    (is (nil? (ending/outcome no-entry)))
-    (is (nil? (ending/outcome (assoc move :action ex/fitting))))))
+    (is (= :recorded-mismatch (whole/outcome audited) (whole/outcome with-history)))
+    (is (nil? (whole/outcome rejected)))
+    (is (nil? (whole/outcome no-entry)))
+    (is (nil? (whole/outcome (assoc move :action ex/fitting))))))
 
 (deftest outside-model-is-a-refusal
   (let [trace (whole/drive (constantly [:typing {}]) 1 ex/fresh ex/view)]
     (is (= :outside-lean (get-in trace [:ending :kind])))
-    (is (= {:refusal :outside-lean} (ending/ending-class trace :focus)
-           (ending/record-class {:kind :work :trace trace} :focus)
-           (ending/record-class {:kind :outside-lean :trace trace} :focus)))))
+    (is (= {:refusal :outside-lean} (whole/ending-class trace :focus)
+           (whole/record-class {:kind :work :trace trace} :focus)
+           (whole/record-class {:kind :outside-lean :trace trace} :focus)))))

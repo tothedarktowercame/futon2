@@ -386,17 +386,106 @@
     (is (split/accepts? rejected another))
     (is (= #{2} (split/reserved-names (:saved (split/split-row rejected another)))))))
 
-(deftest split-review-readings-still-require-a-cost-level
+
+(defn unlevelled-review [proposal]
+  (-> proposal
+      (update-in [:review :evidence] dissoc :cost)
+      (update :parts #(mapv (fn [part]
+                              (cond-> part
+                                (:vote part) (update-in [:vote :evidence] dissoc :cost)
+                                (:feasibility part) (update :feasibility dissoc :cost))) %))))
+
+(deftest split-review-cost-forms
+  ;; Prepared replies exercise the C72 carrier, independently of the Learner.
   (let [built ["Show true" (assoc fixture/pass :cost :low :hole-id "A"
                                   :author "worker" :artifact-revision "built")]
-        complete (assoc-in answer [:parts 0 :built] built)]
+        complete (assoc-in answer [:parts 0 :built] built)
+        bare (unlevelled-review answer)]
     (is (move/verdict? [:review complete]))
+    (is (move/verdict? [:review (update-in complete [:parts 0 :built 1] dissoc :cost)]))
+    (is (= :unlevelled (split/review-level-form (assoc-in bare [:parts 0 :built] built))))
+    (is (= :levelled (split/review-level-form (update-in complete [:parts 0 :built 1] dissoc :cost))))
     (doseq [path [[:review :evidence]
                   [:parts 0 :vote :evidence]
                   [:parts 0 :feasibility]
                   [:parts 0 :built 1]]
-            bad [(update-in complete path dissoc :cost)
-                 (assoc-in complete (conj path :cost) nil)]]
-      (is (not (move/verdict? [:review bad])))
-      (is (= {:error :invalid-verdict :saved drafted}
-             (move/apply written-view drafted review [:review bad]))))))
+            level [nil :unknown-level]]
+      (let [bad (assoc-in complete (conj path :cost) level)]
+        (is (not (move/verdict? [:review bad])))
+        (is (= {:error :invalid-split-cost-level :saved drafted}
+               (move/apply written-view drafted review [:review bad])))))
+    (doseq [mixed [(update-in answer [:review :evidence] dissoc :cost)
+                   (assoc-in bare [:parts 0 :feasibility :cost] :low)]]
+      (let [reply [:review mixed]
+            result (move/apply written-view drafted review reply)]
+        (is (not (move/verdict? reply)))
+        (is (= {:error :mixed-split-cost-levels :saved drafted}
+               result (plan/step written-view drafted review reply)))))
+    (let [bare-with-nil (assoc-in bare [:review :evidence :cost] nil)]
+      (is (not (move/verdict? [:review bare-with-nil])))
+      (is (= {:error :invalid-split-cost-level :saved drafted}
+             (move/apply written-view drafted review [:review bare-with-nil]))))
+    (let [failed (assoc-in bare [:parts 0 :feasibility :value] :recorded-mismatch)
+          refused (move/apply written-view drafted review [:review failed])
+          early (move/apply written-view drafted review [:review (assoc bare :assembly "other")])
+          empty-review (move/apply written-view drafted review [:review (split/draft bare)])]
+      (is (= [false] (mapv :accepted (:splits refused)) (mapv :accepted (:splits empty-review))))
+      (is (= 1 (split/unlevelled-reviews refused) (split/unlevelled-reviews early)
+             (split/unlevelled-reviews empty-review)))
+      (is (= :wrong-draft (get-in early [:trail (count (:trail drafted)) 2]))))))
+
+(deftest split-level-does-not-change-acceptance
+  ;; LifecycleFillCostLabel.acceptance and afterSplit for feasibility
+  ;; and built readings. The additional vote and review cases are prepared.
+  (let [bare (unlevelled-review answer)
+        result (move/apply written-view drafted review [:review bare])
+        scores (fn [s] (select-keys (click/choose written-view s) [:actions :selected]))]
+    (is (= 243/266 (split/after answer) (split/after bare)))
+    (is (true? (get-in result [:splits 0 :accepted])))
+    (is (= accepted (assoc-in result [:splits 0 :proposal] answer)))
+    (is (= (click/actions written-view accepted) (click/actions written-view result)))
+    (is (= (scores accepted) (scores result)))
+    (is (= 1 (split/unlevelled-reviews result)))
+    (is (= 0 (split/unlevelled-reviews accepted) (split/unlevelled-reviews drafted)))
+    (doseq [[i posterior] [[0 9/38] [1 27/154]]]
+      (let [p (assoc-in answer [:parts i :feasibility :value] :recorded-mismatch)
+            q (unlevelled-review p)
+            full (move/apply written-view drafted review [:review p])
+            empty (move/apply written-view drafted review [:review q])]
+        (is (= posterior (split/after p) (split/after q)))
+        (is (= [false] (mapv :accepted (:splits full)) (mapv :accepted (:splits empty))))
+        (is (= (:mission drafted) (:mission full) (:mission empty)))
+        (is (= [:rejected review :split-review [:review p]] (peek (:trail full))))
+        (is (= [:rejected review :split-review [:review q]] (peek (:trail empty))))
+        (is (= 1 (split/unlevelled-reviews empty)))))))
+
+(deftest levelled-and-unlevelled-parts-restore-the-same-parent
+  ;; Prepared follow-up using the two-part Lean example. The comparison
+  ;; exercises the verifiers' reading beyond the immediate next step.
+  (let [finish (fn [s]
+                 (reduce (fn [state id]
+                           (let [row (click/find-row state id)
+                                 evidence (assoc fixture/pass :hole-id id :artifact-revision "later")
+                                 answer [:fill (get-in row [:hole :typing :statement])
+                                         evidence (click/assumed state row) nil]]
+                             (move/apply written-view state [:attempt-fill id] answer)))
+                         s ["A" "B"]))
+        bare (move/apply written-view drafted review [:review (unlevelled-review answer)])
+        x (finish accepted)
+        y (finish bare)]
+    (is (click/delivered x))
+    (is (click/delivered y))
+    (is (= (:mission x) (:mission y)))
+    (is (= (click/prior x fixture/fill) (click/prior y fixture/fill)))
+    (is (= (:trail x) (:trail y)))))
+
+(deftest built-level-still-belongs-to-the-draft
+  ;; LifecycleFillCostLabel.wrongDraft. Both built readings are prepared.
+  (let [built ["Show true" (assoc fixture/pass :cost :low :hole-id "A"
+                                  :author "worker" :artifact-revision "built")]
+        levelled (assoc-in answer [:parts 0 :built] built)
+        bare (update-in levelled [:parts 0 :built 1] dissoc :cost)]
+    (doseq [[p q] [[levelled bare] [bare levelled]]]
+      (let [before (assoc-in drafted [:trail (dec (count (:trail drafted))) 3 0] (split/draft p))]
+        (is (= (update before :trail conj [:rejected review :wrong-draft [:review q]])
+               (move/apply written-view before review [:review q])))))))

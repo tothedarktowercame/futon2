@@ -348,7 +348,8 @@
   "Ask one judge about a split. LifecycleSplit.approved at 1a1bc4ca06
    uses the assembly review, part votes and feasibility observations.
    Transport and token accounting are outside Lean. Only the reviewing
-   job supplies the cost level."
+   job supplies the cost level. If it has none, keep the judgment and
+   omit the level on all readings made by that job."
   ([request low medium]
    (split-review! request low medium default-base default-deadline-ms default-pause-ms))
   ([request low medium base deadline-ms pause-ms]
