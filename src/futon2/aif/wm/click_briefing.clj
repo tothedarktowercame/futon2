@@ -327,7 +327,7 @@
              ["On today's field"
               (when (pos? n)
                 (str (if before-readings
-                       "These missions scored no better than stopping on the ordinary list before further readings. "
+                       "These missions scored no better than stopping on the ordinary list before further readings: "
                        "As things stand, no click will choose these missions again by itself. None scored better than stopping: ")
                      (str/join ", " (take 10 stopped))
                      (when (> n 10) (str ", " (- n 10) " more")) "."))
