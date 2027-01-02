@@ -4526,52 +4526,64 @@
 
 (deftest an-answer-after-length-restarts-the-same-typed-work
   ;; SelectionFeasibilityClicks.Answer.LastMove.afterLength and attemptAgain.
-  (#'server/with-repo
-    (fn [{:keys [repo commit detached]}]
-      (with-click {:last-move true :verdict :does-not
-                   :fill [{:artifact {:repo repo :commit commit} :value :recorded-mismatch}
-                          {:artifact {:repo repo :commit detached} :value :passing-witness}]}
-        (fn [{:keys [options]}]
-          (let [first-click (entry/click! (assoc options :length 4))
-                before (get (saved options) "a")
-                words "The checker can now be run."
-                receipt "operator receipt"
-                msg [:operator-answer 4 words receipt true ["initial"]]
-                root (:root options)
-                machine {:costs (:value (ledger/read-costs root))
-                         :preferences (:value (ledger/read-preferences root))}
-                page (briefing/page (assoc (briefing/read-clicks [(:directory first-click)])
-                                           :machine machine))
-                notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
-                            "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
-            (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
-            (is (= 1/10 (lifecycle/prior before [:attempt-fill "initial"])))
-            (is (= 2/11 (:chance (feasibility/from-save before))))
-            (is (str/includes? page (str "The machine goes on without an answer.\n\n" notice)))
-            (when-let [dir (System/getProperty "answer.report")]
-              (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
-            (is (= {:status :written :file "a.edn" :restored ["initial"]}
-                   (operator-answer/write! (:root options) "a" 4 words receipt true nil)))
-            (let [after (get (saved options) "a")]
-              (is (= msg (peek (:trail after))))
-              (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))
-              (is (= 2/3 (:chance (feasibility/from-save after))))
-              (let [initial (move-file first-click 4 "occasions.edn")
-                    again (entry/click! options)
-                    log (:log (move-file again 1 "occasions.edn"))
-                    work (filterv #(= :work (get-in % [:need :kind])) (occasion-record/openings log))
-                    request (get-in (move-file again 1 "seats.edn") [:record :work :request])]
-                (is (= :delivered (:kind again)))
-                (is (= 1 (count work)))
-                (is (= (first work)
-                       (last (occasion-record/openings (:log initial)))))
-                (is (= [:done :unknown]
-                       ((juxt first last) (get-in (peek log) [1 :disposition]))))
-                (is (= [:attempt-fill "initial"] (:action (move-file again 1 "record.edn"))))
-                (is (= [(get-in before [:trail 3]) msg] (:history request)))
-                (is (< -1 (str/index-of (:prompt request) commit)
-                          (str/index-of (:prompt request) words)))
-                (is (:valid? (read-edn again "run-check.edn")))))))))))
+  ;; An answer's help is recorded once, also when its first write was lost.
+  (doseq [lost? [false true]]
+    (#'server/with-repo
+      (fn [{:keys [repo commit detached]}]
+        (with-click {:last-move true :verdict :does-not
+                     :fill [{:artifact {:repo repo :commit commit} :value :recorded-mismatch}
+                            {:artifact {:repo repo :commit detached} :value :passing-witness}]}
+          (fn [{:keys [options]}]
+            (let [first-click (entry/click! (assoc options :length 4))
+                  before (get (saved options) "a")
+                  words "The checker can now be run."
+                  receipt "operator receipt"
+                  msg [:operator-answer 4 words receipt true ["initial"]]
+                  root (:root options)
+                  machine {:costs (:value (ledger/read-costs root))
+                           :preferences (:value (ledger/read-preferences root))}
+                  page (briefing/page (assoc (briefing/read-clicks [(:directory first-click)])
+                                             :machine machine))
+                  notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
+                              "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
+              (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
+              (is (= 1/10 (lifecycle/prior before [:attempt-fill "initial"])))
+              (is (= 2/11 (:chance (feasibility/from-save before))))
+              (is (str/includes? page (str "The machine goes on without an answer.\n\n" notice)))
+              (when-let [dir (System/getProperty "answer.report")]
+                (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
+              (is (= (cond-> {:status :written :file "a.edn" :restored ["initial"]}
+                       lost? (assoc :occasion-refusal :fixture))
+                     (if lost?
+                       (with-redefs [occasions/write-occasion! (constantly {:status :refused :refusal :fixture})]
+                         (operator-answer/write! (:root options) "a" 4 words receipt true nil))
+                       (operator-answer/write! (:root options) "a" 4 words receipt true nil))))
+              (let [after (get (saved options) "a")]
+                (is (= msg (peek (:trail after))))
+                (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))
+                (is (= 2/3 (:chance (feasibility/from-save after))))
+                (let [initial (move-file first-click 4 "occasions.edn")
+                      again (entry/click! options)
+                      log (:log (move-file again 1 "occasions.edn"))
+                      work (filterv #(= :work (get-in % [:need :kind])) (occasion-record/openings log))
+                      helped (filterv #(= :helped (first %)) log)
+                      clicked (ledger/instant-number (.getName (io/file (:directory again))))
+                      request (get-in (move-file again 1 "seats.edn") [:record :work :request])]
+                  (is (= :delivered (:kind again)))
+                  (is (= 1 (count work)))
+                  (is (= [[receipt :unknown (get (first work) :id)]]
+                         (mapv (fn [e] ((juxt :receipt :use :id) (get e 1))) helped)))
+                  (is (= lost? (= clicked (get-in helped [0 1 :date]))))
+                  (is (= 6 (:trail (move-file again 1 "occasions.edn"))))
+                  (is (= (first work)
+                         (last (occasion-record/openings (:log initial)))))
+                  (is (= [:done :unknown]
+                         ((juxt first last) (get-in (peek log) [1 :disposition]))))
+                  (is (= [:attempt-fill "initial"] (:action (move-file again 1 "record.edn"))))
+                  (is (= [(get-in before [:trail 3]) msg] (:history request)))
+                  (is (< -1 (str/index-of (:prompt request) commit)
+                            (str/index-of (:prompt request) words)))
+                  (is (:valid? (read-edn again "run-check.edn"))))))))))))
 
 (deftest a-skim-preamble-still-allows-the-first-list
   ;; LifecycleClick.begun and resumeOn at 27417f110c.
