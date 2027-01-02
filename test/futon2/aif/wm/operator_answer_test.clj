@@ -1,9 +1,13 @@
 (ns futon2.aif.wm.operator-answer-test
-  (:require [clojure.string :as str]
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [futon2.aif.wm.click-briefing :as briefing]
+            [futon2.aif.wm.cost-store :as ledger]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-click-test :as local]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.operator-answer :as answer]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
@@ -20,7 +24,8 @@
 (defn- with-return [test-fn]
   (#'disk/with-directory
     (fn [directory]
-      (let [saved (get-in @failed-run [:store "a"])
+      (let [directory (.resolve directory "saved")
+            saved (get-in @failed-run [:store "a"])
             patterns [(ffirst (second example/fit-reply))]
             written (store/write! directory {} (#'disk/work saved patterns))]
         (is (= :written (:status written)))
@@ -40,7 +45,7 @@
             peer-file (.resolve directory "e.edn")]
         (is (= :written (:status (store/write! directory (store/read-store directory) (#'disk/work peer)))))
         (let [peer-bytes (#'disk/bytes-of peer-file)
-              result (answer/write! directory "a" 3 words receipt true)
+              result (answer/write! (.getParent directory) "a" 3 words receipt true)
               after (read-a directory)
               msg [:operator-answer 3 words receipt true ["initial"]]]
           (is (= {:status :written :file "a.edn" :restored ["initial"]} result))
@@ -51,7 +56,7 @@
           (is (= patterns (get-in (store/read-store directory) [:patterns "a"])))
           (is (= peer-bytes (#'disk/bytes-of peer-file)))
           (let [bytes (#'disk/bytes-of (.resolve directory "a.edn"))]
-            (is (= {:status :not-answerable} (answer/write! directory "a" 3 words receipt true)))
+            (is (= {:status :not-answerable} (answer/write! (.getParent directory) "a" 3 words receipt true)))
             (is (= bytes (#'disk/bytes-of (.resolve directory "a.edn"))))))))))
 
 (deftest no-then-yes-on-a-return-length-and-bare-entry
@@ -61,23 +66,24 @@
         length (lifecycle/append-passive bare [:length-reached 3 true true [] false])]
     (doseq [[initial index] [[returned 3] [length 3] [bare 2]]]
       (#'disk/with-directory
-        (fn [directory]
-          (is (= :written (:status (store/write! directory {} (#'disk/work initial)))))
-          (is (= {:status :written :file "a.edn" :restored []}
-                 (answer/write! directory "a" index "Still blocked" "n1" false)))
-          (let [first-no (read-a directory)]
-            (is (= (update initial :trail conj [:operator-answer index "Still blocked" "n1" false []]) first-no))
-            (is (= [1/10 2/11] (chances first-no)))
-            (is (= :not-answerable (:status (answer/write! directory "a" index "Still blocked" "n1" false))))
-            (is (= :written (:status (answer/write! directory "a" index "Still no" "n2" false))))
-            (let [second-no (read-a directory)]
-              (is (= (update first-no :trail conj [:operator-answer index "Still no" "n2" false []]) second-no))
-              (is (= [1/10 2/11] (chances second-no)))
-              (is (= :written (:status (answer/write! directory "a" index words receipt true))))
-              (is (= [1/2 2/3] (chances (read-a directory))))
-              (let [bytes (#'disk/bytes-of (.resolve directory "a.edn"))]
-                (is (= :not-answerable (:status (answer/write! directory "a" index "Another answer" "fresh" false))))
-                (is (= bytes (#'disk/bytes-of (.resolve directory "a.edn"))))))))))))
+        (fn [root]
+          (let [directory (.resolve root "saved")]
+            (is (= :written (:status (store/write! directory {} (#'disk/work initial)))))
+            (is (= {:status :written :file "a.edn" :restored []}
+                   (answer/write! root "a" index "Still blocked" "n1" false)))
+            (let [first-no (read-a directory)]
+              (is (= (update initial :trail conj [:operator-answer index "Still blocked" "n1" false []]) first-no))
+              (is (= [1/10 2/11] (chances first-no)))
+              (is (= :not-answerable (:status (answer/write! root "a" index "Still blocked" "n1" false))))
+              (is (= :written (:status (answer/write! root "a" index "Still no" "n2" false))))
+              (let [second-no (read-a directory)]
+                (is (= (update first-no :trail conj [:operator-answer index "Still no" "n2" false []]) second-no))
+                (is (= [1/10 2/11] (chances second-no)))
+                (is (= :written (:status (answer/write! root "a" index words receipt true))))
+                (is (= [1/2 2/3] (chances (read-a directory))))
+                (let [bytes (#'disk/bytes-of (.resolve directory "a.edn"))]
+                  (is (= :not-answerable (:status (answer/write! root "a" index "Another answer" "fresh" false))))
+                  (is (= bytes (#'disk/bytes-of (.resolve directory "a.edn")))))))))))))
 
 (deftest a-later-work-entry-closes-the-older-ending
   (with-return
@@ -87,7 +93,7 @@
             path (.resolve directory "a.edn")]
         (is (= :written (:status (store/write! directory (store/read-store directory) (#'disk/work later patterns)))))
         (let [bytes (#'disk/bytes-of path)]
-          (is (= :not-answerable (:status (answer/write! directory "a" 3 words receipt true))))
+          (is (= :not-answerable (:status (answer/write! (.getParent directory) "a" 3 words receipt true))))
           (is (= bytes (#'disk/bytes-of path))))))))
 
 (deftest a-newer-click-makes-the-answer-stale
@@ -99,7 +105,7 @@
                                  (fn [dir previous record]
                                    (is (= :written (:status (write dir previous (#'disk/work newer patterns)))))
                                    (write dir previous record))]
-                     (answer/write! directory "a" 3 words receipt true))]
+                     (answer/write! (.getParent directory) "a" 3 words receipt true))]
         (is (= [:refused :stale] ((juxt :status :refusal) result)))
         (is (= newer (read-a directory)))))))
 
@@ -125,7 +131,7 @@
       (let [failure {:refusal [:comparison :unseparated]}]
         (with-redefs [lifecycle/answer (constantly failure)
                       store/write! (fn [& _] (throw (AssertionError. "refusal was written")))]
-          (is (= (assoc failure :status :refused) (answer/write! directory "a" 3 words receipt true))))
+          (is (= (assoc failure :status :refused) (answer/write! (.getParent directory) "a" 3 words receipt true))))
         (is (= before (read-a directory)))))))
 
 (defn- recorded-click [directory after ending]
@@ -154,3 +160,74 @@
     (is (= one (briefing/page {:clicks [latest old]})))
     (is (not (str/includes? closed "The machine goes on without an answer.")))
     (is (not (str/includes? no-change "The machine goes on without an answer.")))))
+
+(defn- high-stop [id]
+  {:id id :kind :stop :mark [:whole :high]})
+
+(defn- stop-table [n]
+  (cost/carry-costs (cost/initial-costs)
+                   (mapv #(high-stop (str "stop-" %)) (range n))))
+
+(defn- machine-files! [root costs]
+  (is (= :written (:status (ledger/write-costs! root nil costs))))
+  (is (= :written (:status (ledger/write-preferences! root nil (preferences/initial-book))))))
+
+(defn- table-bytes [root]
+  (mapv (fn [name] (#'disk/bytes-of (.resolve root name))) ["costs.edn" "preferences.edn"]))
+
+(deftest a-yes-uses-starting-or-learned-comparisons
+  ;; WholeClick.Example.failedRun and SelectionFeasibilityClicks.Answer.answerOnce.
+  ;; The four-stop result (1/10) is the scratch proof in V-LEAN-146, line 23.
+  (doseq [[n expected restored] [[0 1/2 ["initial"]] [4 1/10 []]]]
+    (with-return
+      (fn [directory before _]
+        (let [root (.getParent directory)]
+          (machine-files! root (stop-table n))
+          (let [bytes (table-bytes root)
+                result (answer/write! root "a" 3 words receipt true)
+                after (read-a directory)]
+            (is (= 1/10 (first (chances before))))
+            (is (= {:status :written :file "a.edn" :restored restored} result))
+            (is (= expected (first (chances after))))
+            (is (= [:operator-answer 3 words receipt true restored] (peek (:trail after))))
+            (is (not (contains? after :current)))
+            (is (= bytes (table-bytes root)))))))))
+
+(deftest a-saved-wait-is-carried-before-the-answer
+  ;; Same four stops as V-LEAN-146. The last wait has a saved return
+  ;; but the process died before recording its write result and tables.
+  (with-return
+    (fn [directory before _]
+      (let [root (.getParent directory)
+            click "2027-01-01T10:00:00Z"
+            receipt-on-disk (high-stop (str click "/wait"))
+            wait (io/file (str root) "clicks" click "wait.edn")
+            costs (stop-table 3)]
+        (machine-files! root costs)
+        (io/make-parents wait)
+        (spit wait (pr-str {:receipt receipt-on-disk :id "a" :after before}))
+        (is (= {:status :written :file "a.edn" :restored []}
+               (answer/write! root "a" 3 words receipt true)))
+        (is (= 1/10 (first (chances (read-a directory)))))
+        (is (= {:value (cost/update-costs costs receipt-on-disk)} (ledger/read-costs root)))
+        (is (= {:value (whole/learn-wait {:ending [:returned] :wait receipt-on-disk}
+                                         (preferences/initial-book))}
+               (ledger/read-preferences root)))))))
+
+(deftest table-refusals-leave-the-save-byte-for-byte
+  (doseq [[file table broken reason] [["costs.edn" :costs nil :missing]
+                                     ["preferences.edn" :preferences nil :missing]
+                                     ["costs.edn" :costs "{" :edn]
+                                     ["preferences.edn" :preferences "{}" :invalid-preference-book]]]
+    (with-return
+      (fn [directory _ _]
+        (let [root (.getParent directory)
+              mission (.resolve directory "a.edn")
+              original (#'disk/bytes-of mission)
+              path (io/file (str root) file)]
+          (machine-files! root (cost/initial-costs))
+          (if broken (spit path broken) (is (.delete path)))
+          (is (= {:status :refused :refusal table :reason reason}
+                 (answer/write! root "a" 3 words receipt true)))
+          (is (= original (#'disk/bytes-of mission)))
+          (is (= broken (when (.exists path) (slurp path)))))))))
