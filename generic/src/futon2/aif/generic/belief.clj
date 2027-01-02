@@ -17,14 +17,20 @@
   {:pre []}
   (number? x))
 
-(defn- nonnegative-number? [x]
-  {:pre [(number? x)]}
-  (>= x 0))
+(defn- nonnegative-entries? [xs i]
+  {:pre [(vector? xs) (integer? i) (<= 0 i (count xs))]
+   :decreases (-' (count xs) i)}
+  (if (= i (count xs))
+    true
+    (let [value (get xs i)]
+      (if (and (number? value) (>= value 0))
+        (recur xs (inc' i))
+        false))))
 
 (defn ^:no-doc distribution? [xs n]
   {:pre [(integer? n) (>= n 0)]}
   (and (vector? xs) (= n (count xs))
-       (every? numeric? xs) (every? nonnegative-number? xs)
+       (nonnegative-entries? xs 0)
        (= 1 (reduce +' 0 xs))))
 
 (defn- exact? [x]

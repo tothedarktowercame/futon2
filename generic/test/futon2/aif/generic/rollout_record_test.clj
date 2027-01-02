@@ -914,3 +914,57 @@
         (binding [*print-dup* true]
           (is (= (pr-str fresh)
                  (pr-str (mapv :state-rollouts (rollout/record-rollouts model inputs))))))))))
+
+(deftest policy-shape-precedes-rollout-arithmetic
+  (let [[model step] (checked-fixture)
+        bad {:valid false :errors [{:part :malformed-record :field :policy}]}
+        rejected {:status :refused :reason :malformed-record :fields [:policy]
+                  :errors (:errors bad)}
+        obs [(model/received :said 0)]
+        options {:n 64 :fuel 8}]
+    (is (:valid (check-logs model step)))
+    (doseq [value [7 (apply list (:policy step))]]
+      (let [damaged (assoc step :policy value)
+            both (assoc-in damaged [:rollout :delta-l] -1)]
+        (is (= bad (check-logs model damaged)))
+        (is (= bad (check-logs model both)))
+        (is (= [:qnovelty/W-index-order]
+               (mapv :part (:errors (check-logs model (assoc damaged :W []))))))
+        (is (= rejected (rollout/rollout-least-delta model damaged (:rollout step) [] 1)))
+        (is (= rejected (rollout/attach-rollout 8 model damaged 1 options)))
+        (is (= rejected (rollout/assemble-step 8 model damaged obs options)))
+        (is (= rejected (rollout/attach-step-values 8 model damaged obs 1)))))))
+
+(deftest handed-check-rejects-moves-before-indexing-b
+  (let [step (assembled-first-step)]
+    (is (:valid (rollout/check-handed-valid step 0)))
+    (doseq [t [-1 4294967297]]
+      (is (= {:valid false :errors [{:part :malformed-record :field :step :t t}]}
+             (rollout/check-handed-valid (assoc step :step t) 0))))
+    (doseq [move [4294967297 -1 2]]
+      (let [damaged (assoc-in step [:policy 0 0] move)
+            both (assoc damaged :predictedNext [])
+            expected {:valid false :errors [{:part :malformed-record :field :policy
+                                             :t 0 :policy 0 :move move}]}]
+        (with-redefs [rollout/prepared-push (fn [& _] (throw (AssertionError. "read B")))]
+          (is (= expected (rollout/check-handed-valid damaged 0)))
+          (is (= expected (rollout/check-handed-valid both 0)))
+          (is (= expected (rollout/check-handed-with-matrices damaged 0 {}))))))))
+
+(deftest handover-checks-all-rows-but-needs-no-terminal-move
+  (let [step (assembled-first-step)]
+    (is (nil? (rollout/move-error (assoc step :step 2) 2)))
+    (doseq [[policies index] [[[7] 0] [[[0 0] 7] 1] [[[] [0 0]] 1] [[[0 0] []] 1]]]
+      (let [error {:part :malformed-record :field :policy :t 0 :policy index}]
+        (is (= {:valid false :errors [error]}
+               (rollout/check-handed-valid (assoc step :policy policies) 0)))))))
+
+(deftest missing-distributions-retain-their-named-errors
+  (let [step {:beta0 1 :beta 1 :policy [] :E [] :posterior [1] :policyPrior [1]}
+        measured {:precision 0 :posterior-odds 0 :prior-odds 0}]
+    (doseq [[field part] [[:posterior :posterior_dist] [:policyPrior :prior_dist]]]
+      (is (= {:valid false :errors [{:part part}]}
+             (rollout/check-posterior-measured (assoc step field nil) 0 measured))))
+    (is (= [{:part :posterior_dist} {:part :prior_dist}]
+           (:errors (rollout/check-posterior-measured
+                     (assoc step :posterior nil :policyPrior []) 0 measured))))))

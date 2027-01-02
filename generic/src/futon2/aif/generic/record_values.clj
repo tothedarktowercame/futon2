@@ -9,7 +9,7 @@
    :post [(or (nil? %) (number? %))]}
   (if (= true (:top interval))
     top-value
-    (/ (+ (:lo interval) (:hi interval)) 2)))
+    (/ (+' (:lo interval) (:hi interval)) 2)))
 
 (defn- class-index [values value]
   {:pre [(vector? values)] :post [(or (nil? %) (int? %))]}
