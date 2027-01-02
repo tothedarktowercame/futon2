@@ -15,7 +15,6 @@
 (defn- written?
   "Lean Char.isWhitespace uses space, tab, carriage return and newline."
   [text]
-  {:pre []}
   (if (string? text)
     (let [index 0]
       ^{:decreases (-' (count text) index)}
