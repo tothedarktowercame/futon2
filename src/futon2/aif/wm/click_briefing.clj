@@ -451,11 +451,13 @@
                   (if role
                     "No usable answer came back about the mission's list of conditions."
                     "No usable answer came back.")))
-    :refused (str (if (= :costs refusal)
+    :refused (str (cond
+                    (= :preferences refusal) (ending/preference-refusal-text reason (:saved ending))
+                    (= :costs refusal)
                     (str "The click stopped because the cost table could not be "
                          (if (:saved ending) "written" "read") " (" (name reason) ")."
                          (when (:saved ending) " The mission was saved."))
-                    (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."))
+                    :else (str "The click stopped: " (if (keyword? refusal) (steps/words refusal) "a refusal") "."))
                   (ending/length-ending-text ending))
     "The click stopped without a result."))
 

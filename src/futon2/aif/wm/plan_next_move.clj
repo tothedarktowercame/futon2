@@ -107,7 +107,9 @@
   {:pre []}
   (or (= :stop action) (and (vector? action) (= :attempt-fill (first action)))))
 
-(defn- hole-model [saved menu]
+(defn hole-model
+  "The restricted attempt/stop trial shared by hand-over and fuel exhaustion."
+  [saved menu]
   {:pre [(map? saved) (vector? menu)]}
   (click/trial-on saved (filterv hole-action? menu)))
 
