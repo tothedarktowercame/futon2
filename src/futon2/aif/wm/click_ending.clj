@@ -9,7 +9,8 @@
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-split :as split]
-            [futon2.aif.wm.seat-requests :as seats])
+            [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.step-cost :as meter])
   (:import [java.nio.charset StandardCharsets]))
 
 (defn counted [n noun]
@@ -525,7 +526,25 @@
          (get-in answer [1 0 :pattern :pattern 0]) " in " pattern-file
          ". Nobody has judged it yet.")))
 
-(defn- move-text [n {:keys [record artifact history saved? pattern]} view]
+(defn- missing-jobs [mark]
+  (str/join ", " (if (= :unknown (first mark)) (second mark) (get mark 2))))
+
+(defn step-cost-text [receipt exchanges]
+  (when receipt
+    (let [mark (:mark receipt)
+          tokens (if (= :stop (:kind receipt)) 0 (:tokens (meter/counted exchanges)))]
+      (case (first mark)
+        :whole (str "This step cost " tokens " tokens (" (name (second mark)) ").")
+        :incomplete (str tokens " tokens were counted; the cost of " (missing-jobs mark)
+                         " could not be measured.")
+        :unknown (str "The cost of " (missing-jobs mark) " could not be measured.")
+        nil))))
+
+(defn unmeasured-text [mark]
+  (str "The work was saved. The click stopped because the cost of "
+       (missing-jobs mark) " could not be measured."))
+
+(defn- move-text [n {:keys [record artifact history saved? pattern seats]} view]
   (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
@@ -541,6 +560,7 @@
          (when artifact
            (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) ".\n"
                 (location-text artifact)))
+         (when-let [cost (step-cost-text (:receipt record) seats)] (str "\n" cost))
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
@@ -694,10 +714,16 @@
   (let [outside " This ending is not one of the Lean's."]
     (case kind
       :delivered (delivery-text (:recorded-moves ending))
+      :unmeasured (let [moves (:recorded-moves ending)
+                        saved (last (filter :saved? moves))]
+                    (str (unmeasured-text (:mark ending))
+                         (when (and saved (lifecycle/delivered (get-in saved [:record :after])))
+                           (str " " (delivery-text moves)))))
       :missing-pattern (str "The mission has an accepted fit whose full pattern was not kept, "
                             "so the click stopped before asking about " (first (:key ending))
                             " for the hole " (pr-str (:row ending)) ".")
-      :returned (return-text (:reasons ending) (:current-hash ending))
+      :returned (str (return-text (:reasons ending) (:current-hash ending))
+                     (when-let [cost (step-cost-text (:wait ending) nil)] (str "\n" cost)))
       :length-reached (str "The click reached its planned length of " (counted length "move")
                            ". Its next choice would have been: " (action-text action) "."
                            (unattempted-text (:recorded-moves ending))
@@ -803,7 +829,7 @@
                     work (:work seats)
                     artifact (or (:artifact work) (get-in seats [:judge :request :artifact]))]
                 (recur (inc n)
-                       (conj found {:record record
+                       (conj found {:record record :seats seats
                                     :history history
                                     :pattern (when (= :write-pattern (first (:action record)))
                                                (pattern-text (peek (get-in record [:after :trail])) answer))

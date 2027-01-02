@@ -102,7 +102,7 @@
                      (:value response) (work-handler typing hash response)
                      :else typing)]
        (#'server/with-agency
-        handler
+        (server/measured-click-jobs handler #{})
         (fn [base _calls]
           (let [options {:root (str root) :paths {:field :fixture} :fitter "writer" :judge "reader"
                          :worker "worker" :work-judge "judge" :worker-deadline-ms 400
@@ -215,9 +215,11 @@
     (is (= page (brief/page {:clicks (reverse clicks)})))
     (is (< (str/index-of page (:directory (last clicks))) (str/index-of page (:directory (first clicks)))))
     (is (= "No clicks were supplied for this briefing." (brief/page {:clicks []})))
-    (is (str/includes? page "Tokens: at least 31985."))
-    (is (str/includes? page "Tokens: at least 7993."))
-    (is (str/includes? page "Part is unknown: the seat reported no token count"))
+    ;; Loopback fit, its judge and the typing each cost 100. A report
+    ;; of "not done" has no second seat, so its one worker is the total.
+    (is (= 2 (count (re-seq #"Tokens: 32285[.]" page))))
+    (is (str/includes? page "Tokens: 8293."))
+    (is (not (str/includes? page "Part is unknown:")))
     (is (str/includes? page "1 delivered commit awaiting merge."))
     (let [work (get-in (first clicks) [:moves 2 :seats :record :work])
           key (mapv work [:artifact :branches])

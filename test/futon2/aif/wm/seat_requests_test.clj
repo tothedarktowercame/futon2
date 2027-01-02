@@ -167,7 +167,7 @@
                             :value value :artifact-revision (:commit artifact)
                             :author "worker" :judge "judge" :evidence [evidence "note.md"]}}
              result))
-      (is (nil? (seats/fill-verdict result)))
+      (is (= [:fill statement observation [] nil] (seats/fill-verdict result)))
       (is (= [:fill statement observation [] nil] verdict))
       (is (= (if passed? :filled :typed) (get-in row [:hole :typing :kind])))
       (is (= (if passed? 9/10 1/10) (:belief row)))
