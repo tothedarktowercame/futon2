@@ -541,14 +541,15 @@
       (case (first mark)
         :whole (str "This step cost " tokens " tokens (" (name (second mark)) ").")
         :incomplete (str tokens " tokens were counted; the cost of " (missing-jobs mark)
-                         " could not be measured.")
+                         " could not be measured. The step was partly measured.")
         :unknown (str "The cost of " (missing-jobs mark) " could not be measured.")
         nil))))
 
 (defn unmeasured-text [mark action]
   (str (if (= :split-by (get action 0)) "The review" "The work")
        " was saved. The click stopped because the cost of "
-       (missing-jobs mark) " could not be measured."))
+       (missing-jobs mark) " could not be measured."
+       (when (= :incomplete (get mark 0)) " The step was partly measured.")))
 
 (defn unlevelled-review-text [saved]
   (when (map? saved)
@@ -777,6 +778,15 @@
          (when (seq unknown-jobs)
            (str " The cost of " (str/join ", " unknown-jobs) " could not be measured.")))))
 
+(defn- refused-fault-text
+  "P-A9-45 refuses a first reading whose fault cannot be read, whole."
+  [{:keys [judge-report fault-judge fault-reason]}]
+  (str "The judge " (shown fault-judge) " answered " (pr-str (shown (:value judge-report)))
+       " with the note " (shown (:receipt judge-report))
+       " and reported a fault in a form that cannot be read: " (pr-str (:fault judge-report))
+       " (" (if (keyword? fault-reason) (str/replace (name fault-reason) "-" " ") (pr-str fault-reason)) ")."
+       " The reading was not counted."))
+
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
   [{:keys [kind length action refusal reason why unknown commit step class message] :as ending}]
@@ -810,6 +820,8 @@
                          (two-writers-text ending)
                          (:writer-judged ending)
                          (writer-judged-text (:writer-judged ending))
+                         (= :invalid-fault refusal)
+                         (refused-fault-text ending)
                          (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
                          "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
                          :else (str "No usable answer came back: "
