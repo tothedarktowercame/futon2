@@ -1007,13 +1007,13 @@ Code: futon2 main `3e65c5226`, and its line numbers. The Lean commit is in each 
 
 - A disagreement between a reader's answer and its words (`:disagreed`) is a field of the frame, not of the Lean. The store's half is in claude-79's section.
 
-### Which class a click's ending teaches layer 1: `WholeClick.lean` at mathlib4 `58c9dbb474` (V-LEAN-167; C76). Nothing calls it yet
+### Which class a click's ending teaches layer 1: `WholeClick.lean` at mathlib4 `58c9dbb474` (V-LEAN-167; C76, joined to the click by C81)
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `MoveOn.outcome` | `click_ending_class/outcome` | `outcome-reads-the-new-fill` click_ending_class_test |
-| `TraceOn.endingClass` | `click_ending_class/ending-class` | `typed-return` (theorem `Wait.typedReturn`), `held-failure-and-other-endings`, `pass-and-delivery-precedence`, `length-grace-and-return` click_ending_class_test |
-| `ClickRecordOn.endingClass` | `click_ending_class/record-class` | `delivered-and-records` click_ending_class_test |
+| `MoveOn.outcome` | `whole_click/outcome` | `outcome-reads-the-new-fill` click_ending_class_test |
+| `TraceOn.endingClass` | `whole_click/ending-class` | `typed-return` (theorem `Wait.typedReturn`), `held-failure-and-other-endings`, `pass-and-delivery-precedence`, `length-grace-and-return` click_ending_class_test |
+| `ClickRecordOn.endingClass` | `whole_click/record-class` | `delivered-and-records` click_ending_class_test |
 
 ### The certificates of layers 2 and 3 are checked against the intended model (claude-67's item 97 (c); C75)
 
@@ -1030,11 +1030,11 @@ This is a rule of the engine's checker (`trial/intended-settings`, `trial/check-
 
 - In each of the seven tests the altered record is a valid run of another model: checked by itself it passes, checked against the intended model it fails with the differing field named.
 
-### Each step's cost is recorded, and the next choice reads it: `WholeClick.lean` at mathlib4 `10cdf1a1fb` (V-LEAN-149; C70B). No live caller supplies a frame or a table yet
+### Each step's cost is recorded, and the next choice reads it: `WholeClick.lean` at mathlib4 `10cdf1a1fb` (V-LEAN-149; C70B). The click entry supplies the frame and, at the start of each click, the initial table
 
 | Lean | Clojure | Checked by |
 |---|---|---|
-| `working` | `whole_click/working`, the cost table only; the learned preference is not read on main yet | `measured-click-and-checkpoints` whole_click_test |
+| `working` | `whole_click/working`, the cost table and the learned preference (C82) | `measured-click-and-checkpoints` whole_click_test |
 | `measure` | `whole_click/receipt-for` | `frame-measures-only-completed-actions` whole_click_test |
 | `TraceOn.receipts`, `receiptsAt`, `costAt`, `TraceOn.costIssue` | `receipts`, `receipts-at`, `costs-at`, `cost-issue` in whole_click | `measured-click-and-checkpoints`, `unmeasured-delivery-still-saves` whole_click_test |
 | `machineAt`, `carryTo` | `whole_click/machine-at`, `carry-to`, the store and the costs | `measured-click-and-checkpoints` whole_click_test |
@@ -1053,7 +1053,7 @@ This is a rule of the engine's checker (`trial/intended-settings`, `trial/check-
 
 - The Lean proves no general statement that every saved table keeps its names present (`reachableGap`).
 
-### Naming a mission's benefit: `WholeClickNaming.lean` at mathlib4 `d05413fffe` (V-LEAN-157; C77). Nothing calls it yet
+### Naming a mission's benefit: `WholeClickNaming.lean` at mathlib4 `d05413fffe` (V-LEAN-157; C77). Called by `click_dispatch` (C84), which no live entry calls yet
 
 | Lean | Clojure | Checked by |
 |---|---|---|
@@ -1065,6 +1065,52 @@ This is a rule of the engine's checker (`trial/intended-settings`, `trial/check-
 | `passive`, `namingTarget` | `lifecycle_click/answer-target` and the work tests | `naming-is-passive-work-and-no-answer-target` lifecycle_naming_test |
 
 - An answer to "what is this mission for?" names the benefit and restores no failed row: its reasons hold no "not better", so a row at 1/10 stays there.
+
+### The learned preference is read at the hole and carried through the click: `LifecycleClick.lean`, `WholeClick.lean` and `WholeClickLearning.lean` at mathlib4 `58c9dbb474` (V-LEAN-167; C80, C81, C82)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `LifecyclePreferenceTable.Readout`, `startReadout`, `LifecycleClick.liveWins` | `learned_preferences/readout-preference`, `starting-readout`, `project`, read by `lifecycle_click` and `lifecycle_first_step` | `starting-readout`, `one-pass-and-order`, `learned-hand-over`, `supplied-preference-must-match` lifecycle_live_preference_test |
+| `WholeClickLearning.cheapWait`, `costShift`, `freshScores` | the same scores at the hole | `guarded-readings-and-cheap-wait` lifecycle_live_preference_test |
+| `working`, `afterReceipt` | `whole_click/working`; the two tables are read by the choice and never saved in the mission file | `working-uses-both-histories` whole_click_test, `working-copy-only` lifecycle_live_preference_test |
+| `MoveOn.learn`, `TraceOn.learnWait`, `learnAt` | `whole_click/learn-move`, `learn-wait`, `learn-at` | `click-learning-and-the-next-choice`, `wait-and-typed-return-teach-different-readings`, `learning-the-counted-fill`, `every-move-uses-its-receipt` whole_click_test |
+| `ClickRecordOn.closedAt`, `preferenceAt` | `whole_click/closed-at?`, `preference-at` | `preference-checkpoints-and-ordered-learning`, `click-identity-and-the-worked-relation` whole_click_test |
+| `machineAt`, `carryTo`, the preference as well as the costs | `whole_click/machine-at`, `carry-to` | `carry-two-clicks-and-never-higher`, `measured-loop-and-checkpoint-agree` whole_click_test |
+| The loop reads what its own earlier moves taught | `whole_click/drive`, `check-trace` | `second-row-reads-the-final-verdict`, `fourth-pass-opens-the-second-row`, `three-and-four-passes-change-the-whole-click`, `loops-stop-learning-at-a-cut-or-without-a-frame` whole_click_test |
+
+- Outside the Lean: a malformed book refuses the click (`:invalid-preference-book`), an absent one is the starting book, and a trace names its starting book when it is another one (`:starting-preferences`), so that a replay can tell two histories with the same scores apart (`receipt-identity-matters-even-when-scores-match`, `replay-uses-the-input-book`).
+- No book is kept between two live clicks yet (claude-79's P-A9-60).
+
+### A split review whose cost was not measured is saved without a level (C72)
+
+| Rule | Clojure | Checked by |
+|---|---|---|
+| claude-67's ruling on item 95, for the case that `LifecycleFillCostLabel` at mathlib4 `3335d493f1` (V-LEAN-153) does not prove | `lifecycle_split`: a part's reading and an already built part keep `:cost` when it was measured and leave the key out when it was not; the click then ends unmeasured | `split-review-cost-forms`, `split-level-does-not-change-acceptance`, `levelled-and-unlevelled-parts-restore-the-same-parent`, `unlevelled-reviews-survive-further-division-and-retirement` in the split tests, `unmeasured-split-review-is-saved-before-the-cut` whole_click_test |
+
+- This form rests on a reading of the Lean, not on a theorem, for everything after the first offers that follow the split.
+
+### The click's loop as checked code, and comparisons without a result (C79, C83)
+
+These change how the code is laid out, not what the Lean states.
+
+- C79: `whole_click/recorded-trace` and `replay` take the replies as data; only the part that asks a seat is outside the checked functions (`recorded-data-replays-each-ending`, `edge-uses-the-request-and-checked-ending` whole_click_test).
+- C83: a comparison of two patterns whose text is unavailable, or whose writer is unknown, returns `{:refusal ..}` from `lifecycle_click` and `plan_move` where it threw before (`boundaries-and-first-refusal`, `assumptions-checked-before-equality`, `old-writer-cannot-be-a-judgment`, `no-draft-from-a-refusal` lifecycle_refusal_test). A click that reaches its length without knowing what is left writes no length ending (`no-length-entry-without-a-comparison` whole_click_test).
+- A record that is outside the Lean never gets a valid certificate; `check` names `:outside-lean`.
+
+### A click asks its questions, then names a benefit or works: `WholeClickSkim.lean` and `WholeClickNaming.lean` at mathlib4 `d05413fffe` (V-LEAN-145, V-LEAN-157; C84). No live entry calls it yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `WholeClickNaming.ready`, `WholeClickSkim.initial` | `click_dispatch/begin` | `saved-name-precedes-the-questions-and-work`, `budget-and-candidate-lists` click_dispatch_test |
+| `WholeClickSkim.drive`, one answer at a time | `click_dispatch/take-reading` | `refused-readings-use-the-id-and-malformed-ones-do-not-write`, `budget-and-candidate-lists` click_dispatch_test |
+| `handoff`, `naming`, `dispatch` | `click_dispatch/after-readings` | `unnamed-winner-remains-in-wide-selection`, `tied-questions-clear-the-draw-for-both-decisions`, `a-mixed-list-keeps-the-judged-list-for-ordinary-work`, `ordinary-work-uses-the-new-reading-and-the-old-fields`, `a-failed-decision-keeps-the-readings-and-ordinary-work` click_dispatch_test |
+| `WholeClickNaming.naming`, `Turn.storeAt` | `click_dispatch/naming-turn`, `turn-store-at` | `naming-is-the-entire-turn`, `rejected-or-repeated-names-leave-the-purpose-answerable`, `purpose-return-can-be-answered-and-other-work-continues` click_dispatch_test |
+| `WholeClickSkim.checkpoint`, `waitingCount` | `click_dispatch/checkpoint`, `waiting-count` | `waiting-count-is-given-the-file-roster` click_dispatch_test |
+| `dispatchRecord` | `click_dispatch/dispatch-record`, `check-naming` | `naming-is-the-entire-turn` click_dispatch_test |
+| `fileDispatch` | the same record as without a dispatcher when every file names its benefit | `all-file-names-keep-the-ordinary-record` click_dispatch_test |
+
+- The Lean gives a machine (store, costs, preference) only for a click that works. What a naming turn hands on is ruled (item 21: both tables unchanged) and waits for its Lean definition.
+- Outside the Lean: a third result, `:outside-lean`, when a record cannot be decided; it keeps the readings already made.
 
 ### `PatternUse.lean` at mathlib4 `874f74f81d` (V-LEAN-126)
 
