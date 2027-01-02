@@ -4,7 +4,7 @@
             [clojure.java.shell :as shell]
             [clojure.set :as set]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [clojure.walk :as walk]
             [futon2.aif.wm.click-briefing :as briefing]
             [futon2.aif.wm.click-entry :as entry]
@@ -44,6 +44,7 @@
             [futon2.aif.wm.split-requests-test :as review]
             [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.selection-naming :as naming]
+            [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.selection-skim-test :as skim-field]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
@@ -61,6 +62,34 @@
 (defn- reply [agent report]
   (#'replies/job agent report))
 
+(defn- rebuttal? [payload]
+  (and (= "worker" (:agent-id payload)) (str/includes? (str (:prompt payload)) "You may answer once.")))
+
+(defn- review-handler
+  "P-A9-46: the worker answers the work, then the argument; the judge the
+   first reading, then the second. Each job has its own id. A report may
+   be :silent (a failed job) or :unreadable (no edn block)."
+  [typing hash {:keys [artifact first-report rebuttal second-report]}]
+  (let [posted (atom {})
+        asked (atom {"worker" 0 "judge" 0})]
+    (fn [[method path payload :as call]]
+      (let [agent (:agent-id payload)]
+        (cond
+          (and (= "POST" method) (contains? #{"worker" "judge"} agent))
+          (let [n (get (swap! asked update agent inc) agent)
+                report (get {["worker" 1] {:text-sha256 hash :artifact artifact :what "Work recorded."}
+                             ["judge" 1] first-report ["worker" 2] rebuttal ["judge" 2] second-report}
+                            [agent n])
+                id (str "job-" agent "-" n)
+                job (case report
+                      :silent (assoc (reply agent {}) :state "failed")
+                      :unreadable (assoc (reply agent {}) :result "No block")
+                      (reply agent (assoc report :text-sha256 hash)))]
+            (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) (assoc job :job-id id))
+            [202 {:job-id id}])
+          (contains? @posted path) (#'server/completed (get @posted path))
+          :else (typing call))))))
+
 (defn- work-handler [typing hash {:keys [artifact value assumed] :or {assumed []}}]
   (let [worker (case value
                  :timeout (assoc (reply "worker" {}) :state "running")
@@ -71,19 +100,24 @@
         measured? (#{:passing-witness :recorded-mismatch} value)
         work (if measured? (#'server/answered worker @#'server/codex20) worker)
         review (if measured? (#'server/answered judge @#'server/codex60) judge)
-        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))]
-    (fn [[_ path :as call]]
-      (if (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
+        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))
+        ;; P-A9-46: after a mismatch this worker agrees with the judge.
+        agreed (assoc (reply "worker" {:text-sha256 hash :accepted "The judge is right."}) :job-id "job-rebuttal")]
+    (fn [[method path payload :as call]]
+      (cond
+        (and (= "POST" method) (rebuttal? payload)) [202 {:job-id "job-rebuttal"}]
+        (str/ends-with? path "/job-rebuttal") (#'server/completed agreed)
+        (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
               (str/ends-with? path "/job-worker") (str/ends-with? path "/job-judge")
               (str/ends-with? path "/invoke/jobs"))
         (fill call)
-        (typing call)))))
+        :else (typing call)))))
 
 (defn- work-sequence [typing hash fills]
   (let [handlers (mapv #(work-handler typing hash %) fills)
         index (atom -1)]
     (fn [[method _ payload :as call]]
-      (when (and (= method "POST") (= "worker" (:agent-id payload)))
+      (when (and (= method "POST") (= "worker" (:agent-id payload)) (not (rebuttal? payload)))
         (swap! index inc))
       ;; The first fit and typing can precede the first worker.
       ((if (neg? @index) typing (nth handlers @index)) call))))
@@ -187,6 +221,7 @@
            typing (fit-handler hash judge-response)
            handler (cond
                      (:writer-reply judge-response) (writing-handler hash (:writer-reply judge-response))
+                     (:review judge-response) (review-handler typing hash (:review judge-response))
                      (vector? fill) (work-sequence typing hash fill)
                      fill (work-handler typing hash fill)
                      :else typing)
@@ -698,7 +733,8 @@
                   [[:type-hole "initial" ["press" "press-v1"]] {:typing 9/10 :fill 1/2} [:attempt-fill "initial"]]
                   [[:attempt-fill "initial"] {:typing 9/10 :fill 1/10} [:returned [["initial" [:not-better]]]]]]
                  (mapv (fn [[action _ after next]] [action after next]) (trace ending))))
-          (is (= 5 (count (posts calls))))
+          ;; P-A9-46: the worker was also offered an argument, and agreed.
+          (is (= 6 (count (posts calls))))
           (is (= 4 (count (:trail mission))))
           (is (= 1/10 (get-in mission [:mission :rows 0 :belief])))
           (is (= :typed (get-in mission [:mission :rows 0 :hole :typing :kind])))
@@ -1345,7 +1381,8 @@
         (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
         (is (= [action :stop] (lifecycle/actions view after)))
         (is (= (lifecycle/append-return (table/persisted after) (:reasons result) true) (get (saved options) "a")))
-        (is (= 2 (count (posts calls))))))))
+        ;; The work, its judge, and the argument offered after the mismatch.
+        (is (= 3 (count (posts calls))))))))
 
 (deftest wrong-assumptions-keep-the-judges-answer
   (with-overlap 3/5 [{:value :passing-witness :assumed ["A5"]}]
@@ -2278,7 +2315,7 @@
     (fn [{:keys [options calls]}]
       (let [result (entry/click! (assoc options :length 2))
             commit (get-in (move-file result 1 "record.edn") [:verdict 2 :artifact-revision])
-            retry (get-in (nth (posts calls) 2) [2 :prompt])]
+            retry (get-in (nth (remove #(rebuttal? (get % 2)) (posts calls)) 2) [2 :prompt])]
         (is (= :delivered (:kind result)))
         (is (not= commit (get-in (move-file result 2 "record.edn") [:verdict 2 :artifact-revision])))
         (is (str/includes? retry (str "Commit " commit ". Judge's note: note.md")))
@@ -5158,13 +5195,14 @@
         (and (= method "POST") (skim-post? payload))
         (let [n (swap! next-job inc)
               da (get answers (quot n 2) :cannot-tell)
-              answer (if (contains? #{:wrong-hash :silent :unknown} da) :no da)
+              answer (if (contains? #{:wrong-hash :silent :unknown :disagree} da) :no da)
               reader? (even? n)
               report (if reader?
                        {:text-hash (if (= da :wrong-hash) "old" hash)
                         :place {:start-byte 0 :end-byte 1} :quote (subs text 0 1)
                         :answer answer :row (when (= :yes answer) "initial") :words "Loopback reading."}
-                       {:text-hash hash :verdict :supported :words "Loopback judgment." :receipt "skim.md"})
+                       {:text-hash hash :verdict (if (= :disagree da) :not-supported :supported)
+                        :words "Loopback judgment." :receipt "skim.md"})
               id (str "skim-" n)
               job (assoc (reply (:agent-id payload) report) :job-id id)
               job (if (and (not reader?) (= da :silent)) (assoc job :state "running") job)]
@@ -5381,13 +5419,16 @@
     (fn [options calls]
       (let [old (entry/click! options)
             next (entry/click! options)
-            ordinary (entry/click! (dissoc options :reader))]
+            ordinary (entry/click! (dissoc options :reader))
+            skim (read-edn next "skim.edn")
+            run (:run (read-edn next "decision.edn"))]
         (is (= :unmeasured (:kind old)))
         (is (= [] (:questions (read-edn next "skim.edn"))))
         (is (= ["skimmer" "reader" "writer" "writer"] (list-posts calls)))
         (is (= (read-edn next "decision.edn") (read-edn ordinary "decision.edn")))
         (is (= (dissoc next :directory) (dissoc ordinary :directory)))
-        (is (= (ending-page next) (ending-page ordinary)))
+        (is (= (ending-page next)
+               (str (steps/skim-opening skim run) "\n\n" (ending-page ordinary))))
         (is (str/starts-with? (page-of next "layer-1.txt") "Before choosing, the click asked 0 questions."))
         (is (str/starts-with? (page-of ordinary "layer-1.txt")
                               "No reader seat was given, so no question was asked before choosing."))))))
@@ -5479,6 +5520,8 @@
         (is (nil? (get-in log [:record :proposer :request :text])))
         (is (str/starts-with? page "Mission chosen for a name: b"))
         (is (str/includes? page "proposed by author and judged by judge"))
+        (is (str/includes? page (str "author cited “" (get-in log [:record :proposer-words]) "”.")))
+        (is (str/includes? page (str "judge said “" (get-in log [:record :judge-words]) "”.")))
         (is (str/includes? (naming-page result) "1 named, 0 not named, 0 returned for a name."))
         (is (str/includes? (naming-page result) "0 clicks got nowhere."))))))
 
@@ -5491,6 +5534,8 @@
             second (entry/click! (assoc (dissoc options :lister) :judge "reader"))
             decision (read-edn second "decision.edn")
             skims (read-edn second "skim.edn")]
+        (is (= [:naming 0] (:origin skims)))
+        (is (str/includes? (ending-page second) "benefit came from a naming turn at trail entry 0."))
         (is (= :naming (:kind first)))
         (is (= [:work "b" [:single "a reproducible check"]]
                [(:kind decision) (get-in decision [:row :id]) (get-in decision [:row :kind])]))
@@ -5696,3 +5741,316 @@
         (is (= (get-in before [:saved "a"]) (get-in after [:saved "a"])))
         (is (= (:patterns before) (:patterns after)))
         (is (= [:naming] (mapv first (get-in after [:saved "b" :trail]))))))))
+
+
+(deftest skim-page-uses-the-recorded-scores-and-chance
+  (with-skim-click three-skims {:answers [:yes]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            skim (read-edn result "skim.edn")
+            item (first (:questions skim))
+            note (:note item)
+            run (:run (read-edn result "decision.edn"))
+            scores (get-in run [:record :alternatives])
+            index (first (get-in run [:record :outcome :indices]))
+            page (ending-page result)]
+        (is (= ["skimmer" "reader" "writer" "reader"] (list-posts calls)))
+        (is (str/includes? page
+                           (str "Expected best score after asking " (steps/number-text (:price note))
+                                ", best score without asking " (steps/number-text (:best item))
+                                ". Lower is better.")))
+        (is (str/includes? page
+                           (str "The best score with yes was " (steps/number-text (:if-yes note))
+                                " and with no " (steps/number-text (:if-no note)) ".")))
+        (is (not (str/includes? page "missing")))
+        (is (str/includes? page (str "Its chance went from " (:before item) " to " (:after item) ".")))
+        (is (str/includes? page (str "chosen for work scored " (steps/number-text (:g (get scores index))) ".")))
+        (is (= :file (:origin skim)))
+        (is (str/includes? page "The benefit came from the mission file."))))))
+
+(deftest skim-page-tells-rank-and-tie
+  (doseq [[raw text] [[ranked-skims "The operator’s ranking decided among b, c"]
+                     [three-skims "These questions were equally good, so none was asked."]]]
+    (with-skim-click raw {:answers [:no :cannot-tell :cannot-tell]}
+      (fn [options calls]
+        (let [result (entry/click! options)
+              skim (read-edn result "skim.edn")
+              page (ending-page result)]
+          (is (= (* 2 (count (:questions skim))) (count (skim-posts calls))))
+          (is (str/includes? page text))
+          (doseq [{:keys [id price]} (:tie skim)]
+            (is (str/includes? page (str id " (" (steps/number-text price) ")")))))))))
+
+(deftest skim-page-tells-the-reader-and-the-judges-disagreement
+  (with-skim-click one-skim {:answers [:disagree]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            item (first (:questions (read-edn result "skim.edn")))
+            page (ending-page result)]
+        (is (= ["skimmer" "reader"] (take 2 (list-posts calls))))
+        (is (= [:cannot-tell :no] [(get-in item [:reply :answer])
+                                    (get-in item [:reply :disagreed :answer])]))
+        (is (str/includes? page "The reader answered “no”. The judge disagreed and said “Loopback judgment.”"))
+        (is (str/includes? page "kept the answer as “cannot tell”."))))))
+
+(deftest skim-page-does-not-invent-scores-for-a-silent-seat
+  (with-skim-click ranked-skims {:answers [:no :silent]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            questions (:questions (read-edn result "skim.edn"))
+            item (peek questions)
+            page (ending-page result)]
+        (is (= ["skimmer" "reader" "skimmer" "reader"] (list-posts calls)))
+        (is (nil? (:note item)))
+        (is (str/includes? page
+                           (str "Expected best score after asking missing, best score without asking "
+                                (steps/number-text (:best item)) ".")))
+        (is (str/includes? page (str "No reading was saved for that question. Its chance before the question was "
+                                     (:before item) ".")))
+        (is (str/includes? page "reader was asked to judge."))))))
+
+(deftest seven-questions-keep-the-middle-question-in-brief
+  ;; Seven equal-cost peers, a pending mission first, then rank breaks ties.
+  (let [ids ["a" "b" "c" "d" "e" "f" "g"]
+        raw (assoc (:raw (skim-field/field (mapv skim-field/peer ids (range 7)))) :pending #{"a"})]
+    (with-skim-click raw {:answers (vec (repeat 7 :cannot-tell))}
+      (fn [options calls]
+        (let [result (entry/click! options)
+              skim (read-edn result "skim.edn")
+              lines (str/split-lines (ending-page result))]
+          (is (= ids (mapv :mission (:questions skim))))
+          (is (= 14 (count (skim-posts calls))))
+          (is (some #{"1 question is shown in brief."} lines))
+          (is (= 6 (count (filter #(str/includes? % "Expected best score after asking") lines))))
+          (is (some #{"f was read. The saved answer was “cannot tell”. Its chance went from 2/3 to 2/3."} lines))
+          (is (some #(and (str/starts-with? % "g was read.")
+                          (str/includes? % "Expected best score after asking")) lines)))))))
+
+(deftest skim-page-does-not-credit-an-unbacked-link-to-the-file
+  (with-skim-click one-skim {:answers [:yes]}
+    (fn [options _]
+      ;; A hand-made save with a link, no backing entry and a different file benefit.
+      (seed! options "a" (assoc-in fixture/fresh [:mission :entry :link] [:single "unbacked"]))
+      (let [result (entry/click! options)
+            page (ending-page result)
+            skim (read-edn result "skim.edn")]
+        (is (= "a" (get-in skim [:ordinary :mission])))
+        (is (contains? skim :origin))
+        (is (nil? (:origin skim)))
+        (is (str/includes? page "The benefit is a saved name with nothing to back it."))
+        (is (not (str/includes? page "benefit came from the mission file")))))))
+
+(deftest skim-page-tells-the-operators-name
+  (with-naming :none-stated
+    (fn [options calls]
+      (let [first (entry/click! options)
+            decision (read-edn first "decision.edn")
+            first-sent (list-posts calls)
+            returned (read-edn first "naming.edn")
+            index (dec (count (:entries returned)))
+            answer (operator-answer/write! (:root options) "b" index
+                                           "check the result" "operator note" true (:row decision))
+            second (entry/click! (assoc (dissoc options :lister) :judge "reader"))]
+        (is (= :naming (:kind first)))
+        (is (= :written (:status answer)))
+        (is (= [:operator (inc index)] (:origin (read-edn second "skim.edn"))))
+        (is (str/includes? (ending-page second) "The benefit came from the operator’s answer at trail entry 2."))
+        (is (= ["author"] first-sent))))))
+
+(deftest skim-briefing-totals-the-recorded-jobs
+  (let [recorded (fn [result] (first (:clicks (briefing/read-clicks [(:directory result)]))))
+        clicks (atom [])]
+    (with-skim-click three-skims {:answers [:yes]}
+      (fn [options _] (swap! clicks conj (recorded (entry/click! options)))))
+    (with-skim-click ranked-skims {:answers [:no :no] :missing-jobs #{"skim-3"}}
+      (fn [options _] (swap! clicks conj (recorded (entry/click! options)))))
+    (doseq [outcome [:stated :none-stated]]
+      (with-naming outcome (fn [options _] (swap! clicks conj (recorded (entry/click! options))))))
+    (let [page (briefing/page {:clicks @clicks})
+          skims (mapcat #(get-in % [:skim :questions]) @clicks)
+          names (keep :naming @clicks)
+          tokens (fn [questions role]
+                   (reduce +' 0 (mapcat (fn [{:keys [record]}]
+                                          (keep :tokens [(get-in record [role :cost]) (get-in record [:judge :cost])]))
+                                        questions)))
+          returned (peek @clicks)]
+      (is (str/includes? page (str "3 skim questions, 6 seat jobs, at least " (tokens skims :reader) " tokens. 1 job not counted.")))
+      (is (str/includes? page (str "2 naming questions, 3 seat jobs, " (tokens names :proposer) " tokens. 0 jobs not counted.")))
+      (is (str/includes? page "0 without an answer, 1 with unmeasured cost, 0 with a refused check."))
+      (is (str/includes? page "1 named, 0 not named, 1 returned for a name."))
+      (is (str/includes? page (str "recorded " (get-in returned [:naming :awaiting-purpose]) " mission")))
+      (is (str/includes? page (str " at " (.getName (io/file (:directory returned))) "."))))))
+
+
+(deftest skim-page-distinguishes-the-two-lists
+  ;; The same budget and rank arms as click-dispatch/budget-and-candidate-lists.
+  (let [a (assoc fixture/a :rank nil :facts [:not-ready 0 1] :extra [false false true false])
+        b (assoc fixture/b :rank 1 :kind [:single "y"] :link "y")
+        c (assoc fixture/b :id "c" :rank 0)
+        mixed (assoc (:raw (skim-field/field [a b c])) :relation (constantly :focus))
+        budget (survivors/work (run/code (:account (run/dispose mixed :wide))))
+        cases [[(assoc fixture/raw :budget 39) :work nil "a"
+                "With unnamed missions in the list, no mission was chosen. Among the named missions a came first, so a was chosen for work."]
+               [(assoc mixed :budget budget) :no-mission "a" nil
+                "With unnamed missions in the list, a came first. Among the named missions no mission could be chosen"]]]
+    (doseq [[raw ordinary-kind wide-id ordinary-id text] cases]
+      (with-skim-click raw {}
+        (fn [options calls]
+          (let [result (entry/click! options)
+                skim (read-edn result "skim.edn")]
+            (is (= ordinary-kind (get-in skim [:ordinary :kind])))
+            (is (= wide-id (get-in skim [:wide :mission])))
+            (is (= ordinary-id (get-in skim [:ordinary :mission])))
+            (is (= (* 2 (count (:questions skim))) (count (skim-posts calls))))
+            (is (str/includes? (ending-page result) text))
+            (is (str/includes? (naming-page result) "The two mission lists differed in 1 click."))))))))
+
+;; P-A9-46. SelectionFeasibilityClicks.DiagnosisExamples at 164c727567:
+;; workFault, the statement's fault, passInstead and failedAgain, as whole
+;; clicks through the loopback seats, the save read back from disk.
+(def ^:private first-fail
+  {:value :recorded-mismatch :evidence :external-judgment :receipt "first-note.md" :assumed []})
+(def ^:private fault-words "The wrong thing was checked.")
+(defn- faulted [at] (assoc first-fail :fault {:at at :words fault-words}))
+(def ^:private argues {:argument "Please check the replay."})
+(def ^:private agrees {:accepted "The judge is right."})
+(def ^:private second-pass (assoc first-fail :value :passing-witness :receipt "second-note.md"))
+(def ^:private second-fail (assoc first-fail :receipt "second-note.md"))
+
+(defn- with-review [review test-fn]
+  (#'server/with-repo
+   (fn [repo]
+     (with-click {:review (assoc review :artifact (select-keys repo [:repo :commit]))
+                  :missing-jobs (or (:missing-jobs review) #{})}
+       (fn [fixture] (test-fn (assoc fixture :commit (:commit repo))))))))
+
+(defn- fill-entry [state]
+  (some #(when (= :fill (first %)) %) (:trail state)))
+
+(defn- beliefs-read-back [options]
+  (let [state (get (saved options) "a")]
+    [(lifecycle/prior state [:attempt-fill "initial"]) (lifecycle/typing-belief state "initial")
+     (:chance (feasibility/from-save state))]))
+
+(defn- fill-posts [calls]
+  (mapv #(get-in % [2 :agent-id]) (filter #(contains? #{"worker" "judge"} (get-in % [2 :agent-id])) (posts calls))))
+
+(def ^:private diagnosis
+  {:fault :work :judge "judge" :receipt "first-note.md" :words fault-words})
+
+(deftest diagnosis-examples-as-whole-clicks
+  (doseq [[label review numbers kind asked expected]
+          [["work at fault" {:first-report (faulted :work) :rebuttal agrees}
+            [1/10 9/10 2/11] :returned ["worker" "judge" "worker"] {:rebuttal nil :diagnosis diagnosis}]
+           ;; The loopback seats have no split answer: stop after the fill.
+           ["statement at fault" {:first-report (faulted :statement) :rebuttal agrees}
+            [1/10 1/2 2/11] :length-reached ["worker" "judge" "worker"]
+            {:rebuttal nil :diagnosis (assoc diagnosis :fault :statement)}]
+           ["passed after the argument" {:first-report first-fail :rebuttal argues :second-report second-pass}
+            [9/10 9/10 18/19] :delivered ["worker" "judge" "worker" "judge"] :pass]
+           ["failed again" {:first-report first-fail :rebuttal argues :second-report second-fail}
+            [1/10 9/10 2/11] :returned ["worker" "judge" "worker" "judge"] :fail]]]
+    (with-review review
+      (fn [{:keys [options calls commit]}]
+        (let [ending (entry/click! (if (= label "statement at fault") (assoc options :length 3)
+                                       (dissoc options :length)))
+              entry (fill-entry (get (saved options) "a"))
+              audit (get entry 6)
+              page (ending-page ending)
+              jobs (peek (filterv :work (:jobs ending)))]
+          (testing label
+            (is (= numbers (beliefs-read-back options)))
+            (when kind (is (= kind (:kind ending))))
+            (is (= asked (fill-posts calls)))
+            (is (= :recorded-mismatch (get-in audit [:first :value])))
+            (is (= commit (get-in audit [:first :artifact-revision])))
+            (is (= (when (= label "statement at fault") 1/2) (:typing-after audit)))
+            (is (= {:job-id "job-worker-2" :seat "worker"} (:rebuttal jobs)))
+            (is (= (when (= 4 (count asked)) {:job-id "job-judge-2" :seat "judge"}) (:second-judge jobs)))
+            (case expected
+              :pass (do (is (= ["Please check the replay." :passing-witness nil]
+                               [(get-in audit [:review :rebuttal 0]) (get-in audit [:review :rebuttal 1 :value])
+                                (get-in audit [:review :diagnosis])]))
+                        (is (= :passing-witness (get-in entry [2 :value])))
+                        (is (str/includes? page "The work was judged to match the statement, and the hole is filled."))
+                        (is (str/includes? page "The second reading replaces the first.")))
+              :fail (do (is (= ["Please check the replay." :recorded-mismatch]
+                               [(get-in audit [:review :rebuttal 0]) (get-in audit [:review :rebuttal 1 :value])]))
+                        (is (= :recorded-mismatch (get-in entry [2 :value]))))
+              (is (= expected (:review audit))))
+            (is (:valid? (read-edn ending "run-check.edn")))))))))
+
+(deftest a-repeated-commit-gets-no-added-question
+  (with-retry [{:value :recorded-mismatch} {:value :recorded-mismatch}]
+    (fn [{:keys [options calls]}]
+      (let [result (entry/click! (assoc options :length 2))
+            {:keys [before after verdict]} (move-file result 2 "record.edn")]
+        (is (= [:length-reached 2] ((juxt :kind :moves) result)))
+        (is (= [:rejected [:attempt-fill "initial"] :reused-revision verdict] (peek (:trail after))))
+        (is (= (:mission before) (:mission after)))
+        (is (= 1 (count (filter #(rebuttal? (get % 2)) (posts calls)))))
+        (is (contains? (:record (move-file result 1 "seats.edn")) :rebuttal))
+        (is (not (contains? (:record (move-file result 2 "seats.edn")) :rebuttal)))))))
+
+(deftest a-silent-or-unreadable-added-answer-keeps-the-failure
+  (let [failure {:rebuttal nil :diagnosis diagnosis}]
+    (doseq [[label review expected]
+            [["worker silent" {:first-report (faulted :work) :rebuttal :silent} failure]
+             ["worker agrees" {:first-report (faulted :work) :rebuttal agrees} failure]
+             ["second judge silent" {:first-report (faulted :work) :rebuttal argues :second-report :silent}
+              (assoc failure :rebuttal ["Please check the replay." nil])]
+             ["second answer unreadable" {:first-report (faulted :work) :rebuttal argues :second-report :unreadable}
+              (assoc failure :rebuttal ["Please check the replay." nil])]]]
+      (with-review review
+        (fn [{:keys [options]}]
+          (let [ending (entry/click! (dissoc options :length))
+                entry (fill-entry (get (saved options) "a"))]
+            (testing label
+              (is (= :returned (:kind ending)))
+              (is (= [1/10 9/10 2/11] (beliefs-read-back options)))
+              (is (= :recorded-mismatch (get-in entry [2 :value])))
+              (is (= expected (get-in entry [6 :review]))))))))))
+
+(deftest an-added-job-without-a-readable-cost-ends-the-click-after-saving
+  (doseq [[label review asked job]
+          [["argument" {:first-report first-fail :rebuttal argues :second-report second-pass
+                        :missing-jobs #{"job-worker-2"}} ["worker" "judge" "worker"] "job-worker-2"]
+           ["second reading" {:first-report first-fail :rebuttal argues :second-report second-pass
+                              :missing-jobs #{"job-judge-2"}} ["worker" "judge" "worker" "judge"] "job-judge-2"]]]
+    (with-review review
+      (fn [{:keys [options calls]}]
+        (let [ending (entry/click! (dissoc options :length))
+              entry (fill-entry (get (saved options) "a"))
+              seats (move-file ending 3 "seats.edn")
+              record (move-file ending 3 "record.edn")
+              brief (briefing/page (briefing/read-clicks [(:directory ending)]))
+              page (ending-page ending)]
+          (testing label
+            (is (= asked (fill-posts calls)))
+            (is (= [:unmeasured "a.edn"] [(:kind ending) (:saved ending)]))
+            (is (= [1/10 9/10] (subvec (beliefs-read-back options) 0 2)))
+            (is (= {:rebuttal ["Please check the replay." nil] :diagnosis nil} (get-in entry [6 :review])))
+            (is (= :incomplete (get-in record [:receipt :mark 0])))
+            (is (= [job] (get-in record [:receipt :mark 2])))
+            (is (contains? (get-in seats [:record :step-cost :unknown])
+                           (if (= label "argument") :rebuttal :second-judge)))
+            (is (not (contains? (get-in seats [:record :step-cost]) :tokens)))
+            (doseq [text [page brief]]
+              (is (str/includes? text "partly measured"))
+              (is (str/includes? text job)))
+            (is (str/includes? brief "asked the worker for 1 argument and the judge for "))))))))
+
+(deftest an-unreadable-first-fault-is-not-counted
+  (with-review {:first-report (assoc first-fail :fault {:at :elsewhere :words fault-words}) :rebuttal argues}
+    (fn [{:keys [options calls]}]
+      (let [ending (entry/click! (dissoc options :length))
+            state (get (saved options) "a")
+            page (ending-page ending)]
+        (is (= [:no-verdict :invalid-fault] ((juxt :kind :refusal) ending)))
+        (is (= ["worker" "judge"] (fill-posts calls)))
+        (is (nil? (fill-entry state)))
+        (is (= 1/2 (lifecycle/prior state [:attempt-fill "initial"])))
+        (is (str/includes? page "answered :recorded-mismatch with the note first-note.md"))
+        (is (str/includes? page (pr-str {:at :elsewhere :words fault-words})))
+        (is (str/includes? page "(unknown fault)"))
+        (is (str/includes? page "The reading was not counted."))))))

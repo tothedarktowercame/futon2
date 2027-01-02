@@ -1,13 +1,19 @@
 (ns futon2.aif.wm.plan-fuel-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-first-fit :as first-fit]
             [futon2.aif.wm.lifecycle-first-fit-test :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.lifecycle-retype-test :as retype]
             [futon2.aif.wm.lifecycle-split-move-test :as split]
             [futon2.aif.wm.plan-fuel :as fuel]
             [futon2.aif.wm.plan-move :as move]
+            [futon2.aif.wm.plan-next-move :as next-move]
+            [futon2.aif.wm.plan-split-row :as split-trial]
+            [futon2.aif.wm.plan-typing-choice :as plan]
             [futon2.aif.wm.plan-typing-choice-test :as fixture]))
 
 (def supply [(dissoc fit/alt :statement :verdict)])
@@ -151,3 +157,136 @@
     (is (= [1 0] (:entries result)))
     (is (= [(padded 3) (padded 3 1) (padded 3 0) (padded 3 1 0) (padded 3 0 1)]
            (:plans result)))))
+
+(defn- fault-context []
+  {:menu [retype/typing ex/fill [:ask-split "initial"]]
+   :base [(assoc ex/alt :statement retype/new-statement :verdict :fits)]
+   :candidates ["initial"]
+   :admissible #{0}})
+
+(deftest search-after-statement-fault
+  ;; WholeClickRetype.twoEntries, three, winner and shortOnFault.
+  (let [view retype/view
+        saved retype/failed
+        context (fault-context)
+        fit retype/typing
+        question [:ask-split "initial"]
+        plans [(padded 4) (padded 4 0) (padded 4 1)]
+        done (fuel/search view saved context 4 3)
+        short (fuel/search view saved context 4 2)
+        denied (assoc context :admissible #{})
+        without-fit (fuel/search view saved denied 4 3)]
+    (is (empty? (plan/attempts view saved)))
+    (is (true? (:complete? done)))
+    (is (= {0 fit, 1 question} (get-in done [:record :actions])))
+    (is (= [0 1] (get-in done [:record :entries])))
+    (is (= plans (get-in done [:record :looked])))
+    (is (= [:complete 3 3] (get-in done [:record :label])))
+    (is (= #{fit question} (set (get-in done [:record :leaders]))))
+    (is (= #{[:add-square 0] [:add-square 1]} (get-in done [:scored :selected])))
+    (is (nil? (:move done)))
+    (is (false? (:complete? short)))
+    (is (= [(padded 4 1)] (get-in short [:record :left])))
+    (is (= [fit] (get-in short [:record :leaders])))
+    (is (= {:kind :returned :reasons (move/reasons saved)} (:move short)))
+    (is (= (:trial short) (get-in short [:scored :record])))
+    (is (fuel/check-search view saved context 4 3 done))
+    (is (fuel/check-search view saved context 4 2 short))
+    (is (= [(padded 4) (padded 4 1)] (get-in without-fit [:record :looked])))
+    (is (false? (fuel/check-search view saved denied 4 3 done)))))
+
+(deftest supplied-order-and-distinct-owners
+  (let [other (assoc-in fit/second-pattern [:square :then] #{1})
+        saved (assoc mixed-save :trail (conj (:trail mixed-save) (fixture/fitted-note other)))
+        menu (click/actions fixture/view saved)
+        [left right] (plan/mission-entries fixture/view saved menu)
+        duplicate-owner (assoc left :pattern ["different" "key"])
+        context {:menu (vec (reverse menu)) :base [left left duplicate-owner right]
+                 :candidates [] :admissible #{0 1 2 3}}
+        result (fuel/search fixture/view saved context 4 0)
+        plans (get-in result [:record :left])
+        allowed #{(padded 4) (padded 4 0) (padded 4 1) (padded 4 2)
+                  (padded 4 0 2) (padded 4 2 0) (padded 4 1 2) (padded 4 2 1)}]
+    (is (= "initial" (:row-id left) (:row-id duplicate-owner)))
+    (is (= "other" (:row-id right)))
+    (is (= [0 1 2] (get-in result [:record :entries])))
+    (is (= [ra [:type-hole "initial" ["different" "key"]]
+            [:type-hole "other" (:pattern right)]]
+           (mapv (get-in result [:record :actions]) [0 1 2])))
+    (is (= allowed (set plans)))
+    (is (= (count plans) (count allowed)))
+    (is (nil? (:scored result)))
+    (is (fuel/check-search fixture/view saved context 4 0 result))))
+
+(deftest search-uses-saved-attempts-and-displacement
+  ;; Made up. Retain the single saved attempt while handing a future
+  ;; request to the search in a menu that does not include that attempt.
+  (let [entry {:kind :request :row-id retype/id :square {:then #{:unit}}}
+        saved (assoc-in retype/failed [:mission :rows 0 :belief] 1/2)
+        view retype/view
+        context {:menu [ex/fitting :stop] :base [entry] :candidates [] :admissible #{}}
+        [on off] (with-redefs [plan/mission-entries (constantly [entry])]
+                   [(split-trial/choose view saved [] 4 true)
+                    (split-trial/choose view saved [] 4 false)])
+        result (fuel/search view saved context 4 2)
+        forged (assoc result :scored off)]
+    (is (= #{"initial"} (plan/attempts view saved)))
+    (is (= :valid (:run (engine/check-record (:record off)))))
+    (is (= on (:scored result)))
+    (is (not= (:record on) (:record off)))
+    (is (fuel/check-search view saved context 4 2 result))
+    (is (false? (fuel/check-search view saved context 4 2 forged)))
+    ;; Isolate the independent settings check from the replay equality.
+    (with-redefs [fuel/search (constantly forged)]
+      (is (false? (fuel/check-search view saved context 4 2 forged))))))
+
+(defn- ordinary-context [view saved]
+  (let [menu (click/actions view saved)
+        base (plan/mission-entries view saved menu)
+        mission (:mission saved)
+        trail (click/judgments (:trail saved))]
+    {:menu menu
+     :base base
+     :candidates (next-move/extra view saved)
+     :admissible
+     (into #{} (keep-indexed (fn [i entry]
+                               (when (and (not= :request (:kind entry))
+                                          (empty? (:failed (first-fit/eligibility mission (:text view) trail entry))))
+                                 i))
+                             base))}))
+
+(deftest handed-ordinary-contexts-agree
+  (let [other (assoc-in fit/second-pattern [:square :then] #{1})
+        two-fits (assoc mixed-save :trail (conj (:trail mixed-save) (fixture/fitted-note other)))
+        two-supply (conj supply (dissoc other :verdict :statement))]
+    (doseq [[view saved patterns]
+            [[ex/view ex/fresh []]
+             [ex/view ex/fitted [ex/p]]
+             [fixture/view two-fits two-supply]
+             [split/view split/refused-on-list [ex/p split/q]]
+             [split/written-view split/drafted [ex/p split/q]]]
+            :let [n (count (:plans (fuel/listing view saved 4)))
+                  context (ordinary-context view saved)]
+            budget [n (dec n)]]
+      (let [ordinary (fuel/decide view saved patterns 4 budget)
+            result (fuel/search view saved context 4 budget)
+            record (:record ordinary)
+            supplied (:record result)]
+        (is (pos? n))
+        (is (= (:label record) (:label supplied)))
+        (is (= (set (into (:looked record) (:left record)))
+               (set (into (:looked supplied) (:left supplied)))))
+        (is (= (set (:sums record)) (set (:sums supplied))))
+        (is (= (set (:leaders record)) (set (:leaders supplied))))
+        (when (< budget n)
+          (is (= (select-keys ordinary [:move :hole :trial])
+                 (select-keys result [:move :hole :trial]))))))))
+
+(deftest handed-search-refusals
+  (let [context (fault-context)
+        refusal {:refusal :reader-unavailable}]
+    (doseq [n [nil -1 1/2 "5"]]
+      (is (= {:refusal :invalid-plan-fuel} (fuel/search retype/view retype/failed context 4 n))))
+    (is (= refusal (fuel/search retype/view retype/failed refusal 4 3)))
+    (with-redefs [click/actions (constantly refusal)]
+      (is (= refusal (fuel/search retype/view retype/failed context 4 3))))))

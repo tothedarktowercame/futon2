@@ -25,6 +25,7 @@
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.plan-steps :as plan-page]
+            [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
@@ -269,11 +270,13 @@
           (assoc result :answer [:typing (assoc fitted :judge (:judge result))
                                  statement (:receipt result) (:adequacy result) (:omitted result) (:words result)]))))))
 
-(defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request]
+(defn- ask-fill! [{:keys [work-judge base deadline-ms worker-deadline-ms pause-ms]} request before]
+  ;; The saved mission lets fill! leave out questions about a repeated commit.
   (jobs/fill! request work-judge (or base jobs/default-base)
               (or worker-deadline-ms jobs/default-deadline-ms)
               (or deadline-ms jobs/default-deadline-ms)
-              (or pause-ms jobs/default-pause-ms)))
+              (or pause-ms jobs/default-pause-ms)
+              before))
 
 (defn- ask-split!
   "LifecycleClick.askReply at 6eb3288f90 checks the draft after the seats
@@ -339,10 +342,17 @@
           :attempt-fill (let [request (seats/work-request (:id row) (:kind row) (:titles input)
                                                           text reading before row-id (:worker options))]
                           (vreset! phase :fill)
-                          (ask-fill! options request)))))))
+                          (ask-fill! options request before)))))))
 
-(defn- job-ids [{:keys [fit judges judge work writer draft]}]
+(defn- added-job [exchange]
+  ;; The worker's argument and the second reading, each with its seat.
+  (when (:job-id exchange)
+    {:job-id (:job-id exchange) :seat (or (:agent-id exchange) (get-in exchange [:request :to]))}))
+
+(defn- job-ids [{:keys [fit judges judge work writer draft rebuttal second-judge]}]
   (cond-> {}
+    (added-job rebuttal) (assoc :rebuttal (added-job rebuttal))
+    (added-job second-judge) (assoc :second-judge (added-job second-judge))
     (:job-id fit) (assoc :fit (:job-id fit))
     (:job-id draft) (assoc :draft (:job-id draft))
     (:job-id work) (assoc :work (:job-id work))
@@ -358,6 +368,15 @@
       {:kind :no-verdict :outside-lean true :refusal (:refusal verdict)}
       {:verdict verdict})))
 
+(defn- refused-judge-report
+  "What the first judge reported when its fault could not be read (P-A9-45).
+   The whole reading is refused; the ending page tells it."
+  [answer]
+  (when (= :invalid-fault (:refusal answer))
+    {:judge-report (select-keys (:report answer) [:value :receipt :fault])
+     :fault-judge (get-in answer [:record :judge :agent-id])
+     :fault-reason (:reason answer)}))
+
 (defn- outcome [answer]
   (let [{:keys [kind refusal record observation]} answer
         exchange (:work record)
@@ -365,7 +384,7 @@
                (merge artifact (select-keys exchange [:branches :changed :closed-set :merged])))]
     (cond
       refusal (merge {:kind :no-verdict :outside-lean true :refusal refusal}
-                     (select-keys answer [:writer-judged]) work)
+                     (select-keys answer [:writer-judged]) work (refused-judge-report answer))
       (:answer answer) {:verdict (:answer answer)}
       (= :not-done kind) (report-outcome answer)
       observation {:verdict (seats/fill-verdict answer)}
@@ -833,9 +852,17 @@
   (when decision
     (assoc (select-keys decision [:kind :action :reason :why]) :mission (get-in decision [:row :id]))))
 
-(defn- skim-handoff [handoff]
-  {:kind (:kind handoff) :tie (:tie handoff) :skipped (:skipped handoff)
-   :wide (skim-decision (:wide handoff)) :ordinary (skim-decision (:ordinary handoff))})
+(defn- skim-handoff [initial handoff]
+  ;; WholeClickNaming.origin needs the original field row, before the saved
+  ;; name was applied. A nil origin and an absent record have different meanings.
+  (let [ordinary (:ordinary handoff)
+        id (get-in ordinary [:row :id])
+        row (when id (first (filter (fn [candidate] (= id (:id candidate)))
+                                    (get-in initial [:raw :roster]))))]
+    (cond-> {:kind (:kind handoff) :tie (:tie handoff) :skipped (:skipped handoff)
+             :wide (skim-decision (:wide handoff)) :ordinary (skim-decision ordinary)}
+      (and (= :work (:kind ordinary)) row)
+      (assoc :origin (saved-name/origin row (:before ordinary))))))
 
 (defn- skim-history-item [asked]
   (assoc (select-keys asked [:leaders :by-rank :best :after])
@@ -868,8 +895,8 @@
             (let [replayed (dispatch/after-readings state)]
               (when (and (not (skim-refusal? replayed))
                          (= (:history handoff) (:history replayed))
-                         (= (skim-handoff handoff) (skim-handoff replayed)
-                            (select-keys recorded [:kind :tie :skipped :wide :ordinary])))
+                         (= (skim-handoff initial handoff) (skim-handoff initial replayed)
+                            (select-keys recorded [:kind :tie :skipped :wide :ordinary :origin])))
                 replayed))
             :else
             (let [item (get questions i)
@@ -971,7 +998,7 @@
               {:ending ending :skim next-record}
               (recur next-state next-questions)))
           (let [handoff (dispatch/after-readings state)
-                final-record (merge record (skim-handoff handoff))]
+                final-record (merge record (skim-handoff initial handoff))]
             (record-skim! dir final-record)
             (if (skim-refusal? handoff)
               {:ending (skim-stop handoff) :skim final-record}
@@ -1144,7 +1171,9 @@
           (write-starting-settings! dir phase initial limits)
           (assoc refused :kind :no-verdict :outside-lean true))
       (let [{:keys [handoff replayed ending skim]} (skim-click! dir phase captured options)
-            opening (steps/skim-opening skim)]
+            opening (if-let [record (read-click-record dir "skim.edn")]
+                      (steps/skim-opening record (get-in handoff [:ordinary :run]))
+                      "The record of questions before choosing could not be read.")]
         (cond
           ending
           (do (write-text! dir "layer-1.txt" opening)

@@ -161,9 +161,23 @@
   [request reply date]
   (let [response (seats/read-reply request reply)
         not-written? (contains? (:report response) :not-written)
-        required (if not-written? #{:text-sha256 :not-written}
-                     #{:text-sha256 :pattern-id :title :if :however :because :then :square :cite})
-        {:keys [refusal report exchange] :as checked} (seats/checked-report request response required)
+        report (:report response)
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (if not-written?
+                              (= (set (keys report)) #{:text-sha256 :not-written})
+                              (= (set (keys report))
+                                 #{:text-sha256 :pattern-id :title :if :however :because :then :square :cite}))))
+                  (merge response
+                         (seats/key-reason report (if not-written? #{:text-sha256 :not-written}
+                                                      #{:text-sha256 :pattern-id :title :if :however
+                                                        :because :then :square :cite})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
+        exchange (:exchange checked)
         exchange (update exchange :request dissoc :catalogue)]
     (assoc
      (cond
