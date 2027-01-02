@@ -224,10 +224,13 @@
   {:pre [(vector? a) (integer? width) (pos? width)
          (every? (fn [row] (and (vector? row) (= width (count row))
                                (every? positive-exact? row))) a)]}
-  (let [totals (mapv (fn [row] (reduce +' 0 row)) a)]
+  (let [rows {:counts a :totals (mapv (fn [row] (reduce +' 0 row)) a)}]
     (mapv (fn [o]
-            (mapv (fn [s] (/ (-' (/ 1 (get-in a [s o])) (/ 1 (get totals s))) 2))
-                  (range (count a))))
+            (mapv (fn [s]
+                    (/ (-' (/ 1 (get-in rows [:counts s o]))
+                           (/ 1 (get-in rows [:totals s])))
+                       2))
+                  (range (count (:counts rows)))))
           (range width))))
 
 (defn- install-precision [model config]

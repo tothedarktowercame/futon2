@@ -844,10 +844,12 @@
         (is (false? (:valid result)))
         (is (= [path] (log-paths result)))))
     (doseq [key [:logA :logC :logPred] bad [nil :bad {} []]]
-      (let [result (check-logs model (assoc-in step [:rollout key] bad))]
+      (let [result (check-logs model (assoc-in step [:rollout key] bad))
+            expected (count (get-in step [:rollout key]))]
         (is (false? (:valid result)))
-        (is (every? #(= key (first %)) (log-paths result)))
-        (is (seq (log-paths result)))))
+        (is (= {:part :malformed-record :field key :path [key]
+                :expected expected :recorded (when (vector? bad) (count bad))}
+               (first (:errors result))))))
     (is (= [{:part :delta_l_nonneg}]
            (:errors (check-logs model (assoc-in step [:rollout :delta-l] -1)))))))
 
@@ -858,14 +860,15 @@
         emitted (rollout/attach-rollout 8 model step 1 {:n 64 :fuel 8})
         sparse (-> emitted
                    (assoc-in [:belief 1] nil)
-                   (assoc-in [:rollout :logPred 1] nil)
+                   (assoc-in [:rollout :logPred 1] [[0 0] [0 0] [0 0]])
                    (assoc-in [:rollout :logA 0 1] nil)
                    (assoc-in [:rollout :logA 1 0] nil)
                    (assoc-in [:rollout :logPred 0 1 1] nil)
                    (assoc-in [:rollout :certificates] []))]
     (is (:valid (check-logs model sparse)))
-    (is (:valid (check-logs model (assoc-in sparse [:rollout :logPred 0 0] nil))))
-    (is (:valid (check-logs model (assoc-in sparse [:rollout :logPred 1] :unused))))
+    (is (:valid (check-logs model (assoc-in sparse [:rollout :logPred 0 0] [0 0]))))
+    (is (= [:logPred 1] (get-in (check-logs model (assoc-in sparse [:rollout :logPred 1] :unused))
+                               [:errors 0 :path])))
     (is (= [[:logC 0 1]]
            (log-paths (check-logs (assoc-in model [:C 0 1] 0) sparse))))))
 
