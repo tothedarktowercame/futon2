@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-05:19 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+06:22 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,8 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**06:22 UTC 2027-01-02.** A live click still refuses at layer 1; nothing is wired. Lean: ten of eleven verified whole; item 5's full check is due 08:11 UTC. Layer 1's `mission_choice.clj` is inside the house style (`809f7a134`); results of work are counted by row, statement and revision (`485420d5b`). Ruled: the run checker refuses a saved table with too many entries (c77 item 122); a skim answer with an unknown cost still ends the click (c79 item 43; at all "cannot tell" answers 95 clicks in 100 would end before work, a finding for Joe). Outside the build: nine Austin leaves are with nine Claude authors on the temporary box (deleted 13:34 UTC); the structure-learning pilot on the pattern ratings returned negative (no better than overall rates on held-out ratings).
 
 **05:19 UTC 2027-01-02, hourly check (load 36 on zone, so nothing new was sent to zone seats).**
 Lean: ten of eleven; item 5's check due 08:11. Clojure, the coordinators' counts: layers 2 and 3
