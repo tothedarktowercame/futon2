@@ -1,9 +1,9 @@
 (ns futon2.aif.wm.start-table
   "LifecycleStartLearning at fa75aae1de. Learn a shared starting belief
-   from the first judged attempts on unrecorded mission rows. No click
-   or choice reads this table yet. Supply :strength, :initial and :floor
-   together. The pinned Lean tests use a floor of one sixth. The later
-   provisional ruling of one fifth is a caller choice for the joining unit."
+   from the first judged attempts on fresh mission rows. Freshness follows
+   the uncommitted LifecycleStartChoice-c.lean. This table changes
+   nothing a click does. Supply :strength, :initial and :floor together.
+   The floor is supplied by the caller, including the ruled one fifth."
   (:require [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -219,17 +219,96 @@
     (not (row-save? saved)) (refusal :invalid-saved-rows)
     :else (:belief (click/find-row saved id))))
 
-(defn prior
-  "LifecycleStartLearning.prior. A recorded belief takes precedence over the pool."
-  [settings counts saved id]
+(defn- trail-entry? [entry]
+  (and (vector? entry) (keyword? (first entry))))
+
+(defn- observation-row? [observation]
+  (and (plain-map? observation) (string? (:hole-id observation))))
+
+(defn- result-entry? [entry]
+  (and (trail-entry? entry)
+       (let [data (get entry 1)]
+         (case (first entry)
+           :fill (let [observation (get entry 2)]
+                   (and (observation-row? observation) (verdict? (:value observation))))
+           :not-done (and (plain-map? data) (string? (:row data)))
+           :part-refuted (and (plain-map? data) (contains? data :parent)
+                              (or (nil? (:parent data)) (string? (:parent data)))
+                              (observation-row? (:reading data)))
+           true))))
+
+(defn- part-id? [part]
+  (and (plain-map? part) (string? (:id part))))
+
+(defn- split-entry? [entry]
+  (and (plain-map? entry) (boolean? (:accepted entry)) (boolean? (:ended entry))
+       (let [proposal (:proposal entry)]
+         (and (plain-map? proposal) (row? (:parent proposal))
+              (vector? (:parts proposal)) (every? part-id? (:parts proposal))))))
+
+(defn- names-result?
+  "LifecycleStartChoice.namesResult in the uncommitted LifecycleStartChoice-c.lean."
+  [entry id]
+  (case (first entry)
+    :fill (= id (get-in entry [2 :hole-id]))
+    :not-done (= id (get-in entry [1 :row]))
+    :part-refuted (and (some? (get-in entry [1 :parent]))
+                       (= id (get-in entry [1 :reading :hole-id])))
+    false))
+
+(defn- split-names-row? [entry id]
+  (and (:accepted entry)
+       (let [proposal (:proposal entry)
+             parts (:parts proposal)
+             n (count parts) i 0]
+         (or (= id (get-in proposal [:parent :hole :id]))
+             ^{:decreases (-' n i)}
+             (loop [i i]
+               (and (< i n)
+                    (or (= id (:id (get parts i))) (recur (inc' i)))))))))
+
+(defn- has-own-result?
+  "LifecycleStartChoice.hasOwnResult in the uncommitted LifecycleStartChoice-c.lean."
+  [saved id]
+  (let [trail (:trail saved)
+        splits (:splits saved)
+        n (count trail)
+        k (count splits) i 0]
+    (or ^{:decreases (-' n i)}
+        (loop [i i]
+          (and (< i n)
+               (or (names-result? (get trail i) id) (recur (inc' i)))))
+        ^{:decreases (-' k i)}
+        (loop [i i]
+          (and (< i k)
+               (or (split-names-row? (get splits i) id) (recur (inc' i))))))))
+
+(defn fresh?
+  "LifecycleStartChoice.fresh in the uncommitted LifecycleStartChoice-c.lean.
+   No own result and either an absent belief or the birth belief of one half."
+  [saved id]
   {:pre []}
   (let [belief (recorded saved id)]
     (cond
       (refused? belief) belief
+      (not (and (vector? (:trail saved)) (every? result-entry? (:trail saved))))
+      (refusal :invalid-saved-trail)
+      (not (and (vector? (:splits saved)) (every? split-entry? (:splits saved))))
+      (refusal :invalid-saved-splits)
+      :else (and (not (has-own-result? saved id)) (or (nil? belief) (= 1/2 belief))))))
+
+(defn prior
+  "LifecycleStartChoice.prior in the uncommitted LifecycleStartChoice-c.lean.
+   Fresh rows read the pool. Other rows use the ordinary attempt prior."
+  [settings counts saved id]
+  {:pre []}
+  (let [fresh (fresh? saved id)]
+    (cond
+      (refused? fresh) fresh
       (not (settings? settings)) (refusal :invalid-settings)
       (not (counts? counts)) (refusal :invalid-counts)
-      (some? belief) belief
-      :else (start settings counts))))
+      fresh (start settings counts)
+      :else (click/prior saved [:attempt-fill id]))))
 
 (defn- attempt? [action]
   (and (vector? action) (= :attempt-fill (first action))))
@@ -251,12 +330,14 @@
        (plain-map? (:after move)) (vector? (get-in move [:after :trail]))
        (cost-receipt? (:receipt move))))
 
-(defn- trail-entry? [entry]
-  (and (vector? entry) (keyword? (first entry))))
+(defn- first-added-entry [move]
+  (get (get-in move [:after :trail]) (count (get-in move [:before :trail]))))
 
 (defn move-verdict
-  "LifecycleStartLearning.Move.verdict. Read the final judgment of the first
-   newly saved entry. A part judgment later in the same move is separate."
+  "LifecycleStartLearning.Move.verdict. A deliberate copy of whole-click/outcome
+   so the table does not depend on the whole click it will help supply. Both
+   read the first added fill and ignore later entries. This reader also
+   returns named refusals for malformed input."
   [move]
   {:pre []}
   (cond
@@ -264,7 +345,7 @@
     (not (attempt? (:action move))) nil
     :else (let [index (count (get-in move [:before :trail]))
                 after (get-in move [:after :trail])
-                entry (get after index)]
+                entry (first-added-entry move)]
             (cond
               (>= index (count after)) nil
               (not (trail-entry? entry)) (refusal :invalid-move-entry)
@@ -274,30 +355,35 @@
               :else nil))))
 
 (defn read-move
-  "LifecycleStartLearning.read. Accept only the first judged attempt on a
-   row with no stored belief. Before and after are from the same move."
+  "LifecycleStartChoice.readFirst in the uncommitted LifecycleStartChoice-c.lean.
+   Learn only from the first added entry when it is a fill of this fresh row."
   [move]
   {:pre []}
   (cond
     (not (move? move)) (refusal :invalid-move)
     (not (attempt? (:action move))) nil
     :else (let [before (:before move)
-                id (get-in move [:action 1])]
+                id (get-in move [:action 1])
+                fresh (fresh? before id)]
             (cond
-              (not (row-save? before)) (refusal :invalid-saved-rows)
-              :else (let [row (click/find-row before id)]
-                      (when (and row (nil? (:belief row)))
-                        (let [verdict (move-verdict move)
-                              entry (get-in before [:mission :entry])
-                              mission (when (plain-map? entry) (:id entry))]
-                          (cond
-                            (refused? verdict) verdict
-                            (nil? verdict) nil
-                            (not (string? mission)) (refusal :invalid-row-key)
-                            :else {:key [mission id] :mark (:receipt move) :verdict verdict}))))))))
+              (refused? fresh) fresh
+              (not (and fresh (click/find-row before id))) nil
+              :else (let [verdict (move-verdict move)
+                          entry (first-added-entry move)
+                          observation (get entry 2)
+                          mission-entry (get-in before [:mission :entry])
+                          mission (when (plain-map? mission-entry) (:id mission-entry))]
+                      (cond
+                        (refused? verdict) verdict
+                        (nil? verdict) nil
+                        (not (observation-row? observation)) (refusal :invalid-move-entry)
+                        (not= id (:hole-id observation)) nil
+                        (not (string? mission)) (refusal :invalid-row-key)
+                        :else {:key [mission id] :mark (:receipt move) :verdict verdict}))))))
 
 (defn replay
-  "LifecycleStartLearning.replay. Read and carry first judgments in move order."
+  "LifecycleStartChoice.replayFirst in the uncommitted LifecycleStartChoice-c.lean.
+   Read and carry first judgments in move order."
   [settings table moves]
   {:pre []}
   (cond
