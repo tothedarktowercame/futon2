@@ -258,7 +258,11 @@
     :out-of-scope (str n " out of scope")
     :unpinned (str n " without a fixed version of the text")
     :waiting (str n " waiting on another mission")
-    :benefit-realised (str n " whose benefit is already reached")))
+    :no-benefit-stated (str n (if (= n 1)
+                                " awaiting an analysis of its expected benefit"
+                                " awaiting an analysis of their expected benefit"))
+    :benefit-realised (str n " whose benefit is already reached")
+    nil))
 
 (defn- field-line [account]
   (let [totals (frequencies (map (fn [{:keys [status]}] (if (vector? status) (first status) status))

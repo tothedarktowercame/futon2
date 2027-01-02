@@ -464,20 +464,11 @@
                      :author (:agent-id worker) :judge (:agent-id judge)
                      :evidence [(:evidence report) (:receipt report)]}})))
 
-(defn cost-level
-  "Use the caller's inclusive limits. Unknown tokens give no level."
-  [tokens low medium]
-  (when (some? tokens)
-    (cond
-      (<= tokens low) :low
-      (<= tokens medium) :medium
-      :else :high)))
-
 (defn fill-verdict
-  "LifecycleFillCostLabel.fill at eafe84f68a. The observation carries no
-   cost level. This frame still requires a measured step before using it."
-  [{:keys [statement observation assumed record]}]
-  (when (some? (get-in record [:step-cost :tokens]))
+  "A judged fill is a verdict even when its cost is unknown. The frame
+   records the measurement separately and cuts only after the save."
+  [{:keys [statement observation assumed]}]
+  (when observation
     [:fill statement observation assumed nil]))
 
 (defn library-text [catalogue answered-hashes]

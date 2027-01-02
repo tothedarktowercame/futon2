@@ -432,6 +432,7 @@
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
     (cond
+      (and (map? saved) (contains? saved :current)) :current
       (not (map? mission)) :mission
       (not= id (get-in mission [:entry :id])) :entry-id
       (not (vector? (:rows mission))) :rows

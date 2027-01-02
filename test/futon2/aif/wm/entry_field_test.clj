@@ -84,7 +84,7 @@
                 data (inputs/assemble "root" field (inputs/giraffe-inputs [] []))
                 ids ["M-open" "M-other"]]
             (is (= {:status :refused :reason :source-changed-during-read :ids ids} field))
-            (is (= {:stage :reader :lean-record? false :refusal [:field :source-changed-during-read ids]}
+            (is (= {:stage :reader :lean-record? false :mission-list :ordinary :refusal [:field :source-changed-during-read ids]}
                    (run-record/run data))))))
       (finally
         (doseq [path (reverse (file-seq root))] (io/delete-file path))))))
@@ -136,9 +136,9 @@
             (is (= :ok (:status field)))
             (is (= ["M-unlabelled"] (:unlabelled field)))
             (is (= {:files 4 :open 3 :closed 1} (select-keys (:counts field) [:files :open :closed])))
-            ;; WholeClickUnnamed.unnamedCandidate includes both open files
-            ;; without links. SelectionRunRecord.Raw.rel covers the closed file too.
-            (is (= [3 0 1 0 0 0 0] (get-in data [:outside-lean-record :counts])))
+            ;; Both open files without links stay in the ordinary account
+            ;; under tag five. Raw.rel covers the closed file too.
+            (is (= [1 0 1 0 0 2 0] (get-in data [:outside-lean-record :counts])))
             (is (= {:count 4 :ids ["M-closed" "M-invalid" "M-open" "M-unlabelled"]}
                    (get-in data [:outside-lean-record :relation-defaults])))
             (is (= 4 (count roster)))
@@ -232,7 +232,7 @@
       (is (= :admitted (get-in (by-id result) ["M-open" :tag])))
       (is (= {:refusal [:field :edge-without-digest [["M-open" "B"]]]}
              (inputs/assemble "/fixtures" result {})))
-      (is (= {:stage :reader :lean-record? false
+      (is (= {:stage :reader :lean-record? false :mission-list :ordinary
               :refusal [:field :edge-without-digest [["M-open" "B"]]]}
              (run-record/run (inputs/assemble "/fixtures" result {}))))))
   ;; A second, good path to the same benefit does not hide the bad edge.

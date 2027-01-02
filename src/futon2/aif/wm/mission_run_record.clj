@@ -24,9 +24,13 @@
   [pub (mapv source-pin roster)])
 
 (defn dispose
-  "SelectionRunRecord.dispose via SelectionBenefitUnrealised.dispose."
-  [{:keys [pub roster stated]}]
-  (menu/dispose pub roster stated))
+  "SelectionRunRecord.dispose or WholeClickUnnamed.dispose."
+  ([raw]
+   {:pre [(map? raw)]}
+   (dispose raw :ordinary))
+  ([{:keys [pub roster stated]} mission-list]
+   {:pre [(contains? #{:ordinary :wide} mission-list)]}
+   (menu/dispose pub roster stated mission-list)))
 
 (defn- dedup
   "Lean List.dedup retains the final occurrence of each element."
@@ -236,15 +240,18 @@
       (recur raw candidates (inc' index)
              (conj rows (if (empty? aside) row (assoc row :set-aside aside)))))))
 
-(defn finish
+(defn- finish-on
   "SelectionRunRecord.finish and finishValid. A finished case contains
    the complete unit 19 explanation, including its decision refusals."
-  [raw account]
+  [raw account mission-list]
+  {:pre [(map? raw) (vector? account) (contains? #{:ordinary :wide} mission-list)]}
   (let [candidates (menu/candidates (menu/intake account))
         info (mapv (partial report-info raw) candidates)
         reports-by-id (zipmap (map :id candidates) (map :reports info))
         sources (mapv (fn [{:keys [id]}] (contribution id (reports-by-id id))) candidates)
-        decoded (assoc (decoded-inputs raw account sources) :observations reports-by-id)
+        decoded (assoc (assoc (decoded-inputs raw account sources)
+                              :observations reports-by-id)
+                       :mission-list mission-list)
         result (expanded/live-run decoded)]
     (if (:explanation? result)
       {:stage :finished :slice (:slice raw) :ignored (ignored raw account)
@@ -253,6 +260,12 @@
                              :feasibility (feasibility-evidence raw candidates 0 [])}}
       (assoc result :context (context raw account) :contributors sources
              :unread-count (:unread-count raw)))))
+
+(defn finish
+  "SelectionRunRecord.finish for the ordinary account."
+  [raw account]
+  {:pre [(map? raw) (vector? account)]}
+  (finish-on raw account :ordinary))
 
 (defn supplied-relations
   "SelectionRunRecord.Raw diagnostics. Read the supplied relation at the
@@ -301,24 +314,34 @@
         (let [[k v] (get values i)]
           (recur (inc' i) (assoc result k (assoc (get result k) :value v))))))))
 
-(defn run
-  "SelectionRunRecord.run, complete and exactlyOne. Dispose, then check
-   the decoder, then the stop. Only finish enters the budgeted run.
-   Reader and build refusals lie outside the four constructors."
-  [raw]
+(defn- run-on [raw mission-list]
   (if (:refusal raw)
-    (assoc raw :stage :reader :lean-record? false)
-    (let [{:keys [account refusal]} (dispose raw)
-          result (if refusal
-                   {:stage :publication :evidence (evidence raw) :why refusal}
-                   (if-let [conflict (failure raw account)]
-                     {:stage :decoder :context (context raw account) :why conflict}
-                     (if-let [cause (:refusal (stop raw))]
-                       (stopped raw account cause)
-                       (finish raw account))))]
-      (assoc result :lean-record? (contains? #{:publication :decoder :stop :finished} (:stage result))
-             :outside-lean-record (assoc (:outside-lean-record result)
-                                         :provisional (supplied raw) :slice-sha256 (:slice-sha256 raw))))))
+    (-> raw (assoc :stage :reader) (assoc :lean-record? false) (assoc :mission-list mission-list))
+    (let [{:keys [account refusal]} (dispose raw mission-list)
+          conflict (when-not refusal (failure raw account))
+          stop-refusal (when-not (or refusal conflict) (:refusal (stop raw)))
+          result (cond
+                   refusal {:stage :publication :evidence (evidence raw) :why refusal}
+                   conflict {:stage :decoder :context (context raw account) :why conflict}
+                   stop-refusal (stopped raw account stop-refusal)
+                   :else (finish-on raw account mission-list))]
+      (-> result
+          (assoc :mission-list mission-list)
+          (assoc :lean-record? (contains? #{:publication :decoder :stop :finished} (:stage result)))
+          (assoc :outside-lean-record (-> (:outside-lean-record result)
+                                         (assoc :provisional (supplied raw))
+                                         (assoc :slice-sha256 (:slice-sha256 raw))))))))
+
+(defn run
+  "SelectionRunRecord.run and WholeClickUnnamed.run. Dispose, then check
+   the decoder and stop before the budgeted run. Record the intended list
+   even when the reader, publication or build refuses."
+  ([raw]
+   {:pre [(map? raw)]}
+   (run-on raw :ordinary))
+  ([raw mission-list]
+   {:pre [(map? raw) (contains? #{:ordinary :wide} mission-list)]}
+   (run-on raw mission-list)))
 
 (defn stage
   "SelectionRunRecord.stage and exactlyOne. No number for a build ending."
@@ -332,16 +355,16 @@
   (when (= :finished (:stage result))
     (record/chosen (get-in result [:record :outcome]))))
 
-(defn check
-  "SelectionRunRecord.Valid, agrees, unique, exactlyOne and certified.
-   Replay from Raw, compare every outer field exactly and check the
-   unit 19 record with freshly decoded observations and contributors.
-   Reproducing a build refusal does not establish Valid."
-  [raw stored]
-  {:pre []}
-  (let [expected (run raw)
+(defn- check-on-list
+  "SelectionRunRecord.Valid. Rebuild the explanation on the intended list."
+  [raw stored mission-list]
+  (let [expected (if (= :ordinary mission-list) (run raw) (run raw mission-list))
         name (:stage expected)]
     (cond
+      (not= mission-list (:mission-list stored))
+      {:valid? false :stage name :reason :mission-list-mismatch :failures #{:mission-list}
+       :expected-list mission-list :actual-list (:mission-list stored) :full :not-recorded}
+
       (or (lump/build-ending? expected) (lump/build-ending? stored))
       (assoc (lump/build-check expected stored) :stage name :full :not-recorded)
 
@@ -354,8 +377,9 @@
             fields (into (set (keys outer)) (keys actual))
             failures (set (remove #(= (find outer %) (find actual %)) fields))
             inner (when (= :finished name)
-                    (expanded/check (decoded-inputs raw (get-in expected [:record :account])
-                                                    (:contributors expected))
+                    (expanded/check (assoc (decoded-inputs raw (get-in expected [:record :account])
+                                                           (:contributors expected))
+                                           :mission-list mission-list)
                                     (:record stored)))
             preference-path [:outside-lean-record :provisional :preference :value]
             settings-failures (if (= (get-in outer preference-path) (get-in actual preference-path))
@@ -369,3 +393,13 @@
                  :full (get inner :full :not-recorded)}
           (:full-failures inner) (assoc :full-failures (:full-failures inner))
           (and inner (not (:valid? inner))) (assoc :record-failures (:failures inner)))))))
+
+(defn check
+  "SelectionRunRecord.Valid and WholeClickUnnamed's widened check.
+   The caller supplies the intended list, independently of the record."
+  ([raw stored]
+   {:pre [(map? raw)]}
+   (check-on-list raw stored :ordinary))
+  ([raw stored mission-list]
+   {:pre [(map? raw) (contains? #{:ordinary :wide} mission-list)]}
+   (check-on-list raw stored mission-list)))

@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-01:15 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+02:15 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,18 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**02:15 UTC 2027-01-02, hourly check (load 34, so nothing new was sent).** Lean: nine of eleven
+whole; items 4 and 5 as before. The record of occasions and operator help is verified on its
+second check (`5e0da7e317`); its writer may now be drafted (item 117). "Done alone" in it means no
+recorded help on that step, not independence through the chain. Clojure units left, the
+coordinators' counts at about 02:10: layers 2 and 3 about 3 to write, 1 to check, 6 reviewed and
+waiting; frame 1 out, 9 drafted, about 3 to write or outline, and the 2 move commits. Engine: the
+logarithm tables are out of the checked code (`bcbb29504`); the last two tables are removed in a
+branch under review (item 118, may merge). claude-79 counts that about 7 in 100 seat jobs cannot be
+measured, which would end about one live click in four early, with its work kept. Supplement
+page: the survey seat failed; my inventory and outline are in `~/storage/c67/supp-tidy/`, with one
+question to Joe. A live click still refuses at layer 1; nothing is wired.
 
 **01:15 UTC 2027-01-02, hourly check.** Lean: nine of eleven whole; item 4's patches are fitted
 to `d05413fffe` and being checked; item 5 lands last. Clojure units left by the coordinators' own
