@@ -1,18 +1,27 @@
 (ns futon2.aif.wm.plan-next-move-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.efe :as efe]
+            [futon2.aif.generic.model :as model]
+            [futon2.aif.generic.transcendental :as real]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-start-test :as start-fixture]
             [futon2.aif.wm.lifecycle-first-fit-test :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
             [futon2.aif.wm.lifecycle-split-move :as split-move]
             [futon2.aif.wm.lifecycle-split-move-test :as example]
+            [futon2.aif.wm.lifecycle-split-test :as parts]
             [futon2.aif.wm.plan-move :as planned]
             [futon2.aif.wm.plan-next-move :as move]
             [futon2.aif.wm.plan-split-row :as split]
             [futon2.aif.wm.plan-split-row-test :as split-test]
             [futon2.aif.wm.plan-typing-choice :as plan]
-            [futon2.aif.wm.plan-typing-choice-test :as fixture]))
+            [futon2.aif.wm.plan-typing-choice-test :as fixture]
+            [futon2.aif.wm.start-table :as start-table]
+            [futon2.aif.wm.start-table-test :as learning]))
 
 (defn- decision [view saved horizon]
   ;; offered, planOffered and handOffered.
@@ -375,3 +384,139 @@
                :selected #{[:add-square 1] [:add-square 2]}}]
     (is (= [question a b :stop other review] menu))
     (is (= [question b] (:tied (#'move/winners trial menu))))))
+
+
+(defn supplied-today [view saved]
+  (plan/today saved (plan/mission-entries view saved (click/actions view saved))))
+
+(deftest explicit-today-agrees
+  ;; SituatedChancesChoice.asToday, across ordinary, split and hole trials.
+  (let [delivered (click/apply ex/view ex/typed ex/fill ex/passing)]
+    (doseq [[view saved] [[ex/view ex/fresh] [ex/view ex/fitted] [ex/view ex/typed]
+                          [example/view example/on-list]
+                          [example/written-view example/drafted]
+                          [ex/view delivered]]
+            :let [old (move/choose view saved 4)
+                  supplied (move/choose view saved 4 (supplied-today view saved))]]
+      (is (= old supplied))
+      (is (= (pr-str old) (pr-str supplied))))))
+
+(defn- quoted-case []
+  (let [judged (update parts/conditions :conditions #(vector (first %)))
+        start (:saved (click/resume (first start-fixture/fixtures) true nil judged))
+        pattern (-> parts/narrow-pattern
+                    (assoc :square {:if #{} :however #{false} :because #{} :then #{false}})
+                    (assoc :cite {false {:start-byte 0 :end-byte 14}}))
+        saved (click/apply example/view start ex/fitting
+                           [:fit [[pattern "One fact" click/fit-yes]]])]
+    saved))
+
+(deftest supplied-request-and-question
+  ;; SituatedChancesChoice.QuotedExample.near and changes.
+  (let [saved (quoted-case)
+        view example/view
+        today (supplied-today view saved)
+        request-zero (assoc-in today [:request "initial"] 0)
+        question-zero (assoc-in today [:question "initial"] 0)
+        result (move/choose view saved 4 request-zero)]
+    (is (= [example/ask ex/fitting] (get-in (move/choose view saved 4 today) [:plan :tied])))
+    (is (= [example/ask] (get-in result [:plan :tied])))
+    (is (= [ex/fitting] (get-in (move/choose view saved 4 question-zero) [:plan :tied])))
+    (is (move/check view saved 4 result request-zero))
+    (is (false? (move/check view saved 4 result today)))
+    (is (false? (move/check view saved 4 result)))))
+
+(deftest supplied-typing-changes-choice
+  ;; LifecycleStartChoice.PlanExample.planChanges and planNear.
+  (let [saved (-> (fixture/mixed 1/2)
+                  (assoc-in [:mission :want-of "other"] #{0 1})
+                  (update :trail conj [:fill "Jobs clash." (assoc ex/mismatch :hole-id "other")
+                                       1/2 1/10 [] nil]))
+        today (supplied-today fixture/view saved)
+        typing [:type-hole "initial" (:pattern fit/alt)]
+        hand-over [:attempt-fill "other"]]
+    (doseq [[q action] [[1/4 typing]
+                        [4636325677109741/22900393954296100 typing]
+                        [151359400512612182958873268214597/780201685623744993419625646474500 hand-over]
+                        [13/100 hand-over]]]
+      (let [given (assoc today :typing [q])
+            choice (move/choose fixture/view saved 4 given)]
+        (is (= action (:selected choice)))
+        (is (= (if (= hand-over action) :hand-over action)
+               (first (get-in choice [:plan :tied]))))))))
+
+(defn- hole-score-enclosure [model index]
+  ;; Bound the logs at outward endpoints. The observation and state
+  ;; probabilities used as weights remain exact.
+  (let [policy [index]
+        received [{:kind :said :value 0}]
+        observed (assoc model :D (belief/belief-under model policy received 0))
+        p (belief/predicted-outcomes observed policy 1)
+        preference (model/preference-at observed 1)
+        risk (reduce real/add-interval {:lo 0 :hi 0}
+                     (for [[q c] (map vector p preference) :when (pos? q)]
+                       (let [ratio (/ q c)
+                             bounds (real/round-outward 32 {:lo ratio :hi ratio})]
+                         (real/scale-interval
+                          q {:lo (:lo (real/ln-interval 10 (:lo bounds)))
+                             :hi (:hi (real/ln-interval 10 (:hi bounds)))}))))]
+    (real/add-interval risk (efe/step-ambiguity 10 observed policy 1))))
+
+(deftest supplied-hole-beliefs-change-choice
+  ;; LifecycleStartChoice.twoOffers, near and changes.
+  (let [older (-> (get-in ex/typed [:mission :rows 0])
+                  (assoc-in [:hole :id] "other")
+                  (assoc :belief 1/4))
+        newer (assoc-in (get-in ex/typed [:mission :rows 0]) [:hole :id] "another")
+        saved (-> ex/typed
+                  (assoc-in [:mission :rows] [older newer])
+                  (assoc-in [:mission :want-of] {"other" #{:old} "another" #{:new}}))
+        today (supplied-today ex/view saved)
+        menu (click/actions ex/view saved)
+        after (fn [n]
+                (start-table/start learning/settings
+                                   (nth (iterate #(start-table/add learning/settings % learning/miss)
+                                                 (start-table/seed learning/settings)) n)))]
+    (is (= [:attempt-fill "another"] (:selected (move/hand-over {:saved saved} menu today))))
+    ;; At 13 and 14 misses the exact priors have thousands of digits.
+    ;; Check separation on the same intended model without a run record.
+    (doseq [[b winner] [[(after 13) 1] [(after 14) 0]]]
+      (let [given (assoc-in today [:fill "another"] b)
+            model (:model (engine/begin (move/hole-model saved menu given)))
+            scores (mapv #(hole-score-enclosure model %) [0 1 2])]
+        (is (= [[:attempt-fill "other"] [:attempt-fill "another"] :stop]
+               (:actions model)))
+        (is (every? zero? (mapcat identity (:novelty model))))
+        (doseq [i (remove #{winner} [0 1 2])]
+          (is (= :lt (real/interval-compare (scores winner) (scores i)))))))))
+
+(deftest supplied-fill-readers
+  (let [saved ex/typed
+        menu (click/actions ex/view saved)
+        today (supplied-today ex/view saved)
+        prior (atom [])
+        wins click/wins
+        high (assoc-in today [:fill "initial"] 2)
+        low (assoc-in today [:fill "initial"] 0)]
+    (with-redefs [click/wins (fn [current b] (swap! prior conj b) (wins current b))]
+      (is (= #{"initial"} (plan/attempts-for saved menu high)))
+      (is (= [2] @prior)))
+    (is (= #{} (plan/attempts-for saved menu low)))
+    (is (= ex/fill (:selected (move/hand-over {:saved saved} menu today))))
+    (is (= :stop (:selected (move/hand-over {:saved saved} menu low))))))
+
+(deftest supplied-boundary
+  (let [s ex/fitted
+        e (plan/mission-entries ex/view s (click/actions ex/view s))
+        today (supplied-today ex/view s)]
+    (is (= today (plan/on-save s e {:request {"gone" 1} :typing [1/4]
+                                  :fill {"gone" 99} :question {"gone" 0}})))
+    (is (= -2 (get-in (plan/on-save s e (assoc-in today [:fill "initial"] -2)) [:fill "initial"])))
+    (with-redefs [click/wins (fn [& _] (throw (ex-info "scored an invalid input" {})))]
+      (doseq [[bad refusal] [[(assoc today :typing []) :invalid-typing-chance]
+                             [(assoc today :typing [1/4 1/4]) :invalid-typing-chance]
+                             [(assoc today :typing [1.0]) :invalid-typing-chance]
+                             [(assoc-in today [:request "initial"] -1/2) :invalid-request-chance]
+                             [(assoc-in today [:fill "initial"] 0.5) :invalid-fill-belief]
+                             [(assoc-in today [:question "initial"] 2) :invalid-question-chance]]]
+        (is (= [:plan refusal] (:refusal (move/choose ex/view s 4 bad))))))))
