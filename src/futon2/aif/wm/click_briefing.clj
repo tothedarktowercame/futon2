@@ -589,7 +589,10 @@
                                                                  :last-action (get-in (last (filter saved? moves)) [:record :action]))))))
                                          (ending/waiting-drafts-text ending)
                                          (ending/unsaved-list-text ending)
-                                         (costs moves (get-in ending [:conditions :step-cost]))]))
+                                         (when-let [line (costs moves (get-in ending [:conditions :step-cost]))]
+                                           (if (or (:skim click) (:naming click))
+                                             (str/replace-first line "Tokens:" "Tokens for work and the list:")
+                                             line))]))
                               (map #(str "Could not read " % ".") errors)
                               [(missing-history-text click)]
                               [(str "See " directory ".")])))))
@@ -872,6 +875,89 @@
   (try (Instant/parse (.getName (io/file directory)))
        (catch java.time.format.DateTimeParseException _ Instant/MIN)))
 
+(defn- skim-records [click]
+  (mapv (fn [item] (:record item)) (get-in click [:skim :questions])))
+
+(defn- naming-record [click]
+  (get-in click [:naming :record]))
+
+(defn- sent-exchange? [exchange]
+  (some? (:job-id exchange)))
+
+(defn- question-jobs [records first-role]
+  {:pre [(vector? records)]}
+  (let [n (count records)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i questions 0 jobs 0 tokens 0 missing 0]
+      (if (= i n)
+        {:questions questions :jobs jobs :tokens tokens :missing missing}
+        (let [record (get records i)
+              first-job (get record first-role)
+              exchanges (filterv sent-exchange? [first-job (:judge record)])
+              measured (keep (fn [exchange] (get-in exchange [:cost :tokens])) exchanges)]
+          (recur (inc' i) (if (sent-exchange? first-job) (inc' questions) questions)
+                 (+' jobs (count exchanges)) (+' tokens (reduce +' 0 measured))
+                 (+' missing (-' (count exchanges) (count measured)))))))))
+
+(defn- questions-text [label {:keys [questions jobs tokens missing]}]
+  (when (pos? jobs)
+    (str (ending/counted questions (str label " question")) ", "
+         (ending/counted jobs "seat job") ", "
+         (when (pos? missing) "at least ") tokens " tokens. "
+         (ending/counted missing "job") " not counted.")))
+
+(defn- question-ending [click]
+  (let [{:keys [kind phase refusal]} (:ending click)]
+    (when (contains? #{:skim :naming} phase)
+      (case kind
+        :no-verdict :unanswered
+        :unmeasured :unmeasured
+        :refused (if (contains? #{:invalid-skim-check :invalid-naming-check} refusal)
+                   :check-refused :other-refusal)
+        nil))))
+
+(defn- different-lists? [click]
+  (let [{:keys [wide ordinary]} (:skim click)]
+    (and wide ordinary
+         (not= (select-keys wide [:kind :mission]) (select-keys ordinary [:kind :mission])))))
+
+(defn- recorded-purpose-count? [click]
+  (let [n (get-in click [:naming :awaiting-purpose])]
+    (and (naming-click? click) (integer? n) (<= 0 n))))
+
+(defn- purpose-count-text [click]
+  ;; The current original field rows are not in a briefing. Use the latest
+  ;; completed naming click's recorded count, with that click's date.
+  (let [n (get-in click [:naming :awaiting-purpose])
+        when-recorded (start-time click)]
+    (str "The latest naming click recorded " (ending/counted n "mission")
+         " waiting for the operator to say what "
+         (if (= 1 n) "it is for" "they are for")
+         (if (= Instant/MIN when-recorded) ". Its date is missing."
+             (str " at " when-recorded ".")))))
+
+(defn- questions-summary [clicks]
+  (let [skims (vec (mapcat skim-records clicks))
+        names (vec (keep naming-record clicks))
+        stops (frequencies (keep question-ending clicks))
+        disagreements (count (filter different-lists? clicks))
+        latest (some (fn [click] (when (recorded-purpose-count? click) click)) clicks)
+        lines [(questions-text "skim" (question-jobs skims :reader))
+               (questions-text "naming" (question-jobs names :proposer))
+               (when (seq stops)
+                 (str "Clicks that stopped at a question before work. "
+                      (get stops :unanswered 0) " without an answer, "
+                      (get stops :unmeasured 0) " with unmeasured cost, "
+                      (get stops :check-refused 0) " with a refused check."
+                      (when (contains? stops :other-refusal)
+                        (str " Other refusals " (:other-refusal stops) "."))))
+               (when (pos? disagreements)
+                 (str "The two mission lists differed in " (ending/counted disagreements "click") "."))
+               (when latest (purpose-count-text latest))]]
+    (when-let [lines (seq (remove nil? lines))]
+      (str/join "\n" (cons "Questions before work" lines)))))
+
 (defn- run-text [{:keys [start end clicks reason class message] limit :count}]
   (str "Run started " start (when end (str " and ended " end)) ".\n"
        (ending/counted limit "click") " requested. " (count clicks) " ran. "
@@ -915,6 +1001,7 @@
                          (draft-limit-text saves)
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
+                         (questions-summary current)
                          (answers-text machine summaries)]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
