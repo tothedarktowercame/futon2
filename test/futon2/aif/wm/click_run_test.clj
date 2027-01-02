@@ -109,7 +109,7 @@
      (let [hand (assoc options :root (str (io/file root "manual")))
            _ (entry/click! hand)
            _ (entry/click! hand)
-           other (with-redefs [whole/check-trace (constantly {:valid? false :failures #{:neighbour}})]
+           other (with-redefs [whole/check (constantly {:valid? false :failures #{:neighbour}})]
                    (entry/click! (assoc options :length 0)))
            {:keys [run path text]} (pair-run options)
            later (entry/click! options)
@@ -314,7 +314,7 @@
 (deftest the-field-reading-can-end-in-a-tie
   (with-pair
    (fn [options]
-     (with-redefs [whole/check-trace (constantly {:valid? false :failures #{:fixture}})]
+     (with-redefs [whole/check (constantly {:valid? false :failures #{:fixture}})]
        (let [{:keys [run text]} (runs/run! (assoc options :count 3 :length 0))]
          (is (= :no-save (:reason run)))
          (is (= [:refused] (mapv :kind (:clicks run))))

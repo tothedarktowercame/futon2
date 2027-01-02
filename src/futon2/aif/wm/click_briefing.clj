@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.fuel-steps :as fuel-page]
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
@@ -38,15 +39,19 @@
 
 (defn- read-move [dir n errors]
   (let [path (str "moves/" n "/")
-        read-it #(read-file dir (str path % ".edn") errors)]
+        read-it #(read-file dir (str path % ".edn") errors)
+        record (read-it "record")
+        comparison (read-it "comparison")]
     {:n n :decision (read-it "decision") :seats (read-it "seats")
-     :record (read-it "record") :check (read-it "check") :write (read-it "write")}))
+     :record (if (and record comparison) (assoc record :comparison comparison) record)
+     :check (read-it "check") :write (read-it "write")}))
 
 (defn- read-click [directory]
   (let [dir (io/file directory)
         errors (atom [])
         decision (read-file dir "decision.edn" errors)
         ending (read-file dir "ending.edn" errors)
+        terminal (:terminal (read-file dir "trace.edn" errors))
         skim (read-file dir "skim.edn" errors)
         naming (read-file dir "naming.edn" errors)
         ;; WholeClick's work decision now always carries the pattern supply.
@@ -63,6 +68,7 @@
      :review (when (and (not old?) (= :work (:kind decision)) (get-in decision [:row :id]))
                (review/read-review dir decision))
      :old? old? :errors @errors}
+      terminal (assoc :terminal terminal)
       skim (assoc :skim skim)
       naming (assoc :naming naming)
       (not old?) (assoc :learning (ending/learning-files
@@ -529,6 +535,7 @@
     :no-mission "No mission was chosen."
     :unknown-cost "The cost was unknown, so the work was not saved as a fill."
     :not-built (case reason
+                 :retype "The plan chose a replacement statement. Its judging question is not built yet."
                  :name-benefit (if (:skim-handoff ending)
                                  "The wide list chose this mission for a naming turn. Naming is not built yet."
                                  "The mission needs a named benefit.")
@@ -608,6 +615,11 @@
     (str "This click was left out of the pattern history for "
          (or mission (:mission ending) "its mission") ", which may be incomplete.")))
 
+(defn- move-with-fuel-lines [move merge-status fuel]
+  (let [lines (move-lines move merge-status)
+        comparison (ending/fuel-choice-text (:record move) fuel)]
+    (if comparison (conj (vec lines) comparison) lines)))
+
 (defn- click-text [{:keys [directory decision ending moves errors old? mission timing] :as click} merge-status]
   (let [start (or (:start timing) (.getName (io/file directory)))]
     (str/join "\n"
@@ -624,8 +636,9 @@
                                            (benefit decision moves))
                                          (verdict-text click)
                                          (choice-text decision)]
-                                        (mapcat #(move-lines % merge-status) moves)
-                                        [(handed-back-text click)
+                                        (mapcat #(move-with-fuel-lines % merge-status (:fuel ending)) moves)
+                                        [(ending/fuel-choice-text {:comparison (:terminal click)} (:fuel ending))
+                                         (handed-back-text click)
                                          (if (some #{"ending.edn"} errors)
                                            "The ending could not be read."
                                            (if (and (:skim-only? click) (nil? (:skim click)))
@@ -1111,6 +1124,27 @@
            "The run ended before its first click. It did not end by itself."
            "The run did not end by itself."))))
 
+(defn- ending-fuel [click]
+  (get-in click [:ending :fuel]))
+
+(defn- ending-plans-compared [click]
+  (get-in click [:ending :plans-compared]))
+
+(defn- fuel-summary-text [clicks]
+  (let [given (vec (sort (distinct (keep ending-fuel clicks))))
+        largest (reduce max -1 (keep ending-plans-compared clicks))]
+    (when (seq given)
+      (let [single? (= 1 (count given))
+            lines (:lines (fuel-page/fuel-lines (get given 0) []))]
+        (str (if single? (get lines 0)
+                 (str "The numbers of plans allowed were " (str/join ", " given) "."))
+             "\n"
+             (if (neg? largest) "None of these clicks searched plans."
+                 (str "The most plans any choice in these clicks compared was " largest "."))
+             "\n"
+             (if single? (get lines 2)
+                 "No count yet comes from a mission really worked on. The allowances are provisional."))))))
+
 (defn page
   "Render only the supplied clicks, newest first. Outside Lean. Optional :run
    supplies the checkpoint and :field the final reading. Optional :merge-status
@@ -1139,6 +1173,7 @@
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
                          (questions-summary current)
+                         (fuel-summary-text current)
                          (review-questions-text current)
                          (part-questions-text current)
                          (answers-text machine summaries)

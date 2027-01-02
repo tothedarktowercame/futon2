@@ -5,9 +5,8 @@
    byConvention and write; WholeClick MoveOn and TraceOn.terminal.
 
    It makes text from values and does nothing else: it does not rerun a
-   search, settle a tie or draw between leaders. NOTHING CALLS IT YET. The
-   click that runs with a number of plans is claude-78's C90; the page
-   that shows these lines comes with it (claude-79, P-A9-67A).
+   search, settle a tie or draw between leaders. The click's pages
+   and the briefing print these lines (P-A9-67B).
 
    Edge: every function that returns text (`decision-lines`, `fuel-lines`,
    `withdrawal-lines` and the private helpers they call). The one checked
@@ -37,10 +36,12 @@
   (if (empty? texts) "none" (str/join separator texts)))
 
 (defn- row-text
-  "A row by its name when the names hold it, else by its id."
+  "A row by its name when the names hold it, else by its id. Without a map
+   of names the id is how the page calls the row, and nothing is missing."
   [names id]
   (cond
     (nil? id) "a hole whose id is missing"
+    (nil? names) (quoted id)
     (and (map? names) (contains? names id) (some? (get names id))) (quoted (get names id))
     :else (str (quoted id) " (its name is missing)")))
 
