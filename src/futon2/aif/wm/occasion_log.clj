@@ -195,3 +195,47 @@
     (if (map? found)
       (assoc found :state state)
       {:status :ok :state {:log (get state :log) :pending found}})))
+
+(defn after-operator-answers
+  "Read the unseen portion of a saved mission's trail. Return the new
+   state, appended events and number of trail entries read. Help recovered
+   at the next click has that later click's date."
+  [state trail cursor date]
+  {:pre [(map? state) (vector? (get state :log)) (vector? trail)
+         (integer? cursor) (<= 0 cursor) (integer? date)]}
+  (let [n (count trail)]
+    (if (< n cursor)
+      {:status :refused :reason :occasion-trail :state state :events [] :trail cursor}
+      (let [log (get state :log)
+            open (open-occasions log date)
+            m (count open)
+            i cursor]
+        ^{:decreases (-' n i)}
+        (loop [i i events []]
+          (if (= n i)
+            {:status :ok :state (assoc state :log (into log events))
+             :events events :trail i}
+            (let [entry (get trail i)]
+              (if (and (= :operator-answer (get entry 0)) (seq (get entry 5)))
+                (let [restored (set (get entry 5))
+                      j 0
+                      added
+                      ^{:decreases (-' m j)}
+                      (loop [j j added events]
+                        (if (= m j)
+                          added
+                          (let [o (get open j)
+                                need (get o :need)
+                                scope (get need :scope)
+                                ;; The keeper records the answer and leaves its use unknown.
+                                help {:id (get o :id) :need need :date date
+                                      :receipt (get entry 3) :mark nil
+                                      :use :unknown :predecessor nil}]
+                            (recur (inc' j)
+                                   (if (and (= :row (get scope 0))
+                                            (contains? restored (get scope 1))
+                                            (oc/relevant-help? o date help))
+                                     (conj added [:helped help])
+                                     added)))))]
+                  (recur (inc' i) added))
+                (recur (inc' i) events)))))))))

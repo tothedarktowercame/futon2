@@ -16,6 +16,7 @@
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.lifecycle-split :as split]
+            [futon2.aif.wm.occasion-record :as occasion]
             [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.selection-feasibility :as feasibility]
@@ -1144,12 +1145,89 @@
              (if single? (get lines 2)
                  "No count yet comes from a mission really worked on. The allowances are provisional."))))))
 
+(defn- occasion-count-text [counts]
+  (str (ending/counted (get counts :needed) "step") " needed.\n"
+       (str/join "\n"
+                 (for [outcome [:alone :with-help :still-open :withdrawn-or-superseded :help-unknown]]
+                   (str "- " (get counts outcome) " — " (occasion/outcome-words outcome))))))
+
+(defn- occasion-total [missions]
+  {:pre [(vector? missions)]}
+  (let [n (count missions)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i needed 0 alone 0 helped 0 open 0 ended 0 unknown 0]
+      (if (= n i)
+        {:needed needed :alone alone :with-help helped :still-open open
+         :withdrawn-or-superseded ended :help-unknown unknown}
+        (let [counts (get (get missions i) :counts)]
+          (recur (inc' i) (+' needed (get counts :needed))
+                 (+' alone (get counts :alone)) (+' helped (get counts :with-help))
+                 (+' open (get counts :still-open)) (+' ended (get counts :withdrawn-or-superseded))
+                 (+' unknown (get counts :help-unknown))))))))
+
+(defn- occasion-step-text [need]
+  (let [scope (get need :scope)
+        step (case (get need :kind)
+               :fit "A fit was needed"
+               :typing "A statement was needed"
+               :work "Work was needed"
+               "A step was needed")]
+    (if (= :row (get scope 0))
+      (str step " for hole “" (get scope 1) "”")
+      step)))
+
+(defn- occasion-detail-text [log period id]
+  (let [o (occasion/first-opening log id)
+        closing (occasion/first-close log o (get period :cutoff))
+        disposition (get closing :disposition)]
+    (cond
+      (nil? closing) (str "- " (occasion-step-text (get o :need)) " and is still open.")
+      (= :superseded (get disposition 0))
+      (str "- " (occasion-step-text (get o :need)) " and was superseded. " (get disposition 1))
+      :else nil)))
+
+(defn- occasions-text [{:keys [date missions]}]
+  (when (seq missions)
+    (let [period {:start 0 :end-exclusive (inc' date) :cutoff date}
+          exclusions (filterv (fn [item] (some? (get item :refusal))) missions)
+          readable (filterv (fn [item] (some? (get item :value))) missions)
+          by-mission (mapv (fn [item]
+                             (let [log (get-in item [:value :log])]
+                               {:mission (get item :mission)
+                                :counts (occasion/counts log period)
+                                :details (into [] (keep #(occasion-detail-text log period %))
+                                               (occasion/cohort log period))}))
+                           readable)
+          totals (when (seq by-mission) (occasion-total by-mission))]
+      (str/join
+       "\n"
+       (concat ["## Needed steps"
+                "These counts cover the whole record up to the time of this briefing."
+                "The record covers only missions that clicks worked on."
+                ;; The keeper leaves coverage unknown. Lean allows the caller
+                ;; to supply a check, but progress never waits for one here.
+                "Nobody has checked which steps were done without help. You may check, and nothing waits for that."
+                (if totals
+                  (str "\n**Total**"
+                       (when (seq exclusions) " (excluding unreadable records)")
+                       "\n" (occasion-count-text totals))
+                  "\nThere are no readable occasion records to total.")]
+               (for [{:keys [mission counts details]} by-mission]
+                 (str "\n**" mission "**\n" (occasion-count-text counts)
+                      (when (seq details) (str "\n" (str/join "\n" details)))
+                      (when (pos? (get counts :still-open))
+                        "\nThe record does not say whether these open steps are still offered.")))
+               (for [{:keys [mission refusal]} exclusions]
+                 (str "\nCould not read the needed steps for " mission " (" (pr-str refusal) ").")))))))
+
 (defn page
   "Render only the supplied clicks, newest first. Outside Lean. Optional :run
    supplies the checkpoint and :field the final reading. Optional :merge-status
    maps [repository commit] to :merged, :not-merged or :unknown at briefing time.
-   Optional :machine supplies costs and preferences for answerMachine."
-  [{:keys [clicks merge-status field run machine]}]
+   Optional :machine supplies costs and preferences for answerMachine.
+   Optional :occasions supplies a date and per-mission occasion file reads."
+  [{:keys [clicks merge-status field run machine occasions]}]
   (if (and (empty? clicks) (nil? run))
     "No clicks were supplied for this briefing."
     (let [ordered (sort-by (juxt start-time :directory) #(compare %2 %1) clicks)
@@ -1176,6 +1254,7 @@
                          (review-questions-text current)
                          (part-questions-text current)
                          (answers-text machine summaries)
+                         (occasions-text occasions)
                          (machine-learning-text (newest-tables summaries))]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
