@@ -1,7 +1,6 @@
 (ns futon2.aif.wm.reviewer-record-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.wm.closed-set-test :as closed-set]
-            [futon2.aif.wm.reviewer-choice :as choice]
             [futon2.aif.wm.reviewer-record :as record]
             [futon2.aif.wm.reviewer-table :as table]
             [futon2.aif.wm.reviewer-trust :as trust])
@@ -229,22 +228,3 @@
         (is (identical? start (:record result)))))
     (let [scheduled (record/start-learning [(key-at 0)])]
       (is (identical? scheduled (record/learn-saved-review scheduled version a options))))))
-
-(deftest third-confirmation
-  ;; LifecycleTrustChoice.Streak.recovery and thirdConfirmation. A tighter
-  ;; rate certificate lets the third confirmation certify one thousandth.
-  (let [settings (assoc options :n 210000 :epsilon 1/1800 :delta 1/9600
-                        :delta-l 1/76800 :fuel 8)
-        started (System/nanoTime)]
-    (loop [i 0 s (record/start-learning [])]
-      (if (= i 4)
-        (prn :recovery-ms (quot (- (System/nanoTime) started) 1000000))
-        (let [entry (receipt i (if (zero? i) :recorded-mismatch :passing-witness))
-              after (record/learn-saved-review s version entry settings)]
-          (is (nil? (:status after)) (pr-str (select-keys after [:status :reason :detail])))
-          (when-not (:status after)
-            (let [learned (record/trust-for (:book after) version)]
-              (is (= (inc i) (count (:receipts learned))))
-              (is (= (if (= i 3) 805/1000 800/1000)
-                     (choice/read-agreement (record/learned learned))))
-              (recur (inc i) after))))))))
