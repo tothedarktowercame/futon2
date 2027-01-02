@@ -146,6 +146,37 @@
         (let [key (get offered i)]
           (recur (inc' i) (if (some (fn [found] (= key found)) keys) out (conj out key))))))))
 
+(defn- stored-judgment? [j]
+  (and (plain-map? j)
+       (integer? (get j :place)) (<= 0 (get j :place))
+       (key-pair? (get j :pattern))
+       (string? (get j :judge)) (string? (get j :words))
+       (contains? #{:fits :does-not :could-not-say} (get j :said))
+       (contains? #{:fits :does-not :could-not-say} (get j :verdict))
+       (contains? #{nil :full :part :nothing} (get j :coverage))))
+
+(defn restore
+  "Restore omitted not-judged pairs in offered order. Keep a saved refusal
+   as-is. Refuse an unreadable record shape by name."
+  [record]
+  {:pre []}
+  (let [offered (get record :offered)
+        judged (get record :judged)
+        current (get record :in-use)
+        answer (get record :answer)]
+    (cond
+      (and (plain-map? record) (= :refused (get record :status))) record
+      (and (plain-map? record)
+           (string? (get record :click)) (integer? (get record :move)) (<= 0 (get record :move))
+           (string? (get record :mission)) (string? (get record :row)) (string? (get record :text-hash))
+           (vector? offered) (every? key-pair? offered)
+           (vector? judged) (every? stored-judgment? judged)
+           (or (nil? current) (key-pair? current))
+           (or (nil? answer) (and (plain-map? answer)
+                                 (string? (get answer :fitter)) (string? (get answer :tension)))))
+      (assoc record :not-judged (unanswered offered judged))
+      :else {:status :refused :reason :invalid-offers-record})))
+
 (defn- added [trail start row hash owed]
   (let [n (count trail)
         i start]

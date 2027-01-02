@@ -26,6 +26,7 @@
             [futon2.aif.wm.occasion-log :as occasion-log]
             [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.pattern-offers :as offers]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.plan-replan :as replan]
@@ -556,6 +557,19 @@
                     (when (:refusal prepared) (occasion-refused (:stage prepared) (:refusal prepared))))]
       (when refusal (assoc refusal :saved saved)))))
 
+(defn- write-offers! [^Path dir view before after action]
+  (when (= :fit-row (get action 0))
+    (let [click (str (.getFileName (.getParent (.getParent dir))))
+          move (parse-long (str (.getFileName dir)))
+          report (offers/from-move click move view before after action)]
+      ;; The frame keeps a reader refusal as evidence. Neither the report
+      ;; nor an unavailable report file decides how the click ends.
+      (try
+        (write-edn! dir "offers.edn"
+                    (if (= :refused (get report :status)) report (dissoc report :not-judged)))
+        (catch IOException _ nil)
+        (catch clojure.lang.ExceptionInfo _ nil)))))
+
 (defn- save-step! [dir phase input {:keys [before action row view patterns] :as choice} verdict stepped measured]
   (let [after (get-in measured [:move :after])
         id (:id row)
@@ -593,12 +607,15 @@
           (write-edn! dir "write.edn" written)
           (if (:refusal written)
             (select-keys (assoc written :kind :refused) [:kind :refusal :file :entry])
-            (or (save-costs! phase input (:costs measured) (:file written))
-                (save-preferences! phase input (:previous-preferences input)
-                                   (:preferences measured) (:file written))
-                (publish-occasion! phase input id prepared (:file written))
-                (cond-> {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)}
-                  prepared (assoc :occasion-value (:value prepared))))))))))
+            (let [published (or (save-costs! phase input (:costs measured) (:file written))
+                                (save-preferences! phase input (:previous-preferences input)
+                                                   (:preferences measured) (:file written))
+                                (publish-occasion! phase input id prepared (:file written)))]
+              (when (= :written (get written :status))
+                (write-offers! dir view before after action))
+              (or published
+                  (cond-> {:after (:next-saved measured) :patterns supply :step measured :saved (:file written)}
+                    prepared (assoc :occasion-value (:value prepared)))))))))))
 
 (defn- canonical [root]
   (.toPath (.getCanonicalFile (io/file root))))

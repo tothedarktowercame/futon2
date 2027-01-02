@@ -128,3 +128,15 @@
          (offers/from-move "click" 0 library mixed (assoc-in answered [:trail 1 3] 1) action)))
   (is (= {:status :refused :reason :invalid-none-fits :place 1}
          (offers/from-move "click" 0 library mixed (update mixed :trail conj [:none-fits nil]) action))))
+
+(deftest restored-status-keeps-the-offered-order
+  (let [record (offers/from-move "click" 1 library mixed mixed action)
+        ordered (assoc record :offered [["z" "1"] ["a" "2"] ["m" "3"]]
+                              :judged [{:pattern ["a" "2"] :place 0 :judge "reader"
+                                        :said :fits :verdict :fits :words "" :coverage :full}])
+        compact (dissoc ordered :not-judged)]
+    (is (= (assoc ordered :not-judged [["z" "1"] ["m" "3"]])
+           (offers/restore compact)))
+    (is (= :invalid-offers-record (:reason (offers/restore (assoc compact :offered 1)))))
+    (is (= {:status :refused :reason :probe :place 3}
+           (offers/restore {:status :refused :reason :probe :place 3})))))

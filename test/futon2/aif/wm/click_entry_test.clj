@@ -37,6 +37,7 @@
             [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.operator-answer :as operator-answer]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
+            [futon2.aif.wm.pattern-offers :as offers]
             [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.plan-steps :as plan-page]
             [futon2.aif.wm.plan-replan :as replan]
@@ -3527,6 +3528,9 @@
                                   records (mapv #(move-file result % "record.edn")
                                                 (range 1 (inc (count actions))))]
                               (is (= actions (mapv :action records)))
+                              (doseq [[i action] (map-indexed vector actions)]
+                                (is (= (= :fit-row (first action))
+                                       (.isFile (io/file (:directory result) "moves" (str (inc i)) "offers.edn")))))
                               (is (:valid? (read-edn result "run-check.edn")))
                               (when prior (is (= (whole/working (read-edn result "costs-before.edn") (read-edn result "preferences-before.edn") prior) (:before (first records)))))
                               (is (= (get (saved options) "a") (update (table/persisted (:after (last records))) :trail into (keep :length-entry [result]))))
@@ -6851,3 +6855,147 @@
         (is (nil? (:occasion-refusals (ledger/start! (:root options) (saved options)))))
         (is (= expected (occasion-of options)))
         (says? ending "could not write this mission's occasion file" "The move was saved.")))))
+
+(defn- offers-path [result n]
+  (io/file (:directory result) "moves" (str n) "offers.edn"))
+
+(deftest fit-offers-match-the-moves-own-view-and-saves
+  ;; PatternOffers.fromMove, entryAt and offeredStatus.
+  (with-click {}
+    (fn [{:keys [options views]}]
+      (let [result (entry/click! options)
+            record (move-file result 1 "record.edn")
+            file (offers-path result 1)
+            raw (edn/read-string (slurp file :encoding "UTF-8"))
+            restored (ending/read-offers file)
+            expected (offers/from-move (click-id result) 1 (first @views)
+                                       (:before record) (:after record) (:action record))]
+        (is (= :length-reached (:kind result)))
+        (is (instance? Long (:move raw)))
+        (is (= (dissoc expected :not-judged) raw))
+        (is (= expected restored))
+        (is (= [["press" "press-v1"] ["other" "other-v1"]] (:offered restored)))
+        (is (= [["other" "other-v1"]] (:not-judged restored)))
+        (is (= 0 (get-in restored [:judged 0 :place])))
+        (is (= ["press" "press-v1"]
+               (get-in record [:after :trail (get-in restored [:judged 0 :place]) 1 :pattern])))
+        (says? result "This fit request offered 2 patterns."
+               "1 offered pattern was not judged. That says nothing against any of them.")
+        (is (= 1 (count (re-seq #"Pattern press was judged to fit\." (ending-page result)))))
+        (when-let [dir (System/getProperty "pattern.offers.report")]
+          (spit (io/file dir "ending.txt") (ending-page result) :encoding "UTF-8"))))))
+
+(deftest offers-write-follows-the-save-and-machine-publications
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [write @#'entry/write-edn!
+            seen (atom [])
+            result (with-redefs [entry/write-edn!
+                                 (fn [dir filename value]
+                                   (when (= "offers.edn" filename)
+                                     (let [move-dir (str dir)
+                                           write-file (io/file move-dir "write.edn")
+                                           receipt (get (edn/read-string (slurp (io/file move-dir "record.edn"))) :receipt)
+                                           oid (get-in (occasions/read-occasion (:root options) "a") [:value :through :move])]
+                                       (swap! seen conj
+                                              [(when (.isFile write-file) (:status (edn/read-string (slurp write-file))))
+                                               (mapv first (get-in (saved options) ["a" :trail]))
+                                               (contains? (:seen (recorded-costs options)) (:id receipt))
+                                               (contains? (get-in (book-on-disk options) [:lower :seen]) (:id receipt))
+                                               oid])))
+                                   (write dir filename value))]
+                     (entry/click! options))]
+        (is (= :length-reached (:kind result)))
+        (is (= [[:written [:fitted] true true 0]] @seen))
+        (is (.isFile (offers-path result 1)))))))
+
+(deftest offers-survive-each-downstream-refusal-and-follow-only-a-saved-mission
+  (doseq [failure [:costs :preferences :occasions :mission]]
+    (with-click {}
+      (fn [{:keys [options]}]
+        (let [costs ledger/write-costs!
+              prefs ledger/write-preferences!
+              occasion occasions/write-occasion!
+              mission store/write!
+              refused {:status :refused :refusal :stale}
+              result (with-redefs [ledger/write-costs!
+                                   (fn [root old value]
+                                     (if (and (= :costs failure) old) refused (costs root old value)))
+                                   ledger/write-preferences!
+                                   (fn [root old value]
+                                     (if (and (= :preferences failure) old) refused (prefs root old value)))
+                                   occasions/write-occasion!
+                                   (fn [root id old value]
+                                     (if (and (= :occasions failure) (some? (get-in value [:through :move])))
+                                       refused (occasion root id old value)))
+                                   store/write! (fn [dir old value]
+                                                  (if (= :mission failure) refused (mission dir old value)))]
+                       (entry/click! options))
+              file (offers-path result 1)]
+          (is (= :refused (:kind result)))
+          (if (= :mission failure)
+            (do (is (= :stale (:refusal result)))
+                (is (not (.exists file))))
+            (do (is (= failure (:refusal result)))
+                (is (= :written (:status (move-file result 1 "write.edn"))))
+                (is (= [["press" "press-v1"] ["other" "other-v1"]]
+                       (:offered (ending/read-offers file)))))))))))
+
+(deftest an-offers-reader-refusal-leaves-the-click-ending
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [refusal {:status :refused :reason :prepared-refusal :place 0}
+            result (with-redefs [offers/from-move (constantly refusal)] (entry/click! options))]
+        (is (= :length-reached (:kind result)))
+        (is (and (.isFile (io/file (:directory result) "run-check.edn"))
+                 (:valid? (read-edn result "run-check.edn"))))
+        (is (= refusal (move-file result 1 "offers.edn")))
+        (says? result "The pattern offers record could not be read: :prepared-refusal."
+               "Pattern press was judged to fit.")))))
+
+(deftest only-fit-moves-write-offers
+  (with-run :passing-witness
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 3))]
+        (is (= [[:fit-row "initial"] :type-hole :attempt-fill]
+               (mapv (fn [n]
+                       (let [action (:action (move-file result n "record.edn"))]
+                         (if (= 1 n) action (first action))))
+                     [1 2 3])))
+        (is (= [true false false] (mapv #(.isFile (offers-path result %)) [1 2 3])))))))
+
+(deftest whole-fit-answer-does-not-judge-an-offer
+  (with-click :no-fit
+    (fn [{:keys [options]}]
+      (let [result (entry/click! options)
+            record (ending/read-offers (offers-path result 1))
+            page (ending-page result)]
+        (is (= [] (:judged record)))
+        (is (= (:offered record) (:not-judged record)))
+        (is (= {:fitter "writer" :tension "Nothing fits."} (:answer record)))
+        (is (= 1 (count (re-seq #"The fitter found no pattern that fits\." page))))
+        (is (str/includes? page "This answers the whole request."))
+        (is (str/includes? page "2 offered patterns were not judged. That says nothing against any of them."))
+        (is (not (re-find #"offered patterns (were judged not to fit|were a no|failed|missed)\." page)))))))
+
+(deftest observing-offers-keeps-the-saved-machine-files-byte-for-byte
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [root (:root options)
+            path (io/file root "clicks" "2027-01-02T10:30:00Z")
+            fixed-directory (fn [_] (.mkdirs path) (.toPath path))
+            outputs ["saved/a.edn" "costs.edn" "preferences.edn" "occasions/a.edn"
+                     "clicks/2027-01-02T10:30:00Z/moves/1/next.edn"]
+            read-bytes (fn [] (mapv #(vec (Files/readAllBytes (.toPath (io/file root %)))) outputs))]
+        (with-redefs [entry/new-directory fixed-directory]
+          (let [first (entry/click! options)
+                bytes (read-bytes)]
+            (is (= :length-reached (:kind first)))
+            (is (.isFile (offers-path first 1)))
+            (doseq [piece ["clicks" "saved" "occasions" "costs.edn" "preferences.edn"]
+                    file (reverse (file-seq (io/file root piece)))]
+              (io/delete-file file))
+            (let [second (with-redefs [entry/write-offers! (constantly nil)] (entry/click! options))]
+              (is (= (:kind first) (:kind second)))
+              (is (= bytes (read-bytes)))
+              (is (not (.exists (offers-path second 1)))))))))))

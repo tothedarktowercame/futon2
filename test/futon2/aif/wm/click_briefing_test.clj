@@ -668,3 +668,18 @@
     (is (str/includes? page "1 — not known whether the operator's help was used on this step"))
     (is (str/includes? page "**a**\n1 step needed."))
     (is (str/includes? page "**b**\n1 step needed."))))
+
+(deftest fit-request-totals-count-an-offered-pattern-again-at-each-request
+  (let [directory "/clicks/2027-01-02T10:30:00Z"
+        move {:offers {:offered [["one" "1"] ["two" "2"]]
+                       :judged [{:pattern ["one" "1"]}]
+                       :not-judged [["two" "2"]]}}
+        whole {:offers {:offered [["two" "2"]] :judged [] :not-judged [["two" "2"]]}}
+        refused {:offers {:status :refused :reason :invalid-offers-record}}
+        click {:directory directory :moves []}
+        old (brief/page {:clicks [click]})
+        text (brief/page {:clicks [(assoc click :moves [move whole refused])]})]
+    (is (not (str/includes? old "with an offers file")))
+    (is (str/includes? text "3 fit requests with an offers file. 1 pattern judged. 2 patterns offered but not judged."))
+    (is (str/includes? text "Offered but not judged counts a pattern again at each request."))
+    (is (str/includes? text "The pattern counts exclude 1 unreadable or refused record."))))

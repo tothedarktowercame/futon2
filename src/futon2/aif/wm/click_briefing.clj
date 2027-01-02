@@ -42,10 +42,12 @@
   (let [path (str "moves/" n "/")
         read-it #(read-file dir (str path % ".edn") errors)
         record (read-it "record")
-        comparison (read-it "comparison")]
-    {:n n :decision (read-it "decision") :seats (read-it "seats")
-     :record (if (and record comparison) (assoc record :comparison comparison) record)
-     :check (read-it "check") :write (read-it "write")}))
+        comparison (read-it "comparison")
+        offers (ending/read-offers (io/file dir (str path "offers.edn")))
+        move {:n n :decision (read-it "decision") :seats (read-it "seats")
+              :record (if (and record comparison) (assoc record :comparison comparison) record)
+              :check (read-it "check") :write (read-it "write")}]
+    (if (nil? offers) move (assoc move :offers offers))))
 
 (defn- read-click [directory]
   (let [dir (io/file directory)
@@ -1221,6 +1223,37 @@
                (for [{:keys [mission refusal]} exclusions]
                  (str "\nCould not read the needed steps for " mission " (" (pr-str refusal) ").")))))))
 
+(defn- moves-of [click]
+  (get click :moves))
+
+(defn- offers-total [moves]
+  {:pre [(vector? moves)]}
+  (let [n (count moves)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i requests 0 judged 0 not-judged 0 refused 0]
+      (if (= i n)
+        {:requests requests :judged judged :not-judged not-judged :refused refused}
+        (let [report (get (get moves i) :offers)]
+          (cond
+            (nil? report) (recur (inc' i) requests judged not-judged refused)
+            (= :refused (get report :status))
+            (recur (inc' i) (inc' requests) judged not-judged (inc' refused))
+            :else (recur (inc' i) (inc' requests) (+' judged (count (get report :judged)))
+                         (+' not-judged (count (get report :not-judged))) refused)))))))
+
+(defn- offers-total-text [clicks]
+  (let [counts (offers-total (into [] (mapcat moves-of) clicks))
+        requests (get counts :requests)
+        refused (get counts :refused)]
+    (when (pos? requests)
+      (str (ending/counted requests "fit request") " with an offers file. "
+           (ending/counted (get counts :judged) "pattern") " judged. "
+           (ending/counted (get counts :not-judged) "pattern") " offered but not judged. "
+           "Offered but not judged counts a pattern again at each request."
+           (when (pos? refused)
+             (str " The pattern counts exclude " (ending/counted refused "unreadable or refused record") "."))))))
+
 (defn page
   "Render only the supplied clicks, newest first. Outside Lean. Optional :run
    supplies the checkpoint and :field the final reading. Optional :merge-status
@@ -1250,6 +1283,7 @@
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
                          (questions-summary current)
+                         (offers-total-text current)
                          (fuel-summary-text current)
                          (review-questions-text current)
                          (part-questions-text current)
