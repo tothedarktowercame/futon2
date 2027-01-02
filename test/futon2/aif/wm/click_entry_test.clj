@@ -37,6 +37,7 @@
             [futon2.aif.wm.seat-requests-test :as replies]
             [futon2.aif.wm.split-requests-test :as review]
             [futon2.aif.wm.click-readings :as readings]
+            [futon2.aif.wm.selection-naming :as naming]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
   (:import [java.nio.file Files]
@@ -202,8 +203,8 @@
                          :length 1}
                 data {:inputs raw :titles {"x" "Working press"}}]
             (with-redefs [whole/decide (let [decide whole/decide]
-                                         (fn [input]
-                                           (let [result (decide input)]
+                                         (fn [& args]
+                                           (let [result (apply decide args)]
                                              (swap! views conj (:view result))
                                              result)))
                           readings/read-input! (fn [paths saved]
@@ -347,7 +348,12 @@
           (is (= [[:fitted (lifecycle/note pattern statement reply) :does-not #{}]
                   [:length-reached 1 false false [] false]] (:trail state))))
         (is (= :untyped (get-in state [:mission :rows 0 :hole :typing :kind])))
-        (is (= :outside-lean (:kind (entry/click! options))))
+        (let [next (entry/click! options)
+              record (get-in (read-edn next "decision.edn") [:run :record])]
+          (is (= :no-mission (:kind next)))
+          (is (= :stop-epoch (get-in record [:outcome :outcome])))
+          (is (= [2/11] (mapv :chance (:alternatives record))))
+          (is (= :no-benefit-stated (get-in record [:account 1 :status]))))
         (resume-local-work options)
         (is (= 4 (count (posts calls))))
         (is (str/includes? (get-in (nth (posts calls) 2) [2 :prompt])
@@ -501,7 +507,7 @@
               [[(assoc input :raw (-> fixture/only-b
                                       (assoc-in [:pub :sources 0 1] (get-in input [:raw :pub :sources 0 1]))
                                       (assoc-in [:roster 0 :pin] (get-in input [:raw :pub :sources 0 1])))
-                             :text (constantly ((:text input) "a"))) :not-built :name-benefit]
+                             :text (constantly ((:text input) "a"))) :no-mission nil]
                [(assoc fixture/input :raw (assoc fixture/raw :stated (constantly true)
                                                  :roster [fixture/e fixture/a fixture/empty-b]))
                 :no-mission nil]
@@ -513,12 +519,16 @@
           (let [ending (entry/click! options)]
             (is (= kind (:kind ending)))
             (is (= reason (or (:why ending) (:reason ending))))
-            (is (= (cond-> #{"decision.edn" "layer-1.txt" "provisional.edn" "costs-before.edn" "ending.edn" "ending.txt"}
-                     (= :not-built kind) (conj "last-choice"))
+            (is (= #{"decision.edn" "layer-1.txt" "provisional.edn" "costs-before.edn" "ending.edn" "ending.txt"}
                    (filenames (:directory ending))))
-            (when (= :not-built kind)
-              (is (= #{"layer-2.txt"} (filenames (io/file (:directory ending) "last-choice"))))))))
-      (is (= ["test-library"] @library))
+            ;; The ordinary click stops here. Joining the naming choice restores the naming turn.
+            (when (= ["b"] (get-in input [:raw :pub :candidates]))
+              (is (= :no-benefit-stated (get-in (read-edn ending "decision.edn") [:run :record :account 0 :status])))
+              (is (empty? @library))
+              (let [choice (naming/naming-choice (assoc input :view (constantly ((:view input) "a"))))]
+                (is (= {:naming? true :row (first (get-in input [:raw :roster]))}
+                       (select-keys choice [:naming? :row]))))))))
+      (is (= [nil] @library))
       (is (empty? @calls))
       (is (not (.exists (saved-dir options)))))))
 
@@ -1077,7 +1087,12 @@
             (says? ending "Pattern press was judged not to fit."
                    (str "The judge's reason: " words)
                    (str "The judge said it fits, but answered no to: " question ". It counts as not fitting."))
-            (is (= :outside-lean (:kind (entry/click! options))))
+                (let [next (entry/click! options)
+                  record (get-in (read-edn next "decision.edn") [:run :record])]
+              (is (= :no-mission (:kind next)))
+              (is (= :stop-epoch (get-in record [:outcome :outcome])))
+              (is (= [2/11] (mapv :chance (:alternatives record))))
+              (is (= :no-benefit-stated (get-in record [:account 1 :status]))))
             (let [next (resume-local-work options)
                   prompt (get-in (last (posts calls)) [2 :prompt])]
               (is (= [:fit-row "initial"] (:action (read-edn next "decision.edn"))))
@@ -3157,7 +3172,9 @@
             no-choice (assoc fixture/input :raw (assoc fixture/raw :stated (constantly true)
                                                       :roster [fixture/e fixture/a fixture/empty-b]))
             stale (assoc input :text (constantly (assoc ((:text input) "a") :content-sha256 "old")))]
-        (doseq [[case-input expected] [[unnamed :not-built] [no-choice :no-mission] [stale :error]]]
+        ;; The ordinary click stops without a list. Joining the naming choice restores the naming turn.
+        (is (true? (:naming? (naming/naming-choice (assoc unnamed :view (constantly ((:view input) "a")))))))
+        (doseq [[case-input expected] [[unnamed :no-mission] [no-choice :no-mission] [stale :error]]]
           (with-redefs [readings/read-input! (constantly case-input)]
             (let [result (entry/click! options)]
               (is (= expected (:kind result)))

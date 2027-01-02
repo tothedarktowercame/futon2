@@ -40,7 +40,7 @@
            (brief/field-text field)))))
 
 (deftest a-mission-without-a-score-did-not-lose-to-stopping
-  (let [raw (assoc-in example/raw [:roster 2 :facts] [:not-ready 0 0])
+  (let [raw (assoc-in example/raw [:roster 2] (assoc example/named-b :facts [:not-ready 0 0]))
         field (choice raw {"b" (update example/fresh :trail conj history/no-result)})
         text (brief/field-text field)]
     (is (str/includes? text "not in first place for any pattern: b."))
@@ -347,8 +347,9 @@
       (let [run (:run (pair-run (assoc options :length 4)))
             [one two] (:clicks run)
             second-ending (edn/read-string (slurp (io/file (:directory two) "ending.edn")))]
-        (is (= [:unmeasured :outside-lean] (mapv :kind (:clicks run))))
-        (is (= [:mission-reading-unavailable "b"] (:reason second-ending)))
+        ;; Mission a is delivered and b states no benefit: nothing is left to work on.
+        (is (= [:unmeasured :no-mission] (mapv :kind (:clicks run))))
+        (is (= :no-mission (:kind second-ending)))
         (is (not= (:directory one) (:directory two)))
         (is (= :no-save (:reason run))))))
   (with-one

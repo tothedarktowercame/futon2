@@ -30,10 +30,17 @@
     (doseq [title titles]
       (is (= (str/index-of page title) (str/last-index-of page title))))))
 
+(deftest awaiting-an-analysis-of-expected-benefit
+  ;; SelectionBenefitRequired.revise and SelectionBenefitUnrealised.tag.
+  (let [one (steps/page (steps/steps (run/run whole/raw)))
+        two (steps/page (steps/steps (run/run (assoc fixture/one :roster m/rs))))]
+    (is (str/includes? one "1 awaiting an analysis of its expected benefit"))
+    (is (str/includes? two "2 awaiting an analysis of their expected benefit"))))
+
 (deftest unnamed-pages
   ;; WholeClickUnnamed.Example.resultMixed and resultLone.
   (doseq [[raw priority?] [[whole/raw true] [whole/only-b false]]]
-    (let [reading (steps/steps (run/run raw))
+    (let [reading (steps/steps (run/run raw :wide))
           page (steps/page reading)]
       (is (= parts (mapv :part reading)))
       (is (every? #(seq (:text %)) reading))
@@ -221,9 +228,10 @@
 
 (deftest typing-and-record-give-the-same-update
   ;; priorQ, pendingQ and singlePending. The report has a different source.
-  (let [typed (click/feed {"a" whole/typed} whole/raw)
+  (let [raw (assoc-in whole/raw [:roster 2] whole/named-b)
+        typed (click/feed {"a" whole/typed} raw)
         event {:mission "a" :about ["x"] :at 1000 :state :started}
-        dated (assoc whole/raw :records [event])
+        dated (assoc raw :records [event])
         [start typing after] (first-three (run/run typed))
         [_ record updated] (first-three (run/run dated))]
     (is (= 1 (count (re-seq #"0\.6000" start))))
