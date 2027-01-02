@@ -1,9 +1,12 @@
 (ns futon2.aif.wm.cost-store
-  "One cost table per root. WholeClick.machineAt at 10cdf1a1fb specifies
-   the table, while the frame places it beside saved/ and clicks/."
+  "The machine tables and their shared publication journal.
+   WholeClick.machineAt and replayPreferences at 58c9dbb474 specify the
+   tables. The frame places them beside saved/ and clicks/."
   (:require [clojure.java.io :as io]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-cost :as cost]
-            [futon2.aif.wm.saved-store :as store])
+            [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.whole-click :as whole])
   (:import [java.io IOException]
            [java.nio.file Files LinkOption NoSuchFileException]
            [java.time Instant DateTimeException]))
@@ -13,6 +16,47 @@
 
 (defn write-costs! [root previous table]
   (store/write-checked! root "costs.edn" previous table cost/table-error))
+
+(defn- history-key [layer outcome]
+  {:pre []}
+  (if (= layer :upper)
+    outcome
+    (when (= :passing-witness (get outcome 0)) (get outcome 1))))
+
+(defn- history-matches? [layer start table]
+  {:pre [(map? start) (map? table)]}
+  (let [history (:history table)
+        i 0]
+    ^{:decreases (-' (count history) i)}
+    (loop [i i ids #{} expected (:counts start)]
+      (if (= i (count history))
+        (= expected (:counts table))
+        (let [entry (get history i)
+              id (:id entry)
+              key (history-key layer (:outcome entry))
+              guarded (not (contains? expected key))]
+          (if (or (contains? ids id) (not (contains? (:seen table) id))
+                  (not= guarded (:guarded entry)))
+            false
+            (recur (inc' i) (conj ids id)
+                   (if guarded expected (assoc expected key (inc' (get expected key)))))))))))
+
+(defn book-file-error
+  "LifecycleGuardedPreference.counts, once and recorded at 58c9dbb474.
+   A machine history begins at LifecyclePreferenceTable.initial."
+  [book]
+  {:pre []}
+  (or (preferences/book-error book)
+      (let [start (preferences/initial-book)]
+        (when-not (and (history-matches? :upper (:upper start) (:upper book))
+                       (history-matches? :lower (:lower start) (:lower book)))
+          {:status :refused :reason :preference-history}))))
+
+(defn read-preferences [root]
+  (store/read-checked (io/file (str root) "preferences.edn") book-file-error))
+
+(defn write-preferences! [root previous book]
+  (store/write-checked! root "preferences.edn" previous book book-file-error))
 
 (defn- move-number [move]
   (:number move))
@@ -24,14 +68,15 @@
   (:name click))
 
 (defn- ordered-steps [click]
-  (let [moves (vec (sort-by move-number (:moves click)))]
-    (if (:wait click) (conj moves (:wait click)) moves)))
+  (let [moves (vec (sort-by move-number (:moves click)))
+        steps (if (:wait click) (conj moves (:wait click)) moves)]
+    (if (:close click) (conj steps {:close (:close click)}) steps)))
 
 (defn ordered-receipts
   "The frame orders simultaneous clicks by their directory names only
    when their instants agree. The store compares the old table under its
    lock, so a competing publication can refuse as stale. Within a click,
-   numeric move order precedes the return."
+   numeric move order precedes the return and the close."
   [clicks]
   {:pre [(vector? clicks)]}
   (let [ordered (sort-by click-time (sort-by click-name clicks))]
@@ -47,29 +92,60 @@
         (and (nil? written) (map? after)
              (= (cost/persisted after) (get missions (:id record)))))))
 
+(defn- read-preference-step [book record]
+  {:pre [(map? book) (map? record)]}
+  (let [receipt (:receipt record)]
+    (cond
+      (contains? (get-in book [:lower :seen]) (:id receipt)) book
+      (= :stop (:kind receipt)) (whole/learn-wait {:ending [:returned] :wait receipt} book)
+      :else (whole/learn-move book record))))
+
+(defn- carry-event [previous-costs previous-book missions state item]
+  {:pre [(map? missions) (map? state) (map? item)]}
+  (let [table (:costs state)
+        book (:preferences state)
+        close (:close item)]
+    (if close
+      (cond
+        (nil? previous-book) {:refusal :preferences :reason :missing}
+        (contains? (get-in book [:upper :seen]) (:id close)) state
+        :else (let [learned (preferences/close-click book (:id close) (:class close))]
+                (if (= :refused (:status learned))
+                  {:refusal :preferences :reason (:reason learned)}
+                  (assoc state :preferences learned))))
+      (let [record (:record item)
+            receipt (:receipt record)
+            id (:id receipt)
+            error (cost/receipt-error receipt)
+            counted (contains? (:seen table) id)]
+        (cond
+          error {:refusal :costs :reason (:reason error)}
+          (and counted (contains? (get-in book [:lower :seen]) id)) state
+          (not (saved-step? missions item))
+          (assoc state :not-carried (conj (:not-carried state) id))
+          (nil? previous-costs) {:refusal :costs :reason :missing}
+          (nil? previous-book) {:refusal :preferences :reason :missing}
+          :else (let [learned (read-preference-step book record)]
+                  (if (= :refused (:status learned))
+                    {:refusal :preferences :reason (:reason learned)}
+                    (assoc (assoc state :costs (if counted table (cost/update-costs table receipt)))
+                           :preferences learned))))))))
+
 (defn carry
-  "LifecycleCostLearning.carry, once and firstReceipt at 10cdf1a1fb.
-   A missing table beside a saved receipt is a refusal, even if the
-   receipt would have been sufficient to rebuild the initial table."
-  [previous missions clicks]
-  {:pre [(or (nil? previous) (map? previous)) (map? missions) (vector? clicks)]}
-  (let [steps (ordered-receipts clicks)
-        start (or previous (cost/initial-costs))
+  "WholeClick.replayPreferences and LifecycleCostLearning.carry.
+   Share the order and saved-step proof. The tables consume ids separately."
+  [previous-costs previous-book missions clicks]
+  {:pre [(or (nil? previous-costs) (map? previous-costs))
+         (or (nil? previous-book) (map? previous-book)) (map? missions) (vector? clicks)]}
+  (let [events (ordered-receipts clicks)
         i 0]
-    ^{:decreases (-' (count steps) i)}
-    (loop [i i table start skipped []]
-      (if (= i (count steps))
-        {:costs table :not-carried skipped}
-        (let [step (get steps i)
-              receipt (get-in step [:record :receipt])
-              id (:id receipt)
-              error (cost/receipt-error receipt)]
-          (cond
-            error {:refusal :costs :reason (:reason error)}
-            (contains? (:seen table) id) (recur (inc' i) table skipped)
-            (not (saved-step? missions step)) (recur (inc' i) table (conj skipped id))
-            (nil? previous) {:refusal :costs :reason :missing :not-carried skipped}
-            :else (recur (inc' i) (cost/update-costs table receipt) skipped)))))))
+    ^{:decreases (-' (count events) i)}
+    (loop [i 0 state {:costs (or previous-costs (cost/initial-costs))
+                      :preferences (or previous-book (preferences/initial-book))
+                      :not-carried []}]
+      (if (or (= i (count events)) (:refusal state))
+        state
+        (recur (inc' i) (carry-event previous-costs previous-book missions state (get events i)))))))
 
 (defn- read-map [file]
   (store/read-checked file (fn [value] (when-not (map? value) {:reason :record}))))
@@ -101,34 +177,67 @@
   (let [time (Instant/parse name)]
     (+' (*' (.getEpochSecond time) 1000000000) (.getNano time))))
 
+(defn- close-error [id value]
+  (let [relation (:relation value)]
+    (when-not (and (map? value) (= #{:id :class :relation} (set (keys value)))
+                   (= id (:id value))
+                   (or (nil? relation) (keyword? relation)
+                       (and (vector? relation) (= 2 (count relation)) (= :other (get relation 0))
+                            (integer? (get relation 1)) (<= 0 (get relation 1))))
+                   (not= :refused (:status (preferences/close-click (preferences/initial-book)
+                                                                    id (:class value)))))
+      {:reason :close-record})))
+
+(defn- read-close [dir name]
+  (let [result (store/read-checked (io/file dir "close.edn") (partial close-error name))]
+    (when (:refusal result)
+      (throw (ex-info "Cannot read a close record" {:refusal :preferences :reason (:refusal result)})))
+    (:value result)))
+
 (defn- read-click [dir]
   (let [moves (vec (keep read-move (directories (io/file dir "moves"))))
         wait (step-files dir "wait.edn" "return.edn")
-        name (.getName dir)]
-    (when (or (seq moves) wait)
-      {:time (instant-number name) :name name :moves moves :wait wait})))
+        name (.getName dir)
+        close (read-close dir name)]
+    (when (or (seq moves) wait close)
+      {:time (instant-number name) :name name :moves moves :wait wait :close close})))
 
 (defn- read-clicks [root]
   (vec (keep read-click (directories (io/file (str root) "clicks")))))
 
+(defn- publish-recovery! [root old-costs old-book result]
+  ;; The frame creates both starting files before consulting layer 1.
+  ;; It publishes costs first, including during recovery. Each table
+  ;; keeps its own seen ids. Partial initialization is a missing file.
+  (let [costs (:costs result)
+        book (:preferences result)
+        costs-written (when (not= old-costs costs) (write-costs! root old-costs costs))]
+    (if (:refusal costs-written)
+      {:refusal :costs :reason (:refusal costs-written) :not-carried (:not-carried result)}
+      (let [book-written (when (not= old-book book) (write-preferences! root old-book book))]
+        (if (:refusal book-written)
+          {:refusal :preferences :reason (:refusal book-written) :not-carried (:not-carried result)}
+          (assoc result :previous-costs costs :previous-preferences book))))))
+
 (defn start!
-  "Recover saved receipts before the field is read. A recovered table is
-   published against the snapshot read here. An empty root has no table
-   until its first step is saved."
+  "Recover both machine tables before the field is read. An absent pair
+   is a fresh start only without a saved step or close."
   [root missions]
   (try
-    (let [file (read-costs root)
-          previous (:value file)]
-      (if (:refusal file)
-        {:refusal :costs :reason (:refusal file)}
-        (let [result (carry previous missions (read-clicks root))
-              table (:costs result)]
-          (if (or (:refusal result) (= previous table) (nil? previous))
-            (assoc result :previous-costs previous)
-            (let [written (write-costs! root previous table)]
-              (if (:refusal written)
-                {:refusal :costs :reason (:refusal written) :not-carried (:not-carried result)}
-                (assoc result :previous-costs table)))))))
+    (let [cost-file (read-costs root)
+          book-file (read-preferences root)
+          table (:value cost-file)
+          book (:value book-file)]
+      (cond
+        (:refusal cost-file) {:refusal :costs :reason (:refusal cost-file)}
+        (:refusal book-file) {:refusal :preferences :reason (:refusal book-file)}
+        (and book (nil? table)) {:refusal :costs :reason :missing}
+        (and table (nil? book)) {:refusal :preferences :reason :missing}
+        :else (let [result (carry table book missions (read-clicks root))]
+                (if (:refusal result) result (publish-recovery! root table book result)))))
     (catch DateTimeException _ {:refusal :costs :reason :click-time})
     (catch IOException _ {:refusal :costs :reason :read})
-    (catch clojure.lang.ExceptionInfo e {:refusal :costs :reason (:reason (ex-data e))})))
+    (catch clojure.lang.ExceptionInfo e
+      (if (:reason (ex-data e))
+        (merge {:refusal :costs} (ex-data e))
+        (throw e)))))
