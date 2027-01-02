@@ -55,9 +55,23 @@
 (defn- policy-smoothed [steps stop policy-index]
   {:pre [(vector? steps) (integer? stop) (<= 0 stop) (< stop (count steps))
          (integer? policy-index) (>= policy-index 0)]}
-  (let [path (transitions/smoothed-path steps stop policy-index
-                                        (count (get-in steps [stop :D])))]
-    (when (some? (first path)) path)))
+  ;; Keep the ordinary reader's source indices and skip zero-prior cells
+  ;; in the shared backward step. Transition evidence has its own shapes.
+  (let [t stop]
+    ^{:decreases t}
+    (loop [t t result [(get-in steps [stop :belief policy-index])]]
+      (cond
+        (nil? (peek result)) nil
+        (zero? t) (vec (rseq result))
+        :else
+        (let [k (dec' t)
+              source (get steps k)
+              filtered (get-in source [:belief policy-index])
+              prior (get-in steps [t :priorUnder policy-index])
+              policy (get-in source [:policy policy-index])]
+          (when (and filtered prior policy)
+            (recur k (conj result (transitions/backward-one (get-in source [:B (get policy k)])
+                                                          filtered prior (peek result))))))))))
 
 (defn- smoothed-run [steps stop]
   (let [last-step (get steps stop)

@@ -76,11 +76,11 @@
   {:pre [(vector? before)]}
   (mapv move-law before))
 
-(defn- backward-mass [row prior successor filtered]
-  {:pre [(vector? prior) (exact-row? successor (count prior))
-         (exact-row? row (count prior)) (every? exact-rational? prior) (exact-rational? filtered)]}
-  (let [width (count prior)
-        z 0]
+(defn- backward-mass [row prior successor filtered width]
+  {:pre [(vector? prior) (vector? successor) (exact-rational? filtered)
+         (integer? width) (>= width 0)
+         (<= width (count prior)) (<= width (count successor))]}
+  (let [z 0]
     ^{:decreases (-' width z)}
     (loop [z z total 0]
       (if (= z width)
@@ -90,10 +90,12 @@
           (recur (inc' z) (+' total term)))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.backOne"} backward-one
+  "Rewind over the source filter's state indices. Zero-prior terms never
+  read a transition cell. The transition checker admits square exact laws."
   [matrix filtered prior successor]
   {:pre [(vector? filtered) (every? exact-rational? filtered)
-         (exact-row? prior (count filtered)) (exact-row? successor (count filtered))
-         (vector? matrix) (= (count matrix) (count filtered))]}
+         (vector? prior) (vector? successor) (vector? matrix)
+         (<= (count filtered) (count prior)) (<= (count filtered) (count successor))]}
   (let [width (count filtered)
         s 0
         raw ^{:decreases (-' width s)}
@@ -102,7 +104,7 @@
             result
             (recur (inc' s)
                    (conj result (backward-mass (get matrix s) prior successor
-                                               (get filtered s))))))
+                                               (get filtered s) width)))))
         total (reduce +' 0 raw)]
     (when-not (zero? total)
       (divide-row raw total))))
@@ -151,9 +153,9 @@
           (recur (inc' t))
           {:part :step_iff :t t})))))
 
-(defn- move-row-valid? [row stop moves]
-  {:pre [(integer? stop) (>= stop 0) (integer? moves) (>= moves 0)]}
-  (and (vector? row) (<= stop (count row))
+(defn- move-row-valid? [row horizon moves]
+  {:pre [(integer? horizon) (>= horizon 0) (integer? moves) (>= moves 0)]}
+  (and (vector? row) (= horizon (count row))
        (every? (fn [u] (and (integer? u) (<= 0 u) (< u moves))) row)))
 
 (defn- collect-paths [steps stop states moves]
@@ -173,7 +175,7 @@
             (let [weight (get weights p)]
               (cond
                 (neg? weight) {:error {:part :paths :policy p :value weight}}
-                (not (move-row-valid? (get policies p) stop moves))
+                (not (move-row-valid? (get policies p) (dec' (count steps)) moves))
                 {:error {:part :policy :t stop :policy p}}
                 (zero? weight) (recur (inc' p) (conj paths nil))
                 :else
@@ -195,8 +197,9 @@
         (let [w (get weights p)]
           (recur (inc' p)
                  (if (and (pos? w) (= u (get-in data [:policies p t])))
-                   (+' total (*' w (get-in data [:paths p t s])
-                                   (get-in data [:paths p (inc' t) z])))
+                   (let [pair-mass (*' (get-in data [:paths p t s])
+                                       (get-in data [:paths p (inc' t) z]))]
+                     (+' total (*' w pair-mass)))
                    total)))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.transitionCount"} transition-count
@@ -254,8 +257,10 @@
     (loop [z z]
       (when (< z width)
         (let [x (get actual z)
-              y (get expected z)]
-          (if (> (abs (-' x y)) delta)
+              y (get expected z)
+              gap (-' x y)
+              magnitude (if (neg? gap) (-' gap) gap)]
+          (if (> magnitude delta)
             (assoc (assoc (fault field u s z) :recorded x) :expected y)
             (recur (inc' z))))))))
 

@@ -417,3 +417,127 @@
     (is (= [0 0] [(first (:eAfter after)) (first (:eBefore before))]))
     (is (= {:status :ok :seams 1} (carry/check-chain-rounded p entries)))
     (is (= {:status :ok :seams 1} (carry/check-chain entries)))))
+
+(def learned-input
+  {:states [:left :right] :observations [:zero :one] :actions [:step]
+   :horizon 2 :beta-prior 1 :delta-beta 1/8
+   :record-options {:n 64 :fuel 8}
+   :counts {:a [[3 1] [1 3]] :b [[[3 1] [1 3]]] :c [1 1] :d [1 1] :e [1]}
+   :rates {:eta-a 0 :eta-c 0 :eta-e 0 :omega-a 1 :omega-c 1 :omega-d 1 :omega-e 1
+           :eta-b 1/2 :omega-b 1/2}})
+
+(defn run-learned [input readings]
+  (loop [state (trial/begin input) readings readings]
+    (if (or (not= :active (:phase state)) (empty? readings))
+      (trial/finish state)
+      (let [step (trial/step 8 state (first readings))]
+        (if (:state step)
+          (recur (:state step) (rest readings))
+          step)))))
+
+(def zeros (vec (repeat 3 {:kind :said :value 0})))
+
+(defn learned-settings [finished input]
+  (assoc (select-keys input [:states :observations :actions :horizon :rates])
+         :policy-order (get-in finished [:state :policies])
+         :epoch nil :stop-test (:stop-test input)))
+
+(defn assert-checked-learning [finished]
+  (is (= :valid (get-in finished [:verdict :run])))
+  (is (= :valid (get-in finished [:verdict :counts :QCountsValid])))
+  (is (= {:valid true :errors []} (:transition-verdict finished)))
+  (is (:valid (trial/check-with-transitions (:record finished) (:transitions finished))))
+  (is (not (contains? (:record finished) :transitions))))
+
+(deftest learned-transitions-are-checked-at-each-stop
+  (doseq [[stop bound expected]
+          [[0 1/4 [[[3/2 1/2] [1/2 3/2]]]]
+           [1 1/5 [[[133/72 41/72] [41/72 109/72]]]]
+           [2 -1 [[[888/392 239/392] [239/392 594/392]]]]]]
+    (let [input (assoc learned-input :stop-test {:statistic :estimate-uncertainty :bound bound})
+          finished (run-learned input zeros)]
+      (assert-checked-learning finished)
+      (is (= stop (get-in finished [:record :stop])))
+      (is (= expected (get-in finished [:transitions :bAfter])))
+      (is (= {:valid false :errors [{:part :transition-table}]}
+             (:transition-verdict (trial/check-with-transitions (:record finished) nil)))))))
+
+(deftest transition-opt-in-is-all-or-none
+  (let [input learned-input
+        start (trial/begin input)]
+    (is (= :ok (:status start)))
+    (is (= [[[3/4 1/4] [1/4 3/4]]] (get-in start [:model :B])))
+    (is (= :ok (:status (trial/begin (assoc input :B (get-in start [:model :B]))))))
+    (is (= :ok (:status (trial/begin (:model start)))))
+    (is (= :QTransitions/group-required
+           (:reason (trial/begin (dissoc (:model start) :rates-source)))))
+    (doseq [bad [(update input :rates dissoc :eta-b)
+                 (update input :rates dissoc :omega-b)
+                 (update input :counts dissoc :b)
+                 (dissoc input :counts)]]
+      (is (= :QTransitions/group-required (:reason (trial/begin bad)))))
+    (let [answer (trial/begin (assoc-in input [:counts :b 0 1 1] 0))]
+      (is (= :QTransitions/b_pos (:reason answer)))
+      (is (= {:part :bBefore_pos :move 0 :source 1 :successor 1} (:detail answer))))
+    (is (= :QTransitions/model_B (:reason (trial/begin (assoc input :B [[[1 0] [0 1]]])))))
+    (is (= :QTransitions/rates (:reason (trial/begin (assoc-in input [:rates :omega-b] 0)))))))
+
+(deftest learned-transition-seams-rebuild-b
+  (let [first (run-learned learned-input zeros)
+        settings (learned-settings first learned-input)
+        entry (carry/chain-entry first)
+        raw (carry/successor-input first settings)
+        grid (carry/successor-input first (assoc settings :carry {:mode :rounded :grid-exponent 8}))]
+    (assert-checked-learning first)
+    (is (= :ok (:status raw) (:status grid)))
+    (is (= :learned (get-in raw [:input :carry/b]) (get-in grid [:input :carry/b])))
+    (is (not (contains? (:input raw) :B)))
+    (is (= (get-in first [:transitions :bAfter]) (get-in raw [:input :counts :b])))
+    (is (= [[[145/64 157/256] [157/256 97/64]]] (get-in grid [:input :counts :b])))
+    (let [exact (run-learned (:input raw) zeros)
+          rounded (run-learned (:input grid) zeros)
+          x (carry/chain-entry exact)
+          y (carry/chain-entry rounded)]
+      (assert-checked-learning exact)
+      (assert-checked-learning rounded)
+      (is (= [[[888/1127 239/1127] [239/833 594/833]]] (get-in exact [:record :step 0 :B])))
+      (is (= [[[580/737 157/737] [157/545 388/545]]] (get-in rounded [:record :step 0 :B])))
+      (is (= {:status :ok :seams 1} (carry/check-chain [entry x])))
+      (is (= {:status :ok :seams 1} (carry/check-chain-rounded 8 [entry y])))
+      (is (= :d (:part (carry/check-chain [entry y]))))
+      (is (= :transitions (:part (carry/check-chain [(dissoc entry :transitions) x]))))
+      (is (= :transitions (:part (carry/check-chain [(dissoc entry :transitions)]))))
+      (is (= :transition-mode (:part (carry/check-chain [entry (-> x
+                                                                  (dissoc :transitions)
+                                                                  (assoc-in [:adapter :carry/b] :fixed-reduction))]))))
+      (is (= :transitions (:part (carry/check-chain [entry (assoc-in x [:transitions :bAfter 0 0 0] 500)])))))
+    (is (= :eta-b (:field (carry/successor-input first (assoc-in settings [:rates :eta-b] 1)))))
+    (is (= :transition-mode (:reason (carry/successor-input first (update settings :rates dissoc :omega-b)))))
+    (is (= :transitions (:field (carry/successor-input (dissoc first :transitions) settings))))))
+
+(deftest constructed-choice-can-change-when-only-b-learns
+  ;; Two moves start with the same destination laws in each source row.
+  ;; The first move has fewer observations behind its law. The unfavorable
+  ;; second reading can therefore move it past the other move.
+  (let [input (-> learned-input
+                  (assoc :horizon 1 :actions [:light :heavy] :handed-D [1/2 1/2])
+                  (assoc-in [:counts :a] [[9 1] [1 9]])
+                  (assoc-in [:counts :c] [9 1])
+                  (assoc-in [:counts :e] [1 1])
+                  (assoc-in [:counts :b] [[[3 1] [3 1]] [[200 100] [200 100]]])
+                  (assoc-in [:rates :omega-b] 1))
+        readings [{:kind :said :value 0} {:kind :said :value 1}]]
+    (doseq [[eta choice] [[2 0] [5 1]]]
+      (let [initial (assoc-in input [:rates :eta-b] eta)
+            first (run-learned initial readings)
+            settings (assoc (learned-settings first initial) :handed-D [1/2 1/2])
+            carried (carry/successor-input first settings)
+            second (run-learned (:input carried) readings)
+            a (get-in first [:record :step 0])
+            b (get-in second [:record :step 0])]
+        (assert-checked-learning first)
+        (assert-checked-learning second)
+        (is (= {:status :ok :seams 1} (carry/check-chain (mapv carry/chain-entry [first second]))))
+        (is (= (select-keys a [:A :C :D :E :W]) (select-keys b [:A :C :D :E :W])))
+        (is (not= (:B a) (:B b)))
+        (is (= [0 choice] [(:action a) (:action b)]))))))

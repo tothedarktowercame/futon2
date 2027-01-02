@@ -68,6 +68,7 @@
              [:step_iff (assoc-in r [:step 1] nil) full 0]
              [:bBefore_pos r (assoc-in full [:bBefore 0 0 0] 0) 0]
              [:bAfter_pos r (assoc-in full [:bAfter 0 1 0] 0) 0]
+             [:bAfter_pos r (assoc-in full [:bAfter 0 1 0] 0.5) 1]
              [:etaB r (assoc full :etaB -1) 0]
              [:omegaB r (assoc full :omegaB 0) 0]
              [:omegaB r (assoc full :omegaB 2) 0]
@@ -78,6 +79,8 @@
         (is (false? (:valid result)))
         (is (= part (:part (first (:errors result)))))))
     (is (:valid (b/check-table r (assoc-in full [:bAfter 0 0 0] 889/392) 1/392)))
+    ;; At the terminal step this cell is checked but does not enter a rewind.
+    (is (:valid (b/check-table (assoc-in r [:step 2 :B 0 0 0] 751/1000) full 1/1000)))
     (is (= {:part :model_B :move 0 :source 1 :successor 0 :t 1
             :recorded 1/2 :expected 1/4}
            (first (:errors (b/check-table (assoc-in r [:step 1 :B 0 1] [1/2 1/2]) full 0)))))))
@@ -104,3 +107,17 @@
         expected (assoc both :bAfter [[[13/4 5/4] [5/4 13/4]] diagonal])]
     (is (= expected (b/make-table run [diagonal diagonal] 1 1)))
     (is (:valid (b/check-table run expected 0)))))
+
+(deftest transition-check-requires-the-terminal-policy-move
+  (let [damaged (assoc-in two-moves [:step 1 :policy 0] [2])]
+    (is (= [{:part :policy :t 1 :policy 0}]
+           (:errors (b/check-table damaged both 0))))))
+
+(deftest transition-residual-promotes-a-minimum-long-gap
+  (let [cell (inc' Long/MIN_VALUE)
+        record {:stop 0 :step [{:D [1] :B [[[cell]]] :policy [[]]
+                               :belief [[1]] :posterior [1]}]}
+        table {:bBefore [[[1]]] :bAfter [[[1]]] :etaB 0 :omegaB 1}]
+    (is (= [{:part :model_B :move 0 :source 0 :successor 0 :t 0
+             :recorded cell :expected 1}]
+           (:errors (b/check-table record table 0))))))

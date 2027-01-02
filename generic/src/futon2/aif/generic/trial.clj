@@ -21,7 +21,8 @@
             [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.rollout-record :as rollout-record]
             [futon2.aif.generic.run-record :as run-record]
-            [futon2.aif.generic.run-settings :as settings]))
+            [futon2.aif.generic.run-settings :as settings]
+            [futon2.aif.generic.transition-counts :as transitions]))
 
 (def missing-pieces
   [{:piece :record-validity
@@ -148,6 +149,10 @@
                     {:status :refused :reason :invalid-required-input
                      :field :stop-test :value stop-test}
                     (contains? input :counts) (model/model-from-counts input)
+                    (and (= :ok (:status input)) (= :learned (:carry/b input)))
+                    (model/model-from-counts (assoc (assoc input :counts (:counts-source input))
+                                                    :rates (:rates-source input)))
+                    (model/learned-transitions? input) (model/model-from-counts input)
                     (and (= :ok (:status input)) (not (contains? input :handed-D))) input
                     :else (model/make-model input))]
     (if (= :refused (:status validated))
@@ -656,6 +661,32 @@
        (settings/refusal errors)
        (assoc (check-record record) :settings-source :supplied)))))
 
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.checkWithTransitions"} check-with-transitions
+  "Check a learned run against its side table. A missing table fails this
+  entry point. The ordinary verdict remains available in :verdict."
+  ([record table]
+   {:pre [(map? record)]}
+   (check-with-transitions record table nil))
+  ([record table intended]
+   {:pre [(map? record) (or (nil? intended) (map? intended))]}
+   (let [verdict (if (nil? intended) (check-record record) (check-record record intended))
+         side (transitions/check-table record table (:delta record))]
+     {:valid (and (= :valid (:run verdict)) (= :valid (get-in verdict [:counts :QCountsValid]))
+                  (:valid side))
+      :verdict verdict :transition-verdict side})))
+
+(defn- finish-learned [state record]
+  {:pre [(map? state) (map? record)]}
+  (let [rates (:rates-source state)
+        table (transitions/make-table record (get-in state [:counts-source :b])
+                                      (:eta-b rates) (:omega-b rates))]
+    (if (= :refused (:status table))
+      table
+      (let [check (check-with-transitions record table (intended-settings state))]
+        {:record record :verdict (:verdict check)
+         :transitions table :transition-verdict (:transition-verdict check)
+         :state (assoc (assoc (assoc state :phase :stopped) :record record) :transitions table)}))))
+
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord"} finish
   "Stop a trial and assemble its exact rational record. Count-sourced trials
   carry QLearn after-counts and are eligible for the full QValid check; direct
@@ -668,8 +699,10 @@
               (= :stopped-at-horizon (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
     (let [record (run-record/assemble-run state)]
-      (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
-        record
+      (cond
+        (or (= :refused (:status record)) (= :indeterminate (:status record))) record
+        (= :learned (get-in state [:model :carry/b])) (finish-learned state record)
+        :else
         (let [verdict (check-record record (intended-settings state))]
           {:record record :verdict verdict
            :state (assoc state :phase :stopped :record record)})))))
