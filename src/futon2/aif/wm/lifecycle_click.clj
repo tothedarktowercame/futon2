@@ -40,7 +40,13 @@
 (defn goals
   "JudgedList.goals. A tick records what the file says, not a held fact."
   [judged]
-  (into #{} (comp (remove :ticked) (map :fact)) (:conditions judged)))
+  (let [conditions (vec (:conditions judged)) i 0]
+    ^{:decreases (-' (count conditions) i)}
+    (loop [i i facts #{}]
+      (if (= i (count conditions))
+        facts
+        (let [condition (get conditions i)]
+          (recur (inc' i) (if (:ticked condition) facts (conj facts (:fact condition)))))))))
 
 (defn- quoted-condition? [{:keys [words place ticked] :as condition}]
   (and (map? condition) (= #{:words :place :ticked :fact} (set (keys condition)))
@@ -99,28 +105,44 @@
       (assoc-in row [:hole :place :reading] incoming)
       :else row)))
 
+(defn- reanchor-rows [input rows]
+  (let [rows (vec rows) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i out []]
+      (if (= i (count rows))
+        out
+        (recur (inc' i) (conj out (reanchor input (get rows i))))))))
+
 (defn refresh
   "LifecycleClick.refresh at 76b03d7271. Compare each row with the
    incoming reading. Keep the goals and the whole trail. A re-anchored
    row reads only judgments on its current text."
   [input saved]
-  (update-in saved [:mission :rows] #(mapv (partial reanchor input) %)))
+  (let [mission (get saved :mission)]
+    (assoc saved :mission (assoc mission :rows (reanchor-rows input (get mission :rows))))))
+
+(defn- pattern-writer-pair? [pair]
+  (and (vector? pair) (= 2 (count pair))
+       (vector? (first pair)) (= 2 (count (first pair)))
+       (every? string? (first pair)) (string? (second pair))))
+
+(defn- unwritten-entry? [entry]
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil)]
+    (and (= :written tag)
+         (not (and (vector? (:patterns data))
+                   (every? pattern-writer-pair? (:patterns data)))))))
 
 (defn writing-error
   "A bare key in an old :written entry cannot establish who wrote it.
    Refuse the save by trail position before making a decision."
   [saved]
-  (first
-   (keep-indexed (fn [i [tag data]]
-                   (when (and (= :written tag)
-                              (not (and (vector? (:patterns data))
-                                        (every? (fn [pair]
-                                                  (and (vector? pair) (= 2 (count pair))
-                                                       (vector? (first pair)) (= 2 (count (first pair)))
-                                                       (every? string? (first pair)) (string? (second pair))))
-                                                (:patterns data)))))
-                     [:missing-pattern-writer i]))
-                 (:trail saved))))
+  (let [trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (cond
+        (= i (count trail)) nil
+        (unwritten-entry? (get trail i)) [:missing-pattern-writer i]
+        :else (recur (inc' i))))))
 
 (defn- nil-fit-question? [entry]
   (case (first entry)
@@ -224,43 +246,116 @@
   ([saved row] (settled? saved row (fit/credit (:mission saved))))
   ([_saved row credit] (contains? (:settled credit) row)))
 
+(defn- all-settled? [saved rows credit]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i]
+      (cond
+        (= i (count rows)) true
+        (let [r (get rows i)]
+          (or (not= :in-scope (:scope r)) (settled? saved r credit))) (recur (inc' i))
+        :else false))))
+
 (defn delivered
   "LifecycleClick.delivered. Every in-scope row must be settled."
   [saved]
-  (let [credit (fit/credit (:mission saved))]
-    (every? #(or (not= :in-scope (:scope %)) (settled? saved % credit))
-            (get-in saved [:mission :rows]))))
+  (all-settled? saved (vec (get-in saved [:mission :rows])) (fit/credit (:mission saved))))
+
+(defn- witness-ids [saved rows credit fact]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i ids []]
+      (if (= i (count rows))
+        ids
+        (let [r (get rows i)]
+          (recur (inc' i)
+                 (if (and (contains? (:credited credit) r) (contains? (goal saved r) fact))
+                   (conj ids (get-in r [:hole :id]))
+                   ids)))))))
 
 (defn sources
   "LifecycleClick.sources for a listed, settled row. Give each wanted fact
    its stated source first, otherwise the ids of all credited witnesses in
    row order. Return nil outside the theorem's premises. Store nothing."
   [saved row]
-  (let [{:keys [rows stated] :as mission} (:mission saved)
+  (let [mission (:mission saved)
         credit (fit/credit mission)]
     (when (settled? saved row credit)
-      (into {} (for [fact (goal saved row)]
-                 [fact (if (contains? stated fact)
-                         :stated
-                         (vec (for [r rows
-                                    :when (and (contains? (:credited credit) r)
-                                               (contains? (goal saved r) fact))]
-                                (get-in r [:hole :id]))))])))))
+      (let [stated (:stated mission) rows (vec (:rows mission))
+            facts (vec (goal saved row)) i 0]
+        ^{:decreases (-' (count facts) i)}
+        (loop [i i out {}]
+          (if (= i (count facts))
+            out
+            (let [fact (get facts i)]
+              (recur (inc' i)
+                     (assoc out fact (if (contains? stated fact)
+                                       :stated
+                                       (witness-ids saved rows credit fact)))))))))))
 
 (declare beats)
 
+(defn- row-position
+  "Index of the first row with this id, or the row count when none has it."
+  [rows id]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i]
+      (cond
+        (= i (count rows)) i
+        (= id (get-in (get rows i) [:hole :id])) i
+        :else (recur (inc' i))))))
+
+(defn- candidate-ids
+  "Ids of the first n rows that are in scope and typed."
+  [rows n]
+  {:pre [(vector? rows) (integer? n) (<= 0 n) (<= n (count rows))]}
+  (let [i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i ids #{}]
+      (if (= i n)
+        ids
+        (let [r (get rows i)]
+          (recur (inc' i)
+                 (if (and (= :in-scope (:scope r))
+                          (not= :untyped (get-in r [:hole :typing :kind])))
+                   (conj ids (get-in r [:hole :id]))
+                   ids)))))))
+
+(defn- filled-ids
+  "Ids of the filled rows among the first n rows."
+  [rows n]
+  {:pre [(vector? rows) (integer? n) (<= 0 n) (<= n (count rows))]}
+  (let [i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i ids #{}]
+      (if (= i n)
+        ids
+        (let [r (get rows i)]
+          (recur (inc' i) (if (fit/filled? r) (conj ids (get-in r [:hole :id])) ids)))))))
+
+(defn- needed-ids
+  "The needs, in order, that are not met and are candidates."
+  [needs met candidates]
+  {:pre [(vector? needs)]}
+  (let [i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i ids []]
+      (if (= i (count needs))
+        ids
+        (let [id (get needs i)]
+          (recur (inc' i)
+                 (if (and (not (contains? met id)) (contains? candidates id)) (conj ids id) ids)))))))
+
 (defn- assumptions [saved row met]
-  (let [rows (get-in saved [:mission :rows])
-        ids (mapv #(get-in % [:hole :id]) rows)
-        index (.indexOf ids (get-in row [:hole :id]))
-        position (if (neg? index) (count ids) index)
-        earlier (take position rows)
-        candidates (into #{} (for [r earlier
-                                   :when (and (= :in-scope (:scope r))
-                                              (not= :untyped (get-in r [:hole :typing :kind])))]
-                               (get-in r [:hole :id])))
-        filled (set (map #(get-in % [:hole :id]) (filter fit/filled? earlier)))
-        needed (filterv #(and (not (contains? met %)) (contains? candidates %)) (:needs row))
+  (let [rows (vec (get-in saved [:mission :rows]))
+        position (row-position rows (get-in row [:hole :id]))
+        candidates (candidate-ids rows position)
+        filled (filled-ids rows position)
+        needed (needed-ids (vec (:needs row)) met candidates)
         i 0]
     ^{:decreases (-' (count needed) i)}
     (loop [i i seen #{} allowed #{} result []]
@@ -284,6 +379,18 @@
     (assumptions saved row (:met (fit/credit (:mission saved))))
     []))
 
+(defn- unavailable-ids
+  "The needs, in order, that are not available."
+  [needs available]
+  {:pre [(vector? needs)]}
+  (let [i 0]
+    ^{:decreases (-' (count needs) i)}
+    (loop [i i ids []]
+      (if (= i (count needs))
+        ids
+        (let [id (get needs i)]
+          (recur (inc' i) (if (contains? available id) ids (conj ids id))))))))
+
 (defn waiting-needs
   "LifecycleClick.waitingNeed. List the unmet, unassumed needs in order."
   [saved row]
@@ -292,15 +399,26 @@
           assumed (assumptions saved row met)]
       (if (:refusal assumed)
         assumed
-        (let [available (into met assumed)]
-          (filterv #(not (contains? available %)) (:needs row)))))
+        (unavailable-ids (vec (:needs row)) (into met assumed))))
     []))
+
+(defn- row-in
+  "True when the row is one of the rows, otherwise nil, as `some` answers."
+  [rows row]
+  {:pre [(vector? rows)]}
+  (let [i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i]
+      (cond
+        (= i (count rows)) nil
+        (= row (get rows i)) true
+        :else (recur (inc' i))))))
 
 (defn can-fill?
   "LifecycleClick.canFill. Every need must be met or assumable.
    An absent scalar takes the default prior."
   [saved {:keys [scope hole] :as row} id]
-  (and (some #(= row %) (get-in saved [:mission :rows]))
+  (and (row-in (vec (get-in saved [:mission :rows])) row)
        (= :in-scope scope)
        (not= :operator (get-in hole [:resolver :kind]))
        (= id (:id hole))
@@ -322,9 +440,9 @@
 (defn- fit-reply? [reply]
   (and (map? reply) (not (record? reply))
        (= #{:tension :ground :result :words :said} (set (keys reply)))
-       (every? boolean? ((juxt :tension :ground :result) reply))
+       (boolean? (:tension reply)) (boolean? (:ground reply)) (boolean? (:result reply))
        (string? (:words reply))
-       (#{:fits :does-not :could-not-say} (:said reply))))
+       (contains? #{:fits :does-not :could-not-say} (:said reply))))
 
 (defn read-fit-reply
   "FitReply.read. Return [effective verdict, disagreement?] for display.
@@ -358,18 +476,72 @@
   (and (independent-fit-judge? data)
        (= :fits (first (read-fit-reply (:judgment data))))))
 
+(defn- corner-spans
+  "The set of [fact start-byte end-byte] for the facts of one corner."
+  [cite facts]
+  (let [facts (vec facts) i 0]
+    ^{:decreases (-' (count facts) i)}
+    (loop [i i spans #{}]
+      (if (= i (count facts))
+        spans
+        (let [fact (get facts i)
+              span (get cite fact)]
+          (recur (inc' i) (conj spans [fact (:start-byte span) (:end-byte span)])))))))
+
 (defn note
   "LifecycleClick.note. Keep the exact judgment and the three sets of
    citations. The two-argument form is the Lean's defaultFits shorthand."
   ([fitted statement] (note fitted statement fit-yes))
   ([{:keys [square cite reading fitter judge] :as fitted} statement judgment]
-   (let [span (fn [fact]
-                (let [{:keys [start-byte end-byte]} (cite fact)]
-                  [fact start-byte end-byte]))]
-     (assoc (citation fitted) :reading reading :fitter fitter :judge judge :statement statement
-            :judgment judgment :then (:then square)
-            :spans (into {} (for [corner [:if :however :because]]
-                              [corner (into #{} (map span) (square corner))]))))))
+   (assoc (citation fitted) :reading reading :fitter fitter :judge judge :statement statement
+          :judgment judgment :then (:then square)
+          :spans (assoc (assoc (assoc {} :if (corner-spans cite (get square :if)))
+                               :however (corner-spans cite (get square :however)))
+                        :because (corner-spans cite (get square :because))))))
+
+(defn- span-facts
+  "The facts of one corner's spans, in the set's own order."
+  [spans]
+  (let [spans (vec spans) i 0]
+    ^{:decreases (-' (count spans) i)}
+    (loop [i i facts #{}]
+      (if (= i (count spans))
+        facts
+        (recur (inc' i) (conj facts (first (get spans i))))))))
+
+(defn- corner-facts
+  "Each corner's facts under its own key, as update-vals gives them."
+  [spans]
+  (let [corners (vec (keys spans)) i 0]
+    ^{:decreases (-' (count corners) i)}
+    (loop [i i out (if (map? spans) spans {})]
+      (if (= i (count corners))
+        out
+        (let [corner (get corners i)]
+          (recur (inc' i) (assoc out corner (span-facts (get spans corner)))))))))
+
+(defn- cite-spans
+  "Add one corner's spans to the citation map; a later span of a fact wins."
+  [cite spans]
+  (let [spans (vec spans) i 0]
+    ^{:decreases (-' (count spans) i)}
+    (loop [i i cite cite]
+      (if (= i (count spans))
+        cite
+        (let [span (get spans i)]
+          (recur (inc' i)
+                 (assoc cite (nth span 0 nil)
+                        {:start-byte (nth span 1 nil) :end-byte (nth span 2 nil)})))))))
+
+(defn- span-cite
+  "The citation map of all corners, in the map's own order of corners."
+  [spans]
+  (let [corners (vec (vals spans)) i 0]
+    ^{:decreases (-' (count corners) i)}
+    (loop [i i cite {}]
+      (if (= i (count corners))
+        cite
+        (recur (inc' i) (cite-spans cite (get corners i)))))))
 
 (defn rebuild
   "LifecycleClick.sameEligibility. The saved reading must still match the
@@ -378,61 +550,88 @@
   [{:keys [row pattern reading spans then fitter judge]} _current-row]
   {:row-id row :pattern pattern :reading reading
    :fitter fitter :judge judge :joint {:tension true :ground true :result true}
-   :square (assoc (update-vals spans #(into #{} (map first) %)) :then then)
-   :cite (into {} (for [[fact start end] (mapcat identity (vals spans))]
-                    [fact {:start-byte start :end-byte end}]))})
+   :square (assoc (corner-facts spans) :then then)
+   :cite (span-cite spans)})
+
+(defn- closing-entry? [entry id hash request]
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil)]
+    (and (= :no-answer tag) (= request (:request data))
+         (= id (:row data)) (= hash (:text-hash data)))))
 
 (defn closed?
   "LifecycleClick.closed. A negative answer closes only this request on
    this row and text, even when later entries have been added."
   [saved id hash request]
-  (boolean
-   (some (fn [[tag data]]
-           (and (= :no-answer tag) (= request (:request data))
-                (= id (:row data)) (= hash (:text-hash data))))
-         (:trail saved))))
+  (let [trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i]
+      (cond
+        (= i (count trail)) false
+        (closing-entry? (get trail i) id hash request) true
+        :else (recur (inc' i))))))
+
+(defn- write-entry? [entry id hash]
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil)]
+    (and (= id (:row data)) (= hash (:text-hash data))
+         (or (= :none-fits tag) (= :written tag)
+             (and (= :no-answer tag) (= :write (:request data)))))))
 
 (defn needs-write?
   "LifecycleClick.needsWrite. A declined write consumes the request.
    A declined division has no bearing on writing."
   [id hash trail]
-  (= :none-fits
-     (some (fn [[tag data]]
-             (when (and (= id (:row data)) (= hash (:text-hash data))
-                        (or (#{:none-fits :written} tag)
-                            (and (= :no-answer tag) (= :write (:request data)))))
-               tag))
-           (rseq trail))))
+  {:pre [(vector? trail)]}
+  (let [n (count trail)]
+    ^{:decreases n}
+    (loop [n n]
+      (cond
+        (zero? n) false
+        (write-entry? (get trail (dec n)) id hash) (= :none-fits (nth (get trail (dec n)) 0 nil))
+        :else (recur (dec n))))))
 
 (defn- cited-hash [id hash data]
   (when (and (= id (:row data)) (= hash (:text-hash data)))
     (second (:pattern data))))
 
+(defn- refused-hash [id hash entry]
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil) reason (nth entry 2 nil)]
+    (case tag
+      :typing (let [obs (:observation data)]
+                (when (and (= id (get-in data [:before :id]))
+                           (= hash (get-in obs [:evidence :artifact-revision]))
+                           (= :inadequate (:verdict obs)))
+                  (second (:pattern obs))))
+      :fitted (when (and (independent-fit-judge? data)
+                         (or (not= :fits reason) (not (positive? data))))
+                (cited-hash id hash data))
+      nil)))
+
 (defn refused
   "LifecycleClick.refused. A refusal follows a hash through renaming."
   [id hash saved]
-  (into []
-        (keep (fn [[tag data reason]]
-                (case tag
-                  :typing (let [obs (:observation data)]
-                            (when (and (= id (get-in data [:before :id]))
-                                       (= hash (get-in obs [:evidence :artifact-revision]))
-                                       (= :inadequate (:verdict obs)))
-                              (second (:pattern obs))))
-                  :fitted (when (and (independent-fit-judge? data)
-                                     (or (not= :fits reason) (not (positive? data))))
-                            (cited-hash id hash data))
-                  nil)))
-        (:trail saved)))
+  (let [trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i hashes []]
+      (if (= i (count trail))
+        hashes
+        (let [refusal (refused-hash id hash (get trail i))]
+          (recur (inc' i) (if (nil? refusal) hashes (conj hashes refusal))))))))
+
+(defn- fitted-hash [id hash entry]
+  (let [tag (nth entry 0 nil) data (nth entry 1 nil) verdict (nth entry 2 nil)]
+    (when (and (= :fitted tag) (= :fits verdict) (positive? data))
+      (cited-hash id hash data))))
 
 (defn answered
   "LifecycleClick.answered. Include previous positive fits as well as refusals."
   [id hash saved]
-  (into (refused id hash saved)
-        (keep (fn [[tag data verdict]]
-                (when (and (= :fitted tag) (= :fits verdict) (positive? data))
-                  (cited-hash id hash data))))
-        (:trail saved)))
+  (let [trail (vec (:trail saved)) i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i hashes (refused id hash saved)]
+      (if (= i (count trail))
+        hashes
+        (let [fit (fitted-hash id hash (get trail i))]
+          (recur (inc' i) (if (nil? fit) hashes (conj hashes fit))))))))
 
 (defn- writer-in? [patterns hash judge i]
   {:pre [(vector? patterns) (integer? i) (<= 0 i) (<= i (count patterns))]
@@ -481,18 +680,43 @@
     (let [written (written-by? saved hash judge)]
       (if (:refusal written) written (not written)))))
 
+(defn- listed-key
+  "True when a listing has this key, otherwise nil, as `some` answers."
+  [library key]
+  {:pre [(vector? library)]}
+  (let [i 0]
+    ^{:decreases (-' (count library) i)}
+    (loop [i i]
+      (cond
+        (= i (count library)) nil
+        (= key (:key (get library i))) true
+        :else (recur (inc' i))))))
+
 (defn listed-pattern?
   "LifecycleClick.listedPattern. Match the row, current text and whole key."
   [view id fitted]
   (and (= id (:row-id fitted))
        (= (:text-hash view) (get-in fitted [:reading :content-sha256]))
-       (some #(= (:pattern fitted) (:key %)) (:library view))))
+       (listed-key (vec (:library view)) (:pattern fitted))))
+
+(defn includes-key? [keys key i]
+  {:pre [(vector? keys) (integer? i) (<= 0 i) (<= i (count keys))]
+   :decreases (-' (count keys) i)}
+  (if (< i (count keys))
+    (if (= key (nth keys i)) true (recur keys key (inc' i)))
+    false))
+
+(defn- member?
+  "Whether `(some #{x} xs)` is truthy: x is truthy and among the xs."
+  [xs x]
+  {:pre [(vector? xs)]}
+  (boolean (and x (includes-key? xs x 0))))
 
 (defn askable?
   "LifecycleClick.askable. A new name does not reopen a judged hash."
   [view saved id fitted]
   (and (listed-pattern? view id fitted)
-       (not (some #{(second (:pattern fitted))} (answered id (:text-hash view) saved)))))
+       (not (member? (answered id (:text-hash view) saved) (second (:pattern fitted))))))
 
 (defn- entry [fitted statement]
   (assoc fitted :statement statement :verdict :fits))
@@ -576,13 +800,6 @@
      (remaining (set/intersection (get-in saved [:mission :want-of id] #{})
                                   (get-in pattern [:square :then]))
                 omitted))))
-
-(defn includes-key? [keys key i]
-  {:pre [(vector? keys) (integer? i) (<= 0 i) (<= i (count keys))]
-   :decreases (-' (count keys) i)}
-  (if (< i (count keys))
-    (if (= key (nth keys i)) true (recur keys key (inc' i)))
-    false))
 
 (defn- hand-parts [trail id hash keys wanted i parts]
   {:pre [(vector? trail) (integer? i) (<= 0 i) (<= i (count trail))]
