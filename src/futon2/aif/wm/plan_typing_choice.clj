@@ -160,17 +160,28 @@
     (*' (prior hidden) (reduce *' 1 (repeat (count adequacy) (:adequacy step/provisional))))
     0))
 
+(defn- verdict-channel [bit law]
+  {:pre [(boolean? bit) (or (nil? law) (map? law))]}
+  (if (nil? law)
+    (let [truth (if bit :holds :fails)
+          instrument (:instrument step/provisional)]
+      {:adequate (step/instrument-likelihood instrument truth :passing-witness)
+       :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
+    (let [mass (get law bit)]
+      {:adequate mass :inadequate (-' 1 mass)})))
+
 (defn adequacy
-  "SituatedTypingChoice.adequacy and channelValues. Only the last added
-   square has a due judgment."
-  [{:keys [partial adequacy]}]
-  (let [i (:last partial)]
-    (if i
-      (let [truth (if (adequacy i) :holds :fails)
-            instrument (:instrument step/provisional)]
-        {:adequate (step/instrument-likelihood instrument truth :passing-witness)
-         :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
-      {nil 1})))
+  "SituatedTypingChoice.adequacy and ReviewLaw.verdict. Only the last
+   added square has a due judgment."
+  ([state]
+   {:pre [(map? state)]}
+   (adequacy state nil))
+  ([{:keys [partial adequacy] :as state} law]
+   {:pre [(map? state)]}
+   (let [i (:last partial)]
+     (if (nil? i)
+       {nil 1}
+       (verdict-channel (boolean (get adequacy i)) law)))))
 
 (defn pass
   "Forecast.pass and passing. Marginal passing witness at low cost."
@@ -221,27 +232,32 @@
 (defn- attempt-ids
   "SituatedHandOver.attempts. Walk the menu in order; the first refused
    comparison ends the walk."
-  [saved actions i ids]
+  [saved actions fill i ids]
   {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
    :decreases (-' (count actions) i)}
   (if (< i (count actions))
     (let [action (get actions i)]
       (if (and (vector? action) (= :attempt-fill (get action 0)))
         (let [id (get action 1)
-              win (click/beats saved id)]
+              given (get fill id)
+              win (if (nil? given) (click/beats saved id) (click/beats saved id given))]
           (cond
             (:refusal win) win
-            win (recur saved actions (inc' i) (conj ids id))
-            :else (recur saved actions (inc' i) ids)))
-        (recur saved actions (inc' i) ids)))
+            win (recur saved actions fill (inc' i) (conj ids id))
+            :else (recur saved actions fill (inc' i) ids)))
+        (recur saved actions fill (inc' i) ids)))
     ids))
 
 (defn attempts-for
   "SituatedHandOver.attempts and offered, on a menu already built."
-  [saved menu]
-  (if (:refusal menu)
-    menu
-    (attempt-ids saved (into [] menu) 0 #{})))
+  ([saved menu]
+   {:pre [(map? saved)]}
+   (attempts-for saved menu nil))
+  ([saved menu chances]
+   {:pre [(map? saved)]}
+   (if (:refusal menu)
+     menu
+     (attempt-ids saved (into [] menu) (get chances :fill) 0 #{}))))
 
 (defn attempts
   "SituatedHandOver.attempts and offered. Score each offered fill once
@@ -257,8 +273,14 @@
 (defn rate
   "SituatedHandOver.rate and bound. Use the click's default for an absent
    belief and clamp only the value used for the forecast."
-  [saved id]
-  (pass (bound (click/prior saved [:attempt-fill id]))))
+  ([saved id]
+   {:pre [(map? saved)]}
+   (rate saved id nil))
+  ([saved id chances]
+   {:pre [(map? saved)]}
+   (let [given (get (get chances :fill) id)
+         belief (if (nil? given) (click/prior saved [:attempt-fill id]) given)]
+     (pass (bound belief)))))
 
 (defn added
   "SituatedHandOver.added. Average over the judgment of a fresh square."
@@ -353,11 +375,121 @@
   [saved id]
   (chance 1 (bound (click/typing-belief saved id)) 1/2))
 
+(defn fit-entry?
+  "Named fits in the live catalogue have no explicit tag."
+  [entry]
+  {:pre [(map? entry)]}
+  (let [kind (get entry :kind)]
+    (or (nil? kind) (= :fit kind))))
+
+(defn- fit-chances [saved entries i values]
+  {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
+   :decreases (-' (count entries) i)}
+  (if (< i (count entries))
+    (let [entry (get entries i)]
+      (recur saved entries (inc' i)
+             (if (fit-entry? entry)
+               (conj values (request-chance saved (owner entry)))
+               values)))
+    values))
+
+(defn- row-chances [saved rows i chances]
+  {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
+   :decreases (-' (count rows) i)}
+  (if (< i (count rows))
+    (let [id (get-in rows [i :hole :id])]
+      (recur saved rows (inc' i)
+             (-> chances
+                 (assoc :request (assoc (get chances :request) id (request-chance saved id)))
+                 (assoc :fill (assoc (get chances :fill) id (click/prior saved [:attempt-fill id])))
+                 (assoc :question (assoc (get chances :question) id (added))))))
+    chances))
+
+(defn today
+  "Read the provisional chances in the order of the mission's fits."
+  [saved entries]
+  {:pre [(map? saved) (vector? entries)]}
+  (row-chances saved (vec (get-in saved [:mission :rows])) 0
+               {:request {} :typing (fit-chances saved entries 0 []) :fill {} :question {}}))
+
+(defn- exact-chance? [value]
+  {:pre []}
+  (or (integer? value) (ratio? value)))
+
+(defn- probability? [value]
+  {:pre []}
+  (and (exact-chance? value) (<= 0 value) (<= value 1)))
+
+(defn- strict-enclosure? [value]
+  {:pre []}
+  (and (map? value)
+       (= 2 (count value))
+       (let [lo (get value :lo)
+             hi (get value :hi)]
+         (and (exact-chance? lo) (exact-chance? hi) (< lo hi)))))
+
+(defn- review-law-error [law]
+  {:pre []}
+  (cond
+    (nil? law) nil
+    (not (and (map? law) (= 2 (count law))
+              (contains? law true) (contains? law false))) :invalid-review-law
+    :else (let [g1 (get law true)
+                g0 (get law false)
+                wide1 (strict-enclosure? g1)
+                wide0 (strict-enclosure? g0)]
+            (cond
+              (not (and (or wide1 (probability? g1))
+                        (or wide0 (probability? g0)))) :invalid-review-law
+              (or wide1 wide0) :inexact-review-law
+              :else nil))))
+
+(defn- row-values [defaults supplied]
+  {:pre [(map? defaults) (map? supplied)]}
+  (merge defaults (select-keys supplied (keys defaults))))
+
+(defn on-save
+  "Check supplied chances before scoring, fill in missing saved IDs and
+   discard values for IDs no longer present."
+  [saved entries supplied]
+  {:pre [(map? saved) (vector? entries)]}
+  (let [defaults (today saved entries)
+        request (get supplied :request)
+        typing (get supplied :typing)
+        fill (get supplied :fill)
+        question (get supplied :question)
+        review (get supplied :review)
+        review-error (review-law-error review)]
+    (cond
+      (nil? supplied) defaults
+      (not (map? supplied)) {:refusal :invalid-chances}
+      (not (and (map? request) (every? probability? (vec (vals request)))))
+      {:refusal :invalid-request-chance}
+      (not (and (vector? typing) (= (count typing) (count (get defaults :typing)))
+                (every? probability? typing)))
+      {:refusal :invalid-typing-chance}
+      (not (and (map? fill) (every? exact-chance? (vec (vals fill)))))
+      {:refusal :invalid-fill-belief}
+      (not (and (map? question) (every? probability? (vec (vals question)))))
+      {:refusal :invalid-question-chance}
+      review-error {:refusal review-error}
+      :else (let [uses {:request (row-values (get defaults :request) request)
+                       :typing typing
+                       :fill (row-values (get defaults :fill) fill)
+                       :question (row-values (get defaults :question) question)}]
+              (if (nil? review) uses (assoc uses :review review))))))
+
 (defn chance-of
-  "SituatedFitRow.chanceOf and SituatedSplitRow.q. Both kinds of ordinary
-   entry use the typing chance of the row they belong to."
-  [saved entry]
-  (request-chance saved (owner entry)))
+  "SituatedFitRow.entryChance. The catalogue puts fit indices first."
+  ([saved entry]
+   {:pre [(map? saved)]}
+   (request-chance saved (owner entry)))
+  ([saved entry index chances]
+   {:pre [(map? saved) (map? entry)]}
+   (cond
+     (nil? chances) (chance-of saved entry)
+     (fit-entry? entry) (get (get chances :typing) index)
+     :else (get (get chances :request) (owner entry)))))
 
 (defn- entry-name [entry]
   ;; SituatedFitRow.Entry, as named in a plan result.
@@ -373,19 +505,27 @@
 (defn units
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
   ([view saved partial]
+   {:pre [(map? view) (map? saved)]}
    (let [menu (click/actions view saved)]
      (units (mission-entries view saved menu) saved partial (attempts-for saved menu))))
   ([entries saved partial ids]
+   {:pre [(map? saved)]}
    (units entries saved partial ids chance-of))
   ([entries saved partial ids entry-chance]
+   {:pre [(map? saved)]}
+   (units entries saved partial ids entry-chance nil))
+  ([entries saved partial ids entry-chance supplied]
+   {:pre [(map? saved)]}
    (if (or (:refusal entries) (:refusal ids))
      (if (:refusal entries) entries ids)
      (into {}
            (concat (for [id ids]
-                     [[:row id] {:rate (rate saved id)
+                     [[:row id] {:rate (rate saved id supplied)
                                  :goal (get-in saved [:mission :want-of id] #{})}])
                    (for [index (:squares partial)]
-                     [[:square index] {:rate (entry-chance saved (get entries index))
+                     [[:square index] {:rate (if (nil? supplied)
+                                             (entry-chance saved (get entries index))
+                                             (chance-of saved (get entries index) index supplied))
                                        :goal (yields entries index)}]))))))
 
 (defn weight
@@ -564,30 +704,36 @@
 (defn hand-over
   "SituatedHandOver.predict. The caller supplies the chance of each
    ordinary entry. Only the just-handed phase can change the finish."
-  [saved entries ids entry-chance partial start]
-  {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
-  (if (= :just-handed (:phase partial))
-    (let [tagged (units entries saved partial ids entry-chance)]
-      (if (free? saved)
-        (mass tagged start)
-        (mass-by saved entries (vec (sort-by unit-order tagged)) start)))
-    (stay partial start)))
+  ([saved entries ids entry-chance partial start]
+   {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
+   (hand-over saved entries ids entry-chance nil partial start))
+  ([saved entries ids entry-chance supplied partial start]
+   {:pre [(map? saved) (vector? entries) (map? partial) (set? start)]}
+   (if (= :just-handed (:phase partial))
+     (let [tagged (units entries saved partial ids entry-chance supplied)]
+       (if (free? saved)
+         (mass tagged start)
+         (mass-by saved entries (vec (sort-by unit-order tagged)) start)))
+     (stay partial start))))
 
-(defn- forecast-for [saved entries menu]
-  (let [ids (attempts-for saved menu)]
+(defn- forecast-for [saved entries menu supplied]
+  (let [used (when (and (some? supplied) (not (:refusal entries)))
+               (on-save saved entries supplied))
+        ids (when-not (:refusal used) (attempts-for saved menu used))]
     (cond
       (:refusal entries) entries
+      (:refusal used) used
       (:refusal ids) ids
-      :else (partial hand-over saved entries ids chance-of))))
+      :else (partial hand-over saved entries ids chance-of used))))
 
 (defn forecast
   "SituatedHandOver.forecast. Resolve the offered fills before closing the
    state space. Every build uses the same certified comparison."
   ([view saved]
    (let [menu (click/actions view saved)]
-     (forecast-for saved (mission-entries view saved menu) menu)))
+     (forecast-for saved (mission-entries view saved menu) menu nil)))
   ([view saved entries]
-   (forecast-for saved entries (click/actions view saved))))
+   (forecast-for saved entries (click/actions view saved) nil)))
 
 (defn predict
   "SituatedHandOver.predict. Only a just-handed build predicts new facts."
@@ -598,25 +744,36 @@
 (defn- emissions
   "SituatedTypingChoice.likelihood. Enumerate the support of the product
    of situatedOpenA and the independent adequacy channel."
-  [{:keys [fit review]} {:keys [start partial hidden] :as state}]
-  (let [i (:last partial)
-        fits (if (observation/fit-due? partial) (fit i (hidden i)) {nil 1})
-        reviews (if (observation/review-due? partial)
-                  (review (:squares partial) [hidden (:adequacy state)]) {nil 1})
-        readers {:fit (constantly fits) :review (constantly reviews)}]
-    (into {} (for [v (keys fits), w (keys reviews), [d p] (adequacy state)
-                   :let [outcome (observation/observation start partial v w)
-                         probability (* (observation/situated-open-a readers state outcome) p)]
-                   :when (pos? probability)]
-               [[outcome d] probability]))))
+  ([reader state]
+   {:pre [(map? reader) (map? state)]}
+   (emissions reader state nil))
+  ([{:keys [fit review] :as reader} {:keys [start partial hidden] :as state} law]
+   {:pre [(map? reader) (map? state)]}
+   (let [i (:last partial)
+         fits (if (observation/fit-due? partial) (fit i (hidden i)) {nil 1})
+         reviews (if (observation/review-due? partial)
+                   (review (:squares partial) [hidden (:adequacy state)]) {nil 1})
+         readers {:fit (constantly fits) :review (constantly reviews)}]
+     (into {} (for [v (keys fits), w (keys reviews), [d p] (adequacy state law)
+                    :let [outcome (observation/observation start partial v w)
+                          probability (* (observation/situated-open-a readers state outcome) p)]
+                    :when (pos? probability)]
+                [[outcome d] probability])))))
 
-(defn- full-state [closure moves {:keys [prior reader]}]
+(defn- full-state [closure moves {:keys [prior reader review-law] :as input}]
+  {:pre [(map? input)]}
   (let [states (full-states closure prior)]
     (if (= :refused (:status states))
       states
-      {:states states :rows (mapv #(emissions reader %) states)
-       :D (mapv #(initial-mass prior %) states)
-       :B (situated/transitions states moves (:end-prediction closure) (:facts closure))})))
+      (let [i 0]
+        ^{:decreases (-' (count states) i)}
+        (loop [i i rows [] initial []]
+          (if (= i (count states))
+            {:states states :rows rows :D initial
+             :B (situated/transitions states moves (:end-prediction closure) (:facts closure))}
+            (let [state (get states i)]
+              (recur (inc' i) (conj rows (emissions reader state review-law))
+                     (conj initial (initial-mass prior state))))))))))
 
 (defn- draw
   "SituatedSmallState.draw. Without a last square only false has mass.
@@ -810,7 +967,7 @@
             result
             (recur (inc' k) result)))))))
 
-(defn- outcome-row [state]
+(defn- outcome-row [state law]
   ;; SituatedReachableOutcomes.fromRows. The provisional reader always
   ;; says fits when due. Only the last square can give an adequacy verdict.
   {:pre [(map? state)]}
@@ -820,10 +977,18 @@
                                          (when (observation/review-due? partial) :fits))]
     (if (nil? (:last partial))
       [[[outcome nil] 1]]
-      (let [truth (if (:adequacy state) :holds :fails)
-            instrument (:instrument step/provisional)]
-        [[[outcome :adequate] (step/instrument-likelihood instrument truth :passing-witness)]
-         [[outcome :inadequate] (step/instrument-likelihood instrument truth :recorded-mismatch)]]))))
+      (let [channel (verdict-channel (:adequacy state) law)]
+        [[[outcome :adequate] (get channel :adequate)]
+         [[outcome :inadequate] (get channel :inadequate)]]))))
+
+(defn- outcome-rows [states law]
+  {:pre [(vector? states)]}
+  (let [i 0]
+    ^{:decreases (-' (count states) i)}
+    (loop [i i rows []]
+      (if (= i (count states))
+        rows
+        (recur (inc' i) (conj rows (outcome-row (get states i) law)))))))
 
 (defn- include-outcomes [names row]
   {:pre [(vector? names) (vector? row)]}
@@ -1007,7 +1172,7 @@
   "SituatedMissionTrial.model, trial and lawful on the retained alphabet.
    Provisional.habit has unit weight on each allowable plan. The initial
    state is independent of the supplied end prediction."
-  [{:keys [mission text trail catalogue wanted allowed looked] :as input}
+  [{:keys [mission text trail catalogue wanted allowed looked review-law] :as input}
    alphabet horizon prediction-for state-builder & [allowed-only?]]
   (let [indices (vec (range (count catalogue)))
         entries (vec catalogue)
@@ -1015,7 +1180,9 @@
                       (:eligibility input)
                       (trial-eligibility mission text trail entries))
         base (preference/fact-base)
-        error (or (first (filter :error eligibility))
+        law-error (review-law-error review-law)
+        error (or (when law-error {:refusal law-error})
+                  (first (filter :error eligibility))
                   (when (map? base) {:refusal (:reason base)}))]
     (if error
       error
@@ -1049,7 +1216,7 @@
             {:keys [states rows B D status reason] :as space} (state-builder closure moves source)]
         (if (= :refused status)
           {:refusal [:model reason] :input (:input space)}
-          (let [positive (when cut? (mapv outcome-row states))
+          (let [positive (when cut? (outcome-rows states review-law))
                 outcomes (cond
                            cut? (outcome-names positive)
                            (= :full alphabet) (vec (for [o (situated/outcomes facts squares), d adequacy-values] [o d]))
@@ -1117,6 +1284,7 @@
       :else
       (let [input {:text (:text view) :catalogue entries :mission mission
                    :trail trail :wanted (wanted saved) :facts facts
+                   :review-law (get original :review-law)
                    :looked (:looked search) :allowed (or allowed (partial good? saved))}
             input (if (contains? original :eligibility)
                     (assoc input :eligibility (:eligibility original))
@@ -1142,11 +1310,19 @@
 
 (defn- mission-trial
   "SituatedFitRow.trialFor, noRequests and expanded."
-  [view saved horizon prediction]
-  (trial-for view saved horizon
-             (fn [menu entries]
-               {:entries entries
-                :prediction (if (= :forecast prediction) (forecast-for saved entries menu) prediction)})))
+  ([view saved horizon prediction]
+   {:pre [(map? view) (map? saved)]}
+   (mission-trial view saved horizon prediction nil))
+  ([view saved horizon prediction supplied]
+   {:pre [(map? view) (map? saved)]}
+   (if (= :forecast prediction)
+     (trial-for view saved horizon
+                (fn [menu entries]
+                  {:entries entries
+                   :review-law (get supplied :review)
+                   :prediction (forecast-for saved entries menu supplied)}))
+     (trial-for view saved horizon
+                (fn [_ entries] {:entries entries :prediction prediction})))))
 
 (defn mission-model
   "SituatedSmallState.trialCases. Only the initial decision is supported.
@@ -1154,7 +1330,7 @@
   ([view saved horizon]
    (mission-model view saved :forecast horizon))
   ([view saved prediction horizon]
-   (let [trial (mission-trial view saved horizon prediction)]
+   (let [trial (mission-trial view saved horizon prediction nil)]
      (or (:model trial) trial))))
 
 (defn- score-signature
@@ -1321,17 +1497,23 @@
 
 (defn prepare
   "Build the same ordinary mission trial for scoring and checking."
-  [view saved horizon]
-  {:pre [(map? view) (map? saved)]}
-  (mission-trial view saved horizon :forecast))
+  ([view saved horizon]
+   {:pre [(map? view) (map? saved)]}
+   (prepare view saved horizon nil))
+  ([view saved horizon supplied]
+   {:pre [(map? view) (map? saved)]}
+   (mission-trial view saved horizon :forecast supplied)))
 
 (defn choose-with-menu
   "Return the plan and the same click menu used to prepare its entries
    and forecast. The next-move chooser uses that order for ties."
-  [view saved horizon]
-  {:pre [(map? view) (map? saved)]}
-  (let [trial (prepare view saved horizon)]
-    {:menu (:menu trial) :plan (choose-trial saved trial)}))
+  ([view saved horizon]
+   {:pre [(map? view) (map? saved)]}
+   (choose-with-menu view saved horizon nil))
+  ([view saved horizon supplied]
+   {:pre [(map? view) (map? saved)]}
+   (let [trial (prepare view saved horizon supplied)]
+     {:menu (:menu trial) :plan (choose-trial saved trial)})))
 
 (defn choose-mission
   "SituatedSmallState.agrees and sameTies. Score the saved mission at
