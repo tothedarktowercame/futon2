@@ -599,7 +599,7 @@
    the question, with the SHA-256 of the bytes of the judge's note, which
    the frame reads at the receipt. Nil or a refusal is an unusable answer."
   [judgment note-sha256]
-  {:pre []}
+  {:pre [(or (nil? judgment) (map? judgment))]}
   (cond
     (nil? judgment) nil
     (contains? judgment :refusal) {:refusal (get judgment :refusal)}
@@ -615,7 +615,7 @@
   "LifecycleClick.failedAttempt on the reply: a not done, or a fill whose
    final value (LifecycleClick.finalVerdict) is a mismatch."
   [reply]
-  {:pre []}
+  {:pre [(or (nil? reply) (vector? reply))]}
   (and (vector? reply)
        (case (get reply 0)
          :not-done true
@@ -626,7 +626,7 @@
 (defn- reading-question
   "What became of the one question asked beside the reading that stands."
   [reply index answer]
-  {:pre []}
+  {:pre [(or (nil? reply) (vector? reply)) (or (nil? index) (integer? index)) (or (nil? answer) (map? answer))]}
   (cond
     (nil? index) nil
     (nil? answer) {:index index :effect :none :reason :no-answer}
@@ -662,7 +662,7 @@
    attempt's reply unchanged. LifecycleSplit.Refuted.refusal is made by
    the click."
   [reply index answer]
-  {:pre []}
+  {:pre [(or (nil? reply) (vector? reply)) (or (nil? index) (integer? index)) (or (nil? answer) (map? answer))]}
   (let [question (reading-question reply index answer)]
     {:reply (if (= :attached (get question :effect))
               [:with-reading reply index (reading-observation reply answer)]
