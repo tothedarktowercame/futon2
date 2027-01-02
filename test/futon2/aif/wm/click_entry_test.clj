@@ -6641,10 +6641,10 @@
     (fn [{:keys [options]}]
       (let [decide replan/decide
             result (with-redefs [replan/decide
-                                 (fn [view state supply length fuel]
+                                 (fn [view state supply length fuel & [readings]]
                                    (if (= :fitted (first (peek (:trail state))))
                                      {:refusal :fixture}
-                                     (decide view state supply length fuel)))]
+                                     (decide view state supply length fuel readings)))]
                      (entry/click! (assoc options :length 2)))]
         (is (= [:outside-lean 260 2] ((juxt :kind :fuel :plans-compared) result)))
         (is (= [:plan-refusal :fixture] (:reason result)))
