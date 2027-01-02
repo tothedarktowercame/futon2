@@ -1587,6 +1587,17 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 - The scores and masses in the tests are calculated in V-LEAN-84 and V-LEAN-109, not proved.
 - No row (abbreviations, fixtures and proof steps): `wins`, `sameTest`, `bounds`, `approvalBounds`, `fallback`, `nonneg`, `score`, `monotoneWin`, `Candidate`, `chancePositive`, `Base`, `Entry`, `fresh`, `qBounds`, `ordinary`, `project`, `active`, `owner`, `yields`, `supported`, `onePerRow`, `order`, `Example.r`, `Example.named`, `Example.other`, `Example.narrow`, `Example.view`, `Example.cat`, `Example.startSave`, `Example.afterRefusal`, `Example.hand`.
 
+### After a fault: which typings have a name: `SituatedRetyping.lean` at mathlib4 `761fc87acf` (V-LEAN-136, V-LEAN-160, V-LEAN-161, V-LEAN-171; C89B). No caller yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `ordinaryName`; `barredName`, `newBytes` (theorems) | `plan_retype/ordinary-name?` | `barred-statements-are-independent-of-the-key` plan_retype_test |
+| `alternatives` | `plan_retype/alternatives` | `only-the-alternative-needs-a-pattern`, `coverage-on-the-withdrawn-table` plan_retype_test |
+| `names`; `WholeClick.Retype.singleName` | `plan_retype/names` | `only-the-alternative-needs-a-pattern`, `ordinary-names-precede-alternatives` plan_retype_test |
+| `qualifies` | `plan_retype/qualifies?` | `only-the-alternative-needs-a-pattern`, `coverage-on-the-withdrawn-table` plan_retype_test |
+| `catalogue`; `missingName`, `newCatalogue` (theorems) | `plan_retype/catalogue` | `only-the-alternative-needs-a-pattern`, `no-fault-agrees-with-the-ordinary-reader` plan_retype_test |
+| `special`, first two clauses | `plan_retype/special?` | `the-second-special-clause-applies-without-an-open-fault` plan_retype_test |
+
 ### A split forecast with its needs: `SituatedSplitRow.lean` at mathlib4 `761fc87acf` (V-LEAN-122, V-LEAN-137, V-LEAN-143, V-LEAN-160, V-LEAN-171; C69B)
 
 | Lean | Clojure | Checked by |
