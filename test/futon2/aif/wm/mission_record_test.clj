@@ -1,6 +1,7 @@
 (ns futon2.aif.wm.mission-record-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-record :as record]
             [futon2.aif.wm.mission-menu-test :as fixture]))
@@ -269,3 +270,31 @@
     (is (false? (:explanation? result)))
     (is (nil? (:record result)))
     (is (= 2 (count (get-in result [:result :rows]))))))
+
+(defn check-intended-trial
+  "TrialRecord.Valid at the caller's settings, separately from fresh equality."
+  [check original changed path field failure]
+  (let [trial (get-in changed path)
+        check-engine engine/check-record
+        examined (atom [])]
+    (is (map? trial))
+    (is (not= trial (get-in original path)))
+    (is (= :valid (:run (check-engine trial))))
+    (is (:valid? (check original)))
+    (with-redefs [engine/check-record
+                  (fn
+                    ([actual] (check-engine actual))
+                    ([actual intended]
+                     (let [verdict (check-engine actual intended)]
+                       (when (= actual trial)
+                         (swap! examined into (:errors verdict)))
+                       verdict)))]
+      (is (contains? (:failures (check changed)) failure))
+      (is (some #(and (= :settings-mismatch (:part %)) (= field (:field %)))
+                @examined)))))
+
+(deftest intended-trial-settings
+  (let [original (:record (record/live-run first-input))
+        other (:record (record/live-run (assoc first-input :temperature 2)))]
+    (check-intended-trial #(record/check first-input %) original
+                          (assoc original :trial (:trial other)) [:trial] :beta0 :trial)))

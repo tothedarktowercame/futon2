@@ -2,12 +2,11 @@
   "SelectionSurvivors. Expand the compiled menu by tied-best target.
    The original row order and ascending target order enumerate alternatives.
    Results are diagnostics, outside the SelectionExplanation record."
-  (:refer-clojure :exclude [next])
   (:require [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-record :as record]))
 
-(defn next
+(defn step-order
   "SelectionSurvivors.next. A gate preserves the preceding comparison.
    A named count order descends and a generic order ascends."
   [menu previous step]
@@ -25,7 +24,7 @@
 (defn last-key
   "SelectionSurvivors.lastKey. Without an order every comparison holds."
   [menu i]
-  (reduce (partial next menu) (constantly true) (get-in menu [:policies i :steps])))
+  (reduce (partial step-order menu) (constantly true) (get-in menu [:policies i :steps])))
 
 (defn best-tied
   "SelectionSurvivors.bestTied. Test against the final survivors, then

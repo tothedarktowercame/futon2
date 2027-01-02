@@ -427,3 +427,11 @@
     (let [result (run/run raw)]
       (is (not= :finished (:stage result)))
       (is (not (contains? (:outside-lean-record result) :beliefs))))))
+
+(deftest evidence-follows-roster-order
+  ;; SelectionRunRecord.evidence, including a nil pin on a refused roster row.
+  (is (= [:publication [["z" :pin-z] ["a" nil] ["b" :pin-b]]]
+         (run/evidence {:pub :publication
+                        :roster [{:id "z" :pin :pin-z}
+                                 {:id "a"}
+                                 {:id "b" :pin :pin-b}]}))))

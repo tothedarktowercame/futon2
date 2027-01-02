@@ -67,10 +67,15 @@
   "R1ThreeAxesWitness.uniform."
   (zipmap benefit-states (repeat 1/15)))
 
+(defn- capability-mass [entry]
+  (if (= :capability (first (get entry 0)))
+    (get entry 1)
+    0))
+
 (defn below-mass
   "SelectionR1.belowMass."
   [belief]
-  (- 1 (reduce + (for [[state mass] belief :when (= :capability (first state))] mass))))
+  (- 1 (reduce + 0 (mapv capability-mass belief))))
 
 (defn- weighted
   "SlowUpdate.lik and the numerator of post."
@@ -274,9 +279,11 @@
   "SelectionFeasibility.mix and SelectionCascadeTrial.forecastOf.
    Only the ending law is mixed. Novelty is unchanged."
   [chance law]
-  (mapv (fn [ending mass]
-          (+ (* chance mass) (if (= ending :stop-the-line) (- 1 chance) 0)))
-        endings law))
+  (let [masses (vec (take (count endings) law))]
+    (mapv (fn [i]
+            (+ (* chance (get masses i))
+               (if (= (get endings i) :stop-the-line) (- 1 chance) 0)))
+          (range (count masses)))))
 
 (defn- g-interval
   "SelectionCascadeTrial.terms. The observation has zero ambiguity."
@@ -356,6 +363,13 @@
      :novelty (vec (repeat (count endings) novelty))
      :E {:policies (mapv vector indices) :weights habit}
      :beta-prior temperature :delta-beta 0 :record-options {:fuel fuel :n 256}}))
+
+(defn intended-settings
+  "QTrialRecord.QSame for the SelectionCascadeTrial.trial requested by rows
+   and inputs. Use the same normalized model as the run."
+  [rows inputs]
+  {:pre [(vector? rows) (map? inputs)]}
+  (engine/intended-settings (engine/begin (trial-model rows inputs))))
 
 (defn- mass-inputs
   "SelectionCascadeTrial.taskMass. Free energy is zero and temperature
@@ -474,17 +488,23 @@
     (< (get-in a [:mass :hi]) (get-in b [:mass :lo])) -1
     :else {:refusal [:unseparated :mass [(:index a) (:index b)]]}))
 
+(defn- lower-mass [row]
+  (get-in row [:mass :lo]))
+
 (defn best
   "SelectionDecision.best over eligible rows. Discard provably dominated
    rows before comparing possible leaders, regardless of enumeration order."
   [rows]
-  (let [floor (reduce max (map #(get-in % [:mass :lo]) rows))
-        leaders (filterv #(>= (get-in % [:mass :hi]) floor) rows)]
-    (or (some (fn [row]
-                (let [comparison (compare-mass (first leaders) row)]
-                  (when (:refusal comparison) comparison)))
-              (rest leaders))
-        leaders)))
+  (if (empty? rows)
+    ;; decide handles an empty menu before best. Preserve max's empty-call error.
+    (apply max [])
+    (let [floor (reduce max (lower-mass (first rows)) (mapv lower-mass (rest rows)))
+          leaders (filterv #(>= (get-in % [:mass :hi]) floor) rows)]
+      (or (some (fn [row]
+                  (let [comparison (compare-mass (first leaders) row)]
+                    (when (:refusal comparison) comparison)))
+                (rest leaders))
+          leaders))))
 
 (defn tied
   "SelectionDecision.tied. Twins contribute one alternative."
@@ -554,6 +574,12 @@
           (let [priority (priority? (keep-indexed (fn [i flag] (when (true? flag) (rows i))) flags))]
             (assoc inputs :habit (mapv (partial weight priority) rows)))))
     inputs))
+
+(defn selection-settings
+  "The SelectionDecision.run trial settings for freshly scored rows."
+  [menu inputs rows]
+  {:pre [(map? menu) (map? inputs) (vector? rows)]}
+  (intended-settings rows (trial-inputs menu inputs rows)))
 
 (defn run
   "SelectionDecision.run. A fault at the least row index prevents trial

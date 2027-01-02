@@ -116,7 +116,8 @@
     :unpinned 3
     :waiting 4
     :no-benefit-stated 5
-    :benefit-realised 6))
+    :benefit-realised 6
+    nil))
 
 (defn counts
   "The seven summands of SelectionBenefitUnrealised.tally in tag order."
@@ -127,13 +128,22 @@
 (defn tally
   "SelectionBenefitUnrealised.tally."
   [account]
-  (reduce + (counts account)))
+  (reduce + 0 (counts account)))
+
+(defn- intake-entry? [entry]
+  {:pre [(map? entry)]}
+  (let [slot (tag (get entry :status))]
+    (and (some? slot) (< slot 5))))
+
+(defn- intake-pair [entry]
+  {:pre [(map? entry)]}
+  [(get entry :row) (get entry :status)])
 
 (defn intake
   "SelectionBenefitUnrealised.intake. Keep all five original dispositions."
   [account]
-  (vec (for [{:keys [row status]} account :when (< (tag status) 5)]
-         [row status])))
+  {:pre [(every? map? account)]}
+  (mapv intake-pair (filterv intake-entry? account)))
 
 (defn candidates
   "SelectionMissionField.candidates."
@@ -184,10 +194,13 @@
   [ledger t]
   (:rank (at-target ledger t)))
 
+(defn- row-rank [entry]
+  (get (first entry) :rank))
+
 (defn last-rank
   "SelectionMissionField.lastRank, over the whole intake ledger."
   [ledger]
-  (inc' (reduce max 0 (keep (comp :rank first) ledger))))
+  (inc' (reduce max 0 (keep row-rank ledger))))
 
 (defn rank-key
   "SelectionMissionField.rankKey."

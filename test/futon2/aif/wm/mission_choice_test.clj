@@ -265,3 +265,20 @@
     (is (= :stop-epoch (:outcome result)))
     (is (= [nil :stop-the-line [0 0 0 0 1] 0]
            ((juxt :pick :ending :law :novelty) (first (:rows result)))))))
+
+(deftest explicit-folds-and-ending-order
+  ;; SelectionR1.belowMass, SelectionFeasibility.mix and SelectionDecision.best.
+  (is (= 1 (choice/below-mass {})))
+  (is (= 1/5 (choice/below-mass {[:capability false :none] 1/5
+                                [:capability true :none] 3/5
+                                [:pending false :none] 1/5})))
+  (let [mass [1/2 1/3 1/12 1/12 0]
+        expected [1/4 1/6 1/24 13/24 0]]
+    (is (= expected (choice/mix 1/2 mass)))
+    (is (= expected (choice/mix 1/2 (conj mass 1))))
+    (is (= (take 3 expected) (choice/mix 1/2 (take 3 mass)))))
+  (let [low {:index 0 :mass {:lo 1/10 :hi 1/5} :mass-inputs [:low]}
+        high {:index 1 :mass {:lo 4/5 :hi 9/10} :mass-inputs [:high]}]
+    (is (= [high] (choice/best [low high])))
+    (is (= [high] (choice/best [high low])))
+    (is (thrown? clojure.lang.ArityException (choice/best [])))))
