@@ -45,9 +45,9 @@
              (move/apply example/view saved action reply)
              (plan-move/step example/view saved action reply))))
     (let [with-reading (attempt "B" fail diagnosis)
-          result (move/apply example/view (assoc saved :current (cost/initial-costs)) action with-reading)
+          result (move/apply example/view (assoc saved :current {:costs (:counts (cost/initial-costs)) :learned nil}) action with-reading)
           note (second (peek (:trail result)))]
-      (is (= (cost/initial-costs) (:current result)))
+      (is (= {:costs (:counts (cost/initial-costs)) :learned nil} (:current result)))
       (is (= [:fill :part-refuted] (mapv first (:trail result))))
       (is (= 1 (count (:readings (feasibility/from-save result)))))
       (is (= ["B" "initial" "A" "B"] (split/mentioned [:part-refuted

@@ -123,7 +123,9 @@
   "WholeClick.working. Earlier measurements inform choices on this save."
   [table saved]
   {:pre [(map? table) (map? saved)]}
-  (if (empty? (:seen table)) saved (assoc saved :current (:counts table))))
+  (if (empty? (:seen table))
+    saved
+    (assoc saved :current (lifecycle/starting-readout (:counts table)))))
 
 (defn answer-machine
   "WholeClick.answerMachine. Apply an operator answer under the machine's

@@ -2847,7 +2847,7 @@
             marks (conj first-receipts {:id "attempt" :kind :attempt-fill :mark mark})
             marks (if wait (conj marks wait-receipt) marks)]
         (is (= [local/fitting local/typing local/fill] (mapv :action (:moves trace))))
-        (is (= (:counts before-attempt)
+        (is (= {:costs (:counts before-attempt) :learned nil}
                (get-in trace [:moves 2 :before :current])
                (get-in trace [:moves 2 :after :current])))
         (is (= wait-receipt (:wait trace)))
@@ -2899,9 +2899,9 @@
     (is (= local/fill (:action (whole/plan after local/view []))))
     (is (= :returned (:kind (whole/plan (whole/working learned after) local/view []))))
     (is (= [local/fill] (mapv :action (:moves trace))))
-    (is (= (:counts learned) (get-in trace [:last :current])))
+    (is (= {:costs (:counts learned) :learned nil} (get-in trace [:last :current])))
     (is (= :returned (first (:ending trace))))
-    (is (= (:counts previous) (get-in other [:last :current])))
+    (is (= {:costs (:counts previous) :learned nil} (get-in other [:last :current])))
     (is (= [:unmeasured [:incomplete :low ["judge"]]] (:ending other)))
     (is (:valid? (whole/check i r)))))
 
@@ -2918,7 +2918,7 @@
         learned (whole/answer-machine (assoc input :saved history :costs current)
                                       "a" end "yes" "answer" true)]
     (is (= "d" (get-in second [:row :id])))
-    (is (= (:counts (:costs after)) (get-in second [:before :current])))
+    (is (= {:costs (:counts (:costs after)) :learned nil} (get-in second [:before :current])))
     (is (= (+' 1 (get-in seed [:counts :attempt-fill :high]))
            (get-in after [:costs :counts :attempt-fill :high])))
     (is (not-any? #(contains? % :current) (vals (:saved after))))
