@@ -102,7 +102,11 @@
   (when (and (vector? answer) (= :fill (first answer)))
     (let [expected (lifecycle/assumed before (row-for before (second action)))
           named (nth answer 3 nil)]
-      (when (not= expected named)
+      (cond
+        (:refusal expected)
+        (str "Which holes this work may take for granted could not be told: "
+             (pr-str (:refusal expected)) ".")
+        (not= expected named)
         (str "The judge was to name " (names-text expected) " and named " (names-text named) ".")))))
 
 (defn newly-settled-text [before after]

@@ -3885,6 +3885,43 @@
                         (slurp (io/file (:directory result) "moves/1/layer-2.txt"))]]
             (is (str/includes? text "reader wrote pattern press. The writer cannot judge its fit."))))))))
 
+(deftest an-unknown-writer-stops-before-the-judge
+  ;; C83: an old save that names no writer leaves mayJudge without an answer.
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [missing [:missing-pattern-writer 0]
+            result (with-redefs [lifecycle/may-judge? (constantly {:refusal missing})]
+                     (entry/click! options))]
+        (is (= [:no-verdict missing] ((juxt :kind :refusal) result)))
+        (is (= ["writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (empty? (saved options)))
+        (is (str/includes? (ending-page result) "missing-pattern-writer"))))))
+
+(deftest no-adequacy-question-on-a-refused-reader
+  (let [missing {:refusal [:missing-pattern-writer 0]}
+        key ["press" "press-v1"]
+        place {:view {} :before {} :row {:id "a"} :action [:type-hole "a" key] :patterns []}
+        ask (fn [] (#'entry/ask-adequacy! {} place {} "" {:judge "reader"}))]
+    (with-redefs [jobs/adequacy! (fn [& _] (throw (AssertionError. "A seat was asked")))]
+      (with-redefs [plan/catalogue (constantly missing)]
+        (is (= missing (ask))))
+      (with-redefs [plan/catalogue (constantly [[{:row-id "a" :pattern key} 1]])
+                    lifecycle/full-note (constantly missing)]
+        (is (= missing (ask))))
+      (with-redefs [plan/catalogue (constantly [])]
+        (is (= {:refusal :no-fit-in-hand} (ask)))))))
+
+(deftest the-page-does-not-blame-the-judge-for-an-undecided-comparison
+  (let [before {:mission {:rows [{:hole {:id "A9"}}]}}
+        answer [:fill "Done" {} ["A1"] nil]
+        say (fn [] (#'ending/assumption-error before [:attempt-fill "A9"] answer))]
+    (with-redefs [lifecycle/assumed (constantly {:refusal [:unseparated-attempt "A1"]})]
+      (is (= "Which holes this work may take for granted could not be told: [:unseparated-attempt \"A1\"]." (say))))
+    (with-redefs [lifecycle/assumed (constantly [])]
+      (is (= "The judge was to name no holes and named \"A1\"." (say))))
+    (with-redefs [lifecycle/assumed (constantly ["A1"])]
+      (is (nil? (say))))))
+
 (deftest the-writer-cannot-judge-a-first-splits-fit
   (with-planned-split
     (fn [hash] [(reply "author" (assoc @#'review/first-answer :text-sha256 hash))])
@@ -4412,8 +4449,8 @@
                 {:id (str directory "/3") :kind :attempt-fill :mark [:whole :high]}] receipts))
         (is (= expected (table/carry-costs seed receipts) (:value (ledger/read-costs (:root options)))))
         (is (not (contains? (:before (first records)) :current)))
-        (is (= (:counts (table/update-costs seed (first receipts))) (get-in records [1 :before :current :costs])))
-        (is (= (:counts (table/carry-costs seed (subvec receipts 0 2))) (get-in records [2 :before :current :costs])))
+        (is (= {:costs (:counts (table/update-costs seed (first receipts))) :learned nil} (get-in records [1 :before :current])))
+        (is (= {:costs (:counts (table/carry-costs seed (subvec receipts 0 2))) :learned nil} (get-in records [2 :before :current])))
         (is (= (table/persisted (:after (last records))) after))
         (is (not (contains? after :current)))
         (is (lifecycle/delivered after))
@@ -4529,6 +4566,10 @@
 (deftest a-high-attempt-changes-the-next-hole-score
   ;; A9 starts at 3/5 and needs A1. Its high-cost pass leaves A1 at
   ;; 1/2, so the two scores are for the same hole and the same belief.
+  ;; 2.105226 and 2.166739 are the scores under the starting preference.
+  ;; The pass also teaches: LifecyclePreferenceShift.scores at 58c9dbb474 adds
+  ;; log(11/10) - m log(73/40), with m = 1/2 * (5/42 + 1)/11 the predicted
+  ;; mass of a pass at high cost and 40/33 that cell's starting count.
   (with-overlap 3/5 [{:value :passing-witness :assumed ["A1"]}]
     (fn [options _]
       (let [result (entry/click! (assoc options :length 1 :low 8000 :medium 24000))
@@ -4542,9 +4583,10 @@
         (is (= [:whole :high] (get-in record [:receipt :mark])))
         (is (= [:attempt-fill "A1"] (:action next)))
         (is (= 1/2 (:prior next)))
-        (doseq [[decision expected] [[choice 2105226/1000000] [next 2166739/1000000]]]
+        (doseq [[decision expected] [[choice 2.105226]
+                                     [next (+ 2.166739 (- (Math/log 11/10) (* 47/924 (Math/log 73/40))))]]]
           (let [{:keys [lo hi]} (score decision)]
-            (is (and lo hi (<= (- expected 1/1000000) lo hi (+ expected 1/1000000))))))
+            (is (and lo hi (<= (- expected 1e-6) (double lo) (double hi) (+ expected 1e-6))))))
         (is (:valid? (read-edn result "run-check.edn")))))))
 
 (deftest a-cut-follows-the-write
@@ -4783,11 +4825,6 @@
                       "(System/getProperty \"test.root\"))) (shutdown-agents)")]
         (is (= [:delivered "a"] ((juxt :kind :mission) one)))
         (is (= [:whole :high] (get-in (move-file one 3 "record.edn") [:receipt :mark])))
-        (loop []
-          (when (>= (parse-double (first (str/split (:out (shell/sh "cat" "/proc/loadavg")) #" "))) 28)
-            (println "CHILD-WAIT 30")
-            (Thread/sleep 30000)
-            (recur)))
         (let [{:keys [exit out err]} (shell/sh "java" "-XX:ActiveProcessorCount=2"
                                               (str "-Djava.io.tmpdir=" (System/getProperty "java.io.tmpdir"))
                                               "-Dfuton2.test-run=true" "-Dfuton2.data-root.test=true"

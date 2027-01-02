@@ -613,14 +613,18 @@
   (let [saved (:saved ledger)
         row (request-row (get-in saved [:mission :rows] []) row-id 0)
         reading (get-in row [:hole :place :reading])
-        facts (get-in saved [:mission :want-of row-id])]
+        facts (get-in saved [:mission :want-of row-id])
+        allowed (when row (split/can-ask? view saved row))
+        in-hand (when row (click/in-hand-parts view saved row))]
     (cond
       (nil? row) {:refusal :unknown-row :row-id row-id}
       (not (seats/written? seat-id)) {:refusal :unnamed-seat}
       (or (not (string? text))
           (not= (:content-sha256 reading) (:text-hash view)
                 (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8)))) {:refusal :text-hash}
-      (not (split/can-ask? view saved row)) {:refusal :cannot-ask}
+      (:refusal allowed) allowed
+      (not allowed) {:refusal :cannot-ask}
+      (:refusal in-hand) in-hand
       :else
       (let [singleton? (and (= :untyped (get-in row [:hole :typing :kind])) (= 1 (count facts)))
             request (assoc (seats/row-context mission-id benefits titles reading row)
@@ -628,7 +632,7 @@
                            :parent (ask-parent saved row)
                            :facts (vec (sort-by pr-str facts))
                            :texts (source-list saved row text singleton?)
-                           :in-hand (click/in-hand-parts view saved row)
+                           :in-hand in-hand
                            :owed (click/owed saved row)
                            :used (vec (distinct (split/used ledger)))
                            :patterns (into {} (map (juxt :id :hash)) (:patterns catalogue))
