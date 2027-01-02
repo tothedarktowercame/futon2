@@ -4407,8 +4407,8 @@
                 {:id (str directory "/3") :kind :attempt-fill :mark [:whole :high]}] receipts))
         (is (= expected (table/carry-costs seed receipts)))
         (is (not (contains? (:before (first records)) :current)))
-        (is (= (:counts (table/update-costs seed (first receipts))) (get-in records [1 :before :current])))
-        (is (= (:counts (table/carry-costs seed (subvec receipts 0 2))) (get-in records [2 :before :current])))
+        (is (= {:costs (:counts (table/update-costs seed (first receipts))) :learned nil} (get-in records [1 :before :current])))
+        (is (= {:costs (:counts (table/carry-costs seed (subvec receipts 0 2))) :learned nil} (get-in records [2 :before :current])))
         (is (= (table/persisted (:after (last records))) after))
         (is (not (contains? after :current)))
         (is (lifecycle/delivered after))
@@ -4521,6 +4521,10 @@
 (deftest a-high-attempt-changes-the-next-hole-score
   ;; A9 starts at 3/5 and needs A1. Its high-cost pass leaves A1 at
   ;; 1/2, so the two scores are for the same hole and the same belief.
+  ;; 2.105226 and 2.166739 are the scores under the starting preference.
+  ;; The pass also teaches: LifecyclePreferenceShift.scores at 58c9dbb474 adds
+  ;; log(11/10) - m log(73/40), with m = 1/2 * (5/42 + 1)/11 the predicted
+  ;; mass of a pass at high cost and 40/33 that cell's starting count.
   (with-overlap 3/5 [{:value :passing-witness :assumed ["A1"]}]
     (fn [options _]
       (let [result (entry/click! (assoc options :length 1 :low 8000 :medium 24000))
@@ -4534,9 +4538,10 @@
         (is (= [:whole :high] (get-in record [:receipt :mark])))
         (is (= [:attempt-fill "A1"] (:action next)))
         (is (= 1/2 (:prior next)))
-        (doseq [[decision expected] [[choice 2105226/1000000] [next 2166739/1000000]]]
+        (doseq [[decision expected] [[choice 2.105226]
+                                     [next (+ 2.166739 (- (Math/log 11/10) (* 47/924 (Math/log 73/40))))]]]
           (let [{:keys [lo hi]} (score decision)]
-            (is (and lo hi (<= (- expected 1/1000000) lo hi (+ expected 1/1000000))))))
+            (is (and lo hi (<= (- expected 1e-6) (double lo) (double hi) (+ expected 1e-6))))))
         (is (:valid? (read-edn result "run-check.edn")))))))
 
 (deftest a-cut-follows-the-write
