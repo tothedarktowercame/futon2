@@ -77,7 +77,7 @@
 
 (deftest unnamed-dispositions
   ;; WholeClickUnnamed.entry, dispose and unnamedCandidate.
-  (let [account (:account (menu/dispose pub rs s))]
+  (let [account (:account (menu/dispose pub rs s :wide))]
     (is (= [:candidate :candidate :candidate [:waiting "x"] :delivered] (mapv :status account)))
     (is (= [[] [] []] (mapv :remaining (map account [1 3 4]))))
     (is (= [3 1 0 0 1 0 0] (menu/counts account))))
@@ -88,7 +88,7 @@
                         [empty-b [:benefit-realised []]]]]
     (let [publication {:candidates ["b"] :sources [["b" (:pin row)]]}]
       (is (= [{:row row :status status :remaining []}]
-             (:account (menu/dispose publication [row] s)))))))
+             (:account (menu/dispose publication [row] s :wide)))))))
 
 (deftest unnamed-need
   ;; WholeClickUnnamed.entry preserves SelectionMissionField.reason.
@@ -96,7 +96,7 @@
         publication {:candidates ["a" "b"] :sources [["a" pin] ["b" pin]]}]
     (doseq [[supplier expected] [[a [:waiting "x"]] [(assoc a :delivered true) :candidate]]]
       (is (= {:row waiting :status expected :remaining []}
-             (get-in (menu/dispose publication [waiting supplier] s) [:account 1]))))))
+             (get-in (menu/dispose publication [waiting supplier] s :wide) [:account 1]))))))
 
 (deftest benefit-required
   ;; SelectionBenefitRequired.Example.shape and cost on the empty-set control.
@@ -167,9 +167,9 @@
   ;; SelectionBenefitUnrealised.Example.sharedKind and remaining_iff.
   (let [account (:account (menu/dispose pub-six roster s))]
     (is (= [{:row a :status :candidate :remaining ["x"]}
-            {:row b :status :candidate :remaining []}
+            {:row b :status :no-benefit-stated :remaining []}
             {:row c :status :candidate :remaining ["y" "z"]}
-            {:row d :status :candidate :remaining []}
+            {:row d :status :no-benefit-stated :remaining []}
             {:row delivered-x :status :delivered :remaining ["x"]}
             {:row f :status :candidate :remaining ["x"]}] account))
     (is (true? (menu/held? s roster "x")))))

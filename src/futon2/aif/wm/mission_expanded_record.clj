@@ -120,8 +120,8 @@
 (defn- full-menu
   "SelectionExplanation.Input supplies a complete menu before the expanded
    budget test. Build it even when the original charge exceeds the budget."
-  [{:keys [pub roster stated]}]
-  (menu/menu pub roster stated Long/MAX_VALUE))
+  [{:keys [pub roster stated] :as inputs}]
+  (menu/menu pub roster stated Long/MAX_VALUE (get inputs :mission-list :ordinary)))
 
 (defn- explain-run
   "SelectionExpandedExplanation.explain on a disposed input. Keep the

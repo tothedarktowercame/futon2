@@ -250,7 +250,7 @@
     (let [row (get-in entry [:reading :hole-id]) parent (:parent entry)
           ids (if (nil? parent) [row] [row parent])]
       (into (into ids (:removed entry)) (:reopened entry)))
-    (:returned :conditions :operator-answer :length-reached :skim) []
+    (:returned :conditions :operator-answer :length-reached :skim :naming) []
     :proposals [entry]
     (:none-fits :written :fitted :no-answer) [(:row entry)]
     :rejected

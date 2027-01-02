@@ -55,7 +55,7 @@
 
 (defn naming-choice
   "WholeClickNaming.decide and naming. Input is the final skim handoff.
-   Today whole/decide already uses the wide field, including its lookup.
+   Ask whole/decide for the wide field and its corresponding lookup.
    WholeClickUnnamed.hand does not install a judged list on a mixed field.
    When :naming? is false, WholeClickSkim.dispatch decides the ordinary click
    again from the unread input independently of this decision."
@@ -67,7 +67,7 @@
       (let [handoff (if (all-named? (get-in read-input [:raw :roster]))
                       read-input
                       (mixed-handoff read-input))
-            decision (whole/decide handoff)
+            decision (whole/decide handoff :wide)
             row (:row decision)
             naming? (and (= :work (:kind decision)) (= :none (:kind row)))]
         {:decision decision :naming? naming? :row (when naming? row)}))))
