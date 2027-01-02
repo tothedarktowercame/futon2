@@ -21,6 +21,23 @@
 (defn- positive? [x]
   (and (exact? x) (pos? x)))
 
+(defn- nonnegative? [x]
+  (and (exact? x) (<= 0 x)))
+
+(defn- precision-budget? [options]
+  (let [delta (:delta options)
+        dl (:delta-l options)
+        bound (:exponent-bound options)
+        epsilon (:epsilon options)]
+    (and (nonnegative? delta) (nonnegative? dl)
+         (nonnegative? epsilon) (nonnegative? bound)
+         (<= delta 1) (<= delta epsilon)
+         (<= (*' 4 (+' bound 1) dl) delta))))
+
+(defn- exponent-contained? [box options]
+  (let [bound (:exponent-bound options)]
+    (and (nonnegative? bound) (<= (-' bound) (:lo box)) (<= (:hi box) bound))))
+
 (defn- settings? [s]
   (and (map? s) (positive? (:floor s)) (positive? (:rate1 s))
        (positive? (:omega s)) (<= (:omega s) 1) (boolean? (:muted s))))
@@ -71,13 +88,15 @@
 
 (defn tempered
   "LifecycleReviewerTrust.tempered. Binary normalisation via the engine's
-   log and exp bounds. The endpoint order follows the sign of the log odds."
-  [c z b a]
+   log and exp bounds, within the supplied engine exponent bound.
+   The endpoint order follows the sign of the log odds."
+  [c z b a options]
   {:pre []}
   (let [box (bounds z)]
     (cond
       (not (table/counts? c)) (refused :counts)
       (nil? box) (refused :precision)
+      (not (exponent-contained? box options)) (refused :exponent-bound)
       (not (boolean? b)) (refused :state)
       (not (boolean? a)) (refused :word)
       :else (let [p (table/law c b (word a))
@@ -93,7 +112,7 @@
 
 (defn verdict-law
   "LifecycleReviewerTrust.verdictLaw. A missing question has only the no-due outcome."
-  [c z last-question bits]
+  [c z last-question bits options]
   {:pre []}
   (cond
     (not (table/counts? c)) (refused :counts)
@@ -101,8 +120,8 @@
     (nil? last-question) {:none-due (point 1) :adequate (point 0) :inadequate (point 0)}
     (not (or (map? bits) (vector? bits))) (refused :bits)
     :else (let [b (table/state-bit bits last-question)
-                yes (tempered c z b true)
-                no (tempered c z b false)]
+                yes (tempered c z b true options)
+                no (tempered c z b false options)]
             (cond (:status yes) yes
                   (:status no) no
                   :else {:none-due (point 0) :adequate yes :inadequate no}))))
@@ -110,12 +129,12 @@
 (defn posterior
   "LifecycleReviewerTrust.posterior. Binary Bayes is increasing in the
    true-state likelihood and decreasing in the false-state likelihood."
-  [c z p a]
+  [c z p a options]
   {:pre []}
   (if (not (table/chance? p))
     (refused :prior)
-    (let [yes (tempered c z true a)
-          no (tempered c z false a)]
+    (let [yes (tempered c z true a options)
+          no (tempered c z false a options)]
       (cond
         (:status yes) yes
         (:status no) no
@@ -157,6 +176,7 @@
     (not (table/receipt? r)) (refused :receipt)
     (not (exact? z)) (refused :precision)
     (not (map? options)) (refused :options)
+    (not (precision-budget? options)) (refused :temper-budget)
     :else (let [initial (engine-initial c prior)
                 t (engine/temper-table (:Ak initial) z options)]
             (if (not= :ok (:status t))
@@ -192,19 +212,21 @@
   (let [initial (engine-initial c prior)
         masses [(estimate r)]
         tables (tick r)
-        engine-result (engine/settle initial masses tables s options)]
-    (if (not= :ok (:status engine-result))
-      engine-result
-      {:status :ok
-       :zeta (if (seed-pass-at-floor? s c prior r)
-               (point 1)
-               (root-box (:floor s) engine-result))
-       :certificate {:initial initial :smoothed masses :tables tables :options options
-                     :settlement engine-result}})))
+        inputs {:initial initial :smoothed masses :tables tables :options options}]
+    (if (and (seed-pass-at-floor? s c prior r)
+             (precision-budget? options) (exponent-contained? (point 1) options))
+      {:status :ok :zeta (point 1)
+       :certificate (assoc inputs :method :seed-match-at-floor)}
+      (let [result (engine/settle initial masses tables s options)]
+        (if (not= :ok (:status result))
+          result
+          {:status :ok :zeta (root-box (:floor s) result)
+           :certificate (assoc inputs :settlement result)})))))
 
 (defn settled
   "LifecycleReviewerTrust.settled. The active root decreases with the
-   prior rate. Each endpoint carries its own certified engine settlement."
+   prior rate. Each endpoint carries an engine settlement or the exact
+   seed-match witness."
   [s c prior r options]
   {:pre []}
   (let [b (bounds prior)]
@@ -302,19 +324,25 @@
                   result))))))
 
 (defn carry
-  "LifecycleReviewerTrust.carry. Consume checked receipts in their supplied order."
+  "LifecycleReviewerTrust.carry. Consume receipts in order. A failed
+   receipt identifies its index, its key when readable, and the prefix table."
   [s c t rs options]
   {:pre []}
   (cond
     (not (settings? s)) (refused :settings)
     (not (table/counts? c)) (refused :counts)
     (not (table? t)) (refused :table)
-    (not (and (vector? rs) (every? table/receipt? rs))) (refused :receipts)
+    (not (vector? rs)) (refused :receipts)
     (not (map? options)) (refused :options)
     :else (let [i 0]
             ^{:decreases (-' (count rs) i)}
             (loop [i i acc t]
               (if (= i (count rs))
                 acc
-                (let [t1 (update s c acc (get rs i) options)]
-                  (if (:status t1) t1 (recur (inc' i) t1))))))))
+                (let [receipt (get rs i)
+                      key (get-in receipt [:judgment :id])
+                      t1 (update s c acc receipt options)]
+                  (if (:status t1)
+                    (assoc (assoc (assoc t1 :table acc) :index i)
+                           :key (when (table/key? key) key))
+                    (recur (inc' i) t1))))))))

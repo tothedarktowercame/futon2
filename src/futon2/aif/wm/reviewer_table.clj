@@ -243,7 +243,9 @@
       (not (independent? j n who (:receipt diagnosis))) (refused :not-independent)
       :else (receipt j [:fault rev] n who (:receipt diagnosis) result))))
 
-(defn- fill-work [entry]
+(defn- fill-work
+  "Copies the work shape produced by futon2.aif.wm.pattern-use/fill."
+  [entry]
   (let [o (get entry 2)]
     {:row (:hole-id o) :statement (get entry 1)
      :result {:kind :fill :value (:value o) :revision (:artifact-revision o)}}))
@@ -356,16 +358,18 @@
   {:counts seed :seen []})
 
 (defn seen?
-  "Membership by the whole judgment key."
+  "Membership by the whole judgment key. A non-vector has no key."
   [keys k]
-  {:pre [(vector? keys)]}
-  (let [i 0]
-    ^{:decreases (-' (count keys) i)}
-    (loop [i i]
-      (cond
-        (= i (count keys)) false
-        (= k (get keys i)) true
-        :else (recur (inc' i))))))
+  {:pre []}
+  (if (vector? keys)
+    (let [i 0]
+      ^{:decreases (-' (count keys) i)}
+      (loop [i i]
+        (cond
+          (= i (count keys)) false
+          (= k (get keys i)) true
+          :else (recur (inc' i)))))
+    false))
 
 (defn update
   "LifecycleReviewerTable.update. The first receipt for a key wins."

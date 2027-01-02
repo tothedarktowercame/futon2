@@ -86,6 +86,21 @@
                             :parts [{:id "initial" :statement "first"}]}}]
       (is (= [] (table/from-save (assoc pass-save :splits [split])))))))
 
+(deftest diagnosis-must-name-the-fill-judge
+  (let [j (table/judgment-at fault-save 0)
+        o (get-in fault-save [:trail 1 2])
+        audit (assoc-in (diagnosis :statement) [:review :diagnosis :judge] "another-reviewer")]
+    (is (= {:status :refused :reason :no-statement-diagnosis}
+           (table/result-of j 1 o audit)))))
+
+(deftest typing-evidence-must-name-the-row
+  (let [s (assoc-in pass-save [:trail 0 1 :observation :evidence :hole-id] "another-row")]
+    (is (= {:status :refused :reason :wrong-row} (table/judgment-at s 0)))))
+
+(deftest seen-membership-handles-malformed-vectors
+  (is (false? (table/seen? nil (:id (table/judgment-at pass-save 0)))))
+  (is (false? (table/seen? {} (:id (table/judgment-at pass-save 0))))))
+
 (deftest rejected-and-separate-check
   ;; The rejected typing may be independently checked, even without later work.
   (let [s (assoc pass-save :trail [(typing :inadequate)])
