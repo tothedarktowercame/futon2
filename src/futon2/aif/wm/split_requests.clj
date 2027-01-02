@@ -128,86 +128,142 @@
                                :kind :split-review :to seat-id :proposal proposal :blueprints blueprints)]
             (assoc request :prompt (question request passages saved)))))))
 
+(defn- review-key-error [report required]
+  ;; The caller checks the exact set. Preserve the old single-key
+  ;; diagnostic and name every offending key when there is more than one.
+  {:pre [(map? report) (set? required)]}
+  (let [keys-present (set (keys report))
+        extra (set/difference keys-present required)
+        missing (set/difference required keys-present)
+        bad (if (empty? extra) missing extra)
+        reason (if (empty? extra) :missing-key :unknown-key)]
+    (if (= 1 (count bad))
+      {:refusal reason :key (first bad)}
+      {:refusal reason :keys bad})))
+
 (defn- part-error [part]
-  (if-not (map? part)
-    {:refusal :invalid-part}
-    (or (seats/field-error part #{:id :adequacy :can-be-done})
-        (cond
-          (not (#{:adequate :inadequate} (:adequacy part))) {:refusal :invalid-adequacy}
-          (not (boolean? (:can-be-done part))) {:refusal :invalid-can-be-done}))))
+  {:pre []}
+  (cond
+    (not (map? part)) {:refusal :invalid-part}
+    (not= (set (keys part)) #{:id :adequacy :can-be-done})
+    (review-key-error part #{:id :adequacy :can-be-done})
+    (not (contains? #{:adequate :inadequate} (:adequacy part))) {:refusal :invalid-adequacy}
+    (not (boolean? (:can-be-done part))) {:refusal :invalid-can-be-done}
+    :else nil))
+
+(defn- part-id [part]
+  (:id part))
 
 (defn- review-error [proposal {:keys [assembly parts receipt]}]
+  {:pre [(map? proposal)]}
   (cond
-    (not (#{:adequate :inadequate} assembly)) {:refusal :invalid-assembly}
+    (not (contains? #{:adequate :inadequate} assembly)) {:refusal :invalid-assembly}
     (not (seats/written? receipt)) {:refusal :blank-receipt}
     (not (vector? parts)) {:refusal :wrong-parts}
     :else
     (or (some part-error parts)
-        (when (not= (mapv :id (:parts proposal)) (mapv :id parts))
+        (when (not= (mapv part-id (:parts proposal)) (mapv part-id parts))
           {:refusal :wrong-parts}))))
 
 (defn- failure-error [ids failure]
-  (if-not (map? failure)
-    {:refusal :invalid-failure}
-    (or (seats/field-error failure #{:pattern :words})
-        (cond
-          (not (contains? ids (:pattern failure)))
-          {:refusal :unknown-pattern :pattern-id (:pattern failure)}
-          (not (seats/written? (:words failure))) {:refusal :blank-words}))))
+  {:pre [(set? ids)]}
+  (cond
+    (not (map? failure)) {:refusal :invalid-failure}
+    (not= (set (keys failure)) #{:pattern :words})
+    (review-key-error failure #{:pattern :words})
+    (not (contains? ids (:pattern failure)))
+    {:refusal :unknown-pattern :pattern-id (:pattern failure)}
+    (not (seats/written? (:words failure))) {:refusal :blank-words}
+    :else nil))
+
+(defn- blueprint-id [pattern]
+  (:id pattern))
 
 (defn- blueprint-error [reading fails]
-  (if-not (vector? fails)
+  {:pre [(vector? reading)]}
+  (if (not (vector? fails))
     {:refusal :invalid-fails}
-    (let [ids (set (map :id reading))]
-      (some (partial failure-error ids) fails))))
+    (let [ids (set (mapv blueprint-id reading))]
+      (some (fn [failure] (failure-error ids failure)) fails))))
 
 (defn- vote [evidence text pattern verdict]
   {:proposal text :pattern pattern :verdict verdict
    :evidence (assoc evidence :value (if (= :adequate verdict)
                                       :passing-witness :recorded-mismatch))})
 
-(defn- reviewed-part [evidence part {:keys [adequacy can-be-done]}]
-  (let [observation (assoc evidence :hole-id (:id part))]
-    (assoc part
-           :vote (vote observation (:statement part) nil adequacy)
-           :feasibility (assoc observation :value (if can-be-done
-                                                    :passing-witness :recorded-mismatch)))))
+(defn- reviewed-part [evidence part answer]
+  {:pre [(map? evidence) (map? part) (map? answer)]}
+  (let [observation (assoc evidence :hole-id (:id part))
+        judgment (vote observation (:statement part) nil (:adequacy answer))
+        feasibility (assoc observation :value (if (:can-be-done answer)
+                                               :passing-witness :recorded-mismatch))]
+    (assoc (assoc part :vote judgment) :feasibility feasibility)))
 
-(defn reviewed-proposal
-  "Return the proposal and exchange, or a named refusal. The measured
-   cost level is supplied by the caller. A negative judgment is evidence.
-   Proposal.failures at dd80d94311 records the comments, outside approval."
-  [request proposal reply cost]
-  (let [{:keys [proposer parent fit parts]} proposal
-        {:keys [report exchange refusal] :as checked}
-        (seats/checked-report request (seats/read-reply request reply)
-                              #{:text-sha256 :assembly :parts :receipt :fails})]
+(defn- reviewed-parts [evidence parts answers]
+  {:pre [(vector? parts) (vector? answers) (= (count parts) (count answers))]}
+  (let [i 0]
+    ^{:decreases (-' (count parts) i)}
+    (loop [i i result []]
+      (if (= i (count parts))
+        result
+        (recur (inc' i) (conj result (reviewed-part evidence (get parts i) (get answers i))))))))
+
+(defn- blueprint-key [pattern]
+  (select-keys pattern [:id :hash]))
+
+(defn- failure-line [failure]
+  (str (:pattern failure) ": " (:words failure)))
+
+(defn- review-refusal [request proposal response cost]
+  {:pre [(map? request) (map? proposal) (map? response)]}
+  (let [report (:report response)]
     (cond
       (or (not= :split-review (:kind request)) (not= proposal (:proposal request)))
-      {:refusal :wrong-request :exchange exchange}
-      (= proposer (:agent-id exchange)) {:refusal :same-seat :exchange exchange}
-      refusal checked
+      {:refusal :wrong-request}
+      (= (:proposer proposal) (get-in response [:exchange :agent-id])) {:refusal :same-seat}
+      (:refusal response) response
+      (not (map? report)) {:refusal :unreadable}
+      (not= (set (keys report)) #{:text-sha256 :assembly :parts :receipt :fails})
+      (assoc (review-key-error report #{:text-sha256 :assembly :parts :receipt :fails}) :report report)
+      (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+      {:refusal :text-hash :report report}
       :else
-      ;; An invalid answer remains invalid even when the job has no measured cost.
-      (if-let [error (or (review-error proposal report)
-                         (blueprint-error (:blueprints request) (:fails report))
-                         (cond
-                           (nil? cost) {:refusal :missing-cost}
-                           (not (contains? (:cost step/provisional) cost)) {:refusal :invalid-cost}))]
-        (assoc error :exchange exchange)
-        (let [evidence {:instrument (:instrument step/provisional)
-                        :cost cost :author proposer :judge (:agent-id exchange)
-                        :artifact-revision (:text-sha256 report)
-                        :evidence [:external-judgment (:receipt report)]}
-              review (vote (assoc evidence :hole-id (get-in parent [:hole :id]))
-                           (:assembly proposal) (:pattern (first fit)) (:assembly report))]
-          {:exchange exchange
-           :blueprints {:given (mapv #(select-keys % [:id :hash]) (:blueprints request))
-                        :fails (:fails report)}
-           :proposal (assoc proposal :review review
-                            :failures (str/join "\n" (for [{:keys [pattern words]} (:fails report)]
-                                                        (str pattern ": " words)))
-                            :parts (mapv (partial reviewed-part evidence) parts (:parts report)))})))))
+      (or (review-error proposal report)
+          (blueprint-error (:blueprints request) (:fails report))
+          (when (and (some? cost) (not (contains? (:cost step/provisional) cost)))
+            {:refusal :invalid-cost})))))
+
+(defn reviewed-proposal
+  "Return the proposal and exchange, or a named refusal. A negative judgment
+   is evidence. LifecycleFillCostLabel at 3335d493f1 and the ruling of
+   15:02 UTC 1 January 2027: the review job supplies one level or none.
+   Proposal.failures at dd80d94311 records comments outside approval."
+  [request proposal reply cost]
+  {:pre [(map? request) (map? proposal) (map? reply)]}
+  (let [response (seats/read-reply request reply)
+        exchange (:exchange response)
+        report (:report response)
+        error (review-refusal request proposal response cost)]
+    (if error
+      (assoc error :exchange exchange)
+      ;; Do not let anything new read these levels without revisiting
+      ;; claude-67's ruling of 15:02 UTC 1 January 2027. For the votes and
+      ;; assembly review there is no theorem, only V-LEAN-152 and V-LEAN-153.
+      ;; Keep the measured record's existing field order on disk.
+      (let [base {:instrument (:instrument step/provisional)}
+            labelled (if (nil? cost) base (assoc base :cost cost))
+            author (assoc labelled :author (:proposer proposal))
+            judge (assoc author :judge (:agent-id exchange))
+            revision (assoc judge :artifact-revision (:text-sha256 report))
+            evidence (assoc revision :evidence [:external-judgment (:receipt report)])
+            review (vote (assoc evidence :hole-id (get-in proposal [:parent :hole :id]))
+                         (:assembly proposal) (:pattern (first (:fit proposal))) (:assembly report))
+            parts (reviewed-parts evidence (:parts proposal) (:parts report))
+            failures (str/join "\n" (mapv failure-line (:fails report)))
+            judged (assoc (assoc (assoc proposal :review review) :failures failures) :parts parts)]
+        {:exchange exchange
+         :blueprints {:given (mapv blueprint-key (:blueprints request)) :fails (:fails report)}
+         :proposal judged}))))
 
 (defn- earlier-statements [mission-id row-id trail]
   (let [facts-text (fn [facts]
@@ -557,14 +613,18 @@
   (let [saved (:saved ledger)
         row (request-row (get-in saved [:mission :rows] []) row-id 0)
         reading (get-in row [:hole :place :reading])
-        facts (get-in saved [:mission :want-of row-id])]
+        facts (get-in saved [:mission :want-of row-id])
+        allowed (when row (split/can-ask? view saved row))
+        in-hand (when row (click/in-hand-parts view saved row))]
     (cond
       (nil? row) {:refusal :unknown-row :row-id row-id}
       (not (seats/written? seat-id)) {:refusal :unnamed-seat}
       (or (not (string? text))
           (not= (:content-sha256 reading) (:text-hash view)
                 (host/sha256 (.getBytes ^String text StandardCharsets/UTF_8)))) {:refusal :text-hash}
-      (not (split/can-ask? view saved row)) {:refusal :cannot-ask}
+      (:refusal allowed) allowed
+      (not allowed) {:refusal :cannot-ask}
+      (:refusal in-hand) in-hand
       :else
       (let [singleton? (and (= :untyped (get-in row [:hole :typing :kind])) (= 1 (count facts)))
             request (assoc (seats/row-context mission-id benefits titles reading row)
@@ -572,7 +632,7 @@
                            :parent (ask-parent saved row)
                            :facts (vec (sort-by pr-str facts))
                            :texts (source-list saved row text singleton?)
-                           :in-hand (click/in-hand-parts view saved row)
+                           :in-hand in-hand
                            :owed (click/owed saved row)
                            :used (vec (distinct (split/used ledger)))
                            :patterns (into {} (map (juxt :id :hash)) (:patterns catalogue))

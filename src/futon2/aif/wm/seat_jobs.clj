@@ -348,7 +348,8 @@
   "Ask one judge about a split. LifecycleSplit.approved at 1a1bc4ca06
    uses the assembly review, part votes and feasibility observations.
    Transport and token accounting are outside Lean. Only the reviewing
-   job supplies the cost level."
+   job supplies the cost level. If it has none, keep the judgment and
+   omit the level on all readings made by that job."
   ([request low medium]
    (split-review! request low medium default-base default-deadline-ms default-pause-ms))
   ([request low medium base deadline-ms pause-ms]
@@ -381,12 +382,17 @@
 
 (defn- writer-conflict
   "LifecycleClick.mayJudge at 53effdc754 compares hashes. Check once
-   the fitter has named the pattern, before posting any judgment."
+   the fitter has named the pattern, before posting any judgment. A
+   refused comparison is handed back, so nothing is posted on it either."
   [view saved judge-id key]
   {:pre [(or (nil? view) (map? view)) (or (nil? saved) (map? saved))
          (vector? key)]}
-  (when (and view (not (lifecycle/may-judge? view saved (get key 1) judge-id)))
-    {:refusal :same-seat :writer-judged {:writer judge-id :pattern key}}))
+  (when view
+    (let [allowed (lifecycle/may-judge? view saved (get key 1) judge-id)]
+      (cond
+        (:refusal allowed) allowed
+        allowed nil
+        :else {:refusal :same-seat :writer-judged {:writer judge-id :pattern key}}))))
 
 (defn- first-conflict
   ([view saved judge-id fits]
