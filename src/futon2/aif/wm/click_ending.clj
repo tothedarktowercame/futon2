@@ -596,6 +596,7 @@
    costs-before.edn; the table in force at move N carries the receipts of the
    moves before it. Nil for a click without a starting table."
   [start moves n]
+  {:pre []}
   (when (some? start)
     (let [items (vec moves)
           record (get (get items (dec n)) :record)
@@ -765,6 +766,7 @@
    WholeClick.preferenceAt does. Nil for a click without a starting book, and
    for one with no move, wait or close (a reading or naming turn teaches neither table)."
   [ending moves]
+  {:pre []}
   (let [before (get ending :preferences-before)
         items (vec moves)
         worked? (or (seq items) (map? (get ending :close-record)) (returned-ending? ending))

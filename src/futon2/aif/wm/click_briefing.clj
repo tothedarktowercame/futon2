@@ -884,6 +884,7 @@
    Each fresh receipt id is seen once and counted in exactly one of whole,
    partial or unknown (LifecycleCostLearning.update). Nil without a machine."
   [machine]
+  {:pre []}
   (let [table (get machine :costs)
         book (get machine :preferences)
         drift (when (nil? (preferences/book-error book)) (preferences/drift book))]
