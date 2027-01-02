@@ -194,6 +194,21 @@
              [(assoc-in file-row [:pin :sha256] "new") later 1 "other" "r"]]]
       (is (identical? saved (naming/answer-purpose row saved index words receipt))))))
 
+;; Lean purposeAnswer and restoredIds, with a made-up earlier failed fill.
+(deftest a-purpose-answer-restores-a-failed-row
+  (let [failed (click/apply fixture/view fixture/typed fixture/fill fixture/failing)
+        row (assoc file-row :id (get-in failed [:mission :entry :id]))
+        asked (-> (assoc-in failed [:mission :entry :link] nil)
+                  (click/append-passive [:naming {:kind :none-stated :reading reading
+                                                  :proposer "author" :receipt "finding"}])
+                  (click/append-return saved-name/purpose false))
+        index (dec (count (:trail asked)))
+        decision (naming/answer-purpose row asked index "benefit" "receipt")]
+    (is (= 1/10 (get-in asked [:mission :rows 0 :belief])))
+    (is (= 1/2 (get-in decision [:mission :rows 0 :belief])))
+    (is (= [:operator-answer index "benefit" "receipt" true ["initial"]] (peek (:trail decision))))
+    (is (= [:single "benefit"] (link decision)))))
+
 (deftest naming-is-passive-work-and-no-answer-target
   ;; Lean passive and namingTarget, with a made-up preceding failed fill.
   (let [failed (click/apply fixture/view fixture/typed fixture/fill fixture/failing)
