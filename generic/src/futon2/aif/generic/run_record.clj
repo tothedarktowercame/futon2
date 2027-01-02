@@ -515,19 +515,47 @@
                     largest (range (count (get expected row-index)))))
           0 (range (count expected))))
 
+(defn- run-dimensions [record intended]
+  {:pre [(map? record) (or (nil? intended) (map? intended))]}
+  (let [step (or intended (get (:step record) 0))
+        state-law (:D step)
+        outcomes (get (:A step) 0)
+        moves (:B step)
+        policies (:policy step)
+        policy (get policies 0)
+        horizon (if intended (:horizon intended) (when (vector? policy) (count policy)))]
+    (when (and (vector? state-law) (vector? outcomes)
+               (vector? moves) (vector? policies) (integer? horizon) (>= horizon 0))
+      {:states (count state-law) :outcomes (count outcomes)
+       :moves (count moves) :policies (count policies) :horizon horizon})))
+
+(defn- count-size-error [record after?]
+  {:pre [(map? record) (map? (:wholeCounts record)) (boolean? after?)]}
+  (let [dims (run-dimensions record nil)]
+    (when dims
+      (let [s (:states dims) o (:outcomes dims) p (:policies dims)
+            whole (if after? [[:aAfter [s o]] [:cAfter [o]]]
+                      [[:aBefore [s o]] [:cBefore [o]]])
+            separate (if after? [[:dAfter [s]] [:eAfter [p]]]
+                         [[:dBefore [s]] [:eBefore [p]]])]
+        (or (rollout/sized-fields-error (:wholeCounts record) whole)
+            (rollout/sized-fields-error record separate))))))
+
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCounts"} check-counts
   "Check QCounts at zero on every stored step. D is skipped exactly when dHanded
   is present, matching Lean. Direct-model records refuse rather than inventing
   concentration counts."
   [record]
   {:pre [(map? record)] :post [(map? %)]}
-  (let [whole (:wholeCounts record)]
+  (let [whole (:wholeCounts record)
+        shape (when (map? whole) (count-size-error record false))]
     (cond
       (= :model-not-from-counts (:reason whole))
       {:status :refused :reason :model-not-from-counts}
       (not (map? whole))
       {:status :ok :QCounts :invalid :errors [{:part :whole_present}]
        :delta (:delta record)}
+      shape {:status :ok :QCounts :invalid :errors [shape] :delta 0}
       :else
       (let [delta 0
             a (:aBefore whole) c (:cBefore whole)
@@ -540,18 +568,10 @@
             d-total (reduce + 0 d)
             d-model (mapv (fn [x] (/ x d-total)) d)
             steps (filterv some? (:step record))
-            first-step (first steps)
-            states (count (:D first-step))
-            outcomes (count (first (:A first-step)))
             errors
             (vec
              (concat
               (when (some nil? a) [{:part :malformed-record :field :aBefore}])
-              (when-not (and (= states (count a) (count d))
-                             (= outcomes (count c))
-                             (= (count (:policy first-step)) (count e))
-                             (rows? outcomes a))
-                [{:part :counts-shape}])
               (if (every? (fn [row] (every? pos? row)) a) [] [{:part :a_pos}])
               (if (every? pos? c) [] [{:part :c_pos}])
               (if (every? pos? d) [] [{:part :d_pos}])
@@ -590,24 +610,19 @@
 (defn- vector-residual [actual expected]
   (reduce max 0 (mapv (fn [left right] (abs (- left right))) actual expected)))
 
-(defn- row-width [row]
-  {:pre [(sequential? row)]}
-  (count row))
-
-(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QLearn"} check-learn
-  "Check every QLearn conjunct at zero. qvecAt and
-  qsmoothedAt are evaluated at every Fin (H+1) index and are zero when the
-  corresponding stored option is nil; Received.nothing also has the zero
-  outcome vector."
-  [record]
-  {:pre [(map? record)] :post [(map? %)]}
-  (let [whole (:wholeCounts record)]
+(defn- check-learn* [record check-before?]
+  {:pre [(map? record) (boolean? check-before?)]}
+  (let [whole (:wholeCounts record)
+        shape (when (map? whole)
+                (or (when check-before? (count-size-error record false))
+                    (count-size-error record true)))]
     (cond
       (= :model-not-from-counts (:reason whole))
       {:status :refused :reason :model-not-from-counts}
       (not (map? whole))
       {:status :ok :QLearn :invalid :errors [{:part :whole_present}]
        :delta (:delta record)}
+      shape {:status :ok :QLearn :invalid :errors [shape] :delta 0}
       :else
       (let [expected (learned-counts record)
             delta 0
@@ -620,14 +635,6 @@
             omega-values [(:omegaA record) (:omegaC record)
                           (:omegaD record) (:omegaE record)]
             errors (cond-> []
-                     (not= (mapv row-width (:aAfter whole)) (mapv row-width (:aAfter expected)))
-                     (conj {:part :a_after})
-                     (not= (count (:cAfter whole)) (count (:cAfter expected)))
-                     (conj {:part :c_after})
-                     (not= (count (:dAfter record)) (count (:dAfter expected)))
-                     (conj {:part :d_after})
-                     (not= (count (:eAfter record)) (count (:eAfter expected)))
-                     (conj {:part :e_after})
                      (not (every? (fn [value] (>= value 0)) eta-values))
                      (conj {:part :eta_nonneg})
                      (not (every? (fn [value] (and (pos? value) (<= value 1)))
@@ -640,6 +647,15 @@
         {:status :ok :QLearn (if (empty? errors) :valid :invalid)
          :errors errors :delta delta :residuals residuals}))))
 
+(defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QLearn"} check-learn
+  "Check every QLearn conjunct at zero. qvecAt and
+  qsmoothedAt are evaluated at every Fin (H+1) index and are zero when the
+  corresponding stored option is nil; Received.nothing also has the zero
+  outcome vector."
+  [record]
+  {:pre [(map? record)] :post [(map? %)]}
+  (check-learn* record true))
+
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QCountsValid"} check-counts-valid
   "Check 0<=delta and the QCounts and QLearn residuals at zero."
   [record]
@@ -647,7 +663,10 @@
   (let [counts (check-counts record)]
     (if (= :refused (:status counts))
       counts
-      (let [learn (check-learn record)
+      (let [size-error (first (:errors counts))
+            learn (if (contains? size-error :expected)
+                    {:QLearn :invalid}
+                    (check-learn* record false))
             errors (vec (concat
                          (if (>= (:delta record) 0) [] [{:part :delta_nonneg}])
                          (:errors counts) (:errors learn)))]
@@ -1300,6 +1319,56 @@
               (assoc detailed :errors (depth-diagnostic record (:errors checked)))
               detailed)))))))
 
+(defn- step-size-error [step dims measured?]
+  {:pre [(map? step) (map? dims) (boolean? measured?)]}
+  (let [s (:states dims) o (:outcomes dims) u (:moves dims)
+        p (:policies dims) h (:horizon dims)
+        model-and-scores [[:policy [p h]] [:A [s o]] [:B [u s s]] [:D [s]] [:W [o s]]
+                          [:C [(inc' h) o]] [:E [p]] [:FBefore [p]]
+                          [:priorUnder [p s] 1] [:belief [p s] 1]
+                          [:F [p]] [:risk [p]] [:ambiguity [p]] [:novelty [p]] [:G [p]]
+                          [:posterior [p]] [:policyPrior [p]] [:stateEstimate [s]]]
+        omitted (and (= :nothing (:received-kind step)) (not (contains? step :logEvidence)))
+        legacy-logs (when-not measured?
+                      [[:logE [p]] [:logEvidence [p] (when omitted 0)]
+                       [:logPrior [p]] [:logPosterior [p]]])]
+    (rollout/sized-fields-error step (into model-and-scores legacy-logs))))
+
+(defn- run-step-size-error [record dims]
+  {:pre [(map? record) (map? dims) (vector? (:step record))]}
+  (let [steps (:step record)
+        measured? (contains? record :refinement-steps)
+        n (count steps)
+        t 0]
+    ^{:decreases (-' n t)}
+    (loop [t t]
+      (when (< t n)
+        (let [step (get steps t)
+              receipt (get (:rcv record) t)
+              logs (get (:logs record) t)
+              error (or (when (map? step)
+                          (or (step-size-error step dims measured?)
+                              (when (and (= :soft (:kind receipt)) (contains? receipt :K)
+                                         (contains? receipt :xi) (contains? receipt :logK))
+                                (rollout/sized-fields-error receipt [[:l [(:outcomes dims)]]]))
+                              (when (= t (:stop record))
+                                (rollout/sized-fields-error step [[:handedDown [(:outcomes dims)] 0]]))))
+                        (when (map? logs)
+                          (rollout/rollout-size-error logs (:states dims) (:outcomes dims)
+                                                      (:policies dims) (inc' (:horizon dims)))))]
+          (if error (assoc error :t t) (recur (inc' t))))))))
+
+(defn- run-size-error [record intended]
+  {:pre [(map? record) (or (nil? intended) (map? intended))]}
+  (let [dims (run-dimensions record intended)]
+    (when dims
+      (let [times (inc' (:horizon dims))
+            states (:states dims)]
+        (or (rollout/sized-fields-error record [[:step [times]] [:rcv [times]] [:logs [times]]
+                                               [:smoothed [times states] 1] [:testValue [times]]
+                                               [:dHanded [states] 0]])
+            (run-step-size-error record dims))))))
+
 (defn- check-run-valid*
   [record]
   {:pre [(map? record)] :post [(map? %)]}
@@ -1307,8 +1376,11 @@
   ;; 0 <= delta-l (RationalCheckRollout.lean:232). Either failing makes the
   ;; conjunction false, so the other clauses are not evaluated.
   (let [measured? (contains? record :refinement-steps)
-        entry-errors (cond-> (into (matrix-errors (:step record) measured? 0 [])
-                                   (soft-record-errors record))
+        matrix-errors (matrix-errors (:step record) measured? 0 [])
+        shape (when (empty? matrix-errors) (run-size-error record nil))
+        entry-errors (cond-> (if (contains? #{:step :rcv} (:field shape))
+                               matrix-errors
+                               (into matrix-errors (soft-record-errors record)))
                        (and (= :first-state-uncertainty (:testStatistic record))
                             (some nil? (take (inc (:stop record)) (:step record))))
                        (conj {:part :step_iff})
@@ -1317,9 +1389,11 @@
     (if (seq entry-errors)
       {:run :invalid :errors entry-errors :delta (:delta record)
        :delta-l (:delta-l record) :n (:n record)}
-      (if measured?
-        (assoc (check-measured record) :allowance-check :checker-derived)
-        (check-run-clauses record nil)))))
+      (cond
+        shape {:run :invalid :errors [shape] :delta (:delta record)
+               :delta-l (:delta-l record) :n (:n record)}
+        measured? (assoc (check-measured record) :allowance-check :checker-derived)
+        :else (check-run-clauses record nil)))))
 
 (defn- distribution-row? [row]
   (and (numeric-row? row) (every? #(>= % 0) row) (= 1 (reduce +' 0 row))))
@@ -1496,7 +1570,13 @@
    (check-in-context record nil))
   ([record settings]
    {:pre [(map? record) (map? settings)]}
-   (let [errors (settings/mismatches record settings)]
-     (if (seq errors)
-       (settings/refusal errors)
-       (assoc (check-run-valid record) :settings-source :supplied)))))
+   (let [errors (settings/mismatches record settings)
+         field (:field (first errors))
+         size-error (when (seq errors) (run-size-error record settings))]
+     (cond
+       (and size-error
+            (or (= field (:field size-error))
+                (and (= field :horizon) (= :step (:field size-error)))))
+       (settings/refusal (assoc errors 0 size-error))
+       (seq errors) (settings/refusal errors)
+       :else (assoc (check-run-valid record) :settings-source :supplied)))))

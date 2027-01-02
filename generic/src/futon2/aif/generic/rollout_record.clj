@@ -699,6 +699,50 @@
           errors (into errors failures)]
       {:valid (empty? errors) :errors errors :requirements requirements})))
 
+(defn ^:no-doc table-size-error
+  "Find the first vector that cannot represent its Fin domain.
+  An optional axis may store nil in place of its vector."
+  [value sizes axis optional-axis path]
+  {:pre [(vector? sizes) (integer? axis) (<= 0 axis) (<= axis (count sizes))
+         (or (nil? optional-axis) (integer? optional-axis)) (vector? path)]
+   :decreases (-' (count sizes) axis)}
+  (when (and (< axis (count sizes))
+             (not (and (= axis optional-axis) (nil? value))))
+    (let [expected (get sizes axis)
+          actual (when (vector? value) (count value))]
+      (if (not= expected actual)
+        {:part :malformed-record :field (first path) :path path
+         :expected expected :recorded actual}
+        (when (< (inc' axis) (count sizes))
+          (let [i 0]
+            ^{:decreases (-' actual i)}
+            (loop [i i]
+              (when (< i actual)
+                (let [error (table-size-error (get value i) sizes (inc' axis)
+                                              optional-axis (conj path i))]
+                  (if error error (recur (inc' i))))))))))))
+
+(defn ^:no-doc sized-fields-error
+  "Check fixed-size saved fields in the order supplied by their record type."
+  [record fields]
+  {:pre [(map? record) (vector? fields)]}
+  (let [i 0]
+    ^{:decreases (-' (count fields) i)}
+    (loop [i i]
+      (when (< i (count fields))
+        (let [field (get fields i)
+              key (get field 0)
+              error (table-size-error (get record key) (get field 1) 0 (get field 2) [key])]
+          (if error error (recur (inc' i))))))))
+
+(defn ^{:spec/lean "DarkTower.AIF.QRollout" :no-doc true} rollout-size-error
+  [logs states outcomes policies times]
+  {:pre [(map? logs) (integer? states) (integer? outcomes)
+         (integer? policies) (integer? times)]}
+  (sized-fields-error logs [[:logA [states outcomes]]
+                            [:logC [times outcomes]]
+                            [:logPred [policies times outcomes]]]))
+
 (defn ^:no-doc check-rollout-with-matrices [model step-input beta delta matrices]
   {:pre [(map? model) (map? step-input) (exact-rational? beta) (pos? beta)
          (exact-rational? delta) (>= delta 0) (or (nil? matrices) (map? matrices))]}
@@ -706,7 +750,16 @@
   (cond
     (not (w-observation-by-state? model step-input)) (wrong-w model)
     (not (vector? (:policy step-input))) {:valid false :errors (:errors (policy-refusal))}
-    :else (check-at (recompute-check model step-input beta matrices) delta 0)))
+    :else
+    (let [logs (:rollout step-input)
+          dl (:delta-l logs)
+          error (when (and (nil? matrices) (map? logs) (integer? (:horizon model))
+                           (exact-rational? dl) (>= dl 0))
+                  (rollout-size-error logs (count (:states model)) (count (:observations model))
+                                      (count (:policy step-input)) (inc' (:horizon model))))]
+      (if error
+        {:valid false :errors [error]}
+        (check-at (recompute-check model step-input beta matrices) delta 0)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QRolloutValid"} check-rollout-valid
   "Check the required stored logs against the model and the three
