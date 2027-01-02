@@ -498,6 +498,8 @@
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
              'futon2.aif.generic.precision 'futon2.aif.generic.rollout-record
              'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings
+             'futon2.aif.generic.likelihood-precision
+             'futon2.aif.generic.likelihood-precision-carry
              'futon2.aif.generic.transition-counts}
            (set direct)))))
 

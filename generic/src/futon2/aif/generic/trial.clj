@@ -16,6 +16,8 @@
             [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
+            [futon2.aif.generic.likelihood-precision :as lp]
+            [futon2.aif.generic.likelihood-precision-carry :as kinds]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.posterior :as posterior]
             [futon2.aif.generic.precision :as precision]
@@ -115,7 +117,8 @@
              :beta0 (:beta-prior validated)
              :policy (:policies state)
              ;; Only :said reads obs. The other kinds retain an unused index 0.
-             :obs (if (= :said (:kind received)) (:value received) 0)
+             :obs (if (= :said (:kind received)) (:value received)
+                      (get-in state [:kind-tables t :obsK] 0))
              :priorUnder priors
              :belief beliefs
              :missing-fields partial-step-missing-fields}
@@ -149,16 +152,18 @@
                     {:status :refused :reason :invalid-required-input
                      :field :stop-test :value stop-test}
                     (contains? input :counts) (model/model-from-counts input)
-                    (and (= :ok (:status input)) (= :learned (:carry/b input)))
+                    (and (= :ok (:status input))
+                         (or (= :learned (:carry/b input)) (= :learned (:carry/precision input))))
                     (model/model-from-counts (assoc (assoc input :counts (:counts-source input))
                                                     :rates (:rates-source input)))
-                    (model/learned-transitions? input) (model/model-from-counts input)
+                    (or (model/learned-transitions? input) (model/learned-precision? input))
+                    (model/model-from-counts input)
                     (and (= :ok (:status input)) (not (contains? input :handed-D))) input
                     :else (model/make-model input))]
-    (if (= :refused (:status validated))
+    (if (or (= :refused (:status validated)) (= :indeterminate (:status validated)))
       validated
-      (let [ps (:policy-order validated)]
-        {:status :ok
+      (let [ps (:policy-order validated)
+            state {:status :ok
          :phase :active
          :t 0
          :model validated
@@ -170,7 +175,10 @@
          :record-options record-options
          :counts-source (:counts-source validated)
          :rates-source (:rates-source validated)
-         :record (empty-record validated)}))))
+         :record (empty-record validated)}]
+        (if (= :learned (:carry/precision validated))
+          (assoc state :kind-tables (vec (repeat (inc' (:horizon validated)) nil)))
+          state)))))
 
 (defn- refusal-value? [value]
   (and (map? value) (= :refused (:status value))))
@@ -314,6 +322,36 @@
                 (refusal-value? statistic) (assoc statistic :state state)
                 :else {:status :ok :state final-state :received received})))))))))
 
+(defn- kind-reading [initial received]
+  {:pre [(map? initial) (vector? (:Ck initial)) (map? received)]}
+  (case (:kind received)
+    :nothing {:status :ok :receipt received
+              :table {:obsK 0 :rcvK false :vecK (vec (repeat (count (:Ck initial)) 0))}}
+    :said (lp/point-reading (:Az initial) received)
+    :could-not-say {:status :refused :reason :could-not-say-unmodeled}
+    {:status :refused :reason :QKinds/point-or-nothing-required}))
+
+(defn- step-kind [fuel state received]
+  {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]}
+  (let [initial (get-in state [:model :kind-prior :initial])
+        t (:t state)
+        tables (:kind-tables state)]
+    (cond
+      (not= :active (:phase state)) (validate-receipt state received)
+      (not (and (map? initial) (vector? (:Ck initial)) (vector? tables)
+                (integer? t) (>= t 0) (< t (count tables))))
+      {:status :refused :reason :QKinds/trace-shape :state state}
+      :else
+      (let [point (kind-reading initial received)]
+        (if (not= :ok (:status point))
+          (assoc point :state state)
+          (let [table (merge initial (:table point))
+                input (assoc state :kind-tables (assoc tables t table))
+                result (step* fuel input (:receipt point))]
+            (if (and (= :refused (:status result)) (= input (:state result)))
+              (assoc result :state state)
+              result)))))))
+
 (defn ^{:spec/lean "DarkTower.AIF.Trial.beliefUnder"} step
   "Run generic perception, F, G, precision and action selection for one turn,
   then return the typed learning refusal with the updated state. `Received.nothing`
@@ -322,7 +360,9 @@
   [fuel state received]
   {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
    :post [(map? %)]}
-  (step* fuel state received))
+  (if (= :learned (get-in state [:model :carry/precision]))
+    (step-kind fuel state received)
+    (step* fuel state received)))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))
@@ -590,7 +630,9 @@
 (defn- check-record*
   [record]
   {:pre [(or (map? record) (vector? record))] :post [(map? %)]}
-  (if (and (map? record) (contains? record :delta) (contains? record :delta-l))
+  (if (contains? record :carry/precision)
+    {:status :refused :reason :QKinds/side-record-required}
+    (if (and (map? record) (contains? record :delta) (contains? record :delta-l))
     (let [run-verdict (run-record/check-run-valid record)]
       (run-record/checked-result
        (fn []
@@ -623,7 +665,7 @@
         (refusal :record-validation-incomplete :record-validity
                  {:shape-checked [:stop :record-fields]
                   :checked checked
-                  :unchecked (reduce remove-checked-clause lean-valid-clauses checked)})))))
+                  :unchecked (reduce remove-checked-clause lean-valid-clauses checked)}))))))
 
 (defn- structural-fields [record]
   (cond-> []
@@ -644,7 +686,8 @@
   (settings/from-state state))
 
 (defn ^{:spec/lean "DarkTower.AIF.TrialRecord.Valid"} check-record
-  "Check the run and its counts. A record-only call reads its own settings.
+  "Check the run and its counts. A record-only call reads its own settings
+  and cannot tell which mode the caller intended.
   A second argument is the complete map described by intended-settings.
   Mismatches precede all run and count checks."
   ([record]
@@ -660,6 +703,54 @@
      (if (seq errors)
        (settings/refusal errors)
        (assoc (check-record record) :settings-source :supplied)))))
+
+(defn- kind-error [part]
+  {:pre [(keyword? part)]}
+  {:valid false :errors [{:part part}]})
+
+(defn ^{:spec/lean "DarkTower.AIF.checkKinds"} check-with-kinds
+  "Replay a learned record with its side bundle. Options come from the caller.
+  The optional fourth argument compares the ordinary intended settings first."
+  ([record bundle options]
+   {:pre [(map? options)]}
+   (check-with-kinds record bundle options nil))
+  ([record bundle options intended]
+   {:pre [(map? options) (or (nil? intended) (map? intended))]}
+   (cond
+     (not (map? record)) (kind-error :record_shape)
+     (not= :learned (:carry/precision record)) (kind-error :precision_mode)
+     (not (map? bundle)) (kind-error :kind_bundle)
+     (not= :learned (:mode bundle)) (kind-error :precision_mode)
+     (not (model/precision-options? options)) (kind-error :kind_options)
+     (not= options (:options bundle))
+     {:valid false :errors [{:part :kind_options :supplied options :recorded (:options bundle)}]}
+     (not= (:n options) (:n record)) (kind-error :kind_n)
+     (not= (:wholeCounts record) (:counts bundle)) (kind-error :kind_counts_link)
+     (not (map? (:initial bundle))) (kind-error :kind_table_shape)
+     :else
+     (let [errors (when intended (settings/mismatches record intended))]
+       (if (seq errors)
+         {:valid false :errors errors}
+         (let [result (kinds/check-kinds record bundle options)]
+           (if (and (:valid result) (not= (get-in bundle [:initial :Az]) (get-in bundle [:tables 0 :Az])))
+             (kind-error :kind_prior_Az)
+             (assoc result :settings-source (if intended :supplied :record)))))))))
+
+(defn- finish-kind [state record]
+  {:pre [(map? state) (map? record)]}
+  (let [prior (get-in state [:model :kind-prior])
+        options (:options prior)
+        run (run-record/check-run-valid record (intended-settings state))]
+    (if (not= :valid (:run run))
+      {:status :refused :reason :QKinds/run :verdict run}
+      (let [bundle (run-record/kind-bundle record prior (:kind-tables state))]
+        (if (not= :learned (:mode bundle))
+          bundle
+          (let [verdict (check-with-kinds record bundle options (intended-settings state))]
+            (if (:valid verdict)
+              {:record record :kinds bundle :verdict verdict
+               :state (-> state (assoc :phase :stopped) (assoc :record record) (assoc :kinds bundle))}
+              {:status :refused :reason :QKinds/invalid :verdict verdict})))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.checkWithTransitions"} check-with-transitions
   "Check a learned run against its side table. A missing table fails this
@@ -701,6 +792,7 @@
     (let [record (run-record/assemble-run state)]
       (cond
         (or (= :refused (:status record)) (= :indeterminate (:status record))) record
+        (= :learned (get-in state [:model :carry/precision])) (finish-kind state record)
         (= :learned (get-in state [:model :carry/b])) (finish-learned state record)
         :else
         (let [verdict (check-record record (intended-settings state))]
