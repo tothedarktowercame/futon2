@@ -21,7 +21,8 @@
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
             [futon2.aif.wm.lifecycle-first-step :as step]
-            [futon2.aif.wm.lifecycle-start :as start]))
+            [futon2.aif.wm.lifecycle-start :as start]
+            [futon2.aif.wm.saved-name :as name]))
 
 (defn append-passive
   "LifecycleClick.appendPassive. Keep all earlier indices and the mission."
@@ -132,20 +133,26 @@
         (boolean? (:ended (get entries i))) (recur (inc' i))
         :else [:split-ended i]))))
 
-(defn- preamble? [entry]
-  {:pre [(vector? entry)]}
-  (contains? #{:skim :operator-answer} (first entry)))
+(defn- preamble? [entry named?]
+  {:pre [(vector? entry) (boolean? named?)]}
+  (case (first entry)
+    (:skim :operator-answer :naming) true
+    :length-reached (or (= [:length-reached 1 false false [] false] entry)
+                        (= [:length-reached 1 false false [] true] entry))
+    :returned (and named? (= [:returned name/purpose false] entry))
+    false))
 
 (defn preamble-size
-  "LifecycleClick.preamble. Count the leading skims and operator answers."
+  "LifecycleClick.preamble. Skip leading readings and naming turns."
   [trail]
   {:pre [(vector? trail)]}
   (let [i 0]
     ^{:decreases (-' (count trail) i)}
-    (loop [i i]
-      (if (and (< i (count trail)) (preamble? (get trail i)))
-        (recur (inc' i))
-        i))))
+    (loop [i i named? false]
+      (let [entry (get trail i)]
+        (if (and (< i (count trail)) (preamble? entry named?))
+          (recur (inc' i) (or named? (= :naming (first entry))))
+          i)))))
 
 (defn begun?
   "LifecycleClick.begun. An empty saved trail retains its original meaning."
@@ -997,11 +1004,21 @@
                   {:row (assoc row :belief prior) :restored id}
                   {:row row}))))))
 
-(defn- restore [saved reasons]
-  (let [changes (mapv (partial reset-row saved reasons) (get-in saved [:mission :rows]))]
-    (or (first (filter :refusal changes))
-        {:saved (assoc-in saved [:mission :rows] (mapv :row changes))
-         :restored (into [] (keep :restored) changes)})))
+(defn restore
+  "LifecycleClick.restore and restoredIds. Read each row in the original
+   save and retain the ids whose old failure priors are restored."
+  [saved reasons]
+  {:pre [(map? saved)]}
+  (let [mission (:mission saved) rows (:rows mission) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i revised [] restored []]
+      (if (= i (count rows))
+        {:saved (assoc saved :mission (assoc mission :rows revised)) :restored restored}
+        (let [change (reset-row saved reasons (get rows i))]
+          (if (:refusal change)
+            change
+            (recur (inc' i) (conj revised (:row change))
+                   (if (:restored change) (conj restored (:restored change)) restored))))))))
 
 (defn- retry-reasons [saved]
   (try
@@ -1041,6 +1058,7 @@
   {:pre [(vector? entry)]}
   (case (first entry)
     :skim true
+    :naming false
     :operator-answer (and (false? (get entry 4))
                           (or can-now (not (and (= (get entry 2) words) (= (get entry 3) receipt)))))
     false))
@@ -1066,7 +1084,7 @@
     (case (first entry)
       :returned (second entry)
       :length-reached (retry-reasons saved)
-      (:operator-answer :skim nil) nil
+      (:operator-answer :skim :naming nil) nil
       (when (answerable-suffix? trail index "" "" true)
         (retry-reasons saved)))))
 
