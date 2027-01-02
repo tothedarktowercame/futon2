@@ -1807,3 +1807,23 @@
            (vswap! outer assoc (#'log-reuse/certificate-key v options) poison))
          (is (= poison (apply log-reuse/certify-log (first @args))))
          (is (= expected (run-record/check-run-valid record))))))))
+
+(deftest minimum-stored-log-is-a-fault-at-its-own-path
+  (doseq [[kind path] [[:policy [:logPosterior 2]] [:rollout [:logA 1 0]]]]
+    (let [request {:kind kind :path path :t 3 :value 1 :stored Long/MIN_VALUE}
+          result (#'run-record/measure-logs {:n 1 :refinement-steps 1}
+                                            {:requests [request]})]
+      (is (= [{:part :LogCert :path path :t 3 :n 1 :value 1
+               :stored Long/MIN_VALUE :bound 0}]
+             (:errors result))))))
+
+(deftest minimum-stored-log-precedes-a-later-fault
+  (let [first-request {:kind :policy :path [:logPrior 2] :t 1 :value 1 :stored Long/MIN_VALUE}
+        later {:kind :rollout :path [:logA 0 1] :t 1 :value 1/2 :stored 0}
+        record {:n 1 :refinement-steps 1}]
+    (doseq [requests [[first-request later] [later first-request]]]
+      (let [faults (:errors (#'run-record/measure-logs record {:requests requests}))]
+        (is (= (mapv :path requests) (mapv :path faults)))
+        (is (= (mapv :stored requests) (mapv :stored faults)))
+        (is (= (mapv :value requests) (mapv :value faults)))
+        (is (= [:LogCert :LogCert] (mapv :part faults)))))))

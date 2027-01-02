@@ -68,7 +68,7 @@
   [n x]
   {:pre [(int? n) (pos? n) (number? x) (exact-rational? x)]
    :post [(number? %) (exact-rational? %)]}
-  (exact-power (inc n) (+ 1 (/ x n)) n))
+  (exact-power (inc n) (+' 1 (/ x n)) n))
 
 (defn ^{:spec/lean "DarkTower.AIF.expHi"} exp-hi
   "Return Lean expHi n x = 1/(1-x/n)^n exactly; x<n is the theorem's
@@ -76,7 +76,7 @@
   [n x]
   {:pre [(int? n) (pos? n) (number? x) (exact-rational? x) (< x n)]
    :post [(number? %) (exact-rational? %)]}
-  (reciprocal (exact-power (inc n) (- 1 (/ x n)) n)))
+  (reciprocal (exact-power (inc n) (-' 1 (/ x n)) n)))
 
 (defn- floor-rational [value]
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
@@ -88,13 +88,13 @@
 
 (defn- ceil-rational [value]
   {:pre [(number? value) (exact-rational? value)] :post [(integer? %)]}
-  (- (floor-rational (- value))))
+  (-' (floor-rational (-' value))))
 
 (defn- pow-rational
   "The recurrence starts at literal 1 and consumes one fuel and one exponent
   per multiplication, so its closed form equals the Lean rational power at
   min(fuel, exponent) (used in DarkTower.AIF.taylorSum and taylorRad).
-  Evaluate by binary powers with the original checked *, not promoting *'."
+  Evaluate by binary powers, promoting products that exceed Long."
   [fuel base exponent]
   {:pre [(int? fuel) (>= fuel 0) (number? base) (exact-rational? base)
          (int? exponent) (>= exponent 0)]}
@@ -104,12 +104,12 @@
       ;; The first multiply normalizes the representation (including raw
       ;; Ratios). Square only when that power is needed by the exponent.
       ^{:decreases k}
-      (loop [k k, power (* base 1), acc 1]
+      (loop [k k, power (*' base 1), acc 1]
         (if (= k 1)
-          (* power acc)
+          (*' power acc)
           (recur (unsigned-bit-shift-right k 1)
-                 (* power power)
-                 (if (odd? k) (* power acc) acc)))))))
+                 (*' power power)
+                 (if (odd? k) (*' power acc) acc)))))))
 
 (defn- factorial [fuel n]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (>= n 0)] :decreases fuel}
@@ -131,12 +131,12 @@
 
 (defn- round-down-grid [p value]
   {:pre [(int? p) (>= p 0) (exact-rational? value)]}
-  (let [scale (two-power (inc p) p)]
-    (/ (floor-rational (* value scale)) scale)))
+  (let [scale (two-power p p)]
+    (/ (floor-rational (*' value scale)) scale)))
 
 (defn- round-up-grid [p value]
   {:pre [(int? p) (>= p 0) (exact-rational? value)]}
-  (let [scale (two-power (inc p) p)] (/ (ceil-rational (* value scale)) scale)))
+  (let [scale (two-power p p)] (/ (ceil-rational (*' value scale)) scale)))
 
 (defn ^{:spec/lean "DarkTower.AIF.expTaylor"} exp-taylor
   "Exact seven-step expTaylor enclosure. Set y=x/2^k and refuse when
@@ -149,7 +149,7 @@
   {:pre [(int? m) (pos? m) (int? k) (>= k 0) (int? p) (pos? p)
          (number? x) (exact-rational? x)]
    :post [(map? %)]}
-  (let [two-k (two-power (inc k) k)
+  (let [two-k (two-power k k)
         y (/ x two-k)
         magnitude (if (neg? y) (-' y) y)]
     (if (> magnitude 1)
@@ -159,12 +159,12 @@
             (loop [j j total 0]
               (if (= j m)
                 total
-                (recur (inc' j) (+ total (/ (pow-rational (inc' j) y j)
+                (recur (inc' j) (+' total (/ (pow-rational (inc' j) y j)
                                              (factorial (inc' j) j))))))
-            remainder (/ (* (pow-rational (inc m) magnitude m) (inc m))
-                         (* (factorial (inc m) m) m))
-            lo0 (max (- sum remainder) 0)
-            hi0 (+ sum remainder)
+            remainder (/ (*' (pow-rational m magnitude m) (inc' m))
+                         (*' (factorial m m) m))
+            lo0 (max (-' sum remainder) 0)
+            hi0 (+' sum remainder)
             initial {:lo (round-down-grid p lo0) :hi (round-up-grid p hi0)}
             left k]
         ^{:decreases left}
@@ -172,8 +172,8 @@
           (if (zero? left)
             (-> interval (assoc :m m) (assoc :k k) (assoc :p p) (assoc :input x))
             (recur (dec' left)
-                   {:lo (round-down-grid p (* (:lo interval) (:lo interval)))
-                    :hi (round-up-grid p (* (:hi interval) (:hi interval)))})))))))
+                   {:lo (round-down-grid p (*' (:lo interval) (:lo interval)))
+                    :hi (round-up-grid p (*' (:hi interval) (:hi interval)))})))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.LogCert"} log-cert?
   "Transcribe all five LogCert conjuncts (RationalCheck.lean:114-120).
@@ -184,10 +184,10 @@
          (number? v) (exact-rational? v) (>= v 0)]
    :post [(map? %) (boolean? (:valid %))]}
   (let [n-positive (pos? n)
-        lower-range (and n-positive (<= (- n) (+ l delta)))
-        upper-range (and n-positive (< (- l delta) n))
-        exp-hi-lower (and upper-range (<= (exp-hi n (- l delta)) v))
-        exp-lo-upper (and lower-range (<= v (exp-lo n (+ l delta))))
+        lower-range (and n-positive (<= (-' n) (+' l delta)))
+        upper-range (and n-positive (< (-' l delta) n))
+        exp-hi-lower (and upper-range (<= (exp-hi n (-' l delta)) v))
+        exp-lo-upper (and lower-range (<= v (exp-lo n (+' l delta))))
         conjuncts {:n-positive n-positive
                    :lower-range lower-range
                    :upper-range upper-range
@@ -197,7 +197,7 @@
      :conjuncts conjuncts}))
 
 (defn- expand-upper [fuel n l v candidate]
-  {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
+  {:pre [(integer? fuel) (>= fuel 0) (int? n) (pos? n)
          (exact-rational? l) (exact-rational? v) (pos? v)
          (exact-rational? candidate) (pos? candidate)]
    :post [(map? %)]
@@ -207,7 +207,7 @@
       (:valid check) {:status :ok :upper candidate :check check}
       (= fuel 0) {:status :refused :reason :certificate-search-exhausted
                   :last-delta candidate :check check}
-      :else (expand-upper (dec' fuel) n l v (* 2 candidate)))))
+      :else (expand-upper (dec' fuel) n l v (*' 2 candidate)))))
 
 (defn- bisect-delta [fuel n l v lower upper]
   {:pre [(int? fuel) (>= fuel 0) (int? n) (pos? n)
@@ -218,7 +218,7 @@
    :decreases fuel}
   (if (= fuel 0)
     {:lower-failing lower :delta upper :check (log-cert? n upper l v)}
-    (let [midpoint (/ (+ lower upper) 2)
+    (let [midpoint (/ (+' lower upper) 2)
           check (log-cert? n midpoint l v)]
       (if (:valid check)
         (bisect-delta (dec' fuel) n l v lower midpoint)
@@ -248,15 +248,15 @@
             ;; l is floored to the grid 2^-l-bits so the numerals Lean's
             ;; decide must expand in expLo/expHi stay short. Any rational l
             ;; is honest: delta is searched for this l afterwards.
-            grid (/ 1 (exact-power (inc l-bits) 2 l-bits))
-            l (* (floor-rational (/ (/ (+ (:lo interval) (:hi interval)) 2) grid))
+            grid (/ 1 (exact-power l-bits 2 l-bits))
+            l (*' (floor-rational (/ (/ (+' (:lo interval) (:hi interval)) 2) grid))
                  grid)
             initial grid
             start grid
             zero-check (log-cert? n 0 l v)
             expanded (if (:valid zero-check)
                        {:status :ok :upper 0 :check zero-check}
-                       (expand-upper (+ fuel 128) n l v start))]
+                       (expand-upper (+' fuel 128) n l v start))]
         (if (= :refused (:status expanded))
           expanded
           (let [lower (if (:valid (log-cert? n initial l v)) 0 initial)

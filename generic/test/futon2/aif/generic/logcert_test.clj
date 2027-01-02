@@ -7,7 +7,7 @@
             [futon2.aif.generic.transcendental :as transcendental]
             [futon2.aif.generic.trial :as trial]))
 
-;; The pre-PF-I definitions are the oracle; keep their recursion and operators.
+;; Keep the recursive oracle, promoting the products as required for exact powers.
 (defn- exact-rational? [value]
   (or (integer? value) (ratio? value)))
 
@@ -18,7 +18,7 @@
   (cond
     (zero? exponent) 1
     (zero? fuel) 1
-    :else (* base (pow-rational (dec fuel) base (dec exponent)))))
+    :else (*' base (pow-rational (dec fuel) base (dec exponent)))))
 
 (defn- two-power [fuel exponent]
   {:pre [(int? fuel) (>= fuel 0) (int? exponent) (>= exponent 0)]
@@ -271,3 +271,12 @@
     (is (= "1N" (pr-str (get-in uncached path)) (pr-str (get-in cached path))))
     (is (= (pr-str (:record uncached)) (pr-str (:record cached))))
     (is (= (pr-str (:verdict uncached)) (pr-str (:verdict cached))))))
+
+(deftest logarithm-bounds-promote-at-long-limits
+  (is (= 9223372036854775808N (logcert/exp-lo 1 Long/MAX_VALUE)))
+  (is (= 1/9223372036854775809 (logcert/exp-hi 1 Long/MIN_VALUE)))
+  (is (= Long/MIN_VALUE (#'logcert/ceil-rational Long/MIN_VALUE)))
+  (is (= Long/MAX_VALUE (#'logcert/round-down-grid 1 Long/MAX_VALUE)))
+  (is (= 1/2 (#'logcert/round-up-grid 1 1/3)))
+  (is (false? (:valid (logcert/log-cert? 1 1 Long/MIN_VALUE 1))))
+  (is (false? (:valid (logcert/log-cert? 1 1 Long/MAX_VALUE 1)))))
