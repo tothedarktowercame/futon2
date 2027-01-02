@@ -618,3 +618,19 @@
     (is (= [nil :request] (mapv :kind entries)))
     (is (= {#{} 2/3 #{0 1} 1/3} (predict (build 0) #{})))
     (is (= {#{} 1/3 #{1} 2/3} (predict (build 1) #{})))))
+
+(deftest split-trial-reads-review-law-alone
+  (let [saved start-save
+        menu (click/actions view saved)
+        today (plan/today saved (plan/mission-entries view saved menu))
+        given (assoc today :review {true 7/10 false 1/10})
+        model (fn [ch] (:model (split/prepared view saved [named] 3 false ch)))
+        base (model today)
+        learned (model given)
+        old-forecast (split/prediction view saved [named] false today)
+        new-forecast (split/prediction view saved [named] false given)]
+    (is (= (dissoc base :A) (dissoc learned :A)))
+    (is (not= (:A base) (:A learned)))
+    (doseq [i [0 1]]
+      (is (= (old-forecast (build i) #{}) (new-forecast (build i) #{}))))
+    (is (= 1/4 ((new-forecast (build 0) #{}) #{true false})))))

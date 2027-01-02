@@ -797,7 +797,8 @@
   "SituatedSmallState.lift. Supply the original likelihood with constant
    bit functions. Only the last square's adequacy is read."
   [state]
-  (assoc state :hidden (constantly false) :adequacy (constantly (:adequacy state))))
+  (let [i (get-in state [:partial :last])]
+    (assoc state :hidden {i false} :adequacy {i (:adequacy state)})))
 
 (defn- with-draw
   "SituatedSmallState.withDraw. Expand each visible destination using its
@@ -817,13 +818,13 @@
 (defn- old-small [closure moves _]
   (with-draw closure moves #'choice/draw))
 
-(defn- control-model [v s horizon builder & [allowed-only?]]
+(defn- control-model [v s horizon builder & [allowed-only? review-law]]
   ;; Build the comparison with the same catalogue, forecast and constructor.
   (let [entries (#'choice/mission-entries v s (click/actions v s))
         q (choice/forecast v s entries)
         args {:text (:text v) :catalogue entries :mission (:mission s)
               :trail (click/judgments (:trail s)) :wanted (choice/wanted s)
-              :reader choice/reader :prior choice/uniform}]
+              :reader choice/reader :prior choice/uniform :review-law review-law}]
     (#'choice/build-model args :kept horizon (constantly {:prediction q}) builder allowed-only?)))
 
 (def equal-then
@@ -1431,3 +1432,61 @@
       (is (= (old handed #{}) (choice/predict v s handed #{})))
       (is (= (choice/choose-trial s base) current))
       (is (choice/check v s 4 current)))))
+
+(deftest review-law-full-and-small
+  ;; ReviewLaw.channel, likelihood and total for an asymmetric law.
+  (let [s (assoc mixed-menu :mission fixture/mission)
+        v fit-view
+        today (choice/today s (choice/mission-entries v s (click/actions v s)))
+        law {true 7/10 false 1/10}
+        small (:model (choice/prepare v s 3 (assoc today :review law)))
+        full (control-model v s 3 #'choice/full-state true law)]
+    (compare-models full small)
+    (let [old (#'choice/decide full)
+          new (#'choice/decide small)
+          old-f (get-in old [:record :step 0 :F])
+          new-f (get-in new [:record :step 0 :F])]
+      (is (= :valid (get-in old [:certificate :run]) (get-in new [:certificate :run])))
+      (is (= (:selected old) (:selected new)))
+      (is (= (:plans full) (:plans small)))
+      (doseq [i (range (count (:plans small)))]
+        (is (overlaps? (get-in old [:plans i :full-g]) (get-in new [:plans i :full-g])))
+        (is (overlaps? (get-in old [:plans i :mass]) (get-in new [:plans i :mass])))
+        (is (= 0 (get-in old-f [i :value]) (get-in new-f [i :value])))
+        (is (overlaps? (get-in old-f [i :engine-interval]) (get-in new-f [i :engine-interval])))))
+    (doseq [model [small full]
+            [state row] (map vector (:states model) (:A model))]
+      (let [last-added (get-in state [:partial :last])
+            bit (if (map? (:adequacy state))
+                  (get (:adequacy state) last-added)
+                  (:adequacy state))
+            mass (fn [verdict]
+                   (reduce + (for [[[_ label] p] (map vector (:observations model) row)
+                                   :when (= verdict label)] p)))]
+        (is (= 1 (reduce + row)))
+        (if (nil? last-added)
+          (is (= 1 (mass nil)))
+          (do
+            (is (= (law bit) (mass :adequate)))
+            (is (= (- 1 (law bit)) (mass :inadequate)))))))))
+
+(deftest deterministic-review-alphabet
+  (let [s (assoc mixed-menu :mission fixture/mission)
+        today (choice/today s (choice/mission-entries fit-view s (click/actions fit-view s)))
+        built (fn [law] (:model (choice/prepare fit-view s 3 (assoc today :review law))))
+        deterministic (built {true 1 false 1})
+        mixed (built {true 1 false 0})]
+    (is (not-any? #{:inadequate} (map second (:observations deterministic))))
+    (is (some #{:inadequate} (map second (:observations mixed))))
+    (doseq [[state row] (map vector (:states mixed) (:A mixed))
+            :when (and (:adequacy state) (some? (get-in state [:partial :last])))]
+      (is (every? zero? (for [[[_ verdict] p] (map vector (:observations mixed) row)
+                              :when (= :inadequate verdict)] p))))))
+
+(deftest asymmetric-review-verdicts
+  (let [state {:partial {:last 0} :adequacy {0 true}}
+        law {true 7/10 false 1/10}]
+    (is (= {:adequate 7/10 :inadequate 3/10} (choice/adequacy state law)))
+    (is (= {:adequate 1/10 :inadequate 9/10}
+           (choice/adequacy (assoc-in state [:adequacy 0] false) law)))
+    (is (= {nil 1} (choice/adequacy (assoc state :partial observation/partial-start) law)))))

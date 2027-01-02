@@ -428,6 +428,7 @@
 (defn- split-trial-data [saved menu entries proposals displace? supplied]
   {:entries entries
    :facts (proposal-facts proposals)
+   :review-law (get supplied :review)
    :prediction (prediction-for saved entries menu displace? supplied)
    :allowed (partial allowed saved)})
 
