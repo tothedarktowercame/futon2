@@ -160,6 +160,10 @@
   (let [dup (assoc settings :saved [mapped mapped])]
     (is (some #{(fault :duplicate-evidence [:settings :saved])}
               (:disagreements (exchange/check dup passed pass-record)))))
+  ;; One id carrying two different readings is a duplicate too (R-LT-4 section 6, A).
+  (let [dup (assoc settings :saved [mapped (assoc mapped :observed :recorded-mismatch)])]
+    (is (some #{(fault :duplicate-evidence [:settings :saved])}
+              (:disagreements (exchange/check dup passed pass-record)))))
   (is (= [(fault :step-mismatch [:down :step])]
          (exchange/records-agree settings (assoc-in passed [:step :attempt] "another") pass-record)))
   (is (= [(fault :forecast-time [:down :saved-at]) (fault :evidence-time [:settings :saved 0 :saved-at])]
@@ -173,6 +177,10 @@
     (let [f (assoc forecast :saved-at at :used used)]
       (is (some #{expected}
                 (exchange/records-agree (assoc settings :expected f) passed (assoc pass-record :down f))))))
+  ;; A chance of exactly 1 is in range, and opens at 1 (R-LT-4 section 6, B2).
+  (let [f (assoc forecast :chance 1)]
+    (is (= valid (exchange/check (assoc settings :expected f) (assoc passed :opening 1)
+                                 (assoc pass-record :down f)))))
   (let [f (assoc forecast :chance -1/2)]
     (is (= [(fault :forecast-range [:down :chance])]
            (exchange/records-agree (assoc settings :expected f) returned (assoc return-record :down f)))))
