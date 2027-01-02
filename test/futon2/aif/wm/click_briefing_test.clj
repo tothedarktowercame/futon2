@@ -60,6 +60,9 @@
           (#'server/completed job)
           [404 {:ok false}])))))
 
+(defn- rebuttal? [payload]
+  (and (= "worker" (:agent-id payload)) (str/includes? (str (:prompt payload)) "You may answer once.")))
+
 (defn- work-handler [typing hash {:keys [artifact value assumed]}]
   (let [worker (if (= value :not-done)
                  (reply "worker" {:text-sha256 hash :not-done "No source."})
@@ -68,19 +71,24 @@
                               :receipt "note.md" :assumed (or assumed [])})
         work (#'server/answered worker @#'server/codex20)
         review (#'server/answered judge @#'server/codex60)
-        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))]
-    (fn [[_ path :as call]]
-      (if (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
-              (str/ends-with? path "/job-worker") (str/ends-with? path "/job-judge")
-              (str/ends-with? path "/invoke/jobs"))
+        fill (#'server/with-window (#'server/work-agency work review) (#'server/measure-window work review))
+        ;; P-A9-46: after a mismatch this worker agrees with the judge.
+        agreed (assoc (reply "worker" {:text-sha256 hash :accepted "The judge is right."}) :job-id "job-rebuttal")]
+    (fn [[method path payload :as call]]
+      (cond
+        (and (= "POST" method) (rebuttal? payload)) [202 {:job-id "job-rebuttal"}]
+        (str/ends-with? path "/job-rebuttal") (#'server/completed agreed)
+        (or (#{"worker" "judge"} (get-in call [2 :agent-id]))
+            (str/ends-with? path "/job-worker") (str/ends-with? path "/job-judge")
+            (str/ends-with? path "/invoke/jobs"))
         (fill call)
-        (typing call)))))
+        :else (typing call)))))
 
 (defn- work-sequence [typing hash responses]
   (let [handlers (mapv #(work-handler typing hash %) responses)
         index (atom -1)]
     (fn [[method _ payload :as call]]
-      (when (and (= method "POST") (= "worker" (:agent-id payload)))
+      (when (and (= method "POST") (= "worker" (:agent-id payload)) (not (rebuttal? payload)))
         (swap! index inc))
       ((nth handlers @index) call))))
 
