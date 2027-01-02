@@ -5726,7 +5726,7 @@
         (is (str/includes? page
                            (str "The best score with yes was " (steps/number-text (:if-yes note))
                                 " and with no " (steps/number-text (:if-no note)) ".")))
-        (is (str/includes? page "The two possible chances are missing from the record."))
+        (is (not (str/includes? page "missing")))
         (is (str/includes? page (str "Its chance went from " (:before item) " to " (:after item) ".")))
         (is (str/includes? page (str "chosen for work scored " (steps/number-text (:g (get scores index))) ".")))
         (is (= :file (:origin skim)))
@@ -5769,6 +5769,8 @@
         (is (str/includes? page
                            (str "Expected best score after asking missing, best score without asking "
                                 (steps/number-text (:best item)) ".")))
+        (is (str/includes? page (str "No reading was saved for that question. Its chance before the question was "
+                                     (:before item) ".")))
         (is (str/includes? page "reader was asked to judge."))))))
 
 (deftest seven-questions-keep-the-middle-question-in-brief

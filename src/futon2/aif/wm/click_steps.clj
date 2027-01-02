@@ -500,7 +500,9 @@
                      (str " The reading was refused (" (words (:refusal note)) ").")))
          reply " was asked about. Its save was not confirmed."
          :else " was asked about. No reading was saved for that question.")
-       " Its chance went from " (or before "missing") " to " (or after "missing") "."))
+       (if file
+         (str " Its chance went from " (or before "missing") " to " (or after "missing") ".")
+         (str " Its chance before the question was " (or before "missing") "."))))
 
 (defn- skim-bid-text [{:keys [id price]}]
   (str id " (" (or (number-text price) "price missing") ")"))
@@ -519,7 +521,7 @@
        (when note
          (str " The best score with yes was " (or (number-text (:if-yes note)) "missing")
               " and with no " (or (number-text (:if-no note)) "missing")
-              ". The two possible chances are missing from the record."))))
+              "."))))
 
 (defn- skim-seats [{:keys [reply record file]}]
   (let [report (get-in record [:judge :request :answer :report])
