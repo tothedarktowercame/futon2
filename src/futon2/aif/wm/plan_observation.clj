@@ -12,8 +12,8 @@
   [[move id] partial]
   (if (= :building (:phase partial))
     (case move
-      :add-square (-> partial (update :squares conj id) (assoc :last id))
-      :add-joining (-> partial (update :joinings conj id) (assoc :last nil))
+      :add-square (-> partial (assoc :squares (conj (get partial :squares) id)) (assoc :last id))
+      :add-joining (-> partial (assoc :joinings (conj (get partial :joinings) id)) (assoc :last nil))
       :hand-over (assoc partial :phase :just-handed :last nil))
     (assoc partial :phase :done :last nil)))
 
@@ -43,8 +43,8 @@
                  (and review-due (nil? review)) :missing-review
                  (and (not fit-due) (some? fit)) :unexpected-fit
                  (and (not review-due) (some? review)) :unexpected-review
-                 (and fit-due (not (verdicts fit))) :invalid-fit
-                 (and review-due (not (verdicts review))) :invalid-review)]
+                 (and fit-due (not (contains? verdicts fit))) :invalid-fit
+                 (and review-due (not (contains? verdicts review))) :invalid-review)]
     (if reason
       {:status :refused :reason reason}
       {:snapshot [start partial] :fit fit :review review})))
@@ -63,6 +63,6 @@
   [{fit-reader :fit review-reader :review} {:keys [start partial] :as state}
    {:keys [snapshot fit review]}]
   (if (= snapshot [start partial])
-    (* (verdict-mass (fit-due? partial) fit-reader state fit)
-       (verdict-mass (review-due? partial) review-reader state review))
+    (*' (verdict-mass (fit-due? partial) fit-reader state fit)
+        (verdict-mass (review-due? partial) review-reader state review))
     0))
