@@ -725,15 +725,17 @@
       by-target)))
 
 (defn draw-at
-  "SelectionDecision.drawAt. A singleton uses no draw."
+  "SelectionDecision.drawAt. An empty set has no alternative. A singleton uses no draw."
   [keys draw]
-  (cond
-    (= 1 (count keys)) [(first keys) nil]
-    (and (some? draw) (<= 0 draw) (< draw 1))
-    (let [position (*' draw (count keys))]
-      [(nth (sort alternative-order keys)
-            (if (integer? position) position (quot (numerator position) (denominator position))))
-       draw])))
+  (let [size (count keys)]
+    (cond
+      (zero? size) nil
+      (= 1 size) [(first keys) nil]
+      (and (some? draw) (<= 0 draw) (< draw 1))
+      (let [position (*' draw size)]
+        [(nth (sort alternative-order keys)
+              (if (integer? position) position (quot (numerator position) (denominator position))))
+         draw]))))
 
 (defn- eligibility-flags
   "SelectionDecision.eligible for every row in the finite menu."
