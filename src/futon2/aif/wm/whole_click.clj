@@ -131,11 +131,17 @@
     :missing-pattern [:missing-pattern row key]
     :returned [:returned reasons]))
 
-(defn- start-costs [input]
+(defn start-costs
+  "The input's own cost table, or the starting one where the input has none.
+   A present malformed value is returned as it is, for its validator."
+  [input]
   {:pre [(map? input)]}
   (if (contains? input :costs) (:costs input) (cost/initial-costs)))
 
-(defn- start-book [input]
+(defn start-book
+  "The input's own preference book, or the starting one where the input has none.
+   A present malformed value is returned as it is, for its validator."
+  [input]
   {:pre [(map? input)]}
   (if (contains? input :preferences) (:preferences input) (preferences/initial-book)))
 

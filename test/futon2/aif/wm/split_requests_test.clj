@@ -13,6 +13,7 @@
             [futon2.aif.wm.lifecycle-split-test :as example]
             [futon2.aif.wm.pattern-catalogue :as library]
             [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.seat-requests-test :as seat-test]
             [futon2.aif.wm.split-requests :as requests]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as worker]))
@@ -264,18 +265,18 @@
                              {:refusal :unknown-pattern :pattern-id "blueprints/z"}]
                             [with-reading (assoc report :fails [(assoc (first failures) :words " \n ")])
                              {:refusal :blank-words}]
-                            [with-reading (dissoc report :fails) {:refusal :missing-key :key :fails}]
-                            [request (dissoc report :fails) {:refusal :missing-key :key :fails}]
+                            [with-reading (dissoc report :fails) {:refusal :missing-key :keys #{:fails}}]
+                            [request (dissoc report :fails) {:refusal :missing-key :keys #{:fails}}]
                             [with-reading (assoc report :fails "none") {:refusal :invalid-fails}]
                             [with-reading (assoc report :fails [(dissoc (first failures) :words)])
-                             {:refusal :missing-key :key :words}]
+                             {:refusal :missing-key :keys #{:words}}]
                             [with-reading (assoc report :fails [(assoc (first failures) :extra true)])
-                             {:refusal :unknown-key :key :extra}]
+                             {:refusal :unknown-key :keys #{:extra}}]
                             [with-reading (assoc report :fails ["bad"]) {:refusal :invalid-failure}]]]
     (let [reply (job answer)
           result (requests/reviewed-proposal q (:proposal q) reply :medium)]
       (is (= error (dissoc result :exchange :report)))
-      (when (= :fails (:key error))
+      (when (= #{:fails} (:keys error))
         (is (= answer (:report result))))
       (is (= {:request q :reply (:result reply) :agent-id "judge" :job-id "review-job"}
              (:exchange result))))))
@@ -504,7 +505,7 @@
       (is (nil? (:proposal result)))))
   (doseq [key [:id :statement :who :delivers :needs]]
     (let [result (draft draft-request (update-in draft-report [:parts 1] dissoc key))]
-      (is (= [:missing-key key] ((juxt :refusal :key) result)))))
+      (is (= [:missing-key #{key}] ((juxt :refusal :keys) result)))))
   (doseq [bad [[] [0] [3] [1 "2"] [:new] [1 :new] [:new 1] [1/2] nil '(1)]]
     (is (= :invalid-delivers (:refusal (draft draft-request (assoc-in draft-report [:parts 0 :delivers] bad)))))))
 
@@ -1235,3 +1236,50 @@
       (is (str/includes? page "New item: \"Show false\". It was not in the mission file."))
       (when-let [dir (System/getProperty "limits.report")]
         (spit (io/file dir "accepted.txt") page)))))
+
+;; P-A9-61: every bad key is named, whatever the order of the reply's keys.
+(deftest refused-splits-name-every-bad-key-in-any-order
+  (let [parts (:parts report)
+        part #(review (assoc report :parts [% (second parts)]))
+        failure #(requests/reviewed-proposal with-reading (:proposal with-reading)
+                                             (job (assoc report :fails [%])) :medium)
+        drafted #(draft draft-request %)
+        operator-q (ask-draft (assoc-in first-ledger [:saved :mission :rows 0 :hole :resolver]
+                                        {:kind :operator})
+                              "initial" first-fit)
+        operator-part (dissoc (first (:parts draft-report)) :who)
+        q (ask-first (list-ledger))
+        first-read #(read-first q %)
+        held-q (ask-first {:saved (partial-list)})
+        none {:text-sha256 list-hash :none-fits "Nothing fits the whole."}
+        declined {:text-sha256 draft-hash :no-split "The checks must run together."}]
+    (seat-test/key-order-checks review report [:x :y] [:assembly :receipt])
+    (seat-test/key-order-checks part (first parts) [:x :y] [:adequacy :can-be-done])
+    (seat-test/key-order-checks failure (first failures) [:x :y] [:pattern :words])
+    (seat-test/key-order-checks drafted draft-report [:x :y] [:name :assembly])
+    (seat-test/key-order-checks drafted declined [:x :y] [])
+    (seat-test/key-order-checks #(drafted (assoc-in draft-report [:parts 0] %)) (first (:parts draft-report))
+                                [:x :y] [:statement :who])
+    (seat-test/key-order-checks #(draft operator-q (assoc draft-report :parts [% (assoc operator-part :id "B")]))
+                                operator-part [:x :y] [:statement :needs])
+    (seat-test/key-order-checks first-read first-answer [:x :y] [:square :cite])
+    (seat-test/key-order-checks #(read-first held-q %) none [:x :y] [])
+    (seat-test/key-order-checks #(first-read (assoc first-answer :cite {true %})) {:text 5 :words "second"}
+                                [:x :y] [:text :words])
+    (seat-test/key-order-checks #(first-read (assoc first-answer :square %)) (:square first-answer)
+                                [:x :y] [:however :because])
+    ;; The right replies read as before.
+    (is (some? (:proposal (review report))))
+    (is (some? (:proposal (failure (first failures)))))
+    (is (some? (:proposal (drafted draft-report))))
+    (is (some? (:draft (first-read first-answer))))
+    (is (= :none-fits (first (:answer (read-first held-q none)))))
+    ;; Not a map: refused as before.
+    (is (= :unreadable (:refusal (review [:assembly]))))
+    (is (= :unreadable (:refusal (drafted [:name]))))
+    (is (= :unreadable (:refusal (first-read [:name]))))
+    (is (= :invalid-part (:refusal (part [:id]))))
+    (is (= :invalid-failure (:refusal (failure [:pattern]))))
+    (is (= :invalid-part (:refusal (drafted (assoc-in draft-report [:parts 0] [:id])))))
+    (is (= :invalid-citation (:refusal (first-read (assoc first-answer :cite {true [5]})))))
+    (is (= :invalid-square (:refusal (first-read (assoc first-answer :square [:if])))))))

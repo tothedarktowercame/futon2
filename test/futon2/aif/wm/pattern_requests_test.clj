@@ -7,7 +7,8 @@
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.pattern-requests :as requests]
-            [futon2.aif.wm.seat-requests :as seats])
+            [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.seat-requests-test :as seat-test])
   (:import [java.nio.file Files]
            [java.nio.file.attribute FileAttribute]))
 
@@ -225,3 +226,15 @@
     (is (vector? names))
     (is (= ["names/a" "names/b"] names))
     (is (= [] (#'requests/refused-copies trail "initial" "new")))))
+
+;; P-A9-61: every bad key is named, whatever the order of the reply's keys.
+;; The report has nine keys, so the edn reader makes a hash map of it; the
+;; declined reply keeps its written order.
+(deftest refused-patterns-name-every-bad-key-in-any-order
+  (let [written #(read-answer (job %))
+        declined {:text-sha256 digest :not-written "No pattern fits."}]
+    (seat-test/key-order-checks written report [:x :y] [:title :square])
+    (seat-test/key-order-checks written declined [:x :y] [])
+    (is (= :supply (first (:answer (written report)))))
+    (is (= :no-answer (first (:answer (written declined)))))
+    (is (= :unreadable (:refusal (written [:title]))))))

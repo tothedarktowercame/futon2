@@ -128,25 +128,12 @@
                                :kind :split-review :to seat-id :proposal proposal :blueprints blueprints)]
             (assoc request :prompt (question request passages saved)))))))
 
-(defn- review-key-error [report required]
-  ;; The caller checks the exact set. Preserve the old single-key
-  ;; diagnostic and name every offending key when there is more than one.
-  {:pre [(map? report) (set? required)]}
-  (let [keys-present (set (keys report))
-        extra (set/difference keys-present required)
-        missing (set/difference required keys-present)
-        bad (if (empty? extra) missing extra)
-        reason (if (empty? extra) :missing-key :unknown-key)]
-    (if (= 1 (count bad))
-      {:refusal reason :key (first bad)}
-      {:refusal reason :keys bad})))
-
 (defn- part-error [part]
   {:pre []}
   (cond
     (not (map? part)) {:refusal :invalid-part}
     (not= (set (keys part)) #{:id :adequacy :can-be-done})
-    (review-key-error part #{:id :adequacy :can-be-done})
+    (seats/key-reason part #{:id :adequacy :can-be-done})
     (not (contains? #{:adequate :inadequate} (:adequacy part))) {:refusal :invalid-adequacy}
     (not (boolean? (:can-be-done part))) {:refusal :invalid-can-be-done}
     :else nil))
@@ -170,7 +157,7 @@
   (cond
     (not (map? failure)) {:refusal :invalid-failure}
     (not= (set (keys failure)) #{:pattern :words})
-    (review-key-error failure #{:pattern :words})
+    (seats/key-reason failure #{:pattern :words})
     (not (contains? ids (:pattern failure)))
     {:refusal :unknown-pattern :pattern-id (:pattern failure)}
     (not (seats/written? (:words failure))) {:refusal :blank-words}
@@ -224,7 +211,7 @@
       (:refusal response) response
       (not (map? report)) {:refusal :unreadable}
       (not= (set (keys report)) #{:text-sha256 :assembly :parts :receipt :fails})
-      (assoc (review-key-error report #{:text-sha256 :assembly :parts :receipt :fails}) :report report)
+      (assoc (seats/key-reason report #{:text-sha256 :assembly :parts :receipt :fails}) :report report)
       (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
       {:refusal :text-hash :report report}
       :else
@@ -381,11 +368,14 @@
 
 (defn- draft-part-error [{:keys [parent facts]} part]
   (let [operator (operator? parent)
-        fields (cond-> #{:id :statement :delivers :needs} (not operator) (conj :who))
         {:keys [id statement delivers who needs]} part]
     (if-not (map? part)
       {:refusal :invalid-part}
-      (or (seats/field-error part fields)
+      (or (when-not (if operator
+                      (= (set (keys part)) #{:id :statement :delivers :needs})
+                      (= (set (keys part)) #{:id :statement :delivers :needs :who}))
+            (seats/key-reason part (if operator #{:id :statement :delivers :needs}
+                                       #{:id :statement :delivers :needs :who})))
           (cond
             (not (seats/written? id)) {:refusal :blank-id}
             (not (seats/written? statement)) {:refusal :blank-statement}
@@ -403,15 +393,32 @@
              (into #{} (map #(nth facts (dec' %))) delivers))
    :vote nil :feasibility nil :built nil})
 
-(defn- read-draft [request reply fields]
+(defn- read-draft [request reply first?]
   (let [response (seats/read-reply request reply)
         declined? (contains? (:report response) :no-split)
         none? (and (seq (:in-hand request)) (contains? (:report response) :none-fits))
-        required (cond
-                   declined? #{:text-sha256 :no-split}
-                   none? #{:text-sha256 :none-fits}
-                   :else (into #{:text-sha256 :name :assembly :parts} fields))
-        {:keys [report refusal exchange] :as checked} (seats/checked-report request response required)
+        {:keys [report exchange]} response
+        checked (cond
+                  (:refusal response) response
+                  (not (and (map? report)
+                            (cond
+                              declined? (= (set (keys report)) #{:text-sha256 :no-split})
+                              none? (= (set (keys report)) #{:text-sha256 :none-fits})
+                              first? (= (set (keys report))
+                                        #{:text-sha256 :name :assembly :parts :pattern-id :square :cite})
+                              :else (= (set (keys report)) #{:text-sha256 :name :assembly :parts}))))
+                  (merge response
+                         (seats/key-reason report
+                                           (cond
+                                             declined? #{:text-sha256 :no-split}
+                                             none? #{:text-sha256 :none-fits}
+                                             first? #{:text-sha256 :name :assembly :parts
+                                                      :pattern-id :square :cite}
+                                             :else #{:text-sha256 :name :assembly :parts})))
+                  (not= (:text-sha256 report) (get-in request [:reading :content-sha256]))
+                  (assoc response :refusal :text-hash)
+                  :else response)
+        refusal (:refusal checked)
         {:keys [name assembly parts no-split]} report]
     (cond
       refusal checked
@@ -444,7 +451,7 @@
    Proposal at dd80d94311 names the division and its reading. On this
    route each cited fact comes from the mission, with no review yet."
   [request reply]
-  (let [{:keys [draft exchange] :as result} (read-draft request reply #{})
+  (let [{:keys [draft exchange] :as result} (read-draft request reply false)
         fit (:fit request)]
     (if draft
       {:proposal (assoc draft :fit fit
@@ -645,7 +652,8 @@
 
 (defn- cited-passage [texts fact citation]
   (let [{n :text words :words} citation
-        error (when (map? citation) (seats/field-error citation #{:text :words}))]
+        error (when (and (map? citation) (not (= (set (keys citation)) #{:text :words})))
+                (seats/key-reason citation #{:text :words}))]
     (cond
       (not (map? citation)) {:refusal :invalid-citation :fact fact}
       error (assoc error :fact fact)
@@ -668,7 +676,8 @@
   (let [facts (set (:facts request))
         ;; The Bool example uses its existing fact true. New facts are strings.
         valid? #(or (seats/written? %) (and (boolean? %) (contains? facts %)))
-        error (when (map? square) (seats/field-error square #{:if :however :because}))]
+        error (when (and (map? square) (not (= (set (keys square)) #{:if :however :because})))
+                (seats/key-reason square #{:if :however :because}))]
     (cond
       (not (contains? (:patterns request) pattern-id)) {:refusal :unknown-pattern :pattern-id pattern-id}
       (not (map? square)) {:refusal :invalid-square}
@@ -689,7 +698,7 @@
    for the checker. A decline is LifecycleClick.VerdictOn.noAnswer at
    53effdc754. A refusal retains the exchange and gives no draft."
   [request reply]
-  (let [{:keys [report draft exchange] :as result} (read-draft request reply #{:pattern-id :square :cite})
+  (let [{:keys [report draft exchange] :as result} (read-draft request reply true)
         {:keys [pattern-id square cite]} report]
     (cond
       (:no-split result) {:answer [:no-answer {:who (:agent-id exchange) :words (:no-split result)}]
@@ -773,7 +782,7 @@
         result {:record record}]
     (cond
       (nil? draft) (assoc result :refusal :no-draft)
-      (:refusal judgment) (merge result (select-keys judgment [:refusal :key]))
+      (:refusal judgment) (merge result (select-keys judgment [:refusal :keys]))
       (not= :fit-judgment (:kind judgment)) (assoc result :refusal :no-judgment)
       (= agent (:proposer draft)) (assoc result :refusal :same-seat)
       (or (not= :first-fit-judge (get-in judge [:request :kind]))
