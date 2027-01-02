@@ -390,6 +390,7 @@
               (cond
                 (not (and (vector? ids) (every? string? ids))) :fill-assumptions
                 (not (and (vector? entry) (= 7 (count entry)))) :fill-review
+                (not (string? (get entry 1))) :fill-statement
                 (not (lifecycle/fill-observation? final)) :fill-observation
                 (and (map? (get entry 6)) (contains? (get entry 6) :first)
                      (not (lifecycle/fill-observation? (get-in entry [6 :first])))) :fill-observation
@@ -446,7 +447,7 @@
                              (:trail saved))
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
-          [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
+          [:fill-assumptions :fill-statement :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
            :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :invalid-split-cost-level :mixed-split-cost-levels :proposals :operator-answer :no-answer :pattern-writer :naming])))
 
 (defn- saved-error [id saved]
@@ -621,7 +622,9 @@
                          (if writing? (conj compacted compact) compacted)))))))))))
 
 (defn decode
-  "Return the saved state and patterns or {:file filename :refusal check}."
+  "Return the saved state and patterns or {:file filename :refusal check}.
+   A fill with a non-string statement gives :fill-statement and its
+   zero-based :entry position on decode and encode."
   [filename text]
   (let [failure (fn [check] {:file filename :refusal check})]
     (try
