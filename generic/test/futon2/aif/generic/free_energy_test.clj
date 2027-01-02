@@ -124,13 +124,13 @@
          :method :atanh-series-range-reduced :fuel fuel
          :convergence (if (zero? error-bound) :exact :bounded)}))))
 
-(deftest variational-free-energy-shares-only-exact-inputs-within-one-sum
+(deftest variational-free-energy-logs-distinct-positive-terms-once
   (let [ln-interval transcendental/ln-interval]
     (doseq [fuel [0 8 20]
             [lik prior q expected-xs]
             [[[1 1 1 0] [1/4 1/4 1/2 0] [1/4 1/4 1/2 0] [1/4 1/2]]
              ;; The finite-vector API accepts exact rationals without requiring normalization.
-             [[1 1 1 1] [1 1 1 1] [1 1N 1 1N] [1 1N]]
+             [[1 1 1 1] [1 1 1 1] [1 1N 1 1N] [1]]
              [[1 0] [1/2 1/2] [1/2 1/2] []]]]
       (let [expected (uncached-variational-free-energy fuel lik prior q)
             calls (volatile! [])]
@@ -238,3 +238,24 @@
         (is (empty? (remove declarations cited))
             (str "undeclared ReceivedTurn citations: "
                  (vec (remove declarations cited))))))))
+
+(deftest variational-free-energy-at-a-joint-beyond-long
+  (let [lik [Long/MAX_VALUE]
+        prior [2]
+        zero (free-energy/variational-free-energy 8 lik prior [0])
+        result (free-energy/variational-free-energy 8 lik prior [1])
+        ;; 2*Long/MAX_VALUE = 2^64 (1-u). Bound ln 2 by the first
+        ;; 30 terms of 2 atanh(1/3) and a geometric tail. Integrating
+        ;; 1/(1-x) from 0 to u bounds -ln(1-u) by u and u/(1-u).
+        u 1/9223372036854775808
+        terms (take 31 (iterate #(/ % 9) 1/3))
+        lower (* 2 (reduce + (map-indexed #(/ %2 (inc (* 2 %1))) (take 30 terms))))
+        upper (+ lower (/ (* 2 (last terms)) (* 61 (- 1 1/9))))
+        lo (- u (* 64 upper))
+        hi (- (/ u (- 1 u)) (* 64 lower))]
+    (is (= {:top false :lo 0 :hi 0 :error-bound 0 :method :atanh-series-range-reduced
+            :fuel 8 :convergence :exact}
+           zero))
+    (is (= :bounded (:convergence result)))
+    (is (<= (:lo result) lo hi (:hi result)))
+    (is (= (:error-bound result) (/ (- (:hi result) (:lo result)) 2)))))

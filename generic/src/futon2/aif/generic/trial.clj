@@ -21,8 +21,7 @@
             [futon2.aif.generic.precision :as precision]
             [futon2.aif.generic.rollout-record :as rollout-record]
             [futon2.aif.generic.run-record :as run-record]
-            [futon2.aif.generic.run-settings :as settings]
-            [futon2.aif.generic.transcendental :as real]))
+            [futon2.aif.generic.run-settings :as settings]))
 
 (def missing-pieces
   [{:piece :record-validity
@@ -50,13 +49,14 @@
 
 (defn- ^{:spec/lean "DarkTower.AIF.QTrialRecord.dHanded"} empty-record
   [{:keys [D E horizon handed-D counts-source]}]
+  {:pre [(integer? horizon) (>= horizon 0) (map? E)]}
   {:stop nil
-   :step (vec (repeat (inc horizon) nil))
-   :rcv (vec (repeat (inc horizon) nil))
-   :smoothed (vec (repeat (inc horizon) nil))
+   :step (vec (repeat (inc' horizon) nil))
+   :rcv (vec (repeat (inc' horizon) nil))
+   :smoothed (vec (repeat (inc' horizon) nil))
    :etaA nil :etaC nil :etaE nil
    :omegaA nil :omegaC nil :omegaD nil :omegaE nil
-   :testValue (vec (repeat (inc horizon) nil))
+   :testValue (vec (repeat (inc' horizon) nil))
    :testBound nil
    :wholeCounts nil
    :dBefore (if (and (some? handed-D) (some? counts-source)) (:d counts-source) D)
@@ -317,7 +317,7 @@
   [fuel state received]
   {:pre [(int? fuel) (>= fuel 0) (map? state) (map? received)]
    :post [(map? %)]}
-  (real/with-ln-interval-cache #(step* fuel state received)))
+  (step* fuel state received))
 
 (defn- same-step-model? [left right]
   (and (= (:A left) (:A right))
@@ -396,9 +396,12 @@
                  (let [current (get-in record [:step t])
                        next-record (get-in record [:step (inc t)])]
                    (if (and (some? current) (some? next-record))
-                     (mapcat (fn [policy-index]
-                               (chain-errors-for-policy delta current next-record policy-index))
-                             (range (count (:policy current))))
+                     (let [error (rollout-record/chain-move-error current t)]
+                       (if error
+                         [(assoc error :clause :QChain)]
+                         (mapcat (fn [policy-index]
+                                   (chain-errors-for-policy delta current next-record policy-index))
+                                 (range (count (:policy current))))))
                      [])))
                (range stop))))))
 
@@ -664,7 +667,7 @@
               (= :stopped-by-test (:phase state))
               (= :stopped-at-horizon (:phase state)))
     {:status :refused :reason :trial-not-active :state state}
-    (let [record (real/with-ln-interval-cache #(run-record/assemble-run state))]
+    (let [record (run-record/assemble-run state)]
       (if (or (= :refused (:status record)) (= :indeterminate (:status record)))
         record
         (let [verdict (check-record record (intended-settings state))]

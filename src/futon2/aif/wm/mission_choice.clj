@@ -18,88 +18,180 @@
 (defn order-key
   "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
    Return the candidate key for an order, or nil for a gate."
-  [{:keys [facts rank-keys]} step]
-  (case step
-    :by-cone #(get-in facts [(:target %) :giraffe 2])
-    :by-unblocks #(get-in facts [(:target %) :giraffe 1])
-    [:order :rank] #(nth rank-keys (dec (:target %)))
-    (when (and (vector? step) (= :order (first step))) (second step))))
+  [menu step]
+  {:pre [(map? menu)]}
+  (let [facts (:facts menu)
+        rank-keys (:rank-keys menu)]
+    (case step
+      :by-cone (fn cone-key [candidate] (get-in facts [(:target candidate) :giraffe 2]))
+      :by-unblocks (fn unblocks-key [candidate] (get-in facts [(:target candidate) :giraffe 1]))
+      [:order :rank] (fn rank-key [candidate] (nth rank-keys (dec' (:target candidate))))
+      (when (and (vector? step) (= :order (first step))) (second step)))))
+
+(defn- gate-step?
+  "R20Step.SelectionStep: the ready gate or a supplied gate."
+  [step]
+  (or (= step :ready-gate)
+      (and (vector? step) (= :gate (get step 0)))))
+
+(defn- gate-passes?
+  "R20Step.applySelectionStep. The supplied gate is the final case."
+  [facts step candidate]
+  {:pre [(gate-step? step) (map? candidate)]}
+  (let [t (:target candidate)]
+    (if (= step :ready-gate)
+      (= :ready (first (get-in facts [t :giraffe])))
+      (let [arg (get step 1)]
+        (case arg
+          :undetermined (= :undetermined (first (get-in facts [t :giraffe])))
+          :placed-work (get-in facts [t :placed-work])
+          :target (= t (nth step 2))
+          (arg candidate))))))
 
 (defn apply-selection-step
   "R20Step.applySelectionStep and SelectionRankEvidence.rankStep.
-   Sorts are stable. The rank vector is indexed by target minus one."
-  [{:keys [facts] :as menu} field step]
-  (let [giraffe #(get-in facts [(:target %) :giraffe])
-        [op arg] (when (vector? step) step)]
-    (case step
-      :ready-gate (filterv #(= :ready (first (giraffe %))) field)
-      (:by-cone :by-unblocks) (sort-by (order-key menu step) > field)
-      (case op
-        :gate (filterv (fn [candidate]
-                         (let [t (:target candidate)]
-                           (case arg
-                             :undetermined (= :undetermined (first (giraffe candidate)))
-                             :placed-work (get-in facts [t :placed-work])
-                             :target (= t (nth step 2))
-                             (arg candidate))))
-                       field)
-        :order (sort-by (order-key menu step) field)))))
+   Sorts are stable. The rank vector is indexed by target minus one.
+   The field represents Lean's finite list and a supplied gate depends only on its candidate."
+  [menu field step]
+  {:pre [(map? menu)
+         (or (gate-step? step)
+             (= step :by-cone)
+             (= step :by-unblocks)
+             (and (vector? step) (= :order (get step 0))))]}
+  (case step
+    (:by-cone :by-unblocks) (sort-by (order-key menu step) > field)
+    (if (and (vector? step) (= :order (first step)))
+      (sort-by (order-key menu step) field)
+      (let [items (vec field)
+            i 0]
+        ^{:decreases (-' (count items) i)}
+        (loop [i i kept []]
+          (if (= i (count items))
+            kept
+            (let [candidate (get items i)]
+              (recur (inc' i) (if (gate-passes? (:facts menu) step candidate)
+                                (conj kept candidate)
+                                kept)))))))))
 
 (defn apply-selection-cascade
   "R20Step.applySelectionCascade."
   [menu steps]
-  (reduce (partial apply-selection-step menu) (:field menu) steps))
+  {:pre [(map? menu)]}
+  (let [items (vec steps)
+        i 0]
+    ^{:decreases (-' (count items) i)}
+    (loop [i i field (:field menu)]
+      (if (= i (count items))
+        field
+        (recur (inc' i) (apply-selection-step menu field (get items i)))))))
 
 (defn cascade-pick
   "R20Step.cascadePick."
   [menu policy]
+  {:pre [(map? menu)]}
   (first (apply-selection-cascade menu (:steps policy))))
 
 (def benefit-states
   "R1ThreeAxes.BenefitState. Habit requires capability."
-  (vec (for [avail [:none :promised :pending :capability]
-             habit [false true]
-             :when (or (not habit) (= avail :capability))
-             reach [:none :witness :realised]]
-         [avail habit reach])))
+  [[:none false :none]
+   [:none false :witness]
+   [:none false :realised]
+   [:promised false :none]
+   [:promised false :witness]
+   [:promised false :realised]
+   [:pending false :none]
+   [:pending false :witness]
+   [:pending false :realised]
+   [:capability false :none]
+   [:capability false :witness]
+   [:capability false :realised]
+   [:capability true :none]
+   [:capability true :witness]
+   [:capability true :realised]])
 
 (def uniform
-  "R1ThreeAxesWitness.uniform."
-  (zipmap benefit-states (repeat 1/15)))
+  "R1ThreeAxesWitness.uniform. Retain the printed order of the saved belief."
+  {[:capability false :realised] 1/15
+   [:capability false :none] 1/15
+   [:promised false :none] 1/15
+   [:promised false :realised] 1/15
+   [:none false :realised] 1/15
+   [:capability true :witness] 1/15
+   [:none false :witness] 1/15
+   [:capability true :realised] 1/15
+   [:pending false :realised] 1/15
+   [:promised false :witness] 1/15
+   [:capability false :witness] 1/15
+   [:none false :none] 1/15
+   [:capability true :none] 1/15
+   [:pending false :none] 1/15
+   [:pending false :witness] 1/15})
 
-(defn- capability-mass [entry]
-  (if (= :capability (first (get entry 0)))
+(defn- capability-mass
+  "R1ThreeAxes.availMarginal at capability, for one belief entry."
+  [entry]
+  {:pre [(vector? entry)]}
+  (if (= :capability (get (get entry 0) 0))
     (get entry 1)
     0))
 
 (defn below-mass
   "SelectionR1.belowMass."
   [belief]
-  (- 1 (reduce + 0 (mapv capability-mass belief))))
+  {:pre [(or (nil? belief) (map? belief))]}
+  (-' 1 (reduce +' 0 (mapv capability-mass belief))))
 
 (defn- weighted
-  "SlowUpdate.lik and the numerator of post."
+  "SlowUpdate.lik and the numerator of post. Insert entries in the
+   supplied belief's order to preserve the printed reading."
   [belief kernel observations]
-  (into {} (for [[state mass] belief]
-             [state (* mass (reduce * (map #(kernel state %) observations)))])))
+  {:pre [(or (nil? belief) (map? belief))]}
+  (let [entries (vec belief)
+        reports (vec observations)
+        i 0]
+    ^{:decreases (-' (count entries) i)}
+    (loop [i i result []]
+      (if (= i (count entries))
+        (into {} result)
+        (let [entry (get entries i)
+              state (get entry 0)
+              j 0
+              likelihood ^{:decreases (-' (count reports) j)}
+                         (loop [j j product 1]
+                           (if (= j (count reports))
+                             product
+                             (recur (inc' j) (*' product (kernel state (get reports j))))))]
+          (recur (inc' i) (conj result [state (*' (get entry 1) likelihood)])))))))
 
 (defn evid
   "SlowUpdate.evid."
   [belief kernel observations]
-  (reduce + (vals (weighted belief kernel observations))))
+  {:pre [(or (nil? belief) (map? belief))]}
+  (reduce +' 0 (vals (weighted belief kernel observations))))
 
 (defn update-belief
-  "SlowUpdate.update. A zero evidence has no posterior."
+  "SlowUpdate.update. A zero evidence has no posterior.
+   Observations represent Lean's finite list and the kernel depends only on its state and observation."
   [belief kernel observations]
+  {:pre [(or (nil? belief) (map? belief))]}
   (let [weights (weighted belief kernel observations)
-        evidence (reduce + (vals weights))]
+        evidence (reduce +' 0 (vals weights))
+        entries (vec weights)
+        i 0]
     (when (pos? evidence)
-      (into {} (map (fn [[state mass]] [state (/ mass evidence)]) weights)))))
+      ^{:decreases (-' (count entries) i)}
+      (loop [i i result []]
+        (if (= i (count entries))
+          (into {} result)
+          (let [entry (get entries i)]
+            (recur (inc' i) (conj result [(get entry 0) (/ (get entry 1) evidence)]))))))))
 
 (defn read-q
   "SelectionMissionReading.Read.q."
-  [{:keys [belief]}]
-  (if belief (below-mass belief) 1))
+  [reading]
+  {:pre [(or (nil? reading) (map? reading))]}
+  (let [belief (:belief reading)]
+    (if belief (below-mass belief) 1)))
 
 (defn read-at
   "SelectionMissionReading.readAt and Refusal. A single-link decoder can

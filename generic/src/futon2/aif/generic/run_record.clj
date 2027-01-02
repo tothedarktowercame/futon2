@@ -28,7 +28,7 @@
 (defn- distribution-valid? [xs delta]
   {:pre [(sequential? xs) (every? number? xs) (exact-rational? delta) (>= delta 0)]}
   (and (every? #(>= % 0) xs)
-       (<= (abs (- (reduce +' 0 xs) 1)) delta)))
+       (<= (abs (-' (reduce +' 0 xs) 1)) delta)))
 
 (defn ^{:spec/lean "DarkTower.AIF.QStepRecord.QModel"} check-model
   "QDist bounds the row sum at delta. QModel also requires nonnegative W
@@ -323,6 +323,8 @@
         (update :logEvidenceCertificates tighten-many))))
 
 (defn- shared-rollout [model step delta-l]
+  {:pre [(map? model) (map? step) (vector? (:policy step)) (map? (:rollout step))
+         (exact-rational? delta-l) (>= delta-l 0)]}
   (let [logs (assoc (:rollout step) :delta-l delta-l)
         terms (mapv (fn [index]
                       {:risk (get (:risk step) index)
@@ -330,8 +332,10 @@
                        :novelty (get (:novelty step) index)})
                     (range (count (:policy step))))
         budget (rollout/rollout-least-delta model step logs terms (:beta step))]
-    (assoc step :rollout logs :delta-rollout (:delta budget)
-           :rollout-valid? (:valid budget))))
+    (-> step
+        (assoc :rollout logs)
+        (assoc :delta-rollout (:delta budget))
+        (assoc :rollout-valid? (:valid budget)))))
 
 (defn- recompute-parts [step]
   (let [posterior (:delta (rollout/posterior-least-delta step))
@@ -349,10 +353,15 @@
   ;; QSoftLik (RationalCheckSoft.lean:335–341). Unweighted entries and
   ;; weighted zeros have no log obligation. Even in a zero row, certify
   ;; each other active positive entry for the receipt.
-  (let [certificates (mapv (fn [value weight]
-                             (when (and (pos? weight) (pos? value))
-                               (log-reuse/certify-log value options)))
-                           row xi)]
+  (let [i 0
+        certificates ^{:decreases (-' (count row) i)}
+        (loop [i i result []]
+          (if (= i (count row))
+            result
+            (let [value (get row i)
+                  certificate (when (and (pos? (get xi i)) (pos? value))
+                                (log-reuse/certify-log value options))]
+              (recur (inc' i) (conj result certificate)))))]
     (if-let [failure (some #(when (and % (not= :ok (:status %))) %) certificates)]
       (select-keys failure [:status :reason])
       {:logs (mapv #(get-in % [:certificate :l] 0) certificates)
@@ -414,7 +423,7 @@
                 shared (mapv (fn [step]
                                (recompute-parts
                                 (shared-rollout model step delta-l))) tightened)
-                stopped (assoc (get shared stop) :action nil :handedDown nil)
+                stopped (-> (get shared stop) (assoc :action nil) (assoc :handedDown nil))
                 steps (assoc shared stop stopped)
                 statistic (if (nil? (:stop-test state)) :estimate-uncertainty
                               (get-in state [:stop-test :statistic]))
@@ -476,7 +485,8 @@
                       (-> base-record
                           (assoc-in [:wholeCounts :aAfter] (:aAfter after))
                           (assoc-in [:wholeCounts :cAfter] (:cAfter after))
-                          (assoc :dAfter (:dAfter after) :eAfter (:eAfter after)))))))))))
+                          (assoc :dAfter (:dAfter after))
+                          (assoc :eAfter (:eAfter after)))))))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialRecord.QRunValid"} assemble-run
   "Assemble QTrialRecord's run fields from real engine steps. N is stated,
@@ -648,32 +658,35 @@
 (defn- chain-step-errors [left right delta t matrices]
   {:pre [(map? left) (map? right) (exact-rational? delta) (integer? t) (>= t 0)
          (map? matrices)]}
-  (reduce
-   (fn [result p]
-     (let [b (get (:belief left) p)
-           prior (get (:priorUnder right) p)
-           f-errors (if (= (get-in right [:FBefore p]) (get-in left [:F p :value]))
-                      [] [{:part :chain_F :t t :policy p}])]
-       (cond
-         (nil? b)
-         (into result (concat f-errors
-                              (if (nil? prior) [] [{:part :chain_none :t t :policy p}])))
-         (nil? prior)
-         (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
-         :else
-         (let [action-index (get-in left [:policy p t])
-               pushed (rollout/prepared-push (get-in left [:B action-index]) b
-                                             (get (:B matrices) action-index))
-               state-errors
-               (reduce (fn [errors state]
-                         (cond-> errors
-                           (> (abs (- (get prior state) (get pushed state))) delta)
-                           (conj {:part :chain_some :t t :policy p :state state})
-                           (not= (= 0 (get prior state)) (= 0 (get pushed state)))
-                           (conj {:part :chain_zero_iff :t t :policy p :state state})))
-                       [] (range (count pushed)))]
-           (into result (concat f-errors state-errors))))))
-   [] (range (count (:policy left)))))
+  (let [error (rollout/chain-move-error left t)]
+    (if error
+      [error]
+      (reduce
+       (fn [result p]
+         (let [b (get (:belief left) p)
+               prior (get (:priorUnder right) p)
+               f-errors (if (= (get-in right [:FBefore p]) (get-in left [:F p :value]))
+                          [] [{:part :chain_F :t t :policy p}])]
+           (cond
+             (nil? b)
+             (into result (concat f-errors
+                                  (if (nil? prior) [] [{:part :chain_none :t t :policy p}])))
+             (nil? prior)
+             (into result (concat f-errors [{:part :chain_some :t t :policy p}]))
+             :else
+             (let [action-index (get-in left [:policy p t])
+                   pushed (rollout/prepared-push (get-in left [:B action-index]) b
+                                                 (get (:B matrices) action-index))
+                   state-errors
+                   (reduce (fn [errors state]
+                             (cond-> errors
+                               (> (abs (- (get prior state) (get pushed state))) delta)
+                               (conj {:part :chain_some :t t :policy p :state state})
+                               (not= (= 0 (get prior state)) (= 0 (get pushed state)))
+                               (conj {:part :chain_zero_iff :t t :policy p :state state})))
+                           [] (range (count pushed)))]
+               (into result (concat f-errors state-errors))))))
+       [] (range (count (:policy left)))))))
 
 (defn- soft-matrix? [matrix states width]
   (and (vector? matrix) (= states (count matrix))
@@ -886,21 +899,29 @@
       {:part :LogCert :path (:path request) :t (:t request)
        :n n :value value :stored stored :bound bound})))
 
-(defn- check-requests [requests n fuel i previous allowance result]
-  {:pre [(vector? requests) (integer? n) (pos? n) (integer? fuel) (>= fuel 0)
+(defn- log-allowances [requests n fuel]
+  {:pre [(vector? requests) (integer? n) (pos? n) (integer? fuel) (>= fuel 0)]}
+  (let [values (mapv (fn [request]
+                       (let [value (:value request)]
+                         (if (exact-rational? value) value 0)))
+                     requests)]
+    (into {} (mapv (fn [value] [value (log-allowance n fuel value)])
+                   (real/positive-inputs values)))))
+
+(defn- check-requests [requests n allowances i result]
+  {:pre [(vector? requests) (integer? n) (pos? n) (map? allowances)
          (integer? i) (<= 0 i (count requests)) (map? result)]
    :decreases (-' (count requests) i)}
   (if (= i (count requests))
     result
     (let [request (get requests i)
           value (:value request)
-          current (cond
-                    (not (and (exact-rational? value) (pos? value))) {:reason :invalid-value}
-                    (= value previous) allowance
-                    :else (log-allowance n fuel value))
+          current (if (and (exact-rational? value) (pos? value))
+                    (get allowances value)
+                    {:reason :invalid-value})
           kind (:kind request)]
       (if (:reason current)
-        (recur requests n fuel (inc' i) previous allowance
+        (recur requests n allowances (inc' i)
                (assoc result :errors
                       (conj (:errors result) {:part :LogCert :reason (:reason current)
                                               :path (:path request) :t (:t request)
@@ -908,15 +929,17 @@
         (let [bound (if (= :kernel kind) (:raw current) (:tight current))
               fault (when (not= kind :kernel) (log-fault request n bound))
               next-result (assoc result kind (max (get result kind) bound))]
-          (recur requests n fuel (inc' i) value current
+          (recur requests n allowances (inc' i)
                  (if fault
                    (assoc next-result :errors (conj (:errors result) fault))
                    next-result)))))))
 
 (defn- measure-logs [record prepared]
   {:pre [(map? record) (map? prepared) (vector? (:requests prepared))]}
-  (check-requests (:requests prepared) (:n record) (:refinement-steps record)
-                  0 nil nil {:rollout 0 :policy 0 :kernel 0 :errors []}))
+  (let [requests (:requests prepared)
+        n (:n record)
+        allowances (log-allowances requests n (:refinement-steps record))]
+    (check-requests requests n allowances 0 {:rollout 0 :policy 0 :kernel 0 :errors []})))
 
 (defn- measure-policies [policies p result]
   {:pre [(vector? policies) (integer? p) (<= 0 p (count policies)) (map? result)]
@@ -965,7 +988,7 @@
   (if (= t (count prepared))
     result
     (let [step (get (:step record) t)
-          logs (assoc (get (:logs record) t) :delta-l delta-l :n (:n record))
+          logs (-> (get (:logs record) t) (assoc :delta-l delta-l) (assoc :n (:n record)))
           values (measure-step step logs (get prepared t) (:refinement-steps record)
                                (get result :fs []))
           errors (step-faults (:errors values) t 0 (:errors result))]
@@ -1023,8 +1046,9 @@
      (mapcat
       (fn [t]
         (let [step (assoc (get-in record [:step t]) :rollout
-                          (assoc (get-in record [:logs t])
-                                 :delta-l (:delta-l record) :n (:n record)))
+                          (-> (get-in record [:logs t])
+                              (assoc :delta-l (:delta-l record))
+                              (assoc :n (:n record))))
               received (get-in record [:rcv t])
               measured-step (get (:steps measured) t)
               model-check (check-model step delta)
@@ -1213,7 +1237,8 @@
     errors
     (let [step (get steps t)
           a (:A step)
-          w (:W step)]
+          w (:W step)
+          policy-error (when (some? step) (rollout/policy-row-error (:policy step) t))]
       (recur steps measured? (inc' t)
              (cond
                (nil? step) errors
@@ -1221,7 +1246,10 @@
                (conj errors {:part :malformed-record :field :A :t t})
                (not (and (vector? w) (every? exact-row? w)))
                (conj errors {:part :malformed-record :field :W :t t})
-               (and measured? (sequential? (:policy step)))
+               policy-error (conj errors policy-error)
+               (and measured? (not= t (:step step)))
+               (conj errors {:part :malformed-record :field :step :t t :recorded (:step step)})
+               measured?
                (policy-log-errors step t (count (:policy step))
                                   [:logE :logEvidence :logPrior :logPosterior] 0 errors)
                :else errors)))))
@@ -1255,12 +1283,14 @@
         (if (nil? (:delta measured))
           {:run :invalid :precision-check precision :errors (:errors combined)}
           (let [checked (check-run-clauses
-                         (assoc record :delta (:delta measured) :delta-l (:delta-l measured))
-                         combined)]
+                         (-> record (assoc :delta (:delta measured)) (assoc :delta-l (:delta-l measured)))
+                         combined)
+                detailed (-> checked
+                             (assoc :precision-check precision)
+                             (assoc :measurements (mapv public-measurement (:steps measured))))]
             (if (= :invalid (:run checked))
-              (assoc checked :precision-check precision :measurements (mapv public-measurement (:steps measured))
-                     :errors (depth-diagnostic record (:errors checked)))
-              (assoc checked :precision-check precision :measurements (mapv public-measurement (:steps measured))))))))))
+              (assoc detailed :errors (depth-diagnostic record (:errors checked)))
+              detailed)))))))
 
 (defn- check-run-valid*
   [record]
@@ -1400,6 +1430,7 @@
                     (range (inc stop)))))))
 
 (defn- run-failure [record e]
+  {:pre [(or (instance? Exception e) (instance? AssertionError e))]}
   (let [parameters (checked-result #(select-keys record [:delta :delta-l :n]) (constantly {}))
         n (:n parameters)
         errors (fault-errors
@@ -1411,7 +1442,7 @@
                               (and (= n Long/MAX_VALUE) (= "long overflow" (ex-message e))))) [:n]
                      (instance? ArithmeticException e) []
                      :else (run-fields record)))]
-    (assoc parameters :run :invalid :errors errors)))
+    (-> parameters (assoc :run :invalid) (assoc :errors errors))))
 
 (defn- run-at-controls [record controls]
   {:pre [(map? record) (map? controls) (exact-rational? (:delta controls))
@@ -1427,25 +1458,21 @@
       (neg? (:delta-l controls)) {:run :invalid :errors [{:part :delta_l_nonneg}]}
       :else
       (let [checked (check-run-clauses (merge record controls) nil)]
-        (assoc checked :precision-check (:precision-check original)
-               :measurements (:measurements original)
-               :allowance-check (:allowance-check original))))))
+        (-> checked
+            (assoc :precision-check (:precision-check original))
+            (assoc :measurements (:measurements original))
+            (assoc :allowance-check (:allowance-check original)))))))
 
 (defn- check-in-context [record controls]
   {:pre [(or (nil? controls) (map? controls))]}
-  ;; Transcendental scopes are separate. LogCert and expTaylor checks use
-  ;; their plain kernels, even inside a producer.
   (let [result (checked-result
-                #(real/with-fresh-ln-interval-cache
-                  (fn []
-                    (real/with-exp-interval-cache
-                     (fn []
-                       (if controls
-                         (run-at-controls record controls)
-                         (check-run-valid* record))))))
+                #(if controls
+                   (run-at-controls record controls)
+                   (check-run-valid* record))
                 #(run-failure record %))]
-    (assoc result :settings-source :record
-           :allowance-check (get result :allowance-check :legacy-record-tolerances-only))))
+    (-> result
+        (assoc :settings-source :record)
+        (assoc :allowance-check (get result :allowance-check :legacy-record-tolerances-only)))))
 
 (defn ^:no-doc check-run-at
   "QRunValid for the precision clause, with independent supplied tolerances."

@@ -28,7 +28,7 @@
         hi (:hi interval)]
     (if (number? lo)
       (if (number? hi)
-        (let [error-bound (/ (- hi lo) 2)]
+        (let [error-bound (/ (-' hi lo) 2)]
           {:top false :lo lo :hi hi
            :error-bound error-bound :method :atanh-series-range-reduced :fuel fuel
            :convergence (if (zero? error-bound) :exact :bounded)})
@@ -64,20 +64,19 @@
   (reduce (fn [found index]
             (or found
                 (and (pos? (get q index))
-                     (zero? (* (get lik index) (get prior index))))))
+                     (zero? (*' (get lik index) (get prior index))))))
           false (vec (range (count q)))))
 
-(defn- free-energy-term [logs fuel q joint]
-  {:pre [(int? fuel) (>= fuel 0) (number? q) (number? joint)
-         (exact-rational? q) (exact-rational? joint)
-         (>= q 0) (>= joint 0)]}
+(defn- free-energy-term [bounds q joint]
+  {:pre [(map? bounds) (exact-rational? q) (exact-rational? joint)
+         (>= q 0) (>= joint 0)
+         (or (zero? q) (and (contains? bounds q) (contains? bounds joint)))]}
   (if (zero? q)
-    [{:lo 0 :hi 0} logs]
-    (let [[log-q q-logs] (transcendental/ln-interval-once logs fuel q)
-          [log-joint next-logs] (transcendental/ln-interval-once q-logs fuel joint)]
-      [(transcendental/scale-interval
-        q (transcendental/add-interval log-q (transcendental/negate-interval log-joint)))
-       next-logs])))
+    {:lo 0 :hi 0}
+    (let [log-q (get bounds q)
+          log-joint (get bounds joint)]
+      (transcendental/scale-interval
+       q (transcendental/add-interval log-q (transcendental/negate-interval log-joint))))))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyVariationalFreeEnergy.variationalFreeEnergy"}
   variational-free-energy
@@ -95,13 +94,13 @@
   (if (zero-joint-on-support? lik prior q)
     (top-result fuel)
     (let [indices (vec (range (count q)))
-          [interval _] (reduce
-                        (fn [[total logs] index]
-                          (let [[term next-logs]
-                                (free-energy-term logs fuel (get q index)
-                                                  (* (get lik index) (get prior index)))]
-                            [(transcendental/add-interval total term) next-logs]))
-                        [{:lo 0 :hi 0} {}] indices)]
+          joints (mapv (fn [i] (if (zero? (get q i)) 0 (*' (get lik i) (get prior i))))
+                       indices)
+          bounds (transcendental/log-bounds fuel (into q joints))
+          interval (reduce (fn [total index]
+                             (let [term (free-energy-term bounds (get q index) (get joints index))]
+                               (transcendental/add-interval total term)))
+                           {:lo 0 :hi 0} indices)]
       (bounded-result fuel interval))))
 
 (defn- likelihood [model received]

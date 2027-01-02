@@ -16,7 +16,7 @@
          (exact? (:lo b)) (exact? (:hi b))]}
   {:lo (+' (:lo a) (:lo b)) :hi (+' (:hi a) (:hi b))})
 
-(defn- difference [a b]
+(defn- subtract-box [a b]
   {:pre [(map? a) (map? b) (exact? (:lo a)) (exact? (:hi a))
          (exact? (:lo b)) (exact? (:hi b))]}
   {:lo (-' (:lo a) (:hi b)) :hi (-' (:hi a) (:lo b))})
@@ -40,9 +40,10 @@
                       (*' (:measured old) (:bound check)))
                    (and (zero? (:bound old)) (pos? (:bound check))))
         ratios (if larger (assoc (:ratios result) part check) (:ratios result))]
-    (assoc result :ratios ratios
-           part (max (get result part 0) (:measured check))
-           :errors (if (:valid check) (:errors result) (conj (:errors result) check)))))
+    (-> result
+        (assoc :ratios ratios)
+        (assoc part (max (get result part 0) (:measured check)))
+        (assoc :errors (if (:valid check) (:errors result) (conj (:errors result) check))))))
 
 (defn- entropies [model fuel s rows]
   {:pre [(map? model) (vector? (:A model)) (int? fuel) (>= fuel 0)
@@ -97,7 +98,7 @@
               risk (:risk boxes)
               ambiguity (:ambiguity boxes)
               novelty (:novelty-point points)
-              g (difference (sum-box risk ambiguity) {:lo novelty :hi novelty})
+              g (subtract-box (sum-box risk ambiguity) {:lo novelty :hi novelty})
               before (if (zero? (:step step)) zero (get previous p))
               nothing (= :nothing (:received-kind step))
               term (if nothing zero
@@ -172,7 +173,7 @@
             {:part :odds :column column :policy p :reason :nonpositive-log-endpoint
              :measured 0 :bound 0 :valid false}
             (let [energy (sum-box f (real/scale-interval (/ 1 (:beta step)) g))
-                  interval (sum-box (difference log-mass log-habit) energy)]
+                  interval (sum-box (subtract-box log-mass log-habit) energy)]
               (recur step fuel scores boxes column (inc' p) (span limits point interval)))))))))
 
 (defn ^:no-doc check-step
