@@ -86,7 +86,7 @@
             :parts [["A" "Show true"] ["B" "Show false"]]}
            (get-in report [:uses 1 :use :purpose])))
     (is (= [0 0] (mapv #(get-in % [:use :place]) (:uses report))))
-    (is (= [[:fill "initial" "built"] [:fill "A" "built"]] (keys-listed shared)))))
+    (is (= [[:fill "initial" "Show both facts" "built"] [:fill "A" "Show true" "built"]] (keys-listed shared)))))
 
 (deftest divided-and-refused
   (let [open (:saved (split/split-row example/initial example/plan))
@@ -107,7 +107,7 @@
                                      :accepted true :posteriors []}])
         report (reader/uses saved)]
     (is (= :accepted-without-result (get-in report [:uses 0 :status])))
-    (is (= [[:fill "A" "r1"]] (mapv reader/work-key (:unlinked report))))
+    (is (= [[:fill "A" "Show true" "r1"]] (mapv reader/work-key (:unlinked report))))
     (is (nil? (get-in (reader/read-ledger saved) [:witnesses 0 :source])))))
 
 (deftest inconsistent-supplied-histories
@@ -138,12 +138,18 @@
                [:rejected fixture/fill :reused-revision fixture/passing]]
         saved (assoc fixture/fresh :trail trail)
         result (reader/uses saved)]
-    (is (= [:accepted-without-result :with-results :refused :accepted-without-result]
+    (is (= [:accepted-without-result :with-results :refused :with-results]
            (mapv :status (:uses result))))
     (is (= [:adequate :inadequate]
            ((juxt :said :effective) (get-in result [:uses 2 :use :purpose]))))
-    (is (= [[:fill "initial" "r1"] [:report "initial" "worker" "worker receipt"]]
+    ;; PatternUse.Work.key, Use.matches and owner assign the retyped fill.
+    (is (= [[:fill "initial" "first" "r1"]
+            [:report "initial" "worker" "worker receipt"]
+            [:fill "initial" "second" "r1"]]
            (keys-listed saved)))
+    (is (= [{:row "initial" :statement "second"
+             :result {:kind :fill :value :passing-witness :revision "r1"}}]
+           (get-in result [:uses 3 :results])))
     (is (= [:recorded-mismatch "worker"]
            [(get-in result [:uses 1 :results 0 :result :value])
             (get-in result [:uses 1 :results 1 :result :worker])]))
@@ -160,7 +166,7 @@
     (is (= [0 1] (mapv #(get-in % [:use :place]) (:uses report))))
     (is (= [["split" "split-v1"] nil] (mapv #(get-in % [:use :pattern]) (:uses report))))
     (is (= [:accepted-without-result :with-results] (mapv :status (:uses report))))
-    (is (= [[:fill "A" "r1"] [:fill "A" "r2"]] (keys-listed saved)))
+    (is (= [[:fill "A" "Other statement" "r1"] [:fill "A" "Show true" "r2"]] (keys-listed saved)))
     (is (= 1 (count (:unlinked report))))
     (is (= [(first (:uses report))] (reader/for-pattern ["split" "split-v1"] saved)))))
 
@@ -172,7 +178,7 @@
         report (reader/uses saved)]
     (is (= :accepted-without-result (get-in report [:uses 0 :status])))
     (is (= [:recorded-mismatch] (mapv #(get-in % [:result :value]) (:unlinked report))))
-    (is (= [[:fill "initial" "r1"]] (keys-listed saved)))))
+    (is (= [[:fill "initial" "first" "r1"]] (keys-listed saved)))))
 
 (deftest report-key-and-final-fill
   (let [entry (typing "proposal" nil)
@@ -188,7 +194,7 @@
     (is (= [[:report "initial" "worker" "worker receipt"]
             [:report "initial" "other" "worker receipt"]
             [:report "initial" "worker" "second"]
-            [:fill "initial" "r1"]]
+            [:fill "initial" "proposal" "r1"]]
            (keys-listed saved)))
     (is (= :passing-witness (get-in report [:uses 0 :results 3 :result :value])))
     (is (= [] (:unlinked report)))))
@@ -197,13 +203,13 @@
   (let [trail (for [[tag data observation] (:trail saved)
                     :when (#{:fill :not-done} tag)]
                 (if (= :fill tag)
-                  [:fill (:hole-id observation) (:artifact-revision observation)]
+                  [:fill (:hole-id observation) data (:artifact-revision observation)]
                   [:report (:row data) (:worker data) (:receipt data)]))
         builds (for [division (:splits saved) :when (:accepted division)
                      part (get-in division [:proposal :parts])
-                     :let [observation (second (:built part))]
+                     :let [[statement observation] (:built part)]
                      :when observation]
-                 [:fill (:hole-id observation) (:artifact-revision observation)])]
+                 [:fill (:hole-id observation) statement (:artifact-revision observation)])]
     (distinct (concat trail builds))))
 
 (deftest exactly-once-on-click
@@ -217,7 +223,7 @@
                                                                  :artifact-revision "fill") [] nil]))]
     (is (= [:fitted :typing :fill] (mapv first (:trail filled))))
     (is (= [:fitted :typing :not-done] (mapv first (:trail reported))))
-    (is (= [[:fill "initial" "r1"] [:fill "A" "built"] [:fill "B" "fill"]]
+    (is (= [[:fill "initial" "Show both facts" "r1"] [:fill "A" "Show true" "built"] [:fill "B" "Show false" "fill"]]
            (keys-listed completed)))
     (doseq [saved [filled reported completed]]
       (let [listed (keys-listed saved)]

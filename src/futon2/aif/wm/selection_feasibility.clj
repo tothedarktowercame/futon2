@@ -1,9 +1,9 @@
 (ns futon2.aif.wm.selection-feasibility
-  "SelectionFeasibilityCore and SelectionFeasibilityTrail at mathlib4 f80f00d402.
+  "SelectionFeasibilityCore and SelectionFeasibilityTrail at mathlib4 761fc87acf.
    A useful part counts as useful work. The first result for each key counts.
    A failed part confined to the split ledger gives no reading.
-   A fill key is row and revision. The later statement component from
-   d2f41b9ea2 belongs in observation once that change is verified."
+   Fill keys name the row, the saved statement and the work revision.
+   Report keys name the row, worker and receipt."
   (:require [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-first-step :as step]))
@@ -133,8 +133,8 @@
     {:refusal :malformed-trail-entry}
     (let [[tag data result] entry]
       (case tag
-        :fill (if (and (map? result) (lifecycle/fill-observation? result))
-                {:kind :fill :key [:fill (:hole-id result) (:artifact-revision result)]
+        :fill (if (and (string? data) (map? result) (lifecycle/fill-observation? result))
+                {:kind :fill :key [:fill (:hole-id result) data (:artifact-revision result)]
                  :value (:value result)}
                 {:refusal :malformed-fill})
         :not-done (if (saved-report? entry data)
@@ -185,7 +185,12 @@
   "SelectionFeasibility.Attempt as a tagged vector."
   [key]
   {:pre []}
-  (vector? key))
+  (and (vector? key)
+       (= 4 (count key))
+       (contains? #{:fill :report} (get key 0))
+       (string? (get key 1))
+       (string? (get key 2))
+       (string? (get key 3))))
 
 (defn- seen?
   "SelectionFeasibility.repeatScan. Compare keys in their first-seen order."
@@ -194,7 +199,7 @@
    :decreases (- (count seen) index)}
   (cond
     (= index (count seen)) false
-    (= (seen index) key) true
+    (= (get seen index) key) true
     :else (recur seen key (inc' index))))
 
 (defn- set-aside

@@ -58,7 +58,7 @@
    Ask whole/decide for the wide field and its corresponding lookup.
    WholeClickUnnamed.hand does not install a judged list on a mixed field.
    When :naming? is false, WholeClickSkim.dispatch decides the ordinary click
-   again from the unread input independently of this decision."
+   independently of this decision, with the saved names read in."
   [input]
   {:pre [(map? input)]}
   (let [read-input (ready input)]

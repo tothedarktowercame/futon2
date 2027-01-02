@@ -561,6 +561,20 @@
               (is (= (refused :fill-assumptions example/filled 3) (store/write! dir {} (work example/filled))))
               (is (= bytes (bytes-of path))))))))))
 
+(deftest fills-require-a-text-statement-on-read-and-write
+  (let [saved example/filled
+        numeric (assoc-in saved [:trail 2 1] 17)
+        bad-observation (assoc-in numeric [:trail 2 2] nil)
+        short-entry (update-in numeric [:trail 2] pop)]
+    (is (= {:saved saved :patterns []} (store/decode "a.edn" (encode "a" saved))))
+    (doseq [[state reason] [[numeric :fill-statement]
+                            [bad-observation :fill-statement]
+                            [short-entry :fill-review]]]
+      (is (= {:file "a.edn" :refusal reason :entry 2}
+             (store/decode "a.edn" (envelope state))))
+      (is (= {:mission-id "a" :refusal reason :entry 2}
+             (encode "a" state))))))
+
 (deftest a-readable-disagreement-and-rejected-notes-survive
   (with-directory
     (fn [dir]

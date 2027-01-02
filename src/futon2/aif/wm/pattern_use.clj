@@ -81,12 +81,13 @@
           (recur (inc' i) (into here (step mission i (get trail i)))))))))
 
 (defn work-key
-  "A revision belongs to a row. A report belongs to a row, worker and receipt."
+  "PatternUse.Work.key at mathlib4 761fc87acf. A fill names its row,
+   statement and work revision. A report names its row, worker and receipt."
   [work]
   {:pre [(map? work)]}
   (let [result (:result work)]
     (if (= :fill (:kind result))
-      [:fill (:row work) (:revision result)]
+      [:fill (:row work) (:statement work) (:revision result)]
       [:report (:row work) (:worker result) (:receipt result)])))
 
 (defn- includes-value? [values value]
