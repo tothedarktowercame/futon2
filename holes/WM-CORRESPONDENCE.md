@@ -1598,11 +1598,12 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `freshWork`, `work` | `plan_split_row/work-draws` | `shared-work-has-one-draw`, `joint-keeps-the-refused-review-attempt` plan_split_row_test |
 | `branch`, `joint` | `plan_split_row/joint`; `plan_typing_choice/mass-by` | `credit-requires-each-link`, `parent-and-built-dependencies` plan_split_row_test |
 | `prediction` | `plan_split_row/predict` | `certificates-replay-the-dependent-table` plan_split_row_test |
+| `retain`; `SituatedRetyping.displaced`, `noDouble` (C89A) | `plan_split_row/retain-attempts` | `replacement-displaces-only-selected-attempts`, `joint-replacement-and-declined-review`, `check-rebuilds-with-the-displacement-setting` plan_split_row_test |
 | `partNames`, `namedIds`, `dependsOn`, `related`, `allowed` | `plan_split_row/compatible?`, `depends-on?`, `separate-reviews?`, `allowed` | `shared-review-constraints` plan_split_row_test |
 
 - 9943/13300 and 407663/665000 are Lean theorems (`SituatedNeedsForecast.Example`); the other masses are the verifiers' calculations.
 - Outside the Lean: a draft in which one part id occurs twice is refused by name before any forecast. The Lean proves distinct ids only for drafts the click wrote.
-- Not built here: `hide` and `retain` (a typing that replaces another).
+- `hide` is an option of `prediction`, `prepared`, `trial`, `choose` and `check`, off unless asked for; no caller asks yet.
 
 ### `SituatedNextMove.lean` at mathlib4 `6eb3288f90` (V-LEAN-85, V-LEAN-111)
 
