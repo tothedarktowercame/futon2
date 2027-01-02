@@ -395,6 +395,32 @@
        (ready-splits? saved entries squares 0)
        (separate-reviews? entries (selected entries squares))))
 
+(defn- part-facts [parts facts]
+  (let [parts (vec parts)
+        n (count parts)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i facts facts]
+      (if (= i n)
+        facts
+        (recur (inc' i) (set/union facts (:goal (get parts i))))))))
+
+(defn- proposal-facts [proposals]
+  (let [proposals (vec proposals)
+        n (count proposals)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i facts #{}]
+      (if (= i n)
+        facts
+        (recur (inc' i) (part-facts (:parts (get proposals i)) facts))))))
+
+(defn- split-trial-data [saved menu entries proposals displace?]
+  {:entries entries
+   :facts (proposal-facts proposals)
+   :prediction (prediction-for saved entries menu displace?)
+   :allowed (partial allowed saved)})
+
 (defn prepared
   "The split trial inputs shared by scoring and replay. The caller may
    opt into displacing attempts owned by selected ordinary entries."
@@ -408,10 +434,54 @@
       (fn [menu base]
         (let [proposals (:proposals options)
               entries (catalogue saved base proposals)]
-          {:entries entries
-           :facts (reduce set/union #{} (mapcat #(map :goal (:parts %)) proposals))
-           :prediction (prediction-for saved entries menu (:displace? options))
-           :allowed (partial allowed saved)}))))))
+          (split-trial-data saved menu entries proposals (:displace? options))))))))
+
+(defn- pattern-entry-present? [entries entry i]
+  {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
+   :decreases (-' (count entries) i)}
+  (and (< i (count entries))
+       (or (= entry (get entries i))
+           (recur entries entry (inc' i)))))
+
+(defn- context-entries [base admissible]
+  (let [n (count base)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i entries [] eligibility []]
+      (if (= i n)
+        {:entries entries :eligibility eligibility}
+        (let [entry (get base i)]
+          (if (pattern-entry-present? entries entry 0)
+            (recur (inc' i) entries eligibility)
+            (recur (inc' i) (conj entries entry)
+                   (conj eligibility (when-not (= :request (:kind entry))
+                                      {:failed (if (contains? admissible i)
+                                                 [] [:inadmissible])})))))))))
+
+(defn prepared-context
+  "SituatedRetyping.trial. The handed catalogue supplies fit eligibility
+   by original position. Forecast attempts come from the save's actions."
+  [view saved context search]
+  {:pre [(map? view) (map? saved) (map? context)]}
+  (if (:refusal context)
+    context
+    (let [menu (click/actions view saved)]
+      (if (:refusal menu)
+        menu
+        (let [candidates (:candidates context)
+              base (context-entries (:base context) (:admissible context))
+              entries (catalogue saved (:entries base) candidates)
+              extras (-' (count entries) (count (:entries base)))
+              eligibility (into (:eligibility base) (repeat extras nil))
+              data (assoc (split-trial-data saved menu entries candidates true)
+                          :eligibility eligibility)
+              prediction (:prediction data)]
+          (if (:refusal prediction)
+            prediction
+            (let [prepared (plan/trial-from view saved search (:menu context) data)]
+              (if (and (= :listing (:stage search)) (nil? (:refusal prepared)))
+                (assoc prepared :attempt-menu menu)
+                prepared))))))))
 
 (defn trial
   "SituatedSplitRow.trial at the initial reading."
