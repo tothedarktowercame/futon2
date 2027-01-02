@@ -10,8 +10,10 @@
             [clojure.string :as str]
             [futon2.aif.wm.condition-requests :as conditions]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.naming-requests :as naming]
             [futon2.aif.wm.pattern-requests :as patterns]
             [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.skim-requests :as skims]
             [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.step-cost :as cost])
   (:import [java.io File IOException]
@@ -481,6 +483,87 @@
                                              (ask! question seats/read-fit-judgment base deadline-ms pause-ms))))
                     (stopped drafted record))]
        (measure-first-split result base)))))
+
+(defn- judge-seat-refusal [request judge]
+  (let [reason (cond
+                 (not (seats/written? judge)) :unnamed-seat
+                 (= judge (:to request)) :same-seat
+                 :else nil)]
+    (when reason
+      {:refusal reason :seat judge :record {:step-cost {:instrument 0 :tokens 0}}})))
+
+(defn- without-request-text [exchange]
+  (update exchange :request dissoc :text))
+
+(defn- compact-judge-exchange [exchange]
+  (update-in (without-request-text exchange) [:request :answer :exchange] without-request-text))
+
+(defn- measure-reading [result base first-role]
+  (let [record (:record result)
+        first-exchange (get record first-role)
+        judge (:judge record)
+        window (meter-window base [(:meter first-exchange) (:meter judge)])
+        measured-first (assoc record first-role (measure-exchange window first-exchange))
+        exchanges (if judge
+                    (assoc measured-first :judge (measure-exchange window judge))
+                    (dissoc measured-first :judge))]
+    (assoc result :record
+           (assoc exchanges :step-cost (cost/two-seat-cost exchanges first-role)))))
+
+(defn- record-reading [result base first-role]
+  ;; Compact only the record, after the readers have joined the full answers.
+  (let [measured (measure-reading result base first-role)
+        first-compacted (update-in measured [:record first-role] without-request-text)]
+    (if (get-in measured [:record :judge])
+      (update-in first-compacted [:record :judge] compact-judge-exchange)
+      first-compacted)))
+
+(defn skim!
+  "Ask for one reader's answer and one judgment, then give one SkimReply
+   (WholeClickSkim.skim at f80f00d402, LifecycleClick.SkimReply at 27417f110c).
+   Transport, deadlines, lost replies and tokens are the frame's, outside Lean."
+  ([request judge-id]
+   (skim! request judge-id default-base default-deadline-ms default-pause-ms))
+  ([request judge-id base deadline-ms pause-ms]
+   (if (:refusal request)
+     request
+     (or (judge-seat-refusal request judge-id)
+         (let [answer (ask! request skims/read-skim base deadline-ms pause-ms)
+               question (skims/skim-judge-request request answer judge-id)
+               judgment (when-not (:refusal question)
+                          (ask! question skims/read-skim-judgment base deadline-ms pause-ms))
+               reply (if (:refusal question) question (skims/skim-reply answer judgment))
+               seat (if (:refusal answer) (:to request) judge-id)
+               result (if (:refusal reply)
+                        {:refusal (:refusal reply) :seat seat}
+                        {:reply reply})
+               record {:reader (:exchange answer) :judge (:exchange judgment)}]
+           (record-reading (assoc result :record record) base :reader))))))
+
+(defn- naming-transport-seat [answer seat]
+  (if (and (:refusal answer) (not (:seat answer)))
+    (assoc answer :seat seat)
+    answer))
+
+(defn name!
+  "Ask the proposer once, and judge only a usable, unbarred name. Give
+   WholeClickNaming.asked its NamingProposal or nil (d05413fffe).
+   Transport, deadlines, lost replies and tokens are outside Lean. A lost
+   reply is a frame refusal, distinct from an arrived but unusable reply."
+  ([request judge-id]
+   (name! request judge-id default-base default-deadline-ms default-pause-ms))
+  ([request judge-id base deadline-ms pause-ms]
+   (if (:refusal request)
+     request
+     (or (judge-seat-refusal request judge-id)
+         (let [answer (naming-transport-seat
+                       (ask! request naming/read-naming base deadline-ms pause-ms) (:to request))
+               question (naming/naming-judge-request request answer judge-id)
+               judgment (when (= :naming-judgment (:kind question))
+                          (naming-transport-seat
+                           (ask! question naming/read-naming-judgment base deadline-ms pause-ms)
+                           judge-id))]
+           (record-reading (naming/naming-proposal answer judgment) base :proposer))))))
 
 (def ^:private git-timeout-ms 10000)
 
