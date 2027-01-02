@@ -98,7 +98,13 @@
     (is (= :none-fits (request/reply prior (update prior :trail conj no-fit) request-action)))
     (is (nil? (request/reply prior later [:ask-split "other"])))
     (is (nil? (request/reply prior prior request-action)))
-    (is (nil? (request/reply prior later :stop)))))
+    (is (nil? (request/reply prior later :stop)))
+    ;; owed is wantOf \ finish before: with fact 0 stated, a fit missing
+    ;; only fact 1 covers everything still owed (R-LT-1 F2).
+    (let [credited (assoc-in prior [:mission :stated] #{0})]
+      (is (= :none-fits (request/reply credited (update credited :trail conj (fit #{1})) request-action))))
+    ;; An after-trail shorter than the before-trail reads as empty, as drop does (F3).
+    (is (nil? (request/reply later prior request-action)))))
 
 (deftest receipt-example
   (is (= {:id ["click" 0] :answer nil} (request/receipt ["click" 0] nil)))
@@ -193,7 +199,7 @@
 (deftest certified-choice-example
   ;; before, fourth and later, for the seven observed histories.
   ;; The same additive base is omitted from both enclosing intervals.
-  (let [fit-score (risk 1/4 3)]
+  (let [fit-score (risk (request/chance-of mission named-entry seed-counts) 3)]
     (doseq [n (range 7)]
       (let [counts (:counts (after n))
             ask-score (risk (request/chance-of mission request-entry counts) 9)]
@@ -231,6 +237,10 @@
   (is (= :invalid-request-comparison (:reason (request/reading "other" ask (fit 1)))))
   (is (= :invalid-request-id (:reason (request/from-move ["c" -1] mission mission request-action))))
   (is (= :invalid-request-chance (:reason (request/request-chance mission "other" 0.5))))
+  ;; A trail entry that is not a vector is refused by name, not thrown (R-LT-1 F1).
+  (is (= :invalid-request-trail (:reason (request/request-chance (assoc mission :trail [42]) "other" 1))))
+  (is (= :invalid-request-trail (:reason (request/chance-of (assoc mission :trail [42]) request-entry seed-counts))))
+  (is (= :invalid-request-trail (:reason (request/chance-of (assoc mission :trail [(fit #{}) nil]) named-entry seed-counts))))
   (is (= :invalid-request-plan-entry
          (:reason (request/prediction view mission [request-entry] seed-counts
                                       {:phase :just-handed :squares #{9223372036854775808N}} #{} ask)))))

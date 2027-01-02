@@ -298,6 +298,7 @@
   {:pre []}
   (cond
     (not (saved-boundary? saved)) (refusal :invalid-request-boundary)
+    (not (every? vector? (:trail saved))) (refusal :invalid-request-trail)
     (not (string? row)) (refusal :invalid-request-row)
     (not (probability? cover)) (refusal :invalid-request-chance)
     :else
