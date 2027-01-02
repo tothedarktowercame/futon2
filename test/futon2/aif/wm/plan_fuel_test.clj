@@ -359,9 +359,14 @@
            [{:review {true 1}} :invalid-review-law]]]
     (with-redefs [click/actions (constantly {:refusal :menu-read-before-validation})]
       (is (= {:refusal refusal} (fuel/decide ex/view ex/typed [] 4 0 readings)))
-      (is (= {:refusal refusal} (fuel/check ex/view ex/typed [] 4 0 {} readings)))
+      (doseq [n [0 260]]
+        (is (false? (fuel/check ex/view ex/typed [] 4 n (fuel/decide ex/view ex/typed [] 4 n readings) readings))))
       (is (= {:refusal refusal} (move/decide-move ex/view ex/typed [] 4 readings)))
-      (is (= {:refusal refusal} (move/check ex/view ex/typed [] 4 {} readings)))))
+      (is (false? (move/check ex/view ex/typed [] 4 (move/decide-move ex/view ex/typed [] 4 readings) readings))))
+    ;; A record made without readings does not pass with unusable ones.
+    (doseq [n [0 260]]
+      (is (false? (fuel/check ex/view ex/typed [] 4 n (fuel/decide ex/view ex/typed [] 4 n) readings))))
+    (is (false? (move/check ex/view ex/typed [] 4 (move/decide-move ex/view ex/typed [] 4) readings))))
   (doseq [belief [0 1]]
     (is (nil? (:refusal (fuel/decide ex/view ex/typed [] 4 0 {:fill {"initial" belief}})))))
   (let [held (click/apply ex/view ex/typed ex/fill ex/passing)]

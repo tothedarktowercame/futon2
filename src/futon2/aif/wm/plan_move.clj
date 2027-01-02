@@ -341,15 +341,12 @@
 
 (defn check
   "Recompute the result and independently check any stored decision.
-   Rebuild settings from the caller's readings, which the record omits."
+   Rebuild settings from the caller's readings, which the record omits.
+   False for unusable readings: decide-move names the refusal."
   ([view saved patterns horizon result]
    {:pre [(map? view) (map? saved)]}
    (check view saved patterns horizon result nil))
   ([view saved patterns horizon result readings]
    {:pre [(map? view) (map? saved)]}
-   (let [validated (when-not (and (click/delivered saved) (nil? (click/save-error saved)))
-                     (plan/chances-from-readings saved [] readings))]
-     (if (:refusal validated)
-       validated
-       (and (certificates-valid? view saved horizon result readings)
-            (= (decide-move view saved patterns horizon readings) result))))))
+   (and (certificates-valid? view saved horizon result readings)
+        (= (decide-move view saved patterns horizon readings) result))))

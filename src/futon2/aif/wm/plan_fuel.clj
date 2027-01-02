@@ -355,21 +355,18 @@
 
 (defn check
   "Replay fuel, ordering, partition and outcome, and independently check
-   the certificates against the caller's readings. The record omits them."
+   the certificates against the caller's readings. The record omits them.
+   False for unusable readings: decide names the refusal."
   ([view saved patterns horizon fuel decision]
    {:pre [(map? view) (map? saved) (map? decision)]}
    (check view saved patterns horizon fuel decision nil))
   ([view saved patterns horizon fuel decision readings]
    {:pre [(map? view) (map? saved) (map? decision)]}
-   (let [validated (when-not (and (click/delivered saved) (nil? (click/save-error saved)))
-                     (plan/chances-from-readings saved [] readings))]
-     (if (:refusal validated)
-       validated
-       (and (nil? (:refusal decision))
-            (= decision (decide view saved patterns horizon fuel readings))
-            (if (seq (get-in decision [:record :left]))
-              (valid-exit? view saved horizon decision readings)
-              (move/certificates-valid? view saved horizon (:move decision) readings)))))))
+   (and (nil? (:refusal decision))
+        (= decision (decide view saved patterns horizon fuel readings))
+        (if (seq (get-in decision [:record :left]))
+          (valid-exit? view saved horizon decision readings)
+          (move/certificates-valid? view saved horizon (:move decision) readings)))))
 
 (defn- context-actions [entries]
   (let [n (count entries)
