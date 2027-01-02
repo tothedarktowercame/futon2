@@ -118,7 +118,7 @@
              :policy (:policies state)
              ;; Only :said reads obs. The other kinds retain an unused index 0.
              :obs (if (= :said (:kind received)) (:value received)
-                      (get-in state [:kind-tables t :obsK] 0))
+                      (get (get (:kind-tables state) t) :obsK 0))
              :priorUnder priors
              :belief beliefs
              :missing-fields partial-step-missing-fields}
@@ -644,15 +644,22 @@
                                  :QLearn (:QLearn counts-verdict)
                                  :QCountsValid (:QCountsValid counts-verdict)
                                  :errors (:errors counts-verdict)}))]
-           (if (and (= :valid (:run verdict))
-                    (= :valid (get-in verdict [:counts :QCountsValid])))
-             (assoc verdict :reads-as (str "TrialRecord.Valid at 3δ"
-                                           (when (some #(= :soft (:kind %)) (:rcv record))
-                                             ", soft receipts checked at δ/12"))
-                    :soundness (if (= :first-state-uncertainty (:testStatistic record))
-                                 "DarkTower.AIF.QTrialRecord.checkFirst_sound"
-                                 "DarkTower.AIF.QTrialRecord.check_sound"))
-             verdict)))
+           (cond
+             (and (= :valid (:run verdict))
+                  (= :valid (:QCountsValid counts-verdict)))
+             (-> verdict
+                 (assoc :reads-as (str "TrialRecord.Valid at 3δ"
+                                       (when (some #(= :soft (:kind %)) (:rcv record))
+                                         ", soft receipts checked at δ/12")))
+                 (assoc :soundness (if (= :first-state-uncertainty (:testStatistic record))
+                                     "DarkTower.AIF.QTrialRecord.checkFirst_sound"
+                                     "DarkTower.AIF.QTrialRecord.check_sound")))
+             ;; Omit the proof notes when step-zero dimensions or count sizes are unreadable.
+             (some (fn [error]
+                     (and (= :malformed-record (:part error)) (contains? error :expected)))
+                   (:errors counts-verdict))
+             (dissoc verdict :reads-as :soundness)
+             :else verdict)))
        #(count-failure record run-verdict %)))
     (let [errors (if (map? record)
                    (concat (structural-record-errors record)

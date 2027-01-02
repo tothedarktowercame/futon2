@@ -1136,8 +1136,9 @@
     (let [missing (update-in nothing [:step 0] dissoc :C)
           result (trial/check-record missing)]
       (is (= :invalid (:run result)))
-      (is (= [[:logC 0 0] [:logC 1 0]]
-             (mapv :path (filter #(= :LogCert (:part %)) (:errors result))))))))
+      (is (= {:part :malformed-record :field :C :path [:C]
+              :expected 2 :recorded nil :t 0}
+             (first (:errors result)))))))
 
 (defn- check-base-verdict [record expected]
   (let [result (trial/check-record record)]
@@ -1149,7 +1150,7 @@
   (check-base-verdict (update-in (counted-two-states) [:step 0 :belief 0 0] + 1/1000)
                       [:invalid :valid :valid :valid])
   (check-base-verdict (update-in (:record @counts-finished) [:step 2 :belief 1] conj 0)
-                      [:valid :valid :valid :valid]))
+                      [:invalid :valid :valid :valid]))
 
 (deftest empty-handed-vectors
   (doseq [field [:handedFirst :handedDown]]
@@ -1172,7 +1173,7 @@
   (let [record (counted-two-states)
         bad (assoc-in record [:rcv 0 :l 0] false)
         result (trial/check-record bad)]
-    (check-base-verdict (update-in record [:rcv 0 :l] conj 0) [:valid :valid :valid :valid])
+    (check-base-verdict (update-in record [:rcv 0 :l] conj 0) [:invalid :valid :valid :valid])
     (is (= :valid (:run (run-record/check-run-valid bad))))
     (is (= :valid (:run result)))
     (is (= :invalid (get-in result [:counts :QCountsValid])))
@@ -1241,13 +1242,17 @@
 (deftest indexed-count-reads-refuse-lists
   (let [record (counted-one-step)]
     (doseq [path [[:eBefore] [:wholeCounts :cBefore]]]
-      (let [changed (assoc-in record path (list 1))]
+      (let [changed (assoc-in record path (list 1))
+            field (peek path)
+            checked (trial/check-record changed)]
         (is (= :valid (:run (run-record/check-run-valid changed))))
         (is (= {:run :valid :delta 1/100 :delta-l 1/100 :n 4
-                :settings-source :record :allowance-check :legacy-record-tolerances-only
-                :counts {:QCountsValid :invalid
-                         :errors [{:part :malformed-record :field (peek path)}]}}
-               (trial/check-record changed)))))))
+                :settings-source :record :allowance-check :legacy-record-tolerances-only}
+               (select-keys checked [:run :delta :delta-l :n :settings-source :allowance-check])))
+        (is (= {:QCounts :invalid :QLearn :invalid :QCountsValid :invalid
+                :errors [{:part :malformed-record :field field :path [field]
+                          :expected 1 :recorded nil}]}
+               (:counts checked)))))))
 
 (deftest successful-checks-skip-diagnostics
   (let [record (counted-one-step)
@@ -1259,11 +1264,12 @@
       (is (= 1/2 (run-record/stopping-statistic :estimate-uncertainty {:stateEstimate [1/2]})))
       (is (empty? @called)))))
 
-(deftest replay-uses-the-throwing-statistic
+(deftest replay-rejects-short-estimate-before-the-statistic
   (let [record (assoc-in (counted-one-step) [:step 0 :stateEstimate] [])]
     (is (= {:run :invalid :delta 1/100 :delta-l 1/100 :n 4
             :settings-source :record :allowance-check :legacy-record-tolerances-only
-            :errors [{:part :malformed-record :field :stateEstimate}]}
+            :errors [{:part :malformed-record :field :stateEstimate :path [:stateEstimate]
+                      :expected 1 :recorded 0 :t 0}]}
            (run-record/check-run-valid record)))))
 
 (deftest unidentified-faults-are-refusals
@@ -1699,13 +1705,15 @@
 (deftest policy-logs-have-exactly-one-slot-per-policy
   (let [record (:record @counts-finished)]
     (doseq [column [:logEvidence :logE :logPrior :logPosterior]
-            [edit size legacy] [[#(conj % 1) 5 :valid] [pop 3 :invalid]]]
+            [edit size] [[#(conj % 1) 5] [pop 3]]]
       (let [bad (update-in record [:step 1 column] edit)
             verdict (trial/check-record bad)]
         (is (= :invalid (:run verdict)))
         (is (= [{:part :malformed-record :field column :t 1 :expected 4 :recorded size}]
                (:errors verdict)))
-        (is (= legacy (:run (trial/check-record (dissoc bad :refinement-steps)))))))))
+        (let [legacy (trial/check-record (dissoc bad :refinement-steps))]
+          (is (= :invalid (:run legacy)))
+          (is (= column (get-in legacy [:errors 0 :field]))))))))
 
 (deftest zero-habit-does-not-read-the-log-value
   (let [mdl (assoc-in fixture/switching-model [:E :weights] [0 1 1 1])
@@ -1906,3 +1914,89 @@
                 {:part :smoothed_value :t 1}]]
     (is (= errors (:errors (run-record/check-run-valid changed))))
     (is (= errors (:errors (trial/check-record changed))))))
+
+(deftest saved-fin-tables-have-exact-sizes
+  (let [record (counted-two-states)
+        check run-record/check-run-valid
+        paths [[:rcv] [:logs] [:smoothed] [:testValue] [:smoothed 0]
+               [:rcv 0 :l]
+               [:step 0 :A] [:step 0 :A 1]
+               [:step 0 :B 0] [:step 0 :B 0 0]
+               [:step 0 :W] [:step 0 :W 0] [:step 0 :C] [:step 0 :C 0]
+               [:step 0 :E] [:step 0 :FBefore] [:step 0 :logEvidence]
+               [:step 0 :priorUnder] [:step 0 :priorUnder 0] [:step 0 :belief] [:step 0 :belief 0]
+               [:step 0 :F] [:step 0 :risk] [:step 0 :ambiguity] [:step 0 :novelty]
+               [:step 0 :G] [:step 0 :posterior] [:step 0 :policyPrior]
+               [:step 0 :logE] [:step 0 :logPosterior] [:step 0 :logPrior]
+               [:step 0 :stateEstimate]
+               [:logs 0 :logA] [:logs 0 :logA 0]
+               [:logs 0 :logC] [:logs 0 :logC 0]
+               [:logs 0 :logPred] [:logs 0 :logPred 0] [:logs 0 :logPred 0 0]]]
+    (is (= :valid (:run (check record))))
+    (doseq [path paths
+            :let [row (get-in record path)
+                  key (last (filter keyword? path))]
+            new-row (if (seq row) [(pop row) (conj row (peek row))]
+                        [(conj row 0)])]
+      (let [bad (check (assoc-in record path new-row))
+            error (first (:errors bad))]
+        (is (= :invalid (:run bad)) (pr-str [path error]))
+        (is (= key (:field error)) (pr-str [path error]))
+        (is (= (count row) (:expected error)) (pr-str [path error]))
+        (is (= (count new-row) (:recorded error)) (pr-str [path error])))))
+  (let [record (counted-one-step)
+        extra (assoc-in record [:step 0 :posterior] [1 0])]
+    (is (= :valid (:run (run-record/check-run-valid record))))
+    (is (= {:part :malformed-record :field :posterior :path [:posterior]
+            :expected 1 :recorded 2 :t 0}
+           (first (:errors (run-record/check-run-valid extra)))))
+    (is (= :dHanded (:field (first (:errors (run-record/check-run-valid
+                                             (assoc record :dHanded [1 0])))))))))
+
+
+(deftest saved-count-tables-name-both-width-directions
+  (let [record (:record @counts-finished)
+        fields [[:wholeCounts :aBefore] [:wholeCounts :aBefore 0]
+                [:wholeCounts :cBefore] [:dBefore] [:eBefore]
+                [:wholeCounts :aAfter] [:wholeCounts :aAfter 0]
+                [:wholeCounts :cAfter] [:dAfter] [:eAfter]]]
+    (doseq [path fields edit [pop #(conj % (peek %))]
+            :let [old (get-in record path)
+                  changed (edit old)
+                  result (run-record/check-counts-valid (assoc-in record path changed))
+                  error (first (:errors result))]]
+      (is (= :invalid (:QCountsValid result)))
+      (is (= [(last (filter keyword? path)) (count old) (count changed)]
+             ((juxt :field :expected :recorded) error)) (pr-str [path error])))))
+
+(deftest intended-model-fixes-the-saved-axes
+  (let [{:keys [record state]} @counts-finished
+        intended (trial/intended-settings state)
+        malformed (update record :step conj nil)
+        first-error (fn [value] (first (:errors (run-record/check-run-valid value intended))))]
+    (is (= [:step 3 4] ((juxt :field :expected :recorded) (first-error malformed))))
+    (is (= [:policy 4 3] ((juxt :field :expected :recorded)
+                          (first-error (update-in record [:step 0 :policy] pop)))))
+    (is (= [:B 2 3] ((juxt :field :expected :recorded)
+                     (first-error (update-in record [:step 0 :B] #(conj % (peek %)))))))))
+
+(deftest saved-counts-require-readable-step-zero
+  (let [record (:record @counts-finished)]
+    (doseq [[path malformed field expected] [[[:step 0] nil :step :map]
+                                             [[:step 0 :D] nil :D :vector]
+                                             [[:step 0 :policy] (list [0 0]) :policy :vector]]
+            count-path [nil [:eAfter] [:dBefore] [:wholeCounts :cBefore] [:eBefore]]]
+      (let [bad-step (assoc-in record path malformed)
+            changed (if count-path (update-in bad-step count-path conj 1) bad-step)
+            error {:part :malformed-record :reason :count-dimensions
+                   :field field :path [field] :t 0 :expected expected}
+            label (pr-str [path count-path])
+            counts (run-record/check-counts-valid changed)
+            learn (run-record/check-learn changed)
+            verdict (trial/check-record changed)]
+        (is (= :invalid (:QCountsValid counts)) label)
+        (is (= [error] (:errors counts)) label)
+        (is (= :invalid (:QLearn learn)) label)
+        (is (= [error] (:errors learn)) label)
+        (is (= [error] (get-in verdict [:counts :errors])) label)
+        (is (not-any? #(contains? verdict %) [:reads-as :soundness]) label)))))
