@@ -1,5 +1,7 @@
 (ns futon2.aif.wm.mission-choice-test
   (:require [clojure.test :refer [deftest is]]
+            [futon2.aif.generic.action :as action]
+            [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as engine]
             [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-expanded-record :as expanded]
@@ -451,3 +453,107 @@
     (is (= [high] (choice/best [low high])))
     (is (= [high] (choice/best [high low])))
     (is (thrown? clojure.lang.ArityException (choice/best [])))))
+
+(defn comparison-row [index low high exact]
+  {:index index :pick (inc index) :policy first-policy :mass {:lo low :hi high}
+   :mass-inputs exact :g {:lo 1 :hi 1}})
+
+(deftest leader-order
+  (let [a (comparison-row 8 2/5 3/5 [:exact])
+        twin (comparison-row 2 2/5 3/5 [:exact])
+        b (comparison-row 4 1/2 7/10 [:other])
+        c (comparison-row 1 1/2 4/5 [:third])
+        low (comparison-row 0 0 1/10 [:low])]
+    (is (= {:refusal [:unseparated :mass [8 4]]} (choice/best [low a twin b c])))
+    (is (= [twin a] (choice/best [low twin a])))
+    (is (= #{(choice/alternative a)}
+           (choice/tied [a (assoc twin :pick (:pick a))])))
+    (is (= #{2 8} (choice/group [a (assoc twin :pick (:pick a)) b] (choice/alternative a))))))
+
+(deftest certify-exact-classes
+  (let [selection {:reason :action-masses-overlap :masses [::m0 ::m1 ::m2]}
+        state {:action selection :policies [[0] [1] [2]] :record {:step [{}]}}
+        exact [[1 0 0 0 0] pref 1/4 1]
+        rows [{:index 0 :mass-inputs exact :g {:lo 1 :hi 2}}
+              {:index 1 :mass-inputs (assoc exact 3 0)}
+              {:index 2 :mass-inputs exact :g {:lo 2 :hi 3}}]
+        calls (atom [])]
+    (with-redefs [action/certify-tie (fn [& args] (swap! calls conj args) {:status :certified})]
+      (let [result (#'choice/certify-tie state rows)
+            signature [0 (subvec exact 0 3) 1]]
+        (is (= [[selection (:policies state) 0 {0 signature 2 signature}]] @calls))
+        (is (= {:status :certified :masses (:masses selection)} (:action result)))
+        (is (= (:action result) (get-in result [:record :step 0 :engine-action])))))))
+
+(deftest decision-flags
+  (let [base (comparison-row 0 1/5 4/5 [:equal])
+        rows [(assoc base :pick nil)
+              (assoc base :index 1 :g {:lo 2 :hi 2})
+              (assoc base :index 8 :g {:lo 1 :hi 3})
+              (assoc base :index 2 :g {:lo 0 :hi 1})
+              (assoc base :index 4 :g {:lo 1 :hi 3})]
+        args {:stop-g 2 :draw nil}]
+    (is (= [nil false {:refusal [:unseparated :stop-g [8 :stop]]}
+            true {:refusal [:unseparated :stop-g [4 :stop]]}]
+           (#'choice/eligibility-flags rows args)))
+    (is (= [(nth rows 3)] (#'choice/eligible-rows rows (#'choice/eligibility-flags rows args))))
+    (is (= {:refusal [:unseparated :stop-g [8 :stop]]} (choice/decide [1] rows args)))
+    (is (= #{2} (:eligible (choice/decide [1] [(nth rows 3)] args))))
+    (is (= :abstain-empty-field (:outcome (choice/decide [] rows args))))
+    (is (thrown? NullPointerException (choice/decide [] [(dissoc base :g)] args)))))
+
+(deftest draw-order-and-stop-equality
+  (let [alternatives #{[1 [0 0]] [2 []] [1 []] [1 [1]] [1 [0]]}]
+    (is (= [[1 []] [1 [0]] [1 [0 0]] [1 [1]] [2 []]]
+           (mapv (fn [d] (first (choice/draw-at alternatives d))) [0 1/5 2/5 3/5 4/5])))
+    (is (= [[1 [0]] nil] (choice/draw-at #{[1 [0]]} 4)))
+    (is (= [nil nil nil] (mapv #(choice/draw-at alternatives %) [nil -1/5 1])))
+    (is (= -1 (#'choice/alternative-order [1 [0 1]] [1 [0 2]]))))
+  (let [law [1 0 0 0 0]
+        symbolic {:law law :preference pref :novelty 1/4}
+        calls (atom [])
+        row {:pick 1 :index 0 :law law :novelty 1/4 :g {:lo 1 :hi 2}}]
+    (with-redefs [real/kl (fn [& args] (swap! calls conj args) {:lo 5/4 :hi 9/4})]
+      (is (= {:lo 1 :hi 2} (choice/stop-interval symbolic)))
+      (is (false? (choice/eligible row {:stop-g symbolic :preference pref})))
+      (is (= [[12 law pref] [12 law pref]] @calls)))))
+
+(deftest trial-construction-order
+  (is (= [:missing-argument :stop-g] (choice/missing-input {})))
+  (let [calls (atom [])
+        policies [:ok :missing :refused]
+        a {:policy :ok}
+        b {:policy :missing :reading {:refusal [:bad]}}
+        c {:policy :refused :score-refusal :bad}]
+    (with-redefs [choice/score-policy (fn [_ _ policy]
+                                      (swap! calls conj policy)
+                                      (case policy :ok a :missing b :refused c))
+                  engine/begin (fn [& _] (swap! calls conj :begin) (throw (AssertionError.)))]
+      (is (= {:rows [(assoc a :index 0) (assoc b :index 1) (assoc c :index 2)]
+              :refusal [:missing 1]}
+             (choice/run {:field [1] :policies policies} inputs)))
+      (is (= policies @calls))))
+  (let [row {:law [1 0 0 0 0] :novelty 1/4}
+        model (choice/trial-model [row row] inputs)]
+    (is (= [0 :focused] (first (:states model))))
+    (is (= [1 :not-yet-evaluated] (peek (:states model))))
+    (is (= [0 0 0 0 0 1 0 0 0 0] (get-in model [:B 1 0])))
+    (is (= [1 0 0 0 0 0 0 0 0 0] (:D model))))
+  (let [rows [(assoc (comparison-row 0 0 1 []) :link nil)
+              (assoc (comparison-row 1 0 1 []) :link [:single "x"])]
+        mixed {:kinds [:none [:single "x"]]}
+        named-stops (assoc-in rows [1 :g] {:lo 3 :hi 3})]
+    (is (= [0 1] (:habit (#'choice/trial-inputs mixed inputs rows))))
+    (is (= [1 1] (:habit (#'choice/trial-inputs mixed inputs named-stops))))
+    (is (= [{:g {:lo 1 :hi 2} :mass 1/3 :mass-inputs [nil pref nil 1]
+             :index 0 :pick 1 :link nil :policy first-policy}]
+           (#'choice/scored-rows rows [{:lo 1 :hi 2 :unused 7}] [1/3] inputs)))))
+
+(deftest score-preparation
+  (with-redefs-fn {#'choice/containment (constantly #{[0 0]})}
+    #(is (= {:score-refusal :cyclic-containment}
+            (choice/benefit-score {:patterns [{}] :initial {#{} 1} :ending :focused} pref))))
+  (let [m (assoc pair-menu :field [{:target 2} {:target 1}])
+        row (choice/score-policy m pair-inputs (assoc first-policy :steps []))]
+    (is (= 2 (:pick row)))
+    (is (= {:passing 2 :position 2 :gate-position 2} (:gates row)))))
