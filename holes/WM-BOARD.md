@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-14:32 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+15:33 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,8 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**15:33 UTC 2027-01-02.** A live click still refuses at layer 1. Nothing landed since 13:01 (Lean head `7c29efa5d3`). One job is running and all three coordinators are parked on it: P-WIRE-1c with codex-96 (one source for every reader of a learned chance; since 13:57, allowed until about 17:57 UTC). The two whole-click examples are resent after it. In Clojure, layers 2 and 3 have two packets left: the join in the whole click (waits for that Lean) and a retry of a refused trust reading at finer settings, held because a finer setting is too slow with today's logarithm certificate (C106). Zone load 8. No new questions.
 
 **14:32 UTC 2027-01-02.** A live click still refuses at layer 1. The Lean head is unchanged (`7c29efa5d3`). Verified but not landed: the click learns from its own requests and first tries (P-WIRE-1b, V-LEAN-187; the checker relied on the author's build). It lands in one commit with two parts still out: one source for every reader of a learned chance (P-WIRE-1c, codex-96) and two whole-click examples of learning (P-WIRE-1x, codex-22, stopped at the 12 GB build limit, to be resent). After that one more Lean join puts the reviewer's half into the live loop (P-WIRE-2B). In Clojure the one map of learned chances is merged (futon2 `c0fa2c2aa`); nothing calls it; on all 221 open missions it equals today's numbers at the starting tables. Finding: the reviewer's trust after a refuted check takes about 2 minutes to compute to the thousandth. No new questions. Three Linodes listed, the build box gone; both deletion timers have run.
 
