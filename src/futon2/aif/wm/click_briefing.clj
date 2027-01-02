@@ -535,7 +535,6 @@
     :no-mission "No mission was chosen."
     :unknown-cost "The cost was unknown, so the work was not saved as a fill."
     :not-built (case reason
-                 :retype "The plan chose a replacement statement. Its judging question is not built yet."
                  :name-benefit (if (:skim-handoff ending)
                                  "The wide list chose this mission for a naming turn. Naming is not built yet."
                                  "The mission needs a named benefit.")
