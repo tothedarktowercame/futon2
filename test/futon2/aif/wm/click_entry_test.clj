@@ -733,7 +733,8 @@
                   [[:type-hole "initial" ["press" "press-v1"]] {:typing 9/10 :fill 1/2} [:attempt-fill "initial"]]
                   [[:attempt-fill "initial"] {:typing 9/10 :fill 1/10} [:returned [["initial" [:not-better]]]]]]
                  (mapv (fn [[action _ after next]] [action after next]) (trace ending))))
-          (is (= 5 (count (posts calls))))
+          ;; P-A9-46: the worker was also offered an argument, and agreed.
+          (is (= 6 (count (posts calls))))
           (is (= 4 (count (:trail mission))))
           (is (= 1/10 (get-in mission [:mission :rows 0 :belief])))
           (is (= :typed (get-in mission [:mission :rows 0 :hole :typing :kind])))
@@ -1380,7 +1381,8 @@
         (is (= [] (lifecycle/assumed after (get-in after [:mission :rows 2]))))
         (is (= [action :stop] (lifecycle/actions view after)))
         (is (= (lifecycle/append-return (table/persisted after) (:reasons result) true) (get (saved options) "a")))
-        (is (= 2 (count (posts calls))))))))
+        ;; The work, its judge, and the argument offered after the mismatch.
+        (is (= 3 (count (posts calls))))))))
 
 (deftest wrong-assumptions-keep-the-judges-answer
   (with-overlap 3/5 [{:value :passing-witness :assumed ["A5"]}]
@@ -2313,7 +2315,7 @@
     (fn [{:keys [options calls]}]
       (let [result (entry/click! (assoc options :length 2))
             commit (get-in (move-file result 1 "record.edn") [:verdict 2 :artifact-revision])
-            retry (get-in (nth (posts calls) 2) [2 :prompt])]
+            retry (get-in (nth (remove #(rebuttal? (get % 2)) (posts calls)) 2) [2 :prompt])]
         (is (= :delivered (:kind result)))
         (is (not= commit (get-in (move-file result 2 "record.edn") [:verdict 2 :artifact-revision])))
         (is (str/includes? retry (str "Commit " commit ". Judge's note: note.md")))
@@ -5940,8 +5942,9 @@
   (doseq [[label review numbers kind asked expected]
           [["work at fault" {:first-report (faulted :work) :rebuttal agrees}
             [1/10 9/10 2/11] :returned ["worker" "judge" "worker"] {:rebuttal nil :diagnosis diagnosis}]
+           ;; The loopback seats have no split answer: stop after the fill.
            ["statement at fault" {:first-report (faulted :statement) :rebuttal agrees}
-            [1/10 1/2 2/11] nil ["worker" "judge" "worker"]
+            [1/10 1/2 2/11] :length-reached ["worker" "judge" "worker"]
             {:rebuttal nil :diagnosis (assoc diagnosis :fault :statement)}]
            ["passed after the argument" {:first-report first-fail :rebuttal argues :second-report second-pass}
             [9/10 9/10 18/19] :delivered ["worker" "judge" "worker" "judge"] :pass]
@@ -5949,7 +5952,8 @@
             [1/10 9/10 2/11] :returned ["worker" "judge" "worker" "judge"] :fail]]]
     (with-review review
       (fn [{:keys [options calls commit]}]
-        (let [ending (entry/click! (dissoc options :length))
+        (let [ending (entry/click! (if (= label "statement at fault") (assoc options :length 3)
+                                       (dissoc options :length)))
               entry (fill-entry (get (saved options) "a"))
               audit (get entry 6)
               page (ending-page ending)
@@ -5960,6 +5964,7 @@
             (is (= asked (fill-posts calls)))
             (is (= :recorded-mismatch (get-in audit [:first :value])))
             (is (= commit (get-in audit [:first :artifact-revision])))
+            (is (= (when (= label "statement at fault") 1/2) (:typing-after audit)))
             (is (= {:job-id "job-worker-2" :seat "worker"} (:rebuttal jobs)))
             (is (= (when (= 4 (count asked)) {:job-id "job-judge-2" :seat "judge"}) (:second-judge jobs)))
             (case expected
@@ -6025,8 +6030,8 @@
             (is (= [:unmeasured "a.edn"] [(:kind ending) (:saved ending)]))
             (is (= [1/10 9/10] (subvec (beliefs-read-back options) 0 2)))
             (is (= {:rebuttal ["Please check the replay." nil] :diagnosis nil} (get-in entry [6 :review])))
-            (is (= :incomplete (get-in record [:move :receipt :mark 0])))
-            (is (= [job] (get-in record [:move :receipt :mark 2])))
+            (is (= :incomplete (get-in record [:receipt :mark 0])))
+            (is (= [job] (get-in record [:receipt :mark 2])))
             (is (contains? (get-in seats [:record :step-cost :unknown])
                            (if (= label "argument") :rebuttal :second-judge)))
             (is (not (contains? (get-in seats [:record :step-cost]) :tokens)))

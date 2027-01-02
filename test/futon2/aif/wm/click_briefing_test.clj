@@ -218,7 +218,11 @@
     (is (= "No clicks were supplied for this briefing." (brief/page {:clicks []})))
     ;; Loopback fit, its judge and the typing each cost 100. A report
     ;; of "not done" has no second seat, so its one worker is the total.
-    (is (= 2 (count (re-seq #"Tokens: 32285[.]" page))))
+    ;; P-A9-46: after the failed reading the worker was asked for an
+    ;; argument, and that job counts too.
+    (is (= 1 (count (re-seq #"Tokens: 32285[.]" page))))
+    (is (= 1 (count (re-seq #"Tokens: 32385[.]" page))))
+    (is (str/includes? page "After a failed reading the clicks asked the worker for 1 argument and the judge for 0 second readings."))
     (is (str/includes? page "Tokens: 8293."))
     (is (not (str/includes? page "Part is unknown:")))
     (is (str/includes? page "1 delivered commit awaiting merge."))
