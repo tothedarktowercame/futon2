@@ -216,6 +216,14 @@
 
 ;; ---------------------------------------------------------------- witnesses
 
+(defn- covering-keys [view saved row ks i out]
+  {:pre [(vector? ks) (integer? i) (<= 0 i) (<= i (count ks))]
+   :decreases (-' (count ks) i)}
+  (if (< i (count ks))
+    (recur view saved row ks (inc' i)
+           (if (some? (click/full-note view saved row (get ks i))) (conj out (get ks i)) out))
+    out))
+
 (defn- typing-keys
   "LifecycleClick.typingKeys, from the public fitsInHand and the covering
    note (claude-78's file has no public typingKeys)."
@@ -223,7 +231,7 @@
   (let [ks (click/fits-in-hand view saved row)]
     (if (map? ks)
       {:status :refused :reason :fits-in-hand :refusal (get ks :refusal)}
-      (filterv (fn [k] (some? (click/full-note view saved row k))) ks))))
+      (covering-keys view saved row ks 0 []))))
 
 (defn- fit-covered [view saved rows need key i]
   {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]

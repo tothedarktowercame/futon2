@@ -248,6 +248,30 @@
       (is (= [:alone :alone] (mapv #(oc/status checked-first week %) ["F" "T"])))
       (is (= 2 (:needed (oc/counts checked-first week)))))))
 
+;; ------------------------------------------------------------ from review R-OC-2 (claude-47)
+
+(deftest help-dated-before-the-opening
+  ;; relevantHelp: o.atBoundary.date <= h.date. Help written after the
+  ;; opening but dated before it is not this occasion's help (R-OC-2 h1, m1).
+  (let [opened-late [(chain-open "F" :fit 2) fit-help (chain-close "F" :fit 3)]]
+    (is (= 1 (get-in fit-help [1 :date])))
+    (is (= (counts-of 1 1 0 0 0 0) (oc/counts opened-late week))))
+  ;; Dated on the closing day it counts; dated after the closing it does not.
+  (let [on-day (assoc-in fit-help [1 :date] 3)
+        after (assoc-in fit-help [1 :date] 4)]
+    (is (= (counts-of 1 0 1 0 0 0) (oc/counts [(chain-open "F" :fit 1) on-day (chain-close "F" :fit 3)] week)))
+    (is (= (counts-of 1 1 0 0 0 0) (oc/counts [(chain-open "F" :fit 1) after (chain-close "F" :fit 3)] week)))))
+
+(deftest predecessor-closed-after-in-the-list
+  ;; preClosing of T stops at T's closing. F's closing, dated 3 but written
+  ;; after T's (dated 4), is not read: F is open there and does not clear
+  ;; (R-OC-2 predecessor-closing-written-after, m2).
+  (let [log [(chain-open "F" :fit 1) (chain-open "T" :typing 2)
+             (chain-close "T" :typing 4) (chain-close "F" :fit 3)]]
+    (is (= :alone (oc/status log week "F")))
+    (is (= :help-unknown (oc/status log week "T")))
+    (is (= (counts-of 2 1 0 0 0 1) (oc/counts log week)))))
+
 ;; ------------------------------------------------------------ single functions
 
 (deftest parts
@@ -411,7 +435,12 @@
    [[:opened (assoc-in good-open [:at-boundary :place :trail] -2)] [:opened :at-boundary :place :trail]]
    [[:closed (assoc good-close :date nil)] [:closed :date]]
    [[:closed (assoc good-close :disposition [:finished "x"])] [:closed :disposition :tag]]
-   [[:closed (assoc good-close :disposition [:withdrawn 4])] [:closed :disposition :tag]]
+   [[:closed (assoc good-close :disposition [:withdrawn 4])] [:closed :disposition :reason]]
+   [[:closed (assoc good-close :disposition [:superseded])] [:closed :disposition :reason]]
+   [[:closed (assoc good-close :disposition [:withdrawn "a" "b"])] [:closed :disposition :size]]
+   [[:opened (into (sorted-map) {"id" "A"})] [:opened]]
+   [[:opened (assoc good-open :need (sorted-map 1 2))] [:opened :need]]
+   [[:closed (assoc-in good-close [:disposition 1 :credit] (sorted-map "click" "c"))] [:closed :disposition :witness :credit]]
    [[:closed (assoc-in good-close [:disposition 2] :maybe)] [:closed :disposition :coverage]]
    [[:closed (assoc good-close :disposition (conj (:disposition good-close) :more))] [:closed :disposition :size]]
    [[:closed (assoc-in good-close [:disposition 1 :credit] {:move 1})] [:closed :disposition :witness :credit]]

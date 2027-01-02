@@ -237,3 +237,32 @@
   (is (= [:statement "hash" "done"]
          (ob/version (assoc-in first-row [:hole :typing] {:kind :filled :statement "done"}) :work)))
   (is (= [fit-need] (ob/due-row short-view seed (get-in seed [:mission :rows 0])))))
+
+;; ------------------------------------------------------------ from review R-OC-2 (claude-47)
+
+(deftest still-due-with-duplicate-ids
+  ;; witness: a Need still due has no witness. With unique ids the other
+  ;; conditions already exclude it; two rows with the id "other" (A filled and
+  ;; credited, B typed with the same statement, no goals) give the same work
+  ;; Need, due through B and credited through A (R-OC-2 section 4, m3).
+  (let [row-a (assoc-in other-row [:hole :typing] {:kind :filled :statement "Show the other fact"})
+        dup (-> initial (assoc-in [:mission :rows] [row-a other-row]) (assoc-in [:mission :want-of] {}))
+        k (ob/row-need dup other-row :work)
+        at {:date 2 :place {:click "c" :move nil :trail nil}}
+        read {:need k :at-result at :result :pass}]
+    (is (= k (ob/row-need dup row-a :work)))
+    (is (= [[:attempt-fill "other"] :stop] (click/actions two-view dup)))
+    (is (= [k k] (ob/due two-view dup)))
+    (is (nil? (ob/witness two-view dup (:place at) read)))
+    ;; Without B the same read has a witness, credited here.
+    (is (= {:need k :result at :credit (:place at)}
+           (ob/witness two-view (assoc-in dup [:mission :rows] [row-a]) (:place at) read)))))
+
+(deftest fit-witness-needs-the-same-need
+  ;; witness, fit: rowNeed s r .fit = read.need. A fit read for an older
+  ;; text version has no witness (R-OC-2, m4).
+  (let [at (dated 3)
+        read {:need fit-need :at-result at :result [:fit ["whole" "whole-v1"]]}]
+    (is (some? (ob/witness whole-view (:after whole-move) (:place at) read)))
+    (is (nil? (ob/witness whole-view (:after whole-move) (:place at)
+                          (assoc-in read [:need :version] [:text "older"]))))))

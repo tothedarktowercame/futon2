@@ -28,6 +28,12 @@
 (defn- prefix [k path]
   (if (nil? path) nil (into [k] path)))
 
+(defn- plain-map?
+  "A map whose keyword lookups cannot throw: a sorted map with string or
+   number keys throws on get with a keyword, so it is refused."
+  [x]
+  (and (map? x) (not (sorted? x))))
+
 (defn- nat? [x]
   (and (integer? x) (<= 0 x)))
 
@@ -52,7 +58,7 @@
 
 (defn- need-problem [n]
   (cond
-    (not (map? n)) []
+    (not (plain-map? n)) []
     (not (string? (get n :mission))) [:mission]
     :else (or (scope-problem (get n :scope)) (kind-problem (get n :kind))
               (version-problem (get n :version)))))
@@ -62,7 +68,7 @@
 
 (defn- place-problem [p]
   (cond
-    (not (map? p)) []
+    (not (plain-map? p)) []
     (not (string? (get p :click))) [:click]
     (not (optional-nat? (get p :move))) [:move]
     (not (optional-nat? (get p :trail))) [:trail]
@@ -73,7 +79,7 @@
 
 (defn- reading-problem [r]
   (cond
-    (not (map? r)) []
+    (not (plain-map? r)) []
     (not (nat? (get r :date))) [:date]
     :else (prefix :place (place-problem (get r :place)))))
 
@@ -82,7 +88,7 @@
 
 (defn- opening-problem [o]
   (cond
-    (not (map? o)) []
+    (not (plain-map? o)) []
     (not (string? (get o :id))) [:id]
     (not (string? (get o :trigger))) [:trigger]
     :else (or (prefix :need (need-problem (get o :need)))
@@ -94,7 +100,7 @@
 
 (defn- witness-problem [w]
   (cond
-    (not (map? w)) []
+    (not (plain-map? w)) []
     (not (or (nil? (get w :credit)) (nil? (place-problem (get w :credit))))) [:credit]
     :else (or (prefix :need (need-problem (get w :need)))
               (prefix :result (reading-problem (get w :result))))))
@@ -109,11 +115,16 @@
 (defn- coverage? [c]
   (or (= :unknown c) (= :checked c)))
 
+(defn- ended-problem [d]
+  (cond
+    (< 2 (count d)) [:size]
+    (not (string? (get d 1))) [:reason]
+    :else nil))
+
 (defn- disposition-problem [d]
   (cond
     (not (vector? d)) []
-    (tagged-text? d :withdrawn) nil
-    (tagged-text? d :superseded) nil
+    (or (= :withdrawn (get d 0)) (= :superseded (get d 0))) (ended-problem d)
     (not (= :done (get d 0))) [:tag]
     (not (or (= 2 (count d)) (= 3 (count d)))) [:size]
     (not (or (= 2 (count d)) (coverage? (get d 2)))) [:coverage]
@@ -128,7 +139,7 @@
 
 (defn- closing-problem [c]
   (cond
-    (not (map? c)) []
+    (not (plain-map? c)) []
     (not (string? (get c :id))) [:id]
     (not (nat? (get c :date))) [:date]
     :else (prefix :disposition (disposition-problem (get c :disposition)))))
@@ -151,7 +162,7 @@
 
 (defn- help-problem [h]
   (cond
-    (not (map? h)) []
+    (not (plain-map? h)) []
     (not (string? (get h :id))) [:id]
     (not (nat? (get h :date))) [:date]
     (not (string? (get h :receipt))) [:receipt]
