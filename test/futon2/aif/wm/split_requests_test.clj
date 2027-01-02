@@ -906,6 +906,17 @@
           (is (str/includes? prompt "Its present statement: Both facts"))
           (is (not (str/includes? prompt "There is no accepted statement"))))))))
 
+(deftest no-division-is-asked-for-on-a-refused-comparison
+  ;; C83: a refusal is handed back, not read as yes or put in the question.
+  (let [{:keys [last view]} (worker-trace)
+        missing {:refusal [:missing-pattern-writer 0]}]
+    (is (= :first-split (:kind (worker-question last view))))
+    (with-redefs [split/can-ask? (constantly missing)]
+      (is (= missing (worker-question last view))))
+    (with-redefs [click/in-hand-parts (constantly missing)
+                  split/can-ask? (constantly true)]
+      (is (= missing (worker-question last view))))))
+
 (deftest worker-report-must-match-and-one-fact-must-be-owed
   ;; LifecycleClick.workerReady at 717bc2ca81.
   (let [{:keys [last view]} (worker-trace)]

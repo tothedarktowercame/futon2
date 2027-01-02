@@ -249,9 +249,11 @@
               key (get action 2)
               row (click/find-row saved id)
               note (click/full-note view saved row key)]
-          (recur view saved actions (inc' i)
-                 (conj entries (assoc (click/rebuild note row)
-                                     :statement (:statement note) :verdict :fits))))
+          (if (:refusal note)
+            note
+            (recur view saved actions (inc' i)
+                   (conj entries (assoc (click/rebuild note row)
+                                       :statement (:statement note) :verdict :fits)))))
         (recur view saved actions (inc' i) entries)))
     entries))
 
@@ -267,9 +269,12 @@
   [view saved actions]
   (if (:refusal actions)
     actions
-    (into (in-hand view saved actions)
-          (for [id (sort (requests-for actions))]
-            {:kind :request :row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}))))
+    (let [held (in-hand view saved actions)]
+      (if (:refusal held)
+        held
+        (into held
+              (for [id (sort (requests-for actions))]
+                {:kind :request :row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}))))))
 
 (defn owner "SituatedFitRow.owner." [entry] (:row-id entry))
 
@@ -466,9 +471,10 @@
 
 (defn- forecast-for [saved entries menu]
   (let [ids (attempts-for saved menu)]
-    (if (:refusal ids)
-      ids
-      (partial hand-over saved entries ids chance-of))))
+    (cond
+      (:refusal entries) entries
+      (:refusal ids) ids
+      :else (partial hand-over saved entries ids chance-of))))
 
 (defn forecast
   "SituatedHandOver.forecast. Resolve the offered fills before closing the

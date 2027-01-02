@@ -12,15 +12,24 @@
   "SituatedNextMove.extra. Row order, then waiting drafts in trail order.
    An outstanding write takes precedence over either kind of split move."
   [view saved]
-  (into []
-        (mapcat (fn [row]
-                  (let [id (get-in row [:hole :id])]
-                    (cond
-                      (split/ask-now? view saved row) [id]
-                      (and (split/can-ask? view saved row)
-                           (not (click/needs-write? id (:text-hash view) (:trail saved))))
-                      (split/pending view saved id)))))
-        (get-in saved [:mission :rows])))
+  {:pre [(map? view) (map? saved)]}
+  (let [rows (vec (get-in saved [:mission :rows])) i 0]
+    ^{:decreases (-' (count rows) i)}
+    (loop [i i entries []]
+      (if (= i (count rows))
+        entries
+        (let [row (get rows i)
+              id (get-in row [:hole :id])
+              now (split/ask-now? view saved row)
+              can (when (and (not (:refusal now)) (not now))
+                    (split/can-ask? view saved row))]
+          (cond
+            (:refusal now) now
+            now (recur (inc' i) (conj entries id))
+            (:refusal can) can
+            (and can (not (click/needs-write? id (:text-hash view) (:trail saved))))
+            (recur (inc' i) (into entries (split/pending view saved id)))
+            :else (recur (inc' i) entries)))))))
 
 (defn split-action [candidate]
   (if (string? candidate)
@@ -125,9 +134,10 @@
     (if (and (click/delivered saved) (nil? (click/save-error saved)))
       (assoc result :selected :done)
       (let [candidates (extra view saved)
-            {:keys [menu plan]} (if (seq candidates)
-                                 (split-plan/choose-with-menu view saved candidates horizon)
-                                 (plan/choose-with-menu view saved horizon))]
+            {:keys [menu plan]} (cond
+                                  (:refusal candidates) {:plan candidates}
+                                  (seq candidates) (split-plan/choose-with-menu view saved candidates horizon)
+                                  :else (plan/choose-with-menu view saved horizon))]
         (if (or (:refusal plan) (:error plan))
           (assoc result :plan plan :refusal [:plan (or (:refusal plan) (:error plan))])
           (let [offered (before-fit menu (mapv split-action candidates))
@@ -148,10 +158,11 @@
   [view saved horizon hole?]
   {:pre [(map? view) (map? saved)]}
   (let [candidates (extra view saved)
-        prepared (if (seq candidates)
-                   (split-plan/prepared view saved candidates horizon)
-                   (plan/prepare view saved horizon))
-        settings (plan/settings-for (get prepared :model prepared))]
+        prepared (cond
+                   (:refusal candidates) candidates
+                   (seq candidates) (split-plan/prepared view saved candidates horizon)
+                   :else (plan/prepare view saved horizon))
+        settings (if (:refusal prepared) prepared (plan/settings-for (get prepared :model prepared)))]
     {:plan settings
      :hole (when (and hole? (nil? (:refusal settings)))
              (step/settings-for (hole-model saved (:menu prepared))))}))

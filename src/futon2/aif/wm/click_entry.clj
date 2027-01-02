@@ -240,11 +240,15 @@
   ;; LifecycleClick.heldFit at c409f86ef3 retains the original fit judge.
   ;; Ask this click's judge and use the answering seat for the typing.
   (let [[_ id key] action
-        fitted (some (fn [[p _]] (when (= [id key] [(:row-id p) (:pattern p)]) p))
-                     (plan/catalogue view before patterns))
+        offered (plan/catalogue view before patterns)
+        fitted (when-not (:refusal offered)
+                 (some (fn [[p _]] (when (= [id key] [(:row-id p) (:pattern p)]) p)) offered))
         note (when fitted (lifecycle/full-note view before hole-row key))]
-    (if-not note
-      {:refusal :no-fit-in-hand}
+    (cond
+      (:refusal offered) offered
+      (nil? note) {:refusal :no-fit-in-hand}
+      (:refusal note) note
+      :else
       (let [statement (:statement note)
             wanted (get-in before [:mission :want-of (second action)])
             request (seats/adequacy-request (:id row) (:kind row) (:titles input) text hole-row

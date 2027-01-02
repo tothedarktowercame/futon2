@@ -243,6 +243,17 @@
     (is (= :cannot-fill (:refusal (ask-a9 (assoc-in apparatus-rows [0 :belief] 1/10)))))
     (is (= :cannot-fill (:refusal (ask-a9 (assoc-in apparatus-rows [2 :needs] ["A5"])))))))
 
+;; The Lean comparisons are total. The three tests below prepare a comparison
+;; that gave no result (C83) and ask that no question is built on it.
+(deftest no-work-is-asked-for-on-an-undecided-comparison
+  (let [undecided {:refusal [:unseparated-attempt "A1"]}]
+    (with-redefs [click/beats (constantly undecided)]
+      (is (= undecided (ask-a9 apparatus-rows))))
+    (with-redefs [click/can-fill? (constantly undecided)]
+      (is (= undecided (ask-a9 apparatus-rows))))
+    (with-redefs [click/assumed (constantly undecided)]
+      (is (= undecided (ask-a9 apparatus-rows))))))
+
 (deftest the-judges-list-is-carried-verbatim
   ;; NeedsExample.savedReading names A1. wrongAssumptions belongs to
   ;; apply, so even a different list must reach it as supplied.

@@ -3880,6 +3880,43 @@
                         (slurp (io/file (:directory result) "moves/1/layer-2.txt"))]]
             (is (str/includes? text "reader wrote pattern press. The writer cannot judge its fit."))))))))
 
+(deftest an-unknown-writer-stops-before-the-judge
+  ;; C83: an old save that names no writer leaves mayJudge without an answer.
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [missing [:missing-pattern-writer 0]
+            result (with-redefs [lifecycle/may-judge? (constantly {:refusal missing})]
+                     (entry/click! options))]
+        (is (= [:no-verdict missing] ((juxt :kind :refusal) result)))
+        (is (= ["writer"] (mapv #(get-in % [2 :agent-id]) (posts calls))))
+        (is (empty? (saved options)))
+        (is (str/includes? (ending-page result) "missing-pattern-writer"))))))
+
+(deftest no-adequacy-question-on-a-refused-reader
+  (let [missing {:refusal [:missing-pattern-writer 0]}
+        key ["press" "press-v1"]
+        place {:view {} :before {} :row {:id "a"} :action [:type-hole "a" key] :patterns []}
+        ask (fn [] (#'entry/ask-adequacy! {} place {} "" {:judge "reader"}))]
+    (with-redefs [jobs/adequacy! (fn [& _] (throw (AssertionError. "A seat was asked")))]
+      (with-redefs [plan/catalogue (constantly missing)]
+        (is (= missing (ask))))
+      (with-redefs [plan/catalogue (constantly [[{:row-id "a" :pattern key} 1]])
+                    lifecycle/full-note (constantly missing)]
+        (is (= missing (ask))))
+      (with-redefs [plan/catalogue (constantly [])]
+        (is (= {:refusal :no-fit-in-hand} (ask)))))))
+
+(deftest the-page-does-not-blame-the-judge-for-an-undecided-comparison
+  (let [before {:mission {:rows [{:hole {:id "A9"}}]}}
+        answer [:fill "Done" {} ["A1"] nil]
+        say (fn [] (#'ending/assumption-error before [:attempt-fill "A9"] answer))]
+    (with-redefs [lifecycle/assumed (constantly {:refusal [:unseparated-attempt "A1"]})]
+      (is (= "Which holes this work may take for granted could not be told: [:unseparated-attempt \"A1\"]." (say))))
+    (with-redefs [lifecycle/assumed (constantly [])]
+      (is (= "The judge was to name no holes and named \"A1\"." (say))))
+    (with-redefs [lifecycle/assumed (constantly ["A1"])]
+      (is (nil? (say))))))
+
 (deftest the-writer-cannot-judge-a-first-splits-fit
   (with-planned-split
     (fn [hash] [(reply "author" (assoc @#'review/first-answer :text-sha256 hash))])
