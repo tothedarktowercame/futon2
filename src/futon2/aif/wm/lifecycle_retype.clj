@@ -67,7 +67,7 @@
         found
         (let [other (get rows i)]
           (if (= id (row-id other))
-            (if (or found (not= row other)) false (recur (inc' i) true))
+            (if (= row other) (recur (inc' i) true) false)
             (recur (inc' i) found)))))))
 
 (defn- open-position [view saved row]

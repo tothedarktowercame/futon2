@@ -85,7 +85,7 @@
                  (assoc-in failed [:mission :rows 0 :hole :typing :kind] :filled)
                  (assoc-in failed [:mission :rows 0 :hole :place :reading :content-sha256] "old bytes")
                  (assoc-in failed [:mission :stated] #{:unit})
-                 (update-in failed [:mission :rows] conj (row failed))]]
+                 (update-in failed [:mission :rows] conj (assoc (row failed) :belief 1/2))]]
     (is (false? (retype/open-fault? view saved (row saved)))))
   (is (false? (retype/open-fault? view (assoc-in failed [:mission :rows] []) (row failed)))))
 
