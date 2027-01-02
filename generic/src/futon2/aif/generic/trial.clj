@@ -13,6 +13,7 @@
   the Lean ℝ."
   (:require [futon2.aif.generic.action :as action]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.efe :as efe]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
@@ -94,7 +95,7 @@
     (mapv (fn [policy previous-belief]
             (if (nil? previous-belief)
               nil
-              (belief/predicted-state
+              (reuse/predicted-state
                (get-in state [:model :B (get policy (dec t))])
                previous-belief)))
           (:policies state)
@@ -412,8 +413,7 @@
    :post [(map? %)]}
   (let [stored (stored-errors record)
         same (same-errors record)
-        chain (belief/with-rollouts (first (:step record)) true
-                                   (fn [] (chain-errors record delta)))
+        chain (chain-errors record delta)
         errors (vec (concat stored same chain (run-record/soft-record-errors record)))
         present-steps (filterv some? (:step record))
         rollout-checked? (and (seq present-steps)
