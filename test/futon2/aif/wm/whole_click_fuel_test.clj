@@ -308,10 +308,10 @@
 (deftest refusals-end-the-trace-by-name
   (let [real-decide replan/decide
         decided (atom 0)]
-    (with-redefs [replan/decide (fn [& args]
+    (with-redefs [replan/decide (fn [v saved ps horizon fuel & [readings]]
                                   (if (= 2 (swap! decided inc))
                                     {:refusal :reader-unavailable}
-                                    (apply real-decide args)))]
+                                    (real-decide v saved ps horizon fuel readings)))]
       (let [t (trace (ready) 3)]
         (is (= 1 (count (:moves t))))
         (is (= [:plan-refusal :reader-unavailable] (get-in t [:ending :reason]))))))
@@ -367,9 +367,9 @@
   (let [result (whole/click (input 3) reply)
         seen (atom [])
         real-check replan/check]
-    (with-redefs [replan/check (fn [v saved ps horizon fuel decision]
+    (with-redefs [replan/check (fn [v saved ps horizon fuel decision & [readings]]
                                  (swap! seen conj [saved ps fuel])
-                                 (real-check v saved ps horizon fuel decision))]
+                                 (real-check v saved ps horizon fuel decision readings))]
       (is (:valid? (whole/check (input 3) result))))
     (is (= (mapv :before (get-in result [:record :trace :moves])) (mapv first @seen)))
     (is (= [supply supply supply supply] (mapv second @seen)))
