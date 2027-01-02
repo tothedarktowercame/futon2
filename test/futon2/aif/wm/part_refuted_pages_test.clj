@@ -110,8 +110,8 @@
                                          (click-of "c4" fourth-trace (get befores 3))]})]
       (is (str/includes? briefing "1 part found impossible as stated."))
       (is (not (str/includes? briefing "as impossible was refused")))
-      (is (str/includes? briefing "1 click only handed the mission back, with no work tried."))
-      (is (str/includes? briefing "\n1 click got nowhere."))
+      ;; The refuted part and the hand-back are both clicks that got nowhere.
+      (is (str/includes? briefing "\n2 clicks got nowhere."))
       (is (str/includes? briefing (str "c4 · a\nThe benefit is not in the record.\n"
                                        "You have not given a verdict. None is needed.\n"
                                        "This click made no move and tried no work. "
@@ -179,7 +179,7 @@
     (is (str/includes? page "\nThe hole \"X\" needed \"T\", \"U\". It now needs \"A\"."))
     (is (str/includes? page "\nThe hole \"Y\" needed \"T\", \"U\". It now needs \"A\"."))
     (is (str/includes? page "\nThe part \"T\" stayed. Its result counts now."))
-    (is (str/includes? page "\nThe division \"\" of the hole \"A\" ended."))))
+    (is (str/includes? page "\nA division without a name, of the hole \"A\" ended."))))
 
 (deftest a-part-that-stayed-and-does-not-count-yet
   ;; Refuted.recorded: :credited is creditedRows of the new table, so a part
@@ -209,7 +209,7 @@
         page (ending/entry-text before saved [:part-refuted note])]
     (is (= [1] (:ended note)))
     (is (= [false true] (mapv :ended (:splits saved))))
-    (is (str/includes? page "\nThe division \"\" of the hole \"A\" ended."))
+    (is (str/includes? page "\nA division without a name, of the hole \"A\" ended."))
     (is (= 1 (occurrences page " ended.")))
     (is (str/includes? page "\nThe hole \"A\" came back without a statement."))
     (is (true? (#'plan-steps/division-left? (:splits saved))))))

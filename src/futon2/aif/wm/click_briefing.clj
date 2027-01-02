@@ -161,7 +161,8 @@
 
 (defn- handed-back-only?
   "A click after a part was found impossible that made no move and handed
-   the mission back (PartRefutedClick, the click after threeClicks)."
+   the mission back (PartRefutedClick, the click after threeClicks). The
+   totals count it with every other click that got nowhere."
   [click]
   (and (empty? (:moves click))
        (= :returned (get-in click [:ending :kind]))
@@ -170,12 +171,10 @@
 (defn- refuted-totals [clicks]
   (let [notes (vec (mapcat refuted-notes clicks))
         refused (count (filterv refused-note? notes))
-        found (- (count notes) refused)
-        handed (count (filterv handed-back-only? clicks))]
+        found (- (count notes) refused)]
     (str (when (pos? found) (str " " (ending/counted found "part") " found impossible as stated."))
          (when (pos? refused) (str " " (ending/counted refused "reading") " of a part as impossible "
-                                   (if (= 1 refused) "was" "were") " refused."))
-         (when (pos? handed) (str " " (ending/counted handed "click") " only handed the mission back, with no work tried.")))))
+                                   (if (= 1 refused) "was" "were") " refused.")))))
 
 (defn- handed-back-text [click]
   (when (handed-back-only? click)
@@ -210,7 +209,7 @@
         declines (count (filter #(and (:declined? %) (not (died? %))) clicks))
         nowhere (remove #(or (seq (:typed %)) (seq (:filled %)) (pos? (or (:divided %) 0))
                              (:drafted? %) (:declined? %) (:skim-only? %) (died? %)
-                             (named-click? %) (naming-return? %) (handed-back-only? %)
+                             (named-click? %) (naming-return? %)
                              (and (not (naming-click? %)) (empty? (:moves %))
                                   (some (fn [item] (:file item)) (get-in % [:skim :questions])))) clicks)
         judgments (count (filter :judgments? nowhere))

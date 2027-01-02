@@ -405,8 +405,9 @@
        " (revision " (shown (:artifact-revision reading)) ")."))
 
 (defn- refuted-ended-text [after place]
-  (let [entry (get (vec (:splits after)) place)]
-    (str "\nThe division " (pr-str (shown (get-in entry [:proposal :name])))
+  (let [entry (get (vec (:splits after)) place)
+        division (get-in entry [:proposal :name])]
+    (str (if (str/blank? division) "\nA division without a name," (str "\nThe division " (pr-str division)))
          " of the hole " (pr-str (shown (row-id (get-in entry [:proposal :parent]))))
          " ended. Its part names stay used.")))
 
