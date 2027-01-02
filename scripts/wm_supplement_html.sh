@@ -38,7 +38,7 @@ nav#TOC{font-size:.9rem;columns:2}
 </style>
 CSSEOF
 pandoc "$SRC" -s --toc --toc-depth=2 -H "$CSS" \
-  --metadata title="The War Machine in Lean, against R1 to R20" \
+  --metadata title="The War Machine in Lean: what is being built" \
   --metadata lang=en -t html -o "$OUT.tmp"
 sed -i -e 's|<strong>\[Artifact Exists\]</strong>|<strong class="badge-exists">Artifact Exists</strong>|g' \
        -e 's|<strong>\[Artifact Evaluated\]</strong>|<strong class="badge-evaluated">Artifact Evaluated</strong>|g' "$OUT.tmp"
@@ -55,8 +55,15 @@ banner = ('<aside style="border:1px solid #9a7d0a;background:#fcf3cf;padding:.6r
 s = s.replace('<body>', '<body>' + banner, 1)
 p.write_text(s)
 PY
+# Joe, 2027-01-02: the main page says what is being built; the older pinned material moves to a
+# history page. The build list is read from holes/wm-progress.json.
+HISTORY="${OUT%.html}-history.html"
+python3 "$ROOT/scripts/wm_supplement_split.py" "$OUT.tmp" "$HISTORY.tmp" "$ROOT/holes/wm-progress.json"
+sed -i "s|$(basename "$HISTORY").tmp|$(basename "$HISTORY")|g" "$OUT.tmp"
+mv "$HISTORY.tmp" "$HISTORY"
 mv "$OUT.tmp" "$OUT"
 cp "$OUT" "$SNAPSHOT"
 rm -f "$CSS"
 echo "wrote $OUT"
+echo "wrote $HISTORY"
 echo "wrote $SNAPSHOT"
