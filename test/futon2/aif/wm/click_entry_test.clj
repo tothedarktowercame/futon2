@@ -40,6 +40,7 @@
             [futon2.aif.wm.split-requests-test :as review]
             [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.selection-naming :as naming]
+            [futon2.aif.wm.selection-skim-test :as skim-field]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
   (:import [java.nio.file Files]
@@ -385,7 +386,8 @@
             (is (= [1 2] @before-check))
             (is (= #{"decision.edn" "layer-1.txt" "layer-1-check.edn" "provisional.edn" "costs-before.edn" "preferences-before.edn" "moves"} @before-post))
             (is (= 1 (count @reads)))
-            (is (= (steps/page (steps/steps (:run decision)))
+            (is (= (str "No reader seat was given, so no question was asked before choosing.\n\n"
+                        (steps/page (steps/steps (:run decision))))
                    (slurp (io/file (:directory ending) "layer-1.txt"))))
             (is (= (:action decision) (get-in (move-file ending 1 "record.edn") [:action])))))))))
 
@@ -5091,3 +5093,277 @@
           (is (nil? (:class close)))
           (is (= n (count @calls)))
           (is (= prior (saved options))))))))
+
+(defn- skim-post? [payload]
+  (or (= "skimmer" (:agent-id payload))
+      (str/includes? (or (:prompt payload) "") "Does the cited passage support this answer?")))
+
+(defn- skim-transport [text hash answers fallback on-post]
+  (let [posted (atom {})
+        next-job (atom -1)]
+    (fn [[method path payload :as call]]
+      (cond
+        (and (= method "POST") (skim-post? payload))
+        (let [n (swap! next-job inc)
+              da (get answers (quot n 2) :cannot-tell)
+              answer (if (contains? #{:wrong-hash :silent :unknown} da) :no da)
+              reader? (even? n)
+              report (if reader?
+                       {:text-hash (if (= da :wrong-hash) "old" hash)
+                        :place {:start-byte 0 :end-byte 1} :quote (subs text 0 1)
+                        :answer answer :row (when (= :yes answer) "initial") :words "Loopback reading."}
+                       {:text-hash hash :verdict :supported :words "Loopback judgment." :receipt "skim.md"})
+              id (str "skim-" n)
+              job (assoc (reply (:agent-id payload) report) :job-id id)
+              job (if (and (not reader?) (= da :silent)) (assoc job :state "running") job)]
+          (when on-post (on-post n))
+          (swap! posted assoc (str "/api/alpha/invoke/jobs/" id) job)
+          [202 {:ok true :job-id id}])
+
+        (contains? @posted path)
+        (#'server/completed (get @posted path))
+
+        :else (fallback call)))))
+
+(defn- with-skim-click [raw setup test-fn]
+  ;; The same loopback server as the other click tests, with actual source
+  ;; bytes and a real store. Only the field and the catalogue are supplied.
+  (#'disk/with-directory
+    (fn [root]
+      (let [text (or (:text setup) example/text)
+            hash (host/sha256 (.getBytes ^String text "UTF-8"))
+            pin (fn [id] {:path (str (io/file (str root) (str id ".md"))) :sha256 hash})
+            _ (doseq [{:keys [id]} (:roster raw) :when (not= id (:missing setup))]
+                (spit (:path (pin id)) text :encoding "UTF-8"))
+            field (-> raw
+                      (update :roster #(mapv (fn [row] (assoc row :pin (pin (:id row)))) %))
+                      (assoc-in [:pub :sources] (mapv (fn [id] [id (pin id)]) (get-in raw [:pub :candidates]))))
+            fit (fit-handler hash (:fit setup))
+            base (if (:list? setup) (with-list-jobs fit (list-jobs [:settled])) fit)
+            handler (skim-transport text hash (:answers setup) base
+                                    (when-let [verify (:on-post setup)] #(verify root %)))]
+        (#'server/with-agency
+          (server/measured-click-jobs handler (set (:missing-jobs setup)))
+          (fn [base calls]
+            (let [options {:root (str root) :paths {:field :skim-fixture}
+                           :fitter "writer" :judge "reader" :reader "skimmer"
+                           :worker "worker" :work-judge "judge" :library-root "test-library"
+                           :base base :length 1 :deadline-ms 700 :pause-ms 10}]
+              (with-redefs [readings/read-input! (fn [_ saved]
+                                                (readings/click-input {:inputs field :titles {"a" "A"}} saved))
+                            catalogue/read-library (constantly @#'replies/catalogue)]
+                (test-fn options calls)))))))))
+
+(defn- skim-posts [calls]
+  (filterv #(skim-post? (get % 2)) (vec (posts calls))))
+
+(defn- skim-trail [options id]
+  (get-in (saved options) [id :trail]))
+
+(def ^:private three-skims (:raw skim-field/three))
+(def ^:private ranked-skims (-> three-skims (assoc-in [:roster 1 :rank] 1) (assoc-in [:roster 2 :rank] 2)))
+(def ^:private one-skim (:raw (skim-field/field [fixture/a])))
+
+(deftest three-skims-handoff-yes-and-no
+  ;; WholeClickSkim.Example.Three.yesWorks and noWorks, at the entry edge.
+  (doseq [answer [:yes :no :cannot-tell]]
+    (with-skim-click three-skims {:answers [answer]}
+      (fn [options calls]
+        (let [result (entry/click! options)
+              skim (read-edn result "skim.edn")
+              item (get-in skim [:questions 0])
+              trail (skim-trail options "a")]
+          (is (= ["a"] (mapv :mission (:questions skim))))
+          (is (= ["skimmer" "reader"] (mapv #(get-in % [2 :agent-id]) (skim-posts calls))))
+          (is (= :skim (get-in trail [0 0])))
+          (is (= answer (get-in trail [0 1 :reply :answer])))
+          (is (= [2/3 (case answer :yes 18/19 :no 2/11 :cannot-tell 2/3)]
+                 ((juxt :before :after) item)))
+          (is (str/includes? (page-of result "layer-1.txt") "Before choosing, the click asked 1 question."))
+          (case answer
+            :yes (do (is (= "a" (:mission result)))
+                     (is (= ["skimmer" "reader" "writer" "reader"] (list-posts calls)))
+                     (is (= [:skim :fitted :length-reached] (mapv first trail)))
+                     (is (= [:skim] (mapv first (get-in (move-file result 1 "record.edn") [:before :trail]))))
+                     (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn"))))
+            :no (do (is (= :no-mission (:kind result)))
+                    (is (= ["b" "c"] (mapv :id (:tie skim))))
+                    (is (= 1 (count trail)))
+                    (is (= ["skimmer" "reader"] (list-posts calls)))
+                    (is (str/includes? (page-of result "layer-1.txt") "These questions were equally good")))
+            :cannot-tell
+            (is (= (count (:questions skim)) (count (set (map :mission (:questions skim))))))))))))
+
+(deftest a-refused-skim-uses-the-mission-for-this-click
+  ;; WholeClickSkim.Example.badHash with a table that permits a question again.
+  (with-skim-click one-skim {:answers [:wrong-hash :yes] :missing-jobs #{"skim-1"}}
+    (fn [options calls]
+      (let [first (entry/click! options)
+            before (skim-trail options "a")
+            second (entry/click! options)]
+        (is (= ["a"] (mapv :mission (:questions (read-edn first "skim.edn")))))
+        (is (= :unmeasured (:kind first)))
+        (is (= :wrong-hash (get-in before [0 1 :refusal])))
+        (is (= ["a"] (mapv :mission (:questions (read-edn second "skim.edn")))))
+        (is (= 4 (count (skim-posts calls))))))))
+
+(deftest a-silent-second-skim-keeps-the-first-reading-on-disk
+  (let [before-second (atom nil)]
+    (with-skim-click ranked-skims
+      {:answers [:no :silent]
+       :on-post (fn [root job]
+                  (when (= 2 job)
+                    (reset! before-second (skim-trail {:root (str root)} "a"))))}
+      (fn [options calls]
+        (let [result (entry/click! options)
+              skim (read-edn result "skim.edn")]
+          (is (= [:no-verdict :deadline "reader" "b" :skim]
+                 ((juxt :kind :refusal :seat :mission :phase) result)))
+          (is (= ["a" "b"] (mapv :mission (:questions skim))))
+          (is (= (get-in skim [:questions 0 :note :if-no]) (get-in skim [:questions 1 :best])))
+          (is (= [:skim] (mapv first @before-second)))
+          (is (= @before-second (skim-trail options "a")))
+          (is (nil? (skim-trail options "b")))
+          (is (= ["skimmer" "reader" "skimmer" "reader"] (list-posts calls)))
+          (is (str/includes? (ending-page result) "reader gave no usable answer about b"))
+          (is (str/includes? (briefing/page (briefing/read-clicks [(:directory result)]))
+                             "reader gave no usable answer about b")))))))
+
+(deftest an-unmeasured-second-skim-is-saved-before-the-cut
+  (with-skim-click ranked-skims {:answers [:no :no] :missing-jobs #{"skim-3"}}
+    (fn [options calls]
+      (let [result (entry/click! options)]
+        (is (= [:unmeasured :skim ["skim-3"]] ((juxt :kind :phase :unknown-jobs) result)))
+        (is (= ["skimmer" "reader" "skimmer" "reader"] (list-posts calls)))
+        (is (=  #{"a" "b"} (set (keys (saved options)))))
+        (is (every? #(= [:skim] (mapv first (skim-trail options %))) ["a" "b"]))
+        (is (= (table/initial-costs) (edn/read-string (slurp (io/file (:root options) "costs.edn")))))
+        (is (str/includes? (ending-page result) "The reading of b was saved."))))))
+
+(deftest a-changed-reply-on-disk-stops-the-skim-handoff
+  (with-skim-click one-skim {:answers [:yes]}
+    (fn [options calls]
+      (let [write entry/replace-text!
+            result (with-redefs [entry/replace-text!
+                                 (fn [path text]
+                                   (let [record (when (= "skim.edn" (.getName (io/file path)))
+                                                  (edn/read-string text))]
+                                     (write path
+                                            (if (:kind record)
+                                              (pr-str (assoc-in record [:questions 0 :reply :words] "changed"))
+                                              text))))]
+                     (entry/click! options))]
+        (is (= [:refused :invalid-skim-check] ((juxt :kind :refusal) result)))
+        (is (= ["skimmer" "reader"] (list-posts calls)))
+        (is (= [:skim] (mapv first (skim-trail options "a"))))
+        (is (not (.exists (io/file (:directory result) "decision.edn"))))))))
+
+(deftest an-unnamed-wide-winner-does-not-send-work-or-list-questions
+  (with-skim-click fixture/only-b {}
+    (fn [options calls]
+      (let [result (entry/click! (assoc options :lister "lister"))]
+        (is (= [:not-built :name-benefit "b"] ((juxt :kind :reason :mission) result)))
+        (is (= :naming (get-in (read-edn result "skim.edn") [:kind])))
+        (is (= [] (list-posts calls)))
+        (is (empty? (saved options)))
+        (is (str/includes? (ending-page result) "The wide list chose this mission for a naming turn."))))))
+
+(deftest a-skim-alone-does-not-save-the-list
+  (doseq [response [:bad-fit :fits]]
+    (with-skim-click one-skim {:answers [:yes] :list? true :text conditions-text :fit response}
+      (fn [options calls]
+        (let [result (entry/click! (assoc options :lister "lister"))
+              trail (skim-trail options "a")]
+          (is (= "a" (:mission result)))
+          (is (= 1 (count (filter #{"lister"} (list-posts calls)))))
+          (is (= :skim (ffirst trail)))
+          (is (= (= :bad-fit response) (boolean (:list-not-saved result))))
+          (if (= :bad-fit response)
+            (do (is (= ["skimmer" "reader" "lister" "reader" "writer"] (list-posts calls)))
+                (is (= [:skim] (mapv first trail))))
+            (do (is (= ["skimmer" "reader" "lister" "reader" "writer" "reader"] (list-posts calls)))
+                (is (= [:skim :conditions] (mapv first (take 2 trail))))
+                (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn"))))))))))
+
+(deftest a-missing-peer-view-does-not-stop-the-skim-and-work
+  (with-skim-click three-skims {:answers [:yes] :missing "b"}
+    (fn [options calls]
+      (let [result (entry/click! options)]
+        (is (= "a" (:mission result)))
+        (is (= [[:stale-reading "b"]] (get-in (read-edn result "skim.edn") [:skipped])))
+        (is (= ["skimmer" "reader" "writer" "reader"] (list-posts calls)))))))
+
+(deftest a-skim-and-work-can-be-read-by-a-second-jvm
+  (with-skim-click one-skim {:answers [:yes]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            store (store/read-store (saved-dir options))]
+        (is (= ["skimmer" "reader" "writer" "reader"] (list-posts calls)))
+        (is (= {:valid? true :failures #{}} (read-edn result "run-check.edn")))
+        (is (= [:skim :fitted :length-reached] (mapv first (get-in store [:saved "a" :trail]))))
+        (is (= store (#'disk/read-in-second-jvm (saved-dir options))))))))
+
+(deftest the-reader-seat-is-checked-before-the-click-directory
+  (with-skim-click one-skim {}
+    (fn [options calls]
+      (doseq [[reader reason] [[" " :unnamed-seat] ["reader" :same-seat]]]
+        (is (= {:kind :refused :refusal reason}
+               (entry/click! (assoc options :reader reader)))))
+      (is (empty? @calls))
+      (is (not (.exists (io/file (:root options) "clicks")))))))
+
+(deftest no-question-left-uses-the-ordinary-choice
+  ;; WholeClickSkim.noQuestion. Spend the question in an earlier click and
+  ;; leave the mission unbegun. Both later clicks stop at the unreadable fit.
+  (with-skim-click one-skim {:answers [:yes] :missing-jobs #{"skim-1"} :fit :bad-fit}
+    (fn [options calls]
+      (let [old (entry/click! options)
+            next (entry/click! options)
+            ordinary (entry/click! (dissoc options :reader))]
+        (is (= :unmeasured (:kind old)))
+        (is (= [] (:questions (read-edn next "skim.edn"))))
+        (is (= ["skimmer" "reader" "writer" "writer"] (list-posts calls)))
+        (is (= (read-edn next "decision.edn") (read-edn ordinary "decision.edn")))
+        (is (= (dissoc next :directory) (dissoc ordinary :directory)))
+        (is (= (ending-page next) (ending-page ordinary)))
+        (is (str/starts-with? (page-of next "layer-1.txt") "Before choosing, the click asked 0 questions."))
+        (is (str/starts-with? (page-of ordinary "layer-1.txt")
+                              "No reader seat was given, so no question was asked before choosing."))))))
+
+(deftest cannot-tell-does-not-ask-a-mission-twice
+  ;; WholeClickSkim.onePerMission. Ranks resolve the otherwise tied peers.
+  (with-skim-click ranked-skims {:answers [:cannot-tell :cannot-tell :cannot-tell]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            ids (mapv :mission (:questions (read-edn result "skim.edn")))]
+        (is (= ["a" "b" "c"] ids))
+        (is (= (count ids) (count (set ids))))
+        (is (<= (count ids) (count (:roster ranked-skims))))
+        (is (= ["skimmer" "reader" "skimmer" "reader" "skimmer" "reader"]
+               (mapv #(get-in % [2 :agent-id]) (skim-posts calls))))))))
+
+(deftest a-naming-handoff-keeps-the-reading-that-preceded-it
+  (with-skim-click fixture/raw {:answers [:no]}
+    (fn [options calls]
+      (let [result (entry/click! (assoc options :lister "lister"))]
+        (is (= [:not-built :name-benefit "b"] ((juxt :kind :reason :mission) result)))
+        (is (= ["skimmer" "reader"] (list-posts calls)))
+        (is (= [:skim] (mapv first (skim-trail options "a"))))
+        (is (nil? (skim-trail options "b")))))))
+
+(deftest work-after-a-list-must-match-the-replayed-choice
+  (with-skim-click one-skim {:answers [:yes] :list? true :text conditions-text}
+    (fn [options calls]
+      (let [choose whole/decision-for-target
+            result (with-redefs [whole/decision-for-target
+                                 (fn [input run target]
+                                   (let [decision (choose input run target)]
+                                     (if (map? (:conditions input))
+                                       (assoc decision :action [:ask-split "initial"])
+                                       decision)))]
+                     (entry/click! (assoc options :lister "lister")))]
+        (is (= [:refused :invalid-skim-check] ((juxt :kind :refusal) result)))
+        (is (= ["skimmer" "reader" "lister" "reader"] (list-posts calls)))
+        (is (= [:skim] (mapv first (skim-trail options "a"))))
+        (is (true? (:list-not-saved result)))
+        (is (str/includes? (ending-page result) "A settled list was not saved with the mission."))))))

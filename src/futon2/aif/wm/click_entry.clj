@@ -6,6 +6,7 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [futon2.aif.wm.click-dispatch :as dispatch]
             [futon2.aif.wm.click-ending :as ending-page]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.condition-requests :as conditions]
@@ -25,6 +26,9 @@
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.seat-requests :as seats]
+            [futon2.aif.wm.selection-feasibility :as feasibility]
+            [futon2.aif.wm.selection-skim :as skim]
+            [futon2.aif.wm.skim-requests :as skim-requests]
             [futon2.aif.wm.split-requests :as splits]
             [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.whole-click :as whole])
@@ -793,11 +797,297 @@
           (:list answer))))))
 
 (defn- list-not-saved
-  "claude-67, item 30. A settled list is saved with the mission's first
-   move. Without one, the next click pays for the list again."
+  "A settled list is saved with the first move. A skim file alone does
+   not save the list. A refused store read cannot establish its absence."
   [root {:keys [mission] judged :list}]
-  (when (and judged (not (.isFile (io/file root "saved" (str mission ".edn")))))
-    {:list-not-saved true}))
+  (when judged
+    (let [store (read-saves root)]
+      (when (and (not (:refusal store))
+                 (not-any? (fn [entry] (= [:conditions judged] entry))
+                           (get-in store [:saved mission :trail])))
+        {:list-not-saved true}))))
+
+(defn- capture-reading [input key ids]
+  (let [read-value (get input key)]
+    (into {} (map (fn [id] [id (read-value id)])) ids)))
+
+(defn- capture-skim-input [input]
+  ;; The same pins and memoized readers are used by the skim and the work.
+  (let [ids (get-in input [:raw :pub :candidates])
+        texts (capture-reading input :text ids)
+        view (:view input)
+        views (into {} (map (fn [id]
+                              (let [reading (get texts id)]
+                                [id (if (get-in reading [:source :path])
+                                      (view id)
+                                      (or (when (:refusal reading) reading)
+                                          {:refusal :mission-reading-unavailable}))]))) ids)]
+    (assoc input :text texts :view views :fact (capture-reading input :fact ids))))
+
+(defn- skim-refusal? [result]
+  (or (:refusal result) (= :refused (:status result)) (= :outside-lean (:kind result))))
+
+(defn- skim-decision [decision]
+  (when decision
+    (assoc (select-keys decision [:kind :action :reason :why]) :mission (get-in decision [:row :id]))))
+
+(defn- skim-handoff [handoff]
+  {:kind (:kind handoff) :tie (:tie handoff) :skipped (:skipped handoff)
+   :wide (skim-decision (:wide handoff)) :ordinary (skim-decision (:ordinary handoff))})
+
+(defn- skim-history-item [asked]
+  (assoc (select-keys asked [:leaders :by-rank :best :after])
+         :mission (:id asked) :key (get-in asked [:request :key])
+         :before (get-in asked [:note :before]) :note (:note asked)))
+
+(defn- record-skim! [dir record]
+  (replace-text! (.toFile (.resolve ^Path dir "skim.edn")) (edn-text record)))
+
+(defn- read-skim-record [^Path dir]
+  (try
+    (with-open [reader (java.io.PushbackReader. (io/reader (.toFile (.resolve dir "skim.edn")) :encoding "UTF-8"))]
+      (let [record (edn/read {:eof nil} reader)]
+        (when (and (map? record) (= ::end (edn/read {:eof ::end} reader)))
+          record)))
+    (catch Exception _ nil)))
+
+(defn- check-skim [initial handoff recorded]
+  ;; WholeClickSkim.dispatch and checkpoint at d05413fffe. Reuse the same
+  ;; pure handoff and read no seat, list, disk save or field again.
+  (let [questions (:questions recorded)]
+    (when (vector? questions)
+      (let [size (count questions)
+            i 0]
+        ^{:decreases (-' size i)}
+        (loop [state (dispatch/begin initial) i i]
+          (cond
+            (skim-refusal? state) nil
+            (= i size)
+            (let [replayed (dispatch/after-readings state)]
+              (when (and (not (skim-refusal? replayed))
+                         (= (:history handoff) (:history replayed))
+                         (= (skim-handoff handoff) (skim-handoff replayed)
+                            (select-keys recorded [:kind :tie :skipped :wide :ordinary])))
+                replayed))
+            :else
+            (let [item (get questions i)
+                  advanced (dispatch/take-reading state (:reply item))
+                  replayed-item (skim-history-item (peek (:history advanced)))]
+              (when (and (not (skim-refusal? advanced))
+                         (= replayed-item (select-keys item (keys replayed-item))))
+                (recur advanced (inc' i))))))))))
+
+(defn- invalid-skim-check []
+  {:kind :refused :refusal :invalid-skim-check :phase :skim :outside-lean true})
+
+(defn- skim-question [input {:keys [id request]} reader]
+  (let [saved (get (:saved input) id)
+        rows (get-in saved [:mission :rows])
+        ids (when saved (mapv (fn [row] (get-in row [:hole :id])) rows))]
+    (skim-requests/skim-request id (:text request) (get (:text input) id)
+                                reader (:failure request) (:rows request) ids)))
+
+(defn- skim-unknown-jobs [answer]
+  (let [record (:record answer)
+        unknown (get-in record [:step-cost :unknown])]
+    (vec (keep (fn [role]
+                 (when (contains? unknown role)
+                   (or (get-in record [role :job-id]) (name role))))
+               [:reader :judge]))))
+
+(defn- write-skim! [input id after]
+  ;; The skim has no measurement receipt. The store's existing write
+  ;; carrier compares and preserves the pattern supply with the mission.
+  (store/write! (:saved-dir input) input
+                {:record {:kind :work :id id :after after :patterns (get (:patterns input) id [])}}))
+
+(defn- take-skim! [phase state {:keys [id request] :as ask} options]
+  (vreset! phase :skim-question)
+  (let [input (:input state)
+        question (skim-question input ask (:reader options))
+        answer (jobs/skim! question (:judge options) (or (:base options) jobs/default-base)
+                           (or (:deadline-ms options) jobs/default-deadline-ms)
+                           (or (:pause-ms options) jobs/default-pause-ms))
+        record (assoc (select-keys ask [:leaders :by-rank :best])
+                      :mission id :key (:key request) :record (:record answer)
+                      :reply (:reply answer) :file nil :asked? (some? (get-in answer [:record :reader :job-id]))
+                      :before (:chance (feasibility/from-save (get (:saved input) id)))
+                      :after nil)
+        ending {:mission id :phase :skim :outside-lean true}]
+    (if-not (:reply answer)
+      {:item (assoc record :refusal (:refusal answer))
+       :ending (assoc ending :kind :no-verdict :refusal (:refusal answer)
+                      :seat (or (:seat answer) (:reader options)))}
+      (let [advanced (dispatch/take-reading state (:reply answer))]
+        (if (skim-refusal? advanced)
+          {:item (assoc record :refusal (or (:refusal advanced) (:reason advanced)))
+           :ending (assoc ending :kind :refused :refusal :skim-save
+                          :reason (or (:refusal advanced) (:reason advanced)))}
+          (do
+            (vreset! phase :skim-save)
+            (let [written (write-skim! input id (get-in advanced [:input :saved id]))
+                  kept? (= :written (:status written))
+                  item (if kept?
+                         (assoc (merge record (skim-history-item (peek (:history advanced))))
+                                :file (:file written))
+                         (assoc record :refusal (:refusal written)))]
+              (cond
+                (not kept?)
+                {:item item
+                 :ending (merge ending {:kind :refused :refusal (:refusal written) :reason :skim-write}
+                                (select-keys written [:file :entry]))}
+
+                (nil? (get-in answer [:record :step-cost :tokens]))
+                {:item item
+                 :ending (assoc ending :kind :unmeasured :saved (:file written)
+                                :unknown-jobs (skim-unknown-jobs answer))}
+
+                :else {:item item
+                       :state (assoc-in advanced [:input :patterns id] (get (:patterns input) id []))}))))))))
+
+(defn- skim-stop [result]
+  (assoc (select-keys result [:reason :refusal :why :id :entry])
+         :phase :skim :outside-lean true
+         :kind (if (or (:refusal result) (= :refused (:status result))) :refused :outside-lean)))
+
+(defn- skim-click! [dir phase initial options]
+  ;; WholeClickSkim.drive at f80f00d402. The layer owns the remaining pool;
+  ;; each completed question is persisted before taking its next offer.
+  (loop [state (dispatch/begin initial) questions []]
+    (if (skim-refusal? state)
+      (let [record {:questions questions :refusal (skim-stop state)}]
+        (record-skim! dir record)
+        {:ending (:refusal record) :skim record})
+      (let [round (skim/skim-next (:input state) (:left state))
+            record {:questions questions :skipped (:skipped state)}]
+        (if-let [ask (:ask round)]
+          (let [{:keys [item ending] next-state :state} (take-skim! phase state ask options)
+                next-questions (conj questions item)
+                next-record (assoc record :questions next-questions)]
+            (record-skim! dir next-record)
+            (if ending
+              {:ending ending :skim next-record}
+              (recur next-state next-questions)))
+          (let [handoff (dispatch/after-readings state)
+                final-record (merge record (skim-handoff handoff))]
+            (record-skim! dir final-record)
+            (if (skim-refusal? handoff)
+              {:ending (skim-stop handoff) :skim final-record}
+              (if-let [replayed (check-skim initial handoff (read-skim-record dir))]
+                {:handoff handoff :replayed replayed :skim final-record}
+                {:ending (invalid-skim-check) :skim final-record}))))))))
+
+(defn- with-conditions [input dir phase options limits listing]
+  (cond-> input
+    (:conditions options) (assoc :conditions (memoize (:conditions options)))
+    (:lister options) (assoc :conditions (memoize (partial ask-conditions! dir phase input
+                                                           options limits listing)))))
+
+(defn- write-starting-settings! [dir phase input limits]
+  (vreset! phase :settings)
+  (write-edn! dir "provisional.edn" limits)
+  (write-edn! dir "costs-before.edn" (:costs input))
+  (write-edn! dir "preferences-before.edn" (:preferences input)))
+
+(defn- write-layer-one! [dir phase decision opening]
+  (vreset! phase :decision)
+  (write-edn! dir "decision.edn" (disk-decision decision))
+  (vreset! phase :page)
+  (write-text! dir "layer-1.txt" (str opening "\n\n" (steps/page (steps/steps (:run decision))))))
+
+(defn- continue-click! [dir phase input decision options limits ties listing recovery opening]
+  (let [list-refusal (when (and (:refusal @listing) (not= :still-left-out (:refusal @listing)))
+                       (select-keys @listing [:refusal :role :round]))
+        id (get-in decision [:row :id])
+        issue (when (= :work (:kind decision)) (whole/start-issue input id))
+        changed (when (= :work (:kind decision))
+                  (text-change (get-in input [:saved id]) (get-in decision [:start :text])))
+        moved (when (= :work (:kind decision))
+                (text-move (get-in input [:saved id]) (get-in decision [:start :text])))]
+
+    (write-layer-one! dir phase decision opening)
+    (write-starting-settings! dir phase input limits)
+    (cond->
+     (cond
+      list-refusal
+      (merge {:kind :no-verdict :outside-lean true :mission id} list-refusal)
+      (and (= :outside-lean (:kind decision)) (= :two-writers (:reason decision)))
+      (assoc (:writer-conflict input) :kind :no-verdict :outside-lean true)
+      (and (= :outside-lean (:kind decision)) (realized? (:catalogue input))
+           (:refusal @(:catalogue input)))
+      {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
+      (= :no-mission (:kind decision))
+      (if (:valid? (check-choice! dir phase input decision))
+        (close-preferences! dir phase input {:kind :no-mission}
+                            (:previous-preferences input) {:kind :no-mission})
+        {:kind :refused :refusal :invalid-layer-1-check})
+      (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
+      (= :none (get-in decision [:row :kind]))
+      (do (last-choice! dir phase (:decision decision) (:view decision))
+          {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
+           :action (:action decision) :list-issue issue})
+      :else
+      (assoc (if (:valid? (check-choice! dir phase input decision))
+               (work! dir phase input decision options limits ties issue)
+               {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
+             :mission id))
+      (seq (:not-carried recovery)) (assoc :not-carried (:not-carried recovery))
+      @listing (assoc :conditions (list-summary @listing))
+      changed (assoc :text-changed changed)
+      moved (assoc :text-moved moved))))
+
+(defn- skim-work-choice [input ordinary replayed]
+  (if (and (= :work (:kind ordinary)) (:conditions input))
+    (let [id (get-in ordinary [:row :id])
+          decision (whole/decision-for-target input (:run ordinary) (:target ordinary))
+          ;; decision-for-target has already read the list when needed.
+          ;; Pass that value, never the callback, to the replayed choice.
+          judged (when-not (lifecycle/begun? (get (:saved input) id))
+                   ((:conditions input) id))
+          checked (whole/decision-for-target (assoc (:input replayed) :conditions {id judged})
+                                             (get-in replayed [:ordinary :run])
+                                             (get-in replayed [:ordinary :target]))]
+      (when (= (skim-decision decision) (skim-decision checked))
+        decision))
+    ordinary))
+
+(defn- start-skim-click! [dir phase initial options limits ties listing recovery]
+  (let [captured (capture-skim-input initial)
+        catalogue (:catalogue initial)]
+    (cond
+      (:writer-conflict initial)
+      (assoc (:writer-conflict initial) :kind :no-verdict :outside-lean true)
+
+      (and (realized? catalogue) (:refusal @catalogue))
+      {:kind :no-verdict :outside-lean true :refusal (:refusal @catalogue)}
+
+      :else
+      (let [{:keys [handoff replayed ending skim]} (skim-click! dir phase captured options)
+            opening (steps/skim-opening skim)]
+        (cond
+          ending
+          (do (write-text! dir "layer-1.txt" opening)
+              (write-starting-settings! dir phase initial limits)
+              ending)
+
+          (= :naming (:kind handoff))
+          (do (write-layer-one! dir phase (assoc (:wide handoff) :kind :naming) opening)
+              (write-starting-settings! dir phase initial limits)
+              {:kind :not-built :reason :name-benefit :mission (:id handoff) :skim-handoff true})
+
+          :else
+          (let [input (with-conditions (:input handoff) dir phase options limits listing)
+                ;; Keep the verified ordinary target. A wide-only winner
+                ;; never supplies conditions to this call.
+                decision (skim-work-choice input (:ordinary handoff) replayed)
+                result (if decision
+                         (continue-click! dir phase input decision options limits ties listing recovery opening)
+                         (do (write-text! dir "layer-1.txt" opening)
+                             (write-starting-settings! dir phase initial limits)
+                             (invalid-skim-check)))]
+            (if (some (fn [item] (:file item)) (:questions skim))
+              (assoc result :skim-saved true)
+              result)))))))
 
 (defn- run-click! [dir phase {:keys [paths root] :as options} ties published listing]
   (let [saved-dir (io/file root "saved")
@@ -813,75 +1103,32 @@
         (vreset! phase :read-field)
         (let [limits (settings options)
               initial (-> (readings/read-input! paths (:saved previous))
-                               (with-view phase (:library-root options))
-                               (assoc :costs (:costs recovery) :previous-costs (:previous-costs recovery)
-                                      :preferences (:preferences recovery)
-                                      :previous-preferences (:previous-preferences recovery)
-                                      :click-id (str (.getFileName ^Path dir))
-                                      :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
-                                      :published published))
-              input (cond-> initial
-                      (:conditions options) (assoc :conditions (memoize (:conditions options)))
-                      (:lister options) (assoc :conditions
-                                               (memoize (partial ask-conditions! dir phase initial
-                                                                 options limits listing))))
-              _ (vreset! phase :decide)
-              decision (whole/decide input)
-              list-refusal (when (and (:refusal @listing) (not= :still-left-out (:refusal @listing)))
-                             (select-keys @listing [:refusal :role :round]))
-              id (get-in decision [:row :id])
-              issue (when (= :work (:kind decision)) (whole/start-issue input id))
-              changed (when (= :work (:kind decision))
-                        (text-change (get-in previous [:saved id]) (get-in decision [:start :text])))
-              moved (when (= :work (:kind decision))
-                      (text-move (get-in previous [:saved id]) (get-in decision [:start :text])))]
-          (vreset! phase :decision)
-          (write-edn! dir "decision.edn" (disk-decision decision))
-          (vreset! phase :page)
-          (write-text! dir "layer-1.txt" (steps/page (steps/steps (:run decision))))
-          (vreset! phase :settings)
-          (write-edn! dir "provisional.edn" limits)
-          (write-edn! dir "costs-before.edn" (:costs input))
-          (write-edn! dir "preferences-before.edn" (:preferences input))
-          (cond->
-           (cond
-            list-refusal
-            (merge {:kind :no-verdict :outside-lean true :mission id} list-refusal)
-            (and (= :outside-lean (:kind decision)) (= :two-writers (:reason decision)))
-            (assoc (:writer-conflict input) :kind :no-verdict :outside-lean true)
-            (and (= :outside-lean (:kind decision)) (realized? (:catalogue input))
-                 (:refusal @(:catalogue input)))
-            {:kind :no-verdict :outside-lean true :refusal (:refusal @(:catalogue input))}
-            (= :no-mission (:kind decision))
-            (if (:valid? (check-choice! dir phase input decision))
-              (close-preferences! dir phase input {:kind :no-mission}
-                                  (:previous-preferences input) {:kind :no-mission})
-              {:kind :refused :refusal :invalid-layer-1-check})
-            (not= :work (:kind decision)) (select-keys decision [:kind :why :reason])
-            (= :none (get-in decision [:row :kind]))
-            (do (last-choice! dir phase (:decision decision) (:view decision))
-                {:kind :not-built :reason :name-benefit :mission (get-in decision [:row :id])
-                 :action (:action decision) :list-issue issue})
-            :else
-            (assoc (if (:valid? (check-choice! dir phase input decision))
-                     (work! dir phase input decision options limits ties issue)
-                     {:kind :refused :refusal :invalid-layer-1-check :list-issue issue})
-                   :mission id))
-            (seq (:not-carried recovery)) (assoc :not-carried (:not-carried recovery))
-            @listing (assoc :conditions (list-summary @listing))
-            changed (assoc :text-changed changed)
-            moved (assoc :text-moved moved)))))))
+                          (with-view phase (:library-root options))
+                          (assoc :costs (:costs recovery) :previous-costs (:previous-costs recovery)
+                                 :preferences (:preferences recovery)
+                                 :previous-preferences (:previous-preferences recovery)
+                                 :click-id (str (.getFileName ^Path dir))
+                                 :patterns (:patterns previous) :saved-dir saved-dir :date (subs (str (.getFileName ^Path dir)) 0 10)
+                                 :published published))]
+          (vreset! phase :decide)
+          (if (:reader options)
+            (start-skim-click! dir phase initial options limits ties listing recovery)
+            (let [input (with-conditions initial dir phase options limits listing)]
+              ;; Lean always has a reader. Omitting it is an option of the frame.
+              (continue-click! dir phase input (whole/decide input) options limits ties listing recovery
+                               "No reader seat was given, so no question was asked before choosing."))))))))
 
 (defn argument-refusal
   "Check the click arguments before any I/O. Return nil when usable."
-  [{:keys [fitter judge worker work-judge lister] :as options}]
+  [{:keys [fitter judge worker work-judge lister reader] :as options}]
   (if-let [missing (some #(when (nil? (get options %)) %) [:root :paths :fitter :judge :worker :work-judge])]
     {:kind :refused :refusal :missing-argument :key missing}
     (if-let [reason (cond
                       (not-every? #(and (string? %) (not (str/blank? %)))
                                   [fitter judge worker work-judge]) :unnamed-seat
                       (and (contains? options :lister) (not (seats/written? lister))) :unnamed-seat
-                      (or (= fitter judge) (= worker work-judge) (= lister judge)) :same-seat
+                      (and (contains? options :reader) (not (seats/written? reader))) :unnamed-seat
+                      (or (= fitter judge) (= worker work-judge) (= lister judge) (= reader judge)) :same-seat
                       (and lister (contains? options :conditions)) :conflicting-conditions
                       (and lister (contains? options :returns)
                            (not (and (integer? (:returns options)) (<= 0 (:returns options))))) :invalid-returns)]
@@ -891,6 +1138,7 @@
 (defn click!
   "Run one click and return the ending also written to ending.edn.
    Optional :on-start receives the new directory as a string before any read.
+   Optional :reader asks questions before choosing a mission.
    Optional :conditions supplies a judged list by mission id. Alternatively
    :lister asks for it once, with :judge and the provisional :returns limit.
    The decision,
