@@ -7,10 +7,14 @@
             [clojure.set :as set]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.seat-requests :as seats]
-            [futon2.aif.wm.step-cost :as meter])
+            [futon2.aif.wm.step-cost :as meter]
+            [futon2.aif.wm.whole-click :as whole])
   (:import [java.nio.charset StandardCharsets]))
 
 (defn counted [n noun]
@@ -620,7 +624,10 @@
          ". Nobody has judged it yet.")))
 
 (defn- missing-jobs [mark]
-  (str/join ", " (if (= :unknown (first mark)) (second mark) (get mark 2))))
+  ;; LifecycleCostLearning.Measurement: an empty list means no ids were
+  ;; supplied. It never means that everything was measured.
+  (let [jobs (if (= :unknown (first mark)) (second mark) (get mark 2))]
+    (if (empty? jobs) "a job (no job was named)" (str/join ", " jobs))))
 
 (defn step-cost-text [receipt exchanges]
   (when receipt
@@ -629,14 +636,15 @@
       (case (first mark)
         :whole (str "This step cost " tokens " tokens (" (name (second mark)) ").")
         :incomplete (str tokens " tokens were counted; the cost of " (missing-jobs mark)
-                         " could not be measured.")
+                         " could not be measured. The step was partly measured.")
         :unknown (str "The cost of " (missing-jobs mark) " could not be measured.")
         nil))))
 
 (defn unmeasured-text [mark action]
   (str (if (= :split-by (get action 0)) "The review" "The work")
        " was saved. The click stopped because the cost of "
-       (missing-jobs mark) " could not be measured."))
+       (missing-jobs mark) " could not be measured."
+       (when (= :incomplete (get mark 0)) " The step was partly measured.")))
 
 (defn unlevelled-review-text [saved]
   (when (map? saved)
@@ -644,7 +652,271 @@
       (when (pos? n)
         (str (counted n "saved review") (if (= 1 n) " has" " have") " no cost level.")))))
 
-(defn- move-text [n {:keys [record artifact history saved? pattern seats]} view]
+(defn- move-receipts
+  "The receipts of the first N recorded moves, in move order (TraceOn.receiptsAt)."
+  [moves n]
+  {:pre [(vector? moves) (integer? n) (<= 0 n)]}
+  (let [limit (min n (count moves))
+        i 0]
+    ^{:decreases (-' limit i)}
+    (loop [i i found []]
+      (if (= i limit)
+        found
+        (let [receipt (get (get (get moves i) :record) :receipt)]
+          (recur (inc' i) (if (some? receipt) (conj found receipt) found)))))))
+
+(defn- column-total [column]
+  {:pre [(map? column)]}
+  (+' (get column :low) (get column :medium) (get column :high) (get column :over-budget)))
+
+(defn- measurements
+  "LifecycleCostLearning.countsAfter and seedTotal: a column holds the seed's
+   strength plus one for each whole reading of its kind."
+  [counts kind]
+  {:pre [(map? counts)]}
+  (-' (column-total (get counts kind)) (column-total (get (get (cost/initial-costs) :counts) kind))))
+
+(defn- expected-cost-text [counts kind]
+  (let [forecast (cost/cost-forecast counts kind)
+        n (measurements counts kind)]
+    (str "low " (steps/number-text (get forecast :low))
+         ", medium " (steps/number-text (get forecast :medium))
+         ", high " (steps/number-text (get forecast :high))
+         ", over budget " (steps/number-text (get forecast :over-budget)) ", from " (counted n "measurement"))))
+
+(defn choice-cost-text
+  "LifecycleCostLearning.usedForChoice and WholeClick.costAt. START is
+   costs-before.edn; the table in force at move N carries the receipts of the
+   moves before it. Nil for a click without a starting table."
+  [start moves n]
+  {:pre []}
+  (when (some? start)
+    (let [items (vec moves)
+          record (get (get items (dec n)) :record)
+          kind (cost/cost-kind (get record :action))
+          table (cost/carry-costs start (move-receipts items (dec n)))]
+      (cond
+        (= :refused (get table :status))
+        "The cost table in force at this choice could not be read."
+        (= :attempt-fill kind)
+        (str "The choice between attempting and stopping read these expected costs. Of an attempt: "
+             (expected-cost-text (get table :counts) :attempt-fill) ". Of stopping: "
+             (expected-cost-text (get table :counts) :stop) ".")
+        (nil? (get record :receipt)) "The cost receipt of this move is missing."
+        (and (some? kind) (not (cost/used-for-choice? kind))
+             (= :whole (get (get (get record :receipt) :mark) 0)))
+        "Measured; no choice reads it yet."
+        :else nil))))
+
+(defn- not-better? [reasons]
+  {:pre []}
+  (boolean (some (fn [pair] (boolean (some (fn [cause] (= :not-better cause)) (get pair 1)))) reasons)))
+
+(defn return-cost-text
+  "LifecycleClick.beats and liveWins: a return for :not-better compared an
+   attempt with stopping on both cost columns of the table in force after
+   every recorded move (WholeClick.costAt). Nil otherwise."
+  [ending moves]
+  {:pre []}
+  (let [start (get ending :costs-before)
+        items (vec moves)
+        table (when (and (some? start) (= :returned (or (get ending :ended) (get ending :kind)))
+                         (not-better? (get ending :reasons)))
+                (cost/carry-costs start (move-receipts items (count items))))]
+    (cond
+      (nil? table) nil
+      (= :refused (get table :status)) "The cost table in force at the return could not be read."
+      :else (str "The choice to stop rather than attempt again read these expected costs. Of an attempt: "
+                 (expected-cost-text (get table :counts) :attempt-fill) ". Of stopping: "
+                 (expected-cost-text (get table :counts) :stop) "."))))
+
+(def ^:private upper-cells
+  "learned-preferences upper-weights order (CTauClassPreference.EndingClass)."
+  ["focused" "related" "unrelated" "stop the line" "not yet evaluated"])
+
+(def ^:private lower-cells
+  "learned-preferences lower-weights order: verdict, then cost."
+  ["a pass at low cost" "a pass at medium cost" "a pass at high cost" "a pass at over-budget cost"
+   "a mismatch at low cost" "a mismatch at medium cost" "a mismatch at high cost" "a mismatch at over-budget cost"
+   "no result at low cost" "no result at medium cost" "no result at high cost" "no result at over-budget cost"])
+
+(defn- returned-ending?
+  "WholeClick.TraceOn.learnWait: a return reads its wait, also one whose
+   receipt is absent. An ending without the key was written before waits were."
+  [ending]
+  (and (= :returned (or (get ending :ended) (get ending :kind))) (contains? ending :wait)))
+
+(defn- move-event [move]
+  {:pre [(map? move)]}
+  (let [record (get move :record)]
+    [:move (get record :receipt) (cost/cost-kind (get record :action)) (whole/outcome record)]))
+
+(defn- preference-events
+  "WholeClick.preferenceAt and replayPreferences: the moves, then a return's
+   wait, then the close, as events for learned-preferences/carry."
+  [moves ending]
+  {:pre [(vector? moves) (map? ending)]}
+  (let [close (get ending :close-record)
+        steps (mapv move-event moves)
+        waited (if (returned-ending? ending) (conj steps [:move (get ending :wait) :stop nil]) steps)]
+    (if (map? close) (conj waited [:close (get close :id) (get close :class)]) waited)))
+
+(defn- class-words [class]
+  (str "“" (str/replace (name class) "-" " ") "”"))
+
+(defn- no-class-reason
+  "WholeClick.TraceOn.endingClass: partial progress, a missing pattern and no
+   pick supply no class."
+  [ending]
+  (case (or (get ending :ended) (get ending :kind))
+    :unmeasured "the click was cut by an unmeasured cost before the mission was delivered"
+    :returned "the mission came back after some progress"
+    :length-reached "the click reached its length after some progress, or with work left that can still be used"
+    :missing-pattern "a full pattern was missing"
+    "this ending gives no class"))
+
+(defn- class-line [ending before after]
+  (let [close (get ending :close-record)
+        class (get close :class)
+        read? (< (count (get-in before [:upper :history])) (count (get-in after [:upper :history])))]
+    (cond
+      (not (map? close)) "Layer 1: the class is missing from the record."
+      (nil? class) (str "Layer 1: no class, because " (no-class-reason ending) ".")
+      (not read?) (str "Layer 1: the class " (class-words class) " had already been read, so nothing was learned.")
+      (= :stop-the-line class) (str "Layer 1: the class " (class-words class) ". It is read, but moves no weight.")
+      :else (str "Layer 1: the class " (class-words class) "."))))
+
+(defn- entry-for [history start id]
+  {:pre [(vector? history) (integer? start)]}
+  (let [i start]
+    ^{:decreases (-' (count history) i)}
+    (loop [i i]
+      (cond
+        (<= (count history) i) nil
+        (= id (get (get history i) :id)) (get history i)
+        :else (recur (inc' i))))))
+
+(defn- result-words [verdict]
+  (case verdict
+    :passing-witness "a pass"
+    :recorded-mismatch "a recorded mismatch"
+    "no result"))
+
+(defn- reading-line [label verdict receipt entry]
+  (let [level (get (get entry :outcome) 1)]
+    (str label ": " (result-words verdict)
+         (cond
+           (nil? receipt) "; its cost receipt is missing, so nothing was learned."
+           (some? entry) (str " at " (str/replace (name level) "-" " ") " cost. "
+                              (if (get entry :guarded)
+                                "Read, but moves no weight."
+                                "It moves the weight of that cell."))
+           (not= :whole (get (get receipt :mark) 0)) "; its cost was not measured, so nothing was learned."
+           :else "; this reading had already been read, so nothing was learned."))))
+
+(defn- reading-lines [moves ending before after]
+  {:pre [(vector? moves)]}
+  (let [history (get-in after [:lower :history])
+        start (count (get-in before [:lower :history]))
+        i 0]
+    ^{:decreases (-' (count moves) i)}
+    (loop [i i lines []]
+      (if (= i (count moves))
+        (let [wait (get ending :wait)
+              all (if (returned-ending? ending)
+                    (conj lines (reading-line "The wait before the return" nil wait (entry-for history start (get wait :id))))
+                    lines)]
+          (if (empty? all) ["Layer 3: no attempt was read."] all))
+        (let [record (get (get moves i) :record)
+              receipt (get record :receipt)]
+          (recur (inc' i)
+                 (if (= :attempt-fill (cost/cost-kind (get record :action)))
+                   (conj lines (reading-line (str "Layer 3, the attempt at move " (inc' i)) (whole/outcome record)
+                                             receipt (entry-for history start (get receipt :id))))
+                   lines)))))))
+
+(defn- moved-cells [labels old-drift new-drift old-mass new-mass]
+  {:pre [(vector? labels)]}
+  (let [i 0]
+    ^{:decreases (-' (count labels) i)}
+    (loop [i i found []]
+      (if (= i (count labels))
+        found
+        (recur (inc' i) (if (= (get old-drift i) (get new-drift i))
+                          found
+                          (conj found (str (get labels i) " " (steps/number-text (get old-mass i))
+                                           " to " (steps/number-text (get new-mass i))))))))))
+
+(defn- change-words [change]
+  (if (neg? change) (str "down by " (steps/number-text (-' change))) (str "up by " (steps/number-text change))))
+
+(defn drift-cells
+  "The cells of LAYER (:upper or :lower) whose learned-preferences/drift
+   change is not zero, with the change."
+  [layer changes]
+  {:pre [(vector? changes)]}
+  (let [labels (if (= :upper layer) upper-cells lower-cells)
+        limit (min (count labels) (count changes))
+        i 0]
+    ^{:decreases (-' limit i)}
+    (loop [i i found []]
+      (if (= i limit)
+        found
+        (recur (inc' i) (if (zero? (get changes i))
+                          found
+                          (conj found (str (get labels i) " " (change-words (get changes i))))))))))
+
+(defn tables-after
+  "WholeClick.costAt and preferenceAt past the last move: the cost table and
+   preference book as this click left them, from its own starting tables, its
+   moves, a return's wait and its close. Nil when it holds no starting tables."
+  [ending moves]
+  {:pre []}
+  (let [costs (get ending :costs-before)
+        book (get ending :preferences-before)
+        items (vec moves)
+        receipts (move-receipts items (count items))
+        wait (when (returned-ending? ending) (get ending :wait))]
+    (when (and (some? costs) (some? book))
+      {:costs (cost/carry-costs costs (if (some? wait) (conj receipts wait) receipts))
+       :preferences (preferences/carry book (preference-events items ending))})))
+
+(defn- weights-moved-text [before after]
+  (let [earlier (preferences/drift before)
+        later (preferences/drift after)
+        upper (moved-cells upper-cells (get earlier :upper) (get later :upper)
+                           (preferences/upper-preference before) (preferences/upper-preference after))
+        lower (moved-cells lower-cells (get earlier :lower) (get later :lower)
+                           (preferences/lower-preference before) (preferences/lower-preference after))]
+    (str (if (empty? upper) "No layer 1 weight moved."
+             (str "Layer 1 weights that moved, old to new: " (str/join "; " upper) "."))
+         "\n"
+         (if (empty? lower) "No layer 3 weight moved."
+             (str "Layer 3 weights that moved, old to new: " (str/join "; " lower) "."))
+         (when (or (seq upper) (seq lower))
+           "\nA layer's weights always add to 1, so when one goes up the others go down."))))
+
+(defn taught-text
+  "What this click taught, from preferences-before.edn, each move's receipt,
+   a return's wait and close.edn, carried by learned-preferences/carry as
+   WholeClick.preferenceAt does. Nil for a click without a starting book, and
+   for one with no move, wait or close (a reading or naming turn teaches neither table)."
+  [ending moves]
+  {:pre []}
+  (let [before (get ending :preferences-before)
+        items (vec moves)
+        worked? (or (seq items) (map? (get ending :close-record)) (returned-ending? ending))
+        after (when (and (some? before) worked?) (preferences/carry before (preference-events items ending)))]
+    (cond
+      (nil? after) nil
+      (= :refused (get after :status))
+      (str "What this click taught could not be worked out: the preference book refused its readings ("
+           (name (get after :reason)) ").")
+      :else (str "What this click taught:\n" (class-line ending before after) "\n"
+                 (str/join "\n" (reading-lines items ending before after)) "\n"
+                 (weights-moved-text before after)))))
+
+(defn- move-text [n {:keys [record artifact history saved? pattern seats]} view choice]
   (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
@@ -661,6 +933,7 @@
            (str "\nCommit judged: " (:commit artifact) " in " (:repo artifact) ".\n"
                 (location-text artifact)))
          (when-let [cost (step-cost-text (:receipt record) seats)] (str "\n" cost))
+         (when choice (str "\n" choice))
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
@@ -817,10 +1090,20 @@
                      mission " (" (if (keyword? refusal) (str/replace (name refusal) "-" " ") (pr-str refusal)) ").")
     :refused (case refusal
                :invalid-skim-check "The click stopped before choosing because the saved reading record did not pass its check."
-               :skim-save (str "The reading of " mission " could not be applied (" (pr-str reason) ").")
-               (str "The click stopped before choosing (" (pr-str (or refusal reason)) ")."
+               :skim-save (str "The reading of " mission " could not be applied [" reason "].")
+               (str "The click stopped before choosing [" (or refusal reason) "]."
                     (when file (str " The save " file " was refused."))))
-    (str "The click stopped before choosing (" (pr-str (or reason refusal kind)) ").")))
+    (str "The click stopped before choosing [" (or reason refusal kind) "].")))
+
+(defn- naming-details [{:keys [proposal record]}]
+  (when proposal
+    (let [proposer (get-in record [:proposer :agent-id])
+          judge (get-in record [:judge :agent-id])]
+      (str (when (= :none-stated (first proposal))
+             (str " " proposer " said “" (or (:none record) "missing") "”."))
+           (when (contains? #{:propose :repeat-name} (first proposal))
+             (str " " proposer " cited “" (or (:proposer-words record) "missing") "”."))
+           (when judge (str " " judge " said “" (or (:judge-words record) "missing") "”."))))))
 
 (defn naming-text
   "Tell the recorded result of a naming turn, or the frame's reason for stopping."
@@ -830,10 +1113,10 @@
         previous (:previous-name naming)
         line (cond
                (= :no-verdict kind)
-               (str seat " gave no usable answer to the naming question (" (pr-str refusal)
-                    "). No naming turn was saved.")
+               (str seat " gave no usable answer to the naming question [" refusal
+                    "]. No naming turn was saved.")
                (= :refused kind)
-               (str "The naming turn stopped (" (pr-str refusal) ")."
+               (str "The naming turn stopped [" refusal "]."
                     (when file (str " The save " file " was refused.")))
                (some? benefit)
                (str "The benefit “" benefit "” proposed by " (:proposer answer)
@@ -849,10 +1132,20 @@
                "The text states no benefit, so the mission goes back to the operator with the question “what is this mission for?”"
                :else "The naming record is missing.")]
     (str line
+         (naming-details naming)
          (when (and (= :naming kind) previous)
            (str " The earlier saved name “" previous "” was cleared."))
          (when (seq unknown-jobs)
            (str " The cost of " (str/join ", " unknown-jobs) " could not be measured.")))))
+
+(defn- refused-fault-text
+  "P-A9-45 refuses a first reading whose fault cannot be read, whole."
+  [{:keys [judge-report fault-judge fault-reason]}]
+  (str "The judge " (shown fault-judge) " answered " (pr-str (shown (:value judge-report)))
+       " with the note " (shown (:receipt judge-report))
+       " and reported a fault in a form that cannot be read: " (pr-str (:fault judge-report))
+       " (" (if (keyword? fault-reason) (str/replace (name fault-reason) "-" " ") (pr-str fault-reason)) ")."
+       " The reading was not counted."))
 
 (defn- ending-text
   "The four WholeClick endings and the frame's other outcomes."
@@ -887,6 +1180,8 @@
                          (two-writers-text ending)
                          (:writer-judged ending)
                          (writer-judged-text (:writer-judged ending))
+                         (= :invalid-fault refusal)
+                         (refused-fault-text ending)
                          (and (= :same-seat refusal) (vector? action) (= :type-hole (first action)))
                          "The judge for this click was the fitter of the saved pattern. A different seat must judge the statement. No question was sent."
                          :else (str "No usable answer came back: "
@@ -949,28 +1244,39 @@
    whether its save was confirmed."
   [{:keys [mission saved] :as ending} before moves]
   (let [earlier (count (earlier-results before))
-        kept (filter :saved? moves)]
+        kept (filter :saved? moves)
+        skim (:skim ending)
+        naming? (or (= :naming (:kind ending)) (= :naming (:phase ending)))
+        questions (cond
+                    (= :unreadable skim) ["The record of questions before choosing could not be read."]
+                    skim [(steps/skim-opening skim (:run ending))])]
     (str/join
      "\n\n"
      (concat
+      (when-not naming? questions)
       [(cond
-         (and mission (or (= :naming (:kind ending)) (= :naming (:phase ending))))
+         (and mission naming?)
          (str "Mission chosen for a name: " mission)
          (and mission (= :skim (:phase ending))) (str "Mission read before choosing: " mission)
          mission (str "Mission chosen: " mission)
          :else "No mission is recorded for this click.")]
+      (when naming? questions)
       (when-let [change (:text-changed ending)] [(changed-text change)])
       (when-let [move (:text-moved ending)] [(moved-text move)])
       (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
-      (for [entry (:trail before) :when (= :skim (first entry))]
+      (for [entry (:trail before)
+            :when (and (= :skim (first entry))
+                       (not (some (fn [item] (= (:note item) (second entry))) (:questions skim))))]
         (skim-text (second entry) (:view ending) (:trail before)))
-      (map-indexed #(move-text (inc %1) %2 (:view ending)) moves)
+      (map-indexed #(move-text (inc %1) %2 (:view ending) (choice-cost-text (:costs-before ending) moves (inc %1))) moves)
       (when-let [{:keys [action history]} (:unrecorded ending)]
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
             (when-let [waiting (waiting-drafts-text ending)] (str "\n" waiting)))]
+      (when-let [line (return-cost-text ending moves)] [line])
+      (when-let [line (taught-text ending moves)] [line])
       (when-let [line (unlevelled-review-text (or (get-in (last kept) [:record :after]) before))]
         [line])
       (when-let [line (unsaved-list-text ending)] [line])
@@ -978,9 +1284,24 @@
         [(str "Pattern file: " (:pattern-file ending) ".")])
       (cond
         (and (seq kept) (= (:mission before) (get-in (last kept) [:record :after :mission])))
-        ["The answers above are saved with the mission. None of its holes changed."]
-        (and mission before (empty? kept) (nil? saved))
+        [(if skim
+           "The moves above are saved with the mission. None of its holes changed during those moves."
+           "The answers above are saved with the mission. None of its holes changed.")]
+        (and mission before (empty? kept) (nil? saved)
+             (not (some (fn [item] (and (= mission (:mission item)) (:file item))) (:questions skim))))
         ["Nothing was saved for this mission, so the next click starts from the same record of it."])))))
+
+(defn learning-files
+  "The starting cost table and preference book, and the close record. A
+   file that is absent is left out, so an older click reads as before."
+  [read-edn dir]
+  (let [costs (read-edn (io/file dir "costs-before.edn"))
+        book (read-edn (io/file dir "preferences-before.edn"))
+        close (read-edn (io/file dir "close.edn"))]
+    (cond-> {}
+      (some? costs) (assoc :costs-before costs)
+      (some? book) (assoc :preferences-before book)
+      (some? close) (assoc :close-record close))))
 
 (defn read-page
   "Read a click directory and build its page. An attempt can have a sent
@@ -1009,10 +1330,15 @@
                                                 (merge artifact (select-keys work [:branches :changed :closed-set :merged])))})))
               [found (when (seq history)
                        {:action (:action (read-edn (io/file path "decision.edn"))) :history history})])))
-        decision (read-edn (io/file dir "decision.edn"))]
+        decision (read-edn (io/file dir "decision.edn"))
+        skim (try
+               (read-edn (io/file dir "skim.edn"))
+               (catch Exception _ :unreadable))]
     (page (merge {:current-hash (get-in decision [:view :text-hash]) :view (:view decision)}
                  (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
+                 (when skim {:skim skim :run (:run decision)})
                  (when-let [record (read-edn (io/file dir "naming.edn"))] {:naming record})
+                 (learning-files read-edn dir)
                  (when unrecorded {:unrecorded unrecorded}))
           (:before decision) moves)))

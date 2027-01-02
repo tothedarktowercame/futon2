@@ -1,225 +1,230 @@
 (ns futon2.aif.wm.click-ending-test
-  "Pages after a part is found impossible as it is stated (LifecycleClick
-   Refuted.Note, EntryOn.partRefuted, Refuted.recorded, SplitEntry.active at
-   mathlib4 6c69a2b116). Every note here is made by the base's own functions:
-   whole/click with a :with-reading reply, or lifecycle-part-refuted/retire."
-  (:require [clojure.string :as str]
+  "The page and briefing say what a step cost and what a click taught
+   (P-A9-52C). Records are made by clicks with the loopback seats of
+   click-entry-test, except where a test says otherwise."
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
-            [futon2.aif.wm.click-briefing :as brief]
+            [futon2.aif.wm.click-briefing :as briefing]
             [futon2.aif.wm.click-ending :as ending]
-            [futon2.aif.wm.lifecycle-click :as click]
-            [futon2.aif.wm.lifecycle-part-refuted :as refuted]
-            [futon2.aif.wm.lifecycle-part-refuted-test :as parts]
-            [futon2.aif.wm.lifecycle-split :as split]
-            [futon2.aif.wm.lifecycle-split-test :as example]
-            [futon2.aif.wm.lifecycle-start-test :as start]
-            [futon2.aif.wm.plan-steps :as plan-steps]
-            [futon2.aif.wm.whole-click :as whole]
-            [futon2.aif.wm.whole-click-test :as scenario]))
+            [futon2.aif.wm.click-entry :as entry]
+            [futon2.aif.wm.click-entry-test]
+            [futon2.aif.wm.click-steps :as page]
+            [futon2.aif.wm.cost-store :as ledger]
+            [futon2.aif.wm.learned-preferences :as preferences]
+            [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-cost :as table]
+            [futon2.aif.wm.saved-store :as store]
+            [futon2.aif.wm.seat-jobs-test]))
 
-(defn- following [input result]
-  (let [trace (get-in result [:record :trace])]
-    (assoc input :saved (:store result) :view (constantly (:view trace))
-           :patterns (constantly (:patterns trace)))))
+(def ^:private with-click @#'futon2.aif.wm.click-entry-test/with-click)
+(def ^:private with-run @#'futon2.aif.wm.click-entry-test/with-run)
+(def ^:private with-overlap @#'futon2.aif.wm.click-entry-test/with-overlap)
 
-(defn- not-done [id statement]
-  [:not-done {:row id :statement statement :worker "worker" :reason "cannot produce this part"
-              :receipt "work-B" :assumptions []}])
+(defn- read-edn [result file]
+  (edn/read-string (slurp (io/file (:directory result) file))))
 
-(defn- four-clicks
-  "PartRefutedClick.threeClicks and the click after it (V-LEAN-151)."
-  []
-  (let [input (#'scenario/split-input)
-        normal @#'scenario/split-reply
-        r1 (whole/click input normal)
-        i2 (following input r1)
-        r2 (whole/click i2 normal)
-        i3 (following input r2)
-        try-b [:attempt-fill "B"]
-        response [:with-reading (not-done "B" (:statement example/b)) 0 (parts/impossible "B")]
-        reply (fn [s v a] (if (= a try-b) response (normal s v a)))
-        r3 (whole/click i3 reply)
-        i4 (following i3 r3)
-        r4 (whole/click i4 reply)]
-    {:traces (mapv #(get-in % [:record :trace]) [r1 r2 r3 r4])
-     :befores [nil (get (:saved i2) "a") (get (:saved i3) "a") (get (:saved i4) "a")]}))
+(defn- ending-page [result]
+  (ending/read-page (:directory result)))
 
-(defn- ending-of [trace]
-  {:kind (first (:ending trace)) :reasons (second (:ending trace)) :saved "a.edn"
-   :moves (count (:moves trace))})
+(defn- brief [result machine]
+  (briefing/page (cond-> (briefing/read-clicks [(:directory result)])
+                   machine (assoc :machine machine))))
 
-(defn- page-of [trace before]
-  (ending/page (assoc (ending-of trace) :mission "a") before
-               (mapv (fn [move] {:record move :saved? true}) (:moves trace))))
+(defn- machine [options]
+  {:costs (:value (ledger/read-costs (:root options)))
+   :preferences (:value (ledger/read-preferences (:root options)))})
 
-(defn- click-of [directory trace before]
-  {:directory directory :decision {:kind :work :row {:id "a"} :before before}
-   :ending (ending-of trace)
-   :moves (vec (map-indexed (fn [i move] {:n (inc i) :record move :write {:status :written}})
-                            (:moves trace)))
-   :errors [] :old? false})
+(defn- left-by [result]
+  (let [click (first (:clicks (briefing/read-clicks [(:directory result)])))]
+    (ending/tables-after (merge (:ending click) (:learning click)) (:moves click))))
 
-(defn- occurrences [text part]
-  (count (re-seq (re-pattern (java.util.regex.Pattern/quote part)) text)))
+(defn- says [text & parts]
+  (doseq [part parts] (is (str/includes? text part) text)))
 
-(def ^:private third-note-text
-  (str "judge found that the part \"B\" cannot be done as it is stated. Judge's note: proof (revision later).\n"
-       "The division \"two facts\" of the hole \"initial\" ended. Its part names stay used.\n"
-       "The hole \"initial\" came back without a statement.\n"
-       "The part \"A\" stayed. Its result counts now.\n"
-       "The part \"B\" left.\n"
-       "This counts as one failed attempt."))
+(defn- never-says [text & parts]
+  (doseq [part parts] (is (not (str/includes? text part)) text)))
 
-(deftest three-clicks-then-a-hand-back
-  ;; PartRefutedClick.threeClicks, chances, returnedPart; the fourth click
-  ;; only hands the mission back.
-  (let [{:keys [traces befores]} (four-clicks)
-        [_ second-trace third-trace fourth-trace] traces
-        second-after (:last second-trace)
-        [move] (:moves third-trace)
-        after (:after move)
-        note (second (peek (:trail after)))
-        fill-a (some #(when (= :fill (first %)) %) (:trail second-after))
-        [not-done-entry] (filterv #(= :not-done (first %)) (:trail after))
-        third (page-of third-trace (get befores 2))
-        fourth (page-of fourth-trace (get befores 3))]
-    ;; The states after each click.
-    (is (= [27/28 243/244] [(get fill-a 3) (get fill-a 4)]))
-    (is (= [18/19 2/3] [(:prior (second not-done-entry)) (:posterior (second not-done-entry))]))
-    (is (= [false] (mapv :ended (:splits second-after))))
-    (is (= ["initial" "A"] (mapv #(get-in % [:hole :id]) (get-in after [:mission :rows]))))
-    (is (= [81/122 243/244] (mapv :belief (get-in after [:mission :rows]))))
-    (is (= [nil "initial" ["A"] ["B"] [0] ["A"]]
-           ((juxt :reason :parent :stayed :removed :ended :credited) note)))
-    (is (= [true] (mapv :ended (:splits after))))
-    ;; The page tells the note, once, and no second failure.
-    (is (= third-note-text (ending/entry-text (:before move) after (peek (:trail after)))))
-    (is (str/includes? third (str "Belief that this work can be done: now 2/3.\n" third-note-text)))
-    (is (= 1 (occurrences third "failed attempt")))
-    (is (str/includes? (page-of second-trace (get befores 1)) "Chance of success: 27/28."))
-    ;; The ended division is not restored on the page (endedRestored).
-    (is (empty? (ending/split-results move)))
-    (is (not (str/includes? third "open again")))
-    (is (empty? (:moves fourth-trace)))
-    (is (not (str/includes? fourth "judge found")))
-    ;; plan-steps: no division left after the note; one before it.
-    (is (false? (#'plan-steps/division-left? (:splits after))))
-    (is (true? (#'plan-steps/division-left? (:splits second-after))))
-    ;; The briefing.
-    (let [briefing (brief/page {:clicks [(click-of "c3" third-trace (get befores 2))
-                                         (click-of "c4" fourth-trace (get befores 3))]})]
-      (is (str/includes? briefing "1 part found impossible as stated."))
-      (is (not (str/includes? briefing "as impossible was refused")))
-      (is (str/includes? briefing "1 click only handed the mission back, with no work tried."))
-      (is (str/includes? briefing "\n1 click got nowhere."))
-      (is (str/includes? briefing (str "c4 · a\nThe benefit is not in the record.\n"
-                                       "You have not given a verdict. None is needed.\n"
-                                       "This click made no move and tried no work. "
-                                       "It only handed the mission back to you.")))
-      (is (str/includes? briefing (str "worker reported “not done”. cannot produce this part\n"
-                                       third-note-text))))))
+(defn- saved [options]
+  (:saved (store/read-store (io/file (:root options) "saved"))))
 
-(def ^:private refusal-words
-  {:no-standing-split "no standing division was found at the place it named"
-   :not-open "it named a part that was not an open part of that division"
-   :not-independent "the judge was not named, was the author of the work, or did not use the agreed instrument"
-   :not-mismatch "the reading did not say that the work failed to match the statement"
-   :used-revision "the judge's note had no revision, or its revision had already been used for this hole"})
+(def ^:private start-costs
+  ;; LifecycleCostLearning.Example.startLaw: 81/84 (printed 27/28) and 1/84.
+  (str "low " (page/number-text 27/28) ", medium " (page/number-text 1/84) ", high " (page/number-text 1/84)
+       ", over budget " (page/number-text 1/84) ", from 0 measurements"))
 
-(deftest each-refusal-in-words-and-no-row-changed
-  ;; LifecycleSplit.Refuted.refusal, badReading, PartRefutedClick.refusedReading.
-  (let [before (:saved (split/split-row example/initial example/plan))
-        reading (parts/impossible "B")
-        cases [["B" 9 reading :no-standing-split]
-               ["A" 0 reading :not-open]
-               ["B" 0 (assoc reading :judge "") :not-independent]
-               ["B" 0 (assoc reading :value :passing-witness) :not-mismatch]
-               ["B" 0 (assoc reading :artifact-revision "commit") :used-revision]]]
-    (doseq [[row index reading reason] cases]
-      (let [{:keys [saved note]} (refuted/retire before row index reading)
-            text (ending/entry-text before saved [:part-refuted note])]
-        (is (= reason (:reason note)))
-        (is (= before saved))
-        (is (str/includes? text (str "The click refused this reading, because " (get refusal-words reason) ".")))
-        (is (str/includes? text "\nNo row changed."))
-        (is (not (str/includes? text "came back")))
-        (is (not (str/includes? text "failed attempt")))))
-    (is (str/starts-with? (ending/entry-text before before
-                                             [:part-refuted (:note (refuted/retire before "B" 0 (assoc reading :judge "")))])
-                          "An unnamed judge found"))))
+(def ^:private one-high
+  ;; The attempt column after one whole high reading: (seed + 1) / 11.
+  (str "low " (page/number-text 135/154) ", medium " (page/number-text 5/462) ", high " (page/number-text 47/462)
+       ", over budget " (page/number-text 5/462) ", from 1 measurement"))
 
-(deftest part-return-turns-the-need-on-u-to-a
-  ;; PartReturn: after U is found impossible, X and Y, which needed T and
-  ;; U, now need A. The note's :redirected is told old then new.
-  (let [split-part (fn [id goal share] (#'example/part id id goal share))
-        split-as (fn [saved parent goal ps]
-                   (:saved (split/split-row {:saved saved} (#'example/plan-for parent "Combine" goal ps))))
-        text "Name required."
-        conditions (assoc example/conditions :conditions
-                          (mapv (fn [i] {:words (str (get (vec text) i)) :place [i (inc i)]
-                                         :ticked false :fact i}) (range 5)))
-        init (:saved (click/resume (first start/fixtures) 0 nil conditions))
-        root (split/from-list (click/find-row init "initial") conditions)
-        one (split-as init root #{0 1 2 3 4}
-                      [(split-part "A" #{0 1} 3/4) (assoc (split-part "B" #{2 3 4} 2/3) :needs ["A"])])
-        two (split-as one (click/find-row one "A") #{0 1}
-                      [(#'example/built-part (split-part "T" #{0 1 4} 55/56)) (split-part "U" #{2 4} 54/55)])
-        three (split-as two (click/find-row two "B") #{2 3 4}
-                        [(split-part "X" #{2} 37/38) (split-part "Y" #{3 4} 36/37)])
-        {:keys [saved note]} (refuted/retire three "U" 1 (parts/impossible "U"))
-        page (ending/entry-text three saved [:part-refuted note])]
-    (is (= [["X" ["T" "U"] ["A"]] ["Y" ["T" "U"] ["A"]]] (:redirected note)))
-    (is (str/includes? page "\nThe hole \"X\" needed \"T\", \"U\". It now needs \"A\"."))
-    (is (str/includes? page "\nThe hole \"Y\" needed \"T\", \"U\". It now needs \"A\"."))
-    (is (str/includes? page "\nThe part \"T\" stayed. Its result counts now."))
-    (is (str/includes? page "\nThe division \"\" of the hole \"A\" ended."))))
+(deftest first-with-cost-reads-the-table-in-force
+  ;; WholeClickDelivered.firstWithCost and actualFirst at 58c9dbb474:
+  ;; fit and type at low, the attempt whole at high, delivered.
+  (with-run :passing-witness
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 4 :low 8000 :medium 24000))
+            text (ending-page result)
+            close (read-edn result "close.edn")]
+        (is (= [:delivered 3] ((juxt :kind :moves) result)))
+        (is (= (table/initial-costs) (read-edn result "costs-before.edn")))
+        (says text
+              (str "The choice between attempting and stopping read these expected costs. Of an attempt: "
+                   start-costs ". Of stopping: " start-costs ".")
+              "Measured; no choice reads it yet."
+              "What this click taught:"
+              (str "Layer 1: the class “" (str/replace (name (:class close)) "-" " ") "”.")
+              "Layer 3, the attempt at move 3: a pass at high cost. It moves the weight of that cell."
+              (str "a pass at high cost " (page/number-text 4/33) " to " (page/number-text 73/363))
+              "A layer's weights always add to 1")
+        ;; Only the attempt reads the table, so it is told once.
+        (is (= 1 (count (re-seq #"read these expected costs" text))))
+        (is (= 2 (count (re-seq #"Measured; no choice reads it yet\." text))))))))
 
-(deftest nested-lower-division-ends-outer-stands
-  ;; LifecyclePartRefuted Cases.nested.
-  (let [ledger (split/split-row (split/split-row example/nested-start example/outer-plan)
-                                example/inner-plan)
-        before (:saved ledger)
-        {:keys [saved note]} (refuted/retire before "Y" (refuted/standing-split before "Y")
-                                             (parts/impossible "Y"))
-        page (ending/entry-text before saved [:part-refuted note])]
-    (is (= [1] (:ended note)))
-    (is (= [false true] (mapv :ended (:splits saved))))
-    (is (str/includes? page "\nThe division \"\" of the hole \"A\" ended."))
-    (is (= 1 (occurrences page " ended.")))
-    (is (str/includes? page "\nThe hole \"A\" came back without a statement."))
-    (is (true? (#'plan-steps/division-left? (:splits saved))))))
+(defn- second-click-set
+  "A missing job that only the second click's judge has: the loopback
+   seat reports no token count for job-judge once the flag is set."
+  [flag]
+  (reify clojure.lang.IPersistentSet
+    (contains [_ k] (and @flag (= k "job-judge")))
+    (get [_ k] (when (and @flag (= k "job-judge")) k))
+    (disjoin [this _] this)
+    (count [_] (if @flag 1 0))
+    (cons [this _] this)
+    (empty [this] this)
+    (equiv [this other] (identical? this other))
+    (seq [_] (when @flag (list "job-judge")))))
 
-(deftest a-withdrawn-result-names-the-needs-it-lost
-  ;; LifecyclePartRefuted Cases.Counterexample.withdrawn: C's result is
-  ;; withdrawn; it stays, open again, and its needs turn to the parent.
-  (let [before (#'parts/pass (#'parts/four-facts true) "C")
-        {:keys [saved note]} (refuted/retire before "B" (refuted/standing-split before "B")
-                                             (parts/impossible "B"))
-        page (ending/entry-text before saved [:part-refuted note])]
-    (is (= ["C"] (:reopened note)))
-    (is (str/includes? page (str "\nThe result for the hole \"C\" was withdrawn. The needs it lost, "
-                                 "with what is now missing: \"B\" (3). The hole stays, open again.")))
-    (is (str/includes? page "\nThe hole \"C\" needed \"A\", \"B\". It now needs \"initial\"."))))
+(deftest counted-partial-keeps-its-names
+  ;; WholeClickDelivered.counted at 58c9dbb474: a whole high attempt in one
+  ;; click, then a partial medium attempt in the next. The partial keeps
+  ;; its names and adds nothing to the counts.
+  (let [flag (atom false)]
+    (#'futon2.aif.wm.seat-jobs-test/with-repo
+     (fn [repo]
+    (with-click {:fill (mapv #(assoc % :artifact (select-keys repo [:repo :commit]))
+                             [{:value :passing-witness :assumed ["A1"]} {:value :passing-witness}])
+                 :missing-jobs (second-click-set flag)}
+      (fn [{:keys [options input]}]
+        (#'futon2.aif.wm.click-entry-test/seed! options "a" (#'futon2.aif.wm.click-entry-test/overlap input 3/5))
+        (let [opts (assoc options :length 1 :low 4000 :medium 24000)
+              one (entry/click! opts)
+              first-brief (brief one (machine options))
+              _ (reset! flag true)
+              two (entry/click! opts)
+              after (:costs (machine options))
+              seed (:counts (table/initial-costs))
+              text (ending-page two)
+              layer-3 (slurp (io/file (:directory two) "moves/1/layer-3.txt"))
+              briefing (brief two (machine options))]
+          (is (= [:attempt-fill "A9"] (:action (read-edn one "moves/1/record.edn"))))
+          (is (= [:whole :high] (get-in (read-edn one "moves/1/record.edn") [:receipt :mark])))
+          (is (= [:incomplete :medium ["job-judge"]] (get-in (read-edn two "moves/1/record.edn") [:receipt :mark])))
+          (is (= (inc (get-in seed [:attempt-fill :high])) (get-in after [:counts :attempt-fill :high])))
+          (is (= (get-in seed [:attempt-fill :medium]) (get-in after [:counts :attempt-fill :medium])))
+          (is (= [1 0] ((juxt :partial :unknown) after)))
+          (says text
+                (str "Of an attempt: " one-high ". Of stopping: " start-costs ".")
+                "tokens were counted; the cost of job-judge could not be measured."
+                "Layer 3, the attempt at move 1: a pass; its cost was not measured, so nothing was learned.")
+          (never-says text "This step cost")
+          (says layer-3 "1 reading moved a weight.")
+          ;; The click's own files give what the machine now holds.
+          (is (= (machine options) (left-by two)))
+          ;; A briefing made again after a later click says the same.
+          (is (= first-brief (brief one (machine options))))
+          (says first-brief "Costs so far: 1 whole, 0 in part, 0 unknown.")
+          (says briefing "Costs so far: 1 whole, 1 in part, 0 unknown."
+                "Layer 3's preference rests on 1 reading."
+                "The starting weights are provisional, with strength 10."))))))))
 
-(deftest a-division-ended-earlier-is-not-restored-again
-  ;; LifecyclePartRefuted Cases.Again: the hole is divided a second time
-  ;; after its first division ended. When the second division completes,
-  ;; only the standing division returns the hole (SplitEntry.active).
-  (let [installed (:saved (split/split-row example/nested-start example/outer-plan))
-        after (:saved (refuted/retire (#'parts/pass installed "B") "A"
-                                      (refuted/standing-split (#'parts/pass installed "B") "A")
-                                      (parts/impossible "A")))
-        parent (assoc-in (click/find-row after "initial") [:hole :typing]
-                         {:kind :typed :statement "Combination"})
-        before (assoc-in after [:mission :rows 0] parent)
-        x (assoc example/nested-x :share 29/40)
-        y (assoc example/nested-y :share 18/29 :goal #{1 2})
-        next (assoc (#'example/plan-for parent "Combination" #{0 1 2} [x y]) :name "second")
-        new (:saved (split/split-row {:saved before} next))
-        with-x (#'parts/pass new "X")
-        with-y (#'parts/pass with-x "Y")
-        results (ending/split-results {:action [:attempt-fill "Y"] :before with-x :after with-y})]
-    (is (= [true false] (mapv :ended (:splits new))))
-    (is (some? (click/find-row with-y "initial")))
-    (is (= 1 (count results)))
-    (is (str/starts-with? (first results) "The hole \"initial\""))))
+(deftest unknown-delivery-says-both
+  ;; WholeClickDelivered.unknownDelivery: the passing fill is saved before
+  ;; the cut, so delivery is read from the save while the ending reports
+  ;; the unknown cost.
+  (with-run :unmetered
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (dissoc options :length))
+            text (ending-page result)]
+        (is (= [:unmeasured [:unknown ["job-worker" "job-judge"]]] ((juxt :kind :mark) result)))
+        (is (lifecycle/delivered (get (saved options) "a")))
+        (says text "The work was saved. The click stopped because the cost of job-worker, job-judge could not be measured."
+              "The mission is delivered."
+              "Layer 3, the attempt at move 3: a pass; its cost was not measured, so nothing was learned.")
+        (says (brief result nil) "1 click stopped at an unmeasured step. 1 of those delivered the mission.")))))
+
+(deftest no-named-job-is-never-all-measured
+  ;; By hand: LifecycleCostLearning.Measurement with an empty job list.
+  ;; The frame's step-cost/mark gives one only for a step with no exchange.
+  (let [text (ending/unmeasured-text [:unknown []] [:attempt-fill "a"])]
+    (says text "no job was named")
+    (never-says text "all measured"))
+  (says (ending/step-cost-text {:kind :attempt-fill :mark [:incomplete :low []]} nil) "no job was named"))
+
+(deftest a-failed-attempt-moves-no-weight
+  ;; LifecycleGuardedPreference: a recorded mismatch is read but guarded.
+  ;; The cost column still learns, so the next hole score is the one
+  ;; under the starting preference (lifecycle-cost-test learned-scores).
+  (with-overlap 3/5 [{:value :recorded-mismatch :assumed ["A1"]}]
+    (fn [options _]
+      (let [result (entry/click! (assoc options :length 1 :low 8000 :medium 24000))
+            text (ending-page result)
+            book (:preferences (machine options))
+            first-choice (slurp (io/file (:directory result) "moves/1/layer-3.txt"))
+            next-choice (slurp (io/file (:directory result) "last-choice/layer-3.txt"))]
+        (is (= [:whole :high] (get-in (read-edn result "moves/1/record.edn") [:receipt :mark])))
+        (is (= (get-in (preferences/initial-book) [:lower :counts]) (get-in book [:lower :counts])))
+        (says text "Layer 3, the attempt at move 1: a recorded mismatch at high cost. Read, but moves no weight."
+              "No layer 3 weight moved.")
+        (never-says text "It moves the weight of that cell.")
+        (says first-choice (str "G " (page/number-text 2.105226M)) (str "G " (page/number-text 2.819864M)))
+        (says next-choice (str "G " (page/number-text 2.166739M)))))))
+
+(deftest a-cut-click-has-no-class
+  ;; WholeClick.TraceOn.endingClass: an unmeasured typing before delivery.
+  (with-click {:missing-jobs #{"job-reader"}}
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 4))
+            text (ending-page result)]
+        (is (= [:unmeasured 2] ((juxt :kind :moves) result)))
+        (is (nil? (:class (read-edn result "close.edn"))))
+        (says text "Layer 1: no class, because the click was cut by an unmeasured cost before the mission was delivered."
+              "Layer 3: no attempt was read.")
+        (says (brief result nil) "1 click stopped at an unmeasured step. 0 of those delivered the mission.")))))
+
+(deftest a-click-without-any-of-this-is-unchanged
+  ;; Remove the starting tables and the close record, as in a click made
+  ;; before they were written. Nothing of this packet is told, by the
+  ;; page or by the briefing.
+  (with-run :passing-witness
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 4))
+            dir (:directory result)]
+        (doseq [file ["costs-before.edn" "preferences-before.edn" "close.edn"]]
+          (io/delete-file (io/file dir file)))
+        (never-says (ending-page result) "expected costs" "Measured; no choice" "What this click taught")
+        (never-says (brief result nil) "Costs so far" "Preference tallies" "strength")))))
+
+(deftest a-return-for-not-better-reads-both-costs
+  ;; LifecycleClick line 3781: notBetter comes from not beats, and beats is
+  ;; liveWins on the readout's cost table. After one whole attempt reading
+  ;; the attempt column rests on one measurement.
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 4))
+            text (ending-page result)]
+        (is (= [:returned [["initial" [:not-better]]]] ((juxt :kind :reasons) result)))
+        (says text "The choice to stop rather than attempt again read these expected costs. Of an attempt: "
+              "from 1 measurement. Of stopping: "
+              "The wait before the return: no result at low cost. Read, but moves no weight.")))))
+
+(deftest a-return-without-a-wait-receipt-says-so
+  ;; WholeClick.TraceOn.learnWait: a return whose wait has no receipt is
+  ;; still read, and the page says that it is missing. By hand.
+  (let [base {:ended :returned :kind :returned :reasons [["initial" [:not-better]]]
+              :preferences-before (preferences/initial-book)
+              :close-record {:id "click" :class nil}}]
+    (says (ending/taught-text (assoc base :wait nil) [])
+          "The wait before the return: no result; its cost receipt is missing, so nothing was learned.")
+    (never-says (ending/taught-text base []) "The wait before the return")))

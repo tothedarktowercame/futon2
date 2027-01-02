@@ -3,6 +3,7 @@
    outside Lean. The state and outcome names follow LifecycleTurnModel's
    fixed order. Only the display groups, counts, sorts and rounds."
   (:require [clojure.string :as str]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-first-step :as first-step]
             [futon2.aif.wm.plan-steps :as plan]))
 
@@ -86,7 +87,22 @@
   (str "Weight " (plan/number weight) " for " (plan/counted (count pairs) "outcome") ": "
        (str/join ", " (map (comp outcome-text second) pairs)) "."))
 
-(defn- preference-step [provisional {:keys [C]}]
+(defn- learned-readings
+  "LifecycleGuardedPreference.learn adds one to a cell for each reading that
+   moves a weight, from the seed's strength. COUNTS is the readout's learned
+   column, or nil when the record does not hold it."
+  [counts]
+  (when (map? counts)
+    (-' (reduce +' 0 (vals counts))
+        (reduce +' 0 (vals (get-in (preferences/initial-book) [:lower :counts]))))))
+
+(defn- learned-text [readings]
+  (str "These weights were learned. They began at the provisional ones and changed with the results of earlier attempts"
+       (if (some? readings)
+         (str ": " (plan/counted readings "reading") " moved a weight.")
+         ". How many readings moved them is missing from the record.")))
+
+(defn- preference-step [provisional {:keys [C]} saved]
   (let [weights (first C)
         groups (group-by first (map vector weights first-step/observations))
         learned? (= :learned (get-in provisional [:preference :source]))
@@ -94,7 +110,7 @@
     (step :preference "What the trial prefers" "LifecycleHoleChoice.pref"
           {:provisional provisional :C C}
           (concat [(if learned?
-                     "These weights were learned. They began at the provisional ones and changed with the results of earlier attempts."
+                     (learned-text (learned-readings (get-in saved [:current :learned])))
                      (str "The preference is provisional. "
                           (if owner (str (str/capitalize owner) " can change it.")
                               "Who can change it is not in the record.")))
@@ -199,7 +215,7 @@
                 [(start-step decision reading)
                  (observation-step reading)
                  (belief-step actions reading)
-                 (preference-step provisional reading)
+                 (preference-step provisional reading (:saved decision))
                  (policies-step actions reading)
                  (score-step actions reading)])]
     (if failed?

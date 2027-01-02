@@ -9,9 +9,11 @@
             [futon2.aif.wm.click-ending :as ending]
             [futon2.aif.wm.click-review :as review]
             [futon2.aif.wm.click-steps :as steps]
+            [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
             [futon2.aif.wm.lifecycle-first-fit :as fit]
+            [futon2.aif.wm.lifecycle-provisional-settings :as settings]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.pattern-use :as pattern-use]
             [futon2.aif.wm.saved-name :as saved-name]
@@ -62,7 +64,11 @@
                (review/read-review dir decision))
      :old? old? :errors @errors}
       skim (assoc :skim skim)
-      naming (assoc :naming naming))))
+      naming (assoc :naming naming)
+      (not old?) (assoc :learning (ending/learning-files
+                                   (fn [^java.io.File file]
+                                     (read-file dir (.getName file) errors))
+                                   dir)))))
 
 (defn read-clicks
   "Keep the caller's order. No search for neighbouring clicks or saves."
@@ -629,7 +635,10 @@
                                                                  :last-action (get-in (last (filter saved? moves)) [:record :action]))))))
                                          (ending/waiting-drafts-text ending)
                                          (ending/unsaved-list-text ending)
-                                         (costs moves (get-in ending [:conditions :step-cost]))]))
+                                         (when-let [line (costs moves (get-in ending [:conditions :step-cost]))]
+                                           (if (or (:skim click) (:naming click))
+                                             (str/replace-first line "Tokens:" "Tokens for work and the list:")
+                                             line))]))
                               (map #(str "Could not read " % ".") errors)
                               [(missing-history-text click)]
                               [(str "See " directory ".")])))))
@@ -908,9 +917,159 @@
     (when (seq paragraphs)
       (str/join "\n\n" (cons "The machine goes on without an answer." paragraphs)))))
 
+(defn- guarded-entry? [entry]
+  (true? (get entry :guarded)))
+
+(defn- readings-text [label table]
+  (let [history (get table :history)
+        guarded (count (filterv guarded-entry? history))]
+    (str label " preference rests on " (ending/counted (count history) "reading")
+         (when (pos? guarded) (str ", " guarded " of them read but moving no weight")) ".")))
+
+(defn machine-learning-text
+  "LifecycleCostLearning.Table and LifecyclePreferenceTable.Book as published.
+   Each fresh receipt id is seen once and counted in exactly one of whole,
+   partial or unknown (LifecycleCostLearning.update). TABLES are those the
+   newest click left (click-ending/tables-after), not the machine's of today,
+   so that a briefing made again says the same. Nil without them."
+  [tables]
+  {:pre []}
+  (let [table (get tables :costs)
+        book (get tables :preferences)
+        drift (when (nil? (preferences/book-error book)) (preferences/drift book))]
+    (cond
+      (nil? tables) nil
+      (or (some? (cost/table-error table)) (nil? drift))
+      "The cost table or the preference book is malformed, so what they hold is missing here."
+      :else
+      (let [partly (get table :partial)
+            unknown (get table :unknown)
+            upper (ending/drift-cells :upper (get drift :upper))
+            lower (ending/drift-cells :lower (get drift :lower))]
+        (str "What the machine had learned when the newest of these clicks ended\nCosts so far: " (-' (count (get table :seen)) partly unknown) " whole, "
+             partly " in part, " unknown " unknown.\n"
+             "Preference tallies: " (ending/counted (get book :unclassified) "click") " taught no class; "
+             (ending/counted (get book :unmeasured-attempts) "attempt") " and "
+             (ending/counted (get book :unmeasured-waits) "wait") " were not measured.\n"
+             (readings-text "Layer 1's" (get book :upper)) " "
+             (readings-text "Layer 3's" (get book :lower)) "\n"
+             (if (and (empty? upper) (empty? lower))
+               "No weight has moved since the start."
+               (str "Weights moved since the start: " (str/join "; " (into upper lower)) "."))
+             "\nThe starting weights are provisional, with strength "
+             (get settings/settings :start-strength) ".")))))
+
+(defn- newest-tables
+  "The tables left by the first of SUMMARIES (newest first) that holds any."
+  [summaries]
+  (first (keep (fn [click]
+                 (ending/tables-after (merge (:ending click) (:learning click))
+                                      (filterv :record (:moves click))))
+               summaries)))
+
 (defn- start-time [{:keys [directory]}]
   (try (Instant/parse (.getName (io/file directory)))
        (catch java.time.format.DateTimeParseException _ Instant/MIN)))
+
+(defn- skim-records [click]
+  (mapv (fn [item] (:record item)) (get-in click [:skim :questions])))
+
+(defn- naming-record [click]
+  (get-in click [:naming :record]))
+
+(defn- sent-exchange? [exchange]
+  (some? (:job-id exchange)))
+
+(defn- question-jobs [records first-role]
+  {:pre [(vector? records)]}
+  (let [n (count records)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i questions 0 jobs 0 tokens 0 missing 0]
+      (if (= i n)
+        {:questions questions :jobs jobs :tokens tokens :missing missing}
+        (let [record (get records i)
+              first-job (get record first-role)
+              exchanges (filterv sent-exchange? [first-job (:judge record)])
+              measured (keep (fn [exchange] (get-in exchange [:cost :tokens])) exchanges)]
+          (recur (inc' i) (if (sent-exchange? first-job) (inc' questions) questions)
+                 (+' jobs (count exchanges)) (+' tokens (reduce +' 0 measured))
+                 (+' missing (-' (count exchanges) (count measured)))))))))
+
+(defn- added-asked [clicks role]
+  (count (for [click clicks
+               move (:moves click)
+               :when (contains? (get-in move [:seats :record]) role)]
+           move)))
+
+(defn- review-questions-text
+  "The questions a fill adds after a failed reading. Asked means sent,
+   whether or not a usable answer came back."
+  [clicks]
+  (let [arguments (added-asked clicks :rebuttal)
+        seconds (added-asked clicks :second-judge)]
+    (when (pos? arguments)
+      (str "After a failed reading the clicks asked the worker for "
+           (ending/counted arguments "argument") " and the judge for "
+           (ending/counted seconds "second reading") "."))))
+
+(defn- questions-text [label {:keys [questions jobs tokens missing]}]
+  (when (pos? jobs)
+    (str (ending/counted questions (str label " question")) ", "
+         (ending/counted jobs "seat job") ", "
+         (when (pos? missing) "at least ") tokens " tokens. "
+         (ending/counted missing "job") " not counted.")))
+
+(defn- question-ending [click]
+  (let [{:keys [kind phase refusal]} (:ending click)]
+    (when (contains? #{:skim :naming} phase)
+      (case kind
+        :no-verdict :unanswered
+        :unmeasured :unmeasured
+        :refused (if (contains? #{:invalid-skim-check :invalid-naming-check} refusal)
+                   :check-refused :other-refusal)
+        nil))))
+
+(defn- different-lists? [click]
+  (let [{:keys [wide ordinary]} (:skim click)]
+    (and wide ordinary
+         (not= (select-keys wide [:kind :mission]) (select-keys ordinary [:kind :mission])))))
+
+(defn- recorded-purpose-count? [click]
+  (let [n (get-in click [:naming :awaiting-purpose])]
+    (and (naming-click? click) (integer? n) (<= 0 n))))
+
+(defn- purpose-count-text [click]
+  ;; The current original field rows are not in a briefing. Use the latest
+  ;; completed naming click's recorded count, with that click's date.
+  (let [n (get-in click [:naming :awaiting-purpose])
+        when-recorded (start-time click)]
+    (str "The latest naming click recorded " (ending/counted n "mission")
+         " waiting for the operator to say what "
+         (if (= 1 n) "it is for" "they are for")
+         (if (= Instant/MIN when-recorded) ". Its date is missing."
+             (str " at " when-recorded ".")))))
+
+(defn- questions-summary [clicks]
+  (let [skims (vec (mapcat skim-records clicks))
+        names (vec (keep naming-record clicks))
+        stops (frequencies (keep question-ending clicks))
+        disagreements (count (filter different-lists? clicks))
+        latest (some (fn [click] (when (recorded-purpose-count? click) click)) clicks)
+        lines [(questions-text "skim" (question-jobs skims :reader))
+               (questions-text "naming" (question-jobs names :proposer))
+               (when (seq stops)
+                 (str "Clicks that stopped at a question before work. "
+                      (get stops :unanswered 0) " without an answer, "
+                      (get stops :unmeasured 0) " with unmeasured cost, "
+                      (get stops :check-refused 0) " with a refused check."
+                      (when (contains? stops :other-refusal)
+                        (str " Other refusals " (:other-refusal stops) "."))))
+               (when (pos? disagreements)
+                 (str "The two mission lists differed in " (ending/counted disagreements "click") "."))
+               (when latest (purpose-count-text latest))]]
+    (when-let [lines (seq (remove nil? lines))]
+      (str/join "\n" (cons "Questions before work" lines)))))
 
 (defn- run-text [{:keys [start end clicks reason class message] limit :count}]
   (str "Run started " start (when end (str " and ended " end)) ".\n"
@@ -955,7 +1114,10 @@
                          (draft-limit-text saves)
                          (unlevelled-reviews-text saves)
                          (skim-summaries summaries)
-                         (answers-text machine summaries)]
+                         (questions-summary current)
+                         (review-questions-text current)
+                         (answers-text machine summaries)
+                         (machine-learning-text (newest-tables summaries))]
                         (map #(click-text % merge-status) summaries)
                         [(when field (field-text field))
                          (if run

@@ -37,9 +37,8 @@
 
 (defn- statement-fault?
   "SituatedRetyping.fault. Read the final judgment and its saved audit."
-  [entry id text-hash statement]
+  [entry id text-hash]
   (and (= :fill (first entry))
-       (= statement (get entry 1))
        (= id (get-in entry [2 :hole-id]))
        (= :recorded-mismatch (get-in entry [2 :value]))
        (= text-hash (get-in entry [6 :text-hash]))
@@ -55,7 +54,8 @@
       (let [[entry position] (latest (:trail saved) (row-id row))
             state (typing row)]
         (when (and (= :typed (:kind state))
-                   (statement-fault? entry (row-id row) (:text-hash view) (:statement state)))
+                   (= (:statement state) (get entry 1))
+                   (statement-fault? entry (row-id row) (:text-hash view)))
           position)))))
 
 (defn- only-row? [rows row]
@@ -183,7 +183,8 @@
     ^{:decreases (-' n i)}
     (loop [i i]
       (and (< i n)
-           (if (statement-fault? (get trail i) id hash statement)
+           (if (and (= statement (get-in trail [i 1]))
+                    (statement-fault? (get trail i) id hash))
              true
              (recur (inc' i)))))))
 
@@ -296,3 +297,174 @@
             (if (:error result)
               (assoc result :saved saved)
               (assoc result :saved (changed-rows (:saved result) id true)))))))))
+
+(defn- unjudged-keys [library answered]
+  (let [n (count library) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i keys []]
+      (if (= i n)
+        keys
+        (let [key (:key (get library i))]
+          (recur (inc' i)
+                 (if (or (contains? answered (get key 1))
+                         (click/includes-key? keys key 0))
+                   keys
+                   (conj keys key))))))))
+
+(defn- fault-epoch [trail id hash]
+  (let [i (count trail)]
+    ^{:decreases i}
+    (loop [i i]
+      (when (pos? i)
+        (let [j (-' i 1)]
+          (if (statement-fault? (get trail j) id hash) j (recur j)))))))
+
+(defn- fit-question [view saved id answered]
+  {:unjudged (unjudged-keys (:library view) answered)
+   :fault (fault-epoch (:trail saved) id (:text-hash view))})
+
+(defn asked
+  "SituatedRetyping.asked. Preserve library order and the latest fault position."
+  [view saved id]
+  {:pre [(map? view) (map? saved) (string? id)]}
+  (let [error (read-error saved)]
+    (if error
+      {:refusal error}
+      (fit-question view saved id (set (click/answered id (:text-hash view) saved))))))
+
+(defn- same-keys? [left right]
+  (let [n (count left) i 0]
+    (and (= n (count right))
+         (or (= left right)
+             ^{:decreases (-' n i)}
+             (loop [i i]
+               (or (= i n)
+                   (and (click/includes-key? right (get left i) 0)
+                        (recur (inc' i)))))))))
+
+(defn same-question?
+  "SituatedRetyping.sameQuestion. Compare the epoch and the unjudged key set."
+  [left right]
+  {:pre [(or (nil? left) (map? left)) (or (nil? right) (map? right))]}
+  (and (vector? (:unjudged left)) (vector? (:unjudged right))
+       (contains? left :fault) (contains? right :fault)
+       (= (:fault left) (:fault right))
+       (same-keys? (:unjudged left) (:unjudged right))))
+
+(defn- prior-question [entry id hash]
+  (case (first entry)
+    :none-fits (let [data (get entry 1)]
+                 (when (and (= id (:row data)) (= hash (:text-hash data))) (:asked data)))
+    :rejected (let [answer (get entry 3)]
+                (when (and (= [:fit-row id] (get entry 1))
+                           (= :refused-before (get entry 2))
+                           (= :unjudged (get answer 0))
+                           (= hash (get-in answer [1 :text-hash])))
+                  (get answer 3)))
+    nil))
+
+(defn- seen-question? [trail id hash question]
+  (let [n (count trail) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (and (< i n)
+           (if (same-question? question (prior-question (get trail i) id hash))
+             true
+             (recur (inc' i)))))))
+
+(defn- current-fault? [view saved id]
+  (let [rows (get-in saved [:mission :rows]) n (count rows) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (and (< i n)
+           (let [row (get rows i)
+                 open (and (= id (row-id row)) (open-fault? view saved row))]
+             (cond
+               (:refusal open) open
+               open true
+               :else (recur (inc' i))))))))
+
+(defn closed-question?
+  "SituatedRetyping.closedQuestion. Exhaustion or an identical stamped refusal."
+  [view saved id]
+  {:pre [(map? view) (map? saved) (string? id)]}
+  (let [error (read-error saved)]
+    (if error
+      {:refusal error}
+      (let [hash (:text-hash view)
+            answered (set (click/answered id hash saved))
+            question (fit-question view saved id answered)
+            exhausted (and (empty? (:unjudged question)) (seq answered))
+            fault (and exhausted (current-fault? view saved id))]
+        (if (:refusal fault)
+          fault
+          (or (and (boolean exhausted) (not fault))
+              (seen-question? (:trail saved) id hash question)))))))
+
+(defn- mechanical? [view saved id pattern]
+  (and (click/listed-pattern? view id pattern)
+       (click/independent-seats? (:fitter pattern) (:judge pattern))
+       (click/may-judge? view saved (get-in pattern [:pattern 1]) (:judge pattern))))
+
+(defn- sound-batch? [view saved id verdict]
+  (if (= :fit (get verdict 0))
+    (let [answers (get verdict 1) n (count answers) i 0]
+      ^{:decreases (-' n i)}
+      (loop [i i]
+        (if (= i n)
+          true
+          (let [valid (mechanical? view saved id (get-in answers [i 0]))]
+            (cond
+              (:refusal valid) valid
+              valid (recur (inc' i))
+              :else false)))))
+    true))
+
+(defn- positive-suffix? [trail start]
+  (let [n (count trail) i start]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (and (< i n)
+           (let [entry (get trail i)]
+             (if (and (= :fitted (first entry)) (= :fits (get entry 2)))
+               true
+               (recur (inc' i))))))))
+
+(defn- stamp [entry question]
+  (case (first entry)
+    :fitted (if (= :does-not (get entry 2))
+              (assoc entry 1 (assoc (get entry 1) :asked question))
+              entry)
+    :none-fits (assoc entry 1 (assoc (get entry 1) :asked question))
+    :rejected (let [action (get entry 1) answer (get entry 3)]
+                (if (and (vector? action) (= :fit-row (first action))
+                         (= :refused-before (get entry 2)) (= :unjudged (get answer 0)))
+                  (assoc entry 3 (assoc answer 3 question))
+                  entry))
+    entry))
+
+(defn- stamped-trail [before after question]
+  (let [i (count before) n (count after)]
+    ^{:decreases (-' n i)}
+    (loop [i i result before]
+      (if (>= i n)
+        result
+        (recur (inc' i) (conj result (stamp (get after i) question)))))))
+
+(defn remember
+  "SituatedRetyping.remember. The caller supplies the original save and
+   the result of applying this fit request reply to it."
+  [view before action verdict after]
+  {:pre [(map? view) (map? before) (map? after)]}
+  (if (and (vector? action) (= :fit-row (first action))
+           (not (or (:refusal after) (:error after) (:build-error after))))
+    (let [error (or (read-error before) (read-error after))
+          id (get action 1)
+          sound (when-not error (sound-batch? view before id verdict))]
+      (cond
+        error {:refusal error}
+        (:refusal sound) sound
+        (or (not sound) (positive-suffix? (:trail after) (count (:trail before)))) after
+        :else (let [question (fit-question view before id (set (click/answered id (:text-hash view) before)))]
+                (assoc after :trail (stamped-trail (:trail before) (:trail after) question)))))
+    after))
