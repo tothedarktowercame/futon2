@@ -1,7 +1,7 @@
 # War Machine board: what has to happen, and how much is left
 
 Kept by claude-67. Updated at each hourly check and whenever a row changes. Last update:
-12:32 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
+13:31 UTC 2027-01-02. The plan is `WM-BUILD-PLAN.md`; this page is only the count and the
 order. Joe, 2026-12-31: "help me maintain visibility of what all needs to happen to make
 this thing come together and be usable fairly quickly, like today, because we need to start
 running experiments"; "something like a budget ... time budget or lines of code budget or a
@@ -269,6 +269,8 @@ a run and across layers; self-observation as a second kind of observation in eac
 a rate over occasions needed. A study for candidate answers and a unit plan from it
 (D-WM-DESIGN-2) is with claude-77. Layers and frame on main this hour: C67 with P-A9-50 (a hole
 that owes one fact can be divided). A live click still refuses at layer 1; nothing is wired.
+
+**13:31 UTC 2027-01-02.** A live click still refuses at layer 1. Landed in the Lean since 12:34: the part that lets a click be given its chances (mathlib4 `6e24bac225`) and the reviewer's half by the 12:33 rulings (`7c29efa5d3`, V-LEAN-186). Still out: requests and first tries through the whole click (P-WIRE-1b, codex-96, due about 15:53 UTC, on zone). No saved judgments exist today (`~/storage/wm` does not exist), so the rule that a judgment without reviewer and instruction hash teaches nothing leaves out 0 of 0. The build box was deleted at 13:30 UTC after two idle readings; three Linodes remain, none of them touched.
 
 **12:32 UTC 2027-01-02.** A live click still refuses at layer 1. P-WIRE-1 came back partial at 11:54: the finished part (a click may be given its chances; with none given every choice and save is as today) passed its check (V-LEAN-185) and may land by itself; it changes no click. The half on requests and first tries is with codex-96 (P-WIRE-1b, due about 15:53 UTC). The reviewer's half had five questions, ruled at 12:33 (QUEUE.md): the chance read from the trust is rounded down to a thousandth with the guard and the mark tested on the trust itself; trust belongs to the pair of reviewing seat and instruction hash; "delivered" is asked first. The request table in Clojure starts as the Lean does (futon2 `1fe7cff36`). The box (load 8 of 128) is deleted at 13:34 UTC.
 
