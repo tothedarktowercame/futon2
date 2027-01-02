@@ -192,3 +192,16 @@
           (io/delete-file (io/file dir file)))
         (never-says (ending-page result) "expected costs" "Measured; no choice" "What this click taught")
         (never-says (brief result nil) "Costs so far" "Preference tallies" "strength")))))
+
+(deftest a-return-for-not-better-reads-both-costs
+  ;; LifecycleClick line 3781: notBetter comes from not beats, and beats is
+  ;; liveWins on the readout's cost table. After one whole attempt reading
+  ;; the attempt column rests on one measurement.
+  (with-run :recorded-mismatch
+    (fn [{:keys [options]}]
+      (let [result (entry/click! (assoc options :length 4))
+            text (ending-page result)]
+        (is (= [:returned [["initial" [:not-better]]]] ((juxt :kind :reasons) result)))
+        (says text "The choice to stop rather than attempt again read these expected costs. Of an attempt: "
+              "from 1 measurement. Of stopping: "
+              "The wait before the return: no result at low cost. Read, but moves no weight.")))))

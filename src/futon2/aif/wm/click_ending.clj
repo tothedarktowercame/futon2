@@ -615,6 +615,28 @@
         "Measured; no choice reads it yet."
         :else nil))))
 
+(defn- not-better? [reasons]
+  {:pre []}
+  (boolean (some (fn [pair] (boolean (some (fn [cause] (= :not-better cause)) (get pair 1)))) reasons)))
+
+(defn return-cost-text
+  "LifecycleClick.beats and liveWins: a return for :not-better compared an
+   attempt with stopping on both cost columns of the table in force after
+   every recorded move (WholeClick.costAt). Nil otherwise."
+  [ending moves]
+  {:pre []}
+  (let [start (get ending :costs-before)
+        items (vec moves)
+        table (when (and (some? start) (= :returned (or (get ending :ended) (get ending :kind)))
+                         (not-better? (get ending :reasons)))
+                (cost/carry-costs start (move-receipts items (count items))))]
+    (cond
+      (nil? table) nil
+      (= :refused (get table :status)) "The cost table in force at the return could not be read."
+      :else (str "The choice to stop rather than attempt again read these expected costs. Of an attempt: "
+                 (expected-cost-text (get table :counts) :attempt-fill) ". Of stopping: "
+                 (expected-cost-text (get table :counts) :stop) "."))))
+
 (def ^:private upper-cells
   "learned-preferences upper-weights order (CTauClassPreference.EndingClass)."
   ["focused" "related" "unrelated" "stop the line" "not yet evaluated"])
@@ -1108,6 +1130,7 @@
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
             (when-let [waiting (waiting-drafts-text ending)] (str "\n" waiting)))]
+      (when-let [line (return-cost-text ending moves)] [line])
       (when-let [line (taught-text ending moves)] [line])
       (when-let [line (unlevelled-review-text (or (get-in (last kept) [:record :after]) before))]
         [line])
