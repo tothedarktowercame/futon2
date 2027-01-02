@@ -190,7 +190,7 @@
       :else nil)))
 
 (defn- at-trail [at-result i]
-  (assoc at-result :place (assoc (get at-result :place) :trail i)))
+  (assoc at-result :place (assoc (get at-result :place) :trail (+' 0 i))))
 
 (defn- reads-from [after k at-result i out]
   {:pre [(vector? after) (integer? i) (<= 0 i) (<= i (count after))]

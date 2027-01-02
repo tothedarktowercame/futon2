@@ -9,6 +9,7 @@
             [futon2.aif.wm.click-entry :as entry]
             [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.mission-run-record :as selection]
+            [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.seat-jobs :as jobs]
             [futon2.aif.wm.selection-naming :as names]
             [futon2.aif.wm.click-readings :as readings]
@@ -130,6 +131,18 @@
       (:missing preferences) {:refusal :preferences :reason :missing}
       :else {:costs (:value costs) :preferences (:value preferences)})))
 
+(defn- briefing-mission [click]
+  (let [decision (get click :decision)]
+    (when (and (not (get click :old?)) (= :work (get decision :kind)))
+      (get-in decision [:row :id]))))
+
+(defn- read-occasions [root clicks]
+  (let [ids (distinct (keep briefing-mission clicks))
+        items (mapv (fn [id] (assoc (occasions/read-occasion root id) :mission id)) ids)
+        now (Instant/now)]
+    {:date (+' (*' (.getEpochSecond now) 1000000000) (.getNano now))
+     :missions (filterv (fn [item] (not (get item :missing))) items)}))
+
 (defn- write-briefing! [root run options]
   (let [input (brief/read-clicks (mapv :directory (:clicks run)))
         saves (entry/read-saves root)
@@ -139,7 +152,8 @@
                   (field-choice (:paths options) (:saved saves) (:reader options))
                   (field-choice (:paths options) (:saved saves))))
         text (brief/page (assoc input :run run :field field :machine (read-machine root)
-                                :merge-status (merge-status (:clicks input))))
+                                :merge-status (merge-status (:clicks input))
+                                :occasions (read-occasions root (:clicks input))))
         file (io/file root "briefings" (str (:start run) ".md"))]
     (Files/createDirectories (.toPath (.getParentFile file)) (make-array FileAttribute 0))
     (entry/replace-text! file text)

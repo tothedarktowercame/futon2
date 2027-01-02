@@ -32,6 +32,9 @@
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-split-test :as split-example]
             [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.occasion-log :as occasion-log]
+            [futon2.aif.wm.occasion-record :as occasion-record]
+            [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.operator-answer :as operator-answer]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as plan]
@@ -508,7 +511,7 @@
                                     {:status :refused :file "a.edn" :refusal :stale
                                      :unsaved (get-in result [:record :after])})]
           (let [ending (entry/click! options)]
-            (is (= [#{"decision.edn" "comparison.edn" "layer-2.txt" "seats.edn" "record.edn" "check.edn"}] @seen))
+            (is (= [#{"decision.edn" "comparison.edn" "layer-2.txt" "seats.edn" "record.edn" "check.edn" "occasions.edn"}] @seen))
             (is (= :stale (:refusal ending)))
             (is (= (:after (move-file ending 1 "record.edn")) (:unsaved (move-file ending 1 "write.edn"))))
             (is (empty? (saved options)))))))))
@@ -858,6 +861,8 @@
     (fn [{:keys [options commit]}]
       (let [ending (entry/click! (dissoc options :length))]
         (is (= :unmeasured (:kind ending)))
+        (is (= (move-file ending 3 "occasions.edn")
+               (:value (occasions/read-occasion (:root options) "a"))))
         (is (= [:unknown ["job-worker" "job-judge"]] (:mark ending)))
         (is (= commit (get-in (move-file ending 3 "record.edn") [:verdict 2 :artifact-revision])))
         (is (= ["main" "review/first"] (get-in (move-file ending 3 "seats.edn") [:record :work :branches])))
@@ -2628,6 +2633,12 @@
                       before (:before (first moves))
                       current (get-in before [:mission :rows 0 :hole :place :reading])
                       q (get-in (move-file result 1 "seats.edn") [:record :fit :request])]
+                  (let [journal (:log (move-file result 1 "occasions.edn"))
+                        openings (occasion-record/openings journal)
+                        changed (filterv #(= [:superseded "The row's text changed."]
+                                              (get-in % [1 :disposition])) journal)]
+                    (is (seq changed))
+                    (is (some #(= [:text hash] (get-in % [:need :version])) openings)))
                   (is (= [:delivered 3] ((juxt :kind :moves) result)))
                   (is (= {:now hash :rows [(changed-row old "initial" :untyped)]}
                          (:text-changed result) (:text-changed (read-edn result "ending.edn"))))
@@ -3530,6 +3541,12 @@
             note (get-in (move-file one 1 "record.edn") [:after :trail 1 1])
             final (get (saved options) "a")]
         (is (= [:length-reached :length-reached :delivered] (mapv :kind results)))
+        (let [before (move-file one 1 "occasions.edn")
+              after (move-file two 3 "occasions.edn")
+              initial (first (occasion-record/openings (:log before)))
+              at (ledger/instant-number (.getName (io/file (:directory two))))]
+          (is (= [:row "initial"] (get-in initial [:need :scope])))
+          (is (some #(= initial %) (occasion-log/open-occasions (:log after) at))))
         (is (= [nil :already-saved :already-saved] (mapv :list-issue results)))
         (is (= #{false} (get-in final [:trail 1 3])))
         (doseq [page (split-pages one)]
@@ -4509,44 +4526,64 @@
 
 (deftest an-answer-after-length-restarts-the-same-typed-work
   ;; SelectionFeasibilityClicks.Answer.LastMove.afterLength and attemptAgain.
-  (#'server/with-repo
-    (fn [{:keys [repo commit detached]}]
-      (with-click {:last-move true :verdict :does-not
-                   :fill [{:artifact {:repo repo :commit commit} :value :recorded-mismatch}
-                          {:artifact {:repo repo :commit detached} :value :passing-witness}]}
-        (fn [{:keys [options]}]
-          (let [first-click (entry/click! (assoc options :length 4))
-                before (get (saved options) "a")
-                words "The checker can now be run."
-                receipt "operator receipt"
-                msg [:operator-answer 4 words receipt true ["initial"]]
-                root (:root options)
-                machine {:costs (:value (ledger/read-costs root))
-                         :preferences (:value (ledger/read-preferences root))}
-                page (briefing/page (assoc (briefing/read-clicks [(:directory first-click)])
-                                           :machine machine))
-                notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
-                            "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
-            (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
-            (is (= 1/10 (lifecycle/prior before [:attempt-fill "initial"])))
-            (is (= 2/11 (:chance (feasibility/from-save before))))
-            (is (str/includes? page (str "The machine goes on without an answer.\n\n" notice)))
-            (when-let [dir (System/getProperty "answer.report")]
-              (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
-            (is (= {:status :written :file "a.edn" :restored ["initial"]}
-                   (operator-answer/write! (:root options) "a" 4 words receipt true nil)))
-            (let [after (get (saved options) "a")]
-              (is (= msg (peek (:trail after))))
-              (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))
-              (is (= 2/3 (:chance (feasibility/from-save after))))
-              (let [again (entry/click! options)
-                    request (get-in (move-file again 1 "seats.edn") [:record :work :request])]
-                (is (= :delivered (:kind again)))
-                (is (= [:attempt-fill "initial"] (:action (move-file again 1 "record.edn"))))
-                (is (= [(get-in before [:trail 3]) msg] (:history request)))
-                (is (< -1 (str/index-of (:prompt request) commit)
-                          (str/index-of (:prompt request) words)))
-                (is (:valid? (read-edn again "run-check.edn")))))))))))
+  ;; An answer's help is recorded once, also when its first write was lost.
+  (doseq [lost? [false true]]
+    (#'server/with-repo
+      (fn [{:keys [repo commit detached]}]
+        (with-click {:last-move true :verdict :does-not
+                     :fill [{:artifact {:repo repo :commit commit} :value :recorded-mismatch}
+                            {:artifact {:repo repo :commit detached} :value :passing-witness}]}
+          (fn [{:keys [options]}]
+            (let [first-click (entry/click! (assoc options :length 4))
+                  before (get (saved options) "a")
+                  words "The checker can now be run."
+                  receipt "operator receipt"
+                  msg [:operator-answer 4 words receipt true ["initial"]]
+                  root (:root options)
+                  machine {:costs (:value (ledger/read-costs root))
+                           :preferences (:value (ledger/read-preferences root))}
+                  page (briefing/page (assoc (briefing/read-clicks [(:directory first-click)])
+                                             :machine machine))
+                  notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
+                              "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
+              (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
+              (is (= 1/10 (lifecycle/prior before [:attempt-fill "initial"])))
+              (is (= 2/11 (:chance (feasibility/from-save before))))
+              (is (str/includes? page (str "The machine goes on without an answer.\n\n" notice)))
+              (when-let [dir (System/getProperty "answer.report")]
+                (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
+              (is (= (cond-> {:status :written :file "a.edn" :restored ["initial"]}
+                       lost? (assoc :occasion-refusal :fixture))
+                     (if lost?
+                       (with-redefs [occasions/write-occasion! (constantly {:status :refused :refusal :fixture})]
+                         (operator-answer/write! (:root options) "a" 4 words receipt true nil))
+                       (operator-answer/write! (:root options) "a" 4 words receipt true nil))))
+              (let [after (get (saved options) "a")]
+                (is (= msg (peek (:trail after))))
+                (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))
+                (is (= 2/3 (:chance (feasibility/from-save after))))
+                (let [initial (move-file first-click 4 "occasions.edn")
+                      again (entry/click! options)
+                      log (:log (move-file again 1 "occasions.edn"))
+                      work (filterv #(= :work (get-in % [:need :kind])) (occasion-record/openings log))
+                      helped (filterv #(= :helped (first %)) log)
+                      clicked (ledger/instant-number (.getName (io/file (:directory again))))
+                      request (get-in (move-file again 1 "seats.edn") [:record :work :request])]
+                  (is (= :delivered (:kind again)))
+                  (is (= 1 (count work)))
+                  (is (= [[receipt :unknown (get (first work) :id)]]
+                         (mapv (fn [e] ((juxt :receipt :use :id) (get e 1))) helped)))
+                  (is (= lost? (= clicked (get-in helped [0 1 :date]))))
+                  (is (= 7 (:trail (move-file again 1 "occasions.edn"))))
+                  (is (= (first work)
+                         (last (occasion-record/openings (:log initial)))))
+                  (is (= [:done :unknown]
+                         ((juxt first last) (get-in (peek log) [1 :disposition]))))
+                  (is (= [:attempt-fill "initial"] (:action (move-file again 1 "record.edn"))))
+                  (is (= [(get-in before [:trail 3]) msg] (:history request)))
+                  (is (< -1 (str/index-of (:prompt request) commit)
+                            (str/index-of (:prompt request) words)))
+                  (is (:valid? (read-edn again "run-check.edn"))))))))))))
 
 (deftest a-skim-preamble-still-allows-the-first-list
   ;; LifecycleClick.begun and resumeOn at 27417f110c.
@@ -6490,6 +6527,10 @@
         (is (= [9/10 1/2 9/10 9/10] (mapv #(lifecycle/typing-belief (:after %) "initial") moves)))
         (is (= [:fitted :fitted :typing :fill :typing :fill] (mapv first (:trail after))))
         (is (= (:trail ready) (subvec (:trail after) 0 2)))
+        (let [journal (:log (move-file result 3 "occasions.edn"))]
+          (is (= [:superseded "The row's statement changed or was taken off."]
+                 (get-in journal [(- (count journal) 2) 1 :disposition])))
+          (is (= retype-example/new-statement (get-in (peek journal) [1 :need :version 2]))))
         (is (= (table/persisted (:after fault))
                (table/persisted (lifecycle/apply view (:before fault) local/fill (:verdict fault)))))
         (is (= (table/persisted (:after rewrite))
@@ -6604,3 +6645,209 @@
         (is (= [:outside-lean 260 2] ((juxt :kind :fuel :plans-compared) result)))
         (is (= [:plan-refusal :fixture] (:reason result)))
         (is (= [:fitted] (mapv first (get-in (saved options) ["a" :trail]))))))))
+
+(defn- occasion-of [options]
+  (:value (occasions/read-occasion (:root options) "a")))
+
+(defn- click-name-of [ending]
+  (.getName (io/file (:directory ending))))
+
+(deftest click-occasions-fit-typing-and-fill
+  (with-run :passing-witness
+    (fn [{:keys [options]}]
+      (let [ending (entry/click! (assoc options :length 3))
+            click (click-name-of ending)
+            at (ledger/instant-number click)
+            file (occasion-of options)
+            log (:log file)
+            closing (filterv #(= :closed (first %)) log)]
+        (is (= :delivered (:kind ending)))
+        (is (= file (move-file ending 3 "occasions.edn")))
+        (is (= [3 {:click click :move 2}] ((juxt :trail :through) file)))
+        (is (= [:opened :closed :opened :closed :opened :closed] (mapv first log)))
+        (is (= [:fit :typing :work] (mapv #(get-in % [:need :kind]) (occasion-record/openings log))))
+        (is (= [at at at] (mapv #(get-in % [:at-boundary :date]) (occasion-record/openings log))))
+        (is (= [nil 0 1] (mapv #(get-in % [:at-boundary :place :move]) (occasion-record/openings log))))
+        (is (= [[0 0] [1 1] [2 2]]
+               (mapv (fn [e] ((juxt :move :trail) (get-in e [1 :disposition 1 :result :place]))) closing)))
+        (is (= [:unknown :unknown :unknown] (mapv #(get-in % [1 :disposition 2]) closing)))
+        (is (= {:needed 3 :alone 0 :with-help 0 :still-open 0 :withdrawn-or-superseded 0 :help-unknown 3}
+               (occasion-record/counts log {:start at :end-exclusive (inc' at) :cutoff at})))
+        (is (:valid? (read-edn ending "run-check.edn")))))))
+
+(deftest click-occasions-start-even-with-zero-moves
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [ending (entry/click! (assoc options :length 0))
+            file (occasion-of options)]
+        (is (= :length-reached (:kind ending)))
+        (is (empty? (posts calls)))
+        (is (= {:click (click-name-of ending) :move nil} (:through file)))
+        (is (= 0 (:trail file)))
+        (is (= 1 (count (:log file))))))))
+
+(deftest click-occasions-a-boundary-refusal-keeps-the-result-pending
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [boundary occasion-log/at-boundary
+            result (with-redefs [occasion-log/at-boundary
+                                (fn [state view saved at prefix trigger coverage]
+                                  (if (some? (get-in at [:place :move]))
+                                    {:status :refused :reason :fixture :state state}
+                                    (boundary state view saved at prefix trigger coverage)))]
+                     (entry/click! options))
+            file (occasion-of options)]
+        (is (= [:refused :occasions :boundary :fixture]
+               ((juxt :kind :refusal :occasion-stage :reason) result)))
+        (is (string? (:saved result)))
+        (is (= 1 (count (:log file)) (count (:pending file))))
+        (is (= file (move-file result 1 "occasions.edn")))
+        (says? result "The occasion boundary refused this save" "The move was saved.")))))
+
+(deftest click-occasions-an-unread-move-is-named-by-recovery
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [result (with-redefs [occasion-log/after-move (constantly {:status :refused :reason :fixture})]
+                     (entry/click! options))
+            restarted (ledger/start! (:root options) (saved options))]
+        (is (= [:occasions :after-move :fixture]
+               ((juxt :refusal :occasion-stage :reason) result)))
+        (is (= {:refusal :fixture} (move-file result 1 "occasions.edn")))
+        (is (some? (get (saved options) "a")))
+        (is (= {:reason :fixture :place {:click (click-name-of result) :move 0}}
+               (get-in restarted [:occasion-refusals "a"])))
+        (is (nil? (get-in (occasion-of options) [:through :move])))))))
+
+(deftest click-occasions-other-mission-refusals-are-said-without-stopping
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [first-click (entry/click! options)
+            corrupt (io/file (:root options) "occasions" "a.edn")
+            read-input readings/read-input!
+            n (count (posts calls))]
+        (is (= :length-reached (:kind first-click)))
+        (spit corrupt "{")
+        (let [result (with-redefs [readings/read-input!
+                                  (fn [paths saves]
+                                    (let [input (read-input paths saves)
+                                          read-text (:text input)]
+                                      (-> input
+                                          (assoc :raw (walk/postwalk-replace {"a" "z"} (:raw input)))
+                                          (assoc :text (fn [id] (read-text (if (= id "z") "a" id)))))))]
+                       (entry/click! options))]
+          (is (= [:length-reached "z"] ((juxt :kind :mission) result)))
+          (is (= :edn (get-in result [:occasion-refusals "a" :reason])))
+          (is (< n (count (posts calls))))
+          (is (= "{" (slurp corrupt)))
+          (says? result "The occasion record for a could not be recovered"))))))
+
+(deftest click-occasions-chosen-file-refuses-before-a-move
+  (with-click {}
+    (fn [{:keys [options calls]}]
+      (let [path (io/file (:root options) "occasions" "a.edn")]
+        (io/make-parents path)
+        (spit path "{")
+        (let [ending (entry/click! options)]
+          (is (= [:refused :occasions :read :edn]
+                 ((juxt :kind :refusal :occasion-stage :reason) ending)))
+          (is (empty? (posts calls)))
+          (says? ending "could not read this mission's occasion file"))))))
+
+(defn- stop-occasion-click [options move order]
+  (let [files (atom nil)
+        seen (atom 0)
+        saved-index (atom 0)
+        original-write store/write!
+        original-edn @#'entry/write-edn!
+        original-cost ledger/write-costs!
+        original-book ledger/write-preferences!
+        crash (ex-info "Interrupted fixture" {})]
+    (with-redefs [store/write! (fn [dir previous result]
+                                 (let [i (swap! saved-index inc)]
+                                   (when (and (= i move) (= order :before-mission)) (throw crash))
+                                   (let [out (original-write dir previous result)]
+                                     (when (and (= i move) (= order :mission)) (throw crash))
+                                     out)))
+                  entry/write-edn! (fn [dir name value]
+                                     (let [out (original-edn dir name value)]
+                                       (when (and (= name "write.edn") (= move (swap! seen inc)) (= order :write-note))
+                                         (throw crash))
+                                       out))
+                  ledger/write-costs! (fn [root previous next]
+                                        (let [out (original-cost root previous next)]
+                                          (when (and (= move @saved-index) (= order :costs)) (throw crash))
+                                          out))
+                  ledger/write-preferences! (fn [root previous next]
+                                              (let [out (original-book root previous next)]
+                                                (when (and (= move @saved-index) (= order :preferences))
+                                                  (throw crash))
+                                                out))]
+      (is (identical? crash
+                      (try (entry/click! (assoc options :length 2 :on-start #(reset! files %)))
+                           (catch clojure.lang.ExceptionInfo e e)))))
+    {:directory @files}))
+
+(deftest click-occasions-recover-only-a-saved-move
+  (doseq [move [1 2] order [:before-mission :mission :write-note :costs :preferences]]
+    (testing (str move " " order)
+      (with-click {}
+        (fn [{:keys [options]}]
+          (let [ending (stop-occasion-click options move order)
+                prospect (move-file ending move "occasions.edn")
+                before (occasion-of options)
+                expected (if (= order :before-mission) before prospect)]
+            (is (not= before prospect))
+            (is (nil? (:occasion-refusals (ledger/start! (:root options) (saved options)))))
+            (is (= expected (occasion-of options)))
+            (let [file (io/file (:root options) "occasions" "a.edn")
+                  snapshot (slurp file)]
+              (is (nil? (:occasion-refusals (ledger/start! (:root options) (saved options)))))
+              (is (= snapshot (slurp file))))))))))
+
+(deftest click-occasions-recover-before-a-skim-changes-the-mission
+  (let [at-post (atom nil)]
+    (with-skim-click one-skim {:answers [:yes]
+                              :on-post (fn [root n]
+                                         (when (zero? n)
+                                           (reset! at-post (occasion-of {:root (str root)}))))}
+      (fn [options calls]
+        (let [interrupted (stop-occasion-click (dissoc options :reader) 1 :mission)
+              prospect (move-file interrupted 1 "occasions.edn")
+              result (entry/click! options)]
+          (is (seq (skim-posts calls)))
+          (is (= prospect @at-post))
+          (is (= :skim (get-in (saved options) ["a" :trail 1 0])))
+          (is (some? (read-edn result "skim.edn"))))))))
+
+(deftest click-occasions-a-divergent-log-is-not-published
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [ending (stop-occasion-click options 1 :mission)
+            root (:root options)
+            file (io/file root "occasions" "a.edn")
+            observed (occasion-of options)
+            changed (assoc-in observed [:log 0 1 :trigger] "A different opening.")]
+        (is (= :written (:status (occasions/write-occasion! root "a" observed changed))))
+        (let [bytes (slurp file)
+              restarted (ledger/start! root (saved options))]
+          (is (= :occasion-log-prefix (get-in restarted [:occasion-refusals "a" :reason])))
+          (is (= bytes (slurp file)))
+          (is (not= (move-file ending 1 "occasions.edn") (occasion-of options))))))))
+
+(deftest click-occasions-a-refused-last-write-leaves-a-recoverable-move
+  (with-click {}
+    (fn [{:keys [options]}]
+      (let [publish occasions/write-occasion!
+            ending (with-redefs [occasions/write-occasion!
+                                (fn [root id previous next]
+                                  (if (some? (get-in next [:through :move]))
+                                    {:status :refused :refusal :fixture}
+                                    (publish root id previous next)))]
+                     (entry/click! options))
+            expected (move-file ending 1 "occasions.edn")]
+        (is (= [:occasions :write :fixture] ((juxt :refusal :occasion-stage :reason) ending)))
+        (is (= :written (:status (move-file ending 1 "write.edn"))))
+        (is (nil? (get-in (occasion-of options) [:through :move])))
+        (is (nil? (:occasion-refusals (ledger/start! (:root options) (saved options)))))
+        (is (= expected (occasion-of options)))
+        (says? ending "could not write this mission's occasion file" "The move was saved.")))))

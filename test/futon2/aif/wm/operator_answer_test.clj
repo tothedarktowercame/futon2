@@ -12,6 +12,8 @@
             [futon2.aif.wm.lifecycle-naming-test :as name-fixture]
             [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.operator-answer :as answer]
+            [futon2.aif.wm.occasion-log-test :as occasion-fixture]
+            [futon2.aif.wm.occasion-store :as occasions]
             [futon2.aif.wm.saved-store :as store]
             [futon2.aif.wm.saved-store-test :as disk]
             [futon2.aif.wm.selection-feasibility :as feasibility]
@@ -394,3 +396,60 @@
         (is (not (str/includes? page "b, saved entry 1.")))
         (is (not (str/includes? missing-tables "b, saved entry 1.")))
         (is (not (str/includes? page "after a yes")))))))
+
+(defn- occasion-file [saved]
+  {:form 1 :mission-id "a" :pending [] :trail (long (count (:trail saved)))
+   :through {:click "the-previous-click" :move 1}
+   :log [(assoc-in (occasion-fixture/typing-opening "initial") [1 :need :mission] "a")]})
+
+(deftest operator-help-is-written-only-after-the-save
+  (with-return
+    (fn [directory before _]
+      (let [root (.getParent directory)
+            old (occasion-file before)
+            real-write occasions/write-occasion!
+            observed (atom nil)]
+        (let [made (real-write root "a" nil old)]
+          (is (= :written (:status made)) (pr-str made)))
+        (with-redefs [occasions/write-occasion! (fn [root id previous value]
+                                                (reset! observed (peek (:trail (read-a directory))))
+                                                (real-write root id previous value))]
+          (is (= {:status :written :file "a.edn" :restored ["initial"]}
+                 (answer/write! root "a" 3 words receipt true nil))))
+        (is (= [:operator-answer 3 words receipt true ["initial"]] @observed))
+        (let [value (:value (occasions/read-occasion root "a"))
+              [tag h] (peek (:log value))]
+          (is (= (:through old) (:through value)))
+          (is (= (inc (:trail old)) (:trail value)))
+          (is (= :helped tag))
+          (is (and (integer? (:date h)) (<= 1000000000000000000 (:date h))))
+          (is (= {:id "initial" :need (get-in old [:log 0 1 :need])
+                  :receipt receipt :mark nil :use :unknown :predecessor nil}
+                 (dissoc h :date))))))))
+
+(deftest occasion-file-refusals-leave-the-answer-saved
+  (doseq [[failure expected] [[{:status :refused :refusal :compare} :compare]
+                              [nil :edn]]]
+    (with-return
+      (fn [directory before _]
+        (let [root (.getParent directory)
+              old (occasion-file before)
+              file (io/file (str root) "occasions" "a.edn")]
+          (let [made (occasions/write-occasion! root "a" nil old)]
+            (is (= :written (:status made)) (pr-str made)))
+          (when-not failure (spit file "{"))
+          (is (= {:status :written :file "a.edn" :restored ["initial"] :occasion-refusal expected}
+                 (with-redefs [occasions/write-occasion! (constantly failure)]
+                   (answer/write! root "a" 3 words receipt true nil))))
+          (is (= [:operator-answer 3 words receipt true ["initial"]] (peek (:trail (read-a directory)))))
+          (if failure
+            (is (= old (:value (occasions/read-occasion root "a"))))
+            (is (= "{" (slurp file)))))))))
+
+(deftest no-occasion-file-creates-none
+  (with-return
+    (fn [directory _ _]
+      (let [root (.getParent directory)]
+        (is (= {:status :written :file "a.edn" :restored ["initial"]}
+               (answer/write! root "a" 3 words receipt true nil)))
+        (is (not (.exists (io/file (str root) "occasions"))))))))

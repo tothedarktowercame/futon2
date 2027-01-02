@@ -1,7 +1,12 @@
 (ns futon2.aif.wm.occasion-log-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing]]
+            [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
+            [futon2.aif.wm.lifecycle-retype :as retype]
+            [futon2.aif.wm.lifecycle-retype-test :as replacement]
+            [futon2.aif.wm.lifecycle-split-move-test :as division]
+            [futon2.aif.wm.lifecycle-split-test :as split-example]
             [futon2.aif.wm.occasion-boundary :as ob]
             [futon2.aif.wm.occasion-boundary-test :as t]
             [futon2.aif.wm.occasion-log :as olog]
@@ -80,6 +85,30 @@
       (is (= {:needed 2 :alone 2 :with-help 0 :still-open 0 :withdrawn-or-superseded 0 :help-unknown 0}
              (oc/counts (get-in (:r2 (two-facts :checked)) [:state :log]) week))))))
 
+(deftest fit-typing-and-fill-close-in-order
+  (let [view ex/view
+        fit {:before ex/fresh :after (click/apply view ex/fresh ex/fitting ex/fit-reply)}
+        typed {:before (:after fit) :after (click/apply view (:after fit) ex/typing ex/accept)}
+        work {:before (:after typed) :after (click/apply view (:after typed) ex/fill ex/passing)}
+        b0 (boundary empty-state view ex/fresh (at 1 "c" nil) "c/0/" :unknown)
+        b1 (boundary (moved (:state b0) view fit (at 1 "c" 0)) view (:after fit)
+                     (at 1 "c" 0) "c/1/" :unknown)
+        b2 (boundary (moved (:state b1) view typed (at 1 "c" 1)) view (:after typed)
+                     (at 1 "c" 1) "c/2/" :unknown)
+        b3 (boundary (moved (:state b2) view work (at 1 "c" 2)) view (:after work)
+                     (at 1 "c" 2) "c/3/" :unknown)
+        log (get-in b3 [:state :log])
+        outcomes (mapv second (closings log))]
+    (is (click/delivered (:after work)))
+    (is (= [:opened :closed :opened :closed :opened :closed] (mapv first log)))
+    (is (= [:fit :typing :work] (mapv :kind (mapv :need (oc/openings log)))))
+    (is (= ["c/0/0" "c/1/0" "c/2/0"] (mapv :id outcomes)))
+    (is (= [0 1 2] (mapv #(get-in % [:disposition 1 :result :place :trail]) outcomes)))
+    (is (= [nil nil {:click "c" :move 2 :trail nil}]
+           (mapv #(get-in % [:disposition 1 :credit]) outcomes)))
+    (is (= {:needed 3 :alone 0 :with-help 0 :still-open 0 :withdrawn-or-superseded 0 :help-unknown 3}
+           (oc/counts log week)))))
+
 ;; ------------------------------------------------------------ a failed attempt and a retry
 
 ;; CONSTRUCTED from the TwoFacts fixture: the mission with the row other only.
@@ -156,14 +185,84 @@
 ;; ------------------------------------------------------------ a statement written again
 
 (deftest a-new-statement-is-a-new-need
-  ;; CONSTRUCTED: other's statement changed between two saves.
+  ;; The keeper's ruling: a changed version with no result is closed
+  ;; before the replacement opens, even on the same date.
   (let [again (assoc-in single [:mission :rows 0 :hole :typing] {:kind :typed :statement "Show the other fact again"})
         r0 (boundary empty-state t/two-view single (at 1 "c" 0) "c/b0/" :unknown)
-        r1 (boundary (:state r0) t/two-view again (at 2 "c" 1) "c/b1/" :unknown)]
-    (is (= [[:opened {:id "c/b1/0" :need (ob/row-need again (get-in again [:mission :rows 0]) :work)
-                      :at-boundary (at 2 "c" 1) :trigger "offered"}]]
+        r1 (boundary (:state r0) t/two-view again (at 1 "c" 1) "c/b1/" :unknown)]
+    (is (= [[:closed {:id "c/b0/0" :date 1
+                      :disposition [:superseded "The row's statement changed or was taken off."]}]
+            [:opened {:id "c/b1/0" :need (ob/row-need again (get-in again [:mission :rows 0]) :work)
+                      :at-boundary (at 1 "c" 1) :trigger "offered"}]]
            (:events r1)))
-    (is (= ["c/b0/0"] (:open-not-due r1)))))
+    (is (= [] (:open-not-due r1)))
+    (is (= {:needed 2 :alone 0 :with-help 0 :still-open 1 :withdrawn-or-superseded 1 :help-unknown 0}
+           (oc/counts (get-in r1 [:state :log]) week)))))
+
+(deftest a-changed-text-supersedes-the-old-occasion
+  (let [changed (assoc-in single [:mission :rows 0 :hole :place :reading :content-sha256] "new-hash")
+        view (assoc t/two-view :text-hash "new-hash")
+        opened (boundary empty-state t/two-view single (at 1 "a" nil) "a/0/" :unknown)
+        next (boundary (:state opened) view changed (at 2 "b" nil) "b/0/" :unknown)]
+    (is (= [:closed {:id "a/0/0" :date 2 :disposition [:superseded "The row's text changed."]}]
+           (first (:events next))))
+    (is (= [] (:open-not-due next)))))
+
+(deftest an-unoffered-occasion-stays-if-its-version-is-the-same-or-its-row-left
+  (let [opened (boundary empty-state t/two-view single (at 1 "a" nil) "a/0/" :unknown)
+        delivered (:after retried)
+        left (-> single
+                 (assoc-in [:mission :rows] [])
+                 (assoc-in [:mission :want-of] {}))]
+    (doseq [saved [delivered left]]
+      (let [next (boundary (:state opened) t/two-view saved (at 2 "b" nil) "b/0/" :unknown)]
+        (is (= :ok (:status next)))
+        (is (= ["a/0/0"] (:open-not-due next)))
+        (is (= [] (:events next)))))))
+
+(deftest a-result-keeps-its-occasion-open-through-a-version-change
+  (let [opened (boundary empty-state t/two-view reordered (at 1 "a" nil) "a/0/" :unknown)
+        state (moved (:state opened) t/two-view first-early (at 1 "a" 0))
+        changed (update-in (:after first-early) [:mission :rows]
+                           (fn [rows]
+                             (mapv (fn [row]
+                                     (if (= "initial" (get-in row [:hole :id]))
+                                       (assoc-in row [:hole :typing :statement] "replacement")
+                                       row))
+                                   rows)))
+        next (boundary state t/two-view changed (at 2 "b" nil) "b/0/" :unknown)]
+    (is (= :ok (:status next)))
+    (is (= (:pending state) (get-in next [:state :pending])))
+    (is (= [] (closings (:events next))))
+    (is (= ["a/0/1"] (:open-not-due next)))))
+
+(deftest replacing-a-faulted-statement-ends-the-old-work-occasion
+  (let [view replacement/view
+        failed replacement/failed
+        rewrite (:saved (retype/write view failed replacement/expected
+                                      replacement/typing replacement/replacement))
+        opened (boundary empty-state view failed (at 1 "a" nil) "a/0/" :unknown)
+        state (moved (:state opened) view {:before failed :after rewrite} (at 1 "a" 0))
+        result (boundary state view rewrite (at 1 "a" 0) "a/1/" :unknown)
+        old-work (first (filterv #(= :work (get-in % [:need :kind]))
+                                 (oc/openings (get-in opened [:state :log]))))
+        new-work (first (filterv #(= :work (get-in % [:need :kind]))
+                                 (oc/openings (:events result))))]
+    (is (some? old-work))
+    (is (= (:id old-work) (get-in result [:events 0 1 :id])))
+    (is (= :superseded (get-in result [:events 0 1 :disposition 0])))
+    (is (= replacement/new-statement (get-in new-work [:need :version 2])))
+    (is (= [] (:pending state)))))
+
+(deftest a-divided-hole-stays-listed
+  (let [started (boundary empty-state division/view split-example/listed-start
+                          (at 1 "a" nil) "a/0/" :unknown)
+        state (moved (:state started) division/written-view
+                     {:before division/drafted :after division/accepted} (at 1 "a" 0))
+        result (boundary state division/written-view division/accepted (at 1 "a" 0) "a/1/" :unknown)]
+    (is (true? (get-in division/accepted [:splits 0 :accepted])))
+    (is (= ["a/0/0"] (:open-not-due result)))
+    (is (= [] (closings (:events result))))))
 
 ;; ------------------------------------------------------------ one fill, two Needs (closeFrom's docstring)
 
@@ -246,3 +345,77 @@
     ;; The generated run is not vacuous: it opens and closes occasions.
     (is (< 10 (count (oc/openings log))))
     (is (< 5 (count (closings log))))))
+
+(defn typing-opening [row]
+  [:opened {:id row :need {:mission "mission" :scope [:row row] :kind :typing
+                          :version [:text "text-1"]}
+            :at-boundary (at 1 "example" nil) :trigger "fit can be typed"}])
+
+(defn typing-closing [row date coverage]
+  [:closed {:id row :date date
+            :disposition [:done {:need (get-in (typing-opening row) [1 :need])
+                                 :result (at date "example" nil) :credit nil} coverage]}])
+
+(deftest recovered-operator-answers-follow-the-restored-rows-and-the-cursor
+  (let [typing (typing-opening "two")
+        fit (-> (typing-opening "fit-row") (assoc-in [1 :need :kind] :fit))
+        work (-> (typing-opening "work-row")
+                 (assoc-in [1 :need :kind] :work)
+                 (assoc-in [1 :need :version] [:statement "text-1" "statement"]))
+        ended (typing-opening "done")
+        log [typing fit work ended (typing-closing "done" 1 :unknown)]
+        state {:log log :pending []}
+        trail [[:operator-answer 0 "Already read" "old" true ["two"]]
+               [:operator-answer 0 "This is now possible" "operator-turn-2" true ["two" "done"]]
+               [:operator-answer 0 "Wait" "wait" false []]
+               [:operator-answer 0 "No recorded step" "other" true ["unrecorded"]]
+               [:operator-answer 0 "Still possible" "operator-turn-3" true ["two"]]]
+        help {:id "two" :need (get-in typing [1 :need]) :date 2 :receipt "operator-turn-2"
+              :mark nil :use :unknown :predecessor nil}
+        events [[:helped help] [:helped (assoc help :receipt "operator-turn-3")]]
+        recovered (olog/after-operator-answers state trail 1 2)
+        again (olog/after-operator-answers (:state recovered) trail (:trail recovered) 3)]
+    (is (= {:status :ok :state {:log (into log events) :pending []}
+            :trail 5 :events events} recovered))
+    (is (= {:status :ok :state (:state recovered) :trail 5 :events []} again))
+    (is (= :refused (:status (olog/after-operator-answers state trail 6 2))))
+    (is (oc/relevant-help? (second typing) 3 help))
+    (is (not (oc/relevant-help? (second typing) 1 help)))
+    (is (not (oc/relevant-help? (second typing) 3 (assoc help :receipt ""))))
+    (is (not (oc/relevant-help? (second fit) 3 help)))))
+
+(deftest recorded-unknown-use-remains-unknown-when-the-step-is-done
+  ;; OccasionRecord.Example.fourTyping, and the same log with an operator
+  ;; answer whose use is unknown in place of the witnessed clarification.
+  (let [opened (mapv typing-opening ["one" "two" "three" "four"])
+        need (get-in (typing-opening "two") [1 :need])
+        closings [(typing-closing "one" 3 :checked)
+                  (typing-closing "two" 3 :checked)
+                  (typing-closing "four" 4 :unknown)]
+        recorded (into (conj opened [:helped {:id "two" :need need :date 2 :receipt "operator-turn-2"
+                                              :mark :clarify :use [:used (:place (at 2 "example" nil))]
+                                              :predecessor nil}])
+                       closings)
+        with-answer (olog/after-operator-answers
+                     {:log opened :pending []}
+                     [[:operator-answer 0 "This is now possible" "operator-turn-2" true ["two"]]] 0 2)
+        unknown (into (get-in with-answer [:state :log]) closings)
+        period {:start 1 :end-exclusive 8 :cutoff 7}]
+    (is (= :ok (:status (oc/read-log recorded))))
+    (is (= {:needed 4 :alone 1 :with-help 1 :still-open 1 :withdrawn-or-superseded 0
+            :help-unknown 1} (oc/counts recorded period)))
+    (is (= {:needed 4 :alone 1 :with-help 0 :still-open 1 :withdrawn-or-superseded 0
+            :help-unknown 2} (oc/counts unknown period)))))
+
+(deftest real-closed-work-with-an-unchecked-answer
+  (let [before (get-in (two-facts :unknown) [:r0 :state])
+        next (olog/after-operator-answers
+              before [[:operator-answer 0 "The row is ready again" "work-answer" true ["other"]]] 0 1)
+        s1 (moved (:state next) t/two-view t/m1 (t/result-at 0))
+        r1 (boundary s1 t/two-view (:after t/m1) b1 "c1/b1/" :unknown)
+        s2 (moved (:state r1) t/two-view t/m2 (t/result-at 1))
+        r2 (boundary s2 t/two-view (:after t/m2) b2 "c1/b2/" :unknown)]
+    (is (= 1 (count (:events next))))
+    (is (= (get-in (two-facts :unknown) [:r2 :events]) (:events r2)))
+    (is (= {:needed 2 :alone 0 :with-help 0 :still-open 0 :withdrawn-or-superseded 0
+            :help-unknown 2} (oc/counts (get-in r2 [:state :log]) week)))))

@@ -4,9 +4,12 @@
             [clojure.string :as str]
             [futon2.aif.wm.cost-store :as ledger]
             [futon2.aif.wm.lifecycle-naming :as naming]
+            [futon2.aif.wm.occasion-log :as occasions]
+            [futon2.aif.wm.occasion-store :as occasion-store]
             [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.saved-store :as store]
-            [futon2.aif.wm.whole-click :as whole]))
+            [futon2.aif.wm.whole-click :as whole])
+  (:import [java.time Instant]))
 
 (defn- answered-save [input mission-id index words receipt can-now purpose row]
   (if purpose
@@ -15,6 +18,27 @@
       (if (or (:refusal result) (= :refused (:status result)))
         result
         (get-in result [:saved mission-id])))))
+
+(defn- record-help! [root mission-id trail result]
+  (let [readback (occasion-store/read-occasion root mission-id)]
+    (cond
+      (get readback :missing) result
+      (get readback :refusal) (assoc result :occasion-refusal (get readback :refusal))
+      :else
+      (let [before (get readback :value)
+            now (Instant/now)
+            ;; Same epoch nanoseconds as cost-store's click directory instants.
+            date (+' (*' (.getEpochSecond now) 1000000000) (.getNano now))
+            scanned (occasions/after-operator-answers before trail (get before :trail) date)]
+        (cond
+          (= :refused (get scanned :status)) (assoc result :occasion-refusal (get scanned :reason))
+          (= (get before :trail) (get scanned :trail)) result
+          :else
+          (let [value (assoc (get scanned :state) :trail (get scanned :trail))
+                written (occasion-store/write-occasion! root mission-id before value)]
+            (if (get written :refusal)
+              (assoc result :occasion-refusal (get written :refusal))
+              result)))))))
 
 (defn write!
   "WholeClick.answerMachine at 58c9dbb474 and WholeClickNaming.answerPurpose
@@ -60,4 +84,5 @@
                       written (store/write! directory disk {:record record})]
                   (if (:refusal written)
                     (assoc written :status :refused)
-                    (assoc written :restored (get (peek (:trail after)) 5))))))))))))
+                    (record-help! root mission-id (get after :trail)
+                                  (assoc written :restored (get (peek (:trail after)) 5)))))))))))))
