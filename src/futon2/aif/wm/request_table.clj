@@ -1,24 +1,22 @@
 (ns futon2.aif.wm.request-table
-  "LifecycleRequestTable. Learn the coverage of a pattern request from one
-   answer per move. No choice reads this table yet. This changes nothing a click does."
+  "LifecycleRequestChoice.lean at mathlib4 ddf64c9314. Learn the coverage
+   of a pattern request from one answer per move. Receipt reading follows
+   LifecycleRequestTable."
   (:require [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.plan-typing-choice :as plan]))
 
 (defn settings
-  "LifecycleRequestTable.settings. Provisional full probability, strength and rates."
+  "LifecycleRequestChoice.startCounts. All starting mass is on full.
+   Strength and rates come from LifecycleRequestTable.settings."
   []
   {:pre []}
-  {:full 9/10 :strength 10 :rates {:eta 1 :omega 1}})
+  {:full 1 :strength 10 :rates {:eta 1 :omega 1}})
 
 (defn seed
-  "LifecycleRequestTable.seed. Divide the remaining mass equally."
+  "LifecycleRequestChoice.startCounts. Put the whole strength on full."
   []
   {:pre []}
-  (let [start (settings)
-        full (:full start)
-        strength (:strength start)
-        other (*' strength (/ (-' 1 full) 2))]
-    {:full (*' strength full) :part other :none-fits other}))
+  {:full (:strength (settings)) :part 0 :none-fits 0})
 
 (defn- refusal [reason]
   {:pre []}
@@ -40,11 +38,18 @@
   {:pre []}
   (and (exact? value) (pos? value)))
 
-(defn- counts? [counts]
+(defn- counts?
+  "LifecycleRequestChoice.Counts. Exact nonnegative cells with positive total."
+  [counts]
   {:pre []}
   (and (plain-map? counts) (= 3 (count counts))
-       (concentration? (:full counts)) (concentration? (:part counts))
-       (concentration? (:none-fits counts))))
+       (let [full (get counts :full)
+             part (get counts :part)
+             none-fits (get counts :none-fits)]
+         (and (exact? full) (<= 0 full)
+              (exact? part) (<= 0 part)
+              (exact? none-fits) (<= 0 none-fits)
+              (or (pos? full) (pos? part) (pos? none-fits))))))
 
 (defn- outcome? [outcome]
   {:pre []}
@@ -57,7 +62,7 @@
        (concentration? (:omega rates)) (<= (:omega rates) 1)))
 
 (defn total
-  "LifecycleRequestTable.total. Sum the three concentrations."
+  "LifecycleRequestChoice.total. Sum the three concentrations."
   [counts]
   {:pre []}
   (if (counts? counts)
@@ -66,7 +71,7 @@
     (refusal :invalid-request-counts)))
 
 (defn law
-  "LifecycleRequestTable.law. Give the probability of one answer."
+  "LifecycleRequestChoice.law. Give the probability of one answer."
   [counts outcome]
   {:pre []}
   (cond
@@ -79,7 +84,7 @@
   (+' (*' (:omega rates) (get counts cell)) (if (= observed cell) (:eta rates) 0)))
 
 (defn add
-  "LifecycleRequestTable.add. Retain omega of every cell and add eta to the observed cell."
+  "LifecycleRequestChoice.add. Retain omega of every cell and add eta to the observed cell."
   [rates counts outcome]
   {:pre []}
   (cond
@@ -229,14 +234,14 @@
     :else nil))
 
 (defn table
-  "LifecycleRequestTable.Table. Store seen move numbers by scalar click id."
+  "LifecycleRequestChoice.Table. Store seen move numbers by scalar click id."
   [counts seen]
   {:pre []}
   (let [result {:counts counts :seen seen}]
     (or (table-error result) result)))
 
 (defn initial
-  "LifecycleRequestTable.initial. Start with the seed and an empty ledger."
+  "LifecycleRequestChoice.initial. Start with the seed and an empty ledger."
   []
   {:pre []}
   (table (seed) {}))
@@ -252,7 +257,7 @@
        :seen (assoc seen click-id (conj positions position))})))
 
 (defn update-table
-  "LifecycleRequestTable.update. Keep the first use of an id, including silence."
+  "LifecycleRequestChoice.update. Keep the first use of an id, including silence."
   [rates table-value receipt-value]
   {:pre []}
   (or (when-not (rates? rates) (refusal :invalid-request-rates))
@@ -270,7 +275,7 @@
     (refusal :invalid-request-id)))
 
 (defn carry
-  "LifecycleRequestTable.carry. Apply receipts in supplied move order."
+  "LifecycleRequestChoice.carry. Apply receipts in supplied move order."
   [rates table-value receipts]
   {:pre []}
   (let [error (or (when-not (rates? rates) (refusal :invalid-request-rates))

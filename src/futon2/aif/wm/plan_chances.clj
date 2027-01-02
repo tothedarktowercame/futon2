@@ -24,25 +24,6 @@
   {:pre []}
   (or (integer? value) (ratio? value)))
 
-(defn- nonnegative-count? [value]
-  {:pre []}
-  (and (exact? value) (<= 0 value)))
-
-(defn- cover
-  "LifecycleRequestChoice.law. Use the existing law on positive counts.
-   The verified Counts extends its domain to zero cells with positive total."
-  [counts]
-  {:pre []}
-  (let [existing (request/law counts :full)]
-    (if (and (refused? existing) (plain-map? counts) (= 3 (count counts))
-             (nonnegative-count? (:full counts))
-             (nonnegative-count? (:part counts))
-             (nonnegative-count? (:none-fits counts)))
-      (let [fitted (+' (:full counts) (:part counts))
-            total (+' fitted (:none-fits counts))]
-        (if (pos? total) (/ (:full counts) total) existing))
-      existing)))
-
 (defn- row-chances [saved id pool full]
   {:pre []}
   (let [fresh (start/fresh? saved id)]
@@ -137,5 +118,5 @@
    The caller supplies counts and fits in mission-entries order."
   [counts saved fits]
   {:pre []}
-  (let [full (cover counts)]
+  (let [full (request/law counts :full)]
     (if (refused? full) full (shape saved fits nil full))))

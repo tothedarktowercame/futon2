@@ -1,7 +1,7 @@
 (ns futon2.aif.wm.start-table
   "LifecycleStartLearning at fa75aae1de. Learn a shared starting belief
    from the first judged attempts on fresh mission rows. Freshness follows
-   the uncommitted LifecycleStartChoice-c.lean. This table changes
+   LifecycleStartChoice.lean at ddf64c9314. This table changes
    nothing a click does. Supply :strength, :initial and :floor together.
    The floor is supplied by the caller, including the ruled one fifth."
   (:require [futon2.aif.wm.lifecycle-click :as click]
@@ -247,7 +247,7 @@
               (vector? (:parts proposal)) (every? part-id? (:parts proposal))))))
 
 (defn- names-result?
-  "LifecycleStartChoice.namesResult in the uncommitted LifecycleStartChoice-c.lean."
+  "LifecycleStartChoice.namesResult in LifecycleStartChoice.lean at ddf64c9314."
   [entry id]
   (case (first entry)
     :fill (= id (get-in entry [2 :hole-id]))
@@ -268,7 +268,7 @@
                     (or (= id (:id (get parts i))) (recur (inc' i)))))))))
 
 (defn- has-own-result?
-  "LifecycleStartChoice.hasOwnResult in the uncommitted LifecycleStartChoice-c.lean."
+  "LifecycleStartChoice.hasOwnResult in LifecycleStartChoice.lean at ddf64c9314."
   [saved id]
   (let [trail (:trail saved)
         splits (get saved :splits [])
@@ -284,7 +284,7 @@
                (or (split-names-row? (get splits i) id) (recur (inc' i))))))))
 
 (defn fresh?
-  "LifecycleStartChoice.fresh in the uncommitted LifecycleStartChoice-c.lean.
+  "LifecycleStartChoice.fresh in LifecycleStartChoice.lean at ddf64c9314.
    No own result and either an absent belief or the birth belief of one half."
   [saved id]
   {:pre []}
@@ -299,7 +299,7 @@
       :else (and (not (has-own-result? saved id)) (or (nil? belief) (= 1/2 belief))))))
 
 (defn prior
-  "LifecycleStartChoice.prior in the uncommitted LifecycleStartChoice-c.lean.
+  "LifecycleStartChoice.prior in LifecycleStartChoice.lean at ddf64c9314.
    Fresh rows read the pool. Other rows use the ordinary attempt prior."
   [settings counts saved id]
   {:pre []}
@@ -356,7 +356,7 @@
               :else nil))))
 
 (defn read-move
-  "LifecycleStartChoice.readFirst in the uncommitted LifecycleStartChoice-c.lean.
+  "LifecycleStartChoice.readFirst in LifecycleStartChoice.lean at ddf64c9314.
    Learn only from the first added entry when it is a fill of this fresh row."
   [move]
   {:pre []}
@@ -383,7 +383,7 @@
                         :else {:key [mission id] :mark (:receipt move) :verdict verdict}))))))
 
 (defn replay
-  "LifecycleStartChoice.replayFirst in the uncommitted LifecycleStartChoice-c.lean.
+  "LifecycleStartChoice.replayFirst in LifecycleStartChoice.lean at ddf64c9314.
    Read and carry first judgments in move order."
   [settings table moves]
   {:pre []}
