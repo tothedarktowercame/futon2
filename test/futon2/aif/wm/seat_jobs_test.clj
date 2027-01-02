@@ -51,7 +51,10 @@
                                 payload (when (= method "POST")
                                           (json/read-str (slurp (.getRequestBody exchange)
                                                                 :encoding "UTF-8") :key-fn keyword))
-                                call [method path payload]]
+                                ;; The query is kept beside the call, so recorded
+                                ;; calls compare as before.
+                                call (with-meta [method path payload]
+                                       {:query (.getRawQuery (.getRequestURI exchange))})]
                             (swap! calls conj call)
                             (respond! exchange (answer call)))
                           (finally (.close exchange))))))
@@ -404,10 +407,24 @@
 (defn- list-response [jobs]
   [200 {:ok true :count (count jobs) :jobs jobs}])
 
+(defn- query-param [call key]
+  (some (fn [pair]
+          (let [[k v] (str/split pair #"=" 2)]
+            (when (= k key) (java.net.URLDecoder/decode (str v) "UTF-8"))))
+        (some-> (:query (meta call)) (str/split #"&"))))
+
+;; futon3c handle-invoke-jobs and recent-invoke-jobs: `agent` selects that
+;; seat's jobs; without it, or with `agent-id`, every seat's jobs come back.
+(defn- seat-response [[status body] seat]
+  (if (and seat (= 200 status) (vector? (:jobs body)))
+    (let [jobs (filterv #(= seat (:agent-id %)) (:jobs body))]
+      [status (assoc body :jobs jobs :count (count jobs))])
+    [status body]))
+
 (defn- with-window [handler response]
   (fn [[method path :as call]]
     (if (= ["GET" "/api/alpha/invoke/jobs"] [method path])
-      response
+      (seat-response response (query-param call "agent"))
       (handler call))))
 
 (deftest measured-session-differences

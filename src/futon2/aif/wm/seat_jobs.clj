@@ -138,9 +138,11 @@
            {:refusal :interrupted :job-id job-id})))
      {:refusal :non-loopback :job-id job-id})))
 
-;; About eight hours of jobs, shared by both seats. On 2026-12-31 this
-;; measured 141 of 144 finished Codex jobs, 400 measured 125 and 3000 no more.
-(def ^:private usage-window 1000)
+;; The newest jobs of one seat. On 2 January 2027 (P-A9-63's report) the
+;; previous job of every measured Codex job was at most 6 places back in
+;; its seat's own list when it finished; a list of 5 lost 3 of them. 20
+;; leaves room for more notes and cancelled jobs without reading a seat's past.
+(def ^:private seat-window 20)
 (def ^:private usage-timeout-ms 3000)
 
 (defn- read-window [url]
@@ -151,20 +153,36 @@
       (.get pending usage-timeout-ms TimeUnit/MILLISECONDS)
       (finally (.cancel pending true)))))
 
+(defn- seat-job? [seat job]
+  (= seat (get job :agent-id)))
+
+(defn- one-seat? [seat jobs]
+  (every? (fn [job] (seat-job? seat job)) jobs))
+
 (defn recent-jobs
-  "One bounded read of the shared job window. No agent filter or retry."
-  [base limit]
-  (when-let [origin (loopback base)]
-    (try
-      (let [url (str origin "/api/alpha/invoke/jobs?limit=" limit)
-            response (read-window url)]
-        (when (= 200 (.statusCode response))
-          (let [{:keys [ok jobs]} (body response)]
-            (when (and (true? ok) (vector? jobs) (every? map? jobs)) jobs))))
-      (catch InterruptedException _
-        (.interrupt (Thread/currentThread))
-        nil)
-      (catch Exception _ nil))))
+  "One bounded read of one seat's jobs, newest first, with no retry. Agency
+   filters by `agent` (futon3c handle-invoke-jobs) and ignores `agent-id`.
+   A list holding a job of another seat is unread, so no cost is read from it."
+  [base seat limit]
+  (if-let [origin (loopback base)]
+    (if (and (string? seat) (not (str/blank? seat)))
+      (try
+        (let [url (str origin "/api/alpha/invoke/jobs?agent="
+                       (URLEncoder/encode ^String seat StandardCharsets/UTF_8) "&limit=" limit)
+              response (read-window url)]
+          (if (= 200 (.statusCode response))
+            (let [{:keys [ok jobs]} (body response)]
+              (cond
+                (not (and (true? ok) (vector? jobs) (every? map? jobs))) {:unread :malformed-list}
+                (one-seat? seat jobs) jobs
+                :else {:unread :another-seat}))
+            {:unread :http-status :http-status (.statusCode response)}))
+        (catch InterruptedException _
+          (.interrupt (Thread/currentThread))
+          {:unread :interrupted})
+        (catch Exception _ {:unread :read-failed}))
+      {:unread :no-seat})
+    {:unread :non-loopback}))
 
 (defn- instant [s]
   (when (string? s)
@@ -177,10 +195,51 @@
   (assoc job :start (instant (:started-at job)) :finish (instant (:finished-at job))
          :created (instant (:created-at job))))
 
+(defn- listed-job? [jobs id]
+  (some? (some (fn [job] (= id (get job :job-id))) jobs)))
+
+(defn- inside-turn? [jobs job]
+  ;; futon3c attach-notes! and delivered-note: a held note is marked done
+  ;; only when its text is put into the prompt of the turn it names, so its
+  ;; tokens are in that turn's total. Agency never runs it as a turn of its own.
+  (and (true? (get job :note?))
+       (= "done" (get job :state))
+       (nil? (get job :started-at))
+       (string? (get-in job [:note-delivery :turn-job-id]))
+       (not= (get job :job-id) (get-in job [:note-delivery :turn-job-id]))
+       (listed-job? jobs (get-in job [:note-delivery :turn-job-id]))))
+
+(defn- running-or-delivered? [event]
+  (contains? #{"running" "delivered"} (get event :type)))
+
+(defn- never-ran? [job]
+  ;; futon3c mark-invoke-job-running! alone sets started-at and appends the
+  ;; "running" event, and only from queued or activating; an inbox delivery
+  ;; appends "delivered". A job with neither, in one of these states, never
+  ;; began a turn. A compacted job has lost its events and is kept.
+  (and (nil? (get job :started-at))
+       (contains? #{"queued" "held" "activating" "cancelled" "failed" "deduped" "timeout"}
+                  (get job :state))
+       (nil? (get job :events-trimmed))
+       (vector? (get job :events))
+       (not (empty? (get job :events)))
+       (not (some running-or-delivered? (get job :events)))))
+
+(defn- turn-jobs [jobs]
+  (filterv (fn [job] (not (or (inside-turn? jobs job) (never-ran? job)))) jobs))
+
 (defn token-cost
-  "Decode Agency times at the edge before comparing exact session totals."
+  "Decode Agency times at the edge before comparing exact session totals.
+   The list is one seat's jobs, nil, or an unread list with its reason.
+   A note that arrived inside a listed turn, and a job that never began a
+   turn, are not jobs between turns."
   [job jobs]
-  (cost/token-cost (timed job) (when jobs (mapv timed jobs))))
+  (if (vector? jobs)
+    (cost/token-cost (timed job) (mapv timed (turn-jobs jobs)))
+    (let [cost (cost/token-cost (timed job) nil)]
+      (if (and (map? jobs) (= :list-unread (:unknown cost)))
+        (assoc cost :unread (:unread jobs))
+        cost))))
 
 (defn- ask-job! [request base deadline-ms pause-ms]
   (let [id (send! request base deadline-ms)]
@@ -203,10 +262,21 @@
 (defn- stopped [outcome record]
   (assoc (dissoc outcome :exchange) :record record))
 
-(defn- meter-window [base meters]
-  (when (some #(and (= "codex" (get-in % [:usage :source]))
-                    (string? (:session-id %)) (not (str/blank? (:session-id %)))) meters)
-    (recent-jobs base usage-window)))
+(defn- metered? [meter]
+  (and (= "codex" (get-in meter [:usage :source]))
+       (string? (:session-id meter)) (not (str/blank? (:session-id meter)))))
+
+(defn- meter-window
+  "One read of each metered seat's own list, in the order the seats were asked.
+   A seat's cost is read only from its list; an unmetered job reads none."
+  [base meters]
+  (reduce (fn [lists meter]
+            (let [seat (:agent-id meter)]
+              (if (contains? lists seat) lists (assoc lists seat (recent-jobs base seat seat-window)))))
+          {} (filter metered? meters)))
+
+(defn- seat-cost [lists job]
+  (token-cost job (get lists (:agent-id job))))
 
 (defn- measured [result base author-key]
   (let [record (:record result)
@@ -215,7 +285,7 @@
         jobs (meter-window base meters)
         exchanges (reduce (fn [rec role]
                             (if-let [meter (get-in rec [role :meter])]
-                              (update rec role #(assoc (dissoc % :meter) :cost (token-cost meter jobs)))
+                              (update rec role #(assoc (dissoc % :meter) :cost (seat-cost jobs meter)))
                               rec))
                           record roles)]
     (assoc result :record
@@ -226,8 +296,8 @@
   (if (:refusal request)
     request
     (let [{:keys [job exchange] :as outcome} (ask-job! request base deadline-ms pause-ms)
-          cost (token-cost (or job (select-keys exchange [:job-id :agent-id]))
-                           (meter-window base [job]))
+          cost (seat-cost (meter-window base [job])
+                          (or job (select-keys exchange [:job-id :agent-id])))
           result (if job (read-answer request job cost) outcome)
           measured (assoc (:exchange result) :cost cost)
           step (cost/single-cost role cost)]
@@ -372,7 +442,7 @@
 
 (defn- measure-exchange [jobs {:keys [meter] :as exchange}]
   (let [job (or meter (select-keys exchange [:job-id :agent-id]))]
-    (assoc (dissoc exchange :meter) :cost (token-cost job jobs))))
+    (assoc (dissoc exchange :meter) :cost (seat-cost jobs job))))
 
 (defn- measure-fits [result base]
   (let [{:keys [fit judges]} (:record result)
@@ -450,7 +520,7 @@
 
 (defn- measure-first-split [result base]
   (let [record (:record result)
-        window (meter-window base (map :meter (vals record)))
+        window (meter-window base [(:meter (:draft record)) (:meter (:judge record))])
         exchanges (update-vals record (partial measure-exchange window))
         cost (cost/first-split-cost exchanges)]
     (assoc result :record (assoc exchanges :step-cost cost))))
