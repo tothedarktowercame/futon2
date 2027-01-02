@@ -2,7 +2,9 @@
   "WholeClickSkim.dispatch at d05413fffe. Input :text, :view and :fact
    are maps of captured values keyed by mission id. The frame supplies
    each seat answer as data."
-  (:require [futon2.aif.wm.lifecycle-naming :as naming]
+  (:require [futon2.aif.wm.learned-preferences :as preferences]
+            [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.lifecycle-naming :as naming]
             [futon2.aif.wm.lifecycle-skim :as reading]
             [futon2.aif.wm.selection-feasibility :as feasibility]
             [futon2.aif.wm.selection-naming :as names]
@@ -121,8 +123,8 @@
                     (assoc :ordinary (whole/decide handoff :ordinary))))))))
 
 (defn naming-turn
-  "WholeClickNaming.Turn. A naming turn has no measurement and the Lean
-   gives it no next machine. Its only output at a checkpoint is the save."
+  "WholeClickNaming.Turn. A naming turn changes the save at its positive
+   checkpoints. Its next machine carries the starting tables unchanged."
   [{:keys [id start before view store]} proposal]
   {:pre [(string? id) (map? start) (map? before) (map? view) (map? store)]}
   (if (or (nil? proposal) (vector? proposal))
@@ -147,6 +149,52 @@
     :naming (turn-store-at (:turn record) k)
     :work (whole/store-at (:handoff-store record) (get-in record [:work :record]) k)
     {:refusal :invalid-dispatch-kind}))
+
+(defn machine-at
+  "WholeClickSkim.machineAt. Follow the recorded store at a checkpoint.
+   Only ordinary work reads receipts and closes the preference book."
+  [input record k]
+  {:pre [(map? input) (map? record) (integer? k) (<= 0 k)]}
+  (if (refused? record)
+    record
+    (case (:kind record)
+      :naming (let [turn (:turn record)
+                    table (whole/start-costs input)
+                    book (whole/start-book input)]
+                (or (when (refused? turn) turn)
+                    (cost/table-error table)
+                    (preferences/book-error book)
+                    {:store (turn-store-at turn k) :costs table :preferences book}))
+      :work (let [work (:work record)
+                  clicked (:record work)
+                  store (:handoff-store record)]
+              (cond
+                (refused? work) work
+                (refused? store) store
+                (or (:refusal clicked) (= :refused (:status clicked))) clicked
+                (not (map? clicked)) {:refusal :missing-work-result}
+                :else
+                (let [machine (whole/machine-at (assoc input :saved store) clicked k)]
+                  (cond
+                    (refused? (:costs machine)) (:costs machine)
+                    (refused? (:preferences machine)) (:preferences machine)
+                    :else machine))))
+      {:refusal :invalid-dispatch-kind})))
+
+(defn carry-to
+  "WholeClickSkim.carryTo. Start the next click from the final recorded
+   checkpoint and keep the file roster for its next reading."
+  [input record frame click-id]
+  {:pre [(map? input) (map? record)]}
+  (let [machine (machine-at input record (:value whole/planned-length))]
+    (if (refused? machine)
+      machine
+      (-> input
+          (assoc :saved (:store machine))
+          (assoc :costs (:costs machine))
+          (assoc :preferences (:preferences machine))
+          (assoc :frame frame)
+          (assoc :click-id click-id)))))
 
 (defn waiting-count
   "WholeClickSkim.waitingCount. Use the file roster after this click writes."
