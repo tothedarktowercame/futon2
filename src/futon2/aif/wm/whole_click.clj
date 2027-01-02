@@ -7,10 +7,12 @@
             [futon2.aif.wm.learned-preferences :as preferences]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-cost :as cost]
+            [futon2.aif.wm.lifecycle-retype :as retype]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-start :as start]
             [futon2.aif.wm.mission-menu :as menu]
             [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.plan-replan :as replan]
             [futon2.aif.wm.selection-feasibility :as feasibility]))
 
 (defn mark
@@ -124,6 +126,49 @@
   [saved view patterns]
   (move/decide-move view saved patterns (:value planned-length)))
 
+(defn- valid-fuel? [fuel]
+  {:pre []}
+  (and (integer? fuel) (not (neg? fuel))))
+
+(defn fuel-refusal
+  "WholeClick.ClickInputOn.fuel. An absent fuel is the Lean's none. A
+   present value that is not a natural number is refused by name."
+  [input]
+  {:pre [(map? input)]}
+  (when (and (contains? input :fuel) (not (valid-fuel? (get input :fuel))))
+    {:refusal :invalid-plan-fuel}))
+
+(defn- given-fuel-refusal
+  "The fuel of drive and recorded-trace: nil is none."
+  [fuel]
+  {:pre []}
+  (when (and (some? fuel) (not (valid-fuel? fuel)))
+    {:refusal :invalid-plan-fuel}))
+
+(defn- choose
+  "WholeClick.plan and compared. Without fuel, the ordinary plan. With
+   fuel, SituatedReplan with the whole allowance and the full length."
+  [saved view patterns fuel]
+  {:pre [(map? saved) (map? view)]}
+  (if (nil? fuel)
+    {:decision (plan saved view patterns)}
+    (let [comparison (replan/decide view saved patterns (:value planned-length) fuel)]
+      (if (:refusal comparison)
+        {:decision {:refusal (:refusal comparison)}}
+        {:decision (:move comparison) :comparison comparison}))))
+
+(defn- with-comparison [m choice]
+  {:pre [(map? m) (map? choice)]}
+  (if (contains? choice :comparison)
+    (assoc m :comparison (get choice :comparison))
+    m))
+
+(defn- choice-of
+  "The first decision of a click, made once and used."
+  [selected]
+  {:pre [(map? selected)]}
+  (with-comparison {:decision (get selected :decision)} selected))
+
 (defn- action-of [{:keys [kind action row key reasons]}]
   (case kind
     :act action
@@ -205,12 +250,15 @@
             :else
             (let [supply (if patterns (or (patterns id) []) [])
                   before (working table (start-book input) (cost/persisted (:before handoff)))
-                  decision (plan before current supply)
+                  choice (choose before current supply (:fuel input))
+                  decision (:decision choice)
                   cause (:refusal decision)]
               (if cause
                 (assoc (outside [:plan-refusal cause]) :run result)
-                (assoc handoff :before before :run result :target target :row row :view current
-                       :patterns supply :action (action-of decision) :decision decision)))))
+                (with-comparison
+                  (assoc handoff :before before :run result :target target :row row :view current
+                         :patterns supply :action (action-of decision) :decision decision)
+                  choice)))))
         (assoc handoff :run result)))
     {:kind :error :run result :why [:missing-target target]}))
 
@@ -219,17 +267,19 @@
    ordinary list before reading its text."
   [input result target]
   {:pre [(map? input)]}
-  (decision-for-row input result target (lookup input target)))
+  (or (fuel-refusal input)
+      (decision-for-row input result target (lookup input target))))
 
 (defn- decide-on [input mission-list]
-  (let [raw (:raw (ready input))
-        result (if (= :ordinary mission-list) (run/run raw) (run/run raw mission-list))
-        target (run/selected result)]
-    (cond
-      (not (:lean-record? result))
-      (assoc (outside [:layer-1 (:stage result) (:refusal result)]) :run result)
-      target (decision-for-row input result target (lookup-in raw target mission-list))
-      :else {:kind :no-mission :run result})))
+  (or (fuel-refusal input)
+      (let [raw (:raw (ready input))
+            result (if (= :ordinary mission-list) (run/run raw) (run/run raw mission-list))
+            target (run/selected result)]
+        (cond
+          (not (:lean-record? result))
+          (assoc (outside [:layer-1 (:stage result) (:refusal result)]) :run result)
+          target (decision-for-row input result target (lookup-in raw target mission-list))
+          :else {:kind :no-mission :run result}))))
 
 (defn decide
   "WholeClick.decide or WholeClickUnnamed.decide after feeding saved
@@ -270,21 +320,83 @@
               :plan-ties plan-ties :hole-ties hole-ties}
        :decision decision :view (:view next)})))
 
-(defn- tie-counts [moves]
+(defn- with-withdrawal [move w]
+  {:pre [(map? move)]}
+  (if (some? w) (assoc move :withdrawal w) move))
+
+(defn- with-convention [move convention]
+  {:pre [(map? move)]}
+  (if (some? convention) (assoc move :convention convention) move))
+
+(defn- fuel-move
+  "WholeClick.performed's move. The comparison is the decision itself; a
+   withdrawal and a convention are kept only when there is one."
+  [saved action verdict after decision comparison w]
+  {:pre [(map? saved) (map? after) (map? decision) (map? comparison)]}
+  (let [ties (vec (:plan-ties decision))
+        move {:action action :verdict verdict :before saved :after after
+              :plan-ties ties :hole-ties (:hole-ties decision) :comparison comparison}]
+    (with-convention (with-withdrawal move w) (retype/by-convention w ties))))
+
+(defn- performed
+  "WholeClick.performed and resultOf with fuel. The withdrawal is read from
+   the save and supply before the move. The save after the move is remember
+   over write. The next view is the ordinary step's, from the save before."
+  [saved view patterns choice verdict]
+  {:pre [(map? saved) (map? view) (map? choice)]}
+  (let [decision (:decision choice)
+        action (:action decision)
+        w (retype/withdrawal view saved (vec patterns) action)
+        written (when-not (:refusal w) (retype/write view saved w action verdict))
+        after (when (and (map? written) (nil? (:error written)))
+                (retype/remember view saved action verdict (:saved written)))]
+    (cond
+      (:refusal w) (outside [:withdrawal-refusal (:refusal w)])
+      (:error written) (outside (:error written))
+      (:refusal after) (outside [:remember-refusal (:refusal after)])
+      :else {:move (fuel-move saved action verdict after decision (:comparison choice) w)
+             :decision decision
+             :view (lifecycle/next view saved action verdict)})))
+
+(defn- step-with
+  "WholeClick.step without fuel, performed with it."
+  [saved view patterns choice verdict fuel]
+  {:pre [(map? choice)]}
+  (if (nil? fuel)
+    (step saved view (:decision choice) verdict)
+    (performed saved view patterns choice verdict)))
+
+(defn- convention-count
+  "WholeClick.TraceOn.conventions. Moves with a convention, not moves with ties."
+  [moves]
   {:pre [(vector? moves)]}
-  (let [n (count moves)
-        i 0]
+  (let [n (count moves) i 0]
     ^{:decreases (-' n i)}
-    (loop [i i plan 0 hole 0]
+    (loop [i i found 0]
       (if (= n i)
-        (let [counts {:plan-ties plan :hole-ties hole :tie-order :listed-order}]
-          (if (or (pos? plan) (pos? hole))
-            (assoc counts :tie-note "Tied, taken in listed order.")
-            counts))
-        (let [move (get moves i)]
-          (recur (inc' i)
-                 (if (seq (:plan-ties move)) (inc' plan) plan)
-                 (if (seq (:hole-ties move)) (inc' hole) hole)))))))
+        found
+        (recur (inc' i) (if (some? (:convention (get moves i))) (inc' found) found))))))
+
+(defn- tie-counts
+  ([moves]
+   {:pre [(vector? moves)]}
+   (tie-counts moves false))
+  ([moves fuel?]
+   {:pre [(vector? moves)]}
+   (let [n (count moves)
+         i 0]
+     ^{:decreases (-' n i)}
+     (loop [i i plan 0 hole 0]
+       (if (= n i)
+         (let [counts {:plan-ties plan :hole-ties hole :tie-order :listed-order}
+               noted (if (or (pos? plan) (pos? hole))
+                       (assoc counts :tie-note "Tied, taken in listed order.")
+                       counts)]
+           (if fuel? (assoc noted :conventions (convention-count moves)) noted))
+         (let [move (get moves i)]
+           (recur (inc' i)
+                  (if (seq (:plan-ties move)) (inc' plan) plan)
+                  (if (seq (:hole-ties move)) (inc' hole) hole))))))))
 
 (defn- seat-replies [reply]
   {:pre []}
@@ -363,15 +475,35 @@
    (initial-trace saved view patterns (preferences/initial-book)))
   ([saved view patterns book]
    {:pre []}
-   (bind-starting-book {:moves [] :decisions [] :last saved :view view
-                        :patterns patterns :list-issue :no-list}
+   (initial-trace saved view patterns book nil))
+  ([saved view patterns book fuel]
+   {:pre []}
+   (bind-starting-book (if (nil? fuel)
+                         {:moves [] :decisions [] :last saved :view view
+                          :patterns patterns :list-issue :no-list}
+                         {:moves [] :last saved :view view
+                          :patterns patterns :list-issue :no-list})
                        book)))
 
-(defn- finish-plan [trace decision]
-  {:pre [(map? trace) (map? decision)]}
-  (-> trace
-      (assoc :ending (action-of decision))
-      (assoc :end-decision decision)))
+(defn- fuel-ending
+  "WholeClick.drive with fuel. Held already ends as delivered."
+  [decision]
+  {:pre [(map? decision)]}
+  (if (= :held-already (:kind decision)) :delivered (action-of decision)))
+
+(defn- finish-plan
+  "End on a decision without a move. With fuel the comparison is kept as
+   :terminal in place of :end-decision."
+  [trace choice]
+  {:pre [(map? trace) (map? choice)]}
+  (let [decision (:decision choice)]
+    (if (contains? choice :comparison)
+      (-> trace
+          (assoc :ending (fuel-ending decision))
+          (assoc :terminal (:comparison choice)))
+      (-> trace
+          (assoc :ending (action-of decision))
+          (assoc :end-decision decision)))))
 
 (declare left)
 
@@ -385,45 +517,59 @@
                            (outside [:plan-refusal (:refusal work)])
                            [:length-reached n]))))
 
+(defn- decision-choice [first-decision]
+  {:pre []}
+  (when first-decision {:decision first-decision}))
+
 (defn- trace-request
   "Choose which value the trace needs. A finished request already holds
-   the final trace, including tie counts."
-  [trace n initial measured?]
-  {:pre [(map? trace) (integer? n) (<= 0 n)]}
-  (let [{:keys [last view moves patterns]} trace
-        counted (merge trace (tie-counts moves))]
-    (cond
-      (lifecycle/delivered last) {:kind :finished :trace (assoc counted :ending :delivered)}
-      (= n (count moves)) {:kind :finished :trace (finish-length counted n)}
-      :else
-      (let [decision (or initial (plan last view patterns))]
-        (cond
-          (:refusal decision)
-          {:kind :finished :trace (assoc counted :ending (outside [:plan-refusal (:refusal decision)]))}
-          (= :act (:kind decision))
-          {:kind :verdict :trace counted :decision decision :action (:action decision)}
-          (and measured? (= :returned (:kind decision)))
-          {:kind :wait :trace counted :decision decision :action :stop}
-          :else {:kind :finished :trace (finish-plan counted decision)})))))
+   the final trace, including tie counts. With fuel, a delivered save with
+   moves left is found through the decision, which holds it already."
+  ([trace n initial measured?]
+   {:pre [(map? trace) (integer? n) (<= 0 n)]}
+   (trace-request trace n (decision-choice initial) measured? nil))
+  ([trace n initial measured? fuel]
+   {:pre [(map? trace) (integer? n) (<= 0 n)]}
+   (let [{:keys [last view moves patterns]} trace
+         counted (merge trace (tie-counts moves (some? fuel)))
+         at-length (= n (count moves))]
+     (cond
+       (and (lifecycle/delivered last) (or (nil? fuel) at-length))
+       {:kind :finished :trace (assoc counted :ending :delivered)}
+       at-length {:kind :finished :trace (finish-length counted n)}
+       :else
+       (let [choice (or initial (choose last view patterns fuel))
+             decision (:decision choice)]
+         (cond
+           (:refusal decision)
+           {:kind :finished :trace (assoc counted :ending (outside [:plan-refusal (:refusal decision)]))}
+           (= :act (:kind decision))
+           {:kind :verdict :trace counted :choice choice :decision decision :action (:action decision)}
+           (and measured? (= :returned (:kind decision)))
+           {:kind :wait :trace counted :choice choice :decision decision :action :stop}
+           :else {:kind :finished :trace (finish-plan counted choice)}))))))
 
-(defn- trace-with-wait [trace decision measurement]
-  {:pre [(map? trace) (map? decision)]}
+(defn- trace-with-wait [trace choice measurement]
+  {:pre [(map? trace) (map? choice)]}
   (let [wait (receipt-for :stop measurement)]
     (if (= :refused (:status wait))
       (assoc trace :ending (outside (:reason wait)))
-      (assoc (finish-plan trace decision) :wait wait))))
+      (assoc (finish-plan trace choice) :wait wait))))
 
 (defn- advance-trace
-  [trace decision stepped]
+  "With fuel the move carries its comparison, so no decision is added."
+  [trace decision stepped fuel?]
   {:pre [(map? trace) (map? decision) (map? stepped)]}
-  (let [move (:move stepped)]
-    (-> trace
-        (assoc :moves (conj (:moves trace) move))
-        (assoc :decisions (conj (:decisions trace) decision))
-        (assoc :last (or (:next-saved stepped) (:after move)))
-        (assoc :view (:view stepped))
-        (assoc :patterns (extend-patterns (:patterns trace) (:last trace) (:view trace)
-                                         (:action move) (:verdict move))))))
+  (let [move (:move stepped)
+        advanced (-> trace
+                     (assoc :moves (conj (:moves trace) move))
+                     (assoc :last (or (:next-saved stepped) (:after move)))
+                     (assoc :view (:view stepped))
+                     (assoc :patterns (extend-patterns (:patterns trace) (:last trace) (:view trace)
+                                                       (:action move) (:verdict move))))]
+    (if fuel?
+      advanced
+      (assoc advanced :decisions (conj (:decisions trace) decision)))))
 
 (defn- trace-after-step
   "Complete a verdict's prepared step. Only a whole receipt advances the
@@ -433,6 +579,9 @@
    (trace-after-step trace decision stepped measured? measurement table (preferences/initial-book)))
   ([trace decision stepped measured? measurement table book]
    {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
+   (trace-after-step trace decision stepped measured? measurement table book false))
+  ([trace decision stepped measured? measurement table book fuel?]
+   {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
    (let [result (if (and (:move stepped) measured?)
                   (let [receipt (receipt-for (:action decision) measurement)]
                     (if (= :refused (:status receipt))
@@ -440,10 +589,11 @@
                       (after-receipt table book stepped receipt)))
                   stepped)]
      (if (:move result)
-       (let [advanced (advance-trace trace decision result)]
+       (let [advanced (advance-trace trace decision result fuel?)]
          (if (:cut result)
            {:kind :finished :preferences book
-            :trace (assoc (merge advanced (tie-counts (:moves advanced))) :ending (:cut result))}
+            :trace (assoc (merge advanced (tie-counts (:moves advanced) fuel?))
+                          :ending (:cut result))}
            {:kind :continue :trace advanced :costs (or (:costs result) table)
             :preferences (:preferences result)}))
        {:kind :finished
@@ -452,26 +602,31 @@
                                      result))}))))
 
 (defn- drive-indexed
-  "Call the seats and the measurement frame for the requests of the trace."
+  "Call the seats and the measurement frame for the requests of the trace.
+   With fuel, every decision gets the whole fuel again."
   ([reply n saved view patterns first-decision frame start]
    {:pre [(nat-int? n) (fn? reply)]}
    (drive-indexed reply n saved view patterns first-decision frame start (preferences/initial-book)))
   ([reply n saved view patterns first-decision frame start start-book]
    {:pre [(nat-int? n) (fn? reply)]}
+   (drive-indexed reply n saved view patterns (decision-choice first-decision) frame start start-book nil))
+  ([reply n saved view patterns first-choice frame start start-book fuel]
+   {:pre [(nat-int? n) (fn? reply)]}
    (let [measured? (boolean frame)
-         trace (initial-trace saved view patterns start-book)]
+         trace (initial-trace saved view patterns start-book fuel)]
      ^{:decreases (-' n (count (:moves trace)))}
-     (loop [trace trace initial first-decision table start book (when measured? start-book)]
-       (let [{:keys [kind trace action decision]} (trace-request trace n initial measured?)
-             {:keys [moves last view]} trace]
+     (loop [trace trace initial first-choice table start book (when measured? start-book)]
+       (let [{:keys [kind trace action choice]} (trace-request trace n initial measured? fuel)
+             {:keys [moves last view patterns]} trace]
          (case kind
-           :wait (trace-with-wait trace decision (frame moves last view action))
+           :wait (trace-with-wait trace choice (frame moves last view action))
            :verdict
            (let [verdict (reply moves last view action)
-                 stepped (step last view decision verdict)
+                 stepped (step-with last view patterns choice verdict fuel)
                  measurement (when (and frame (:move stepped))
                                (frame moves last view action))
-                 result (trace-after-step trace decision stepped measured? measurement table book)]
+                 result (trace-after-step trace (:decision choice) stepped measured? measurement table book
+                                          (some? fuel))]
              (case (:kind result)
                :continue (recur (:trace result) nil (:costs result) (:preferences result))
                (:trace result)))
@@ -480,45 +635,65 @@
 (defn drive
   "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
    A direct drive has :list-issue :no-list. Ties are taken in listed order.
-   The last state precedes any saved return."
-  ([reply n saved view] (drive reply n saved view []))
-  ([reply n saved view patterns] (drive reply n saved view patterns nil))
+   The last state precedes any saved return. A nil fuel is the Lean's none."
+  ([reply n saved view]
+   {:pre []}
+   (drive reply n saved view []))
+  ([reply n saved view patterns]
+   {:pre []}
+   (drive reply n saved view patterns nil))
   ([reply n saved view patterns first-decision]
-   (drive-indexed (seat-replies reply) n saved view patterns first-decision nil (cost/initial-costs)))
+   {:pre []}
+   (drive-indexed (seat-replies reply) n saved view patterns (decision-choice first-decision) nil
+                  (cost/initial-costs) (preferences/initial-book) nil))
   ([reply n saved view patterns frame table]
+   {:pre []}
    (drive reply n saved view patterns frame table (preferences/initial-book)))
   ([reply n saved view patterns frame table book]
-   (let [error (or (cost/table-error table) (preferences/book-error book))]
+   {:pre []}
+   (drive reply n saved view patterns frame table book nil))
+  ([reply n saved view patterns frame table book fuel]
+   {:pre []}
+   (let [error (or (given-fuel-refusal fuel) (cost/table-error table) (preferences/book-error book))]
      (if error
        error
        (drive-indexed (seat-replies reply) n (working table book saved) view patterns nil
-                      (seat-frame frame) table book)))))
+                      (seat-frame frame) table book fuel)))))
 
 (defn- complete-record
   [{:keys [kind run row action] :as selected} n trace]
   {:pre []}
   (if (= :work kind)
     (let [record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
-                        (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note]))]
+                        (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note :conventions]))]
       (if (= :outside-lean (get-in trace [:ending :kind]))
         (merge record (:ending trace))
         record))
     selected))
 
 (defn- complete-indexed
-  [{:keys [kind before view decision patterns] :as selected} reply n frame table book]
+  [{:keys [kind before view patterns] :as selected} reply n frame table book fuel]
   {:pre []}
   (complete-record selected n (when (= :work kind)
-                                (drive-indexed reply n before view patterns decision frame table book))))
+                                (drive-indexed reply n before view patterns (choice-of selected)
+                                               frame table book fuel))))
 
 (defn complete
   "WholeClick.complete. Reuse the initial result and keep the prefix on error."
-  ([decision reply] (complete decision reply (:value planned-length)))
+  ([decision reply]
+   {:pre []}
+   (complete decision reply (:value planned-length)))
   ([decision reply n]
+   {:pre []}
    (complete decision reply n (preferences/initial-book)))
   ([decision reply n book]
-   (or (preferences/book-error book)
-       (complete-indexed decision (seat-replies reply) n nil (cost/initial-costs) book))))
+   {:pre []}
+   (complete decision reply n book nil))
+  ([decision reply n book fuel]
+   {:pre []}
+   (or (given-fuel-refusal fuel)
+       (preferences/book-error book)
+       (complete-indexed decision (seat-replies reply) n nil (cost/initial-costs) book fuel))))
 
 (defn save-moves
   "WholeClick.saveMoves. Only completed moves write the selected entry."
@@ -717,6 +892,12 @@
                 (:conditions input) (update :text memoize))]
     {:input input :selected (decide input)}))
 
+(defn- with-fuel
+  "A record made with fuel names it, so check can refuse another number."
+  [record input]
+  {:pre [(map? record) (map? input)]}
+  (if (contains? input :fuel) (assoc record :fuel (get input :fuel)) record))
+
 (defn- click-output [input record n]
   {:pre []}
   (let [record (if (:trace record)
@@ -724,13 +905,15 @@
                  (if (contains? #{:no-mission :error} (:kind record))
                    (bind-starting-book record (start-book input))
                    record))]
-    {:record record :store (store-at (:saved input) record n)}))
+    {:record (with-fuel record input) :store (store-at (:saved input) record n)}))
 
 (defn- click-indexed [input reply n frame]
   {:pre []}
-  (let [{:keys [input selected]} (click-selection input)
-        record (complete-indexed selected reply n frame (start-costs input) (start-book input))]
-    (click-output input record n)))
+  (or (fuel-refusal input)
+      (let [{:keys [input selected]} (click-selection input)
+            record (complete-indexed selected reply n frame (start-costs input) (start-book input)
+                                     (:fuel input))]
+        (click-output input record n))))
 
 (defn click
   "WholeClick.click. Select once and carry the selected mission to its ending."
@@ -923,13 +1106,15 @@
    {:pre [(map? input)]}
    (let [n (:value planned-length)
          result (click input reply n)
-         after (machine-at input (:record result) n)]
-     (-> input
-         (assoc :saved (:store after))
-         (assoc :costs (:costs after))
-         (assoc :preferences (:preferences after))
-         (assoc :frame frame)
-         (assoc :click-id click-id)))))
+         after (when-not (:refusal result) (machine-at input (:record result) n))]
+     (if (:refusal result)
+       result
+       (-> input
+           (assoc :saved (:store after))
+           (assoc :costs (:costs after))
+           (assoc :preferences (:preferences after))
+           (assoc :frame frame)
+           (assoc :click-id click-id))))))
 
 (defn store'
   "WholeClick.store', projected from the same run."
@@ -952,6 +1137,42 @@
   {:pre []}
   [(:id receipt) (:mark receipt)])
 
+(defn- recorded-indexed
+  "Replan through the recorded verdicts and measurement data, with the
+   caller's fuel at every decision."
+  [n saved view patterns first-choice measured? start start-book fuel recorded]
+  {:pre [(nat-int? n) (map? start)]}
+  (or (given-fuel-refusal fuel)
+      (preferences/book-error start-book)
+      (let [trace (initial-trace (working start start-book saved) view patterns start-book fuel)
+            moves (vec (:moves recorded))
+            i 0]
+        ^{:decreases (-' n i)}
+        (loop [i i trace trace initial first-choice table start book (when measured? start-book)]
+          (let [{:keys [kind trace choice]} (trace-request trace n initial measured? fuel)]
+            (case kind
+              :wait (trace-with-wait trace choice (recorded-measurement (:wait recorded)))
+              :verdict
+              (let [verdict (recorded-verdict moves i)
+                    stepped (step-with (:last trace) (:view trace) (:patterns trace) choice verdict fuel)
+                    measurement (when (and measured? (:move stepped))
+                                  (recorded-measurement (get-in recorded [:moves i :receipt])))
+                    result (trace-after-step trace (:decision choice) stepped measured? measurement table book
+                                             (some? fuel))]
+                (if (= :continue (:kind result))
+                  (recur (inc' i) (:trace result) nil (:costs result) (:preferences result))
+                  (:trace result)))
+              trace))))))
+
+(defn- first-choice
+  "With fuel the first decision given is the comparison itself."
+  [first-decision fuel]
+  {:pre []}
+  (cond
+    (nil? first-decision) nil
+    (nil? fuel) {:decision first-decision}
+    :else {:decision (:move first-decision) :comparison first-decision}))
+
 (defn recorded-trace
   "Replan through the recorded verdicts and measurement data. Exhausting
    the recorded moves does not end the run: the next reply is nil."
@@ -960,36 +1181,70 @@
    (recorded-trace n saved view patterns first-decision measured? start (preferences/initial-book) recorded))
   ([n saved view patterns first-decision measured? start start-book recorded]
    {:pre [(nat-int? n) (map? start)]}
-   (or (preferences/book-error start-book)
-       (let [trace (initial-trace (working start start-book saved) view patterns start-book)
-             moves (vec (:moves recorded))
-             i 0]
-         ^{:decreases (-' n i)}
-         (loop [i i trace trace initial first-decision table start book (when measured? start-book)]
-           (let [{:keys [kind trace decision]} (trace-request trace n initial measured?)]
-             (case kind
-               :wait (trace-with-wait trace decision (recorded-measurement (:wait recorded)))
-               :verdict
-               (let [verdict (recorded-verdict moves i)
-                     stepped (step (:last trace) (:view trace) decision verdict)
-                     measurement (when (and measured? (:move stepped))
-                                   (recorded-measurement (get-in recorded [:moves i :receipt])))
-                     result (trace-after-step trace decision stepped measured? measurement table book)]
-                 (if (= :continue (:kind result))
-                   (recur (inc' i) (:trace result) nil (:costs result) (:preferences result))
-                   (:trace result)))
-               trace)))))))
+   (recorded-indexed n saved view patterns (decision-choice first-decision) measured? start start-book
+                     nil recorded))
+  ([n saved view patterns first-decision measured? start start-book fuel recorded]
+   {:pre [(nat-int? n) (map? start)]}
+   (recorded-indexed n saved view patterns (first-choice first-decision fuel) measured? start start-book
+                     fuel recorded)))
+
+(defn trace-step
+  "WholeClick.TraceStep. The withdrawal, and whether the move was compared."
+  [move]
+  {:pre [(map? move)]}
+  [(get move :withdrawal) (contains? move :comparison)])
+
+(defn- read-at
+  "WholeClick.replay's reads. The recorded :current of the save before."
+  [saved reads i]
+  {:pre [(map? saved) (vector? reads) (integer? i)]}
+  (if (< i (count reads))
+    (let [current (get reads i)]
+      (if (nil? current) (dissoc saved :current) (assoc saved :current current)))
+    saved))
+
+(defn- change-at [changes i]
+  {:pre [(vector? changes) (integer? i)]}
+  (if (< i (count changes)) (get changes i) [nil false]))
+
+(defn- result-of
+  "WholeClick.resultOf. A compared move is remember over write."
+  [view before action verdict change]
+  {:pre [(map? view) (map? before)]}
+  (if (true? (get change 1))
+    (let [written (retype/write view before (get change 0) action verdict)
+          after (when (nil? (:error written))
+                  (retype/remember view before action verdict (:saved written)))]
+      (cond
+        (:error written) written
+        (:refusal after) {:error [:remember-refusal (:refusal after)] :saved before}
+        :else {:saved after}))
+    (move/step view before action verdict)))
 
 (defn replay
   "WholeClick.replay. Apply recorded [action verdict] pairs without choosing.
-   Return the prefix store, saved state and view, before any closing return."
-  [id pairs store saved view]
-  (reduce (fn [[store saved view] [action verdict]]
-            (let [result (move/step view saved action verdict)]
-              (if (:error result)
-                (reduced result)
-                [(assoc store id (cost/persisted (:saved result))) (:saved result) (:view result)])))
-          [store saved view] pairs))
+   Return the prefix store, saved state and view, before any closing return.
+   reads and changes are per move: the recorded :current of the save before,
+   and trace-step. Without them this is the replay without fuel."
+  ([id pairs store saved view]
+   {:pre []}
+   (replay id pairs store saved view [] []))
+  ([id pairs store saved view reads changes]
+   {:pre []}
+   (let [pairs (vec pairs) reads (vec reads) changes (vec changes) n (count pairs) i 0]
+     ^{:decreases (-' n i)}
+     (loop [i i store store saved saved view view]
+       (if (= i n)
+         [store saved view]
+         (let [pair (get pairs i)
+               action (get pair 0)
+               verdict (get pair 1)
+               before (read-at saved reads i)
+               result (result-of view before action verdict (change-at changes i))]
+           (if (:error result)
+             result
+             (recur (inc' i) (assoc store id (cost/persisted (:saved result))) (:saved result)
+                    (lifecycle/next view before action verdict)))))))))
 
 (defn- decision-certificate? [view move decision]
   {:pre [(map? view) (map? move)]}
@@ -1044,6 +1299,96 @@
            (not (trace-certificates? view expected trace))) (conj :certificate)
       (= :outside-lean (get-in expected [:ending :kind])) (conj :outside-lean))))
 
+(defn- differing-fields
+  "The keys whose entries differ between two maps."
+  [left right]
+  {:pre [(map? left) (map? right)]}
+  (let [fields (vec (into (set (keys left)) (keys right))) n (count fields) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i found #{}]
+      (if (= i n)
+        found
+        (let [field (get fields i)]
+          (recur (inc' i) (if (= (find left field) (find right field)) found (conj found field))))))))
+
+(def ^:private fuel-fields [:withdrawal :convention :comparison])
+
+(defn- move-field-failures
+  "A changed :withdrawal, :convention or :comparison is named, move by move."
+  [expected actual found]
+  {:pre [(map? expected) (map? actual) (set? found)]}
+  (let [n (count fuel-fields) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i found found]
+      (if (= i n)
+        found
+        (let [field (get fuel-fields i)]
+          (recur (inc' i) (if (= (find expected field) (find actual field)) found (conj found field))))))))
+
+(defn- named-move-failures [expected-moves moves]
+  {:pre [(vector? expected-moves) (vector? moves)]}
+  (let [n (min (count expected-moves) (count moves)) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i found #{}]
+      (if (= i n)
+        found
+        (recur (inc' i) (move-field-failures (get expected-moves i) (get moves i) found))))))
+
+(defn- review-failures [moves]
+  {:pre [(vector? moves)]}
+  (let [n (count moves) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i found #{}]
+      (if (= i n)
+        found
+        (let [failure (review-receipt-failure (get moves i))]
+          (recur (inc' i) (if (some? failure) (conj found failure) found)))))))
+
+(defn- terminal-certified?
+  [expected recorded fuel]
+  {:pre [(map? expected) (map? recorded)]}
+  (let [terminal (:terminal recorded)]
+    (or (nil? terminal)
+        (replan/check (:view expected) (:last expected) (:patterns expected)
+                      (:value planned-length) fuel terminal))))
+
+(defn- fuel-certificates?
+  "SituatedReplan check of every recorded comparison on its move's own
+   save, view and supply, rebuilt from the start, then of :terminal."
+  [view patterns expected recorded fuel]
+  {:pre [(map? view) (map? expected) (map? recorded)]}
+  (let [moves (vec (:moves expected)) n (count moves) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i current view supply (vec patterns)]
+      (if (= i n)
+        (terminal-certified? expected recorded fuel)
+        (let [work (get moves i)
+              before (:before work)
+              comparison (get-in recorded [:moves i :comparison])]
+          (and (map? comparison)
+               (replan/check current before supply (:value planned-length) fuel comparison)
+               (recur (inc' i)
+                      (lifecycle/next current before (:action work) (:verdict work))
+                      (extend-patterns supply before current (:action work) (:verdict work)))))))))
+
+(defn- flagged [failures flag? failure]
+  {:pre [(set? failures)]}
+  (if flag? (conj failures failure) failures))
+
+(defn- fuel-trace-failures
+  "The trace failures of a run with fuel. Comparisons take the place of
+   the decisions, and are checked on settings rebuilt at each move."
+  [view patterns expected trace fuel]
+  {:pre [(map? view) (map? expected) (map? trace)]}
+  (let [moves (vec (:moves trace))
+        found (into (into (differing-fields expected trace)
+                          (named-move-failures (vec (:moves expected)) moves))
+                    (review-failures moves))
+        matched (= (:moves expected) moves)]
+    (-> found
+        (flagged (and matched (not (fuel-certificates? view patterns expected trace fuel))) :certificate)
+        (flagged (= :outside-lean (get-in expected [:ending :kind])) :outside-lean))))
+
 (defn- check-trace-with-costs [n saved view patterns trace expected-issue table book]
   {:pre [(map? saved) (map? view)]}
   (let [error (or (cost/table-error table) (preferences/book-error book))]
@@ -1078,16 +1423,24 @@
 
 (defn- check-result [input n {:keys [record store] :as result} measured?]
   (let [trace (:trace record)
+        fuel (:fuel input)
         {read-input :input selected :selected} (click-selection input)
         table (start-costs read-input)
         replayed (when (= :work (:kind selected))
-                   (recorded-trace n (:before selected) (:view selected) (:patterns selected)
-                                   (:decision selected) measured? table (start-book read-input) trace))
+                   (recorded-indexed n (:before selected) (:view selected) (:patterns selected)
+                                     (choice-of selected) measured? table (start-book read-input)
+                                     fuel trace))
         expected (click-output read-input (complete-record selected n replayed) n)
         actual (:record expected)
         fields (into (set (keys actual)) (keys record))
         failures (set (remove #(= (find actual %) (find record %)) fields))
-        differences (trace-failures (:view selected) (:trace actual) trace)
+        traces? (and (map? (:trace actual)) (map? trace))
+        differences (cond
+                      (and (some? fuel) traces?)
+                      (fuel-trace-failures (:view selected) (:patterns selected) (:trace actual) trace fuel)
+                      traces? (into (trace-failures (:view selected) (:trace actual) trace)
+                                    (named-move-failures (vec (:moves (:trace actual))) (vec (:moves trace))))
+                      :else (trace-failures (:view selected) (:trace actual) trace))
         selection (run/check (:raw (ready input)) (:run record))
         failures (cond-> (into failures differences)
                   (not= store (:store expected)) (conj :store)
@@ -1107,9 +1460,32 @@
    {:pre [(map? input)]}
    (let [trace (:trace record)
          measured? (measurement-fields? trace)
+         refused (fuel-refusal input)
          error (preferences/book-error (start-book input))]
      (cond
+       refused {:valid? false :failures #{(:refusal refused)}}
        error {:valid? false :failures #{(:reason error)}}
        (and measured? (not (contains? input :costs)))
        {:valid? false :failures #{:missing-cost-table}}
        :else (check-result input n result (or measured? (fn? (:frame input))))))))
+
+(defn- plans-looked
+  "The plans one decision compared, or nil when it made no search."
+  [comparison]
+  {:pre []}
+  (let [record (:record comparison)]
+    (when (map? record) (count (:looked record)))))
+
+(defn plans-compared
+  "How many plans each decision that made a search compared, in move
+   order and then the terminal decision. Read from the record alone."
+  [trace]
+  {:pre [(map? trace)]}
+  (let [moves (vec (:moves trace)) n (count moves) i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i found []]
+      (if (= i n)
+        (let [last-count (plans-looked (:terminal trace))]
+          (if (some? last-count) (conj found last-count) found))
+        (let [looked (plans-looked (:comparison (get moves i)))]
+          (recur (inc' i) (if (some? looked) (conj found looked) found)))))))
