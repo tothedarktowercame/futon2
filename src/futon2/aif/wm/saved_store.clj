@@ -438,17 +438,164 @@
                       :conditions))
       nil)))
 
+(defn- stamp-place
+  "Where SituatedRetyping.stamp at 761fc87acf can write a FitQuestion:
+   :data for a fit or none-fits note, :answer for the fourth place of an
+   unjudged answer, nil when the entry holds none."
+  [entry]
+  {:pre []}
+  (let [data (get entry 1)
+        answer (get entry 3)]
+    (case (get entry 0)
+      :fitted (if (and (map? data) (contains? data :asked)) :data nil)
+      :none-fits (if (and (map? data) (contains? data :asked)) :data nil)
+      :rejected (if (and (vector? answer) (= 4 (count answer)) (= :unjudged (get answer 0))) :answer nil)
+      nil)))
+
+(defn- stamp-at [entry place]
+  {:pre []}
+  (case place
+    :data (get (get entry 1) :asked)
+    :answer (get (get entry 3) 3)
+    nil))
+
+(defn- with-stamp [entry place stamp]
+  {:pre [(vector? entry)]}
+  (case place
+    :data (assoc entry 1 (assoc (get entry 1) :asked stamp))
+    :answer (assoc entry 3 (assoc (get entry 3) 3 stamp))
+    entry))
+
+(defn- note-asks? [note]
+  {:pre []}
+  (and (map? note) (contains? note :asked)))
+
+(defn- batch-asks? [pairs]
+  {:pre []}
+  (let [notes (if (sequential? pairs) (vec pairs) [])
+        i 0]
+    ^{:decreases (-' (count notes) i)}
+    (loop [i i]
+      (and (< i (count notes))
+           (or (note-asks? (get (get notes i) 0)) (recur (inc' i)))))))
+
+(defn- misplaced-question?
+  "A FitQuestion outside the three places that SituatedRetyping.stamp
+   writes. A fit note inside a rejected answer is never stamped."
+  [entry]
+  {:pre []}
+  (let [tag (get entry 0)
+        action (get entry 1)
+        answer (get entry 3)]
+    (cond
+      (and (not (contains? #{:fitted :none-fits} tag)) (note-asks? (get entry 1))) true
+      (not= :rejected tag) false
+      (and (vector? answer) (= :fit (get answer 0))) (note-asks? (get answer 1))
+      (and (vector? answer) (= :batch (get answer 0))) (batch-asks? (get answer 1))
+      (and (vector? answer) (= :unjudged (get answer 0)) (< 3 (count answer)))
+      (not (and (= 4 (count answer)) (vector? action) (= :fit-row (get action 0))
+                (= :refused-before (get entry 2))))
+      :else false)))
+
+(defn- question-pair? [pair]
+  {:pre []}
+  (and (vector? pair) (= 2 (count pair)) (string? (get pair 0)) (string? (get pair 1))))
+
+(defn- pairs-once?
+  "No pair twice. The pairs are read by name, then by hash, so that no set
+   holds a vector."
+  [pairs]
+  {:pre [(vector? pairs) (every? question-pair? pairs)]}
+  (let [i 0]
+    ^{:decreases (-' (count pairs) i)}
+    (loop [i i seen {}]
+      (if (= i (count pairs))
+        true
+        (let [name (get (get pairs i) 0)
+              hash (get (get pairs i) 1)
+              hashes (if (contains? seen name) (get seen name) #{})]
+          (if (contains? hashes hash)
+            false
+            (recur (inc' i) (assoc seen name (conj hashes hash)))))))))
+
+(defn- statement-fault-fill?
+  "SituatedRetyping.fault at 761fc87acf on a saved fill: this row, the
+   audit's text, a recorded mismatch and a diagnosis of the statement."
+  [entry id hash]
+  {:pre []}
+  (and (vector? entry) (= :fill (get entry 0))
+       (= id (get (get entry 2) :hole-id))
+       (= :recorded-mismatch (get (get entry 2) :value))
+       (= hash (get (get entry 6) :text-hash))
+       (= :statement (get (get (get (get entry 6) :review) :diagnosis) :fault))))
+
+(defn- latest-fault
+  "SituatedRetyping.faultEpoch over the entries before position index."
+  [trail index id hash]
+  {:pre [(vector? trail) (integer? index) (<= 0 index) (<= index (count trail))]}
+  (let [i index]
+    ^{:decreases i}
+    (loop [i i]
+      (if (pos? i)
+        (if (statement-fault-fill? (get trail (-' i 1)) id hash) (-' i 1) (recur (-' i 1)))
+        nil))))
+
+(defn- stamp-row [entry]
+  {:pre []}
+  (if (= :rejected (get entry 0))
+    (get (get entry 1) 1)
+    (get (get entry 1) :row)))
+
+(defn- stamp-hash [entry]
+  {:pre []}
+  (if (= :rejected (get entry 0))
+    (get (get (get entry 3) 1) :text-hash)
+    (get (get entry 1) :text-hash)))
+
+(defn- stamp-error
+  "LifecycleClick.FitQuestion as saved: the unjudged pairs in library
+   order, no pair twice, and the latest statement fault before the entry."
+  [trail index entry stamp]
+  {:pre [(vector? trail) (integer? index)]}
+  (let [pairs (get stamp :unjudged)]
+    (cond
+      (nil? stamp) :question-nil
+      (not (map? stamp)) :question-form
+      (not (contains? stamp :fault)) :question-fault-missing
+      (not= #{:unjudged :fault} (set (keys stamp))) :question-form
+      (not (and (vector? pairs) (every? question-pair? pairs))) :question-text
+      (not (pairs-once? pairs)) :question-pair-twice
+      (not= (get stamp :fault) (latest-fault trail index (stamp-row entry) (stamp-hash entry))) :question-fault
+      :else nil)))
+
+(defn- question-error
+  "SituatedRetyping.stamp at 761fc87acf writes only on a fit judged not to
+   fit, a none-fits and a repeated request's unjudged answer. No stamp is
+   accepted: it is unknown, never filled in."
+  [trail index entry]
+  {:pre [(vector? trail) (integer? index)]}
+  (let [place (stamp-place entry)]
+    (cond
+      (misplaced-question? entry) :question-place
+      (nil? place) nil
+      (and (= :fitted (get entry 0)) (= :fits (get entry 2))) :question-on-fits
+      (and (= :fitted (get entry 0)) (not= :does-not (get entry 2))) :question-place
+      :else (stamp-error trail index entry (stamp-at entry place)))))
+
 (defn- first-trail-error [id saved]
   ;; Keep the existing precedence across checks, then the earliest entry
   ;; failing that check. Report the same zero-based position on both paths.
   (let [errors (keep-indexed (fn [index entry]
-                               (when-let [reason (trail-error id (:trail saved) index entry (:splits saved))]
+                               (when-let [reason (or (trail-error id (:trail saved) index entry (:splits saved))
+                                                     (question-error (:trail saved) index entry))]
                                  {:refusal reason :entry index}))
                              (:trail saved))
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-statement :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :invalid-split-cost-level :mixed-split-cost-levels :proposals :operator-answer :no-answer :pattern-writer :naming])))
+           :typing-omissions :judge-words :typing-observation :return-held-result :length-ending :part-refuted :skim :conditions :invalid-split-cost-level :mixed-split-cost-levels :proposals :operator-answer :no-answer :pattern-writer :naming
+           :question-place :question-on-fits :question-nil :question-form :question-fault-missing :question-text
+           :question-pair-twice :question-fault])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
@@ -621,6 +768,206 @@
                   (recur (inc' i) (conj variants [standing ended])
                          (if writing? (conj compacted compact) compacted)))))))))))
 
+;; The unjudged pairs of a FitQuestion on disk (SHAPE-item4 section 1, as
+;; answered). :questions holds {:pairs whole} or {:of n :without positions},
+;; n being an earlier whole list and the positions ascending. A stamp in
+;; the trail holds {:list n :fault f}. Split histories keep trail lengths,
+;; not entries, so the stamps they hold are those of the trail itself.
+
+(defn- left-out
+  "The positions of whole missing from part, when part is whole with some
+   pairs left out in the same order, otherwise nil. Pairs do not repeat."
+  [whole part]
+  {:pre [(vector? whole) (vector? part)]}
+  (let [i 0 j 0]
+    ^{:decreases (-' (count whole) i)}
+    (loop [i i j j out []]
+      (cond
+        (= i (count whole)) (if (and (= j (count part)) (pos? (count out))) out nil)
+        (and (< j (count part)) (= (get whole i) (get part j))) (recur (inc' i) (inc' j) out)
+        :else (recur (inc' i) j (conj out i))))))
+
+(defn- equal-list [lists part]
+  {:pre [(vector? lists)]}
+  (let [k 0]
+    ^{:decreases (-' (count lists) k)}
+    (loop [k k]
+      (cond
+        (= k (count lists)) nil
+        (= part (get lists k)) k
+        :else (recur (inc' k))))))
+
+(defn- shortened [records lists part]
+  {:pre [(vector? records) (vector? lists)]}
+  (let [k 0]
+    ^{:decreases (-' (count records) k)}
+    (loop [k k]
+      (if (= k (count records))
+        nil
+        (let [out (if (contains? (get records k) :pairs) (left-out (get lists k) part) nil)]
+          (if (some? out) {:of k :without out} (recur (inc' k))))))))
+
+(defn- add-list [written record part]
+  {:pre [(map? written)]}
+  (let [n (count (get written :lists))
+        listed (assoc written :lists (conj (get written :lists) part))]
+    (assoc (assoc listed :records (conj (get written :records) record)) :number n)))
+
+(defn- file-list
+  "The number of part on disk. An equal list is written once; a list that
+   an earlier whole list holds in order is written as its number and the
+   positions left out; any other list is written whole."
+  [written part]
+  {:pre [(map? written) (vector? part)]}
+  (let [same (equal-list (get written :lists) part)
+        short (if (nil? same) (shortened (get written :records) (get written :lists) part) nil)]
+    (cond
+      (some? same) (assoc written :number same)
+      (some? short) (add-list written short part)
+      :else (add-list written {:pairs part} part))))
+
+(defn- filed-trail
+  "The trail with each stamp's pairs replaced by their list's number, and
+   the lists. The stamps were checked before."
+  [trail]
+  {:pre [(vector? trail)]}
+  (let [i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i written {:records [] :lists [] :number nil} out []]
+      (if (= i (count trail))
+        {:trail out :questions (get written :records)}
+        (let [entry (get trail i)
+              place (stamp-place entry)
+              stamp (stamp-at entry place)
+              filed (if (some? place) (file-list written (get stamp :unjudged)) written)]
+          (recur (inc' i) filed
+                 (if (some? place)
+                   (conj out (with-stamp entry place {:list (get filed :number) :fault (get stamp :fault)}))
+                   (conj out entry))))))))
+
+(defn- ascending-positions? [positions]
+  {:pre [(vector? positions)]}
+  (let [i 1]
+    ^{:decreases (-' (count positions) i)}
+    (loop [i i]
+      (or (>= i (count positions))
+          (and (< (get positions (-' i 1)) (get positions i)) (recur (inc' i)))))))
+
+(defn- kept-pairs [whole positions]
+  ;; positions are ascending and inside whole.
+  {:pre [(vector? whole) (vector? positions)]}
+  (let [i 0 j 0]
+    ^{:decreases (-' (count whole) i)}
+    (loop [i i j j kept []]
+      (cond
+        (= i (count whole)) kept
+        (and (< j (count positions)) (= i (get positions j))) (recur (inc' i) (inc' j) kept)
+        :else (recur (inc' i) j (conj kept (get whole i)))))))
+
+(defn- short-list-error [records lists k record]
+  {:pre [(vector? records) (vector? lists) (integer? k)]}
+  (let [base (get record :of)
+        positions (get record :without)]
+    (cond
+      (not (and (natural? base) (< base k))) :question-number
+      (not (contains? (get records base) :pairs)) :question-base
+      (not (and (vector? positions) (every? natural? positions))) :questions
+      (not (ascending-positions? positions)) :question-order
+      (not (every? (fn [position] (< position (count (get lists base)))) positions)) :question-position
+      (= 0 (count positions)) :question-list-twice
+      :else nil)))
+
+(defn- file-lists
+  "The lists of :questions, whole, or a refusal naming the list."
+  [records]
+  {:pre [(vector? records)]}
+  (let [k 0]
+    ^{:decreases (-' (count records) k)}
+    (loop [k k lists []]
+      (if (= k (count records))
+        {:lists lists}
+        (let [record (get records k)
+              whole (and (map? record) (= #{:pairs} (set (keys record))) (vector? (get record :pairs)))
+              short (and (map? record) (= #{:of :without} (set (keys record))))
+              error (cond
+                      whole nil
+                      short (short-list-error records lists k record)
+                      :else :questions)
+              part (cond
+                     (some? error) nil
+                     whole (get record :pairs)
+                     :else (kept-pairs (get lists (get record :of)) (get record :without)))]
+          (cond
+            (some? error) {:refusal error :question k}
+            (some? (equal-list lists part)) {:refusal :question-list-twice :question k}
+            :else (recur (inc' k) (conj lists part))))))))
+
+(defn- opened-stamp
+  "A stamp as the file holds it, with its list put back, or a refusal."
+  [lists stamp]
+  {:pre [(vector? lists)]}
+  (let [n (get stamp :list)]
+    (cond
+      (nil? stamp) {:refusal :question-nil}
+      (not (map? stamp)) {:refusal :question-form}
+      (not (contains? stamp :fault)) {:refusal :question-fault-missing}
+      (not= #{:list :fault} (set (keys stamp))) {:refusal :question-form}
+      (not (and (natural? n) (< n (count lists)))) {:refusal :question-number}
+      :else {:stamp {:unjudged (get lists n) :fault (get stamp :fault)} :number n})))
+
+(defn- unused-list [lists used]
+  {:pre [(vector? lists) (set? used)]}
+  (let [k 0]
+    ^{:decreases (-' (count lists) k)}
+    (loop [k k]
+      (cond
+        (= k (count lists)) nil
+        (contains? used k) (recur (inc' k))
+        :else k))))
+
+(defn- opened-trail
+  "The trail with each stamp's list put back and whether it held a stamp,
+   or a refusal naming the entry or the list."
+  [trail lists]
+  {:pre [(vector? trail) (vector? lists)]}
+  (let [i 0]
+    ^{:decreases (-' (count trail) i)}
+    (loop [i i used #{} out []]
+      (if (= i (count trail))
+        (let [unused (unused-list lists used)]
+          (cond
+            (some? unused) {:refusal :question-unused :question unused}
+            :else {:trail out :stamped (pos? (count used))}))
+        (let [entry (get trail i)
+              place (stamp-place entry)
+              opened (if (some? place) (opened-stamp lists (stamp-at entry place)) nil)]
+          (cond
+            (nil? place) (recur (inc' i) used (conj out entry))
+            (contains? opened :refusal) {:refusal (get opened :refusal) :entry i}
+            :else (recur (inc' i) (conj used (get opened :number))
+                         (conj out (with-stamp entry place (get opened :stamp))))))))))
+
+(defn- opened-saved
+  "The saved value with its stamps' lists put back from :questions, or a
+   refusal. Without stamps the value is returned unchanged."
+  [value]
+  {:pre [(map? value)]}
+  (let [saved (get value :saved)
+        records (get value :questions)
+        listed (cond
+                 (not (contains? value :questions)) {:lists []}
+                 (and (vector? records) (pos? (count records))) (file-lists records)
+                 :else {:refusal :questions})
+        opened (if (and (contains? listed :lists) (map? saved) (vector? (get saved :trail)))
+                 (opened-trail (get saved :trail) (get listed :lists))
+                 nil)]
+    (cond
+      (contains? listed :refusal) listed
+      (nil? opened) {:saved saved}
+      (contains? opened :refusal) opened
+      (not (get opened :stamped)) {:saved saved}
+      :else {:saved (assoc saved :trail (get opened :trail))})))
+
 (defn decode
   "Return the saved state and patterns or {:file filename :refusal check}.
    A fill with a non-string statement gives :fill-statement and its
@@ -629,21 +976,25 @@
   (let [failure (fn [check] {:file filename :refusal check})]
     (try
       (let [{:keys [value refusal]} (read-form text)
-            {:keys [form mission-id saved patterns]} value]
+            {:keys [form mission-id patterns]} value]
         (cond
           refusal (failure refusal)
           (not (map? value)) (failure :envelope)
           (not= marker form) (failure :form)
-          (not= #{:form :mission-id :saved :patterns} (set (keys value))) (failure :envelope)
+          (not= #{:form :mission-id :saved :patterns} (set (keys (dissoc value :questions)))) (failure :envelope)
           (not (valid-id? mission-id)) (failure :mission-id)
           (not= filename (str mission-id ".edn")) (failure :filename)
           (not (patterns? patterns)) (failure :patterns)
-          :else (if-let [check (saved-error mission-id saved)]
-                  (if (map? check) (assoc check :file filename) (failure check))
-                  (let [result (split-history mission-id saved false)]
-                    (if (:refusal result)
-                      (assoc result :file filename)
-                      (assoc result :patterns patterns))))))
+          :else (let [opened (opened-saved value)
+                      saved (:saved opened)]
+                  (if (:refusal opened)
+                    (assoc opened :file filename)
+                    (if-let [check (saved-error mission-id saved)]
+                      (if (map? check) (assoc check :file filename) (failure check))
+                      (let [result (split-history mission-id saved false)]
+                        (if (:refusal result)
+                          (assoc result :file filename)
+                          (assoc result :patterns patterns))))))))
       (catch Exception _ (failure :edn)))))
 
 (defn- print-form [value]
@@ -666,7 +1017,12 @@
         (let [compact (split-history id saved true)]
           (if (:refusal compact)
             (assoc compact :mission-id id)
-            (let [text (print-form {:form marker :mission-id id :saved (:saved compact) :patterns patterns})]
+            (let [filed (filed-trail (:trail (:saved compact)))
+                  envelope {:form marker :mission-id id :saved (:saved compact) :patterns patterns}
+                  text (print-form (if (empty? (:questions filed))
+                                     envelope
+                                     (assoc (assoc envelope :saved (assoc (:saved compact) :trail (:trail filed)))
+                                            :questions (:questions filed))))]
               (if (and (.canEncode (.newEncoder StandardCharsets/UTF_8) text)
                        (same-value? {:saved saved :patterns patterns} (decode (str id ".edn") text)))
                 text

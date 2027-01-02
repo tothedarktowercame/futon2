@@ -13,6 +13,8 @@
             [futon2.aif.wm.saved-name :as saved-name]
             [futon2.aif.wm.lifecycle-click-test :as local]
             [futon2.aif.wm.lifecycle-part-refuted-test :as impossible]
+            [futon2.aif.wm.lifecycle-retype :as retype]
+            [futon2.aif.wm.lifecycle-retype-test :as replacement]
             [futon2.aif.wm.lifecycle-split :as split]
             [futon2.aif.wm.lifecycle-split-move :as split-move]
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
@@ -1652,3 +1654,190 @@ The first reading stands."))
           (is (nil? (get-in back [:mission :entry :link])))
           (is (= (first (:trail accepted)) (first (:trail back))))
           (is (= [:returned saved-name/purpose false] (peek (:trail back)))))))))
+
+;; P-A9-66. What a fit request had asked (SituatedRetyping.asked, stamp and
+;; remember at mathlib4 761fc87acf), made by the base's own functions and
+;; written once under :questions. The library is not in name order, so a
+;; reader that sorts or collects into a set gives another value.
+(def ^:private q-keys [["zeta" "zeta-v1"] ["alpha" "alpha-v1"] ["mid" "mid-v1"] ["beta" "beta-v1"]])
+(def ^:private q-new ["new" "new-v1"])
+(def ^:private q-action [:fit-row "initial"])
+
+(defn- q-view [keys]
+  (assoc local/view :library (mapv local/listing keys)))
+
+(defn- q-negative [key]
+  [:fit [[(assoc (example/pattern-for "a") :pattern key) "a statement" local/negative-fit]]])
+
+(defn- asked-after [view saved verdict]
+  (retype/remember view saved q-action verdict (lifecycle/apply view saved q-action verdict)))
+
+(defn- q-history []
+  (let [v1 (q-view q-keys)
+        s1 (asked-after v1 example/fresh (q-negative (get q-keys 0)))
+        s2 (asked-after v1 s1 (q-negative (get q-keys 1)))
+        s3 (asked-after v1 s2 (q-negative (get q-keys 0)))
+        s4 (asked-after v1 s3 local/none-answer)]
+    {:s1 s1 :s2 s2 :s3 s3 :s4 s4
+     :s5 (asked-after (q-view [(get q-keys 3) (get q-keys 2) q-new]) s4 (q-negative (get q-keys 3)))}))
+
+(defn- stamp-of [entry]
+  (if (= :rejected (first entry)) (get-in entry [3 3]) (get-in entry [1 :asked])))
+
+(defn- disk-of [text]
+  (edn/read-string text))
+
+(defn- decode-disk [disk]
+  (store/decode "a.edn" (pr-str disk)))
+
+(deftest questions-are-written-once-and-read-back-whole
+  (with-directory
+    (fn [dir]
+      (let [{:keys [s1 s4 s5]} (q-history)
+            k q-keys
+            text (encode "a" s5)
+            disk (disk-of text)]
+        (is (= [:fitted :fitted :rejected :none-fits :fitted] (mapv first (:trail s5))))
+        (is (= [{:unjudged k :fault nil}
+                {:unjudged [(k 1) (k 2) (k 3)] :fault nil}
+                {:unjudged [(k 2) (k 3)] :fault nil}
+                {:unjudged [(k 2) (k 3)] :fault nil}
+                {:unjudged [(k 3) (k 2) q-new] :fault nil}]
+               (mapv stamp-of (:trail s5))))
+        (is (= :refused-before (get-in s5 [:trail 2 2])))
+        ;; First whole, then short against the whole list, equal lists once,
+        ;; a changed library whole again.
+        (is (= [{:pairs k} {:of 0 :without [0]} {:of 0 :without [0 1]} {:pairs [(k 3) (k 2) q-new]}]
+               (:questions disk)))
+        (is (= [{:list 0 :fault nil} {:list 1 :fault nil} {:list 2 :fault nil} {:list 2 :fault nil} {:list 3 :fault nil}]
+               (mapv stamp-of (get-in disk [:saved :trail]))))
+        (is (= s5 (:saved (store/decode "a.edn" text))))
+        (is (= (#'store/shape s5) (#'store/shape (:saved (store/decode "a.edn" text)))))
+        (is (= {:status :written :file "a.edn"} (store/write! dir {} (work s4))))
+        (is (= {:status :written :file "a.edn"}
+               (store/write! dir (store/read-store dir) (work s5))))
+        (let [second-jvm (read-in-second-jvm dir)]
+          (is (= {"a" s5} (:saved second-jvm)))
+          (is (= (store/read-store dir) second-jvm)))
+        ;; closedQuestion reads the same after the round trip
+        ;; (SituatedRetyping.repeated and onNoneFits).
+        (let [v1 (q-view q-keys)
+              back (:saved (store/decode "a.edn" (encode "a" s4)))]
+          (is (true? (retype/closed-question? v1 s4 "initial")))
+          (is (true? (retype/closed-question? v1 back "initial")))
+          (is (= (retype/asked v1 s1 "initial") (retype/asked v1 (:saved (store/decode "a.edn" (encode "a" s1))) "initial"))))))))
+
+(deftest a-reordered-library-is-written-whole
+  ;; Same pairs as part of the first list, in another order: not that list
+  ;; with pairs left out.
+  (let [{:keys [s1]} (q-history)
+        reordered (asked-after (q-view (vec (reverse q-keys))) s1 (q-negative (get q-keys 3)))
+        text (encode "a" reordered)]
+    (is (= {:unjudged [(q-keys 3) (q-keys 2) (q-keys 1)] :fault nil} (stamp-of (peek (:trail reordered)))))
+    (is (string? text))
+    (is (= [{:pairs q-keys} {:pairs [(q-keys 3) (q-keys 2) (q-keys 1)]}] (:questions (disk-of text))))
+    (is (= reordered (:saved (store/decode "a.edn" text))))))
+
+(deftest a-save-without-stamps-is-written-as-before
+  (let [v1 (q-view q-keys)
+        unstamped (lifecycle/apply v1 example/fresh q-action (q-negative (get q-keys 0)))
+        none (lifecycle/apply v1 unstamped q-action local/none-answer)
+        text (encode "a" none)]
+    (is (= [nil nil] (mapv stamp-of (:trail none))))
+    (is (not (contains? (get-in none [:trail 1 1]) :asked)))
+    (is (= text (binding [*print-namespace-maps* false]
+                  (pr-str {:form :wm/saved-mission-provisional-2 :mission-id "a" :saved none :patterns []}))))
+    (is (not (contains? (disk-of text) :questions)))
+    (is (= none (:saved (store/decode "a.edn" text))))))
+
+(deftest each-question-refusal-in-memory-on-write-and-on-read
+  (let [{:keys [s1 s4]} (q-history)
+        text (encode "a" s4)
+        disk (disk-of text)]
+    (doseq [[reason entry saved disk-value]
+            [[:question-nil 0 (assoc-in s4 [:trail 0 1 :asked] nil) (assoc-in disk [:saved :trail 0 1 :asked] nil)]
+             [:question-form 0 (assoc-in s4 [:trail 0 1 :asked :extra] 1) (assoc-in disk [:saved :trail 0 1 :asked :extra] 1)]
+             [:question-fault-missing 3 (update-in s4 [:trail 3 1 :asked] dissoc :fault)
+              (update-in disk [:saved :trail 3 1 :asked] dissoc :fault)]
+             [:question-fault 2 (assoc-in s4 [:trail 2 3 3 :fault] 0) (assoc-in disk [:saved :trail 2 3 3 :fault] 0)]
+             [:question-text 0 (assoc-in s4 [:trail 0 1 :asked :unjudged 1] ["alpha" 1])
+              (assoc-in disk [:questions 0 :pairs 1] ["alpha" 1])]
+             [:question-pair-twice 0 (assoc-in s4 [:trail 0 1 :asked :unjudged 1] (q-keys 0))
+              (assoc-in disk [:questions 0 :pairs 1] (q-keys 0))]
+             [:question-place 2 (assoc-in s4 [:trail 2 2] :not-listed) (assoc-in disk [:saved :trail 2 2] :not-listed)]
+             [:question-on-fits 0 (assoc-in s4 [:trail 0 2] :fits) (assoc-in disk [:saved :trail 0 2] :fits)]]]
+      (testing reason
+        (is (= {:mission-id "a" :refusal reason :entry entry} (store/encode "a" saved [])))
+        (is (= {:file "a.edn" :refusal reason :entry entry} (decode-disk disk-value)))))
+    ;; A FitQuestion inside a rejected fit note and on a typing entry.
+    (let [fit (assoc (get-in s1 [:trail 0 1]) :asked (stamp-of (get-in s1 [:trail 0])))
+          misplaced (assoc s1 :trail [[:rejected q-action :not-listed [:fit fit :does-not]]])]
+      (is (= :question-place (:refusal (store/encode "a" misplaced [])))))
+    ;; No stamp at all is accepted, also on a none-fits.
+    (is (string? (encode "a" (update-in s4 [:trail 3 1] dissoc :asked))))))
+
+(deftest each-question-refusal-on-disk
+  (let [{:keys [s4]} (q-history)
+        disk (disk-of (encode "a" s4))
+        k q-keys]
+    (doseq [[reason place disk-value]
+            [[:question-number {:entry 0} (assoc-in disk [:saved :trail 0 1 :asked :list] 9)]
+             [:question-number {:question 1} (assoc-in disk [:questions 1 :of] 5)]
+             [:question-number {:entry 0} (-> disk (dissoc :questions) (assoc-in [:saved :trail 0 1 :asked] {:list 0 :fault nil})
+                                              (assoc-in [:saved :trail 1 1 :asked] {:list 0 :fault nil})
+                                              (assoc-in [:saved :trail 2 3 3] {:list 0 :fault nil})
+                                              (assoc-in [:saved :trail 3 1 :asked] {:list 0 :fault nil}))]
+             [:question-form {:entry 0} (assoc-in disk [:saved :trail 0 1 :asked] {:unjudged k :fault nil})]
+             [:question-position {:question 2} (assoc-in disk [:questions 2 :without] [0 7])]
+             [:question-order {:question 2} (assoc-in disk [:questions 2 :without] [1 0])]
+             [:question-order {:question 2} (assoc-in disk [:questions 2 :without] [0 0])]
+             [:question-base {:question 2} (assoc-in disk [:questions 2] {:of 1 :without [0]})]
+             [:question-list-twice {:question 2} (assoc-in disk [:questions 2] {:of 0 :without []})]
+             [:question-list-twice {:question 3} (update disk :questions conj {:pairs k})]
+             [:question-unused {:question 3} (update disk :questions conj {:pairs [["other" "other-v1"]]})]
+             [:questions {:question 1} (assoc-in disk [:questions 1] {:of 0})]]]
+      (testing reason
+        (is (= (merge {:file "a.edn" :refusal reason} place) (decode-disk disk-value)))))
+    (is (= {:file "a.edn" :refusal :questions} (decode-disk (assoc disk :questions []))))
+    (is (= {:file "a.edn" :refusal :envelope} (decode-disk (assoc disk :extra 1))))))
+
+(deftest stamped-fault-is-the-latest-statement-fault-before-the-entry
+  ;; SituatedRetyping.faultEpoch: the latest fill of this row and text
+  ;; whose diagnosis is a fault in the statement.
+  (let [view replacement/view
+        twice (lifecycle/apply view replacement/failed local/fill
+                               (replacement/failure "proposal" "second work" :statement))
+        id (get-in twice [:mission :entry :id])
+        none (peek (:trail (lifecycle/apply local/view example/fresh q-action local/none-answer)))
+        asked (retype/asked view twice "initial")
+        stamped (fn [entry] (assoc twice :trail (conj (:trail twice) entry)))
+        here (assoc-in none [1 :asked] asked)
+        other-text (assoc-in (assoc-in none [1 :text-hash] "new bytes") [1 :asked] (assoc asked :fault nil))
+        text (store/encode id (stamped here) [])]
+    (is (= [3 4] (filterv (fn [i] (= :fill (get-in twice [:trail i 0]))) (range (count (:trail twice))))))
+    (is (= 4 (:fault asked)))
+    (is (= (:unjudged asked) (mapv :key (:library view))))
+    (is (string? text))
+    (is (= (stamped here) (:saved (store/decode (str id ".edn") text))))
+    (doseq [fault [3 nil 5 "4"]]
+      (is (= {:mission-id id :refusal :question-fault :entry 5}
+             (store/encode id (stamped (assoc-in here [1 :asked :fault] fault)) []))))
+    (is (string? (store/encode id (stamped other-text) [])))
+    (is (= {:mission-id id :refusal :question-fault :entry 5}
+           (store/encode id (stamped (assoc-in other-text [1 :asked :fault] 4)) [])))))
+
+(deftest stamps-and-split-histories-in-one-file
+  ;; A split history keeps the trail length of its original, not entries,
+  ;; so the stamps its original holds are those of the trail, written once
+  ;; there, and put back before the history is rebuilt.
+  (let [{:keys [s4]} (q-history)
+        divided (:saved (split/split-row {:saved s4} (assoc fixture/plan :parent (get-in s4 [:mission :rows 0]))))
+        text (encode "a" divided)
+        disk (disk-of text)
+        back (:saved (store/decode "a.edn" text))]
+    (is (= [true] (mapv :accepted (:splits divided))))
+    (is (= (:trail s4) (get-in divided [:splits 0 :original :trail])))
+    (is (= {:mission (:mission s4) :trail-count 4} (get-in disk [:saved :splits 0 :original])))
+    (is (= [{:pairs q-keys} {:of 0 :without [0]} {:of 0 :without [0 1]}] (:questions disk)))
+    (is (= divided back))
+    (is (= (mapv stamp-of (:trail s4)) (mapv stamp-of (get-in back [:splits 0 :original :trail]))))))
