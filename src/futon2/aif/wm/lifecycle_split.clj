@@ -120,8 +120,9 @@
         form))))
 
 (defn- vote?
-  "Part.vote. Check the TypingObservation carrier and its split reading. A pattern pair is well-formed but voteOK
-   checks the expected pair for the assembly and nil for a part."
+  "Part.vote. Check the TypingObservation carrier and its split reading.
+   A pattern pair is well-formed but voteOK checks the expected pair for
+   the assembly and nil for a part."
   [{:keys [proposal verdict pattern evidence] :as vote}]
   (and (map? vote)
        (= #{:proposal :verdict :pattern :evidence} (set (keys vote)))
@@ -1059,10 +1060,11 @@
         (if (:accepted (peek (:splits result)))
           result
           (let [checks (eligibility ledger proposal)]
-            (rejected-review result id name proposal (cond
-                             (not (valid? checks)) (names-reason saved proposal :invalid-split)
-                             (seq (:approval checks)) :split-review
-                             :else :no-rise))))))))
+            (rejected-review result id name proposal
+                             (cond
+                               (not (valid? checks)) (names-reason saved proposal :invalid-split)
+                               (seq (:approval checks)) :split-review
+                               :else :no-rise))))))))
 
 (defn- unlevelled-review? [proposal]
   {:pre []}
