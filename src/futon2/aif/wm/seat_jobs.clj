@@ -23,9 +23,9 @@
            [java.time.format DateTimeParseException]
            [java.util.concurrent TimeUnit]))
 
-(def ^:private default-base "http://localhost:7070")
-(def ^:private default-deadline-ms (* 45 60 1000))
-(def ^:private default-pause-ms 5000)
+(def default-base "http://localhost:7070")
+(def default-deadline-ms 2700000)
+(def default-pause-ms 5000)
 
 ;; futon3c.transport.http:392–424,3128–3154. The public view can still
 ;; report delivery in progress after the job's own work has finished.

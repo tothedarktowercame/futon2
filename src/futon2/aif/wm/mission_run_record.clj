@@ -15,10 +15,13 @@
             [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.selection-feasibility :as feasibility]))
 
+(defn- source-pin [row]
+  [(get row :id) (get row :pin)])
+
 (defn evidence
   "SelectionRunRecord.evidence. Preserve submitted roster order and nil pins."
   [{:keys [pub roster]}]
-  [pub (mapv (juxt :id :pin) roster)])
+  [pub (mapv source-pin roster)])
 
 (defn dispose
   "SelectionRunRecord.dispose via SelectionBenefitUnrealised.dispose."

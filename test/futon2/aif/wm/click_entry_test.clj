@@ -20,6 +20,7 @@
             [futon2.aif.wm.lifecycle-split-move-test :as moves]
             [futon2.aif.wm.lifecycle-split-test :as split-example]
             [futon2.aif.wm.mission-run-record :as run]
+            [futon2.aif.wm.operator-answer :as operator-answer]
             [futon2.aif.wm.pattern-catalogue :as catalogue]
             [futon2.aif.wm.plan-move :as plan]
             [futon2.aif.wm.plan-steps :as plan-page]
@@ -298,7 +299,7 @@
            (is (not (str/includes? page "does not yet check")))
            (is (= [] (get-in fill [:verdict 3]) (get-in after ["a" :trail 3 5])))
            (is (= 31985 (get-in (move-file ending 3 "seats.edn") [:record :step-cost :tokens])))
-           (is (= entry/provisional (read-edn ending "provisional.edn")))
+           (is (= (entry/provisional) (read-edn ending "provisional.edn")))
            (doseq [n [1 2 3]]
              (is (= {:valid? true :failures #{}} (move-file ending n "check.edn")))
              (is (= {:status :written :file "a.edn"} (move-file ending n "write.edn"))))
@@ -4158,3 +4159,41 @@
                          (peek (get-in result [:saved :trail]))))))
               (is (= ["author" "judge" "author" "judge"] (mapv :agent-id questions)))
               (is (= (:prompt (first questions)) (:prompt (nth questions 2)))))))))))
+
+(deftest an-answer-after-length-restarts-the-same-typed-work
+  ;; SelectionFeasibilityClicks.Answer.LastMove.afterLength and attemptAgain.
+  (#'server/with-repo
+    (fn [{:keys [repo commit detached]}]
+      (with-click {:last-move true :verdict :does-not
+                   :fill [{:artifact {:repo repo :commit commit} :value :recorded-mismatch}
+                          {:artifact {:repo repo :commit detached} :value :passing-witness}]}
+        (fn [{:keys [options]}]
+          (let [first-click (entry/click! (assoc options :length 4))
+                path (saved-dir options)
+                before (get (saved options) "a")
+                words "The checker can now be run."
+                receipt "operator receipt"
+                msg [:operator-answer 4 words receipt true ["initial"]]
+                page (briefing/page (briefing/read-clicks [(:directory first-click)]))
+                notice (str "a, saved entry 4. A yes would restore \"initial\" from 1/10 to 1/2. "
+                            "The mission's chance of useful work is 2/11 now and would be 2/3 after a yes.")]
+            (is (= [:length-reached 4 true true [] false] (peek (:trail before))))
+            (is (= 1/10 (lifecycle/prior before [:attempt-fill "initial"])))
+            (is (= 2/11 (:chance (feasibility/from-save before))))
+            (is (str/includes? page (str "The machine goes on without an answer.\n\n" notice)))
+            (when-let [dir (System/getProperty "answer.report")]
+              (spit (io/file dir "paragraph.txt") (str "The machine goes on without an answer.\n\n" notice "\n")))
+            (is (= {:status :written :file "a.edn" :restored ["initial"]}
+                   (operator-answer/write! path "a" 4 words receipt true)))
+            (let [after (get (saved options) "a")]
+              (is (= msg (peek (:trail after))))
+              (is (= 1/2 (lifecycle/prior after [:attempt-fill "initial"])))
+              (is (= 2/3 (:chance (feasibility/from-save after))))
+              (let [again (entry/click! options)
+                    request (get-in (move-file again 1 "seats.edn") [:record :work :request])]
+                (is (= :delivered (:kind again)))
+                (is (= [:attempt-fill "initial"] (:action (move-file again 1 "record.edn"))))
+                (is (= [(get-in before [:trail 3]) msg] (:history request)))
+                (is (< -1 (str/index-of (:prompt request) commit)
+                          (str/index-of (:prompt request) words)))
+                (is (:valid? (read-edn again "run-check.edn")))))))))))

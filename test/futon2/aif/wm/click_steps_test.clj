@@ -3,6 +3,7 @@
             [clojure.test :refer [deftest is testing]]
             [futon2.aif.wm.click-steps :as steps]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.mission-choice :as choice]
             [futon2.aif.wm.mission-expanded-record-test :as expanded]
             [futon2.aif.wm.mission-menu-test :as m]
             [futon2.aif.wm.mission-record-test :as f]
@@ -411,3 +412,7 @@
     (is (not (str/includes? text "a — x — chance")))
     (is (str/includes? text (str "Other missions with a failed result and their chances — "
                                  "a (0.1818), b (0.1818), c (0.1818), d (0.1818), e (0.1818), 2 more.")))))
+
+(deftest pattern-names-are-the-selection-tags-read-backwards
+  (is (= (into {} (map (fn [[tag code]] [code tag])) choice/tags)
+         @#'steps/pattern-names)))

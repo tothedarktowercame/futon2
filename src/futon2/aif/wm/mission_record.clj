@@ -178,12 +178,12 @@
       (without-record :publication (:refusal menu) {})
       (finish pub menu (choice/stop-interval stop-g) (choice/bounded-run menu inputs)))))
 
-(defn live-run
+(defn- live-explanation
   "SelectionLiveInputs.liveRun, liveRun_eq, massOrder and rowBelowStop.
    Budget refusal precedes the stop check. A defined stop is still
    available for the over-budget explanation. The live comparison uses
    the exact stop and unit habit weights, ignoring any supplied values."
-  [{:keys [pub preference] :as inputs}]
+  [{:keys [pub preference] :as inputs} certify?]
   (let [menu (prepare inputs)
         refusal (:refusal menu)]
     (cond
@@ -200,8 +200,18 @@
       (let [stop (stop-score preference)]
         (if (:refusal stop)
           (without-record :stop (:refusal stop) {:menu menu})
-          (let [live (assoc inputs :stop-g (:value stop) :habit (uniform-habit menu))]
-            (finish pub menu (:interval stop) (choice/bounded-run menu live))))))))
+          (let [live (-> inputs (assoc :stop-g (:value stop)) (assoc :habit (uniform-habit menu)))
+                result (choice/bounded-run menu live)
+                explanation (finish pub menu (:interval stop) result)]
+            (if (and certify? (:record result))
+              (assoc explanation :intended-settings (choice/selection-settings menu live (:rows result)))
+              explanation)))))))
+
+(defn live-run
+  "SelectionLiveInputs.liveRun and liveRun_eq."
+  [inputs]
+  {:pre [(map? inputs)]}
+  (live-explanation inputs false))
 
 (defn- interval?
   "Accept exact rational bounds of the prescribed width only."
@@ -269,13 +279,14 @@
            (= a b)))))
 
 (defn- certified?
-  "The engine checks its own run. At horizon one the stored posterior
-   is the point action mass vector, in the same order as the policies."
-  [record expected]
+  "SelectionLiveInputs.checked. Certify the intended trial. At horizon
+   one the stored posterior is the point action mass vector."
+  [record expected settings]
   (let [trial (:trial record)]
     (if (:trial expected)
-      (and (= trial (:trial expected))
-           (= :valid (:run (engine/check-record trial)))
+      (and (map? trial)
+           (= :valid (:run (engine/check-record trial settings)))
+           (= trial (:trial expected))
            (= (get-in trial [:step 0 :posterior])
               (get-in trial [:step 0 :point-action-masses]))
            (= (get-in trial [:step 0 :engine-action :masses])
@@ -288,7 +299,8 @@
    additionally requires Live and the engine's run certificate. Compare
    against a fresh live run, naming every failed field."
   [inputs record]
-  (let [expected (:record (live-run inputs))]
+  (let [fresh (live-explanation inputs true)
+        expected (:record fresh)]
     (if-not expected
       {:valid? false :failures #{:live}}
       (let [tolerance (get-in expected [:precision :tolerance])
@@ -297,6 +309,6 @@
             failures (cond-> failures
                        (not= (set fields) (set (keys record)))
                        (into (remove (set fields) (keys record)))
-                       (not (certified? record expected)) (conj :trial)
+                       (not (certified? record expected (:intended-settings fresh))) (conj :trial)
                        (not (live? inputs record)) (conj :live))]
         {:valid? (empty? failures) :failures failures}))))

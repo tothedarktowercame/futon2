@@ -38,6 +38,7 @@
     futon2.aif.wm.plan-trial
     futon2.aif.wm.plan-turn
     futon2.aif.wm.saved-store
+    futon2.aif.wm.operator-answer
     futon2.aif.wm.whole-click
     futon2.aif.wm.lifecycle-click
     futon2.aif.wm.lifecycle-split
@@ -52,9 +53,10 @@
 
 (def allowed #{})
 
-(def ^:private allowed-writers #{'futon2.aif.wm.click-entry})
+(def ^:private allowed-writers #{'futon2.aif.wm.click-entry 'futon2.aif.wm.operator-answer})
 (def ^:private writer 'futon2.aif.wm.saved-store/write!)
 (def ^:private review-writer 'futon2.aif.wm.click-review/write!)
+(def ^:private answer-writer 'futon2.aif.wm.operator-answer/write!)
 
 (defn- root [lib]
   (cond
@@ -116,7 +118,7 @@
         writer-refs (into {} (for [[lib opts] specs
                                    :when (or (= :all (:refer opts))
                                              (some #(= :use (first %)) clauses))
-                                   target [writer review-writer]
+                                   target [writer review-writer answer-writer]
                                    :when (= (str lib) (namespace target))]
                                [(get (:rename opts) 'write! 'write!) target]))
         writers (atom #{})
@@ -133,7 +135,7 @@
                 :else (fail! :outside-namespace lib)))
             (var! [sym]
               (when (= writer sym) (swap! writers conj from))
-              (when (= review-writer sym) (fail! :operator-only sym))
+              (when (or (= review-writer sym) (= answer-writer sym)) (fail! :operator-only sym))
               (let [lib (symbol (namespace sym))
                     edge [from lib (symbol (name sym))]]
                 (if (allowed edge)
@@ -242,7 +244,7 @@
 
 (deftest no-unlisted-file-names-the-store
   (is (< 100 (count (source-files))))
-  (is (= #{"click_entry.clj"} (store-mentions (source-files)))))
+  (is (= #{"click_entry.clj" "operator_answer.clj"} (store-mentions (source-files)))))
 
 (deftest no-review-writers
   ;; Check even files outside the entry closure. The review namespace defines
@@ -252,6 +254,18 @@
           :when (str/includes? text "click-review")]
     (let [lib (second (first (forms 'futon2.aif.wm.click-review text)))]
       (is (not-any? #(= :operator-only (second %)) (:errors (scan lib text))) (str file)))))
+
+(deftest no-caller-of-operator-answer
+  (doseq [file (source-files)
+          :let [text (slurp file)]
+          :when (str/includes? text "operator-answer")]
+    (let [lib (second (first (forms 'futon2.aif.wm.operator-answer text)))]
+      (is (not-any? #(= [:operator-only answer-writer] (subvec % 1))
+                    (:errors (scan lib text))) (str file))))
+  (let [lib 'futon2.aif.wm.planted
+        text "(ns futon2.aif.wm.planted (:require [futon2.aif.wm.operator-answer :as a]))
+              (a/write! dir id index words receipt true)"]
+    (is (some #{[lib :operator-only answer-writer]} (:errors (audit [lib text]))))))
 
 (deftest detects-review-writer
   (let [lib 'futon2.aif.wm.planted]

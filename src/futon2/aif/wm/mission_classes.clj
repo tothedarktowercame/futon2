@@ -100,10 +100,17 @@
 
 (defn fault
   "SelectionLumped.fault. The index is the expanded member, never its class."
-  [{:keys [key index score-refusal]}]
-  (cond
-    (nil? (first key)) [:missing index]
-    score-refusal [:refused index score-refusal]))
+  [row]
+  {:pre [(map? row) (vector? (:key row))]}
+  (let [key (:key row)
+        index (:index row)
+        score-refusal (:score-refusal row)]
+    (cond
+      (nil? (get key 0)) [:missing index]
+      score-refusal [:refused index score-refusal])))
+
+(defn- unnamed-row? [row]
+  (not (choice/named? row)))
 
 (defn- separate-mixed
   "WholeClickUnnamed.named. Refine only mixed keys. The label
@@ -112,7 +119,7 @@
   (let [groups (group-by :key rows)
         mixed (set (for [[key members] groups
                          :when (and key (some choice/named? members)
-                                    (some (complement choice/named?) members))]
+                                    (some unnamed-row? members))]
                      key))]
     (mapv (fn [row]
             (if (mixed (:key row))
@@ -200,6 +207,22 @@
           (* size (choice/weight priority? (rows (first members)))))
         classes))
 
+(defn- selection
+  "WholeClickUnnamed.priority for the class trial."
+  [rows classes stop-value inputs]
+  (when (some unnamed-row? rows)
+    (eligible-classes rows classes (assoc inputs :stop-g stop-value))))
+
+(defn intended-settings
+  "The SelectionLumped class trial settings from fresh classes and inputs."
+  [result inputs]
+  {:pre [(map? result) (map? inputs) (vector? (:classes result)) (vector? (:rows result))]}
+  (let [rows (:rows result)
+        classes (:classes result)
+        active (selection rows classes (:stop-value result) inputs)
+        habit (weights rows classes (:priority? active))]
+    (choice/intended-settings classes (assoc inputs :habit habit))))
+
 (defn class-trial
   "SelectionLumped.weight and Z via SelectionCascadeTrial.taskMass.
    One policy per class, weighted by the sum of its members. An unresolved
@@ -211,8 +234,7 @@
     (assoc prepared :refusal [:class-limit (count classes) class-limit]
            :build-ending? true :reason (:class-limit build-reasons))
     :else
-    (let [selection (when (some (complement choice/named?) rows)
-                      (eligible-classes rows classes (assoc inputs :stop-g (:stop-value prepared))))
+    (let [selection (selection rows classes (:stop-value prepared) inputs)
           habit (weights rows classes (:priority? selection))
           trial (if (:refusal selection) selection (choice/trial classes (assoc inputs :habit habit)))]
       (if-let [cause (:refusal trial)]
@@ -337,9 +359,11 @@
                                      :stop-value :lean-record? :unseparated])) (conj :receipt)
           (not (and (= (select-keys expected [:largest-class-total-not-the-layer-1-choice])
                        (select-keys stored [:largest-class-total-not-the-layer-1-choice]))
+                    (or (nil? trial)
+                        (and (:trial expected) (map? trial)
+                             (= :valid (:run (engine/check-record trial (intended-settings expected inputs))))))
                     (= (:trial expected) trial)
-                    (= (:certificate expected) (:certificate stored))
-                    (or (nil? trial) (= :valid (:run (engine/check-record trial))))))
+                    (= (:certificate expected) (:certificate stored))))
           (conj :certificate))]
     (if (or (build-ending? expected) (build-ending? stored))
       (build-check expected stored)
