@@ -50,10 +50,13 @@
   "SituatedMissionTrial.Provisional.reader. Both bits report fits."
   {:fit (fn [_ _] {:fits 1}) :review (fn [_ _] {:fits 1})})
 
+(defn- true-bit? [bit]
+  (true? bit))
+
 (defn settled
   "Example.settled. The point at the all-true fit assignment."
   [bits]
-  (if (every? true? (vals bits)) 1 0))
+  (if (every? true-bit? (vals bits)) 1 0))
 
 (defn uniform
   "Provisional.hidden and independent. Fair fit bits, independent of adequacy."
@@ -111,10 +114,25 @@
   [_ start]
   {start 1})
 
+(defn- extend-assignments [maps i]
+  ;; Each earlier assignment, in order, with i false and then true.
+  {:pre [(vector? maps)]}
+  (let [j 0]
+    ^{:decreases (-' (count maps) j)}
+    (loop [j j built []]
+      (if (= j (count maps))
+        built
+        (let [m (get maps j)]
+          (recur (inc' j) (conj (conj built (assoc m i false)) (assoc m i true))))))))
+
 (defn- assignments [ids]
-  (reduce (fn [maps i]
-            (vec (for [m maps, bit [false true]] (assoc m i bit))))
-          [{}] ids))
+  (let [ids (vec ids)
+        k 0]
+    ^{:decreases (-' (count ids) k)}
+    (loop [k k maps [{}]]
+      (if (= k (count ids))
+        maps
+        (recur (inc' k) (extend-assignments maps (get ids k)))))))
 
 (defn- full-states
   "Example.mass and ClosedTrial.Closed. The worked examples retain every
@@ -132,36 +150,41 @@
   "Provisional.independent and startsAt. Independent adequacy bits at the initial build."
   [prior {:keys [partial hidden adequacy]}]
   (if (= partial observation/partial-start)
-    (* (prior hidden) (reduce * 1 (repeat (count adequacy) (:adequacy step/provisional))))
+    (*' (prior hidden) (reduce *' 1 (repeat (count adequacy) (:adequacy step/provisional))))
     0))
 
 (defn adequacy
   "SituatedTypingChoice.adequacy and channelValues. Only the last added
    square has a due judgment."
   [{:keys [partial adequacy]}]
-  (if-let [i (:last partial)]
-    (let [truth (if (adequacy i) :holds :fails)
-          instrument (:instrument step/provisional)]
-      {:adequate (step/instrument-likelihood instrument truth :passing-witness)
-       :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
-    {nil 1}))
+  (let [i (:last partial)]
+    (if i
+      (let [truth (if (adequacy i) :holds :fails)
+            instrument (:instrument step/provisional)]
+        {:adequate (step/instrument-likelihood instrument truth :passing-witness)
+         :inadequate (step/instrument-likelihood instrument truth :recorded-mismatch)})
+      {nil 1})))
 
 (defn pass
   "Forecast.pass and passing. Marginal passing witness at low cost."
   [b]
-  (+ (* b (step/likelihood [:holds :probed] [:passing-witness :low]))
-     (* (- 1 b) (step/likelihood [:fails :probed] [:passing-witness :low]))))
+  (+' (*' b (step/likelihood [:holds :probed] [:passing-witness :low]))
+      (*' (-' 1 b) (step/likelihood [:fails :probed] [:passing-witness :low]))))
+
+(defn- adequate-channel
+  "Forecast.adequateValue. The adequate judgment for one adequacy bit."
+  [bit]
+  (get (adequacy {:partial {:last 0} :adequacy {0 bit}}) :adequate))
 
 (defn adequate
   "Forecast.adequate and adequateValue. Marginal adequate judgment."
   [a]
-  (let [channel #(get (adequacy {:partial {:last 0} :adequacy {0 %}}) :adequate)]
-    (+ (* a (channel true)) (* (- 1 a) (channel false)))))
+  (+' (*' a (adequate-channel true)) (*' (-' 1 a) (adequate-channel false))))
 
 (defn chance
   "Forecast.chance and fresh. Multiply three independent predictions."
   [fits a b]
-  (* fits (adequate a) (pass b)))
+  (*' (*' fits (adequate a)) (pass b)))
 
 (defn- chances
   "Predict fits under the supplied prior before any verdict is observed."
@@ -188,18 +211,30 @@
       (mix (probabilities i) start (get-in squares [i :square :then])))
     (stay nil start)))
 
-(defn attempts-for [saved menu]
+(defn- attempt-ids
+  "SituatedHandOver.attempts. Walk the menu in order; the first refused
+   comparison ends the walk."
+  [saved actions i ids]
+  {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
+   :decreases (-' (count actions) i)}
+  (if (< i (count actions))
+    (let [action (get actions i)]
+      (if (and (vector? action) (= :attempt-fill (get action 0)))
+        (let [id (get action 1)
+              win (click/beats saved id)]
+          (cond
+            (:refusal win) win
+            win (recur saved actions (inc' i) (conj ids id))
+            :else (recur saved actions (inc' i) ids)))
+        (recur saved actions (inc' i) ids)))
+    ids))
+
+(defn attempts-for
+  "SituatedHandOver.attempts and offered, on a menu already built."
+  [saved menu]
   (if (:refusal menu)
     menu
-    (reduce (fn [ids [kind id]]
-              (if (= :attempt-fill kind)
-                (let [win (click/beats saved id)]
-                  (cond
-                    (:refusal win) (reduced win)
-                    win (conj ids id)
-                    :else ids))
-                ids))
-            #{} (filter vector? menu))))
+    (attempt-ids saved (vec menu) 0 #{})))
 
 (defn attempts
   "SituatedHandOver.attempts and offered. Score each offered fill once
@@ -223,13 +258,21 @@
   []
   (chance 1 (:adequacy step/provisional) 1/2))
 
+(defn- request-ids [actions i ids]
+  ;; SituatedFitRow.requests. A fit-row offer names its row; nil is dropped.
+  {:pre [(vector? actions) (integer? i) (<= 0 i) (<= i (count actions))]
+   :decreases (-' (count actions) i)}
+  (if (< i (count actions))
+    (let [action (get actions i)
+          id (when (and (vector? action) (= :fit-row (first action)))
+               (second action))]
+      (recur actions (inc' i) (if (nil? id) ids (conj ids id))))
+    ids))
+
 (defn- requests-for [menu]
   (if (:refusal menu)
     menu
-    (into #{} (keep (fn [action]
-                      (when (and (vector? action) (= :fit-row (first action)))
-                        (second action))))
-          menu)))
+    (request-ids (vec menu) 0 #{})))
 
 (defn requests
   "SituatedFitRow.requests and offered. A write is not a request."
@@ -263,6 +306,22 @@
   [view saved actions]
   (entries-in-hand view saved (vec (sort-by typing-order actions)) 0 []))
 
+(defn- want-of
+  "SituatedMissionTrial.wants. The saved want of a row, or the empty set
+   when the save names none (as get-in with a default)."
+  [saved id]
+  (let [want (get (get (get saved :mission) :want-of) id ::absent)]
+    (if (= ::absent want) #{} want)))
+
+(defn- request-entries [saved ids i entries]
+  {:pre [(vector? ids) (integer? i) (<= 0 i) (<= i (count ids))]
+   :decreases (-' (count ids) i)}
+  (if (< i (count ids))
+    (let [id (get ids i)]
+      (recur saved ids (inc' i)
+             (conj entries {:kind :request :row-id id :square {:then (want-of saved id)}})))
+    entries))
+
 (defn mission-entries
   "SituatedFitRow.Entry. Fit indices precede the requests, whose only
    square data is the goal they would deliver."
@@ -272,9 +331,7 @@
     (let [held (in-hand view saved actions)]
       (if (:refusal held)
         held
-        (into held
-              (for [id (sort (requests-for actions))]
-                {:kind :request :row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}))))))
+        (request-entries saved (vec (sort (requests-for actions))) 0 held)))))
 
 (defn owner "SituatedFitRow.owner." [entry] (:row-id entry))
 
@@ -295,12 +352,16 @@
   [saved entry]
   (request-chance saved (owner entry)))
 
+(defn- entry-name [entry]
+  ;; SituatedFitRow.Entry, as named in a plan result.
+  (let [named {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
+               :yield (get-in entry [:square :then])}]
+    (if (= :split (:kind entry))
+      (assoc named :proposal (:proposal entry))
+      named)))
+
 (defn- entry-names [entries]
-  (mapv (fn [entry]
-          (cond-> {:kind (or (:kind entry) :fit) :row (owner entry) :pattern (:pattern entry)
-                   :yield (get-in entry [:square :then])}
-            (= :split (:kind entry)) (assoc :proposal (:proposal entry))))
-        entries))
+  (mapv entry-name entries))
 
 (defn units
   "SituatedHandOver.units. Tag the two kinds of independent contributions."
@@ -323,9 +384,15 @@
 (defn weight
   "SituatedHandOver.weight. The successful units pass and all others fail."
   [units successes]
-  (reduce-kv (fn [product id {:keys [rate]}]
-               (*' product (if (contains? successes id) rate (- 1 rate))))
-             1 units))
+  (let [ids (vec (keys units))
+        i 0]
+    ^{:decreases (-' (count ids) i)}
+    (loop [i i product 1]
+      (if (= i (count ids))
+        product
+        (let [id (get ids i)
+              rate (get (get units id) :rate)]
+          (recur (inc' i) (*' product (if (contains? successes id) rate (-' 1 rate)))))))))
 
 (defn- self-contained? [rows id i]
   {:pre [(vector? rows) (integer? i) (<= 0 i) (<= i (count rows))]
@@ -383,7 +450,8 @@
     ^{:decreases (-' (count rows) i)}
     (loop [i i marked []]
       (if (= i (count rows))
-        (assoc saved :mission (assoc mission :rows marked :want-of (into (:want-of mission) extra)))
+        (assoc saved :mission (assoc (assoc mission :rows marked)
+                                     :want-of (into (:want-of mission) extra)))
         (recur (inc' i) (conj marked (mark (get rows i) hit extra)))))))
 
 (defn result
