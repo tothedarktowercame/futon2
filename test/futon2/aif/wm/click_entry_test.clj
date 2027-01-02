@@ -6098,8 +6098,10 @@
             after-three (get (saved options) "a")
             record (move-file three 1 "record.edn")
             seats (move-file three 1 "seats.edn")
-            [_ note] (peek (:trail after-three))
-            attempt (peek (pop (:trail after-three)))
+            trail (:trail after-three)
+            at (.indexOf ^java.util.List trail (last (notes-in after-three)))
+            note (get-in trail [at 1])
+            attempt (get trail (dec at))
             brief (briefing/page (briefing/read-clicks [(:directory three)]))
             four (entry/click! options)
             after-four (get (saved options) "a")
@@ -6218,11 +6220,12 @@
     (with-three-clicks {:jobs (part-jobs (reviewed-b second-report)) :missing #{}}
       (fn [options calls]
         (run-clicks options 2)
-        (let [three (entry/click! options)
+        (let [asked (count (list-posts calls))
+              three (entry/click! options)
               state (get (saved options) "a")
               seats (move-file three 1 "seats.edn")]
           (testing label
-            (is (= ["worker" "work-judge" "worker" "work-judge"] (take-last 4 (list-posts calls))))
+            (is (= ["worker" "work-judge" "worker" "work-judge"] (take 4 (drop asked (list-posts calls)))))
             (is (empty? (notes-in state)))
             (is (= reason (get-in seats [:question :reason])))
             (is (= :none (get-in seats [:question :effect])))
