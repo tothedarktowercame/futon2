@@ -221,10 +221,20 @@
        :decision decision :view (:view next)})))
 
 (defn- tie-counts [moves]
-  (let [plan-ties (count (filter (comp seq :plan-ties) moves))
-        hole-ties (count (filter (comp seq :hole-ties) moves))]
-    (cond-> {:plan-ties plan-ties :hole-ties hole-ties :tie-order :listed-order}
-      (pos? (+ plan-ties hole-ties)) (assoc :tie-note "Tied, taken in listed order."))))
+  {:pre [(vector? moves)]}
+  (let [n (count moves)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i plan 0 hole 0]
+      (if (= n i)
+        (let [counts {:plan-ties plan :hole-ties hole :tie-order :listed-order}]
+          (if (or (pos? plan) (pos? hole))
+            (assoc counts :tie-note "Tied, taken in listed order.")
+            counts))
+        (let [move (get moves i)]
+          (recur (inc' i)
+                 (if (seq (:plan-ties move)) (inc' plan) plan)
+                 (if (seq (:hole-ties move)) (inc' hole) hole)))))))
 
 (defn- seat-replies [reply]
   {:pre []}
@@ -272,64 +282,101 @@
   (when (fn? frame)
     (fn [_ saved view action] (frame saved view action))))
 
-(defn- finish-plan [trace decision frame]
+(defn- initial-trace [saved view patterns]
+  {:pre []}
+  {:moves [] :decisions [] :last saved :view view
+   :patterns patterns :list-issue :no-list})
+
+(defn- finish-plan [trace decision]
   {:pre [(map? trace) (map? decision)]}
-  (let [ending (action-of decision)
-        terminal (assoc trace :ending ending :end-decision decision)]
-    (if (and frame (= :returned (:kind decision)))
-      (let [wait (receipt-for :stop (frame (:moves trace) (:last trace) (:view trace) :stop))]
-        (if (= :refused (:status wait))
-          (assoc trace :ending (outside (:reason wait)))
-          (assoc terminal :wait wait)))
-      terminal)))
+  (-> trace
+      (assoc :ending (action-of decision))
+      (assoc :end-decision decision)))
+
+(defn- trace-request
+  "Choose which value the trace needs. A finished request already holds
+   the final trace, including tie counts."
+  [trace n initial measured?]
+  {:pre [(map? trace) (integer? n) (<= 0 n)]}
+  (let [{:keys [last view moves patterns]} trace
+        counted (merge trace (tie-counts moves))]
+    (cond
+      (lifecycle/delivered last) {:kind :finished :trace (assoc counted :ending :delivered)}
+      (= n (count moves)) {:kind :finished :trace (assoc counted :ending [:length-reached n])}
+      :else
+      (let [decision (or initial (plan last view patterns))]
+        (cond
+          (:refusal decision)
+          {:kind :finished :trace (assoc counted :ending (outside [:plan-refusal (:refusal decision)]))}
+          (= :act (:kind decision))
+          {:kind :verdict :trace counted :decision decision :action (:action decision)}
+          (and measured? (= :returned (:kind decision)))
+          {:kind :wait :trace counted :decision decision :action :stop}
+          :else {:kind :finished :trace (finish-plan counted decision)})))))
+
+(defn- trace-with-wait [trace decision measurement]
+  {:pre [(map? trace) (map? decision)]}
+  (let [wait (receipt-for :stop measurement)]
+    (if (= :refused (:status wait))
+      (assoc trace :ending (outside (:reason wait)))
+      (assoc (finish-plan trace decision) :wait wait))))
 
 (defn- advance-trace
   [trace decision stepped]
   {:pre [(map? trace) (map? decision) (map? stepped)]}
   (let [move (:move stepped)]
-    (assoc trace :moves (conj (:moves trace) move)
-           :decisions (conj (:decisions trace) decision)
-           :last (or (:next-saved stepped) (:after move)) :view (:view stepped)
-           :patterns (extend-patterns (:patterns trace) (:last trace) (:view trace)
-                                      (:action move) (:verdict move)))))
+    (-> trace
+        (assoc :moves (conj (:moves trace) move))
+        (assoc :decisions (conj (:decisions trace) decision))
+        (assoc :last (or (:next-saved stepped) (:after move)))
+        (assoc :view (:view stepped))
+        (assoc :patterns (extend-patterns (:patterns trace) (:last trace) (:view trace)
+                                         (:action move) (:verdict move))))))
+
+(defn- trace-after-step
+  "Complete a verdict's prepared step. The action is measured only if
+   the step produced a move. A cut retains that move."
+  [trace decision stepped measured? measurement table]
+  {:pre [(map? trace) (map? decision) (map? stepped) (map? table)]}
+  (let [result (if (and (:move stepped) measured?)
+                 (let [receipt (receipt-for (:action decision) measurement)]
+                   (if (= :refused (:status receipt))
+                     receipt
+                     (after-receipt table stepped receipt)))
+                 stepped)]
+    (if (:move result)
+      (let [advanced (advance-trace trace decision result)]
+        (if (:cut result)
+          {:kind :finished
+           :trace (assoc (merge advanced (tie-counts (:moves advanced))) :ending (:cut result))}
+          {:kind :continue :trace advanced :costs (or (:costs result) table)}))
+      {:kind :finished
+       :trace (assoc trace :ending (if (= :refused (:status result))
+                                    (outside (:reason result))
+                                    result))})))
 
 (defn- drive-indexed
-  "Apply live and recorded replies in the same order. Only the frame
-   produces new measurements. Replay supplies the recorded ones."
+  "Call the seats and the measurement frame for the requests of the trace."
   [reply n saved view patterns first-decision frame start]
   {:pre [(nat-int? n) (fn? reply)]}
-  (let [trace {:moves [] :decisions [] :last saved :view view
-               :patterns patterns :list-issue :no-list}]
+  (let [measured? (boolean frame)
+        trace (initial-trace saved view patterns)]
     ^{:decreases (-' n (count (:moves trace)))}
     (loop [trace trace initial first-decision table start]
-      (let [{:keys [last view moves patterns]} trace
-            counted (merge trace (tie-counts moves))]
-        (cond
-          (lifecycle/delivered last) (assoc counted :ending :delivered)
-          (= n (count moves)) (assoc counted :ending [:length-reached n])
-          :else
-          (let [decision (or initial (plan last view patterns))]
-            (cond
-              (:refusal decision) (assoc counted :ending (outside [:plan-refusal (:refusal decision)]))
-              (not= :act (:kind decision)) (finish-plan counted decision frame)
-              :else
-              (let [action (:action decision)
-                    verdict (reply moves last view action)
-                    result (step last view decision verdict)
-                    measured (if (and (:move result) frame)
-                               (let [receipt (receipt-for action (frame moves last view action))]
-                                 (if (= :refused (:status receipt))
-                                   receipt
-                                   (after-receipt table result receipt)))
-                               result)]
-                (if (:move measured)
-                  (let [advanced (advance-trace counted decision measured)]
-                    (if (:cut measured)
-                      (assoc (merge advanced (tie-counts (:moves advanced))) :ending (:cut measured))
-                      (recur advanced nil (or (:costs measured) table))))
-                  (assoc counted :ending (if (= :refused (:status measured))
-                                            (outside (:reason measured))
-                                            measured)))))))))))
+      (let [{:keys [kind trace action decision]} (trace-request trace n initial measured?)
+            {:keys [moves last view]} trace]
+        (case kind
+          :wait (trace-with-wait trace decision (frame moves last view action))
+          :verdict
+          (let [verdict (reply moves last view action)
+                stepped (step last view decision verdict)
+                measurement (when (and frame (:move stepped))
+                              (frame moves last view action))
+                result (trace-after-step trace decision stepped measured? measurement table)]
+            (case (:kind result)
+              :continue (recur (:trace result) nil (:costs result))
+              (:trace result)))
+          trace)))))
 
 (defn drive
   "WholeClick.drive. Each move plans afresh, with only the run bounded by n.
@@ -346,17 +393,22 @@
        (drive-indexed (seat-replies reply) n (working table saved) view patterns nil
                       (seat-frame frame) table)))))
 
-(defn- complete-indexed
-  [{:keys [kind run row before action view decision patterns] :as selected} reply n frame table]
+(defn- complete-record
+  [{:keys [kind run row action] :as selected} n trace]
   {:pre []}
   (if (= :work kind)
-    (let [trace (drive-indexed reply n before view patterns decision frame table)
-          record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
+    (let [record (merge {:kind :work :run run :id (:id row) :action action :length n :trace trace}
                         (select-keys trace [:plan-ties :hole-ties :tie-order :tie-note]))]
       (if (= :outside-lean (get-in trace [:ending :kind]))
         (merge record (:ending trace))
         record))
     selected))
+
+(defn- complete-indexed
+  [{:keys [kind before view decision patterns] :as selected} reply n frame table]
+  {:pre []}
+  (complete-record selected n (when (= :work kind)
+                                (drive-indexed reply n before view patterns decision frame table))))
 
 (defn complete
   "WholeClick.complete. Reuse the initial result and keep the prefix on error."
@@ -537,24 +589,26 @@
       (close-store (save-moves store id (take k (:moves trace))) id trace k))
     store))
 
-(defn- click-indexed-with-view
-  [input reply n frame]
+(defn- click-selection [input]
   {:pre []}
-  (let [;; Decide and report the issue from the same reading and list.
-        input (cond-> input
+  ;; Decide and report the issue from the same reading and list.
+  (let [input (cond-> input
                 (:conditions input) (update :conditions memoize)
-                (:conditions input) (update :text memoize))
-        selected (decide input)
-        record (complete-indexed selected reply n frame (start-costs input))
-        record (if (:trace record)
+                (:conditions input) (update :text memoize))]
+    {:input input :selected (decide input)}))
+
+(defn- click-output [input record n]
+  {:pre []}
+  (let [record (if (:trace record)
                  (assoc record :trace (assoc (:trace record) :list-issue (start-issue input (:id record))))
                  record)]
-    {:view (:view selected)
-     :record record :store (store-at (:saved input) record n)}))
+    {:record record :store (store-at (:saved input) record n)}))
 
 (defn- click-indexed [input reply n frame]
   {:pre []}
-  (dissoc (click-indexed-with-view input reply n frame) :view))
+  (let [{:keys [input selected]} (click-selection input)
+        record (complete-indexed selected reply n frame (start-costs input))]
+    (click-output input record n)))
 
 (defn click
   "WholeClick.click. Select once and carry the selected mission to its ending."
@@ -621,11 +675,9 @@
   ([input reply] (store' input reply (:value planned-length)))
   ([input reply n] (:store (click input reply n))))
 
-(defn- recorded-replies [trace]
-  {:pre []}
-  (let [recorded (vec (:moves trace))]
-    (fn [moves _ _ _]
-      (get-in recorded [(count moves) :verdict]))))
+(defn- recorded-verdict [moves index]
+  {:pre [(vector? moves) (integer? index) (<= 0 index)]}
+  (:verdict (get moves index)))
 
 (defn- has-receipt? [move]
   {:pre []}
@@ -635,13 +687,33 @@
   {:pre []}
   (or (contains? trace :wait) (boolean (some has-receipt? (:moves trace)))))
 
-(defn- recorded-frame [trace]
+(defn- recorded-measurement [receipt]
   {:pre []}
-  (fn [moves _ _ action]
-    (let [receipt (if (= :stop action)
-                    (:wait trace)
-                    (get-in trace [:moves (count moves) :receipt]))]
-      [(:id receipt) (:mark receipt)])))
+  [(:id receipt) (:mark receipt)])
+
+(defn recorded-trace
+  "Replan through the recorded verdicts and measurement data. Exhausting
+   the recorded moves does not end the run: the next reply is nil."
+  [n saved view patterns first-decision measured? start recorded]
+  {:pre [(nat-int? n) (map? start)]}
+  (let [trace (initial-trace saved view patterns)
+        moves (vec (:moves recorded))
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i trace trace initial first-decision table start]
+      (let [{:keys [kind trace decision]} (trace-request trace n initial measured?)]
+        (case kind
+          :wait (trace-with-wait trace decision (recorded-measurement (:wait recorded)))
+          :verdict
+          (let [verdict (recorded-verdict moves i)
+                stepped (step (:last trace) (:view trace) decision verdict)
+                measurement (when (and measured? (:move stepped))
+                              (recorded-measurement (get-in recorded [:moves i :receipt])))
+                result (trace-after-step trace decision stepped measured? measurement table)]
+            (if (= :continue (:kind result))
+              (recur (inc' i) (:trace result) nil (:costs result))
+              (:trace result)))
+          trace)))))
 
 (defn replay
   "WholeClick.replay. Apply recorded [action verdict] pairs without choosing.
@@ -711,9 +783,8 @@
   (let [error (cost/table-error table)]
     (if error
       {:valid? false :failures #{(:reason error)}}
-      (let [frame (when (measurement-fields? trace) (recorded-frame trace))
-            start (working table saved)
-            expected (assoc (drive-indexed (recorded-replies trace) n start view patterns nil frame table)
+      (let [start (working table saved)
+            expected (assoc (recorded-trace n start view patterns nil (measurement-fields? trace) table trace)
                             :list-issue expected-issue)
             failures (trace-failures view expected trace)]
         {:valid? (empty? failures) :failures failures}))))
@@ -738,12 +809,16 @@
 
 (defn- check-result [input n {:keys [record store] :as result} measured?]
   (let [trace (:trace record)
-        frame (when measured? (recorded-frame trace))
-        expected (click-indexed-with-view input (recorded-replies trace) n frame)
+        {read-input :input selected :selected} (click-selection input)
+        table (start-costs read-input)
+        replayed (when (= :work (:kind selected))
+                   (recorded-trace n (:before selected) (:view selected) (:patterns selected)
+                                   (:decision selected) measured? table trace))
+        expected (click-output read-input (complete-record selected n replayed) n)
         actual (:record expected)
         fields (into (set (keys actual)) (keys record))
         failures (set (remove #(= (find actual %) (find record %)) fields))
-        differences (trace-failures (:view expected) (:trace actual) trace)
+        differences (trace-failures (:view selected) (:trace actual) trace)
         selection (run/check (:raw (ready input)) (:run record))
         failures (cond-> (into failures differences)
                   (not= store (:store expected)) (conj :store)

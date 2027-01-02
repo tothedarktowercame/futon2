@@ -331,12 +331,12 @@
                (whole/check input (assoc-in result [:record :trace] bad))))))))
 
 (deftest recorded-answers-follow-the-prefix
-  (let [reply (#'whole/recorded-replies {:moves [{:verdict fit-reply} {:verdict v1}]})]
-    (is (= v1 (reply [{}] nil nil nil)))
-    (is (= fit-reply (reply [] nil nil nil)))
-    (is (= v1 (reply [{}] nil nil nil)))
-    (is (nil? (reply [{} {}] nil nil nil)))
-    (is (nil? (reply [{} {} {}] nil nil nil)))))
+  (let [moves [{:verdict fit-reply} {:verdict v1}]]
+    (is (= v1 (#'whole/recorded-verdict moves 1)))
+    (is (= fit-reply (#'whole/recorded-verdict moves 0)))
+    (is (= v1 (#'whole/recorded-verdict moves 1)))
+    (is (nil? (#'whole/recorded-verdict moves 2)))
+    (is (nil? (#'whole/recorded-verdict moves 3)))))
 
 (deftest already-delivered
   ;; WholeClick.Example.fixture_click3, before the next layer 1 feed.
@@ -3026,3 +3026,91 @@
       (is (= (inc' (get-in table [:counts :attempt-fill :high]))
              (get-in (whole/costs-at table record 4) [:counts :attempt-fill :high])))
       (is (= 1 (count (filter #(= :attempt-fill (:kind %)) (whole/receipts (:trace record)))))))))
+
+(deftest recorded-data-replays-each-ending
+  (let [seed (cost/initial-costs)
+        whole-mark (measured-frame [:whole :high] [:whole :low])
+        cut-mark [:unknown ["judge"]]
+        split-reply (constantly [:review (division/unlevelled-review division/answer)])
+        cases [[:delivered 3 fresh local/view replies whole-mark :delivered]
+               [:length 1 fresh local/view replies whole-mark [:length-reached 1]]
+               [:measured-return 4 fresh local/view misses whole-mark returned]
+               [:plain-return 4 fresh local/view misses nil returned]
+               [:missing-pattern 4 fitted local/view replies whole-mark
+                [:missing-pattern "initial" (:pattern (pattern-for "a"))]]
+               [:unmeasured-fill 4 fresh local/view replies (measured-frame cut-mark nil)
+                [:unmeasured cut-mark]]
+               [:unmeasured-review 4 division/drafted division/written-view split-reply
+                (constantly ["review" cut-mark]) [:unmeasured cut-mark]]
+               [:refused-verdict 4 fresh local/view (constantly nil) whole-mark nil]]]
+    (doseq [[label n saved view reply frame ending] cases]
+      (let [trace (whole/drive reply n saved view [] frame seed)
+            result (whole/recorded-trace n saved view [] nil (boolean frame) seed trace)]
+        (if ending
+          (is (= ending (:ending trace)) (name label))
+          (is (= :outside-lean (get-in trace [:ending :kind])) (name label)))
+        (is (= trace result) (name label))))
+    ;; Old traces omit the attempted move and its invalid measurement.
+    ;; Supply them explicitly when exercising the pure transition.
+    (let [trace (whole/drive replies 1 fresh local/view [] (constantly nil) seed)
+          empty-trace (#'whole/initial-trace fresh local/view [])
+          request (#'whole/trace-request empty-trace 1 nil true)
+          decision (:decision request)
+          prepared (whole/step fresh local/view decision (replies fresh local/view (:action request)))
+          result (#'whole/trace-after-step (:trace request) decision prepared true nil seed)]
+      (is (= {:kind :outside-lean :lean-record? false :reason :invalid-receipt} (:ending trace)))
+      (is (= trace (:trace result)))
+      (is (= #{:ending :outside-lean}
+             (:failures (whole/check-trace 1 fresh local/view [] trace :no-list seed)))))))
+
+(deftest edge-uses-the-request-and-checked-ending
+  (let [seed (cost/initial-costs)
+        seen (atom [])
+        frame (measured-frame [:whole :high] [:whole :low])
+        reply (fn [prefix saved view action]
+                (swap! seen conj [:reply prefix saved view action])
+                (misses saved view action))
+        measure (fn [prefix saved view action]
+                  (swap! seen conj [:measure prefix saved view action])
+                  (frame saved view action))
+        drive #'whole/drive-indexed
+        trace (drive reply 4 fresh local/view [] nil measure seed)
+        moves (:moves trace)
+        expected (loop [i 0 view local/view events []]
+                   (if (= i (count moves))
+                     (conj events [:measure moves (:last trace) view :stop])
+                     (let [{:keys [before action verdict]} (get moves i)
+                           args [(subvec moves 0 i) before view action]]
+                       (recur (inc i) (lifecycle/next view before action verdict)
+                              (conj events (into [:reply] args) (into [:measure] args))))))]
+    (is (= returned (:ending trace)))
+    (is (= expected @seen))
+    (reset! seen [])
+    (let [invalid (fn [prefix saved view action]
+                    (swap! seen conj [:reply prefix saved view action])
+                    nil)
+          refused (drive invalid 4 fresh local/view [] nil measure seed)]
+      (is (= [[:reply [] fresh local/view local/fitting]] @seen))
+      (is (= :outside-lean (get-in refused [:ending :kind]))))
+    (reset! seen [])
+    (let [delivered (drive reply 4 filled local/view [] nil measure seed)
+          limited (drive reply 0 fresh local/view [] nil measure seed)]
+      (is (= :delivered (:ending delivered)))
+      (is (= [:length-reached 0] (:ending limited)))
+      (is (empty? @seen)))
+    ;; The edge must preserve the checked result wherever the ending came from.
+    (let [finished {:ending [:outside-fixture "preserve this value"]}]
+      (with-redefs-fn {#'whole/trace-request (constantly {:kind :finished :trace finished})}
+        #(is (= finished (drive reply 0 fresh local/view [] nil measure seed)))))))
+
+(deftest recorded-step-missing-a-measurement-keeps-the-refusal-name
+  (let [seed (cost/initial-costs)
+        i (assoc input :costs seed :frame (measured-frame [:whole :high] [:whole :low]))
+        result (whole/click i misses)
+        trace (get-in result [:record :trace])
+        changed (update-in trace [:moves 1] dissoc :receipt)
+        replayed (whole/recorded-trace 4 fresh local/view [] nil true seed changed)]
+    (is (= :invalid-receipt (get-in replayed [:ending :reason])))
+    (is (= 1 (count (:moves replayed))))
+    (is (= #{:moves :decisions :last :ending :end-decision :wait :outside-lean}
+           (:failures (whole/check-trace 4 fresh local/view [] changed :no-list seed))))))

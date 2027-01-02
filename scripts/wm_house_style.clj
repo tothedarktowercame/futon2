@@ -33,6 +33,9 @@
      (wm "click_run") '#{begin! click-once! write-briefing!}
      (wm "click_steps") '#{decimal}
      (wm "click_briefing") '#{read-click}
+     ;; These dispatch seat or measurement calls, or pass their sources through.
+     (wm "whole_click") '#{seat-replies seat-frame drive-indexed drive complete-indexed complete
+                           click-indexed click carry-to store'}
      (wm "seat_requests") '#{passage}
      (wm "condition_requests") '#{line-before}}))
 
