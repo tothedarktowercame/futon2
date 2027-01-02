@@ -409,21 +409,21 @@
 
 (defn- session-seats [jobs]
   (reduce (fn [seats job]
-            (let [held (get seats (:session-id job))]
-              (if (or (nil? held) (pos? (compare (:started-at job) (:started-at held))))
-                (assoc seats (:session-id job) job)
-                seats)))
+            (update seats (:session-id job) (fnil conj #{}) (:agent-id job)))
           {} (filter :session-id jobs)))
 
-;; A Codex session belongs to one seat. The recorded 2026-12-31 jobs keep
-;; their live seat names, while the replies here come from seats named by
-;; role; each job is listed under the seat of the newest job of its session.
+;; A Codex session belongs to one seat live. These fixtures reuse the
+;; recorded 2026-12-31 sessions for seats named by role (the click-entry
+;; fixtures give codex-20's session to both author and worker), so each job
+;; is also listed under every other seat that has a job in its session.
+;; Tests of the seat check itself use raw-list-response.
 (defn- list-response [jobs]
   (let [seats (session-seats jobs)]
-    (raw-list-response (mapv #(if-let [newest (get seats (:session-id %))]
-                                (assoc % :agent-id (:agent-id newest))
-                                %)
-                             jobs))))
+    (raw-list-response
+     (into [] (mapcat (fn [job]
+                        (cons job (for [seat (sort (disj (get seats (:session-id job) #{}) (:agent-id job)))]
+                                    (assoc job :agent-id seat)))))
+           jobs))))
 
 (defn- query-param [call key]
   (some (fn [pair]
