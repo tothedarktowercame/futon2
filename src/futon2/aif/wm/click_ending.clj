@@ -1165,6 +1165,7 @@
   (str (case occasion-stage
          :read "The click could not read this mission's occasion file"
          :recovery "The click could not recover this mission's occasions"
+         :answers "The click could not read the operator's answers for this mission's occasions"
          :boundary "The occasion boundary refused this save"
          :after-move "The recorder could not read this saved move for its occasions"
          :write "The click could not write this mission's occasion file"

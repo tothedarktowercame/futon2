@@ -512,10 +512,15 @@
           at (occasion-reading click date nil)]
       (if (:refusal old)
         (occasion-refused :read (:refusal old))
+        ;; An answer whose help was not written when it was given is read
+        ;; here, before this click's trail count passes it.
         (let [state (or (:value old) {:log [] :pending []})
-              boundary (occasion-boundary state (:view first-choice) saved at)]
+              answered (occasion-log/after-operator-answers state (:trail saved) (get state :trail 0) date)
+              boundary (if (= :refused (:status answered)) answered
+                           (occasion-boundary (:state answered) (:view first-choice) saved at))]
           (if (= :refused (:status boundary))
-            (occasion-refused :boundary (or (:menu boundary) (:reason boundary)))
+            (occasion-refused (if (= :refused (:status answered)) :answers :boundary)
+                              (or (:menu boundary) (:reason boundary)))
             (let [value (occasion-value id (:state boundary) saved at)
                   result (occasions/write-occasion! root id (:value old) value)]
               (if (:refusal result)
@@ -525,7 +530,7 @@
 (defn- prepare-occasion! [dir phase input view after-view record saved]
   (when-let [previous (:occasion-value input)]
     (vreset! phase :occasion-prepare)
-    (let [move (dec' (bigint (str (.getFileName ^Path dir))))
+    (let [move (dec' (parse-long (str (.getFileName ^Path dir))))
           at (occasion-reading (get-in previous [:through :click]) (:occasion-date input) move)
           checked (occasion-log/after-move (select-keys previous [:log :pending]) view record at)
           read-refusal (when (= :refused (:status checked)) (or (:menu checked) (:reason checked)))
