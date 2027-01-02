@@ -6,6 +6,7 @@
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-click-test :as ex]
             [futon2.aif.wm.lifecycle-first-step :as step]
+            [futon2.aif.wm.plan-fuel :as fuel]
             [futon2.aif.wm.plan-next-move :as move]
             [futon2.aif.wm.reviewer-fault :as fault]))
 
@@ -35,7 +36,7 @@
              [low {:ending :write :row "initial"} :stop]]]
       (let [menu (click/actions ex/view saved)
             result (fault/after-mark ex/view saved)]
-        (is (= ending (dissoc result :hole)))
+        (is (= (assoc ending :reviewer-named true) (dissoc result :hole)))
         (is (= first-hole (first (get-in result [:hole :tied]))))
         (is (= (= :fault (:ending result))
                (not-any? #{:attempt-fill :write-pattern} (keep #(when (vector? %) (first %)) menu))))
@@ -56,7 +57,7 @@
       (is (nil? (#'move/writes typing-menu)))
       (is (= [ex/writing] (fault/write-menu typing-menu))))
     (is (= [ex/writing [:write-pattern "aaa"]] (fault/write-menu ex/view both)))
-    (is (= {:ending :write :row "initial"}
+    (is (= {:ending :write :row "initial" :reviewer-named true}
            (dissoc (fault/after-mark ex/view both) :hole)))))
 
 (deftest marked-choice
@@ -65,25 +66,43 @@
         marked (fault/compare-choice ex/view ex/fresh true ordinary)]
     (is (= ordinary (fault/compare-choice ex/view ex/fresh false ordinary)))
     (is (fault/check ex/view ex/fresh false ordinary ordinary))
-    (is (= {:ending :fault :name "the reviewer's instructions"} (dissoc marked :hole)))
+    (is (= {:ending :fault :name "the reviewer's instructions" :reviewer-named true}
+           (dissoc marked :hole)))
     (is (fault/check ex/view ex/fresh true ordinary marked))
     (doseq [flag [nil 0 :named "false" []]]
       (is (= {:refusal :invalid-named-flag} (fault/compare-choice ex/view ex/fresh flag ordinary)))
       (is (false? (fault/check ex/view ex/fresh flag ordinary ordinary))))))
 
-(deftest delivered-mark-is-still-a-fault
+(deftest passing-ends-delivered
+  ;; passingEndsDelivered and deliveredChoice, 7c29efa5d3.
   (let [done (click/apply ex/view ex/typed ex/fill ex/passing)
-        ordinary (move/choose ex/view done 2)]
-    (is (= [:stop] (click/actions ex/view done)))
+        ordinary (move/choose ex/view done 2)
+        exhausted (fuel/decide ex/view ex/typed [] 2 0)
+        held (fuel/decide ex/view done [] 2 0)
+        calls (atom 0)]
     (is (= :done (:selected ordinary)))
-    (is (= ordinary (fault/compare-choice ex/view done false ordinary)))
-    (is (= {:ending :fault :name fault/instructions-fault}
-           (dissoc (fault/compare-choice ex/view done true ordinary) :hole)))))
+    (with-redefs [step/run-trial (fn [& _]
+                                  (swap! calls inc)
+                                  {:refusal :unexpected-hole-trial})]
+      (is (= {:ending :delivered} (fault/after-mark ex/view done)))
+      (doseq [flag [true false nil] choice [ordinary {:horizon 2 :selected :stop}]]
+        (is (= ordinary (fault/compare-choice ex/view done flag choice)))
+        (is (true? (fault/check ex/view done flag choice ordinary)))
+        (is (false? (fault/check ex/view done flag choice (assoc ordinary :selected :stop)))))
+      (doseq [decision [held exhausted {:refusal :already-refused} nil]]
+        (let [result (fault/named-at-allowance ex/view done decision)]
+          (is (= (move/choose ex/view done nil) result))
+          (is (true? (fault/check-at-allowance ex/view done decision result))))))
+    (is (zero? @calls))))
 
 (deftest refusals-keep-their-names
   (let [bad (assoc ex/fresh :splits [{}])]
     (is (= {:refusal [:split-ended 0]}
            (fault/write-menu ex/view bad) (fault/after-mark ex/view bad))))
+  (let [delivered (click/apply ex/view ex/typed ex/fill ex/passing)
+        malformed (assoc delivered :splits [{}])]
+    (is (click/delivered malformed))
+    (is (= {:refusal [:split-ended 0]} (fault/after-mark ex/view malformed))))
   (with-redefs [step/run-trial (constantly {:refusal [:trial :invalid-certificate]})]
     (is (= {:refusal [:trial :invalid-certificate]} (fault/after-mark ex/view waiting)))))
 
@@ -92,7 +111,7 @@
         other [:attempt-fill "other"]]
     (with-redefs [step/run-trial (constantly {:selected #{other ex/fill}})]
       (let [result (fault/after-mark ex/view saved)]
-        (is (= {:ending :attempt :row "initial"} (dissoc result :hole)))
+        (is (= {:ending :attempt :row "initial" :reviewer-named true} (dissoc result :hole)))
         (is (= [ex/fill other] (get-in result [:hole :tied]) (get-in result [:hole :selected])))))))
 
 (deftest check-rebuilds-hole-settings
@@ -122,3 +141,82 @@
     (is (contains? (:namespaces audit) lib))
     (is (empty? (:errors audit)))
     (is (= closed/allowed (:edges audit)))))
+
+(deftest failed-at-allowance-still-offers-an-attempt
+  ;; failedAtAllowance and failedStillOffered use the same failed fill.
+  (let [saved (click/apply ex/view ex/typed ex/fill ex/failing)
+        ordinary (move/choose ex/view saved 2)
+        ending (fault/compare-choice ex/view saved true ordinary)
+        decision (fuel/decide ex/view saved [] 2 0)
+        result (fault/named-at-allowance ex/view saved decision)]
+    (is (= [ex/fill :stop] (click/actions ex/view saved)))
+    (is (= {:ending :stop :reviewer-named true} (dissoc ending :hole)))
+    (is (true? (fault/check ex/view saved true ordinary ending)))
+    (is (false? (fault/check ex/view saved true ordinary (dissoc ending :reviewer-named))))
+    (is (= :returned (get-in decision [:move :kind])))
+    (is (seq (get-in decision [:record :left])))
+    (is (true? (fuel/check ex/view saved [] 2 0 decision)))
+    (is (= {:ending :fault :name fault/instructions-fault :reviewer-named true}
+           (dissoc result :record :trial :hole)))
+    (is (= (select-keys decision [:record :trial :hole])
+           (select-keys result [:record :trial :hole])))
+    (is (true? (fault/check-at-allowance ex/view saved decision result)))
+    (doseq [other [(dissoc result :reviewer-named)
+                   (assoc-in result [:record :fuel] 1)]]
+      (is (false? (fault/check-at-allowance ex/view saved decision other))))
+    (is (false? (fault/check-at-allowance ex/view waiting decision result)))
+    (let [different (fuel/decide ex/view ex/fresh [] 2 0)]
+      (is (false? (fault/check-at-allowance ex/view ex/fresh different result))))))
+
+(deftest typed-and-writing-at-allowance
+  ;; typedAtAllowance preserves the engine's attempt, including ties.
+  ;; The extra request on a second row makes allowance 1 too small on the write case.
+  (let [typed (add-row ex/typed "other" :typed 1/2)
+        writing (add-row waiting "other" :untyped 1/2)]
+    (doseq [[saved n kind] [[typed 0 :act] [waiting 0 :returned] [writing 1 :returned]]]
+      (let [decision (fuel/decide ex/view saved [] 2 n)
+            result (fault/named-at-allowance ex/view saved decision)]
+        (is (true? (fuel/check ex/view saved [] 2 n decision)))
+        (is (seq (get-in decision [:record :left])))
+        (is (= kind (get-in decision [:move :kind])))
+        (if (= :act kind)
+          (is (= [ex/fill [:attempt-fill "other"]] (get-in decision [:move :hole-ties])))
+          (is (seq (get-in decision [:move :reasons]))))
+        (is (= (assoc decision :reviewer-named true) result))
+        (is (true? (fault/check-at-allowance ex/view saved decision result)))))))
+
+(deftest supplied-exit-is-the-only-hole-trial
+  (let [ordinary (fuel/decide ex/view ex/typed [] 2 0)
+        readings {:fill {"initial" 1/10}}
+        learned (fuel/decide ex/view ex/typed [] 2 0 readings)
+        calls (atom 0)]
+    (is (= ex/fill (get-in ordinary [:move :action])))
+    (is (= {:kind :returned :reasons [["initial" [:not-better]]]} (:move learned)))
+    (is (false? (= (:hole ordinary) (:hole learned))))
+    (is (true? (fuel/check ex/view ex/typed [] 2 0 learned readings)))
+    (with-redefs [step/run-trial (fn [& _]
+                                  (swap! calls inc)
+                                  {:refusal :second-hole-trial})]
+      (let [result (fault/named-at-allowance ex/view ex/typed learned)]
+        (is (= :fault (:ending result)))
+        (is (= (:hole learned) (:hole result)))
+        (is (true? (fault/check-at-allowance ex/view ex/typed learned result)))
+        (is (false? (fault/check-at-allowance ex/view ex/typed ordinary result)))))
+    (is (= 0 @calls))))
+
+(deftest only-an-exhausted-decision-has-an-allowance-ending
+  (let [complete (fuel/decide ex/view ex/fresh [] 2 260)
+        refused (fuel/decide ex/view ex/fresh [] 2 -1)
+        exhausted (fuel/decide ex/view ex/fresh [] 2 0)]
+    (is (empty? (get-in complete [:record :left])))
+    (is (seq (get-in exhausted [:record :left])))
+    (doseq [decision [complete nil [] (dissoc exhausted :record)]]
+      (let [result (fault/named-at-allowance ex/view ex/fresh decision)]
+        (is (= {:refusal :allowance-not-exhausted} result))
+        (is (false? (fault/check-at-allowance ex/view ex/fresh decision result)))))
+    (doseq [decision [(assoc-in exhausted [:move :kind] :other) (dissoc exhausted :hole)]]
+      (is (= {:refusal :invalid-allowance-exit}
+             (fault/named-at-allowance ex/view ex/fresh decision))))
+    (is (= {:refusal :invalid-plan-fuel} refused
+           (fault/named-at-allowance ex/view ex/fresh refused)))
+    (is (false? (fault/check-at-allowance ex/view ex/fresh refused refused)))))
