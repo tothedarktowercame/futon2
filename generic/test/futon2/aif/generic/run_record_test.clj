@@ -1577,6 +1577,29 @@
     (is (= :legacy-record-tolerances-only
            (:allowance-check (trial/check-record (dissoc record :refinement-steps)))))))
 
+(deftest log-allowances-are-computed-once-but-each-request-is-checked
+  (let [requests [{:kind :kernel :value 1/3 :path [:first]}
+                  {:kind :policy :value 1/2 :stored 0 :path [:second]}
+                  {:kind :policy :value 1/3 :stored 0 :path [:third]}
+                  {:kind :policy :value 0 :stored 0 :path [:fourth]}
+                  {:kind :policy :value 1/2 :stored 0 :path [:last]}]
+        calls (volatile! [])
+        allowance @#'run-record/log-allowance
+        check (fn []
+                (vreset! calls [])
+                (let [result (#'run-record/measure-logs {:n 64 :refinement-steps 8}
+                                                       {:requests requests})]
+                  (is (= [1/3 1/2] @calls))
+                  (is (= [[:second] [:third] [:fourth] [:last]]
+                         (mapv :path (:errors result))))
+                  (is (= :invalid-value (get-in result [:errors 2 :reason])))
+                  result))]
+    (with-redefs-fn
+      {#'run-record/log-allowance (fn [n fuel value]
+                                  (vswap! calls conj value)
+                                  (allowance n fuel value))}
+      (fn [] (is (= (check) (check)))))))
+
 (deftest false-logarithm-cannot-set-the-allowance
   (let [ln real/ln-interval
         bad (with-redefs [real/ln-interval

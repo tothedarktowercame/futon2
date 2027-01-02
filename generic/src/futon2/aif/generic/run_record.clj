@@ -886,21 +886,29 @@
       {:part :LogCert :path (:path request) :t (:t request)
        :n n :value value :stored stored :bound bound})))
 
-(defn- check-requests [requests n fuel i previous allowance result]
-  {:pre [(vector? requests) (integer? n) (pos? n) (integer? fuel) (>= fuel 0)
+(defn- log-allowances [requests n fuel]
+  {:pre [(vector? requests) (integer? n) (pos? n) (integer? fuel) (>= fuel 0)]}
+  (let [values (mapv (fn [request]
+                       (let [value (:value request)]
+                         (if (exact-rational? value) value 0)))
+                     requests)]
+    (into {} (mapv (fn [value] [value (log-allowance n fuel value)])
+                   (real/positive-inputs values)))))
+
+(defn- check-requests [requests n allowances i result]
+  {:pre [(vector? requests) (integer? n) (pos? n) (map? allowances)
          (integer? i) (<= 0 i (count requests)) (map? result)]
    :decreases (-' (count requests) i)}
   (if (= i (count requests))
     result
     (let [request (get requests i)
           value (:value request)
-          current (cond
-                    (not (and (exact-rational? value) (pos? value))) {:reason :invalid-value}
-                    (= value previous) allowance
-                    :else (log-allowance n fuel value))
+          current (if (and (exact-rational? value) (pos? value))
+                    (get allowances value)
+                    {:reason :invalid-value})
           kind (:kind request)]
       (if (:reason current)
-        (recur requests n fuel (inc' i) previous allowance
+        (recur requests n allowances (inc' i)
                (assoc result :errors
                       (conj (:errors result) {:part :LogCert :reason (:reason current)
                                               :path (:path request) :t (:t request)
@@ -908,15 +916,17 @@
         (let [bound (if (= :kernel kind) (:raw current) (:tight current))
               fault (when (not= kind :kernel) (log-fault request n bound))
               next-result (assoc result kind (max (get result kind) bound))]
-          (recur requests n fuel (inc' i) value current
+          (recur requests n allowances (inc' i)
                  (if fault
                    (assoc next-result :errors (conj (:errors result) fault))
                    next-result)))))))
 
 (defn- measure-logs [record prepared]
   {:pre [(map? record) (map? prepared) (vector? (:requests prepared))]}
-  (check-requests (:requests prepared) (:n record) (:refinement-steps record)
-                  0 nil nil {:rollout 0 :policy 0 :kernel 0 :errors []}))
+  (let [requests (:requests prepared)
+        n (:n record)
+        allowances (log-allowances requests n (:refinement-steps record))]
+    (check-requests requests n allowances 0 {:rollout 0 :policy 0 :kernel 0 :errors []})))
 
 (defn- measure-policies [policies p result]
   {:pre [(vector? policies) (integer? p) (<= 0 p (count policies)) (map? result)]
@@ -1433,16 +1443,10 @@
 
 (defn- check-in-context [record controls]
   {:pre [(or (nil? controls) (map? controls))]}
-  ;; Transcendental scopes are separate. LogCert and expTaylor checks use
-  ;; their plain kernels, even inside a producer.
   (let [result (checked-result
-                #(real/with-fresh-ln-interval-cache
-                  (fn []
-                    (real/with-exp-interval-cache
-                     (fn []
-                       (if controls
-                         (run-at-controls record controls)
-                         (check-run-valid* record))))))
+                #(if controls
+                   (run-at-controls record controls)
+                   (check-run-valid* record))
                 #(run-failure record %))]
     (assoc result :settings-source :record
            :allowance-check (get result :allowance-check :legacy-record-tolerances-only))))

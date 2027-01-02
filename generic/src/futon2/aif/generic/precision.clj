@@ -151,8 +151,13 @@
 
 (defn- least-k [x]
   {:pre [(number? x)] :post [(int? %) (>= % 0)]}
-  (loop [k 0 divisor 1]
-    (if (<= (/ (abs x) divisor) 1) k (recur (inc k) (* 2 divisor)))))
+  (let [magnitude (if (neg? x) (-' x) x)
+        divisor 1]
+    ^{:decreases (quot magnitude divisor)}
+    (loop [k 0 divisor divisor]
+      (if (<= (/ magnitude divisor) 1)
+        k
+        (recur (inc' k) (*' 2 divisor))))))
 
 (defn- record-weight [index e lo hi]
   {:pre [(integer? index) (>= index 0) (number? e)
@@ -916,5 +921,4 @@
          (every? (fn [v] (or (= :refused (:status v)) (= true (:top v))
                              (and (number? (:lo v)) (number? (:hi v))))) gs)]
    :post [(map? %)]}
-  (transcendental/with-exp-interval-cache
-   #(settle-precision* fuel model fs gs t context delta-beta)))
+  (settle-precision* fuel model fs gs t context delta-beta))

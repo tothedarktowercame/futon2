@@ -3,7 +3,6 @@
             [futon2.aif.generic.carry :as carry]
             [futon2.aif.generic.run-record-test :as fixture]
             [futon2.aif.generic.run-record :as run-record]
-            [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.trial :as trial]))
 
 (def ^:private input
@@ -145,21 +144,16 @@
 
 (defn- chain-entries [] (mapv carry/chain-entry @chain-finished))
 
-(deftest each-carry-entry-owns-its-check-scope
+(deftest each-carry-entry-is-checked
   (let [entries (chain-entries)
         original run-record/check-model
         seen (volatile! [])]
-    (real/with-ln-interval-cache
-     (fn []
-       (let [outer @#'real/*ln-interval-cache*]
-         (vswap! outer assoc (#'real/interval-key 8 1/2) {:lo 0 :hi 0})
-         (with-redefs [run-record/check-model
-                       (fn [step delta]
-                         (vswap! seen conj @#'real/*ln-interval-cache*)
-                         (original step delta))]
-           (is (= {:status :ok :seams 2} (carry/check-chain entries))))
-         (is (not-any? #(identical? outer %) @seen))
-         (is (= 3 (count (distinct @seen)))))))))
+    (with-redefs [run-record/check-model
+                  (fn [step delta]
+                    (vswap! seen conj step)
+                    (original step delta))]
+      (is (= {:status :ok :seams 2} (carry/check-chain entries))))
+    (is (= 3 (count (distinct @seen))))))
 
 (defn- extend-first [f]
   (let [finished (first @chain-finished)]

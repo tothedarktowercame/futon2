@@ -150,8 +150,9 @@
          (number? x) (exact-rational? x)]
    :post [(map? %)]}
   (let [two-k (two-power (inc k) k)
-        y (/ x two-k)]
-    (if (> (abs y) 1)
+        y (/ x two-k)
+        magnitude (if (neg? y) (-' y) y)]
+    (if (> magnitude 1)
       {:status :refused :reason :exp-taylor-range :x x :k k}
       (let [j 0
             sum ^{:decreases (-' m j)}
@@ -160,7 +161,7 @@
                 total
                 (recur (inc' j) (+ total (/ (pow-rational (inc' j) y j)
                                              (factorial (inc' j) j))))))
-            remainder (/ (* (pow-rational (inc m) (abs y) m) (inc m))
+            remainder (/ (* (pow-rational (inc m) magnitude m) (inc m))
                          (* (factorial (inc m) m) m))
             lo0 (max (- sum remainder) 0)
             hi0 (+ sum remainder)

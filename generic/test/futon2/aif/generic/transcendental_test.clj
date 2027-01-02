@@ -126,39 +126,33 @@
   (is (= [0 0] ((juxt :lo :hi) (t/ln-interval 0 1))))
   (is (= :log-domain (:reason (t/ln-interval 5 0)))))
 
-(deftest log-cache-preserves-fuel-and-representation
-  (let [inputs [[0 3/2] [8 3/2] [8 1] [8 1N] [8 (int 1)] [8 (biginteger 1)]
-                [8 0] [8 0N]]
-        compute (fn [] (mapv #(apply t/ln-interval %) inputs))
-        expected (compute)]
-    (t/with-ln-interval-cache
-     (fn []
-       (let [actual (compute)]
-         (is (= expected actual))
-         (is (= (mapv (comp class :input) expected) (mapv (comp class :input) actual)))
-         (is (= (mapv :fuel expected) (mapv :fuel actual)))
-         (is (every? true? (map identical? actual (compute)))))))))
+(deftest log-preserves-fuel-and-representation
+  (let [raw (clojure.lang.Ratio. (biginteger 2) (biginteger 4))]
+    (doseq [fuel [0 8] x [3/2 1 1N (int 1) (biginteger 1) 0 0N 1/2 raw]]
+      (let [result (t/ln-interval fuel x)]
+        (is (= fuel (:fuel result)))
+        (is (identical? x (:input result)))
+        (is (= (pr-str result) (pr-str (t/ln-interval fuel x))))))
+    (is (not= (t/ln-interval 0 3/2) (t/ln-interval 8 3/2)))))
 
-(deftest log-cache-lasts-one-outer-call
-  (let [plain #'t/ln-interval-uncached
-        original @plain
-        calls (atom 0)
-        read-log #(t/ln-interval 8 3/2)]
-    (with-redefs-fn
-      {plain (fn [fuel x]
-               (swap! calls inc)
-               (original fuel x))}
-      (fn []
-        (dotimes [_ 2]
-          (t/with-ln-interval-cache
-           (fn []
-             (read-log)
-             (t/with-ln-interval-cache read-log)
-             (read-log))))
-        (is (= 2 @calls))
-        (read-log)
-        (read-log)
-        (is (= 4 @calls))))))
+(deftest minimum-long-magnitude-and-digits
+  (is (= 9223372036854775808N (#'t/absolute Long/MIN_VALUE)))
+  (is (= 19 (#'t/digit-count Long/MIN_VALUE)))
+  (is (= :log-domain (:reason (t/ln-interval 8 Long/MIN_VALUE))))
+  (is (= {:lo 9223372036854775808N :hi 9223372036854775808N}
+         (t/negate-interval {:lo Long/MIN_VALUE :hi Long/MIN_VALUE})))
+  (is (= 1/8 (#'t/signed-power-of-two -3)))
+  ;; The denominator of 2^Long/MIN_VALUE cannot be represented by BigInteger.
+  (is (thrown-with-msg? AssertionError #"absolute exponent"
+                        (#'t/signed-power-of-two Long/MIN_VALUE))))
+
+(deftest interval-arithmetic-promotes-at-long-boundaries
+  (let [large {:lo Long/MAX_VALUE :hi Long/MAX_VALUE}
+        twice {:lo 18446744073709551614N :hi 18446744073709551614N}]
+    (is (= twice (t/add-interval large large)))
+    (is (= twice (t/scale-interval 2 large)))
+    (is (= twice (t/signed-product large {:lo 2 :hi 2})))
+    (is (= 36893488147419103228N (#'t/rounding-bits Long/MAX_VALUE)))))
 
 (deftest exponential-intervals-contain-oracle
   (doseq [x [0 1/3 -1/3 1 -5 10 -20 7/2]]
@@ -217,17 +211,30 @@
     (doseq [fuel [0 8 20] p [0 0N 1 1N 1/8]]
       (is (= (pr-str (uncached-neg-mul-log fuel p)) (pr-str (t/neg-mul-log fuel p)))))))
 
-(deftest exact-log-table-distinguishes-fuel
-  ;; Fuel is fixed in either production sum; exercise the shared lookup directly
-  ;; with the same x at different fuels to detect a key that drops fuel.
-  (let [x 1/3
-        [coarse logs] (t/ln-interval-once {} 0 x)
-        [fine next-logs] (t/ln-interval-once logs 20 x)
-        [coarse-again final-logs] (t/ln-interval-once next-logs 0 x)]
-    (is (= (pr-str (t/ln-interval 0 x)) (pr-str coarse)))
-    (is (= (pr-str (t/ln-interval 20 x)) (pr-str fine)))
-    (is (= (pr-str coarse) (pr-str coarse-again)))
-    (is (= 2 (count final-logs)))))
+(deftest sum-keeps-input-representation-and-order
+  (let [raw (clojure.lang.Ratio. (biginteger 2) (biginteger 4))]
+    (doseq [fuel [0 8 20] row [[1N 0] [1 0N] [raw 1/2] [1/2 raw]]]
+      (is (= (binding [*print-dup* true] (pr-str (uncached-entropy fuel row)))
+             (binding [*print-dup* true] (pr-str (t/entropy fuel row))))))))
+
+(deftest kl-logarithms-cover-only-the-positive-support
+  (let [log t/ln-interval
+        calls (volatile! [])]
+    (with-redefs [t/ln-interval (fn [fuel x]
+                                  (vswap! calls conj x)
+                                  (log fuel x))]
+      (let [result (t/kl 8 [1/4 1/4 1/2 0] [1/4 1/4 1/4 1/4])]
+        (is (= [1/4 1/2] @calls))
+        (is (<= (:lo result) 0.34657359028 (:hi result)))))))
+
+(deftest entropy-respects-fuel-on-repeated-inputs
+  (let [row [1/3 1/3 1/3]
+        coarse (t/entropy 0 row)
+        fine (t/entropy 20 row)]
+    (is (= (pr-str (uncached-entropy 0 row)) (pr-str coarse)))
+    (is (= (pr-str (uncached-entropy 20 row)) (pr-str fine)))
+    (is (< (:error-bound fine) (:error-bound coarse)))
+    (is (= (pr-str coarse) (pr-str (t/entropy 0 row))))))
 
 (deftest entropy-and-kl-bound-the-lean-terms
   (testing "point entropy is exact"

@@ -124,13 +124,13 @@
          :method :atanh-series-range-reduced :fuel fuel
          :convergence (if (zero? error-bound) :exact :bounded)}))))
 
-(deftest variational-free-energy-shares-only-exact-inputs-within-one-sum
+(deftest variational-free-energy-logs-distinct-positive-terms-once
   (let [ln-interval transcendental/ln-interval]
     (doseq [fuel [0 8 20]
             [lik prior q expected-xs]
             [[[1 1 1 0] [1/4 1/4 1/2 0] [1/4 1/4 1/2 0] [1/4 1/2]]
              ;; The finite-vector API accepts exact rationals without requiring normalization.
-             [[1 1 1 1] [1 1 1 1] [1 1N 1 1N] [1 1N]]
+             [[1 1 1 1] [1 1 1 1] [1 1N 1 1N] [1]]
              [[1 0] [1/2 1/2] [1/2 1/2] []]]]
       (let [expected (uncached-variational-free-energy fuel lik prior q)
             calls (volatile! [])]
