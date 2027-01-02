@@ -843,7 +843,10 @@
     (is (= {:refusal :unknown-key :keys #{u v}} (reason-of (read a)) (reason-of (read b)))))
   (when (seq missing)
     (let [[a b] (reordered (apply dissoc good missing))]
-      (is (= {:refusal :missing-key :keys (set missing)} (reason-of (read a)) (reason-of (read b)))))))
+      (is (= {:refusal :missing-key :keys (set missing)} (reason-of (read a)) (reason-of (read b)))))
+    ;; Unknown keys are named first; a missing key is not mixed in with them.
+    (let [[a b] (two-orders (dissoc good (first missing)) [[u 1] [v 2]])]
+      (is (= {:refusal :unknown-key :keys #{u v}} (reason-of (read a)) (reason-of (read b)))))))
 
 (def ^:private stopped-report {:text-sha256 exercise-hash :not-done "The dependency is missing."})
 

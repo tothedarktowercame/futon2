@@ -421,6 +421,7 @@
     (is (= :conditions (:kind (listed answer))))
     (is (= 3 (count (:conditions (listed answer)))))
     (is (nil? (:refusal (review judgment))))
+    (is (= "None here." (:none (listed (assoc answer :conditions [] :none "None here.")))))
     ;; Not a map: refused as before.
     (is (= :unreadable (:refusal (listed [:conditions]))))
     (is (= :unreadable (:refusal (review [:strikes]))))
