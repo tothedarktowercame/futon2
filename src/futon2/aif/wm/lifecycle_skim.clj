@@ -170,7 +170,7 @@
            (= #{:answer :judge-words} (set (keys value)))
            (answer? (:answer value)) (string? (:judge-words value)))))
 
-(defn- skim-reply? [reply]
+(defn skim-reply? [reply]
   {:pre []}
   (and (map? reply)
        (= #{:answer :text-hash :passage :reader :judge :receipt :row :words :disagreed}

@@ -5,6 +5,7 @@
   ℚ embedded in Lean's ℝ. Exact rollout and novelty remain rational. Only
   logarithmic risk and ambiguity widen, through generic.transcendental."
   (:require [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.transcendental :as transcendental]))
 
@@ -65,13 +66,13 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? n) (>= n 0)]
    :post [(map? %)]}
-  (ambiguity-with-rows fuel (belief/rollout-state model policy n) (row-entropies fuel model)))
+  (ambiguity-with-rows fuel (reuse/rollout-state model policy n) (row-entropies fuel model)))
 
 (defn horizon-ambiguities
   "Engine ambiguity sums for the record producer, in policy order. A ruled-out
   policy has no interval. Entropy of A is independent of each policy's D."
   [fuel model policies beliefs t]
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (let [indices (range (count policies))
             rows (when (some #(and (some? (get beliefs %)) (< t (count (get policies %)))) indices)
@@ -82,7 +83,7 @@
                         rest-policy (subvec (get policies index) t)]
                     (reduce (fn [total k]
                               (let [part (ambiguity-with-rows
-                                          fuel (belief/rollout-state planning-model rest-policy k) rows)]
+                                          fuel (reuse/rollout-state planning-model rest-policy k) rows)]
                                 {:lo (+ (:lo total) (:lo part))
                                  :hi (+ (:hi total) (:hi part))}))
                             {:lo 0 :hi 0} (range 1 (inc (count rest-policy)))))))
@@ -94,7 +95,7 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? n) (>= n 0) (vector? preference)]
    :post [(map? %)]}
-  (let [result (transcendental/kl fuel (belief/predicted-outcomes model policy n) preference)]
+  (let [result (transcendental/kl fuel (reuse/predicted-outcomes model policy n) preference)]
     (if (:top result) (top-result fuel) (bounded-result fuel result))))
 
 (defn ^{:spec/lean "DarkTower.WarMachine.PolicyHorizon.stepTerm"} step-term
@@ -103,7 +104,7 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? n) (>= n 0) (vector? preference)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (add-results fuel (step-risk fuel model policy n preference)
                    (step-ambiguity fuel model policy n)))))
@@ -112,7 +113,7 @@
   (reduce (fn [total n]
             (let [risk (step-risk fuel model policy n
                                   (model/preference-at model (+ preference-offset n)))
-                  ambiguity (ambiguity-with-rows fuel (belief/rollout-state model policy n) rows)]
+                  ambiguity (ambiguity-with-rows fuel (reuse/rollout-state model policy n) rows)]
               (add-results fuel total (add-results fuel risk ambiguity))))
           (exact-result fuel 0) (range 1 (inc (count policy)))))
 
@@ -122,7 +123,7 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (int? preference-offset) (>= preference-offset 0)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (horizon-efe-with-rows fuel model policy preference-offset
                              (when (seq policy) (row-entropies fuel model))))))
@@ -132,8 +133,8 @@
   [model policy n]
   {:pre [(map? model) (vector? policy) (int? n) (>= n 0)]
    :post [(map? %) (= (:lo %) (:hi %))]}
-  (let [q-state (belief/rollout-state model policy n)
-        rows (belief/novelty-rows model (:novelty model))]
+  (let [q-state (reuse/rollout-state model policy n)
+        rows (reuse/novelty-rows model (:novelty model))]
     (exact-result 0 (belief/weighted-sum q-state rows))))
 
 (defn ^{:spec/lean "DarkTower.AIF.Trial.noveltyFrom"} novelty-from
@@ -142,7 +143,7 @@
   {:pre [(map? model) (vector? policy) (vector? current-belief)
          (int? t) (>= t 0)]
    :post [(map? %) (= (:lo %) (:hi %))]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (let [rest-policy (subvec policy t)
             planning-model (assoc model :D current-belief)
@@ -175,7 +176,7 @@
   {:pre [(int? fuel) (>= fuel 0) (map? model) (vector? policy)
          (vector? observations) (int? t) (>= t 0)]
    :post [(map? %)]}
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (policy-efe fuel model policy (belief/belief-under model policy observations t) t nil))))
 
@@ -183,7 +184,7 @@
   "Compute G for a step's policies, sharing entropy and equal rollout prefixes.
   Every policy retains its own conditional belief and score."
   [fuel model policies observations t]
-  (belief/with-rollouts model false
+  (reuse/with-rollouts model false
     (fn []
       (let [beliefs (mapv #(belief/belief-under model % observations t) policies)
             rows (when (and (< t (:horizon model)) (some vector? beliefs))

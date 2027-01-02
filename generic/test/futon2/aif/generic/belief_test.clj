@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.belief-test
   (:require [clojure.test :refer [deftest is]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.free-energy :as free-energy]
             [futon2.aif.generic.model :as model]
             [futon2.aif.generic.test-source :as source]))
@@ -50,9 +51,9 @@
            malformed))))
 
 (deftest predicted-state-requires-distributions
-  (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
+  (is (thrown-with-msg? AssertionError #"stochastic\?|validated-transition\?"
                         (belief/predicted-state [[2]] [1])))
-  (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
+  (is (thrown-with-msg? AssertionError #"stochastic\?|validated-transition\?"
                         (belief/predicted-state [[2 -1] [0 1]] [1 0])))
   (is (thrown-with-msg? AssertionError #"distribution\? p"
                         (belief/predicted-state [[1]] [2])))
@@ -159,52 +160,52 @@
   (let [m {:D [1 1/100] :B [[[1 1/100] [0 1]]]
            :observations [:a :b] :A [[1 1/100] [0 1]]}
         expected [1 3/100]]
-    (is (= [1 2/100] (belief/q-predicted-state (first (:B m)) (:D m))))
-    (is (= expected (belief/q-rollout-state m [0 0] 2)))
-    (is (= [1 4/100] (belief/q-predicted-outcomes m expected)))
-    (is (= expected (belief/with-rollouts m true #(belief/q-rollout-state m [0 0] 2))))
-    (is (thrown? AssertionError (belief/predicted-state (first (:B m)) (:D m))))))
+    (is (= [1 2/100] (reuse/q-predicted-state (first (:B m)) (:D m))))
+    (is (= expected (reuse/q-rollout-state m [0 0] 2)))
+    (is (= [1 4/100] (reuse/q-predicted-outcomes m expected)))
+    (is (= expected (reuse/with-rollouts m true #(reuse/q-rollout-state m [0 0] 2))))
+    (is (thrown? AssertionError (reuse/predicted-state (first (:B m)) (:D m))))))
 
 (def ^:private residual-model
   {:D [1 0] :B [[[1 0] [0 101/100]]]})
 
 (deftest preparing-a-transition-does-not-validate-it
   (let [matrix (first (:B residual-model))]
-    (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
-                          (belief/predicted-state matrix [1 0])))
-    (belief/with-rollouts residual-model true
+    (is (thrown-with-msg? AssertionError #"stochastic\?|validated-transition\?"
+                          (reuse/predicted-state matrix [1 0])))
+    (reuse/with-rollouts residual-model true
       (fn []
-        (is (= [0 101/100] (belief/q-predicted-state matrix [0 1])))
-        (is (thrown-with-msg? AssertionError #"distribution\?.*B-u"
-                              (belief/predicted-state matrix [1 0])))))))
+        (is (= [0 101/100] (reuse/q-predicted-state matrix [0 1])))
+        (is (thrown-with-msg? AssertionError #"stochastic\?|validated-transition\?"
+                              (reuse/predicted-state matrix [1 0])))))))
 
 (deftest rational-prefix-cannot-satisfy-an-exact-rollout
   ;; Both residuals fit QDist at 1/100 and cancel in the product. The
   ;; exact push must reject the prior before testing matrix validation.
   (let [m {:D [1 1/100] :B [[[100/101 0] [0 100/101]]]}
-        push belief/predicted-state
+        push reuse/predicted-state
         calls (atom 0)]
     (is (thrown-with-msg? AssertionError #"distribution\? p"
-                          (belief/rollout-state m [0] 1)))
-    (with-redefs [belief/predicted-state (fn [matrix prior]
+                          (reuse/rollout-state m [0] 1)))
+    (with-redefs [reuse/predicted-state (fn [matrix prior]
                                           (swap! calls inc)
                                           (push matrix prior))]
-      (belief/with-rollouts m true
+      (reuse/with-rollouts m true
         (fn []
-          (is (= [100/101 1/101] (belief/q-rollout-state m [0] 1)))
+          (is (= [100/101 1/101] (reuse/q-rollout-state m [0] 1)))
           (is (thrown-with-msg? AssertionError #"distribution\? p"
-                                (belief/rollout-state m [0] 1)))
+                                (reuse/rollout-state m [0] 1)))
           (is (= 1 @calls)))))))
 
 (deftest exact-and-rational-rollouts-agree-in-both-orders
   (doseq [prior [[1 0] [1N 0N] [1/3 2/3]]
           matrix [[[1 0] [0 1]] [[1/2 1/2] [1 0]]]
-          order [[belief/rollout-state belief/q-rollout-state]
-                 [belief/q-rollout-state belief/rollout-state]]]
+          order [[reuse/rollout-state reuse/q-rollout-state]
+                 [reuse/q-rollout-state reuse/rollout-state]]]
     (let [m {:D prior :B [matrix]}
           run (fn [roll] (roll m [0 0] 2))
-          separate (mapv #(belief/with-rollouts m true (fn [] (run %))) order)
-          together (belief/with-rollouts m true #(mapv run order))]
+          separate (mapv #(reuse/with-rollouts m true (fn [] (run %))) order)
+          together (reuse/with-rollouts m true #(mapv run order))]
       (is (= separate together))
       (is (= (pr-str separate) (pr-str together)))
       (is (= (first together) (second together))))))
@@ -213,13 +214,13 @@
   (let [a [[1 0] [0 1]]
         model {:states [0 1] :observations [0 1] :A a :B [a] :D [1 0]}
         wider (assoc model :observations [0 1 2])]
-    (belief/with-rollouts model true
+    (reuse/with-rollouts model true
       (fn []
-        (is (= [1 0] (belief/q-predicted-outcomes model [1 0])))
-        (is (= [1 1] (belief/novelty-rows model a)))
-        (is (thrown? NullPointerException (belief/predicted-outcomes wider [1 0])))
-        (is (thrown? AssertionError (belief/novelty-rows wider a)))
-        (is (thrown? AssertionError (belief/predicted-state a [1])))))))
+        (is (= [1 0] (reuse/q-predicted-outcomes model [1 0])))
+        (is (= [1 1] (reuse/novelty-rows model a)))
+        (is (thrown? NullPointerException (reuse/predicted-outcomes wider [1 0])))
+        (is (thrown? AssertionError (reuse/novelty-rows wider a)))
+        (is (thrown? AssertionError (reuse/predicted-state a [1])))))))
 
 (deftest novelty-rows-require-exact-rectangles-and-promote
   (let [model {:states [:s] :observations [:o] :A [[1]]}
@@ -235,3 +236,43 @@
            (belief/compute-novelty-rows
             (assoc model :observations [:o :p] :A [[1 1]])
             [[9223372036854775807] [9223372036854775807]])))))
+
+(deftest wrappers-match-plain-on-misses-and-hits
+  (let [m arithmetic-model
+        copy (assoc m :B (mapv #(mapv vec %) (:B m))
+                      :A (mapv vec (:A m)))
+        w [[0 1] [1 0]]
+        check (fn [model]
+                (let [matrix (first (:B model))
+                      p (:D model)
+                      policy [0 1]]
+                  (doseq [[plain cached]
+                          [[(belief/predicted-state matrix p) (reuse/predicted-state matrix p)]
+                           [(belief/q-predicted-state matrix p) (reuse/q-predicted-state matrix p)]
+                           [(belief/rollout-state model policy 2) (reuse/rollout-state model policy 2)]
+                           [(belief/q-rollout-state model policy 2) (reuse/q-rollout-state model policy 2)]
+                           [(belief/novelty-rows model w) (reuse/novelty-rows model w)]
+                           [(belief/predicted-outcomes model p) (reuse/predicted-outcomes model p)]
+                           [(belief/predicted-outcomes model policy 2)
+                            (reuse/predicted-outcomes model policy 2)]
+                           [(belief/q-predicted-outcomes model p) (reuse/q-predicted-outcomes model p)]]]
+                    (is (= (pr-str plain) (pr-str cached))))))]
+    (is (= copy m))
+    (is (not (identical? (:B m) (:B copy))))
+    (is (not (identical? (:A m) (:A copy))))
+    (check m)
+    (reuse/with-rollouts m true
+      (fn []
+        (check m)
+        (let [scope (var-get #'reuse/*rollouts*)
+              prefixes @(:prefixes scope)]
+          (check m)
+          (is (identical? prefixes @(:prefixes scope)))
+          (check copy)
+          (is (= 3 (.size (:transitions scope))))
+          (is (= 2 (.size (:projections scope))))
+          (is (= 2 (.size (:novelty scope)))))
+        (reuse/with-rollouts copy false #(check copy))))))
+
+(deftest weighted-sum-accepts-primitive-array
+  (is (= 6 (belief/weighted-sum (long-array [2]) [3]))))

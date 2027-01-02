@@ -1,6 +1,7 @@
 (ns futon2.aif.generic.run-record-test
   (:require [clojure.test :refer [deftest is testing]]
             [futon2.aif.generic.belief :as belief]
+            [futon2.aif.generic.belief-reuse :as reuse]
             [futon2.aif.generic.logcert :as logcert]
             [futon2.aif.generic.transcendental :as real]
             [futon2.aif.generic.model :as model]
@@ -1353,9 +1354,9 @@
   (let [record (:record @counts-finished)
         step (first (:step record))
         expected (trial/check-record record)]
-    (belief/with-rollouts step false
+    (reuse/with-rollouts step false
       (fn []
-        (let [scope (var-get #'belief/*rollouts*)]
+        (let [scope (var-get #'reuse/*rollouts*)]
           (doseq [matrix (:B step)]
             (.put (:transitions scope) matrix
                   {:rows (vec (repeat (count matrix) []))
@@ -1456,10 +1457,10 @@
    [0 2 3]))
 
 (defn- redirect-forage! [step]
-  {:pre [(map? step) (vector? (:B step)) (some? (var-get #'belief/*rollouts*))]}
-  (let [table (:transitions (var-get #'belief/*rollouts*))]
+  {:pre [(map? step) (vector? (:B step)) (some? (var-get #'reuse/*rollouts*))]}
+  (let [table (:transitions (var-get #'reuse/*rollouts*))]
     (.put table (first (:B step))
-          (#'belief/sparse-rows (vec (repeat 4 [0 0 0 1])) 4))))
+          (belief/sparse-rows (vec (repeat 4 [0 0 0 1])) 4))))
 
 (deftest ant-projection-error-cannot-raise-its-own-allowance
   ;; BELIEF-CACHE-1 prepared B as a projection. The same push now uses
@@ -1478,15 +1479,15 @@
     (is (= :valid (get-in (trial/check-record record) [:counts :QCountsValid])))))
 
 (defn- plant-entry! [model step part]
-  {:pre [(map? model) (map? step) (keyword? part) (some? (var-get #'belief/*rollouts*))]}
-  (let [scope (var-get #'belief/*rollouts*)
+  {:pre [(map? model) (map? step) (keyword? part) (some? (var-get #'reuse/*rollouts*))]}
+  (let [scope (var-get #'reuse/*rollouts*)
         a (:A model)
         b (first (:B model))
-        wrong (#'belief/sparse-rows [[0 1] [0 1]] 2)]
+        wrong (belief/sparse-rows [[0 1] [0 1]] 2)]
     (case part
       :prefix (vswap! (:prefixes scope) assoc
-                      [belief/predicted-state (first (:belief step)) [0]] [0 1]
-                      [belief/q-predicted-state (first (:belief step)) [0]] [0 1])
+                      [reuse/predicted-state (first (:belief step)) [0]] [0 1]
+                      [reuse/q-predicted-state (first (:belief step)) [0]] [0 1])
       :projection (.put (:projections scope) a wrong)
       :transition (.put (:transitions scope) b wrong)
       :novelty (.put (:novelty scope) a {:w (:novelty model) :dimensions [2 2] :values [5 5]}))))
@@ -1513,7 +1514,7 @@
           (is (not= clean bad))
           (is (contains? (run-parts bad) failure))
           (let [damaged (trial/check-record bad)]
-            (belief/with-rollouts model false
+            (reuse/with-rollouts model false
               (fn []
                 (plant-entry! model step kind)
                 (is (:valid (rollout/check-handed-valid step 0)))
@@ -1521,6 +1522,21 @@
                                                          (:beta step) (:delta clean))))
                 (is (= expected (trial/check-record clean)))
                 (is (= damaged (trial/check-record bad)))))))))))
+
+(deftest checker-ignores-planted-validation
+  (let [record (:record @counts-finished)
+        step (first (:step record))
+        invalid (assoc-in record [:step 0 :B 0 0] [0 0])
+        clean (trial/check-record record)
+        damaged (trial/check-record invalid)]
+    (is (= :valid (:run clean)))
+    (is (not= clean damaged))
+    (reuse/with-rollouts step false
+      (fn []
+        (let [scope (var-get #'reuse/*rollouts*)]
+          (.put (:validated-transitions scope) (get-in invalid [:step 0 :B 0]) true)
+          (is (= damaged (trial/check-record invalid)))
+          (is (= clean (trial/check-record record))))))))
 
 (deftest measured-allowances-follow-required-probabilities
   (let [model (assoc collapse-model
@@ -1716,3 +1732,33 @@
     (doseq [field [:aBefore :aAfter]]
       (let [bad (update-in record [:wholeCounts field] conj nil)]
         (is (= field (get-in (trial/check-record bad) [:counts :errors 0 :field])))))))
+
+(deftest measured-check-prepares-each-step-matrix-once
+  (let [record (:record @counts-finished)
+        control (run-record/check-run-valid record)
+        calls (atom [])
+        prepare belief/prepare]
+    (with-redefs [belief/prepare (fn [matrix width]
+                                  (swap! calls conj [matrix width])
+                                  (prepare matrix width))]
+      (is (= control (run-record/check-run-valid record))))
+    (let [step (get-in record [:step 0])
+          expected (into [[(:A step) (count (first (:A step)))]]
+                         (map (fn [matrix] [matrix (count matrix)]) (:B step)))]
+      (is (= (frequencies (concat expected expected)) (frequencies @calls))))))
+
+(deftest full-run-refuses-invalid-remaining-policy-moves
+  (let [model (-> counts-switching-model
+                  (dissoc :counts :rates)
+                  (assoc-in [:E :weights] [1 0 0 0]))
+        record (:record (finished model observations))]
+    (is (= :valid (:run (trial/check-record record))))
+    (doseq [[move field] [[4294967297 :policy] [4294967296 :policy]
+                          [0N :unidentified] [1N :unidentified] [-1 :policy]]]
+      (testing (pr-str move)
+        (let [damaged (update record :step
+                              (fn [steps] (mapv #(assoc-in % [:policy 1 1] move) steps)))
+              verdict (trial/check-record damaged)]
+          (is (= :invalid (:run verdict)))
+          (is (some #(and (= :malformed-record (:part %)) (= field (:field %)))
+                    (:errors verdict))))))))

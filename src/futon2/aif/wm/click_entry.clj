@@ -676,7 +676,7 @@
    Lean. Only the chosen fresh row can ask. Before posting, check the
    ordinary start without a list and the same pinned view it will use."
   [dir phase {:keys [raw saved text view fact titles]} options limits result id]
-  (when-not (get saved id)
+  (when-not (lifecycle/begun? (get saved id))
     (let [row (some #(when (= id (:id %)) %) (:roster raw))
           reading (text id)]
       (when (and row (not= :none (:kind row))

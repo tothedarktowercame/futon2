@@ -19,6 +19,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
+            [futon2.aif.wm.lifecycle-skim :as skim]
             [futon2.aif.wm.lifecycle-split :as split])
   (:import [java.io IOException PushbackReader StringReader]
            [java.util IdentityHashMap]
@@ -184,7 +185,90 @@
          (distinct-items? (mapv draft-name drafts))
          (distinct-items? (vec (split/draft-ids drafts))))))
 
-(defn- trail-error [trail index entry]
+(defn- natural? [value]
+  {:pre []}
+  (and (integer? value) (<= 0 value)))
+
+(defn- earlier-position? [value index]
+  {:pre [(integer? index)]}
+  (and (natural? value) (< value index)))
+
+(defn- exact-number? [value]
+  {:pre []}
+  (or (integer? value) (ratio? value)))
+
+(defn- score-interval? [value]
+  {:pre []}
+  (and (map? value) (= #{:lo :hi} (set (keys value)))
+       (exact-number? (:lo value)) (exact-number? (:hi value))
+       (<= (:lo value) (:hi value))))
+
+(defn- ranked-mission? [value]
+  {:pre []}
+  (and (vector? value) (= 2 (count value))
+       (string? (get value 0)) (natural? (get value 1))))
+
+(defn- skim-key? [id key]
+  {:pre [(string? id)]}
+  (let [question (get key 1)]
+    (and (vector? key) (= 3 (count key))
+         (= id (get key 0)) (string? (get key 2))
+         (vector? question) (= 2 (count question))
+         (= :only-what-can-start-now (get question 0)) (string? (get question 1)))))
+
+(defn- skim-word-character? [character]
+  ;; Read the saved explanation with the same four whitespace characters
+  ;; as Lean's blank test. Other Unicode whitespace is part of the text.
+  {:pre []}
+  (not (contains? #{\space \tab \return \newline} character)))
+
+(defn- raised-skim? [raised reply refusal trail index]
+  {:pre [(map? reply) (vector? trail) (integer? index)]}
+  (let [position (get raised 0)
+        id (:row reply)]
+    (or (nil? raised)
+        (and (vector? raised) (= 3 (count raised))
+             (nil? refusal) (= :yes (:answer reply)) (string? id)
+             (some skim-word-character? (:words reply))
+             (earlier-position? position index)
+             (ratio? (get raised 1)) (ratio? (get raised 2))
+             (let [failure (get trail position)]
+               (case (get failure 0)
+                 :not-done (= id (get-in failure [1 :row]))
+                 :fill (and (= id (get-in failure [2 :hole-id]))
+                            (= :recorded-mismatch (get-in failure [2 :value])))
+                 false))))))
+
+(defn- skim-entry?
+  "Check the carrier and its backward references. Preserve the refusal
+   and beliefs as saved, without redoing the reading."
+  [id trail index entry]
+  {:pre [(string? id) (vector? trail) (integer? index)]}
+  (let [note (get entry 1)
+        reply (:reply note)
+        failure (:failure note)
+        refusal (:refusal note)]
+    (and (vector? entry) (= 2 (count entry))
+         (map? note) (= #{:key :failure :reply :refusal :before :if-yes :if-no :price :tied :rank :raised}
+                        (set (keys note)))
+         (skim-key? id (:key note))
+         (skim/skim-reply? reply)
+         (or (nil? failure) (earlier-position? failure index))
+         (contains? #{nil :wrong-hash :outside-text :not-independent :missing-receipt
+                      :already-read :missing-explanation} refusal)
+         (or (not= :missing-explanation refusal)
+             (and (= :yes (:answer reply)) (string? (:row reply))))
+         (ratio? (:before note))
+         (score-interval? (:if-yes note)) (score-interval? (:if-no note)) (score-interval? (:price note))
+         (natural? (:rank note)) (vector? (:tied note)) (every? ranked-mission? (:tied note))
+         (raised-skim? (:raised note) reply refusal trail index))))
+
+(defn- list-at-preamble? [trail index]
+  {:pre [(vector? trail) (integer? index)]}
+  (let [prefix (mapv (fn [i] (get trail i)) (range index))]
+    (and (every? vector? prefix) (= index (lifecycle/preamble-size prefix)))))
+
+(defn- trail-error [id trail index entry]
   (when (sequential? entry)
     (case (first entry)
       :fill (let [ids (nth entry 5 nil)
@@ -195,6 +279,7 @@
                 (not (lifecycle/observation? final)) :fill-observation
                 (not (fill-audit? final (get entry 6))) :fill-review))
       :length-reached (when-not (length-ending? entry (vec (take index trail))) :length-ending)
+      :skim (when-not (skim-entry? id trail index entry) :skim)
       :not-done (when-not (not-done? entry) :not-done)
       :operator-answer (when-not (operator-answer? index entry) :operator-answer)
       :fitted (cond
@@ -221,22 +306,22 @@
                   (malformed-decline? (second entry)) :no-answer)
       :proposals (when-not (proposal-batch? entry) :proposals)
       :conditions (let [judged (second entry)]
-                    (when-not (and (zero? index) (vector? entry) (= 2 (count entry))
+                    (when-not (and (list-at-preamble? trail index) (vector? entry) (= 2 (count entry))
                                    (nil? (lifecycle/list-issue judged (:text-hash judged))))
                       :conditions))
       nil)))
 
-(defn- first-trail-error [trail]
+(defn- first-trail-error [id trail]
   ;; Keep the existing precedence across checks, then the earliest entry
   ;; failing that check. Report the same zero-based position on both paths.
   (let [errors (keep-indexed (fn [index entry]
-                               (when-let [reason (trail-error trail index entry)]
+                               (when-let [reason (trail-error id trail index entry)]
                                  {:refusal reason :entry index}))
                              trail)
         by-check (group-by :refusal errors)]
     (some #(first (get by-check %))
           [:fill-assumptions :fill-observation :fill-review :not-done :fit-comparison :fit-judgment
-           :typing-omissions :judge-words :return-held-result :length-ending :conditions :proposals :operator-answer :no-answer :pattern-writer])))
+           :typing-omissions :judge-words :return-held-result :length-ending :skim :conditions :proposals :operator-answer :no-answer :pattern-writer])))
 
 (defn- saved-error [id saved]
   (let [mission (:mission saved)]
@@ -250,7 +335,7 @@
                (apply distinct? (map #(get-in % [:hole :id]) (:rows mission))))) :row-ids
       (not (vector? (:trail saved))) :trail
       (not (vector? (:splits saved []))) :splits
-      :else (first-trail-error (:trail saved)))))
+      :else (first-trail-error id (:trail saved)))))
 
 (defn- patterns? [patterns]
   (and (vector? patterns)
