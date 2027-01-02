@@ -9,7 +9,8 @@
             [clojure.string :as str]
             [futon2.aif.wm.lifecycle-click :as lifecycle]
             [futon2.aif.wm.lifecycle-split :as split]
-            [futon2.aif.wm.seat-requests :as seats]))
+            [futon2.aif.wm.seat-requests :as seats])
+  (:import [java.nio.charset StandardCharsets]))
 
 (defn counted [n noun]
   (str n " " noun (when (not= 1 n) "s")))
@@ -166,7 +167,10 @@
                           (seats/fill-history-text entry))
                      (str "\nThis attempt follows a failed attempt. The worker was told that the work "
                           "did not match the statement, with commit " (:artifact-revision evidence)
-                          " and the judge's note " (second (:evidence evidence)) "."))))))
+                          " and the judge's note " (second (:evidence evidence)) "."))
+             :skim (str "\nThe worker was told about the reading before this work.\n"
+                        (seats/skim-history-text data))
+             (str "\n" (seats/unknown-history-text tag))))))
 
 (defn- reading-text [observation]
   (str (case (:value observation)
@@ -310,6 +314,62 @@
                             false))
                  (split/limit-words before entry)))))
 
+(declare return-text)
+
+(defn- skim-answer-text [answer]
+  (case answer
+    :yes "yes"
+    :no "no"
+    :cannot-tell "cannot tell"
+    "missing"))
+
+(defn- skim-refusal-words [reason]
+  (case reason
+    :wrong-hash "the text did not match"
+    :outside-text "the passage was outside the text"
+    :not-independent "the reader and judge were the same seat"
+    :missing-receipt "the receipt was missing"
+    :already-read "this question had already been answered for this situation"
+    :missing-explanation "the reader did not explain what changed"
+    "the reason is not understood"))
+
+(defn- skim-failure-text [trail index]
+  (let [entry (get trail index)]
+    (case (get entry 0)
+      (:fill :not-done) (seats/work-failure-text entry)
+      :returned (return-text (get entry 1))
+      :length-reached (str "A click reached its planned length of " (counted (get entry 1) "move")
+                           " without a result.")
+      nil)))
+
+(defn skim-text
+  "Tell the saved reading. Quote a passage only from the same pinned text."
+  [{:keys [key reply refusal before raised failure]} view trail]
+  (let [{:keys [answer reader judge passage text-hash words disagreed row]} reply
+        text (:text view)
+        quote (when (and (string? text) (string? text-hash) (= text-hash (:text-hash view)))
+                (seats/passage (.getBytes ^String text StandardCharsets/UTF_8) passage))
+        failure-index (if raised (get raised 0) failure)
+        reason (when (some? failure-index) (skim-failure-text trail failure-index))]
+    (str "Skim question: " (get-in key [1 1]) "\n"
+         reader " read the mission. " judge " judged the answer.\n"
+         "Saved answer: " (skim-answer-text answer) ".\n"
+         (if quote (str "Passage:\n" quote) "The cited passage is unavailable in this record.") "\n"
+         "Chance of useful work before the reading: " before "."
+         (when reason (str "\nThe reading followed this failure at entry " failure-index ":\n" reason))
+         (if disagreed
+           (str "\nThe two seats did not agree, so this is saved as 'cannot tell'."
+                "\nThe reader answered " (skim-answer-text (:answer disagreed)) ". In the reader's words:\n"
+                words "\nIn the judge's words:\n" (:judge-words disagreed))
+           (when (seq words) (str "\nIn the reader's words:\n" words)))
+         (cond
+           refusal (str "\nThis answer was refused (" (skim-refusal-words refusal)
+                        "). It changed nothing, and the question may be asked again.")
+           (= :cannot-tell answer) "\nIt changed nothing, and it uses up this reading."
+           raised (str "\nThe chance of success for " (pr-str row) " rose from "
+                       (get raised 1) " to " (get raised 2) ".")
+           :else nil))))
+
 (defn- entry-text-with-limits
   [before after [tag value verdict answer posterior assumptions words :as entry] limits]
   (case tag
@@ -326,6 +386,7 @@
                  (judge-reason words))
     :not-done (report-text value (:posterior value))
     :operator-answer (seats/operator-answer-text entry)
+    :skim (skim-text value nil (:trail before))
     :no-answer (str (decline-text (:request value) (:who value) (:words value)) ".")
     :fill (str (audit-text words) (when words "\n") "The work was judged " (if (= :passing-witness (:value verdict))
                                         "to match the statement, and the hole is filled."
@@ -368,7 +429,8 @@
                          (fill-review-text (get answer 2) (get answer 4) false))
                        (when (and (vector? answer) (= :typing (first answer)))
                          (judge-reason (get answer 8))))))
-    "No result is recorded."))
+    (:conditions :written :returned :length-reached) "No result is recorded."
+    (seats/unknown-history-text tag)))
 
 (defn entry-text
   ([before after entry] (entry-text-with-limits before after entry nil))
@@ -460,14 +522,15 @@
          (get-in answer [1 0 :pattern :pattern 0]) " in " pattern-file
          ". Nobody has judged it yet.")))
 
-(defn- move-text [n {:keys [record artifact history saved? pattern]}]
+(defn- move-text [n {:keys [record artifact history saved? pattern]} view]
   (let [entries (appended-items (get-in record [:before :trail]) (get-in record [:after :trail]))]
     (str "Move " n ": " (action-text (:action record)) "."
          (history-text history) "\n"
          (str/join "\n" (concat (for [entry entries]
-                                    (if (and pattern (= :written (first entry)))
-                                      pattern
-                                      (entry-text (:before record) (:after record) entry (:limit-words record))))
+                                    (cond
+                                      (and pattern (= :written (first entry))) pattern
+                                      (= :skim (first entry)) (skim-text (second entry) view (get-in record [:before :trail]))
+                                      :else (entry-text (:before record) (:after record) entry (:limit-words record))))
                                  (split-results record)
                                  (newly-settled-text (:before record) (:after record))))
          (when-let [tie (tie-text "plan" (:plan-ties record))] (str "\n" tie))
@@ -478,7 +541,7 @@
          (when-not saved? "\nThis result is not recorded as saved."))))
 
 (defn- earlier-results [before]
-  (remove #(#{:conditions :returned :operator-answer :length-reached} (first %)) (:trail before)))
+  (remove #(#{:conditions :returned :operator-answer :length-reached :skim} (first %)) (:trail before)))
 
 ;; Display only. The saved list keeps the file's words with their markers.
 (defn- one-line [words]
@@ -523,8 +586,9 @@
 
       (contains? ending :list-issue)
       (if (nil? issue)
-        (when-let [judged (get-in before [:trail 0 1])]
-          (list-text judged))
+        (let [trail (vec (:trail before))
+              entry (get trail (lifecycle/preamble-size trail))]
+          (when (= :conditions (first entry)) (list-text (second entry))))
         (if-let [reason (list-reasons issue)]
           (str "The list of conditions given for this mission was not used: " reason
                ". It starts as one thing to deliver, the whole of the mission.")
@@ -702,7 +766,9 @@
       (when-let [opening (list-opening ending before)] [opening])
       (when (pos? earlier)
         [(str "Earlier clicks had already saved " (counted earlier "result") " for this mission.")])
-      (map-indexed #(move-text (inc %1) %2) moves)
+      (for [entry (:trail before) :when (= :skim (first entry))]
+        (skim-text (second entry) (:view ending) (:trail before)))
+      (map-indexed #(move-text (inc %1) %2 (:view ending)) moves)
       (when-let [{:keys [action history]} (:unrecorded ending)]
         [(str "Move " (inc (count moves)) ": " (action-text action) "." (history-text history))])
       [(str "How it ended: " (ending-text (assoc ending :recorded-moves moves))
@@ -744,7 +810,7 @@
               [found (when (seq history)
                        {:action (:action (read-edn (io/file path "decision.edn"))) :history history})])))
         decision (read-edn (io/file dir "decision.edn"))]
-    (page (merge {:current-hash (get-in decision [:view :text-hash])}
+    (page (merge {:current-hash (get-in decision [:view :text-hash]) :view (:view decision)}
                  (when-let [id (get-in decision [:row :id])] {:mission id})
                  (read-edn (io/file dir "ending.edn"))
                  (when unrecorded {:unrecorded unrecorded}))
