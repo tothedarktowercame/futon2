@@ -44,6 +44,7 @@
             [futon2.aif.wm.split-requests-test :as review]
             [futon2.aif.wm.click-readings :as readings]
             [futon2.aif.wm.selection-naming :as naming]
+            [futon2.aif.wm.mission-survivors :as survivors]
             [futon2.aif.wm.selection-skim-test :as skim-field]
             [futon2.aif.wm.whole-click :as whole]
             [futon2.aif.wm.whole-click-test :as fixture])
@@ -5158,13 +5159,14 @@
         (and (= method "POST") (skim-post? payload))
         (let [n (swap! next-job inc)
               da (get answers (quot n 2) :cannot-tell)
-              answer (if (contains? #{:wrong-hash :silent :unknown} da) :no da)
+              answer (if (contains? #{:wrong-hash :silent :unknown :disagree} da) :no da)
               reader? (even? n)
               report (if reader?
                        {:text-hash (if (= da :wrong-hash) "old" hash)
                         :place {:start-byte 0 :end-byte 1} :quote (subs text 0 1)
                         :answer answer :row (when (= :yes answer) "initial") :words "Loopback reading."}
-                       {:text-hash hash :verdict :supported :words "Loopback judgment." :receipt "skim.md"})
+                       {:text-hash hash :verdict (if (= :disagree da) :not-supported :supported)
+                        :words "Loopback judgment." :receipt "skim.md"})
               id (str "skim-" n)
               job (assoc (reply (:agent-id payload) report) :job-id id)
               job (if (and (not reader?) (= da :silent)) (assoc job :state "running") job)]
@@ -5381,13 +5383,16 @@
     (fn [options calls]
       (let [old (entry/click! options)
             next (entry/click! options)
-            ordinary (entry/click! (dissoc options :reader))]
+            ordinary (entry/click! (dissoc options :reader))
+            skim (read-edn next "skim.edn")
+            run (:run (read-edn next "decision.edn"))]
         (is (= :unmeasured (:kind old)))
         (is (= [] (:questions (read-edn next "skim.edn"))))
         (is (= ["skimmer" "reader" "writer" "writer"] (list-posts calls)))
         (is (= (read-edn next "decision.edn") (read-edn ordinary "decision.edn")))
         (is (= (dissoc next :directory) (dissoc ordinary :directory)))
-        (is (= (ending-page next) (ending-page ordinary)))
+        (is (= (ending-page next)
+               (str (steps/skim-opening skim run) "\n\n" (ending-page ordinary))))
         (is (str/starts-with? (page-of next "layer-1.txt") "Before choosing, the click asked 0 questions."))
         (is (str/starts-with? (page-of ordinary "layer-1.txt")
                               "No reader seat was given, so no question was asked before choosing."))))))
@@ -5479,6 +5484,8 @@
         (is (nil? (get-in log [:record :proposer :request :text])))
         (is (str/starts-with? page "Mission chosen for a name: b"))
         (is (str/includes? page "proposed by author and judged by judge"))
+        (is (str/includes? page (str "author cited “" (get-in log [:record :proposer-words]) "”.")))
+        (is (str/includes? page (str "judge said “" (get-in log [:record :judge-words]) "”.")))
         (is (str/includes? (naming-page result) "1 named, 0 not named, 0 returned for a name."))
         (is (str/includes? (naming-page result) "0 clicks got nowhere."))))))
 
@@ -5491,6 +5498,8 @@
             second (entry/click! (assoc (dissoc options :lister) :judge "reader"))
             decision (read-edn second "decision.edn")
             skims (read-edn second "skim.edn")]
+        (is (= [:naming 0] (:origin skims)))
+        (is (str/includes? (ending-page second) "benefit came from a naming turn at trail entry 0."))
         (is (= :naming (:kind first)))
         (is (= [:work "b" [:single "a reproducible check"]]
                [(:kind decision) (get-in decision [:row :id]) (get-in decision [:row :kind])]))
@@ -5696,3 +5705,164 @@
         (is (= (get-in before [:saved "a"]) (get-in after [:saved "a"])))
         (is (= (:patterns before) (:patterns after)))
         (is (= [:naming] (mapv first (get-in after [:saved "b" :trail]))))))))
+
+
+(deftest skim-page-uses-the-recorded-scores-and-chance
+  (with-skim-click three-skims {:answers [:yes]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            skim (read-edn result "skim.edn")
+            item (first (:questions skim))
+            note (:note item)
+            run (:run (read-edn result "decision.edn"))
+            scores (get-in run [:record :alternatives])
+            index (first (get-in run [:record :outcome :indices]))
+            page (ending-page result)]
+        (is (= ["skimmer" "reader" "writer" "reader"] (list-posts calls)))
+        (is (str/includes? page
+                           (str "Expected best score after asking " (steps/number-text (:price note))
+                                ", best score without asking " (steps/number-text (:best item))
+                                ". Lower is better.")))
+        (is (str/includes? page
+                           (str "The best score with yes was " (steps/number-text (:if-yes note))
+                                " and with no " (steps/number-text (:if-no note)) ".")))
+        (is (str/includes? page "The two possible chances are missing from the record."))
+        (is (str/includes? page (str "Its chance went from " (:before item) " to " (:after item) ".")))
+        (is (str/includes? page (str "chosen for work scored " (steps/number-text (:g (get scores index))) ".")))
+        (is (= :file (:origin skim)))
+        (is (str/includes? page "The benefit came from the mission file."))))))
+
+(deftest skim-page-tells-rank-and-tie
+  (doseq [[raw text] [[ranked-skims "The operator’s ranking decided among b, c"]
+                     [three-skims "These questions were equally good, so none was asked."]]]
+    (with-skim-click raw {:answers [:no :cannot-tell :cannot-tell]}
+      (fn [options calls]
+        (let [result (entry/click! options)
+              skim (read-edn result "skim.edn")
+              page (ending-page result)]
+          (is (= (* 2 (count (:questions skim))) (count (skim-posts calls))))
+          (is (str/includes? page text))
+          (doseq [{:keys [id price]} (:tie skim)]
+            (is (str/includes? page (str id " (" (steps/number-text price) ")")))))))))
+
+(deftest skim-page-tells-the-reader-and-the-judges-disagreement
+  (with-skim-click one-skim {:answers [:disagree]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            item (first (:questions (read-edn result "skim.edn")))
+            page (ending-page result)]
+        (is (= ["skimmer" "reader"] (take 2 (list-posts calls))))
+        (is (= [:cannot-tell :no] [(get-in item [:reply :answer])
+                                    (get-in item [:reply :disagreed :answer])]))
+        (is (str/includes? page "The reader answered “no”. The judge disagreed and said “Loopback judgment.”"))
+        (is (str/includes? page "kept the answer as “cannot tell”."))))))
+
+(deftest skim-page-does-not-invent-scores-for-a-silent-seat
+  (with-skim-click ranked-skims {:answers [:no :silent]}
+    (fn [options calls]
+      (let [result (entry/click! options)
+            questions (:questions (read-edn result "skim.edn"))
+            item (peek questions)
+            page (ending-page result)]
+        (is (= ["skimmer" "reader" "skimmer" "reader"] (list-posts calls)))
+        (is (nil? (:note item)))
+        (is (str/includes? page
+                           (str "Expected best score after asking missing, best score without asking "
+                                (steps/number-text (:best item)) ".")))
+        (is (str/includes? page "reader was asked to judge."))))))
+
+(deftest seven-questions-keep-the-middle-question-in-brief
+  ;; Seven equal-cost peers, a pending mission first, then rank breaks ties.
+  (let [ids ["a" "b" "c" "d" "e" "f" "g"]
+        raw (assoc (:raw (skim-field/field (mapv skim-field/peer ids (range 7)))) :pending #{"a"})]
+    (with-skim-click raw {:answers (vec (repeat 7 :cannot-tell))}
+      (fn [options calls]
+        (let [result (entry/click! options)
+              skim (read-edn result "skim.edn")
+              lines (str/split-lines (ending-page result))]
+          (is (= ids (mapv :mission (:questions skim))))
+          (is (= 14 (count (skim-posts calls))))
+          (is (some #{"1 question is shown in brief."} lines))
+          (is (= 6 (count (filter #(str/includes? % "Expected best score after asking") lines))))
+          (is (some #{"f was read. The saved answer was “cannot tell”. Its chance went from 2/3 to 2/3."} lines))
+          (is (some #(and (str/starts-with? % "g was read.")
+                          (str/includes? % "Expected best score after asking")) lines)))))))
+
+(deftest skim-page-does-not-credit-an-unbacked-link-to-the-file
+  (with-skim-click one-skim {:answers [:yes]}
+    (fn [options _]
+      ;; A hand-made save with a link, no backing entry and a different file benefit.
+      (seed! options "a" (assoc-in fixture/fresh [:mission :entry :link] [:single "unbacked"]))
+      (let [result (entry/click! options)
+            page (ending-page result)
+            skim (read-edn result "skim.edn")]
+        (is (= "a" (get-in skim [:ordinary :mission])))
+        (is (contains? skim :origin))
+        (is (nil? (:origin skim)))
+        (is (str/includes? page "The benefit is a saved name with nothing to back it."))
+        (is (not (str/includes? page "benefit came from the mission file")))))))
+
+(deftest skim-page-tells-the-operators-name
+  (with-naming :none-stated
+    (fn [options calls]
+      (let [first (entry/click! options)
+            decision (read-edn first "decision.edn")
+            first-sent (list-posts calls)
+            returned (read-edn first "naming.edn")
+            index (dec (count (:entries returned)))
+            answer (operator-answer/write! (:root options) "b" index
+                                           "check the result" "operator note" true (:row decision))
+            second (entry/click! (assoc (dissoc options :lister) :judge "reader"))]
+        (is (= :naming (:kind first)))
+        (is (= :written (:status answer)))
+        (is (= [:operator (inc index)] (:origin (read-edn second "skim.edn"))))
+        (is (str/includes? (ending-page second) "The benefit came from the operator’s answer at trail entry 2."))
+        (is (= ["author"] first-sent))))))
+
+(deftest skim-briefing-totals-the-recorded-jobs
+  (let [recorded (fn [result] (first (:clicks (briefing/read-clicks [(:directory result)]))))
+        clicks (atom [])]
+    (with-skim-click three-skims {:answers [:yes]}
+      (fn [options _] (swap! clicks conj (recorded (entry/click! options)))))
+    (with-skim-click ranked-skims {:answers [:no :no] :missing-jobs #{"skim-3"}}
+      (fn [options _] (swap! clicks conj (recorded (entry/click! options)))))
+    (doseq [outcome [:stated :none-stated]]
+      (with-naming outcome (fn [options _] (swap! clicks conj (recorded (entry/click! options))))))
+    (let [page (briefing/page {:clicks @clicks})
+          skims (mapcat #(get-in % [:skim :questions]) @clicks)
+          names (keep :naming @clicks)
+          tokens (fn [questions role]
+                   (reduce +' 0 (mapcat (fn [{:keys [record]}]
+                                          (keep :tokens [(get-in record [role :cost]) (get-in record [:judge :cost])]))
+                                        questions)))
+          returned (peek @clicks)]
+      (is (str/includes? page (str "3 skim questions, 6 seat jobs, at least " (tokens skims :reader) " tokens. 1 job not counted.")))
+      (is (str/includes? page (str "2 naming questions, 3 seat jobs, " (tokens names :proposer) " tokens. 0 jobs not counted.")))
+      (is (str/includes? page "0 without an answer, 1 with unmeasured cost, 0 with a refused check."))
+      (is (str/includes? page "1 named, 0 not named, 1 returned for a name."))
+      (is (str/includes? page (str "recorded " (get-in returned [:naming :awaiting-purpose]) " mission")))
+      (is (str/includes? page (str " at " (.getName (io/file (:directory returned))) "."))))))
+
+
+(deftest skim-page-distinguishes-the-two-lists
+  ;; The same budget and rank arms as click-dispatch/budget-and-candidate-lists.
+  (let [a (assoc fixture/a :rank nil :facts [:not-ready 0 1] :extra [false false true false])
+        b (assoc fixture/b :rank 1 :kind [:single "y"] :link "y")
+        c (assoc fixture/b :id "c" :rank 0)
+        mixed (assoc (:raw (skim-field/field [a b c])) :relation (constantly :focus))
+        budget (survivors/work (run/code (:account (run/dispose mixed :wide))))
+        cases [[(assoc fixture/raw :budget 39) :work nil "a"
+                "With unnamed missions in the list, no mission was chosen. Among the named missions a came first, so a was chosen for work."]
+               [(assoc mixed :budget budget) :no-mission "a" nil
+                "With unnamed missions in the list, a came first. Among the named missions no mission could be chosen"]]]
+    (doseq [[raw ordinary-kind wide-id ordinary-id text] cases]
+      (with-skim-click raw {}
+        (fn [options calls]
+          (let [result (entry/click! options)
+                skim (read-edn result "skim.edn")]
+            (is (= ordinary-kind (get-in skim [:ordinary :kind])))
+            (is (= wide-id (get-in skim [:wide :mission])))
+            (is (= ordinary-id (get-in skim [:ordinary :mission])))
+            (is (= (* 2 (count (:questions skim))) (count (skim-posts calls))))
+            (is (str/includes? (ending-page result) text))
+            (is (str/includes? (naming-page result) "The two mission lists differed in 1 click."))))))))
