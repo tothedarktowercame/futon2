@@ -536,7 +536,7 @@
             (let [result (jobs/fill! question "judge" base 3000 1500 5)
                   verdict (seats/fill-verdict result)
                   prompts (mapv #(get-in % [2 :prompt]) (filter #(= "POST" (first %)) @calls))]
-              (is (= ["POST" "GET" "POST" "GET" "GET"] (mapv first @calls)))
+              (is (= ["POST" "GET" "POST" "GET" "GET" "GET"] (mapv first @calls)))
               (is (= 2 (count prompts)))
               (doseq [prompt prompts]
                 (is (str/includes? prompt (str "A1: " @#'replies/a1-statement))))
@@ -574,6 +574,118 @@
           (is (= 7993 (get-in result [:record :work :cost :tokens])))
           (is (= {:author 7993 :instrument 0 :unknown #{:judge}} (get-in result [:record :step-cost])))
           (is (= (conj work-calls ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))
+
+;; P-A9-63. A job's cost is read from its own seat's list of jobs.
+(def ^:private seat-reply
+  (answered (job "reader" (assoc @#'replies/adequacy-report :adequacy :adequate)) codex60))
+
+(defn- adequacy-cost [handler]
+  (with-agency handler
+    (fn [base calls]
+      (let [result (jobs/adequacy! (@#'replies/ask-adequacy "reader") base 2000 5)]
+        {:adequacy (:adequacy result) :cost (get-in result [:record :judge :cost])
+         :step-cost (get-in result [:record :step-cost])
+         :lists (vec (keep #(when (= "/api/alpha/invoke/jobs" (second %)) (:query (meta %))) @calls))}))))
+
+(def ^:private measured-reply
+  {:tokens 23992 :job-id "job-reader" :previous-job-id (:job-id previous60)
+   :total 1001802 :previous-total 977810 :usage (:usage seat-reply) :previous-usage (:usage previous60)})
+
+(deftest a-seat-idle-for-long-is-measured-from-its-own-list
+  (let [busy (mapv #(assoc codex20 :job-id (str "busy-" %)) (range 1500))
+        everybody (into [seat-reply] (conj busy (assoc previous60 :agent-id "reader")))
+        {:keys [cost lists]} (adequacy-cost (with-window (agency nil seat-reply) (list-response everybody)))]
+    (is (= :no-earlier-job (:unknown (jobs/token-cost seat-reply (take 1000 everybody)))))
+    (is (= measured-reply cost))
+    (is (= ["agent=reader&limit=20"] lists))))
+
+(deftest a-list-with-another-seat-is-unread
+  ;; A server that ignores `agent` returns every seat's jobs. The only
+  ;; earlier job of the session is listed under another seat.
+  (let [everybody [seat-reply previous60]
+        list-path? #(= ["GET" "/api/alpha/invoke/jobs"] (subvec (vec %) 0 2))
+        {:keys [adequacy cost step-cost lists]}
+        (adequacy-cost (fn [call] (if (list-path? call) (raw-list-response everybody)
+                                      ((agency nil seat-reply) call))))]
+    (is (= 23992 (:tokens (jobs/token-cost seat-reply everybody))))
+    (is (= :adequate adequacy))
+    (is (= {:job-id "job-reader" :unknown :list-unread :unread :another-seat} cost))
+    (is (= {:unknown #{:judge} :instrument 0} step-cost))
+    (is (= ["agent=reader&limit=20"] lists))))
+
+(deftest the-earlier-job-of-another-session-is-not-used
+  (let [other (assoc previous60 :agent-id "reader" :session-id "another-session")
+        {:keys [cost]} (adequacy-cost (with-window (agency nil seat-reply)
+                                        (raw-list-response [seat-reply other])))]
+    (is (= {:job-id "job-reader" :unknown :no-earlier-job} cost))))
+
+;; futon3c attach-notes! and delivered-note; the shape is live job
+;; invoke-1798839701174-85263-e498a774 (codex-23), read 2 January 2027.
+(defn- note [turn]
+  {:job-id "note" :agent-id "reader" :caller "claude-77" :surface "bell" :mode "brief"
+   :note? true :state "done" :session-id nil :started-at nil :usage nil
+   :created-at "2026-12-31T14:00:00Z" :finished-at "2026-12-31T14:10:10Z"
+   :note-delivery {:as "attached" :turn-job-id turn :at "2026-12-31T14:10:10Z"}
+   :delivery {:status "delivered" :surface "note" :destination turn}
+   :events [{:seq 1 :type "accepted"} {:seq 2 :type "done"}]})
+
+(def ^:private cancelled-queued
+  {:job-id "cancelled" :agent-id "reader" :state "cancelled" :terminal-code "operator-cancelled"
+   :session-id nil :started-at nil :created-at "2026-12-31T14:00:00Z" :finished-at "2026-12-31T14:01:00Z"
+   :events [{:seq 1 :type "accepted"} {:seq 2 :type "cancelled"} {:seq 3 :type "delivery-recorded"}]})
+
+(deftest jobs-without-usage-between-two-turns
+  (let [seated (assoc previous60 :agent-id "reader")
+        ran {:job-id "ran" :agent-id "reader" :state "failed" :terminal-code "invoke-error"
+             :session-id nil :started-at "2026-12-31T14:00:00Z" :finished-at "2026-12-31T14:01:00Z"
+             :events [{:seq 1 :type "accepted"} {:seq 2 :type "running"} {:seq 3 :type "failed"}]}
+        inbox (assoc cancelled-queued :job-id "inbox"
+                     :events [{:seq 1 :type "accepted"} {:seq 2 :type "delivered"} {:seq 3 :type "cancelled"}])]
+    (doseq [[label between expected]
+            [["a note inside the measured turn" (note "job-reader") 23992]
+             ["a note inside the previous turn" (assoc (note (:job-id previous60)) :finished-at "2026-12-31T13:29:00Z") 23992]
+             ["a note held, not yet delivered" (assoc (note nil) :state "held" :finished-at nil :note-delivery nil
+                                                      :events [{:seq 1 :type "accepted"}]) 23992]
+             ["a queued job cancelled before it ran" cancelled-queued 23992]
+             ["a note inside a turn not listed" (note "elsewhere") :intervening-job]
+             ["a cancelled job whose events were compacted"
+              (assoc cancelled-queued :events-trimmed "d13/rolling-expiry") :earlier-no-usage]
+             ["a job delivered to an inbox, then cancelled" inbox :earlier-no-usage]
+             ["a failed job that ran" ran :earlier-no-usage]]]
+      (testing label
+        (let [{:keys [cost]} (adequacy-cost (with-window (agency nil seat-reply)
+                                              (raw-list-response [seat-reply between seated])))]
+          (is (= expected (or (:tokens cost) (:unknown cost)))))))))
+
+(deftest two-seats-in-one-step-each-read-their-own-list
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [worker (answered (work-reply repo commit) codex20)
+            judge (answered judge-answer codex60)]
+        (with-agency (with-window (work-agency worker judge) (measure-window worker judge))
+          (fn [base calls]
+            (let [result (fill base)]
+              (is (= [:passing-witness 7993 23992]
+                     [(get-in result [:observation :value])
+                      (get-in result [:record :work :cost :tokens])
+                      (get-in result [:record :judge :cost :tokens])]))
+              (is (= ["agent=worker&limit=20" "agent=judge&limit=20"]
+                     (vec (keep #(when (= "/api/alpha/invoke/jobs" (second %)) (:query (meta %))) @calls)))))))))))
+
+(deftest a-silent-list-leaves-the-cost-unknown-and-keeps-the-work
+  (with-repo
+    (fn [{:keys [repo commit]}]
+      (let [worker (answered (work-reply repo commit) codex20)
+            judge (answered judge-answer codex60)]
+        (with-agency (with-window (work-agency worker judge) nil)
+          (fn [base _calls]
+            (let [result (fill base)]
+              (is (= :passing-witness (get-in result [:observation :value])))
+              (is (= {:job-id "job-worker" :unknown :list-unread :unread :read-failed}
+                     (get-in result [:record :work :cost])))
+              (is (= {:job-id "job-judge" :unknown :list-unread :unread :read-failed}
+                     (get-in result [:record :judge :cost])))
+              (is (= {:instrument 0 :unknown #{:author :judge}} (get-in result [:record :step-cost]))))))))))
 
 (def ^:private batch-question request)
 (def ^:private proposals @#'replies/batch)
@@ -745,7 +857,7 @@
           (is (= {:instrument 0 :unknown #{:author [:judge 0]}} (get-in result [:record :step-cost])))
           (is (= ["POST" "GET" "POST"] (mapv first @calls))))))))
 
-(deftest all-fit-costs-share-one-window
+(deftest fit-costs-read-one-list-per-seat
   (let [writer (answered batch-reply codex20)
         a (answered yes-vote codex60)
         b (answered no-vote (metered "job-reader-1" "reader" (:session-id codex60)
@@ -757,7 +869,7 @@
           (is (= 7993 (get-in record [:fit :cost :tokens])))
           (is (= [23992 200] (mapv #(get-in % [:cost :tokens]) (:judges record))))
           (is (= {:author 7993 :judge 24192 :instrument 0 :tokens 32185} (:step-cost record)))
-          (is (= (conj (fit-calls writer [0 1]) ["GET" "/api/alpha/invoke/jobs" nil]) @calls))
+          (is (= (into (fit-calls writer [0 1]) (repeat 2 ["GET" "/api/alpha/invoke/jobs" nil])) @calls))
           (is (not-any? :meter (into [(:fit record)] (:judges record)))))))))
 
 (deftest unknown-fit-cost-names-the-judge-position
@@ -771,7 +883,7 @@
           (is (= {:author 7993 :instrument 0 :unknown #{[:judge 1]}} (:step-cost record)))
           (is (= 23992 (get-in record [:judges 0 :cost :tokens])))
           (is (= (unmeasured no-vote) (get-in record [:judges 1 :cost])))
-          (is (= (conj (fit-calls writer [0 1]) ["GET" "/api/alpha/invoke/jobs" nil]) @calls)))))))
+          (is (= (into (fit-calls writer [0 1]) (repeat 2 ["GET" "/api/alpha/invoke/jobs" nil])) @calls)))))))
 
 (def ^:private adequacy-question (@#'replies/ask-adequacy "reader"))
 (def ^:private adequacy-report @#'replies/adequacy-report)
@@ -1481,12 +1593,12 @@
   (jobs/first-split! first-question (:saved first-ledger) @#'review/draft-library "judge" base 2000 5))
 
 (defn- first-agency [draft judge]
-  (with-window (fit-agency draft [judge]) (list-response first-window)))
+  (with-window (fit-agency draft [judge]) (list-response (conj (pop first-window) judge))))
 
 (defn- first-calls [draft]
   (let [drafted (splits/read-first-split first-question draft)
         q (splits/first-fit-judge-request drafted (:saved first-ledger) @#'review/draft-library "judge")]
-    [(post first-question) (read-call "author") (post q) (read-call "judge") first-window-call]))
+    [(post first-question) (read-call "author") (post q) (read-call "judge") first-window-call first-window-call]))
 
 (deftest a-first-split-has-two-questions-before-the-separate-review
   (let [reviewer (answered (job "reviewer" (assoc @#'review/report :text-sha256 @#'review/list-hash))
@@ -1581,7 +1693,7 @@
           (is (= (if timeout? :no-usage 23992)
                  (or (get-in record [:judge :cost :tokens]) (get-in record [:judge :cost :unknown]))))
           (is (= ["author" "judge"] (mapv #(get-in % [2 :agent-id]) (filter #(= "POST" (first %)) @calls))))
-          (is (= [first-window-call] (filterv #(= first-window-call %) @calls))))))))
+          (is (= (repeat (if timeout? 1 2) first-window-call) (filterv #(= first-window-call %) @calls))))))))
 
 (deftest a-lost-or-refused-post-is-never-repeated
   (doseq [[response reason id] [[nil :send-unknown nil]
@@ -1635,7 +1747,8 @@
             id (:job-id job)]
         (cond
           (= ["GET" "/api/alpha/invoke/jobs"] [method path])
-          (list-response (into (vec (:jobs body)) (mapcat identity (vals @window))))
+          (seat-response (list-response (into (vec (:jobs body)) (mapcat identity (vals @window))))
+                         (query-param call "agent"))
 
           (and job (contains? missing id))
           [status (assoc body :job (dissoc job :usage))]
@@ -1713,7 +1826,7 @@
         (is (false? (lifecycle/begun? recorded)))
         (is (= (:mission saved) (:mission recorded)))
         (is (= ["reader" "judge"] (posted-seats calls)))
-        (is (= [first-window-call] (filterv #{first-window-call} calls)))
+        (is (= [first-window-call first-window-call] (filterv #{first-window-call} calls)))
         (is (skim-turn/skim-reply? reply))
         (is (= [:skim refusal reply] [tag (:refusal note) (:reply note)]))
         (is (= expected (:answer reply)))
@@ -1753,7 +1866,7 @@
           [{:keys [proposal record]} calls] (send-naming nil author judge)
           turn (naming-turn/turn name-input name-fresh name-view proposal)]
       (is (= ["author" "judge"] (posted-seats calls)))
-      (is (= [first-window-call] (filterv #{first-window-call} calls)))
+      (is (= [first-window-call first-window-call] (filterv #{first-window-call} calls)))
       (is (= [:propose (assoc naming-case/answer :verdict verdict
                               :passage {:reading name-reading :span (:place name-report)})]
              proposal))
