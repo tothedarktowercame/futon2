@@ -497,7 +497,8 @@
              'futon2.aif.generic.posterior
              'futon2.aif.generic.efe 'futon2.aif.generic.free-energy
              'futon2.aif.generic.precision 'futon2.aif.generic.rollout-record
-             'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings}
+             'futon2.aif.generic.run-record 'futon2.aif.generic.run-settings
+             'futon2.aif.generic.transition-counts}
            (set direct)))))
 
 (deftest record-w-is-observation-by-state-and-policy-reorder-fails-qsame
